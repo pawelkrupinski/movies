@@ -15,9 +15,9 @@ class RatingGateSpec extends AnyFlatSpec with Matchers {
     filmUrl = Some("https://mk/foo"))
   private val stored = StoredMovieRecord.synthesised("Foo", Some(2024), MovieRecord(
     imdbRating = Some(7.5), metascore = Some(80), rottenTomatoes = Some(91), filmwebRating = Some(7.1),
-    imdbId = Some("tt1"), metacriticUrl = Some("https://www.metacritic.com/movie/foo"),
+    imdbId = Some(ImdbId("tt1")), metacriticUrl = Some("https://www.metacritic.com/movie/foo"),
     rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/foo"), filmwebUrl = Some("https://www.filmweb.pl/film/Foo-2024-1"),
-    tmdbId = Some(1), data = Map[Source, SourceData](Multikino -> slot)), titleNormalizer)
+    tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Multikino -> slot)), titleNormalizer)
   private val movie = ReadModelProjection.resolve(stored, titleNormalizer)
 
   "a withheld card" should "carry no rating, no IMDb link and only search links, and sort as unrated" in {

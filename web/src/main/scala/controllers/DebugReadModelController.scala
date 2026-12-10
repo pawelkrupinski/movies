@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import play.api.Mode
 import play.api.mvc.*
 
@@ -20,15 +22,18 @@ class DebugReadModelController(cc: ControllerComponents, environment: Mode,
       val country   = readModels.resolve(request)
       val readModel = readModels(country)
       val dump      = readModel.dump()
-      DebugReadModelController.dumpReply(dump, country, readModel.source, sameOrigin = readModels.countries.sizeIs > 1,
-        mirror = readModel.mirrorAge(clock.instant()))
+      DebugReadModelController.dumpReply(dump, country, readModel.source) { read =>
+        implicit val c: models.City = models.Poznan   // only for the shared debug navbar's city link
+        views.html.debugReadModel(read, country, readModel.source, sameOrigin = readModels.countries.sizeIs > 1,
+          mirror = readModel.mirrorAge(clock.instant()))
+      }
     }
   }
 
   /** ONE read-model film's screening docs, every field of every showtime. */
   def debugReadModelScreenings(id: String): Action[AnyContent] = Action { request =>
     DevMode.gate(environment) {
-      DebugReadModelController.screeningsReply(id, readModels(readModels.resolve(request)).screeningsOf(id))
+      DebugReadModelController.screeningsReply(id, readModels(readModels.resolve(request)).screeningsOf(CardId(id)))
     }
   }
 }
@@ -37,15 +42,10 @@ class DebugReadModelController(cc: ControllerComponents, environment: Mode,
 object DebugReadModelController {
   import play.api.mvc.Results.*
 
-  /** The dump page, or a 503 when the read model could not be read whole. */
-  def dumpReply(dump: Option[ReadModelDump], country: models.Country, source: String, sameOrigin: Boolean,
-                mirror: Option[MirrorFreshness.Age]): Result =
-    dump.fold(
-      // Not a smaller listing: that reads as films missing from the read model.
-      ServiceUnavailable(s"could not read the ${country.code} read model whole ($source)")) { read =>
-      implicit val c: models.City = models.City.all.head   // only for the shared debug navbar's city link
-      Ok(views.html.debugReadModel(read, country, source, sameOrigin = sameOrigin, mirror = mirror))
-    }
+  /** The dump's `page`, or a 503 when the read model could not be read whole. */
+  def dumpReply(dump: Option[ReadModelDump], country: models.Country, source: String)(page: ReadModelDump => play.twirl.api.Html): Result =
+    // Not a smaller listing: that reads as films missing from the read model.
+    dump.fold(ServiceUnavailable(s"could not read the ${country.code} read model whole ($source)"))(read => Ok(page(read)))
 
   /** One film's screenings page, or a 503 when they could not be read. */
   def screeningsReply(id: String, screenings: Option[Seq[models.CityScreening]]): Result =

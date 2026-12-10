@@ -62,14 +62,32 @@ object DaemonExecutors {
 
   /** Release whoever waits on `task`, which will never run: cancelled when it is a `Future`; failed
    *  with a `CancellationException` when it is a Scala promise (a `Future { }` or a stage of one is
-   *  scheduled as a promise that is itself the Runnable); reached through a permit gate's wrapper;
+   *  scheduled as a promise that is itself the Runnable); reached through a wrapper ([[Wrapped]]);
    *  a bare `Runnable` has no waiter to release. */
-  private[tools] def cancelUnrun(task: Runnable): Unit = task match {
+  private[tools] def cancelUnrun(task: Runnable): Unit =
+    releaseWaiter(task, new java.util.concurrent.CancellationException("never run: its executor was shut down"))
+
+  @scala.annotation.tailrec
+  private def releaseWaiter(task: Runnable, reason: Throwable): Unit = task match {
     case future: java.util.concurrent.Future[?] => future.cancel(false); ()
-    case promise: scala.concurrent.Promise[?]   =>
-      promise.tryFailure(new java.util.concurrent.CancellationException("never run: its executor was shut down")); ()
-    case gated: PermitGated                     => cancelUnrun(gated.command)
+    case promise: scala.concurrent.Promise[?]   => promise.tryFailure(reason); ()
+    case wrapped: Wrapped                       => releaseWaiter(wrapped.command, reason)
     case _                                      => ()
+  }
+
+  /** A task around another, `command`, whose waiter is the one to release. */
+  private sealed trait Wrapped extends Runnable { def command: Runnable }
+
+  /** `es`, with a task that ends in a throw failing its waiter with it. A Scala `Future { }` completes on a `NonFatal`
+   *  throw only: an interrupt or a fatal error (an `OutOfMemoryError`, a `LinkageError`) ended the thread and left the
+   *  future incomplete, its `Await` waiting for ever (Record scrape fixtures #248, a Rotten Tomatoes slug probe). */
+  private def failingWaiters(es: ExecutorService): ExecutorService =
+    new DelegatingExecutorService(es) {
+      override def execute(command: Runnable): Unit = es.execute(new FailsWaiter(command))
+    }
+
+  private final class FailsWaiter(val command: Runnable) extends Wrapped {
+    override def run(): Unit = AnyThrowable.rethrownAfter(command.run())(releaseWaiter(command, _))
   }
 
   /** Virtual-thread EC capped at `maxConcurrent` tasks running at once. Use
@@ -98,7 +116,7 @@ object DaemonExecutors {
    *  `shutdownNow` — the task never runs: cancelled ([[cancelUnrun]] reaches through this wrapper,
    *  and through a second gate's), so its waiter is released rather than left on a future nothing
    *  will ever complete. */
-  private final class PermitGated(val command: Runnable, permits: Semaphore) extends Runnable {
+  private final class PermitGated(val command: Runnable, permits: Semaphore) extends Wrapped {
     override def run(): Unit = {
       val acquired = try { permits.acquire(); true }
                      catch { case _: InterruptedException => cancelUnrun(command); Thread.currentThread().interrupt(); false }
@@ -107,7 +125,7 @@ object DaemonExecutors {
   }
 
   private[tools] def virtualThreadExecutor(name: String): ExecutorService =
-    Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name(s"$name-", 0L).factory())
+    failingWaiters(Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name(s"$name-", 0L).factory()))
 
   /** A caller-runs `ExecutorService`: every submitted task executes INLINE on
    *  the calling thread during `execute`, so a `submit(...).get(...)` round-trip
@@ -151,11 +169,17 @@ object DaemonExecutors {
    *  and order does not matter (fan-out work), [[WhenFull.WaitForRoom]] when order must be kept
    *  ([[singleThreadExecutor]]). In a wiring, register it:
    *  `managedResources.executor("x")(DaemonExecutors.boundedPool("x", 4, 1_000, WhenFull.RunOnCaller))`. */
-  def boundedPool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull, virtual: Boolean = false): ExecutorService = {
+  def boundedPool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull): ExecutorService =
+    pool(name, threads, queueCapacity, whenFull, daemonPlatform(name))
+
+  /** [[boundedPool]] whose `threads` workers are virtual threads. */
+  def boundedVirtualPool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull): ExecutorService =
+    pool(name, threads, queueCapacity, whenFull, Thread.ofVirtual().name(s"$name-", 0L).factory())
+
+  private def pool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull, factory: ThreadFactory): ExecutorService = {
     require(threads > 0 && queueCapacity > 0, s"$name: threads ($threads) and queue capacity ($queueCapacity) must be positive")
-    val factory: ThreadFactory = if (virtual) Thread.ofVirtual().name(s"$name-", 0L).factory() else daemonPlatform(name)
-    dropRejectedAfterShutdown(new ThreadPoolExecutor(threads, threads, 0L, TimeUnit.MILLISECONDS,
-      new LinkedBlockingQueue[Runnable](queueCapacity), factory, whenFull.handler))
+    dropRejectedAfterShutdown(failingWaiters(new ThreadPoolExecutor(threads, threads, 0L, TimeUnit.MILLISECONDS,
+      new LinkedBlockingQueue[Runnable](queueCapacity), factory, whenFull.handler)))
   }
 
   private def daemonPlatform(name: String): ThreadFactory = { r =>

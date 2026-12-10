@@ -2,7 +2,7 @@ package controllers
 
 import scala.language.implicitConversions
 import TestResponseCache.given
-import models.City
+import models.{City, CitySlug}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,7 +31,7 @@ import scala.concurrent.Future
 class StaleWhileRevalidateSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val zone = ZoneId.of("Europe/Warsaw")
-  private val city: City = models.Country.Poland.bySlug.get("poznan").getOrElse(fail("no city 'poznan'"))
+  private val city: City = models.Country.Poland.bySlug.get(CitySlug("poznan")).getOrElse(fail("no city 'poznan'"))
   private val t0 = ZonedDateTime.of(2026, 9, 25, 12, 0, 0, 0, zone).toInstant
 
   /** One process's worth of state: a city stamp that moves when told to, a clock

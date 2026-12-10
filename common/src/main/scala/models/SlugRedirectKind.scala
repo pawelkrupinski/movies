@@ -1,7 +1,7 @@
 package models
 
 /** A slug a country 301s: the page it goes to, and the kind of old address it is. */
-final case class SlugRedirect(to: String, kind: SlugRedirectKind)
+final case class SlugRedirect(to: CitySlug, kind: SlugRedirectKind)
 
 /** Which kind of old address a slug a country 301s is ([[Country.redirect]]). */
 enum SlugRedirectKind {

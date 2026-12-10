@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.{CardId, FilmId, ScreeningId}
+
 import scala.util.Try
 
 import play.api.Logging
@@ -54,16 +56,16 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
    *  showtime); the few rows it names are then read whole, showtimes included. An incomplete card
    *  read heals nothing: "no cards" and "could not read" differ. The boot hydrate's rows when it
    *  handed them over (see [[BootCorpusStudy]]); otherwise a read of its own. */
-  private def findMissingAtBoot(study: Option[Seq[BootRow]], cardIds: Option[Seq[String]],
+  private def findMissingAtBoot(study: Option[Seq[BootRow]], cardIds: Option[Seq[CardId]],
                                 refs: Option[Seq[ScreeningRef]])(using LatestTitleYear): (Seq[MissingAtBoot], Boolean) = {
-    val served  = ReadModelBootHeal.Served(cardIds.fold(Set.empty[String])(_.toSet), refs.map(_.map(_._id).toSet),
+    val served  = ReadModelBootHeal.Served(cardIds.fold(Set.empty[CardId])(_.toSet), refs.map(_.map(_._id).toSet),
       // Each (card, venue) the read model serves, whichever city it is filed under: a missing venue row
       // whose card and venue are here under ANOTHER city is a re-file -- a deploy moved the venue's
       // city (2026-10-11: Germany's and the US's town pages, 1,029 and 1,508 rows) -- not a lost write.
       refs.fold(Set.empty[(String, String)])(_.iterator.flatMap(_.venueKey).toSet))
     val missing = scala.collection.mutable.ListBuffer.empty[MissingAtBoot]
-    def check(id: models.FilmId, filmIds: Seq[String], screeningIds: Seq[String], metadataHash: => Int): Unit = {
-      projection.recordRowCards(id.value, filmIds.toSet)
+    def check(id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[ScreeningId], metadataHash: => Int): Unit = {
+      projection.recordRowCards(id, filmIds.toSet)
       missing ++= ReadModelBootHeal.missingOf(served, id, filmIds, screeningIds, metadataHash)
     }
     val complete = cardIds.isDefined && study.fold(movieRepository.foreachRecordWithSlots { row =>
@@ -93,13 +95,13 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
 
 private[readmodel] object ReadModelBootHeal {
   /** What the read model serves: its card ids, its venue ids (`None` when unread), and its (card, venue) pairs under any city. */
-  final case class Served(cards: Set[String], venues: Option[Set[String]], filed: Set[(String, String)])
+  final case class Served(cards: Set[CardId], venues: Option[Set[ScreeningId]], filed: Set[(String, String)])
 
   /** The row's gap against what is served: the cards and venues it lacks (none, none lacking: no gap) and whether every
    *  venue it lacks is served under another city. `metadataHash` is read only for a row with a gap. */
-  def missingOf(served: Served, id: models.FilmId, filmIds: Seq[String], screeningIds: Seq[String], metadataHash: => Int): Option[MissingAtBoot] = {
+  def missingOf(served: Served, id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[ScreeningId], metadataHash: => Int): Option[MissingAtBoot] = {
     val absentCards  = filmIds.filterNot(served.cards)
-    val absentVenues = served.venues.fold(Seq.empty[String])(has => screeningIds.filterNot(has))
+    val absentVenues = served.venues.fold(Seq.empty[ScreeningId])(has => screeningIds.filterNot(has))
     Option.when(absentCards.nonEmpty || absentVenues.nonEmpty)(
       MissingAtBoot(id, metadataHash, absentCards, absentVenues, absentCards.isEmpty && absentVenues.forall(refiled(served.filed, filmIds, _))))
   }
@@ -111,7 +113,7 @@ private[readmodel] object ReadModelBootHeal {
     (lostRows.map(_._1), refiledRows.map(_._1))
   }
 
-  private def refiled(filed: Set[(String, String)], filmIds: Seq[String], venue: String): Boolean =
-    filmIds.filter(card => venue.startsWith(card + "|")).maxByOption(_.length)
+  private def refiled(filed: Set[(String, String)], filmIds: Seq[CardId], venue: ScreeningId): Boolean =
+    filmIds.filter(card => venue.value.startsWith(card.value + "|")).maxByOption(_.value.length)
       .flatMap(card => ScreeningRef(venue, card).venueKey).exists(filed)
 }

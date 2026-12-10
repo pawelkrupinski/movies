@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.CardId
+
 import models.{ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,13 +15,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class FilmSlugsSpec extends AnyFlatSpec with Matchers {
 
-  private def movie(id: String, title: String, year: Option[Int]): ResolvedMovie =
-    ResolvedMovie(
-      _id = id, title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
-      runtimeMinutes = None, releaseYear = year, genres = Seq.empty, countries = Seq.empty,
-      directors = Seq.empty, cast = Seq.empty, synopsis = None, trailerUrls = Seq.empty,
-      ratings = ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0
-    )
+  private def movie(id: String, title: String, year: Option[Int]) = BareResolvedMovie.of(id, title, year)
 
   private val invite     = movie("zaproszenie|2026", "Zaproszenie", Some(2026))
   private val jakubowska = movie("zaproszenie|1986", "Zaproszenie", Some(1986))
@@ -70,8 +66,8 @@ class FilmSlugsSpec extends AnyFlatSpec with Matchers {
   "FilmSlugs" should "give every film in a same-title collision its own address" in {
     val slugs = FilmSlugs(Seq(invite, jakubowska))
 
-    slugs.slugFor("zaproszenie|2026") shouldBe Some("zaproszenie")
-    slugs.slugFor("zaproszenie|1986") shouldBe Some("zaproszenie-1986")
+    slugs.slugFor(CardId("zaproszenie|2026")) shouldBe Some("zaproszenie")
+    slugs.slugFor(CardId("zaproszenie|1986")) shouldBe Some("zaproszenie-1986")
   }
 
   it should "resolve each of those addresses back to its own film" in {
@@ -86,15 +82,15 @@ class FilmSlugsSpec extends AnyFlatSpec with Matchers {
     val forward = FilmSlugs(Seq(invite, jakubowska))
     val reverse = FilmSlugs(Seq(jakubowska, invite))
 
-    reverse.slugFor("zaproszenie|2026") shouldBe forward.slugFor("zaproszenie|2026")
-    reverse.slugFor("zaproszenie|1986") shouldBe forward.slugFor("zaproszenie|1986")
+    reverse.slugFor(CardId("zaproszenie|2026")) shouldBe forward.slugFor(CardId("zaproszenie|2026"))
+    reverse.slugFor(CardId("zaproszenie|1986")) shouldBe forward.slugFor(CardId("zaproszenie|1986"))
   }
 
   it should "leave an uncontested title on its bare slug" in {
     val slugs = FilmSlugs(Seq(movie("lalka|2026", "Lalka", Some(2026)), invite))
 
-    slugs.slugFor("lalka|2026") shouldBe Some("lalka")
-    slugs.slugFor("zaproszenie|2026") shouldBe Some("zaproszenie")
+    slugs.slugFor(CardId("lalka|2026")) shouldBe Some("lalka")
+    slugs.slugFor(CardId("zaproszenie|2026")) shouldBe Some("zaproszenie")
   }
 
   // The qualified form appends a year, and a title can already END in one, so
@@ -110,9 +106,9 @@ class FilmSlugsSpec extends AnyFlatSpec with Matchers {
       absolwent1967
     ))
 
-    slugs.slugFor("kultowa-klasyka-absolwent-1967|1967") shouldBe Some("kultowa-klasyka-absolwent-1967")
-    slugs.slugFor("kultowa-klasyka-absolwent|2026")      shouldBe Some("kultowa-klasyka-absolwent")
-    slugs.slugFor("kultowa-klasyka-absolwent|1967")      shouldBe Some("kultowa-klasyka-absolwent-1967-2")
+    slugs.slugFor(CardId("kultowa-klasyka-absolwent-1967|1967")) shouldBe Some("kultowa-klasyka-absolwent-1967")
+    slugs.slugFor(CardId("kultowa-klasyka-absolwent|2026"))      shouldBe Some("kultowa-klasyka-absolwent")
+    slugs.slugFor(CardId("kultowa-klasyka-absolwent|1967"))      shouldBe Some("kultowa-klasyka-absolwent-1967-2")
   }
 
   it should "address films whose years are unknown or equal" in {
@@ -122,12 +118,12 @@ class FilmSlugsSpec extends AnyFlatSpec with Matchers {
       movie("mira|2026", "Mira", Some(2026))
     ))
 
-    slugs.slugFor("mira|2026") shouldBe Some("mira")
-    Seq("mira|a", "mira|b").flatMap(slugs.slugFor).distinct should have size 2
+    slugs.slugFor(CardId("mira|2026")) shouldBe Some("mira")
+    Seq("mira|a", "mira|b").map(CardId(_)).flatMap(slugs.slugFor).distinct should have size 2
   }
 
   it should "skip a title that folds to nothing addressable" in {
-    FilmSlugs(Seq(movie("!!!|2026", "!!!", Some(2026)))).slugFor("!!!|2026") shouldBe None
+    FilmSlugs(Seq(movie("!!!|2026", "!!!", Some(2026)))).slugFor(CardId("!!!|2026")) shouldBe None
   }
 
   // Two SPELLINGS of one film ("Rocky II" / "Rocky 2") also fold together. They

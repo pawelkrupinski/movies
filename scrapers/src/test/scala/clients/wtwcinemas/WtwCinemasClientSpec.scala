@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ScrapeHorizon
-import services.cinemas.uk.{WtwCinemasClient, WtwCinemasParser}
+import services.cinemas.uk.{JacroCinemaId, WtwCinemasClient, WtwCinemasParser}
 
 import scala.jdk.CollectionConverters.*
 
@@ -38,7 +38,7 @@ class WtwCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   "a WTW Cinemas venue" should "read its cinema id and then its full schedule: two requests, never one for a day or a film" in {
     gets.asScala.toSeq shouldBe Seq(s"$site/whats-on/")
     posts.asScala.toSeq shouldBe Seq(s"$site/wp-admin/admin-ajax.php action=jacro_filter_result&film_date=moredates&film_type=Now%20Showing&cinema_id=3")
-    WtwCinemasParser.cinemaId(counting.get(s"$site/whats-on/")) shouldBe "3"
+    WtwCinemasParser.cinemaId(counting.get(s"$site/whats-on/")) shouldBe JacroCinemaId("3")
   }
 
   it should "reach the screenings on sale months past the week the page prints" in {

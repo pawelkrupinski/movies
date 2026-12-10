@@ -54,10 +54,10 @@ final class SearchFilings(val reads: ObservationReads, prime: CandidateQuery => 
    *  filed ([[file]]): what its documents' filings were before the index knew them is unknown, so a receipt checked
    *  before is read again for it. On the stage's `first` apply every search a stored receipt names is filed, asked or
    *  not: the receipts are trusted as of the boot, and the process before filed what its last apply never read. */
-  def primed(first: Boolean): Unit = drained(toPrime) { query =>
+  def primed(apply: AgreementStage.Apply): Unit = drained(toPrime) { query =>
     val unknown = !reads.tracks(Question.Candidate(query))
     if (unknown) prime(query)
-    if (unknown || first) file(query)
+    if (unknown || apply == AgreementStage.Apply.First) file(query)
   }
 
   /** An apply ends: each search released or no longer read, dropped from the index unless `stillRead`. */
@@ -65,7 +65,6 @@ final class SearchFilings(val reads: ObservationReads, prime: CandidateQuery => 
     drained(toRelease)(query => if (!stillRead(query)) reads.forget(Question.Candidate(query)))
 
   private def drained(queue: ConcurrentLinkedQueue[CandidateQuery])(each: CandidateQuery => Unit): Unit = {
-    var next = queue.poll()
-    while (next != null) { each(next); next = queue.poll() }
+    Iterator.continually(Option(queue.poll())).takeWhile(_.isDefined).flatten.foreach(each)
   }
 }

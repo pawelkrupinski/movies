@@ -1,6 +1,6 @@
 package services.enrichment
 
-import models.MovieRecord
+import models.{MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,7 +12,7 @@ class SiteAuditPlanSpec extends AnyFlatSpec with Matchers {
   private val u1      = "https://www.filmweb.pl/film/A-2020-1"
   private val u2      = "https://www.filmweb.pl/film/B-2021-2"
   private def row(url: Option[String] = None, rating: Option[Double] = None) =
-    MovieRecord(tmdbId = Some(42), filmwebUrl = url, filmwebRating = rating)
+    MovieRecord(tmdbId = Some(TmdbId(42)), filmwebUrl = url, filmwebRating = rating)
   private def plan(r: MovieRecord, found: Option[Found[Double]]): AuditPlan = SiteRatings.auditPlan(columns, r, found)
 
   "An audit" should "keep a link found again and touch nothing" in {

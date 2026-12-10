@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Film, IdentityMeasures, Measure, MeasuredListing, PinnedGateMeasures}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,7 +24,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     model.probability(ListingFilm, IdentityMeasures.listingFilm(l, f, searchRank = None, rivals = 0, corroboratingVenues = 0))
 
   private def listings(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean): Double =
-    model.probability(ListingListing, IdentityMeasures.listingListing(a, b, sameVenue, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
+    model.probability(ListingListing, IdentityMeasures.listingListing(a, b, if (sameVenue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
 
   "identity-weights.json" should "load, with both scopes, their calibration and their thresholds" in {
     model.scopes.keySet shouldBe Set(ListingFilm, ListingListing)
@@ -201,7 +202,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   }
 
   private def listingsApart(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean) =
-    LearnedCannotLinks.learnedListingListing(model, IdentityMeasures.listingListing(a, b, sameVenue, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
+    LearnedCannotLinks.learnedListingListing(model, IdentityMeasures.listingListing(a, b, if (sameVenue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
 
   private def filmDenied(l: MeasuredListing, f: Film, corroborating: Int) = {
     val measures = IdentityMeasures.listingFilm(l, f, searchRank = None, rivals = 0, corroboratingVenues = corroborating)
@@ -299,14 +300,14 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   "a listing's title search" should "rank the film at its best over the listing's own queries and count the films its title names as closely" in {
     val l = MeasuredListing("Kill Bill", rawTitle = Some("Kill Bill: The Whole Bloody Affair"))
     val answers = Map(
-      "Kill Bill" -> Seq(Hit(24, "Kill Bill: Vol. 1", None, Some(2003), 50), Hit(414419, "Kill Bill: The Whole Bloody Affair", None, Some(2011), 5)),
-      "Kill Bill: The Whole Bloody Affair" -> Seq(Hit(414419, "Kill Bill: The Whole Bloody Affair", None, Some(2011), 5)))
-    val s = PinnedGateMeasures.titleSearch(l, 414419, answers.get).get
+      "Kill Bill" -> Seq(Hit(TmdbId(24), "Kill Bill: Vol. 1", None, Some(2003), 50), Hit(TmdbId(414419), "Kill Bill: The Whole Bloody Affair", None, Some(2011), 5)),
+      "Kill Bill: The Whole Bloody Affair" -> Seq(Hit(TmdbId(414419), "Kill Bill: The Whole Bloody Affair", None, Some(2011), 5)))
+    val s = PinnedGateMeasures.titleSearch(l, TmdbId(414419), answers.get).get
     s shouldBe models.TitleSearch(IdentityMeasures.key("Kill Bill"), Some(1), 0)
-    PinnedGateMeasures.titleSearch(l, 7, answers.get).get.rank shouldBe None
-    PinnedGateMeasures.titleSearch(l, 414419, _ => None) shouldBe None
-    val namesakes = Map("Lalka" -> Seq(Hit(1, "Lalka", None, Some(1968), 3), Hit(2, "Lalka", None, Some(2026), 9)))
-    PinnedGateMeasures.titleSearch(MeasuredListing("Lalka"), 2, namesakes.get).get shouldBe models.TitleSearch("lalka", Some(2), 1)
+    PinnedGateMeasures.titleSearch(l, TmdbId(7), answers.get).get.rank shouldBe None
+    PinnedGateMeasures.titleSearch(l, TmdbId(414419), _ => None) shouldBe None
+    val namesakes = Map("Lalka" -> Seq(Hit(TmdbId(1), "Lalka", None, Some(1968), 3), Hit(TmdbId(2), "Lalka", None, Some(2026), 9)))
+    PinnedGateMeasures.titleSearch(MeasuredListing("Lalka"), TmdbId(2), namesakes.get).get shouldBe models.TitleSearch("lalka", Some(2), 1)
   }
 
   it should "stay the pinned gate's measurement while the resolver's queries move on" in {
@@ -315,8 +316,8 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     val l = MeasuredListing("Throwback: Donnie Darko (25th Anniversary)")
     IdentityMeasures.searchQueries(l) should contain ("Donnie Darko")
     PinnedGateMeasures.searchQueries(l) should not contain "Donnie Darko"
-    val answers = Map("Donnie Darko" -> Seq(Hit(141, "Donnie Darko", None, Some(2001), 30)))
-    PinnedGateMeasures.titleSearch(l, 141, answers.get) shouldBe None
+    val answers = Map("Donnie Darko" -> Seq(Hit(TmdbId(141), "Donnie Darko", None, Some(2001), 30)))
+    PinnedGateMeasures.titleSearch(l, TmdbId(141), answers.get) shouldBe None
   }
 
   "the pinned gate's director relation" should "stay frozen while the resolver's reads a name in any order and splitting" in {

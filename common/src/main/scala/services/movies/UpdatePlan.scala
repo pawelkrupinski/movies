@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{MovieRecord, SourceData}
+import models.{FilmId, MovieRecord, SourceData}
 
 /** What an update of a stored film writes: the `movies` patch, the showtimes deltas and the slot deltas ([[InPlaceMovieUpdate]]),
  *  decided from the two records ([[UpdatePlan.between]]) and applied to the side collections once the row is known present. */
@@ -14,7 +14,7 @@ private[movies] final case class UpdatePlan(patch: MovieRecordPatch, screenings:
 
   /** The side-collection deltas of an update whose row is present, every row stamped `at`: the update's one reading
    *  of the clock. */
-  def applySideWrites(id: String, sides: WholeRecordUpsert, at: java.time.Instant): WriteOutcome =
+  def applySideWrites(id: FilmId, sides: WholeRecordUpsert, at: java.time.Instant): WriteOutcome =
     WriteOutcome.all(
       sides.screenings.toSeq.flatMap(screenings.applyTo(_, id, at)) ++
       sides.slots.toSeq.flatMap(s => s.upsertSlots(id, slotUpserts, at) +: slotDeletions.map(s.deleteSlot(id, _))))

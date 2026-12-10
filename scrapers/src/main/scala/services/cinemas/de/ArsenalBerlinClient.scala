@@ -165,13 +165,16 @@ object ArsenalBerlinClient {
         Option(item.selectFirst("p.detail-info__text")).map(_.text.trim).filter(_.nonEmpty)
     }.flatten
     // The production line: the unlabelled item whose first line ends in a year.
-    val production = items.filter(_.selectFirst("p.detail-info__title") == null)
+    val production = items.filter(item => Option(item.selectFirst("p.detail-info__title")).isEmpty)
       .flatMap(item => Option(item.selectFirst("p.detail-info__text")))
       .map(p => p.wholeText.split("\n").map(_.trim).filter(_.nonEmpty).toSeq)
-      .find(_.headOption.exists(line => Year.findFirstIn(line.split("/").last).isDefined))
+      .find(_.headOption.exists(line => line.split("/").lastOption.exists(last => Year.findFirstIn(last).isDefined)))
     val (countries, year) = production.flatMap(_.headOption).map { line =>
       val parts = line.split("/").map(_.trim).toSeq
-      (list(Option(parts.init.mkString(", ")).filter(_.nonEmpty)), singleYear(parts.last))
+      parts match {
+        case countries :+ last => (list(Option(countries.mkString(", ")).filter(_.nonEmpty)), singleYear(last))
+        case _                 => (Nil, None)
+      }
     }.getOrElse((Nil, None))
     val synopsis = document.select("div.text__textblock p").asScala.map(_.text.trim).filter(_.nonEmpty)
     FilmDetail(

@@ -18,7 +18,9 @@ import models.CinemaMovie
  * source's error. The page failures of the source that served are the listing's
  * ([[ListingReads]]); a source that was passed over leaves none behind.
  */
-class FirstAnsweringScraper(sources: Seq[CinemaScraper]) extends DelegatingCinemaScraper(sources.head) {
+class FirstAnsweringScraper(primary: CinemaScraper, fallbacks: Seq[CinemaScraper]) extends DelegatingCinemaScraper(primary) {
+  private val sources: Seq[CinemaScraper] = primary +: fallbacks
+
   // The chain answers as its first link (its venue, its page, its completeness), but it
   // reaches every link's hosts.
   override def scrapeHosts: Set[String] = sources.flatMap(_.scrapeHosts).toSet
@@ -41,7 +43,8 @@ object FirstAnsweringScraper {
     val seen = passedOver.toVector
     rest.nextOption().orElse(seen.collectFirst { case answered @ (Success(_), _) => answered }) match {
       case Some((attempt, reads)) => attempt.map(_ -> reads).toEither
-      case None                   => Left(seen.collectFirst { case (Failure(error), _) => error }.get)
+      case None                   =>
+        Left(seen.collectFirst { case (Failure(error), _) => error }.getOrElse(new IllegalStateException("no source was asked")))
     }
   }
 }

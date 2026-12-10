@@ -54,11 +54,6 @@ class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     w
   }
 
-  private def arrivals(w: ArchiveReplayWiring, rnd: Random): Seq[CinemaScraper] =
-    rnd.shuffle(w.archivedListings.toSeq.sortBy(_._1.displayName)).map { case (cinema, films) =>
-      PreScrapedCinemaScraper.replaying(cinema, rnd.shuffle(films.toList))
-    }
-
   private def publish(w: ArchiveReplayWiring, scrapers: Seq[CinemaScraper]): Unit =
     scrapers.foreach(s => Try(w.cinemaScrapeRunner.run(s)))
 
@@ -90,7 +85,7 @@ class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   private def cutPass(country: Country, label: String, seed: Long, halfFirst: Boolean): Pass = {
     val store = storage(country, label)
     val w = wiring(country, store)
-    val scrapers = arrivals(w, new Random(seed))
+    val scrapers = w.shuffledArrivals(new Random(seed))
     if (halfFirst) {
       publish(w, scrapers.map(s => PreScrapedCinemaScraper.replaying(s.cinema, w.archivedListings(s.cinema).take(
         math.max(1, w.archivedListings(s.cinema).size / 2)).toList)))
@@ -107,7 +102,7 @@ class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     var tick = w.projectIdentity()
     var n    = 1
     while (!tick.atRest && n < 5) { tick = w.projectIdentity(); n += 1 }
-    w.identityProjection.tick(whole = true)
+    w.identityProjection.tickWhole()
   }
 
   /** EVERY boot this spec asserts on — each country's three passes, each in its own database and

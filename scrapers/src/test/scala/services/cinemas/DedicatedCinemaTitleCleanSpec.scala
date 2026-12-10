@@ -7,6 +7,7 @@ import services.titles.rules.{ExtraTitleRules, TitleRules, TitleRuleSet}
 import services.titles.TitleNormalizer
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.common.SiteEventId
 import services.cinemas.pl.{Bilety24Client, Bilety24OrganizerClient, CyfroweKinoClient, KinoBajkaClient, SystemBiletowyClient, VisualSoftPortal}
 
 
@@ -94,7 +95,7 @@ class DedicatedCinemaTitleCleanSpec extends AnyFlatSpec with Matchers {
       |<a class="b24-button" title="Kup bilet - Film: Following/Kino Cafe - 2026-08-20 18:00 - Konin" href="/buy/1">Kup</a>""".stripMargin
 
   private def oskardTitle(titles: TitleNormalizer) =
-    Bilety24Client.parseEvent(oskardHtml, KinoOskard, "https://oskard.example", "ev1", titles).map(_.movie.title)
+    Bilety24Client.parseEvent(oskardHtml, KinoOskard, "https://oskard.example", SiteEventId("ev1"), titles).map(_.movie.title)
 
   "Bilety24Client (Kino Oskard)" should "strip the '/Kino Cafe' venue suffix via cinemaClean" in {
     oskardTitle(withExtras) shouldBe Some("Following")

@@ -1,6 +1,7 @@
 package services.cinemas.uk
 
 import java.util.Locale
+import services.cinemas.common.{SiteFilmId, SiteScreeningId}
 
 /**
  * A cinema chain served by a Vista `ocapi/v1` backend: where its API and its bearer-bearing www page are, and how its
@@ -19,13 +20,13 @@ sealed abstract class VistaChain(val name: String, val apiBase: String, val toke
   def externalIdKey: String = name.toLowerCase(Locale.ROOT)
 
   /** The chain's own page for booking the showtime `showtimeId`. */
-  def bookingUrl(showtimeId: String): String
+  def bookingUrl(showtimeId: SiteScreeningId): String
 
   /** The chain's page for the film, when its address is derivable from what ocapi carries. */
-  def filmUrl(title: String, filmId: String, siteId: String): Option[String]
+  def filmUrl(title: String, filmId: SiteFilmId, siteId: VistaSiteId): Option[String]
 
   /** The film's poster on Vista's own media CDN, by the ocapi film id; the `width` matches the card's 480-px slot. */
-  def posterUrl(filmId: String): String = s"$posterCdn/media/entity/get/FilmPosterGraphic/$filmId?width=480"
+  def posterUrl(filmId: SiteFilmId): String = s"$posterCdn/media/entity/get/FilmPosterGraphic/$filmId?width=480"
 }
 
 object VistaChain {
@@ -35,9 +36,9 @@ object VistaChain {
     "Odeon", "https://vwc.odeon.co.uk/WSVistaWebClient", "https://www.odeon.co.uk/cinemas/", "https://vwc.odeon.co.uk/CDN") {
     private val Domain = "https://www.odeon.co.uk"
 
-    def bookingUrl(showtimeId: String): String = s"$Domain/ticketing/seat-picker/?showtimeId=$showtimeId"
+    def bookingUrl(showtimeId: SiteScreeningId): String = s"$Domain/ticketing/seat-picker/?showtimeId=$showtimeId"
 
-    def filmUrl(title: String, filmId: String, siteId: String): Option[String] =
+    def filmUrl(title: String, filmId: SiteFilmId, siteId: VistaSiteId): Option[String] =
       Some(s"$Domain/films/${slugify(title)}/$filmId/?siteId=$siteId")
 
     /** Lower-case, `&`→`and`, non-alphanumerics collapsed to single hyphens — the `slugify(title, {strict:true})`
@@ -53,9 +54,9 @@ object VistaChain {
   case object Curzon extends VistaChain(
     "Curzon", "https://digital-api.curzon.com", "https://www.curzon.com/venues/soho/", "https://curzn-digital-cdn.app.vista.co") {
 
-    def bookingUrl(showtimeId: String): String = s"https://www.curzon.com/ticketing/seats/$showtimeId/"
+    def bookingUrl(showtimeId: SiteScreeningId): String = s"https://www.curzon.com/ticketing/seats/$showtimeId/"
 
     /** Curzon's film pages are filed under a slug of its own (`/films/film-detail/<slug>/`) that ocapi does not carry. */
-    def filmUrl(title: String, filmId: String, siteId: String): Option[String] = None
+    def filmUrl(title: String, filmId: SiteFilmId, siteId: VistaSiteId): Option[String] = None
   }
 }

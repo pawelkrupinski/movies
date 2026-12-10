@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.TmdbId
 import java.time.Instant
 
 import org.bson.{BsonDocument, BsonInt64, BsonString}
@@ -246,7 +247,7 @@ object QuestionMemory {
       val previous        = held.get(ask.marker).filter(failureWaitOf(_).isDefined)
       val (times, turned) = count(ask.question, previous, now)
       val giveUp          = QuestionPolicies.giveUpFailures(ask.question.kind)
-      MarkedFailure(ask.question, ask.marker, failureMarker(previous, ask.firstWait, ask.maxWait, times, turned, host, now), times,
+      MarkedFailure(ask.question, ask.marker, failureMarker(previous, ask, times, turned, host, now), times,
         settled = previous.fold(0)(failuresOf) < giveUp && times >= giveUp)
     }
 
@@ -337,11 +338,12 @@ object QuestionMemory {
     ids.collect { case (question, marker) if held.get(marker).exists(doc => failureWaitOf(doc).isDefined && hostOf(question, doc).contains(host)) =>
       question }.toSet
 
-  /** The failure marker for a question that failed `times` in a row at `now`: its wait doubles from the last failure's
-   *  (`previous`), from `firstWait` up to `maxWait`; `turnedSince` when a run of turn-aways began; `host` the failing request's. */
-  private[tmdb] def failureMarker(previous: Option[BsonDocument], firstWait: Long, maxWait: Long, times: Int,
+  /** The failure marker for `ask`'s question, failed `times` in a row at `now`: its wait doubles from the last failure's
+   *  (`previous`), from the ask's first wait up to its longest; `turnedSince` when a run of turn-aways began; `host` the
+   *  failing request's. */
+  private[tmdb] def failureMarker(previous: Option[BsonDocument], ask: FailureAsk, times: Int,
                                   turnedSince: Option[Long], host: Option[String], now: Long): BsonDocument = {
-    val wait = previous.flatMap(failureWaitOf).fold(firstWait)(p => (p * 2).min(maxWait))
+    val wait = previous.flatMap(failureWaitOf).fold(ask.firstWait)(p => (p * 2).min(ask.maxWait))
     val doc  = new BsonDocument(TmdbStore.FetchedAt, BsonInt64(now)).append(FailureWait, BsonInt64(wait)).append(Failures, BsonInt64(times.toLong))
     turnedSince.foreach(since => doc.append(TurnedAwaySince, BsonInt64(since)))
     host.foreach(h => doc.append(HostField, BsonString(h)))
@@ -378,7 +380,7 @@ object QuestionMemory {
     case Failed(attempts: Int, nextRetryAt: Instant, host: Option[String])
   }
   // read as a model question's marker is: one kept in tmdb_queries before the move is still read
-  private val Health      = Question.FilmRecord(0)
+  private val Health      = Question.FilmRecord(TmdbId(0))
   private val OutageSince = "outageSinceMs"
   private val RecoveredAt = "recoveredAtMs"
 }

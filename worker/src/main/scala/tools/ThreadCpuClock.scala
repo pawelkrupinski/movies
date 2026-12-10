@@ -34,16 +34,18 @@ trait ThreadCpuClock {
 
 object ThreadCpuClock {
 
-  /**
-   * The real thing, via `ThreadMXBean`. Falls back to `System.nanoTime()` when the
-   * JVM reports no per-thread CPU measurement — the fallback re-introduces the
-   * wall-clock skew above, but a slightly wrong number beats a metric that silently
-   * stops recording. Every mainstream JVM (HotSpot included) supports and enables it.
-   */
-  val threadMxBean: ThreadCpuClock = new ThreadCpuClock {
-    private val bean      = ManagementFactory.getThreadMXBean
-    private val supported = bean.isCurrentThreadCpuTimeSupported && bean.isThreadCpuTimeEnabled
+  /** The real thing ([[MxBeanThreadCpuClock]]). */
+  val threadMxBean: ThreadCpuClock = new MxBeanThreadCpuClock
+}
 
-    def nanos(): Long = if (supported) bean.getCurrentThreadCpuTime else System.nanoTime()
-  }
+/**
+ * The thread CPU clock via `ThreadMXBean`: the adapter over the JVM's per-thread CPU measurement. Falls back to
+ * `System.nanoTime()` when the JVM reports none — the fallback re-introduces the wall-clock skew above, but a slightly
+ * wrong number beats a metric that silently stops recording. Every mainstream JVM (HotSpot included) supports and enables it.
+ */
+final class MxBeanThreadCpuClock extends ThreadCpuClock {
+  private val bean      = ManagementFactory.getThreadMXBean
+  private val supported = bean.isCurrentThreadCpuTimeSupported && bean.isThreadCpuTimeEnabled
+
+  def nanos(): Long = if (supported) bean.getCurrentThreadCpuTime else System.nanoTime()
 }

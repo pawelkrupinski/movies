@@ -9,7 +9,7 @@ object LubuskieVenues {
   object GorzowWielkopolskiVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Gorzow),
-      multikino("0047", MultikinoGorzow),
+      multikino(MultikinoCinemaId("0047"), MultikinoGorzow),
       bilety24("https://www.bilety24.pl/kino/organizator/miejski-osrodek-sztuki-kino-60-krzesel-dkf-megaron-776", Kino60Krzesel),
     )
 
@@ -23,7 +23,7 @@ object LubuskieVenues {
   /** The Polish venues wired near Zielona Gora: see [[PolishVenueRegistry]]. */
   object ZielonaGoraVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1087", CinemaCityZielonaGora),
+      cinemaCity(CinemaCityId("1087"), CinemaCityZielonaGora),
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(

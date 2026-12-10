@@ -33,6 +33,8 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
   def correctable(decision: ResolverDecision): Boolean =
     decision.film.isDefined && decision.members.nonEmpty &&
       (decision.basis == ResolverDecision.Basis.OwnMatch || decision.basis == ResolverDecision.Basis.PooledMatch)
+  def correctability(decision: ResolverDecision): AgreementCorrections.Correctable =
+    if (correctable(decision)) AgreementCorrections.Correctable.Yes else AgreementCorrections.Correctable.No
 
   /** The model's take, withdrawn or switched where the evidence against it says so ([[Correction.decide]]): the stored
    *  correction while its listings and rules stand and none of the answers it read was filed again since it was checked
@@ -70,4 +72,9 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
     verdicts.check(key, digest, pass.version)
     afresh.waiting.fold(correctionWaits -= key)(correctionWaits(key) = _)
   }
+}
+
+private[agreement] object AgreementCorrections {
+  /** Whether a model take may be corrected ([[AgreementCorrections.correctable]]). */
+  enum Correctable { case Yes, No }
 }

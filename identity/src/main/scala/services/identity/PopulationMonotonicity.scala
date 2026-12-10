@@ -3,9 +3,9 @@ package services.identity
 import scala.util.Random
 import scala.util.hashing.MurmurHash3
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNode, Listing, MeasuredListing, Resolution, ResolverDecision, TakeOutcome}
-import services.identity.vocabulary.CandidateQuery
+import services.identity.vocabulary.{CandidateQuery, NodeId}
 import services.titles.TitleForms
 
 /**
@@ -107,12 +107,18 @@ object PopulationMonotonicity {
    *  against it with the family's absent listings taken out ([[Without]]), the rest of the corpus fixed -- what the
    *  report's walk resolves, and the population walk's model under both its takes (a resolve of a few listings, not of
    *  the corpus beside them). */
-  final class Subsets(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs) {
-    val generation  = new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, inputs.pins, inputs.decorations)
+  final class Subsets(val generation: CandidateGeneration, lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs) {
     private val without = new Without.Index(generation)
     def resolve(family: Set[ListingKey], present: Seq[Listing]): Resolution =
       IdentityResolver.resolveWith(present, lookups, normalizer, inputs.calibration, IdentityResolver.Mutation.None, inputs.pins,
         inputs.decorations, Some(without(generation.context, family -- present.map(_.key))))
+  }
+  object Subsets {
+    /** The context of `listings` (one per key, sorted), their answers gathered through `lookups` here -- the asking this
+     *  factory's, never the constructor's (CLAUDE.md, "No IO at construction"). */
+    def of(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs): Subsets =
+      new Subsets(CandidateGeneration.gathered(listings.sorted.distinctBy(_.key), lookups, normalizer, inputs.pins, inputs.decorations),
+        lookups, normalizer, inputs)
   }
 
   /** A whole resolve of `listings` (no corpus beyond them), every listing's take as [[takeOf]] reads it. */
@@ -131,11 +137,11 @@ object PopulationMonotonicity {
    *  the families that flipped, how many listings' whole-family take differed from the corpus resolve's (A3: 0 expected),
    *  and the CONTESTED bare listings of the corpus resolve ([[Resolution.contested]]), each with its take there. */
   final case class Report(families: Int, walked: Int, tooLarge: Int, outOfTime: Int, seconds: Double, flipped: Seq[FamilyFlips],
-                          apart: Int, contested: Seq[(ListingKey, Option[String], Map[Int, Set[String]])]) {
+                          apart: Int, contested: Seq[(ListingKey, Option[String], Map[TmdbId, Set[String]])]) {
     def flips: Seq[(FamilyFlips, Flip)] = flipped.flatMap(f => f.flips.map(f -> _))
     def listingsFlipped: Int = flipped.map(_.flips.map(_.key).distinct.size).sum
     def bareFlipped: Int     = flipped.map(f => f.flips.map(_.key).distinct.count(f.bare)).sum
-    def byShape: Map[String, Int] = flips.map(_._2).groupBy(_.key).values.map(_.head.shape).groupMapReduce(identity)(_ => 1)(_ + _)
+    def byShape: Map[String, Int] = flips.map(_._2).groupBy(_.key).values.flatMap(_.headOption.map(_.shape)).groupMapReduce(identity)(_ => 1)(_ + _)
     /** The contested bare listings taking a film now: what stage 5 would move to none. */
     def contestedTaking: Int = contested.count(_._2.exists(_ != TakeFlips.NoFilm))
     def line(country: String): String =
@@ -156,7 +162,7 @@ object PopulationMonotonicity {
              focus: ListingKey => Boolean = _ => true, threads: Int = 1): Report = {
     val started    = stopwatch.start()
     val all        = listings.sorted.distinctBy(_.key)
-    val subsets    = new Subsets(all, lookups, normalizer, inputs)
+    val subsets    = Subsets.of(all, lookups, normalizer, inputs)
     val nodeOf     = subsets.generation.nodeOfListing
     val families   = multiListingFamilies(all, whole.familyOf, focus)
     val (fits, large) = families.partition(_._2.sizeIs <= maxFamily)
@@ -181,6 +187,7 @@ object PopulationMonotonicity {
     private var apart        = 0
     private var wholeCounted = false
     private val keys  = members.map(_.key).toSet
+    private val lead  = members.headOption.getOrElse(throw new IllegalStateException("a walked family holds two listings or more"))
 
     private def resolve(prefix: Seq[Listing]): Map[ListingKey, Option[String]] = {
       val r = subsets.resolve(keys, prefix)
@@ -194,9 +201,9 @@ object PopulationMonotonicity {
     }
 
     def walked(nodeOf: Map[ListingKey, EvidenceNode], count: Int, steps: Int): (Option[FamilyFlips], Int) = {
-      val seed  = MurmurHash3.stringHash(members.head.sortKey).toLong
+      val seed  = MurmurHash3.stringHash(lead.sortKey).toLong
       val found = flips(members, resolve, seed, count, steps)
-      (Option.when(found.nonEmpty)(FamilyFlips(members.head.rawTitle, members.size, found,
+      (Option.when(found.nonEmpty)(FamilyFlips(lead.rawTitle, members.size, found,
         keys.filter(key => nodeOf.get(key).exists(!_.evidence.measured.publishesAFact)))), apart)
     }
   }
@@ -220,21 +227,21 @@ object PopulationMonotonicity {
   }
 
   private final class Without(context: CorpusContext, absent: Set[ListingKey], index: Without.Index) extends CorpusContext {
-    private val touched: Map[String, EvidenceNode] = absent.flatMap(index.nodeOf.get).map(node => node.id -> node).toMap
+    private val touched: Map[NodeId, EvidenceNode] = absent.flatMap(index.nodeOf.get).map(node => node.id -> node).toMap
     private val titles: Set[String]               = touched.values.map(CorpusContext.titleOf).toSet
     // a touched node's present name: its smallest present listing's sort key, none when every listing is absent
-    private def renamed(id: String): Option[String] = touched.get(id).fold(Option(id))(node =>
-      node.listings.filterNot(l => absent(l.key)).map(_.sortKey).minOption)
-    def candidate(id: Int): Option[Candidate] = context.candidate(id)
+    private def renamed(id: NodeId): Option[NodeId] = touched.get(id).fold(Option(id))(node =>
+      node.listings.filterNot(l => absent(l.key)).map(_.sortKey).minOption.map(NodeId(_)))
+    def candidate(id: TmdbId): Option[Candidate] = context.candidate(id)
     def houses: BannerHouses = context.houses
     def houseRanking: Map[String, Seq[BannerHouses.Contender]] = context.houseRanking
     def titleGroup(key: String): Seq[(String, MeasuredListing)] =
       if (!titles(key)) context.titleGroup(key) else index.groups.getOrElse(key, Nil).collect { case (k, entry) if !absent(k) => entry }
     def wholeTitle(sanitised: String): Boolean = context.wholeTitle(sanitised)
     def segmentSpread(sanitised: String): Int = context.segmentSpread(sanitised)
-    def reachedBy(key: String): Seq[(String, Set[Int])] =
+    def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])] =
       if (!titles(key)) context.reachedBy(key) else context.reachedBy(key).flatMap { case (id, reached) => renamed(id).map(_ -> reached) }
-    def ranked(query: CandidateQuery): Option[Seq[Int]] = context.ranked(query)
+    def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = context.ranked(query)
     override def evidenceOf(listing: Listing): Option[Evidence] = context.evidenceOf(listing)
   }
 }

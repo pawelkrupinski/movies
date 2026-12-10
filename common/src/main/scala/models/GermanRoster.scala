@@ -24,7 +24,7 @@ object GermanRoster {
     GeneratedRoster.Pages(GermanRosterData.pages.map { case (slug, qualified, name, bundesland, lat, lon, multiTown, towns, cinemas) =>
       // Qualified with the venue's own TOWN, so a re-cluster never changes a wire key.
       val venues = cinemas.map { case (disp, pill, tid, kinoprogramm, town) =>
-        val opening = Opening.generated(GermanRosterData.seasonal(disp), SeasonWindow.Germany)
+        val opening = Opening.generated(Option.when(GermanRosterData.seasonal(disp))(SeasonWindow.Germany))
         (new GermanCinema(GeneratedRoster.wireName(claimedElsewhere, disp, s"$disp $town"), pill, opening),
          tid, kinoprogramm)
       }
@@ -40,7 +40,8 @@ object GermanRoster {
    *  list — the feed that found it ("cineamo:997"), which its sources are filed under. */
   val venueKeyByCinema: Map[Cinema, String] = built.venues.map { case (c, key, _) => c -> key }.toMap
   /** Each Filmstarts-listed venue's `theaterId`. */
-  val theaterIdByCinema: Map[Cinema, String] = venueKeyByCinema.filterNot(_._2.contains(':'))
+  val theaterIdByCinema: Map[Cinema, WebediaTheaterId] =
+    venueKeyByCinema.filterNot(_._2.contains(':')).map((cinema, key) => cinema -> WebediaTheaterId(key))
   /** Each venue's kinoprogramm.com page path, its showtime fallback behind Filmstarts;
    *  absent for a venue `harvest_kinoprogramm.py` could not match with confidence. */
   val kinoprogrammPathByCinema: Map[Cinema, String] =

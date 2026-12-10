@@ -53,13 +53,17 @@ trait IdentityModelWiring { self: WorkerWiring =>
         reader.since(Seq(services.tmdb.HistoryEntry.Listing), clock.millis() - services.tmdb.IdentityHistory.Kept.toMillis))
     }
   /** The take history's last film change of each listing within the reversal count's horizon, as the count holds them
-   *  (`TakeHistory.reversalsHeld`): none without a database, or when the read fails (logged). */
-  protected def identityReversalsHeld(): Seq[(models.ListingKey, services.identity.TakeReversals.Held)] =
-    mongoConnection.database.fold(Seq.empty[(models.ListingKey, services.identity.TakeReversals.Held)]) { db =>
+   *  (`TakeHistory.reversalsHeld`), with the instant it was read at -- the clock read once for both: none without a
+   *  database, or when the read fails (logged). */
+  protected def identityReversalsHeld(): services.identity.TakeReversals.Seed = {
+    val now = clock.millis()
+    val held = mongoConnection.database.fold(Seq.empty[(models.ListingKey, services.identity.TakeReversals.Held)]) { db =>
       val reader = new services.tmdb.MongoIdentityHistory(db, workerMetrics.ttlIndexMismatches)
-      scala.util.Try(services.tmdb.TakeHistory.reversalsHeld(reader, clock.millis()))
-        .recover { case scala.util.control.NonFatal(e) => logger.warn(s"take reversals: the take history not read, counting from none: $e"); Nil }.get
+      scala.util.Try(services.tmdb.TakeHistory.reversalsHeld(reader, now))
+        .recover { case scala.util.control.NonFatal(e) => logger.warn(s"take reversals: the take history not read, counting from none: $e"); Nil }.getOrElse(Nil)
     }
+    services.identity.TakeReversals.Seed(held, now)
+  }
   /** How this wiring's history differs from the worker's (`IdentityHistory.Override`): none in production; a harness's
    *  wiring names its own. */
   protected def identityHistoryOverrides: Set[services.tmdb.IdentityHistory.Override] = Set.empty
@@ -210,8 +214,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
    *  the reads and writes they file answers with into one round-trip per batch
    *  (`CoalescedTmdbDocuments`), so they share connections of the pool instead of each holding one. */
   protected lazy val identityPrefetchPool: java.util.concurrent.ExecutorService =
-    managedResources.executor("identity prefetch")(tools.DaemonExecutors.boundedPool(s"identity-prefetch-${country.code}",
-      WorkerWiring.IdentityPrefetchThreads, WorkerWiring.IdentityPrefetchQueue, tools.WhenFull.RunOnCaller, virtual = true))
+    managedResources.executor("identity prefetch")(tools.DaemonExecutors.boundedVirtualPool(s"identity-prefetch-${country.code}",
+      WorkerWiring.IdentityPrefetchThreads, WorkerWiring.IdentityPrefetchQueue, tools.WhenFull.RunOnCaller))
 
   /** One daemon thread for the model: it is not thread-safe, and every event is drained on it. */
   protected lazy val identityModelScheduler: java.util.concurrent.ScheduledExecutorService =

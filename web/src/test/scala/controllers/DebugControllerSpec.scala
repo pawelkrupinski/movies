@@ -3,7 +3,7 @@ package controllers
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models.{CinemaCityWroclavia, MovieRecord, SourceData}
+import models.{CinemaCityWroclavia, MovieRecord, SourceData, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
@@ -72,7 +72,7 @@ class DebugControllerSpec extends AnyFlatSpec with Matchers {
     override def all() = cadenceStats
     override def forKeys(keys: Seq[String]) = cadenceStats.toMap.view.filterKeys(keys.contains).toMap
   }
-  private val cadenceRecords = Seq(("Belle", Some(2021), MovieRecord(tmdbId = Some(1))))
+  private val cadenceRecords = Seq(("Belle", Some(2021), MovieRecord(tmdbId = Some(TmdbId(1)))))
 
   "GET /debug/cadence" should "group films by refresh interval (slowest first) with the title and change history" in {
     val ctrl   = TestDebugController.build(cadenceRecords, Mode.Dev, ratingCadenceReader = cadenceReader)._1
@@ -122,7 +122,7 @@ class DebugControllerSpec extends AnyFlatSpec with Matchers {
   // An unreadable log is not an empty one: rendered empty, it says "never attempted" about a
   // film whose log the page simply could not read.
   it should "answer 503, not an empty enrichment log, when the log cannot be read" in {
-    val resolved = Seq(("Belle", Some(2021), MovieRecord(tmdbId = Some(1),
+    val resolved = Seq(("Belle", Some(2021), MovieRecord(tmdbId = Some(TmdbId(1)),
       data = Map(CinemaCityWroclavia -> SourceData(title = Some("Belle"))))))
     val unreadable = new services.attempts.EnrichmentAttemptReader {
       override def forKeys(keys: Seq[String]) = throw new java.io.IOException("attempt log unreachable")
@@ -139,7 +139,7 @@ class DebugControllerSpec extends AnyFlatSpec with Matchers {
   // it must distinguish a source that ERRORED from one that simply reported no
   // change, and show the backoff that decides when it will be retried.
   it should "render each rating source's last attempt, its error, and its backoff" in {
-    val resolved = Seq(("Belle", Some(2021), MovieRecord(tmdbId = Some(1),
+    val resolved = Seq(("Belle", Some(2021), MovieRecord(tmdbId = Some(TmdbId(1)),
       data = Map(CinemaCityWroclavia -> SourceData(title = Some("Belle"))))))
     val attempts = new services.attempts.InMemoryEnrichmentAttemptStore
     attempts.record("imdb|tmdb:1", models.EnrichmentAttempt(

@@ -24,33 +24,39 @@ class ListingResumptionSpec extends AnyFlatSpec with Matchers {
 
   "a take-up" should "resume the departed listings within the window, not billed, and leave a store that holds just those" in {
     val stored  = Seq(Departed(listing(1), daysAgo(2)), Departed(listing(2), daysAgo(3)))
-    ListingRetainer.resumption(written = true, stored, present = Seq(listing(3)), now, window) shouldBe
+    ListingRetainer.resumption(ListingRetainer.StoreRead.Written, stored, present = Seq(listing(3)), now, window) shouldBe
       ListingRetainer.Resumption(stored, Set.empty, aged = 0, rewrite = false)
+  }
+
+  it should "say what it resumed, and nothing when the store held none" in {
+    val resumed = ListingRetainer.Resumption(Seq(Departed(listing(1), daysAgo(2))), Set.empty, aged = 1, rewrite = true)
+    ListingRetainer.resumedLine(2, 1, resumed, window) shouldBe Some("identity model: 1 kept listing(s) resumed of 1 departed, 1 past 7 days")
+    ListingRetainer.resumedLine(0, 0, ListingRetainer.Resumption(Nil, Set.empty, aged = 0, rewrite = false), window) shouldBe None
   }
 
   it should "rewrite the store when a listing aged past the window or is billed again" in {
     val stored  = Seq(Departed(listing(1), daysAgo(2)), Departed(listing(2), daysAgo(9)), Departed(listing(3), daysAgo(1)))
-    val resumed = ListingRetainer.resumption(written = true, stored, present = Seq(listing(3)), now, window)
+    val resumed = ListingRetainer.resumption(ListingRetainer.StoreRead.Written, stored, present = Seq(listing(3)), now, window)
     resumed.live shouldBe Seq(Departed(listing(1), daysAgo(2)))
     resumed.aged shouldBe 1
     resumed.rewrite shouldBe true
   }
 
   it should "date the history's undated listings now, and write them, when the store was never written" in {
-    val resumed = ListingRetainer.resumption(written = false, Seq(Departed(listing(1), ListingRetention.Unknown)), Nil, now, window)
+    val resumed = ListingRetainer.resumption(ListingRetainer.StoreRead.NeverWritten, Seq(Departed(listing(1), ListingRetention.Unknown)), Nil, now, window)
     resumed.live shouldBe Seq(Departed(listing(1), now))
     resumed.rewrite shouldBe true
   }
 
   "the departures of a drain" should "be the billed listings leaving, with their facts as last held and the drain's time" in {
     val held   = Map(listing(1).key -> listing(1))
-    val found  = ListingRetainer.departures(Seq(listing(1).key), Seq(listing(3)), Set(listing(3).key), Nil, _ => false, held.get, now)
+    val found  = ListingRetainer.departures(Seq(listing(1).key), ListingRetainer.Seen.of(Seq(listing(3))), Nil, _ => false, held.get, now)
     found shouldBe ListingRetainer.Departures(Map(listing(1).key -> Departed(listing(1), now)), Set.empty)
   }
 
   it should "not depart a listing held as kept, billed again, or unknown to the model" in {
     val held = Map(listing(1).key -> listing(1), listing(2).key -> listing(2))
-    val found = ListingRetainer.departures(Seq(listing(1).key, listing(2).key, listing(9).key), Seq(listing(2)), Set(listing(2).key), Nil,
+    val found = ListingRetainer.departures(Seq(listing(1).key, listing(2).key, listing(9).key), ListingRetainer.Seen.of(Seq(listing(2))), Nil,
       _ == listing(1).key, held.get, now)
     found.left shouldBe Map.empty
   }

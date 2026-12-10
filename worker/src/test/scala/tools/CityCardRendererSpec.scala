@@ -1,6 +1,6 @@
 package tools
 
-import models.{City, Country, London, Poznan}
+import models.{City, CitySlug, Country, London, Poznan}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,8 +11,8 @@ import javax.imageio.ImageIO
 
 class CityCardRendererSpec extends AnyFlatSpec with Matchers {
 
-  private val Madrid: City = Country.Spain.bySlug("madrid")
-  private val Berlin: City = Country.Germany.bySlug("berlin")
+  private val Madrid: City = Country.Spain.bySlug(CitySlug("madrid"))
+  private val Berlin: City = Country.Germany.bySlug(CitySlug("berlin"))
 
   private def solid(colour: Color): BufferedImage = {
     val p = new BufferedImage(210, 315, BufferedImage.TYPE_INT_RGB)
@@ -66,8 +66,8 @@ class CityCardRendererSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "show the Filmweb pill only for a country that has Filmweb" in {
-    CityCardRenderer.samplePills(Country.Poland.filmwebEnabled).map(_.segs.head.text) should contain ("FW")
-    CityCardRenderer.samplePills(Country.UnitedKingdom.filmwebEnabled).map(_.segs.head.text) should not contain ("FW")
+    CityCardRenderer.samplePills(Option.when(Country.Poland.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should contain ("FW")
+    CityCardRenderer.samplePills(Option.when(Country.UnitedKingdom.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should not contain ("FW")
   }
 
   "City.heading" should "read in the city's own language" in {

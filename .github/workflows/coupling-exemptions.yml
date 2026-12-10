@@ -6,7 +6,7 @@ name: Coupling exemptions
 # reason, and the new rows are reported weekly. This workflow does the reporting. It runs
 # `scripts/design-rules/weekly_exceptions.py --since 7d`, ONE list over the registry of every exception table
 # (scripts/design-rules/exception_tables.py: the coupling exemptions, the design exemptions, the sleep exceptions, the shell
-# keeps, the data tables, the fan-out allow list) and the `Design: <why>` escapes (the owner, 2026-11-30: a new effect, mixed
+# keeps, the data tables, the fan-out allow list, the Scala mixed exceptions) and the `Design: <why>` escapes (the owner, 2026-11-30: a new effect, mixed
 # function or adapter row lands only with one): each commit of the last 7 days that added a row or carries `Design:`, with its
 # date, sha, subject, the trailer values that admit it, and the rows it added (marked once struck). The list goes to the run's
 # summary. When it is not empty, the report job opens an issue assigned to the owner, or refreshes its body if one is already
@@ -16,7 +16,8 @@ name: Coupling exemptions
 # `Fix-Replay: <command>`, which agentctl runs, or `Fix-Replay: none — <why>`, "listed in the owner's weekly report like
 # exemptions"): `scripts/ci/fix_replay_exemptions.py --since 7d`, each `none` with its commit, reds and reason.
 # On the first Monday of the month (or a manual run) it also lists every STANDING KEPT row (`weekly_exceptions.py --standing`:
-# the `mixed` rows a lane kept as thin dispatch, scala-mixed-keeps.tsv), each with its reason, for the owner to strike.
+# the `mixed` methods and `clock-reads` call chains kept as exceptions, scala-mixed-exceptions.tsv), each with its reason, for
+# the owner to strike.
 # And it lists the STALE EXEMPTIONS (the owner, 2026-11-20): the `slack` job builds the production code and runs `sbt
 # couplingExemptionSlack` (scripts/coupling-report --exemption-slack), which reads every `class` row's class files for
 # the collaborators it could give up -- a pass-through, a builder, a co-used group, one reached through another -- and
@@ -70,8 +71,8 @@ jobs:
                   if [ "$commits" -gt 0 ] || [ "$nones" -gt 0 ]; then
                       echo "found=$commits commit(s) adding exception rows or a Design: trailer and $nones Fix-Replay: none exemption(s) this week: their rows, reasons and commits are in the run's summary (scripts/design-rules/weekly_exceptions.py --since 7d, scripts/ci/fix_replay_exemptions.py --since 7d); strike any you do not accept" >> "$GITHUB_OUTPUT"
                   fi
-            # The MONTHLY listing (the owner, 2026-12-03): every `mixed` row a lane kept as thin dispatch
-            # (test/resources/scala-mixed-keeps.tsv), on the first Monday of the month or a manual run.
+            # The MONTHLY listing (the owner, 2026-12-03): every `mixed` method and `clock-reads` call chain kept as an exception
+            # (test/resources/scala-mixed-exceptions.tsv), on the first Monday of the month or a manual run.
             - name: List the standing kept exceptions (monthly)
               id: standing
               run: |
@@ -79,7 +80,7 @@ jobs:
                   scripts/design-rules/weekly_exceptions.py --standing > "$RUNNER_TEMP/standing.md"
                   { echo; cat "$RUNNER_TEMP/standing.md"; } >> "$GITHUB_STEP_SUMMARY"
                   kept="$(grep -c '^- .*(added ' "$RUNNER_TEMP/standing.md" || true)"
-                  [ "$kept" -eq 0 ] || echo "kept=$kept mixed row(s) kept as thin dispatch, each with its reason in the run's summary (scripts/design-rules/weekly_exceptions.py --standing); strike any you do not accept" >> "$GITHUB_OUTPUT"
+                  [ "$kept" -eq 0 ] || echo "kept=$kept mixed method(s) or clock-read call chain(s) kept as exceptions, each with its reason in the run's summary (scripts/design-rules/weekly_exceptions.py --standing); strike any you do not accept" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

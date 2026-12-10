@@ -79,7 +79,10 @@ object MultiFilmBill {
     val pieces = BillJoins.billPieces(text)
     // the programme the last work runs into after a spaced dash is the bill's ("… + Kocia Szajka - Festiwal TAURON
     // Młode Horyzonty"): the work is what precedes it
-    (pieces.init :+ ProgrammeDash.pattern.split(pieces.last, 2).head).count(namesAWork) >= 2
+    pieces match {
+      case others :+ last => (others :+ ProgrammeDash.pattern.split(last, 2).headOption.getOrElse(last)).count(namesAWork) >= 2
+      case _              => false
+    }
   }
   private val Bracketed     = """\([^()]*\)|\[[^\[\]]*\]""".r
   private val ProgrammeDash = """\s[-–—]\s""".r

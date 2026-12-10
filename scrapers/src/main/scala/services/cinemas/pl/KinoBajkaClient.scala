@@ -2,15 +2,15 @@ package services.cinemas.pl
 
 import java.time.{LocalDate, LocalDateTime}
 
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Bajka (Lublin) — the art-house cinema run by Centrum Kultury, at
@@ -62,7 +62,7 @@ class KinoBajkaClient(http: HttpFetch, override val cinema: Cinema, titles: Titl
     }
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title, runtimeMinutes = head.runtime),
         cinema    = cinema,
@@ -91,12 +91,12 @@ object KinoBajkaClient {
   )
 
   private def dayDate(id: String): Option[LocalDate] =
-    Try(LocalDate.parse(id)).toOption  // the `dni` keys are ISO `YYYY-MM-DD`
+    TimeValue.of(LocalDate.parse(id))  // the `dni` keys are ISO `YYYY-MM-DD`
 
   /** Parse one film object under a day into its screenings. */
   private def parseFilm(film: JsObject, date: LocalDate, booking: Option[String], titles: TitleNormalizer): Seq[RawSlot] = {
     val title   = (film \ "t").asOpt[String]
-                    .map(t => titles.cinemaClean("kino-bajka", t.trim)).filter(_.nonEmpty)
+                    .map(t => titles.cinemaClean(TitleRuleKey("kino-bajka"), t.trim)).filter(_.nonEmpty)
     val filmUrl = (film \ "u").asOpt[String].filter(_.nonEmpty)
     val poster  = (film \ "p").asOpt[String].filter(_.nonEmpty).map(ResizedPoster.fullSize)
     val runtime = (film \ "m").asOpt[String]

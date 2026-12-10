@@ -100,14 +100,13 @@ object IdentityExplain {
       explained.find(_._1.contains(key)).foreach { case (_, (decision, lines)) =>
         println("re-resolved by this code over the capture's listings:")
         lines.foreach(line => println(s"  $line"))
-        decision.trace.rulesOf(key).filter(_.nonEmpty) match {
+        decision.trace.rulesOf(key).map(_.toString).filter(_.nonEmpty) match {
           case Nil   => ()
           case rules => println(s"  rules: ${rules.mkString(", ")}")
         }
         decision.trace.nodes.get(key).foreach { node =>
           node.searched.foreach(s => println(s"  searched: $s"))
-          node.refusals.foreach(r => println(s"  refused by ${r.rule}: ${r.why}${r.film.fold("")(f => s" (tmdb $f)")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))
-          node.blocker.foreach(b => println(s"  blocker: $b"))
+          IdentitySlice.printRefusals(node)
         }
       }
       agreedOf.get(key) match {

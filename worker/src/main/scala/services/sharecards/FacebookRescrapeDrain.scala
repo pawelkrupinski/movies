@@ -3,7 +3,7 @@ package services.sharecards
 import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
 
 import scala.concurrent.duration.*
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import play.api.Logging
 import tools.{LogThrottle, ThreadPools}
@@ -38,12 +38,13 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
   // The running schedule, if any: claimed by compare-and-set, so two starts never both schedule.
   private val scheduler = new java.util.concurrent.atomic.AtomicReference[Option[ScheduledExecutorService]](None)
 
-  def start(): Unit =
-    if (scheduler.get().isEmpty) {
-      val s = threadPools.scheduler(s"facebook-rescrapes-$country")
-      if (!scheduler.compareAndSet(None, Some(s))) s.shutdownNow()   // another start won
-      else schedule(s)
-    }
+  def start(): Unit = if (scheduler.get().isEmpty) startScheduler()
+
+  /** Makes the schedule's thread and claims it; the loser of a race for the claim ends its own. */
+  private def startScheduler(): Unit = {
+    val s = threadPools.scheduler(s"facebook-rescrapes-$country")
+    if (scheduler.compareAndSet(None, Some(s))) schedule(s) else s.shutdownNow()   // else another start won
+  }
 
   private def schedule(s: ScheduledExecutorService): Unit = {
     ticks.started("facebook-rescrape-drain", TickEvery, TickEvery)
@@ -52,13 +53,15 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
   }
 
   /** One scheduled tick at `now`, the tick's one read: its claims, pages and slot are judged by it, and its completion is stamped with it. */
-  private def runAt(now: java.time.Instant): Unit =
-    Try(tick(now)) match {
-      case Success(tools.TickRun.Completed)  => ticks.completed("facebook-rescrape-drain", TickEvery, now)
-      case Success(tools.TickRun.Incomplete) => ()   // a film's pages unreadable: logged by the tick
-      case Failure(e) => failures.admit().foreach(suppressed => logger.warn(
-        s"share card: re-scrape drain failed (${e.getClass.getSimpleName}: ${e.getMessage}); $suppressed more since the last report"))
-    }
+  private def runAt(now: java.time.Instant): Unit = Try(tick(now)).fold(reportFailure, settled(_, now))
+
+  private def settled(run: tools.TickRun, now: java.time.Instant): Unit = run match {
+    case tools.TickRun.Completed  => ticks.completed("facebook-rescrape-drain", TickEvery, now)
+    case tools.TickRun.Incomplete => ()   // a film's pages unreadable: logged by the tick
+  }
+
+  private def reportFailure(e: Throwable): Unit = failures.admit().foreach(suppressed => logger.warn(
+    s"share card: re-scrape drain failed (${e.getClass.getSimpleName}: ${e.getMessage}); $suppressed more since the last report"))
 
   def stop(): Unit = scheduler.getAndSet(None).foreach(_.shutdownNow())
 }

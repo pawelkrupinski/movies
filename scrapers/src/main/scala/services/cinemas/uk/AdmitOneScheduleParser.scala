@@ -4,13 +4,13 @@ import java.time.{DayOfWeek, LocalDate, Month, Period}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeDates, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure parser for the Admit One venue sites that print a "full schedule" (Merlin Cinemas' `<town>.merlincinemas.co.uk`):
@@ -38,7 +38,7 @@ object AdmitOneScheduleParser {
   /** The full schedule's films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
-    require(page.selectFirst("div.films_on_day") != null, s"no '.films_on_day' on the Admit One page $url — the template changed")
+    require(Option(page.selectFirst("div.films_on_day")).isDefined, s"no '.films_on_day' on the Admit One page $url — the template changed")
     val slots = for {
       card  <- page.select("div[data-frame=full] div.filmCard").asScala.toSeq
       title <- Option(card.selectFirst("h2.overlay")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
@@ -47,7 +47,7 @@ object AdmitOneScheduleParser {
       link  <- row.select("a[href]").asScala.toSeq
       start <- ScrapeClock.atClock(day, link.text).toSeq
     } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")), format = formats(link)))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
   }
 
   /** A row's day from its heading, or `None` for one that is no date (or whose weekday and day disagree). */
@@ -56,9 +56,9 @@ object AdmitOneScheduleParser {
       for {
         weekday <- DayOfWeek.values.find(named(_, weekdayWord))
         month   <- Month.values.find(named(_, monthWord))
-        day     <- Try(dayDigits.toInt).toOption
+        day     <- dayDigits.toIntOption
         date    <- yearDigits.fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
-                     Try(LocalDate.of(year.toInt, month, day)).toOption) if date.getDayOfWeek == weekday
+                     TimeValue.of(LocalDate.of(year.toInt, month, day))) if date.getDayOfWeek == weekday
       } yield date
     }
 

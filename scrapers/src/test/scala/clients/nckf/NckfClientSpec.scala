@@ -1,6 +1,6 @@
 package clients.nckf
 
-import clients.tools.ScriptedByUrlHttpFetch
+import clients.tools.{ScriptedByUrlHttpFetch, VenueListingBehaviours}
 import models.KinoBajka
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +26,7 @@ import java.time.{LocalDate, LocalDateTime}
  *      "https://ec1lodz.pl/narodowe-centrum-kultury-filmowej/repertuar-kina/"
  *      > test/resources/fixtures/nckf/ec1lodz.pl/narodowe-centrum-kultury-filmowej/repertuar-kina.html
  */
-class NckfClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class NckfClientSpec extends AnyFlatSpec with Matchers with OptionValues with VenueListingBehaviours {
 
   // Minimal HTML matching the live page structure.
   // Film "Akademia Kina Polskiego: Ostatni etap (1948)…" has two slots on
@@ -85,17 +85,7 @@ class NckfClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // Every case only reads the parsed result, so the fixture is replayed once per suite.
   private lazy val fetched = client.fetch()
 
-  "NckfClient" should "return a non-empty film list" in {
-    fetched should not be empty
-  }
-
-  it should "tag every film with the cinema passed in" in {
-    fetched.map(_.cinema).toSet shouldBe Set(testCinema)
-  }
-
-  it should "give every film at least one showtime" in {
-    all(fetched.map(_.showtimes)) should not be empty
-  }
+  "NckfClient" should behave like listingTaggedWith(testCinema, fetched)
 
   it should "pin a concrete screening: Akademia Kina Polskiego: Ostatni etap on 2026-06-09 at 17:00" in {
     val movies = fetched

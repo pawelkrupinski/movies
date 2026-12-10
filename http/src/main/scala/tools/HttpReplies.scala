@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Duration
 
 import scala.concurrent.duration.FiniteDuration
+import scala.jdk.OptionConverters.*
 
 import play.api.Logger
 
@@ -64,11 +65,11 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
 
   /** [[body]] with the reply's `Content-Type`, as [[HttpFetch.getReply]] reports it. */
   def reply(method: String, url: String, response: HttpResponse[Array[Byte]]): HttpReply =
-    HttpReply(body(method, url, response), Option(response.headers().firstValue("Content-Type").orElse(null)))
+    HttpReply(body(method, url, response), response.headers().firstValue("Content-Type").toScala)
 
   /** The server's `Retry-After` hint, if any (delta-seconds, or an HTTP-date read against its `Date`). */
   private def retryAfterOf(response: HttpResponse[Array[Byte]]): Option[FiniteDuration] = {
-    def header(name: String) = Option(response.headers().firstValue(name).orElse(null))
+    def header(name: String) = response.headers().firstValue(name).toScala
     HttpStatusException.parseRetryAfter(header("Retry-After"), header("Date"))
   }
 

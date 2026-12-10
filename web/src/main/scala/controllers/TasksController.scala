@@ -65,7 +65,7 @@ class TasksController(cc: ControllerComponents, adminAction: AdminAction, queue:
     "state"          -> t.state,
     "submittedAt"    -> t.submittedAt.toEpochMilli,
     "attempts"       -> t.attempts,
-    "workerId"       -> t.workerId,
+    "workerId"       -> t.workerId.map(_.value),
     "leaseExpiresAt" -> t.leaseExpiresAt.map(_.toEpochMilli),
     "lastError"      -> t.lastError
   )

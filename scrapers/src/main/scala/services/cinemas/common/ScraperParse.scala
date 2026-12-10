@@ -1,13 +1,14 @@
 package services.cinemas.common
 
+import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
 import models.CountryNames
-import org.jsoup.nodes.{Document, Element, TextNode}
+import org.jsoup.nodes.{Document, Element, Node, TextNode}
 import play.api.libs.json.{JsArray, JsLookupResult, JsValue}
-import tools.JsonScalars
+import tools.{JsonScalars, JsonText, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
 /** Parsing snippets shared by the hand-rolled cinema scrapers: lists, JSON feed fields, definition lists and production lines. Each of these shapes was copy-pasted across several `*Client`s before, so a fix lands in every scraper at once. */
@@ -31,6 +32,10 @@ private[cinemas] object ScraperParse {
     clone.text().split('\u0001').iterator.map(_.trim).filter(_.nonEmpty).toSeq
   }
 
+  /** The nodes after `node` among its siblings, text and elements alike, in document order. */
+  def nodesAfter(node: Node): Seq[Node] =
+    node.siblingNodes().asScala.drop(node.siblingIndex).toSeq // siblingNodes leaves `node` out
+
   /** [[linesOf]], also breaking at the end of every paragraph, list item and
     * division — a venue's free-text box mixes `<br>`-joined runs with `<p>`s. */
   def blockLinesOf(el: Element): Seq[String] = {
@@ -48,7 +53,7 @@ private[cinemas] object ScraperParse {
   def ddField(document: Document, label: String, dtSelector: String = "dt"): Option[String] =
     document.select(dtSelector).asScala
       .find(_.text.toLowerCase(Locale.ROOT).contains(label))
-      .flatMap(dt => Iterator.iterate(dt.nextElementSibling)(_.nextElementSibling).takeWhile(_ != null)
+      .flatMap(dt => dt.nextElementSiblings().asScala.iterator
         .find(sibling => !(sibling.tagName == "dt" && sibling.text.trim.isEmpty)))
       .filter(_.tagName == "dd")
       .map(_.text.trim)
@@ -111,10 +116,21 @@ private[cinemas] object ScraperParse {
 
   /** The first "<n> min(s/utes)" in `text` ("105 mins", "158 minutes"): a running time, positive or none. */
   def minutesIn(text: String): Option[Int] =
-    MinutesText.findFirstMatchIn(text).flatMap(m => scala.util.Try(m.group(1).toInt).toOption).filter(_ > 0)
+    MinutesText.findFirstMatchIn(text).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
 
   // A JSON feed's string field, trimmed; a missing, non-string or blank one as none (JsonScalars.text).
   export JsonScalars.text as jsonText
+
+  /** The JSON `text` holds; `None` when it is no JSON at all (an error page, a changed endpoint). */
+  def json(text: String): Option[JsValue] = JsonText.parsed(text)
+
+  /** The day of an ISO local date-time (`2026-08-30T11:10:00`) or, failing that, of the date its first ten characters
+    * print; `None` for neither. */
+  def isoDay(text: String): Option[LocalDate] =
+    isoDateTime(text).map(_.toLocalDate).orElse(ScrapeClock.isoDate(text.take(10)))
+
+  /** The ISO local date-time (`2026-08-30T11:10:00`) `text` is; `None` for text java.time refuses. */
+  def isoDateTime(text: String): Option[LocalDateTime] = TimeValue.of(LocalDateTime.parse(text))
 
   /** A feed's list of named things — `[{"name": "Dramat"}, …]` or bare strings — as its non-empty names, in order;
    *  none when the list is missing. */

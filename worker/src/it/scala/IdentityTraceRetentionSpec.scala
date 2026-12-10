@@ -2,7 +2,7 @@ package services.identity
 
 import services.identity.measures.{Film, Listing}
 import integration.Reachable
-import models.{CinemaMovie, Helios, Movie, Showtime}
+import models.{CinemaMovie, Helios, Movie, Showtime, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -26,21 +26,21 @@ class IdentityTraceRetentionSpec extends AnyFlatSpec with Matchers {
     def hasDetail(l: Listing) = false
     def detail(l: Listing)    = Answer.Known(None)
     def candidates(q: CandidateQuery) = Answer.Known(q match {
-      case CandidateQuery.Title(text) => ids.map(id => Hit(id, s"$text $id", None, Some(1950), 1.0))
+      case CandidateQuery.Title(text) => ids.map(id => Hit(TmdbId(id), s"$text $id", None, Some(1950), 1.0))
       case _                          => Nil
     })
-    def film(id: Int) = Answer.Known(Some(Film(s"Namesake $id", None, Nil, Some(1950), Some(80),
+    def film(id: TmdbId) = Answer.Known(Some(Film(s"Namesake $id", None, Nil, Some(1950), Some(80),
       Some(Seq("Someone Else")), None, Some(1.0))))
   }
 
   "a resolve's trace hand-over" should "keep no scored candidate alive until it is written" in {
     var pending: Option[Seq[FamilyTraces]] = None
-    val held = new IdentityTraceStore { def replace(removed: Set[String], added: Seq[FamilyTraces]): Unit = pending = Some(added) }
+    val held = new IdentityTraceStore { def replace(removed: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit = pending = Some(added) }
     val listings = (0 until Listings).map(n => Listing.of(Helios, CinemaMovie(Movie(s"Film $n", releaseYear = Some(2099)), Helios, None,
       Some(s"https://helios.pl/film/$n"), None, Nil, Nil, Seq(show)), normalizer))
     new IncrementalResolver(Namesakes, normalizer, IdentityCalibration.resolver, traces = held).batch(seen = listings)
     val handOver = pending.getOrElse(fail("no trace hand-over"))
-    handOver.iterator.flatMap(_.build()).flatMap(_.rules).count(_.startsWith("refused:")) should be > 0
+    handOver.iterator.flatMap(_.build()).flatMap(_.rules).count(_.value.startsWith("refused:")) should be > 0
     val kept = Reachable.count(handOver, outside = Seq(Namesakes, normalizer, IdentityCalibration.resolver))
     withClue("scored candidates the pending hand-over keeps: ")(kept.getOrElse("services.identity.measures.Scored", 0L) shouldBe 0L)
   }

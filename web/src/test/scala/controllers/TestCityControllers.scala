@@ -1,5 +1,6 @@
 package controllers
 
+import models.ImdbId
 import play.api.Mode
 import play.api.test.Helpers
 import services.readmodel.{TestReadModel, WebReadModel}
@@ -35,7 +36,7 @@ object TestCityControllers {
     otherSources: Map[models.Source, models.SourceData] = Map.empty,
   ): (String, Option[Int], models.MovieRecord) =
     (title, year, models.MovieRecord(
-      imdbId = imdbId,
+      imdbId = imdbId.map(ImdbId(_)),
       data = Map[models.Source, models.SourceData](models.Helios -> models.SourceData(
         title       = Some(title),
         releaseYear = year,

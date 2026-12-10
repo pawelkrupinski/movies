@@ -2,18 +2,15 @@ package services.identity
 
 import java.util.concurrent.atomic.AtomicReference
 import tools.SpecPool
-import org.scalatest.flatspec.AnyFlatSpec
-import org.scalatest.matchers.should.Matchers
-import scripts.{IdentityDrift, IdentityDriftSlicesSpec, IdentitySlice}
+import scripts.{IdentityDrift, IdentityDriftSlicesSpec}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
-import java.time.{Clock, ZoneOffset}
 import models.ListingKey
 import scala.util.hashing.MurmurHash3
 import scala.jdk.CollectionConverters._
 import scala.util.Try
-import services.identity.vocabulary.RuleKind
+import services.identity.vocabulary.{RuleId, RuleKind}
 import services.identity.measures.{Listing, Resolution}
 
 /**
@@ -44,15 +41,8 @@ import services.identity.measures.{Listing, Resolution}
  * listing, the slice and the arrival chain named), or a known row the change cures, refuses the push; what main flips
  * too is main's, said and passed. Without the entry (Main's rows, a laptop run) the known rows judge as above.
  */
-abstract class PopulationMonotonicitySpec(part: Int) extends AnyFlatSpec with Matchers with tools.CountryScope {
+abstract class PopulationMonotonicitySpec(part: Int) extends SlicePartSpec(part) {
   import PopulationMonotonicitySpec._
-
-  override protected def countriesOf(testName: String): Seq[String] =
-    if (testName.contains("drift-slices/") || testName.contains("identity-slices/")) Seq(countryOf(Path.of(testName.split(' ').last)))
-    else Nil
-
-  // this part's slices ([[SliceParts]]): the spec is PopulationMonotonicityPart<k>Spec, k = 1 to SliceParts.Count
-  private val slices = SliceParts.of(part, sliceDirs)
 
   // the landing check's candidates directory ([[CandidatesKey]]), read off each test's config map
   private val candidates = new AtomicReference[Option[Path]](None)
@@ -79,10 +69,7 @@ abstract class PopulationMonotonicitySpec(part: Int) extends AnyFlatSpec with Ma
     val inScope = SliceParts.inScope(slices, countriesInScope).toSet
     val dirs    = slices.filter(dir => inScope(dir) || flippingHere.contains(dir))
     val walking = cache.get.fold((dir: Path) => walked(dir))(at => (dir: Path) => Cached.walk(at, dir))
-    SpecPool.usingContext(math.max(1, Runtime.getRuntime.availableProcessors / 2)) { ec =>
-      dirs.zip(scripts.ParallelTasks.all(dirs)(dir => Try(walking(dir)))(using
-        ec)).toMap
-    }
+    sideBySide(dirs)(dir => Try(walking(dir)))
   }
 
   if (SliceParts.holdsWholeChecks(part)) {
@@ -293,28 +280,25 @@ object PopulationMonotonicitySpec {
   def contractBreaches(listing: String, stage: String, decided: Seq[(Int, Decided)], flips: Seq[(Int, String)] => Boolean): Seq[String] = {
     def said(what: String) = s"$listing: $what [$stage]"
     val ruled      = decided.collect { case (at, Decided(Some(take), rule)) => (at, take, rule) }
-    val undeclared = ruled.map(_._3).distinct.filter(RuleContract.kindOf(_).isEmpty).map(rule => said(s"rule $rule declares no kind"))
-    val varying    = ruled.filter(r => RuleContract.kindOf(r._3).contains(RuleKind.PopulationIndependent)).groupMap(_._3)(_._2)
+    val undeclared = ruled.map(_._3).distinct.filter(rule => RuleContract.kindOf(RuleId(rule)).isEmpty).map(rule => said(s"rule $rule declares no kind"))
+    val varying    = ruled.filter(r => RuleContract.kindOf(RuleId(r._3)).contains(RuleKind.PopulationIndependent)).groupMap(_._3)(_._2)
       .collect { case (rule, takes) if takes.distinct.sizeIs > 1 => said(s"population-independent rule $rule took ${takes.distinct.sorted.mkString(" and ")}") }
-    val held       = ruled.filter(r => RuleContract.kindOf(r._3).exists(_ != RuleKind.NonMonotone))
+    val held       = ruled.filter(r => RuleContract.kindOf(RuleId(r._3)).exists(_ != RuleKind.NonMonotone))
     val reversed   = Option.when(flips(held.map(r => r._1 -> r._2)))(said(s"went back under kind (i)/(ii) rules ${held.map(_._3).distinct.sorted.mkString(", ")}"))
     undeclared ++ varying.toSeq.sorted ++ reversed
   }
 
   def walked(dir: Path, threads: Int = 1): Walked = {
-    val slice     = IdentitySlice.readSlice(dir)
-    val replaying = new tools.SliceHttp.Replaying(slice.http)
-    def readsAt(clock: Clock) = new IdentitySlice.Reads(slice.country, replaying, replaying.gaps, clock, slice.filed, tools.ProdState.none)
-    val reads     = readsAt(Clock.fixed(slice.recordedAt, ZoneOffset.UTC))
-    val lookups   = scripts.IdentityDrift.memo(reads)
-    val all       = (slice.core ++ slice.context).sorted.distinctBy(_.key)
+    val replayed  = ReplayedSlice(dir)
+    import replayed.{slice, reads, readsAt, lookups}
+    val all       = replayed.listings
     val inputs    = ResolveInputs.Unpinned
     val whole     = IdentityResolver.resolve(all, lookups, reads.normalizer, inputs)
     val core      = slice.core.map(_.key).toSet
     val families  = all.groupBy(l => whole.familyOf.getOrElse(l.key, -1)).toSeq
       .filter { case (id, ls) => id >= 0 && ls.sizeIs >= 2 && ls.exists(l => core(l.key)) }.sortBy(_._1).map(_._2)
     val (small, large) = families.partition(_.sizeIs <= PopulationMonotonicity.ExhaustiveMax)
-    val subsets   = new PopulationMonotonicity.Subsets(all, lookups, reads.normalizer, inputs)
+    val subsets   = PopulationMonotonicity.Subsets.of(all, lookups, reads.normalizer, inputs)
     type Takes    = Map[ListingKey, Decided]
     // a population's namesake-ambiguous listings a kind (iii) rule decided ([[RuleContract.namesakeBreaches]]), by take
     val namesakes = new java.util.concurrent.ConcurrentLinkedQueue[String]()

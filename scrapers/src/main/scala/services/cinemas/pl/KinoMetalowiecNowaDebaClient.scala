@@ -123,7 +123,10 @@ object KinoMetalowiecNowaDebaClient {
     document.select("article .elementor-widget").asScala.toSeq
       .foldLeft(Vector(Vector.empty[Element])) { (groups, widget) =>
         if (widget.hasClass("elementor-widget-divider")) groups :+ Vector.empty
-        else groups.init :+ (groups.last :+ widget)
+        else groups match {
+          case earlier :+ current => earlier :+ (current :+ widget)
+          case _                  => Vector(Vector(widget)) // the fold starts with one group, so never reached
+        }
       }
       .flatMap(blockOf)
 

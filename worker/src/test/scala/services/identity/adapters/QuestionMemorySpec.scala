@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.{ImdbId, TmdbId, TmdbPersonId}
 import services.identity.vocabulary.{PosterQuestion, VoterFamily}
 
 import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies, TmdbKind, TmdbStore}
@@ -20,14 +21,25 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   private val (lalka, rosa) = (CandidateQuery.Title("Lalka"), CandidateQuery.Title("Róża"))
   private val imdbLalka     = Question.Family(VoterFamily.Imdb, "title|Lalka")
 
+  /** Lalka's search fails in a round that answered `answered` other reads; a minute on a clean round ends: Lalka is still in its own backoff, not due. */
+  private def lalkaKeepsItsOwnBackoffAfterRoundAnswering(answered: Int): Unit = {
+    val clock  = at
+    val memory = this.memory()
+    val gaps   = AnswersChanged(Set(lalka), Set.empty)
+    memory.failed(Seq(Question.Candidate(lalka)), clock.instant()); memory.roundEnded(answered = answered, failed = 1, deferred = 0, clock.instant())
+    clock.advance(Duration.ofMinutes(1))
+    memory.roundEnded(answered = 5, failed = 0, deferred = 0, clock.instant())
+    memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
+  }
+
   "the memory" should "hold back a model question left unanswered for a day, then offer it again" in {
     val clock  = at
     val memory = this.memory()
-    val gaps   = AnswersChanged(Set(lalka, rosa), Set(1018, 9))
-    memory.unanswered(Seq(Question.Candidate(lalka), Question.FilmRecord(1018)), clock.instant())
-    memory.due(gaps, clock.instant()) shouldBe AnswersChanged(Set(rosa), Set(9))
+    val gaps   = AnswersChanged(Set(lalka, rosa), Set(TmdbId(1018), TmdbId(9)))
+    memory.unanswered(Seq(Question.Candidate(lalka), Question.FilmRecord(TmdbId(1018))), clock.instant())
+    memory.due(gaps, clock.instant()) shouldBe AnswersChanged(Set(rosa), Set(TmdbId(9)))
     clock.advance(Duration.ofHours(23))
-    memory.due(gaps, clock.instant()) shouldBe AnswersChanged(Set(rosa), Set(9))
+    memory.due(gaps, clock.instant()) shouldBe AnswersChanged(Set(rosa), Set(TmdbId(9)))
     clock.advance(Duration.ofHours(2))
     memory.due(gaps, clock.instant()) shouldBe gaps
   }
@@ -39,9 +51,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     val clock    = at
     val memory   = this.memory()
     val (almodovar, original) = (CandidateQuery.Director("Pedro Almodóvar"), CandidateQuery.Title("Amarga Navidad"))
-    val (gorzkie, find)       = (CandidateQuery.Title("Gorzkie święta"), Question.Find("tt28088049"))
+    val (gorzkie, find)       = (CandidateQuery.Title("Gorzkie święta"), Question.Find(ImdbId("tt28088049")))
     memory.unanswered(Seq(Question.Candidate(gorzkie)), clock.instant())                          // not found
-    (1 to QuestionPolicies.SettleGiveUpFailures).foreach(_ => memory.failed(Seq(imdbLalka, Question.Find("tt0000001")), clock.instant()))
+    (1 to QuestionPolicies.SettleGiveUpFailures).foreach(_ => memory.failed(Seq(imdbLalka, Question.Find(ImdbId("tt0000001"))), clock.instant()))
     memory.givenUp(imdbLalka) shouldBe true                                                         // given up on
     val fresh = Set(Question.Candidate(almodovar), Question.Candidate(original), find, Question.Family(VoterFamily.Imdb, "director|Pedro Almodóvar"))
     memory.due(fresh + Question.Candidate(gorzkie) + imdbLalka, clock.instant()) shouldBe fresh
@@ -53,7 +65,7 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     val clock  = at
     val docs   = new InMemoryTmdbDocuments
     val memory = this.memory(docs)
-    memory.unanswered(Seq(Question.Candidate(lalka), Question.FilmRecord(1018)), clock.instant())
+    memory.unanswered(Seq(Question.Candidate(lalka), Question.FilmRecord(TmdbId(1018))), clock.instant())
     docs.fetchedBefore(TmdbKind.Marker, Long.MaxValue).map(_._1).toSet shouldBe
       Set(s"unanswered|${TmdbStore.questionId("pl-PL", lalka)}", "unanswered|film|1018")
     docs.size(TmdbKind.Query) shouldBe 0
@@ -68,8 +80,8 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   it should "ask a question that failed again within minutes, doubling the wait while it keeps failing" in {
     val clock  = at
     val memory = this.memory()
-    val gaps   = AnswersChanged(Set(lalka), Set(1018))
-    val asked  = Seq(Question.Candidate(lalka), Question.FilmRecord(1018))
+    val gaps   = AnswersChanged(Set(lalka), Set(TmdbId(1018)))
+    val asked  = Seq(Question.Candidate(lalka), Question.FilmRecord(TmdbId(1018)))
     memory.failed(asked, clock.instant())
     memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
     clock.advance(QuestionPolicies.FirstFailureWait.toJava.plusSeconds(1))
@@ -103,9 +115,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   it should "offer every model question failed during an outage again as soon as a round finds TMDB answering" in {
     val clock  = at
     val memory = this.memory()
-    val gaps   = AnswersChanged(Set(lalka), Set(1018))
+    val gaps   = AnswersChanged(Set(lalka), Set(TmdbId(1018)))
     (1 to 10).foreach { _ =>
-      memory.failed(Seq(Question.Candidate(lalka), Question.FilmRecord(1018), imdbLalka), clock.instant())
+      memory.failed(Seq(Question.Candidate(lalka), Question.FilmRecord(TmdbId(1018)), imdbLalka), clock.instant())
       memory.roundEnded(answered = 0, failed = 1, deferred = 4, clock.instant())
     }
     clock.advance(Duration.ofMinutes(1))
@@ -116,26 +128,14 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep a question's own backoff when it fails while other reads answer" in {
-    val clock  = at
-    val memory = this.memory()
-    val gaps   = AnswersChanged(Set(lalka), Set.empty)
-    memory.failed(Seq(Question.Candidate(lalka)), clock.instant()); memory.roundEnded(answered = 5, failed = 1, deferred = 0, clock.instant())
-    clock.advance(Duration.ofMinutes(1))
-    memory.roundEnded(answered = 5, failed = 0, deferred = 0, clock.instant())
-    memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
+    lalkaKeepsItsOwnBackoffAfterRoundAnswering(5)
   }
 
   // A round asking ONE question that fails is that question's failure, not TMDB down: marked an
   // outage, the next clean round released it, and a persistently failing question was retried every
   // other round instead of backing off to six hours.
   it should "keep a lone failed read's own backoff: too few reads to call an outage" in {
-    val clock  = at
-    val memory = this.memory()
-    val gaps   = AnswersChanged(Set(lalka), Set.empty)
-    memory.failed(Seq(Question.Candidate(lalka)), clock.instant()); memory.roundEnded(answered = 0, failed = 1, deferred = 0, clock.instant())
-    clock.advance(Duration.ofMinutes(1))
-    memory.roundEnded(answered = 5, failed = 0, deferred = 0, clock.instant())
-    memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
+    lalkaKeepsItsOwnBackoffAfterRoundAnswering(0)
   }
 
   // Until C3 an agreement question that failed was asked again on the task queue's backoff, its own memory apart.
@@ -143,7 +143,7 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     val clock  = at
     val docs   = new InMemoryTmdbDocuments
     val memory = this.memory(docs)
-    val find   = Question.Find("tt0063208")
+    val find   = Question.Find(ImdbId("tt0063208"))
     memory.failed(Seq(imdbLalka, find), clock.instant())
     docs.fetchedBefore(TmdbKind.Marker, Long.MaxValue).map(_._1).toSet shouldBe Set("unanswered|imdb|title|Lalka", "unanswered|find|tt0063208")
     memory.due(Set[Question](imdbLalka, find), clock.instant()) shouldBe empty
@@ -162,17 +162,18 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.due(Set[Question](poster), clock.instant()) shouldBe empty
     clock.advance(Duration.ofMinutes(2))
     memory.due(Set[Question](poster), clock.instant()) shouldBe Set(poster)
-    val unremembered = Set[Question](Question.Person(7), Question.VenuePage(models.ListingKey.Native("kino-muranow", "42", "Lalka")))
+    val unremembered = Set[Question](Question.Person(TmdbPersonId(7)), Question.VenuePage(models.ListingKey.Native("kino-muranow", "42", "Lalka")))
     memory.failed(unremembered, clock.instant()) shouldBe empty
     memory.due(unremembered, clock.instant()) shouldBe unremembered
   }
+
+  private val (find, record, poster) = (Question.Find(ImdbId("tt1")), Question.Record(TmdbId(7)), Question.Poster(PosterQuestion.Film(TmdbId(7))))
 
   // What the next step's settle rule reads: a question is waited on until it was attempted — answered, durably not, or
   // failed — and merely queued is not attempted.
   it should "say of each question whether it was attempted, and how it came out, with the failing host" in {
     val clock  = at
     val memory = this.memory()
-    val (find, record, poster) = (Question.Find("tt1"), Question.Record(7), Question.Poster(PosterQuestion.Film(7)))
     memory.attempted(imdbLalka) shouldBe false
     memory.answered(Seq(imdbLalka), clock.instant()); memory.unanswered(Seq(find), clock.instant())
     memory.failed(Seq(record), clock.instant(), Some("api.themoviedb.org")); memory.failed(Seq(record), clock.instant(), Some("api.themoviedb.org"))
@@ -192,7 +193,6 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   it should "call a question given up on once answered, durably unanswered or failed its kind's give-up count in a row, never in its backoff" in {
     val clock  = at
     val memory = this.memory()
-    val (find, record, poster) = (Question.Find("tt1"), Question.Record(7), Question.Poster(PosterQuestion.Film(7)))
     memory.answered(Seq(imdbLalka), clock.instant()); memory.unanswered(Seq(find), clock.instant())
     Seq(imdbLalka, find).forall(memory.givenUp) shouldBe true
     (1 until QuestionPolicies.SettleGiveUpFailures).foreach(_ => memory.failed(Seq(record), clock.instant()))
@@ -202,7 +202,7 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.failed(Seq(poster), clock.instant())
     memory.givenUp(poster) shouldBe false
     QuestionPolicies.giveUpFailures(poster.kind) shouldBe QuestionPolicies.PosterGiveUpAttempts
-    QuestionPolicies.giveUpFailures(Question.FilmRecord(7).kind) shouldBe QuestionPolicies.RecordGiveUpFailures
+    QuestionPolicies.giveUpFailures(Question.FilmRecord(TmdbId(7)).kind) shouldBe QuestionPolicies.RecordGiveUpFailures
     memory.answered(Seq(record), clock.instant()); memory.failed(Seq(record), clock.instant())
     memory.givenUp(record) shouldBe false                                        // counted afresh after an answer
   }
@@ -213,7 +213,7 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     val clock   = at
     val settled = scala.collection.mutable.ArrayBuffer.empty[String]
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", settled += _)
-    val (record, find) = (Question.Record(7), Question.Find("tt1"))
+    val (record, find) = (Question.Record(TmdbId(7)), Question.Find(ImdbId("tt1")))
     (1 until QuestionPolicies.SettleGiveUpFailures).foreach { _ => memory.failed(Seq(record), clock.instant()); clock.advance(Duration.ofHours(7)) }
     settled shouldBe empty                                                       // retried on its backoff: still awaited
     memory.givenUp(record) shouldBe false
@@ -232,13 +232,13 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   it should "count its writes, each answer, non-answer and failure marked, and no read" in {
     val clock  = at
     val memory = this.memory()
-    val find   = Question.Find("tt1")
+    val find   = Question.Find(ImdbId("tt1"))
     memory.marks shouldBe 0L
     memory.attempted(imdbLalka); memory.due(Set[Question](imdbLalka), clock.instant()); memory.outcomes(Set[Question](imdbLalka, find))
     memory.marks shouldBe 0L
     memory.answered(Seq(imdbLalka), clock.instant())
     memory.marks shouldBe 1L
-    memory.unanswered(Seq(find), clock.instant()); memory.failed(Seq(Question.Record(7)), clock.instant())
+    memory.unanswered(Seq(find), clock.instant()); memory.failed(Seq(Question.Record(TmdbId(7))), clock.instant())
     memory.marks shouldBe 3L
     memory.answered(Nil, clock.instant()); memory.failed(Nil, clock.instant())                                       // nothing to mark: nothing written
     memory.marks shouldBe 3L

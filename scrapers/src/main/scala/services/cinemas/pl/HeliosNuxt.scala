@@ -2,18 +2,18 @@ package services.cinemas.pl
 
 import java.time.LocalDateTime
 
-import scala.util.Try
-
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
-import services.cinemas.common.SlotsToMovies
+import services.cinemas.common.{SiteEventId, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
+import tools.JsonText
 
 /** Per-cinema Helios configuration: which `Cinema` the scrape feeds, the page
  *  URL slug (`<citySlug>/<cinemaSlug>`) whose `/repertuar` carries the NUXT
  *  blob, and the REST `cinemaId` UUID. `baseUrl` is shared by the film /
  *  event page links and the NUXT parse; the booking host is chain-global. */
-final case class HeliosCinema(cinema: Cinema, citySlug: String, cinemaSlug: String, sourceId: String) {
+final case class HeliosCinema(cinema: Cinema, citySlug: HeliosCitySlug, cinemaSlug: HeliosCinemaSlug, sourceId: HeliosSourceId) {
   val baseUrl: String = s"https://helios.pl/$citySlug/$cinemaSlug"
   val pageUrl: String = s"$baseUrl/repertuar"
 }
@@ -60,7 +60,7 @@ object HeliosNuxt {
   // this loses nothing.
   def cleanTitle(title: String, titles: TitleNormalizer): String = {
     val collapsed = InteriorWhitespace.replaceAllIn(title, " ")
-    val cleaned   = titles.cinemaClean("helios", collapsed)
+    val cleaned   = titles.cinemaClean(TitleRuleKey("helios"), collapsed)
     if (FormatTail.findFirstMatchIn(cleaned).isDefined) FormatTail.replaceFirstIn(cleaned, "").trim
     else cleaned
   }
@@ -88,7 +88,7 @@ object HeliosNuxt {
     SlotsToMovies.foldBlocks(nuxtRows, { case (m, _) => cleanTitle(m.title, titles) }, _._2.map(showtimeOf),
       distinctBy = SlotsToMovies.byWholeShowtime, order = SlotsToMovies.MovieOrder.asGrouped) { (title, rows, showtimes) =>
         val movies = rows.map(_._1)
-        val movie  = movies.find(_.runtimeMinutes.nonEmpty).getOrElse(movies.head)
+        val movie  = movies.find(_.runtimeMinutes.nonEmpty).getOrElse(rows.first._1)
         // When both a regular film and an event share the same cleaned title (e.g. "Diabeł" + "Diabeł - KNT"),
         // prefer the /filmy/ URL — it points to the canonical movie page rather than a specific event.
         val urls   = movies.flatMap(_.filmUrl)
@@ -168,12 +168,16 @@ object HeliosNuxt {
     val valuesRaw  = script.substring(bodyEnd + 2)
     val valuesEnd  = valuesRaw.lastIndexOf("))")
 
-    val parameterMap = Try {
-      val clean = valuesRaw.substring(0, valuesEnd)
-        .replaceAll("""Array\(\d+\)""", "null")
-        .replace("undefined", "null")
-      parameterNames.zip(Json.parse("[" + clean + "]").as[JsArray].value).toMap
-    }.getOrElse(Map.empty[String, JsValue])
+    // A values list that is no JSON array (the page's format changed) leaves every parameter unresolved.
+    val parameterMap =
+      if (valuesEnd < 0) Map.empty[String, JsValue]
+      else {
+        val clean = valuesRaw.substring(0, valuesEnd)
+          .replaceAll("""Array\(\d+\)""", "null")
+          .replace("undefined", "null")
+        JsonText.parsed("[" + clean + "]").flatMap(_.asOpt[JsArray])
+          .fold(Map.empty[String, JsValue])(values => parameterNames.zip(values.value).toMap)
+      }
 
     Some((parameterMap, script.substring(parametersEnd + 2, bodyEnd)))
   }
@@ -267,12 +271,12 @@ object HeliosNuxt {
                      .map(_.group(1)).filter(_.startsWith("e")).toSet
     eventIds.flatMap { eventId =>
       val numericId = eventId.stripPrefix("e")
-      findEventMetaInMovieBody(eventId, context)
+      findEventMetaInMovieBody(SiteEventId(eventId), context)
         .map(movie => eventId -> movie.copy(filmUrl = Some(s"${context.baseUrl}/wydarzenie/${movie.slug}-$numericId")))
     }.toMap
   }
 
-  private def findEventMetaInMovieBody(eventId: String, context: NuxtContext): Option[NuxtMovie] =
+  private def findEventMetaInMovieBody(eventId: SiteEventId, context: NuxtContext): Option[NuxtMovie] =
     s"""_id:"$eventId"""".r.findFirstMatchIn(context.movieBody).flatMap { m =>
       val before = context.movieBody.substring(math.max(0, m.start - 1000), m.start)
       EventEntryAnchor.findAllMatchIn(before).toSeq.lastOption.flatMap { nm =>
@@ -364,5 +368,5 @@ object HeliosNuxt {
     text.substring(start, math.max(start, pos - 1))
   }
 
-  private def parseInt(s: String): Option[Int] = Try(s.trim.toInt).toOption
+  private def parseInt(s: String): Option[Int] = s.trim.toIntOption
 }

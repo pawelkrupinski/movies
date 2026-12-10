@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.util.Locale
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{CinemaScraper, GatsbyBoxOfficeClient, ListingFeed, ListingLedger}
+import services.cinemas.common.{BoxOfficeTheaterId, CinemaScraper, GatsbyBoxOfficeClient, ListingFeed, ListingLedger}
 import tools.HttpFetch
 
 /**
@@ -71,5 +71,5 @@ object CineworldClient {
    *  roster 2026-09-18: `relatedEntity.id` matched this derivation on every
    *  one, so there is no case this can silently get wrong for a venue the
    *  roster already agrees with. */
-  def theaterIdOf(slug: String): String = slug.takeWhile(_ != '-').toUpperCase(Locale.ROOT)
+  def theaterIdOf(slug: String): BoxOfficeTheaterId = BoxOfficeTheaterId(slug.takeWhile(_ != '-').toUpperCase(Locale.ROOT))
 }

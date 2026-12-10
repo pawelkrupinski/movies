@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, Json}
@@ -111,7 +113,7 @@ class EnvConfigControllerSpec extends AnyFlatSpec with Matchers {
   it should "401 an admin session revoked since it was issued" in {
     val (over, reg) = fixture()
     val users = TestAdminAction.adminRepository
-    users.revokeSessions(TestAdminAction.AdminUserId)
+    users.revokeSessions(UserId(TestAdminAction.AdminUserId))
     status(controller(over, reg, TestAdminAction(users)).data.apply(adminSession)) shouldBe UNAUTHORIZED
   }
 

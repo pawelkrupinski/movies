@@ -101,9 +101,9 @@ class MongoConnection(
   // `retryInBackground`). `@volatile` so readers on request threads see it.
   // Declared before `state`: the boot's reconnect starts from the constructor body below it.
   /** The scheduler the background reconnect runs on, while there is one: shut by `close()`. */
-  private val reconnecter = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.ScheduledExecutorService](null)
+  private val reconnecter = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
 
-  private val attempting = new java.util.concurrent.atomic.AtomicReference[Thread](null)
+  private val attempting = new java.util.concurrent.atomic.AtomicReference[Option[Thread]](None)
   private val state = new java.util.concurrent.atomic.AtomicReference(Conn(closed = false, init()))
 
   // A connection that found Mongo unreachable at boot is the degraded one (a required one's every other
@@ -133,10 +133,10 @@ class MongoConnection(
   def close(): Unit = {
     val built = state.updateAndGet(conn => conn.copy(closed = true)).result._1
     if (sharedClient.isEmpty) built.foreach(_.close())
-    Option(reconnecter.getAndSet(null)).foreach { scheduler =>
+    reconnecter.getAndSet(None).foreach { scheduler =>
       scheduler.shutdownNow()
       // Not from the attempt's own thread (the owner closing mid-probe, `onConnected`): it would wait for itself.
-      if (attempting.get ne Thread.currentThread) scheduler.awaitTermination(MongoConnection.ReconnectStopWait.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      if (!attempting.get.exists(_ eq Thread.currentThread)) scheduler.awaitTermination(MongoConnection.ReconnectStopWait.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
   }
 
@@ -169,7 +169,7 @@ class MongoConnection(
    *  unreachable — an optional one that failed stays disabled, as before. */
   private def retryInBackground(connectionString: String): Unit = {
     val scheduler = threadPools.scheduler(s"mongo-reconnect-$dbName")
-    reconnecter.set(scheduler)
+    reconnecter.set(Some(scheduler))
     scheduleAttempt(scheduler, connectionString, MongoConnection.FirstReconnectWait)
   }
 
@@ -183,12 +183,12 @@ class MongoConnection(
 
   private def attempt(scheduler: java.util.concurrent.ScheduledExecutorService, connectionString: String, waitSeconds: Long): Unit =
     if (!closed && initResult._2.isEmpty) {
-      attempting.set(Thread.currentThread)
+      attempting.set(Some(Thread.currentThread))
       val next = try reconnectAttempt(connectionString, waitSeconds) catch {
         case scala.util.control.NonFatal(e) =>
           logger.error(s"MongoConnection to $dbName: the reconnect attempt failed unexpectedly (${e.getMessage}) — retrying.")
           Some(MongoConnection.LongestReconnectWait)
-      } finally attempting.set(null)
+      } finally attempting.set(None)
       next.foreach(scheduleAttempt(scheduler, connectionString, _))
     }
 

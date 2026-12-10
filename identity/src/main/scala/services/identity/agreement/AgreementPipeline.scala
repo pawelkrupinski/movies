@@ -34,6 +34,10 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   /** The verdicts kept ([[VerdictIndex]]), by their cluster's key and by their listings' digest. */
   private[agreement] val verdicts = new VerdictIndex(sources)
 
+  /** The stage's boot read of the stored verdicts ([[VerdictIndex.load]]): its builders call it once, before any apply --
+   *  never the constructor (CLAUDE.md, "No IO at construction"). Returns the pipeline, loaded. */
+  private[agreement] def loaded(): AgreementPipeline = { verdicts.load(); this }
+
   /** What the pipeline read of each model decision, kept while the model hands that same object over ([[DecisionCaches]]). */
   private val caches = new DecisionCaches(evidence)
   import caches.{eventOf, reused}
@@ -58,7 +62,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  the families, the posters, the screening days, a fill or the catalogue ids take a film for — else the decision as
    *  the model left it. What it reads and waits on is noted in `pass`. */
   def decide(decision: ResolverDecision, listingOf: ListingKey => Option[Listing], pass: AgreementPass): ResolverDecision =
-    AgreementPipeline.routeOf(decision, correctable(decision), eventOf(decision, listingOf)) match {
+    AgreementPipeline.routeOf(decision, corrections.correctability(decision), eventOf(decision, listingOf)) match {
       case Route.Correct =>
         val key = AgreementStage.correctionId(pass.keys.get(decision))
         pass.correcting += key
@@ -160,9 +164,10 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  2026-10-05: re-reading every verdict's answers at boot was a 40 s, 514 MB pass), and what was filed since is read
    *  again ([[VerdictIndex.trustStored]]) -- every search a stored receipt names among it, filed by this apply: the worker
    *  before may have filed one after its last apply. Every answer it reads is read through a snapshot of its own ([[AgreementEvidence.answers]]). */
-  def opened(version: Long, first: Boolean): Unit = {
+  def opened(version: Long, apply: AgreementStage.Apply): Unit = {
+    val first = apply == AgreementStage.Apply.First
     evidence.answersAfresh()
-    verdicts.newPass(first); candidates.newPass()
+    verdicts.newPass(apply); candidates.newPass()
     inline.firstPass = first
     if (first) verdicts.trustStored(decidedUnder, evidence)
     evidence.version = version
@@ -196,8 +201,8 @@ private[agreement] object AgreementPipeline {
   /** How `decision` is read: a `correctable` take with no event cluster is corrected; one that is a take already, has
    *  unanswered questions, a fallback or no members stands; any other is an event (read from `event`, which only a
    *  decision that is neither of the above reads) or a no-match. */
-  def routeOf(decision: ResolverDecision, correctable: Boolean, event: => Option[String]): Route =
-    if (correctable) (if (event.isEmpty) Route.Correct else Route.Keep)
+  def routeOf(decision: ResolverDecision, correctable: AgreementCorrections.Correctable, event: => Option[String]): Route =
+    if (correctable == AgreementCorrections.Correctable.Yes) (if (event.isEmpty) Route.Correct else Route.Keep)
     else if (decision.film.isDefined || decision.unanswered > 0 || decision.fallback.isDefined || decision.members.isEmpty) Route.Keep
     else event.fold(Route.Unmatched)(Route.Event(_))
 

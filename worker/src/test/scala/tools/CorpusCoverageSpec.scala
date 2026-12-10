@@ -79,8 +79,8 @@ class CorpusCoverageSpec extends AnyFlatSpec with Matchers {
   }
 
   "of" should "count each enrichment field over exactly the records it is given" in {
-    val screening = film("a", Now.plusDays(1)).copy(tmdbId = Some(1), imdbId = Some("tt1"), imdbRating = Some(7.1))
-    val stale     = film("b", Now.minusDays(30)).copy(tmdbId = Some(2), imdbId = Some("tt2"), imdbRating = Some(6.0))
+    val screening = film("a", Now.plusDays(1)).copy(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")), imdbRating = Some(7.1))
+    val stale     = film("b", Now.minusDays(30)).copy(tmdbId = Some(TmdbId(2)), imdbId = Some(ImdbId("tt2")), imdbRating = Some(6.0))
 
     val counted = CorpusCoverage.of(Seq(screening, stale).filter(CorpusCoverage.isScreening(_, Now)))
     counted.films      shouldBe 1

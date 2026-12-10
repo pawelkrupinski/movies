@@ -3,13 +3,13 @@ package services.cinemas.us
 import java.time.{LocalDate, OffsetDateTime, ZoneOffset}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
+import tools.{JsonText, TimeValue}
 
 /**
  * Pure HTML/JSON → model transformation for AMC Theatres. No I/O: [[AmcClient]]
@@ -51,7 +51,7 @@ object AmcParser {
   def parseDates(html: String): Seq[LocalDate] =
     Jsoup.parse(html).select("select[name=date] option").asScala.toSeq
       .flatMap(option => Option(option.attr("value")))
-      .flatMap(value => Try(LocalDate.parse(value)).toOption)
+      .flatMap(value => TimeValue.of(LocalDate.parse(value)))
       .distinct.sorted
 
   /** Whether the page carries the day picker at all.
@@ -153,8 +153,8 @@ object AmcParser {
   private def localStart(node: JsLookupResult) =
     for {
       utc    <- (node \ "showDateTimeUtc").asOpt[String]
-      offset <- (node \ "utcOffset").asOpt[String].flatMap(o => Try(ZoneOffset.of(o)).toOption)
-      instant <- Try(OffsetDateTime.parse(utc)).toOption
+      offset <- (node \ "utcOffset").asOpt[String].flatMap(o => TimeValue.of(ZoneOffset.of(o)))
+      instant <- TimeValue.of(OffsetDateTime.parse(utc))
     } yield instant.withOffsetSameInstant(offset).toLocalDateTime
 
   /** AMC ships `directors`, `starringActors` and `genre` as ONE comma-separated
@@ -166,7 +166,7 @@ object AmcParser {
   /** The day's `items` array. Its ABSENCE is a response we failed to parse and
    *  throws; an empty array is a day with nothing on. */
   private def items(json: String): Seq[JsValue] = {
-    val parsed = Try(Json.parse(json)).getOrElse(
+    val parsed = JsonText.parsed(json).getOrElse(
       throw new IllegalStateException("AMC response was not JSON"))
     (parsed \ "data" \ "viewer" \ "user" \ "movies" \ "items").asOpt[JsArray]
       .map(_.value.toSeq)

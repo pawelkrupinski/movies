@@ -1,8 +1,9 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.IdentityMeasures.ListingFilm
 import services.identity.measures.{DecisionTrace, EvidenceNode, Measure, ResolverDecision, Scored}
-import services.identity.vocabulary.ResolverEdge
+import services.identity.vocabulary.{NodeId, ResolverEdge}
 
 /** Each final cluster as a [[ResolverDecision]]: its film, confidence, basis and explanation. */
 private[identity] final class ResolverDecisions(scoring: CandidateScoring, families: Families, acceptance: Acceptance) {
@@ -10,30 +11,33 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
   import scoring.generation.{filmsFound, nodeById, queriesOf}
   import families.bestOf
 
-  def of(cluster: Seq[EvidenceNode], scope: FamilyScope, filmOf: String => Option[Int], accepted: Map[String, Int],
-         votes: Map[String, ResolverDecisions.Vote], edges: Seq[ResolverEdge], clusterIndex: Map[String, Int]): ResolverDecision = {
-    val films = cluster.flatMap(node => filmOf(node.id)).distinct
+  /** `cluster`'s decision, of its family's final `round`: each node's film the one it took alone (`accepted`), else the
+   *  one it voted (`votes`). */
+  def of(cluster: Seq[EvidenceNode], scope: FamilyScope, accepted: Map[NodeId, TmdbId], votes: Map[NodeId, ResolverDecisions.Vote],
+         round: Clustering.Round): ResolverDecision = {
+    import round.edges
+    val films = cluster.flatMap(node => ResolverDecisions.filmOf(accepted, votes)(node.id)).distinct
     require(films.sizeIs <= 1, s"a cluster holds two films ${films.mkString(",")}: a cannot-link was not drawn")
     val read  = new ClusterDecisionFacts(scoring, families, acceptance, cluster, scope, films.headOption, accepted, votes)
     val ids   = cluster.map(_.id).toSet
-    val apart = keptApart(edges, ids, clusterIndex)
+    val apart = keptApart(edges, ids, round.clusterIndex)
     ResolverDecision(cluster.flatMap(_.listings.map(_.key)).sorted, read.film, read.confidence, read.basis,
       explanation(read, edges, ids, apart), contradictions = apart, fallback = read.fallback, leaning = read.leaning,
       unanswered = read.unknown, candidate = read.candidate, awaits = read.awaits,
       filmTitled = cluster.flatMap(node => node.listings.filter(NonFilmEvents.filmTitled(_, scoring.generation.hitsOf(node.id))).map(_.key)).toSet)(
-      traceOf(cluster, scope, read.scored, read.film, read.basis, edges, ids))
+      traceOf(read, edges, ids))
   }
 
   /** The decision's explanation, line by line. */
-  private def explanation(read: ClusterDecisionFacts, edges: Seq[ResolverEdge], ids: Set[String], apart: Seq[String]): Seq[String] = {
+  private def explanation(read: ClusterDecisionFacts, edges: Seq[ResolverEdge], ids: Set[NodeId], apart: Seq[String]): Seq[String] = {
     import read.cluster
     val own = ownMatches(cluster, read.scope)
     (overruledLines(read) ++ own.take(4) ++ Option.when(own.size > 4)(s"… ${own.size - 4} more own match(es)") ++ voteLine(read) ++
       joinLines(edges, ids) ++ apart.take(4) ++ bestRejected(read) ++ Option.when(read.unknown > 0)(s"${read.unknown} lookup(s) unanswerable") ++
       Option.when(read.awaited.nonEmpty)(s"${read.awaited.size} record(s) awaited: ${read.awaited.take(5).mkString(", ")}") ++
       read.fallback.map(taken => s"falls back to ${taken.source} ${taken.id} at ${ResolverDecision.percent(taken.probability)}") ++
-      read.leaning.map(lean => s"leans to ${lean.film} (tt${lean.imdbNumber})")) :+
-      s"node ${cluster.head.key}"
+      read.leaning.map(lean => s"leans to ${lean.film} (tt${lean.imdbNumber})") ++
+      cluster.headOption.map(first => s"node ${first.key}"))
   }
 
   private def overruledLines(read: ClusterDecisionFacts): Seq[String] =
@@ -45,11 +49,11 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
         scope.acceptedBy(node, scored.candidate.tmdbId).fold("")(rule => s" by $rule") + " " +
         s"(${calibration.explain(ListingFilm, scored.measures)})" })
 
-  private def joinLines(edges: Seq[ResolverEdge], ids: Set[String]): Seq[String] =
+  private def joinLines(edges: Seq[ResolverEdge], ids: Set[NodeId]): Seq[String] =
     edges.filter(edge => edge.must && ids(edge.a) && ids(edge.b)).groupBy(_.reason).toSeq.sortBy(_._1)
       .map { case (reason, reasonEdges) => s"joined by ${reason} ×${reasonEdges.size}" }
 
-  private def keptApart(edges: Seq[ResolverEdge], ids: Set[String], clusterIndex: Map[String, Int]): Seq[String] =
+  private def keptApart(edges: Seq[ResolverEdge], ids: Set[NodeId], clusterIndex: Map[NodeId, Int]): Seq[String] =
     edges.filter(edge => !edge.must && (ids(edge.a) ^ ids(edge.b))).map { edge =>
       val other = if (ids(edge.a)) edge.b else edge.a
       s"kept apart from ${nodeById(other).label} (cluster ${clusterIndex(other)}): ${edge.reason}"
@@ -69,8 +73,8 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
 
   /** The rules behind a cluster's decision ([[DecisionTrace]]): each node's own accepting rule, joins and cannot-links,
    *  the pooled rule when the pooled scoring decided, and which member's own evidence denied a vetoed film. */
-  private def traceOf(cluster: Seq[EvidenceNode], scope: FamilyScope, scored: Seq[Scored], film: Option[Int],
-                      basis: ResolverDecision.Basis, edges: Seq[ResolverEdge], ids: Set[String]): DecisionTrace = {
+  private def traceOf(read: ClusterDecisionFacts, edges: Seq[ResolverEdge], ids: Set[NodeId]): DecisionTrace = {
+    import read.{basis, cluster, film, scope, scored}
     val nodes = cluster.flatMap { node =>
       val traced = nodeTrace(node, scope, film, edges, ids)
       node.listings.map(_.key -> traced)
@@ -80,8 +84,8 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
 
   /** One node's part of the trace. Computed here, not when the trace is written: a thunk would keep `own` — every scored
    *  candidate of the node — alive until the trace writer got to it, and a restore hands the whole corpus over at once. */
-  private def nodeTrace(node: EvidenceNode, scope: FamilyScope, film: Option[Int], edges: Seq[ResolverEdge],
-                        ids: Set[String]): DecisionTrace.Node = {
+  private def nodeTrace(node: EvidenceNode, scope: FamilyScope, film: Option[TmdbId], edges: Seq[ResolverEdge],
+                        ids: Set[NodeId]): DecisionTrace.Node = {
     val accepted = bestOf.get(node.id).flatMap { case (best, _) => scope.acceptedBy(node, best.candidate.tmdbId) }
     val touching = edges.filter(edge => edge.a == node.id || edge.b == node.id)
     val joins    = touching.filter(edge => edge.must && ids(edge.a) && ids(edge.b)).map(_.reason).distinct.sorted
@@ -123,12 +127,12 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
       filmsFound(query).fold("unanswered")(films => s"$films film(s)"))
 
   /** The pooled rule, when the pooled scoring decided. */
-  private def pooledRule(scored: Seq[Scored], film: Option[Int], basis: ResolverDecision.Basis): Option[String] =
+  private def pooledRule(scored: Seq[Scored], film: Option[TmdbId], basis: ResolverDecision.Basis): Option[String] =
     Option.when(basis == ResolverDecision.Basis.PooledMatch)(acceptance.pooledNamed(scored).collect {
       case ((accepted, _), rule) if film.contains(accepted.candidate.tmdbId) => rule }).flatten
 
   /** Which member's own evidence denied the vetoed best film, and why. */
-  private def vetoOf(cluster: Seq[EvidenceNode], scope: FamilyScope, scored: Seq[Scored], film: Option[Int]): Option[DecisionTrace.Veto] =
+  private def vetoOf(cluster: Seq[EvidenceNode], scope: FamilyScope, scored: Seq[Scored], film: Option[TmdbId]): Option[DecisionTrace.Veto] =
     scored.headOption.filter(best => best.denied && !film.contains(best.candidate.tmdbId)).map { best =>
       val by = cluster.find(node => scope.of(node).exists(own => own.candidate.tmdbId == best.candidate.tmdbId && own.denied))
       DecisionTrace.Veto(by.flatMap(node => scope.of(node).find(_.candidate.tmdbId == best.candidate.tmdbId)).flatMap(_.denial)
@@ -137,7 +141,11 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
 }
 
 private[identity] object ResolverDecisions {
+  /** A node's film: the one it took alone (`accepted`), else the one it voted (`votes`). */
+  def filmOf(accepted: Map[NodeId, TmdbId], votes: Map[NodeId, Vote]): NodeId => Option[TmdbId] =
+    id => accepted.get(id).orElse(votes.get(id).map(_.film))
+
   /** The film a cluster no member matched alone voted for, at `probability` — `majority` saying why when its title
    *  family's clear majority decided it (`ClusterVoting.familyMajority`), its confidence then the family's bound. */
-  final case class Vote(film: Int, probability: Double, majority: Option[String])
+  final case class Vote(film: TmdbId, probability: Double, majority: Option[String])
 }

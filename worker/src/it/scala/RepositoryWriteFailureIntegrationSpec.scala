@@ -1,7 +1,10 @@
 package services.movies
 
+import models.FilmId
+
+import _root_.integration.MongoMovieStores
 import java.util.concurrent.atomic.AtomicReference
-import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import tools.SpecTimeouts
 
 import models.{CinemaMovie, Movie, Multikino, Showtime}
@@ -10,9 +13,7 @@ import org.mongodb.scala.model.{CreateCollectionOptions, Filters, ValidationOpti
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import java.time.LocalDateTime
 import scala.concurrent.Await
 import tools.SpecClock.given
 
@@ -55,13 +56,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
   private val screenings = new MongoScreeningsRepository(Some(db), writeMetrics = Recording, stopwatch = _root_.tools.Stopwatch.System)
   private val slots      = new MongoSlotsRepository(Some(db), writeMetrics = Recording, stopwatch = _root_.tools.Stopwatch.System)
   private val repository = MongoMovies.watched(
-    MovieStoreSources(
-      Some(db),
-      java.time.Clock.systemUTC(),
-      normalizer = titleNormalizer,
-      screenings = Some(screenings),
-      slots = Some(slots),
-      stopwatch = _root_.tools.Stopwatch.System),
+    MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(screenings), slots = Some(slots)),
     tuning = MovieStoreTuning(writeMetrics = Recording))
 
   override protected def afterAll(): Unit = {
@@ -73,7 +68,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
   private val title   = "__repository-write-failure-sentinel__"
   private val listing = CinemaMovie(movie = Movie(title, releaseYear = Some(2026)), cinema = Multikino,
     posterUrl = None, filmUrl = None, synopsis = None, cast = Nil, director = Nil,
-    showtimes = Seq(Showtime(LocalDateTime.now().plusDays(1).withHour(20).withMinute(0).withSecond(0).withNano(0), None)))
+    showtimes = Seq(Showtime(_root_.integration.UpcomingShowing.in(java.time.Clock.systemUTC(), days = 1), None)))
 
   /** The film as the projection writes it: the venue's slot, its showtime on it. */
   private val landed = models.MovieRecord(data = Map[models.Source, models.SourceData](
@@ -89,7 +84,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
 
   "an update of a film whose movies write Mongo refuses" should "be counted, rolled back in the cache, and land on the next identical update" in {
     acceptWrites()
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     val key   = cache.keyOf(title, Some(2026))
     ProjectedRows.write(cache, key, landed) shouldBe WriteOutcome.Written
     moviesDocuments shouldBe 1L
@@ -122,10 +117,10 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
       val viewSlots      = new MongoSlotsRepository(Some(viewDb), writeMetrics = metrics, stopwatch = _root_.tools.Stopwatch.System)
       val viewScreenings = new MongoScreeningsRepository(Some(viewDb), writeMetrics = metrics, stopwatch = _root_.tools.Stopwatch.System)
 
-      viewSlots.deleteRows(Set("__repository-delete-failure-sentinel__␟Multikino")) shouldBe 0L
-      viewSlots.deleteFilms(Set("__repository-delete-failure-sentinel__")) shouldBe 0L
-      viewScreenings.deleteRows(Set("__repository-delete-failure-sentinel__␟Multikino")) shouldBe 0L
-      viewScreenings.deleteFilms(Set("__repository-delete-failure-sentinel__")) shouldBe 0L
+      viewSlots.deleteRows(Set(SideRowId("__repository-delete-failure-sentinel__␟Multikino"))) shouldBe 0L
+      viewSlots.deleteFilms(Set(FilmId("__repository-delete-failure-sentinel__"))) shouldBe 0L
+      viewScreenings.deleteRows(Set(SideRowId("__repository-delete-failure-sentinel__␟Multikino"))) shouldBe 0L
+      viewScreenings.deleteFilms(Set(FilmId("__repository-delete-failure-sentinel__"))) shouldBe 0L
 
       metrics.failures.get.map(f => f._1 -> f._2) shouldBe Vector(
         SlotsRepository.Collection -> "deleteRows", SlotsRepository.Collection -> "deleteFilms",

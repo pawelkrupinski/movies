@@ -25,12 +25,13 @@ let
   registryConfig = lib.last (lib.splitString " " config.systemd.services.docker-registry.serviceConfig.ExecStart);
 
   # KEEP THE NEWEST TEN `main-*` TAGS PER REPOSITORY, plus `latest` and ci's commit-sha hand-offs of the
-  # last day: ../../files/registry-prune.sh says why, and registry-prune-test.sh holds it.
-  prune = pkgs.writeShellApplication {
-    name = "registry-prune";
-    runtimeInputs = with pkgs; [ curl jq coreutils gnugrep findutils ];
-    text = builtins.readFile ../../files/registry-prune.sh;
-  };
+  # last day: ../../files/registry-prune.py says why, and registry_prune_test.py holds it. Standard library
+  # only (urllib for the registry's API), so the script needs nothing on its path.
+  prune = pkgs.writers.writePython3Bin "registry-prune" {
+    # The file follows the repository's line length, not flake8's default; and it keeps its own
+    # `#!/usr/bin/env python3` (it runs standalone for a local test), which lands on line 2 here.
+    flakeIgnore = [ "E501" "E265" ];
+  } (builtins.readFile ../../files/registry-prune.py);
 in
 {
   services.dockerRegistry = {
@@ -71,7 +72,7 @@ in
     # definition; the next 04:00 run reads the new one.
     restartIfChanged = false;
     script = ''
-      ${lib.getExe prune} http://127.0.0.1:${toString port}/v2 ${toString keep} ${reg.storagePath} ${toString handoffMinutes}
+      ${prune}/bin/registry-prune http://127.0.0.1:${toString port}/v2 ${toString keep} ${reg.storagePath} ${toString handoffMinutes}
       # However the collector ends, the registry comes back up: the cluster pulls from it.
       trap 'systemctl start docker-registry.service' EXIT
       systemctl stop docker-registry.service

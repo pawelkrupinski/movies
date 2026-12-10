@@ -32,12 +32,12 @@ object AdmitOneAdvanceParser {
 
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[Card] = {
     val page = Jsoup.parse(html, url)
-    require(page.selectFirst("div#panels") != null, s"no '#panels' on the Admit One page $url — the template changed")
+    require(Option(page.selectFirst("div#panels")).isDefined, s"no '#panels' on the Admit One page $url — the template changed")
     page.select("h2:has(a[href*=/event/])").asScala.toSeq.flatMap(title => card(title, cinema, today))
   }
 
   private def card(title: Element, cinema: Cinema, today: LocalDate): Option[Card] =
-    Iterator.iterate(title.parent)(_.parent).takeWhile(_ != null).find(_.selectFirst("img[src]") != null).map { block =>
+    title.parents().asScala.find(element => Option(element.selectFirst("img[src]")).isDefined).map { block =>
       Card(
         film = CinemaMovie(
           movie     = Movie(title = title.text.collapsedSpaces, runtimeMinutes = AdmitOneSlot.runtimeMinutes(block)),

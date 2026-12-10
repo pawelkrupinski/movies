@@ -48,10 +48,13 @@ object ClassReferences {
    *  `scala.Function0` (a by-name argument, a `() => ...`), by name -- what MixedEffects charges where they are evaluated.
    *  `operands`: for a call of `sites` (its `(owner#name, line)`), what its receiver and arguments read, [[Operands]]'s text
    *  (absent when nothing is resolved). `handedTo`: each lambda the body builds (by name) -> the first later call taking a value of
-   *  the lambda's functional type (`owner#name`), the one it is handed to ([[HandedTo]]). */
+   *  the lambda's functional type (`owner#name`), the one it is handed to ([[HandedTo]]). `stored`: the lambdas the body builds and at once
+   *  writes to a field (a `val f = () => ...`: kept, not run). `lambdaTypes`: each lambda the body builds -> the functional interface
+   *  it is built as (`scala.Function1`, `com.github.benmanes.caffeine.cache.Ticker`). */
   final case class Method(name: String, descriptor: String, isPrivate: Boolean, uses: Set[String], calls: Set[String], flags: Int = 0,
                           branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil, thunks: Seq[String] = Nil, tasks: Seq[String] = Nil,
-                          operands: Map[(String, Int), String] = Map.empty, handedTo: Map[String, String] = Map.empty) {
+                          operands: Map[(String, Int), String] = Map.empty, handedTo: Map[String, String] = Map.empty,
+                          stored: Seq[String] = Nil, lambdaTypes: Map[String, String] = Map.empty) {
     /** The first and last source line its body is on (0 and 0 without a line table). */
     def lines: (Int, Int) = { val on = sites.map(_._2).filter(_ > 0); if (on.isEmpty) (0, 0) else (on.min, on.max) }
   }
@@ -122,6 +125,8 @@ object ClassReferences {
     var methodIndys = scala.collection.mutable.ArrayBuffer.empty[(Int, String, Int)]
     // every call of the method being read with its code offset and descriptor, in order (what takes a lambda it builds)
     var methodCallDescriptors = scala.collection.mutable.ArrayBuffer.empty[(String, Int, String)]
+    // the code offsets of the method's field writes (what keeps a lambda built just before)
+    var methodPuts = scala.collection.mutable.ArrayBuffer.empty[Int]
     val bootstrapBodies = scala.collection.mutable.Map.empty[Int, String]
     // the instruction being read (its code offset), each call's offset, and the line table's (offset, line) entries
     var pc = 0
@@ -134,8 +139,10 @@ object ClassReferences {
     def use(name: String): Unit = { uses += name; if (methodUses != null) methodUses += name }
     def call(name: String): Unit = { calls += name; if (methodCalls != null) { methodCalls += name; callOffsets += (name -> pc) } }
     // a field write (putfield, putstatic) outside a constructor: the field's owner and name
-    def written(index: Int): Unit = if (!inConstructor && index > 0 && index < count && tags(index) == 9)
-      rewritten += ((className(first(index)), memberName(index)))
+    def written(index: Int): Unit = {
+      if (methodPuts != null) methodPuts += pc
+      if (!inConstructor && index > 0 && index < count && tags(index) == 9) rewritten += ((className(first(index)), memberName(index)))
+    }
     def className(index: Int): String = utf8(first(index)).replace('/', '.')
     def memberName(index: Int): String = utf8(first(second(index)))
     def signature(index: Int): Unit =
@@ -214,7 +221,7 @@ object ClassReferences {
       (0 until handlers).foreach { _ => in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); classEntry(in.readUnsignedShort()) }
       attributes(code = true)
       operandsAt = Operands.of(code, starts.toSeq, constantText, invoked, fieldNamed,
-        (slot, at) => localNames.collectFirst { case (s, from, to, name) if s == slot && from <= at && at < to => name })
+        (slot, at) => localNames.collectFirst { case (s, from, to, name) if s == slot && from <= at && at < to => Operands.sourceName(name) })
     }
     val access: Int = in.readUnsignedShort()
     val self: Int = in.readUnsignedShort()
@@ -237,7 +244,7 @@ object ClassReferences {
       val types: Seq[String] = (Signatures.types(utf8(descriptor)) ++ generic).map(_.replace('/', '.')).distinct
       Field(fieldName, (flags & 0x0008) != 0, (flags & 0x0010) != 0, types)
     }
-    val thunkBootstraps = scala.collection.mutable.ArrayBuffer.empty[(scala.collection.mutable.ArrayBuffer[(Int, String, Int)], scala.collection.mutable.ArrayBuffer[(String, Int, String)])]
+    val thunkBootstraps = scala.collection.mutable.ArrayBuffer.empty[(scala.collection.mutable.ArrayBuffer[(Int, String, Int)], scala.collection.mutable.ArrayBuffer[(String, Int, String)], scala.collection.mutable.ArrayBuffer[Int])]
     val read: Seq[Method] = (0 until in.readUnsignedShort()).map { _ =>
       val flags: Int = in.readUnsignedShort()
       val name: String = utf8(in.readUnsignedShort())
@@ -246,7 +253,8 @@ object ClassReferences {
       methodUses = scala.collection.mutable.Set.empty[String]
       methodCalls = scala.collection.mutable.Set.empty[String]
       methodBranches = 0; methodSize = 0; callOffsets.clear(); lineTable.clear(); methodIndys = scala.collection.mutable.ArrayBuffer.empty; methodCallDescriptors = scala.collection.mutable.ArrayBuffer.empty
-      thunkBootstraps += ((methodIndys, methodCallDescriptors))
+      methodPuts = scala.collection.mutable.ArrayBuffer.empty
+      thunkBootstraps += ((methodIndys, methodCallDescriptors, methodPuts))
       // the mirror's signature and body are the compiler's, not the source's: read past them
       muted = isMirrorOrdinal(name, utf8(descriptor))
       signature(descriptor); attributes(code = false)
@@ -257,11 +265,15 @@ object ClassReferences {
       method
     }
     attributes(code = false)
-    val methods: Seq[Method] = read.zip(thunkBootstraps).map { case (m, (indys, callDescriptors)) =>
+    val methods: Seq[Method] = read.zip(thunkBootstraps).map { case (m, (indys, callDescriptors, puts)) =>
       def bodiesOf(returned: String*): Seq[String] =
         indys.collect { case (bootstrap, descriptor, _) if returned.exists(r => descriptor.endsWith(s")L$r;")) && bootstrapBodies.contains(bootstrap) => bootstrapBodies(bootstrap) }.distinct.toSeq
       m.copy(thunks = bodiesOf("scala/Function0"), tasks = bodiesOf("java/lang/Runnable", "java/util/concurrent/Callable"),
-        handedTo = HandedTo.of(indys.toSeq, callDescriptors.toSeq, bootstrapBodies.toMap))
+        handedTo = HandedTo.of(indys.toSeq, callDescriptors.toSeq, bootstrapBodies.toMap),
+        // an invokedynamic is 5 bytes; a cast (3) may sit between it and the field write
+        stored = indys.collect { case (bootstrap, _, at) if bootstrapBodies.contains(bootstrap) && puts.exists(q => q == at + 5 || q == at + 8) => bootstrapBodies(bootstrap) }.distinct.toSeq,
+        lambdaTypes = indys.collect { case (bootstrap, descriptor, _) if bootstrapBodies.contains(bootstrap) =>
+          bootstrapBodies(bootstrap) -> descriptor.substring(descriptor.indexOf(')') + 1).stripPrefix("L").stripSuffix(";").replace('/', '.') }.toMap)
     }
     val name: String = className(self)
     val shape = Shape(if (superIndex > 0) className(superIndex) else "", interfaces, (access & 0x0200) != 0, (access & 0x0400) != 0,
@@ -328,6 +340,10 @@ object ClassReferences {
    *  every operand is `?`. Two reads of one source differ only where both operands are resolved and unequal
    *  (quality.MixedMethods). */
   object Operands {
+    /** A local's name as the source wrote it: the compiler's copies of one local (a lambda's captured `path$1`, `path$2`) are
+     *  one local. */
+    def sourceName(name: String): String = name.replaceFirst("\\$\\d+$", "")
+
     /** A constant's text without the characters the sites file separates by. */
     def clean(text: String): String = text.map(c => if (c == ',' || c == '\t' || c == '\n' || c == '\r') '_' else c)
 

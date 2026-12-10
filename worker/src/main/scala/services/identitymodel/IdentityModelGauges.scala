@@ -220,8 +220,8 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
       IdentityModelGauges.this.held.labelValues(country).set(count.toDouble)
       heldOldest.labelValues(country).set(oldestSeconds)
     }
-    override def twinsDeleted(count: Int, atBoot: Boolean): Unit =
-      IdentityModelGauges.this.twinsDeleted.labelValues(country, if (atBoot) "boot" else "drain").inc(count.toDouble)
+    override def twinsDeleted(count: Int, phase: IdentityModelMetrics.Phase): Unit =
+      IdentityModelGauges.this.twinsDeleted.labelValues(country, phase.label).inc(count.toDouble)
     override def retention(present: Int, kept: Int, departed: Int): Unit = {
       IdentityModelGauges.this.present.labelValues(country).set(present.toDouble)
       IdentityModelGauges.this.kept.labelValues(country).set(kept.toDouble)
@@ -231,8 +231,8 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
       IdentityModelGauges.this.promoted.labelValues(country, "bound").inc(heldSeconds.size.toDouble)
       heldSeconds.foreach(holdSeconds.labelValues(country).observe)
     }
-    override def promoted(heldSeconds: Seq[Double], atBoot: Boolean): Unit = {
-      IdentityModelGauges.this.promoted.labelValues(country, if (atBoot) "boot" else "drain").inc(heldSeconds.size.toDouble)
+    override def promoted(heldSeconds: Seq[Double], phase: IdentityModelMetrics.Phase): Unit = {
+      IdentityModelGauges.this.promoted.labelValues(country, phase.label).inc(heldSeconds.size.toDouble)
       heldSeconds.foreach(holdSeconds.labelValues(country).observe)
     }
   }

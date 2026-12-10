@@ -6,9 +6,10 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, SingleSiteScraper, SiteEventId}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, FilmDetail, VenueCredits}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -45,8 +46,8 @@ class Bilety24Client(
   /** One event page → its film (0 or 1). A throw reschedules just this event's
    *  chunk. The default `reduceChunks` groups by `filmUrl` (the unique event URL),
    *  so each event stays its own entry exactly as the old flat scrape produced. */
-  def fetchChunk(eventId: String)(using ListingLedger): Seq[CinemaMovie] =
-    Bilety24Client.parseEvent(HttpRead.page(http, s"$baseUrl/wydarzenie/?id=$eventId"), cinema, baseUrl, eventId, titles).toSeq
+  def fetchChunk(event: String)(using ListingLedger): Seq[CinemaMovie] =
+    Bilety24Client.parseEvent(HttpRead.page(http, s"$baseUrl/wydarzenie/?id=$event"), cinema, baseUrl, SiteEventId(event), titles).toSeq
 }
 
 object Bilety24Client {
@@ -64,7 +65,7 @@ object Bilety24Client {
     (runtime, genres)
   }
 
-  def parseEvent(html: String, cinema: Cinema, baseUrl: String, eventId: String, titles: TitleNormalizer): Option[CinemaMovie] = {
+  def parseEvent(html: String, cinema: Cinema, baseUrl: String, eventId: SiteEventId, titles: TitleNormalizer): Option[CinemaMovie] = {
     val document = Jsoup.parse(html)
     val titled   = titleAndFormat(document, cinema, titles)
     val slots    = showtimes(document, baseUrl, titled.map(_._2).getOrElse(Nil))
@@ -102,7 +103,7 @@ object Bilety24Client {
   private def titleAndFormat(document: org.jsoup.nodes.Document, cinema: Cinema, titles: TitleNormalizer): Option[(String, List[String])] =
     Option(document.selectFirst("div.title-name[title]")).map(_.attr("title").trim)
       .orElse(Option(document.selectFirst(".title-name")).map(_.text.trim))
-      .map(t => titles.cinemaClean(cinema.slug, t))
+      .map(t => titles.cinemaClean(TitleRuleKey(cinema.slug), t))
       .filter(_.nonEmpty)
       .map(FormatTags.extractFormatTags)
 

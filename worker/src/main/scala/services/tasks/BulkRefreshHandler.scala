@@ -51,7 +51,7 @@ class BulkRefreshHandler(
       logger.info(s"Bulk $label refresh: starting operator-triggered run.")
       Future {
         val result =
-          try BulkTaskResult.from(taskType, clock.instant(), succeeded = true, run())
+          try BulkTaskResult.from(taskType, clock.instant(), run())
           catch {
             case NonFatal(e) =>
               logger.error(s"Bulk $label refresh failed", e)

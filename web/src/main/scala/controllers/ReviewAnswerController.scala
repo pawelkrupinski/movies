@@ -11,6 +11,11 @@ import play.api.libs.json.{JsValue, Json}
 import play.api.mvc.*
 import services.review.*
 
+/** Whether the review answers can be written into a labels file. */
+enum LabelsFile {
+  case Writable, Unconfigured
+}
+
 /**
  * The dev-only review pages' writes (`/debug/review/answer`, `/export`) and the answers' history: an answer goes to
  * the local `review_answers` store and from there into `identity-judgements.tsv`. The pages themselves are
@@ -23,8 +28,8 @@ class ReviewAnswerController(cc: ControllerComponents,
                              answers: ReviewAnswers,
                              labelsPath: Path,
                              clock: Clock,
-                             // False when no labels file was configured (`REVIEW_LABELS_FILE`): answers are kept, never written.
-                             labelsWritable: Boolean = true) extends AbstractController(cc) {
+                             // [[LabelsFile.Unconfigured]] when no labels file was configured (`REVIEW_LABELS_FILE`): answers are kept, never written.
+                             labels: LabelsFile = LabelsFile.Writable) extends AbstractController(cc) {
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
@@ -54,7 +59,7 @@ class ReviewAnswerController(cc: ControllerComponents,
   /** The labels file brought up to every answer given: what the export did. */
   private def exported(): Try[LabelsExport.Summary] = exporting.run {
     Try {
-      if (!labelsWritable) throw new IllegalStateException(ReviewAnswerController.LabelsNotConfigured)
+      if (labels == LabelsFile.Unconfigured) throw new IllegalStateException(ReviewAnswerController.LabelsNotConfigured)
       answers.exportTo(labelsPath, sources)
     }
   }

@@ -1,5 +1,6 @@
 package services.identity
 
+import models.{ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.{SearchFilings, VerdictIndex}
@@ -17,10 +18,10 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
   private val universe: IndexedSeq[Dependency] = IndexedSeq(
     Dependency.Answer(Question.Family(VoterFamily.Imdb, "title|Lalka")),
     Dependency.Answer(Question.Family(VoterFamily.Wiki, "record|Q1")),
-    Dependency.Attempted(Question.Record(913760)),
-    Dependency.Attempted(Question.Find("tt1")),
-    Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(913760)),
-    Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Cast, Question.FilmRecord(7)),
+    Dependency.Attempted(Question.Record(TmdbId(913760))),
+    Dependency.Attempted(Question.Find(ImdbId("tt1"))),
+    Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(913760))),
+    Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Cast, Question.FilmRecord(TmdbId(7))),
     Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(CandidateQuery.Title("lalka"))),
     Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer,
       Question.VenuePage(models.ListingKey.Published("Kino Muza", "Lalka", Some(2025), Nil))),
@@ -83,7 +84,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
 
   "a pushed change" should "visit only the entries whose receipt names it, and leave every other checked" in {
     val memo  = new Memo[String, Entry](_.reads, _.readsTmdb, VerdictIndex.pushed)
-    val tried = Dependency.Attempted(Question.Record(913760))
+    val tried = Dependency.Attempted(Question.Record(TmdbId(913760)))
     memo.put("moved", Entry(Map(tried -> 1L, Dependency.Year -> 5L))); memo.check("moved", 0L, 0L)
     memo.put("same", Entry(Map(tried -> 2L))); memo.check("same", 0L, 0L)
     memo.put("none", Entry(Map(universe.head -> 1L))); memo.check("none", 0L, 0L)
@@ -157,7 +158,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
         boot(memo.keys.toSeq.sorted.map(key => key -> memo.get(key).get))
       }
       memo.newPass()
-      index.primed(first)
+      index.primed(if (first) services.identity.agreement.AgreementStage.Apply.First else services.identity.agreement.AgreementStage.Apply.Later)
       first = false
       val document = values.keys.toSeq.sorted.apply(random.nextInt(values.size))
       if (random.nextBoolean()) values(document) += 1 + random.nextInt(2)

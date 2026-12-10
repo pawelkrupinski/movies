@@ -39,10 +39,13 @@ class EnvConfigService(
   threadPools:    ThreadPools
 ) extends Stoppable with Logging {
 
-  private val scheduler: ScheduledExecutorService = threadPools.scheduler("env-config")
+  // lazy: the pool is made when the service starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler: ScheduledExecutorService = threadPools.scheduler("env-config")
 
-  /** Wire the override cache into Env and start the refresh/publish loop. */
+  /** Read the overrides (the boot's read, before any Env read sees them), wire the cache into Env and start the
+   *  refresh/publish loop. */
   def start(): Unit = {
+    overrides.refresh()
     env.installOverrides(overrides.lookup)
     ticks.started("env-config-publish", tickInterval.value, scala.concurrent.duration.Duration.Zero)
     scheduler.scheduleWithFixedDelay(

@@ -95,7 +95,7 @@ object IdentityMeasures {
    *  every measure but the title relation and the placement. Derived from [[listingListing]]
    *  itself, as [[FactMeasures]] is from [[listingFilm]]. */
   lazy val ListingFactMeasures: Set[String] =
-    listingListing(MeasuredListing(""), MeasuredListing(""), sameVenue = false, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet -- PlacementMeasures - "title"
+    listingListing(MeasuredListing(""), MeasuredListing(""), Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet -- PlacementMeasures - "title"
 
   /** Does this measurement set of `scope` compare at least one fact (a fact measure that is not
    *  missing on either side)? When it does not, the only evidence against the pair is how the two
@@ -105,7 +105,7 @@ object IdentityMeasures {
   /** The facts this measurement set of `scope` compares: its fact measures missing on neither side. */
   def comparedFacts(scope: String, m: Map[String, Measure]): Map[String, Measure] = {
     val facts = if (scope == ListingListing) ListingFactMeasures else FactMeasures
-    m.filter { case (name, v) => facts(name) && !v.isInstanceOf[Missing] }
+    m.filter { case (name, v) => facts(name) && !v.isMissing }
   }
 
   /** The title relations under which one title carries the other's WHOLE — the same title, a
@@ -256,7 +256,10 @@ object IdentityMeasures {
     slots(1)  = numeralRelation(l, f)
     slots(2)  = ownOriginalTitle(l, f, title)
     // the listing's year against the film's closest release year: its original, a re-release's, an edition's
-    val released = if (f.releases.isEmpty || l.year.isEmpty) f.year else f.closestYear(l.year.get, country)
+    val released = l.year match {
+      case Some(year) if f.releases.nonEmpty => f.closestYear(year, country)
+      case _                                 => f.year
+    }
     slots(3)  = delta(l.year, released)
     slots(4)  = absDelta(l.year, released)
     slots(5)  = filmMinus(f.year, l.titleYear)
@@ -306,17 +309,20 @@ object IdentityMeasures {
     Film(l.title, l.originalTitle, l.rawTitle.toSeq, l.statedYear, l.statedRuntime, Some(l.directors).filter(_.exists(_.trim.nonEmpty)),
       None, None)
 
+  /** Whether two listings are the same venue's. */
+  enum Venues { case Same, Different }
+
   /** What two venues' chains publish in a common id namespace: none, the same id, or different ids. */
   enum SharedChainId {
     case Unshared, Same, Different
   }
 
   /**
-   * Two listings: are they one film? `sharedChainId` is whether the two venues' chains published
+   * Two listings: are they one film? `venues`: whether one venue holds both. `sharedChainId` is whether the two venues' chains published
    * an id in a common namespace, and whether it was the same id ([[SharedChainId.Unshared]] when there
    * is no common namespace).
    */
-  def listingListing(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean, sharedChainId: SharedChainId): Map[String, Measure] =
+  def listingListing(a: MeasuredListing, b: MeasuredListing, venues: Venues, sharedChainId: SharedChainId): Map[String, Measure] =
     Map(
       "title"         -> listingTitleRelation(a, b),
       "originalTitle" -> listingOriginalTitle(a, b),
@@ -325,7 +331,7 @@ object IdentityMeasures {
       "season.delta"  -> absDelta(a.seasonYear, b.seasonYear),
       "director"      -> directorRelation(a.directors, b.directors),
       "runtime.delta" -> YearRuntimeMeasures.listingRuntimeDelta(a, b),
-      "venue"         -> Category(if (sameVenue) "same" else "different"),
+      "venue"         -> Category(venues match { case Venues.Same => "same"; case Venues.Different => "different" }),
       "chainId"       -> (sharedChainId match {
         case SharedChainId.Unshared  => Missing("no-shared-namespace")
         case SharedChainId.Same      => Category("same")

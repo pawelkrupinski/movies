@@ -1,0 +1,15 @@
+# THE SCALA SAFETY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# What the four safety rules found in the production Scala on 2026-12-09 (quality.Safety; CLAUDE.md, "Errors are seen,
+# calls are total, signatures are small"), frozen to be fixed:
+#   swallowed-error    <path>:<Owner.method>, the errors it swallows (a catch-all arm or recover that neither logs, counts,
+#                      rethrows nor carries the error; a `Try(...).toOption` / `.getOrElse`)
+#   partial-call       <path>, the source's `Option.get`, `.head`, `.last`, `.tail`, `.reduce`, `asInstanceOf`,
+#                      `isInstanceOf` and `null`
+#   boolean-parameter  <path>:<Owner.method> (a constructor `<Owner.Class>.this`), its Boolean parameters switching behaviour
+#   parameters         <path>:<Owner.method|.this>, its explicit parameters past the limit 6
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
+# dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.
+limit	swallowed-error	0
+limit	partial-call	0
+limit	boolean-parameter	0
+limit	parameters	6

@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -21,16 +23,16 @@ class SideRepositoryParitySpec extends AnyFlatSpec with Matchers {
   private val slots      = new MongoSlotsRepository(None, stopwatch = new _root_.tools.Stopwatch(() => 0L))
 
   "an unwired side repository" should "report a per-film read as COMPLETE, not failed" in {
-    withClue("screenings: ")(screenings.findForFilmChecked("film|2026") shouldBe tools.ReadOutcome.Answered(Map.empty))
-    withClue("slots: ")(slots.findForFilmChecked("film|2026")           shouldBe tools.ReadOutcome.Answered(Map.empty))
+    withClue("screenings: ")(screenings.findForFilmChecked(FilmId("film|2026")) shouldBe tools.ReadOutcome.Answered(Map.empty))
+    withClue("slots: ")(slots.findForFilmChecked(FilmId("film|2026"))           shouldBe tools.ReadOutcome.Answered(Map.empty))
   }
 
   it should "agree with its sibling on both halves of the answer" in {
-    screenings.findForFilmChecked("film|2026") shouldBe slots.findForFilmChecked("film|2026")
+    screenings.findForFilmChecked(FilmId("film|2026")) shouldBe slots.findForFilmChecked(FilmId("film|2026"))
   }
 
   it should "report a multi-film read as COMPLETE too" in {
-    withClue("screenings: ")(screenings.findForFilmsChecked(Set("a|", "b|")) shouldBe tools.ReadOutcome.Answered(Map.empty))
-    withClue("slots: ")(slots.findForFilmsChecked(Set("a|", "b|"))           shouldBe tools.ReadOutcome.Answered(Map.empty))
+    withClue("screenings: ")(screenings.findForFilmsChecked(Set(FilmId("a|"), FilmId("b|"))) shouldBe tools.ReadOutcome.Answered(Map.empty))
+    withClue("slots: ")(slots.findForFilmsChecked(Set(FilmId("a|"), FilmId("b|")))           shouldBe tools.ReadOutcome.Answered(Map.empty))
   }
 }

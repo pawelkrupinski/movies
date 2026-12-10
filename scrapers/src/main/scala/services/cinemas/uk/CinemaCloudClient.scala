@@ -29,7 +29,7 @@ class CinemaCloudClient(
 ) extends OriginSiteClient(source, origin, venue, clock) {
 
   protected def films(today: LocalDate): Seq[CinemaMovie] =
-    CinemaCloudParser.films(page("/whats-on"), base, cinema, today).map(film => CinemaCloudFilmPage.enrich(film, HttpRead.page(filmPages, film.filmUrl.get)))
+    CinemaCloudParser.films(page("/whats-on"), base, cinema, today).map(film => film.filmUrl.fold(film)(url => CinemaCloudFilmPage.enrich(film, HttpRead.page(filmPages, url))))
 }
 
 object CinemaCloudClient {

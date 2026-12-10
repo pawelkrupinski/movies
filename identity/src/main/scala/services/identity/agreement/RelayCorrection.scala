@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Evidence, Film, Listing, ListingShape}
@@ -12,12 +13,12 @@ import services.identity.vocabulary.Question
 private[agreement] final class RelayCorrection(records: CorrectionRecords) {
 
   /** The take `model` withdrawn or switched by the relay its listings bill, if they bill one: superseded, else relayed. */
-  def against(digested: AgreementEvidence.Cluster, model: Int, asked: mutable.Set[Question]): Option[Correction.Outcome] =
+  def against(digested: AgreementEvidence.Cluster, model: TmdbId, asked: mutable.Set[Question]): Option[Correction.Outcome] =
     records.record(model).flatMap(film => superseded(digested.listings, model, film).orElse(relayed(digested, model, film, asked)))
 
   /** A relay screening years after its record's broadcast, months after a newer record of its title: no production the
    *  take `model` (its record `film`) can be, whatever else is read. */
-  private def superseded(listings: Seq[Listing], model: Int, film: Film): Option[Correction.Outcome] =
+  private def superseded(listings: Seq[Listing], model: TmdbId, film: Film): Option[Correction.Outcome] =
     // its listings measured as they bill it, no venue page read
     Broadcast.superseded(listings, listing => Evidence.of(listing, None).measured, film, {
       val others = records.titledFilms(listings).filter(_ != model)
@@ -29,7 +30,7 @@ private[agreement] final class RelayCorrection(records: CorrectionRecords) {
   /** A listing billing a stage work on the day one record of it was broadcast is that record ([[Broadcast.take]]): a
    *  model take of a screen adaptation yields to it, as an agreed one does (PL Kino Amok's bare "Manon" on the Met's
    *  day) — a house's production taken is the model's reading of the relay, never corrected here. */
-  private def relayed(digested: AgreementEvidence.Cluster, model: Int, film: Film,
+  private def relayed(digested: AgreementEvidence.Cluster, model: TmdbId, film: Film,
                       asked: mutable.Set[Question]): Option[Correction.Outcome] = {
     val listings = digested.listings
     Option.when(listings.exists(ListingShape.stagesAWork) && !Broadcast.billsAProduction(film.title)) {
@@ -41,7 +42,7 @@ private[agreement] final class RelayCorrection(records: CorrectionRecords) {
       // Juliet" on the RBO relay's day stood as Zeffirelli's film while the relay's record held only 2027)
       records.tmdb.flatMap { tmdb =>
         // a record of the billed work dated by its year alone: its day read again, not attempted yet ([[AgreementCandidates.waitsOn]])
-        val undated = (film: Int) => tmdb.dayOf(film).isAwaited && !records.attempted(Question.Record(film))
+        val undated = (film: TmdbId) => tmdb.dayOf(film).isAwaited && !records.attempted(Question.Record(film))
         val measured = (listing: Listing) => Evidence.of(listing, records.pageOf(listings)(listing)).measured
         Broadcast.take(listings, measured, known)(undated).left.map(asked ++= _.map(Question.Record(_))).toOption.flatten
       }

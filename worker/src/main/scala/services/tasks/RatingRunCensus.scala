@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import models.{Country, MovieRecord}
 import services.evidence.LatestTitleYear
 import services.freshness.{FreshnessKind, FreshnessStore}
@@ -170,7 +170,7 @@ object RatingRunCensus {
   /** A site has run for a row iff a freshness stamp exists under its tmdbId-keyed
    *  dedup key (or the legacy title key — mirrors [[services.tasks.RatingEnqueuer]]'s
    *  fallback so the two agree on "already run"). */
-  private def hasRun(lastFetchedAt: String => Option[Instant], kind: FreshnessKind, key: CacheKey, tmdbId: Option[Int]): Boolean =
+  private def hasRun(lastFetchedAt: String => Option[Instant], kind: FreshnessKind, key: CacheKey, tmdbId: Option[TmdbId]): Boolean =
     lastFetchedAt(RatingTasks.dedupKey(kind, key, tmdbId)).isDefined ||
     lastFetchedAt(RatingTasks.dedupKey(kind, key)).isDefined
 }

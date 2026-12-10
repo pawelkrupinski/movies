@@ -1,39 +1,107 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # Purpose: Pre-commit: no commit is made in the root checkout (the clone's main worktree)
-# PRE-COMMIT: no commit is made in the ROOT checkout (the clone's main worktree). It is shared by every
-# agent session and stays clean on main; every change is committed in a worktree of its own and lands as
-# `git push origin HEAD:main` from there (CLAUDE.md: "don't work in the root checkout"). The Claude Code
-# hooks in scripts/claude-hooks/root-checkout-guard stop the edits; this stops the commit, from any tool.
-#
-# Bypass (a person, on purpose): ALLOW_ROOT_COMMIT=1 git commit ..., or git commit --no-verify.
-set -euo pipefail
+"""PRE-COMMIT: no commit is made in the ROOT checkout (the clone's main worktree). It is shared by every
+agent session and stays clean on main; every change is committed in a worktree of its own and lands as
+`git push origin HEAD:main` from there (CLAUDE.md: "don't work in the root checkout"). The Claude Code
+hooks in scripts/claude-hooks/root-checkout-guard stop the edits; this stops the commit, from any tool.
 
-# AMEND GUARD: scripts/hooks/amend-guard refuses `--amend` of a commit the landing queue holds or origin has (a no-op otherwise).
-"$(dirname "$0")/amend-guard" "$PPID"
-[ -n "${ALLOW_ROOT_COMMIT:-}" ] && exit 0
-git_dir="$(cd "$(git rev-parse --git-dir)" && pwd -P)"
-common_dir="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
-if [ "$git_dir" != "$common_dir" ]; then # a linked worktree: commit away, with the generated lists current
-  # GENERATED LISTS, added to the commit: .github/convergence-paths.txt's generated block (scripts/ci/convergence_paths.py) is rewritten
-  # from the workflows being committed and added to the commit, so a helper a leg starts to run is listed with it.
-  top="$(git rev-parse --show-toplevel)"
-  if [ -f "$top/scripts/ci/convergence_paths.py" ] && [ -f "$top/.github/convergence-paths.txt" ]; then
-    (cd "$top" && python3 scripts/ci/convergence_paths.py --write >&2 && git add .github/convergence-paths.txt) || {
-      echo "pre-commit: scripts/ci/convergence_paths.py --write failed" >&2; exit 1; }
-  fi
-  # ...and .github/gating-checks.tsv's job rows follow the gate workflows (scripts/ci/gating_checks.py sync).
-  if [ -f "$top/scripts/ci/gating_checks.py" ] && [ -f "$top/.github/gating-checks.tsv" ]; then
-    (cd "$top" && python3 scripts/ci/gating_checks.py sync && git add .github/gating-checks.tsv) || {
-      echo "pre-commit: scripts/ci/gating_checks.py sync failed" >&2; exit 1; }
-  fi
-  exit 0
-fi
+Bypass (a person, on purpose): ALLOW_ROOT_COMMIT=1 git commit ..., or git commit --no-verify.
 
-cat >&2 <<EOF
-pre-commit: refusing to commit in the ROOT checkout ($(git rev-parse --show-toplevel)).
+Standard library and the repository's own scripts/lib only: git runs it in a fresh clone, before any venv exists."""
+from __future__ import annotations
+
+import os
+import sys
+from dataclasses import dataclass
+from typing import Mapping, Sequence
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from processes import machine  # noqa: E402
+
+REFUSAL = """pre-commit: refusing to commit in the ROOT checkout ({top}).
 Commit in a worktree of your own instead:
   git worktree add -b <branch> ../wt/movies-<name> origin/main
   (or scripts/worktree-new <name>: the same, and the sibling ../movies-<name> when the volume is not mounted)
 Bypass on purpose: ALLOW_ROOT_COMMIT=1 git commit ...  (or --no-verify)
-EOF
-exit 1
+"""
+# the generated lists a commit in a worktree carries: the script that writes each, its arguments, the list it writes.
+# .github/convergence-paths.txt's generated block follows the workflows being committed, so a helper a leg starts to
+# run is listed with it; .github/gating-checks.tsv's job rows follow the gate workflows.
+GENERATED = (("scripts/ci/convergence_paths.py", ("--write",), ".github/convergence-paths.txt"),
+             ("scripts/ci/gating_checks.py", ("sync",), ".github/gating-checks.tsv"))
+
+
+@dataclass(frozen=True)
+class Facts:
+    """What the hook reads of the world once: the git directories and the worktree's top."""
+    git_dir: str
+    common_dir: str
+    top: str
+
+
+def is_linked_worktree(git_dir: str, common_dir: str) -> bool:
+    return git_dir != common_dir
+
+
+def failure(script: str, arguments: Sequence[str]) -> str:
+    return f"pre-commit: {script} {' '.join(arguments)} failed\n"
+
+
+def real(base: str, git_path: str) -> str:
+    return os.path.realpath(os.path.join(base, git_path))
+
+
+def bypassed(env: Mapping[str, str]) -> bool:
+    return bool(env.get("ALLOW_ROOT_COMMIT"))
+
+
+def read_facts() -> Facts:
+    here = machine.working_directory()
+    _, git_dir = machine.captured(["git", "rev-parse", "--git-dir"])
+    _, common = machine.captured(["git", "rev-parse", "--git-common-dir"])
+    _, top = machine.captured(["git", "rev-parse", "--show-toplevel"])
+    return Facts(real(here, git_dir.strip()), real(here, common.strip()), top.strip())
+
+
+def wanted(top: str, script: str, listed: str) -> bool:
+    """Whether the checkout has both the script and the list it writes (an older tree has neither)."""
+    return machine.is_file(os.path.join(top, script)) and machine.is_file(os.path.join(top, listed))
+
+
+def ran(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:
+    """The list written by its script from the checkout's top, then added to the commit; False when either step failed."""
+    commands = [["python3", script, *arguments], ["git", "add", listed]]
+    return all(machine.status(command, cwd=top, out=sys.stderr) == 0 for command in commands)
+
+
+def regenerate(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:
+    return not wanted(top, script, listed) or ran(top, script, arguments, listed)
+
+
+def first_failure(top: str) -> str:
+    """The message of the first generated list that could not be brought current ("" when all are)."""
+    for script, arguments, listed in GENERATED:
+        if not regenerate(top, script, arguments, listed):
+            return failure(script, arguments)
+    return ""
+
+
+def main() -> int:
+    env = machine.environment()
+    # AMEND GUARD: scripts/hooks/amend-guard refuses `--amend` of a commit the landing queue holds or origin has
+    guard = machine.status([os.path.join(os.path.dirname(os.path.abspath(__file__)), "amend-guard"), str(machine.parent_pid())])
+    if guard != 0:
+        return guard
+    if bypassed(env):
+        return 0
+    facts = read_facts()
+    if is_linked_worktree(facts.git_dir, facts.common_dir):
+        failed = first_failure(facts.top)
+        sys.stderr.write(failed)
+        return 1 if failed else 0
+    sys.stderr.write(REFUSAL.format(top=facts.top))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

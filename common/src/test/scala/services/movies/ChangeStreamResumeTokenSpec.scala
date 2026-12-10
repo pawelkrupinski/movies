@@ -80,7 +80,7 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
   // Letting it advance would re-arm the very token the clear threw away, and the next open
   // would resume from it and fail the same way.
   "advance" should "ignore a position captured before a clear()" in {
-    val token = new ChangeStreamResumeToken("movies", ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
     val stale = token.generation
     token.clear()
 
@@ -96,17 +96,17 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
   "advance" should "not wait for a synchronous save still writing" in {
     val writing, release = new java.util.concurrent.CountDownLatch(1)
     val store = new ResumeTokenStore {
-      def load(streamId: String) = tools.ReadOutcome.none("test")
-      def save(streamId: String, token: BsonDocument, synchronously: Boolean) = {
+      def load(streamId: ChangeStreamId) = tools.ReadOutcome.none("test")
+      def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave) = {
         writing.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); scala.concurrent.Future.unit
       }
-      def clear(streamId: String): Unit = ()
+      def clear(streamId: ChangeStreamId): Unit = ()
     }
-    val token = new ChangeStreamResumeToken("movies", store, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), store, stopwatch = new _root_.tools.Stopwatch(() => 0L))
     token.advance(new BsonDocument("_data", new BsonString("one")), token.generation)
     val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
     try {
-      val saving = pool.submit[Unit](() => token.save(force = true))
+      val saving = pool.submit[Unit](() => token.save(ResumeTokenSave.Now))
       writing.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       // returns while the write is still held open: bounded, so a regression fails rather than hangs
       pool.submit[Unit](() => token.advance(new BsonDocument("_data", new BsonString("two")), token.generation)).get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
@@ -116,7 +116,7 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     } finally { release.countDown(); pool.shutdownNow() }
   }
 
-  private def unreadableToken(failures: Int) = new ChangeStreamResumeToken("movies", ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)) {
+  private def unreadableToken(failures: Int) = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)) {
     private var left = failures
     override def load(): tools.ReadOutcome[BsonDocument] =
       if (left > 0) { left -= 1; tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new MongoSocketReadTimeoutException("slow", new ServerAddress(), new java.io.IOException("read timed out")))) }
@@ -143,16 +143,16 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     import ChangeStreamResumeToken.{Opening, Position}
     val saved  = new BsonDocument("_data", new BsonString("saved"))
     val failed = tools.ReadOutcome.fromFailure(new java.io.IOException("down"))
-    ChangeStreamResumeToken.opening(tools.ReadOutcome.Answered(saved), 2, "movies") shouldBe Opening(Position.At(Some(saved)), 0, None)
-    ChangeStreamResumeToken.opening(failed, 0, "movies") should matchPattern { case Opening(Position.Deferred, 1, Some(_)) => }
-    ChangeStreamResumeToken.opening(failed, ChangeStreamResumeToken.MaxDeferredOpens, "movies") should
+    ChangeStreamResumeToken.opening(tools.ReadOutcome.Answered(saved), 2, ChangeStreamId("movies")) shouldBe Opening(Position.At(Some(saved)), 0, None)
+    ChangeStreamResumeToken.opening(failed, 0, ChangeStreamId("movies")) should matchPattern { case Opening(Position.Deferred, 1, Some(_)) => }
+    ChangeStreamResumeToken.opening(failed, ChangeStreamResumeToken.MaxDeferredOpens, ChangeStreamId("movies")) should
       matchPattern { case Opening(Position.At(None), 0, Some(_)) => }
   }
 
   "a save" should "be due when forced, before any save, or once the throttle has passed since the last" in {
-    ChangeStreamResumeToken.due(force = true, sinceLastSaveMillis = Some(0L)) shouldBe true
-    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = None) shouldBe true
-    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = Some(4999L)) shouldBe false
-    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = Some(5000L)) shouldBe true
+    ChangeStreamResumeToken.due(ResumeTokenSave.Now, sinceLastSaveMillis = Some(0L)) shouldBe true
+    ChangeStreamResumeToken.due(ResumeTokenSave.WhenDue, sinceLastSaveMillis = None) shouldBe true
+    ChangeStreamResumeToken.due(ResumeTokenSave.WhenDue, sinceLastSaveMillis = Some(4999L)) shouldBe false
+    ChangeStreamResumeToken.due(ResumeTokenSave.WhenDue, sinceLastSaveMillis = Some(5000L)) shouldBe true
   }
 }

@@ -1,15 +1,16 @@
 package integration
 
+import models.UserId
+
 import tools.SpecTimeouts
 
 import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{Document, ObservableFuture, SingleObservableFuture, ToSingleObservableUnit}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.auth.{MongoAuthExchangeCodeStore, PendingExchangeCode}
-import tools.{DedicatedThreads, Eventually, IsolatedMongoDatabase, MongoTtlSpecClock}
+import tools.{DedicatedThreads, Eventually, MongoTtlSpecClock}
 
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Promise}
@@ -19,14 +20,12 @@ import scala.util.Try
  *  pod mints, the showtimes.cc pod redeems, and all they share is this
  *  collection — a binding dropped on the way through would make every bound
  *  handoff land signed out. The same goes for a native code's challenge. */
-class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private lazy val isolated = IsolatedMongoDatabase.open(mongoTarget, "auth-exchange-codes")
+  protected def databasePurpose: String = "auth-exchange-codes"
   // Not the production 5s redirect budget: that is a latency policy, and this
   // spec checks field fidelity on a Mongo a parallel `itAll` can stall for 15s.
   private lazy val store = new MongoAuthExchangeCodeStore(Some(isolated.database), timeout = 60.seconds)
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   // From the TTL-safe clock, not a past literal: the store's TTL index on
   // `issuedAt` let Mongo's monitor delete an already-expired code between `put`
@@ -34,22 +33,22 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
   private val Now = MongoTtlSpecClock.Pinned.instant()
 
   "MongoAuthExchangeCodeStore" should "hand back a code's binding" in {
-    store.put(PendingExchangeCode("bound-code", "alice@example.com", Now, Some("alices-browser")))
-    store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", "alice@example.com", Now, Some("alices-browser"))
+    store.put(PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser")))
+    store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser"))
   }
 
   it should "hand back an unbound code as unbound" in {
-    store.put(PendingExchangeCode("app-code", "alice@example.com", Now))
+    store.put(PendingExchangeCode("app-code", UserId("alice@example.com"), Now))
     store.remove("app-code").value.binding shouldBe empty
   }
 
   // The native apps' PKCE-style challenge rides the same collection from the
   // callback that mints to the exchange that redeems — possibly another pod.
   it should "hand back a native code's challenge" in {
-    val challenged = PendingExchangeCode("pkce-code", "alice@example.com", Now, challenge = Some("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"))
+    val challenged = PendingExchangeCode("pkce-code", UserId("alice@example.com"), Now, challenge = Some("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"))
     store.put(challenged)
     store.remove("pkce-code").value shouldBe challenged
-    store.put(PendingExchangeCode("legacy-code", "alice@example.com", Now))
+    store.put(PendingExchangeCode("legacy-code", UserId("alice@example.com"), Now))
     store.remove("legacy-code").value.challenge shouldBe empty
   }
 
@@ -59,7 +58,7 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
   // the server then deleted. A transaction holding the code's document stands
   // in for that slow server: the redeem cannot finish until it lets go.
   it should "hand back a code Mongo is slower than the redirect budget to release" in {
-    val slow = PendingExchangeCode("slow-code", "alice@example.com", Now)
+    val slow = PendingExchangeCode("slow-code", UserId("alice@example.com"), Now)
     store.put(slow)
     val session = Await.result(isolated.client.startSession().toFuture(), SpecTimeouts.Io)
     session.startTransaction()

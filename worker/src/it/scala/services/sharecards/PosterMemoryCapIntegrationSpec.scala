@@ -8,17 +8,12 @@ import ShareCardTestKit.*
 import java.nio.file.Files
 
 /** The cases of [[PosterMemoryCapSpec]] that run a real vips child (or a stand-in script as one). */
-class PosterMemoryCapIntegrationSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
+class PosterMemoryCapIntegrationSpec extends AnyFlatSpec with Matchers with ScratchDirectories with InstalledVips {
 
   "The progressive pre-check" should "let a real 2764×4096 progressive poster render" in {
-    val vips = VipsPosterShrinker.locate(settings.ProcessConfiguration.resolve().executableSearchPath)
-    assume(vips.isDefined, "vips is not installed")
-    val dir = tempDirectory("progressive-")
-    def run(args: String*): Unit = new ProcessBuilder((vips.get.value +: args)*).inheritIO().start().waitFor() shouldBe 0
-    run("gaussnoise", dir.resolve("n.v").toString, "2764", "4096")
-    run("cast", dir.resolve("n.v").toString, dir.resolve("u.v").toString, "uchar")
-    run("jpegsave", dir.resolve("u.v").toString, dir.resolve("p.jpg").toString, "--interlace", "--Q", "85", "--subsample-mode", "off")
-    new VipsPosterShrinker(binary = vips).coverSlot(dir.resolve("p.jpg")).map(i => (i.getWidth, i.getHeight)) shouldBe Right((420, 630))
+    val vips = installedVips()
+    val poster = progressiveNoise(vips, tempDirectory("progressive-"), 2764, 4096, "--Q", "85", "--subsample-mode", "off")
+    new VipsPosterShrinker(binary = Some(vips)).coverSlot(poster).map(i => (i.getWidth, i.getHeight)) shouldBe Right((420, 630))
   }
 
   "A giant progressive JPEG" should "leave a normal-sized progressive poster to vips" in {

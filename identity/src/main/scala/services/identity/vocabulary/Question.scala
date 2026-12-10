@@ -1,6 +1,6 @@
 package services.identity.vocabulary
 
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId, TmdbPersonId}
 
 /**
  * One question the identity system asks an outside source, whichever part asks it: the model's gaps (a candidate
@@ -17,19 +17,19 @@ enum Question {
   /** A model gap: a title, person, IMDb or IMDb-any-language search ([[CandidateQuery]]). */
   case Candidate(query: CandidateQuery)
   /** A model gap: a film's TMDB record (`tmdb_films`), for a film an answer names. */
-  case FilmRecord(tmdbId: Int)
+  case FilmRecord(tmdbId: TmdbId)
   /** A person's TMDB record (`tmdb_people`): the films a director search's person directed and wrote, read in its walk
    *  and renewed by age as a film's record is. */
-  case Person(tmdbId: Int)
+  case Person(personId: TmdbPersonId)
   /** A model gap: the detail page of a listing at a venue with detail pages (`venue_pages`). */
   case VenuePage(listing: ListingKey)
   /** An agreement question to another film database: `question` as the agreement names it (`title|<text>`,
    *  `director|<name>`, `record|<id>`, `showing|<venue>`). */
   case Family(family: VoterFamily, question: String)
   /** An agreement question: TMDB's find of an agreed IMDb id. */
-  case Find(imdbId: String)
+  case Find(imdbId: ImdbId)
   /** An agreement question: a TMDB record read again for its release day. */
-  case Record(tmdbId: Int)
+  case Record(tmdbId: TmdbId)
   /** An agreement question: a poster to hash. */
   case Poster(question: PosterQuestion)
   /** An agreement question: a catalogue page's links, or what a catalogue id maps to. */
@@ -54,9 +54,9 @@ enum Question {
    *  `pageId`) — read back by [[Question.parse]]. None for a model question: its stores name it in the country's
    *  language. */
   def id: Option[String] = this match {
-    case Family(family, question)                 => Some(s"${family.label}|$question")
+    case Family(family, question)                 => Some(Question.familyId(family, question))
     case Find(imdbId)                             => Some(s"find|$imdbId")
-    case Record(tmdbId)                           => Some(s"tmdb|record|$tmdbId")
+    case Record(tmdbId)                           => Some(Question.recordId(tmdbId))
     case Poster(question)                         => Some(PosterAnswers.idOf(question))
     case Catalogue(question)                      => Some(question.questionId)
     case Candidate(_) | FilmRecord(_) | Person(_) | VenuePage(_) => None
@@ -64,12 +64,16 @@ enum Question {
 }
 
 object Question {
+  /** The id a family's question is asked under: `<family>|<question>` ([[Question.id]]). */
+  def familyId(family: VoterFamily, question: String): String = s"${family.label}|$question"
+  /** The id a TMDB record's filing comes as: `tmdb|record|<tmdbId>` ([[Question.id]]). */
+  def recordId(film: TmdbId): String = s"tmdb|record|$film"
 
   /** The agreement question `id` names ([[Question.id]]), or None for an id no agreement question has. */
   def parse(id: String): Option[Question] =
     pair(id).flatMap {
-      case ("find", imdbId)       => Some(Find(imdbId))
-      case ("tmdb", rest)         => pair(rest).collect { case ("record", tmdbId) => tmdbId.toIntOption.map(Record(_)) }.flatten
+      case ("find", imdbId)       => Some(Find(ImdbId(imdbId)))
+      case ("tmdb", rest)         => pair(rest).collect { case ("record", tmdbId) => tmdbId.toIntOption.map(id => Record(TmdbId(id))) }.flatten
       case ("poster", rest)       => pair(rest).flatMap(posterOf)
       case ("catalogue", rest)    => pair(rest).map { case (source, of) => Catalogue(CatalogueQuestion.Id(CatalogueId(source, of))) }
       case ("catalogue-page", url) => Some(Catalogue(CatalogueQuestion.Page(url)))
@@ -81,7 +85,7 @@ object Question {
   }
   private def posterOf(kind: (String, String)): Option[Question] = kind match {
     case ("venue", url)   => Some(Poster(PosterQuestion.Venue(url)))
-    case ("film", tmdbId) => tmdbId.toIntOption.map(film => Poster(PosterQuestion.Film(film)))
+    case ("film", tmdbId) => tmdbId.toIntOption.map(film => Poster(PosterQuestion.Film(TmdbId(film))))
     case _                => None
   }
   private def candidateKind(query: CandidateQuery): QuestionKind = query match {

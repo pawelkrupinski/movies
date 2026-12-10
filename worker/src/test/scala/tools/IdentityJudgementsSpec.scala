@@ -1,5 +1,6 @@
 package tools
 
+import models.TmdbId
 import services.identity.TakeJudgements
 import org.bson.BsonArray
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,7 +21,7 @@ class IdentityJudgementsSpec extends AnyFlatSpec with Matchers with ScratchDirec
     Files.writeString(path, lines.mkString("", "\n", "\n"), StandardCharsets.UTF_8)
     path
   }
-  private def take(venue: String, raw: String, tmdb: Int) = Take("pl", venue, raw, Some(tmdb), None, "OwnMatch", s"film $tmdb")
+  private def take(venue: String, raw: String, tmdb: Int) = Take("pl", venue, raw, Some(TmdbId(tmdb)), None, "OwnMatch", s"film $tmdb")
 
   "a billing" should "be keyed as the Python reader keys it, by the cases both read" in {
     val cases = Files.readAllLines(Path.of("test", "resources", "fixtures", "identity-judgements-normalise.jsonl"), StandardCharsets.UTF_8)

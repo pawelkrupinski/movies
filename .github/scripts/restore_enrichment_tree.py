@@ -51,13 +51,15 @@ class Restore:
         self.archives = stage + ".archive"
         self.timeout = env.get("RESTORE_TREE_DOWNLOAD_TIMEOUT") or "1200"
 
-    def download(self, tag: str, env: Mapping[str, str]) -> int:
+    def download(self, tag: str) -> int:
         """Only gh's own "no assets match" means the release lacks the tree (gh_download's 3). Any other failure -- a
         network blip, a 5xx, an expired token -- is a read that did not happen, not an empty release: a recording
         that took it for one would fetch every lookup live and publish that over the tree it never read. gh_download
         bounds each attempt (RESTORE_TREE_DOWNLOAD_TIMEOUT seconds, 1200) and asks a failed read again: one GitHub 5xx
-        used to fail the leg's setup."""
+        used to fail the leg's setup. Both releases it reads, the rolling one and the archive, are permanent: their
+        "release not found" is GitHub's hiccup, asked again (runs 43317254260, 48584321238)."""
         args = [self.timeout, "release", "download", tag, "--pattern", self.asset, "--dir", self.archives, "--clobber"]
+        env = {**self.env, "GH_DOWNLOAD_RELEASE_EXISTS": "1"}
         done = tool_capture(self.runner, env, CONVENTIONS, "gh-download", args)
         sys.stdout.write(done.stdout)
         sys.stdout.flush()
@@ -65,15 +67,14 @@ class Restore:
 
     def located(self, tag: str) -> Tuple[int, str]:
         """gh_download's status for the tree, and the release it came from."""
-        status = self.download(tag, self.env)
+        status = self.download(tag)
         # A replay's pinned tree the rolling release no longer holds (it keeps the newest five): the ARCHIVE release
         # (RECORDING_ARCHIVE_TAG, default identity-recordings) keeps the landing recordings' trees (528, 573) under the
-        # same name. The archive release is permanent: its "release not found" is GitHub's hiccup, asked again (run
-        # 43317254260).
+        # same name.
         if status != ABSENT or self.mode == "record":
             return status, tag
         archive = self.env.get("RECORDING_ARCHIVE_TAG") or "identity-recordings"
-        status = self.download(archive, {**self.env, "GH_DOWNLOAD_RELEASE_EXISTS": "1"})
+        status = self.download(archive)
         return status, archive if status == 0 else tag
 
     def fetched(self, tag: str) -> Optional[int]:

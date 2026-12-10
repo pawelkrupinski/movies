@@ -1,8 +1,9 @@
 package integration
 
-import services.agreementasks.{AgreementQuestions, FamilySource, FilmwebFamily, ImdbFamily, MetacriticFamily, PosterAnswerStore, RottenTomatoesFamily, WikiFamily}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
+import models.{ImdbId, TmdbId}
+import services.agreementasks.{AgreementQuestions, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
-import services.identity.measures.{FallbackIds, Listing, PosterEvidence, ResolverDecision}
+import services.identity.measures.{Listing, PosterEvidence, ResolverDecision}
 
 import services.identity.agreement.{FamilyAnswers, FamilyIdentification, FamilyResolveKeys, FamilyVerdict, SourceHit, SourceRecord}
 import services.identity.vocabulary.VoterFamily
@@ -59,15 +60,6 @@ object ModelTakeAnswersFill {
     finally storages.foreach(s => Try(s.close()))
   }
 
-  private def seedName(code: String) = if (code == "pl") "kinowo.jsonl" else s"kinowo_$code.jsonl"
-
-  private def readSeed(file: Path): Seq[(String, org.bson.BsonDocument)] =
-    if (!Files.exists(file)) Nil
-    else Files.readAllLines(file).asScala.toSeq.filter(_.nonEmpty).map { line =>
-      val d = org.bson.BsonDocument.parse(line)
-      d.remove("_id").asString.getValue -> d
-    }
-
   /** A family's answers that note every question still open — what a round asks. */
   private final class Recording(inner: FamilyAnswers, open: java.util.Set[(VoterFamily, String)]) extends FamilyAnswers {
     def family: VoterFamily = inner.family
@@ -83,10 +75,8 @@ object ModelTakeAnswersFill {
     val c       = l.c
     val code    = c.country.code
     val started = tools.Stopwatch.start()
-    val resolution = IdentityResolver.resolve(l.listings, l.lookups, c.normalizer, ResolveInputs.Unpinned)
-    val byKey   = l.listings.map(x => x.key -> x).toMap
-    val clusters = resolution.decisions.filter(d => d.film.isDefined && d.basis != ResolverDecision.Basis.Pinned)
-      .map(_.members.flatMap(byKey.get)).filter(_.nonEmpty)
+    val clusters = l.unpinned.decisions.filter(d => d.film.isDefined && d.basis != ResolverDecision.Basis.Pinned)
+      .map(_.members.flatMap(l.byKey.get)).filter(_.nonEmpty)
     def name(listings: Seq[Listing]) = listings.map(x => models.ListingKey.serialised(x.key)).min
     // the clusters families are asked of: those named, and a fixed random sample of the rest
     val sampled = sample.fold(Set.empty[String])(n => new scala.util.Random(code.hashCode).shuffle(clusters.map(name)).take(n).toSet)
@@ -95,22 +85,15 @@ object ModelTakeAnswersFill {
     Files.writeString(out.resolve(s"asked-$code.tsv"), asking.map(ls => s"$code\t${name(ls)}").sorted.mkString("", "\n", "\n"))
 
     val docs = new InMemoryTmdbDocuments
-    harness.identityFamilySeed.map(_.value.resolve(seedName(code))).foreach(f => docs.put(TmdbKind.Family, readSeed(f)))
+    harness.identityFamilySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.value.resolve(FamilyAnswerFile.exportName(code))))
     Some(UnmatchedClusters.fixturePath(c.country)).filter(Files.exists(_)).map(UnmatchedClusters.read).foreach(cap => docs.put(TmdbKind.Family, cap.families.toSeq))
-    docs.put(TmdbKind.Family, readSeed(out.resolve(seedName(code))))
+    FamilyAnswerFile.fileInto(docs, out.resolve(FamilyAnswerFile.exportName(code)))
     val store    = new FamilyAnswerStore(docs, tools.SpecClock.Pinned)
     val families = UnmatchedClusters.familiesOf(c.country)
     val fetch    = new ExperimentCacheFetch(cache)
-    val sources: Map[VoterFamily, FamilySource] = Seq(new ImdbFamily(new services.enrichment.ImdbClient(fetch), new services.enrichment.ImdbSearch(fetch)),
-      new WikiFamily(new services.enrichment.WikidataClient(fetch), c.country.language.getLanguage),
-      new FilmwebFamily(new services.enrichment.FilmwebClient(fetch)), new RottenTomatoesFamily(new services.enrichment.RottenTomatoesClient(fetch)),
-      new MetacriticFamily(new services.enrichment.MetacriticClient(fetch))).filter(s => families.contains(s.family)).map(s => s.family -> s).toMap
+    val sources  = LiveFamilySources.of(fetch, c.country, families)
 
-    def save(): Unit = {
-      val filed = docs.get(TmdbKind.Family, docs.fetchedBefore(TmdbKind.Family, Long.MaxValue).map(_._1)).toSeq.sortBy(_._1)
-      Files.writeString(out.resolve(seedName(code)), filed.map { case (id, d) =>
-        val copy = d.clone(); copy.put("_id", new org.bson.BsonString(id)); copy.toJson }.mkString("", "\n", "\n"))
-    }
+    def save(): Unit = FamilyAnswerFile.write(docs, out.resolve(FamilyAnswerFile.exportName(code)))
 
     val pool = java.util.concurrent.Executors.newFixedThreadPool(threads)
     def verdictsOf(open: java.util.Set[(VoterFamily, String)]): Seq[Seq[FamilyVerdict]] = asking.map { listings =>
@@ -153,24 +136,19 @@ object ModelTakeAnswersFill {
     if (Files.exists(findsFile)) Files.readAllLines(findsFile).asScala.map(_.split('\t')).foreach(a => finds.put(a(0), a.lift(1).getOrElse("")))
     val imdbs = verdicts.flatten.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(_.crossIds.get("imdb")).distinct.filterNot(finds.containsKey)
     tools.ConcurrentAsks.each(imdbs, atOnce = 8)(imdb =>
-      tmdb.flatMap(client => Try(client.findByImdbId(imdb).map(_.id)).toOption).foreach(found => finds.put(imdb, found.fold("")(_.toString))))
+      tmdb.flatMap(client => Try(client.findByImdbId(ImdbId(imdb)).map(_.id)).toOption).foreach(found => finds.put(imdb, found.fold("")(_.toString))))
     Files.writeString(findsFile, finds.asScala.toSeq.sorted.map { case (k, v) => s"$k\t$v" }.mkString("", "\n", "\n"))
 
     // every venue poster and every film a poster is compared with, as the dataset compares them
     if (askPosters) {
-      val nodeOf = IdentityResolver.evidenceOf(l.listings, l.lookups, c.normalizer)(_ => true).flatMap(n => n.keys.map(_ -> n)).toMap
       val verdictOf = asking.zip(verdicts).toMap
       val questions = clusters.map(ls => ls -> verdictOf.getOrElse(ls, Nil)).flatMap { case (listings, vs) =>
         val urls = PosterEvidence.urls(listings)
         if (urls.isEmpty) Nil
         else {
-          val showing = listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined)
-          val scored  = listings.flatMap(x => nodeOf.get(x.key)).distinctBy(_.keys).flatMap(_.candidates)
-            .filterNot(k => k.denied || FallbackIds.isFallback(k.tmdbId) || showing.exists(PosterEvidence.editionsApart(_, k.film))).map(_.tmdbId)
-          val named   = vs.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(r => r.crossIds.get("tmdb").flatMap(_.toIntOption)
-            .orElse(r.crossIds.get("imdb").flatMap(i => Option(finds.get(i))).flatMap(_.toIntOption)))
           // a poster names another film against the take only where the evidence reaches two films or more
-          val films = (scored ++ named).distinct
+          val films = scripts.PosterComparisons.filmsReached(listings.flatMap(x => l.nodeOf.get(x.key)).distinctBy(_.keys), vs,
+            listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined))(imdb => Option(finds.get(imdb.value)).flatMap(_.toIntOption).map(TmdbId(_)))
           if (films.size < 2) Nil
           else urls.map(services.identity.vocabulary.PosterQuestion.Venue(_)) ++ films.map(services.identity.vocabulary.PosterQuestion.Film(_))
         }

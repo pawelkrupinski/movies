@@ -2,14 +2,13 @@ package services.cinemas.common
 
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * One German venue's programme from Cineamo — the showtime platform ~1,300 German
@@ -69,7 +68,7 @@ object CineamoClient {
   final case class Showing(
     title:          String,
     originalTitle:  Option[String],
-    catalogueId:    Option[String],
+    catalogueId:    Option[SiteFilmId],
     runtimeMinutes: Option[Int],
     /** The film's GERMAN premiere (`premiereDate`), not its year: Rope (1948) premiered in Germany in 1963. */
     premiere:       Option[LocalDate],
@@ -92,7 +91,7 @@ object CineamoClient {
     for {
       billed   <- jsonText(js \ "name")
       if (js \ "state").asOpt[String].forall(_ == "scheduled")
-      instant  <- (js \ "startDatetime").asOpt[String].flatMap(s => Try(Instant.parse(s)).toOption)
+      instant  <- (js \ "startDatetime").asOpt[String].flatMap(s => TimeValue.of(Instant.parse(s)))
     } yield {
       val content = js \ "_embedded" \ "content"
       // A format the venue bills in the title ("ATMOS: Michael") is a tag, as the per-showing flags are.
@@ -100,9 +99,9 @@ object CineamoClient {
       Showing(
         title          = title,
         originalTitle  = jsonText(content \ "name").filter(_ != title),
-        catalogueId    = jsonText(js \ "cineamoMovieId"),
+        catalogueId    = jsonText(js \ "cineamoMovieId").map(SiteFilmId(_)),
         runtimeMinutes = (content \ "duration").asOpt[Int].filter(_ > 0),
-        premiere       = jsonText(content \ "premiereDate").flatMap(d => Try(LocalDate.parse(d.take(10))).toOption),
+        premiere       = jsonText(content \ "premiereDate").flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
         trailerUrl     = jsonText(content \ "trailerUrl"),
         dateTime       = instant.atZone(Zone).toLocalDateTime,
         bookingUrl     = jsonText(js \ "onlineTicketUrl"),
@@ -150,8 +149,8 @@ object CineamoClient {
                               releaseYearUpperBound = premiere.filter(_ => year.isEmpty).map(_.getYear)),
           cinema      = cinema,
           showtimes   = showtimes,
-          externalIds = same.flatMap(_.catalogueId).headOption.map(CatalogueSource -> _).toMap,
-          trailerUrl  = same.head.trailerUrl
+          externalIds = same.flatMap(_.catalogueId).headOption.map(CatalogueSource -> _.value).toMap,
+          trailerUrl  = same.first.trailerUrl
         )
     }
 

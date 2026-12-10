@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import java.util.Locale
 
 import scala.util.{Failure, Success, Try}
@@ -15,18 +16,18 @@ import services.identity.vocabulary.PosterAnswers
  * moment (a 429, a 5xx, a timeout) is none now and not kept, so the next card asks again.
  * Never wired in production.
  */
-final class TmdbPosterLookup(http: tools.HttpFetch, key: settings.TmdbApiKey) {
+final class TmdbPosterLookup(http: tools.HttpFetch, key: settings.TmdbApiKey) extends play.api.Logging {
   import TmdbPosterLookup.Film
-  private val found = tools.BoundedCache.ofSize(TmdbPosterLookup.Kept).build[(Int, String), Option[Film]]()
+  private val found = tools.BoundedCache.ofSize(TmdbPosterLookup.Kept).build[(TmdbId, String), Option[Film]]()
 
   /** The poster TMDB names for `tmdbId` in `language`, at the size the cards show. */
-  def poster(tmdbId: Int, language: Locale): Option[String] = film(tmdbId, language).flatMap(_.poster)
+  def poster(tmdbId: TmdbId, language: Locale): Option[String] = film(tmdbId, language).flatMap(_.poster)
 
   /** The film as TMDB names it in `language` — its title, year and poster — from the same read as its poster. */
-  def film(tmdbId: Int, language: Locale): Option[Film] =
-    Try(found.get((tmdbId, language.toLanguageTag), { case (id, tag) => read(id, tag) })).toOption.flatten
+  def film(tmdbId: TmdbId, language: Locale): Option[Film] =
+    tools.WarnedRead.option(logger, s"TMDB poster lookup of $tmdbId")(found.get((tmdbId, language.toLanguageTag), { case (id, tag) => read(id, tag) })).flatten
 
-  private def read(tmdbId: Int, tag: String): Option[Film] =
+  private def read(tmdbId: TmdbId, tag: String): Option[Film] =
     TmdbPosterLookup.answer(Try(http.get(s"https://api.themoviedb.org/3/movie/$tmdbId?language=$tag&api_key=${key.value}", key.authorization)))
 }
 
@@ -52,7 +53,7 @@ object TmdbPosterLookup {
   val Kept = 5000L
 
   /** The ids of these films' poster documents (`poster|film|<tmdbId>`) among the family answers, each to its film. */
-  def answerIds(tmdbIds: Seq[Int]): Map[String, Int] =
+  def answerIds(tmdbIds: Seq[TmdbId]): Map[String, TmdbId] =
     tmdbIds.map(id => PosterAnswers.idOf(services.identity.vocabulary.PosterQuestion.Film(id)) -> id).toMap
 
   /** The fields of a poster document that file its paths. */

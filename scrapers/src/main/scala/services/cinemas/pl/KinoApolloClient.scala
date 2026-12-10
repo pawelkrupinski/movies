@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import models.CountryNames
@@ -11,6 +10,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -213,7 +213,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
     }.filter(_.forall(CountryNames.isPolish)).getOrElse(Seq.empty)
 
   def parseRuntime(html: String): Option[Int] =
-    RuntimePat.findFirstMatchIn(html).flatMap(m => Try(m.group(1).toInt).toOption)
+    RuntimePat.findFirstMatchIn(html).flatMap(m => m.group(1).toIntOption)
       .filter(n => n >= 30 && n <= 300)
 
   // Take the page's first text-editor widget body (where Apollo puts the
@@ -224,9 +224,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   // formatter on the homepage card.
   private def parseSynopsis(html: String): Option[String] = {
     val document = Jsoup.parse(html)
-    val firstEditor = document.select("div.elementor-widget-text-editor div.elementor-widget-container").first()
-    if (firstEditor == null) None
-    else {
+    Option(document.select("div.elementor-widget-text-editor div.elementor-widget-container").first()).flatMap { firstEditor =>
       val paragraphs = firstEditor.select("p").iterator().asScala
         .map(_.text().trim)
         .filter(_.nonEmpty)
@@ -316,7 +314,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   // (TitleRules); this delegates so the day-page dedup grouping still
   // collapses decorated variants onto the bare film.
   def cleanTitle(title: String): String =
-    titles.cinemaClean("kino-apollo", title)
+    titles.cinemaClean(TitleRuleKey("kino-apollo"), title)
 
   // WordPress generates many size variants for each poster (e.g.
   // `..._plakat-200x300.jpg`, `..._plakat-683x1024.jpg`, `..._plakat-scaled.jpg`,

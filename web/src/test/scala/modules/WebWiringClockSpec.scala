@@ -1,5 +1,7 @@
 package modules
 
+import models.UserId
+
 import controllers.{DebugCountries, DebugStack, TestAdminAction}
 import models.{Helios, MovieRecord, Source, SourceData}
 import org.scalatest.OptionValues._
@@ -35,7 +37,7 @@ class WebWiringClockSpec extends AnyFlatSpec with Matchers {
 
   "the wiring's AuthExchangeCodes" should "expire a code on the wiring clock" in {
     val wiring = new ClockedWiring
-    val code   = wiring.authExchangeCodes.mint("u1")
+    val code   = wiring.authExchangeCodes.mint(UserId("u1"), wiring.clock.instant())
     wiring.pinned.advance(Duration.ofMinutes(3))
     wiring.authExchangeCodes.redeem(code) shouldBe None
   }
@@ -76,7 +78,7 @@ class WebWiringClockSpec extends AnyFlatSpec with Matchers {
         new DebugStack(models.Country.default, movieRepository, ratingCadenceReader,
           enrichmentAttemptReader,
           mirrorFreshness = () => Some(Pinned.minusSeconds(300)), clock = clock),
-        Map.empty, devMode = true)
+        Map.empty, play.api.Mode.Dev)
     }
     contentAsString(wiring.cadenceController.cadence()(FakeRequest())) should include ("mirror 5m behind")
   }
@@ -106,7 +108,7 @@ class WebWiringClockSpec extends AnyFlatSpec with Matchers {
       override lazy val userRepository: services.users.UserRepository = new services.users.InMemoryUserRepository
     }
     wiring.userRepository.upsert(models.User(
-      id = "newbie", provider = "google", providerSub = "G-newbie", email = Some("newbie@example.com"),
+      id = UserId("newbie"), provider = "google", providerSub = "G-newbie", email = Some("newbie@example.com"),
       displayName = None, avatarUrl = None, createdAt = Pinned, lastSeenAt = Pinned))
     val answer = wiring.userStateController.hiddenFilms("pl")(
       FakeRequest("GET", "/api/me/pl/hidden-films").withSession("userId" -> "newbie", "sessionVersion" -> "0"))

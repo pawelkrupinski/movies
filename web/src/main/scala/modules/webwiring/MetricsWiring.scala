@@ -20,7 +20,7 @@ trait MetricsWiring { self: Wiring =>
   // country so its series line up with the worker's per-country series in Grafana.
   private def metricsCountry = country
   lazy val webMovieMetrics = managedResources.stopping(new WebMovieMetrics(movieControllerService, country, ticks = ticks, threadPools = threadPools))
-  lazy val webJvmMetrics = new WebJvmMetrics
+  lazy val webJvmMetrics = WebJvmMetrics.registered()
   /** Where this tier's periodic loops report each completed run (`ScheduledTickStale`). */
   lazy val ticks: tools.TickRecorder =
     services.metrics.ScheduledTickMetrics.web(webJvmMetrics.registry).forCountry(metricsCountry.code, clock)

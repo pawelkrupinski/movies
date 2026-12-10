@@ -2,12 +2,11 @@ package services.enrichment
 
 import tools.SpecClock.given
 
-import clients.HttpTmdbClient
 import models.{KinoMuza, MovieRecord, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
-import clients.tools.{FailingHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.matchers.should.Matchers
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.HydratedMovieCache
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.TmdbAttempt
 import services.tasks.RatingSources
@@ -24,7 +23,7 @@ class TmdbLessRatingLinksSpec extends AnyFlatSpec with Matchers {
   /** A row TMDB was asked about and could not match, as one cinema published it. */
   private def unmatched(title: String, year: Option[Int], director: Seq[String]) = {
     val row = MovieRecord(tmdbAttempt = asked, data = Map(KinoMuza -> SourceData(title = Some(title), releaseYear = year, director = director)))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq((title, year, row)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.holding((title, year, row))
     (cache, cache.keyOf(title, year), row)
   }
 
@@ -84,7 +83,7 @@ class TmdbLessRatingLinksSpec extends AnyFlatSpec with Matchers {
     val (cache, key, _) = unmatched("Przekleństwa niewinności", Some(2026), Seq("Sofia Coppola"))
     cache.putIfPresent(key, _.copy(rottenTomatoesUrl = Some(url)))
     val rt = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(u => if (u == url) page else UpstreamNotFound(u)))
-    SiteRatingsOf.rottenTomatoes(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), rt).refreshOneSync(key)
+    SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, rt).refreshOneSync(key)
     cache.get(key).flatMap(_.rottenTomatoesUrl) shouldBe Some(url)
   }
 
@@ -97,7 +96,7 @@ class TmdbLessRatingLinksSpec extends AnyFlatSpec with Matchers {
     def resolving(pages: Map[String, String]) = {
       val (cache, key, _) = unmatched("NADZY | Kino dyskomfortu", Some(2026), Seq("Mike Leigh"))
       val mc = new MetacriticClient(new ScriptedByUrlHttpFetch(url => pages.get(url.stripSuffix("/")).orElse(pages.get(url)).getOrElse(UpstreamNotFound(url))))
-      SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), mc).refreshOneSync(key)
+      SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, mc).refreshOneSync(key)
       cache.get(key).flatMap(_.metacriticUrl)
     }
     resolving(Map("https://www.metacritic.com/movie/nadzy" -> page("Mike Leigh", 1993))) shouldBe Some("https://www.metacritic.com/movie/nadzy")

@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
@@ -35,7 +36,7 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
       handedOut
     }
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = filed(Question.Candidate(query))(inner.candidates(query))
-    override def film(tmdbId: Int): Answer[Option[Film]]            = filed(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
+    override def film(tmdbId: TmdbId): Answer[Option[Film]]            = filed(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = inner.detail(listing)
     /** The questions whose filing landed after their first read and that no batch was told of yet: the next batch's
      *  events. */
@@ -46,20 +47,23 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  private def twoVersions(seed: Long): Option[String] = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+  /** A model told its whole corpus in one batch, records filed while it reads. */
+  private def batched(seed: Long): (GeneratedIdentityCorpus, FiledMidBatch, IncrementalResolver) = {
+    val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
     val lookups = new FiledMidBatch(corpus.lookups)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
     model.batch(seen = corpus.listings)
+    (corpus, lookups, model)
+  }
+
+  private def twoVersions(seed: Long): Option[String] = {
+    val (_, lookups, _) = batched(seed)
     lookups.handed.collectFirst { case (question, versions) if versions.size > 1 =>
       s"seed $seed: $question read as ${versions.mkString(" and ")} in one batch" }
   }
 
   private def notWoken(seed: Long): Option[String] = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = new FiledMidBatch(corpus.lookups)
-    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
-    model.batch(seen = corpus.listings)
+    val (corpus, lookups, model) = batched(seed)
     // Each batch's filings are the next's events; a record a filing newly names is first read, and filed, in that one.
     Iterator.continually(lookups.filings()).takeWhile(!_.isEmpty).take(10).foreach(changed => model.batch(answered = changed))
     val whole = IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None,

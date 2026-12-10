@@ -18,7 +18,7 @@ name: Decoration discovery
 # a red one opens no PR. Nothing kept ⇒ no diff ⇒ no PR (the measure still lands in the summary).
 #
 # Secrets: TMDB_API_KEY (the live gaps, as ci.yml's e2e uses it) and SYNC_PR_APP_ID +
-# SYNC_PR_APP_PRIVATE_KEY — the "Kinowo Sync Bot" App discover-cinemas.yml opens its PR with, so
+# SYNC_PR_APP_PRIVATE_KEY — the "Kinowo Sync Bot" App scala-steward.yml opens its PRs with, so
 # Branch CI runs on it (a PR opened with GITHUB_TOKEN never fires `pull_request`). This bot's PR is
 # the first of three sanctioned exceptions to "no PRs" (with identity-refit.yml and identity-capture.yml):
 # land it by fast-forwarding main after review.

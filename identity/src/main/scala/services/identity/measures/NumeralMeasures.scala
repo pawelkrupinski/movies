@@ -46,7 +46,7 @@ private[identity] object NumeralMeasures {
     val pieces = NumberedPieceBreak.split(withoutYears(title))
       .map(p => withoutGauges(services.titles.billing.NumberedTitles.spelledPartNumbers(TitleContainment.tokens(p).flatMap(unglued)))).filter(_.nonEmpty).toSeq
     val arabic = (t: String) => t.lengthIs <= 3 && t.forall(c => c >= '0' && c <= '9')
-    val numbers = pieces.flatMap(p => p.filter(arabic).map(_.toInt) ++ services.titles.billing.NumberedTitles.romanValue(p.last)).toSet
+    val numbers = pieces.flatMap(p => p.filter(arabic).map(_.toInt) ++ p.lastOption.flatMap(services.titles.billing.NumberedTitles.romanValue)).toSet
     val words = pieces.flatMap(p => p.zipWithIndex.filterNot { case (t, i) => arabic(t) || (i == p.size - 1 && services.titles.billing.NumberedTitles.romanValue(t).isDefined) }.map(_._1))
     Numbered(words, numbers)
   }
@@ -88,7 +88,7 @@ private[identity] object NumeralMeasures {
     if (related.isEmpty) Missing("unrelated")
     else if (related.exists { case (a, b) => a.nonEmpty && a == b }) Category("same")
     else if (related.exists { case (a, b) => a.isEmpty && b.isEmpty }) Missing("none")
-    else onlyOneNumbers(related.head)
+    else related.headOption.fold[Measure](Missing("unrelated"))(onlyOneNumbers)
   /** Which side alone numbers a pair of one series' titles, or `different` numbers on both. */
   private def onlyOneNumbers(pair: (Set[Int], Set[Int])): Measure = pair match {
     case (_, b) if b.isEmpty => Category("listing_only")

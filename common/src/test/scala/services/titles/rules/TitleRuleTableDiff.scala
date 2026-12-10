@@ -63,7 +63,7 @@ object TitleRuleTableDiff {
     println(s"$name: ${moved.size} rows moved; ${texts.size} titles")
     val venues = (before ++ after).flatMap(_.rule.cinemaId).distinct
     def sets(rows: Seq[TitleRuleTable.Row]) = TitleRulesGoldenSpec.Sets(
-      countries.map(c => c -> TitleRuleSet(rows.map(_.rule).filter(_.appliesTo(c)))), venues)
+      countries.map(c => c -> TitleRuleSet(rows.map(_.rule).filter(_.appliesTo(c)))), venues.map(_.value))
     val (b, a) = (sets(before), sets(after))
     val diffs = texts.iterator.flatMap { case (t, kind) =>
       val (x, y) = (TitleRulesGoldenSpec.reading(t, b), TitleRulesGoldenSpec.reading(t, a))

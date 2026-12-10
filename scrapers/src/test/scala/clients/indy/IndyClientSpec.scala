@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.{IndyClient, IndyShowingsParser}
+import services.cinemas.uk.{IndyClient, IndyShowingsParser, IndySiteId}
 import services.identity.vocabulary.CatalogueSources
 import tools.HttpFetch
 
@@ -43,8 +43,8 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     def requests: Seq[Ask] = asked.asScala.toSeq
   }
 
-  private def blyth(api: HttpFetch) = new IndyClient(api, "107", "https://www.marketpavilion.co.uk/", UkRoster("MarketPavilionCinemaBlyth"), () => at)
-  private def whitleyBay(api: HttpFetch) = new IndyClient(api, "10", "https://www.jamjarcinema.com", UkRoster("JamJarCinema"), () => at)
+  private def blyth(api: HttpFetch) = new IndyClient(api, IndySiteId("107"), "https://www.marketpavilion.co.uk/", UkRoster("MarketPavilionCinemaBlyth"), () => at)
+  private def whitleyBay(api: HttpFetch) = new IndyClient(api, IndySiteId("10"), "https://www.jamjarcinema.com", UkRoster("JamJarCinema"), () => at)
 
   private val blythApi = new IndyApi("market-pavilion-blyth")
   private val pavilion = blyth(blythApi).fetch()
@@ -134,7 +134,7 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   "the venues wired from their Indy site" should "read two requests and every listed day, to the last day each platform lists" in {
     more.foreach { case (slug, site, origin, venue, last) =>
       val api   = new IndyApi(slug)
-      val films = new IndyClient(api, site, origin, UkRoster(venue), () => at).fetch()
+      val films = new IndyClient(api, IndySiteId(site), origin, UkRoster(venue), () => at).fetch()
       withClue(slug)(api.requests should have size 2)
       withClue(slug)(films.map(_.cinema).toSet shouldBe Set(UkRoster(venue)))
       withClue(slug)(films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max shouldBe last)
@@ -145,7 +145,7 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // 2026-12-06 capture of Regal Melton Mowbray (site 97, regalcinemamelton.com), asked with the films' `tmdbId`: its
   // "The Royal Ballet: The Nutcracker" carries 427300, the house's 2015 recording, for the 2025/26 season's relay.
   private val meltonApi = new IndyApi("regal-melton-mowbray")
-  private val melton    = new IndyClient(meltonApi, "97", "https://www.regalcinemamelton.com", UkRoster("RegalMeltonMowbray"), () => at).fetch()
+  private val melton    = new IndyClient(meltonApi, IndySiteId("97"), "https://www.regalcinemamelton.com", UkRoster("RegalMeltonMowbray"), () => at).fetch()
 
   "a film's tmdbId" should "be the listing's indy catalogue id: the TMDB film the venue's operator picked, a re-release's too" in {
     meltonApi.requests(1).query should include ("tmdbId")

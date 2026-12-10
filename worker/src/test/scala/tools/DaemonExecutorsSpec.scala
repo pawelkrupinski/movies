@@ -139,6 +139,18 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     an[java.util.concurrent.CancellationException] should be thrownBy scala.concurrent.Await.result(parked, SpecTimeouts.Io)
   }
 
+  // A Scala Future completes on a NonFatal throw only: an interrupt or a fatal error left it incomplete for ever.
+  "every pool" should "fail a Scala Future whose body is cut short by an interrupt or a fatal error" in {
+    val pools = Seq(
+      DaemonExecutors.virtualThreadEC("cut-virtual"),
+      DaemonExecutors.boundedEC("cut-gated", 1),
+      scala.concurrent.ExecutionContext.fromExecutorService(DaemonExecutors.singleThreadExecutor("cut-single", queueCapacity = 4)))
+    try for (pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class"))) {
+      val body = scala.concurrent.Future[Int](throw cut)(using pool)
+      intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(body, SpecTimeouts.Io)).getCause shouldBe cut
+    } finally pools.foreach(_.shutdownNow())
+  }
+
   "boundedEC" should "cap concurrency for a single EC" in {
     val peak = ExecutorProbes.peakConcurrency(10, IndexedSeq(DaemonExecutors.boundedEC("bounded", 3)))
     peak should be <= 3

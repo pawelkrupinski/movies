@@ -68,7 +68,7 @@ case class ApiFilm(
   provisional: Option[Boolean] = None,
   // The master-set id ([[models.GenreNames]]) of each of `genres` that has one, in order — a stable,
   // language-independent key beside the display names. Additive: clients that ignore it are unaffected.
-  genreIds: Seq[String] = Seq.empty
+  genreIds: Seq[models.GenreId] = Seq.empty
 )
 
 /** Detail-only payload for `GET /api/details`: the heavy text (synopsis) and

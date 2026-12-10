@@ -78,7 +78,7 @@ trait EgressWiring { self: WorkerWiring =>
   // behind a doomed proxy attempt on every single call.
   private def proxyPrimary(fallback: HttpFetch, warmUrl: Option[String] = None,
                            keyOf: String => String = StickyShardHttpFetch.hostAndPath): HttpFetch =
-    proxyShards.fold(fallback)(ProxyChain.proxyPrimary(_, fallback, clock, stopwatch, warmUrl, keyOf,
+    proxyShards.fold(fallback)(shards => ProxyChain.proxyPrimary(ProxyChain.warmed(shards, warmUrl), fallback, clock, stopwatch, keyOf,
       tools.ProxyMeters(decodoMeter, decodoBreakerMeter, recordProxyOutcome)))
 
   // Meter the residential-proxy leg to /uptime: a green "Residential proxy" bar
@@ -115,8 +115,8 @@ trait EgressWiring { self: WorkerWiring =>
   // refuses through the proxy is not the proxy failing. Its own breaker too, so poster failures
   // never open the scrapes'. The paid-egress counters still see it: it is paid for.
   lazy val multikinoPosterFetch: HttpFetch =
-    proxyShards.fold(httpFetch)(ProxyChain.proxyPrimary(_, httpFetch, clock, stopwatch, Some(MultikinoClient.HomeUrl),
-      meters = tools.ProxyMeters(decodoMeter, decodoBreakerMeter)))
+    proxyShards.fold(httpFetch)(shards => ProxyChain.proxyPrimary(ProxyChain.warmed(shards, Some(MultikinoClient.HomeUrl)), httpFetch,
+      clock, stopwatch, meters = tools.ProxyMeters(decodoMeter, decodoBreakerMeter)))
   // Zyte residential egress → direct fallback (Zyte only when ZYTE_API_KEY is set), for
   // the one venue whose origin blocks the Decodo proxy too (see CinemaScraperCatalog).
   // Never a fallback behind the proxy — see feedback_zyte_is_decodo_fallback_only.

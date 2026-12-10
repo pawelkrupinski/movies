@@ -12,6 +12,10 @@ package tools
  * same, read in more round-trips. `NoUnboundedMongoReadSpec` holds every read to it.
  */
 object MongoReplies {
+  /** How a keyset scan pages ([[KeysetScan]]): the rows one page reads, and a failed page's attempts and the first wait
+   *  between them. */
+  final case class Paging(batchSize: Int, attempts: Int = 4, backoffMillis: Long = 500)
+
   /** Rows around a kilobyte: slots, read-model rows, ids, small stores. */
   val Default: Int = 1000
   /** `screenings` rows: a venue's showtimes with their booking links, ~2 KB each on a wide release (p90 3.6 KB) and up to

@@ -4,12 +4,14 @@ settle rules, split movers and name interactions.
 
     python3 scripts/identity_rule_ablation_test.py
 """
+import json
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity_rule_ablation as ablation  # noqa: E402
+import identity_rule_ablation_values as v  # noqa: E402
 
 
 def outcome(moved=0, **buckets):
@@ -219,9 +221,53 @@ class ShardAndMergeTest(unittest.TestCase):
 
 class HarmOnlyTest(unittest.TestCase):
     def test_a_rule_does_only_harm_when_removing_it_cures_and_costs_no_right_take(self):
-        self.assertTrue(ablation.harm_only(outcome(2, cure=1, unjudged=1)))
-        self.assertFalse(ablation.harm_only(outcome(2, cure=1, **{"right-lost": 1})))
-        self.assertFalse(ablation.harm_only(outcome(1, **{"gained-right": 1})))
+        self.assertTrue(v.harm_only(outcome(2, cure=1, unjudged=1)))
+        self.assertFalse(v.harm_only(outcome(2, cure=1, **{"right-lost": 1})))
+        self.assertFalse(v.harm_only(outcome(1, **{"gained-right": 1})))
+
+
+class ValuesTest(unittest.TestCase):
+    def test_title_rules_and_fired_counts_parse_from_their_lines(self):
+        self.assertEqual({"title:a": None, "title:b": {"pl", "uk"}}, v.parse_title_rules(["a\tx\t*\n", "\n", "b\tx\tpl,uk\n"]))
+        self.assertEqual({"accept:r": 3, "veto:v": 0}, v.parse_fired(["accept:r\t3\n", "\n", "veto:v\t0\n"]))
+
+    def test_moves_split_into_the_baseline_and_head_takes(self):
+        move = {"key": "k", "venue": "v", "rawTitle": "T", "base": {"film": "f1", "filmTitle": "F1", "basis": "b1"},
+                "head": {"film": "f2", "filmTitle": "F2", "basis": "b2"}}
+        base, head = v.parse_moves([json.dumps(move) + "\n", "\n"])
+        self.assertEqual(("f1", "f2"), (base[0]["film"], head[0]["film"]))
+
+    def test_countries_are_the_enrichment_directories_sorted(self):
+        self.assertEqual(["de", "pl"], v.countries_in(["corpus", "enrichment-pl", "enrichment-de"]))
+
+    def test_only_progress_lines_show(self):
+        self.assertEqual("[ablation pl] b001 done", v.progress_text("[info] [ablation pl] b001 done\n"))
+        self.assertEqual("[pl] FAILED: x", v.progress_text("[pl] FAILED: x"))
+        self.assertEqual("", v.progress_text("compiling"))
+
+    def test_the_gate_is_a_runner_a_lockf_file_or_nothing(self):
+        self.assertEqual(["/run"], v.gate_argv("/run", True))
+        self.assertEqual(["lockf", "-t", "7200", "/l"], v.gate_argv("/l", False))
+        self.assertEqual([], v.gate_argv("", False))
+
+    def test_a_process_group_is_gone_gave_up_on_or_waited_for(self):
+        self.assertIs(v.GroupWait.GONE, v.group_wait(False, 9, 1))
+        self.assertIs(v.GroupWait.GAVE_UP, v.group_wait(True, 2, 1))
+        self.assertIs(v.GroupWait.KEEP_WAITING, v.group_wait(True, 1, 1))
+
+    def test_the_moves_files_expected_are_each_configurations_over_the_countries_it_reaches(self):
+        configs = [{"id": "b1", "countries": ["pl"]}, {"id": "b2", "countries": None}]
+        paths = v.moves_paths(configs, "r", {"rec": ["pl", "uk"]})
+        self.assertEqual([("b1", "rec/pl", "pl", "r/rec/b1/moves-pl.jsonl"), ("b2", "rec/pl", "pl", "r/rec/b2/moves-pl.jsonl"),
+                          ("b2", "rec/uk", "uk", "r/rec/b2/moves-uk.jsonl")], paths)
+        self.assertEqual(["rec/uk"], v.noisy_labels("r", {"rec": ["pl", "uk"]}, lambda path: path.endswith("moves-uk.jsonl")))
+
+    def test_the_report_lists_the_movers_and_those_that_moved_nothing(self):
+        settled = {"r1": outcome(2, cure=1, examples=["e"]), "r0": outcome(0)}
+        text = v.report_text({"settled": settled, "fired": {"r1": 4}, "interactions": []})
+        self.assertIn("rules settled: 2; move takes: 1; move none: 1; only harm: 1", text)
+        self.assertIn("| `r1` | 4 | 2 | 1 |", text)
+        self.assertIn("- `r0` (fired 0)", text)
 
 
 if __name__ == "__main__":

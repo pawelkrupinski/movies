@@ -1,6 +1,7 @@
 package services.corpus
 
-import models.CacheKey
+import services.movies.HydratedMovieCache
+import models.{CacheKey, ImdbId, TmdbId}
 
 import services.movies.*
 
@@ -44,9 +45,9 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
     // gate the EnrichmentReaper uses, so this exercises the actual newcomer kick.
     val enqueuer  = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), new services.tasks.RatingGiveUps)
     val service = new MovieService(
-      new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned), bus, deadTmdb, freshness = freshness,
+      HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer)), bus, deadTmdb, freshness = freshness,
       enqueueNewcomerRatings = (key, record) => { enqueuer.enqueueDueFor(key, record, Instant.parse("2026-06-21T00:00:00Z")); () },
-      forceRatingRefresh = (key, record) => { enqueuer.enqueueDueFor(key, record, Instant.parse("2026-06-21T00:00:00Z"), force = true); () }, clock = _root_.tools.SpecClock.Pinned)
+      forceRatingRefresh = (key, record) => { enqueuer.enqueueForcedFor(key, record, Instant.parse("2026-06-21T00:00:00Z")); () }, clock = _root_.tools.SpecClock.Pinned)
     (service, seen, freshness, queue)
   }
 
@@ -56,20 +57,20 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
   "announceResolvedNewMovie" should "stamp the resolution time, fire no rating event, and enqueue all four ratings for a promotion with an imdbId" in {
     val (service, seen, freshness, queue) = fixture()
     service.announceResolvedNewMovie(
-      CacheKey("Kumotry", Some(2026), titleNormalizer), MovieRecord(tmdbId = Some(1454157), imdbId = Some("tt1454157")))
+      CacheKey("Kumotry", Some(2026), titleNormalizer), MovieRecord(tmdbId = Some(TmdbId(1454157)), imdbId = Some(ImdbId("tt1454157"))))
 
     seen shouldBe empty
-    freshness.lastFetchedAt(RatingTasks.tmdbResolvedAtKey(1454157)) should not be empty
+    freshness.lastFetchedAt(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157))) should not be empty
     waiting(queue) shouldBe 4L // imdb + rt + mc + fw, immediately — no waiting for the reaper
   }
 
   it should "publish ImdbIdMissing (→ IMDb-id recovery), stamp resolution, and enqueue only the non-IMDb ratings for a promotion without an imdbId" in {
     val (service, seen, freshness, queue) = fixture()
     service.announceResolvedNewMovie(
-      CacheKey("Kumotry", Some(2026), titleNormalizer), MovieRecord(tmdbId = Some(1454157), imdbId = None))
+      CacheKey("Kumotry", Some(2026), titleNormalizer), MovieRecord(tmdbId = Some(TmdbId(1454157)), imdbId = None))
 
     seen.toSeq should matchPattern { case Seq(ImdbIdMissing("Kumotry", Some(2026), _)) => }
-    freshness.lastFetchedAt(RatingTasks.tmdbResolvedAtKey(1454157)) should not be empty
+    freshness.lastFetchedAt(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157))) should not be empty
     waiting(queue) shouldBe 3L // rt + mc + fw now; IMDb waits for ImdbIdResolver to land the id
   }
 
@@ -88,7 +89,7 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
   it should "enqueue the IMDb rating of a tmdbNoMatch promotion the fallback source gave an imdbId, at once" in {
     val (service, seen, _, queue) = fixture()
     service.announceResolvedNewMovie(
-      CacheKey("Obscure Local Premiere", Some(2026), titleNormalizer), MovieRecord(tmdbAttempt = Some(models.TmdbAttempt.Legacy), imdbId = Some("tt9999999")))
+      CacheKey("Obscure Local Premiere", Some(2026), titleNormalizer), MovieRecord(tmdbAttempt = Some(models.TmdbAttempt.Legacy), imdbId = Some(ImdbId("tt9999999"))))
 
     seen shouldBe empty
     waiting(queue) shouldBe 1L // IMDb's rating, off the fallback's id
@@ -104,7 +105,7 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
     RatingSources.forCountry(Country.default).foreach(s =>
       freshness.markFresh(RatingTasks.dedupKey(s.kind, key), s.kind, Instant.parse("2026-06-20T23:59:00Z")))
 
-    service.announceReidentified(key, MovieRecord(tmdbId = Some(435263), imdbId = Some("tt1099921")))
+    service.announceReidentified(key, MovieRecord(tmdbId = Some(TmdbId(435263)), imdbId = Some(ImdbId("tt1099921"))))
 
     waiting(queue) shouldBe 4L
   }

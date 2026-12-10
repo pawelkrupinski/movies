@@ -24,6 +24,33 @@ class MethodMeasuresSpec extends AnyFlatSpec with Matchers {
     getWords.cyclomatic shouldBe 4
   }
 
+  "a method's decisions" should "be listed with their lines and kinds, one a cyclomatic path (scripts/ratchet-explain reads them)" in {
+    val decided = method(
+      """object Example {
+        |  def f(xs: Seq[Int]): Int = {
+        |    if (xs.isEmpty && xs.size < 2) 0
+        |    else xs match {
+        |      case Seq(a) if a > 0 => a
+        |      case _ => xs.map { case x => x }.sum
+        |    }
+        |  }
+        |}""".stripMargin, "f")
+    decided.decisions shouldBe Seq(MethodMeasures.Decision(3, "if"), MethodMeasures.Decision(3, "&&"), MethodMeasures.Decision(5, "case"),
+      MethodMeasures.Decision(5, "guard"))
+    decided.cyclomatic shouldBe 1 + decided.decisions.size
+  }
+
+  "a partial-function literal of one unguarded irrefutable case" should "add no cyclomatic path, while a guard, a second case or a refutable pattern still do" in {
+    def cyclomatic(body: String): Int = method(s"object Example {\n  def f(xs: Seq[(Int, Option[Int])]): Any = $body\n}", "f").cyclomatic
+    cyclomatic("xs.map { case (a, b) => a }") shouldBe 1
+    cyclomatic("xs.map { case (a, (b, _)) => a }") shouldBe 1
+    cyclomatic("xs.map { case x: (Int, Option[Int]) => x }") shouldBe 1
+    cyclomatic("xs.map { case (a, b) if a > 0 => a }") shouldBe 3
+    cyclomatic("xs.collect { case (a, Some(b)) => b }") shouldBe 2
+    cyclomatic("xs.collect { case (1, b) => b }") shouldBe 2
+    cyclomatic("xs.collect { case (a, Some(b)) => b; case (a, None) => a }") shouldBe 3
+  }
+
   "nested loops and an if" should "add their nesting (sumOfPrimes, 7 in Java: Scala has no labelled continue, so a flag and an if at nesting 1 stand for it)" in {
     val sumOfPrimes = method(
       """object Example {

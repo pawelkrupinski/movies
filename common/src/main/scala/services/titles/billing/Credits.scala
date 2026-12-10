@@ -40,7 +40,7 @@ object Credits {
   /** Could the bracket's words be a person's name — none a note's word, each capitalised or a name's particle? */
   private def namesAPerson(name: String): Boolean = {
     val words = name.split("\\s+").toSeq
-    words.forall(word => word.head.isUpper || Particles(word)) &&
+    words.forall(word => word.headOption.exists(_.isUpper) || Particles(word)) &&
       !TitleContainment.tokens(name).exists(word => DecorationWords.EventWords(word) || DecorationWords.EditionWords(word) || NoteWords(word)) &&
       FormatTags.formatTokensIn(name).isEmpty
   }

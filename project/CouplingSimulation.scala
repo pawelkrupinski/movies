@@ -64,7 +64,7 @@ object CouplingSimulation {
     def edges(es: Set[(String, String)]): Set[(String, String)] = es.map { case (a, b) => (top(a), top(b)) }.filter { case (a, b) => a != b }
     Graph(g.types.filterNot(t => moves.folds(t.name)).map(t => t.copy(name = r(t.name))), edges(g.edges), g.data.map(r),
       g.collaboratorWhy.map { case (k, v) => r(k) -> v }, g.coupledEdges.map(edges),
-      g.supertypes.toSeq.filterNot(e => moves.folds(e._1)).map { case (k, v) => top(k) -> (v.map(top) - top(k)) }.toMap, g.units)
+      g.supertypes.toSeq.filterNot(e => moves.folds(e._1)).map { case (k, v) => top(k) -> (v.map(top) - top(k)) }.toMap, g.units, primitives = g.primitives.map(r))
   }
 
   /** The layer table with `rows` added: a `rank` row replaces the row ranking its package, a `layer` row the row of its

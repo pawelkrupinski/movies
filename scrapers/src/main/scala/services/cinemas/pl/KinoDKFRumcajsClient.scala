@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, SingleSiteScraper}
 import services.cinemas.common.ScraperParse
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * DKF Rumcajs (Częstochowa) — a Dyskusyjny Klub Filmowy (film discussion club)
@@ -84,7 +83,7 @@ object KinoDKFRumcajsClient {
     val year     = postYear(document).getOrElse(today.getYear)
     val content  = Option(document.selectFirst("div.entry-content")).getOrElse(document.body)
 
-    parseFilms(content, year).map { film =>
+    parseFilms(content, year).sortBy(film => (film.date.atTime(ScreeningTime), film.title)).map { film =>
       CinemaMovie(
         movie     = Movie(film.title),
         cinema    = cinema,
@@ -93,7 +92,7 @@ object KinoDKFRumcajsClient {
         director  = film.director,
         showtimes = Seq(Showtime(LocalDateTime.of(film.date, ScreeningTime), bookingUrl = None))
       )
-    }.sortBy(c => (c.showtimes.head.dateTime, c.movie.title))
+    }
   }
 
   /** Year from the post title (e.g. "… czerwiec 2026"), so a `D.MM` line with no
@@ -109,15 +108,12 @@ object KinoDKFRumcajsClient {
   private def parseFilms(content: Element, year: Int): Seq[RawFilm] = {
     val paragraphs = content.select("p").asScala.toSeq
 
-    // Index of each header paragraph (a `D.MM Title` line) — films span from one
+    // Each header paragraph (a `D.MM Title` line), read once, with its index — films span from one
     // header up to (but not including) the next.
-    val headers = paragraphs.zipWithIndex.collect {
-      case (p, i) if headerOf(p, year).isDefined => i
-    }
+    val headers = paragraphs.zipWithIndex.flatMap { case (p, i) => headerOf(p, year).map(i -> _) }
 
-    headers.zipWithIndex.flatMap { case (start, h) =>
-      val end  = headers.lift(h + 1).getOrElse(paragraphs.length)
-      val (title, date) = headerOf(paragraphs(start), year).get
+    headers.zipWithIndex.flatMap { case ((start, (title, date)), h) =>
+      val end  = headers.lift(h + 1).fold(paragraphs.length)(_._1)
       val body = paragraphs.slice(start + 1, end)
       Some(RawFilm(
         title    = title,
@@ -136,7 +132,7 @@ object KinoDKFRumcajsClient {
     if (!emphasised) None
     else HeaderPat.findFirstMatchIn(p.text.trim).flatMap { m =>
       val rawTitle = RoomPat.replaceFirstIn(m.group(3).trim, "").trim
-      Try(LocalDate.of(year, m.group(2).toInt, m.group(1).toInt)).toOption
+      TimeValue.of(LocalDate.of(year, m.group(2).toInt, m.group(1).toInt))
         .filter(_ => rawTitle.nonEmpty)
         .map(date => (rawTitle, date))
     }

@@ -18,15 +18,17 @@ class EnvConfigAdmin(overrides: EnvOverrideStore, registry: EnvRegistryStore) {
       .groupBy(_.key)
       .toVector
       .sortBy(_._1)
-      .map { case (key, knobs) =>
+      .flatMap { case (key, knobs) =>
         val sorted = knobs.sortBy(_.app)
-        EnvConfigRow(
-          key           = key,
-          kind          = sorted.head.kind,
-          default       = sorted.flatMap(_.default).headOption,
-          apps          = sorted.map(k => AppValue(k.app, k.current)),
-          overrideValue = overrideMap.get(key)
-        )
+        sorted.headOption.map { first =>
+          EnvConfigRow(
+            key           = key,
+            kind          = first.kind,
+            default       = sorted.flatMap(_.default).headOption,
+            apps          = sorted.map(k => AppValue(k.app, k.current)),
+            overrideValue = overrideMap.get(key)
+          )
+        }
       }
   }
 

@@ -4,19 +4,20 @@ under the head's rules (services.movies.NormalizerTraceCheck, compiled in the he
 measure must decide."""
 from __future__ import annotations
 
-import enum
 import gzip
-import hashlib
 import json
 import os
-import re
 import shlex
 import sys
-from typing import List, Optional, Tuple
+from functools import partial
+from typing import Callable, Dict, List, Optional, Tuple
 
 import tool_process
 from processes import tool_python
 from identity_measure_cli_context import HERE, Context, say
+from identity_measure_cli_footprint_values import (Channel, Emission, Readings, cached_trace_name, check_report,
+                                                   find_trace_asset, missing_trace_message, tree_key, unmoved_files,
+                                                   unmoved_rows)
 from identity_measure_cli_paths import TakePaths
 from identity_measure_cli_results import Results
 
@@ -45,16 +46,6 @@ def rule_path(path: str) -> bool:
     return path in ("common/src/main/resources/title-rules.tsv",
                     "common/src/main/scala/services/titles/TitleNormalizer.scala") \
         or (path.startswith(TITLE_RULES) and path.endswith(".scala"))
-
-
-class Readings(enum.Enum):
-    """What the normalizer-trace check said of a country's title readings."""
-    ALIKE = "every reading reads alike"
-    OTHERWISE = "a reading reads otherwise, or cannot be made again"
-    UNCHECKED = "the readings could not be checked"
-
-
-READ_AS = {False: Readings.ALIKE, True: Readings.OTHERWISE}
 
 
 class Footprint:
@@ -102,29 +93,42 @@ class Footprint:
 
     def traces(self) -> Optional[List[Tuple[str, str]]]:
         """The base's traces, one a footprint country, over the recording: --traces' or the release's."""
-        s, given = self.c.state, self.c.o.traces
-        if given:
-            found: List[Tuple[str, str]] = []
-            for cc in s.countries.split(","):
-                path = os.path.join(given, f"{cc}.jsonl.gz")
-                if not os.path.isfile(path) or not os.path.getsize(path):
-                    say(f"footprint: no {path} -- the full measure")
-                    return None
-                say(f"footprint: {cc}'s base readings: {path} (--traces: you vouch they are {s.base[:9]}'s)")
-                found.append((cc, path))
-            return found if self.code() else None
-        return self.released()
+        given = self.c.o.traces
+        return self.given_traces(given) if given else self.released()
+
+    def given_traces(self, given: str) -> Optional[List[Tuple[str, str]]]:
+        found = self.each_country(partial(self.given_trace, given=given))
+        return found if found is not None and self.code() else None
+
+    def given_trace(self, cc: str, given: str) -> Optional[str]:
+        path = os.path.join(given, f"{cc}.jsonl.gz")
+        if not usable_file(path):
+            say(f"footprint: no {path} -- the full measure")
+            return None
+        say(f"footprint: {cc}'s base readings: {path} (--traces: you vouch they are {self.c.state.base[:9]}'s)")
+        return path
+
+    def each_country(self, lookup: Callable[[str], Optional[str]]) -> Optional[List[Tuple[str, str]]]:
+        """(country, the lookup's trace) for every footprint country; None at the first the lookup has none of."""
+        found: List[Tuple[str, str]] = []
+        for cc in self.c.state.countries.split(","):
+            trace = lookup(cc)
+            if trace is None:
+                return None
+            found.append((cc, trace))
+        return found
 
     def code(self) -> Optional[str]:
         """The takes check's identity paths' tree at the base: the key a side's trace is stored under."""
         done = self.c.runner.capture(tool_process.Command(
             tool_python.isolated(os.path.join(HERE, "ci", "identity_takes_check_paths.py")), self.c.env))
-        paths = done.stdout.split()
-        listing = self.c.git.out("ls-tree", "-r", self.c.state.base, "--", *paths, quiet=True) if paths else None
-        if listing is None:
+        key = tree_key(self.base_listing(done.stdout.split()))
+        if key is None:
             say("footprint: no identity paths in the takes check -- the full measure")
-            return None
-        return hashlib.sha256(listing.encode()).hexdigest()[:24]
+        return key
+
+    def base_listing(self, paths: List[str]) -> Optional[str]:
+        return self.c.git.out("ls-tree", "-r", self.c.state.base, "--", *paths, quiet=True) if paths else None
 
     def released(self) -> Optional[List[Tuple[str, str]]]:
         code = self.code()
@@ -134,47 +138,42 @@ class Footprint:
             say("footprint: could not list the release's traces -- the full measure")
         if not code or names is None:
             return None
-        found: List[Tuple[str, str]] = []
-        for cc in self.c.state.countries.split(","):
-            trace = self.trace(cc, code, names)
-            if trace is None:
-                return None
-            found.append((cc, trace))
-        return found
+        return self.each_country(partial(self.trace, code=code, names=names))
 
     def trace(self, cc: str, code: str, names: str) -> Optional[str]:
         s = self.c.state
-        side = f"n{s.recording}" if s.recording else "p[0-9]+"
-        found = re.search(rf"(?m)^(takes-trace-{cc}-{code}-{side}\.gz) (\S*)", names)
-        if not found:
-            over = f"recording {s.recording}" if s.recording else "the pinned pair"
-            say(f"footprint: no trace of {cc} at the base's identity code ({code}, {s.base[:9]}) over {over} -- the "
-                "full measure")
+        found = find_trace_asset(names, cc, code, s.recording)
+        if found is None:
+            say(missing_trace_message(cc, code, s.base, s.recording))
             return None
-        asset, size = found.group(1), found.group(2)
-        # kept by its name and size: the newest trace of a code over a recording replaces an older one of the name
-        trace = os.path.join(self.c.cache, "footprint", f"{asset[:-3]}.{size}.jsonl.gz")
-        if not (os.path.isfile(trace) and os.path.getsize(trace)) and not self.download(asset, trace):
+        asset, size = found
+        trace = os.path.join(self.c.cache, "footprint", cached_trace_name(asset, size))
+        if not self.cached_or_downloaded(asset, trace):
             say(f"footprint: could not download {asset} -- the full measure")
             return None
         say(f"footprint: {cc}'s base readings: {asset}")
         return trace
 
+    def cached_or_downloaded(self, asset: str, trace: str) -> bool:
+        return usable_file(trace) or self.download(asset, trace)
+
     def download(self, asset: str, trace: str) -> bool:
         part = trace + ".part.gz"
         try:
-            if not self.c.github.download(self.release, asset, part, 1800):
-                return False
-            with gzip.open(part) as packed, open(trace + ".part", "wb") as f:
-                f.write(packed.read())
-            os.replace(trace + ".part", trace)
-            return True
+            return self.unpack(asset, part, trace)
         except OSError:
             return False
         finally:
-            for left in (part, trace + ".part"):
-                if os.path.exists(left):
-                    os.remove(left)
+            remove_if_present(part)
+            remove_if_present(trace + ".part")
+
+    def unpack(self, asset: str, part: str, trace: str) -> bool:
+        if not self.c.github.download(self.release, asset, part, 1800):
+            return False
+        with gzip.open(part) as packed, open(trace + ".part", "wb") as f:
+            f.write(packed.read())
+        os.replace(trace + ".part", trace)
+        return True
 
     def check_command(self) -> Optional[List[str]]:
         """NormalizerTraceCheck in the head's tree (IDENTITY_MEASURE_TRACE_CHECK: a test's stand-in, no tree or JVM)."""
@@ -196,39 +195,52 @@ class Footprint:
         checked."""
         differ, log = os.path.join(out, f"differ-{cc}.tsv"), os.path.join(out, f"check-{cc}.txt")
         rc = self.c.runner.run(tool_process.Command([*check, "--out", differ, trace], self.c.env, log=log))
-        with open(log, errors="replace") as f:
-            text = f.read()
-        said = [line for line in text.splitlines() if line.startswith("[normalizer-trace]")]
-        say(f"footprint: {cc}: {said[-1][len('[normalizer-trace] '):] if said else ''}")
-        if rc == 1:
-            say(f"footprint: {cc} reads titles otherwise -- takes may move (the first of them: country, method, "
-                "arguments, base, head):")
-            with open(differ, errors="replace") as f:
-                sys.stderr.write("".join(f"    {line}" for line in f.readlines()[:20]))
-        elif rc == 3:
-            say(f"footprint: {cc}: some readings cannot be made again (above; {differ}) -- no proof either way")
-        elif rc != 0:
-            sys.stderr.write(text)
-            say(f"footprint: {cc}'s readings could not be checked -- the full measure")
-            return Readings.UNCHECKED
-        return READ_AS[rc != 0]
+        report = check_report(cc, rc, read_text(log), read_text(differ), differ)
+        for emission in report.emissions:
+            emit(emission)
+        return report.readings
 
     def unmoved(self, countries: List[str], out: str) -> int:
         """No take can move: the measure's own table, every footprint country unmoved."""
         s = self.c.state
-        for cc in countries:
-            os.makedirs(os.path.join(out, f"identity-takes-{cc}"))
-            with open(os.path.join(out, f"identity-takes-{cc}", "base.txt"), "w") as f:
-                f.write(s.base + "\n")
-            with open(os.path.join(out, f"identity-takes-{cc}", "verdict.txt"), "w") as f:
-                f.write(f"identity takes ({cc}): footprint -- every one of the base's title readings reads alike under "
-                        "the head's rules: no take can have moved\n")
-        judgements, rows, table = (os.path.join(out, n) for n in ("identity-judgements.tsv", "rows.json", "table.txt"))
+        write_files(out, unmoved_files(s.base, countries))
+        judgements, rows, table = (os.path.join(out, "identity-judgements.tsv"), os.path.join(out, "rows.json"),
+                                   os.path.join(out, "table.txt"))
         self.c.judgements_into(s.commit, judgements)
         say(f"footprint: proved in {self.spent()}s")
         self.c.say_commit_and_base()
         with open(rows, "w") as f:
-            json.dump({cc: "footprint" for cc in countries}, f)
+            json.dump(unmoved_rows(countries), f)
         rc = self.c.classify(out, judgements, rows, table, ["--kind", "footprint"])
         self.results.store("footprint", rc, "footprint", table)
         return rc
+
+
+def usable_file(path: str) -> bool:
+    return os.path.isfile(path) and os.path.getsize(path) > 0
+
+
+def remove_if_present(path: str) -> None:
+    if os.path.exists(path):
+        os.remove(path)
+
+
+def read_text(path: str) -> str:
+    if not os.path.exists(path):
+        return ""
+    with open(path, errors="replace") as f:
+        return f.read()
+
+
+def write_files(out: str, files: Dict[str, str]) -> None:
+    for name, content in files.items():
+        os.makedirs(os.path.join(out, os.path.dirname(name)), exist_ok=True)
+        with open(os.path.join(out, name), "w") as f:
+            f.write(content)
+
+
+def emit(emission: Emission) -> None:
+    if emission.channel is Channel.STDERR:
+        sys.stderr.write(emission.text)
+    else:
+        say(emission.text)

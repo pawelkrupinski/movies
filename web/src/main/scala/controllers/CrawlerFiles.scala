@@ -62,7 +62,7 @@ final class CrawlerFiles(servingCountry: Country,
    *  landing URL, which this omits — [[sitemapRoot]] already speaks for it. */
   def citySitemap(origin: String, city: City): String =
     SitemapBuilder.build(origin, servingCountry, Seq(city -> schedulesFor(city)),
-                         lastmod = cityLastmod, includeLanding = false)
+                         lastmod = cityLastmod, landing = Landing.Omitted)
 
   /** The countries that share the brand domain, and so the ones the front door's
    *  `robots.txt` and `sitemap.xml` have to speak for: a crawler reads both only

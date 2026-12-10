@@ -120,7 +120,7 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
   it should "tell apart the films a venue links to one shared programme page" in {
     val pl = corpora.find(_.label == "cinema-scrapes-hard-clusters-pl.json.gz").get
     val kinoPort = pl.listings.collect { case (cinema, cm) if cinema.displayName == "KinoPort" => ListingKey.of(cinema, cm) }
-    val shared   = kinoPort.collect { case k: ListingKey.Native => k }.groupBy(_.nativeId).filter(_._2.sizeIs > 1)
+    val shared   = kinoPort.collect { case k: ListingKey.Native => k }.groupBy(_.page).filter(_._2.sizeIs > 1)
     shared should not be empty
     shared.values.foreach(ks => ks.distinct.size shouldBe ks.size)
   }

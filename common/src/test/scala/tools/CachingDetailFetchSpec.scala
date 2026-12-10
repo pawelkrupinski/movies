@@ -11,6 +11,9 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   /** Each URL maps to a thunk so a response can flip. */
   private def countingFetch(responses: Map[String, () => String]) = new RequestLoggingHttpFetch(url => responses(url)())
 
+  /** A fetch that fails the way a page the site answers `status` does. */
+  private def statusFailure(status: Int): () => Nothing = () => throw new HttpStatusException(status, "GET", "gone", None)
+
   "CachingDetailFetch" should "fetch once and serve the cached body on repeat within the TTL" in {
     val under = countingFetch(Map("u" -> (() => "BODY")))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
@@ -61,7 +64,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
    *  forever, and the film it belongs to never gets the year/director its TMDB
    *  resolution is gated on. Same {404, 410} rule `HttpStatusException.isDurable` draws. */
   it should "remember a 404, so a permanently-missing detail page is fetched once" in {
-    val under = countingFetch(Map("gone" -> (() => throw new HttpStatusException(404, "GET", "gone", None))))
+    val under = countingFetch(Map("gone" -> statusFailure(404)))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
     a [HttpStatusException] should be thrownBy c.get("gone")
     a [HttpStatusException] should be thrownBy c.get("gone")
@@ -70,7 +73,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "remember a 410 the same way" in {
-    val under = countingFetch(Map("gone" -> (() => throw new HttpStatusException(410, "GET", "gone", None))))
+    val under = countingFetch(Map("gone" -> statusFailure(410)))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
     a [HttpStatusException] should be thrownBy c.get("gone")
     a [HttpStatusException] should be thrownBy c.get("gone")
@@ -78,7 +81,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "re-raise a remembered 404 with its status intact, not a bare failure" in {
-    val under = countingFetch(Map("gone" -> (() => throw new HttpStatusException(404, "GET", "gone", None))))
+    val under = countingFetch(Map("gone" -> statusFailure(404)))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
     a [HttpStatusException] should be thrownBy c.get("gone")
     the [HttpStatusException] thrownBy c.get("gone") should have (Symbol("code") (404))

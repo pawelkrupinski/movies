@@ -74,7 +74,10 @@ sealed trait ReadOutcome[+A] {
   }
 
   /** Whether the read taught us nothing — not an answer, not an absence. */
-  def isFailed: Boolean = this.isInstanceOf[Failed]
+  def isFailed: Boolean = this match {
+    case _: Failed => true
+    case _         => false
+  }
 
   /** The answer, or `None` when there is none to act on — absent or failed alike. For a caller
    *  whose only safe move without an answer is to do nothing (skip a prune, seed nothing); one that

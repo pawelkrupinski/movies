@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import _root_.tools.DedicatedThreads
 import tools.{ScratchDirectories, TempDirectories}
 import tools.SpecTimeouts
@@ -117,7 +119,7 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
     }
     val store = tempStore(tempDirectory)
     val posters = new ShareCardPosters(store, download, new VipsPosterShrinker(binary = None), ShareCardMetrics.noop, _root_.tools.SpecStopwatch.Frozen)
-    posters.load("f1", Seq("https://m.media-amazon.com/images/M/abc@._V1_.jpg")) shouldBe None
+    posters.load(CardId("f1"), Seq("https://m.media-amazon.com/images/M/abc@._V1_.jpg")) shouldBe None
     tried.toSeq shouldBe Seq(
       "https://m.media-amazon.com/images/M/abc@._V1_SX780.jpg",
       "https://m.media-amazon.com/images/M/abc@._V1_SX500.jpg",

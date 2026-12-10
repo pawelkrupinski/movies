@@ -91,5 +91,5 @@ object QftBelfastParser {
     Option(image.attr("data-original")).filter(_.nonEmpty).map(path => if (path.startsWith("http")) path else base + path)
 
   private def days(text: String): Seq[LocalDate] =
-    Day.findAllMatchIn(text).flatMap(m => ScrapeDates.englishMonth(m.group(2)).flatMap(month => scala.util.Try(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)).toOption)).toSeq
+    Day.findAllMatchIn(text).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3))).toSeq
 }

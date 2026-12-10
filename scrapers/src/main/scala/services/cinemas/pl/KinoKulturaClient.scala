@@ -3,13 +3,12 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages}
+import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, SiteFilmId}
 import services.cinemas.common.{ScraperParse, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Kultura (Warszawa, SFP). The page loads its schedule via AJAX: the main
@@ -33,7 +32,7 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
   private val MoviePat = """rep_movie\('\d+',\s*'(\d+)','(\d+)','(\d+)','(\d{4}-\d{2}-\d{2})','(\d)'""".r
   private val PosterPat = """foto,(\d+),""".r
 
-  private case class RawSlot(filmId: String, title: String, dateTime: LocalDateTime, room: Option[String],
+  private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, room: Option[String],
                              booking: String, poster: Option[String])
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl, "https://rezerwacja.kinokultura.pl")
@@ -45,7 +44,7 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
 
     SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, Some(s.booking), s.room, Nil),
       distinctBy = s => (s.dateTime, s.room), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title, runtimeMinutes = None, releaseYear = None),
         cinema    = cinema,
@@ -77,9 +76,9 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
       val filmId = m.group(1)
       val date   = m.group(4)
       byId.get(filmId).filter(_._1.nonEmpty).flatMap { case (title, poster) =>
-        Try(LocalDateTime.parse(s"${date}T${pad(m.group(2))}:${pad(m.group(3))}:00")).toOption.map { dt =>
+        TimeValue.of(LocalDateTime.parse(s"${date}T${pad(m.group(2))}:${pad(m.group(3))}:00")).map { dt =>
           val room = m.group(5) match { case "0" => Some("Kultura"); case "1" => Some("Rejs"); case _ => None }
-          RawSlot(filmId, title, dt, room, BookingFmt(date), poster)
+          RawSlot(SiteFilmId(filmId), title, dt, room, BookingFmt(date), poster)
         }
       }
     }

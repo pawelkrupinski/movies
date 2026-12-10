@@ -1,5 +1,7 @@
 package services.identity.vocabulary
 
+import models.{ImdbId, TmdbId}
+
 /**
  * A listing's EXACT naming of its film in another film database: the catalogue ids its venue's client captured
  * ([[CatalogueId]], `CinemaMovie.externalIds`) or its venue's film page links (Flicks' Letterboxd and Rotten Tomatoes
@@ -47,7 +49,7 @@ object CatalogueSources {
 
 /** What one catalogue id maps to: the Wikidata `item` stating it (none when the source's own page mapped it), the TMDB and
  *  IMDb ids that item or page states, and `via`, the mapping's name for an explanation ("Wikidata P8531", "Letterboxd"). */
-final case class CatalogueHit(item: Option[String], tmdb: Option[Int], imdb: Option[String], via: String)
+final case class CatalogueHit(item: Option[String], tmdb: Option[TmdbId], imdb: Option[ImdbId], via: String)
 
 /** The catalogue mappings as the agreement stage reads them: `Unknown` while not asked yet — the stage hands the
  *  question to the queue ([[CatalogueQuestion]]) and holds the cluster as the model left it. */

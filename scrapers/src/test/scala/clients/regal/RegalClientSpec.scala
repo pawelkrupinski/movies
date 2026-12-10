@@ -1,7 +1,7 @@
 package clients.regal
 
 import clients.tools.{FailingHttpFetch, FixtureFile, UrlFragmentHttpFetch}
-import models.{Cinema, UsRoster}
+import models.{Cinema, FlicksCinemaSlug, UsRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,7 +39,7 @@ class RegalClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val today          = LocalDate.of(2026, 8, 30)
 
   private def cinemaFor(slug: String): Cinema =
-    UsRoster.flicksSlugByCinema.collectFirst { case (cinema, `slug`) => cinema }.value
+    UsRoster.flicksSlugByCinema.collectFirst { case (cinema, id) if id == FlicksCinemaSlug(slug) => cinema }.value
 
   private val northHollywood = cinemaFor("regal-north-hollywood")
 

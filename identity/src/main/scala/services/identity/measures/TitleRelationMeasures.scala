@@ -1,5 +1,6 @@
 package services.identity.measures
 
+import models.TmdbId
 import services.titles.TitleContainment
 import services.titles.billing.{BillJoins, BillingParse}
 
@@ -61,8 +62,8 @@ private[identity] object TitleRelationMeasures {
     val ls  = l.ownForms
     val all = f.forms
     val own = l.ownKeys
-    val (originalForms, alternativeForms) = all.tail.splitAt(f.originalTitle.size)
-    if (namesTitle(ls, own, all.head)) Category("exact")
+    val (originalForms, alternativeForms) = all.drop(1).splitAt(f.originalTitle.size)
+    if (namesTitle(ls, own, f.titleForm)) Category("exact")
     else if (namesOneOf(ls, own, originalForms)) Category("original")
     else if (namesOneOf(ls, own, alternativeForms)) Category("alternative")
     else containedIn(l, f, houses, qualifiers).getOrElse(
@@ -193,9 +194,9 @@ private[identity] object TitleRelationMeasures {
    *    Legends Worlds 26 - Finals in Cinema", its original title copied from the 2025 final's "League of Legends
    *    Worlds25 - Finals in Cinema", is no title of that record.
    *  Keyed by film id, each title once (its smallest spelling), sorted: a function of the two sets. */
-  def venueTitles(listings: Iterable[MeasuredListing], films: Iterable[(Int, Film)]): Map[Int, Seq[String]] = {
+  def venueTitles(listings: Iterable[MeasuredListing], films: Iterable[(TmdbId, Film)]): Map[TmdbId, Seq[String]] = {
     val translated = translatedTitles(listings)
-    val unanimous = translated.groupMap(_._1)(_._2).collect { case (t, os) if os.distinct.sizeIs == 1 => t -> os.head }
+    val unanimous = translated.groupMap(_._1)(_._2).view.mapValues(_.distinct).collect { case (t, Seq(only)) => t -> only }.toMap
     val spelling  = translated.groupMapReduce(_._1)(_._3)((a, b) => if (a <= b) a else b)
     val filmsByKey = films.toSeq.flatMap { case (id, f) => f.ownTitleKeys.map(_ -> (id, f)) }
       .groupMap(_._1)(_._2)
@@ -228,7 +229,7 @@ private[identity] object TitleRelationMeasures {
    *  or alternative title — this one or another), the title is no piece of the record's own (a tour's name is
    *  not its São Paulo film's), contains no OTHER record its years do not rule out, is no double bill's, and is no stage
    *  relay of another stage work than the record's ([[StageRelays.namesAnotherStageWork]]). */
-  def titlesByFacts(listings: Iterable[MeasuredListing], films: Iterable[(Int, Film)]): Seq[(Int, String)] = {
+  def titlesByFacts(listings: Iterable[MeasuredListing], films: Iterable[(TmdbId, Film)]): Seq[(TmdbId, String)] = {
     val pool = films.toSeq
     singledByFacts(listings, pool).groupBy(_._1).toSeq.flatMap { case (_, ls) =>
       // A listing whose facts single out no record here, or several, says nothing; one singling out another denies.
@@ -243,12 +244,13 @@ private[identity] object TitleRelationMeasures {
   /** Each listing whose own director and year may single out a record of `pool`: its title's key, its title, the records
    *  its facts single out, and its year. A bill's title names two works: its facts may single out one, but the title is
    *  no record's own. */
-  private def singledByFacts(listings: Iterable[MeasuredListing], pool: Seq[(Int, Film)]): Seq[(String, String, Seq[Int], Option[Int])] =
-    listings.iterator.filter(l => l.directors.nonEmpty && l.statedYear.isDefined && !BillJoins.joinsWorks(l.title)).map { l =>
-      val year = l.statedYear.get
-      val ids  = pool.collect { case (id, f) if f.year.exists(FactRelations.yearsNear(_, year)) &&
-        creditsItsDirector(l, f) => id }.distinct
-      (key(l.title), l.title, ids, l.statedYear)
+  private def singledByFacts(listings: Iterable[MeasuredListing], pool: Seq[(TmdbId, Film)]): Seq[(String, String, Seq[TmdbId], Option[Int])] =
+    listings.iterator.filter(l => l.directors.nonEmpty && !BillJoins.joinsWorks(l.title)).flatMap { l =>
+      l.statedYear.map { year =>
+        val ids = pool.collect { case (id, f) if f.year.exists(FactRelations.yearsNear(_, year)) &&
+          creditsItsDirector(l, f) => id }.distinct
+        (key(l.title), l.title, ids, l.statedYear)
+      }
     }.filter(_._1.nonEmpty).toSeq
   /** Is `spelling`, whose listings' facts (their `years`) single out the record `id`, learned as its title?
    *  A title some record of the pool carries already is that record's to answer for ("Obcy" is Ozon's
@@ -258,7 +260,7 @@ private[identity] object TitleRelationMeasures {
    *  Nor a title pointing at ANOTHER record its facts do not rule out: "BTS World Tour 'ARIRANG' In Buenos
    *  Aires: Live" credits the tour's director, whom only the São Paulo record carries, while its title
    *  names the Buenos Aires one ("…: Live Viewing"). */
-  private def learnedByFacts(spelling: String, years: Seq[Int], id: Int, pool: Seq[(Int, Film)]): Boolean = {
+  private def learnedByFacts(spelling: String, years: Seq[Int], id: TmdbId, pool: Seq[(TmdbId, Film)]): Boolean = {
     def relation(f: Film) = titleRelation(MeasuredListing(spelling), f).value
     // A title that is a piece of the record's own ("BTS World Tour 'ARIRANG'" of its São Paulo concert
     // film) names the tour, not the record: only a title sharing no part of it, a translation, is learned.

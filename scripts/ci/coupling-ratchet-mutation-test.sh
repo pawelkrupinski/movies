@@ -50,7 +50,9 @@ mutants=(
   'growth never fails @@ rise_refused(rng, BASELINE_PATH, @@ False and rise_refused(rng, BASELINE_PATH,'
   'a data bag or a data fan-out is no frozen kind @@ ,
           ("datafanout", "class", "data fan-out"), ("databag", "type", "data references")) @@ )'
-  'a type moved into the data bucket passes @@ failed = bool(to_data) @@ failed = False'
+  'a type moved into the data bucket passes @@ failed = say_unrecorded(unrecorded(recorded, measured)) | bool(to_data) @@ failed = say_unrecorded(unrecorded(recorded, measured)) | False'
+  'the classification may lag the code @@ failed = say_unrecorded(unrecorded(recorded, measured)) | bool(to_data) @@ failed = bool(to_data)'
+  'update writes a module edge with its weight @@ if kind in PRESENCE else line @@ if False else line'
   'the classification is never checked @@ failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path, risen_fanouts(current, baseline)) @@ failed |= False'
   'recording a flip needs no trailer @@ for t in flips(parse_verdicts(before), parse_verdicts(after))[0]] @@ for t in []]'
   'a new type is a flip @@ if v == DATA and before.get(t) == COLLABORATOR] @@ if v == DATA and True]'

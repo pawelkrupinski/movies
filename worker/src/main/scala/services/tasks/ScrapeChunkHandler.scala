@@ -35,7 +35,7 @@ class ScrapeChunkHandler(
 
   override def handle(task: Task): HandlerOutcome = {
     val cinema = task.payload.getOrElse(ChunkScrapeKeys.CinemaKey, "")
-    val runId  = task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, "")
+    val runId  = ChunkRunId(task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, ""))
     val key    = task.payload.getOrElse(ChunkScrapeKeys.ChunkKey, "")
     if (!store.activeRun(cinema).exists(_.runId == runId)) return Skipped // superseded/stale run
 

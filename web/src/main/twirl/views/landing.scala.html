@@ -58,7 +58,7 @@
    crawler) whose script never ran still has a complete, working picker. The
    `js` class set in `<head>` is what switches to one level at a time.
 *@
-@handsOff(c: models.Country) = @{ controllers.LandingController.handsOff(c, deployment, isApex) }
+@handsOff(c: models.Country) = @{ controllers.LandingController.handsOff(c, Option.when(!isApex)(deployment)) }
 @opening = @{ if (isApex) models.Country.switchable.find(c => !handsOff(c)).getOrElse(deployment) else deployment }
 <!DOCTYPE html>
 <html lang="@messages.lang.code">

@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.time.Instant
 import java.util.Date
 
@@ -46,11 +48,11 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
       case RescrapeTarget.FilmPages(_, filmId) => Updates.setOnInsert("filmId", filmId)
       case RescrapeTarget.Page(url, _)         => Updates.setOnInsert("url", url)
     }
-    await(collection.updateOne(Filters.eq("_id", entry.key), Updates.combine(
+    Option(await(collection.updateOne(Filters.eq("_id", entry.key), Updates.combine(
       Updates.setOnInsert("country", entry.country), kindOf(entry.kind), target,
       Updates.max("notBefore", date(entry.notBefore)), Updates.setOnInsert("enqueuedAt", date(entry.notBefore)),
       Updates.setOnInsert("attempts", 0), Updates.max(AskedAgainAt, date(entry.notBefore))),
-      new UpdateOptions().upsert(true)).toFuture()).getUpsertedId != null
+      new UpdateOptions().upsert(true)).toFuture()).getUpsertedId).isDefined
   }
 
   // A page asked for as previewed is one from then on, whatever it waited as: Facebook fetched it
@@ -82,9 +84,10 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
       ()
     }
 
-  def retry(entry: RescrapeEntry, at: Instant, countAttempt: Boolean): Unit = {
+  def retry(entry: RescrapeEntry, at: Instant, refund: services.tasks.AttemptRefund): Unit = {
     val due = Updates.set("notBefore", date(at))
-    await(collection.updateOne(claimed(entry), if (countAttempt) due else Updates.combine(due, Updates.inc("attempts", -1))).toFuture())
+    val put = refund match { case services.tasks.AttemptRefund.Keep => due; case services.tasks.AttemptRefund.Refund => Updates.combine(due, Updates.inc("attempts", -1)) }
+    await(collection.updateOne(claimed(entry), put).toFuture())
     ()
   }
 
@@ -114,7 +117,7 @@ object MongoFacebookRescrapeStore {
   /** A waiting entry's document, as an `add` inserts it and a claim leaves it. */
   def entryDocument(entry: RescrapeEntry, enqueuedAt: Instant): Document = {
     val target = entry.target match {
-      case RescrapeTarget.FilmPages(_, filmId) => Document("filmId" -> filmId)
+      case RescrapeTarget.FilmPages(_, filmId) => Document("filmId" -> filmId.value)
       case RescrapeTarget.Page(url, _)         => Document("url" -> url)
     }
     Document("_id" -> entry.key, "country" -> entry.country, "kind" -> entry.kind.name, "notBefore" -> new Date(entry.notBefore.toEpochMilli),
@@ -127,7 +130,7 @@ object MongoFacebookRescrapeStore {
   def entryOf(d: Document): RescrapeEntry = {
     def text(field: String) = d.get(field).map(_.asString().getValue).getOrElse("")
     val country = text("country")
-    val target  = if (text("kind") == RescrapeKind.Film.name) RescrapeTarget.FilmPages(country, text("filmId"))
+    val target  = if (text("kind") == RescrapeKind.Film.name) RescrapeTarget.FilmPages(country, CardId(text("filmId")))
                   else RescrapeTarget.Page(text("url"), previewed = text("kind") != RescrapeKind.UnfetchedPage.name)
     RescrapeEntry(country, target, d.get("notBefore").map(v => Instant.ofEpochMilli(v.asDateTime().getValue)).getOrElse(Instant.EPOCH),
       d.get("attempts").map(_.asInt32().getValue).getOrElse(0))

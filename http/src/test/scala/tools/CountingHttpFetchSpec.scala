@@ -74,6 +74,14 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
     seenR.toList shouldBe List(HttpOutcome.Timeout)
   }
 
+  /** A fetch that throws `failure` is counted once, as `outcome`, and still throws. */
+  private def shouldCount(failure: Throwable, outcome: String): Unit = {
+    val (fetch, seen) = recordingFetch(() => throw failure)
+    a [Throwable] should be thrownBy fetch.get("u")
+    withClue(s"$failure: ") { seen.toList shouldBe List(outcome) }
+    ()
+  }
+
   it should "classify connection-layer errors as connection_error" in {
     val cases: Seq[Throwable] = Seq(
       new java.net.ConnectException("refused"),
@@ -81,11 +89,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
       new java.net.SocketException("reset"),
       new javax.net.ssl.SSLHandshakeException("tls"),
       new java.io.IOException("generic io"))
-    cases.foreach { ex =>
-      val (fetch, seen) = recordingFetch(() => throw ex)
-      a [Throwable] should be thrownBy fetch.get("u")
-      withClue(s"$ex: ") { seen.toList shouldBe List(HttpOutcome.ConnectionError) }
-    }
+    cases.foreach(shouldCount(_, HttpOutcome.ConnectionError))
   }
 
   it should "classify an unrelated error as other, still re-throwing it" in {
@@ -97,11 +101,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
   // AdaptiveTimeoutScraper interrupts an overrun scrape, and the fetch in flight ends before the host answered
   // (CallerCancelled). Counted as `other` it read as an unexplained failure of the far side.
   it should "classify a call its caller interrupted or cancelled as cancelled, sync and async" in {
-    Seq[Throwable](new InterruptedException, new java.util.concurrent.CancellationException).foreach { ex =>
-      val (fetch, seen) = recordingFetch(() => throw ex)
-      a [Throwable] should be thrownBy fetch.get("u")
-      withClue(s"$ex: ") { seen.toList shouldBe List(HttpOutcome.Cancelled) }
-    }
+    Seq[Throwable](new InterruptedException, new java.util.concurrent.CancellationException).foreach(shouldCount(_, HttpOutcome.Cancelled))
     val seen = mutable.ListBuffer.empty[String]
     val cancelled = new java.util.concurrent.CompletableFuture[String]
     val fetch = new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ok()) {

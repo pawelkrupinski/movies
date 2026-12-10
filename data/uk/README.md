@@ -7,7 +7,7 @@ needs beside that lives here too:
 roster.json   each venue: its Scala name, display name (the wire key its slots are stored
               under — never change one lightly), pill name, flicks.co.uk slug and primary
               source, grouped in scrape order (data/uk/scripts/uk_roster.py says what a row holds)
-venues.json   each venue's postal town (off its Flicks address) and coordinates
+venues.json   each venue's postal town (off its address) and coordinates
 towns.json    the town each venue is in: GeoNames centre, population, county, island
 pages.json    which page lists each venue, and where every retired slug now goes
 ```
@@ -39,13 +39,13 @@ object, display name or slug, an unknown source, and a venue on no page.
 **flicks.co.uk is not scraped** (the owner, 2026-12-03: it has 403'd every route since
 2026-12-02). A row with no `primary` was scraped off Flicks alone: it stays, with its stored listings,
 but is not scraped (`RetiredSourceScraper`) until it gets an own-site client; no own-site
-venue falls back to Flicks. The `flicks` slug stays as the address source below.
+venue falls back to Flicks.
 
-## Re-harvesting
+## Regenerating
 
 ```
-python3 data/uk/scripts/harvest_towns.py --sync   # only the venues venues.json lacks
-python3 data/uk/scripts/harvest_towns_test.py
+python3 data/uk/scripts/postal_towns.py           # venues.json in step with roster.json
+python3 data/uk/scripts/postal_towns_test.py
 python3 data/scripts/generate_venue_towns.py      # -> geodata/src/main/resources/generated/venue-towns.tsv
 curl -sO https://download.geonames.org/export/dump/cities1000.zip && unzip cities1000.zip
 python3 data/uk/scripts/geocode_towns.py cities1000.txt   # -> towns.json
@@ -55,19 +55,14 @@ python3 data/uk/scripts/geocode_towns_test.py
 python3 data/uk/scripts/build_pages_test.py
 ```
 
-`harvest_towns.py` reads its venue list off `roster.json`: every venue's `flicks`
-slug, whether Flicks is its primary or only its fallback. A venue Flicks does not list at all (The Old Court, Windsor,
-scraped off its own site) is entered by hand with `"flicksSlug": null`, and every
-sweep keeps it. `--reparse` re-derives every town from the stored addresses with
-no network — what to run after changing the parser.
-
-Flicks throttles by STALLING rather than by returning 429, and plateaus at
-3-5 req/s however many workers you point at it, so the sweep runs 3 workers
-paced at ~2 req/s and takes a few minutes. Do not raise it.
+`postal_towns.py` asks the network nothing. A new venue's row in `venues.json` is entered by hand (`cinemaObject`,
+`address`, `lat`, `lon`, off its own site or its OpenStreetMap entry) and the tool writes its display name and town. It
+names every roster venue with no row, drops a row the roster no longer has, and re-derives every town, so it is also what
+to run after changing the parser. `scripts/discover-cinemas/` finds the cinemas we do not list.
 
 ## Why the town parser is trusted
 
-Flicks gives a free-text postal address, not a town field. `town_of` takes the
+An address is free text, with no town field. `town_of` takes the
 town off whichever part carries the POSTCODE, which is the only marker that
 survives all three shapes a UK address ends in — including
 `…, Speke Road, L24 8QB, Speke, Merseyside`, where the last part is a county
@@ -75,7 +70,7 @@ and the obvious "take the last part" rule answers "Merseyside". A county or an
 island after the town is walked past (`COUNTIES`: "Paradise Place, Goole, East
 Riding of Yorkshire" is Goole).
 
-That rule is scored, not assumed: `harvest_towns_test.py` runs it against the
+That rule is scored, not assumed: `postal_towns_test.py` runs it against the
 87 UK venues in the recorded Cineworld fixture, which carry the chain's OWN
 `addressInfo.city` alongside the address. It has to agree on every one.
 

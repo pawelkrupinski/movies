@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 import scala.concurrent.duration.*
 
 import models.CinemaMovie
+import services.ListingThinness
 
 /**
  * Does a scrape that DID return screenings hold none in the next [[Window]]?
@@ -37,4 +38,8 @@ object NearTermProgramme {
     val times = movies.iterator.flatMap(_.showtimes).map(_.dateTime).toSeq
     times.nonEmpty && !times.exists(t => !t.isBefore(now) && t.isBefore(until))
   }
+
+  /** [[isThin]] as what the uptime recorder is told. */
+  def thinness(movies: Seq[CinemaMovie], now: LocalDateTime): ListingThinness =
+    if (isThin(movies, now)) ListingThinness.Thin else ListingThinness.Ordinary
 }

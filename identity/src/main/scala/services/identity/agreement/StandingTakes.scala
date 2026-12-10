@@ -54,9 +54,7 @@ final class StandingTakes {
              waitsOf: (String, ResolverDecision) => Set[Question]): Seq[ResolverDecision] = {
     val live = mutable.Set.empty[String]
     val served = resolution.decisions.iterator.zip(took).map { case (model, take) =>
-      val id = pass.keys.get(model)
-      if (id == null || model.members.isEmpty) take
-      else {
+      Option(pass.keys.get(model)).filter(_ => model.members.nonEmpty).fold(take) { id =>
         live += id
         val waits = take.awaits ++ waitsOf(id, take)
         if (waits.isEmpty) settled(id, take) else standing(id, take, waits, pass)

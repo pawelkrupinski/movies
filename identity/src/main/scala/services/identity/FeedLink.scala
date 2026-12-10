@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{FactRelations, Film, IdentityMeasures, Listing, MeasuredListing, SourceReliability}
 import services.identity.vocabulary.CatalogueId
 
@@ -38,7 +39,7 @@ import services.identity.vocabulary.CatalogueId
  *  A link that stands unless contradicted ([[SourceReliability.Trust.StandsUnlessContradicted]]: an Indy venue's) is never
  *  overruled by the sources backing a rival, only by the titled rival above or by the venue's own fact against the linked
  *  film (`venueFact`: its year, director or running time — [[FeedLink.contradiction]]). */
-private[identity] final case class FeedLink(id: CatalogueId, film: Int, rival: Int, sources: Int, venues: Int = 0, venueFact: Option[String] = None) {
+private[identity] final case class FeedLink(id: CatalogueId, film: TmdbId, rival: TmdbId, sources: Int, venues: Int = 0, venueFact: Option[String] = None) {
   private def because: String =
     if (sources == FeedLink.TitledRival) s"its title names $rival exactly and $film not at all"
     else if (venues > 0) s"$sources other source(s) back $rival, a current release, at $venues venues against an older film's link"
@@ -82,11 +83,11 @@ private[identity] object FeedLink {
    *  reader of a node's or a cluster's link reads. A listing no such feed lists is silent, not a dissent (a cluster spans
    *  venues no feed lists); listings linked to two films link none. The number is TMDB's: a resolve whose films are a
    *  family's own numbers reads it as nothing ([[IdentityLookups.numbersFilmsByTmdbId]], `FamilyScope.feedLinked`). */
-  def linked(listings: Seq[Listing]): Option[(CatalogueId, Int)] =
+  def linked(listings: Seq[Listing]): Option[(CatalogueId, TmdbId)] =
     listings.flatMap(SourceReliability.tmdbLinked).distinctBy(_._2) match {
       case Seq(link) => Some(link)
       case _         => None
     }
   /** The TMDB film of [[linked]]: what a reader comparing films alone asks. */
-  def linkedFilm(listings: Seq[Listing]): Option[Int] = linked(listings).map(_._2)
+  def linkedFilm(listings: Seq[Listing]): Option[TmdbId] = linked(listings).map(_._2)
 }

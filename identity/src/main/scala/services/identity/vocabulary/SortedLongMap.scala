@@ -41,7 +41,7 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
     val change = new SortedLongMap.PendingMerge(overlay, size)
     added.foreachEntry { (k, v) =>
       val held = lookup(k)
-      if (!((held eq v) || (held != null && held == v))) change.put(k, v, isNew = held == null)
+      if (held == null) { if (v != null) change.add(k, v) } else if (held != v) change.replace(k, v)
     }
     removeHeld(change, k => removed(k) && !added.contains(k))
     rebuilt(change.overlay, change.size)
@@ -50,9 +50,11 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
   /** Every key this map holds that is `gone`, removed in `change`. */
   private def removeHeld(change: SortedLongMap.PendingMerge, gone: Long => Boolean): Unit = {
     var i = 0
-    while (i < keys.length) { val k = keys(i); if (!overlaid(k) && gone(k)) change.remove(k, inBase = true); i += 1 }   // no boxing of 200k keys
-    overlay.foreach { case (k, v) => if (v != null && gone(k)) change.remove(k, inBase(k) >= 0) }
+    while (i < keys.length) { val k = keys(i); if (!overlaid(k) && gone(k)) change.hide(k); i += 1 }   // no boxing of 200k keys
+    overlay.foreach { case (k, v) => if (v != null && gone(k)) removeOverlaid(change, k) }
   }
+  private def removeOverlaid(change: SortedLongMap.PendingMerge, key: Long): Unit =
+    if (inBase(key) >= 0) change.hide(key) else change.drop(key)
 
   /** This map's arrays with `next` beside them: this map itself when nothing changed, the arrays built again once `next`
    *  holds [[SortedLongMap.compactAt]] changes. */
@@ -66,11 +68,14 @@ private[identity] object SortedLongMap {
   /** A merge's changes as it makes them: the overlay it builds (a removed key of the arrays as null) and the entries the
    *  map will hold. */
   private final class PendingMerge(var overlay: LongMap[AnyRef], var size: Int) {
-    def put(key: Long, value: AnyRef, isNew: Boolean): Unit = { overlay = overlay.updated(key, value); if (isNew) size += 1 }
-    def remove(key: Long, inBase: Boolean): Unit = {
-      overlay = if (inBase) overlay.updated(key, null) else overlay - key
-      size -= 1
-    }
+    /** `value` under a key held already. */
+    def replace(key: Long, value: AnyRef): Unit = overlay = overlay.updated(key, value)
+    /** `value` under a key not held. */
+    def add(key: Long, value: AnyRef): Unit = { replace(key, value); size += 1 }
+    /** A key of the arrays removed: hidden behind a null until they are built again. */
+    def hide(key: Long): Unit = { replace(key, null); size -= 1 }
+    /** A key the overlay alone holds, removed. */
+    def drop(key: Long): Unit = { overlay = overlay - key; size -= 1 }
   }
 
   def empty[V <: AnyRef]: SortedLongMap[V] = new SortedLongMap[V](Array.emptyLongArray, Array.emptyObjectArray, LongMap.empty, 0)

@@ -54,7 +54,7 @@ object CorpusCensusBench {
       println(f"$label: wall ${(t1 - t0) / 1e9}%.2fs, cpu ${(cpu1 - cpu0) / 1e9}%.2f core-s, alloc ${(alloc1 - alloc0) / 1e9}%.3f GB, gc ${(gc1 - gc0) / 1e3}%.1fs")
     }
 
-    val cache    = new CaffeineMovieCache(repo, normalizer = normalizer, clock = clock)
+    val cache    = new CaffeineMovieCache(repo, normalizer = normalizer, clock = clock).bootHydrated()
     val registry = new PrometheusRegistry()
     val census   = CorpusMetricsFixtures.censusOver(cache, registry, clock, countryCode = country.code, cities = country.cities)
     measured("census, first count of every film")(census.seed())

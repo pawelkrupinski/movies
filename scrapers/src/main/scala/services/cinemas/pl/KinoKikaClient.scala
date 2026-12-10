@@ -3,13 +3,12 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingLedger, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Kika (Kraków) — a four-screen kinokawiarnia at ul. Krasickiego 18, run
@@ -73,7 +72,7 @@ object KinoKikaClient {
     val document = Jsoup.parse(html)
     document.select("div.repertoire-once").asScala.toSeq.flatMap { row =>
       val classes = row.attr("class")
-      val date = DateClassPat.findFirstIn(classes).flatMap(s => Try(LocalDate.parse(s)).toOption)
+      val date = DateClassPat.findFirstIn(classes).flatMap(s => TimeValue.of(LocalDate.parse(s)))
 
       val titleElement = Option(row.selectFirst("div.title a[href]"))
       val title   = titleElement.map(_.text.trim.replaceAll("\\s+", " ")).filter(_.nonEmpty)

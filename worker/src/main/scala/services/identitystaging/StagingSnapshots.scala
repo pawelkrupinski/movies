@@ -1,5 +1,6 @@
 package services.identitystaging
 
+import models.TmdbId
 import services.tmdb.QuestionMemory
 import services.identity.*
 import services.identity.measures.Film
@@ -19,13 +20,13 @@ final class StagingSnapshots(waitingOn: ResolverDecision => WaitingOn,
                              /** A TMDB film's record where the resolution holds none: a film only a later stage took
                               *  (an agreement), or the one a moved listing held, read from the TMDB store, on the
                               *  publisher's thread. */
-                             storedFilm: Int => Option[Film] = _ => None,
+                             storedFilm: TmdbId => Option[Film] = _ => None,
                              /** The listings the projection last read, for their facts: walked on the publisher's
                               *  thread ([[IdentityProjection.Projected.read]]). */
                              read: () => Iterator[Listing] = () => Iterator.empty,
                              /** A cluster's key: the agreement stage's ([[agreement.AgreementStage.keyOf]]), which
                               *  a listing sorting first, or leaving, does not move. */
-                             clusterKey: ResolverDecision => String = decision => StoredFamily.idOf(decision.members),
+                             clusterKey: ResolverDecision => String = decision => StoredFamily.idOf(decision.members).value,
                              stagingCap: Int = StagingSnapshots.StagingCap) {
   import StagingSnapshots.*
 
@@ -55,9 +56,9 @@ final class StagingSnapshots(waitingOn: ResolverDecision => WaitingOn,
     val nowStaging = sorted.waiting.map { case (key, decision, waits) =>
       val since = (wasStaging.get(key).map(_.since).orElse(digest.startedOf.get(key).map(_.at)) ++
         digest.absorbedBy.getOrElse(key, Nil).flatMap(wasStaging.get).map(_.since)).minOption.getOrElse(now)
-      key -> StagedClusters.stagedOf(key, decision, reading, waits, since, known, wasStaging.get(key))
+      key -> StagedClusters.withEarlierFacts(StagedClusters.stagedOf(key, decision, reading, waits, since, known), wasStaging.get(key))
     }.toMap
-    val resolvedNow  = resolutions(wasStaging, nowStaging, sorted, digest, reading, known, now)
+    val resolvedNow  = resolutions(wasStaging, sorted, digest, reading, known, now)
     val shownStaging = nowStaging.values.toSeq.sortBy(c => (c.since, c.key)).take(stagingCap)
     val open         = nowStaging.values.toSeq.flatMap(_.questions)
     val beat         = StagingBeat(at = now, staging = nowStaging.size, shown = shownStaging.size, resolved = resolvedNow.size,
@@ -83,5 +84,5 @@ object StagingSnapshots {
   /** The most explanation lines a take keeps, the most telling first; a last line counts the rest. */
   val ExplanationShown = 6
   /** The screen's key of the cluster whose key ([[agreement.AgreementStage.keyOf]]) is `id`: hashed short. */
-  def keyOfId(id: String): String = java.lang.Long.toHexString(agreement.AgreementStage.digest(Seq(id)))
+  def keyOfId(id: String): String = java.lang.Long.toHexString(tools.Digest.murmur64(id))
 }

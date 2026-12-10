@@ -8,6 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure reading of the Stephen Joseph Theatre's own site (`sjt.uk.com`, captured 2026-12-04), films only:
@@ -53,8 +54,8 @@ object SjtScarboroughParser {
     val doc   = Jsoup.parse(page, url)
     val slots = for {
       link <- doc.select("a[data-analytics-showing-date]").asScala.toSeq
-      day  <- scala.util.Try(LocalDate.parse(link.attr("data-analytics-showing-date"))).toOption.toSeq if ScrapeHorizon.includes(today)(day)
-      time <- scala.util.Try(LocalTime.parse(link.attr("data-analytics-showing-time"))).toOption.toSeq
+      day  <- TimeValue.of(LocalDate.parse(link.attr("data-analytics-showing-date"))).toSeq if ScrapeHorizon.includes(today)(day)
+      time <- TimeValue.of(LocalTime.parse(link.attr("data-analytics-showing-time"))).toSeq
     } yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
     BookedSlot.oneFilm(slots, card.title)(movie(card, doc, url, _, cinema))
   }

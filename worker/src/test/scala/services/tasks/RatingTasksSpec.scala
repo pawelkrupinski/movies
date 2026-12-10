@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 
 import services.tasktypes.TaskType
 
@@ -49,19 +49,23 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     calls shouldBe 0
   }
 
+  /** Film 7's IMDb rating refreshed at `clock`, the refresh reporting `shown` as the value it displays now. */
+  private def refreshReporting(shown: Option[String], cadence: services.cadence.InMemoryRatingCadenceStore, fresh: InMemoryFreshnessStore, clock: Clock): Unit = {
+    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cadence, (_, _) => shown, clock)
+      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    ()
+  }
+
   it should "record the displayed-value change into the cadence: no-change grows the streak, a change resets it" in {
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
     // First refresh reports NO visible change → streak grows to 1.
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(4.hours), cad, (_, _) => None, earlier)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(None, cad, fresh, earlier)
     cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)
 
     // A later refresh that DOES move the value snaps the streak back to 0 and
     // records the new displayed value as the last change.
-    val later = Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC)
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cad, (_, _) => Some("7.2"), later)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(Some("7.2"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
     cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak)        shouldBe Some(0)
     cad.statsFor("imdb|tmdb:7").flatMap(_.lastChange).map(_.to) shouldBe Some("7.2")
   }
@@ -73,13 +77,10 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     // not two changes that pin the film to the base interval.
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(4.hours), cad, (_, _) => Some("7.3"), earlier)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(Some("7.3"), cad, fresh, earlier)
     cad.statsFor("imdb|tmdb:7").map(_.windowChanges) shouldBe Some(1)
 
-    val later = Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC)
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cad, (_, _) => Some("7.3"), later)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(Some("7.3"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
     cad.statsFor("imdb|tmdb:7").map(_.windowChanges)   shouldBe Some(1)  // still one change, no phantom
     cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)  // backed off instead
     cad.statsFor("imdb|tmdb:7").flatMap(_.prevChange)  shouldBe None
@@ -162,10 +163,10 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val resolvedAt = Instant.parse("2026-06-21T10:00:00Z")
     val firstAt    = resolvedAt.plusSeconds(300) // a representative post-resolution delay
     val fresh      = new InMemoryFreshnessStore
-    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(1454157), FreshnessKind.TmdbResolve, resolvedAt)
+    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157)), FreshnessKind.TmdbResolve, resolvedAt)
 
     val (metrics, seen) = recordingMetrics()
-    val dedup = RatingTasks.dedupKey(FreshnessKind.ImdbRating, CacheKey("Kumotry", Some(2026), titleNormalizer), Some(1454157)) // imdb|tmdb:1454157
+    val dedup = RatingTasks.dedupKey(FreshnessKind.ImdbRating, CacheKey("Kumotry", Some(2026), titleNormalizer), Some(TmdbId(1454157))) // imdb|tmdb:1454157
     val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
       (_, _) => Some("7.5"), Clock.fixed(firstAt, ZoneOffset.UTC), metrics = metrics)
 
@@ -179,7 +180,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "not record a delay for a legacy title-keyed rating (no tmdbId to correlate)" in {
     val fresh = new InMemoryFreshnessStore
-    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(1454157), FreshnessKind.TmdbResolve, Instant.parse("2026-06-21T10:00:00Z"))
+    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157)), FreshnessKind.TmdbResolve, Instant.parse("2026-06-21T10:00:00Z"))
     val (metrics, seen) = recordingMetrics()
     val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => Some("7.5"), earlier, metrics = metrics)
 

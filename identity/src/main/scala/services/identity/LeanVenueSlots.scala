@@ -1,9 +1,10 @@
 package services.identity
 
-import models.{Cinema, Source, SourceData, ListingKey, ShowtimesDigest}
+import models.{Cinema, FilmId, ListingKey, ShowtimesDigest, Source, SourceData}
 import services.titles.TitleNormalizer
 
-import IdentityProjectionPlan.{RowBatch, VenueGroup}
+import FilmPlans.{Planned, VenueGroup}
+import VenueSlotSource.RowBatch
 
 /** The LEAN venue slots of one draft ([[ScopeDrafting]]): each venue's from the memo when nothing it is built from
  *  moved, else built from the venue's rows, read a batch of venues at a time and let go. Built per draft: what it holds
@@ -15,8 +16,8 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
 
   // Each stored film's venue slots by venue, worked out once per film, not once per venue of every film it lends a
   // listing to — a US film showing at hundreds of venues was scanned whole for each of them.
-  private val slotsByFilm = scala.collection.mutable.HashMap.empty[String, Map[Cinema, Seq[(Source, SourceData)]]]
-  private def slotsByVenueOf(id: String): Map[Cinema, Seq[(Source, SourceData)]] = slotsByFilm.getOrElseUpdate(id,
+  private val slotsByFilm = scala.collection.mutable.HashMap.empty[FilmId, Map[Cinema, Seq[(Source, SourceData)]]]
+  private def slotsByVenueOf(id: FilmId): Map[Cinema, Seq[(Source, SourceData)]] = slotsByFilm.getOrElseUpdate(id,
     storedById.get(id).fold(Map.empty[Cinema, Seq[(Source, SourceData)]])(stored => VenueSlots.byVenue(stored.record)))
 
   private val venueSlots = scala.collection.mutable.HashMap.empty[VenueSlotMemo.Key, Seq[(Source, SourceData)]]
@@ -32,9 +33,11 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
       case _ => None
     }
 
-  /** Every planned venue's lean slots: a kept venue's as kept (`kept`), a worked-out one's (`worked`) from the memo,
-   *  else built from its venue's rows, read a batch of venues at a time. */
-  def buildAll(kept: Seq[VenueShape], worked: Seq[VenueGroup]): Unit = {
+  /** Every planned venue's lean slots: a kept venue's as kept, a worked-out one's from the memo, else built from its
+   *  venue's rows, read a batch of venues at a time. */
+  def buildAll(planned: Seq[Planned]): Unit = {
+    val kept   = planned.flatMap(_.groups.collect { case (_, Left(venue)) => venue })
+    val worked = planned.flatMap(_.groups.collect { case (_, Right((group, _, _))) => group })
     kept.foreach(venue => venueSlots(venue.memoKey) = venue.lean)
     val pending = worked.filter(group =>
       memo.lookup(group.key, storedAt(group)).fold(true) { lean => venueSlots(group.key) = lean; false })

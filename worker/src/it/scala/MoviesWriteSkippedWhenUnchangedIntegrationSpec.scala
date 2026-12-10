@@ -1,20 +1,20 @@
 package integration
 
-import models.{FilmId, StoredMovieRecord}
+import models.{FilmId, StoredMovieRecord, TmdbId}
 
 import tools.SpecTimeouts
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models.{KinoMuranow, Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.MovieRecord
 import org.bson.types.ObjectId
 import org.mongodb.scala.model.changestream.ChangeStreamDocument
 import org.mongodb.scala.{Document, Observer, SingleObservableFuture, Subscription}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, WriteOutcome}
+import modules.moviestore.MongoMovies
+import services.movies.WriteOutcome
 
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 import scala.concurrent.Await
@@ -58,23 +58,13 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
   }
 
   private val repository = MongoMovies.repository(
-    MovieStoreSources(
-      Some(db),
-      java.time.Clock.systemUTC(),
-      screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-      slots      = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-      normalizer = titleNormalizer,
-      stopwatch = _root_.tools.Stopwatch.System))
+    MongoMovieStores.splitSources(db, java.time.Clock.systemUTC()))
 
   private val title = "__movies-write-skip-sentinel__"
   private val year  = Some(2026)
-  private val when  =
-    java.time.LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
 
   private def recordShowing(at: java.time.LocalDateTime): MovieRecord =
-    MovieRecord(tmdbId = Some(4242), data = Map[Source, SourceData](
-      Multikino   -> SourceData(title = Some(title), showtimes = Seq(Showtime(at, None))),
-      KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(at.plusHours(2), None)))))
+    TwoVenueFilm.showing(title, at).copy(tmdbId = Some(TmdbId(4242)))
 
   /** `movies` writes `upsert` made: the changes the database's stream delivers from a time
    *  read just before it to a marker written just after it. Its outcome must be `Written` — a
@@ -128,7 +118,7 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
 
   "an upsert that changes nothing" should "not rewrite the film's movies document" in {
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-    val record = recordShowing(when)
+    val record = recordShowing(TwoVenueFilm.When)
     try {
       // The film does not exist yet, so this one has to write it.
       withClue("the first write must actually create the film document: ") {
@@ -149,12 +139,12 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
       // Asserted rather than assumed, because it is the reason nearly every `movies` write
       // the scrape path made was redundant: the collection holds none of what a scrape
       // usually changes.
-      val moved = recordShowing(when.plusDays(1))
+      val moved = recordShowing(TwoVenueFilm.When.plusDays(1))
       withClue("a showtimes-only change belongs to `screenings`, not `movies`: ") {
         moviesWritesDuring(repository.upsert(title, year, moved)) shouldBe 0
       }
       repository.findByIdChecked(FilmId(id)).answered.map(_.record.data.values.flatMap(_.showtimes).map(_.dateTime).toSet)
-        .getOrElse(Set.empty) shouldBe Set(when.plusDays(1), when.plusDays(1).plusHours(2))
+        .getOrElse(Set.empty) shouldBe Set(TwoVenueFilm.When.plusDays(1), TwoVenueFilm.When.plusDays(1).plusHours(2))
 
       // …and the guard must not over-skip. A change to a field `movies` DOES own still
       // writes, and is stored — otherwise "skip when unchanged" would be indistinguishable

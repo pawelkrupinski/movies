@@ -1,5 +1,7 @@
 package services.enrichment
 
+import models.{FilmwebPages, ImdbId}
+
 /** The other databases' rungs of the id ladder ([[ImdbIdLadder]]), each cross-referencing the film to its IMDb id. Each
  *  is optional: None disables it (the specs that do not wire it; OMDb with `OMDB_API_KEY` unset). */
 final class ImdbCrossReferences(
@@ -20,7 +22,7 @@ final class ImdbCrossReferences(
   cinemeta: Option[CinemetaClient]
 ) {
 
-  def rungs(query: ImdbIdQuery): Seq[() => Option[String]] = {
+  def rungs(query: ImdbIdQuery): Seq[() => Option[ImdbId]] = {
     val titles = query.crossReferenceTitles
     Seq(
       () => viaFilmwebEntity(query),
@@ -55,16 +57,15 @@ final class ImdbCrossReferences(
   // written here they raced a task resolving the same row, and whichever read the row
   // first decided what was fetched — Wikidata's stale "m/1016356-pippi_longstocking"
   // (a 404) in some PL convergence runs and not others.
-  private def viaFilmwebEntity(query: ImdbIdQuery): Option[String] =
+  private def viaFilmwebEntity(query: ImdbIdQuery): Option[ImdbId] =
     for {
       client <- wikidata
-      id     <- query.filmwebUrl.flatMap(WikidataClient.filmwebEntityId)
-      ids    <- client.findIdsByFilmwebId(id)
-      imdbId <- ids.imdbId
+      id     <- query.filmwebUrl.flatMap(FilmwebPages.idOf)
+      imdbId <- client.findImdbIdByFilmwebId(id)
     } yield imdbId
 
   // Letterboxd backstop — when the row already has a tmdbId, its Letterboxd
   // film page echoes the imdbId (echo-checked against the queried tmdbId).
-  private def viaLetterboxd(query: ImdbIdQuery): Option[String] =
+  private def viaLetterboxd(query: ImdbIdQuery): Option[ImdbId] =
     letterboxdIdResolver.zip(query.tmdbId).flatMap((resolver, tmdbId) => resolver.resolveImdbId(tmdbId))
 }

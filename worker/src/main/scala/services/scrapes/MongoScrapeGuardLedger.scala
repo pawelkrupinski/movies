@@ -55,6 +55,6 @@ class MongoScrapeGuardLedger(sharedDb: Option[MongoDatabase]) extends ScrapeGuar
     versionedWrite(cinema, "put")(MongoGuard.updateIfUnchanged(c,
       MongoGuard.atVersion(new BsonString(cinema.displayName), VersionField, expected),
       Updates.combine(Updates.set(Field, ScrapeGuardState.encode(state)), MongoGuard.bumped(VersionField)),
-      10.seconds, insert = true))
+      10.seconds, absent = MongoGuard.AbsentRow.Create))
   }
 }

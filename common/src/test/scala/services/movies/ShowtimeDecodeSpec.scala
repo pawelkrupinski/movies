@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models.{Showtime, SourceData}
 import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders, fromRegistries}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
@@ -94,20 +96,12 @@ class ShowtimeDecodeSpec extends AnyFlatSpec with Matchers {
       }
     }
     both(classOf[StoredScreeningsDto], rows(1))._2.get shouldBe
-      StoredScreeningsDto("a", "a", "Helios", Nil, Instant.parse("2026-09-30T10:00:00Z"), None)
+      StoredScreeningsDto("a", FilmId("a"), "Helios", Nil, Instant.parse("2026-09-30T10:00:00Z"), None)
   }
 
   it should "read its booking URLs split at the row's prefix, before or after its showtimes" in {
-    SplitBookingUrlShapes.rows.foreach { case (fields, showtimes) =>
-      val json = s"""{ "_id": "a", "filmId": "a", "slotKey": "Helios", $fields, "updatedAt": $updated }"""
-      withClue(json) {
-        val row = MovieCodecs.registry.get(classOf[StoredScreeningsDto])
-          .decode(new BsonDocumentReader(BsonDocument.parse(json)), DecoderContext.builder().build())
-        row.showtimes shouldBe showtimes
-        row.showtimes.map(_.bookingUrl) shouldBe showtimes.map(_.bookingUrl)
-        row.showtimes.exists(_.awaitsRowPrefix) shouldBe false
-      }
-    }
+    SplitBookingUrlShapes.shouldReadWhole(MovieCodecs.registry.get(classOf[StoredScreeningsDto]))(fields =>
+      s"""{ "_id": "a", "filmId": "a", "slotKey": "Helios", $fields, "updatedAt": $updated }""")(_.showtimes)
   }
 
   private def written[A](codec: Codec[A], value: A): String = {
@@ -117,7 +111,7 @@ class ShowtimeDecodeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be written as its macro codec wrote it when its booking URLs share no prefix" in {
-    val whole = StoredScreeningsDto("a", "a", "Helios",
+    val whole = StoredScreeningsDto("a", FilmId("a"), "Helios",
       Seq(Showtime(dateTime, Some("https://x/1"), Some("1"), List("2D")), Showtime(dateTime, None)), Instant.parse("2026-09-30T10:00:00Z"), None)
     written(MovieCodecs.registry.get(classOf[StoredScreeningsDto]), whole) shouldBe
       written(macroRegistry.get(classOf[StoredScreeningsDto]), whole)
@@ -128,7 +122,7 @@ class ShowtimeDecodeSpec extends AnyFlatSpec with Matchers {
 
   it should "be written with its booking URLs split at the prefix they share, and read back unchanged" in {
     val codec = MovieCodecs.registry.get(classOf[StoredScreeningsDto])
-    val row = StoredScreeningsDto("a", "a", "Helios", Seq(
+    val row = StoredScreeningsDto("a", FilmId("a"), "Helios", Seq(
       Showtime(dateTime, Some("https://kino.example/buy?show=101"), Some("1")),
       Showtime(dateTime, Some("https://kino.example/buy?show=2")),
       Showtime(dateTime, None)), Instant.parse("2026-09-30T10:00:00Z"), Some("k"))

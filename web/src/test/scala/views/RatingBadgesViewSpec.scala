@@ -1,6 +1,6 @@
 package views
 
-import models.MovieRecord
+import models.{ImdbId, MovieRecord}
 import services.readmodel.TestReadModel
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -58,7 +58,7 @@ class RatingBadgesViewSpec extends AnyFlatSpec with Matchers {
       "es" -> ("IMDb – sin valoración todavía", "Filmweb – sin valoración todavía"))
     for ((lang, (imdb, filmweb)) <- expected) {
       val messages = testsupport.TestMessages.forLang(lang)
-      val ratings  = TestReadModel.ratings("Some Film", MovieRecord(imdbId = Some("tt1"), filmwebUrl = Some("https://www.filmweb.pl/film/X-1")))
+      val ratings  = TestReadModel.ratings("Some Film", MovieRecord(imdbId = Some(ImdbId("tt1")), filmwebUrl = Some("https://www.filmweb.pl/film/X-1")))
       val rendered = views.html._ratingBadges(Some(ratings), key => messages(key)).body
       rendered should include (s"""title="$imdb" aria-label="$imdb"""")
       rendered should include (s"""title="$filmweb" aria-label="$filmweb"""")
@@ -69,7 +69,7 @@ class RatingBadgesViewSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "render a rating-less IMDb pill linking the title page" in {
-    val rendered = render(MovieRecord(imdbId = Some("tt1234567")))
+    val rendered = render(MovieRecord(imdbId = Some(ImdbId("tt1234567"))))
     rendered should include ("""href="https://www.imdb.com/title/tt1234567/"""")
     rendered should include ("""title="IMDb, no rating yet" aria-label="IMDb, no rating yet"""")
     rendered should include ("<span class=\"rating-imdb-label\">IMDb</span>")
@@ -77,7 +77,7 @@ class RatingBadgesViewSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave a rated pill without the no-rating label" in {
-    val rendered = render(MovieRecord(imdbId = Some("tt1"), imdbRating = Some(7.0), filmwebUrl = Some("https://www.filmweb.pl/film/X-1"), filmwebRating = Some(6.5)))
+    val rendered = render(MovieRecord(imdbId = Some(ImdbId("tt1")), imdbRating = Some(7.0), filmwebUrl = Some("https://www.filmweb.pl/film/X-1"), filmwebRating = Some(6.5)))
     rendered should not include "no rating yet"
     rendered should include ("rating-imdb-value\">7.0<")
     rendered should include ("rating-fw-value\">6.5<")

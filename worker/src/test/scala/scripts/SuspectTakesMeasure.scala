@@ -1,5 +1,6 @@
 package scripts
 
+import models.TmdbId
 import services.identity.measures.ResolverDecision
 import services.identity.measures.Film
 import services.identity.agreement.SuspectTakes
@@ -38,9 +39,9 @@ object SuspectTakesMeasure {
 
   /** The film record a label's film (`tmdb:<id>`, or `imdb:tt…` by the IMDb number a record carries) names, under its
    *  TMDB key: none when the dump holds no such record. */
-  def recordOf(film: String, films: Map[Int, Film]): Option[(String, Option[Int], Film)] = film.split(":", 2) match {
-    case Array("tmdb", id) => id.toIntOption.flatMap(i => films.get(i).map(f => (s"tmdb:$i", Some(i), f)))
-    case Array("imdb", id) => films.find { case (_, f) => f.imdbNumber > 0 && f"tt${f.imdbNumber}%07d" == id }.map { case (i, f) => (s"tmdb:$i", Some(i), f) }
+  def recordOf(film: String, films: Map[TmdbId, Film]): Option[(String, Option[Int], Film)] = film.split(":", 2) match {
+    case Array("tmdb", id) => id.toIntOption.flatMap(i => films.get(TmdbId(i)).map(f => (s"tmdb:$i", Some(i), f)))
+    case Array("imdb", id) => films.find { case (_, f) => f.imdbNumber > 0 && f"tt${f.imdbNumber}%07d" == id }.map { case (i, f) => (s"tmdb:$i", Some(i.value), f) }
     case _                 => None
   }
 
@@ -97,7 +98,7 @@ object SuspectTakesMeasure {
         recordOf(label.film, films).foreach { case (film, tmdb, f) =>
           val asTakes = listings.map(stated).map { l =>
             todayOf.get(l.key).filter(t => t.tmdb == tmdb).getOrElse(
-              Take(l, film, tmdb, f, ResolverDecision(Seq(l.key), tmdb, 0.0, ResolverDecision.Basis.OwnMatch, Nil)()))
+              Take(l, film, tmdb.map(TmdbId(_)), f, ResolverDecision(Seq(l.key), tmdb.map(TmdbId(_)), 0.0, ResolverDecision.Basis.OwnMatch, Nil)()))
           }
           if (asTakes.nonEmpty) {
             val found = asTakes.flatMap(SuspectTakes.of(_, year, corpus.billings))

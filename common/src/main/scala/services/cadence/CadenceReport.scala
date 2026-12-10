@@ -5,7 +5,7 @@ import java.util.Locale
 
 import scala.concurrent.duration.FiniteDuration
 
-import models.{RatingChange, RatingChangeStats}
+import models.{RatingChange, RatingChangeStats, TmdbId}
 import tools.DueBoundary
 
 /**
@@ -58,8 +58,8 @@ object CadenceReport {
 
   /** Split a cadence dedup key into `(site, tmdbId?)`: `imdb|tmdb:42` →
    *  `("imdb", Some(42))`; a legacy title key `imdb|Dune|2024` → `("imdb", None)`. */
-  def parseKey(key: String): (String, Option[Int]) = key match {
-    case TmdbKey(site, id) => (site, id.toIntOption)
+  def parseKey(key: String): (String, Option[TmdbId]) = key match {
+    case TmdbKey(site, id) => (site, id.toIntOption.map(TmdbId(_)))
     case other             => (other.takeWhile(_ != '|'), None)
   }
 
@@ -67,7 +67,7 @@ object CadenceReport {
    *  tmdbId to its film title; an unresolved id (or legacy key) falls back to the
    *  raw key so the row is still identifiable. Entries within a group are sorted by
    *  title then site for a stable render. */
-  def build(records: Seq[(String, RatingChangeStats)], titleFor: Int => Option[String]): Seq[Group] = {
+  def build(records: Seq[(String, RatingChangeStats)], titleFor: TmdbId => Option[String]): Seq[Group] = {
     val entries = records.map { case (key, stats) =>
       val (site, tmdbId) = parseKey(key)
       val title    = tmdbId.flatMap(titleFor).orElse(tmdbId.map(id => s"tmdb:$id")).getOrElse(key)

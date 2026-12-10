@@ -1,5 +1,6 @@
 package clients
 
+import models.{TmdbId, TmdbPersonId}
 import java.util.Locale
 
 import play.api.libs.json.*
@@ -20,16 +21,16 @@ object TmdbResponses {
     (Json.parse(body) \ "results").asOpt[JsArray].map(movieArray).getOrElse(Seq.empty)
 
   /** A person search's people, those TMDB knows for directing first, in its order otherwise. */
-  def personCandidates(body: String): Seq[Int] = {
+  def personCandidates(body: String): Seq[TmdbPersonId] = {
     val rows = arrayAt(Json.parse(body) \ "results")
     val (directing, others) = rows.partition(r => (r \ "known_for_department").asOpt[String].contains("Directing"))
-    (directing ++ others).flatMap(r => (r \ "id").asOpt[Int]).distinct
+    (directing ++ others).flatMap(r => (r \ "id").asOpt[Int].map(TmdbPersonId(_))).distinct
   }
 
   /** A change list's page: the films (or people) TMDB edited in the window, and how many pages it has. */
-  def changedIds(body: String): (Seq[Int], Int) = {
+  def changedIds(body: String): (Seq[TmdbId], Int) = {
     val js = Json.parse(body)
-    (arrayAt(js \ "results").flatMap(r => (r \ "id").asOpt[Int]),
+    (arrayAt(js \ "results").flatMap(r => (r \ "id").asOpt[Int].map(TmdbId(_))),
       (js \ "total_pages").asOpt[Int].getOrElse(1))
   }
 
@@ -41,7 +42,7 @@ object TmdbResponses {
         val values = items.flatMap(i => Seq(i \ "value", i \ "original_value").flatMap(_.toOption))
         TmdbClient.MovieEdit(key, items.flatMap(i => (i \ "iso_639_1").asOpt[String]).filter(_.nonEmpty).toSet,
           values.flatMap(v => (v \ "job").asOpt[String]).toSet,
-          values.flatMap(v => (v \ "person_id").asOpt[Int].zip((v \ "department").asOpt[String])).distinct)
+          values.flatMap(v => (v \ "person_id").asOpt[Int].map(TmdbPersonId(_)).zip((v \ "department").asOpt[String])).distinct)
       }
     }
 
@@ -62,7 +63,7 @@ object TmdbResponses {
 
   /** One film row of a search, a find or a person's credits — those carry no overview. */
   private def searchResult(js: JsValue, withOverview: Boolean): Option[TmdbClient.SearchResult] =
-    (js \ "id").asOpt[Int].map { id =>
+    (js \ "id").asOpt[Int].map(TmdbId(_)).map { id =>
       TmdbClient.SearchResult(
         id            = id,
         title         = (js \ "title").asOpt[String].getOrElse(""),

@@ -1,5 +1,6 @@
 package integration
 
+import models.{ImdbId, TmdbId}
 import services.agreementasks.{CatalogueAnswerStore, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.ResolverDecision
@@ -7,8 +8,6 @@ import services.identity.measures.ResolverDecision
 import services.identity.agreement.{AgreementStage, AgreementVerdicts, InMemoryAgreementVerdicts}
 import tools.{CommandLine, ConvergenceStorage, SpecClock, UnmatchedClusters}
 
-import java.nio.file.Files
-import scala.jdk.CollectionConverters._
 import services.identity.vocabulary.Answer
 
 /**
@@ -39,19 +38,17 @@ object ModelTakeCorrectionCost {
       val inputs = loaded.map { l =>
         val code = l.c.country.code
         val docs = new InMemoryTmdbDocuments
-        val file = answers.resolve(s"answers-$code.jsonl")
-        if (Files.exists(file)) docs.put(TmdbKind.Family, Files.readAllLines(file).asScala.toSeq.filter(_.nonEmpty).map { line =>
-          val d = org.bson.BsonDocument.parse(line); d.remove("_id").asString.getValue -> d })
+        FamilyAnswerFile.fileInto(docs, answers.resolve(s"answers-$code.jsonl"))
         val store = new FamilyAnswerStore(docs, SpecClock.Pinned)
         val resolution = IdentityResolver.resolve(l.listings, l.lookups, l.c.normalizer, ResolveInputs.Unpinned)
         // the stage as it was: every model take passed by, as a pin is
         val pinned = resolution.copy(decisions = resolution.decisions.map(d =>
           if (d.film.isDefined && (d.basis == ResolverDecision.Basis.OwnMatch || d.basis == ResolverDecision.Basis.PooledMatch))
             d.copy(basis = ResolverDecision.Basis.Pinned)(d.trace) else d))
-        val finds = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
+        val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
         val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
           language = l.c.country.language))
-        val tmdbOf: String => Answer[Option[Int]] = imdb => Answer.Known(finds.computeIfAbsent(imdb, id =>
+        val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Answer.Known(finds.computeIfAbsent(imdb, id =>
           tmdb.flatMap(client => scala.util.Try(client.findByImdbId(id).map(_.id)).toOption.flatten)))
         val byKey = l.listings.map(x => x.key -> x).toMap
         println(s"[$code] ${resolution.decisions.count(_.film.isDefined)} takes, ${docs.size(TmdbKind.Family)} answers")

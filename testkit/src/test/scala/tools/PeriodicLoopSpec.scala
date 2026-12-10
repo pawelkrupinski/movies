@@ -18,15 +18,20 @@ class PeriodicLoopSpec extends AnyFlatSpec with Matchers {
     val scheduler = new ManualScheduler(clock)
     val ticks     = new RecordingTickRecorder
     val runs      = new AtomicInteger
+
+    def shouldRunFirstAt50ThenEvery20Millis(): Unit = {
+      scheduler.advance(Duration.ofMillis(49)); runs.get() shouldBe 0
+      scheduler.advance(Duration.ofMillis(1));  runs.get() shouldBe 1
+      scheduler.advance(Duration.ofMillis(40)); runs.get() shouldBe 3
+      ()
+    }
   }
 
   "A periodic loop" should "run first after its initial delay, then once per interval" in {
     val f    = new Fixture
     val loop = PeriodicLoop.rereading("loop", () => { f.runs.incrementAndGet(); TickRun.Completed }, 20.millis, 50.millis, f.ticks, logger, f.scheduler)
     loop.start()
-    f.scheduler.advance(Duration.ofMillis(49)); f.runs.get() shouldBe 0
-    f.scheduler.advance(Duration.ofMillis(1));  f.runs.get() shouldBe 1
-    f.scheduler.advance(Duration.ofMillis(40)); f.runs.get() shouldBe 3
+    f.shouldRunFirstAt50ThenEvery20Millis()
   }
 
   it should "report each completed run to the tick recorder under its name and interval" in {
@@ -77,9 +82,7 @@ class PeriodicLoopSpec extends AnyFlatSpec with Matchers {
     val f = new Fixture
     PeriodicLoop.repeating("delayed", () => { f.runs.incrementAndGet(); TickRun.Completed }, 20.millis, 50.millis, f.ticks, logger, f.scheduler,
       pacing = PeriodicLoop.Pacing.FixedDelay).start()
-    f.scheduler.advance(Duration.ofMillis(49)); f.runs.get() shouldBe 0
-    f.scheduler.advance(Duration.ofMillis(1));  f.runs.get() shouldBe 1
-    f.scheduler.advance(Duration.ofMillis(40)); f.runs.get() shouldBe 3
+    f.shouldRunFirstAt50ThenEvery20Millis()
     f.ticks.completedRuns shouldBe Seq.fill(3)("delayed" -> 20.millis)
   }
 

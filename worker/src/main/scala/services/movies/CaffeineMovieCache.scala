@@ -86,10 +86,12 @@ class CaffeineMovieCache(
 
   def onChanged(listener: FilmId => Unit): Unit = resident.onChanged(listener)
 
-  // Hydrate from Mongo on construction, here — after the funnels and the index it fills, before
-  // the HTTP request that could read the cache (see `CorpusMirror.Attached.bootHydrate`).
   private val mirrored = mirror.attach(resident, logger)
-  mirrored.bootHydrate()(using LatestTitleYear.of(clock)) // the boot's one read of the year, held across its retries
+
+  /** Hydrate from Mongo: the boot step its root (and every spec) runs as it builds the cache -- after the funnels and the
+   *  index it fills, before the HTTP request that could read the cache (see `CorpusMirror.Attached.bootHydrate`) --
+   *  never the constructor (CLAUDE.md, "No IO at construction"). The boot's one read of the year, held across its retries. */
+  def bootHydrated(): this.type = { mirrored.bootHydrate()(using LatestTitleYear.of(clock)); this }
 
   /** Set once a rehydrate's corpus read has been answered whole, and never cleared. */
   def hydrated: Boolean = mirrored.hydrated
@@ -110,11 +112,16 @@ class CaffeineMovieCache(
 
   private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = writes.writeProjected(id, key, e)
 
+  /** Showtimes held apart from slots (the production storage split): a store holding them inline compares slots
+   *  showtime-blind, so a patch would not see a slot whose showtimes alone moved. */
   private[services] def holdsSlotsLean: Boolean = repository.hasScreenings && repository.hasSlots
+
+  /** A patch only over the storage split, and never a film changing TMDB id ([[CacheWrites.patchable]]). */
+  private def patchable(before: MovieRecord, after: MovieRecord): Boolean = holdsSlotsLean && CacheWrites.patchable(before, after)
 
   private[services] def patchProjected(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord,
                                        only: Option[Set[Source]]): WriteOutcome = {
-    val patched = CacheWrites.patchable(repository.hasScreenings, repository.hasSlots, before, after) &&
+    val patched = patchable(before, after) &&
       withTitleLock(key.cleanTitle)(writes.patch(id, key, before, after, only))
     Option.when(patched)(WriteOutcome.Written).getOrElse(writeProjected(id, key, after))
   }

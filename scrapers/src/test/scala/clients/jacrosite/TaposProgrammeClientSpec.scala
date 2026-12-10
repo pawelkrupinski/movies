@@ -1,9 +1,8 @@
 package clients.jacrosite
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.{FakeHttpFetch, FixtureFile}
+import clients.tools.{AskedHttpFetch, FixtureFile}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,17 +17,14 @@ import scala.jdk.CollectionConverters.*
  * each film that has screenings on sale; scripts, styles, comments, the head and the footer removed, nothing else altered) and
  * the home pages of its sister venues Roxy Ulverston and Picture House Keighley, on the same template. NEVER hits the network.
  */
-class TaposProgrammeClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class TaposProgrammeClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val at   = Instant.parse("2026-12-05T09:00:00Z")
   private val site = "https://www.rexelland.co.uk"
 
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http = new FakeHttpFetch("tapos-programme") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
-  private val films: Seq[CinemaMovie] = new TaposProgrammeClient(http, site, UkRoster("RexElland"), () => at).fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  private val http  = new AskedHttpFetch("tapos-programme")
+  private val asked = http.asked
+  protected val films: Seq[CinemaMovie] = new TaposProgrammeClient(http, site, UkRoster("RexElland"), () => at).fetch()
 
   "a Tapos programme venue" should "read its three programme pages and the page of each film with screenings on sale, once each" in {
     val requests = asked.asScala.toSeq.map(_.stripPrefix(site))

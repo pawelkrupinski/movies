@@ -5,9 +5,8 @@ import java.time.{Clock, Instant, LocalDate}
 import scala.concurrent.duration.*
 import scala.util.Try
 
-import models.Country
+import models.{Country, TmdbId}
 import play.api.Logging
-import services.attempts.RatingKeys
 import services.cadence.{RatingCadence, RatingCadenceStore}
 import services.evidence.LatestTitleYear
 import services.movies.MovieCacheReader
@@ -15,7 +14,7 @@ import services.movies.MovieCacheReader
 /** Each film's release date in the deployment's country, as far as the worker knows it. */
 trait ReleaseDates {
   /** The release dates of those of `tmdbIds` that have one. */
-  def releasedOn(tmdbIds: Seq[Int]): Map[Int, LocalDate]
+  def releasedOn(tmdbIds: Seq[TmdbId]): Map[TmdbId, LocalDate]
 }
 
 /**
@@ -47,7 +46,7 @@ final class PremiereRatingWatch(
   private val held = new tools.concurrent.ExpiringSnapshot[(Instant, Set[String])]
   // Release dates by film, `None` for a film with none; dropped whole once a day so a corrected date is taken up.
   // Read and replaced by the one rebuild running.
-  private val datedRef = new java.util.concurrent.atomic.AtomicReference[(LocalDate, Map[Int, Option[LocalDate]])]((LocalDate.MIN, Map.empty))
+  private val datedRef = new java.util.concurrent.atomic.AtomicReference[(LocalDate, Map[TmdbId, Option[LocalDate]])]((LocalDate.MIN, Map.empty))
 
   /** Is `dedupKey`'s film around its release with no rating from that key's site yet? */
   def awaitingFirstRating(dedupKey: String): Boolean = current().contains(dedupKey)
@@ -72,13 +71,13 @@ final class PremiereRatingWatch(
     val releaseOf = datesFor(unrated.map(_._1).distinct, today)
     unrated.iterator.collect {
       case (id, unratedSources) if releaseOf.get(id).flatten.exists(RatingCadence.aroundPremiere(_, today)) =>
-        unratedSources.map(s => RatingKeys.tmdbKey(s.kind, id))
+        unratedSources.map(s => s.kind.tmdbKey(id))
     }.flatten.toSet
   }
 
-  private def datesFor(ids: Seq[Int], today: LocalDate): Map[Int, Option[LocalDate]] = {
+  private def datesFor(ids: Seq[TmdbId], today: LocalDate): Map[TmdbId, Option[LocalDate]] = {
     val dated   = datedRef.get
-    val known   = if (dated._1 == today) dated._2 else Map.empty[Int, Option[LocalDate]]
+    val known   = if (dated._1 == today) dated._2 else Map.empty[TmdbId, Option[LocalDate]]
     val missing = ids.filterNot(known.contains)
     val read    = if (missing.isEmpty) Map.empty else releases.releasedOn(missing)
     val all     = known ++ missing.map(id => id -> read.get(id))
@@ -99,5 +98,7 @@ object PremiereRatingWatch {
  *  worker builds this window eagerly, ahead of the store it reads at each call. */
 object RatingSchedule {
   def dueWindow(cadence: => RatingCadenceStore, awaitingFirstRating: String => Boolean): DueWindow =
-    new DueWindow(key => RatingCadence.intervalFor(cadence.statsFor(key), awaitingFirstRating(key)), RatingCadence.BaseInterval)
+    new DueWindow(key =>
+      if (awaitingFirstRating(key)) RatingCadence.intervalAwaitingFirstRating(cadence.statsFor(key))
+      else RatingCadence.intervalFor(cadence.statsFor(key)), RatingCadence.BaseInterval)
 }

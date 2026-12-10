@@ -1,6 +1,6 @@
 package tools
 
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,10 +15,10 @@ class FiledAnswersSpec extends AnyFlatSpec with Matchers with ScratchDirectories
 
   private val uk = Country.all.find(_.code == "uk").get
   private def doc(answer: String) = new BsonDocument("answer", new BsonString(answer))
-  private val treasure = Hit(1710881, "Treasure Island", None, Some(2027), 5.0)
+  private val treasure = Hit(TmdbId(1710881), "Treasure Island", None, Some(2027), 5.0)
   private val filed = FiledAnswers(FiledAnswers.of(uk).capture.copy(
     families = Map("imdb|title|Treasure Island" -> doc("tt1"), "rt|title|Treasure Island" -> doc("none")),
-    finds = Map("tt1" -> Some(1710881)), queries = Map(CandidateQuery.Title("Treasure Island") -> Seq(treasure))), "uk.json.gz")
+    finds = Map(ImdbId("tt1") -> Some(TmdbId(1710881))), queries = Map(CandidateQuery.Title("Treasure Island") -> Seq(treasure))), "uk.json.gz")
 
   /** A recording answering one search and gapping every other question. */
   private val recording = new KnownSearchesLookups(Map(CandidateQuery.Title("Heat") -> Nil))
@@ -71,7 +71,7 @@ class FiledAnswersSpec extends AnyFlatSpec with Matchers with ScratchDirectories
   "What a slice read" should "read back from disk as written, its source named" in {
     val lookups = new FiledAnswers.Lookups(recording, filed)
     lookups.candidates(CandidateQuery.Title("Treasure Island"))
-    val read = FiledAnswers.read(filed, Map("imdb|title|Treasure Island" -> doc("tt1")), Map("tt1" -> Some(1710881)), Some(lookups))
+    val read = FiledAnswers.read(filed, Map("imdb|title|Treasure Island" -> doc("tt1")), Map(ImdbId("tt1") -> Some(TmdbId(1710881))), Some(lookups))
     val dir  = tempDirectory("filed")
     FiledAnswers.write(dir, read)
     val back = FiledAnswers.readFrom(dir, uk)

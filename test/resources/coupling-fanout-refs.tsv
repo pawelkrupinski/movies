@@ -159,7 +159,6 @@ services.identity.IdentityResolver	services.identity.FamilyScope
 services.identity.IdentityResolver	services.identity.IdentityCalibration
 services.identity.IdentityResolver	services.identity.IdentityLookups
 services.identity.IdentityResolver	services.identity.ResolveStages
-services.identity.IdentityResolver	services.identity.ResolverRun
 services.identity.IdentityResolver	services.identity.measures.Film
 services.identity.IdentityResolver	services.identity.measures.Listing
 services.identity.IdentityResolver	services.identity.measures.ResolverDecision
@@ -254,8 +253,6 @@ services.identity.NodeCandidates	services.identity.measures.IdentityMeasures
 services.identity.NodeCandidates	services.identity.measures.Listing
 services.identity.NodeCandidates	services.identity.measures.MeasuredListing
 services.identity.NodeCandidates	services.identity.measures.StageRelays
-services.identity.NodeCandidates	services.identity.vocabulary.PinConstraints
-services.identity.NodeCandidates	services.identity.vocabulary.TitleDecorations
 services.identity.NodeCandidates	services.titles.TitleForms
 services.identity.PopulationMonotonicity	models.ListingKey
 services.identity.PopulationMonotonicity	services.identity.Backer
@@ -654,7 +651,6 @@ services.identityprojection.IdentityProjection	services.movies.MovieCache
 services.identityprojection.IdentityProjection	tools.LogFields
 services.identityprojection.IdentityProjection	tools.Stopwatch
 services.identityprojection.ProjectionDrafter	models.MovieRecord
-services.identityprojection.ProjectionDrafter	services.identity.FilmKeys
 services.identityprojection.ProjectionDrafter	services.identity.FilmShapes
 services.identityprojection.ProjectionDrafter	services.identity.ProjectionIndex
 services.identityprojection.ProjectionDrafter	services.identity.ProjectionScope
@@ -685,10 +681,10 @@ services.identityprojection.ProjectionWrite	services.identityprojection.Projecte
 services.identityprojection.ProjectionWrite	services.identityprojection.ProjectionDrafter
 services.identityprojection.ProjectionWrite	services.identityprojection.ProjectionDrift
 services.identityprojection.ProjectionWrite	services.identityprojection.ProjectionPhases
+services.identityprojection.ProjectionWrite	services.identityprojection.ProjectionScoping
 services.identityprojection.ProjectionWrite	services.movies.MovieCache
 services.identityprojection.ProjectionWrite	services.titles.TitleNormalizer
 services.identityprojection.ProjectionWrite	tools.LogFields
-services.identityprojection.ProjectionWrite	tools.Stopwatch
 services.identitystaging.StagedChanges	models.ListingKey
 services.identitystaging.StagedChanges	services.identity.measures.Listing
 services.identitystaging.StagedChanges	services.identity.measures.ResolverDecision
@@ -699,7 +695,6 @@ services.identitystaging.StagedChanges	services.identity.staging.StagedQuestion
 services.identitystaging.StagedChanges	services.identity.staging.StagedTake
 services.identitystaging.StagedChanges	services.identitystaging.StagedEvidence
 services.identitystaging.StagedChanges	services.identitystaging.StagingReading
-services.identitystaging.StagingSnapshots	services.identity.agreement.AgreementStage
 services.identitystaging.StagingSnapshots	services.identity.measures.Film
 services.identitystaging.StagingSnapshots	services.identity.measures.Listing
 services.identitystaging.StagingSnapshots	services.identity.measures.ResolverDecision

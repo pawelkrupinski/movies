@@ -16,6 +16,14 @@ import sbt.Keys._
  * the same change over a warm local compile, plus any edit to WorkerWiring.scala, fails the same way, and a clean
  * compile (one cycle) passes. No compiler flag stops the checker reading TASTy (Scala 3.9.0).
  *
+ * THE TYPER READS ONE TOO, through a type that moved. An opaque type lives in its file's package object
+ * (`settings.ConfigurationValues$package.MongoMaxPoolSize`), a class of the same name does not. Verify scrape recording
+ * #107 replayed a commit from before 45 value classes became opaque types, over a build cache saved after it and after a
+ * driver bump: the first cycle held every driver user, MongoConnectionSettings among them, but not MongoTuning, whose
+ * TASTy still gave its field the opaque type -- "value value is not a member of
+ * settings.ConfigurationValues$package.MongoMaxPoolSize". A real missing member of an opaque type reads the same: it
+ * costs one whole compile of its configuration and fails again.
+ *
  * THE RECOVERY. A missing product makes zinc recompile its source, so with the classes gone the whole configuration
  * compiles in one cycle and nothing stale is left to read. Once per sbt JVM, only for a configuration whose compile
  * logged the signature during this run, and only in a batch run: in sbt's shell (sbt-warm's server) the failure is
@@ -24,7 +32,8 @@ import sbt.Keys._
 object StaleTastyRetry extends AutoPlugin {
   override def trigger = allRequirements
 
-  private val Signature = "due to error in reading TASTy"
+  /** What a compile that read a stale TASTy file logs; scripts/ci/sbt_guard.py knows the same (sbt_guard_test.py). */
+  private val Signature = """due to error in reading TASTy|is not a member of [\w.]+\$package\.""".r
   private val Arm = "staleTastyArm"
   private val Retry = "staleTastyRetry"
   private val Drop = "staleTastyDrop"
@@ -91,7 +100,7 @@ object StaleTastyRetry extends AutoPlugin {
       logs = Seq("compile", "compileIncremental").map { task =>
         extracted.get(ref / target) / "streams" / config.name / task / "_global" / "streams" / "out"
       }
-      if logs.exists(log => log.isFile && log.lastModified >= since && IO.read(log).contains(Signature))
+      if logs.exists(log => log.isFile && log.lastModified >= since && Signature.findFirstIn(IO.read(log)).isDefined)
     } yield classes
   }
 }

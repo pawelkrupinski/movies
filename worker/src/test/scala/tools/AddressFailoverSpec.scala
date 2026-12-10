@@ -21,7 +21,7 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
 
   "lookup" should "hand a host's addresses out in the resolver's order until one fails to connect, then behind the others" in {
     val clock    = new MutableClock(t0)
-    val failover = new AddressFailover(clock, active = true)
+    val failover = new AddressFailover(clock, FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
     failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe true
     failover.lookup("Tickets.Ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
@@ -31,7 +31,7 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
 
   it should "keep a lookup for its cache time, and ask the resolver again after" in {
     val clock    = new MutableClock(t0)
-    val failover = new AddressFailover(clock, active = true)
+    val failover = new AddressFailover(clock, FailoverMode.Active)
     var asked    = 0
     val counting = (_: String) => { asked += 1; Seq(dead, live) }
     failover.lookup("a.example", policy, counting)
@@ -43,7 +43,7 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
   }
 
   "connectFailed" should "say no address is left once every one has failed, so a host down everywhere is not asked again" in {
-    val failover = new AddressFailover(new MutableClock(t0), active = true)
+    val failover = new AddressFailover(new MutableClock(t0), FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
     failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe true
     failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe false
@@ -51,17 +51,17 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
   }
 
   "retryNext" should "blame nothing and send nothing again for a failure the next address cannot cure" in {
-    val failover = new AddressFailover(new MutableClock(t0), active = true)
+    val failover = new AddressFailover(new MutableClock(t0), FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
-    failover.retryNext(curable = false, "tickets.ocinegavarres.es", t0) shouldBe false
+    failover.retryNext(ConnectCure.Incurable, "tickets.ocinegavarres.es", t0) shouldBe false
     failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
-    failover.retryNext(curable = true, "tickets.ocinegavarres.es", t0) shouldBe true
+    failover.retryNext(ConnectCure.Curable, "tickets.ocinegavarres.es", t0) shouldBe true
     failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
   }
 
   "connectFailed" should "not blame the next address for a connect begun before the order moved" in {
     val clock    = new MutableClock(t0)
-    val failover = new AddressFailover(clock, active = true)
+    val failover = new AddressFailover(clock, FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
     clock.setTo(t0.plusSeconds(2))
     failover.connectFailed("tickets.ocinegavarres.es", t0.plusSeconds(1)) shouldBe true // a connect begun at +1 s
@@ -72,7 +72,7 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
   it should "blame each address once when two connects begun together fail together" in {
     val failers = java.util.concurrent.Executors.newFixedThreadPool(2)
     try (1 to 2000).foreach { round =>
-      val failover = new AddressFailover(new MutableClock(t0.plusSeconds(1)), active = true)
+      val failover = new AddressFailover(new MutableClock(t0.plusSeconds(1)), FailoverMode.Active)
       failover.lookup("race.example", policy, both)
       val barrier = new java.util.concurrent.CyclicBarrier(2)
       val two = (1 to 2).map(_ => failers.submit(() => { barrier.await(); failover.connectFailed("race.example", t0) }))
@@ -84,7 +84,7 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "move nothing in a JVM that keeps lookups itself, where which address a connect went to is unknown" in {
-    val failover = new AddressFailover(new MutableClock(t0), active = false)
+    val failover = new AddressFailover(new MutableClock(t0), FailoverMode.OrderOnly)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
     failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe false
     failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
@@ -94,7 +94,7 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
   // poster hosts, thousands over a week between deploys.
   "the lookups held" should "let go of a host nothing asked for within the time a failure is remembered" in {
     val clock    = new MutableClock(t0)
-    val failover = new AddressFailover(clock, active = true)
+    val failover = new AddressFailover(clock, FailoverMode.Active)
     (1 to 50).foreach(i => failover.lookup(s"host$i.example", policy, both))
     failover.heldLookups shouldBe 50
     clock.setTo(t0.plus(AddressFailover.Remember).plusSeconds(1))
@@ -104,7 +104,7 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
 
   it should "still fail a connect over to the next address once its lookup is past its cache time" in {
     val clock    = new MutableClock(t0)
-    val failover = new AddressFailover(clock, active = true)
+    val failover = new AddressFailover(clock, FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
     clock.setTo(t0.plus(AddressFailover.CacheFor).plusSeconds(20)) // a slow connect, begun on the lookup's last second
     failover.connectFailed("tickets.ocinegavarres.es", t0.plus(AddressFailover.CacheFor).minusSeconds(1)) shouldBe true

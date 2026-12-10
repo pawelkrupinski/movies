@@ -1,5 +1,7 @@
 package integration
 
+import services.movies.ChangeStreamId
+
 import org.bson.{BsonDocument, BsonString}
 import org.mongodb.scala.MongoClient
 import org.scalatest.BeforeAndAfterAll
@@ -27,34 +29,34 @@ class ChangeStreamResumeTokenIntegrationSpec extends AnyFlatSpec with Matchers w
   private val token = new BsonDocument("_data", new BsonString("826A92A31D00000103"))
 
   "ChangeStreamResumeToken.load" should "answer absent when no position was ever saved" in {
-    new ChangeStreamResumeToken("never-saved", new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load() shouldBe a[ReadOutcome.Absent]
+    new ChangeStreamResumeToken(ChangeStreamId("never-saved"), new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load() shouldBe a[ReadOutcome.Absent]
   }
 
   it should "answer the position a save persisted" in {
-    val saved = new ChangeStreamResumeToken("saved", new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System)
+    val saved = new ChangeStreamResumeToken(ChangeStreamId("saved"), new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System)
     saved.advance(token, saved.generation)
-    saved.save(force = true)
-    new ChangeStreamResumeToken("saved", new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load() shouldBe ReadOutcome.Answered(token)
+    saved.save(services.movies.ResumeTokenSave.Now)
+    new ChangeStreamResumeToken(ChangeStreamId("saved"), new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load() shouldBe ReadOutcome.Answered(token)
   }
 
   "ChangeStreamResumeToken.save" should "time its throttle window on the stopwatch it is handed, not the process's clock" in {
     var nanos     = 0L
     val stopwatch = new _root_.tools.Stopwatch(() => nanos)
-    val throttled = new ChangeStreamResumeToken("throttled", new MongoResumeTokenStore(isolated.database), stopwatch = stopwatch)
-    def persisted = new ChangeStreamResumeToken("throttled", new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load()
+    val throttled = new ChangeStreamResumeToken(ChangeStreamId("throttled"), new MongoResumeTokenStore(isolated.database), stopwatch = stopwatch)
+    def persisted = new ChangeStreamResumeToken(ChangeStreamId("throttled"), new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load()
     val later     = new BsonDocument("_data", new BsonString("826A92A31D00000104"))
     throttled.advance(token, throttled.generation)
-    throttled.save(force = false)
+    throttled.save(services.movies.ResumeTokenSave.WhenDue)
     tools.Eventually.eventually(persisted shouldBe ReadOutcome.Answered(token))
     // The window has passed on the handed stopwatch, though barely any real time has: the next save goes out.
     nanos += 5_000_000_000L
     throttled.advance(later, throttled.generation)
-    throttled.save(force = false)
+    throttled.save(services.movies.ResumeTokenSave.WhenDue)
     tools.Eventually.eventually(persisted shouldBe ReadOutcome.Answered(later))
   }
 
   "ChangeStreamResumeToken.load" should "answer Failed, not Absent, when the position cannot be read" in {
-    val blind = new ChangeStreamResumeToken("blind", new MongoResumeTokenStore(unreachable.getDatabase("resume-token")), stopwatch = _root_.tools.Stopwatch.System)
+    val blind = new ChangeStreamResumeToken(ChangeStreamId("blind"), new MongoResumeTokenStore(unreachable.getDatabase("resume-token")), stopwatch = _root_.tools.Stopwatch.System)
     blind.load() shouldBe a[ReadOutcome.Failed]
     // …so the open is deferred to the reopen backoff a few times — and then opens anyway, at
     // now: a cursor that never opens is worse than one that skips.

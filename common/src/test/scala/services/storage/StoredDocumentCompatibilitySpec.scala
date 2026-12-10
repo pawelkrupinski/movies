@@ -1,5 +1,9 @@
 package services.storage
 
+import models.{CardId, CitySlug, ImdbId, ScreeningId, TmdbId, WikidataId}
+
+import models.FilmId
+
 import models.{CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showtime, Source, SourceData, Tmdb}
 import org.bson.codecs.Codec
 import org.scalatest.flatspec.AnyFlatSpec
@@ -81,9 +85,9 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   "a `movies` document" should "decode with any field absent" in {
     val dto = StoredMovieDto.fromDomain("film|2026",
       MovieRecord(
-        imdbId = Some("tt1"), imdbRating = Some(7.0), metascore = Some(70),
+        imdbId = Some(ImdbId("tt1")), imdbRating = Some(7.0), metascore = Some(70),
         filmwebUrl = Some("https://fw"), filmwebRating = Some(7.1), rottenTomatoes = Some(80),
-        tmdbId = Some(1), wikidataId = Some("Q1"), metacriticUrl = Some("https://mc"),
+        tmdbId = Some(TmdbId(1)), wikidataId = Some(WikidataId("Q1")), metacriticUrl = Some("https://mc"),
         rottenTomatoesUrl = Some("https://rt"), searchTitle = Some("film"),
         tmdbAttempt = Some(models.TmdbAttempt.Legacy),
         data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("Film"), showtimes = Seq(showtime))),
@@ -104,7 +108,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   "a `screenings` document" should "decode with any field absent" in {
-    val dto = StoredScreeningsDto("film|2026Multikino", "film|2026", "Multikino",
+    val dto = StoredScreeningsDto("film|2026Multikino", FilmId("film|2026"), "Multikino",
       Seq(showtime), Instant.parse("2026-07-27T12:00:00Z"))
     check("StoredScreeningsDto", MovieCodecs.registry.get(classOf[StoredScreeningsDto]), dto,
       // DEBT: `showtimes` is the row's entire payload, so an absent one has never been
@@ -113,7 +117,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   "a `movie_slots` document" should "decode with any field absent" in {
-    val dto = StoredSlotDto("film|2026Multikino", "film|2026", "Multikino",
+    val dto = StoredSlotDto("film|2026Multikino", FilmId("film|2026"), "Multikino",
       SourceData(title = Some("Film")), Instant.parse("2026-07-27T12:00:00Z"))
     check("StoredSlotDto", MovieCodecs.registry.get(classOf[StoredSlotDto]), dto,
       // DEBT: same shape as `screenings` — `slot` is the payload.
@@ -122,7 +126,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
 
   "a `web_movies` document" should "decode with any field absent" in {
     val movie = ResolvedMovie(
-      _id = "film|2026", title = "Film", originalTitle = Some("Film"), posterUrl = Some("https://p"),
+      _id = CardId("film|2026"), title = "Film", originalTitle = Some("Film"), posterUrl = Some("https://p"),
       fallbackPosterUrls = Seq("https://p2"), runtimeMinutes = Some(100), releaseYear = Some(2026),
       genres = Seq("Dramat"), countries = Seq("USA"), directors = Seq("D"), cast = Seq("A"),
       synopsis = Some("s"), synopsisByCity = Map("poznan" -> "s"), trailerUrls = Seq("https://t"),
@@ -145,7 +149,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   "a `web_screenings` document" should "decode with any field absent" in {
-    val screening = CityScreening("film|2026|poznan|Multikino", "film|2026", "poznan", "Multikino",
+    val screening = CityScreening(ScreeningId("film|2026|poznan|Multikino"), CardId("film|2026"), CitySlug("poznan"), "Multikino",
       filmUrl = Some("https://f"), showtimes = Seq(showtime))
     check("CityScreening", ReadModelCodecs.registry.get(classOf[CityScreening]), screening,
       // PAID OFF alongside `ResolvedMovie` — see above. A row lacking `filmId`/`city` is

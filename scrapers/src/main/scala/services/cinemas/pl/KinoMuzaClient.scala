@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, Period}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -11,6 +10,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -26,8 +26,10 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
     // 2-day-old listing (the site still shows yesterday's screening, the
     // snapshot test runs 2 days after its capture date, …) is this year,
     // not next. 6 months is the sweet spot.
-    Try { val parts = ddMM.trim.split("\\."); ScrapeDates.monthDay(parts(0).toInt, parts(1).toInt) }.toOption.flatten
-      .flatMap(ScrapeDates.upcomingDate(_, today, Period.ofMonths(6)))
+    (ddMM.trim.split("\\.") match {
+      case Array(day, month, _*) => day.toIntOption.zip(month.toIntOption).flatMap((d, m) => ScrapeDates.monthDay(d, m))
+      case _                     => None
+    }).flatMap(ScrapeDates.upcomingDate(_, today, Period.ofMonths(6)))
 
   // The listing scrape returns just the listing — title, director, runtime,
   // year, country, showtimes (no synopsis/poster/trailer). Fetching all 80+
@@ -121,7 +123,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
   // The "| najlepsze z najgorszych" series-tag strip now lives in the editable
   // "kino-muza" rules (see TitleRules).
   private def cleanTitle(raw: String): String =
-    titles.cinemaClean("kino-muza", raw)
+    titles.cinemaClean(TitleRuleKey("kino-muza"), raw)
 
   private def parseHtml(html: String): Seq[CinemaMovie] =
     Jsoup.parse(html).select("#movies .preview").asScala.flatMap(movieOf).toSeq.filter(_.showtimes.nonEmpty)
@@ -134,8 +136,8 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
       val infoText = info.map(_.text()).getOrElse("")
       CinemaMovie(
         movie     = Movie(title,
-          RuntimePat.findFirstMatchIn(infoText).flatMap(m => Try(m.group(1).toInt).toOption),
-          YearPat.findAllMatchIn(infoText).flatMap(m => Try(m.group(1).toInt).toOption).toSeq.headOption,
+          RuntimePat.findFirstMatchIn(infoText).flatMap(m => m.group(1).toIntOption),
+          YearPat.findAllMatchIn(infoText).flatMap(m => m.group(1).toIntOption).toSeq.headOption,
           countries = countries, rawTitle = rawTitle),
         cinema    = KinoMuza,
         // The listing page only carries a landscape-cropped thumbnail; the

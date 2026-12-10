@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
  * Kino Marzenie (Tarnów, run by Tarnowskie Centrum Kultury). Its repertoire
@@ -91,7 +91,7 @@ class KinoMarzenieClient(
     val slots = DayChunks.days(key).flatMap(date => parseDay(HttpRead.page(http, eventsUrl(date)), date))
 
     SlotsToMovies.fold(slots, keyOf   = _.title, showtimeOf = _.showtime) { (_, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title = head.title, genres = head.genres),
         cinema    = cinema,
@@ -118,7 +118,7 @@ object KinoMarzenieClient {
   private[cinemas] def sliderDays(html: String): Seq[LocalDate] =
     Jsoup.parse(html, BaseUrl).select("a.item[data-href]").asScala.toSeq
       .flatMap(a => SliderDayPat.findFirstMatchIn(a.attr("data-href")))
-      .flatMap(m => scala.util.Try(LocalDate.parse(m.group(1))).toOption)
+      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
       .distinct
 
   private[cinemas] def eventsUrl(date: LocalDate): String =

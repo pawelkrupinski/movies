@@ -1,6 +1,6 @@
 package integration
 
-import models.UkRoster
+import models.{TmdbId, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Listing, ResolverDecision}
@@ -90,7 +90,7 @@ class LiveGapLeafReadPagesSpec extends AnyFlatSpec with Matchers {
     val own      = listing(s"${page}the-shining/")
     val read     = listing(s"${page}cbeebies-panto-2026-treasure-island-relaxed/")
     def decision(basis: ResolverDecision.Basis, film: Option[Int], members: Listing*) =
-      ResolverDecision(members.map(_.key), film, 0.9, basis, Nil)()
+      ResolverDecision(members.map(_.key), film.map(TmdbId(_)), 0.9, basis, Nil)()
     val decisions = Seq(decision(ResolverDecision.Basis.BelowThreshold, None, captured),
       decision(ResolverDecision.Basis.PooledMatch, Some(6646), pooled, read), decision(ResolverDecision.Basis.OwnMatch, Some(694), own))
     LiveGapLeaf.readAhead(decisions, Set(captured.key), Seq(captured, pooled, own, read), _ != read) shouldBe Seq(captured, pooled)

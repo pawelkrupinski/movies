@@ -10,7 +10,7 @@ table, keyed on the display name every other part of the codebase identifies a
 venue by, read by `TownRanking.ofVenues` (behind `City.extraPlaces`) for both countries.
 
 Two sources, because the two countries knew their towns in different ways — the
-UK's are harvested from Flicks' addresses, Poland's read off the annotations
+UK's are read off their postal addresses, Poland's read off the annotations
 already beside its venues (see each country's scripts). Both arrive here as
 `{displayName, town}` and stop differing at this point.
 

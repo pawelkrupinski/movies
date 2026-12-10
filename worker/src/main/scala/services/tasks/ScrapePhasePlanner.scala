@@ -34,11 +34,15 @@ final class ScrapePhasePlanner(
   threadPools:ThreadPools
 ) extends Stoppable with Logging {
 
-  private val scheduler = threadPools.scheduler("scrape-phase-plan")
+  // lazy: the pool is made when the planner starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler = threadPools.scheduler("scrape-phase-plan")
+
+  /** Read the recorded costs, then [[planFrom]] them. */
+  def replan(): TickRun = planFrom(Try(costs.recent()))
 
   /** Plan the phases from the recorded costs: [[TickRun.Incomplete]] when they could not be read (the last plan kept). */
-  def replan(): TickRun =
-    Try(costs.recent()).fold(
+  private def planFrom(recorded: Try[Map[String, Seq[ScrapeCost]]]): TickRun =
+    recorded.fold(
       e => { logger.warn(s"Scrape phase plan kept: costs unreadable (${e.getMessage})"); TickRun.Incomplete },
       recent => {
         estimates.update(recent.collect { case (key, runs) if runs.nonEmpty => key -> runs.map(_.tasks.toDouble).sum / runs.size })

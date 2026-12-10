@@ -134,26 +134,26 @@ object AsyncIdentityHistory {
     def offer(entry: HistoryEntry): Boolean = {
       val slot: AnyRef = if (Events(entry.kind)) java.lang.Long.valueOf(serial.incrementAndGet()) else (entry.kind, entry.id)
       var opened = false
-      val kept = held.compute(slot, (_, waiting) =>
-        if (waiting != null) coalesced(waiting, entry)                    // keeps its place in `order`
-        else if (count.incrementAndGet() <= capacity) { opened = true; entry }
-        else { count.decrementAndGet(); null })
+      val kept = held.compute(slot, (_, waiting) => Option(waiting) match {
+        case Some(waited) => coalesced(waited, entry)                       // keeps its place in `order`
+        case None if count.incrementAndGet() <= capacity => opened = true; entry
+        case None => count.decrementAndGet(); null                          // compute's contract: null holds nothing
+      })
       if (opened) order.add(slot)
-      kept != null
+      Option(kept).isDefined
     }
 
     /** Up to `max` entries, oldest first, taken out; waits up to `waitMillis` for the first. */
     def take(max: Int, waitMillis: Long): Seq[HistoryEntry] = {
-      val first = order.poll(waitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
-      if (first == null) Nil
-      else {
+      Option(order.poll(waitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) match {
+      case None => Nil
+      case Some(first) =>
         val slots = new java.util.ArrayList[AnyRef]()
         slots.add(first)
         order.drainTo(slots, max - 1)
         val out = Seq.newBuilder[HistoryEntry]
         slots.forEach { slot =>
-          val entry = held.remove(slot)
-          if (entry != null) { count.decrementAndGet(); out += entry }
+          Option(held.remove(slot)).foreach { entry => count.decrementAndGet(); out += entry }
         }
         out.result()
       }

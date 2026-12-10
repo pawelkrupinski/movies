@@ -10,6 +10,9 @@ THE MEMORY GUARD (scripts/ci/memory-guard.sh) ends the suite's process tree befo
 naming why. A US order row's runner starved 49 minutes in instead -- "lost communication with the server", the step's timeout
 never firing, the job's whole log gone (Identity model convergence #1262; US rows peak at 12-14 GB of 16).
 
+THE HANG GUARD (scripts/ci/hang_guard.py) ends a suite that used no CPU for 20 minutes, its threads written down first: Record
+scrape fixtures #247 sat deadlocked for five hours, and its timeout could only call that infra.
+
 What the leg left in Mongo -- the size a RAM-backed mongod would have to hold, and where its time went -- is printed on a red suite
 too, which is when it is read. A RECORDING's red suite is not the leg's: `failed=true` goes to $GITHUB_OUTPUT with a warning and the
 step passes (no verdict over live fallbacks; Verify scrape recording judges the code on this recording). The step writes when it
@@ -33,6 +36,7 @@ from seams.tool_files import Files  # noqa: E402
 PROFILE_FLAGS = ["-J-XX:StartFlightRecording=filename=convergence.jfr,settings=profile,dumponexit=true",
                  "-J-XX:FlightRecorderOptions=stackdepth=1024"]
 LOG = "convergence.log"
+DIAGNOSTICS = "target/convergence-diagnostics"  # uploaded by .github/actions/convergence-findings
 
 
 class Handle(Protocol):
@@ -76,6 +80,13 @@ def stop_guard(guard: Handle, reason_written: bool) -> None:
     guard.wait()
 
 
+def ended_by(guard: Handle, files: Files, reason: str) -> str:
+    """Why the guard ended the suite (empty: it did not); the guard is gone when this returns."""
+    why = files.read_text_or(reason, "").rstrip("\n")
+    stop_guard(guard, bool(why))
+    return why
+
+
 def run_suite(env: Mapping[str, str], files: Files, machine: Machine, say: Callable[[str], None]) -> int:
     temp, label = env["RUNNER_TEMP"], env["SUITE_LABEL"]
     files.write_text(files.path(temp, "suite-started"), f"{int(machine.clock())}\n")
@@ -87,15 +98,21 @@ def run_suite(env: Mapping[str, str], files: Files, machine: Machine, say: Calla
     try:
         machine.run([os.path.join(HERE, "mongo-top.sh"), "start"])
         reason = files.path(temp, "suite-memory-guard.txt")
+        hang = files.path(temp, "suite-hang-guard.txt")
         files.remove(reason)
+        files.remove(hang)
         sbt = machine.start_suite(suite_command(env), LOG)
         guard = machine.start_guard([os.path.join(HERE, "memory-guard.sh"), str(sbt.pid), reason, LOG], f"{label} memory guard")
+        hang_guard = machine.start_guard([sys.executable, os.path.join(HERE, "hang_guard.py"), str(sbt.pid), hang, DIAGNOSTICS],
+                                         f"{label} hang guard")
         suite = sbt.wait()
-        guarded = files.exists(reason) and files.size(reason) > 0
-        stop_guard(guard, guarded)
+        guarded = ended_by(guard, files, reason)
         if guarded:
-            say(f"::error::the {label} suite was ended before the runner ran out of memory: "
-                f"{files.read_text(reason).rstrip(chr(10))}")
+            say(f"::error::the {label} suite was ended before the runner ran out of memory: {guarded}")
+        hung = ended_by(hang_guard, files, hang)
+        if hung:
+            say(f"::error::the {label} suite was ended: {hung}")
+        if guarded or hung:
             suite = suite or 1
         machine.run([os.path.join(HERE, "mongo-exec.sh"), "du", "-sh", "/data/db"])
         machine.run([os.path.join(HERE, "mongo-top.sh"), "report"])

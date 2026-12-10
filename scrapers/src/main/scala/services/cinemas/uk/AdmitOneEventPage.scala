@@ -24,7 +24,7 @@ object AdmitOneEventPage {
 
   def parse(html: String): FilmDetail = {
     val page  = Jsoup.parse(html)
-    val facts = page.select("p:has(> b)").asScala.flatMap(fact).toList.groupBy(_._1).view.mapValues(_.head._2)
+    val facts = page.select("p:has(> b)").asScala.flatMap(fact).toList.reverse.toMap // the first fact of a label wins
     FilmDetail(
       synopsis       = synopsis(page),
       director       = facts.get("Directed by").toSeq.flatMap(ScraperParse.commaItems),

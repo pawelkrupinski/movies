@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.TmdbId
 import services.tmdb.{FailureHistory, TmdbKind, TmdbStore}
 import scala.util.control.NonFatal
 import scala.util.Try
@@ -44,7 +45,7 @@ final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tool
    *  pending -- the record of the response that did answer, or `Known(None)` if neither did. A response held is never
    *  overwritten (the review of 082bc97ed: a good localized response was replaced by "absent" when only the English one
    *  kept failing). */
-  def recordAbsent(id: Int): Unit = {
+  def recordAbsent(id: TmdbId): Unit = {
     val held = store.get(TmdbKind.Film, Seq(id.toString)).get(id.toString)
     Partial.values.filterNot(p => held.exists(_.containsKey(p.field))).foreach(p => store.filmPartial(id, p, Json.obj("crew" -> JsArray())))
   }
@@ -112,12 +113,12 @@ final class NormalizingHttpFetch(underlying: HttpFetch, normalizer: TmdbNormaliz
   private def filedReply(url: String)(call: => HttpReply): HttpReply = {
     val outcome = Try(call)
     normalizer.filed("GET", url, outcome.map(_.body))
-    outcome.get
+    outcome.fold(throw _, identity)
   }
 
   private def filedPost(url: String, body: String)(call: => HttpReply): HttpReply = {
     val outcome = Try(call)
     normalizer.filedPost(url, body, outcome.map(_.body))
-    outcome.get
+    outcome.fold(throw _, identity)
   }
 }

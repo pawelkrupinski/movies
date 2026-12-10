@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.{CinemaMovie, Movie, Multikino, Showtime}
+import models.{CinemaMovie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.CinemaScrapeRunner
@@ -8,7 +8,7 @@ import services.identity.IdentityListingIntake
 import services.movies.{InMemoryScrapeGuardLedger, ListingIntakeMetrics}
 import services.scrapes.InMemoryScrapeArchiveRepository
 
-import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
+import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -41,9 +41,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   private val stale      = 15.minutes
 
   /** `day` doubles as the chunk key: one date per chunk, exactly like the real clients. */
-  private def film(title: String, day: Int): CinemaMovie =
-    CinemaMovie(Movie(title), cinema, None, Some(s"https://f/$title"), None, Nil, Nil,
-      Seq(Showtime(LocalDateTime.of(2026, 6, day, 18, 0), None)), Map.empty, None)
+  private def film(title: String, day: Int): CinemaMovie = ChunkedFilm.of(cinema, title, day)
 
   // The daily film is in every chunk; the advance-booking film sits alone in chunk "b".
   private val daily   = film("Daily Blockbuster", 25)
@@ -63,12 +61,12 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   /** Run every claimable task once and complete it, WITHOUT firing the coordinator —
    *  so a run whose chunk failed cannot complete on its own. */
   private def runEachOnce(h: ChunkScrapeHarness, at: Instant): Unit = {
-    var next = h.queue.claim("w", 30.seconds, at)
+    var next = h.queue.claim(WorkerId("w"), 30.seconds, at)
     while (next.isDefined) {
       val t = next.get
       h.handlerFor(t).handle(t)
-      h.queue.complete(t.id, "w")
-      next = h.queue.claim("w", 30.seconds, at)
+      h.queue.complete(t.id, WorkerId("w"))
+      next = h.queue.claim(WorkerId("w"), 30.seconds, at)
     }
   }
 
@@ -76,10 +74,16 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   private def slotTitles(intake: IdentityListingIntake): Set[String] =
     intake.listingOf(cinema).map(_.movie.title).toSet
 
+  /** A complete run over both chunks: the listing it left, and the stack to scrape it again. */
+  private def bothFilmsScraped(): (IdentityListingIntake, ChunkScrapeHarness) = {
+    val (intake, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
+    healthy.planner.plan(cinemaName)
+    healthy.drain(now)
+    (intake, healthy)
+  }
+
   "a healthy chunked scrape" should "hold both the daily and the advance-booking film" in {
-    val (cache, h) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    h.planner.plan(cinemaName)
-    h.drain(now)
+    val (cache, _) = bothFilmsScraped()
     slotTitles(cache) should contain allOf ("Daily Blockbuster", "Met Opera 2026/27 Macbeth")
   }
 
@@ -89,9 +93,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   // nobody looked at its date.
   it should "not prune a film whose only chunk never landed" in {
     // First, a COMPLETE run, so the cinema legitimately holds both films.
-    val (cache, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    healthy.planner.plan(cinemaName)
-    healthy.drain(now)
+    val (cache, healthy) = bothFilmsScraped()
     slotTitles(cache) should contain ("Met Opera 2026/27 Macbeth")
 
     // Now the same cinema re-scrapes and chunk "b" is dead. The reaper gives up and
@@ -101,7 +103,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
     // drain chunk 'a' (stores) and 'b' (fails); the run cannot complete on its own
     runEachOnce(partial, now)
     val past = now.plusSeconds(16 * 60)
-    partial.reaper(Clock.fixed(past, ZoneOffset.UTC)).sweep().added shouldBe 1
+    partial.reaper(Clock.fixed(past, ZoneOffset.UTC)).sweep(past).added shouldBe 1
     runEachOnce(partial, past)
 
     withClue(s"cinema now holds ${slotTitles(cache)}: ") {
@@ -114,9 +116,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   // real evidence it stopped screening, and must still prune. Otherwise every chunked
   // venue accumulates films forever.
   it should "still prune a film a COMPLETE run no longer lists" in {
-    val (cache, h) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    h.planner.plan(cinemaName)
-    h.drain(now)
+    val (cache, h) = bothFilmsScraped()
     slotTitles(cache) should contain ("Met Opera 2026/27 Macbeth")
 
     // Same cinema, every chunk lands, but the advance title is gone from the listing.
@@ -134,9 +134,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   // landed: the film on the failed page is missing for the same reason. It used to reduce as
   // a complete listing and prune it.
   it should "not prune a film whose chunk stored with a failed page" in {
-    val (cache, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    healthy.planner.plan(cinemaName)
-    healthy.drain(now)
+    val (cache, healthy) = bothFilmsScraped()
     slotTitles(cache) should contain ("Met Opera 2026/27 Macbeth")
 
     val pageDown = healthy.rescraping(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq.empty), pageFailsIn = Set("b")))
@@ -148,9 +146,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not prune when the plan's own day walk lost a page" in {
-    val (cache, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    healthy.planner.plan(cinemaName)
-    healthy.drain(now)
+    val (cache, healthy) = bothFilmsScraped()
 
     val planShort = healthy.rescraping(new FakeChunkedScraper(Map("a" -> Seq(daily)), planPageFails = true))
     planShort.planner.plan(cinemaName)

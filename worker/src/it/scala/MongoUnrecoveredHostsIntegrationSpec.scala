@@ -1,17 +1,15 @@
 package integration
 
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{IntegrationMongoSuite, IsolatedMongoDatabase, MongoUnrecoveredHosts, UnrecoveredHosts}
+import tools.{MongoUnrecoveredHosts, UnrecoveredHosts}
 
 import java.time.Instant
 
 /** The breaker's unrecovered hosts in Mongo, per chain: what `InMemoryUnrecoveredHosts` keeps in one process, here kept
  *  for the worker's next boot. */
-class MongoUnrecoveredHostsIntegrationSpec extends AnyFlatSpec with Matchers with IntegrationMongoSuite with BeforeAndAfterAll {
-  private val isolated = IsolatedMongoDatabase.open(mongoTarget, "http_unrecovered_hosts")
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+class MongoUnrecoveredHostsIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
+  protected def databasePurpose: String = "http_unrecovered_hosts"
 
   "the unrecovered hosts" should "be kept per chain, refreshed in place, and forgotten when the host answers" in {
     val (scrape, enrich) = (new MongoUnrecoveredHosts(isolated.database, "scrape"), new MongoUnrecoveredHosts(isolated.database, "enrich"))

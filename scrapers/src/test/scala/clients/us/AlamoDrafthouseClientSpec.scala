@@ -8,7 +8,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{DetailFetchOutcome, ScrapeHorizon}
-import services.cinemas.us.{AlamoDrafthouseClient, AlamoDrafthouseParser}
+import services.cinemas.us.{AlamoDrafthouseClient, AlamoDrafthouseParser, AlamoVenueSlug}
 import tools.{HttpFetch, RoutingHttpFetch}
 
 import java.time.{LocalDate, LocalDateTime}
@@ -22,17 +22,16 @@ import java.time.{LocalDate, LocalDateTime}
  * Recorded by `clients.tools.RecordUsChains`. `today` is pinned to the capture
  * date because the client's far-date sanity bound is relative to it.
  */
-class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val Today    = LocalDate.of(2026, 8, 30)
   private val Lakeline = UsRoster.byDisplayName("Alamo Drafthouse Lakeline")
 
   private def clientOn(fixtures: HttpFetch, venueSlug: String = "lakeline") =
-    new AlamoDrafthouseClient(fixtures, fixtures, venueSlug, Lakeline, today = Today)
+    new AlamoDrafthouseClient(fixtures, fixtures, AlamoVenueSlug(venueSlug), Lakeline, today = Today)
 
-  private val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("alamo-drafthouse")).fetch()
+  protected val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("alamo-drafthouse")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "fetch" should "join the venue's sessions against its presentations into one row per film" in {
     films.size shouldBe 48
@@ -135,7 +134,7 @@ class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionVal
   // ── the horizon: ONE request, and the whole advertised programme ──────────
 
   "the venue's whole programme" should "arrive in a single request" in {
-    AlamoDrafthouseClient.scheduleUrl("lakeline") shouldBe
+    AlamoDrafthouseClient.scheduleUrl(AlamoVenueSlug("lakeline")) shouldBe
       "https://drafthouse.com/s/mother/v2/schedule/venue/lakeline"
   }
 

@@ -1,7 +1,5 @@
 package services.attempts
 
-import scala.util.Try
-
 import models.{AttemptOutcome, EnrichmentAttempt}
 import org.mongodb.scala.{Document, MongoDatabase, documentToUntypedDocument}
 import play.api.Logging
@@ -112,15 +110,14 @@ object EnrichmentAttempts {
       Document("at" -> java.util.Date.from(attempt.at), "detail" -> detail, "durationMs" -> attempt.durationMs, "outcome" -> outcome)
     }
     def decode(document: Document): Option[EnrichmentAttempt] =
-      Try {
-        val at         = document.getDate("at").toInstant
+      tools.BsonField.of(Option(document.getDate("at")).map { at =>
         val durationMs = document.get("durationMs").map(_.asNumber().longValue()).getOrElse(0L)
         val outcome    = decodeOutcome(
           Option(document.getString("outcome")).getOrElse(Unchanged),
           Option(document.getString("detail")).getOrElse("")
         )
-        EnrichmentAttempt(at, durationMs, outcome)
-      }.toOption
+        EnrichmentAttempt(at.toInstant, durationMs, outcome)
+      }).flatten
     override def stampField: Option[String] = Some("at")
   }
 }

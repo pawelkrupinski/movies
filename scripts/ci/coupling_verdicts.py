@@ -2,7 +2,9 @@
 its module docstring, THE CLASSIFICATION): the checked-in verdicts (test/resources/coupling-collaborators.tsv, one
 `<type><TAB>data|collaborator` row a top-level type), the verdicts measured (couplingReport's collaborators, folded
 from its named types to their top-level types), and the flips between them. A type moving INTO the data bucket drops out
-of every fan-out and abstractness count, so it is a loosening that needs its `Coupling: <why>` trailer."""
+of every fan-out and abstractness count, so it is a loosening that needs its `Coupling: <why>` trailer. Any other
+way the file lags the measure (a type new, gone, or turned collaborator) is refused until `--update` records it, no
+trailer: the file never lags, so an update writes only the rows its own change moved."""
 from __future__ import annotations
 
 import os
@@ -19,7 +21,8 @@ DATA, COLLABORATOR = "data", "collaborator"
 HEADER = ("# THE CLASSIFICATION (scripts/coupling-report --update writes it; scripts/ci/coupling_ratchet.py holds every push to it):\n"
           "# each top-level production type, `data` (no coupling: it counts in no fan-out or abstractness) or `collaborator`.\n"
           "# A type that was a collaborator and is data now lands only in a commit carrying `Coupling: <why it is data>`.\n"
-          "# A type absent here is new: it is no flip. A stale row (the file not updated since a type changed) is no failure.\n")
+          "# The file is the measured classification, never behind it: a type new, gone or turned collaborator is recorded in\n"
+          "# the push making it (no trailer), so an --update writes only the rows its own change moved.\n")
 
 Verdicts = Dict[str, str]
 
@@ -105,6 +108,23 @@ def flips(before: Verdicts, after: Verdicts) -> Tuple[List[str], List[str]]:
     return to_data, to_collaborator
 
 
+def unrecorded(recorded: Verdicts, measured: Verdicts) -> List[str]:
+    """Where the file is behind the measure, the guarded flip into the data bucket aside (it is refused on its own,
+    trailer and all): a type new, gone or turned collaborator -- what `update` writes, no trailer needed."""
+    out = [f"{t}: new, measured {v}" for t, v in sorted(measured.items()) if t not in recorded]
+    out += [f"{t}: recorded {v}, gone" for t, v in sorted(recorded.items()) if t not in measured]
+    return out + [f"{t}: recorded {DATA}, measured {COLLABORATOR}" for t in flips(recorded, measured)[1]]
+
+
+def say_unrecorded(behind: List[str]) -> bool:
+    """THE CLASSIFICATION'S RECORD (the fall lock's model): whether the file lags the measure, said with the command."""
+    if behind:
+        print(f"THE CLASSIFICATION IS NOT RECORDED ({VERDICTS_PATH} is behind the code, {len(behind)} types): run"
+              " `scripts/coupling-report --update` and commit it with the change (no trailer), so no later update rewrites them:")
+        print("\n".join(f"  - {b}" for b in behind[:20]) + (f"\n  - ... and {len(behind) - 20} more" if len(behind) > 20 else ""))
+    return bool(behind)
+
+
 def verdict_file(measured: Verdicts) -> str:
     return HEADER + "".join(f"{t}\t{v}\n" for t, v in sorted(measured.items()))
 
@@ -124,7 +144,8 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
         return False
     recorded = parse_verdicts(open(VERDICTS_PATH).read())
     collaborators_text = open(collaborators_path).read()
-    to_data, to_collaborator = flips(recorded, measured_verdicts(collaborators_text, sorted(fanouts[0])))
+    measured = measured_verdicts(collaborators_text, sorted(fanouts[0]))
+    to_data, to_collaborator = flips(recorded, measured)
     for note in flip_notes(to_collaborator, logic_whys(collaborators_text, sorted(fanouts[0])), risen, fanouts[1]):
         print(f"coupling: {note}")
     if to_data:
@@ -133,7 +154,7 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
               " with `Coupling: <why it is data, not a collaborator>`:")
         for t in to_data:
             print(f"  - {t} was a collaborator, is data")
-    failed = bool(to_data)
+    failed = say_unrecorded(unrecorded(recorded, measured)) | bool(to_data)
     for rng in ranges:
         base = rng.split("..")[0]
         failed |= rise_refused(rng, VERDICTS_PATH, f"A TYPE MOVED INTO THE DATA BUCKET in {rng} with no `Coupling: <why>` trailer"

@@ -4,9 +4,10 @@ import java.time.LocalDate
 
 import models.GeoPoint
 import play.api.libs.json.{JsValue, Json}
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.{ChainVenueId, CinemaScraper}
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.pl.{CinemaCityClient, MultikinoClient}
+import tools.UrlHost
 
 /**
  * A chain's own list of its venues — the ONLINE roster audit's source for the
@@ -31,18 +32,22 @@ sealed trait ChainDirectory {
   def warmUpUrl: Option[String] = None
 
   /** Venue id → where the chain says that venue is. */
-  def parse(body: String): Map[String, PublishedVenue]
+  def parse(body: String): Map[ChainVenueId, PublishedVenue]
 }
 
 object ChainDirectory {
 
   val all: Seq[ChainDirectory] = Seq(Helios, CinemaCity, Multikino)
 
-  def of(scraper: CinemaScraper): Option[(ChainDirectory, String)] =
+  def of(scraper: CinemaScraper): Option[(ChainDirectory, ChainVenueId)] =
     for {
       id        <- scraper.chainVenueId
       directory <- all.find(d => scraper.scrapeHosts.contains(d.host))
     } yield directory -> id
+
+  /** The host of a chain's own URL constant: one naming none is a bug at load. */
+  private def hostOf(url: String): String =
+    UrlHost.of(url).getOrElse(throw new IllegalStateException(s"$url names no host"))
 
   private def text(js: JsValue, key: String): Option[String] =
     jsonText(js \ key)
@@ -59,12 +64,12 @@ object ChainDirectory {
     private val TrailingPostcode = """\s*\d{2}-\d{3}$""".r
 
     private val ListUrl = "https://restapi.helios.pl/api/cinema"
-    val host = CinemaScraper.hostsOf(ListUrl).head
+    val host = hostOf(ListUrl)
     def listUrl(today: LocalDate): String = ListUrl
-    def parse(body: String): Map[String, PublishedVenue] =
+    def parse(body: String): Map[ChainVenueId, PublishedVenue] =
       Json.parse(body).as[Seq[JsValue]].flatMap { js =>
         for { id <- text(js, "id"); town <- text(js, "city") } yield
-          id -> PublishedVenue(town, text(js, "street").map(TrailingPostcode.replaceFirstIn(_, "")).filter(_.nonEmpty),
+          ChainVenueId(id) -> PublishedVenue(town, text(js, "street").map(TrailingPostcode.replaceFirstIn(_, "")).filter(_.nonEmpty),
                                point(js, "latitude", "longitude"))
       }.toMap
   }
@@ -75,14 +80,14 @@ object ChainDirectory {
    *  externalCode a `CinemaCityScraper` is wired with. */
   case object CinemaCity extends ChainDirectory {
     val name = "Cinema City"
-    val host = CinemaScraper.hostsOf(CinemaCityClient.BaseApiUrl).head
+    val host = hostOf(CinemaCityClient.BaseApiUrl)
     // A year out: a venue with nothing on sale that far ahead is not open.
     def listUrl(today: LocalDate): String = s"${CinemaCityClient.BaseApiUrl}/cinemas/with-event/until/${today.plusYears(1)}"
-    def parse(body: String): Map[String, PublishedVenue] =
+    def parse(body: String): Map[ChainVenueId, PublishedVenue] =
       (Json.parse(body) \ "body" \ "cinemas").as[Seq[JsValue]].flatMap { js =>
         val address = (js \ "addressInfo").toOption
         for { id <- text(js, "id"); town <- address.flatMap(text(_, "city")) } yield
-          id -> PublishedVenue(town, address.flatMap(text(_, "address1")), point(js, "latitude", "longitude"))
+          ChainVenueId(id) -> PublishedVenue(town, address.flatMap(text(_, "address1")), point(js, "latitude", "longitude"))
       }.toMap
   }
 
@@ -95,13 +100,13 @@ object ChainDirectory {
    *  programme API, so the home page goes first. */
   case object Multikino extends ChainDirectory {
     val name = "Multikino"
-    val host = CinemaScraper.hostsOf(MultikinoClient.BaseUrl).head
+    val host = hostOf(MultikinoClient.BaseUrl)
     def listUrl(today: LocalDate): String = s"${MultikinoClient.BaseUrl}/api/microservice/showings/cinemas"
     override def warmUpUrl: Option[String] = Some(MultikinoClient.HomeUrl)
-    def parse(body: String): Map[String, PublishedVenue] =
+    def parse(body: String): Map[ChainVenueId, PublishedVenue] =
       (Json.parse(body) \ "result").as[Seq[JsValue]]
         .flatMap(group => (group \ "cinemas").asOpt[Seq[JsValue]].getOrElse(Nil))
-        .flatMap(js => for { id <- text(js, "cinemaId"); town <- text(js, "cinemaName") } yield id -> PublishedVenue(town, None))
+        .flatMap(js => for { id <- text(js, "cinemaId"); town <- text(js, "cinemaName") } yield ChainVenueId(id) -> PublishedVenue(town, None))
         .toMap
   }
 }

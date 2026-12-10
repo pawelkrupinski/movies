@@ -1,5 +1,6 @@
 package services.identityprojection
 
+import models.TmdbId
 import java.time.{Clock, LocalDate, ZoneId}
 import java.util.concurrent.Executor
 
@@ -29,7 +30,7 @@ import services.identity.measures.{Listing, Resolution}
  * submitted while another waits replaces it. A count over the decisions and listings last counted is not made again, and
  * none is made while `pressed` (the heap held near its limit after its last collection): the next submission counts.
  */
-final class SuspectTakeCount(venues: IdentityLookups, records: Seq[Int] => Map[Int, Film], clock: Clock, zone: ZoneId,
+final class SuspectTakeCount(venues: IdentityLookups, records: Seq[TmdbId] => Map[TmdbId, Film], clock: Clock, zone: ZoneId,
                              report: Map[SuspectTakes.Signal, Int] => Unit, runner: Executor, pressed: () => Boolean,
                              judgements: TakeJudgements.Index = TakeJudgements.Index.Empty, reportWrong: Int => Unit = _ => ()) extends Logging {
 
@@ -49,7 +50,7 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[Int] => Map[I
   /** Count `resolution`'s suspect takes among `listings` (every listing it decided) and report them, on this thread. */
   def apply(resolution: Resolution, listings: Seq[Listing]): Unit = {
     val held   = recordsOf(SuspectTakeCount.agreedFilms(resolution))
-    val corpus = SuspectTakes.corpus(resolution, listings, venues, held.get)
+    val corpus = SuspectTakes.corpus(resolution, listings, venues, held.get(_))
     val year   = LocalDate.ofInstant(clock.instant(), zone).getYear
     val counted = SuspectTakeCount.counted(corpus, year, judgements)
     report(counted.counts)
@@ -58,7 +59,7 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[Int] => Map[I
   }
 
   /** The records of the agreed films `agreed` (none to ask for: none read). */
-  private def recordsOf(agreed: Seq[Int]): Map[Int, Film] = if (agreed.isEmpty) Map.empty else records(agreed)
+  private def recordsOf(agreed: Seq[TmdbId]): Map[TmdbId, Film] = if (agreed.isEmpty) Map.empty else records(agreed)
 
   /** The count's log lines: the suspect billings by signal and those judged wrong, then each named. */
   private def logged(counted: SuspectTakeCount.Counted): Unit = {
@@ -83,7 +84,7 @@ object SuspectTakeCount {
                            wrong: Seq[SuspectTakes.Take], wrongBillings: Int)
 
   /** The films `resolution` decided that the model itself did not: agreed by other film databases, whose records are read apart. */
-  def agreedFilms(resolution: Resolution): Seq[Int] = resolution.decisions.iterator.flatMap(_.film).filterNot(resolution.films.contains).distinct.toSeq
+  def agreedFilms(resolution: Resolution): Seq[TmdbId] = resolution.decisions.iterator.flatMap(_.film).filterNot(resolution.films.contains).distinct.toSeq
 
   /** The corpus counted in the screening `year`: each take's judgement (`judgements`), the billings still suspected among the
    *  unjudged, those judged wrong. */
@@ -108,8 +109,7 @@ object SuspectTakeCount {
   /** The first [[Named]] billings of `found`, the most venues first, one line each: "<billing> → <film> <title> (<year>)
    *  [<n> venue(s)]: <reasons>". */
   def named(found: Seq[(SuspectTakes.Take, String)]): Seq[String] =
-    found.groupBy { case (take, _) => (take.listing.rawTitle, take.film) }.toSeq.map { case ((raw, film), all) =>
-      val take   = all.head._1
+    found.groupBy { case (take, _) => (take.listing.rawTitle, take.film) }.toSeq.collect { case ((raw, film), all @ ((take, _) +: _)) =>
       val venues = all.map(_._1.listing.venue).distinct.size
       (venues, s"$raw → $film ${take.record.title} (${take.record.year.fold("?")(_.toString)}) [$venues venue(s)]: ${all.map(_._2).distinct.mkString("; ")}")
     }.sortBy { case (venues, line) => (-venues, line) }.take(Named).map(_._2)

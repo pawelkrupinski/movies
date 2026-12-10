@@ -1,4 +1,5 @@
 package services.identity
+import models.TmdbId
 import services.identity.measures.{Resolution, ResolverDecision}
 
 /**
@@ -20,7 +21,7 @@ object TakeJudgements {
 
   /** A billing as every judgement keys it: runs of whitespace one space, none at the ends. */
   def normalise(raw: String): String =
-    if (raw.isEmpty || (!space(raw.head) && !space(raw.last) && !hasOtherSpace(raw))) raw
+    if (raw.isEmpty || (!space(raw.charAt(0)) && !space(raw.charAt(raw.length - 1)) && !hasOtherSpace(raw))) raw
     else raw.replaceAll("(?U)\\s+", " ").stripPrefix(" ").stripSuffix(" ")
 
   /** What `(?U)\s` matches: a no-break space too. */
@@ -79,11 +80,11 @@ object TakeJudgements {
       covering(venue, rawTitle).fold[Verdict](Verdict.Unjudged)(decide(ids, _))
     /** The TMDB films a judgement calls wrong for `rawTitle` at `venue`: its venue's or every venue's, unless its venue's
      *  calls the film right ([[decide]]'s precedence). */
-    def denied(venue: String, rawTitle: String): Set[Int] =
+    def denied(venue: String, rawTitle: String): Set[TmdbId] =
       if (judgements.isEmpty) Set.empty
-      else covering(venue, rawTitle).fold(Set.empty[Int]) { rows =>
+      else covering(venue, rawTitle).fold(Set.empty[TmdbId]) { rows =>
         val rightHere = rightAtTheVenue(rows)
-        rows.iterator.filter(j => !j.right && !rightHere(j.film) && j.film.startsWith("tmdb:")).flatMap(_.film.stripPrefix("tmdb:").toIntOption).toSet
+        rows.iterator.filter(j => !j.right && !rightHere(j.film) && j.film.startsWith("tmdb:")).flatMap(_.film.stripPrefix("tmdb:").toIntOption).map(TmdbId(_)).toSet
       }
   }
 

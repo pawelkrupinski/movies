@@ -347,13 +347,17 @@ def render(tools: Sequence[Tool]) -> str:
     return "\n".join(lines)
 
 
+def purpose_problems(root: str) -> List[str]:
+    """The tools with no purpose line: nobody regenerates one, so every tree is held to it."""
+    return [f"{t.path}: no purpose line (a `# Purpose: <one line>` in its first 40 lines)" for t in catalogue(root) if not t.purpose]
+
+
 def problems(root: str) -> List[str]:
-    tools = catalogue(root)
-    found = [f"{t.path}: no purpose line (a `# Purpose: <one line>` in its first 40 lines)" for t in tools if not t.purpose]
+    """purpose_problems and a stale page (`agentctl land` regenerates the page itself, scripts/land-before-queue: the
+    pre-push `catalogue` check holds it where nothing does, a hand push)."""
     current = read_text(root, CATALOGUE) if os.path.exists(os.path.join(root, CATALOGUE)) else ""
-    if current != render(tools):
-        found.append(f"{CATALOGUE} is stale: regenerate it with `python3 scripts/tool_catalogue.py`")
-    return found
+    stale = [f"{CATALOGUE} is stale: regenerate it with `python3 scripts/tool_catalogue.py`"] if current != render(catalogue(root)) else []
+    return purpose_problems(root) + stale
 
 
 def agentctl_callers(root: str, bin_dir: str, read: Callable[[str], str]) -> List[str]:

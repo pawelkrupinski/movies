@@ -59,7 +59,7 @@ object FilmwebDiffTitleNormalizer {
 
     // 2. drop trailing parenthetical/bracket annotations, then cut at ellipsis.
     val noBrackets = lowered.replaceAll("[\\(\\[].*$", "")
-    val deTruncated = noBrackets.split("(…|\\.\\.\\.)", 2).head
+    val deTruncated = noBrackets.split("(…|\\.\\.\\.)", 2).headOption.getOrElse(noBrackets)
 
     // 5. tokenise on non-alphanumeric runs (drops dots, dashes, slashes, etc.).
     val words = deTruncated.split("[^\\p{L}\\p{N}]+").iterator.filter(_.nonEmpty).toList

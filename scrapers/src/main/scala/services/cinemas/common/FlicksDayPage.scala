@@ -62,7 +62,7 @@ object FlicksDayPage extends SlimmedPage {
 
   /** What a film card states once for all its sessions. */
   final case class FilmCard(slug: String, title: String, runtimeMinutes: Option[Int], posterUrl: Option[String],
-                            directors: Seq[String], contentId: Option[String], cast: Seq[String],
+                            directors: Seq[String], contentId: Option[SiteFilmId], cast: Seq[String],
                             genres: Seq[String], trailerUrl: Option[String], ageRating: Option[String])
 
   private def filmCardOf(article: Element, market: FlicksMarket): Option[FilmCard] =
@@ -86,7 +86,7 @@ object FlicksDayPage extends SlimmedPage {
           .filter(src => src.nonEmpty && !src.contains(PlaceholderPoster)),
         directors = directorsOf(
           Option(article.selectFirst(".cinema__director span")).map(_.text.trim).filter(_.nonEmpty), blobList(ContentDirector)),
-        contentId = ContentId.findFirstMatchIn(eventJson).map(_.group(1)),
+        contentId = ContentId.findFirstMatchIn(eventJson).map(found => SiteFilmId(found.group(1))),
         // Flicks lowercases every cast name in the blob ("christoph waltz"), so
         // the list is capitalised HERE rather than left for the write boundary:
         // this client's output is also what the scrape archive and the fixture

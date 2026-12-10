@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.JsonLdNodes
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Generic client for any cinema ticketed through the biletyna.pl platform. The
@@ -187,14 +186,14 @@ object BiletynaClient {
    *  must not be mistaken for a metadata separator. */
   private def parseTitle(raw: String): ParsedTitle = {
     val segments = raw.split('|').map(_.trim).filter(_.nonEmpty).toSeq
-    if (segments.length < 2 || !segments.exists(DirectorSegment.matches))
-      ParsedTitle(raw.trim, None, Seq.empty, Seq.empty, None)
-    else {
-      val directors = segments.collectFirst { case DirectorSegment(ds) => splitList(ds) }.getOrElse(Seq.empty)
-      val (countries, year) = segments.tail.collectFirst {
-        case CountryYearSegment(cs, y) => (splitList(cs), y.toIntOption)
-      }.getOrElse((Seq.empty, None))
-      ParsedTitle(stripQuotes(segments.head), Some(raw), directors, countries, year)
+    segments match {
+      case title +: metadata if metadata.nonEmpty && segments.exists(DirectorSegment.matches) =>
+        val directors = segments.collectFirst { case DirectorSegment(ds) => splitList(ds) }.getOrElse(Seq.empty)
+        val (countries, year) = metadata.collectFirst {
+          case CountryYearSegment(cs, y) => (splitList(cs), y.toIntOption)
+        }.getOrElse((Seq.empty, None))
+        ParsedTitle(stripQuotes(title), Some(raw), directors, countries, year)
+      case _ => ParsedTitle(raw.trim, None, Seq.empty, Seq.empty, None)
     }
   }
 
@@ -222,7 +221,7 @@ object BiletynaClient {
     for {
       title <- jsonText(ev \ "name")
       start <- (ev \ "startDate").asOpt[String]
-      dt    <- Try(OffsetDateTime.parse(start, IsoOffset).toLocalDateTime).toOption
+      dt    <- TimeValue.of(OffsetDateTime.parse(start, IsoOffset).toLocalDateTime)
       url   <- (ev \ "url").asOpt[String].filter(_.nonEmpty)
     } yield RawSlot(
       eventTypes = JsonLdNodes.types(ev),
@@ -251,7 +250,7 @@ object BiletynaClient {
   private[pl] def remainingEvents(http: HttpFetch, page: BiletynaPlacePage, html: String): Seq[JsValue] =
     hallToPage(page, html).toSeq.flatMap { hall =>
       ListingPages.walkWhole(MaxFeedPages, s"${page.url}: event feed for hall ${hall.value} did not end after $MaxFeedPages pages")(
-        hallFeedPage(http, page, hall, _))(_.last.size >= FeedPageSize).flatten
+        hallFeedPage(http, page, hall, _))(_.lastOption.exists(_.size >= FeedPageSize)).flatten
     }
 
   /** The hall whose event feed holds the rest of a capped place page's events: None when the page is not full. A full
@@ -316,7 +315,7 @@ object BiletynaClient {
       eventId <- (ev \ "event_id").asOpt[Long]
       title   <- jsonText(ev \ "artist_name")
       start   <- (ev \ "event_date").asOpt[String]
-      dt      <- Try(java.time.LocalDateTime.parse(start, FeedDateTime)).toOption
+      dt      <- TimeValue.of(java.time.LocalDateTime.parse(start, FeedDateTime))
       film    <- (ev \ "v2_artist_seo_url").asOpt[String].filter(_.nonEmpty)
     } yield RawSlot(
       eventTypes = (ev \ "category_id").asOpt[Int].flatMap(EventTypeByCategory.get).toSeq,

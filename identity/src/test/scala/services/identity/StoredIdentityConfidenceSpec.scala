@@ -24,7 +24,7 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
 
   private def row(tmdbSlot: SourceData, venues: (Cinema, SourceData)*): StoredMovieRecord =
     StoredMovieRecord.synthesised(tmdbSlot.title.get, tmdbSlot.releaseYear, MovieRecord(
-      imdbRating = Some(6.8), imdbId = Some("tt1"), filmwebRating = Some(6.7), rottenTomatoes = Some(60), tmdbId = Some(1),
+      imdbRating = Some(6.8), imdbId = Some(ImdbId("tt1")), filmwebRating = Some(6.7), rottenTomatoes = Some(60), tmdbId = Some(TmdbId(1)),
       data = venues.toMap[Source, SourceData] + (Tmdb -> tmdbSlot)), titleNormalizer)
 
   private def confidence(stored: StoredMovieRecord): Double =

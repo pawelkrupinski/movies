@@ -1,9 +1,9 @@
 package clients.es
 
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.ListingFeed
-import clients.tools.FakeHttpFetch
-import models.{Cinema, CinemaMovie, SpanishRoster}
+import services.cinemas.common.{ChainVenueId, ListingFeed}
+import clients.tools.{FakeHttpFetch, WebediaVenues}
+import models.{Cinema, CinemaMovie, SpanishRoster, WebediaTheaterId}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,17 +20,16 @@ import java.time.{LocalDate, LocalDateTime}
  * which blanks only the inlined base64 poster JPEGs. `today` is pinned to the
  * capture date because the client's far-date bound is relative to it.
  */
-class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val Today = LocalDate.of(2026, 9, 25)
   private val Girona: Cinema =
-    SpanishRoster.theaterIdByCinema.collectFirst { case (c, "E0362") => c }.value
+    WebediaVenues.at(SpanishRoster.theaterIdByCinema, WebediaTheaterId("E0362"))
 
   private def clientOn(fixtures: HttpFetch) = new OcineClient(fixtures, "tickets.ocinegirona.es", Girona, today = Today)
 
-  private val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("ocine")).fetch()
+  protected val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("ocine")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "fetch" should "turn every film with a screening on sale into one row" in {
     // 28 films on the cartelera; the 6 announced releases with nothing on sale
@@ -165,7 +164,7 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val client = clientOn(new FakeHttpFetch("ocine"))
     client.scrapeHosts shouldBe Set("tickets.ocinegirona.es")
     client.sourceUrl.value shouldBe "https://tickets.ocinegirona.es/"
-    client.chainVenueId.value shouldBe "tickets.ocinegirona.es"
+    client.chainVenueId.value shouldBe ChainVenueId("tickets.ocinegirona.es")
     client.listingFeed shouldBe ListingFeed.Chain
   }
 

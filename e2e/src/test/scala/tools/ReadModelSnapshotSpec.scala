@@ -1,21 +1,18 @@
 package tools
 
-import models.{CityScreening, ResolvedMovie, ResolvedRatings}
+import models.{CardId, CitySlug, ScreeningId}
+
+import models.{CityScreening, ResolvedMovie}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The read-model snapshot guard compares two captures of one corpus up to the film
  *  ids, which follow the scrape's arrival order (see `FilmId`). */
 class ReadModelSnapshotSpec extends AnyFlatSpec with Matchers {
-  private def card(id: String, title: String, year: Int): ResolvedMovie =
-    ResolvedMovie(_id = id, title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil,
-      runtimeMinutes = None, releaseYear = Some(year), genres = Nil, countries = Nil, directors = Nil, cast = Nil,
-      synopsis = None, trailerUrls = Nil, weightedRating = 0.0,
-      ratings = ResolvedRatings(imdb = None, imdbUrl = None, metascore = None, metacriticUrl = "", rottenTomatoes = None,
-        rottenTomatoesUrl = "", filmweb = None, filmwebUrl = ""))
+  private def card(id: String, title: String, year: Int): ResolvedMovie = services.readmodel.BareResolvedMovie.of(id, title, Some(year))
 
   private def screening(filmId: String, city: String): CityScreening =
-    CityScreening(_id = s"$filmId|$city|Kino", filmId = filmId, city = city, cinema = "Kino", filmUrl = None, showtimes = Nil)
+    CityScreening(_id = ScreeningId(s"$filmId|$city|Kino"), filmId = CardId(filmId), city = CitySlug(city), cinema = "Kino", filmUrl = None, showtimes = Nil)
 
   "orderIndependent" should "make two captures that differ only in the ids they minted compare equal" in {
     val first  = ReadModelSnapshot.Snapshot(

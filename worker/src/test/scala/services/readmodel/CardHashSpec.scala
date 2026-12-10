@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.CardId
+
 import models.{ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +16,7 @@ import scala.deriving.Mirror
 class CardHashSpec extends AnyFlatSpec with Matchers {
 
   private val card = ResolvedMovie(
-    _id = "film", title = "Film", originalTitle = Some("Original"), posterUrl = Some("https://poster.jpg"),
+    _id = CardId("film"), title = "Film", originalTitle = Some("Original"), posterUrl = Some("https://poster.jpg"),
     fallbackPosterUrls = Seq("https://alt.jpg"), runtimeMinutes = Some(100), releaseYear = Some(2026),
     genres = Seq("Drama"), countries = Seq("PL"), directors = Seq("Someone"), cast = Seq("Actor"),
     synopsis = Some("Synopsis."), trailerUrls = Seq("https://trailer"),

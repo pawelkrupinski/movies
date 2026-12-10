@@ -8,9 +8,9 @@ object SlaskieVenues {
   /** The Polish venues wired near Katowice: see [[PolishVenueRegistry]]. */
   object KatowiceVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1065", CinemaCityPunkt44),
-      cinemaCity("1079", CinemaCitySilesia),
-      multikino("0035", MultikinoKatowice),
+      cinemaCity(CinemaCityId("1065"), CinemaCityPunkt44),
+      cinemaCity(CinemaCityId("1079"), CinemaCitySilesia),
+      multikino(MultikinoCinemaId("0035"), MultikinoKatowice),
       helios(HeliosVenues.Katowice),
       // Silesia Film's art-house trio, all Bilety24-hosted: listing at `/repertuar/`
       // linking per-film `/wydarzenie/?id=N` pages, so they reuse the shared Bilety24Client.
@@ -20,7 +20,7 @@ object SlaskieVenues {
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(
-      cinemaCity("1062", CinemaCity),
+      cinemaCity(CinemaCityId("1062"), CinemaCity),
       own(kit => new KinoPatriaClient(kit.http, KinoPatria, kit.today)),
     )
 
@@ -41,7 +41,7 @@ object SlaskieVenues {
       // films, tagged with a `data-group` per event ("BCKino" for films) —
       // `filmGroups` keeps only those and peels the resulting "BCKino – " title
       // prefix. Verified screening 2026-09-23.
-      cinemaCity("1092", CinemaCityBytom),
+      cinemaCity(CinemaCityId("1092"), CinemaCityBytom),
       systemBiletowy(KinoBCKBytom, "https://bck.systembiletowy.pl", filmGroup = Some(EventCategory("BCKino"))),
     )
   }
@@ -50,12 +50,12 @@ object SlaskieVenues {
   object DabrowaGorniczaVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.DabrowaGornicza),
-      own(kit => new VisualTicketClient(kit.http, "https://bilety.palac.art.pl", KinoKadr, locationId = 2)),
+      own(kit => new VisualTicketClient(kit.http, "https://bilety.palac.art.pl", KinoKadr, locationId = VisualTicketLocationId(2))),
     )
 
     override val nearbyTowns: Seq[PolishVenue] = Seq(
       biletyna(KinoZbyszekOlkusz, "https://biletyna.pl/Olkusz/Kino-Zbyszek"),   // Olkusz
-      multikino("0038", MultikinoJaworzno),   // Jaworzno
+      multikino(MultikinoCinemaId("0038"), MultikinoJaworzno),   // Jaworzno
       biletyna(KinoSztuka, "https://biletyna.pl/Chrzanow/Miejski-Osrodek-Kultury-Sportu-i-Rekreacji"),   // Chrzanów
     )
   }
@@ -63,8 +63,8 @@ object SlaskieVenues {
   /** The Polish venues wired near Rybnik: see [[PolishVenueRegistry]]. */
   object RybnikVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0014", MultikinoRybnik),
-      cinemaCity("1082", CinemaCityRybnik),
+      multikino(MultikinoCinemaId("0014"), MultikinoRybnik),
+      cinemaCity(CinemaCityId("1082"), CinemaCityRybnik),
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(
@@ -84,7 +84,7 @@ object SlaskieVenues {
   /** The Polish venues wired near Gliwice: see [[PolishVenueRegistry]]. */
   object GliwiceVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1085", CinemaCityGliwice),
+      cinemaCity(CinemaCityId("1085"), CinemaCityGliwice),
       own(kit => new KinoAmokClient(kit.http, KinoAmok, kit.today)),
     )
 
@@ -97,7 +97,7 @@ object SlaskieVenues {
   object BielskoBialaVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.BielskoBiala),
-      cinemaCity("1088", CinemaCityBielskoBiala),
+      cinemaCity(CinemaCityId("1088"), CinemaCityBielskoBiala),
       own(kit => new KinoKreskaClient(kit.http, KinoKreska)),
     )
 
@@ -107,13 +107,13 @@ object SlaskieVenues {
       biletyna(KinoSwitCzechowiceDziedzice, "https://biletyna.pl/Czechowice-Dziedzice/Kino-Swit"),
       biletyna(KinoTeatrElektryczny, "https://biletyna.pl/Skoczow/Teatr-Elektryczny"),
       bilety24("https://www.bilety24.pl/kino/organizator/osrodek-kultury-w-brzeszczach-1539", KinoWislaBrzeszcze),
-      multikino("0033", MultikinoCzechowiceDziedzice),
+      multikino(MultikinoCinemaId("0033"), MultikinoCzechowiceDziedzice),
     )
 
     override val nearbyTowns: Seq[PolishVenue] = Seq(
       biletyna(KinoPromyk, "https://biletyna.pl/Bystra/Gminny-Osrodek-Kultury-Promyk"),   // Bystra
       biletyna(KinoCentrumWadowice, "https://biletyna.pl/Wadowice/Wadowickie-Centrum-Kultury"),   // Wadowice
-      cinemaCity("1098", CinemaCityCieszyn),   // Cieszyn
+      cinemaCity(CinemaCityId("1098"), CinemaCityCieszyn),   // Cieszyn
       // Sucha Beskidzka also sells its cabaret and musicals here
       systemBiletowy(KinoCKiF, "https://bilety.ckifsucha.pl", filmGroup = Some(EventCategory("Kino"))),   // Sucha Beskidzka
     )
@@ -123,14 +123,14 @@ object SlaskieVenues {
   object SosnowiecVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Sosnowiec),
-      cinemaCity("1083", CinemaCitySosnowiec),
+      cinemaCity(CinemaCityId("1083"), CinemaCitySosnowiec),
     )
   }
 
   /** The Polish venues wired near Tychy: see [[PolishVenueRegistry]]. */
   object TychyVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0053", MultikinoTychy),
+      multikino(MultikinoCinemaId("0053"), MultikinoTychy),
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(
@@ -147,8 +147,8 @@ object SlaskieVenues {
   /** The Polish venues wired near Czestochowa: see [[PolishVenueRegistry]]. */
   object CzestochowaVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1089", CinemaCityCzestochowaJurajska),
-      cinemaCity("1075", CinemaCityCzestochowaWolnosc),
+      cinemaCity(CinemaCityId("1089"), CinemaCityCzestochowaJurajska),
+      cinemaCity(CinemaCityId("1075"), CinemaCityCzestochowaWolnosc),
       own(kit => new OkfIluzjaClient(kit.http, OkfIluzja)),
     )
 
@@ -169,7 +169,7 @@ object SlaskieVenues {
   /** The Polish venues wired near Zabrze: see [[PolishVenueRegistry]]. */
   object ZabrzeVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0003", MultikinoZabrze),
+      multikino(MultikinoCinemaId("0003"), MultikinoZabrze),
       own(kit => new KinoRomaClient(kit.http, KinoRoma, kit.today)),
       msi(KinoPlanetCinemaZabrze, "https://zabrze.planetcinema.pl"),
     )

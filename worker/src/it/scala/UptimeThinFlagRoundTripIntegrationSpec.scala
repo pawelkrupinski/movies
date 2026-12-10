@@ -1,16 +1,12 @@
 package integration
 
-import tools.SpecTimeouts
 
-import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor
 import tools.Eventually
 
-import scala.concurrent.Await
-import scala.util.control.NonFatal
 
 /**
  * The web process learns that a worker's scrape was `thin` (screenings, but none
@@ -32,18 +28,13 @@ class UptimeThinFlagRoundTripIntegrationSpec extends AnyFlatSpec with Matchers w
   // a monitor's daemon init thread can recreate the database after a single drop.
   override protected def afterAll(): Unit = {
     reader.foreach(_.close())
-    try Eventually.eventually({
-      Await.result(db.drop().toFuture(), SpecTimeouts.Io)
-      Await.result(db.listCollectionNames().toFuture(), SpecTimeouts.Io) shouldBe empty
-    }, pollMs = 250)
-    catch { case NonFatal(_) => info(s"could not confirm ${db.name} was dropped; sweep kinowo_isolated_* if it lingers") }
-    finally isolatedDb.drop()
+    if (!isolatedDb.dropConfirmed()) info(s"could not confirm ${db.name} was dropped; sweep kinowo_isolated_* if it lingers")
     super.afterAll()
   }
 
   "a thin success" should "survive a flush to Mongo and a hydrate into a fresh monitor" in {
     val writer = new UptimeMonitor(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, sleep = _ => ())
-    writer.recordSuccess(service, 20L, thin = true)
+    writer.recordSuccess(service, 20L, thin = services.ListingThinness.Thin)
     writer.close()   // flushes the dirty bucket
 
     val fresh = new UptimeMonitor(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, sleep = _ => ())

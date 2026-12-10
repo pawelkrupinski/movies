@@ -4,19 +4,19 @@ import java.time.LocalDate
 import java.util.Locale
 
 import models.*
-import services.cinemas.common.{CinemaScraper, ListingFeed, ListingLedger}
+import services.cinemas.common.{ChainVenueId, CinemaScraper, ListingFeed, ListingLedger}
 import services.cinemas.pl.HeliosNuxt.{BookingBase, cleanTitle}
 import services.cinemas.pl.HeliosRest.{ApiScreening, RestData}
 import services.titles.TitleNormalizer
 import tools.Whitespace.collapsedSpaces
-import tools.{HeliosFetch, HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead}
 
 // `today` is injected so tests can pin it: the REST `/screening` + `/event`
 // URLs bake the date window, and the recorded fixtures were captured for a
 // specific day. The composition root passes the real Warsaw date; fixture
 // wirings pass the fixture's capture date so the recorded URLs still match.
 class HeliosClient(
-  http:  HttpFetch    = HeliosFetch,
+  http:  HttpFetch,
   config:   HeliosCinema = HeliosVenues.Poznan,
   today: => LocalDate,
   // Per-film detail (`/api/movie/{id}`) + screen-name fetch path. Defaults to
@@ -41,7 +41,7 @@ class HeliosClient(
   // `config.baseUrl` (`helios.pl/<citySlug>/<cinemaSlug>`) is the venue's public
   // repertoire page — the same URL the NUXT scrape fetches `/repertuar` from.
   override def sourceUrl: Option[String] = Some(config.baseUrl)
-  override def chainVenueId: Option[String] = Some(sourceId)
+  override def chainVenueId: Option[ChainVenueId] = Some(ChainVenueId(sourceId.value))
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     // `today` is by-name: read ONCE, so the REST windows can't straddle midnight.
@@ -86,7 +86,7 @@ class HeliosClient(
       val restInfo = cm.showtimes
         .flatMap(_.bookingUrl).flatMap(extractScreeningId)
         .flatMap(rest.screeningsById.get).headOption
-        .flatMap(s => rest.movieDetails.get(s.movieId).filter(info => s.event || info.title.map(cleanTitle(_, titles)).contains(cm.movie.title)))
+        .flatMap(s => s.movieId.flatMap(rest.movieDetails.get).filter(info => s.event || info.title.map(cleanTitle(_, titles)).contains(cm.movie.title)))
 
       cm.copy(
         movie     = cm.movie.copy(
@@ -114,19 +114,19 @@ class HeliosClient(
     val nuxtTitles = nuxtCovered.map(_.movie.title).toSet
     // an event's film is listed as the event, from the repertoire page — never as a film of its own
     rest.screeningsById.values.toSeq.filterNot(_.event)
-      .groupBy(_.movieId).toSeq
+      .flatMap(s => s.movieId.map(_ -> s)).groupMap(_._1)(_._2).toSeq
       .flatMap { case (movieId, screenings) =>
         rest.movieDetails.get(movieId)
           .filterNot(_.title.map(cleanTitle(_, titles)).exists(nuxtTitles))
           .map(info => CinemaMovie(
             movie = Movie(
-              title          = cleanTitle(info.title.getOrElse(movieId), titles),
+              title          = cleanTitle(info.title.getOrElse(movieId.value), titles),
               runtimeMinutes = info.duration,
               releaseYear    = info.year,
               originalTitle  = info.originalTitle,
               countries      = info.countries,
               genres         = info.genres,
-              rawTitle       = Some(info.title.getOrElse(movieId))
+              rawTitle       = Some(info.title.getOrElse(movieId.value))
             ),
             cinema    = config.cinema,
             posterUrl = info.posterUrl,
@@ -183,7 +183,7 @@ class HeliosClient(
    *  canonical `/filmy` film as the base, fill any field it lacks from the
    *  siblings, and union their showtimes. */
   private[cinemas] def mergeDuplicateFilms(movies: Seq[CinemaMovie]): Seq[CinemaMovie] =
-    movies.groupBy(m => titles.sanitize(m.movie.title)).values.toSeq.map(_.reduce { (a, b) =>
+    movies.groupBy(m => titles.sanitize(m.movie.title)).values.toSeq.flatMap(_.reduceOption { (a, b) =>
       if (HeliosClient.mergeRank(a) >= HeliosClient.mergeRank(b)) HeliosClient.mergeInto(a, b) else HeliosClient.mergeInto(b, a)
     })
 

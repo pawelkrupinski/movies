@@ -1,9 +1,9 @@
 package services.enrichment
 
 import clients.tools.FailingHttpFetch
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 
-import models.MovieRecord
+import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.HttpFetch
@@ -33,13 +33,18 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   private def mkEnrichment(imdbId: String, rating: Option[Double] = None): MovieRecord =
-    MovieRecord(imdbId = Some(imdbId), imdbRating = rating, tmdbId = Some(42))
+    MovieRecord(imdbId = Some(ImdbId(imdbId)), imdbRating = rating, tmdbId = Some(TmdbId(42)))
 
   // ── refreshOneSync ──────────────────────────────────────────────────────────
 
+  /** A repository holding "Foo" (2024) as IMDb tt1 rated 5.0, and a cache over it. */
+  private def fooRatedFive() = {
+    val repository = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
+    (repository, HydratedMovieCache.over(repository))
+  }
+
   "refreshOneSync" should "fetch the rating and write it back when it differs from the cached value" in {
-    val repository  = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map("tt1" -> 7.4)))
 
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
@@ -49,7 +54,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "not write back when the fetched rating equals the cached value (idempotent)" in {
     val repository  = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(7.4)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     repository.upserts.clear()
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map("tt1" -> 7.4)))
 
@@ -66,9 +71,9 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   // must have. See tools.ReadOutcome.
 
   it should "be a no-op when the row has no imdbId (TMDB resolved without a cross-reference)" in {
-    val tmdbOnly = MovieRecord(tmdbId = Some(42))
+    val tmdbOnly = MovieRecord(tmdbId = Some(TmdbId(42)))
     val repository  = new InMemoryMovieRepository(Seq(("Foo", Some(2024), tmdbOnly)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     // ImdbClient must never be invoked — the stub throws on any request.
     val ratings = ImdbSourcesOf.ratings(cache, new ImdbClient(http = new FailingHttpFetch((_, _) => new RuntimeException("should not be called"))))
 
@@ -76,7 +81,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be a no-op when the cache has no entry for the key" in {
-    val cache   = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache   = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val ratings = ImdbSourcesOf.ratings(cache, new ImdbClient(http = new FailingHttpFetch((_, _) => new RuntimeException("should not be called"))))
 
     noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
@@ -84,13 +89,14 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
 
+  /** Three films rated 5, 6 and 7; IMDb now rates them 7.4, 6 and 8.1: A and C change, B does not. */
+  private def ratedAbc: Seq[(String, Option[Int], MovieRecord)] = Seq(
+    ("A", None, mkEnrichment("tt1", rating = Some(5.0))),
+    ("B", None, mkEnrichment("tt2", rating = Some(6.0))),
+    ("C", None, mkEnrichment("tt3", rating = Some(7.0))))
+
   "refreshAll" should "walk every cached row and update each rating that changed" in {
-    val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, mkEnrichment("tt1", rating = Some(5.0))),
-      ("B", None, mkEnrichment("tt2", rating = Some(6.0))),
-      ("C", None, mkEnrichment("tt3", rating = Some(7.0)))
-    ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.holding(ratedAbc*)
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map(
       "tt1" -> 7.4,  // changed
       "tt2" -> 6.0,  // unchanged
@@ -105,13 +111,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "return a summary of the walk (walked / changed / failed) matching what it logs" in {
-    val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, mkEnrichment("tt1", rating = Some(5.0))),  // changes → 7.4
-      ("B", None, mkEnrichment("tt2", rating = Some(6.0))),  // unchanged
-      ("C", None, mkEnrichment("tt3", rating = Some(7.0))),  // changes → 8.1
-      ("D", None, MovieRecord(tmdbId = Some(1)))             // no imdbId → skipped (not walked)
-    ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.holding(ratedAbc :+ ("D", None, MovieRecord(tmdbId = Some(TmdbId(1))))*)   // D: no imdbId → skipped (not walked)
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map("tt1" -> 7.4, "tt2" -> 6.0, "tt3" -> 8.1)))
 
     val summary = ratings.refreshAll()
@@ -127,7 +127,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   // changed, so "unchanged" (walked - changed - failed) went negative.
   it should "count a row whose rating read failed once, as failed, even when its details slot moved" in {
     val repository = new InMemoryMovieRepository(Seq(("A", None, mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     val ratingFails = new ImdbClient(http = new HttpFetch {
       def get(url: String): String = throw new RuntimeException("ImdbClient uses POST")
       override def post(url: String, body: String, contentType: String): String =
@@ -144,10 +144,10 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "record each bulk-observed rating change into the adaptive cadence (and nothing for unchanged rows)" in {
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, MovieRecord(imdbId = Some("tt1"), imdbRating = Some(5.0), tmdbId = Some(101))),
-      ("B", None, MovieRecord(imdbId = Some("tt2"), imdbRating = Some(6.0), tmdbId = Some(102)))
+      ("A", None, MovieRecord(imdbId = Some(ImdbId("tt1")), imdbRating = Some(5.0), tmdbId = Some(TmdbId(101)))),
+      ("B", None, MovieRecord(imdbId = Some(ImdbId("tt2")), imdbRating = Some(6.0), tmdbId = Some(TmdbId(102))))
     ), normalizer = titleNormalizer)
-    val cache   = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache   = HydratedMovieCache.over(repository)
     val cadence = new services.cadence.InMemoryRatingCadenceStore
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map("tt1" -> 7.4, "tt2" -> 6.0)),  // A moves, B unchanged
       (key, tmdbId, v) => cadence.record(services.tasks.RatingTasks.dedupKey(services.freshness.FreshnessKind.ImdbRating, key, tmdbId), v,
@@ -170,8 +170,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   private def blockedImdb(code: Int): ImdbClient = new ImdbClient(http = new FailingHttpFetch(code))
 
   "refreshOneSync" should "propagate a blocked source instead of reporting 'no rating'" in {
-    val repository = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(403))
 
     a[tools.HttpStatusException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
@@ -180,8 +179,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   it should "leave the previously stored rating untouched when the source is blocked" in {
     // The freeze-don't-blank guarantee, asserted rather than assumed: a failed
     // refresh must never degrade a rating we already had.
-    val repository = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(403))
 
     an[Exception] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
@@ -190,7 +188,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "still report None (no throw) when IMDb genuinely has no such title" in {
     val repository = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1"))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(404))
 
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2024))) shouldBe None

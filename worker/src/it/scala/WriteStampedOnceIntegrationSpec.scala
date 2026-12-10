@@ -1,14 +1,13 @@
 package integration
 
+import services.movies.SideRowId
 import java.time.{Duration, Instant, LocalDateTime}
 
-import models.{KinoMuranow, MovieRecord, Multikino, Showtime, Source, SourceData}
-import modules.moviestore.{MongoMovies, MovieStoreSources}
+import models.{KinoMuranow, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
+import modules.moviestore.MongoMovies
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import tools.SpecClock.given
 
 /**
@@ -25,11 +24,10 @@ class WriteStampedOnceIntegrationSpec extends AnyFlatSpec with Matchers with Bef
   override protected def afterAll(): Unit = { isolatedDb.drop(); super.afterAll() }
 
   private val clock      = new tools.MutableClock(Instant.parse("2026-09-07T10:00:00Z")).movingEachReadBy(Duration.ofSeconds(1))
-  private val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-  private val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+  private val screenings = MongoMovieStores.screenings(db)
+  private val slots      = MongoMovieStores.slots(db)
   private val repository = MongoMovies.repository(
-    MovieStoreSources(Some(db), clock, screenings = Some(screenings), slots = Some(slots), normalizer = titleNormalizer,
-      stopwatch = _root_.tools.Stopwatch.System))
+    MongoMovieStores.sources(db, clock, screenings = Some(screenings), slots = Some(slots)))
 
   private val title = "__write-stamped-once-sentinel__"
   private val year  = Some(2026)
@@ -37,18 +35,18 @@ class WriteStampedOnceIntegrationSpec extends AnyFlatSpec with Matchers with Bef
 
   private def screened = SourceData(title = Some(title), showtimes = Seq(Showtime(when, None)))
 
-  private def rowStamps: Seq[(String, Instant)] =
+  private def rowStamps: Seq[(SideRowId, Instant)] =
     screenings.rowWrittenAtChecked().required.toSeq ++ slots.rowWrittenAtChecked().required.toSeq
 
   "MovieRepository.upsert" should "stamp every side row of one write with one instant" in {
-    repository.upsert(title, year, MovieRecord(tmdbId = Some(4243), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened))) shouldBe services.movies.WriteOutcome.Written
+    repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(4243)), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened))) shouldBe services.movies.WriteOutcome.Written
 
     rowStamps should have size 4
     rowStamps.map((_, at) => at).toSet should have size 1
   }
 
   "MovieRepository.updateIfPresent" should "stamp every side row of one update with one instant" in {
-    val before  = MovieRecord(tmdbId = Some(4243), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened))
+    val before  = MovieRecord(tmdbId = Some(TmdbId(4243)), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened))
     val written = rowStamps.toSet
     val moved   = SourceData(title = Some(title), showtimes = Seq(Showtime(when.plusHours(3), None)), synopsis = Some("moved"))
 

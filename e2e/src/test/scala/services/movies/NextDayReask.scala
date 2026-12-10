@@ -1,7 +1,7 @@
 package services.movies
 
 import services.evidence.LatestTitleYear
-import models.{CacheKey, FilmId, StoredMovieRecord}
+import models.{CacheKey, FilmId, StoredMovieRecord, TmdbId}
 
 
 import models.MovieRecord
@@ -85,7 +85,7 @@ object NextDayReask {
 
     /** For `MovieCache.onResident`: quick, as it asks — one comparison per write, a rendering only when an input moved. */
     def resident(key: CacheKey, film: Option[StoredMovieRecord]): Unit = film.foreach { stored =>
-      keysOf.merge(stored.id, Set(key -> stored.record.tmdbId), _ ++ _)
+      keysOf.merge(stored.id, Set(key -> stored.record.tmdbId.map(_.value)), _ ++ _)
       Option(held.put(stored.id, key -> stored.record)).foreach { case (beforeKey, before) =>
         val inputs = MergeRetrigger.changedInputs(before, beforeKey, stored.record, key)
         if (inputs.nonEmpty) {
@@ -117,7 +117,7 @@ object NextDayReask {
       val keys = keysOf.getOrDefault(id, Set.empty)
       val lastAsk = RetriggerKind.all.flatMap { kind =>
         stampOf(kind).flatMap { freshness =>
-          keys.iterator.flatMap { case (key, tmdb) => Option(asks.get(RatingTasks.dedupKey(freshness, key, tmdb))).map(_.longValue) }
+          keys.iterator.flatMap { case (key, tmdb) => Option(asks.get(RatingTasks.dedupKey(freshness, key, tmdb.map(TmdbId(_))))).map(_.longValue) }
             .filter(_ <= until).maxOption.map(kind -> _)
         }
       }.toMap

@@ -5,6 +5,7 @@ import java.time.{LocalDate, LocalDateTime}
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import tools.TimeValue
 
 /**
  * Pure reading of the three answers behind a Kino Digital venue's site (Kino Rye, Kino Hawkhurst: a Jolojo CMS whose
@@ -33,8 +34,8 @@ object KinoDigitalParser {
   /** The site token of `town`, from the CMS config answer. */
   def siteToken(config: String, town: String): String = {
     val entry = (Json.parse(config) \ "resources").as[Seq[JsValue]].find(resource => (resource \ "entry").asOpt[String].contains("veeziSiteTokens"))
-    require(entry.isDefined, "no 'veeziSiteTokens' in the Kino config — the CMS changed")
-    (Json.parse((entry.get \ "value").as[String]) \ town).asOpt[String].filter(_.nonEmpty)
+      .getOrElse(throw new IllegalArgumentException("no 'veeziSiteTokens' in the Kino config — the CMS changed"))
+    (Json.parse((entry \ "value").as[String]) \ town).asOpt[String].filter(_.nonEmpty)
       .getOrElse(throw new IllegalArgumentException(s"no Veezi site token for '$town' in the Kino config"))
   }
 
@@ -49,7 +50,7 @@ object KinoDigitalParser {
       id      <- text(session \ "FilmId").toSeq
       film    <- catalogue.get(id).toSeq
     } yield Slot(film, start, (session \ "Id").asOpt[Long].map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), (session \ "ScreenId").asOpt[Int].map(id => s"Screen $id"))
-    SlotsToMovies.fold(slots, slot => text(slot.film \ "Id").getOrElse(""), _.showtime)((_, group, showtimes) => movie(group.head.film, showtimes, cinema))
+    SlotsToMovies.fold(slots, slot => text(slot.film \ "Id").getOrElse(""), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
   }
 
   private def onSale(session: JsValue): Boolean =
@@ -70,7 +71,7 @@ object KinoDigitalParser {
         title          = text(film \ "Title").getOrElse(""),
         runtimeMinutes = (film \ "Duration").asOpt[Int].filter(_ > 0),
         genres         = text(film \ "Genre").filterNot(_ == "Unknown").toSeq.flatMap(ScraperParse.commaItems),
-        releaseYearUpperBound = text(film \ "OpeningDate").flatMap(date => scala.util.Try(LocalDate.parse(date.take(10)).getYear).toOption)),
+        releaseYearUpperBound = text(film \ "OpeningDate").flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear))),
       cinema     = cinema,
       posterUrl  = text(film \ "FilmPosterUrl"),
       synopsis   = text(film \ "Synopsis"),

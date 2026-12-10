@@ -1,7 +1,6 @@
 package services.movies
 
-import models.TmdbAttempt
-import models.{MovieRecord, Source, SourceData}
+import models.{ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, TmdbId, WikidataId}
 
 /**
  * Field-level diff between two `MovieRecord` snapshots — the minimal set of
@@ -23,16 +22,16 @@ import models.{MovieRecord, Source, SourceData}
  * land in the wire update.
  */
 final case class MovieRecordPatch(
-  imdbId:            FieldUpdate[String]                    = FieldUpdate.NoChange,
+  imdbId:            FieldUpdate[ImdbId]                    = FieldUpdate.NoChange,
   imdbRating:        FieldUpdate[Double]                    = FieldUpdate.NoChange,
   metascore:         FieldUpdate[Int]                       = FieldUpdate.NoChange,
   filmwebUrl:        FieldUpdate[String]                    = FieldUpdate.NoChange,
   filmwebRating:     FieldUpdate[Double]                    = FieldUpdate.NoChange,
   rottenTomatoes:    FieldUpdate[Int]                       = FieldUpdate.NoChange,
-  tmdbId:            FieldUpdate[Int]                       = FieldUpdate.NoChange,
+  tmdbId:            FieldUpdate[TmdbId]                    = FieldUpdate.NoChange,
   tmdbBasis:         FieldUpdate[String]                    = FieldUpdate.NoChange,
   tmdbProvisional:   FieldUpdate[Boolean]                   = FieldUpdate.NoChange,
-  wikidataId:        FieldUpdate[String]                    = FieldUpdate.NoChange,
+  wikidataId:        FieldUpdate[WikidataId]                = FieldUpdate.NoChange,
   metacriticUrl:     FieldUpdate[String]                    = FieldUpdate.NoChange,
   rottenTomatoesUrl: FieldUpdate[String]                    = FieldUpdate.NoChange,
   searchTitle:       FieldUpdate[String]                    = FieldUpdate.NoChange,

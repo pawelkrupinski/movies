@@ -3,7 +3,7 @@ package clients.gap
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
-import models.{Cinema, CinemaMovie, HeliosOutletPark, KinoCkLublin, KinoWisla}
+import models.{HeliosOutletPark, KinoCkLublin, KinoWisla}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{Bilety24Client, HeliosClient, HeliosVenues, NoveKinoClient}
 
@@ -17,17 +17,9 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  * real client against a recorded response (RecordGapCinemas) and must return
  * films tagged with the right Cinema, each carrying showtimes.
  */
-class GapReuseScrapeSpec extends AnyFlatSpec with Matchers {
+class GapReuseScrapeSpec extends AnyFlatSpec with Matchers with clients.tools.VenueListingBehaviours {
 
   private val captureDate = LocalDate.of(2026, 6, 7)
-
-  private def check(label: String, cinema: Cinema)(fetch: => Seq[CinemaMovie]): Unit =
-    label should "return films tagged with its cinema, each carrying showtimes" in {
-      val movies = fetch
-      movies should not be empty
-      movies.map(_.cinema).toSet shouldBe Set(cinema)
-      movies.foreach(_.showtimes should not be empty)
-    }
 
   check("NoveKinoClient (Kino Wisła)", KinoWisla)(
     new NoveKinoClient(new FakeHttpFetch("kino-wisla"), "wisla", KinoWisla).fetch())

@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import scala.collection.mutable
 
 import services.identity.measures.SourceReliability.{Fact, Trust}
@@ -104,7 +105,7 @@ object Agreement {
 
   private def supported(listings: Seq[Listing], stated: Seq[Listing], group: Seq[FamilyPick], verdicts: Seq[FamilyVerdict], modelVote: Option[SourceRecord],
                         thisYear: Option[Int]): Supported = {
-    val lead    = group.head
+    val lead    = group.headOption.getOrElse(throw new IllegalStateException("each group is the picks of one film, so every film weighed has a taker"))
     val records = group.map(_.record)
     // the model's film is theirs only when none of their own records holds it apart: an undated record sharing its title
     // is no link where a dated one is years off (DE "Archiv Negativ: Turksib": RT's undated page of Turin's 1929 film matched
@@ -140,8 +141,8 @@ object Agreement {
 
   /** The TMDB film TMDB finds by the IMDb id `tt`, the find noted in `finding` while it is not answered yet — `Unknown`
    *  until it was `attempted` (the settle rule, docs/design/identity-questions.md step 4), then none. */
-  private[identity] def tmdbFound(tmdbOf: String => Answer[Option[Int]], tt: String, finding: mutable.Set[Question],
-                                  attempted: Question => Boolean = _ => false): Answer[Option[Int]] = {
+  private[identity] def tmdbFound(tmdbOf: ImdbId => Answer[Option[TmdbId]], tt: ImdbId, finding: mutable.Set[Question],
+                                  attempted: Question => Boolean = _ => false): Answer[Option[TmdbId]] = {
     val answer = tmdbOf(tt)
     // asked every pass; once attempted and not answered, Failed: read as TMDB holding none where it is decided on
     // (Answer.failedAs), the take decided without it
@@ -211,7 +212,7 @@ object Agreement {
    *  cuts' ([[FilmCuts]]): the film's IMDb number is its own, else its IMDb cross-id. */
   private def recordRuntimes(record: SourceRecord): Seq[Int] =
     record.film.runtimes.toSeq ++ services.identity.measures.FilmCuts.of(
-      if (record.film.imdbNumber != 0) record.film.imdbNumber else record.crossIds.get("imdb").fold(0)(IdentityMeasures.imdbNumber)).map(_.runtime)
+      if (record.film.imdbNumber != 0) record.film.imdbNumber else record.imdb.fold(0)(IdentityMeasures.imdbNumber)).map(_.runtime)
 
   /** Does every listing stating a running time run within [[RuntimeSlack]] minutes of one of a record's ([[recordRuntimes]])
    *  — and one state it? */
@@ -275,7 +276,7 @@ object Agreement {
    *  silent film dates it to the silent era (DE "STUMMFILM MIT TOBIAS RANK:NOSFERATU", not Eggers' 2024 film). */
   private def yearAgainst(listing: Listing, record: SourceRecord): Boolean =
     FactRelations.yearsApart(record.film.year, listing.year) ||
-      ListingShape.silentBillingDenies(record.film.year, ListingShape.billsASilentFilm(listing))
+      ListingShape.silentBillingDenies(record.film.year) && ListingShape.billsASilentFilm(listing)
   /** Does the listing credit another director than the film's own ([[FactRelations.otherPeople]])? */
   private def directorAgainst(listing: Listing, record: SourceRecord): Boolean =
     FactRelations.otherPeople(listing.directors, record.film.directors.getOrElse(Nil))
@@ -402,8 +403,14 @@ object Agreement {
         words.nonEmpty && raw.containsSlice(words) && (kept.isEmpty || words.exists(kept)) }) ||
       // the film's title with a leading article the listing drops — two words after it at least (DE "Camp der
       // Verlorenen", TMDB's "Das Camp der Verlorenen"; "Devil" is not "The Devil")
-      titles.exists { title => val words = TitleContainment.tokens(title); words.sizeIs >= 3 && IdentityMeasures.LeadingArticles(words.head) && ownWords(words.tail) } ||
+      titles.exists(title => afterArticle(title).exists(ownWords)) ||
       titles.exists(namedPieceByPiece(listing.rawTitle, _))
+  }
+
+  /** `title`'s words after the article it leads with, two words at least beside it ("Devil" is not "The Devil"). */
+  private def afterArticle(title: String): Option[Seq[String]] = TitleContainment.tokens(title) match {
+    case article +: rest if rest.sizeIs >= 2 && IdentityMeasures.LeadingArticles(article) => Some(rest)
+    case _                                                                                => None
   }
 
   /** Does `billed` name `title` piece by piece — as many pieces, each of the title's a run of the billed one's words at

@@ -31,20 +31,26 @@ import org.scalatest.matchers.should.Matchers
  */
 class CdpProxyAuthSpec extends AnyFlatSpec with Matchers with SuiteConfiguration {
 
-  "Chrome started with a proxy" should "authenticate a plain-HTTP request through it" in {
-    val server = new TestHttpServer(routes = { case "/" => "<html><body>proxied ok</body></html>" })
+  /** A Chrome behind the Basic-auth proxy, with a plain-HTTP origin serving `routes`; both are closed after `body`. */
+  private def withProxiedChrome(routes: PartialFunction[String, String])(body: (TestHttpServer, Chrome) => Unit): Unit = {
+    val server = new TestHttpServer(routes = routes)
     val proxy  = new TestProxyServer(user = "proxyuser", pass = "proxypass")
     try
       Chrome.tryStart(harness.cdpBrowserBinary, proxy = Some(Chrome.ProxyConfig("127.0.0.1", proxy.port, "proxyuser", "proxypass"))) match {
-        case None => cancel("Chrome not installed — skipping CDP proxy-auth spec")
-        case Some(chrome) =>
-          try chrome.openPage(server.baseUrl + "/") { page =>
-            page.evalString("document.body.textContent") shouldBe "proxied ok"
-          } finally chrome.close()
+        case None         => cancel("Chrome not installed — skipping CDP proxy-auth spec")
+        case Some(chrome) => try body(server, chrome) finally chrome.close()
       }
     finally {
       proxy.close()
       server.close()
+    }
+  }
+
+  "Chrome started with a proxy" should "authenticate a plain-HTTP request through it" in {
+    withProxiedChrome({ case "/" => "<html><body>proxied ok</body></html>" }) { (server, chrome) =>
+      chrome.openPage(server.baseUrl + "/") { page =>
+        page.evalString("document.body.textContent") shouldBe "proxied ok"
+      }
     }
   }
 
@@ -68,18 +74,11 @@ class CdpProxyAuthSpec extends AnyFlatSpec with Matchers with SuiteConfiguration
   // HTTPS navigation, not only the plain-HTTP case above — and stays fast
   // doing it, which is what a regression here would most likely still break.
   it should "authenticate an HTTPS (CONNECT-tunneled) request through it, not just plain HTTP" in {
-    val proxy = new TestProxyServer(user = "proxyuser", pass = "proxypass")
-    try
-      Chrome.tryStart(harness.cdpBrowserBinary, proxy = Some(Chrome.ProxyConfig("127.0.0.1", proxy.port, "proxyuser", "proxypass"))) match {
-        case None => cancel("Chrome not installed — skipping CDP proxy-auth spec")
-        case Some(chrome) =>
-          try {
-            val t0 = System.nanoTime() / 1000000
-            noException should be thrownBy chrome.openPage("https://127.0.0.1:1/") { _ => () }
-            (System.nanoTime() / 1000000 - t0) should be < 15000L
-          } finally chrome.close()
-      }
-    finally proxy.close()
+    withProxiedChrome(PartialFunction.empty) { (_, chrome) =>
+      val t0 = System.nanoTime() / 1000000
+      noException should be thrownBy chrome.openPage("https://127.0.0.1:1/") { _ => () }
+      (System.nanoTime() / 1000000 - t0) should be < 15000L
+    }
   }
 
   // A THIRD real bug, found chasing what first looked like Decodo residential-
@@ -104,19 +103,10 @@ class CdpProxyAuthSpec extends AnyFlatSpec with Matchers with SuiteConfiguration
       case "/" => "<html><body>" + (1 to resourceCount).map(i => s"""<img src="/r$i">""").mkString + "</body></html>"
       case p if p.matches("/r\\d+") => "<svg xmlns='http://www.w3.org/2000/svg'></svg>"
     }
-    val server = new TestHttpServer(routes = routes)
-    val proxy  = new TestProxyServer(user = "proxyuser", pass = "proxypass")
-    try
-      Chrome.tryStart(harness.cdpBrowserBinary, proxy = Some(Chrome.ProxyConfig("127.0.0.1", proxy.port, "proxyuser", "proxypass"))) match {
-        case None => cancel("Chrome not installed — skipping CDP proxy-auth spec")
-        case Some(chrome) =>
-          try noException should be thrownBy chrome.openPage(server.baseUrl + "/") { page =>
-            page.waitFor(s"document.images.length >= $resourceCount")
-          } finally chrome.close()
+    withProxiedChrome(routes) { (server, chrome) =>
+      noException should be thrownBy chrome.openPage(server.baseUrl + "/") { page =>
+        page.waitFor(s"document.images.length >= $resourceCount")
       }
-    finally {
-      proxy.close()
-      server.close()
     }
   }
 }

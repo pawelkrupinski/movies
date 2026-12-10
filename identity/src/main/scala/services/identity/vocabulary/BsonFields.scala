@@ -1,5 +1,6 @@
 package services.identity.vocabulary
 
+import models.TmdbId
 import scala.jdk.CollectionConverters.*
 
 import org.bson.{BsonDocument, BsonInvalidOperationException, BsonReader, BsonType, BsonValue}
@@ -36,7 +37,7 @@ private[services] object BsonFields {
 
   def strings(reader: BsonReader): Vector[String] = { val all = Vector.newBuilder[String]; array(reader)(all += reader.readString()); all.result() }
   def stringSet(reader: BsonReader): Set[String]  = { val all = Set.newBuilder[String]; array(reader)(all += reader.readString()); all.result() }
-  def intSet(reader: BsonReader): Set[Int]        = { val all = Set.newBuilder[Int]; array(reader)(all += reader.readInt32()); all.result() }
+  def filmSet(reader: BsonReader): Set[TmdbId]    = { val all = Set.newBuilder[TmdbId]; array(reader)(all += TmdbId(reader.readInt32())); all.result() }
 
   /** A number stored as any BSON number: a copier that round-trips through JavaScript numbers (mongosh, the local
    *  mirror) writes a whole-number double such as 1.0 back as an Int32. */
@@ -53,8 +54,8 @@ private[services] object BsonFields {
     if (reader.getCurrentBsonType == kind) Some(read) else { reader.skipValue(); None }
 
   /** `value`, which a document must hold: absent, it is no document of this kind. */
-  def required[A <: AnyRef](value: A, name: String): A =
-    if (value == null) throw new BsonInvalidOperationException(s"no '$name' field") else value
+  def required[A](value: Option[A], name: String): A =
+    value.getOrElse(throw new BsonInvalidOperationException(s"no '$name' field"))
 
   // ── a field of a document already in hand ──────────────────────────────────────────
 

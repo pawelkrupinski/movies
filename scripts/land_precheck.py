@@ -6,7 +6,7 @@ conflict or old-ref ones, and a rejected change waited a median 233 min instead 
 
   scripts/land-precheck [--base <ref>] [--head <ref>] [--gates-only]
 
-Six steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
+Eight steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
   rebase  the change replayed onto <base> (default origin/main) with `git replay`, touching no ref and no file; a
           conflict names its files (docs and CLAUDE.md collide most)
   rules   the pre-push hook's own commit-rule and linter checks over <base>..<head>, alone (PREPUSH_ONLY): allowlists,
@@ -38,19 +38,26 @@ Six steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FA
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
+  scripttests  `scripts/run-script-tests --changed <merge base>` when a changed path lies under scripts/, .github/scripts/,
+          .github/actions/ or a mobile scripts/ (precheck_refusals.SCRIPT_ROOTS): only the self-tests the change selects, in
+          run-script-tests' own governed pool, natively (the floor-bash and Docker legs stay the hook's); a failure names its
+          table rows first (2026-12-09: scripttests was 10 landing reds since 12-04); a change selecting more than
+          PRECHECK_SCRIPTTESTS_MAX (30) tests is left to the landing check, SKIP naming the count. Run after the sbt steps:
+          run-script-tests waits for the governor's own 8-core ticket, and a starved laptop spent the whole 300 s bound on it
+          (2026-12-09) before the lints, which have no such wait, could refuse
   tree    last, after whichever steps ran: no tracked file differs, by name or content, from the start of the run -- a check
           never modifies the tree it checks (a lint spec rewriting a generated file FAILs here naming it, instead of leaving a
           tree `agentctl land` refuses); UNCHECKED when git cannot say
 A rebase or rules FAIL ends the checks there: the gates, ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
 steps find comes back in seconds, never after the lints' wait on sbt; the tree step still runs.
-NOT the script self-tests (dropped 2026-11-17): the landing check runs them on every change, on CI's Linux when it runs
-remotely, so here they were the same tests a second time (148 s here beside 125 s in the check, 80 runs of 153 in
-2026-11-14..17) on the laptop's CPU, for 3 early refusals.
+A refusal names what failed (scripts/lib/pre_push_hook/precheck_refusals.py): agentctl's NOT LANDED line quotes a refused step's first two lines
+that are not noise, so each step's detail starts with the entries -- a ratchet's `<heading>: <kind and key>`, an sbt step's
+`failing specs:` and failing tests, a self-test run's table rows, a conflict's files -- and drops the hook's chatter.
 Last line: `PRECHECK PASS (<n> s)`, `PRECHECK FAIL: <steps> (<n> s)` or `PRECHECK UNCHECKED: <steps> (<n> s)`.
 Exit 0 pass, 1 a step refused the change, 2 a step could not run (sbt never came up, a bound ran out): agentctl land
 queues the change anyway then, and the landing check judges it.
 
-Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
+Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
 from __future__ import annotations
 
 import hashlib
@@ -66,6 +73,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from pre_push_hook.precheck_refusals import refusal_detail, script_test_detail, touches_script_roots, wide_selection  # noqa: E402
 
 TOOL = "land-precheck"
 PURPOSE = "The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here"
@@ -80,13 +88,8 @@ MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
 BOUNDS = {"PRECHECK_RULES_SECONDS": "300", "PRECHECK_GATES_SECONDS": "240"}
 DETAIL_LINES = 40
-CLUE_LINES = 20
 REAL_FAILURE = re.compile(r"\*\*\* FAILED|Failed tests:|\[error\].*\.scala:[0-9]+")
 SBT_NEVER_RAN = re.compile(r"failed to connect to server|sbt server did not start|server disconnected|JVM slot")
-CLUE_LINE = re.compile(r"^\[info\]   +[^ ]")
-STACK_FRAME = re.compile(r"^\[info\] +at ")
-FAILED_TEST = re.compile(r"\*\*\* FAILED")
-FAILED_SUMMARY = re.compile(r"Failed tests:|\[error\]")
 
 
 def hook_verdict(code: int) -> str:
@@ -140,45 +143,6 @@ def parse(argv: Sequence[str]) -> Options:
         else:
             raise Died(f"unknown argument {word}", 2)
     return options
-
-
-class FailureLines:
-    """The failure's own lines of an sbt log: each failing test with its whole assertion message (the indented lines
-    under it, up to its first stack frame, at most CLUE_LINES), the failed suites, sbt's errors -- never the specs that
-    passed (2026-11-19: every passing `should` line was kept, the assertion dropped, and the NOT LANDED named two
-    passes; 2026-11-23, b4be01: only the message's first line was kept, and a withClue's reason list under it was
-    lost)."""
-
-    def __init__(self) -> None:
-        self.kept: List[str] = []
-        self.clue = 0  # 0: not inside a failing test's message, else the lines of it kept so far, plus one
-
-    def in_clue(self, line: str) -> bool:
-        """`line` read as a line of the message of the failing test above it (kept while room is left)."""
-        if not (self.clue and CLUE_LINE.search(line) and not STACK_FRAME.search(line)):
-            self.clue = 0
-            return False
-        if self.clue <= CLUE_LINES:
-            self.kept.append(line)
-        self.clue += 1
-        return True
-
-    def feed(self, line: str) -> None:
-        if self.in_clue(line):
-            return
-        if FAILED_TEST.search(line):
-            self.kept.append(line)
-            self.clue = 1
-        elif FAILED_SUMMARY.search(line):
-            self.kept.append(line)
-
-
-def failure_lines(log: str) -> str:
-    """The lines of `log` that say why it failed; the log whole when none of them is in it."""
-    lines = FailureLines()
-    for line in log.splitlines():
-        lines.feed(line)
-    return "\n".join(lines.kept) + "\n" if lines.kept else log
 
 
 def lint_command(plan: str) -> str:
@@ -250,7 +214,8 @@ class Precheck:
         env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": checks, **extra}
         code, text = self.logged(step, ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
                                  self.bound(bound, BOUNDS[bound]))
-        self.report(step, hook_verdict(code), since, text)
+        verdict = hook_verdict(code)
+        self.report(step, verdict, since, refusal_detail(text) if verdict == "FAIL" else text)
 
     def rules(self, base_sha: str, head_sha: str) -> None:
         """The hook's commit-rule and linter checks, alone."""
@@ -281,12 +246,12 @@ class Precheck:
         elif code in BOUND_ENDED or sbt_never_ran(text):
             self.report(step, "UNCHECKED", since, text)
         else:
-            self.report(step, "FAIL", since, failure_lines(text))
+            self.report(step, "FAIL", since, refusal_detail(text))
 
-    def ratchets(self, base_sha: str, head_sha: str) -> None:
+    def ratchets(self, base_sha: str, head_sha: str, names: str) -> None:
         """The coupling and quality ratchets alone, when the pushed paths select them, in the checkout's kept sbt server."""
         since = machine.monotonic()
-        if not self.plans_of(("--coupling-plan", "--quality-plan"), self.changed_names(base_sha, head_sha), self.env):
+        if not self.plans_of(("--coupling-plan", "--quality-plan"), names, self.env):
             return self.report("ratchets", "SKIP", since)
         env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": "sbt", "PREPUSH_RATCHETS_ONLY": "1",
                "KINOWO_GOV_CLASS": self.env.get("KINOWO_GOV_CLASS", "check")}
@@ -294,19 +259,36 @@ class Precheck:
                                  self.bound("PRECHECK_RATCHET_SECONDS", "180"))
         self.judged("ratchets", code, text, since)
 
-    def compile(self, base_sha: str, head_sha: str) -> None:
+    def compile(self, names: str) -> None:
         """The test configs of the modules the pushed paths touch (and their dependents') compiled once, in the
         checkout's kept sbt server, before the steps that read what it built: a compile error was a landing check's `sbt`
         refusal (3 of 76 in a week), and a cold compile spent the ratchets' 180 s, which ended it UNCHECKED, then ran
         again inside the lints (3 of 30 changes, 2026-12-03)."""
         since = machine.monotonic()
-        planned = self.plan_of("--compile-plan", self.changed_names(base_sha, head_sha), self.env).split()
+        planned = self.plan_of("--compile-plan", names, self.env).split()
         if not planned:
             return self.report("compile", "SKIP", since)
         env = {**self.env, "KINOWO_GOV_CLASS": self.env.get("KINOWO_GOV_CLASS", "check")}
         code, text = self.logged("compile", ["scripts/sbt-warm", "; ".join(planned)], env,
                                  self.bound("PRECHECK_COMPILE_SECONDS", "420"))
         self.judged("compile", code, text, since)
+
+    def script_tests(self, merge_base: str, names: str) -> None:
+        """The self-tests of the scripts the change touches (`run-script-tests --changed`: only the tests whose test, tool or
+        read files changed, in its own governed pool), when a changed path lies under a script root. A change selecting more
+        than PRECHECK_SCRIPTTESTS_MAX tests (a widely imported library: 129 tests, 5+ minutes) is left to the landing check,
+        which runs them on ci-runner: here they would end UNCHECKED at the bound, minutes of the laptop's CPU for no verdict."""
+        since = machine.monotonic()
+        if not touches_script_roots(names):
+            return self.report("scripttests", "SKIP", since)
+        changed = ["scripts/run-script-tests", "--changed", merge_base]
+        code, listing = self.logged("scripttests-list", [*changed, "--list"], self.env, 60)
+        wide = wide_selection(code, listing, int(self.bound("PRECHECK_SCRIPTTESTS_MAX", "30")))
+        if wide:
+            return self.report("scripttests", "SKIP", since, wide)
+        code, text = self.logged("scripttests", changed, self.env, self.bound("PRECHECK_SCRIPTTESTS_SECONDS", "300"))
+        verdict = hook_verdict(code)
+        self.report("scripttests", verdict, since, script_test_detail(verdict, text))
 
     def with_gitops(self) -> Dict[str, str]:
         """The environment the lints run in. The specs reading the GitOps manifests (`@gitops` rows) run only over
@@ -322,11 +304,11 @@ class Precheck:
                 env["PREPUSH_GITOPS"] = "1"
         return env
 
-    def lints(self, base_sha: str, head_sha: str) -> None:
+    def lints(self, names: str) -> None:
         """The registry's selection for the pushed paths, in the checkout's kept sbt server."""
         since = machine.monotonic()
         env = self.with_gitops()
-        planned = self.plan_of("--lint-plan", self.changed_names(base_sha, head_sha), env)
+        planned = self.plan_of("--lint-plan", names, env)
         if not planned:
             return self.report("lints", "SKIP", since)
         # a landing check's JVM to the governor, which evicts an idle kept server for it (scripts/jvm-gate)
@@ -390,14 +372,19 @@ class Precheck:
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.
         if self.failed:
-            return self.skip_refused(("gates", "compile", "ratchets", "lints"))
+            return self.skip_refused(("gates", "compile", "ratchets", "lints", "scripttests"))
+        names = self.changed_names(base_sha, head_sha)  # read once: every step below selects by these paths
         self.gates(base_sha, head_sha)
-        self.compile(base_sha, head_sha)
+        self.compile(names)
         if " compile" in self.failed:
             # the ratchets and the lints would meet the same compile error, minutes of sbt later
-            return self.skip_refused(("ratchets", "lints"))
-        self.ratchets(base_sha, head_sha)
-        self.lints(base_sha, head_sha)
+            self.skip_refused(("ratchets", "lints"))
+        else:
+            self.ratchets(base_sha, head_sha, names)
+            self.lints(names)
+        # last: run-script-tests asks the governor for its own ticket (8 cores), and a starved laptop made the first run
+        # wait its whole 300 s bound before the sbt steps (2026-12-09), which have no such wait; their refusals come first
+        self.script_tests(merge_base, names)
 
 
 def precheck(argv: Sequence[str], environ: Mapping[str, str]) -> int:

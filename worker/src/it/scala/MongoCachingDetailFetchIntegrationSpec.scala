@@ -1,11 +1,10 @@
 package integration
 
+import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import java.util.concurrent.atomic.AtomicInteger
 import tools.{GetOnlyHttpFetch, SpecTimeouts}
 
-import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import org.mongodb.scala.model.Filters
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.MongoCachingDetailFetch
@@ -21,15 +20,13 @@ import scala.concurrent.duration._
  * can't give. Requires MONGODB_URI; skips otherwise. Runs in a database of
  * its own, dropped in afterAll.
  */
-class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
   // A database of its own (`IsolatedMongoDatabase` refuses a real cluster), dropped in afterAll.
-  private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "caching-detail-fetch")
+  protected def databasePurpose: String = "caching-detail-fetch"
   private val db       = isolated.database
   private val collName = services.MongoCachingDetailFetch.Collection
   private val Chain    = services.DetailCacheChain("test-chain")
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   private class CountingFetch extends GetOnlyHttpFetch {
     private val calls = new AtomicInteger(0)
@@ -52,11 +49,15 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     read.get
   }
 
+  /** The Mongo-backed detail cache of `Chain` over `under`: a one-hour TTL on the pinned clock, one server of the chain. */
+  private def cachingFetchOver(under: tools.HttpFetch, db: org.mongodb.scala.MongoDatabase) =
+    new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+
   "Two MongoCachingDetailFetch instances sharing a collection" should "fetch the underlying only once for the same URL" in {
     val url   = s"https://chain/film/${System.nanoTime()}"
     val under = new CountingFetch
-    val serverA = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
-    val serverB = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val serverA = cachingFetchOver(under, db)
+    val serverB = cachingFetchOver(under, db)
 
     serverA.get(url) shouldBe s"<html>$url</html>" // fetches + stores
     awaitStored(url)                               // wait out the fire-and-forget store (no race)
@@ -80,7 +81,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
 
   it should "re-fetch a different URL (cache is per-URL)" in {
     val under = new CountingFetch
-    val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val server = cachingFetchOver(under, db)
     server.get(s"https://chain/a/${System.nanoTime()}")
     server.get(s"https://chain/b/${System.nanoTime()}")
     under.gets shouldBe 2
@@ -95,8 +96,8 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val under = new CountingFetch {
       override def get(u: String): String = { counted(); throw new tools.HttpStatusException(404, "GET", u, None) }
     }
-    val serverA = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
-    val serverB = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val serverA = cachingFetchOver(under, db)
+    val serverB = cachingFetchOver(under, db)
 
     a [tools.HttpStatusException] should be thrownBy serverA.get(url)
     awaitStored(url)
@@ -110,7 +111,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val under = new CountingFetch {
       override def get(u: String): String = { counted(); throw new tools.HttpStatusException(410, "GET", u, None) }
     }
-    val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val server = cachingFetchOver(under, db)
     a [tools.HttpStatusException] should be thrownBy server.get(url)
     awaitStored(url)
     the [tools.HttpStatusException] thrownBy server.get(url) should have (Symbol("code") (410))
@@ -134,11 +135,17 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     awaitExpireAtIndex()
   }
 
+  /** `url`'s page as the code from before compression stored it: its plain `body`. */
+  private def storePlain(url: String, body: String, expireAt: java.time.Instant): Unit = {
+    Await.result(db.getCollection(collName).insertOne(org.mongodb.scala.Document("_id" -> s"${Chain.name}|$url", "body" -> body,
+      "fetchedAt" -> new java.util.Date(0L), "expireAt" -> java.util.Date.from(expireAt))).toFuture(), SpecTimeouts.Io)
+    ()
+  }
+
   it should "not serve a document past its expireAt, though the TTL reaper has not removed it yet" in {
     val url   = s"https://chain/film/stale-${System.nanoTime()}"
     val under = new CountingFetch
-    Await.result(db.getCollection(collName).insertOne(org.mongodb.scala.Document("_id" -> s"${Chain.name}|$url", "body" -> "<html>stale</html>",
-      "fetchedAt" -> new java.util.Date(0L), "expireAt" -> new java.util.Date(1000L))).toFuture(), SpecTimeouts.Io)
+    storePlain(url, "<html>stale</html>", expireAt = java.time.Instant.EPOCH.plusSeconds(1))
     new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe s"<html>$url</html>"
     under.gets shouldBe 1
   }
@@ -201,8 +208,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   it should "still serve a document stored before compression, as its plain `body`" in {
     val url   = s"https://chain/film/legacy-${System.nanoTime()}"
     val under = new CountingFetch
-    Await.result(db.getCollection(collName).insertOne(org.mongodb.scala.Document("_id" -> s"${Chain.name}|$url", "body" -> "<html>legacy</html>",
-      "fetchedAt" -> new java.util.Date(0L), "expireAt" -> java.util.Date.from(tools.MongoTtlSpecClock.Pinned.instant().plusSeconds(3600)))).toFuture(), SpecTimeouts.Io)
+    storePlain(url, "<html>legacy</html>", expireAt = tools.MongoTtlSpecClock.Pinned.instant().plusSeconds(3600))
     new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe "<html>legacy</html>"
     under.gets shouldBe 0
   }
@@ -235,7 +241,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val under = new CountingFetch {
       override def get(u: String): String = { counted(); throw new tools.HttpStatusException(503, "GET", u, None) }
     }
-    val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val server = cachingFetchOver(under, db)
     a [tools.HttpStatusException] should be thrownBy server.get(url)
     a [tools.HttpStatusException] should be thrownBy server.get(url)
     under.gets shouldBe 2

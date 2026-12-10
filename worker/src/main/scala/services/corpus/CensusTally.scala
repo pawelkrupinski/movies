@@ -2,14 +2,14 @@ package services.corpus
 
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
 
-import models.{City, Showtime, ShowtimesDigest}
+import models.{City, CitySlug, Showtime, ShowtimesDigest}
 
 /** One census pass's running counts, film by film: the cards served per city and scope, the showtimes ahead per
  *  city, the unresolved films still screening and the widest film ([[CensusTally.at]]: against one instant). */
-private[corpus] final class CensusTally private (windows: Map[String, CensusTally.Window], now: Instant) {
+private[corpus] final class CensusTally private (windows: Map[CitySlug, CensusTally.Window], now: Instant) {
   private val zoneCutoffs = scala.collection.mutable.HashMap.empty[ZoneId, Int]
-  val served   = scala.collection.mutable.HashMap.empty[(String, String), Int].withDefaultValue(0)
-  val upcoming = scala.collection.mutable.HashMap.empty[String, Int].withDefaultValue(0)
+  val served   = scala.collection.mutable.HashMap.empty[(CitySlug, String), Int].withDefaultValue(0)
+  val upcoming = scala.collection.mutable.HashMap.empty[CitySlug, Int].withDefaultValue(0)
   var unresolvedScreening = 0
   var widest = 0
 
@@ -23,7 +23,7 @@ private[corpus] final class CensusTally private (windows: Map[String, CensusTall
   }
 
   private def addCard(card: Seq[SlotCensus]): Unit = {
-    val cardCities = scala.collection.mutable.HashMap.empty[String, (Boolean, Boolean)]
+    val cardCities = scala.collection.mutable.HashMap.empty[CitySlug, (Boolean, Boolean)]
     card.foreach { slot =>
       slot.city.flatMap(slug => windows.get(slug).map(slug -> _)).foreach { case (slug, window) =>
         // Started on the venue's own clock, as the web cuts it (`StartedShowtimeCut`): a US city's venues across a

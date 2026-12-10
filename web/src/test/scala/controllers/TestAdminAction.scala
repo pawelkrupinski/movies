@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import models.User
 import play.api.test.Helpers
 import services.users.InMemoryUserRepository
@@ -20,7 +22,7 @@ object TestAdminAction {
   /** A user repository with one allowlisted admin. */
   def adminRepository: InMemoryUserRepository = {
     val r = new InMemoryUserRepository
-    r.upsert(User(AdminUserId, "google", "sub-admin", Some(AdminEmail),
+    r.upsert(User(UserId(AdminUserId), "google", "sub-admin", Some(AdminEmail),
       Some("Admin"), None, Instant.EPOCH, Instant.EPOCH))
     r
   }

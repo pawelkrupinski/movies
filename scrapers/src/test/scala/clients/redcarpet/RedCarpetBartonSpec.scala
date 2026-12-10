@@ -1,9 +1,9 @@
 package clients.redcarpet
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,16 +17,13 @@ import scala.jdk.CollectionConverters.*
  * The Red Carpet Cinema & Cafe Bar, Barton Marina, moved off the retired flicks.co.uk onto its own site, replayed from REAL captures
  * (2026-12-07: the Now Booking page and the page of every id it names) with scripts, styles and form state removed. NEVER hits the network.
  */
-class RedCarpetBartonSpec extends AnyFlatSpec with Matchers with OptionValues {
+class RedCarpetBartonSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://redcarpetcinema.co.uk"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("red-carpet-barton") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("red-carpet-barton")
+  private val asked = http.asked
   private def client(now: String) = new RedCarpetBartonClient(http, base, UkRoster("RedCarpetBartonMarina"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Red Carpet's scrape" should "be the Now Booking page and one request for each id it names, never one for a day" in {
     val requests = asked.asScala.toSeq
@@ -73,7 +70,7 @@ class RedCarpetBartonSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "leave out days before the day it is asked on" in {
     val later = client("2026-12-20T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 20)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 20)
     later.size should be < films.size
   }
 }

@@ -2,7 +2,7 @@ package services.sharecards
 
 import java.nio.file.{Files, Path}
 
-import scala.util.{Try, Using}
+import scala.util.Using
 
 /** What a JPEG's header says about the decode it would cost, read before any pixel is. */
 final case class JpegHeader(progressive: Boolean, width: Int, height: Int, sampling: Seq[(Int, Int)]) {
@@ -21,9 +21,9 @@ final case class JpegHeader(progressive: Boolean, width: Int, height: Int, sampl
 object JpegHeader {
   /** The frame header of the JPEG at `file`, or None for anything that isn't a readable JPEG. */
   def read(file: Path): Option[JpegHeader] =
-    Try(Using.resource(new java.io.DataInputStream(new java.io.BufferedInputStream(Files.newInputStream(file)))) { in =>
+    tools.FileRead.of(Using.resource(new java.io.DataInputStream(new java.io.BufferedInputStream(Files.newInputStream(file)))) { in =>
       if (in.readUnsignedShort() != 0xffd8) None else firstFrame(in)
-    }).toOption.flatten
+    }).flatten
 
   /** Walk the segments to the first frame header: None at the scan or the image's end before any. */
   @scala.annotation.tailrec

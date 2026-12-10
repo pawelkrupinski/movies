@@ -17,46 +17,43 @@ import services.titles.TitleNormalizer
  * ([[RatingSiteFilms]]) only when a row needs its page found, never for a row that already has a link.
  */
 final class MetascoreRatings(
-  films:      RatingSiteFilms,
+  protected val films: RatingSiteFilms,
   metacritic: MetacriticClient,
   normalizer: TitleNormalizer,
   clock:      Clock,
   // Caches the MC url discovery keyed by (title, fallback, year), so the same
   // film's slug probe runs once for 24h. Passthrough by default (tests).
   mcLinkCache: ResolutionCache = ResolutionCache.passthrough
-) extends SiteRatings.Site[Int] {
+) extends SiteRatings.TmdbSearchedSite[Int] {
 
   val name      = "Metacritic"
   val walkLabel = "Metascore refresh"
 
   /** A canonical /movie/ URL, probed with TMDB's title data, and the Metascore the probe already parsed off the page
    *  (on a link-cache MISS, where the page was just fetched; on a HIT the flow reads it). */
-  def find(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Found[Int]] = {
-    val film = films.of(key, row)
-    film.tmdbTitles.fold(findWithoutTmdb(film)) { titles =>
-      // The link cache stores the URL only; the Metascore the resolving probe parsed is threaded out-of-band, set ONLY
-      // when the resolve closure actually ran.
-      var freshScore: Option[Int] = None
-      val url = mcLinkCache.getOrResolve(ResolutionKeys.mc(titles.linkTitle, titles.fallback, titles.year, normalizer)) {
-        // One attempt across all the candidate titles rather than one each: same ladder, same order, but the titles
-        // share a fetch memo so a slug an earlier title already probed isn't probed again ("The Sting" and "Sting"
-        // both end at /movie/sting).
-        //
-        // The film's own director — the one thing that tells two same-titled, same-year films apart — from
-        // `directorsFor`, NOT the row's `Tmdb` slot: the slot keeps only the localised credit, so an anime directed by
-        // 秋本賢一郎 would never meet Metacritic's "Kenichiro Akimoto"; `directorsFor` returns the localised AND
-        // native-script spellings.
-        val resolved = metacritic.resolveAcross(titles.candidates, titles.fallback, titles.year, film.tmdbDirectors)
-        freshScore = resolved.flatMap(_.metascore)
-        resolved.map(_.url)
-      }
-      url.map(Found.Link(_, freshScore))
+  protected def findWithTmdb(film: RatingSiteFilms.Film, titles: RatingSiteTitles): Option[Found[Int]] = {
+    // The link cache stores the URL only; the Metascore the resolving probe parsed is threaded out-of-band, set ONLY
+    // when the resolve closure actually ran.
+    var freshScore: Option[Int] = None
+    val url = mcLinkCache.getOrResolve(ResolutionKeys.mc(titles.linkTitle, titles.fallback, titles.year, normalizer)) {
+      // One attempt across all the candidate titles rather than one each: same ladder, same order, but the titles
+      // share a fetch memo so a slug an earlier title already probed isn't probed again ("The Sting" and "Sting"
+      // both end at /movie/sting).
+      //
+      // The film's own director — the one thing that tells two same-titled, same-year films apart — from
+      // `directorsFor`, NOT the row's `Tmdb` slot: the slot keeps only the localised credit, so an anime directed by
+      // 秋本賢一郎 would never meet Metacritic's "Kenichiro Akimoto"; `directorsFor` returns the localised AND
+      // native-script spellings.
+      val resolved = metacritic.resolveAcross(titles.candidates, titles.fallback, titles.year, film.tmdbDirectors)
+      freshScore = resolved.flatMap(_.metascore)
+      resolved.map(_.url)
     }
+    url.map(Found.Link(_, freshScore))
   }
 
   // A film TMDB has no record of: searched under its stripped cinema titles and taken only when
   // the page positively agrees with what the cinemas publish (`TmdbLessRatingLinks`).
-  private def findWithoutTmdb(film: RatingSiteFilms.Film): Option[Found[Int]] =
+  protected def findWithoutTmdb(film: RatingSiteFilms.Film): Option[Found[Int]] =
     film.withoutTmdb(metacritic.resolveAcross(_, None, _, _))(resolved =>
       metacritic.pageFor(resolved.url).filter(page => film.corroboratedBy(page.year, page.directors))
         .map(page => Found.Link(resolved.url, page.metascore, " without TMDB")))

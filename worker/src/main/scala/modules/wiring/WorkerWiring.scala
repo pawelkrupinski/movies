@@ -140,7 +140,7 @@ class WorkerWiring(
   }
 
   protected lazy val mongoRequirement: services.MongoRequirement =
-    services.MongoRequirement.of(testMode = false, optedOut = configuration.mongoOptional)
+    services.MongoRequirement.deployed(configuration.mongoOptional)
 
   /** Every database this wiring bound at boot: a reconnect to any of them asks for a restart ([[services.DatabaseBinding]]). */
   def databaseBindings: Seq[services.DatabaseBinding] = Seq(mongoConnection, fleetMongoConnection)
@@ -284,10 +284,10 @@ class WorkerWiring(
   private def tagClientMarkers(): Unit =
     clientMarkers.foreach { case (cinema, marker) =>
       val inFallback =
-        try filmwebFallbackStore.get(cinema).exists(_.active)
+        try filmwebFallbackStore.get(cinema)
         catch { case scala.util.control.NonFatal(e) =>
           logger.warn(s"FtFW chip for $cinema: fallback state unreadable at boot (${e.getMessage}) — tagged as not in fallback")
-          false
+          None
         }
       uptimeMonitor.tagService(cinema, CinemaClientMarkers.tagsFor(Some(marker), sourceUrls.get(cinema), inFallback))
     }

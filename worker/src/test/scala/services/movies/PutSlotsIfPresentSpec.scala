@@ -19,7 +19,7 @@ class PutSlotsIfPresentSpec extends AnyFlatSpec with Matchers {
 
   private final class Side {
     val repository = new InMemoryMovieRepository(normalizer = normalizer, screenings = Some(new InMemoryScreeningsRepository()))
-    val cache      = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache      = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val announced  = new java.util.concurrent.atomic.AtomicInteger(0)
     cache.onChanged(_ => { announced.incrementAndGet(); () })
     /** What a reader can see: each stored row with its per-slot showtimes, and the cache's row. */
@@ -28,10 +28,14 @@ class PutSlotsIfPresentSpec extends AnyFlatSpec with Matchers {
        cache.get(filmKey).map(r => (r, r.data.view.mapValues(ShowtimesDigest.slotDigest).toMap)))
   }
 
+  /** The film as Kino Muza lists it at hour 1, and as each of `others` does. */
+  private def writeSlotFilm(side: Side, others: (Source, SourceData)*): Unit =
+    ProjectedRows.write(side.cache, filmKey, MovieRecord(imdbRating = Some(7.5),
+      data = Map[Source, SourceData]((KinoMuza: Source) -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(1)))) ++ others))
+
   "putSlotsIfPresent" should "leave the store and the cache exactly where putIfPresent of the same slot does" in {
     val (slotWise, recordWise) = (new Side, new Side)
-    Seq(slotWise, recordWise).foreach(w => ProjectedRows.write(w.cache, filmKey, MovieRecord(imdbRating = Some(7.5), data = Map[Source, SourceData](
-      (KinoMuza: Source) -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(1)))))))
+    Seq(slotWise, recordWise).foreach(writeSlotFilm(_))
     val writes: Seq[(Source, SourceData)] = Seq(
       normalizer.slotKey(Multikino, "Slot Film") -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(2))),
       normalizer.slotKey(Multikino, "Slot Film") -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(2))),
@@ -52,10 +56,9 @@ class PutSlotsIfPresentSpec extends AnyFlatSpec with Matchers {
   it should "write several slots at once, each from what it held, exactly as putIfPresent of the same update does" in {
     val (slotWise, recordWise) = (new Side, new Side)
     val multikino = normalizer.slotKey(Multikino, "Slot Film")
-    Seq(slotWise, recordWise).foreach(w => ProjectedRows.write(w.cache, filmKey, MovieRecord(imdbRating = Some(7.5), data = Map[Source, SourceData](
-      (KinoMuza: Source) -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(1))),
+    Seq(slotWise, recordWise).foreach(writeSlotFilm(_,
       multikino -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(2))),
-      (Helios: Source) -> SourceData(title = Some("Slot Film"), synopsis = Some("untouched"), showtimes = Seq(at(3)))))))
+      (Helios: Source) -> SourceData(title = Some("Slot Film"), synopsis = Some("untouched"), showtimes = Seq(at(3)))))
     def merged(synopsis: String)(held: Option[SourceData]): SourceData =
       held.getOrElse(SourceData(title = Some("Slot Film"))).copy(synopsis = Some(synopsis), runtimeMinutes = Some(100))
     val writes: Seq[(Seq[Source], String)] = Seq(

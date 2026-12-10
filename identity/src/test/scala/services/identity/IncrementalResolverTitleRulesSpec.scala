@@ -24,7 +24,7 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
   private def edited(edit: Seq[TitleRule] => Seq[TitleRule]): TitleNormalizer =
     new TitleNormalizer(TitleRuleSet(edit(before.rules.rules)), facts = before.facts, country = before.country)
 
-  private def rule(id: String, scope: RuleScope, pattern: String, replacement: String = "", cinema: Option[String] = None) =
+  private def rule(id: String, scope: RuleScope, pattern: String, replacement: String = "", cinema: Option[TitleRuleKey] = None) =
     TitleRule(id, scope, cinema, pattern, replacement, applyAll = false, order = Int.MaxValue, countries = Some(Set(Country.Poland)))
 
   /** A query rule taking off the release-night prefix "Oficjalna premiera: " the corpus bills: dropped, those listings
@@ -56,8 +56,7 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
    *  `after`, how many families it re-resolved, and how many a whole resolve holds. */
   private def restart(seed: Long, after: TitleNormalizer, mutation: IncrementalResolver.Mutation,
                       moved: Listing => Listing): (Boolean, Int, Int) = {
-    val corpus   = GeneratedIdentityCorpus.generate(seed, before, films = 12, listings = 48)
-    val lookups  = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups)   = GeneratedIdentityCorpus.filled(seed, before)
     val store    = new InMemoryIdentityModelStore
     val random   = new RandomIdentityEvents(corpus.listings.map(built(_, before)), lookups, seed, steps = 60)
     val events   = random.events
@@ -76,7 +75,7 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
    *  it is restored under `after`. As [[restart]]'s. */
   private def rulesOnly(seed: Long, after: TitleNormalizer, mutation: IncrementalResolver.Mutation,
                         moved: Listing => Listing): (Boolean, Int, Int) = {
-    val corpus   = GeneratedIdentityCorpus.generate(seed, before, films = 12, listings = 48)
+    val corpus   = GeneratedIdentityCorpus.standard(seed, before)
     val store    = new InMemoryIdentityModelStore
     model(corpus.lookups, before, store).batch(seen = corpus.listings.map(built(_, before)))
     val held     = corpus.listings.map(listing => moved(built(listing, after)))
@@ -142,7 +141,7 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
    *  `unread` (a rule no title reads, so every check but the edited one passes): the families re-resolved, and how many
    *  the store held. */
   private def tampered(stored: StoredFamily => StoredFamily, mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None): (Int, Int) = {
-    val corpus = GeneratedIdentityCorpus.generate(6L, before, films = 12, listings = 48)
+    val corpus = GeneratedIdentityCorpus.standard(6L, before)
     val store  = new InMemoryIdentityModelStore
     model(corpus.lookups, before, store).batch(seen = corpus.listings)
     val families = store.families()
@@ -176,7 +175,7 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "re-resolve a family stored before its title forms were kept" in {
-    val corpus = GeneratedIdentityCorpus.generate(3L, before, films = 12, listings = 48)
+    val corpus = GeneratedIdentityCorpus.standard(3L, before)
     val store  = new InMemoryIdentityModelStore
     model(corpus.lookups, before, store).batch(seen = corpus.listings)
     store.replace(Set.empty, store.families().map(_.copy(titles = None)))
@@ -186,7 +185,7 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "re-resolve every family when the store holds no title rules it can read" in {
-    val corpus = GeneratedIdentityCorpus.generate(4L, before, films = 12, listings = 48)
+    val corpus = GeneratedIdentityCorpus.standard(4L, before)
     val store  = new InMemoryIdentityModelStore
     model(corpus.lookups, before, store).batch(seen = corpus.listings)
     store.recordTitleRules("not a record")

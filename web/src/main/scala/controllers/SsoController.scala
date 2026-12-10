@@ -1,5 +1,7 @@
 package controllers
 
+import models.CitySlug
+import java.time.Clock
 import java.util.UUID
 
 import play.api.Logging
@@ -39,7 +41,8 @@ class SsoController(
   exchangeCodes:  AuthExchangeCodes,
   // The country THIS deployment serves (see [[OauthSignInController]]): where a finished
   // handoff lands, and the language of the logout question.
-  country:        models.Country
+  country:        models.Country,
+  clock:          Clock
 ) extends AbstractController(cc) with Logging {
 
   /** Hand this visitor's signed-in session to another country's deployment.
@@ -65,8 +68,9 @@ class SsoController(
    *  redirect, so no page ever renders (and no subresource sends a `Referer`)
    *  while it is still in the address bar. */
   def ssoStart(): Action[AnyContent] = Action { request =>
-    val to = request.getQueryString("to")
-    SignedInUser.answering(SsoController.handoffTarget(to).fold(refused(to))(handOffTo(_, request)))
+    val to  = request.getQueryString("to")
+    val now = clock.instant()
+    SignedInUser.answering(SsoController.handoffTarget(to).fold(refused(to))(handOffTo(_, request, now)))
   }
 
   private def refused(to: Option[String]): Result = {
@@ -75,8 +79,8 @@ class SsoController(
   }
 
   /** [[ssoStart]] toward an allowlisted `target`: reads the session's user, lets [[SsoHandoff.leg]]
-   *  decide, and mints the code when the decision is to. */
-  private def handOffTo(target: String, request: RequestHeader): Result = {
+   *  decide, and mints the code, stamped `now` (read once by [[ssoStart]]), when the decision is to. */
+  private def handOffTo(target: String, request: RequestHeader, now: java.time.Instant): Result = {
     val ask = SsoHandoff.Ask(
       target,
       picksCity  = LandingController.picksCity(request),
@@ -89,7 +93,7 @@ class SsoController(
       case SsoHandoff.Leg.Go(url) => Redirect(url)
       // The Location carries a live code: nothing may keep a copy of it.
       case mint: SsoHandoff.Leg.Mint =>
-        PerUserResponse(Redirect(SsoHandoff.mintedUrl(mint, exchangeCodes.mint(mint.user.id, Some(mint.binding)))))
+        PerUserResponse(Redirect(SsoHandoff.mintedUrl(mint, exchangeCodes.mint(mint.user.id, now, Some(mint.binding)))))
     }
   }
 
@@ -154,7 +158,7 @@ class SsoController(
   // which case the visitor lands directly on it instead of being asked again.
   private def ssoFinishLanding(request: RequestHeader): Result = {
     val pick = if (LandingController.picksCity(request)) LandingController.PickCityQuery else ""
-    val citySlug = request.getQueryString(LandingController.CityParam).filter(country.hasCity)
+    val citySlug = request.getQueryString(LandingController.CityParam).map(CitySlug(_)).filter(country.hasCity)
     Redirect(
       citySlug.map(s => s"${country.pathPrefix}/$s/").getOrElse(
         SsoController.switchTarget(request.getQueryString("next")).map(_ + "/")
@@ -253,9 +257,9 @@ object SsoController {
    *  rather than propagate.
    *
    *  Pure, so the validation can be asserted without a request. */
-  private[controllers] def validatedCitySlug(target: String, slug: Option[String]): Option[String] =
+  private[controllers] def validatedCitySlug(target: String, slug: Option[String]): Option[CitySlug] =
     for {
-      s       <- slug
+      s       <- slug.map(CitySlug(_))
       country <- models.Country.switchable.find(_.webUrl.contains(target))
       if country.hasCity(s)
     } yield s

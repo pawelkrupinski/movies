@@ -69,7 +69,7 @@ trait TaskQueueWiring { self: WorkerWiring =>
     val handlers = Seq(scrapeCinemaHandler, enrichDetailsHandler, readVenuePageHandler, scrapeChunkHandler, scrapeChunkReduceHandler) ++
       ratingHandlers ++ operatorHandlers ++ shareCardHandlers ++ auditHandlers ++ agreementHandlers
     managedResources.stopping(new TaskWorker(taskQueue, new services.tasks.TaskDispatch(handlers, settlement, stopwatch),
-      new services.tasks.TaskLeaseReaper(taskQueue, clock = clock, ticks = ticks, threadPools = threadPools),
+      new services.tasks.TaskLeaseReaper(taskQueue, clock = clock, ticks = ticks, scheduler = threadPools.scheduler("task-reaper")),
       poolSize = workerPoolSize, observer = taskPipelineMetrics, clock = clock, sleep = sleep, stopwatch = stopwatch, threadPools = threadPools))
   }
   // Logs queue depth every minute so a CPU-credit/steal episode can be correlated

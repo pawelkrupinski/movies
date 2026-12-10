@@ -23,9 +23,7 @@ final class MemoisedMessages(underlying: Messages) extends Messages {
   def apply(key: String, args: Any*): String =
     if (args.nonEmpty) underlying(key, args*)
     else {
-      val kept = plain.get(key)
-      if (kept != null) kept
-      else {
+      Option(plain.get(key)).getOrElse {
         val formatted = underlying(key)
         if (plain.size < MemoisedMessages.MaxKeys) plain.putIfAbsent(key, formatted)
         formatted

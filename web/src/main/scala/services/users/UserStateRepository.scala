@@ -9,7 +9,7 @@ import scala.util.Try
 
 import com.mongodb.client.model.{FindOneAndUpdateOptions, ReturnDocument}
 import com.mongodb.{ErrorCategory, MongoServerException}
-import models.UserState
+import models.{UserId, UserState}
 import org.bson.{BsonArray, BsonDateTime, BsonDocument, BsonInt32, BsonString, BsonValue}
 import org.mongodb.scala.model.{Aggregates, Field, Filters}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, SingleObservableFuture}
@@ -30,7 +30,7 @@ trait UserStateRepository {
   /** State for `userId`, or `None` when nothing's been persisted yet — callers
    *  treat `None` as `UserState.empty(userId, now)`. THROWS when the store cannot be
    *  read — never `None`, which the controller would serve as an empty state. */
-  def find(userId: String): Option[UserState]
+  def find(userId: UserId): Option[UserState]
 
   /** Set `userId`'s language pick (`None` clears it) in ONE atomic step —
    *  creating the row if there is none — stamp `updatedAt` per
@@ -39,7 +39,7 @@ trait UserStateRepository {
    *  same moment survives it.
    *
    *  `None` only when the store could not perform the write at all. */
-  def setLanguage(userId: String, language: Option[String], now: Instant): Option[UserState]
+  def setLanguage(userId: UserId, language: Option[String], now: Instant): Option[UserState]
 
   /** Apply `change` to `userId`'s `country` bucket in ONE atomic step —
    *  creating the row if there is none — and return the row as it stands
@@ -51,12 +51,12 @@ trait UserStateRepository {
    *
    *  `None` only when the store could not perform the write at all (disabled,
    *  or failed) — not for a declined change, which returns the row unchanged. */
-  def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState]
+  def changeHiddenFilms(userId: UserId, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState]
 
   /** Remove this user's state row entirely. Used by the account-deletion
    *  endpoint alongside `UserRepository.delete`; THROWS when the store cannot
    *  perform it (see [[AccountDeletion]]). */
-  def delete(userId: String): Unit
+  def delete(userId: UserId): Unit
 
   def close(): Unit
 }
@@ -84,23 +84,23 @@ class MongoUserStateRepository(
 
   def enabled: Boolean = coll.isDefined
 
-  def find(userId: String): Option[UserState] = coll.flatMap { c =>
+  def find(userId: UserId): Option[UserState] = coll.flatMap { c =>
     // A read failure PROPAGATES: `None` means "no state yet", which the controller would
     // serve as an empty hidden-films list with a fresh validator.
-    Await.result(c.find(Filters.eq("userId", userId)).headOption(), 10.seconds)
+    Await.result(c.find(Filters.eq("userId", userId.value)).headOption(), 10.seconds)
   }
 
-  def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] =
+  def changeHiddenFilms(userId: UserId, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] =
     atomically(userId, s"changeHiddenFilms($userId, $country)", Endpoint.of(change),
       MongoUserStateRepository.hiddenFilmsPipeline(country, change, now))
 
-  def setLanguage(userId: String, language: Option[String], now: Instant): Option[UserState] =
+  def setLanguage(userId: UserId, language: Option[String], now: Instant): Option[UserState] =
     atomically(userId, s"setLanguage($userId)", Endpoint.Language, MongoUserStateRepository.languagePipeline(language, now))
 
   /** Run `update` against `userId`'s row as one `findOneAndUpdate` — upserting
    *  when there is no row — and answer with the row right after it, reporting
    *  how it went to `writeOutcomes` under `endpoint`. */
-  private def atomically(userId: String, what: String, endpoint: String, update: Seq[BsonDocument]): Option[UserState] =
+  private def atomically(userId: UserId, what: String, endpoint: String, update: Seq[BsonDocument]): Option[UserState] =
     coll match {
       case None =>
         writeOutcomes.record(endpoint, Outcome.Unavailable)
@@ -108,7 +108,7 @@ class MongoUserStateRepository(
       case Some(c) =>
         val options = new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER)
         def attempt(): UserState =
-          tools.MongoWriteErrors.counted(c)(Await.result(c.findOneAndUpdate(Filters.eq("userId", userId), update, options).toFuture(), 10.seconds))
+          tools.MongoWriteErrors.counted(c)(Await.result(c.findOneAndUpdate(Filters.eq("userId", userId.value), update, options).toFuture(), 10.seconds))
         val written = Try(attempt() -> Outcome.Ok).recover {
           // Two first-ever writes for one user both upserting: the unique `userId`
           // index turns the loser's insert away. The row exists now, so the retry
@@ -121,8 +121,8 @@ class MongoUserStateRepository(
         written.toOption.flatMap { case (state, _) => Option(state) }
     }
 
-  def delete(userId: String): Unit = coll.foreach { c =>
-    tools.MongoWriteErrors.counted(c)(Await.result(c.deleteOne(Filters.eq("userId", userId)).toFuture(), 10.seconds))
+  def delete(userId: UserId): Unit = coll.foreach { c =>
+    tools.MongoWriteErrors.counted(c)(Await.result(c.deleteOne(Filters.eq("userId", userId.value)).toFuture(), 10.seconds))
     ()
   }
 
@@ -173,7 +173,7 @@ object MongoUserStateRepository {
         logger.error(s"userStates has NO unique userId index ($reason). Writes keyed on userId may pick either of two rows.")
       case _ => ()
     }
-    indexHealth.uniqueUserIdIndex(outcome.inPlace)
+    indexHealth.uniqueUserIdIndex(outcome)
   }
 
   import tools.MongoExpressions.{field, literal, op}
@@ -233,11 +233,11 @@ object MongoUserStateRepository {
 /** The states as `userStates` would hold them: each written through its codec to BSON and read back. */
 class InMemoryUserStateRepository extends UserStateRepository {
   // Immutable states changed by compare-and-set: each write is one atomic step over the whole map.
-  private val store = new tools.concurrent.AtomicState(Map.empty[String, UserState])
+  private val store = new tools.concurrent.AtomicState(Map.empty[UserId, UserState])
   private val stored = tools.BsonRoundTrip.throughCodec(UserCodecs.registry.get(classOf[UserState]))
   /** `change` of the user's current state (None when absent): `Right` is written through the codec and answered as kept,
    *  `Left` is answered as it is, nothing written. */
-  private def written(userId: String)(change: Option[UserState] => Either[UserState, UserState]): UserState = store.modify { states =>
+  private def written(userId: UserId)(change: Option[UserState] => Either[UserState, UserState]): UserState = store.modify { states =>
     change(states.get(userId)) match {
       case Left(unchanged) => (states, unchanged)
       case Right(next)     => val kept = stored(next); (states.updated(kept.userId, kept), kept)
@@ -246,19 +246,19 @@ class InMemoryUserStateRepository extends UserStateRepository {
 
   def enabled: Boolean = true
 
-  def find(userId: String): Option[UserState] = store.get.get(userId)
+  def find(userId: UserId): Option[UserState] = store.get.get(userId)
 
   /** Whole-row replace, for SEEDING a spec — deliberately not on the trait: production
    *  writes only through the atomic field-scoped pipelines. The Mongo-side equivalent
    *  is the test-support `UserStateRows.replace`. */
   def upsert(state: UserState): Unit = { written(state.userId)(_ => Right(state)); () }
 
-  def setLanguage(userId: String, language: Option[String], now: Instant): Option[UserState] = {
+  def setLanguage(userId: UserId, language: Option[String], now: Instant): Option[UserState] = {
     Some(written(userId)(current => Right(current.getOrElse(UserState.empty(userId, now))
       .copy(language = language, updatedAt = UserState.nextUpdatedAt(current.map(_.updatedAt), now)))))
   }
 
-  def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] = {
+  def changeHiddenFilms(userId: UserId, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] = {
     Some(written(userId) { current =>
       val base = current.getOrElse(UserState.empty(userId, now))
       change.applyTo(base.hiddenFilmsByCountry.getOrElse(country, Set.empty)) match {
@@ -271,7 +271,7 @@ class InMemoryUserStateRepository extends UserStateRepository {
     })
   }
 
-  def delete(userId: String): Unit = store.update(_ - userId)
+  def delete(userId: UserId): Unit = store.update(_ - userId)
 
   def close(): Unit = ()
 }

@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.{Film, Listing, Resolution}
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -37,7 +37,7 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
     override def hasDetail(l: Listing): Boolean = inner.hasDetail(l)
     override def detail(l: Listing): Answer[Option[DetailFacts]] = { calls += s"detail ${l.venue} ${l.page}"; inner.detail(l) }
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = { calls += q.sortKey; inner.candidates(q) }
-    override def film(id: Int): Answer[Option[Film]] = { calls += s"film $id"; inner.film(id) }
+    override def film(id: TmdbId): Answer[Option[Film]] = { calls += s"film $id"; inner.film(id) }
     def multiset: Map[String, Int] = calls.groupMapReduce(identity)(_ => 1)(_ + _)
   }
 
@@ -97,7 +97,7 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
     }.nextOption()
 
   private val gathered: (Seq[Listing], IdentityLookups) => Unit = (listings, lookups) =>
-    val _ = new CandidateGeneration(listings, lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
+    val _ = CandidateGeneration.gathered(listings, lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
 
   /** A question gathered conditionally on another's answer: the searches asked node by node in arrival order, a title
    *  search skipped once a node of the same sanitised title was answered with a film -- the old "sister-row shortcut",
@@ -153,7 +153,7 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
       val keyOf = c.listings.map(l => l.sortKey -> l.key).toMap
       r.edges.filterNot(_.must).foreach { e =>
         withClue(s"seed $seed ${e.reason}: ") {
-          r.decisionOf(keyOf(e.a)).listings should not contain keyOf(e.b)
+          r.decisionOf(keyOf(e.a.value)).listings should not contain keyOf(e.b.value)
         }
       }
     }

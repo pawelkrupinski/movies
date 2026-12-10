@@ -220,7 +220,7 @@ final class LookupFill(
       renew(asker, budget, now)
       ledger.roundEnded(budget, now)
       current.set(Some(LookupFill.next(at, configured, budget.paceOverloaded)))
-      val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get,
+      val r = LookupFillRound(budget.asked.get(), budget.answered.get(), budget.failed.get(), budget.deferred.get(),
         budget.backedOff, at)
       metrics.round(r)
       ticks.completed(LookupFill.Tick, every, now)
@@ -270,8 +270,10 @@ object LookupFill {
   private[lookupfill] def next(at: IdentityLookupFillRate, configured: IdentityLookupFillRate, paceOverloaded: Boolean): IdentityLookupFillRate =
     if (paceOverloaded) at.halved else IdentityLookupFillRate((at.perMinute * 2).min(configured.perMinute))
 
-  /** A renewal's read whose failure says nothing: asked again next time. */
-  private[lookupfill] def quietly[A](read: => A): Unit = try { read; () } catch { case NonFatal(_) => () }
+  /** A renewal's read whose failure says nothing: asked again next time. The fetch itself has said it
+   *  ([[LookupFillLiveFetch]]'s line), so only a read's own refusal -- the transport's or the host's status -- ends here. */
+  private[lookupfill] def quietly[A](read: => A): Unit =
+    try { read; () } catch { case _: java.io.IOException | _: tools.HttpStatusException => () }
 
   /** What one asked gap came to in a round. */
   private[services] sealed trait Asked

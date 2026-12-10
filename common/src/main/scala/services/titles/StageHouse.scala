@@ -33,7 +33,7 @@ object StageHouse {
   def parseSeasonBanners(lines: Iterator[String]): Seq[SeasonBanner] =
     lines.filterNot(line => line.trim.isEmpty || line.startsWith("#") || line.startsWith("banner\t")).map { line =>
       val cells     = line.split('\t')
-      val banner    = cells.head
+      val banner    = cells.headOption.getOrElse("")
       val codes     = cells.lift(1).toSeq.flatMap(_.split("[\\s,]+")).map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
       val countries = codes.map(code => models.Country.all.find(_.code == code).map(_.language.getCountry)
         .getOrElse(throw new IllegalArgumentException(s"$SeasonBannersResource: banner '$banner' names '$code', no country's code")))

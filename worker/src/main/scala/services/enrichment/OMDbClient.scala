@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.{Clock, Instant}
@@ -65,7 +66,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
    *  unset (no HTTP) or nothing is corroborated. A read that FAILED — a block, a 5xx,
    *  OMDb's own "Request limit reached!" document, a body that is not OMDb's JSON —
    *  throws, so a dead source is never booked as a miss and backed off for days. */
-  def findImdbId(titles: Seq[String], year: Option[Int], directors: Set[String], ask: OmdbAsk = OmdbAsk.Routine): Option[String] =
+  def findImdbId(titles: Seq[String], year: Option[Int], directors: Set[String], ask: OmdbAsk = OmdbAsk.Routine): Option[ImdbId] =
     apiKey.map(_.value).flatMap { key =>
       given Lookup = Lookup(ask, clock.instant())
       titles.map(_.trim).filter(_.nonEmpty).distinct.iterator
@@ -73,7 +74,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
         .nextOption()
     }
 
-  private def resolveTitle(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[String] = {
+  private def resolveTitle(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[ImdbId] = {
     // Cheap path: OMDb's single best MOVIE match, accepted only if corroborated.
     val best = byTitle(title, year, key).filter(c => corroborated(c, title, year, directors)).map(_.imdbId)
     // Director-walk backstop: when the cheap path abstains and we know a director,
@@ -85,13 +86,13 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
   private def byTitle(title: String, year: Option[Int], key: String)(using Lookup): Option[Candidate] =
     record(titleUrl(title, year, key)).flatMap(candidateFrom)
 
-  private def directorWalk(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[String] = {
+  private def directorWalk(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[ImdbId] = {
     val hits = record(searchUrl(title, year, key)).toSeq.flatMap(OMDbClient.searchedImdbIds).take(MaxCandidates)
     OMDbClient.soleCorroborated(hits.flatMap(id => detail(id, key)), year, directors)
   }
 
   /** Full record for an imdb id (director credits + title + year). */
-  private def detail(imdbId: String, key: String)(using Lookup): Option[Candidate] =
+  private def detail(imdbId: ImdbId, key: String)(using Lookup): Option[Candidate] =
     record(idUrl(imdbId, key)).flatMap(candidateFrom)
 
   /** One OMDb answer: its record, `None` when OMDb says it has none, and a throw for
@@ -120,12 +121,8 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
   }
 
   /** Take one call of `ask`'s share of the day's budget; THROWS when it is spent. */
-  private def takeBudget(lookup: Lookup): Unit = budget.take(lookup.ask, lookup.at) match {
-    case OmdbBudget.Granted => ()
-    case OmdbBudget.Spent(retryAt) =>
-      val wait = java.time.Duration.between(lookup.at, retryAt).toMillis.max(0L).millis
-      throw new BudgetSpentException(lookup.ask, retryAt, wait)
-  }
+  private def takeBudget(lookup: Lookup): Unit =
+    OMDbClient.refusal(budget.take(lookup.ask, lookup.at), lookup.ask, lookup.at).foreach(refused => throw refused)
 
   /** OMDb refused the key with `failure`. Its day's quota gone (its 401 or its "Request limit reached!" document):
    *  nobody in the fleet asks again until its day turns. A bad key ("Invalid API key!") is the pause's alone. */
@@ -156,20 +153,20 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
     s"$ApiBase?t=${enc(title)}&type=movie${year.map(y => s"&y=$y").getOrElse("")}&apikey=$key"
   private def searchUrl(title: String, year: Option[Int], key: String): String =
     s"$ApiBase?s=${enc(title)}&type=movie${year.map(y => s"&y=$y").getOrElse("")}&apikey=$key"
-  private def idUrl(imdbId: String, key: String): String =
-    s"$ApiBase?i=${enc(imdbId)}&tomatoes=true&apikey=$key"
+  private def idUrl(imdbId: ImdbId, key: String): String =
+    s"$ApiBase?i=${enc(imdbId.value)}&tomatoes=true&apikey=$key"
   private def enc(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8)
 }
 
 object OMDbClient {
   /** The distinct imdb ids a title-search answer lists. */
-  private[enrichment] def searchedImdbIds(js: JsObject): Seq[String] =
+  private[enrichment] def searchedImdbIds(js: JsObject): Seq[ImdbId] =
     (js \ "Search").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(h => (h \ "imdbID").asOpt[String].filter(_.startsWith("tt"))).distinct
+      .flatMap(h => (h \ "imdbID").asOpt[String].filter(_.startsWith("tt")).map(ImdbId(_))).distinct
 
   /** The one candidate whose director corroborates `directors` in a year `year` does not contradict; accept ONLY
    *  then — the same "never guess among several" rule as `ImdbClient.soleDirectorMatch`. */
-  private[enrichment] def soleCorroborated(candidates: Seq[Candidate], year: Option[Int], directors: Set[String]): Option[String] =
+  private[enrichment] def soleCorroborated(candidates: Seq[Candidate], year: Option[Int], directors: Set[String]): Option[ImdbId] =
     candidates
       .filter(c => directorsOverlap(directors, c.directors) && !YearWindow.contradicts(year, c.year, YearTolerance))
       .map(_.imdbId).distinct match {
@@ -219,6 +216,13 @@ object OMDbClient {
   final class BudgetSpentException(val ask: OmdbAsk, val retryAt: Instant, val retryAfter: FiniteDuration)
       extends RuntimeException(s"OMDb budget spent for $ask requests; ask again at $retryAt")
 
+  /** What `permit`, taken for `ask` at `at`, refuses the read with: none when granted, else the wait until its retry. */
+  private[enrichment] def refusal(permit: OmdbBudget.Permit, ask: OmdbAsk, at: Instant): Option[BudgetSpentException] = permit match {
+    case OmdbBudget.Granted        => None
+    case OmdbBudget.Spent(retryAt) =>
+      Some(new BudgetSpentException(ask, retryAt, java.time.Duration.between(at, retryAt).toMillis.max(0L).millis))
+  }
+
   private[enrichment] def answer(url: String, js: JsObject): ReadOutcome[JsObject] =
     (js \ "Response").asOpt[String] match {
       case Some("True") => ReadOutcome.Answered(js)
@@ -230,7 +234,7 @@ object OMDbClient {
     }
 
   /** One OMDb film candidate — imdb id + (normalised-later) title, year, directors. */
-  private[enrichment] case class Candidate(imdbId: String, title: String, year: Option[Int], directors: Set[String])
+  private[enrichment] case class Candidate(imdbId: ImdbId, title: String, year: Option[Int], directors: Set[String])
 
   /** Parse a `?t=` / `?i=` movie record into a Candidate; None unless OMDb said
    *  Response:"True" and carried a `tt…` id. */
@@ -238,7 +242,7 @@ object OMDbClient {
     val ok = (js \ "Response").asOpt[String].contains("True")
     (js \ "imdbID").asOpt[String].filter(_ => ok).filter(_.startsWith("tt")).map { id =>
       Candidate(
-        imdbId    = id,
+        imdbId    = ImdbId(id),
         title     = (js \ "Title").asOpt[String].getOrElse(""),
         year      = (js \ "Year").asOpt[String].flatMap(y => y.take(4).toIntOption),
         directors = parseDirectors((js \ "Director").asOpt[String]))

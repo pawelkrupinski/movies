@@ -5,7 +5,7 @@ import java.time.{Instant, LocalDate}
 import models.*
 import scala.concurrent.duration.*
 
-import services.cinemas.common.{CinemaScraper, DetailEnricher, FilmDetail, ListingFeed, ListingLedger}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, FilmDetail, ListingFeed, ListingLedger, SiteFilmId}
 import tools.HttpFetch
 
 /**
@@ -19,7 +19,7 @@ import tools.HttpFetch
  */
 class PicturehouseClient(
   schedule:            PicturehouseSchedule,
-  val cinemaId:        String,
+  val cinemaId:        PicturehouseCinemaId,
   override val cinema: Cinema,
   now:                 () => Instant,
   // The film pages' fetch: the catalogue's shared detail cache, so a film's page is fetched once per TTL for the whole chain.
@@ -64,5 +64,5 @@ object PicturehouseClient {
   /** The film's page, one URL for every cinema: the site answers the same page whatever cinema and slug the path
    *  names (checked live 2026-12-04, cinema "999" and a slug of "film" included), so the listing names one cinema
    *  and the page is read once per film for the chain. */
-  def filmUrl(filmId: String): String = s"$Domain/movie-details/001/$filmId/film"
+  def filmUrl(filmId: SiteFilmId): String = s"$Domain/movie-details/001/$filmId/film"
 }

@@ -98,16 +98,18 @@ class TaskWorker(
 ) extends Stoppable with Logging {
   import TaskWorker._
 
-  private val baseId: String = {
-    val host = Try(InetAddress.getLocalHost.getHostName).getOrElse("unknown")
-    s"$host-${ProcessHandle.current().pid()}"
+  // The process's own worker id, `<host>-<pid>`; each pool thread works as one of its threads (`WorkerId.thread`).
+  // lazy: the host name is looked up when the worker starts, never by building it (CLAUDE.md, "No IO at construction").
+  private lazy val baseId: WorkerId = {
+    val host = try InetAddress.getLocalHost.getHostName catch { case _: java.net.UnknownHostException => "unknown" }
+    WorkerId(s"$host-${ProcessHandle.current().pid()}")
   }
 
   private val running:  AtomicBoolean          = new AtomicBoolean(false)
   // The task each worker holds while its handler runs: what `stop()` hands back if the handler outlives the grace.
-  private val inFlight = new java.util.concurrent.ConcurrentHashMap[String, Task]()
+  private val inFlight = new java.util.concurrent.ConcurrentHashMap[WorkerId, Task]()
   // Set by `stop()` alone: a worker driven without `start()` (a test's `claimAndRun`) is not stopping.
-  private val stopping = new AtomicBoolean(false)
+  private val pool = new java.util.concurrent.atomic.AtomicReference[PoolState](PoolState.Running)
   // Written by `start()`, read by `stop()` on another thread.
   private val workers = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
   // Decouples the change-stream producer from the worker threads: producers ring,
@@ -126,7 +128,7 @@ class TaskWorker(
     leases.start(() => doorbell.ring())
     val pool = threadPools.scheduler("task-worker", poolSize.value)
     workers.set(Some(pool))
-    (0 until poolSize.value).foreach(i => pool.execute(() => runLoop(s"$baseId-$i")))
+    (0 until poolSize.value).foreach(i => pool.execute(() => runLoop(baseId.thread(i))))
     logger.info(s"TaskWorker started (${poolSize.value} worker(s) $baseId-0..${poolSize.value - 1}, ${dispatch.handlerCount} handler(s), push=${watchHandle.get.isDefined}, idle-backstop ${idleBackstop.value.toSeconds}s, reap ${leases.interval.value.toSeconds}s).")
   }
 
@@ -141,7 +143,7 @@ class TaskWorker(
    *  The generation is snapshotted *before* the claim, so a ring landing in the
    *  gap between a failed claim and the park advances the counter past the
    *  snapshot and the park returns at once — the lost-wakeup window is closed. */
-  private def runLoop(workerId: String): Unit =
+  private def runLoop(workerId: WorkerId): Unit =
     while (looping) tick(workerId)
 
   /** Running, and the loops' pool not shut (see [[tick]]). */
@@ -165,19 +167,26 @@ class TaskWorker(
    *
    *  Any other failure is the queue's (a claim, or a settle's write after the handler ran — that task then
    *  waits out its lease): logged, and the worker parks as if idle until a ring or the backstop. */
-  private[tasks] def tick(workerId: String): Unit =
+  private[tasks] def tick(workerId: WorkerId): Unit =
     try {
       val since = doorbell.generation
-      Try(claimAndRun(workerId)).recover { case NonFatal(e) =>
-        logger.warn(s"task worker $workerId: the queue failed, parking until the next ring: $e"); PollResult.Idle
-      }.get match {
-        case PollResult.Completed => ()                              // got work — claim the next immediately
-        case PollResult.Returned  => sleepFor(retryBackoff.value.toMillis) // bounded retry; ignore the doorbell
-        case PollResult.Idle      => doorbell.awaitSince(since, idleBackstop.value.toMillis)
-      }
+      pause(poll(workerId), since)
     } catch {
       case _: InterruptedException => Thread.interrupted(); ()
     }
+
+  /** One claim: how it ended, a failure of the queue counting as idle (logged). */
+  private def poll(workerId: WorkerId): PollResult =
+    Try(claimAndRun(workerId)).recover { case NonFatal(e) =>
+      logger.warn(s"task worker $workerId: the queue failed, parking until the next ring: $e"); PollResult.Idle
+    }.fold(throw _, identity)
+
+  /** What the slot does after a claim ended as `result`. */
+  private def pause(result: PollResult, since: Long): Unit = result match {
+    case PollResult.Completed => ()                                    // got work — claim the next immediately
+    case PollResult.Returned  => sleepFor(retryBackoff.value.toMillis) // bounded retry; ignore the doorbell
+    case PollResult.Idle      => doorbell.awaitSince(since, idleBackstop.value.toMillis)
+  }
 
   /** Sleep, honouring a stop interrupt. */
   private def sleepFor(ms: Long): Unit =
@@ -188,19 +197,23 @@ class TaskWorker(
   /** Claim a single waiting task for `workerId` and run its handler to
    *  completion — one task, then return. Package-private so tests can drive a
    *  worker deterministically without spinning up threads. */
-  private[tasks] def claimAndRun(workerId: String): PollResult =
+  private[tasks] def claimAndRun(workerId: WorkerId): PollResult =
     queue.claim(workerId, processingTimeout.value, clock.instant()) match {
       case None       => PollResult.Idle
-      case Some(task) =>
-        // Baton: this claim consumed one task, so wake one more parked worker in
-        // case another is waiting. A burst of N tasks thus wakes ≈N workers (each
-        // successful claimer hands off) instead of the whole pool per enqueue.
-        doorbell.ring()
-        observer.onStarted(task)          // claimed and kicked off
-        inFlight.put(workerId, task)
-        try dispatch.run(task, workerId, stopping.get)
-        finally inFlight.remove(workerId, task)
+      case Some(task) => runClaimed(workerId, task)
     }
+
+  /** Run a claimed task's handler, recording it in flight while it runs. */
+  private def runClaimed(workerId: WorkerId, task: Task): PollResult = {
+    // Baton: this claim consumed one task, so wake one more parked worker in
+    // case another is waiting. A burst of N tasks thus wakes ≈N workers (each
+    // successful claimer hands off) instead of the whole pool per enqueue.
+    doorbell.ring()
+    observer.onStarted(task)          // claimed and kicked off
+    inFlight.put(workerId, task)
+    try dispatch.run(task, workerId, pool.get)
+    finally inFlight.remove(workerId, task)
+  }
 
   /** The doorbell's ring count — for tests asserting the baton hand-off. */
   private[tasks] def doorbellGeneration: Long = doorbell.generation
@@ -211,7 +224,7 @@ class TaskWorker(
    *  off as failures (prod PL 2026-10-04: three tasks held by a pod gone since 22:08 until 22:13). The queue's ownership
    *  guard turns a late completion from a handler that outlived the grace into a no-op. */
   override def stop(): Unit = {
-    stopping.set(true)
+    pool.set(PoolState.Stopping)
     running.set(false)
     watchHandle.get.foreach(h => Try(h.close()))
     leases.stop()                  // the reap, and every hold's pending ring with it
@@ -224,7 +237,7 @@ class TaskWorker(
     // A task is handed back only by whoever takes it out of `inFlight`: a handler that returned meanwhile took its own.
     val held = inFlight.asScala.toSeq.filter { case (workerId, task) => inFlight.remove(workerId, task) }
     held.foreach { case (workerId, task) =>
-      Try(queue.release(task.id, workerId, Some("the worker stopped"), notBefore = None, refundAttempt = true))
+      Try(queue.release(task.id, workerId, Some("the worker stopped"), notBefore = None, refundAttempt = AttemptRefund.Refund))
     }
     if (held.nonEmpty) logger.info(s"TaskWorker stopped: handed back ${held.size} task(s) still running after ${stopGrace.toSeconds}s")
     ()
@@ -271,7 +284,10 @@ object TaskWorker {
    *  film, and must not conclude it. Read by the TMDB side's writes (`services.corpus.MovieService`) and the IMDb id
    *  resolver's retries (`services.enrichment.ImdbIdRetryPolicy.definitive`). */
   def failedDefinitively(failure: Throwable): Boolean =
-    tools.ReadOutcome.isAbsent(failure) || isDeterministic(failure) || failure.isInstanceOf[java.io.FileNotFoundException]
+    failure match {
+      case _: java.io.FileNotFoundException => true
+      case _                                => tools.ReadOutcome.isAbsent(failure) || isDeterministic(failure)
+    }
 
   /** How many worker threads the pool runs by default.
    *
@@ -352,14 +368,10 @@ private[tasks] final class TaskDoorbell(stopwatch: tools.Stopwatch) {
 
   /** The oldest waiter still parked, woken; false when none is. A waiter that gave up (its backstop ran out) is
    *  passed over: the ring goes to one still waiting. */
-  private def wakeOne(): Boolean = {
-    var woke   = false
-    var waiter = waiters.poll()
-    while (!woke && waiter != null) {
-      woke = waiter.wake()
-      if (!woke) waiter = waiters.poll()
-    }
-    woke
+  @scala.annotation.tailrec
+  private def wakeOne(): Boolean = Option(waiters.poll()) match {
+    case Some(waiter) => waiter.wake() || wakeOne()
+    case None         => false
   }
 
   /** Park until `generation` moves past `since`, or `timeoutMs` elapses

@@ -3,7 +3,7 @@ package services.identity.agreement
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.TakeFlips
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 /** THE SEEDED FLIP the convergence leg's flip check must catch (scripts.IdentityDrift, [[TakeFlips]]): "own match first,
  *  correction later", replayed step by step as the leg replays a corpus — a boot, a listing joining a take the evidence
@@ -32,7 +32,7 @@ object CorrectionFlipReplaySpec {
     private var stage = world.started()
 
     val flips = new TakeFlips
-    var last  = Map.empty[ListingKey, Option[Int]]
+    var last  = Map.empty[ListingKey, Option[TmdbId]]
     private var listings = Seq(first)
     private var cluster  = Set.empty[ListingKey]
     private var steps    = 0

@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import scala.util.Try
 
 import play.api.Logging
-import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
+import tools.{PeriodicLoop, TickRecorder, TickRun}
 
 /**
  * The [[TaskWorker]] pool's one shared timer thread: it returns expired leases to waiting every
@@ -21,10 +21,10 @@ final class TaskLeaseReaper(
   clock:        Clock,
   // Where each completed lease reap is reported (`ScheduledTickStale`).
   ticks:        TickRecorder = TickRecorder.Unrecorded,
-  threadPools:  ThreadPools
+  // The one timer thread it reaps and rings on, built by the root (`threadPools.scheduler("task-reaper")`): building the
+  // reaper starts no thread (CLAUDE.md, "No IO at construction"); [[stop]] shuts it.
+  scheduler:    ScheduledExecutorService
 ) extends Logging {
-
-  private val scheduler: ScheduledExecutorService = threadPools.scheduler("task-reaper")
 
   /** Reap every `reapInterval`, calling `ring` when a reap freed work. Leases run `processingTimeout` (5min),
    *  so reaping every 30s is ample. A reap returns crashed/stuck (and other nodes') leases to waiting; ring

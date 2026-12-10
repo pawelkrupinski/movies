@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.{CardId, CitySlug, ScreeningId}
+
 import tools.{ScratchDirectories, TempDirectories}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{City, Country}
@@ -103,7 +105,7 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
     clock.advance(FirstWait.plusMinutes(1)); service.enqueueDue().added shouldBe 0
     clock.advance(FirstWait); service.enqueueDue().added shouldBe all
     // Room again: the renders draw, and a city with its card is due only at its weekly phase.
-    store.room.measured(overBudget = false)
+    store.room.measured(1, settings.ShareCardStorageBudget(1))
     drain(queue).foreach(handler.handle)
     Country.Poland.cities.filterNot(city => Files.exists(store.cityCardPath(city))) shouldBe empty
     clock.advance(MaxWait); service.enqueueDue().added should be < all
@@ -159,11 +161,11 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
       drain(queue).foreach { t =>
         val slug = t.payload(CityCardService.CityKey)
         renders += slug -> clock.instant()
-        store.touch(store.cityCardPath(country.bySlug(slug)), clock.instant())
+        store.touch(store.cityCardPath(country.bySlug(CitySlug(slug))), clock.instant())
       }
     }
     renders.map(_._1).groupBy(identity).values.map(_.size).toSet shouldBe Set(1)
-    renders.map(_._1).toSet shouldBe country.cities.map(_.slug).toSet
+    renders.map(_._1).toSet shouldBe country.cities.map(_.slug.value).toSet
     val perDay = renders.groupBy { case (_, at) => Duration.between(T0, at).minusHours(1).toDays }.values.map(_.size)
     val mean   = country.cities.size / 7.0
     perDay.foreach(n => n.toDouble shouldBe mean +- mean * 0.2)
@@ -171,7 +173,7 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
 }
 
 object CityCardServiceSpec {
-  val Poznan: City = Country.Poland.bySlug("poznan")
+  val Poznan: City = Country.Poland.bySlug(CitySlug("poznan"))
 
   /** A missed render's first wait and its cap ([[CityCardService.FirstFailureRetry]], `MaxFailureRetry`). */
   val FirstWait: Duration = Duration.ofMinutes(10)
@@ -200,7 +202,7 @@ object CityCardServiceSpec {
     val store     = {
       val dir = TempDirectories.create("share-cards-")
       val room = if (roomFull) new ShareCardRoom(0L, () => Long.MaxValue, metrics.refused) else ShareCardRoom.Unlimited
-      room.measured(overBudget = true)
+      room.measured(2, settings.ShareCardStorageBudget(1))
       val s = new ShareCardStore(dir, room)
       assert(s.usable); s
     }
@@ -211,17 +213,17 @@ object CityCardServiceSpec {
     val handler   = new RenderCityCardHandler(service)
 
     def card(city: City, at: Instant): Unit = CityCardServiceSpec.card(store, city, at)
-    def task(city: City): Task = Task("t", TaskType.RenderCityCard, CityCardService.dedupKey(city), Map(CityCardService.CityKey -> city.slug), 0)
+    def task(city: City): Task = Task("t", TaskType.RenderCityCard, CityCardService.dedupKey(city), Map(CityCardService.CityKey -> city.slug.value), 0)
 
     def showAt(filmId: String, city: String, cinema: String): Unit =
-      readModel.upsertScreening(screening(filmId, city).copy(_id = s"$filmId|$city|$cinema", cinema = cinema))
+      readModel.upsertScreening(screening(models.CardId(filmId), city).copy(_id = ScreeningId(s"$filmId|$city|$cinema"), cinema = cinema))
 
     /** A poster in the film cards' poster cache, as the film card's render leaves it. */
     def cachePoster(filmId: String, colour: Color): Unit = {
       val image = new BufferedImage(420, 630, BufferedImage.TYPE_INT_RGB)
       val g = image.createGraphics(); g.setColor(colour); g.fillRect(0, 0, 420, 630); g.dispose()
       val out = new ByteArrayOutputStream(); ImageIO.write(image, "jpg", out)
-      store.writeAtomically(store.posterPath(filmId), out.toByteArray, s"poster-$filmId")
+      store.writeAtomically(store.posterPath(CardId(filmId)), out.toByteArray, s"poster-$filmId")
     }
 
     /** The keys a reaper tick leaves waiting, taken off the queue. */

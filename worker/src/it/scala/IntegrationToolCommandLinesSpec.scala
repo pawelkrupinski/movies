@@ -7,12 +7,10 @@ import scripts.ToolCallers
 class IntegrationToolCommandLinesSpec extends AnyFlatSpec with Matchers {
 
   "every runMain of an integration tool in the scripts, workflows and skills" should "parse against the tool's command line" in {
-    val checked = ToolCallers.calls("integration").flatMap(call => ToolCallers.commandLineOf(call.tool).map(call -> _))
+    val checked = ToolCallers.withCommandLines(ToolCallers.calls("integration"))
     checked.map(_._1.tool) should contain allOf ("integration.IdentityUnifiedDataset", "integration.IdentityResolveDump",
       "integration.HardClusterRecord")
-    checked.foreach { case (call, line) =>
-      withClue(s"${call.file}: ${call.tool} ${call.args.mkString(" ")}") { line.accepts(call.args).isRight shouldBe true }
-    }
+    ToolCallers.refused(checked) shouldBe empty
   }
 
   "IdentityUnifiedDataset" should "default its threads and require its out" in {

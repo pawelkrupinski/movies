@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.{DecisionTrace, Film, Listing, ResolverDecision, TakeOutcome}
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.LoneElement
@@ -10,7 +10,7 @@ import tools.IndependentCases
 
 import scala.collection.mutable
 import scala.util.Random
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, TitleDecorations, VenueNames}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, TitleDecorations, VenueNames}
 
 /**
  * The incremental resolver against the reference: after EVERY event of a random sequence —
@@ -25,19 +25,27 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   private val calibration = IdentityCalibration.fromResource("services/identity/test-calibration.json").get
   private val Seeds       = 1L to 24L
 
+  /** Two "Lalka" films, Has's of 1968 and Kawalski's of 2025: a bare Helios listing and a Multikino one dated 1968 crediting Has,
+   *  seen by a model whose lookups credit the listings as `credits` says, none at first. */
+  private final class LalkaPair {
+    import FilmTable.{F, listing}
+    import models.{Helios, Multikino}
+    var credits = Map.empty[ListingKey, Seq[String]]
+    val lookups = FilmTable.withCredits(new FilmTable(Seq(F(1, "Lalka", 1968, "Wojciech Has", 159), F(2, "Lalka", 2025, "Maciej Kawalski", 112)), normalizer), credits)
+    val bare  = listing(Helios, "Lalka")
+    val dated = listing(Multikino, "Lalka", Some(1968), Some("Wojciech Has"))
+    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    model.batch(seen = Seq(bare, dated))
+  }
+
   /** The first event after which the model differs from a resolve of what it holds. */
   private def divergence(seed: Long, mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None,
                          regionBatch: Int = IncrementalResolver.RegionBatch): Option[String] = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None,
       regionBatch = regionBatch, mutation = mutation)
-    val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
-    random.events.zipWithIndex.flatMap { case (event, step) =>
-      event.applyTo(model)
-      val expected = IdentityResolver.resolveWith(random.held.values, lookups, normalizer, calibration, IdentityResolver.Mutation.None)
-      Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(expected))(s"seed $seed, step $step (${event.label})")
-    }.nextOption()
+    new RandomIdentityEvents(corpus.listings, lookups, seed).firstDivergence(model)(
+      IdentityResolver.resolveWith(_, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
   }
 
   "the incremental resolver" should "equal a resolve of what it holds after every event of a random sequence" in {
@@ -51,8 +59,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
 
   /** The first event after which the model hands the stage other decisions than a resolve of what it holds would. */
   private def handedDivergence(seed: Long): Option[String] = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val store   = new InMemoryIdentityModelStore
     var model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
@@ -125,9 +132,21 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
 
   /** The events of a random sequence merged into batches — consecutive events whose listings do not
    *  clash — the model equal to a resolve of what it holds after each batch. */
+  /** The generated corpora of every seed, and the cross-family ones, as (label, listings, lookups). */
+  private def generatedAndCrossFamilyCases =
+    Seeds.map(seed => (s"seed $seed", GeneratedIdentityCorpus.standard(seed, normalizer)))
+      .map { case (label, c) => (label, c.listings, c.lookups) } ++ crossFamily
+
+  /** The generated corpus of `seed`, a model that has taken it whole, and the whole resolve of it. */
+  private def takenWhole(seed: Long) = {
+    val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
+    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    model.batch(seen = corpus.listings)
+    (corpus, model, IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+  }
+
   private def batchedDivergence(seed: Long): Option[String] = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     val events  = random.events.map(event => event -> random.held.toMap).toSeq
@@ -157,8 +176,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   it should "equal a resolve when it takes a corpus whole, component by component, and after events that follow" in {
-    val cases = Seeds.map(seed => (s"seed $seed", GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)))
-      .map { case (label, c) => (label, c.listings, c.lookups) } ++ crossFamily
+    val cases = generatedAndCrossFamilyCases
     IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
       val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
       def differs(expected: Iterable[Listing]) =
@@ -175,8 +193,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   it should "decide as a whole resolve when a full build splits the corpus into small batches" in {
-    val cases = Seeds.map(seed => (s"seed $seed", GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)))
-      .map { case (label, c) => (label, c.listings, c.lookups) } ++ crossFamily
+    val cases = generatedAndCrossFamilyCases
     IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
       Seq(1, 3, 7).flatMap { batch =>
         val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = batch)
@@ -191,8 +208,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   // The drift replay resolves an update's regions side by side (`regionThreads`): each region reads only the context, the
   // lookups and the listings held, and the round's results are folded in batch order, so every decision is the same.
   it should "decide the same when an update's regions are resolved side by side, event after event" in {
-    val cases = Seeds.map(seed => (s"seed $seed", GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)))
-      .map { case (label, c) => (label, c.listings, c.lookups) } ++ crossFamily
+    val cases = generatedAndCrossFamilyCases
     IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
       val alone  = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3)
       val beside = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3,
@@ -212,7 +228,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   // (`takeUpThreads`): from an empty store, and from one whose families half stand, it decides what one thread does.
   it should "take up a corpus the same when the take-up's regions are resolved side by side" in {
     IndependentCases.flatMap(Seeds) { seed =>
-      val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
       val stored  = new InMemoryIdentityModelStore
       new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = stored, regionBatch = 3)
         .batch(seen = corpus.listings.take(corpus.listings.size / 2))
@@ -234,7 +250,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   it should "count as large the families over its own region, as the model bounds one" in {
-    val corpus = GeneratedIdentityCorpus.generate(7L, normalizer, films = 12, listings = 48)
+    val corpus = GeneratedIdentityCorpus.standard(7L, normalizer)
     val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 1)
     model.batch(corpus.listings, Nil, AnswersChanged.Empty)
     val sizes  = model.sizes
@@ -244,19 +260,13 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   it should "take a corpus whole resolving each of its families about once" in {
-    val corpus = GeneratedIdentityCorpus.generate(7L, normalizer, films = 12, listings = 48)
-    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
-    model.batch(seen = corpus.listings)
-    val whole  = IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None)
+    val (_, model, whole) = takenWhole(7L)
     ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
     model.familiesResolved should be <= (whole.families * 2)
   }
 
   "the incremental resolver's resolution" should "carry the whole resolve's decisions and decided films, and leave its families to the model" in {
-    val corpus = GeneratedIdentityCorpus.generate(3L, normalizer, films = 12, listings = 48)
-    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
-    model.batch(seen = corpus.listings)
-    val whole  = IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None)
+    val (_, model, whole) = takenWhole(3L)
     ResolutionSignature.of(model.resolution.decisions, model.familyOf) shouldBe ResolutionSignature.of(whole)
     model.resolution.films shouldBe whole.films
     // Built for every projection, which reads decisions alone: a map of every listing's family is not built for it.
@@ -264,7 +274,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   "the incremental resolver's gaps" should "name what the lookups cannot answer yet, and only what the source never answers once the fill ran dry" in {
-    val corpus  = GeneratedIdentityCorpus.generate(4L, normalizer, films = 12, listings = 48)
+    val corpus  = GeneratedIdentityCorpus.standard(4L, normalizer)
     val lookups = new FillingLookups(corpus.lookups, new Random(4L))
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
     model.batch(seen = corpus.listings)
@@ -278,24 +288,11 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   "a detail page answered anew" should "move its listing as the evidence it adds decides" in {
-    import FilmTable.{F, listing}
-    import models.{Helios, Multikino}
-    val films   = Seq(F(1, "Lalka", 1968, "Wojciech Has", 159), F(2, "Lalka", 2025, "Maciej Kawalski", 112))
-    val table   = new FilmTable(films, normalizer)
-    var credits = Map.empty[ListingKey, Seq[String]]
-    val lookups = new IdentityLookups {
-      def hasDetail(l: Listing): Boolean = true
-      def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(credits.get(l.key).map(ds => DetailFacts(None, ds, None, None)))
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-      def film(id: Int): Answer[Option[Film]] = table.film(id)
-    }
-    val bare  = listing(Helios, "Lalka")
-    val dated = listing(Multikino, "Lalka", Some(1968), Some("Wojciech Has"))
-    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
-    model.batch(seen = Seq(bare, dated))
+    val lalka = new LalkaPair
+    import lalka.{bare, dated, lookups, model}
     def whole = IdentityResolver.resolveWith(Seq(bare, dated), lookups, normalizer, calibration, IdentityResolver.Mutation.None)
     ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
-    credits = Map(bare.key -> Seq("Maciej Kawalski"))
+    lalka.credits = Map(bare.key -> Seq("Maciej Kawalski"))
     model.batch(answered = AnswersChanged(Set.empty, Set.empty, Set(bare.key)))
     ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
     model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
@@ -324,11 +321,8 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val saada      = billed(venues(6), None, Seq("Aurélie Saada"), page = Some("https://www.kinoheld.de/film/rose-69f2dcdbbbd26"))
     val table      = new FilmTable(films, germany)
     var unanswered = films.map(_.id).toSet
-    val lookups = new IdentityLookups {
-      def hasDetail(l: Listing): Boolean = false
-      def detail(l: Listing): Answer[Option[DetailFacts]] = table.detail(l)
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-      def film(id: Int): Answer[Option[Film]] = if (unanswered(id)) Answer.Unknown else table.film(id)
+    val lookups = new ForwardingIdentityLookups(table) {
+      override def film(id: TmdbId): Answer[Option[Film]] = if (unanswered(id.value)) Answer.Unknown else table.film(id)
     }
     val model = new IncrementalResolver(lookups, germany, IdentityCalibration.resolver, decorations = TitleDecorations.None)
     def filmOf(l: Listing) = model.decisions.find(_.listings(l.key)).flatMap(_.film)
@@ -342,7 +336,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
       takes("schleinzer").flatten.toSet should (be(empty) or be(Set(1176962)))
     }
     unanswered = Set.empty
-    model.batch(answered = AnswersChanged(Set.empty, films.map(_.id).toSet))
+    model.batch(answered = AnswersChanged(Set.empty, (films.map(_.id).toSet).map(TmdbId(_))))
     // every record answered: each its own film, the bare billings free to join one — Cineamo's linked film
     withClue(takes)(takes shouldBe Map("schleinzer" -> Seq(Some(1176962)), "bare" -> Seq(Some(1176962)),
       "babayan" -> Seq(Some(1712584)), "saada" -> Seq(Some(846864))))
@@ -356,22 +350,9 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   // it was re-read by neither — Identity model convergence's arrival-order check, where Kino Pod
   // Baranami's 'Caravaggio' kept Jarman's 1986 film in one order and the 2025 documentary in the other.
   it should "move its listing though its venue re-published it unchanged in the same batch" in {
-    import FilmTable.{F, listing}
-    import models.{Helios, Multikino}
-    val films   = Seq(F(1, "Lalka", 1968, "Wojciech Has", 159), F(2, "Lalka", 2025, "Maciej Kawalski", 112))
-    val table   = new FilmTable(films, normalizer)
-    var credits = Map.empty[ListingKey, Seq[String]]
-    val lookups = new IdentityLookups {
-      def hasDetail(l: Listing): Boolean = true
-      def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(credits.get(l.key).map(ds => DetailFacts(None, ds, None, None)))
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-      def film(id: Int): Answer[Option[Film]] = table.film(id)
-    }
-    val bare  = listing(Helios, "Lalka")
-    val dated = listing(Multikino, "Lalka", Some(1968), Some("Wojciech Has"))
-    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
-    model.batch(seen = Seq(bare, dated))
-    credits = Map(bare.key -> Seq("Maciej Kawalski"))
+    val lalka = new LalkaPair
+    import lalka.{bare, model}
+    lalka.credits = Map(bare.key -> Seq("Maciej Kawalski"))
     model.batch(Seq(bare), Nil, AnswersChanged(Set.empty, Set.empty, Set(bare.key)))
     model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
   }
@@ -425,15 +406,10 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
                       F(3, "Sanatorium pod Klepsydrą", 1973, "Wojciech Has", 124))
     val table   = new FilmTable(films, normalizer)
     var walked  = false
-    val lookups = new IdentityLookups {
-      def hasDetail(l: Listing): Boolean = false
-      def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = q match {
-        case _: CandidateQuery.Director if !walked => Answer.Unknown
-        case _                                     => table.candidates(q)
-      }
-      def film(id: Int): Answer[Option[Film]] = table.film(id)
-    }
+    val lookups = new TmdbOnlyLookups(searches = {
+      case _: CandidateQuery.Director if !walked => Answer.Unknown
+      case q                                     => table.candidates(q)
+    }, films = table.film)
     val dated = listing(Multikino, "Lalka", Some(1968), Some("Wojciech Has"))
     val bare  = listing(Helios, "Lalka")
     val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
@@ -454,7 +430,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.batch(seen = Seq(listing(Multikino, "Lalka", Some(1968)), listing(Helios, "Lalka"), listing(Multikino, "Matilda", Some(1996))))
     val afterTwo = model.familiesResolved
     afterTwo shouldBe 2
-    model.batch(answered = AnswersChanged(Set(CandidateQuery.Title("Nothing anyone asked")), Set(999)))
+    model.batch(answered = AnswersChanged(Set(CandidateQuery.Title("Nothing anyone asked")), Set(TmdbId(999))))
     model.familiesResolved shouldBe afterTwo                    // nothing held asked it: nothing moves
     model.batch(seen = Seq(listing(Helios, "Faust", Some(1926))))
     model.familiesResolved shouldBe afterTwo + 1                // a film of its own: its family alone
@@ -484,12 +460,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     // docs/design/identity-structural-fixes.md fix 4b; the owner, 2026-10-31: settled once answered or given up on
     import FilmTable.listing
     def decided(searches: Answer[Seq[Hit]]) = {
-      val lookups = new IdentityLookups {
-        def hasDetail(l: Listing): Boolean                              = false
-        def detail(l: Listing): Answer[Option[DetailFacts]]            = Answer.Known(None)
-        def candidates(q: CandidateQuery): Answer[Seq[Hit]]            = searches
-        def film(id: Int): Answer[Option[Film]]       = Answer.Known(None)
-      }
+      val lookups = new TmdbOnlyLookups(searches = _ => searches, films = _ => Answer.Known(None))
       val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
       model.batch(seen = Seq(listing(models.Multikino, "Zapomniany film")))
       model.decisions.loneElement
@@ -504,7 +475,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   "a family" should "decide alone, with the corpus's context, exactly as the whole resolve does" in {
-    val generated = Seeds.map(seed => GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48))
+    val generated = Seeds.map(seed => GeneratedIdentityCorpus.standard(seed, normalizer))
       .map(c => (s"generated", c.listings, c.lookups))
     IndependentCases.flatMap(generated ++ crossFamily) { case (label, listings, lookups) =>
       familyAlone(listings, lookups, withContext = true).map(s"$label: " + _) } shouldBe empty

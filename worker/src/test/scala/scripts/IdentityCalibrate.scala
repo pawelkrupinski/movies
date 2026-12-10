@@ -1,7 +1,7 @@
 package scripts
 
 import testsupport.SourceTrees
-import models.Country
+import models.{Country, TmdbId}
 import play.api.libs.json.{JsArray, JsObject, Json}
 import services.identity.{Backer, IdentityCalibration, VenueBacking}
 import services.identity.measures.SourceReliability
@@ -158,24 +158,23 @@ object IdentityCalibrate {
 
     // Candidate pools: every film the listing's own title queries returned, best rank kept.
     val searched: IndexedSeq[Map[Int, (Option[Int], Film)]] = obs.map { o =>
-      val hits = queries(o.listing).flatMap(q => answers.search(q).toSeq.flatMap(_.zipWithIndex))
-      val ranked = hits.groupMapReduce(_._1.id)(h => h)((a, b) => if (a._2 <= b._2) a else b)
+      val ranked = answers.bestRanked(queries(o.listing))
       val fromSearch = ranked.map { case (id, (hit, rank)) =>
-        id -> (Some(rank + 1), answers.details(id).map(_.film).getOrElse(
+        id -> (Some(rank + 1), answers.details(TmdbId(id)).map(_.film).getOrElse(
           Film(hit.title, hit.originalTitle, Nil, hit.year, None, None, None, Some(hit.popularity))))
       }
       // Films the recorded answers know under one of the listing's title shapes, found by no
       // recorded search: remakes and namesakes the family's other lookups surfaced.
       val known = queries(o.listing).map(IdentityMeasures.key).flatMap(answers.byTitleKey.getOrElse(_, Nil)).distinct
-        .filterNot(fromSearch.contains).flatMap(id => answers.details(id).map(d => id -> (Option.empty[Int], d.film))).toMap
-      val proposed = o.prodFilm.flatMap(prod.films.get).flatMap(_.tmdbId).flatMap(id => answers.details(id).map(d => id -> d.film))
+        .filterNot(fromSearch.contains).flatMap(id => answers.details(TmdbId(id)).map(d => id -> (Option.empty[Int], d.film))).toMap
+      val proposed = o.prodFilm.flatMap(prod.films.get).flatMap(_.tmdbId).flatMap(id => answers.details(TmdbId(id)).map(d => id -> d.film))
       val pool = fromSearch ++ known
       proposed.fold(pool)(p => if (pool.contains(p._1)) pool else pool + (p._1 -> (None, p._2)))
     }
     // Each record with the titles the venues publish for it, as the resolver reads its candidates.
     val venueTitles = IdentityMeasures.venueTitles(obs.map(_.listing),
-      searched.flatMap(_.toSeq.map { case (id, (_, f)) => id -> f }).sortBy(_._1).distinctBy(_._1))
-    val pools = searched.map(_.map { case (id, (rank, f)) => id -> (rank, IdentityMeasures.withVenueTitles(f, venueTitles.getOrElse(id, Nil))) })
+      searched.flatMap(_.toSeq.map { case (id, (_, f)) => TmdbId(id) -> f }).sortBy(_._1).distinctBy(_._1))
+    val pools = searched.map(_.map { case (id, (rank, f)) => id -> (rank, IdentityMeasures.withVenueTitles(f, venueTitles.getOrElse(TmdbId(id), Nil))) })
 
     // Venue co-occurrence: per title group, which venues' own facts back each candidate.
     val groups: Map[String, IndexedSeq[Int]] = obs.indices.groupBy(i => IdentityMeasures.key(obs(i).listing.title))
@@ -245,7 +244,7 @@ object IdentityCalibrate {
         val (lo, hi) = if (a < b) (a, b) else (b, a)
         if (lo != hi && seenPairs.add(lo.toLong << 32 | hi.toLong)) {
           val oa = obs(lo - startIdx); val ob = obs(hi - startIdx)
-          ll += LlPair(lo, hi, IdentityMeasures.listingListing(oa.listing, ob.listing, oa.venue == ob.venue, sharedChainId(oa, ob)))
+          ll += LlPair(lo, hi, IdentityMeasures.listingListing(oa.listing, ob.listing, if (oa.venue == ob.venue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId(oa, ob)))
         }
       }
     }
@@ -253,7 +252,7 @@ object IdentityCalibrate {
       "listings" -> obs.size, "proposed" -> proposal.size, "proposalWithDetails" -> own.size,
       "lfPairs" -> lfPairs.size, "llPairs" -> seenPairs.size)
     println(s"[$cc] $stats")
-    CountryData(cc, obs, evidence, lfPairs, ll.result(), prod.films, answers.details, stats)
+    CountryData(cc, obs, evidence, lfPairs, ll.result(), prod.films, id => answers.details(TmdbId(id)), stats)
   }
 
   // ── statistics ───────────────────────────────────────────────────────────────────────
@@ -371,14 +370,19 @@ object IdentityCalibrate {
 
   final case class Table(signal: String, weights: SignalWeights, positives: Int, negatives: Int)
 
+  /** Each key's labelled positives and negatives, counted as (positives, negatives). */
+  private def tallied[K](labelled: Seq[(K, Boolean)]): Map[K, (Int, Int)] =
+    labelled.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
+
   def fitSignal(signal: String, rows: Seq[Row], labelFor: String => Set[String]): Table = {
     val lab = rows.flatMap(r => r.label(labelFor(signal)).observed(y => (r.unit, r.measures.get(signal), y))).distinct.map(t => t._2 -> t._3)
     val totP = lab.count(_._2); val totN = lab.size - totP
     val numeric = lab.exists(_._1.exists(_.isInstanceOf[Number]))
-    val missing = lab.collect { case (Some(Missing(s)), y) => s -> y }.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
+    val missing = tallied(lab.collect { case (Some(Missing(s)), y) => s -> y })
+    val missingCounts = missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) }
+    val neutral       = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap
     if (numeric) {
-      val values = lab.collect { case (Some(Number(x)), y) => x -> y }
-        .groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2)).toSeq
+      val values = tallied(lab.collect { case (Some(Number(x)), y) => x -> y }).toSeq
       val merged = mergeBins(values)
       val bins = IdentityMeasures.NumericDirection.get(signal).fold(merged)(monotone(merged, _, llr(_, _, totP, totN, merged.size + missing.size)))
       val cells = bins.size + missing.size
@@ -389,18 +393,16 @@ object IdentityCalibrate {
       }
       val miss = missing.map { case (s, (p, n)) => s -> (if (Neutral.contains(signal -> s)) 0.0 else llr(p, n, totP, totN, cells)) }
       Table(signal, SignalWeights("numeric", bins = bs, missing = miss,
-        counts = missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) },
-        neutral = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap), totP, totN)
+        counts = missingCounts, neutral = neutral), totP, totN)
     } else {
-      val cats = lab.collect { case (Some(Category(v)), y) => v -> y }.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
+      val cats = tallied(lab.collect { case (Some(Category(v)), y) => v -> y })
       val cells = cats.size + missing.size
       val miss = missing.map { case (s, (p, n)) => s -> (if (Neutral.contains(signal -> s)) 0.0 else llr(p, n, totP, totN, cells)) }
       val weighed = inOrder(cats, IdentityMeasures.EvidenceOrder.getOrElse(signal, Nil), llr(_, _, totP, totN, cells))
       Table(signal, SignalWeights("categorical",
         categories = weighed.map { case (v, (p, n)) => v -> llr(p, n, totP, totN, cells) },
         missing = miss,
-        counts = cats.map { case (v, (p, n)) => v -> Seq(p, n) } ++ missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) },
-        neutral = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap), totP, totN)
+        counts = cats.map { case (v, (p, n)) => v -> Seq(p, n) } ++ missingCounts, neutral = neutral), totP, totN)
     }
   }
 
@@ -705,10 +707,10 @@ object IdentityCalibrate {
   val LlSignals: Seq[String] = Seq("title", "originalTitle", "year.delta", "titleYear.delta", "season.delta", "director",
     "runtime.delta", "venue", "chainId")
   /** The atoms the cannot-link rules are searched over, per scope. */
-  val LfCatAtoms: Seq[Atom] = Seq(Atom("director", Seq("different")), Atom("originalTitle", Seq("disjoint")), Atom("title", Seq("none")),
-    Atom("title", Seq("none", "overlap")), Atom("country", Seq("mismatch")))
-  val LlCatAtoms: Seq[Atom] = Seq(Atom("director", Seq("different")), Atom("originalTitle", Seq("disjoint")), Atom("title", Seq("none")),
-    Atom("title", Seq("none", "overlap")), Atom("venue", Seq("same")), Atom("chainId", Seq("different")))
+  private val CatAtomsOfEveryScope: Seq[Atom] = Seq(Atom("director", Seq("different")), Atom("originalTitle", Seq("disjoint")),
+    Atom("title", Seq("none")), Atom("title", Seq("none", "overlap")))
+  val LfCatAtoms: Seq[Atom] = CatAtomsOfEveryScope :+ Atom("country", Seq("mismatch"))
+  val LlCatAtoms: Seq[Atom] = CatAtomsOfEveryScope ++ Seq(Atom("venue", Seq("same")), Atom("chainId", Seq("different")))
   /** The listing-film rules read the runtime's SIZE ([[IdentityMeasures.RuntimeGap]]), not the signed `runtime.delta` its
    *  table weighs: a veto on one side alone was certified on whichever side the same-film units of a thin conjunction
    *  happened to fall ("director in {different} AND runtime.delta >= 6" beside the old ">= 54"). */
@@ -775,11 +777,7 @@ object IdentityCalibrate {
       i -> (if (m.exists(_.isInstanceOf[Number]) && runtimeDeny.weight(m) <= RuntimeDenial) e.copy(deny = e.deny + "runtime") else e)
     }
 
-    def lfRows(k: Int): Seq[Row] = data.flatMap(_.lf).map { p =>
-      val ev = evidence.get(p.obs)
-      Row(split(p.obs), familyOf(p.obs), s"${familyOf(p.obs)}|${p.tmdbId}", obsAll(p.obs).country, p.measures,
-        excluded => PairLabel.ofEvidence(ev.filter(_.positive(excluded, k)))(_.tmdbId == p.tmdbId))
-    }
+    def lfRows(k: Int): Seq[Row] = lfRowsOf(evidence, k)
     def llRows(k: Int): Seq[Row] = data.flatMap(_.ll).map { p =>
       val (ea, eb) = (evidence.get(p.a), evidence.get(p.b))
       Row(split(p.a), familyOf(p.a), familyOf(p.a) + "|" + familyOf(p.b), obsAll(p.a).country, p.measures, excluded =>

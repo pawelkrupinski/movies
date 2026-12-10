@@ -28,7 +28,7 @@ class ModelInputGateClockSpec extends AnyFlatSpec with Matchers {
     val seconds = Seq.newBuilder[Double]
     val metrics = new IdentityModelMetrics {
       def batch(batch: services.identitymodel.ModelBatch): Unit = (); def rebuilt(): Unit = (); def takeUpFailed(): Unit = ()
-      override def promoted(heldSeconds: Seq[Double], atBoot: Boolean): Unit = { seconds ++= heldSeconds; () }
+      override def promoted(heldSeconds: Seq[Double], phase: IdentityModelMetrics.Phase): Unit = { seconds ++= heldSeconds; () }
     }
     new ModelInputGate(ready, store, metrics).resume(held, now = 61000L)
     seconds.result() shouldBe Seq(60.0, 60.0)

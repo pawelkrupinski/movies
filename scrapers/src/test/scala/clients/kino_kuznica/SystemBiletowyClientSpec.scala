@@ -1,5 +1,6 @@
 package clients.kino_kuznica
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -118,7 +119,7 @@ class SystemBiletowyClientSpec extends AnyFlatSpec with Matchers with OptionValu
     val movies = moviesOf("https://bilety.chck.pl", KinoFrajda, filmGroups = Set(EventCategory("Imprezy SDK")))
     movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT)).exists(_.contains("zagadka klary muu")) shouldBe true
     // "KOSZMAREK" screens at both: 10-20 as "Imprezy ChCK", 10-24 as "Imprezy SDK".
-    val koszmarek = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("koszmarek")).value.showtimes.map(_.dateTime)
+    val koszmarek = movies.titledLike("koszmarek").showtimes.map(_.dateTime)
     koszmarek should contain(LocalDateTime.of(2026, 10, 24, 15, 0))
     koszmarek should not contain LocalDateTime.of(2026, 10, 20, 17, 0)
   }
@@ -223,8 +224,7 @@ class SystemBiletowyClientSpec extends AnyFlatSpec with Matchers with OptionValu
   private val switchedFetched = TrieMap.empty[(String, Cinema), Seq[CinemaMovie]]
   private def film(base: String, cinema: Cinema, titleFragment: String) =
     switchedFetched.getOrElseUpdate((base, cinema),
-      new SystemBiletowyClient(switched, VisualSoftPortal(base), cinema, titles = titleNormalizer).fetch())
-      .find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains(titleFragment)).value
+      new SystemBiletowyClient(switched, VisualSoftPortal(base), cinema, titles = titleNormalizer).fetch()).titledLike(titleFragment)
 
   it should "carry the feed's director, original title, year, country and runtime onto the film" in {
     val auta = film("https://bilety.kino.myslenice.pl", KinoMuzaMyslenice, "auta")

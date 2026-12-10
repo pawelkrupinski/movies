@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.{CardId, CitySlug, ScreeningId}
+
 import java.time.LocalDateTime
 
 import models.{CityScreening, Showtime, SourceData, UkRoster}
@@ -8,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 
 /** What a card's diff writes, decided from the remembered rows and the plan alone. */
 class ScreeningRowChangesSpec extends AnyFlatSpec with Matchers {
-  private def row(venue: String, url: Option[String] = None) = CityScreening(s"f|c|$venue", "f", "c", venue, url, Nil)
+  private def row(venue: String, url: Option[String] = None) = CityScreening(ScreeningId(s"f|c|$venue"), CardId("f"), CitySlug("c"), venue, url, Nil)
   private def planned(r: CityScreening, input: Int) = PlannedScreening(r._id, input, Some(r))
 
   "A card's changes" should "upsert a row whose hash moved and leave an unmoved one" in {
@@ -38,23 +40,23 @@ class ScreeningRowChangesSpec extends AnyFlatSpec with Matchers {
 
   private def venue(url: String, day: Int): ReadModelProjection.VenueScreening =
     ReadModelProjection.venueOf(UkRoster("PrinceCharlesLondon"),
-      SourceData(title = Some("Troy"), showtimes = Seq(Showtime(LocalDateTime.of(2026, 11, day, 11, 45), bookingUrl = Some(url)))), "troy|2004").get
+      SourceData(title = Some("Troy"), showtimes = Seq(Showtime(LocalDateTime.of(2026, 11, day, 11, 45), bookingUrl = Some(url)))), CardId("troy|2004")).get
 
   "A venue-only apply" should "keep a venue whose input is the remembered one and write nothing" in {
     val v     = venue("https://a", 14)
     val known = WrittenScreening(1, Some(v.inputHash))
-    val applied = ScreeningRowWrites.venuesApplied(_ => known, Seq(v))
+    val applied = ScreeningRowWrites.venuesApplied(_ => Some(known), Seq(v))
     applied.updated shouldBe Seq(v._id -> known)
     applied.upserts shouldBe Nil
   }
 
   it should "rebuild a venue whose input moved, writing it only when its output differs" in {
     val v       = venue("https://a", 14)
-    val written = ScreeningRowWrites.venuesApplied(_ => WrittenScreening(1, Some(0)), Seq(v))
+    val written = ScreeningRowWrites.venuesApplied(_ => Some(WrittenScreening(1, Some(0))), Seq(v))
     written.upserts shouldBe Seq(v.screening)
     written.updated shouldBe Seq(v._id -> WrittenScreening(v.screening.##, Some(v.inputHash)))
 
-    val unchanged = ScreeningRowWrites.venuesApplied(_ => WrittenScreening(v.screening.##, Some(0)), Seq(v))
+    val unchanged = ScreeningRowWrites.venuesApplied(_ => Some(WrittenScreening(v.screening.##, Some(0))), Seq(v))
     unchanged.upserts shouldBe Nil
     unchanged.updated shouldBe Seq(v._id -> WrittenScreening(v.screening.##, Some(v.inputHash)))
   }

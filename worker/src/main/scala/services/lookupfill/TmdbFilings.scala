@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.{ImdbId, TmdbId, TmdbPersonId}
 import java.net.{URI, URLDecoder}
 import java.nio.charset.StandardCharsets
 
@@ -24,10 +25,10 @@ object TmdbFiling {
   final case class Question(id: String, hits: Seq[Hit]) extends TmdbFiling {
     def into(store: TmdbStore): Unit = store.question(id, hits)
   }
-  final case class People(id: String, persons: Seq[Int]) extends TmdbFiling {
+  final case class People(id: String, persons: Seq[TmdbPersonId]) extends TmdbFiling {
     def into(store: TmdbStore): Unit = store.people(id, persons)
   }
-  final case class Person(id: Int, directed: Seq[Hit], wrote: Seq[Hit]) extends TmdbFiling {
+  final case class Person(id: TmdbPersonId, directed: Seq[Hit], wrote: Seq[Hit]) extends TmdbFiling {
     def into(store: TmdbStore): Unit = store.person(id, directed, wrote)
   }
   final case class Suggestions(id: String, suggested: ImdbClient.Suggested) extends TmdbFiling {
@@ -39,7 +40,7 @@ object TmdbFiling {
   final case class ImdbTitles(id: String, titles: Seq[String]) extends TmdbFiling {
     def into(store: TmdbStore): Unit = store.imdbTitles(id, titles)
   }
-  final case class FilmPartial(id: Int, partial: Partial, minimal: JsValue) extends TmdbFiling {
+  final case class FilmPartial(id: TmdbId, partial: Partial, minimal: JsValue) extends TmdbFiling {
     def into(store: TmdbStore): Unit = store.filmPartial(id, partial, minimal)
   }
 }
@@ -110,10 +111,10 @@ object TmdbFilings {
         params.get("query").toSeq.map(query => TmdbFiling.People(TmdbStore.personSearchId(query), TmdbResponses.personCandidates(b)))
       case (Seq("3", "person", id, "movie_credits"), Some(answer)) if id.forall(_.isDigit) =>
         val b = answer.getOrElse("""{"crew":[]}""")
-        Seq(TmdbFiling.Person(id.toInt, TmdbResponses.creditsIn(b, "Directing").map(TmdbIdentityLookups.hitOf), TmdbResponses.creditsIn(b, "Writing").map(TmdbIdentityLookups.hitOf)))
-      case (Seq("3", "movie", id), Some(answer)) if id.forall(_.isDigit) => filmPartial(id.toInt, params, answer, parse).toSeq
+        Seq(TmdbFiling.Person(TmdbPersonId(id.toInt), TmdbResponses.creditsIn(b, "Directing").map(TmdbIdentityLookups.hitOf), TmdbResponses.creditsIn(b, "Writing").map(TmdbIdentityLookups.hitOf)))
+      case (Seq("3", "movie", id), Some(answer)) if id.forall(_.isDigit) => filmPartial(TmdbId(id.toInt), params, answer, parse).toSeq
       case (Seq("3", "find", imdbId), Some(Right(b))) if params.get("external_source").contains("imdb_id") =>
-        Seq(TmdbFiling.Question(TmdbStore.findId(imdbId), TmdbResponses.findMovieResults(b).map(TmdbIdentityLookups.hitOf)))
+        Seq(TmdbFiling.Question(TmdbStore.findId(ImdbId(imdbId)), TmdbResponses.findMovieResults(b).map(TmdbIdentityLookups.hitOf)))
       case _ => Nil
     }
 
@@ -126,7 +127,7 @@ object TmdbFilings {
 
   /** A film's record as the partial its `append_to_response` names: the local one (with credits), or the English
    *  one (alternative titles in en-US); none else. */
-  private def filmPartial(id: Int, params: Map[String, String], answer: Either[Int, String], parse: String => JsValue): Option[TmdbFiling] = {
+  private def filmPartial(id: TmdbId, params: Map[String, String], answer: Either[Int, String], parse: String => JsValue): Option[TmdbFiling] = {
     val append = params.getOrElse("append_to_response", "")
     val partial =
       if (append.split(',').contains("credits")) Some(Partial.Local)

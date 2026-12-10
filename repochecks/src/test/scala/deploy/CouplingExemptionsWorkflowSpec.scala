@@ -26,8 +26,8 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   private val Standing =
     """# Standing kept exceptions (on origin/main)
       |
-      |## Mixed rows kept as thin dispatch (scala-mixed-keeps.tsv): 1
-      |- worker/a/B.scala:B.run (added 2026-12-03): thin dispatch: it only dispatches on the store's answer
+      |## Mixed methods and clock-read call chains kept as exceptions (scala-mixed-exceptions.tsv): 1
+      |- worker/a/B.scala:B.run (added 2026-12-03): retry loop: each attempt's own outcome decides the next wait
       |""".stripMargin
 
   /** The monthly step run against a stub `weekly_exceptions.py --standing` and the event `event`: (exit, summary, outputs). */
@@ -38,8 +38,7 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
     Files.writeString(dir.resolve("report.md"), report)
     Files.writeString(stub, "#!/usr/bin/env bash\n[ \"$*\" = '--standing' ] || exit 9\ncat \"$(dirname \"$0\")/../../report.md\"\n")
     stub.toFile.setExecutable(true)
-    val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
-    Seq(summary, output).foreach(Files.writeString(_, ""))
+    val (summary, output) = emptyStepFiles(dir)
     val exit = Process(Seq("bash", "-e", "-o", "pipefail", "-c", standing), dir.toFile, "RUNNER_TEMP" -> dir.toString,
       "GITHUB_STEP_SUMMARY" -> summary.toString, "GITHUB_OUTPUT" -> output.toString, "GITHUB_EVENT_NAME" -> event).!
     (exit, Files.readString(summary), Files.readString(output))
@@ -63,8 +62,7 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
     val sbt  = bin.resolve("sbt")
     Files.writeString(sbt, "#!/usr/bin/env bash\nset -- $1\n[ \"$1\" = couplingExemptionSlack ] || exit 9\ncp \"$(dirname \"$0\")/../slack-report.md\" \"$2\"\n")
     sbt.toFile.setExecutable(true)
-    val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
-    Seq(summary, output).foreach(Files.writeString(_, ""))
+    val (summary, output) = emptyStepFiles(dir)
     // the stub first on the step's PATH, set by the shell itself
     val exit = Process(Seq("bash", "-e", "-o", "pipefail", "-c", s"PATH=\"$bin:$$PATH\"\n$slack"), dir.toFile,
       "RUNNER_TEMP" -> dir.toString, "GITHUB_STEP_SUMMARY" -> summary.toString, "GITHUB_OUTPUT" -> output.toString).!
@@ -111,11 +109,17 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
     Files.writeString(stub, "#!/usr/bin/env bash\n[ \"$*\" = '--since 7d' ] || exit 9\ncat \"$(dirname \"$0\")/../../report.md\"\n")
     Files.writeString(replays, "#!/usr/bin/env bash\n[ \"$*\" = '--since 7d' ] || exit 9\ncat \"$(dirname \"$0\")/../../nones.md\"\n")
     Seq(stub, replays).foreach(_.toFile.setExecutable(true))
-    val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
-    Seq(summary, output).foreach(Files.writeString(_, ""))
+    val (summary, output) = emptyStepFiles(dir)
     val exit = Process(Seq("bash", "-e", "-o", "pipefail", "-c", list), dir.toFile,
       "RUNNER_TEMP" -> dir.toString, "GITHUB_STEP_SUMMARY" -> summary.toString, "GITHUB_OUTPUT" -> output.toString).!
     (exit, Files.readString(summary), Files.readString(output))
+  }
+
+  /** The step's summary and output files, created empty under `dir`. */
+  private def emptyStepFiles(dir: java.nio.file.Path): (java.nio.file.Path, java.nio.file.Path) = {
+    val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
+    Seq(summary, output).foreach(Files.writeString(_, ""))
+    (summary, output)
   }
 
   "the list step" should "run the weekly report and put it in the run's summary" in {
@@ -148,8 +152,8 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   "the monthly standing step" should "list every kept row in the summary and count them for the issue on a manual run" in {
     val (exit, summary, output) = runStanding(Standing, "workflow_dispatch")
     exit shouldBe 0
-    summary should include("B.run (added 2026-12-03): thin dispatch")
-    output should startWith("kept=1 mixed row(s) kept as thin dispatch")
+    summary should include("B.run (added 2026-12-03): retry loop")
+    output should startWith("kept=1 mixed method(s) or clock-read call chain(s) kept as exceptions")
   }
 
   it should "find nothing when no row is kept" in {

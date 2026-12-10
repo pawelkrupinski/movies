@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import services.identity.IdentityLookups
 import services.identity.measures.{Film, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ProseWords, VoterFamily}
@@ -18,7 +19,7 @@ object BintiSynopsisCase {
     VoterFamily.Filmweb -> Map("10016218" -> SourceRecord(shamte)))
 
   /** The TMDB film an IMDb id names: Shamte's. */
-  def tmdbOf(imdb: String): Answer[Option[Int]] = Answer.Known(Option.when(imdb == "tt11867140")(855156))
+  def tmdbOf(imdb: ImdbId): Answer[Option[TmdbId]] = Answer.Known(Option.when(imdb == ImdbId("tt11867140"))(TmdbId(855156)))
 
   private val page = "Binti, nastoletnia imigrantka nielegalnie mieszkająca w Belgii, nie pamięta Konga. Gdy poznaje Eliasa, młodego obrońcę praw zwierząt."
   private val overviews = Map(
@@ -31,10 +32,10 @@ object BintiSynopsisCase {
     def detail(listing: Listing) = Answer.Known(Some(DetailFacts(None, Nil, None, None, synopsis = Some(page))))
     def candidates(query: CandidateQuery) = query match {
       case CandidateQuery.Title(title) if title.equalsIgnoreCase("Binti") =>
-        Answer.Known(Seq(Hit(855156, "Binti", Some("Binti"), Some(2021), 1.5), Hit(577285, "Binti", Some("Binti"), Some(2019), 1.1)))
+        Answer.Known(Seq(Hit(TmdbId(855156), "Binti", Some("Binti"), Some(2021), 1.5), Hit(TmdbId(577285), "Binti", Some("Binti"), Some(2019), 1.1)))
       case _ => Answer.Known(Nil)
     }
-    def film(tmdbId: Int) = Answer.Known(Map(855156 -> shamte, 577285 -> migom).get(tmdbId))
-    override def overview(tmdbId: Int) = Answer.Known(overviews.get(tmdbId).filter(_ => described(tmdbId)).map(text => ProseWords.ofDescription(Seq(text))))
+    def film(tmdbId: TmdbId) = Answer.Known(Map(855156 -> shamte, 577285 -> migom).get(tmdbId))
+    override def overview(tmdbId: TmdbId) = Answer.Known(overviews.get(tmdbId.value).filter(_ => described(tmdbId.value)).map(text => ProseWords.ofDescription(Seq(text))))
   }
 }

@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import models.CountryNames
@@ -12,9 +11,9 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
+import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Savoy Systems — the UK independent-cinema ticketing platform whose venue sites are
@@ -107,7 +106,7 @@ object SavoyClient {
       if (!SavoyFilmBlocks.hasBlocks(html)) parse(html, dllBase, cinema, today)
       else {
         val pages = SavoyFilmBlocks.cutShort(html, dllBase).distinct
-          .flatMap(url => Try(HttpRead.page(http, url)).toOption.flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
+          .flatMap(url => ListingPages.readOptional("savoy-film")(HttpRead.page(http, url)).flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
         SavoyFilmBlocks.parse(html, dllBase, cinema, today, pages)
       }
     }
@@ -121,7 +120,7 @@ object SavoyClient {
     /** The root page's programme, less the live shows its category tabs file ([[liveShowsFiled]]). */
     override def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
       val html  = HttpRead.page(http, dllBase)
-      val shows = liveShowsFiled(html, dllBase, url => Try(HttpRead.page(http, url)).toOption)
+      val shows = liveShowsFiled(html, dllBase, url => ListingPages.readOptional("savoy-category")(HttpRead.page(http, url)))
       parseBoxOffice(html, dllBase, cinema, today).filterNot(movie => shows.get(movie.movie.title).exists(VenueCategory.filedAsLiveShow(_, movie)))
     }
   }
@@ -170,7 +169,7 @@ object SavoyClient {
     // the venue's own filing of each event: "Live Music", "Theatre" mark the live shows a mixed venue sells beside its films
     val filed = events.flatMap(event => titleOf(event).map(_ -> jsonText(event \ "TypeDescription").getOrElse(""))).groupMap(_._1)(_._2)
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val event = group.head.event
+      val event = group.first.event
       def text(field: String): Option[String] =
         (event \ field).asOpt[String].map(unescape).filter(_.nonEmpty)
       def names(field: String): Seq[String] =
@@ -257,7 +256,7 @@ object SavoyClient {
    *  Seat" filed among the films — is skipped. */
   def parseBoxOffice(html: String, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, dllBase)
-    require(page.selectFirst("#Detail.PerformanceList") != null,
+    require(Option(page.selectFirst("#Detail.PerformanceList")).isDefined,
       "no '#Detail.PerformanceList' on the box office page — the Savoy template changed")
     val marks = page.select(s"a[href*=TcsProgramme_], $LinklessTitle, td.PeformanceListDate").asScala.toSeq
     val slots = marks.foldLeft((Option.empty[Programme], Vector.empty[(Programme, Showtime)])) {
@@ -267,7 +266,7 @@ object SavoyClient {
     }._2
 
     SlotsToMovies.fold(slots, _._1.title, _._2) { (title, group, showtimes) =>
-      val programme = group.head._1
+      val programme = group.first._1
       val credit    = programme.synopsis.flatMap(CreditLine.read)
       CinemaMovie(
         movie       = Movie(
@@ -334,7 +333,7 @@ object SavoyClient {
         certificate = heading.flatMap(h => Certificate.findFirstMatchIn(h.ownText)).map(_.group(1).trim),
         // The block's artwork, never an image inside a heading: Folkestone's Silver Screen
         // prints the BBFC certificate badge beside the title, and no artwork at all.
-        poster      = block.flatMap(_.select("img[src]").asScala.find(_.closest("h1, h2, h3, h4") == null))
+        poster      = block.flatMap(_.select("img[src]").asScala.find(image => Option(image.closest("h1, h2, h3, h4")).isEmpty))
           .flatMap(ScrapeImages.largestImageUrl),
         synopsis    = block.flatMap(b => Option(b.selectFirst(".synopsis"))).map(_.text.trim)
           .filter(s => s.nonEmpty && !s.equalsIgnoreCase("tbc"))
@@ -343,10 +342,7 @@ object SavoyClient {
   }
 
   private def rowDate(text: String): Option[LocalDate] =
-    RowDate.findFirstMatchIn(text).flatMap { m =>
-      ScrapeDates.englishMonth(m.group(2))
-        .flatMap(month => Try(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)).toOption)
-    }
+    RowDate.findFirstMatchIn(text).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3)))
 
   /** The JSON object assigned to `var Events`, cut at its own closing brace: Play's parser
    *  rejects the `</script>` that follows it rather than stopping after one value. */
@@ -383,7 +379,7 @@ object SavoyClient {
     for {
       day  <- (perf \ "StartDate").asOpt[String]
       hhmm <- (perf \ "StartTime").asOpt[String].filter(_.matches("\\d{4}"))
-      at   <- Try(LocalDateTime.parse(s"${day}T${hhmm.take(2)}:${hhmm.drop(2)}")).toOption
+      at   <- TimeValue.of(LocalDateTime.parse(s"${day}T${hhmm.take(2)}:${hhmm.drop(2)}"))
     } yield at
 
   /** Savoy HTML-escapes its text fields inside the JSON ("Royal Ballet &amp; Opera"). */

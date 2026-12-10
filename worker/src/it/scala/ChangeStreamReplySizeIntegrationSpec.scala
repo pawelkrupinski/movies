@@ -1,5 +1,8 @@
 package services
 
+import models.FilmId
+
+import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
@@ -7,7 +10,7 @@ import models.Showtime
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{ChangeStreamDemand, ListedShowtimes, MongoScreeningsRepository}
+import services.movies.{ChangeStreamDemand, ListedShowtimes}
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import scala.concurrent.Await
@@ -41,7 +44,7 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
     val client = tools.ListeningMongo.client(mongoTarget, new Replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "stream-replies"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
       val seen   = new AtomicInteger
       val demand = new ChangeStreamDemand(ChangeStreamDemand.DefaultWindow)
       val handle = screenings.watchApplied((_, applied) => { seen.incrementAndGet(); applied(); demand.applied() }, demand).get
@@ -50,7 +53,7 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
         val start = java.time.LocalDateTime.parse("2031-06-12T10:00")
         val rows  = 240
         // ~20 KB a row: a presale's 150 showtimes, each with its booking link.
-        screenings.replaceFilm("presale|2031", (1 to rows).map { v =>
+        screenings.replaceFilm(FilmId("presale|2031"), (1 to rows).map { v =>
           s"Venue $v Cinema␟presale" -> ListedShowtimes((1 to 150).map(n => Showtime(start.plusMinutes(n * 37L + v),
             bookingUrl = Some(s"https://tickets.example.com/venue-$v/showtime/$n?seats=select&format=imax"))), None)
         }.toMap, _root_.tools.SpecClock.PinnedInstant)

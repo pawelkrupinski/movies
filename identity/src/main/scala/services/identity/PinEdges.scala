@@ -1,8 +1,8 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.EvidenceNode
-import services.identity.vocabulary.{FamilyClosure, ResolverEdge}
+import services.identity.vocabulary.{FamilyClosure, NodeId, ResolverEdge}
 
 /** The pins' own edges between a family's nodes ([[ConstraintEdges]]), and which derived edges they leave standing. */
 private[identity] final class PinEdges(scoring: CandidateScoring) {
@@ -10,7 +10,7 @@ private[identity] final class PinEdges(scoring: CandidateScoring) {
   import scoring.generation.{nodeById, nodeOfListing}
 
   /** The pins' own edges between `members`, each node's film given by `filmOf`. */
-  def of(members: Seq[EvidenceNode], filmOf: String => Option[Int]): Seq[ResolverEdge] = {
+  def of(members: Seq[EvidenceNode], filmOf: NodeId => Option[TmdbId]): Seq[ResolverEdge] = {
     val here = members.map(_.id).toSet
     def edge(link: FamilyClosure.Edge[ListingKey], tier: Int) =
       Option.when(here(nodeOfListing(link.a).id) && here(nodeOfListing(link.b).id) && nodeOfListing(link.a).id != nodeOfListing(link.b).id)(

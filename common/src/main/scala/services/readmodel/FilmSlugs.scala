@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.ResolvedMovie
+import models.{CardId, ResolvedMovie}
 
 /** The `/{city}/movie/{slug}` addressing rule, for the whole corpus at once.
  *
@@ -50,25 +50,25 @@ import models.ResolvedMovie
  *  as a different film. An address a card USED to have under the billing fold stays
  *  answerable through [[formerIdFor]], which the controller 301s onto the new one.
  */
-final class FilmSlugs private(private val idToSlug: Map[String, String],
-                              private val slugToId: Map[String, String],
-                              private val formerToId: Map[String, String]) {
+final class FilmSlugs private(private val idToSlug: Map[CardId, String],
+                              private val slugToId: Map[String, CardId],
+                              private val formerToId: Map[String, CardId]) {
 
   /** This film's address, or `None` for a title that folds to nothing
    *  addressable (entirely punctuation, or a script the fold doesn't cover) —
    *  those keep the legacy `?title=` query form. */
-  def slugFor(id: String): Option[String] = idToSlug.get(id)
+  def slugFor(id: CardId): Option[String] = idToSlug.get(id)
 
   /** The film a slug addresses. `None` for an unknown slug — callers fall back
    *  to their own resolution (re-slugging what a city is showing) so a film the
    *  read model has dropped mid-reprojection still resolves. */
-  def idFor(slug: String): Option[String] = slugToId.get(slug)
+  def idFor(slug: String): Option[CardId] = slugToId.get(slug)
 
   /** The film a slug USED to address — its billing-title fold, before addresses
    *  folded the clean title — when that slug is nobody's address now. Callers
    *  301 it onto the film's current slug, so every link already shared keeps
    *  landing on its film. */
-  def formerIdFor(slug: String): Option[String] = formerToId.get(slug)
+  def formerIdFor(slug: String): Option[CardId] = formerToId.get(slug)
 }
 
 object FilmSlugs {
@@ -101,7 +101,7 @@ object FilmSlugs {
    *  backstop for a pair with neither a distinguishing year nor an IMDb id. */
   private[readmodel] def newestFirst(m: ResolvedMovie): (Boolean, Int, String, Boolean, String, String) =
     (m.releaseYear.isEmpty, -m.releaseYear.getOrElse(0), m.title,
-     m.ratings.imdbUrl.isEmpty, m.ratings.imdbUrl.getOrElse(""), m._id)
+     m.ratings.imdbUrl.isEmpty, m.ratings.imdbUrl.getOrElse(""), m._id.value)
 
   /** The addressing for a country's corpus: [[apply]] with that country's
    *  decoration strip as the clean title. Compiles the country's rule set once —
@@ -115,12 +115,12 @@ object FilmSlugs {
     val current = assign(movies, clean)
     // What the billing fold assigned (identical whenever no title cleans to something
     // else, so this costs one more pass and no map for an undecorated corpus).
-    val former  = if (current.cleaned) assign(movies, identity).idTo else Map.empty[String, String]
+    val former  = if (current.cleaned) assign(movies, identity).idTo else Map.empty[CardId, String]
     val formerToId = former.collect { case (id, slug) if !current.slugTo.contains(slug) && !current.idTo.get(id).contains(slug) => slug -> id }
     new FilmSlugs(current.idTo, current.slugTo, formerToId)
   }
 
-  private final case class Assigned(idTo: Map[String, String], slugTo: Map[String, String], cleaned: Boolean)
+  private final case class Assigned(idTo: Map[CardId, String], slugTo: Map[String, CardId], cleaned: Boolean)
 
   private def fold(title: String): Option[String] = Option(tools.Slugify(title)).filter(_.nonEmpty)
 
@@ -133,8 +133,8 @@ object FilmSlugs {
     val ordered = folded.sortBy { case (m, _, _) => newestFirst(m) }
 
     val taken  = collection.mutable.Set.empty[String]
-    val idTo   = collection.mutable.Map.empty[String, String]
-    val slugTo = collection.mutable.Map.empty[String, String]
+    val idTo   = collection.mutable.Map.empty[CardId, String]
+    val slugTo = collection.mutable.Map.empty[String, CardId]
 
     def claim(m: ResolvedMovie, slug: String): Unit = {
       taken += slug
@@ -147,7 +147,7 @@ object FilmSlugs {
     // Three passes. First every bare slug's rightful owner among the PLAIN titles claims
     // it, so neither a qualified slug nor a decorated card can displace a film whose own
     // title folds to that exact address.
-    val ownerOf: Map[String, String] = plain.groupBy(_._2).map { case (slug, es) => slug -> es.head._1._id }
+    val ownerOf: Map[String, CardId] = plain.groupMapReduce(_._2)(_._1._id)((first, _) => first)
     val (owners, rest) = plain.partition { case (m, slug, _) => ownerOf(slug) == m._id }
     owners.foreach { case (m, slug, _) => claim(m, slug) }
 
@@ -161,7 +161,7 @@ object FilmSlugs {
     (rest ++ unplaced).foreach { case (m, slug, _) =>
       val year       = m.releaseYear.map(y => s"$slug-$y")
       val candidates = year.iterator ++ Iterator.from(2).map(n => s"${year.getOrElse(slug)}-$n")
-      claim(m, candidates.find(!taken.contains(_)).get)
+      claim(m, candidates.dropWhile(taken.contains).next())
     }
 
     Assigned(idTo.toMap, slugTo.toMap, cleaned = decorated.nonEmpty)

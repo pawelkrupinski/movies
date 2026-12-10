@@ -1,5 +1,7 @@
 package services.movies
 
+import models.CardId
+
 import services.titles.TitleNormalizer
 
 import tools.SpecClock.given
@@ -129,7 +131,7 @@ class ServedOutputInvariantsSpec extends AnyFlatSpec with Matchers with StopsIts
     ServedOutputAllowlist.judge(Country.Poland, SingleCountryNormalizer.titleNormalizer, Seq(diuna)).unexplained shouldBe
       Seq("pl / poznan / 'Diuna': showtime-repeated: Kino Rialto 2026-06-08T18:00 ×2")
     ServedOutputAllowlist.judge(Country.Poland, SingleCountryNormalizer.titleNormalizer,
-      Seq(card(title = "Bez końca 2d pl lolo", variants = 2, city = Country.Poland.cities.find(_.slug == "slawno").get))).stale shouldBe
+      Seq(card(title = "Bez końca 2d pl lolo", variants = 2, city = Country.Poland.cities.find(_.slug == CitySlug("slawno")).get))).stale shouldBe
       Seq("AllowedCard(slawno,Bez końca 2d pl lolo)")
   }
 
@@ -169,12 +171,12 @@ object ServedOutputInvariantsSpec {
                    filmUrl: String = "https://kinorialto.pl/film/diuna", times: Seq[Showtime] = Seq(at(18)),
                    ratings: ResolvedRatings = Ratings, countries: Seq[String] = Seq("USA"), genres: Seq[String] = Seq("Sci-Fi"),
                    slug: Option[String] = Some("diuna")): ServedCard = {
-    val resolved = ResolvedMovie(_id = s"$recordId|$title", title = title, originalTitle = None, posterUrl = poster,
+    val resolved = ResolvedMovie(_id = CardId(s"$recordId|$title"), title = title, originalTitle = None, posterUrl = poster,
       fallbackPosterUrls = Nil, runtimeMinutes = Some(166), releaseYear = year, genres = genres, countries = countries,
       directors = Seq("Denis Villeneuve"), cast = Nil, synopsis = None, trailerUrls = Nil, ratings = ratings, weightedRating = 8.0)
     val schedule = FilmSchedule(Movie(title, Some(166), year, countries, genres), poster, None, Nil, Nil, Seq(Rialto -> filmUrl),
       Seq(LocalDate.of(2026, 6, 8) -> Seq(CinemaShowtimes(Rialto, times))), resolved, slug, LocalDate.of(2026, 6, 8))
-    val record = MovieRecord(tmdbId = tmdbId, imdbId = imdbId, data = Map(Tmdb -> SourceData(releaseYear = Some(2024))))
+    val record = MovieRecord(tmdbId = tmdbId.map(TmdbId(_)), imdbId = imdbId.map(ImdbId(_)), data = Map(Tmdb -> SourceData(releaseYear = Some(2024))))
     ServedCard(city, schedule, Some(record), Some(recordId), variants)
   }
 }

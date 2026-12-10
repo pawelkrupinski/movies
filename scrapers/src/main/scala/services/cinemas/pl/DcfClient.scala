@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SiteFilmId}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{CinemaScraper, PageDetails, FilmDetail}
@@ -48,12 +48,12 @@ class DcfClient(protected val http: HttpFetch
   private def listing(document: Document): Seq[CinemaMovie] = {
     // A film can repeat under several date sections; each repeat is its own
     // `.film__item` block. Group by the numeric film id so all its slots merge.
-    case class Block(filmId: String, title: String, poster: Option[String], slots: Seq[RawSlot])
+    case class Block(filmId: SiteFilmId, title: String, poster: Option[String], slots: Seq[RawSlot])
     val blocks = document.select("div.film__item").asScala.toSeq.flatMap { element =>
       val filmId = element.classNames().asScala.collectFirst { case FilmIdPat(id) => id }
       val title  = Option(element.selectFirst("h3.film__title")).map(_.text.trim).filter(_.nonEmpty)
       for { id <- filmId; t <- title } yield
-        Block(id, t, posterOf(element), slotsOf(element))
+        Block(SiteFilmId(id), t, posterOf(element), slotsOf(element))
     }
 
     // The same film recurs under several film ids when it plays in more than
@@ -62,7 +62,7 @@ class DcfClient(protected val http: HttpFetch
     // (first seen) supplies the poster and the detail page to enrich from.
     SlotsToMovies.foldBlocks(blocks, b => DcfClient.normalizeTitle(b.title),
       _.slots.map(s => Showtime(s.dateTime, s.bookingUrl, s.room, Nil)), order = SlotsToMovies.MovieOrder.asGrouped) { (title, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       Some(CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,

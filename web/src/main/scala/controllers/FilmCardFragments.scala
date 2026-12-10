@@ -1,5 +1,6 @@
 package controllers
 
+import models.CitySlug
 import com.github.benmanes.caffeine.cache.Cache
 import play.twirl.api.Html
 import tools.CacheOccupancy
@@ -38,7 +39,7 @@ trait FilmCardFragments {
 
 object FilmCardFragments {
 
-  final case class Key(city: String, language: String, film: FilmSchedule)
+  final case class Key(city: CitySlug, language: String, film: FilmSchedule)
 
   /** Renders every time and keeps nothing — what every template gets unless a caller
    *  hands it a cache. Its cards are written straight into the body (their showings
@@ -73,7 +74,7 @@ final class CaffeineFilmCardFragments(maxBytes: Long) extends FilmCardFragments 
   def fragment(key: FilmCardFragments.Key)(render: => String): String =
     cache.get(key, _ => render)
 
-  def occupancy: CacheOccupancy = CacheOccupancy.of(cache, weighted = true)
+  def occupancy: CacheOccupancy = CacheOccupancy.ofWeighted(cache)
 
   /** How many cards are held once pending evictions have run — for the specs. */
   def heldEntries: Long = { cache.cleanUp(); cache.estimatedSize() }

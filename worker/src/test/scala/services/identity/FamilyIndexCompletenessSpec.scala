@@ -5,7 +5,7 @@ import tools.SpecPool
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.FamilyFinalReads
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters._
@@ -87,10 +87,10 @@ object FamilyIndexCompletenessSpec {
     override def numbersFilmsByTmdbId: Boolean = underlying.numbersFilmsByTmdbId
     protected def detailOf(listing: Listing): Answer[Option[DetailFacts]] = underlying.detail(listing)
     protected def searchOf(query: CandidateQuery): Answer[Seq[Hit]] = underlying.candidates(query)
-    protected def recordOf(tmdbId: Int): Answer[Option[Film]] = underlying.film(tmdbId)
-    protected def releaseOf(tmdbId: Int): Answer[Option[java.time.LocalDate]] = underlying.releaseDay(tmdbId)
-    protected def castOf(tmdbId: Int): Answer[Option[Seq[String]]] = underlying.cast(tmdbId)
-    protected def overviewOf(tmdbId: Int): Answer[Option[ProseWords]] = underlying.overview(tmdbId)
+    protected def recordOf(tmdbId: TmdbId): Answer[Option[Film]] = underlying.film(tmdbId)
+    protected def releaseOf(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = underlying.releaseDay(tmdbId)
+    protected def castOf(tmdbId: TmdbId): Answer[Option[Seq[String]]] = underlying.cast(tmdbId)
+    protected def overviewOf(tmdbId: TmdbId): Answer[Option[ProseWords]] = underlying.overview(tmdbId)
   }
 
   /** One corpus: its listings and lookups, its family index, its whole final take, and each family's final take settled
@@ -104,14 +104,14 @@ object FamilyIndexCompletenessSpec {
     val recorded = scripts.IdentityDrift.memo(reads)
     val inputs   = ResolveInputs.Unpinned
     val all      = run.listings
-    def corpus(listings: Seq[Listing], lookups: IdentityLookups, values: Boolean = false, at: java.time.Instant = run.slice.recordedAt,
+    def corpus(listings: Seq[Listing], lookups: IdentityLookups, kept: FamilyIndex.Kept = FamilyIndex.Kept.Digests, at: java.time.Instant = run.slice.recordedAt,
                reads: scripts.IdentitySlice.Reads = reads): Corpus = {
-      val built = FamilyIndex.build(listings, lookups, reads.normalizer, inputs, values = values)
+      val built = FamilyIndex.build(listings, lookups, reads.normalizer, inputs, kept = kept)
       def settled(members: Seq[Listing]) = FamilyFinalReads.settle(reads, members, built.whole, lookups, at)
       Corpus(listings, lookups, built, settled(listings), built.index.entries.map(e => settled(listings.filter(l => e.members.contains(l.key)))))
     }
     def nowOf(c: Corpus) = FamilyIndex.now(c.listings, c.lookups, reads.normalizer, inputs, c.built)
-    val full     = corpus(all, recorded, values = true)
+    val full     = corpus(all, recorded, kept = FamilyIndex.Kept.Values)
     // the family replayed ALONE from its recorded reads -- no corpus, no lookups beyond them -- takes what the corpus took
     val alone    = full.built.index.entries.zip(full.built.recorded).flatMap { case (entry, kept) =>
       Try(FamilyIndex.replayAlone(kept, reads.normalizer, inputs)).fold(e => Seq(s"${entry.name}: $e"),

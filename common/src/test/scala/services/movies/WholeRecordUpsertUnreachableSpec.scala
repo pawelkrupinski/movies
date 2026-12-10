@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{CacheKey, FilmId, Multikino, MovieRecord, Source, SourceData}
+import models.{CacheKey, FilmId, MovieRecord, Multikino, Source, SourceData, TmdbId}
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 import org.mongodb.scala.MongoClient
 import org.scalatest.BeforeAndAfterAll
@@ -29,11 +29,11 @@ class WholeRecordUpsertUnreachableSpec extends AnyFlatSpec with Matchers with Be
         stopwatch  = new _root_.tools.Stopwatch(() => 0L),
         slots      = Some(slots),
         normalizer = titleNormalizer))
-    val record = MovieRecord(tmdbId = Some(42),
+    val record = MovieRecord(tmdbId = Some(TmdbId(42)),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Diuna"))))
 
     val outcome = repository.upsert(FilmId("diuna|2021"), CacheKey("Diuna", Some(2021), titleNormalizer), record)
     outcome should matchPattern { case WriteOutcome.Failed(MovieRepository.Collection, "upsert", _) => }
-    slots.findForFilm("diuna|2021") shouldBe empty
+    slots.findForFilm(FilmId("diuna|2021")) shouldBe empty
   }
 }

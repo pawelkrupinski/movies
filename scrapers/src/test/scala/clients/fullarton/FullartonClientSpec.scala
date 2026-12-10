@@ -1,9 +1,8 @@
 package clients.fullarton
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,16 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays a REAL captured home page of The Fullarton's own site (2026-12-04), trimmed to six of its 22 event cards, scripts and
  * styles removed. NEVER hits the network.
  */
-class FullartonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class FullartonClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://thefullarton.co.uk"
-  private val asked  = new ConcurrentLinkedQueue[String]
-  private val http   = new FakeHttpFetch("fullarton") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
-  private val films: Seq[CinemaMovie] = new FullartonClient(http, origin, UkRoster("TheFullartonCastleDouglas"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  private val http  = new AskedHttpFetch("fullarton")
+  private val asked = http.asked
+  protected val films: Seq[CinemaMovie] = new FullartonClient(http, origin, UkRoster("TheFullartonCastleDouglas"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Fullarton" should "read the whole programme off one request, however many films or days" in {
     asked.asScala.toSeq shouldBe Seq(origin)

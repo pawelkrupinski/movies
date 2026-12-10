@@ -22,6 +22,10 @@ COMPLEXITY = "test/resources/complexity-baseline.tsv"
 LENGTH = "test/resources/length-baseline.tsv"
 DUPLICATION = "test/resources/duplication-baseline.tsv"
 MIXED = "test/resources/scala-mixed-baseline.tsv"
+SAFETY = "test/resources/scala-safety-baseline.tsv"
+TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
+CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
+TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -43,6 +47,21 @@ limit\tclock-reads\t1
 clock-reads\ta/src/main/scala/A.scala:A.f\t2
 limit\trepeat-reads\t1
 repeat-reads\ta/src/main/scala/A.scala:A.f\t2
+limit\tswallowed-error\t0
+swallowed-error\ta/src/main/scala/A.scala:A.f\t2
+limit\tpartial-call\t0
+partial-call\ta/src/main/scala/A.scala\t3
+limit\tboolean-parameter\t0
+limit\tparameters\t6
+limit\tstring-id\t0
+string-id\ta/src/main/scala/A.scala\t5
+limit\tconstruction-io\t0
+construction-io\ta/src/main/scala/A.scala:A$\t2
+limit\ttest-copies\t0
+limit\ttest-clone-tokens\t50
+test-copies\ta/src/test/scala/ASpec.scala|a/src/test/scala/BSpec.scala\t2
+test-copies\ta/src/test/scala/ASpec.scala\t2
+test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala\t3
 """
 
 
@@ -54,7 +73,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -283,10 +302,107 @@ class QualityRatchetTest(ScratchRepositoryCase):
         bare = self.commit({MIXED: twice}, "a second fetch of one source")
         self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
 
+    def test_a_new_test_clone_group_fails_and_no_trailer_admits_it(self):
+        """The owner, 2026-12-09, "add ratchets and start fixing the code": the Scala TEST code's clone groups (quality.TestClones)
+        are frozen, a group inside one file or spanning two included. A new group, or a group gaining a copy, is refused, a fall
+        must be recorded, and no trailer admits a rise: a group kept on purpose is a `test-copies` row of the exceptions table."""
+        spec = "a/src/test/scala/ASpec.scala"
+        grown = rows("test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2")
+        self.assert_fails(grown, "TEST-DUPLICATION GREW", "test-copies a/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala: 2, past the limit 0")
+        risen = rows(f"test-copies\t{spec}\t3", drop=(f"test-copies\t{spec}\t",))
+        self.assert_fails(risen, f"test-copies {spec}: 3, past its baseline 2")
+        fell = rows(drop=(f"test-copies\t{spec}\t",))
+        self.assert_only_unrecorded(fell, f"test-copies {spec} 2 -> within the limit")
+        trailed = self.commit({TEST_DUPLICATION: grown}, "a copied fixture\n\nDuplication: nobody may admit this\n")
+        self.assert_fails(grown, "THE TEST-DUPLICATION BASELINE GREW", rng=f"{self.base}..{trailed}")
+        self.commit({TEST_DUPLICATION: ROWS}, "back")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv":
+                     "test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2026-12-09\twhy\t2\n"}, "keep one")
+        self.assert_passes(grown)
+
+    def test_a_test_clone_group_that_loses_a_file_is_a_fall_of_its_old_row_not_a_new_group(self):
+        """Fixing one spec of a three-file clone group leaves a two-file group no baseline row names: it counts under the old row
+        while that row's budget covers it (a fall, recorded under the old key), and a new group past the budget or with no
+        such ancestor is refused."""
+        old = "a/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala"
+        shrunk = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala\t2", drop=(f"test-copies\t{old}",))
+        self.assert_only_unrecorded(shrunk, f"test-copies {old} 3 -> 2")
+        past = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala\t4", drop=(f"test-copies\t{old}",))
+        self.assert_fails(past, "TEST-DUPLICATION GREW")
+        unrelated = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/QSpec.scala\t2", drop=(f"test-copies\t{old}",))
+        self.assert_fails(unrelated, "TEST-DUPLICATION GREW")
+
+    def test_a_new_construction_io_fails_and_its_row_lands_only_under_design(self):
+        """CLAUDE.md, "No IO at construction" (2026-12-09): a type newly reaching IO while built is refused, a frozen one may
+        not rise, and a fall must be recorded; a row lands only under `Design:`, a type kept on purpose in the exceptions."""
+        built = rows("construction-io\ta/src/main/scala/B.scala:B\t1")
+        self.assert_fails(built, "CONSTRUCTION GREW", "construction-io a/src/main/scala/B.scala:B")
+        risen = rows("construction-io\ta/src/main/scala/A.scala:A$\t3", drop=("construction-io\ta/",))
+        self.assert_fails(risen, "construction-io a/src/main/scala/A.scala:A$: 3, past its baseline 2")
+        fell = rows("construction-io\ta/src/main/scala/A.scala:A$\t1", drop=("construction-io\ta/",))
+        self.assert_only_unrecorded(fell, "construction-io a/src/main/scala/A.scala:A$ 2 -> 1")
+        bare = self.commit({CONSTRUCTION: built}, "a clock read in a body")
+        self.assert_fails(built, "THE CONSTRUCTION BASELINE GREW", rng=f"{self.base}..{bare}")
+        self.commit({CONSTRUCTION: ROWS}, "back")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": "construction-io\ta/src/main/scala/B.scala:B\t2026-12-09\twhy\t1\n"},
+                    "keep one")
+        self.assert_passes(built)
+
+    def test_a_key_the_mixed_exceptions_hold_is_theirs_not_the_baselines(self):
+        """THE SCALA MIXED EXCEPTIONS (2026-12-09): a mixed method or clock-read call chain kept on purpose is held by its
+        table row (mixed_exceptions.py), so the baseline has none: a new one passes the ratchet, and `update` writes no row
+        for it; an excepted key still in the baseline is a fall the update records."""
+        table = ("mixed\ta/src/main/scala/B.scala:B.g\t2026-12-09\twhy\t3\n"
+                 "clock-reads\ta/src/main/scala/A.scala:A.f\t2026-12-09\twhy\t2\n")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except two")
+        current = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
+        self.assert_only_unrecorded(current, "clock-reads a/src/main/scala/A.scala:A.f 2 -> within the limit")
+        rc, out = self.run_tool("update", current, "--ratchet", "mixed")
+        self.assertEqual(0, rc, out)
+        with open(os.path.join(self.repo, MIXED)) as f:
+            written = f.read()
+        self.assertNotIn("B.scala:B.g", written)
+        self.assertNotIn("clock-reads\ta/src/main/scala/A.scala:A.f", written)
+        self.assertIn("mixed\ta/src/main/scala/A.scala:A.f\t12", written)
+        self.assert_passes(current)
+
+    def test_a_clone_group_and_a_repeat_read_the_exceptions_hold_are_theirs_too(self):
+        """2026-12-09: the table also holds `copies` clone groups and `repeat-reads` chains, so a new group the table holds
+        passes the duplication ratchet; one it does not hold is still a new group, refused."""
+        group = "a/src/main/scala/C.scala|a/src/main/scala/D.scala"
+        current = rows(f"copies\t{group}\t2")
+        self.assert_fails(current, "DUPLICATION GREW", group)
+        table = (f"copies\t{group}\t2026-12-09\twhy\t2\n"
+                 "repeat-reads\ta/src/main/scala/B.scala:B.g\t2026-12-09\twhy\t2\n")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except a clone group and a repeated read")
+        self.assert_passes(rows(f"copies\t{group}\t2", "repeat-reads\ta/src/main/scala/B.scala:B.g\t2"))
+
     def test_a_mixed_row_with_the_design_trailer_passes(self):
         mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
         head = self.commit({MIXED: mixed}, "the claim's compare-and-set\n\nDesign: the adapter's one atomic call")
         self.assert_passes(mixed, rng=f"{self.base}..{head}")
+
+    def test_a_safety_row_added_is_refused_whatever_the_trailer(self):
+        """The safety baseline (2026-12-09) only falls: a new swallowed error or partial call is fixed, or kept as a dated
+        exception row; no trailer, `Design:` included, admits one."""
+        grown = rows("swallowed-error\ta/src/main/scala/B.scala:B.g\t1", "partial-call\ta/src/main/scala/A.scala\t4",
+                     drop=("partial-call\ta/",))
+        head = self.commit({SAFETY: grown}, "swallow one\n\nDesign: no trailer admits it")
+        self.assert_fails(grown, "B.scala:B.g", "partial-call a/src/main/scala/A.scala raised 3 -> 4", rng=f"{self.base}..{head}")
+
+    def test_a_safety_key_the_exceptions_hold_is_theirs(self):
+        table = "partial-call\ta/src/main/scala/B.scala\t2026-12-09\twhy\t2\n"
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except a codec")
+        self.assert_passes(rows("partial-call\ta/src/main/scala/B.scala\t2"))
+
+    def test_a_string_id_added_is_refused_whatever_the_trailer_a_fall_is_recorded(self):
+        """The typed-ids baseline (2026-12-09) only falls: a new string id is typed, or a wire shape kept as a dated exception row."""
+        grown = rows("string-id\ta/src/main/scala/B.scala\t1")
+        head = self.commit({TYPED_IDS: grown}, "a stringly id\n\nDesign: no trailer admits it")
+        self.assert_fails(grown, "B.scala", rng=f"{self.base}..{head}")
+        fell = rows("string-id\ta/src/main/scala/A.scala\t2", drop=("string-id\ta/",))
+        head = self.commit({TYPED_IDS: fell}, "type the film ids")
+        self.assert_passes(fell, rng=f"{head}~1..{head}")
 
     def test_another_ratchets_trailer_does_not_count(self):
         grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))

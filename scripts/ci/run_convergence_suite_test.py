@@ -14,6 +14,7 @@ from seams.tool_files import Files  # noqa: E402
 ENV = {"RUNNER_TEMP": "/tmp/r", "SUITE_LABEL": "Poland convergence", "HEAP": "6g", "JVM_OPTIONS": "-J-Xss2m  -J-XX:+UseG1GC",
        "SUITE_COMMAND": "'worker/testOnly a.B' worker/fixtures", "PROFILE": "false", "RECORDING": "false", "GITHUB_OUTPUT": "/out"}
 REASON = "/tmp/r/suite-memory-guard.txt"
+HANG = "/tmp/r/suite-hang-guard.txt"
 
 
 class Process:
@@ -33,14 +34,20 @@ class Process:
 
 
 class Fake:
-    def __init__(self, suite_status: int = 0, guard_reason: str = "", stray: int = 0, **env: str) -> None:
+    def __init__(self, suite_status: int = 0, guard_reason: str = "", hang_reason: str = "", stray: int = 0, **env: str) -> None:
         self.env, self.files = {**ENV, **env}, Files.in_memory()
         self.events: List[str] = []
         self.said: List[str] = []
         self.stray = stray
-        self.guard = Process(2)
-        self.sbt = Process(1, suite_status, lambda: self.files.write_text(REASON, guard_reason) if guard_reason else None)
+        self.guard, self.hang_guard = Process(2), Process(3)
+        self.reasons = {REASON: guard_reason, HANG: hang_reason}
+        self.sbt = Process(1, suite_status, self.write_reasons)
         self.started: List[Sequence[str]] = []
+
+    def write_reasons(self) -> None:
+        for path, why in self.reasons.items():
+            if why:
+                self.files.write_text(path, why)
 
     def run(self) -> int:
         fake = self
@@ -62,7 +69,7 @@ class Fake:
             def start_guard(self, argv: Sequence[str], label: str) -> rcs.Handle:
                 fake.started.append(argv)
                 fake.started.append([label])
-                return fake.guard
+                return fake.hang_guard if "hang guard" in label else fake.guard
 
             def clock(self) -> float:
                 return 1234.9
@@ -107,10 +114,22 @@ class SuiteTest(unittest.TestCase):
         self.assertEqual(["::error::the Poland convergence suite was ended before the runner ran out of memory: "
                           "MemAvailable 300 MB for 3 samples"], fake.said)
 
+    def test_the_hang_guard_watches_the_sbt_and_leaves_its_thread_dumps_with_the_diagnostics(self) -> None:
+        fake = Fake()
+        fake.run()
+        self.assertEqual([sys.executable, os.path.join(rcs.HERE, "hang_guard.py"), "1", HANG, "target/convergence-diagnostics"],
+                         list(fake.started[3]))
+
+    def test_a_hung_suite_fails_saying_so(self) -> None:
+        fake = Fake(hang_reason="HUNG, not slow\n")
+        self.assertEqual(1, fake.run())
+        self.assertEqual(["::error::the Poland convergence suite was ended: HUNG, not slow"], fake.said)
+        self.assertEqual(([], 1), (fake.hang_guard.signals, len(fake.guard.signals)))
+
     def test_a_guard_that_ended_nothing_is_stopped_at_once(self) -> None:
         fake = Fake()
         fake.run()
-        self.assertEqual(1, len(fake.guard.signals))
+        self.assertEqual((1, 1), (len(fake.guard.signals), len(fake.hang_guard.signals)))
 
     def test_a_guard_that_ended_the_tree_is_left_to_finish_its_kill_pass(self) -> None:
         fake = Fake(suite_status=137, guard_reason="why")

@@ -34,7 +34,7 @@ class CachingTaskQueueSpec extends AnyFlatSpec with Matchers {
     val delegate = new CountingQueue
     val q = new CachingTaskQueue(delegate)
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
-    q.claim("w1", 1.minute, t0) // worked_on — still active
+    q.claim(WorkerId("w1"), 1.minute, t0) // worked_on — still active
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0) shouldBe EnqueueResult.Duplicate
     delegate.enqueueCalls shouldBe 1 // still cached — no round-trip while in flight
   }
@@ -43,8 +43,8 @@ class CachingTaskQueueSpec extends AnyFlatSpec with Matchers {
     val delegate = new CountingQueue
     val q = new CachingTaskQueue(delegate)
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
-    val task = q.claim("w1", 1.minute, t0).get
-    q.complete(task.id, "w1")
+    val task = q.claim(WorkerId("w1"), 1.minute, t0).get
+    q.complete(task.id, WorkerId("w1"))
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0) shouldBe EnqueueResult.Added
     delegate.enqueueCalls shouldBe 2 // completion evicted the key → a real re-enqueue
   }
@@ -70,11 +70,11 @@ class CachingTaskQueueSpec extends AnyFlatSpec with Matchers {
     val q = new CachingTaskQueue(delegate)
     q.enqueue(ImdbRating, "imdb|y", submittedAt = t0)
     q.waitingCount(ImdbRating) shouldBe 1
-    val task = q.claim("w1", 1.minute, t0).get
+    val task = q.claim(WorkerId("w1"), 1.minute, t0).get
     task.dedupKey shouldBe "imdb|y"
     q.waitingCount(ImdbRating) shouldBe 0
     q.monitor().active.map(_.dedupKey) shouldBe Seq("imdb|y")
-    q.complete(task.id, "w1")
+    q.complete(task.id, WorkerId("w1"))
     q.countByState() shouldBe empty
   }
 }

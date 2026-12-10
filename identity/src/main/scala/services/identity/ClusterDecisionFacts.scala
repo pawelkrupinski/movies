@@ -1,13 +1,14 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{EvidenceNode, IdentityMeasures, ResolverDecision}
-import services.identity.vocabulary.Question
+import services.identity.vocabulary.{NodeId, Question}
 
 /** What one cluster's decision reads: its film, its pooled scoring, the confidence and basis they make, and what it
  *  falls back to, leans to or waits on. */
 private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, families: Families, acceptance: Acceptance,
-                                          val cluster: Seq[EvidenceNode], val scope: FamilyScope, val film: Option[Int],
-                                          accepted: Map[String, Int], val votes: Map[String, ResolverDecisions.Vote]) {
+                                          val cluster: Seq[EvidenceNode], val scope: FamilyScope, val film: Option[TmdbId],
+                                          accepted: Map[NodeId, TmdbId], val votes: Map[NodeId, ResolverDecisions.Vote]) {
   import scoring.generation.{awaitsAnswer, queriesOf}
   import families.pinnedFilm
 
@@ -34,12 +35,13 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
   /** Why a cluster takes no film: nothing to weigh (a search still unanswered, or none naming a candidate), its best
    *  candidate denied, or none rated high enough. */
   private def noFilmBasis =
-    if (scored.isEmpty) (if (unknown > 0) ResolverDecision.Basis.NoEvidence else ResolverDecision.Basis.NoCandidate)
-    else if (scored.head.denied) ResolverDecision.Basis.Vetoed
-    else ResolverDecision.Basis.BelowThreshold
+    scored.headOption match {
+      case None       => if (unknown > 0) ResolverDecision.Basis.NoEvidence else ResolverDecision.Basis.NoCandidate
+      case Some(best) => if (best.denied) ResolverDecision.Basis.Vetoed else ResolverDecision.Basis.BelowThreshold
+    }
 
   // the family's fallback-source scope, built only for a cluster no TMDB film was taken for
-  private lazy val fallbacks = new FamilyScope(scope.members, scoring, acceptance, () => (), fallback = true)
+  private lazy val fallbacks = new FamilyScope(scope.members, scoring, acceptance, () => (), poolOf = FamilyScope.PoolOf.Fallback)
   // the records of the films its family's pools weigh -- TMDB's and the fallback's -- not filed yet: each is weighed on its
   // hits meanwhile, its record's facts unknown (FamilyScope, step 6), so the take is provisional until they are filed, and
   // a fallback rests on its IMDb record. Told only: no take moves by it. US "Parkway Drive: Home" x123 (drift 3991) held no film while its
@@ -73,8 +75,8 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
   // a film a reused page's copied original title and director alone name ([[Acceptance.copiedBeyondItsBilling]]): facts
   // that agree with it by construction, so no vote of TMDB's for it (DE Scheune Dresden's "Regio Tales", an event on
   // kinoheld's "Heads and Tales" page)
-  private def copiedOnly(tmdbId: Int) = eligible.exists(s => s.candidate.tmdbId == tmdbId && acceptance.copiedBeyondItsBilling(s))
-  private def deniedByMember(tmdbId: Int) = cluster.exists(node => families.denies(node, tmdbId))
+  private def copiedOnly(tmdbId: TmdbId) = eligible.exists(s => s.candidate.tmdbId == tmdbId && acceptance.copiedBeyondItsBilling(s))
+  private def deniedByMember(tmdbId: TmdbId) = cluster.exists(node => families.denies(node, tmdbId))
 
   /** The one TMDB film the members lean to, none of them denying it. */
   val leaning: Option[ResolverDecision.Leaning] = {

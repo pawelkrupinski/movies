@@ -74,9 +74,9 @@ final case class FilmFacts(ref: FilmRef, title: Option[String] = None, year: Opt
  * @param warnings  where the venue's own facts contradict the film the answer chose
  * @param legacyId  the item id of an answer imported from the hand-built review pages
  */
-final case class ReviewAnswer(clusterId: String, country: String, page: ReviewPage, verdict: ReviewVerdict,
+final case class ReviewAnswer(clusterId: ReviewClusterId, country: String, page: ReviewPage, verdict: ReviewVerdict,
                               ref: Option[FilmRef], shown: Option[FilmFacts], title: String, members: Seq[ReviewMember],
-                              who: String, at: Instant, warnings: Seq[String] = Nil, legacyId: Option[String] = None) {
+                              who: String, at: Instant, warnings: Seq[String] = Nil, legacyId: Option[LegacyAnswerId] = None) {
   /** The film this answer says the cluster IS, if it names one. */
   def chosen: Option[FilmRef] = verdict match {
     case ReviewVerdict.Right => shown.map(_.ref)
@@ -93,9 +93,17 @@ object ReviewAnswer {
     "at" -> a.at.toString, "warnings" -> a.warnings, "legacyId" -> a.legacyId)
 }
 
-/** A cluster's stable id: a digest of its members' identities, whatever order the model lists them in. */
+/** A cluster's stable id (CLAUDE.md, "Typed ids, not strings"): a digest of its members' identities, whatever order the model
+ *  lists them in, or the one listing and film the Agent-judged tab answers. */
+opaque type ReviewClusterId = String
+
 object ReviewClusterId {
-  def of(members: Seq[ReviewMember]): String = {
+  def apply(value: String): ReviewClusterId = value
+  extension (id: ReviewClusterId) def value: String = id
+  given CanEqual[ReviewClusterId, ReviewClusterId] = CanEqual.derived
+  given play.api.libs.json.Writes[ReviewClusterId] = play.api.libs.json.Writes.of[String]
+
+  def of(members: Seq[ReviewMember]): ReviewClusterId = {
     val digest = MessageDigest.getInstance("SHA-256")
       .digest(members.map(_.identity).distinct.sorted.mkString("\u0001").getBytes(StandardCharsets.UTF_8))
     digest.take(8).map(b => f"${b & 0xff}%02x").mkString

@@ -1,5 +1,9 @@
 package services.sharecards
 
+import models.{CardId, CitySlug, ScreeningId}
+
+import services.tasks.WorkerId
+
 import tools.TempDirectories
 import models.{CityScreening, Country, ResolvedMovie, ResolvedRatings, Showtime}
 import services.readmodel.InMemoryReadModelRepository
@@ -62,21 +66,21 @@ object ShareCardTestKit {
 
   def film(id: String = "f0123456789abcd", poster: String = "https://cdn.example/poster-a.jpg",
            ratings: ResolvedRatings = ratings, title: String = "Diuna"): ResolvedMovie =
-    ResolvedMovie(_id = id, title = title, originalTitle = None, posterUrl = Some(poster), fallbackPosterUrls = Nil,
+    ResolvedMovie(_id = CardId(id), title = title, originalTitle = None, posterUrl = Some(poster), fallbackPosterUrls = Nil,
       runtimeMinutes = Some(155), releaseYear = Some(2021), genres = Seq("Sci-Fi"), countries = Nil,
       directors = Seq("Denis Villeneuve"), cast = Nil, synopsis = Some("Paul Atryda."), trailerUrls = Nil,
       ratings = ratings, weightedRating = 8.0)
 
-  def screening(filmId: String, city: String = "poznan"): CityScreening =
-    CityScreening(_id = s"$filmId|$city|Kino Muza", filmId = filmId, city = city, cinema = "Kino Muza", filmUrl = None,
+  def screening(filmId: CardId, city: String = "poznan"): CityScreening =
+    CityScreening(_id = ScreeningId(s"$filmId|$city|Kino Muza"), filmId = filmId, city = CitySlug(city), cinema = "Kino Muza", filmUrl = None,
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 2, 18, 0), None)))
 
   /** Every waiting task, oldest `submittedAt` first — claimed (and completed) at a far-future
    *  instant so a `notBefore` never hides one. */
   def drain(queue: InMemoryTaskQueue): Seq[services.tasks.Task] = {
     import scala.concurrent.duration.*
-    Iterator.continually(queue.claim("spec", 1.minute, T0.plusSeconds(365L * 86400)))
-      .takeWhile(_.isDefined).flatten.map { task => queue.complete(task.id, "spec"); task }.toSeq
+    Iterator.continually(queue.claim(WorkerId("spec"), 1.minute, T0.plusSeconds(365L * 86400)))
+      .takeWhile(_.isDefined).flatten.map { task => queue.complete(task.id, WorkerId("spec")); task }.toSeq
   }
 
   class Rig(val store: ShareCardStore = tempStore(), val clock: Clock = clockAt(T0),

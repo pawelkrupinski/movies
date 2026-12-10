@@ -67,9 +67,7 @@ final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBacko
       fetchPage: (Option[String], Int) => Seq[A])(onBatch: Seq[A] => Unit): tools.ScanOutcome =
     KeysetScan.scan[A](
       label          = s"MovieRepository $what batch",
-      batchSize      = batchSize,
-      maxAttempts    = batchAttempts,
-      initialBackoff = batchBackoff,
+      paging = tools.MongoReplies.Paging(batchSize, batchAttempts, batchBackoff.toMillis),
       keyOf          = keyOf,
       fetchPage      = fetchPage,
       onIncomplete   = exception => {

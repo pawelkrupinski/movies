@@ -1,9 +1,11 @@
 package tools
 
+import services.tasks.WorkerId
+
 import java.util.concurrent.atomic.AtomicReference
 import services.venuepages.EnrichDetailsHandler
 import clients.{HttpTmdbClient, TmdbClient}
-import models.{Cinema, City}
+import models.{Cinema, City, CitySlug}
 import modules.wiring.WorkerWiring
 import services.{Drainable, MongoConnection}
 import services.events.{DomainEvent, EventBus}
@@ -14,6 +16,7 @@ import services.tasktypes.TaskType
 
 import scala.concurrent.Await
 import scala.concurrent.duration._
+import services.cinemas.pl.FilmwebCinemaId
 
 /** Test seam over the worker's [[WorkerWiring]] composition root: pins a
  *  disabled Mongo, a stub TMDB key, and the full city catalogue so fixture
@@ -34,7 +37,7 @@ trait TestWiring extends WorkerWiring {
   // local/CI env might set, so the recorded fixtures and the coverage spec
   // always see the full catalogue. (Production defaults to its country's own
   // cities; the test wiring spans every country's.)
-  override def scrapeCities: Set[String] = City.all.map(_.slug).toSet
+  override def scrapeCities: Set[CitySlug] = City.all.map(_.slug).toSet
 
   // Pin a DISABLED Mongo connection. Tests get their movie data from
   // `InMemoryMovieRepository` / fixtures and don't exercise the user repos, so a real
@@ -122,7 +125,7 @@ trait TestWiring extends WorkerWiring {
   // are still wrapped in SourceFallbackScraper, but with no id the fallback
   // short-circuits to the primary's real outcome — identical to pre-fallback
   // behaviour, so fixture snapshots are unaffected.
-  override def filmwebFallbackIds: Map[Cinema, Int] = Map.empty
+  override def filmwebFallbackIds: Map[Cinema, FilmwebCinemaId] = Map.empty
   // Nor Filmweb's venue programmes, for the same reason: the agreement stage reads none (what corrects a model
   // take by them, `agreement.Correction`, is the whole-corpus dump's to measure).
   override lazy val filmwebProgrammes: Option[services.cinemas.pl.FilmwebProgrammes] = None
@@ -174,7 +177,7 @@ trait TestWiring extends WorkerWiring {
    *  rather than on one harness because every end-to-end shape — fixture replay
    *  and archive replay alike — has to be able to render through the SAME seam
    *  the web app serves from, not through the raw worker cache. */
-  lazy val webReadModel = new services.readmodel.WebReadModel(readModelRepository, clock = clock, servingCountry = Some(country))
+  lazy val webReadModel = services.readmodel.WebReadModel.opened(readModelRepository, clock = clock, servingCountry = Some(country))
 
   /** Every venue whose scrape THREW inside [[cutoverTick]], as `venue: exception`,
    *  over the wiring's life. The tick carries on past a throwing venue, as production's
@@ -229,7 +232,7 @@ trait TestWiring extends WorkerWiring {
     // Each stage timed: a cut-over replay is this one call, and its log said only
     // how long the whole of it took, not whether the projection or the enrichment after it spent it.
     val scope = country.code
-    val tick  = PhaseTimer.timed(scope, "  identityTick")(projection.tick(whole))
+    val tick  = PhaseTimer.timed(scope, "  identityTick")(if (whole) projection.tickWhole() else projection.tick())
     enrichAfterProjection(scope)
     // Production projects again whatever that enrichment moved — an IMDb year completing a yearless film's key — as
     // the cache tells its trigger (`MovieCache.onChanged`). Here it is done at once, never on a timer beside this one.
@@ -395,7 +398,7 @@ trait TestWiring extends WorkerWiring {
     // return as if the queue were drained, and its task stay leased on the frozen clock for ever.
     val failure   = new java.util.concurrent.atomic.AtomicReference[Throwable]()
     val claimants = (0 until drainClaimants).map { i =>
-      val workerId = s"$workerPrefix-$i"
+      val workerId = WorkerId(s"$workerPrefix-$i")
       DedicatedThreads.future(
           AnyThrowable.captured(Iterator.continually(taskQueue.claim(workerId, 5.minutes, clock.instant().plus(TestWiring.DrainHorizon)))
             .takeWhile(_ => failure.get == null).takeWhile(_.isDefined).flatten

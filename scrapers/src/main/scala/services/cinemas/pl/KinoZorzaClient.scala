@@ -63,7 +63,7 @@ class KinoZorzaClient(
 
     SlotsToMovies.fold(slots, _.filmUrl, s => Showtime(s.dateTime, bookingUrl = None, room = Some(s.hall)),
       distinctBy = s => (s.dateTime, s.room)) { (_, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(head.title),
         cinema    = cinema,

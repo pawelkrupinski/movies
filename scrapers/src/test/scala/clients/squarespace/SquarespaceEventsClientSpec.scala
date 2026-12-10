@@ -1,5 +1,6 @@
 package clients.squarespace
 
+import clients.tools.ListedFilms.*
 import clients.tools.FakeHttpFetch
 import models.{TimeZones, UsRoster}
 import org.scalatest.OptionValues
@@ -16,7 +17,7 @@ import java.time.{LocalDate, LocalDateTime}
  *  ACME Screening Room (Lambertville, NJ) was retired as closed on 2026-10-12 because
  *  its flicks.us page had 404'd since 2026-08-31 — while its own site sold the
  *  Lambertville Halloween Film Festival and screenings into December. */
-class SquarespaceEventsClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SquarespaceEventsClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val Site   = "https://www.acmescreeningroom.org"
   private val Acme   = UsRoster.byDisplayName("ACME Screening Room Lambertville")
@@ -24,8 +25,7 @@ class SquarespaceEventsClientSpec extends AnyFlatSpec with Matchers with OptionV
   private val today  = LocalDate.of(2026, 10, 12)
   private def scrape(on: LocalDate) =
     new SquarespaceEventsClient(new FakeHttpFetch("squarespace"), Site, "/now-playing", Acme, Zone, on).fetch()
-  private val results = scrape(today)
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = scrape(today)
 
   private val DeadFunny = "2026 LHFF Dead Funny: Horror/Halloween Comedy & Dark Humor"
   private val Scream    = "2026 LHFF Scream (1996)"
@@ -74,7 +74,7 @@ class SquarespaceEventsClientSpec extends AnyFlatSpec with Matchers with OptionV
 
   it should "drop screenings before today" in {
     val later = scrape(LocalDate.of(2026, 10, 18))
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 18)
+    later.firstDay shouldBe LocalDate.of(2026, 10, 18)
     later.map(_.movie.title) should not contain "2026 LHFF Vincent Price: What Keeps Us Alive"
   }
 

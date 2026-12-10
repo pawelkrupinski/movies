@@ -4,7 +4,7 @@ import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
 import services.identity.measures.Listing
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, ProseWords, Question, VoterFamily}
-import models.{KinoMuza, ListingKey}
+import models.{KinoMuza, ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -25,7 +25,7 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
     var release  = Option(java.time.LocalDate.of(2025, 11, 7))
     var cast     = Option(Seq("Kamila Urzędowska"))
     var overview = Option(ProseWords.ofDescription(Seq("Warsaw, 1878.")))
-    var hits     = Seq(Hit(film, "Lalka", None, Some(2025), 1.0))
+    var hits     = Seq(Hit(TmdbId(film), "Lalka", None, Some(2025), 1.0))
     var page     = Option(DetailFacts(Some(2025), Seq("Maciej Kawulski"), Some(150), None))
     var family   = Map("tt1" -> SourceRecord(Film("Lalka", year = Some(2025)), Map("imdb" -> "tt1")))
     var titled   = Seq(SourceHit("tt1", "Lalka", None, Some(2025)))
@@ -34,16 +34,16 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
       def hasDetail(l: Listing): Boolean                                       = false
       def detail(l: Listing): Answer[Option[DetailFacts]]                      = Answer.Known(None)
       def candidates(q: CandidateQuery): Answer[Seq[Hit]]                      = Answer.Known(hits)
-      def film(id: Int): Answer[Option[Film]]                 = Answer.Known(record)
-      override def releaseDay(id: Int): Answer[Option[java.time.LocalDate]]    = Answer.Known(release)
-      override def cast(id: Int): Answer[Option[Seq[String]]]                  = Answer.Known(World.this.cast)
-      override def overview(id: Int): Answer[Option[ProseWords]]               = Answer.Known(World.this.overview)
+      def film(id: TmdbId): Answer[Option[Film]]                 = Answer.Known(record)
+      override def releaseDay(id: TmdbId): Answer[Option[java.time.LocalDate]]    = Answer.Known(release)
+      override def cast(id: TmdbId): Answer[Option[Seq[String]]]                  = Answer.Known(World.this.cast)
+      override def overview(id: TmdbId): Answer[Option[ProseWords]]               = Answer.Known(World.this.overview)
     }
     val venues: IdentityLookups = new IdentityLookups {
       def hasDetail(l: Listing): Boolean                       = true
       def detail(l: Listing): Answer[Option[DetailFacts]]      = page.fold[Answer[Option[DetailFacts]]](Answer.Unknown)(p => Answer.Known(Some(p)))
       def candidates(q: CandidateQuery): Answer[Seq[Hit]]      = Answer.Known(Nil)
-      def film(id: Int): Answer[Option[Film]] = Answer.Known(None)
+      def film(id: TmdbId): Answer[Option[Film]] = Answer.Known(None)
     }
     val answers: FamilyAnswers = new FamilyAnswers {
       val family: VoterFamily = VoterFamily.Imdb
@@ -67,13 +67,13 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
       val reads = mutable.Map.from(HeldAnswers.rounds(KeySource.read(evidence)) { held =>
         val receipt = mutable.Map.empty[Dependency, Long]
         val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, receipt)
-        tmdb.film(film); tmdb.releaseDay(film); tmdb.cast(film); tmdb.overview(film); tmdb.candidates(query)
+        tmdb.film(TmdbId(film)); tmdb.releaseDay(TmdbId(film)); tmdb.cast(TmdbId(film)); tmdb.overview(TmdbId(film)); tmdb.candidates(query)
         new HeldLookups(held, Dependency.Via.Venues, receipt).detail(listing)
         receipt.toMap
       }._1)
       val recording = AgreementEvidence.recording(answers, mutable.Set.empty, reads)
       recording.titled("Lalka"); recording.record("tt1"); recording.record("tt2")
-      Seq[Dependency](Dependency.Year, Dependency.Attempted(Question.Record(film))).foreach(read => stage.pipeline.evidence.readNow(read).foreach(reads(read) = _))
+      Seq[Dependency](Dependency.Year, Dependency.Attempted(Question.Record(TmdbId(film)))).foreach(read => stage.pipeline.evidence.readNow(read).foreach(reads(read) = _))
       reads.toMap
     }
     /** What of `receipt` reads otherwise at a later apply: its answers a snapshot of their own ([[AgreementSnapshot]]). */
@@ -84,16 +84,16 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
   }
 
   private val kinds: Seq[(String, World => Unit, Dependency)] = Seq(
-    ("a TMDB record", w => w.record = w.record.map(_.copy(year = Some(2024))), Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(film))),
-    ("its release day", w => w.release = None, Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Release, Question.FilmRecord(film))),
-    ("its cast", w => w.cast = Some(Seq("Someone Else")), Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Cast, Question.FilmRecord(film))),
-    ("its descriptions", w => w.overview = None, Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Overview, Question.FilmRecord(film))),
+    ("a TMDB record", w => w.record = w.record.map(_.copy(year = Some(2024))), Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(film)))),
+    ("its release day", w => w.release = None, Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Release, Question.FilmRecord(TmdbId(film)))),
+    ("its cast", w => w.cast = Some(Seq("Someone Else")), Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Cast, Question.FilmRecord(TmdbId(film)))),
+    ("its descriptions", w => w.overview = None, Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Overview, Question.FilmRecord(TmdbId(film)))),
     ("a TMDB search", w => w.hits = Nil, Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(query))),
     ("a venue page", w => w.page = None, Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.VenuePage(listing.key))),
     ("a family's search", w => w.titled = Nil, Dependency.Answer(Question.Family(VoterFamily.Imdb, "title|Lalka"))),
     ("a family's record", w => w.family = w.family.map { case (id, r) => id -> r.copy(crossIds = Map.empty) }, Dependency.Answer(Question.Family(VoterFamily.Imdb, "record|tt1"))),
     ("a family's record answered later", w => w.family += "tt2" -> w.family("tt1"), Dependency.Answer(Question.Family(VoterFamily.Imdb, "record|tt2"))),
-    ("an attempt", w => w.tried += Question.Record(film), Dependency.Attempted(Question.Record(film))),
+    ("an attempt", w => w.tried += Question.Record(TmdbId(film)), Dependency.Attempted(Question.Record(TmdbId(film)))),
     ("the year", w => w.stage.pipeline.evidence.yearNow = 2027, Dependency.Year))
 
   "a receipt of every kind" should "stand when read again over the inputs it was recorded over" in {

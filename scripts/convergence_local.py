@@ -34,29 +34,28 @@ docker, secrets and restore."""
 from __future__ import annotations
 
 import glob
+import itertools
 import os
 import shutil
 import signal
 import socket
 import sys
 import time
+from functools import partial
 from types import FrameType
-from typing import Callable, Dict, List, Mapping, NoReturn, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Mapping, NoReturn, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 from mongo import mongo_local, port_probe  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from convergence_local_values import (FASTER_TOOLS, corpus_patterns, database_name, exec_failure_code,  # noqa: E402
+                                      mongo_wait_seconds, pair_directory, parse_invocation, refusal_of, sbt_timeout_seconds,
+                                      shown_stderr, stdout_if_ok)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FLAG = "--i-need-a-local-leg"
-SUITES = {"pl": "convergencePoland", "de": "convergenceGermany", "uk": "convergenceUk", "us": "convergenceUs",
-          "es": "convergenceSpain"}
 CONTAINER_PREFIX = "convergence-local-mongo"  # + "-<pid>": one container a run, never shared with another agent's leg
 IMAGE = "mongo:8.3.17"  # the server release production runs (MongoServerVersionParitySpec; infra/bin/nix-update moves it)
-FASTER_TOOLS = """  Which takes a change moves:  scripts/identity-slice (--ref A --ref B, --batch, --explain), seconds per listing
-  The whole corpus, base vs head: scripts/identity-measure (CI, ~8 min, LANDABLE / NOT LANDABLE)
-"""
 
 
 class Stop(Exception):
@@ -85,7 +84,8 @@ class Leg:
         self.suite = suite
         self.probe = probe
         self.sleep = sleep
-        self.container = f"{CONTAINER_PREFIX}-{os.getpid()}"
+        self.pid = os.getpid()
+        self.container = f"{CONTAINER_PREFIX}-{self.pid}"
         self.started_container = False
 
     def lay_pair(self) -> None:
@@ -93,35 +93,34 @@ class Leg:
         if laid:
             self.lay_cached(laid)
         else:
-            restored = self.runner.run(Command(["scripts/restore-country-corpus.sh", self.code], self.env))
-            if restored != 0:
-                raise Stop(restored)
+            self.restore()
         say(f"    (overwrites any committed corpus for {self.code} — "
             "'git checkout -- test/resources/fixtures/corpus' restores it)")
+
+    def restore(self) -> None:
+        restored = self.runner.run(Command(["scripts/restore-country-corpus.sh", self.code], self.env))
+        if restored != 0:
+            raise Stop(restored)
 
     def lay_cached(self, laid: str) -> None:
         """OFFLINE: a pair already laid on this machine -- a recording run in the identity cache
         ($KINOWO_IDENTITY_CACHE/recordings/<run>/pair, as identity-slice lays it) or a laid fixtures directory -- for
         when GitHub, which pins and serves the pair, cannot be reached. It is the pair of THAT recording, not
         necessarily the one CI pins now."""
-        pair = laid
-        if not os.path.isdir(pair):
-            cache = self.env.get("KINOWO_IDENTITY_CACHE") or os.path.join(os.path.expanduser("~"), ".cache",
-                                                                          "kinowo-identity")
-            pair = os.path.join(cache, "recordings", laid, "pair", "test", "resources", "fixtures")
         code = self.code
-        if not (os.path.isfile(f"{pair}/corpus/cinema-scrapes-{code}.json.gz") and os.path.isdir(f"{pair}/enrichment-{code}")):
+        pair = pair_directory(laid, is_dir(laid), self.env.get("KINOWO_IDENTITY_CACHE", ""), os.path.expanduser("~"))
+        if not is_file(f"{pair}/corpus/cinema-scrapes-{code}.json.gz") or not is_dir(f"{pair}/enrichment-{code}"):
             warn(f"convergence-local: no laid pair for {code} at {pair}")
             raise Stop(1)
         say(f"==> laying the cached pair {pair} for {code} (offline: not the pin CI holds now, unless that recording is it)")
-        os.makedirs("test/resources/fixtures/corpus", exist_ok=True)
-        for pattern in (f"*-{code}.json*", f"*-{code}-sample.json*"):
-            for file in sorted(glob.glob(os.path.join(pair, "corpus", pattern))):
-                if os.path.isfile(file):
-                    shutil.copy(file, "test/resources/fixtures/corpus/")
-        tree = f"test/resources/fixtures/enrichment-{code}"
-        shutil.rmtree(tree, ignore_errors=True)
-        shutil.copytree(f"{pair}/enrichment-{code}", tree, symlinks=True)
+        copy_corpus(pair, code)
+        copy_enrichment(pair, code)
+
+    def on_own_mongod(self) -> NoReturn:
+        # A mongod of this leg's own (scripts/it-local.sh): its data in a temp directory, killed and removed however
+        # the leg ends, where a shared server keeps a crashed leg's databases (the suite's close drops them).
+        say(f"==> sbt {self.suite} on a mongod of its own (scripts/it-local.sh: removed when the leg ends, however it ends)")
+        execute(["scripts/it-local.sh", self.suite], self.hermetic())
 
     def vault(self, key: str) -> str:
         return self.runner.capture(Command(["secrets", "get", "movies", key], self.env)).stdout.rstrip("\n")
@@ -168,25 +167,30 @@ class Leg:
     def throwaway(self, port: str) -> None:
         say(f"==> starting a throwaway {IMAGE} single-node replica set on :{port}")
         self.started_container = True
+        self.start_container(port)
+        self.until_mongo("ping", lambda: self.mongosh("db.runCommand({ping:1})") is not None)
+        self.initiate_replica_set()
+        self.until_mongo("a primary", lambda: "1" in (self.mongosh("rs.status().myState") or "").splitlines())
+
+    def start_container(self, port: str) -> None:
         started = self.runner.capture(Command(["docker", "run", "-d", "--name", self.container, "-p", f"{port}:27017",
                                                IMAGE, "--replSet", "rs0", "--bind_ip_all"], self.env,
                                               timeout=15 * 60))  # an image pull is in it
         sys.stderr.write(started.stderr)
         if started.code != 0:
             raise Stop(started.code)
-        self.until_mongo("ping", lambda: self.mongosh("db.runCommand({ping:1})") is not None)
+
+    def initiate_replica_set(self) -> None:
         initiate = mongo_local.throwaway_replica_set_initiate("127.0.0.1:27017")
         if self.mongosh(f"try {{ rs.status().ok }} catch (e) {{ {initiate} }}", quiet_errors=False) is None:
             raise Stop(1)
-        self.until_mongo("a primary", lambda: "1" in (self.mongosh("rs.status().myState") or "").splitlines())
 
     def mongosh(self, expression: str, quiet_errors: bool = True) -> Optional[str]:
         """The container's mongosh evaluating `expression`: its stdout, or None when it failed."""
         done = self.runner.capture(Command(["docker", "exec", self.container, "mongosh", "--quiet", "--eval", expression],
                                            self.env, timeout=self.docker_bound()))
-        if not quiet_errors:
-            sys.stderr.write(done.stderr)
-        return done.stdout if done.code == 0 else None
+        sys.stderr.write(shown_stderr(quiet_errors, done.stderr))
+        return stdout_if_ok(done.code, done.stdout)
 
     def remove_container(self) -> None:
         if self.started_container:
@@ -195,13 +199,45 @@ class Leg:
     def until_mongo(self, what: str, ready: Callable[[], bool]) -> None:
         """Each wait has a deadline: a container that never comes up (an image pull refused, a crash loop) used to hold
         the leg forever, printing nothing."""
-        bound = int(self.env.get("CONVERGENCE_LOCAL_MONGO_WAIT") or "120")
+        bound = mongo_wait_seconds(self.env.get("CONVERGENCE_LOCAL_MONGO_WAIT", ""))
         deadline = machine.monotonic() + bound  # wall time: a call that stalls is part of the wait
         while not ready():
-            if machine.monotonic() >= deadline:
-                warn(f"the throwaway MongoDB never answered ({what}) in {bound}s — docker logs {self.container}")
-                raise Stop(1)
+            self.check_deadline(what, bound, deadline)
             self.sleep(1)
+
+    def check_deadline(self, what: str, bound: int, deadline: float) -> None:
+        if machine.monotonic() >= deadline:
+            warn(f"the throwaway MongoDB never answered ({what}) in {bound}s — docker logs {self.container}")
+            raise Stop(1)
+
+
+def is_file(path: str) -> bool:
+    return os.path.isfile(path)
+
+
+def is_dir(path: str) -> bool:
+    return os.path.isdir(path)
+
+
+def copy_corpus(pair: str, code: str) -> None:
+    os.makedirs("test/resources/fixtures/corpus", exist_ok=True)
+    copy_files(itertools.chain.from_iterable(map(partial(matching_files, os.path.join(pair, "corpus")),
+                                                 corpus_patterns(code))), "test/resources/fixtures/corpus/")
+
+
+def matching_files(directory: str, pattern: str) -> List[str]:
+    return list(filter(is_file, sorted(glob.glob(os.path.join(directory, pattern)))))
+
+
+def copy_files(files: Iterable[str], destination: str) -> None:
+    for file in files:
+        shutil.copy(file, destination)
+
+
+def copy_enrichment(pair: str, code: str) -> None:
+    tree = f"test/resources/fixtures/enrichment-{code}"
+    shutil.rmtree(tree, ignore_errors=True)
+    shutil.copytree(f"{pair}/enrichment-{code}", tree, symlinks=True)
 
 
 def free_port() -> str:
@@ -215,12 +251,9 @@ def run_leg(leg: Leg) -> NoReturn:
     leg.lay_pair()
     leg.keys()
     if leg.env.get("CONVERGENCE_LOCAL_OWN_MONGOD"):
-        # A mongod of this leg's own (scripts/it-local.sh): its data in a temp directory, killed and removed however
-        # the leg ends, where a shared server keeps a crashed leg's databases (the suite's close drops them).
-        say(f"==> sbt {leg.suite} on a mongod of its own (scripts/it-local.sh: removed when the leg ends, however it ends)")
-        execute(["scripts/it-local.sh", leg.suite], leg.hermetic())
+        leg.on_own_mongod()
     uri = leg.mongo_uri()
-    database = leg.env.get("MONGODB_DB") or f"kinowo_conv_{leg.code}_{os.getpid()}"
+    database = database_name(leg.env.get("MONGODB_DB", ""), leg.code, leg.pid)
     say(f"    databases under the prefix {database}")
     say(f"==> sbt {leg.suite}")
     say(f"    watch: '[{leg.code}] <phase> done in Ns', 'scraped N/M', 'staging round N: A → B rows', "
@@ -228,9 +261,9 @@ def run_leg(leg: Leg) -> NoReturn:
     environment = {**leg.hermetic(), "MONGODB_URI": uri, "MONGODB_DB": database}
     if not leg.started_container:
         execute(["sbt", leg.suite], environment)
-    bound = float(leg.env.get("CONVERGENCE_LOCAL_SBT_TIMEOUT") or str(6 * 3600))
     # a container of ours: sbt must not replace us, and runs in a group of its own that a signal to us ends with us
-    raise Stop(leg.runner.run(Command(["sbt", leg.suite], environment, timeout=bound)))
+    raise Stop(leg.runner.run(Command(["sbt", leg.suite], environment,
+                                      timeout=sbt_timeout_seconds(leg.env.get("CONVERGENCE_LOCAL_SBT_TIMEOUT", "")))))
 
 
 def execute(argv: List[str], env: Mapping[str, str]) -> NoReturn:
@@ -240,25 +273,22 @@ def execute(argv: List[str], env: Mapping[str, str]) -> NoReturn:
         os.execvpe(argv[0], argv, dict(env))
     except OSError as e:
         warn(f"convergence-local: {argv[0]}: {e.strerror}")
-        sys.exit(127 if isinstance(e, FileNotFoundError) else 126)
+        sys.exit(exec_failure_code(e))
 
 
 def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, probe: port_probe.PortProbe) -> int:
-    local_leg = FLAG in argv
-    args = [a for a in argv if a != FLAG]
-    code = args[0] if args else ""
-    if code not in SUITES:
-        warn(f"usage: scripts/convergence-local.sh {FLAG} <pl|de|uk|us|es> [sbt alias]")
-        return 2
-    if not local_leg:
-        warn("convergence-local: refused -- a local leg runs tens of minutes and loads the whole machine.")
-        sys.stderr.write(FASTER_TOOLS)
-        warn(f"  Only the pipeline itself (scrape, enrichment, projection) needs a leg: add {FLAG}.")
+    invocation = parse_invocation(argv)
+    refusal = refusal_of(invocation)
+    if refusal is not None:
+        warn(refusal)
         return 2
     warn("convergence-local: running a local leg (tens of minutes). If you only need take changes, stop and use:")
     sys.stderr.write(FASTER_TOOLS)
     os.chdir(ROOT)
-    leg = Leg(runner, env, code, args[1] if len(args) > 1 and args[1] else SUITES[code], probe)
+    return drive(Leg(runner, env, invocation.code, invocation.suite, probe))
+
+
+def drive(leg: Leg) -> int:
     try:
         run_leg(leg)
     except Stop as stop:

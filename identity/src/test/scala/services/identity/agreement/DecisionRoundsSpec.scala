@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import scala.collection.mutable
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -55,9 +56,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   private def take(found: Option[StoredVerdict], freshLeft: Boolean) =
     CorrectionRounds.ModelTake("correction|7", 42L, found, None, "rules-now", freshLeft)
 
+  private val standing = StoredCorrection(Some(TmdbId(550)), Some("switched"), waiting = false)
+  private val found    = StoredVerdict("correction|7", 42L, Map.empty, None, rules = "rules-then", correction = Some(standing))
+
   "A model take's correction" should "stand as last decided once the budget of fresh reads is spent, reading nothing" in {
-    val standing = StoredCorrection(Some(550), Some("switched"), waiting = false)
-    val found    = StoredVerdict("correction|7", 42L, Map.empty, None, rules = "rules-then", correction = Some(standing))
     val (outcome, read) = rounds[CorrectionKey[?], CorrectionRounds.Outcome](PartialFunction.empty)(
       CorrectionRounds.decided(_, take(Some(found), freshLeft = false), _ => fail("not read afresh")))
     outcome shouldBe CorrectionRounds.Outcome(Some(standing), spendsFresh = true)
@@ -65,8 +67,6 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be read afresh while the budget lasts, the correction to store returned, the budget spent by its orchestrator" in {
-    val standing = StoredCorrection(Some(550), Some("switched"), waiting = false)
-    val found    = StoredVerdict("correction|7", 42L, Map.empty, None, rules = "rules-then", correction = Some(standing))
     val afresh   = StoredCorrection(None, None, waiting = false)
     val first: CorrectionKeys.Read = Noted((afresh, None))
     val (outcome, read) = rounds[CorrectionKey[?], CorrectionRounds.Outcome](PartialFunction.empty)(
@@ -76,7 +76,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stand as stored, waiting, while its wait's gaps are untried: the gaps one key, read in one round" in {
-    val waiting = StoredCorrection(Some(550), Some("switched"), waiting = true)
+    val waiting = StoredCorrection(Some(TmdbId(550)), Some("switched"), waiting = true)
     val found   = StoredVerdict("correction|7", 42L, Map.empty, None, rules = "rules-now", correction = Some(waiting))
     val gaps    = Set[Question](gap, Question.Family(VoterFamily.Imdb, "title|dyrygent"))
     val (outcome, read) = rounds[HeldAnswers.Key[?], CorrectionRounds.Outcome] {
@@ -134,7 +134,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   // stage 4b's fold of the inline ask into the correction's own rounds: before, the ask read the whole correction again
   // of its source -- TMDB's records, the posters, the candidates -- though an ask asks only the families
   "A model take's correction met in a new shape" should "ask inline in its own rounds, reading again after each only what an ask can change" in {
-    val record  = HeldLookups.Record(Dependency.Via.Tmdb, 550)
+    val record  = HeldLookups.Record(Dependency.Via.Tmdb, TmdbId(550))
     val verdict = CorrectionKeySource.Verdict(Nil, VoterFamily.Filmweb)
     // the reading: TMDB's record of the take, then Filmweb's verdict -- waiting on its search while that is unknown
     def reading(held: HeldAnswers): CorrectionKeys.Read = {
@@ -167,56 +167,55 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val listing    = services.identity.FilmTable.listing(models.KinoMuza, "Lalka").copy(poster = Some(url))
     val cluster    = AgreementEvidence.Cluster("7", Seq(listing), 42L)
     val venue      = services.identity.vocabulary.PosterQuestion.Venue(url)
-    def film(id: Int) = services.identity.vocabulary.PosterQuestion.Film(id)
+    def film(id: TmdbId) = services.identity.vocabulary.PosterQuestion.Film(id)
     def posterKeys(question: services.identity.vocabulary.PosterQuestion, answer: PosterKeys.PosterKey[?]) =
       Seq(answer, PosterKeys.Fresh(question), HeldAnswers.Attempted(Question.Poster(question)))
-    val records    = Seq(1001, 1002).map(HeldLookups.Record(Dependency.Via.Tmdb, _))
-    val ((distances, asked), read) = rounds[HeldAnswers.Key[?], (Answer[Seq[Map[Int, Option[Int]]]], Set[Question])] {
+    val records    = Seq(1001, 1002).map(id => HeldLookups.Record(Dependency.Via.Tmdb, TmdbId(id)))
+    val ((distances, asked), read) = rounds[HeldAnswers.Key[?], (Answer[Seq[Map[TmdbId, Option[Int]]]], Set[Question])] {
       case PosterKeys.Venue(`url`)                    => Answer.Known(Some(shown))
-      case PosterKeys.Film(1001)                      => Answer.Known(Seq(shown))
-      case PosterKeys.Film(1002)                      => Answer.Known(Seq(far))
+      case PosterKeys.Film(id)                        => Answer.Known(Seq(if (id == TmdbId(1001)) shown else far))
       case PosterKeys.Fresh(_)                        => true
       case HeldAnswers.Attempted(_)                   => false
-      case CorrectionKeySource.Candidates(`cluster`)  => ClusterCandidates.CandidateFilms(42L, Seq(1001, 1002), None, Map.empty)
+      case CorrectionKeySource.Candidates(`cluster`)  => ClusterCandidates.CandidateFilms(42L, Seq(TmdbId(1001), TmdbId(1002)), None, Map.empty)
       case HeldLookups.Record(Dependency.Via.Tmdb, _) => Answer.Known(None)
-    }(held => PosterReading.distancesOver(held, hasTmdb = true, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
+    }(held => PosterReading.distancesOver(held, AgreementEvidence.Tmdb.Present, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
     read shouldBe posterKeys(venue, PosterKeys.Venue(url)) ++ Seq(CorrectionKeySource.Candidates(cluster)) ++ records ++
-      posterKeys(film(1001), PosterKeys.Film(1001)) ++ posterKeys(film(1002), PosterKeys.Film(1002))
+      posterKeys(film(TmdbId(1001)), PosterKeys.Film(TmdbId(1001))) ++ posterKeys(film(TmdbId(1002)), PosterKeys.Film(TmdbId(1002)))
     asked shouldBe empty
-    distances shouldBe Answer.Known(Seq(Map(1001 -> Some(0), 1002 -> Some(shown.distance(far)))))
+    distances shouldBe Answer.Known(Seq(Map(TmdbId(1001) -> Some(0), TmdbId(1002) -> Some(shown.distance(far)))))
   }
 
   // stage 4b step 10: a take is decided in rounds over its keys -- TMDB's find of the fill's (or the agreed film's) IMDb
   // id and the record the poster vote names among them -- before, read live through the stage's evidence and its tracked
   // lookups, outside any round
-  private val find = Question.Find("tt0062982")
+  private val find = Question.Find(ImdbId("tt0062982"))
 
   "A take's agreed or filled film" should "read TMDB's find of its IMDb id as a key, then the question memory's say while it is not answered" in {
-    val ((film, finding), read) = rounds[HeldAnswers.Key[?], (Answer[Option[Int]], Set[Question])] {
-      case HeldAnswers.Found("tt0062982") => Answer.Unknown
+    val ((film, finding), read) = rounds[HeldAnswers.Key[?], (Answer[Option[TmdbId]], Set[Question])] {
+      case HeldAnswers.Found(_) => Answer.Unknown
       case HeldAnswers.Attempted(`find`)  => true
     } { held =>
       val finding = mutable.Set.empty[Question]
-      (AgreementEvidence.filmNamed(held)(None, Some("tt0062982"), finding), finding.toSet)
+      (AgreementEvidence.filmNamed(held)(None, Some(ImdbId("tt0062982")), finding), finding.toSet)
     }
-    read shouldBe Seq(HeldAnswers.Found("tt0062982"), HeldAnswers.Attempted(find))
+    read shouldBe Seq(HeldAnswers.Found(ImdbId("tt0062982")), HeldAnswers.Attempted(find))
     (film, finding) shouldBe ((Answer.Failed, Set(find)))   // attempted and not answered: decided on as naming none
   }
 
   it should "read nothing where its record names its TMDB id" in {
-    val (film, read) = rounds[HeldAnswers.Key[?], Answer[Option[Int]]](PartialFunction.empty)(
-      AgreementEvidence.filmNamed(_)(Some(1002), Some("tt0062982"), mutable.Set.empty))
+    val (film, read) = rounds[HeldAnswers.Key[?], Answer[Option[TmdbId]]](PartialFunction.empty)(
+      AgreementEvidence.filmNamed(_)(Some(TmdbId(1002)), Some(ImdbId("tt0062982")), mutable.Set.empty))
     (film, read) shouldBe ((Answer.Known(Some(1002)), Nil))
   }
 
   "A take's poster vote" should "name the film it takes by TMDB's record as a key of its take's rounds" in {
-    val record   = HeldLookups.Record(Dependency.Via.Tmdb, 1001)
+    val record   = HeldLookups.Record(Dependency.Via.Tmdb, TmdbId(1001))
     val lalka    = services.identity.measures.Film("Lalka", None, Nil, Some(2026), None, None, None, None)
     val decision = services.identity.measures.ResolverDecision(Nil, None, 0.5, services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)()
-    val distances: Answer[Seq[Map[Int, Option[Int]]]] = Answer.Known(Seq(Map(1001 -> Some(2), 1002 -> Some(40))))
+    val distances: Answer[Seq[Map[TmdbId, Option[Int]]]] = Answer.Known(Seq(Map(TmdbId(1001) -> Some(2), TmdbId(1002) -> Some(40))))
     val (voted, read) = rounds[HeldAnswers.Key[?], Option[services.identity.measures.ResolverDecision]] {
       case `record` => Answer.Known(Some(lalka))
-    }(new PosterVoteTake(hasTmdb = true).voted(decision, distances, _))
+    }(new PosterVoteTake(AgreementEvidence.Tmdb.Present).voted(decision, distances, _))
     read shouldBe Seq(record)
     voted.map(v => (v.film, v.explanation.last)) shouldBe
       Some((Some(1001), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))

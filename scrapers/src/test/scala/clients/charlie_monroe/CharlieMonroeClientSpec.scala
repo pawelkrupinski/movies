@@ -9,11 +9,10 @@ import services.cinemas.pl.CharlieMonroeClient
 
 import java.time.LocalDateTime
 
-class CharlieMonroeClientSpec extends AnyFlatSpec with Matchers {
+class CharlieMonroeClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new CharlieMonroeClient(new FakeHttpFetch("charlie-monroe"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

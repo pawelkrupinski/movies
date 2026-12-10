@@ -20,6 +20,7 @@ import scala.annotation.nowarn
 object AnyThrowable {
 
   /** `body`'s value; when it throws anything at all, `onThrow` sees it first, then it is rethrown. */
+  // E235 flagged on purpose: this helper IS the one place that catches Throwable, to observe it and rethrow
   @nowarn("id=E235")
   def rethrownAfter[A](body: => A)(onThrow: Throwable => Unit): A =
     try body
@@ -28,12 +29,16 @@ object AnyThrowable {
   /** `body`'s value, or whatever it threw, fatal or not. An interrupt it captures keeps its flag on this thread for
    *  whoever owns it: captured, it would otherwise be lost (the worker's shutdown drain steps, a change-stream
    *  callback), and a later wait on the thread would not know it was asked to stop. */
+  // E235 flagged on purpose: this helper IS the one place that captures any Throwable as a value
   @nowarn("id=E235")
   def captured[A](body: => A): Either[Throwable, A] =
     try Right(body)
     catch {
       case thrown: Throwable =>
-        if (thrown.isInstanceOf[InterruptedException]) Thread.currentThread().interrupt()
+        thrown match {
+          case _: InterruptedException => Thread.currentThread().interrupt()
+          case _                       => ()
+        }
         Left(thrown)
     }
 }

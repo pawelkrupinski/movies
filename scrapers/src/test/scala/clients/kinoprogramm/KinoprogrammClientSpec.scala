@@ -1,7 +1,7 @@
 package clients.kinoprogramm
 
-import clients.tools.{FakeHttpFetch, FixtureFile, WriteKinoprogramm}
-import models.{Cinema, GermanRoster}
+import clients.tools.{FakeHttpFetch, FixtureFile, WebediaVenues, WriteKinoprogramm}
+import models.{Cinema, GermanRoster, WebediaTheaterId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
@@ -19,7 +19,7 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   private val Today = LocalDate.of(2026, 9, 26)
   private val paths = WriteKinoprogramm.Venues.toMap
   private def cinema(theaterId: String): Cinema =
-    GermanRoster.theaterIdByCinema.collectFirst { case (c, id) if id == theaterId => c }.get
+    WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId(theaterId))
 
   private class Counting(inner: HttpFetch) extends GetOnlyHttpFetch {
     val urls = ListBuffer.empty[String]

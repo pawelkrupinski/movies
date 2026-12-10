@@ -2,13 +2,13 @@ package services.corpus
 
 import java.time.Clock
 
-import models.{City, StoredMovieRecord}
+import models.{City, CitySlug, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 
 /** The census at one instant: each corpus subset, films served by (city, scope), upcoming showtimes by city, and
  *  the widest film's cinema slots. */
-final case class CensusReading(corpus: Seq[(String, Int)], served: Map[(String, String), Int], showtimes: Map[String, Int], widest: Int) {
+final case class CensusReading(corpus: Seq[(String, Int)], served: Map[(CitySlug, String), Int], showtimes: Map[CitySlug, Int], widest: Int) {
   def subset(name: String): Int = corpus.collectFirst { case (`name`, n) => n }.getOrElse(0)
 }
 

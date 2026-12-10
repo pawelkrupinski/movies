@@ -1,9 +1,10 @@
 package services.identity
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, IdentityMeasures, MeasuredListing, SourceReliability}
-import services.identity.vocabulary.{CatalogueId, ScreeningDays}
+import services.identity.vocabulary.{CatalogueId, NodeId, ScreeningDays}
 
 /** A family's feed links ([[FeedLink]]) read against its pool ([[FamilyScope]]): the TMDB film a node's TMDB-keyed feed
  *  links it to, that link overruled where the title's other sources back a rival, a current release or the one film its
@@ -15,7 +16,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
 
   /** The TMDB film a TMDB-keyed feed links `node` to ([[FeedLink.linked]]) — none where this resolve's films are a
    *  family's own numbers, which no TMDB id names (`numbersFilmsByTmdbId`: [[IdentityLookups.numbersFilmsByTmdbId]]). */
-  def linked(node: EvidenceNode): Option[(CatalogueId, Int)] =
+  def linked(node: EvidenceNode): Option[(CatalogueId, TmdbId)] =
     if (numbersFilmsByTmdbId) FeedLink.linked(node.listings) else None
 
   /** `node`'s feed link, when the title's other sources overrule it ([[FeedLink]]): once per node for this pool's life. */
@@ -23,13 +24,13 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
   /** [[linked]], where the original title on `node` is the feed's copy, only Support ([[SourceReliability.Fact.OriginalTitle]]):
    *  the link the copied-title and short denials read ([[CopiedTitleDenial]]) -- a venue's own original title is its claim,
    *  never a copy's pull -- as the feed entry it names (`<source> <id>`) and the film it links. */
-  def copyingLink(node: EvidenceNode): Option[(String, Int)] =
+  def copyingLink(node: EvidenceNode): Option[(String, TmdbId)] =
     linked(node).filter(_ => node.listings.forall(listing => !SourceReliability.decides(listing, SourceReliability.Fact.OriginalTitle)))
       .map { case (id, film) => (s"${id.source} ${id.id}", film) }
 
   /** Why `node`'s feed link to `film` is overruled ([[FeedLink.denial]]), when it is. */
-  def overruledDenial(node: EvidenceNode, film: Int): Option[String] = overruled(node).filter(_.film == film).map(_.denial)
-  private val overruledMemo = mutable.HashMap.empty[String, Option[FeedLink]]
+  def overruledDenial(node: EvidenceNode, film: TmdbId): Option[String] = overruled(node).filter(_.film == film).map(_.denial)
+  private val overruledMemo = mutable.HashMap.empty[NodeId, Option[FeedLink]]
 
   /** `node`'s evidence as the family reads it: its titles alone when its feed link is overruled — the facts were the
    *  link's, restated — else its own. */
@@ -43,10 +44,10 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     else overruleBySources(node, id, film)
   }
   /** A Support link ([[FeedLink]]) overruled by the title's other sources, a current release or the film the title names. */
-  private def overruleBySources(node: EvidenceNode, id: CatalogueId, film: Int): Option[FeedLink] = {
+  private def overruleBySources(node: EvidenceNode, id: CatalogueId, film: TmdbId): Option[FeedLink] = {
     val listing = node.evidence.measured
     // whose claim the link is: the node's present listings' -- a kept one sharing its evidence is no claim of the link's
-    val own     = SourceReliability.claimOf(node.listings.find(Authority.of(_) != Authority.Provenance.Kept).getOrElse(node.listings.head))
+    val own     = SourceReliability.claimOf(node.listings.find(Authority.of(_) != Authority.Provenance.Kept).getOrElse(node.first))
     val overruling = overrulingRelation(listing, film)
     if (pool.candidates.exists(candidate => candidate.tmdbId == film && overrulingSources(listing, own, candidate) > 0)) None
     else {
@@ -57,7 +58,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
   }
   /** The link of `node` to `film` overruled: by the rival most sources back, past [[FeedLink.OverrulingSources]], else by
    *  a current release among the backed rivals, else by the one rival the titles alone name. */
-  private def overrulingLink(node: EvidenceNode, id: CatalogueId, film: Int, rivals: Seq[(Candidate, Int)]): Option[FeedLink] =
+  private def overrulingLink(node: EvidenceNode, id: CatalogueId, film: TmdbId, rivals: Seq[(Candidate, Int)]): Option[FeedLink] =
     rivals.filter(_._2 >= FeedLink.OverrulingSources).sortBy { case (rival, count) => (-count, rival.tmdbId) }.headOption
       .map { case (rival, count) => FeedLink(id, film, rival.tmdbId, count) }
       .orElse(currentRelease(node, film, rivals.collect { case (rival, count) if count > 0 => rival })
@@ -71,7 +72,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
   /** The title relations by which a rival of the linked `film` overrules the link. A rival the title names only as one
    *  of its pieces overrules no link to a film it names whole: DE Metropolis's "KIRSCHBLÜTEN - HANAMI", linked to
    *  Dörrie's 2008 film, is not the "Hanami" three venues credit to Denise Fernandes. */
-  private def overrulingRelation(listing: MeasuredListing, film: Int): Set[String] =
+  private def overrulingRelation(listing: MeasuredListing, film: TmdbId): Set[String] =
     if (pool.candidates.exists(candidate => candidate.tmdbId == film && IdentityMeasures.Rivalling(pool.titleRelation(listing, candidate).value)))
       IdentityMeasures.Rivalling
     else IdentityMeasures.TitlesItsOwn
@@ -82,7 +83,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
    *  Never a release the title names only as one of its pieces (DE Babylon's "Nosferatu Live mit Babylon Orchester
    *  Berlin", which Cineamo links to Herzog's 1979 film, is no 2025 "Nosferatu"), nor against a link the listing dates by
    *  its film's year (Melodie's one-night "Spider-Man" [2002] is Raimi's, not the 2026 "Spider-Man: Brand New Day"). */
-  private def currentRelease(node: EvidenceNode, film: Int, backed: Seq[Candidate]): Option[(Int, Int)] = {
+  private def currentRelease(node: EvidenceNode, film: TmdbId, backed: Seq[Candidate]): Option[(TmdbId, Int)] = {
     val current = currentAt(node)
     val listing = node.evidence.measured
     val older   = pool.candidates.find(_.tmdbId == film).exists(linked => !current(linked) &&
@@ -90,7 +91,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     if (!older) None
     else backed.filter(candidate => current(candidate) && IdentityMeasures.Rivalling(pool.titleRelation(listing, candidate).value))
       .map(candidate => candidate.tmdbId -> backing.corroborating(backingGroups(listing, candidate), candidate.film, node.venue,
-        SourceReliability.claimOf(node.listings.head), Authority.Act.Overrule))
+        SourceReliability.claimOf(node.first), Authority.Act.Overrule))
       .filter { case (_, venues) => venues >= FeedLink.ReleaseVenues && venues > node.venues.size } match {
       case Seq(rival) => Some(rival)
       case _          => None
@@ -114,7 +115,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
    *  A link whose film the title does not carry is still overruled, current or not: Yorck's "Jin-Roh - Die
    *  Wolfsbrigade", linked to the 2018 remake "Illang", and Bundesplatz-Studio's "Der Diplomat", linked to Shivam Nair's
    *  2025 "The Diplomat" (its year copied: a feed's copy dates nothing), the 1995 Hessel documentary. */
-  private def titledRival(node: EvidenceNode, film: Int): Option[Int] = {
+  private def titledRival(node: EvidenceNode, film: TmdbId): Option[TmdbId] = {
     val titles = node.evidence.titlesOnly.measured
     def relation(candidate: Candidate) = pool.relate(titles, candidate.film).value
     val current = currentAt(node)

@@ -18,7 +18,7 @@ import nosync_report as report  # noqa: E402
 
 
 def rows(counts: Dict[str, int]) -> baseline_ratchet.Rows:
-    current: baseline_ratchet.Rows = {("limit", "sync-use"): 0, ("limit", "lock-use"): 0, ("limit", "volatile-use"): 0, ("limit", "sleep-use"): 0, ("limit", "thread-new"): 0, ("limit", "thread-local"): 0}
+    current: baseline_ratchet.Rows = {("limit", "sync-use"): 0, ("limit", "lock-use"): 0, ("limit", "volatile-use"): 0, ("limit", "sleep-use"): 0, ("limit", "thread-new"): 0, ("limit", "thread-local"): 0, ("limit", "unexplained-suppression"): 0}
     current.update({("sync-use", path): float(n) for path, n in counts.items()})
     return current
 
@@ -112,6 +112,16 @@ class NosyncReportTest(unittest.TestCase):
             with open(report.BASELINE, "w") as f:
                 f.write(baseline_ratchet.baseline_text(report.SPEC, current))
             cli_harness.commit_all(root, "tl\n\nwhy\n\nDesign: a per-thread scope\nCo-Authored-By: x <x@x>")
+            ok, said = run(lambda: report.check(current, ["HEAD~1..HEAD"]))
+        self.assertFalse(ok)
+        self.assertIn("no trailer admits", said)
+
+    def test_a_suppression_with_no_why_is_refused_whatever_the_design_trailer(self) -> None:
+        with checkout({}) as root:
+            current = rows({}) | {("unexplained-suppression", "a/src/main/scala/A.scala"): 1.0}
+            with open(report.BASELINE, "w") as f:
+                f.write(baseline_ratchet.baseline_text(report.SPEC, current))
+            cli_harness.commit_all(root, "silence\n\nwhy\n\nDesign: a hook\nCo-Authored-By: x <x@x>")
             ok, said = run(lambda: report.check(current, ["HEAD~1..HEAD"]))
         self.assertFalse(ok)
         self.assertIn("no trailer admits", said)

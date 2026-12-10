@@ -4,7 +4,6 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, Scrape
 import services.cinemas.common.{SluggedScreening, SlotsToMovies}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Amondo (Warszawa). The `/repertuar/` page groups screenings into day
@@ -83,7 +82,7 @@ object AmondoClient {
   private val TimePat = ScrapeClock.ClockParts.r
 
   def parseDateTime(date: String, time: String): Option[LocalDateTime] =
-    TimePat.findFirstMatchIn(time).flatMap(m => Try(LocalDateTime.parse(s"${date}T${pad(m.group(1))}:${m.group(2)}:00")).toOption)
+    TimePat.findFirstMatchIn(time).flatMap(m => TimeValue.of(LocalDateTime.parse(s"${date}T${pad(m.group(1))}:${m.group(2)}:00")))
 
   private def pad(s: String): String = if (s.length == 1) s"0$s" else s
 

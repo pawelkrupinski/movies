@@ -3,22 +3,22 @@ package services.cinemas.pl
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDateTime, ZonedDateTime}
 
-import scala.util.Try
 
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse
+import services.cinemas.common.{ScraperParse, SiteFilmId, SiteScreenId}
 import services.cinemas.common.ScraperParse.jsonText
+import tools.{JsonText, TimeValue}
 
 /** Helios's REST API (restapi.helios.pl) as data: what one venue's `/screening`, `/event`, `/movie/{id}` and
  *  `/screen/{id}` bodies read into. [[HeliosRestFeed]] fetches them; [[HeliosClient]] reconciles them with the NUXT
  *  repertoire page. */
 object HeliosRest {
 
-  /** One REST screening; `event` when `/event` listed it, `movieId` then the one film the event names (or empty). */
+  /** One REST screening; `event` when `/event` listed it, `movieId` then the one film the event names, if it names one. */
   final case class ApiScreening(
     id:       String,
-    movieId:  String,
-    screenId: String,
+    movieId:  Option[SiteFilmId],
+    screenId: SiteScreenId,
     release:  String,
     dateTime: Option[LocalDateTime],
     event:    Boolean = false
@@ -47,8 +47,8 @@ object HeliosRest {
    *  screen's name by its id. */
   final case class RestData(
     screeningsById: Map[String, ApiScreening],
-    movieDetails:   Map[String, ApiMovieInfo],
-    screenNames:    Map[String, String]
+    movieDetails:   Map[SiteFilmId, ApiMovieInfo],
+    screenNames:    Map[SiteScreenId, String]
   )
 
   private val OffsetDtf = DateTimeFormatter.ISO_OFFSET_DATE_TIME
@@ -59,7 +59,7 @@ object HeliosRest {
         id       <- (s \ "id").asOpt[String]
         movieId  <- (s \ "movieId").asOpt[String]
         screenId <- (s \ "screenId").asOpt[String]
-      } yield id -> ApiScreening(id, movieId, screenId, release(s), warsawTime(s, "screeningTimeFrom"))
+      } yield id -> ApiScreening(id, Some(SiteFilmId(movieId)), SiteScreenId(screenId), release(s), warsawTime(s, "screeningTimeFrom"))
     }
 
   // The `/event` endpoint returns one entry per event screening (a flat array),
@@ -67,7 +67,7 @@ object HeliosRest {
   // into the same ApiScreening shape used for room/format enrichment. Each entry also
   // names the film(s) it screens (`items[].movieId`): an event of ONE film takes that
   // film's REST body — the director, cast and year the repertoire page never states for
-  // an event; a pack of several (a marathon) names none of them, `movieId` empty.
+  // an event; a pack of several (a marathon) names none of them, no `movieId`.
   def parseEventScreenings(body: String): Map[String, ApiScreening] =
     jsonEntries(body) { e =>
       for {
@@ -75,13 +75,13 @@ object HeliosRest {
         screenId <- (e \ "screenId").asOpt[String]
       } yield {
         val films = (e \ "items").asOpt[JsArray].map(_.value.toSeq).getOrElse(Nil).flatMap(i => (i \ "movieId").asOpt[String]).distinct
-        id -> ApiScreening(id, movieId = films match { case Seq(only) => only; case _ => "" }, screenId, release(e),
+        id -> ApiScreening(id, movieId = films match { case Seq(only) => Some(SiteFilmId(only)); case _ => None }, SiteScreenId(screenId), release(e),
           warsawTime(e, "timeFrom"), event = true)
       }
     }
 
   def parseApiMovieBody(body: String): Option[ApiMovieInfo] =
-    Try(Json.parse(body)).toOption.flatMap { js =>
+    JsonText.parsed(body).flatMap { js =>
       (js \ "title").asOpt[String].filter(_.nonEmpty).map { title =>
         ApiMovieInfo(
           title         = Some(title),
@@ -90,7 +90,7 @@ object HeliosRest {
           description   = nonEmptyText(js, "description").map(tools.TextNormalization.stripHtml),
           cast          = commaList(nonEmptyText(js, "filmCast")),
           director      = commaList(nonEmptyText(js, "director")),
-          year          = (js \ "yearOfProduction").asOpt[String].flatMap(s => Try(s.take(4).toInt).toOption),
+          year          = (js \ "yearOfProduction").asOpt[String].flatMap(s => s.take(4).toIntOption),
           posterUrl     = firstString(js, "posters").filter(_.startsWith("http")),
           slug          = nonEmptyText(js, "slug"),
           countries     = commaList(jsonText(js \ "country")),
@@ -103,16 +103,16 @@ object HeliosRest {
 
   /** A `/screen/{id}` body's room name. */
   def parseScreenName(body: String): Option[String] =
-    Try((Json.parse(body) \ "name").asOpt[String]).toOption.flatten
+    JsonText.parsed(body).flatMap(js => (js \ "name").asOpt[String])
 
   private def jsonEntries[A](body: String)(entry: JsValue => Option[(String, A)]): Map[String, A] =
-    Try(Json.parse(body).as[JsArray]).map(_.value.flatMap(entry).toMap).getOrElse(Map.empty)
+    JsonText.parsed(body).collect { case entries: JsArray => entries.value.flatMap(entry).toMap }.getOrElse(Map.empty)
 
   private def release(entry: JsValue): String = (entry \ "release").asOpt[String].getOrElse("")
 
   private def warsawTime(entry: JsValue, field: String): Option[LocalDateTime] =
     (entry \ field).asOpt[String].flatMap(timestamp =>
-      Try(ZonedDateTime.parse(timestamp, OffsetDtf).withZoneSameInstant(models.TimeZones.Poland).toLocalDateTime).toOption)
+      TimeValue.of(ZonedDateTime.parse(timestamp, OffsetDtf).withZoneSameInstant(models.TimeZones.Poland).toLocalDateTime))
 
   private def nonEmptyText(js: JsValue, field: String): Option[String] = (js \ field).asOpt[String].filter(_.nonEmpty)
 

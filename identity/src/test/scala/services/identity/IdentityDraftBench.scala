@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{StoredMovieRecord, StringPool}
+import models.{StoredMovieRecord, StringPool, TmdbId}
 
 import tools.SpecClock.given
 
@@ -94,9 +94,9 @@ object IdentityDraftBench {
     val corpusText = modelled.map { case (key, listing) => key -> listing.rawTitle }
     var families = byFilm.toSeq.sortBy(_._1).zipWithIndex.map { case ((title, ls), i) =>
       val keys     = ls.map(_.key)
-      val decision = ResolverDecision(keys.sorted, Some(i + 1), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
-      val family   = IdentityResolver.RegionFamily(keys.toSet, Seq(decision), Set(s"t:$title"), Set.empty, Set(i + 1),
-        CorpusContext.Reads(Set(title), Set.empty, Set.empty, Set.empty, Set(i + 1), Set.empty), keys.map(k => k -> new String(title)).toMap)
+      val decision = ResolverDecision(keys.sorted, Some(TmdbId(i + 1)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
+      val family   = IdentityResolver.RegionFamily(keys.toSet, Seq(decision), Set(s"t:$title"), Set.empty, Set(TmdbId(i + 1)),
+        CorpusContext.Reads(Set(title), Set.empty, Set.empty, Set.empty, Set(TmdbId(i + 1)), Set.empty), keys.map(k => k -> new String(title)).toMap)
       val stored   = MongoIdentityModelStore.decode(new org.bson.RawBsonDocument(  // as read off the wire: every string anew
         MongoIdentityModelStore.encode(StoredFamily(StoredFamily.idOf(keys), family, 0L)), new org.bson.codecs.BsonDocumentCodec)).family
       if (options.decoded) stored
@@ -162,7 +162,7 @@ object IdentityDraftBench {
       // As the projection's details fetch: a film new to its record gets TMDB's details, once.
       val draft = undetailed.copy(drafts = undetailed.drafts.map(d => d.needsDetails.fold(d)(film =>
         d.copy(record = d.record.copy(data = d.record.data + (models.Tmdb -> models.SourceData(title = Some(s"Film $film"))))))))
-      val counts = memo.endTick(retainUnseen = !scope.whole)
+      val counts = memo.endTick(scope)
       val ((plan, changed), restS, restMB) = timed {
         val plan = FilmKeys.finish(draft, normalizer, stored.contains)
         // As ProjectionWrite: only the films that differ from the stored (lean) records are completed.
@@ -185,7 +185,7 @@ object IdentityDraftBench {
       counters = counters.appended(plan.counterAdditions).toOption.get
       val (_, writtenS, writtenMB) = timed(live.written(changed, plan.retired, SpecYear))
       println(f"  written ${writtenS}%.3fs ${writtenMB}%.0fMB")
-      shapes.commit(whole = scope.whole)
+      shapes.commit(scope)
       lastOk   = true
       churnGcs.foreach { gcs =>
         val until = youngCollections() + gcs

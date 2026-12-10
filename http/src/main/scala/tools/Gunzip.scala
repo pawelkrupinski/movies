@@ -1,7 +1,7 @@
 package tools
 
 import java.io.ByteArrayInputStream
-import java.util.zip.GZIPInputStream
+import java.util.zip.{GZIPInputStream, ZipException}
 
 import scala.util.control.NonFatal
 
@@ -13,9 +13,11 @@ import scala.util.control.NonFatal
  *  unwraps as many layers as we find; a cap of 4 keeps the loop
  *  bounded in the (impossible) pathological case.
  *
- *  Non-gzip input passes through unchanged. A mid-stream decompress
- *  error returns the last successfully-decoded layer so the caller
- *  still sees a String it can investigate. */
+ *  Non-gzip input passes through unchanged. A layer that carries the
+ *  magic but does not decompress is a failed read: a `ZipException`
+ *  naming the layer, its cause the decoder's error (it used to hand the
+ *  still-compressed bytes on, which a parser then refused for the wrong
+ *  reason). */
 object Gunzip {
 
   private val MaxDepth = 4
@@ -24,15 +26,19 @@ object Gunzip {
 
   private def decode(bytes: Array[Byte], depth: Int): Array[Byte] = {
     if (depth >= MaxDepth || !startsWithGzipMagic(bytes)) bytes
-    else
-      try {
-        val gz  = new GZIPInputStream(new ByteArrayInputStream(bytes))
-        val out = try gz.readAllBytes() finally gz.close()
-        decode(out, depth + 1)
-      } catch {
-        case NonFatal(_) => bytes
-      }
+    else decode(layer(bytes, depth), depth + 1)
   }
+
+  private def layer(bytes: Array[Byte], depth: Int): Array[Byte] =
+    try {
+      val gz = new GZIPInputStream(new ByteArrayInputStream(bytes))
+      try gz.readAllBytes() finally gz.close()
+    } catch {
+      case NonFatal(failure) =>
+        val unreadable = new ZipException(s"gzip layer ${depth + 1} of ${bytes.length} bytes does not decompress")
+        unreadable.initCause(failure)
+        throw unreadable
+    }
 
   def startsWithGzipMagic(bytes: Array[Byte]): Boolean =
     bytes.length >= 2 && (bytes(0) & 0xFF) == 0x1F && (bytes(1) & 0xFF) == 0x8B

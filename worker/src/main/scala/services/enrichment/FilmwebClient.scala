@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.FilmwebId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -151,13 +152,13 @@ class FilmwebClient(http: HttpFetch) {
       else ReadOutcome.unexpectedBody(url, "no searchHits", js.toString)
     }.getOrElse(Seq.empty)
 
-  def info(id: Int): Option[FilmInfo] =
+  def info(id: FilmwebId): Option[FilmInfo] =
     api(s"$ApiBase/film/$id/info")((_, js) => ReadOutcome.Answered(infoOf(js))).flatten
 
-  def preview(id: Int): Option[FilmPreview] =
+  def preview(id: FilmwebId): Option[FilmPreview] =
     api(s"$ApiBase/film/$id/preview")((_, js) => ReadOutcome.Answered(previewOf(js)))
 
-  def rating(id: Int): Option[Double] =
+  def rating(id: FilmwebId): Option[Double] =
     api(s"$ApiBase/film/$id/rating")((_, js) => ReadOutcome.Answered(ratingOf(js))).flatten
 
   /** One Filmweb API read. Filmweb answers an unknown film id with **204 and an empty
@@ -197,14 +198,14 @@ class FilmwebClient(http: HttpFetch) {
       )
     }
 
-  private def idFromUrl(url: String): Option[Int] = models.FilmwebPages.idOf(url)
+  private def idFromUrl(url: String): Option[FilmwebId] = models.FilmwebPages.idOf(url)
 
   def parseSearch(body: String): Seq[SearchHit] = searchHitsOf(Json.parse(body))
 
   private def searchHitsOf(json: JsValue): Seq[SearchHit] =
     (json \ "searchHits").asOpt[JsArray].map(_.value).getOrElse(Nil).flatMap { js =>
       val kind = (js \ "type").asOpt[String]
-      val id   = (js \ "id").asOpt[Int]
+      val id   = (js \ "id").asOpt[Int].map(FilmwebId(_))
       for { k <- kind if k == "film" || k == "serial"; i <- id } yield SearchHit(i, k)
     }.toSeq
 
@@ -319,7 +320,7 @@ class FilmwebClient(http: HttpFetch) {
     referenceSynopsis
       .flatMap(ref => SynopsisSimilarity.confidentTieBreak(ref, tied.map(_.plot.getOrElse(""))))
       .map(tied)
-      .orElse(Option.when(narrowed)(tied.head))
+      .orElse(tied.headOption.filter(_ => narrowed))
 
   private[enrichment] def matchesByTitle(c: Candidate, query: String): Boolean = {
     val normalizedQuery = TitleMatch.fold(query)
@@ -433,14 +434,14 @@ object FilmwebClient {
   /** One search hit — id + Filmweb's content-type tag (`film` or `serial`).
    *  The same `/api/v1/film/{id}/info` and `/rating` endpoints serve both,
    *  so the type only matters when building the canonical page URL. */
-  case class SearchHit(id: Int, kind: String)
+  case class SearchHit(id: FilmwebId, kind: String)
 
   /** One candidate distilled from /info + (optionally) /preview. `kind`
    *  is the `film`/`serial` tag from `SearchHit`. `directors` is empty
    *  when the caller didn't ask for verification — we then skip the
    *  /preview HTTP entirely. */
   case class Candidate(
-    id:            Int,
+    id:            FilmwebId,
     kind:          String,
     title:         String,
     originalTitle: Option[String],

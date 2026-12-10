@@ -1,7 +1,6 @@
 package services.identity
 
 import models.FilmId
-import models.ListingKey
 import services.titles.TitleNormalizer
 
 /** One run of [[IdentityProjectionPlan.draftOf]]: the drafts of the films `scope` names over `index`, worked out in its
@@ -10,7 +9,7 @@ import services.titles.TitleNormalizer
  *  The mutable state a run reads and writes — the memo of venue slots, the films' shapes — is written in that order. */
 private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: ProjectionScope, normalizer: TitleNormalizer,
                                                  slotSource: VenueSlotSource, memo: VenueSlotMemo,
-                                                 shapes: FilmShapes, changed: Set[ListingKey]) {
+                                                 shapes: FilmShapes, changed: Set[models.ListingKey]) {
   import index.covered
   import FilmPlans.Planned
 
@@ -20,11 +19,11 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
   import within.{previousOf, stored}
   private val previousFilms = within.listingsOf.map { case (id, ls) => IdSeeding.Film(id, ls) }
   private val clusters      = within.clusters.map(c => c.members -> c.film)
-  private val numbered      = previousFilms.map(f => covered.counterOf(f.id).get -> f.listings)
+  private val numbered      = previousFilms.map(f => covered.counterOf(f.id).getOrElse(throw new IllegalStateException(s"the counters covering the previous films number every one of them: ${f.id}")) -> f.listings)
 
   // 2. Ids by overlap.
   private val assigned = IdAssigner.assign(numbered, clusters.map(_._1), covered.nextCounter)
-  private def previousIdOf(c: Long): Option[String] = Option.when(c < covered.nextCounter)(covered.filmIdOf(c)).flatten
+  private def previousIdOf(c: Long): Option[FilmId] = Option.when(c < covered.nextCounter)(covered.filmIdOf(c)).flatten
 
   // 3. Each film's record. Its venue slots are LEAN, each venue's from the memo when nothing it is built from
   // moved, else built from the venue's rows, read a batch of venues at a time and let go ([[LeanVenueSlots]]); the
@@ -33,16 +32,13 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
   private val records    = new FilmRecordDrafts(index, within, shapes, normalizer, venueSlots, previousIdOf)
   /** The projection's draft of `planned` films drafted as `drafts`: the films retired and the regroupings. */
   private def projectionDraft(planned: Seq[Planned], drafts: Seq[FilmDraft]): ProjectionDraft = {
-    val venues = planned.map(plan => plan.counter -> plan.groups.map {
-      case (cinema, Left(venue))           => cinema -> venue.keys
-      case (cinema, Right((group, _, _)))  => cinema -> group.rows.map(_.listing.key)
-    }.toMap).toMap
+    val venues = planned.map(plan => plan.counter -> plan.venueKeys).toMap
 
     // Retired: a previous film no cluster kept, and a stored film none of whose listings is published.
     val kept    = drafts.flatMap(_.inherited).toSet
     val retired = stored.map(_.id).filterNot(kept).distinct.sortBy(_.value)
 
-    ProjectionDraft(drafts, retired, retired.filterNot(id => index.placed(id.value)), covered, index.additions,
+    ProjectionDraft(drafts, retired, retired.filterNot(id => index.placed(id)), covered, index.additions,
       regroupings(drafts, retired), venues)
   }
 
@@ -59,8 +55,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
   /** The draft: plan every film, build the venue slots the plans need, then draft each film's record. */
   def draft: ProjectionDraft = {
     val planned = new FilmPlans(index, scope, shapes, slotSource, changed, assigned).all
-    venueSlots.buildAll(planned.flatMap(_.groups.collect { case (_, Left(venue)) => venue }),
-      planned.flatMap(_.groups.collect { case (_, Right((group, _, _))) => group }))
+    venueSlots.buildAll(planned)
     projectionDraft(planned, planned.map(records.filmDraftOf))
   }
 }

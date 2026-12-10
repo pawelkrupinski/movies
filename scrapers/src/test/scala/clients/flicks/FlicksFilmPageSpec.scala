@@ -1,7 +1,7 @@
 package clients.flicks
 
 import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
-import models.UkRoster
+import models.{FlicksCinemaSlug, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -76,7 +76,7 @@ class FlicksFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   "A Flicks venue" should "share one detail group with every venue of its market, and only of its market" in {
     def client(cinema: models.Cinema, market: FlicksMarket) =
-      new FlicksClient(new ScriptedByUrlHttpFetch(_ => ""), "slug", cinema, market, detailHttp = new ScriptedByUrlHttpFetch(_ => ""), today = today)
+      new FlicksClient(new ScriptedByUrlHttpFetch(_ => ""), FlicksCinemaSlug("slug"), cinema, market, detailHttp = new ScriptedByUrlHttpFetch(_ => ""), today = today)
     client(UkRoster("OdeonNorwich"), FlicksMarket.UnitedKingdom).detailGroup shouldBe client(UkRoster("BarnCinemaDartingtonArtCentre"), FlicksMarket.UnitedKingdom).detailGroup
     client(UkRoster("OdeonNorwich"), FlicksMarket.UnitedKingdom).detailGroup should not be client(UkRoster("OdeonNorwich"), FlicksMarket.UnitedStates).detailGroup
     client(UkRoster("OdeonNorwich"), FlicksMarket.UnitedStates).pagesSharedAcrossVenues shouldBe true
@@ -86,7 +86,7 @@ class FlicksFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
     val url    = "https://www.flicks.us/movie/a-night-at-the-opera/"
     val pages  = new ScriptedByUrlHttpFetch(u => if (u == url) page("a-night-at-the-opera") else throw new java.io.IOException(u))
     val client = new FlicksClient(new ScriptedByUrlHttpFetch(u => throw new java.io.IOException(s"listing fetch asked for $u")),
-      "slug", UkRoster("OdeonNorwich"), FlicksMarket.UnitedStates, detailHttp = pages, today = today)
+      FlicksCinemaSlug("slug"), UkRoster("OdeonNorwich"), FlicksMarket.UnitedStates, detailHttp = pages, today = today)
     client.fetchDetail(url) match {
       case DetailFetchOutcome.Fetched(detail) => detail.releaseYear.value shouldBe 1935
       case other                              => fail(s"expected the page, got $other")

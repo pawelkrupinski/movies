@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.Question
@@ -9,7 +10,7 @@ import scala.collection.mutable
 /** The agreement stage's questions on their way to the queue ([[QuestionHandOver]]): each handed to `ask` once per
  *  families' version, and an attempt since — told by the question memory's marks — what reads the decisions again. */
 class QuestionHandOverSpec extends AnyFlatSpec with Matchers {
-  private val (find, record) = (Question.Find("tt16315948"), Question.Record(438631))
+  private val (find, record) = (Question.Find(ImdbId("tt16315948")), Question.Record(TmdbId(438631)))
 
   "A question met again at the same version" should "be handed to ask once, and again once the version moved" in {
     val asked    = mutable.ArrayBuffer.empty[Set[Question]]

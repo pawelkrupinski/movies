@@ -1,9 +1,6 @@
 package services.identity
 
-import java.time.Instant
-
-import models.TmdbAttempt
-import models.{Cinema, CinemaMovie, CinemaShowing, MovieRecord, Source, SourceData, ListingKey}
+import models.{Cinema, CinemaMovie, CinemaShowing, ListingKey, MovieRecord, Source, SourceData, TmdbId}
 import models.{FilmId, LeanRecords}
 import services.identity.measures.Listing
 import services.identity.vocabulary.ContentHash
@@ -43,7 +40,7 @@ final case class FilmDraft(counter: Long, inherited: Option[FilmId], members: Se
   /** The TMDB film whose details the record still lacks: a film new to it, or one whose details
    *  never arrived. The projection fetches them by id before it writes (`resolved by id`, never a
    *  search). */
-  def needsDetails: Option[Int] = record.tmdbDetailsOwed
+  def needsDetails: Option[TmdbId] = record.tmdbDetailsOwed
 
   /** This draft with its film's TMDB details read into `detailed`: what the projection derived — the title it searches
    *  by, the synopses it keeps — stays the projection's. Details can move any field and source of the record, so the
@@ -80,15 +77,15 @@ final case class ProjectionDraft(drafts: Seq[FilmDraft], retired: Seq[FilmId], v
       // Of a film whose untouched slots are the ones written last ([[ProjectedFilm.touched]]), only the touched can differ.
       val slots = film.touched.fold(film.record.data.iterator)(_.iterator.flatMap(s => film.record.data.get(s).map(s -> _)))
       film -> slots.collect {
-        case (showing: CinemaShowing, slot) if IdentityProjectionPlan.isLean(slot) && !stored(film.id).flatMap(_.data.get(showing))
-          .exists(held => IdentityProjectionPlan.isLean(held) && LeanRecords.slotsEqual(slot, held)) => showing.cinema
+        case (showing: CinemaShowing, slot) if slot.isStripped && !stored(film.id).flatMap(_.data.get(showing))
+          .exists(held => held.isStripped && LeanRecords.slotsEqual(slot, held)) => showing.cinema
       }.toSet
     }
     val built = scala.collection.mutable.HashMap.empty[(Long, Cinema), Seq[(Source, SourceData)]]
     // Each venue's films that differ there, so a batch of venues visits only those, each venue's rows grouped once. Never
     // a set of the films: a film hashes its whole record, a wide release's thousands of slots.
     val filmsAt = wanted.flatMap { case (film, differing) => differing.iterator.map(_ -> film) }.groupMap(_._1)(_._2)
-    filmsAt.keys.toSeq.sortBy(_.displayName).grouped(IdentityProjectionPlan.RowBatch).foreach { batch =>
+    filmsAt.keys.toSeq.sortBy(_.displayName).grouped(VenueSlotSource.RowBatch).foreach { batch =>
       val rows = slotSource.rowsOf(batch.toSet)
       batch.foreach { cinema =>
         val venue = rows.getOrElse(cinema, VenueSlots.VenueRows.empty)
@@ -136,15 +133,6 @@ final case class ProjectionPlan(films: Seq[ProjectedFilm], retired: Seq[FilmId],
  */
 object IdentityProjectionPlan {
 
-  /** What a no-match concluded by the resolver records: not a search's fingerprint (the resolver's
-   *  lookups are observations, re-asked on their own TTL), only that the verdict was reached. */
-  val ResolverVerdict: String = "identity-resolver"
-
-  /** The no-match a film the resolver matched to no TMDB film records: its verdict, at no time — a record is worked out
-   *  from its inputs alone, and the time a verdict was first reached is none of them (a projection from scratch would
-   *  stamp its own). */
-  val ResolverAttempt: TmdbAttempt = TmdbAttempt(ResolverVerdict, Instant.EPOCH)
-
   /** The drafts of the films `scope` names — every film of the corpus, or the ones a tick's changes reach, closed over
    *  everything that couples one film's draft to another's ([[ProjectionScope]]) — over `index`. Drafting a scope so
    *  closed gives each of its films exactly the draft the whole corpus would. */
@@ -152,16 +140,6 @@ object IdentityProjectionPlan {
               memo: VenueSlotMemo = VenueSlotMemo.none, shapes: FilmShapes = FilmShapes.none,
               changed: Set[ListingKey] = Set.empty): ProjectionDraft =
     new ScopeDrafting(index, scope, normalizer, slotSource, memo, shapes, changed).draft
-
-  /** How many venues' rows a projection reads at once to build their slots: a batch's rows are let go before the next. */
-  private[identity] val RowBatch = 200
-
-  /** A slot holds its showtimes elsewhere: only their digest and starts are on it. */
-  private[identity] def isLean(slot: SourceData): Boolean = slot.showtimes.isEmpty && slot.showtimesDigest.isDefined
-
-  /** One film's listings at one venue, and what its slots are built from. */
-  private[identity] final case class VenueGroup(cinema: Cinema, rows: Seq[ProjectedListing], key: VenueSlotMemo.Key, counter: Long)
-
 }
 
 /** One venue of a drafted film: its listings' keys (not the listings — a venue read again holds new ones, and the old
@@ -175,7 +153,7 @@ private[identity] final case class VenueShape(keys: Seq[ListingKey], memoKey: Ve
 private[identity] object VenueShape {
   /** What a venue's slots are reused by besides its listings: each listing's previous film and those films' priors at
    *  the venue — 64 bits of them, a finer key than the memo's own (`VenueSlotMemo.keyOf` hashes the same to 32). */
-  def inputs(previous: Seq[Option[String]], priors: Seq[Int], pages: Int): Long = ContentHash.of((previous, priors, pages))
+  def inputs(previous: Seq[Option[FilmId]], priors: Seq[Int], pages: Int): Long = ContentHash.of((previous, priors, pages))
 }
 
 /** A drafted film: the listings it was drafted with (and in key order), how many carry each clean title (its anchor),
@@ -226,10 +204,10 @@ final class FilmShapes private (keeping: Boolean) {
   // stored the same is read the same — not once per draft of every film it lends a listing to. A film written again is
   // read again, into the map it had wherever a venue reads the same: a wide film written for a few venues' showtimes
   // rebuilt its whole map (thousands of venues), kept until the next projection — promoted, to die old, every time.
-  private var priorsHeld = Map.empty[String, (MovieRecord, Map[Cinema, Int])]
-  private val priorsUsed = scala.collection.mutable.HashMap.empty[String, (MovieRecord, Map[Cinema, Int])]
+  private var priorsHeld = Map.empty[FilmId, (MovieRecord, Map[Cinema, Int])]
+  private val priorsUsed = scala.collection.mutable.HashMap.empty[FilmId, (MovieRecord, Map[Cinema, Int])]
 
-  private[identity] def priorsOf(id: String, record: MovieRecord): Map[Cinema, Int] = {
+  private[identity] def priorsOf(id: FilmId, record: MovieRecord): Map[Cinema, Int] = {
     val was = priorsUsed.get(id).orElse(priorsHeld.get(id))
     val known = was.filter(_._1 eq record).map(_._2).getOrElse {
       val read = VenueSlots.byVenue(record).map { case (cinema, slots) => cinema -> VenueSlotMemo.priorsAt(slots) }
@@ -239,9 +217,9 @@ final class FilmShapes private (keeping: Boolean) {
     known
   }
 
-  /** The last drafts were written: keep them — and, after a scoped projection, every film it did not draft. */
-  def commit(whole: Boolean): Unit = {
-    kept = if (whole) drafted.toMap else kept ++ drafted
+  /** The last drafts, of `scope`, were written: keep them — and, after a scoped projection, every film it did not draft. */
+  def commit(scope: ProjectionScope): Unit = {
+    kept = if (scope.whole) drafted.toMap else kept ++ drafted
     drafted.clear()
     endPriors()
   }

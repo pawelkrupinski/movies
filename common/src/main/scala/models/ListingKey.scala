@@ -35,7 +35,7 @@ sealed trait ListingKey {
 
 object ListingKey {
 
-  final case class Native(venue: String, nativeId: String, rawTitle: String) extends ListingKey
+  final case class Native(venue: String, page: String, rawTitle: String) extends ListingKey
 
   final case class Published(venue: String, rawTitle: String, year: Option[Int], directors: Seq[String]) extends ListingKey
 
@@ -119,7 +119,7 @@ object ListingKey {
       }
     }
     private def natives(a: Native, b: Native): Int = {
-      val byPage = a.nativeId.compareTo(b.nativeId)
+      val byPage = a.page.compareTo(b.page)
       if (byPage != 0) byPage else a.rawTitle.compareTo(b.rawTitle)
     }
     private def publisheds(a: Published, b: Published): Int = {
@@ -131,10 +131,11 @@ object ListingKey {
       }
     }
     // As the years' text compares: none first; two of as many digits as their numbers do.
-    private def years(a: Option[Int], b: Option[Int]): Int =
-      if (a.isEmpty || b.isEmpty) java.lang.Boolean.compare(a.nonEmpty, b.nonEmpty)
-      else if (asManyDigits(a.get, b.get)) Integer.compare(a.get, b.get)
-      else a.get.toString.compareTo(b.get.toString)
+    private def years(a: Option[Int], b: Option[Int]): Int = (a, b) match {
+      case (Some(x), Some(y)) if asManyDigits(x, y) => Integer.compare(x, y)
+      case (Some(x), Some(y))                       => x.toString.compareTo(y.toString)
+      case _                                        => java.lang.Boolean.compare(a.nonEmpty, b.nonEmpty)
+    }
     private def asManyDigits(x: Int, y: Int): Boolean = x >= 0 && y >= 0 && digits(x) == digits(y)
     private def digits(n: Int): Int = if (n < 10) 1 else 1 + digits(n / 10)
     // As the directors joined by NUL compare: name by name, a list that runs out first ordering first.

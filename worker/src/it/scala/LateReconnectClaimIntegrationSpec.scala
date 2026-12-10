@@ -27,6 +27,10 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
   private def probing(wait: FiniteDuration): settings.MongoTuning =
     settings.MongoTuning.Default.copy(probeTimeout = settings.MongoProbeTimeout(wait))
 
+  /** `db` over the live test Mongo, its connect probe waiting `wait`. */
+  private def reaching(db: org.mongodb.scala.MongoDatabase, wait: FiniteDuration): settings.MongoConnectionSettings =
+    settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(wait))
+
   private val target   = URI.create(mongoTarget.uri.value.replace("mongodb://", "http://"))
   private val patience = PatienceConfig(timeout = SpecTimeouts.Settle, interval = Span(1, Seconds))
 
@@ -56,7 +60,7 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
         german.restartRequired shouldBe false
         // A LIVE boot: its probe (a count, then the claim) gets one operation's bound, not the severed connections' 2 s,
         // which a loaded 4-CPU runner overran and so bound it degraded (measure run 4051).
-        val bootedLive = new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(SpecTimeouts.Io)), services.MongoRequirement.Required, onConnected = services.DatabaseOwner.claimFor(Country.Poland))
+        val bootedLive = new MongoConnection(reaching(db, SpecTimeouts.Io), services.MongoRequirement.Required, onConnected = services.DatabaseOwner.claimFor(Country.Poland))
         try { bootedLive.boundDegraded shouldBe false; bootedLive.restartRequired shouldBe false } finally bootedLive.close()
       } finally { german.close(); polish.close(); forwarder.close() }
     }
@@ -67,7 +71,7 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
   "a reconnect that meets a failure other than another country's claim" should "keep retrying and recover" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "late-reconnect-retry") { db =>
       val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
-      val connection = new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(2.seconds)), services.MongoRequirement.Required,
+      val connection = new MongoConnection(reaching(db, 2.seconds), services.MongoRequirement.Required,
         onConnected = _ => attempts.incrementAndGet() match {
           case 1 => throw new com.mongodb.MongoTimeoutException("unreachable at boot")
           case 2 => throw new IllegalArgumentException("refused once, for a reason no claim gave")
@@ -86,7 +90,7 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
   "a wanted connection unreachable at boot" should "reconnect in the background and then ask for a restart" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "late-reconnect-wanted") { db =>
       val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
-      val connection = new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(2.seconds)), services.MongoRequirement.Wanted,
+      val connection = new MongoConnection(reaching(db, 2.seconds), services.MongoRequirement.Wanted,
         onConnected = _ => if (attempts.incrementAndGet() == 1) throw new com.mongodb.MongoTimeoutException("unreachable at boot"))
       try {
         connection.database shouldBe None
@@ -94,7 +98,7 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
         eventually(connection.database should not be empty)(using PatienceConfig(SpecTimeouts.Settle, Span(1, Seconds)), implicitly)
         connection.restartRequired shouldBe true
       } finally connection.close()
-      val misconfigured = new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(2.seconds)), services.MongoRequirement.Wanted,
+      val misconfigured = new MongoConnection(reaching(db, 2.seconds), services.MongoRequirement.Wanted,
         onConnected = _ => throw new IllegalArgumentException("not a reachability failure"))
       try { misconfigured.database shouldBe None; misconfigured.boundDegraded shouldBe false } finally misconfigured.close()
     }
@@ -111,7 +115,7 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
       val finished = new java.util.concurrent.CountDownLatch(1)
       val connection = new AtomicReference[MongoConnection](null)
       try {
-        connection.set(new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(2.seconds)), services.MongoRequirement.Required,
+        connection.set(new MongoConnection(reaching(db, 2.seconds), services.MongoRequirement.Required,
           sharedClient = Some(shared),
           threadPools = tools.SpecThreadPools.scheduling(new java.util.concurrent.ScheduledThreadPoolExecutor(1) {
             override def schedule(command: Runnable, delay: Long, unit: java.util.concurrent.TimeUnit): java.util.concurrent.ScheduledFuture[?] =

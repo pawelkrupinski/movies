@@ -3,12 +3,11 @@ package services.cinemas.pl
 import java.time.{DayOfWeek, LocalDate, LocalDateTime, LocalTime}
 import java.time.temporal.TemporalAdjusters
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.{ListingLedger, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
  * Kino Grunwald (Olsztynek). Since 2026-11-28 its site (`kino.olsztynek.com.pl`) is a small
@@ -40,7 +39,7 @@ object KinoGrunwaldClient {
       for (id <- (movie \ "id").asOpt[String]; title <- (movie \ "title").asOpt[String].map(_.trim).filter(_.nonEmpty))
         yield id -> Film(title, (movie \ "poster").asOpt[String].filter(_.nonEmpty))
     }.toMap
-    val draftWeeks = (feed \ "draftWeeks").asOpt[Seq[String]].getOrElse(Nil).flatMap(day => Try(LocalDate.parse(day)).toOption).toSet
+    val draftWeeks = (feed \ "draftWeeks").asOpt[Seq[String]].getOrElse(Nil).flatMap(day => TimeValue.of(LocalDate.parse(day))).toSet
     val slots = (feed \ "screenings").asOpt[Seq[JsObject]].getOrElse(Nil)
       .filterNot(screening => (screening \ "draft").asOpt[Boolean].contains(true))
       .flatMap(screening => slotOf(screening, films))
@@ -51,8 +50,8 @@ object KinoGrunwaldClient {
   private def slotOf(screening: JsObject, films: Map[String, Film]): Option[ScrapedSlot] =
     for {
       film <- (screening \ "movieId").asOpt[String].flatMap(films.get)
-      date <- (screening \ "date").asOpt[String].flatMap(day => Try(LocalDate.parse(day)).toOption)
-      time <- (screening \ "time").asOpt[String].flatMap(clock => Try(LocalTime.parse(clock)).toOption)
+      date <- (screening \ "date").asOpt[String].flatMap(day => TimeValue.of(LocalDate.parse(day)))
+      time <- (screening \ "time").asOpt[String].flatMap(clock => TimeValue.of(LocalTime.parse(clock)))
     } yield ScrapedSlot(film.title, LocalDateTime.of(date, time), posterUrl = film.poster)
 
   /** The Friday that opens the cinema week holding `day`: the venue plays Friday to Tuesday and

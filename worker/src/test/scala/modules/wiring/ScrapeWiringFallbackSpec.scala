@@ -1,7 +1,7 @@
 package modules.wiring
 
 import clients.tools.ScriptedByUrlHttpFetch
-import models.{Cinema, CinemaMovie, KinoMikro}
+import models.{Cinema, CinemaMovie, KinoMikro, WebediaTheaterId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
@@ -25,18 +25,24 @@ class ScrapeWiringFallbackSpec extends AnyFlatSpec with Matchers {
   }
 
   private class Wiring(filmweb: Boolean, german: Map[Cinema, Seq[GermanFeed]] = Map.empty,
-                       spanish: Map[Cinema, String] = Map.empty) {
+                       spanish: Map[Cinema, WebediaTheaterId] = Map.empty) {
     // Runs an hour apart are separate runs; retries minutes apart are not (SeparateRuns).
     private val testClock = new MutableClock(TestWiring.FixedInstant)
     val wiring = new FixtureTestWiring("08-06-2026") {
       override lazy val clock: java.time.Clock = testClock
       override protected def filmwebEnabled: Boolean = filmweb
       override protected def germanFallbackFeeds: Map[Cinema, Seq[GermanFeed]] = german
-      override protected def spanishSensacineFallback: Map[Cinema, String] = spanish
+      override protected def spanishSensacineFallback: Map[Cinema, WebediaTheaterId] = spanish
       override lazy val filmwebFallbackStore: FallbackStore = new InMemoryFallbackStore
     }
+    private val runs = new HourlyRuns(wiring, testClock)
+    export runs.{failRun, state}
+  }
+
+  /** The failing venue scraped once an hour through `wiring`'s fallback stack. */
+  private final class HourlyRuns(wiring: FixtureTestWiring, clock: MutableClock) {
     private val scraper = wiring.recordingScraper(failing, eligible = true)
-    def failRun(): Unit = { Try(scraper.fetch()); testClock.advance(java.time.Duration.ofHours(1)) }
+    def failRun(): Unit = { Try(scraper.fetch()); clock.advance(java.time.Duration.ofHours(1)) }
     def state: Option[FallbackState] = wiring.filmwebFallbackStore.get(KinoMikro.displayName)
   }
 
@@ -75,7 +81,7 @@ class ScrapeWiringFallbackSpec extends AnyFlatSpec with Matchers {
   // before, when the aggregator keeps failing: after two separate failed runs, the
   // sweep being 7-hourly.
   it should "give a venue read off taquilla.com a SensaCine fallback, after two failed runs" in {
-    val w = new Wiring(filmweb = false, spanish = Map(KinoMikro -> "E0433"))
+    val w = new Wiring(filmweb = false, spanish = Map(KinoMikro -> WebediaTheaterId("E0433")))
     w.failRun()
     w.state.map(_.fallbackSource) shouldBe Some("SensaCine")
     w.state.map(_.fallbackRef) shouldBe Some(Some("E0433"))
@@ -101,11 +107,7 @@ class ScrapeWiringFallbackSpec extends AnyFlatSpec with Matchers {
       override protected lazy val adaptiveTimeoutExecutor: java.util.concurrent.ExecutorService =
         tools.DaemonExecutors.virtualThreadEC("fallback-spec")
     }
-    val scraper = wiring.recordingScraper(failing, eligible = true)
-    object w {
-      def failRun(): Unit = { Try(scraper.fetch()); testClock.advance(java.time.Duration.ofHours(1)) }
-      def state: Option[FallbackState] = wiring.filmwebFallbackStore.get(KinoMikro.displayName)
-    }
+    val w = new HourlyRuns(wiring, testClock)
     w.failRun(); w.failRun()
     val started = System.nanoTime()
     w.failRun()

@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{Helios, KinoMuza, Multikino, MovieRecord, SourceData, ListingKey}
+import models.{FilmId, Helios, KinoMuza, ListingKey, MovieRecord, Multikino, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -35,19 +35,21 @@ class FilmShapesSpec extends AnyFlatSpec with Matchers {
     again.venues(Helios).keys.head should be theSameInstanceAs fresh
   }
 
+  private val Scoped = ProjectionScope(whole = false, Set.empty, Set.empty, Set.empty)
+
   "a film's priors by venue" should "be the map already held when its record is written again alike" in {
     val shapes = FilmShapes()
-    val held   = shapes.priorsOf("f1", record("A", "B", "C"))
-    shapes.commit(whole = false)
-    shapes.priorsOf("f1", record("A", "B", "C")) should be theSameInstanceAs held
+    val held   = shapes.priorsOf(FilmId("f1"), record("A", "B", "C"))
+    shapes.commit(Scoped)
+    shapes.priorsOf(FilmId("f1"), record("A", "B", "C")) should be theSameInstanceAs held
   }
 
   it should "read a venue that moved anew, and every other as it was" in {
     val shapes = FilmShapes()
-    val held   = shapes.priorsOf("f1", record("A", "B", "C"))
-    shapes.commit(whole = false)
-    val moved  = shapes.priorsOf("f1", record("A", "B", "D"))
-    moved shouldBe FilmShapes().priorsOf("f1", record("A", "B", "D"))
+    val held   = shapes.priorsOf(FilmId("f1"), record("A", "B", "C"))
+    shapes.commit(Scoped)
+    val moved  = shapes.priorsOf(FilmId("f1"), record("A", "B", "D"))
+    moved shouldBe FilmShapes().priorsOf(FilmId("f1"), record("A", "B", "D"))
     moved(KinoMuza) should not be held(KinoMuza)
     moved(Multikino) shouldBe held(Multikino)
   }

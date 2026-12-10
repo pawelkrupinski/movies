@@ -150,6 +150,10 @@ case class SourceData(
    *  on write — `MovieCodecs` and `InMemorySlotsRepository` alike — so a fake cannot hand a
    *  reader a digest production would not. */
   def persisted: SourceData = copy(showtimesDigest = None, showtimeStartMinutes = None)
+
+  /** Whether this slot is STRIPPED ([[ShowtimesDigest.stripSlot]]): its showtimes held elsewhere, none on it, their digest
+   *  kept. */
+  def isStripped: Boolean = showtimes.isEmpty && showtimesDigest.isDefined
 }
 
 object SourceData {

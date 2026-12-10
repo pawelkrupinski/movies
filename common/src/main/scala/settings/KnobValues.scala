@@ -10,9 +10,11 @@ import scala.concurrent.duration.FiniteDuration
 
 // ── Concurrency and budgets ──────────────────────────────────────────────────
 /** `KINOWO_BG_CONCURRENCY` — run permits shared by scrape, enrichment and the refreshers. */
-final case class BackgroundConcurrency(value: Int) extends AnyVal
+opaque type BackgroundConcurrency = Int
+object BackgroundConcurrency { def apply(value: Int): BackgroundConcurrency = value; extension (x: BackgroundConcurrency) def value: Int = x; given CanEqual[BackgroundConcurrency, BackgroundConcurrency] = CanEqual.derived }
 /** `KINOWO_WORKER_POOL_SIZE` — task-worker threads. */
-final case class WorkerPoolSize(value: Int) extends AnyVal
+opaque type WorkerPoolSize = Int
+object WorkerPoolSize { def apply(value: Int): WorkerPoolSize = value; extension (x: WorkerPoolSize) def value: Int = x; given CanEqual[WorkerPoolSize, WorkerPoolSize] = CanEqual.derived }
 /** `KINOWO_WORKER_LIVENESS_STALE_MINUTES` — how stale a heartbeat may get before /health fails. */
 final case class LivenessStaleAfter(value: FiniteDuration) extends AnyVal
 /** `KINOWO_CONFIG_REFRESH_SECONDS` — how often the admin overrides are re-read. */
@@ -24,25 +26,31 @@ final case class ScrapeChunkSpread(value: FiniteDuration) extends AnyVal
 /** `KINOWO_SCRAPE_INITIAL_DELAY_SECONDS`. */
 final case class ScrapeInitialDelay(value: FiniteDuration) extends AnyVal
 /** `KINOWO_SCRAPE_MAX_ENQUEUE_PER_TICK`. */
-final case class ScrapeMaxEnqueuePerTick(value: Int) extends AnyVal
+opaque type ScrapeMaxEnqueuePerTick = Int
+object ScrapeMaxEnqueuePerTick { def apply(value: Int): ScrapeMaxEnqueuePerTick = value; extension (x: ScrapeMaxEnqueuePerTick) def value: Int = x; given CanEqual[ScrapeMaxEnqueuePerTick, ScrapeMaxEnqueuePerTick] = CanEqual.derived }
 /** `KINOWO_SCRAPE_BOOT_RAMP_MINUTES`. */
 final case class ScrapeBootRamp(value: FiniteDuration) extends AnyVal
 /** `KINOWO_SCRAPE_ENQUEUE_SPREAD_SLICES`. */
-final case class ScrapeEnqueueSpreadSlices(value: Int) extends AnyVal
+opaque type ScrapeEnqueueSpreadSlices = Int
+object ScrapeEnqueueSpreadSlices { def apply(value: Int): ScrapeEnqueueSpreadSlices = value; extension (x: ScrapeEnqueueSpreadSlices) def value: Int = x; given CanEqual[ScrapeEnqueueSpreadSlices, ScrapeEnqueueSpreadSlices] = CanEqual.derived }
 /** `KINOWO_SCRAPE_MAX_OUTSTANDING_TASKS`. */
-final case class ScrapeMaxOutstandingTasks(value: Int) extends AnyVal
+opaque type ScrapeMaxOutstandingTasks = Int
+object ScrapeMaxOutstandingTasks { def apply(value: Int): ScrapeMaxOutstandingTasks = value; extension (x: ScrapeMaxOutstandingTasks) def value: Int = x; given CanEqual[ScrapeMaxOutstandingTasks, ScrapeMaxOutstandingTasks] = CanEqual.derived }
 /** `KINOWO_SCRAPE_TASKS_PER_VENUE`. */
-final case class ScrapeTasksPerVenue(value: Int) extends AnyVal
+opaque type ScrapeTasksPerVenue = Int
+object ScrapeTasksPerVenue { def apply(value: Int): ScrapeTasksPerVenue = value; extension (x: ScrapeTasksPerVenue) def value: Int = x; given CanEqual[ScrapeTasksPerVenue, ScrapeTasksPerVenue] = CanEqual.derived }
 /** `KINOWO_SCRAPE_FRESHNESS_MINUTES` — how long a venue's scrape stays fresh. */
 final case class ScrapeFreshness(value: FiniteDuration) extends AnyVal
 
 // ── Enrichment and resolution ───────────────────────────────────────
 /** `KINOWO_ENRICHMENT_MAX_ENQUEUE_PER_TICK`. */
-final case class EnrichmentMaxEnqueuePerTick(value: Int) extends AnyVal
+opaque type EnrichmentMaxEnqueuePerTick = Int
+object EnrichmentMaxEnqueuePerTick { def apply(value: Int): EnrichmentMaxEnqueuePerTick = value; extension (x: EnrichmentMaxEnqueuePerTick) def value: Int = x; given CanEqual[EnrichmentMaxEnqueuePerTick, EnrichmentMaxEnqueuePerTick] = CanEqual.derived }
 /** `KINOWO_ENRICHMENT_TICK_INTERVAL_SECONDS`. */
 final case class EnrichmentTickInterval(value: FiniteDuration) extends AnyVal
 /** `KINOWO_DETAIL_MAX_ENQUEUE_PER_TICK`. */
-final case class DetailMaxEnqueuePerTick(value: Int) extends AnyVal
+opaque type DetailMaxEnqueuePerTick = Int
+object DetailMaxEnqueuePerTick { def apply(value: Int): DetailMaxEnqueuePerTick = value; extension (x: DetailMaxEnqueuePerTick) def value: Int = x; given CanEqual[DetailMaxEnqueuePerTick, DetailMaxEnqueuePerTick] = CanEqual.derived }
 /** `KINOWO_DETAIL_TICK_INTERVAL_SECONDS`. */
 final case class DetailTickInterval(value: FiniteDuration) extends AnyVal
 /** The settle reaper's period — the wiring passes the identity projection's interval. */
@@ -50,13 +58,15 @@ final case class SettleInterval(value: FiniteDuration) extends AnyVal
 /** `KINOWO_OMDB_BACKFILL_INTERVAL_SECONDS`. */
 final case class OmdbBackfillInterval(value: FiniteDuration) extends AnyVal
 /** `KINOWO_FILMWEB_DROP_THRESHOLD` — consecutive drops before the Filmweb alert fires. */
-final case class FilmwebDropThreshold(value: Int) extends AnyVal
+opaque type FilmwebDropThreshold = Int
+object FilmwebDropThreshold { def apply(value: Int): FilmwebDropThreshold = value; extension (x: FilmwebDropThreshold) def value: Int = x; given CanEqual[FilmwebDropThreshold, FilmwebDropThreshold] = CanEqual.derived }
 
 // ── Caches and the read model ──────────────────────────────────────────────────
 /** `KINOWO_CACHE_REHYDRATE_SECONDS` — the movie cache's backstop rehydrate. */
 final case class CacheRehydrateInterval(value: FiniteDuration) extends AnyVal
 /** `KINOWO_BOOT_HYDRATE_MAX_ATTEMPTS` — 0: retry the boot hydrate until it succeeds. */
-final case class BootHydrateMaxAttempts(value: Int) extends AnyVal
+opaque type BootHydrateMaxAttempts = Int
+object BootHydrateMaxAttempts { def apply(value: Int): BootHydrateMaxAttempts = value; extension (x: BootHydrateMaxAttempts) def value: Int = x; given CanEqual[BootHydrateMaxAttempts, BootHydrateMaxAttempts] = CanEqual.derived }
 /** `KINOWO_BOOT_HYDRATE_RETRY_MS`. */
 final case class BootHydrateRetryInterval(value: FiniteDuration) extends AnyVal
 /** `KINOWO_READMODEL_PRUNE_SECONDS`. */
@@ -74,13 +84,17 @@ final case class ReadModelAuditSample(value: Int) extends AnyVal with AuditSampl
 
 // ── Share cards ─────────────────────────────────────────────────────────────────
 /** `KINOWO_SHARE_CARD_BUDGET_MB` — the card store's disk budget, in bytes. */
-final case class ShareCardStorageBudget(bytes: Long) extends AnyVal
+opaque type ShareCardStorageBudget = Long
+object ShareCardStorageBudget { def apply(bytes: Long): ShareCardStorageBudget = bytes; extension (x: ShareCardStorageBudget) def bytes: Long = x; given CanEqual[ShareCardStorageBudget, ShareCardStorageBudget] = CanEqual.derived }
 /** `KINOWO_SHARE_CARD_MIN_FREE_MB` — the free space the card store leaves on its volume: below it, no new file is written. */
-final case class ShareCardMinimumFree(bytes: Long) extends AnyVal
+opaque type ShareCardMinimumFree = Long
+object ShareCardMinimumFree { def apply(bytes: Long): ShareCardMinimumFree = bytes; extension (x: ShareCardMinimumFree) def bytes: Long = x; given CanEqual[ShareCardMinimumFree, ShareCardMinimumFree] = CanEqual.derived }
 /** `KINOWO_SHARE_CARD_BACKFILL_MAX_BACKLOG`. */
-final case class ShareCardBackfillMaxBacklog(value: Int) extends AnyVal
+opaque type ShareCardBackfillMaxBacklog = Int
+object ShareCardBackfillMaxBacklog { def apply(value: Int): ShareCardBackfillMaxBacklog = value; extension (x: ShareCardBackfillMaxBacklog) def value: Int = x; given CanEqual[ShareCardBackfillMaxBacklog, ShareCardBackfillMaxBacklog] = CanEqual.derived }
 /** `KINOWO_SHARE_CARD_DECODE_MEMORY_MB` — the vips child's memory cap. */
-final case class PosterDecodeMemoryCap(megabytes: Long) extends AnyVal
+opaque type PosterDecodeMemoryCap = Long
+object PosterDecodeMemoryCap { def apply(megabytes: Long): PosterDecodeMemoryCap = megabytes; extension (x: PosterDecodeMemoryCap) def megabytes: Long = x; given CanEqual[PosterDecodeMemoryCap, PosterDecodeMemoryCap] = CanEqual.derived }
 /** `KINOWO_SHARE_CARD_FIRST_HOLD_SECONDS` — how long a new card waits for its share card. */
 final case class ShareCardFirstHold(value: FiniteDuration) extends AnyVal
 /** `KINOWO_SHARE_CARD_AUDIT_SAMPLE`. */

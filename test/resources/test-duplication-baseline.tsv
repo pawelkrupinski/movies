@@ -1,0 +1,10 @@
+# THE TEST DUPLICATION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every clone group in the Scala TEST code (`<module>/src/{test,it,page}/scala`, testkit, itkit; PMD CPD, `package`/`import` lines
+# blanked: quality.TestClones; the owner, 2026-12-09), frozen at its introduction to be fixed:
+#   limit       test-copies 0: a file set without a row holds no clone; test-clone-tokens: the shortest token run counted
+#   test-copies <path>|<path>..., the test files a clone group spans (sorted; one path: a group inside one file), and the copies
+#               of every group spanning exactly them: a new group adds a row, a group gaining a copy raises one
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: extract the shared shape (a shared base,
+# a testkit helper, an existing fake) or keep the group as a dated, specific `test-copies` row of scala-mixed-exceptions.tsv.
+limit	test-copies	0
+limit	test-clone-tokens	50

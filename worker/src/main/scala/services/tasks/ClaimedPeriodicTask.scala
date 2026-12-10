@@ -25,9 +25,10 @@ class ClaimedPeriodicTask(name: String, run: () => TickRun, interval: => FiniteD
                           threadPools: ThreadPools)
     extends Stoppable with Logging {
 
-  private val scheduler: ScheduledExecutorService = threadPools.scheduler(name)
+  // lazy: the pool is made when the task starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler: ScheduledExecutorService = threadPools.scheduler(name)
 
-  private val loop = PeriodicLoop.rereading(name, () => tickIfClaimed().getOrElse(TickRun.Completed), interval, initialDelay,
+  private lazy val loop = PeriodicLoop.rereading(name, () => tickIfClaimed().getOrElse(TickRun.Completed), interval, initialDelay,
     ticks, logger, scheduler)
 
   def start(): Unit = {

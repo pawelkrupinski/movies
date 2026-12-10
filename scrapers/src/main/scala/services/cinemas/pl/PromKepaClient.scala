@@ -40,7 +40,7 @@ class PromKepaClient(http: HttpFetch) extends SingleSiteScraper {
     // The source formats the same film inconsistently (quoted vs ALL-CAPS), so
     // group case-insensitively and display the best-cased variant.
     SlotsToMovies.foldBlocks(events, _.title.toLowerCase(Locale.ROOT), _.showtime.toSeq, order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       val title   = group.map(_.title).find(_.exists(_.isLower)).getOrElse(primary.title)
       Some(CinemaMovie(
         movie     = Movie(title = title, runtimeMinutes = primary.runtime, releaseYear = primary.year, countries = primary.countries),

@@ -249,15 +249,21 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     valueOf(stale) shouldBe 1.0
   }
 
+  /** The archive `census` follows, once its first reading found the 40-day-quiet venue stale. */
+  private def filingAfterFirstReading(census: CinemaContentCensus, stale: io.prometheus.metrics.core.metrics.Gauge): ScrapeArchiveRepository = {
+    val filing = census.watching(new services.scrapes.InMemoryScrapeArchiveRepository)
+    census.sample()
+    valueOf(stale) shouldBe 1.0
+    filing
+  }
+
   // It read every venue's stamp every 30 minutes — 5,000 documents a reading on the US — to learn what each scrape
   // had already told the worker as it was archived.
   "the content census" should "follow each archived scrape without reading the archive again" in {
     val archive = new StubArchive(healthyStamps)
     val clock   = new tools.MutableClock(now)
     val (c, oldestAge, neverContent, stale) = censusWithStale(archive, clock = clock)
-    val filing  = c.watching(new services.scrapes.InMemoryScrapeArchiveRepository)
-    c.sample()
-    valueOf(stale) shouldBe 1.0                                      // the 40-day-quiet venue
+    val filing  = filingAfterFirstReading(c, stale)
 
     // The quiet venue lists films again, and the never-produced one produces its first.
     filing.record(models.ScrapeAttempt(quiet, Cinema.cityOf(quiet), now, listingComplete = true, films = Seq(film)))
@@ -276,9 +282,7 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
       producing.displayName -> ContentStamp(Some(now.minusSeconds(3600))),
       quiet.displayName     -> ContentStamp(Some(now.minusSeconds(40 * 86400)))))
     val (c, _, _, stale) = censusWithStale(archive)
-    val filing = c.watching(new services.scrapes.InMemoryScrapeArchiveRepository)
-    c.sample()
-    valueOf(stale) shouldBe 1.0
+    val filing = filingAfterFirstReading(c, stale)
     filing.record(models.ScrapeAttempt(quiet, Cinema.cityOf(quiet), now, listingComplete = true, films = Seq.empty,
       noScheduleListed = true))
     // An empty attempt older than the venue's newest content changes nothing.

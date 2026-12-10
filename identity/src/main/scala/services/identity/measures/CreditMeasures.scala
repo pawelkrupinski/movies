@@ -19,8 +19,8 @@ private[identity] object CreditMeasures {
   /** `measures`, the director read as the listing's own when its credits and the record's are in different
    *  scripts and no transliteration joins them, but the person TMDB finds by the listing's OWN spelling directed
    *  (or wrote) the film: "Wong Kar Wai" is TMDB's 王家衛, whose pinyin reads "Wang Jiawei" (film 843). */
-  def creditedBySearch(measures: Map[String, Measure], directedBySpelling: Boolean): Map[String, Measure] =
-    if (directedBySpelling && measures.get("director").exists(m => m == Category("different_script") || m == Category("incomparable")))
+  def creditedBySearch(measures: Map[String, Measure]): Map[String, Measure] =
+    if (measures.get("director").exists(m => m == Category("different_script") || m == Category("incomparable")))
       measures + ("director" -> SamePersonMeasure)
     else measures
 

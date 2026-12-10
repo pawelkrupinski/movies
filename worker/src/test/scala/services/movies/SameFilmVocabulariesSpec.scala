@@ -35,7 +35,7 @@ class SameFilmVocabulariesSpec extends AnyFlatSpec with Matchers {
   /** A resolved row: TMDB's own slot plus what ONE cinema published for it. */
   private def row(tmdbId: Int, cinema: Source, title: String, originalTitle: String, year: Int,
                   runtime: Option[Int], director: Seq[String] = Nil, imdbId: Option[String] = None): MovieRecord =
-    MovieRecord(tmdbId = Some(tmdbId), imdbId = imdbId, data = Map[Source, SourceData](
+    MovieRecord(tmdbId = Some(TmdbId(tmdbId)), imdbId = imdbId.map(ImdbId(_)), data = Map[Source, SourceData](
       Tmdb   -> SourceData(title = Some(title), originalTitle = Some(originalTitle), releaseYear = Some(year),
                            runtimeMinutes = runtime, director = director),
       cinema -> SourceData(title = Some(title), originalTitle = Some(originalTitle), releaseYear = Some(year),

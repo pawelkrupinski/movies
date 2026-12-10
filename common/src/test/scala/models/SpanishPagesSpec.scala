@@ -8,11 +8,9 @@ import org.scalatest.matchers.should.Matchers
  *  lists only its own venues, and every venue outside one is on a town page or
  *  a cluster of nearby small towns — see `data/spain/scripts/build_pages.py`
  *  and [[SpanishRoster]]. The Spanish counterpart of [[PolishPagesSpec]]. */
-class SpanishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SpanishPagesSpec extends AnyFlatSpec with Matchers with OptionValues with CountryPages {
 
-  private def page(slug: String): City = Country.Spain.bySlug.get(slug).value
-  private def venue(name: String): Cinema = Cinema.byDisplayName.get(name).value
-  private def pageOf(name: String): String = City.forCinema(venue(name)).value.slug
+  protected def country: Country = Country.Spain
 
   "a major city" should "list only the venues inside it" in {
     page("barcelona").cinemas should contain (venue("Arenas Multicines 3D"))
@@ -69,11 +67,11 @@ class SpanishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "a province that is no longer a page" should "redirect to the page holding most of its venues" in {
-    Country.Spain.renamedSlugs.get("asturias").value shouldBe "gijon"
-    Country.Spain.renamedSlugs.get("islas-baleares").value shouldBe "palma-de-mallorca"
-    Country.Spain.renamedSlugs.get("las-palmas").value shouldBe "las-palmas-de-gran-canaria"
-    Country.Spain.renamedSlugs.get("vizcaya").value shouldBe "barakaldo"
-    Country.Spain.bySlug.get("asturias") shouldBe None
+    Country.Spain.renamedSlugs.get(CitySlug("asturias")).value shouldBe CitySlug("gijon")
+    Country.Spain.renamedSlugs.get(CitySlug("islas-baleares")).value shouldBe CitySlug("palma-de-mallorca")
+    Country.Spain.renamedSlugs.get(CitySlug("las-palmas")).value shouldBe CitySlug("las-palmas-de-gran-canaria")
+    Country.Spain.renamedSlugs.get(CitySlug("vizcaya")).value shouldBe CitySlug("barakaldo")
+    Country.Spain.bySlug.get(CitySlug("asturias")) shouldBe None
   }
 
   it should "leave no old province slug unanswered" in {
@@ -84,7 +82,7 @@ class SpanishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
       "ourense", "palencia", "pontevedra", "salamanca", "santa-cruz-de-tenerife", "segovia", "sevilla", "soria",
       "tarragona", "teruel", "toledo-castilla-la-mancha", "valencia", "valladolid", "vizcaya", "zamora", "zaragoza")
     forAll(provinces) { slug =>
-      val landing = Country.Spain.renamedSlugs.getOrElse(slug, slug)
+      val landing = Country.Spain.renamedSlugs.getOrElse(CitySlug(slug), CitySlug(slug))
       Country.Spain.bySlug.get(landing).value.country shouldBe Country.Spain
     }
   }

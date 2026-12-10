@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeRuntime, SingleSiteScraper}
 import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Pionier 1907 (Szczecin) — the oldest continuously-operating cinema in
@@ -108,7 +107,7 @@ object PionierClient {
 
   private def headingDate(element: Element): Option[LocalDate] =
     DayIdPat.findFirstMatchIn(element.id)
-      .flatMap(m => Try(LocalDate.parse(m.group(1))).toOption)
+      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
 
   // ── Per-film detail page ────────────────────────────────────────────────────
 

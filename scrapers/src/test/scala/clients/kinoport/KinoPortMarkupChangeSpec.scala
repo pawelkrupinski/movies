@@ -22,12 +22,11 @@ import java.time.{LocalDate, LocalDateTime}
   * `<strong>` tags instead of one, and captions dropped their `<em>`
   * wrapper and their "reż." prefix ("1962, Orson Welles" instead of "1962,
   * reż. Orson Welles") — both covered below alongside the day-header fix. */
-class KinoPortMarkupChangeSpec extends AnyFlatSpec with Matchers {
+class KinoPortMarkupChangeSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoPortClient(
     new FakeHttpFetch("kinoport-markup-change-2026-09"), KinoPort, LocalDate.of(2026, 9, 8))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoPortClient.fetch" should "not be empty against the restructured markup" in {
     results should not be empty

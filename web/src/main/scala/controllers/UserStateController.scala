@@ -2,7 +2,7 @@ package controllers
 
 import java.time.Instant
 
-import models.UserState
+import models.{UserId, UserState}
 import play.api.Logging
 import play.api.libs.json.{JsNull, JsValue, Json}
 import play.api.mvc.*
@@ -50,7 +50,7 @@ class UserStateController(
   /** `onRead` over this user's stored state — an empty one when they have none yet — or
    *  a 503 when it could not be READ. The empty state is a real answer ("nothing hidden"),
    *  with a validator a client caches, so a store that failed must never produce it. */
-  private def readState(userId: String, now: Instant)(onRead: UserState => Result): Result = {
+  private def readState(userId: UserId, now: Instant)(onRead: UserState => Result): Result = {
     val stored = scala.util.Try(userStateRepository.find(userId).getOrElse(UserState.empty(userId, now)))
     stored.failed.foreach(e => logger.warn(s"UserStateController: state for $userId unreadable: ${e.getClass.getSimpleName}: ${e.getMessage}"))
     stored.fold(_ => ServiceUnavailable(Json.obj("error" -> "state unavailable")), onRead)
@@ -146,7 +146,7 @@ class UserStateController(
 
   /** `answer` for the signed-in user in the country the path names: a 401 signed out, else a 400 for a country code
    *  we do not know. */
-  private def inSignedInCountry(request: RequestHeader, country: String)(answer: (String, models.Country) => Result): Result =
+  private def inSignedInCountry(request: RequestHeader, country: String)(answer: (UserId, models.Country) => Result): Result =
     SignedInUser.forUserId(request, userLookup) { userId =>
       models.Country.byCode(country).toRight(unrecognisedCountry(country)).fold(identity, answer(userId, _))
     }
@@ -158,7 +158,7 @@ class UserStateController(
    *  moved past. An applied change always bumps `updatedAt`, even a no-op one —
    *  same "every write bumps it" behaviour the language PUT has. A 503 when the
    *  store could not write at all. */
-  private def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant)(respond: (Set[String], Instant) => Result): Result =
+  private def changeHiddenFilms(userId: UserId, country: String, change: HiddenFilmsChange, now: Instant)(respond: (Set[String], Instant) => Result): Result =
     userStateRepository.changeHiddenFilms(userId, country, change, now)
       .fold(ServiceUnavailable(Json.obj("error" -> "hidden films could not be saved — retry")))(state =>
         respond(state.hiddenFilmsByCountry.getOrElse(country, Set.empty), state.updatedAt))
@@ -180,7 +180,7 @@ class UserStateController(
   }
 
   /** The `PUT /api/me/state` answer for a language change asked: the stored state when none was, else the state after the write. */
-  private def changeLanguage(userId: String, change: Option[Option[String]], now: Instant): Result =
+  private def changeLanguage(userId: UserId, change: Option[Option[String]], now: Instant): Result =
     change.fold(readState(userId, now)(state => Ok(toJson(state)))) { language =>
       userStateRepository.setLanguage(userId, language, now)
         .fold(ServiceUnavailable(Json.obj("error" -> "state could not be saved — retry")))(state => Ok(toJson(state)))

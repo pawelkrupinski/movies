@@ -3,7 +3,6 @@ package services
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.concurrent.Await
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
@@ -126,9 +125,7 @@ final class ServiceTags(collection: Option[MongoCollection[Document]]) extends L
     // indexed, so it pages the same way; a document without one is no tag and is skipped.
     val outcome = KeysetScan.scan[Document](
       label          = "UptimeMonitor tag load",
-      batchSize      = 1000,
-      maxAttempts    = 2,
-      initialBackoff = 500.millis,
+      paging = tools.MongoReplies.Paging(1000, 2, 500),
       keyOf          = _.getString("service"),
       fetchPage      = (afterService, limit) => {
         val filter = afterService.fold(Filters.exists("service"))(a => Filters.gt("service", a))
@@ -137,7 +134,7 @@ final class ServiceTags(collection: Option[MongoCollection[Document]]) extends L
     ) { documents =>
       documents.foreach { document =>
         Option(document.getString("service")).foreach { service =>
-          val loaded = Try(document.getList("tags", classOf[String])).toOption.flatMap(Option(_))
+          val loaded = tools.BsonField.of(document.getList("tags", classOf[String]))
             .map(_.asScala.toSet).getOrElse(Set.empty[String])
           if (loaded.nonEmpty) tags.put(service, loaded) else tags.remove(service)
         }

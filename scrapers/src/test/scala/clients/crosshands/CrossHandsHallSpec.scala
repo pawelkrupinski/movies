@@ -1,9 +1,9 @@
 package clients.crosshands
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,17 +17,14 @@ import scala.jdk.CollectionConverters.*
  * The Cross Hands Hall & Cinema, moved off the retired flicks.co.uk onto its own Squarespace films shop, replayed from a REAL capture
  * of `/store/films?format=json` (2026-12-07; the site-wide settings that no parser reads are removed). NEVER hits the network.
  */
-class CrossHandsHallSpec extends AnyFlatSpec with Matchers with OptionValues {
+class CrossHandsHallSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://crosshandshallandcinema.co.uk"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("cross-hands-hall") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("cross-hands-hall")
+  private val asked = http.asked
   private val cinema = UkRoster("CrossHandsHallCinema")
   private def client(now: String) = new CrossHandsHallClient(http, base, cinema, () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Cross Hands films shop" should "be one request, however many films and days" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/store/films?format=json")
@@ -58,14 +55,13 @@ class CrossHandsHallSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "keep no year of its own: its films print none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   it should "leave out the days before the day it is asked on and the films left with none" in {
     val later = client("2026-12-12T10:00:00Z").fetch()
     later.map(_.movie.title) should not contain "I Play Rocky"
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 12)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 12)
   }
 
   it should "fail the scrape on an answer that is no store collection, and on a collection with a next page" in {

@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ShareCardTestKit.*
@@ -14,7 +16,7 @@ import java.time.Instant
 class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
 
   /** The films waiting in the fleet's queue, and when each is due. */
-  private def rescrapes(rig: Rig): Seq[(String, Instant)] =
+  private def rescrapes(rig: Rig): Seq[(CardId, Instant)] =
     rig.rescrapeStore.waiting.collect { case RescrapeEntry(_, RescrapeTarget.FilmPages(_, filmId), notBefore, _) => filmId -> notBefore }
 
   /** A rig whose clock reads `now`, over a store where `film` was first published at `published`. */
@@ -64,7 +66,7 @@ class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
 
   "The landing of a pending film's card" should "queue each film once in the fleet's queue" in {
     val rig = new Rig
-    rig.service.onPendingCardLanded("fa"); rig.service.onPendingCardLanded("fb"); rig.service.onPendingCardLanded("fa")
+    rig.service.onPendingCardLanded(CardId("fa")); rig.service.onPendingCardLanded(CardId("fb")); rig.service.onPendingCardLanded(CardId("fa"))
     rescrapes(rig).map(_._1) shouldBe Seq("fa", "fb")
     drain(rig.queue) shouldBe empty
   }

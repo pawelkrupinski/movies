@@ -496,7 +496,7 @@ RATCHET_STUBS = {
                                      "print(os.environ.get('STUB_QUALITY_SAYS', 'quality ok'), file=sys.stderr)\n"
                                      "sys.exit(int(os.environ.get('STUB_QUALITY_EXIT', '0')))\n",
     **{f"scripts/design-rules/{tool}.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n"
-       for tool in ("coupling_exemptions", "data_tables", "naming_lint", "design_check")}}
+       for tool in ("coupling_exemptions", "data_tables", "mixed_exceptions", "naming_lint", "design_check")}}
 # a sbt that writes the rows each report command names, and stops at the first failing command as sbt -batch does
 FAKE_SBT_REPORTS = """
 rows = {'couplingReport': 1, 'effectSites': 1, 'quality/runMain': None}

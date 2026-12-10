@@ -1,6 +1,6 @@
 package modules
 
-import models.{Country, DeploymentOrigins, InstalledBuildSlugs}
+import models.{CitySlug, Country, DeploymentOrigins, InstalledBuildSlugs}
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.BeforeAndAfterAll
@@ -40,7 +40,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
   override def afterAll(): Unit = Await.result(system.terminate(), SpecTimeouts.Io): Unit
 
   private def everySlug(country: Country): Seq[String] =
-    (country.cities.map(_.slug) ++ country.renamedSlugs.keys ++ country.slugAliases.keys).distinct.sorted
+    ((country.cities.map(_.slug) ++ country.renamedSlugs.keys ++ country.slugAliases.keys).distinct.sorted).map(_.value)
 
   private def walk(d: CityRoutesDeployment, slugs: Seq[String]): Seq[String] =
     for {
@@ -79,8 +79,8 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
   "A conditional request an app sends under a catalog slug that is not its page's" should
     "be redirected whole, and answered 304 by the page it lands on" in {
     val uk = new CityRoutesDeployment(Country.UnitedKingdom)
-    val york = Country.UnitedKingdom.bySlug("york")
-    InstalledBuildSlugs.of(Country.UnitedKingdom, york) shouldBe "york-north-yorkshire"
+    val york = Country.UnitedKingdom.bySlug(CitySlug("york"))
+    InstalledBuildSlugs.of(Country.UnitedKingdom, york) shouldBe CitySlug("york-north-yorkshire")
     Seq("repertoire", "details", "cinemas").foreach { endpoint =>
       withClue(endpoint) {
         val fresh = uk.get(s"/uk/york/api/$endpoint")
@@ -106,7 +106,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
     val uk = new CityRoutesDeployment(Country.UnitedKingdom)
     uk.get("/uk/york").header.headers(LOCATION) shouldBe "/uk/york/"
     uk.get("/uk/harrogate/").header.status shouldBe OK
-    val ilkley = Country.UnitedKingdom.slugAliases("ilkley")
+    val ilkley = Country.UnitedKingdom.slugAliases(CitySlug("ilkley"))
     uk.get("/uk/ilkley").header.headers(LOCATION) shouldBe s"/uk/$ilkley/"
     // Unknown is still unknown.
     uk.get("/uk/atlantis/").header.status shouldBe NOT_FOUND
@@ -147,7 +147,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
     front.get("/york/", host = DeploymentOrigins.apexHost).header.headers(LOCATION) shouldBe "/us/york/"      // the old owner
     front.get("/boston/", host = DeploymentOrigins.apexHost).header.headers(LOCATION) shouldBe "/us/boston/"
     // A retired UK county page, in one hop to the page it retired into.
-    val somerset = Country.UnitedKingdom.resolve("somerset").map(_.slug).getOrElse(fail("somerset"))
+    val somerset = Country.UnitedKingdom.resolve(CitySlug("somerset")).map(_.slug).getOrElse(fail("somerset"))
     front.get("/somerset/", host = DeploymentOrigins.apexHost).header.headers(LOCATION) shouldBe s"/uk/$somerset/"
     // A retired county page with no page of its own lands on the page its towns are on.
     front.get("/kent/", host = DeploymentOrigins.apexHost).header.headers(LOCATION) shouldBe "/uk/chatham/"
@@ -159,7 +159,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
    *  in `Country.switchable`'s order, that answers to the slug. */
   private def expectedOwner(slug: String): Option[Country] =
     models.LegacySlugOwners.owners.get(slug).flatMap(Country.byCode)
-      .orElse(Country.switchable.find(_.resolve(slug).isDefined))
+      .orElse(Country.switchable.find(_.resolve(CitySlug(slug)).isDefined))
 
   it should "send every slug any country answers to where the table and its fallback say, and 404 Poland's" in {
     val front = new CityRoutesDeployment(Country.Poland)
@@ -175,7 +175,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
           Option.when(result.header.status != NOT_FOUND || location.isDefined)(
             s"/$slug/ -> ${result.header.status} $location, not a 404")
         else {
-          val expected = owner.resolve(slug).map(city => s"${owner.pathPrefix}/${city.slug}/")
+          val expected = owner.resolve(CitySlug(slug)).map(city => s"${owner.pathPrefix}/${city.slug}/")
           Option.when(expected.isEmpty || location != expected)(
             s"/$slug/ -> ${result.header.status} $location, not $expected")
         }).toSeq

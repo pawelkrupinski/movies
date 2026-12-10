@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse, SiteEventId, SiteFilmId}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, SingleSiteScraper, DayChunks, PageDetails, FilmDetail, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
@@ -44,7 +44,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
   private val DayFmt      = DateTimeFormatter.ofPattern("dd-MM-yyyy")
   private val FilmIdPat   = """op\.s\?id=(\d+)""".r
 
-  private case class RawSlot(filmId: String, title: String, eventId: String,
+  private case class RawSlot(filmId: SiteFilmId, title: String, eventId: SiteEventId,
                              dateTime: LocalDateTime, bookingUrl: String)
 
   private def dayUrl(date: LocalDate): String =
@@ -85,8 +85,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
     })
 
   private def moviesFrom(slots: Seq[RawSlot]): Seq[CinemaMovie] =
-    slots.groupBy(_.filmId).toSeq.flatMap { case (filmId, group) =>
-      val primary    = group.head
+    slots.groupBy(_.filmId).toSeq.flatMap { case (filmId, group @ (primary +: _)) =>
       val showtimes  = group.distinctBy(_.eventId).sortBy(_.dateTime)
                          .map(s => Showtime(s.dateTime, Some(s.bookingUrl), None, Nil))
       if (showtimes.isEmpty) None
@@ -101,6 +100,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
         filmUrl   = Some(s"$BaseUrl/op.s?id=$filmId"),
         showtimes = showtimes
       ))
+      case (_, _) => None // groupBy makes no empty group
     }
 
   /** Deferred per-film detail fetch — the EnrichDetails task calls this with the
@@ -126,7 +126,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
       href     = slot.attr("href")
       eventId <- NoweHoryzontyClient.EventIdPat.findFirstMatchIn(href).map(_.group(1))
       time    <- ScrapeClock.parseHHmm(slot.text.trim)
-    } yield RawSlot(filmId, title, eventId, date.atTime(time), if (href.startsWith("http")) href else s"$BaseUrl/$href")
+    } yield RawSlot(SiteFilmId(filmId), title, SiteEventId(eventId), date.atTime(time), if (href.startsWith("http")) href else s"$BaseUrl/$href")
 }
 
 object NoweHoryzontyClient {
@@ -154,8 +154,7 @@ object NoweHoryzontyClient {
     el.children.asScala
       .find(c => c.tagName == "h4" && ForeignLangLabel.matches(c.text.replace('\u00a0', ' ').trim))
       .foreach { marker =>
-        var sib = marker.nextElementSibling()
-        while (sib != null) { val next = sib.nextElementSibling(); sib.remove(); sib = next }
+        marker.nextElementSiblings().asScala.toList.foreach(_.remove())
         marker.remove()
       }
     SynopsisProse.cleanSynopsis(el, "h4")
@@ -179,7 +178,7 @@ object NoweHoryzontyClient {
       .map(_.replaceFirst("(?i)^[^:]*:\\s*", "").trim)
       // The genre run is sometimes followed by an age-rating clause in the same
       // element ("Dramat, Kryminał Kategoria Wiekowa: 16+") — drop it.
-      .map(_.split("(?i)kategoria").head.trim).filter(_.nonEmpty)
+      .map(_.split("(?i)kategoria").headOption.getOrElse("").trim).filter(_.nonEmpty)
     val genres  = genreRaw.toSeq.flatMap(_.split("[,/]").map(_.trim).filter(_.nonEmpty))
                     .map(tools.TextNormalization.titleCaseIfAllLower)
     // One link holds every director: "," between names, ";" between an anthology's segments.

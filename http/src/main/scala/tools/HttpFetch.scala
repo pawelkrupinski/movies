@@ -41,7 +41,7 @@ trait HttpFetch {
    *  about headers. Production callers that need per-call auth (e.g.
    *  TMDB v4 Bearer) use this overload; `RealHttpFetch` overrides it to
    *  pass headers through. */
-  def get(url: String, @unused headers: Map[String, String]): String = get(url)
+  def get(url: String, @unused headers: Map[String, String]): String = get(url) // default drops headers: fingerprinting fetches key by URL alone
 
   def getAsync(url: String): CompletableFuture[String] =
     CompletableFuture.supplyAsync(() => get(url))

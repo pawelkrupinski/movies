@@ -138,7 +138,7 @@ object MongoFallbackStore {
 
   private def eventFromString(s: String): Option[FallbackEvent] =
     s.split(Sep, 3) match {
-      case Array(ms, event, reason) => Try(ms.toLong).toOption.map(m => FallbackEvent(Instant.ofEpochMilli(m), event, reason))
+      case Array(ms, event, reason) => ms.toLongOption.map(m => FallbackEvent(Instant.ofEpochMilli(m), event, reason))
       case _                        => None
     }
 
@@ -171,7 +171,7 @@ object MongoFallbackStore {
       def instant(key: String): Option[Instant] = Option(document.getDate(key)).map(d => Instant.ofEpochMilli(d.getTime))
       FallbackState(
         cinema              = id,
-        active              = Try(document.getBoolean("active", false)).getOrElse(false),
+        active              = tools.BsonField.of(document.getBoolean("active", false)).exists(identity),
         fallbackSource      = Option(document.getString("fallbackSource")).getOrElse(FallbackState.DefaultSource),
         // New generic handle, else the pre-generalisation numeric `filmwebCinemaId`.
         fallbackRef         = Option(document.getString("fallbackRef"))
@@ -179,13 +179,13 @@ object MongoFallbackStore {
         failingSince        = instant("failingSince"),
         since               = instant("since"),
         lastReason          = Option(document.getString("lastReason")),
-        consecutiveFailures = Try(document.getInteger("consecutiveFailures", 0)).getOrElse(0),
+        consecutiveFailures = tools.BsonField.of(document.getInteger("consecutiveFailures", 0)).fold(0)(_.intValue),
         lastPrimaryProbeAt  = instant("lastPrimaryProbeAt"),
         nextPrimaryProbeAt  = instant("nextPrimaryProbeAt"),
         updatedAt           = instant("updatedAt").getOrElse(Instant.EPOCH),
-        history             = Try(document.getList("history", classOf[String])).toOption.flatMap(Option(_))
+        history             = tools.BsonField.of(document.getList("history", classOf[String]))
                                 .fold(List.empty[FallbackEvent])(_.asScala.toList.flatMap(eventFromString)),
-        failedRuns          = Try(document.getInteger("failedRuns", 0)).getOrElse(0),
+        failedRuns          = tools.BsonField.of(document.getInteger("failedRuns", 0)).fold(0)(_.intValue),
         emptyFallback       = for (since <- instant("emptyFallbackSince"); lastSeen <- instant("emptyFallbackLastSeen"))
                                 yield FallbackState.EmptySpell(since, lastSeen),
         droppedFallback     = for (since <- instant("droppedFallbackSince"); lastSeen <- instant("droppedFallbackLastSeen");

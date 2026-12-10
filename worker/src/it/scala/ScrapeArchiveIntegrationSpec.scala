@@ -5,7 +5,6 @@ import tools.{SpecTimeouts, VersionedWrite}
 import models.{Cinema, CinemaMovie, ContentStamp, Movie, Multikino, ScrapeAttempt, ScrapeOutcome, Showtime}
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.SingleObservableFuture
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.ScrapeGuardState
@@ -27,14 +26,12 @@ import scala.concurrent.Await
  *
  * Requires MONGODB_URI; skips otherwise.
  */
-class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
   // A database of its own: the archive row is keyed by the cinema's name, which any other
   // suite archiving a Multikino scrape would share.
-  private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "scrape-archive")
+  protected def databasePurpose: String = "scrape-archive"
   private val db       = isolated.database
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   private val Morning = Instant.parse("2026-07-28T09:00:00Z")
   private val Noon    = Instant.parse("2026-07-28T12:00:00Z")
@@ -78,6 +75,13 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
 
   private def threw(at: Instant, error: String) =
     ScrapeAttempt(Multikino, Cinema.cityOf(Multikino), at, listingComplete = true, Seq.empty, error = Some(error))
+
+  /** The lean films of Multikino's archived scrapes, as a complete lean scan reads them. */
+  private def leanFilmsOfMultikino(repository: MongoScrapeArchiveRepository) = {
+    val lean = Seq.newBuilder[models.LeanListing]
+    repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
+    lean.result().flatMap(_.films)
+  }
 
   "MongoScrapeArchiveRepository" should "round-trip a full scrape through real BSON" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
@@ -137,10 +141,9 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
       Showtime(LocalDateTime.of(2026, 12, 26, 18, 0), None)))
     try {
       repository.record(scraped(Noon, Seq(fullyPopulated, relay, minimal)))
-      val lean = Seq.newBuilder[models.LeanListing]
-      repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
-      lean.result().flatMap(_.films) shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
-      lean.result().flatMap(_.films).map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
+      val leanFilms = leanFilmsOfMultikino(repository)
+      leanFilms shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+      leanFilms.map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
         Seq(Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 1)),
           Seq(java.time.LocalDate.of(2026, 12, 5), java.time.LocalDate.of(2026, 12, 26)),
           Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 2)))
@@ -155,11 +158,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
         if (failing) throw new RuntimeException("injected: the days' aggregate timed out") else super.screeningDays(films)
     }
     val relay = minimal.copy(movie = Movie("OPERA-SAMSON I DALILA"), showtimes = Seq(Showtime(LocalDateTime.of(2026, 12, 5, 18, 0), None)))
-    def scanned() = {
-      val lean = Seq.newBuilder[models.LeanListing]
-      repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
-      lean.result().flatMap(_.films).map(_._1)
-    }
+    def scanned() = leanFilmsOfMultikino(repository).map(_._1)
     try {
       repository.record(scraped(Noon, Seq(fullyPopulated, relay)))
       val august = models.LeanListing.seasonOnly(java.time.LocalDate.of(2026, 8, 1))
@@ -177,9 +176,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
       Await.result(db.getCollection(ScrapeArchiveRepository.Collection).updateOne(Filters.eq("_id", Multikino.displayName),
         org.mongodb.scala.model.Updates.unset("films.$[].showtimesDigest")).toFuture(), SpecTimeouts.Io)
-      val lean = Seq.newBuilder[models.LeanListing]
-      repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
-      lean.result().flatMap(_.films) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+      leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
     } finally purge()
   }
 
@@ -423,18 +420,23 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
     } finally purge()
   }
 
+  /** An archive where `other` lands once, between a blank scrape's read of its row and its write. */
+  private def overtakenBy(other: ScrapeAttempt): MongoScrapeArchiveRepository = {
+    var landed = false
+    new MongoScrapeArchiveRepository(Some(db)) {
+      override protected def barrenGuardRead(cinema: Cinema) = {
+        val asRead = super.barrenGuardRead(cinema)
+        if (!landed) { landed = true; record(other) }
+        asRead
+      }
+    }
+  }
+
   // THE LOST UPDATE. The marker was decided on the row as read and then upserted on `_id` alone, so a
   // listing landing between that read and the write was marked barren behind it: a venue whose newest
   // scrape had films read as blank since a scrape OLDER than its listing.
   it should "not mark barren a listing that landed between the blank scrape's read and its write" in {
-    var landed = false
-    val repository: MongoScrapeArchiveRepository = new MongoScrapeArchiveRepository(Some(db)) {
-      override protected def barrenGuardRead(cinema: Cinema) = {
-        val asRead = super.barrenGuardRead(cinema)
-        if (!landed) { landed = true; record(scraped(Noon, Seq(minimal))) }
-        asRead
-      }
-    }
+    val repository = overtakenBy(scraped(Noon, Seq(minimal)))
     try {
       repository.record(blank(Morning))
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived"))
@@ -444,14 +446,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
   }
 
   it should "continue a blank run another blank scrape wrote in between, rather than overwrite it" in {
-    var landed = false
-    val repository: MongoScrapeArchiveRepository = new MongoScrapeArchiveRepository(Some(db)) {
-      override protected def barrenGuardRead(cinema: Cinema) = {
-        val asRead = super.barrenGuardRead(cinema)
-        if (!landed) { landed = true; record(blank(Morning)) }
-        asRead
-      }
-    }
+    val repository = overtakenBy(blank(Morning))
     try {
       repository.record(scraped(Morning.minusSeconds(3600), Seq(minimal)))
       repository.record(blank(Noon))

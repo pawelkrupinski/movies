@@ -20,9 +20,10 @@ class AgentJudgedController(cc: ControllerComponents, environment: Mode, takes: 
     devOnly {
       val taken = takes.read(country, kind)
       val (clusters, errors) = reads.clustersOf(taken.items)
-      pages.render(ReviewPage.Digest, country, clusters.map { case (c, _) => c -> None }, limit, answered,
-        errors ++ taken.errors, ReviewView.Controls.ofKind(taken.shownKind, taken.open), taken.labelsRead,
+      val selected = ReviewQueues.Selected(clusters.map { case (c, _) => c -> None }, errors ++ taken.errors,
+        ReviewView.Controls.ofKind(taken.shownKind, taken.open), taken.labelsRead,
         cards.dressed(clusters, taken.labelsRead._1, taken.judgeCards))
+      pages.render(ReviewPage.Digest, country, selected, limit, if (answered) AnsweredCards.Shown else AnsweredCards.Hidden)
     }
   }
 

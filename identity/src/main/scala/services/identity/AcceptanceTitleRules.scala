@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.AcceptanceRule.{Weighing, isEligible}
 import services.identity.measures.Scored.Accepted
 import services.identity.measures.{Film, IdentityMeasures, ListingShape, Measure, MeasuredListing, MultiFilmBill, Scored}
@@ -145,7 +146,7 @@ private[identity] final class AcceptanceTitleRules {
     lazy val pieces = TitlePartBreak.split(scored.listing.title).toSeq.map(IdentityMeasures.yearlessTokens).filter(_.nonEmpty)
     own.nonEmpty && (Seq(scored.candidate.film.title) ++ scored.candidate.film.originalTitle).exists { title =>
       own.forall(IdentityMeasures.yearlessTokens(title).contains) && touchesPartsWhole(own, title, scored.listing.title) &&
-        ((own.sizeIs >= 2 && coversItsTitle(own, pieces, title)) || IdentityMeasures.yearlessTokens(MainTitleBreak.split(title).head) == own)
+        ((own.sizeIs >= 2 && coversItsTitle(own, pieces, title)) || MainTitleBreak.split(title).headOption.exists(IdentityMeasures.yearlessTokens(_) == own))
     }
   }
   /** Does the billing touch every part of `title` ([[TitlePartBreak]]) it touches at all by half that part's words or more?
@@ -193,7 +194,7 @@ private[identity] final class AcceptanceTitleRules {
     inOrder(piece, ordered) || TitlePartBreak.split(title).iterator.map(IdentityMeasures.yearlessTokens).exists(part => piece.forall(part.contains))
   /** Are `piece`'s words `title`'s in its order, others between them at most? */
   private[identity] def inOrder(piece: Seq[String], title: Seq[String]): Boolean =
-    piece.foldLeft(Option(title)) { (rest, word) => rest.map(_.dropWhile(_ != word)).filter(_.nonEmpty).map(_.tail) }.isDefined
+    piece.foldLeft(Option(title)) { (rest, word) => rest.flatMap(_.dropWhile(_ != word) match { case _ +: after => Some(after); case _ => None }) }.isDefined
 
   /** Denied only by the probability cut — no learned rule, no pin — while every word of the listing's title is the
    *  film's: the cut is then the title's reading of a reordered banner, not a fact against it. ES Ocine's "Manon
@@ -262,8 +263,7 @@ private[identity] final class AcceptanceTitleRules {
   }
   /** A title's words, a leading article aside: what a piece of a bill is matched to a film's whole title by. */
   private def pieceKey(text: String): Seq[String] = {
-    val words = services.titles.TitleContainment.tokens(text)
-    if (words.sizeIs >= 2 && IdentityMeasures.LeadingArticles(words.head)) words.tail else words
+    IdentityMeasures.withoutLeadingArticle(services.titles.TitleContainment.tokens(text))
   }
 
   /** Does an "AND" join two works — the title's one "and" parting two pieces of two words or more, each the title of
@@ -284,8 +284,9 @@ private[identity] final class AcceptanceTitleRules {
     case Seq(first, second) if Seq(first, second).forall(piece => pieceKey(piece).sizeIs >= 2 && MultiFilmBill.namesAWork(piece)) =>
       val whole = unjoinedKey(title)
       !ranked.exists(_.candidate.film.titles.exists(unjoinedKey(_) == whole)) && {
-        val named = Seq(first, second).map(piece => ranked.filter(_.candidate.film.titles.exists(t => nearlyKey(pieceKey(t), pieceKey(piece)))).map(_.candidate.tmdbId).toSet)
-        named.forall(_.nonEmpty) && (named.head intersect named.last).isEmpty
+        def namedBy(piece: String) = ranked.filter(_.candidate.film.titles.exists(t => nearlyKey(pieceKey(t), pieceKey(piece)))).map(_.candidate.tmdbId).toSet
+        val (named, otherNamed) = (namedBy(first), namedBy(second))
+        named.nonEmpty && otherNamed.nonEmpty && (named intersect otherNamed).isEmpty
       }
     case _ => false
   }
@@ -297,7 +298,7 @@ private[identity] final class AcceptanceTitleRules {
   /** The one film a marathon billing one title names ([[MultiFilmBill.billedOne]]): the one eligible candidate titled
    *  exactly so, when no eligible candidate's title extends it — PL "Inna Mamusia - maraton" is Inna mamusia (2026);
    *  "Władca Pierścieni - maraton" bills Jackson's films, which extend Bakshi's "Władca Pierścieni". */
-  private[identity] def billedAlone(ranked: Seq[Scored]): Option[Int] =
+  private[identity] def billedAlone(ranked: Seq[Scored]): Option[TmdbId] =
     ranked.headOption.flatMap(_.listing.billedOne).flatMap { title =>
       val named    = IdentityMeasures.key(title)
       val eligible = ranked.filter(isEligible)

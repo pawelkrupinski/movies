@@ -3,6 +3,11 @@ package models
 import java.util.Locale
 
 
+/** Whether the Filmweb rating/fallback path is wired for a country. */
+enum FilmwebPath {
+  case Wired, Absent
+}
+
 /**
  * A country of cinema repertoire — the scope ABOVE [[City]]. Until now Poland
  * was implicit everywhere (PL scraper clients, `Europe/Warsaw`, Polish grammar,
@@ -28,7 +33,7 @@ sealed abstract class Country(
   val displayName:    String,          // human label for the country switcher (native/English name)
   val language:       Locale,          // UI language + collation locale
   val mongoDb:        String,          // database name on the shared cluster
-  val filmwebEnabled: Boolean,         // is the Filmweb rating/fallback path wired for this country?
+  val filmweb:        FilmwebPath,     // is the Filmweb rating/fallback path wired for this country?
   val webOrigin:      Option[String],  // public ORIGIN of this country's deployment (scheme+host, no path, no trailing slash); None = not deployed yet
   val pathPrefix:     String,          // where the deployment is MOUNTED on that origin: "" on its own domain, "/uk" when it shares one
   val brandName:      String,          // customer-facing app name: "Kinowo" in PL, "Showtimes" elsewhere (the Polish coinage means nothing abroad)
@@ -36,6 +41,8 @@ sealed abstract class Country(
   /** The cities this country serves. Authoritative per-country list; [[City.all]]
    *  is the union across every country. */
   def cities: Seq[City]
+
+  def filmwebEnabled: Boolean = filmweb == FilmwebPath.Wired
 
   /** Public BASE URL of this country's site: origin + [[pathPrefix]], no
    *  trailing slash. `https://kinowo.net` for the country that owns a domain,
@@ -131,10 +138,10 @@ sealed abstract class Country(
   /** This country's cities by slug. EVERY slug lookup goes through a country:
    *  each country owns its own slugs, so `york` is York on `/uk/` and York,
    *  Pennsylvania on `/us/`, and there is no global namespace to search. */
-  lazy val bySlug: Map[String, City] = cities.map(c => c.slug -> c).toMap
+  lazy val bySlug: Map[CitySlug, City] = cities.map(c => c.slug -> c).toMap
 
   /** Whether `slug` is one of this country's own city pages (not a redirect to one). */
-  def hasCity(slug: String): Boolean = bySlug.contains(slug)
+  def hasCity(slug: CitySlug): Boolean = bySlug.contains(slug)
 
   /** Slugs a city of this country USED to answer at → the one it answers at now:
    *  its retired pages, each pointing at the page holding the town it was named
@@ -145,16 +152,16 @@ sealed abstract class Country(
    *  the `city` cookie of everyone who has visited, the share card named after
    *  it — so renaming one is a redirect, not an edit (`RenamedCityRedirectFilter`),
    *  and an entry stays FOREVER. ONE successor each. */
-  def renamedSlugs: Map[String, String]
+  def renamedSlugs: Map[CitySlug, CitySlug]
 
   /** The slugs a city of this country used to answer at, given the one it answers
    *  at now. The read model is PROJECTED under the slug — a `CityScreening`'s
    *  `_id` is `filmId|city|cinema` — so the instant a slug changes, the rows
    *  already projected are filed under a name nothing asks for until each film is
    *  projected again. `WebReadModel` reads these alongside the current one. */
-  def formerSlugs(current: String): Seq[String] = formerSlugsByCurrent.getOrElse(current, Nil)
+  def formerSlugs(current: CitySlug): Seq[CitySlug] = formerSlugsByCurrent.getOrElse(current, Nil)
 
-  private lazy val formerSlugsByCurrent: Map[String, Seq[String]] =
+  private lazy val formerSlugsByCurrent: Map[CitySlug, Seq[CitySlug]] =
     renamedSlugs.toSeq.groupMap(_._2)(_._1).view.mapValues(_.sorted).toMap
 
   /** Every other slug a place of this country is known by → the page it 301s to:
@@ -163,16 +170,16 @@ sealed abstract class Country(
    *  data (`data/scripts/generate_slug_index.py`); never a page's or a renamed
    *  slug, and not a former slug the read model reads — nothing was ever filed
    *  under one. */
-  def slugAliases: Map[String, String]
+  def slugAliases: Map[CitySlug, CitySlug]
 
   /** Where a slug that is not a page of this country goes instead: the page it
    *  was renamed to, else the page it is an alias of — `None` for one this country
    *  does not know, which is the only kind that 404s. */
-  def redirectFor(slug: String): Option[String] = redirect(slug).map(_.to)
+  def redirectFor(slug: CitySlug): Option[CitySlug] = redirect(slug).map(_.to)
 
   /** [[redirectFor]]'s page with the kind of old address the slug is — what the
    *  web's legacy-address usage metric is labelled by — in one lookup. */
-  def redirect(slug: String): Option[SlugRedirect] =
+  def redirect(slug: CitySlug): Option[SlugRedirect] =
     if (bySlug.contains(slug)) None
     else renamedSlugs.get(slug).map { to =>
       SlugRedirect(to, if (CitySlugSuccession.FormerlyQualified.of(this).contains(slug)) SlugRedirectKind.FormerlyQualified
@@ -180,7 +187,7 @@ sealed abstract class Country(
     }.orElse(slugAliases.get(slug).map(SlugRedirect(_, SlugRedirectKind.Alias)))
 
   /** The page a slug means here, live or by redirect. */
-  def resolve(slug: String): Option[City] = bySlug.get(slug).orElse(redirectFor(slug).flatMap(bySlug.get))
+  def resolve(slug: CitySlug): Option[City] = bySlug.get(slug).orElse(redirectFor(slug).flatMap(bySlug.get))
 
   /** [[cities]] ordered alphabetically by display name under this country's
    *  language collation — the list every UI city picker in this deployment
@@ -196,7 +203,7 @@ sealed abstract class Country(
    *  A deployed country carries its own [[webUrl]]; a modelled-but-not-yet-deployed
    *  country falls back to the default country's host so a link still resolves
    *  rather than dangling. (All modelled countries are currently deployed.) */
-  def ogOrigin: String = webUrl.getOrElse(Country.default.webUrl.get)
+  def ogOrigin: String = webUrl.orElse(Country.default.webUrl).getOrElse(throw new IllegalStateException("the default country has no webUrl"))
 
   /** This country's public base with no scheme -- `kinowo.net`, `showtimes.cc/uk`.
    *  For the places that DISPLAY the domain rather than link to it: the footer
@@ -226,7 +233,7 @@ object Country {
     // Poland keeps the original database name so the existing prod deployment is
     // byte-identical — do NOT rename this to `kinowo_pl`.
     mongoDb        = "kinowo",
-    filmwebEnabled = true,
+    filmweb = FilmwebPath.Wired,
     // Poland owns its domain outright, so it is mounted at the root and its URLs
     // are byte-identical to the ones it has always served.
     webOrigin      = Some("https://kinowo.net"),
@@ -234,8 +241,8 @@ object Country {
     brandName      = "Kinowo",
   ) {
     val cities: Seq[City] = City.polishCities
-    lazy val renamedSlugs: Map[String, String] = PolishPages.retired
-    lazy val slugAliases: Map[String, String] = CitySlugIndexData.aliases("pl")
+    lazy val renamedSlugs: Map[CitySlug, CitySlug] = CitySlug.table(PolishPages.retired)
+    lazy val slugAliases: Map[CitySlug, CitySlug] = CitySlug.table(CitySlugIndexData.aliases("pl"))
     /** One group per voivodeship — see `CityPickerGroups.polishVoivodeships`. */
     override lazy val cityGroups: Seq[CityGroup] = CityPickerGroups.polishVoivodeships
     override val versionTokens: Option[VersionTokens] = Some(VersionTokens("NAP", "DUB"))
@@ -250,14 +257,14 @@ object Country {
     displayName    = "United Kingdom",
     language       = Locale.forLanguageTag("en-GB"),
     mongoDb        = "kinowo_uk",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/uk",
     brandName      = "Showtimes",
   ) {
     val cities: Seq[City] = City.ukCities
-    lazy val renamedSlugs: Map[String, String] = CitySlugSuccession.ukSuccession
-    lazy val slugAliases: Map[String, String] = CitySlugIndexData.aliases("uk")
+    lazy val renamedSlugs: Map[CitySlug, CitySlug] = CitySlugSuccession.ukSuccession
+    lazy val slugAliases: Map[CitySlug, CitySlug] = CitySlug.table(CitySlugIndexData.aliases("uk"))
     /** The four nations plus the Crown Dependencies, each over the counties and
      *  pages inside it — 264 pages is not an A-to-Z anybody reads. */
     override val cityGroups: Seq[CityGroup] = CityPickerGroups.ukNations
@@ -281,14 +288,14 @@ object Country {
     displayName    = "Deutschland",
     language       = Locale.forLanguageTag("de-DE"),
     mongoDb        = "kinowo_de",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/de",
     brandName      = "Showtimes",
   ) {
     val cities: Seq[City] = City.germanCities
-    lazy val renamedSlugs: Map[String, String] = CitySlugSuccession.germanSuccession
-    lazy val slugAliases: Map[String, String] = CitySlugIndexData.aliases("de")
+    lazy val renamedSlugs: Map[CitySlug, CitySlug] = CitySlugSuccession.germanSuccession
+    lazy val slugAliases: Map[CitySlug, CitySlug] = CitySlug.table(CitySlugIndexData.aliases("de"))
     /** The 16 Bundesländer, each over the pages inside it — see `CityPickerGroups.germanStates`. */
     override lazy val cityGroups: Seq[CityGroup] = CityPickerGroups.germanStates
     override val versionTokens: Option[VersionTokens] = Some(VersionTokens("OmU", "DF"))
@@ -314,14 +321,14 @@ object Country {
     displayName    = "United States",
     language       = Locale.forLanguageTag("en-US"),
     mongoDb        = "kinowo_us",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/us",
     brandName      = "Showtimes",
   ) {
     val cities: Seq[City] = City.usCities
-    lazy val renamedSlugs: Map[String, String] = CitySlugSuccession.usSuccession
-    lazy val slugAliases: Map[String, String] = CitySlugIndexData.aliases("us")
+    lazy val renamedSlugs: Map[CitySlug, CitySlug] = CitySlugSuccession.usSuccession
+    lazy val slugAliases: Map[CitySlug, CitySlug] = CitySlug.table(CitySlugIndexData.aliases("us"))
     /** The states and territories, each over the pages anchored in it. */
     override val cityGroups: Seq[CityGroup] = CityPickerGroups.usStates
     // Same pair as the UK, and for the same reason — a subtitled print is the
@@ -352,14 +359,14 @@ object Country {
     displayName    = "España",
     language       = Locale.forLanguageTag("es-ES"),
     mongoDb        = "kinowo_es",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/es",
     brandName      = "Showtimes",
   ) {
     val cities: Seq[City] = City.spanishCities
-    lazy val renamedSlugs: Map[String, String] = CitySlugSuccession.spanishSuccession
-    lazy val slugAliases: Map[String, String] = CitySlugIndexData.aliases("es")
+    lazy val renamedSlugs: Map[CitySlug, CitySlug] = CitySlugSuccession.spanishSuccession
+    lazy val slugAliases: Map[CitySlug, CitySlug] = CitySlug.table(CitySlugIndexData.aliases("es"))
     /** One group per province — see `CityPickerGroups.spanishProvinces`. */
     override lazy val cityGroups: Seq[CityGroup] = CityPickerGroups.spanishProvinces
     override val versionTokens: Option[VersionTokens] = Some(VersionTokens("VOSE", "DOB"))
@@ -390,9 +397,9 @@ object Country {
    *   3. else, several answering, the first in [[switchable]]'s order.
    *  The apps read the same table from the catalog (`bareSlugOwners`) and apply 2
    *  and 3 in the catalog's country order, which is this one. */
-  def bareSlugTarget(slug: String): Option[BareSlugTarget] = {
+  def bareSlugTarget(slug: CitySlug): Option[BareSlugTarget] = {
     val withoutTable = switchable.iterator.flatMap(c => c.resolve(slug).map(c -> _)).nextOption()
-    LegacySlugOwners.owners.get(slug) match {
+    LegacySlugOwners.owners.get(slug.value) match {
       case Some(code) =>
         byCode(code).flatMap(c => c.resolve(slug).map(BareSlugTarget(c, _, tableChangedAnswer = !withoutTable.exists(_._1 == c))))
       case None => withoutTable.map { case (c, city) => BareSlugTarget(c, city, tableChangedAnswer = false) }

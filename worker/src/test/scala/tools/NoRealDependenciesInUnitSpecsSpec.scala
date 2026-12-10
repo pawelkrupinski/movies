@@ -39,11 +39,9 @@ import java.nio.file.Path
  */
 class NoRealDependenciesInUnitSpecsSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan.{codeOf, isProgram, scalaFiles}
   import NoRealDependenciesInUnitSpecsSpec._
 
-  private lazy val sources: Seq[(Path, String)] =
-    scalaFiles(UnitRoots).filterNot(isProgram).filterNot(_.toString == Self).map(p => p -> codeOf(p))
+  private lazy val sources: Seq[(Path, String)] = ScalaSourceScan.specCode(UnitRoots).filterNot(_._1.toString == Self)
 
   private def offenders(lines: String => Seq[Int], allow: Map[String, String]): Seq[String] =
     ScalaSourceScan.offenders(sources, lines, allow)

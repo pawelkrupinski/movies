@@ -1,8 +1,9 @@
 package clients
 
+import clients.tools.ListedFilms.*
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.ListingFeed
-import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch}
+import services.cinemas.common.{ListingFeed, SiteFilmId}
+import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch, WebediaVenues}
 import models._
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -59,18 +60,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
                       odeon:      HttpFetch = http,
                       odeonToken: Option[String] = None,
                       curzonToken: Option[String] = None): CinemaScraperCatalog =
-    new CinemaScraperCatalog(
+    CatalogueOver(
       CinemaEgress(direct, multikino = direct, biletyna = new FakeHttpFetch(biletyna), zyte = new FakeHttpFetch(zyte),
         flicks = flicks, vue = vue, vista = odeon, odeonBearer = services.cinemas.uk.VistaBearer.fixed(odeonToken), curzonBearer = services.cinemas.uk.VistaBearer.fixed(curzonToken)),
-      venueClock = models.VenueClock.fixedOn(today),
-      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer, lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread
-    )
+      today)
 
   /** The slug of the page a cinema is listed on. */
   private def pageOf(cinema: Cinema): City = City.forCinema(cinema).value
-  private def de(slug: String): City = Country.Germany.bySlug(slug)
-  private def us(slug: String): City = Country.UnitedStates.bySlug(slug)
-  private def pl(slug: String): City = Country.Poland.bySlug(slug)
+  private def de(slug: String): City = Country.Germany.bySlug(CitySlug(slug))
+  private def us(slug: String): City = Country.UnitedStates.bySlug(CitySlug(slug))
+  private def pl(slug: String): City = Country.Poland.bySlug(CitySlug(slug))
 
   /** An HttpFetch that fails every GET and POST with a uniquely-identifiable
    *  message, so a test can prove WHICH seam a scraper egressed through by catching
@@ -81,6 +80,20 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   /** The `SEAM:` tag reachable anywhere in a throwable's cause chain. */
   private def seamChain(t: Throwable): String =
     Iterator.iterate(t)(_.getCause).takeWhile(_ != null).flatMap(x => Option(x.getMessage)).mkString(" | ")
+
+  /** A catalog over `egress` on a clock fixed at 2026-06-06, its chains' detail caches built by `chainDetailCache`. */
+  private def catalogOver(egress: CinemaEgress,
+                          chainDetailCache: (String, HttpFetch, scala.concurrent.duration.FiniteDuration) => HttpFetch = (_, h, ttl) => new CachingDetailFetch(h, ttl)) =
+    new CinemaScraperCatalog(egress, venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
+      chainDetailCache = chainDetailCache, titles = titleNormalizer,
+      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+
+  /** A catalog whose Flicks egress answers every URL with an empty page and records it: the requests made, and the catalog. */
+  private def catalogWithRecordedFlicksEgress(): (scala.collection.mutable.Buffer[String], CinemaScraperCatalog) = {
+    val egressReads = scala.collection.mutable.Buffer.empty[String]
+    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
+    (egressReads, catalogOver(CinemaEgress.direct(http).copy(flicks = egress)))
+  }
 
   "CinemaScraperCatalog" should "route Kino Kameralne through the injected biletyna seam, not the shared http" in {
     val scraper = catalog(biletyna = "kino-kameralne").all.find(_.cinema == KinoKameralne).value
@@ -176,7 +189,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     it should s"route ${cinema.displayName} through its biletyna place page, not Filmweb" in {
       val movies = catalog(biletyna = "biletyna-filmweb-desynced").all.find(_.cinema == cinema).value.fetch()
       movies.map(_.cinema).toSet shouldBe Set(cinema)
-      val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains(title)).value
+      val film = movies.titledLike(title)
       film.showtimes.find(_.dateTime == when).value.bookingUrl.value shouldBe booking
     }
 
@@ -208,7 +221,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val fixtures = new FakeHttpFetch("msi-kino-slonce")
     val movies = catalog(direct = fixtures, today = LocalDate.of(2026, 10, 30)).all.find(_.cinema == KinoSlonce).value.fetch()
     movies.map(_.cinema).toSet shouldBe Set(KinoSlonce)
-    movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("baranek shaun")).value
+    movies.titledLike("baranek shaun")
       .showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 11, 6, 16, 0))
   }
 
@@ -774,14 +787,14 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     // a flicks primary with a flicks fallback would just re-fetch the same URL on
     // failure. See the US chain test below for why it is not own-site.
     val northHollywood = UsRoster.flicksSlugByCinema
-      .collectFirst { case (cinema, "regal-north-hollywood") => cinema }.value
+      .collectFirst { case (cinema, id) if id == FlicksCinemaSlug("regal-north-hollywood") => cinema }.value
     c.all.find(_.cinema == northHollywood).value shouldBe a [FlicksClient]
     c.flicksFallbackSlugs.get(northHollywood) shouldBe None
 
     // A Regal location Regal's own roster no longer lists is on flicks.us for a
     // second, independent reason, and carries no fallback entry either.
     val niles = UsRoster.flicksSlugByCinema
-      .collectFirst { case (cinema, "regal-boulevard-centre-niles") => cinema }.value
+      .collectFirst { case (cinema, id) if id == FlicksCinemaSlug("regal-boulevard-centre-niles") => cinema }.value
     c.all.find(_.cinema == niles).value shouldBe a [FlicksClient]
     c.flicksFallbackSlugs.get(niles) shouldBe None
     c.flicksFallbackSlugs.keys.foreach { cin =>
@@ -959,9 +972,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ("madrid",                     "Ocine Urban Caleido",            "https://tickets.ocineurbancaleido.es/"),
   )
 
-  private def spanishVenue(theaterId: String): Cinema =
-    models.SpanishRoster.theaterIdByCinema.collectFirst { case (c, id) if id == theaterId => c }
-      .getOrElse(fail(s"no Spanish roster venue has SensaCine id $theaterId"))
+  private def spanishVenue(theaterId: String): Cinema = WebediaVenues.at(models.SpanishRoster.theaterIdByCinema, WebediaTheaterId(theaterId))
 
   "Spain's Ocine venues" should "each read the chain's own ticketing server, not SensaCine" in {
     val c = catalog()
@@ -979,7 +990,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val c = catalog()
     UnlistedOcine.foreach { case (page, name, cartelera) =>
       withClue(s"$name: ") {
-        val venue = Country.Spain.bySlug(page).cinemas.find(_.displayName == name)
+        val venue = Country.Spain.bySlug(CitySlug(page)).cinemas.find(_.displayName == name)
           .getOrElse(fail(s"not in the roster under $page"))
         val scrapers = c.all.filter(_.cinema == venue)
         scrapers should have size 1
@@ -1000,7 +1011,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     scrapers.head.sourceUrl shouldBe Some("https://www.taquilla.com/velez-malaga/mk2-cines-el-ingenio-velez-malaga")
     scrapers.head.scrapeHosts shouldBe Set("www.taquilla.com")
     c.spanishSensacineFallback.get(ingenio) shouldBe Some("E0433")
-    c.sensacineScraper("E0433", ingenio).scrapeHosts shouldBe Set("www.sensacine.com")
+    c.sensacineScraper(WebediaTheaterId("E0433"), ingenio).scrapeHosts shouldBe Set("www.sensacine.com")
     c.spanishSensacineFallback.size shouldBe 70   // 60 Taquilla venues, 10 Artesiete
     // A pair the name rule left for review, decided by the page's address: the
     // Campanar page is the row SensaCine serves, not its idle duplicate.
@@ -1047,11 +1058,11 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // Filmstarts and kinoprogramm.com still behind them.
   "Germany's own-site venues" should "read the venue's own page first" in {
     val c = catalog()
-    def venue(tid: String) = models.GermanRoster.theaterIdByCinema.collectFirst { case (v, `tid`) => v }.value
+    def venue(tid: String) = WebediaVenues.at(models.GermanRoster.theaterIdByCinema, WebediaTheaterId(tid))
     Seq("A2231" -> "https://www.steinhaus-bautzen.de/kino", "A1072" -> "https://rex-schifferstadt.de/").foreach {
       case (tid, page) =>
         withClue(s"$tid: ")(c.all.filter(_.cinema == venue(tid)).map(_.sourceUrl) shouldBe Seq(Some(page)))
-        c.germanFallbackFeeds.get(venue(tid)).value.head shouldBe GermanFeed.Filmstarts(tid)
+        c.germanFallbackFeeds.get(venue(tid)).value.head shouldBe GermanFeed.Filmstarts(WebediaTheaterId(tid))
     }
   }
 
@@ -1059,7 +1070,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     // The pages were 35 km regions until 2026-10: the Main-Taunus Kinopolis was on
     // /frankfurt-am-main/; Sulzbach (Taunus) clusters with Hofheim now.
     val c        = catalog()
-    val venue    = models.GermanRoster.theaterIdByCinema.collectFirst { case (v, "A0831") => v }.value
+    val venue    = WebediaVenues.at(models.GermanRoster.theaterIdByCinema, WebediaTheaterId("A0831"))
     val scrapers = c.byCity(de("hofheim-am-taunus")).filter(_.cinema == venue)
     scrapers should have size 1
     // its measured primary (venue-sources.json), Cineamo, with kinoheld's facts for the showings it bills bare
@@ -1082,7 +1093,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val c      = catalog()
     val hudson = UsRoster.byDisplayName("Hudson 12 Theatre")
     c.byCity(us("woodbury")).map(_.cinema) should contain (hudson)
-    Country.UnitedStates.bySlug.get("minneapolis-st-paul-wisconsin") shouldBe None
+    Country.UnitedStates.bySlug.get(CitySlug("minneapolis-st-paul-wisconsin")) shouldBe None
     // Every US page the web tier serves has its scrapers under the same slug.
     Country.UnitedStates.cities.foreach { city =>
       withClue(s"${city.slug}: ")(c.byCity.get(city).value.map(_.cinema).toSet shouldBe city.cinemas.toSet)
@@ -1122,7 +1133,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "keep Filmstarts, then kinoprogramm.com, for a venue the measurement has no row for" in {
-    GermanSources.of("A9999", Some("/kino/x/y-1")) shouldBe Seq(GermanFeed.Filmstarts("A9999"), GermanFeed.Kinoprogramm("/kino/x/y-1"))
+    GermanSources.of("A9999", Some("/kino/x/y-1")) shouldBe Seq(GermanFeed.Filmstarts(WebediaTheaterId("A9999")), GermanFeed.Kinoprogramm("/kino/x/y-1"))
   }
 
   // kinoheld's "Filmwelt Grünstadt" (695) served Luxor Heidelberg's programme under Grünstadt's name, every show
@@ -1137,7 +1148,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       val (venue, source, handle) = ((copy \ "venue").as[String], (copy \ "source").as[String], (copy \ "handle").as[String])
       if (!retired(venue)) withClue(s"$venue ${(copy \ "name").as[String]} still served by $source $handle: ") {
         GermanSources.of(venue, None).collect {
-          case GermanFeed.Kinoheld(v) if source == "kinoheld" && v.cinemaId == handle => v.cinemaId
+          case GermanFeed.Kinoheld(v) if source == "kinoheld" && v.cinemaId.value == handle => v.cinemaId.value
           case GermanFeed.Cineamo(id) if source == "cineamo" && id.value == handle   => id.value
         } shouldBe empty
       }
@@ -1418,23 +1429,13 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "give the identity agreement the Flicks pages' stored copies only: a page not stored is no request" in {
-    val egressReads = scala.collection.mutable.Buffer.empty[String]
-    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
-    val built = new CinemaScraperCatalog(
-      CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    val (egressReads, built) = catalogWithRecordedFlicksEgress()
     an[_root_.tools.PageNotStored] should be thrownBy built.flicksStoredPages.get("https://www.flicks.co.uk/movie/minions-3/")
     egressReads shouldBe empty
   }
 
   it should "register each market's page readers whatever venue is on Flicks, Flicks' reading the stored pages it is handed" in {
-    val egressReads = scala.collection.mutable.Buffer.empty[String]
-    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
-    val built = new CinemaScraperCatalog(
-      CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    val (egressReads, built) = catalogWithRecordedFlicksEgress()
     val readers = new services.cinemas.common.PageReaders(built.pageReaders(built.flicksStoredPages))
     val ukPage  = "https://www.flicks.co.uk/movie/rose-2023/"
     // no venue at all: the page's market reader still reads it, and only from the store
@@ -1443,7 +1444,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     flicks.fetchFilmDetail(ukPage) shouldBe None // not stored: no detail, and no request
     egressReads shouldBe empty
     readers.market("https://www.flicks.us/movie/minions-3/").map(_.detailGroup) shouldBe Some(FlicksClient.detailGroupOf(FlicksMarket.UnitedStates))
-    readers.market(services.cinemas.uk.PicturehouseClient.filmUrl("12345")).map(_.detailGroup) shouldBe Some(services.cinemas.uk.PicturehouseClient.DetailGroup)
+    readers.market(services.cinemas.uk.PicturehouseClient.filmUrl(SiteFilmId("12345"))).map(_.detailGroup) shouldBe Some(services.cinemas.uk.PicturehouseClient.DetailGroup)
     readers.market("https://www.grosvenorpicturetheatre.co.uk/film/rose") shouldBe None
   }
 
@@ -1455,6 +1456,13 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
         h should not include ":"
       }
     }
+  }
+
+  /** Each detail cache the catalogue builds: the chain it is for and how long it keeps a page. */
+  private def detailTtlsAsked(): Seq[(String, FiniteDuration)] = {
+    val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
+    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) })
+    requested.toSeq
   }
 
   /** EVERY chain detail TTL must expire before the refresh window it sits in
@@ -1471,11 +1479,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   it should "give every chain a detail TTL that expires inside the refresh window" in {
     val window = Freshness.ttlFor(FreshnessKind.DetailEnrich)
       .getOrElse(fail("DetailEnrich lost its TTL; the chain detail TTLs are defined against it"))
-    val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
-    new CinemaScraperCatalog(
-      CinemaEgress.direct(http), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    val requested = detailTtlsAsked()
 
     requested should not be empty
     val tooLong = requested.filter { case (_, ttl) => ttl >= window }
@@ -1486,11 +1490,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "never let two chains with different detail TTLs share one cache" in {
-    val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
-    new CinemaScraperCatalog(
-      CinemaEgress.direct(http), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    val requested = detailTtlsAsked()
 
     requested.size should be > 1
     withClue(s"chains built: ${requested.mkString(", ")} — ") {

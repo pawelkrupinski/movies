@@ -1,8 +1,9 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.Scored.Accepted
 import services.identity.measures.{Candidate, EvidenceNode, IdentityMeasures, ResolverDecision, Scored}
-import services.identity.vocabulary.{Denial, RateBounds, ResolverEdge}
+import services.identity.vocabulary.{Denial, NodeId, RateBounds, ResolverEdge}
 
 /** GROUP-LEVEL VOTING for the clusters no member matched alone: a facts-free cluster in a split
  *  title family follows the family's clear majority ([[familyMajority]]); every other cluster votes
@@ -48,7 +49,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  and DE Mal seh'n Kino's "THE THING WITH FEATHERS" re-took Oelofse's 24-minute short (kinoheld's copied credit) beside
    *  the Cineamo link of "Das Ding mit den Federn" to Southern's feature. A cluster holding members that took nothing alone
    *  votes the film only on THEIR pooled evidence, the withdrawn members left out. */
-  private def onlyWithdrawn(cluster: Seq[EvidenceNode], film: Int): Boolean = {
+  private def onlyWithdrawn(cluster: Seq[EvidenceNode], film: TmdbId): Boolean = {
     // a member publishing no fact brings no evidence of its own to answer the denial: its title is the others' already,
     // so it neither keeps the vote nor withdraws it (DE Filmwelt Grünstadt's "TITANS AWAKENING" re-took 1690206 whenever
     // the bare "Titans" joined it, and lost it again as the family grew: drift slice dammtor-titans-0bd19a4c)
@@ -59,12 +60,12 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
     // alone, re-voted it with Magic Lantern's and Riverside's withdrawn takes in their pool)
     !keptByASibling(cluster, film) && stating.nonEmpty && withdrawn.nonEmpty && (withdrawn.size == stating.size || {
       val rest = cluster.filterNot(withdrawn.contains)
-      !acceptance.pooled(families.scopeOf(rest.head).pooled(rest)).exists(_._1.candidate.tmdbId == film)
+      rest.headOption.exists(lead => !acceptance.pooled(families.scopeOf(lead).pooled(rest)).exists(_._1.candidate.tmdbId == film))
     })
   }
 
   /** Was `node`'s own match of `film` WITHDRAWN by a sibling's denial that it is not the work billed ([[onlyWithdrawn]])? */
-  private def withdrawnFrom(node: EvidenceNode, film: Int): Boolean = {
+  private def withdrawnFrom(node: EvidenceNode, film: TmdbId): Boolean = {
     val scope = families.scopeOf(node)
     !families.bestOf.contains(node.id) && !scope.feedLinked(node).exists(_._2 == film) && scope.takenAlone(node).exists { case ((best, _), _) =>
       best.candidate.tmdbId == film && families.siblingDenying(node, scope.members, scope, best,
@@ -79,7 +80,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   /** Does a member of the cluster's family keep `film` by its own match ([[Families.bestOf]])? Its own evidence then says
    *  the family's work is screened as that film, which a sibling's denial does not withdraw from the rest: UK recording
    *  573's uncredited Savoy "These Violent Delights" billings beside the credited ones that take Scottish Ballet's record. */
-  private def keptByASibling(cluster: Seq[EvidenceNode], film: Int): Boolean =
+  private def keptByASibling(cluster: Seq[EvidenceNode], film: TmdbId): Boolean =
     cluster.headOption.exists(node => families.scopeOf(node).members.exists(member => families.bestOf.get(member.id).exists(_._1.candidate.tmdbId == film)))
 
   /** The GROUP VOTE of a cluster no member matched alone: each voting member → the film and its
@@ -91,7 +92,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  when their OWN pooled facts carry it past the calibration's cut by themselves
    *  ([[EvidenceWeights.carriedByOwnFacts]]): bare siblings never outvote a member's denial on a
    *  title and the database's ranking. */
-  def vote(cluster: Seq[EvidenceNode], scope: FamilyScope): Seq[(String, (Int, Double))] = {
+  def vote(cluster: Seq[EvidenceNode], scope: FamilyScope): Seq[(NodeId, (TmdbId, Double))] = {
     def to(voters: Seq[EvidenceNode], accepted: Accepted) = voters.map(node => node.id -> (accepted._1.candidate.tmdbId, accepted._2))
     val ranked = scope.pooled(cluster)
     votedFor(cluster, ranked).map(to(cluster, _)).getOrElse(ranked.headOption.filter(winner => winner.denied && weights.carriedByOwnFacts(winner)).toSeq.flatMap { vetoed =>
@@ -105,8 +106,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   /** The VOTING stage of a family ([[IdentityResolver]]): each node's vote among round A's `unaccepted` clusters -- those no
    *  member took a film alone in (`accepted`) --, a facts-free cluster in a split title family following the family's clear
    *  majority ([[familyMajority]]), every other cluster its pooled evidence ([[vote]]). */
-  def votes(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[String, Int], titleEdges: Seq[ResolverEdge],
-            scope: FamilyScope): Map[String, ResolverDecisions.Vote] = {
+  def votes(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId], titleEdges: Seq[ResolverEdge],
+            scope: FamilyScope): Map[NodeId, ResolverDecisions.Vote] = {
     val familyTaken = unaccepted.flatMap(cluster =>
       familyMajority(cluster, members, accepted, titleEdges).toSeq.flatMap(taken => cluster.map(_.id -> taken))).toMap
     unaccepted.flatMap { cluster =>
@@ -118,8 +119,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
 
   /** Each listing of an `unaccepted` facts-free cluster whose title family backs two films or more by its siblings' own
    *  statements ([[ownBacked]]), with those films and their venues: report only. */
-  def contested(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[String, Int],
-                titleEdges: Seq[ResolverEdge]): Seq[(models.ListingKey, Map[Int, Set[String]])] =
+  def contested(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId],
+                titleEdges: Seq[ResolverEdge]): Seq[(models.ListingKey, Map[TmdbId, Set[String]])] =
     unaccepted.flatMap { cluster =>
       val backed = ownBacked(cluster, members, accepted, titleEdges)
       if (backed.sizeIs < 2) Nil else cluster.flatMap(_.listings.map(_.key -> backed))
@@ -127,7 +128,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
 
 
   /** The nodes outside `cluster` that a title edge links one of its members to. */
-  private def titleLinkedOutside(cluster: Seq[EvidenceNode], titleEdges: Seq[ResolverEdge]): Set[String] = {
+  private def titleLinkedOutside(cluster: Seq[EvidenceNode], titleEdges: Seq[ResolverEdge]): Set[NodeId] = {
     val inside = cluster.map(_.id).toSet
     titleEdges.flatMap(edge => if (inside(edge.a)) Seq(edge.b) else if (inside(edge.b)) Seq(edge.a) else Nil).toSet -- inside
   }
@@ -138,8 +139,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  fact: its own evidence decides. What the flip-unification design (docs/investigations/2026-11-01-flip-unification.md,
    *  stage 5) calls a CONTESTED family when it names two films or more: a bare listing there borrows no film by a
    *  majority. Read by the population report only ([[Resolution.contested]]); no take reads it yet. */
-  def ownBacked(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[String, Int],
-                titleEdges: Seq[ResolverEdge]): Map[Int, Set[String]] =
+  def ownBacked(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId],
+                titleEdges: Seq[ResolverEdge]): Map[TmdbId, Set[String]] =
     if (cluster.exists(_.evidence.measured.publishesAFact)) Map.empty
     else {
       val linked = titleLinkedOutside(cluster, titleEdges)
@@ -167,8 +168,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *
    *  Siblings whose titles name a season do not count (Kino Amok's bare "Manon", a Met broadcast, beside 16 venues'
    *  "RBO Sezon Kinowy 2026-27: Manon"). `None` also when a member publishes a fact, or a member denies the film. */
-  def familyMajority(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[String, Int],
-                     titleEdges: Seq[ResolverEdge]): Option[(Int, Double, String)] =
+  def familyMajority(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId],
+                     titleEdges: Seq[ResolverEdge]): Option[(TmdbId, Double, String)] =
     Option.when(!cluster.exists(_.evidence.measured.publishesAFact)) {
       val linked   = titleLinkedOutside(cluster, titleEdges)
       // A sibling whose title names a SEASON names a house's production of the work, which the
@@ -204,8 +205,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *    title, original or alternative, whole): one word carried in a longer title is a namesake's as often as the film's.
    *
    *  Read off the family's listings and the cluster's own searches alone, whatever order they arrived in. */
-  private def unanimous(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[String, Int], linked: Set[String],
-                        own: Set[String]): Option[(Int, Double, String)] = {
+  private def unanimous(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId], linked: Set[NodeId],
+                        own: Set[String]): Option[(TmdbId, Double, String)] = {
     val inside   = cluster.map(_.id).toSet
     val carries  = carriedBy(cluster)
     val siblings = members.filter(sibling => !inside(sibling.id) && (linked(sibling.id) || carries(sibling)))
@@ -229,14 +230,14 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
     sibling => { val titled = TitleRelation.of(sibling.evidence, normalizer); titled.relays.isEmpty && bare.exists(TitleRelation.segmentOf(_, titled)) }
   }
 
-  private def relation(node: EvidenceNode, id: Int): Option[String] =
+  private def relation(node: EvidenceNode, id: TmdbId): Option[String] =
     scoring.generation.candidateOf(id).map(candidate => IdentityMeasures.titleRelation(node.evidence.measured, candidate.film).value)
 
   /** Is `film`'s title every member's own, whole? */
-  private def isItsTitle(cluster: Seq[EvidenceNode], film: Int): Boolean = cluster.forall(node => relation(node, film).exists(UnanimousTitles))
+  private def isItsTitle(cluster: Seq[EvidenceNode], film: TmdbId): Boolean = cluster.forall(node => relation(node, film).exists(UnanimousTitles))
 
   /** Does a member's title name another film its own searches reached? */
-  private def namesAnother(cluster: Seq[EvidenceNode], film: Int): Boolean = cluster.exists { node =>
+  private def namesAnother(cluster: Seq[EvidenceNode], film: TmdbId): Boolean = cluster.exists { node =>
     val reach = families.scopeOf(node).reach(node)
     (reach.search.keySet ++ reach.imdbSuggested ++ reach.imdbTitled.keySet - film).exists(id => relation(node, id).exists(IdentityMeasures.NamingRelations))
   }

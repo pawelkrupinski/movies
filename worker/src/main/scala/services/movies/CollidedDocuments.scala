@@ -8,7 +8,10 @@ private[movies] object CollidedDocuments {
    *  could be read would drop the rest's showtimes); Some(None) when none is left, a document deleted since the scan
    *  being no longer part of the film. */
   def unionOf(reads: Seq[tools.ReadOutcome[StoredMovieRecord]]): Option[Option[MovieRecord]] =
-    Option.when(reads.forall(read => read.answered.isDefined || read.isInstanceOf[tools.ReadOutcome.Absent])) {
+    Option.when(reads.forall {
+      case _: tools.ReadOutcome.Absent => true
+      case read                        => read.answered.isDefined
+    }) {
       reads.flatMap(_.answered).map(_.record) match {
         case Seq() => None
         case whole => Some(MovieRecordMerge.unionAll(whole))

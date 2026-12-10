@@ -5,22 +5,15 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.FilmDetail
 import services.cinemas.pl.IluzjonClient
 
 import java.time.{LocalDate, LocalDateTime}
 
-class IluzjonClientSpec extends AnyFlatSpec with Matchers {
+class IluzjonClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[IluzjonClient] {
 
   private val today   = LocalDate.of(2026, 6, 5)
-  private val client  = new IluzjonClient(new FakeHttpFetch("iluzjon"), today)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(
-      byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title"))
-    ).getOrElse(fail(s"no detail for $title"))
+  protected val client  = new IluzjonClient(new FakeHttpFetch("iluzjon"), today)
+  protected val results = client.fetch()
 
   "IluzjonClient.fetch" should "return 29 films and 54 showtimes" in {
     results.size shouldBe 29

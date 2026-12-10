@@ -6,7 +6,6 @@ allow	infra/bin/snapshot-label-values	2026-11-25	network-bound: label-value read
 allow	infra/bin/stage-nixos-closures	2026-11-25	network-bound: nix copy of built closures to hosts over ssh
 allow	scripts/agent_procs_core.py	2026-11-26	worktree status reader: a pool of 8 threads runs short git reads (rev-parse, status) per worktree, seconds of I/O with no CPU fan-out
 allow	scripts/ci/trend_source.py	2026-11-26	network-bound: GitHub API pages fetched through gh
-allow	scripts/discover-cinemas/discover.py	2026-11-25	network-bound: cinema site and search requests over HTTP
 allow	scripts/identity_ci_run_test.py	2026-11-25	a race under test: three concurrent identity-ci-run calls against a fake forge
 allow	scripts/identity_landing_check.py	2026-11-25	waits on CI: each group dispatches identity-ci-run on GitHub and polls it
 allow	scripts/identity_measure_cli_recordings.py	2026-11-25	waits on CI: one identity-measure dispatch per recording, polled on GitHub

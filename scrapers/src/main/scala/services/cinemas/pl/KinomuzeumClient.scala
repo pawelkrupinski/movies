@@ -54,7 +54,7 @@ class KinomuzeumClient(protected val http: HttpFetch, today: => LocalDate
     // A film can recur under several slugs (a plain screening + a "+ spotkanie"
     // event), all with the same title — group by title so each is one row.
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(
           title          = primary.title,
@@ -78,7 +78,7 @@ class KinomuzeumClient(protected val http: HttpFetch, today: => LocalDate
 
   private def cardSlot(titleElement: Element, date: LocalDate): Option[RawSlot] = {
     val link  = Option(titleElement.selectFirst("a[href]")).filterNot(_.attr("href").startsWith(PagePrefix))
-    val card  = titleElement.parents().asScala.find(p => p.selectFirst("p.allcaps") != null)
+    val card  = titleElement.parents().asScala.find(p => Option(p.selectFirst("p.allcaps")).isDefined)
     for {
       a    <- link
       path <- FilmPath.findPrefixMatchOf(a.attr("href")).map(_.matched)

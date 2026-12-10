@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import java.time.Instant
 
 import play.api.libs.json.*
@@ -21,7 +22,7 @@ object ReviewImport {
 
   /** A film object of the export (`labelledFilm`, `matchedFilm`, a `modelCandidates` entry). */
   private def filmOf(o: JsValue): Option[FilmFacts] = {
-    val ref = str(o, "ref").flatMap(FilmRef.parse).orElse(int(o, "tmdb").map(FilmRef.tmdb)).orElse(str(o, "imdb").flatMap(FilmRef.parse))
+    val ref = str(o, "ref").flatMap(FilmRef.parse).orElse(int(o, "tmdb").map(id => FilmRef.tmdb(TmdbId(id)))).orElse(str(o, "imdb").flatMap(FilmRef.parse))
     ref.map(r => FilmFacts(r, str(o, "title").filterNot(_ == r.render), int(o, "year"), strings(o, "directors")))
   }
 
@@ -41,9 +42,9 @@ object ReviewImport {
       case ReviewPage.Queue     => candidates.headOption
       case ReviewPage.Digest    => None
     }
-    val ref   = str(o, "ref").flatMap(FilmRef.parse).orElse(int(o, "tmdb").map(FilmRef.tmdb))
+    val ref   = str(o, "ref").flatMap(FilmRef.parse).orElse(int(o, "tmdb").map(id => FilmRef.tmdb(TmdbId(id))))
     val draft = ReviewAnswer(ReviewClusterId.of(members), str(o, "country").getOrElse(""), page, verdict, ref, shown, title, members,
-      who = "import", at = str(o, "at").map(Instant.parse).getOrElse(Instant.EPOCH), legacyId = str(o, "itemId"))
+      who = "import", at = str(o, "at").map(Instant.parse).getOrElse(Instant.EPOCH), legacyId = str(o, "itemId").map(LegacyAnswerId(_)))
     val chosenFacts = draft.chosen.flatMap(chosen => (shown.toSeq ++ candidates).find(_.ref == chosen))
     draft.copy(warnings = chosenFacts.toSeq.flatMap(FactCheck.warnings(members, _)))
   }

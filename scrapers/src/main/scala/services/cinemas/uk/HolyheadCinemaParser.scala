@@ -3,13 +3,12 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.JsValue
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScrapeRuntime}
-import tools.JsonLdNodes
+import tools.{JsonLdNodes, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -51,7 +50,7 @@ object HolyheadCinemaParser {
 
   private def showtimes(page: org.jsoup.nodes.Document, today: LocalDate): Seq[Showtime] =
     page.select("a.pill[data-start][href]").asScala.toSeq.flatMap { pill =>
-      Try(LocalDateTime.parse(pill.attr("data-start"))).toOption.filter(start => ScrapeHorizon.includes(today)(start.toLocalDate))
+      TimeValue.of(LocalDateTime.parse(pill.attr("data-start"))).filter(start => ScrapeHorizon.includes(today)(start.toLocalDate))
         .map(start => Showtime(dateTime = start, bookingUrl = Some(pill.attr("abs:href"))))
     }.distinct.sortBy(_.dateTime)
 }

@@ -4,7 +4,7 @@ import services.identity.FilmTable
 import services.identity.measures.ResolverDecision
 import services.identity.measures.Film
 import services.identity.vocabulary.{CatalogueId, CatalogueSources}
-import models.{Cinema, Helios, KinoMuza, Rialto}
+import models.{Cinema, Helios, KinoMuza, Rialto, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.SuspectTakes.Take
@@ -15,8 +15,8 @@ class CatalogueSplitsSpec extends AnyFlatSpec with Matchers {
 
   private val emil = CatalogueId(CatalogueSources.Webedia.source, "1234")
   private def take(venue: Cinema, title: String, tmdb: Int, year: Int, ids: Seq[CatalogueId] = Seq(emil)) =
-    Take(listing(venue, title).copy(catalogueIds = ids), s"tmdb:$tmdb", Some(tmdb), Film(title, year = Some(year)),
-      ResolverDecision(Nil, Some(tmdb), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
+    Take(listing(venue, title).copy(catalogueIds = ids), s"tmdb:$tmdb", Some(TmdbId(tmdb)), Film(title, year = Some(year)),
+      ResolverDecision(Nil, Some(TmdbId(tmdb)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
 
   "a catalogue id" should "split where its listings were taken as two films, each film's side naming the other" in {
     // Webedia's one id taken as Kästner's 1931 film at two venues and as the 2026 film at a third (DE, 2026-10-21)

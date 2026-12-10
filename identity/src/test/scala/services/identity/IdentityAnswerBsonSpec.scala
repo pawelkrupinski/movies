@@ -1,10 +1,10 @@
 package services.identity
 
+import models.TmdbId
 import org.bson.{BsonDocument, BsonInt32, BsonNull, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Film
-import services.identity.vocabulary.FilmCast
 
 /** A film's record is written in ONE format, whichever store keeps it, read back as it was by ONE reader, which never
  *  throws on a field absent, null or unparsable. */
@@ -47,7 +47,7 @@ class IdentityAnswerBsonSpec extends AnyFlatSpec with Matchers {
     val stored = IdentityAnswerBson.film(Some(roots)).asDocument
     val (a, b) = (IdentityAnswerBson.recordOf(stored), IdentityAnswerBson.recordOf(stored))
     Footprint.unsharedSmallValues(a, b) shouldBe empty
-    IdentityAnswerBson.hitOf(1, stored, 0.0).year should be theSameInstanceAs a.year
+    IdentityAnswerBson.hitOf(TmdbId(1), stored, 0.0).year should be theSameInstanceAs a.year
     Footprint.beside(a, b) should be <= 448L
   }
 
@@ -59,9 +59,7 @@ class IdentityAnswerBsonSpec extends AnyFlatSpec with Matchers {
 }
 
 object IdentityAnswerBsonSpec {
-  val roots: Film = Film("Roots", Some("Raíces"), Seq("Raices", "Wurzeln"), Some(1954), Some(83), Some(Seq("Benito Alazraki")),
-    Some(Seq("MX")), Some(1.5), 47395, Some(java.time.LocalDate.of(1955, 4, 21)), Some("MXUS"), Seq(85, 80), Some("MX1955P"), 123,
-    Some("US=PG"), Some("es"), 18, FilmCast.ofPairs(Seq(Seq(1, 2), Seq(3))))
+  val roots: Film = services.identity.measures.RootsFilm.record
   val bare: Film = Film("Klondike", year = Some(2022))
 
   /** [[roots]] in the one format, but its cast under the earlier format's name, `cast`. */

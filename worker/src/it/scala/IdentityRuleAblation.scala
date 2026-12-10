@@ -1,10 +1,8 @@
 package integration
 
-import models.Country
 import play.api.libs.json.{JsNull, JsNumber, JsObject, JsString, JsValue, Json}
 import services.identity._
 import services.identity.measures.{Listing, Resolution}
-import services.lookupfill.TmdbIdentityLookups
 import models.ListingKey
 import services.titles.TitleNormalizer
 import services.titles.rules.{ExtraTitleRules, TitleRuleSet, TitleRules}
@@ -12,7 +10,6 @@ import tools._
 
 import java.nio.file.{Files, Path}
 import scala.collection.mutable
-import scala.util.Try
 
 /**
  * RULE ABLATION over a recorded full corpus: each configuration of a plan resolves every listing with some rules
@@ -57,25 +54,16 @@ object IdentityRuleAblation {
 
   def main(args: Array[String]): Unit = {
     val arguments = commandLine.parseOrExit(args)
-    val countries = arguments.required("full").split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(code =>
-      Country.byCode(code).getOrElse(arguments.fail(s"--full: no country $code")))
+    val countries = CorpusArgs.countriesOf(arguments)
     val out       = arguments.requiredPath("out")
     val plan      = readPlan(arguments.requiredPath("plan"))
     val corpusDir = arguments.requiredPath("corpus-dir")
-    val configuration = settings.ProcessConfiguration.resolve()
-    val harness       = new settings.HarnessConfiguration(configuration.env)
-    val root      = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
-    val target    = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to seed the corpora into"))
-    target.requireThrowaway()
+    val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "seed the corpora into")
     Files.createDirectories(out)
     Files.writeString(out.resolve("title-rules.tsv"), (TitleRules.all ++ ExtraTitleRules.all).map(r =>
       s"${r.id}\t${r.scope}\t${r.countries.fold("*")(_.map(_.code).toSeq.sorted.mkString(","))}").mkString("", "\n", "\n"))
     val corpora   = IdentityShadow.full(countries.toSet, corpusDir, root, None)
-    val storages  = new tools.Collected[ConvergenceStorage]
-    val failed    = try corpora.filterNot { c =>
-      Try(ablate(configuration, target, root, c, plan, out, storages)).fold({ e =>
-        System.err.println(s"[${c.label}] FAILED: $e"); e.printStackTrace(); false }, _ => true)
-    } finally storages.foreach(s => Try(s.close()))
+    val failed    = eachCorpus(corpora)((c, storages) => ablate(configuration, target, root, c, plan, out, storages))
     if (failed.nonEmpty || corpora.size < countries.size) sys.exit(1)
   }
 
@@ -88,9 +76,7 @@ object IdentityRuleAblation {
                      plan: Seq[Config], out: Path, storages: tools.Collected[ConvergenceStorage]): Unit = {
     val cc       = c.country.code
     val w        = wiring(target, c, storages, root, configuration.env)
-    val lookups  = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders,
-      c.gaps))
+    val lookups  = memoLookupsOf(c, w)
     val every    = (TitleRules.all ++ ExtraTitleRules.all).filter(_.appliesTo(c.country))
     def resolve(config: Config): (Seq[Listing], Map[ListingKey, Take], Resolution) = {
       val normalizer = new TitleNormalizer(TitleRuleSet(every.filterNot(r => config.titleRules(r.id))), facts = services.titles.TitleFacts.rulesFor(c.country))
@@ -98,7 +84,7 @@ object IdentityRuleAblation {
       val resolution = IdentityResolver.resolve(listings, lookups, normalizer, ResolveInputs.Unpinned, config.identityRules)
       val takes      = listings.map { l =>
         val d = resolution.decisionOf(l.key)
-        l.key -> Take(d.film, d.film.flatMap(resolution.films.get).map(f => s"${f.title} (${f.year.getOrElse("?")})"), d.basis.toString)
+        l.key -> Take(d.film.map(_.value), d.film.flatMap(resolution.films.get).map(f => s"${f.title} (${f.year.getOrElse("?")})"), d.basis.toString)
       }.toMap
       (listings, takes, resolution)
     }
@@ -106,7 +92,7 @@ object IdentityRuleAblation {
     val fired = mutable.HashMap.empty[String, Int].withDefaultValue(0)
     val byClean = mutable.HashMap.empty[String, Seq[String]]
     listings.foreach { l =>
-      (resolution.decisionOf(l.key).trace.rulesOf(l.key) ++ c.normalizer.firedRules(l.cinema, l.rawTitle, byClean)).distinct.foreach(r => fired(r) += 1)
+      (resolution.decisionOf(l.key).trace.rulesOf(l.key).map(_.value) ++ c.normalizer.firedRules(l.cinema, l.rawTitle, byClean)).distinct.foreach(r => fired(r) += 1)
     }
     write(out.resolve("base"), s"fired-$cc.tsv", fired.toSeq.sortBy(-_._2).map { case (r, n) => s"$r\t$n" })
     done(out.resolve("base"), cc)

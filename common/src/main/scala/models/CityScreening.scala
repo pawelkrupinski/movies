@@ -23,10 +23,10 @@ package models
  * (`services.readmodel.ServedScreening`).
  */
 case class CityScreening(
-  _id:       String,
-  filmId:    String,
+  _id:       ScreeningId,
+  filmId:    CardId,
   // City.slug — the indexed query key ("show every screening in this city").
-  city:      String,
+  city:      CitySlug,
   // Cinema.displayName — stable identity of the venue.
   cinema:    String,
   // The cinema's deep-link to this film, when it reports one.
@@ -35,5 +35,5 @@ case class CityScreening(
   listingKeys: Seq[String] = Seq.empty
 ) {
   /** Readable alias for the Mongo `_id`. */
-  def id: String = _id
+  def id: ScreeningId = _id
 }

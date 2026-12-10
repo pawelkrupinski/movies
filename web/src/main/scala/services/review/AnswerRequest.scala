@@ -32,7 +32,7 @@ object AnswerRequest {
           str(l, "page"), (l \ "year").asOpt[Int], (l \ "directors").asOpt[Seq[String]].getOrElse(Nil))))
       val shown  = (card \ "shown").toOption.flatMap(filmOf)
       val films  = (card \ "films").asOpt[Seq[JsObject]].getOrElse(Nil).flatMap(filmOf)
-      val answer = ReviewAnswer(clusterId, country, page, verdict, ref, shown, str(card, "title").getOrElse(""), members, who, at)
+      val answer = ReviewAnswer(ReviewClusterId(clusterId), country, page, verdict, ref, shown, str(card, "title").getOrElse(""), members, who, at)
       val chosen = answer.chosen.map(c => (shown.toSeq ++ films).find(_.ref == c).getOrElse(FilmFacts(c)))
       answer.copy(warnings = chosen.toSeq.flatMap(FactCheck.warnings(members, _)))
     }

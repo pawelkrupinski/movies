@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,7 +22,7 @@ class StructuredDataSpec extends AnyFlatSpec with Matchers {
   )
 
   private def resolved(title: String, r: ResolvedRatings) = ResolvedMovie(
-    _id = title, title = title, originalTitle = None,
+    _id = CardId(title), title = title, originalTitle = None,
     posterUrl = Some("https://img.example/poster.jpg"), fallbackPosterUrls = Nil,
     runtimeMinutes = Some(166), releaseYear = Some(2024),
     genres = Seq("Sci-Fi", "Dramat"), countries = Seq("USA"),

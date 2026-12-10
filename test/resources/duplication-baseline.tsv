@@ -7,8 +7,7 @@
 #           them: a new group adds a row or raises one, a group gaining a copy too; an edit moving a clone's lines
 #           leaves its row
 # A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Duplication: <why>` (CLAUDE.md, "Code quality ratchets").
+# `Duplication: <why>`; a group kept on purpose is a `copies` row of scala-mixed-exceptions.tsv instead (CLAUDE.md, "Code quality
+# ratchets").
 limit	copies	0
 limit	clone-tokens	50
-copies	scrapers/src/main/scala/services/cinemas/uk/LewesDepotClient.scala|scrapers/src/main/scala/services/cinemas/uk/TaposProgrammeClient.scala	2
-copies	worker/src/main/scala/services/enrichment/MetascoreRatings.scala|worker/src/main/scala/services/enrichment/RottenTomatoesRatings.scala	2

@@ -10,7 +10,7 @@ tool_locks_test.py's contract suite.
   locks.busy(name) -> bool     whether another holder owns `name`
 
 The kernel lock itself (the JVM gate's THE LOCKS, which governor/jvm_gate.py uses and re-exports):
-  FileLock(path, fd).take(pid) / .give()   a kernel lock on `path`, held on `fd` (any free one when None)
+  FileLock(path, fd).take(pid[, wait]) / .give()   a kernel lock on `path`, held on `fd` (any free one when None); `wait`: for a busy one
   lock_busy(path)                          whether some process holds `path`'s lock
   flock_now(fd, mode) / write_pid(path, pid)"""
 from __future__ import annotations
@@ -29,6 +29,11 @@ def flock_now(fd: int, mode: int) -> bool:
     except OSError:
         return False
     return True
+
+
+def flock_wait(fd: int) -> None:
+    """The lock on `fd` held, however long another holder keeps it."""
+    fcntl.flock(fd, fcntl.LOCK_EX)
 
 
 def lock_busy(path: str) -> bool:
@@ -60,8 +65,9 @@ class FileLock:
     def held(self) -> bool:
         return self.fd >= 0
 
-    def take(self, pid: int) -> bool:
-        """Whether this process now holds the lock (`pid` written in); false at once when another does."""
+    def take(self, pid: int, wait: bool = False) -> bool:
+        """Whether this process now holds the lock (`pid` written in); false at once when another does, unless `wait`
+        (then it waits for that holder, and the answer is true)."""
         try:
             fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
         except OSError:
@@ -71,7 +77,9 @@ class FileLock:
             os.close(fd)
             fd = self.want
         os.set_inheritable(fd, True)
-        if not flock_now(fd, fcntl.LOCK_EX):
+        if wait:
+            flock_wait(fd)
+        elif not flock_now(fd, fcntl.LOCK_EX):
             os.close(fd)
             return False
         self.fd = fd

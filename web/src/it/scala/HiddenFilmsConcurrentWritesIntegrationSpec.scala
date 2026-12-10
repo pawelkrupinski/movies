@@ -1,5 +1,7 @@
 package integration
 
+import models.UserId
+
 import tools.SpecTimeouts
 
 import org.scalatest.BeforeAndAfterAll
@@ -59,7 +61,7 @@ class HiddenFilmsConcurrentWritesIntegrationSpec extends AnyFlatSpec with Matche
     val statuses = Await.result(Future.traverse(titles)(t => Future(status(hide(userId, "pl", t)))), SpecTimeouts.Io)
 
     statuses.distinct shouldBe Seq(OK)
-    states.find(userId).value.hiddenFilmsByCountry("pl") shouldBe titles.toSet
+    states.find(UserId(userId)).value.hiddenFilmsByCountry("pl") shouldBe titles.toSet
     // One outcome per write, each on the `hide` endpoint, and every one of them a
     // success — a first-write race is a `conflict` that succeeded on the retry,
     // never a store failure. This is what the write-outcome counter reports.
@@ -75,7 +77,7 @@ class HiddenFilmsConcurrentWritesIntegrationSpec extends AnyFlatSpec with Matche
     val writes = (1 to 20).flatMap(i => Seq("pl" -> s"PL $i", "de" -> s"DE $i"))
 
     Await.result(Future.traverse(writes) { case (c, t) => Future(status(hide(userId, c, t))) }, SpecTimeouts.Io).distinct shouldBe Seq(OK)
-    val stored = states.find(userId).value.hiddenFilmsByCountry
+    val stored = states.find(UserId(userId)).value.hiddenFilmsByCountry
     stored("pl") shouldBe (1 to 20).map(i => s"PL $i").toSet
     stored("de") shouldBe (1 to 20).map(i => s"DE $i").toSet
   }
@@ -90,7 +92,7 @@ class HiddenFilmsConcurrentWritesIntegrationSpec extends AnyFlatSpec with Matche
     val writes = titles.zip(puts).flatMap { case (t, l) => Seq(Future(status(hide(userId, "pl", t))), Future(status(put(l)))) }
     Await.result(Future.sequence(writes), SpecTimeouts.Io).distinct shouldBe Seq(OK)
 
-    val stored = states.find(userId).value
+    val stored = states.find(UserId(userId)).value
     stored.hiddenFilmsByCountry("pl") shouldBe titles.toSet
     stored.language should (be(Some("en")) or be(Some("pl")))
   }

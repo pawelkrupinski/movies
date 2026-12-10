@@ -39,7 +39,7 @@ final class JfrFlightRecorder(dir: HeapDumpDirectory, clock: Clock) extends Flig
     else {
       val begun = scala.util.Try(begin(duration))      // a failure to begin frees the claim, and is thrown on
       state.set(begun.fold(_ => State.Idle, State.Running(_)))
-      Right(begun.get.getDestination.toString)
+      begun.fold(throw _, recording => Right(recording.getDestination.toString))
     }
   }
 

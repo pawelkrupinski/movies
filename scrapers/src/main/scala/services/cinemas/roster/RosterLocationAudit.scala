@@ -2,12 +2,13 @@ package services.cinemas.roster
 
 import java.time.LocalDate
 
-import models.GeoPoint
+import models.{CitySlug, GeoPoint}
+import services.cinemas.common.ChainVenueId
 import tools.Slugify
 
 /** One venue the online audit checks: where we file it, and the source page
  *  that should agree. `expectedTowns` is [[models.City.townsOf]]. */
-final case class AuditedVenue(citySlug: String, cinema: String, sourceUrl: String, expectedTowns: Seq[String],
+final case class AuditedVenue(citySlug: CitySlug, cinema: String, sourceUrl: String, expectedTowns: Seq[String],
                               /** The centre of the city page the venue is listed on. */
                               hub: Option[GeoPoint] = None) {
   def label: String = s"$cinema (/$citySlug/)"
@@ -142,8 +143,8 @@ object RosterLocationAudit {
     located
       .flatMap { case (v, Located(p, _)) => p.street.map(s => (Slugify.stable(p.town), streetKey(s)) -> (v, p)) }
       .groupMap(_._1)(_._2).toSeq
-      .collect { case (_, all) if all.map(_._1.cinema).distinct.size > 1 =>
-        SharedAddress(all.map(_._1), all.head._2.town, all.head._2.street.getOrElse(""))
+      .collect { case (_, all @ ((_, first) +: _)) if all.map(_._1.cinema).distinct.size > 1 =>
+        SharedAddress(all.map(_._1), first.town, first.street.getOrElse(""))
       }
 
   /** A street as a comparable key: folded, the `ul.`/`al.`/`pl.` prefix
@@ -155,7 +156,7 @@ object RosterLocationAudit {
   /** The run as a GitHub job summary. */
   def markdown(readings: Seq[(AuditedVenue, SourceReading)], findings: Seq[RosterFinding], throughput: String): String = {
     val (failing, notes) = findings.partition(_.failing)
-    val located = readings.count(_._2.isInstanceOf[Located])
+    val located = readings.count { case (_, _: Located) => true; case _ => false }
     val header =
       s"""## Cinema roster audit
          |
@@ -190,7 +191,7 @@ object RosterSourceReader {
     } yield AuditedVenue(city.slug, scraper.cinema.displayName, url, city.townsOf(scraper.cinema), Some(city.centre))
 
   /** Every venue of these cities a [[ChainDirectory]] lists, with its id there. */
-  def chainVenuesOf(cities: Seq[models.City], scrapersOf: models.City => Seq[services.cinemas.common.CinemaScraper], today: LocalDate): Seq[(ChainDirectory, String, AuditedVenue)] =
+  def chainVenuesOf(cities: Seq[models.City], scrapersOf: models.City => Seq[services.cinemas.common.CinemaScraper], today: LocalDate): Seq[(ChainDirectory, ChainVenueId, AuditedVenue)] =
     for {
       city          <- cities
       scraper       <- scrapersOf(city)
@@ -201,7 +202,7 @@ object RosterSourceReader {
 
   /** Read a chain's venue list once and look each of its venues up in it — or,
    *  when the list cannot be read, why not. */
-  def readDirectory(fetch: String => tools.FetchedPage, today: LocalDate)(directory: ChainDirectory, venues: Seq[(String, AuditedVenue)])
+  def readDirectory(fetch: String => tools.FetchedPage, today: LocalDate)(directory: ChainDirectory, venues: Seq[(ChainVenueId, AuditedVenue)])
       : Either[DirectoryNotRead, Seq[(AuditedVenue, SourceReading)]] =
     try {
       val url    = directory.listUrl(today)

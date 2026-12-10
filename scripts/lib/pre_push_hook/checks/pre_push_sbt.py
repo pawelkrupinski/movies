@@ -143,12 +143,12 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
                      f"{c.tmp('coupling.fanouts')} {c.tmp('coupling.collaborators')}")
     quality = ratchet_rows(c, "quality", "--quality-plan", "-d", "quality")
     if quality:
-        for name in ("quality.rows", "effects.tsv"):
+        for name in ("quality.rows", "effects.tsv", "construction.tsv"):
             c.repo.files.remove(c.tmp(name))
         # the effect sites from the class files first: the mixed rows join them with each method's complexity
-        lines.append(f"effectSites {c.tmp('effects.tsv')}")
+        lines.append(f"effectSites {c.tmp('effects.tsv')} {c.tmp('construction.tsv')}")
         lines.append(f"quality/runMain quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')} "
-                     f"--effects {c.tmp('effects.tsv')}")
+                     f"--effects {c.tmp('effects.tsv')} --construction {c.tmp('construction.tsv')}")
     return lines, coupling, quality
 
 
@@ -201,13 +201,13 @@ def coupling_ratchet(c: Check) -> bool:
 
 
 def quality_ratchet(c: Check) -> bool:
-    """The quality ratchet, the data tables and the Scala naming and design rules, every one run and said."""
+    """The quality ratchet, the data tables, the mixed exceptions and the Scala naming and design rules, every one run and said."""
     rows = c.tmp("quality.rows")
     has_rows = bool(c.repo.files.read_text_or(rows, ""))
     return worst([0 if ratchet(c, "quality: quality/runMain quality.QualityReport", rows,
                                ["python3", "scripts/ci/quality_ratchet.py", "check", "--current", rows]) else 1,
-                  c.run(["python3", "scripts/design-rules/data_tables.py", "check", "--current", rows, *c.range_args()],
-                        out=STDERR) if has_rows else 0,
+                  *(c.run(["python3", f"scripts/design-rules/{table}", "check", "--current", rows, *c.range_args()],
+                          out=STDERR) if has_rows else 0 for table in ("data_tables.py", "mixed_exceptions.py")),
                   *(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", "scala", *c.range_args()],
                           out=STDERR) for tool in ("naming_lint.py", "design_check.py"))]) == 0
 

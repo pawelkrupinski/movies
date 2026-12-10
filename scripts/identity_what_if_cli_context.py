@@ -26,7 +26,8 @@ REPO = os.path.dirname(HERE)
 # checkout's, so a ref from before the tool works
 TOOL_FILES = (
     "worker/src/test/scala/services/identity/OlderRefs.scala", "worker/src/test/scala/services/identity/WhatIfResolve.scala",
-    "worker/src/test/scala/services/identity/WhatIfAnswers.scala", "worker/src/test/scala/scripts/StageAnswers.scala",
+    "worker/src/test/scala/services/identity/WhatIfAnswers.scala", "worker/src/test/scala/services/identity/MirrorToolArgs.scala",
+    "worker/src/test/scala/scripts/StageAnswers.scala",
     "worker/src/fixtures/scala/tools/MemoLookups.scala", "worker/src/fixtures/scala/tools/OlderRefTypes.scala",
     "worker/src/fixtures/scala/services/identity/vocabulary/OlderRefsPackage.scala",
     "worker/src/fixtures/scala/services/identity/measures/OlderRefsPackage.scala",

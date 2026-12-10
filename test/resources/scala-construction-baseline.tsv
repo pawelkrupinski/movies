@@ -1,0 +1,11 @@
+# THE SCALA CONSTRUCTION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production type (*/src/main of a deployed module) that reaches IO while it is built -- its constructor, an object's
+# static initialiser, a trait's body -- frozen at its sites (CLAUDE.md, "No IO at construction"; the owner, 2026-12-09):
+#   limit  construction-io 0: a type without a row reaches no IO while it is built
+#   construction-io  <path>:<Type> (`Foo$` an object), the source lines of its body reaching IO (`sbt effectSites`' second
+#          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
+#          environment, a process, a thread pool, a warning or error logged -- directly or through any production
+#          method, a forced lazy val included; the adapters and composition roots left out)
+# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
+# `Design: <why>`; a type kept on purpose is a `construction-io` row of scala-mixed-exceptions.tsv instead.
+limit	construction-io	0

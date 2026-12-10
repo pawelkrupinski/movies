@@ -21,6 +21,7 @@ class NativeSignInController(
   // The account a provider's profile signs in as.
   accounts:      OauthAccounts,
   exchangeCodes: AuthExchangeCodes,
+  clock:         java.time.Clock,
   // Who a native app's provider token names (`POST /auth/token`).
   nativeTokens:  NativeTokenVerifier = NativeTokenVerifier.Unconfigured
 ) extends AbstractController(cc) with Logging {
@@ -37,7 +38,7 @@ class NativeSignInController(
     profile.failed.foreach(e => logger.warn(s"Token validation failed for ${request.provider}: ${e.getMessage}", e))
     profile.fold(
       _ => Unauthorized(Json.obj("error" -> SignInFlow.TokenRejected)),
-      SignInFlow.signIn(accounts, request.provider, _, failed = InternalServerError(Json.obj("error" -> "Couldn't complete sign-in.")))(SignInFlow.signedInJson))
+      SignInFlow.signIn(accounts, request.provider, _, clock.instant(), failed = InternalServerError(Json.obj("error" -> "Couldn't complete sign-in.")))(SignInFlow.signedInJson))
   }
 
   def exchange(): Action[JsValue] = Action(parse.json) { request => PerUserResponse(redeemExchangeCode(request.body)) }

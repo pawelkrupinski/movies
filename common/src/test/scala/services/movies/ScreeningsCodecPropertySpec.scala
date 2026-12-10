@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import org.bson.codecs.{DecoderContext, EncoderContext}
 import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
 import org.scalacheck.Gen
@@ -21,7 +23,7 @@ class ScreeningsCodecPropertySpec extends IdentityPropertySpec {
     // A BSON date holds milliseconds.
     updatedAt  <- Gen.choose(0L, 4_000_000_000_000L).map(Instant.ofEpochMilli)
     listingKey <- Gen.option(genText)
-  } yield StoredScreeningsDto(id, filmId, slotKey, showtimes, updatedAt, listingKey)
+  } yield StoredScreeningsDto(id, FilmId(filmId), slotKey, showtimes, updatedAt, listingKey)
 
   "a screenings row" should "read back as the row written, every booking URL as it was spelled" in {
     val codec = MovieCodecs.registry.get(classOf[StoredScreeningsDto])

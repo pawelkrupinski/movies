@@ -192,17 +192,20 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
     record.synopsisNonCinema  shouldBe Some("Opis z TMDB.")                                     // cinema excluded
   }
 
+  /** A film Cinema City describes chain-wide and screens in Poznań alone, TMDB's blurb shorter than the chain's. */
+  private val chainBlurbInPoznan = MovieRecord(
+    data = Map[Source, SourceData](
+      CinemaCityChain       -> SourceData(synopsis = Some("Opis z sieci Cinema City.")),
+      CinemaCityPoznanPlaza -> SourceData(), // the Poznań venue screening this film
+      Tmdb                  -> SourceData(synopsis = Some("Krótki TMDB."))
+    )
+  )
+
   // Cinema City fetches a film's detail ONCE chain-wide into the synthetic
   // `CinemaCityChain` slot (which belongs to no city); a per-city merge admits
   // it only where a Cinema City venue is actually screening the film.
   it should "admit the Cinema City chain blurb only in cities its venues screen in" in {
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        CinemaCityChain       -> SourceData(synopsis = Some("Opis z sieci Cinema City.")),
-        CinemaCityPoznanPlaza -> SourceData(), // the Poznań venue screening this film
-        Tmdb                  -> SourceData(synopsis = Some("Krótki TMDB."))
-      )
-    )
+    val record = chainBlurbInPoznan
     record.synopsisForCity(Poznan)  shouldBe Some("Opis z sieci Cinema City.") // CC venue here → chain applies
     record.synopsisForCity(Wroclaw) shouldBe Some("Krótki TMDB.")              // no CC venue here → chain excluded
   }
@@ -211,7 +214,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
   // and 187 of the UK's films carried a blurb there on 2026-10-18 that no city ever showed: the
   // chain had no member venues, so its slot applied nowhere.
   it should "admit the Cineworld chain blurb in the UK cities its venues screen in, and only there" in {
-    val leeds  = Country.UnitedKingdom.bySlug("leeds")
+    val leeds  = Country.UnitedKingdom.bySlug(CitySlug("leeds"))
     val record = MovieRecord(
       data = Map[Source, SourceData](
         CineworldChain -> SourceData(synopsis = Some("The Cineworld chain's own, longer synopsis of the film.")),
@@ -370,7 +373,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
   // same impersonal, API-sourced detail page Cinema City's is, and since `CinemaNetworks.detailVenues` maps
   // Cineworld its blurb competes for every UK city its venues screen in.
   it should "prefer a shorter correctly-localized TMDB blurb over a longer wrong-language Cineworld chain one" in {
-    val leeds  = Country.UnitedKingdom.bySlug("leeds")
+    val leeds  = Country.UnitedKingdom.bySlug(CitySlug("leeds"))
     val polish = "Aby uratować pracę, David zgadza się na szalony plan i jedzie z rodziną do dżungli, " +
       "gdzie na niego czeka żółte stworzenie, które nie jest takie, jak się wydaje, a po drodze jest też " +
       "wiele przygód dla całej rodziny, która od tego dnia nie jest już taka sama."
@@ -408,13 +411,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
   it should "still admit the Cinema City blurb when it's short/ambiguous enough not to read as a confident language guess" in {
     // Below TextLanguage's MinHits threshold either way — no confident mismatch,
     // so length still decides, exactly as before this check existed.
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        CinemaCityChain       -> SourceData(synopsis = Some("Opis z sieci Cinema City.")),
-        CinemaCityPoznanPlaza -> SourceData(),
-        Tmdb                  -> SourceData(synopsis = Some("Krótki TMDB."))
-      )
-    )
+    val record = chainBlurbInPoznan
     record.synopsisForCity(Poznan) shouldBe Some("Opis z sieci Cinema City.")
   }
 

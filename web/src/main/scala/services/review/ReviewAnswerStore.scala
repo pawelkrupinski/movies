@@ -71,7 +71,7 @@ object MongoReviewAnswerStore {
     opt(d, "ref").flatMap(FilmRef.formed).map(FilmFacts(_, opt(d, "title"), optInt(d, "year"), list(d, "directors")))
 
   private[review] def encode(a: ReviewAnswer): BsonDocument = new BsonDocument()
-    .append("clusterId", BsonString(a.clusterId))
+    .append("clusterId", BsonString(a.clusterId.value))
     .append("country", BsonString(a.country))
     .append("page", BsonString(a.page.code))
     .append("verdict", BsonString(a.verdict.code))
@@ -84,10 +84,10 @@ object MongoReviewAnswerStore {
     .append("who", BsonString(a.who))
     .append("at", BsonDateTime(a.at.toEpochMilli))
     .append("warnings", strings(a.warnings))
-    .append("legacyId", str(a.legacyId))
+    .append("legacyId", str(a.legacyId.map(_.value)))
 
   private[review] def decode(d: BsonDocument): ReviewAnswer = ReviewAnswer(
-    clusterId = d.getString("clusterId").getValue,
+    clusterId = ReviewClusterId(d.getString("clusterId").getValue),
     country   = d.getString("country").getValue,
     page      = ReviewPage.byCode(d.getString("page").getValue).getOrElse(ReviewPage.Queue),
     verdict   = ReviewVerdict.byCode(d.getString("verdict").getValue).getOrElse(ReviewVerdict.Undo),
@@ -99,7 +99,7 @@ object MongoReviewAnswerStore {
     who       = d.getString("who").getValue,
     at        = Instant.ofEpochMilli(d.getDateTime("at").getValue),
     warnings  = list(d, "warnings"),
-    legacyId  = opt(d, "legacyId"))
+    legacyId  = opt(d, "legacyId").map(LegacyAnswerId(_)))
 }
 
 /**
@@ -155,7 +155,7 @@ object ReviewAnswers {
   final class Index(current: Seq[ReviewAnswer]) {
     private val byId       = current.map(a => a.clusterId -> a).toMap
     private val byIdentity = current.filterNot(_.page == ReviewPage.Digest).flatMap(a => a.members.map(_.identity -> a)).toMap
-    def answerFor(clusterId: String, members: Seq[ReviewMember]): Option[ReviewAnswer] =
+    def answerFor(clusterId: ReviewClusterId, members: Seq[ReviewMember]): Option[ReviewAnswer] =
       byId.get(clusterId).orElse(members.iterator.flatMap(m => byIdentity.get(m.identity)).nextOption())
 
     /** A card's answer: a cluster answered under its own key (the Agent-judged tab's, one listing AND film) by that key

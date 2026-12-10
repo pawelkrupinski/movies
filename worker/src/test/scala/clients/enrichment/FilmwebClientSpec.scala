@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.FilmwebId
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.{FailingHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
@@ -17,12 +18,18 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   // ── an absent film vs a failed read ──────────────────────────────────────────
 
+  /** "La Dolce Vita - Re-Release" (2020) is the best match for "La Dolce Vita" (1960): a modifier-suffixed re-release re-dates by design. */
+  private def reReleaseOfLaDolceVitaIsPicked(): Unit = {
+    val hits = Seq(candidate(id = 1, title = "La Dolce Vita - Re-Release", year = Some(2020)))
+    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(1)
+  }
+
   "the API reads" should "read Filmweb's 204-empty answer for an unknown film id (recorded) as no film" in {
     // `curl https://www.filmweb.pl/api/v1/film/999999999/info` → HTTP 204, empty body.
     val c = new FilmwebClient(new ScriptedByUrlHttpFetch(_ => ""))
-    c.info(999999999) shouldBe None
-    c.rating(999999999) shouldBe None
-    c.preview(999999999) shouldBe None
+    c.info(FilmwebId(999999999)) shouldBe None
+    c.rating(FilmwebId(999999999)) shouldBe None
+    c.preview(FilmwebId(999999999)) shouldBe None
   }
 
   it should "THROW, not answer no film, when a page that is not the API's JSON comes back" in {
@@ -30,8 +37,8 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // own front page, trimmed) read as "no such film" / "no rating".
     val page = clients.tools.FixtureFile.read("test/resources/fixtures/filmweb/homepage-head.html")
     val c = new FilmwebClient(new ScriptedByUrlHttpFetch(_ => page))
-    a[tools.UnexpectedBodyException] should be thrownBy c.info(1)
-    a[tools.UnexpectedBodyException] should be thrownBy c.rating(1)
+    a[tools.UnexpectedBodyException] should be thrownBy c.info(FilmwebId(1))
+    a[tools.UnexpectedBodyException] should be thrownBy c.rating(FilmwebId(1))
     a[tools.UnexpectedBodyException] should be thrownBy c.search("Aftersun")
   }
 
@@ -64,7 +71,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
       if (query.length > 120) throw new tools.HttpStatusException(400, "GET", url, None)
       """{"searchHits":[{"id":30880,"type":"film","matchedTitle":"Krwawa hrabina"}]}"""
     }))
-    filmweb.search(title) shouldBe Seq(SearchHit(30880, "film"))
+    filmweb.search(title) shouldBe Seq(SearchHit(FilmwebId(30880), "film"))
     // The longest run of whole words within 120 characters: the next word, "i", would make it 121.
     queries.head shouldBe "female landscape: krwawa hrabina (po filmie spotkanie z aleksandra staszko, aleksandra dlutowska, " +
       "marzena wojciechowska"
@@ -84,9 +91,9 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
         |  ]
         |}""".stripMargin
     client.parseSearch(json) shouldBe Seq(
-      SearchHit(10058855, "film"),
-      SearchHit(838929,   "film"),
-      SearchHit(10113677, "serial")
+      SearchHit(FilmwebId(10058855), "film"),
+      SearchHit(FilmwebId(838929),   "film"),
+      SearchHit(FilmwebId(10113677), "serial")
     )
   }
 
@@ -210,14 +217,14 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     year:          Option[Int]    = Some(2024),
     directors:     Set[String]    = Set.empty,
     kind:          String = "film"
-  ): Candidate = Candidate(id, kind, title, originalTitle, year, directors)
+  ): Candidate = Candidate(FilmwebId(id), kind, title, originalTitle, year, directors)
 
   "a /film read that answered no JSON" should "throw, not read as no rating / no info / no preview" in {
     // A block or error page served with HTTP 200 is no answer: as None it booked Filmweb as "no rating".
     val blocked = new FilmwebClient(new ScriptedByUrlHttpFetch(_ => "<html>Access denied</html>"))
-    a [tools.UnexpectedBodyException] should be thrownBy blocked.rating(30940)
-    a [tools.UnexpectedBodyException] should be thrownBy blocked.info(30940)
-    a [tools.UnexpectedBodyException] should be thrownBy blocked.preview(30940)
+    a [tools.UnexpectedBodyException] should be thrownBy blocked.rating(FilmwebId(30940))
+    a [tools.UnexpectedBodyException] should be thrownBy blocked.info(FilmwebId(30940))
+    a [tools.UnexpectedBodyException] should be thrownBy blocked.preview(FilmwebId(30940))
   }
 
   "pickBest" should "accept an exact title match (case-insensitive)" in {
@@ -259,8 +266,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   it should "accept a modifier-suffix match (re-release / restoration / colon-subtitled)" in {
     // RT/MC pattern: "Title - Re-Release", "Title: Restored", "Title (Anniversary Edition)".
-    val hits = Seq(candidate(id = 1, title = "La Dolce Vita - Re-Release", year = Some(2020)))
-    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(1)
+    reReleaseOfLaDolceVitaIsPicked()
   }
 
   it should "match titles that differ only by a dash variant (en-dash vs hyphen)" in {
@@ -354,8 +360,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
   it should "still accept a modifier-suffix candidate whose year is far off (re-release exemption)" in {
     // The year gate is for EXACT same-title collisions only — a legitimate
     // "Title - Re-Release" re-dates by design and must survive.
-    val hits = Seq(candidate(id = 1, title = "La Dolce Vita - Re-Release", year = Some(2020)))
-    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(1)
+    reReleaseOfLaDolceVitaIsPicked()
   }
 
   it should "not gate the year when a matching director confirms the far-year candidate" in {
@@ -387,20 +392,17 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   // ── pickBest: director verification ─────────────────────────────────────────
 
+  /** Two films called "Belle", told apart by their directors. */
+  private def belles = Seq(
+    candidate(id = 1, title = "Belle", year = Some(2013), directors = Set("Amma Asante")),
+    candidate(id = 2, title = "Belle", year = Some(2021), directors = Set("Mamoru Hosoda")))
+
   it should "require director overlap when caller AND candidate both have directors" in {
-    val hits = Seq(
-      candidate(id = 1, title = "Belle", year = Some(2013), directors = Set("Amma Asante")),
-      candidate(id = 2, title = "Belle", year = Some(2021), directors = Set("Mamoru Hosoda"))
-    )
-    client.pickBest(hits, "Belle", None, Set("Mamoru Hosoda")).map(_.id) shouldBe Some(2)
+    client.pickBest(belles, "Belle", None, Set("Mamoru Hosoda")).map(_.id) shouldBe Some(2)
   }
 
   it should "reject every candidate when the caller's director matches none of them" in {
-    val hits = Seq(
-      candidate(id = 1, title = "Belle", year = Some(2013), directors = Set("Amma Asante")),
-      candidate(id = 2, title = "Belle", year = Some(2021), directors = Set("Mamoru Hosoda"))
-    )
-    client.pickBest(hits, "Belle", None, Set("Christopher Nolan")) shouldBe None
+    client.pickBest(belles, "Belle", None, Set("Christopher Nolan")) shouldBe None
   }
 
   it should "match directors case-insensitively and ignore diacritics" in {
@@ -820,7 +822,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
   }
 
   "Candidate.bare" should "hold until a director, a genre or a plot is on it" in {
-    val bare = Candidate(1, "film", "T", None, None, Set.empty)
+    val bare = Candidate(FilmwebId(1), "film", "T", None, None, Set.empty)
     bare.bare shouldBe true
     bare.copy(directors = Set("D")).bare shouldBe false
     bare.copy(genres = Seq("g")).bare shouldBe false

@@ -1,5 +1,8 @@
 package controllers
 
+import services.tasks.BulkRefreshResult
+import services.tasks.WorkerId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, Json}
@@ -49,7 +52,7 @@ class TasksControllerSpec extends AnyFlatSpec with Matchers {
     val q = new InMemoryTaskQueue
     q.enqueue(ScrapeCinema, "scrape|kino-x", submittedAt = t0)
     q.enqueue(ImdbRating, "imdb|film-y", Map("docId" -> "film-y"), submittedAt = t0.plusSeconds(10))
-    val claimed = q.claim("worker-1", 1.minute, t0).get // scrape|kino-x → worked_on
+    val claimed = q.claim(WorkerId("worker-1"), 1.minute, t0).get // scrape|kino-x → worked_on
 
     val json = dataJson(q)
 
@@ -87,8 +90,8 @@ class TasksControllerSpec extends AnyFlatSpec with Matchers {
   // ── Last bulk-run results: the outcome that outlives the deleted task doc ─────
   it should "surface each bulk job's last result — counts + when — keyed by taskType" in {
     val store = new InMemoryBulkTaskResultStore
-    store.record(BulkTaskResult(TaskType.RefreshAllImdb, t0, succeeded = true,
-      "tick done — 4 changed, 0 failed.", walked = Some(578), changed = Some(4), discovered = Some(0), failed = Some(0)))
+    store.record(BulkTaskResult.from(TaskType.RefreshAllImdb, t0,
+      BulkRefreshResult.counts(walked = 578, changed = 4, discovered = 0, failed = 0, message = "tick done — 4 changed, 0 failed.")))
     store.record(BulkTaskResult(TaskType.SettleNow, t0, succeeded = false, "failed: boom"))
 
     val result = controller(new InMemoryTaskQueue, results = store).data.apply(adminSession)

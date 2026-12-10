@@ -8,7 +8,7 @@ object PomorskieVenues {
   /** The Polish venues wired near Starogard Gdanski: see [[PolishVenueRegistry]]. */
   object StarogardGdanskiVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1095", CinemaCityStarogard),   // Starogard Gdański
+      cinemaCity(CinemaCityId("1095"), CinemaCityStarogard),   // Starogard Gdański
       own(kit => new KinoRemusClient(kit.http, KinoRemus)),   // Kościerzyna
     )
   }
@@ -16,7 +16,7 @@ object PomorskieVenues {
   /** The Polish venues wired near Slupsk: see [[PolishVenueRegistry]]. */
   object SlupskVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0030", MultikinoSlupsk),
+      multikino(MultikinoCinemaId("0030"), MultikinoSlupsk),
       ekobilet("kinorejs", KinoRejs),
     )
 
@@ -32,7 +32,7 @@ object PomorskieVenues {
   /** The Polish venues wired near Trojmiasto: see [[PolishVenueRegistry]]. */
   object TrojmiastoVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0004", MultikinoGdansk),
+      multikino(MultikinoCinemaId("0004"), MultikinoGdansk),
       helios(HeliosVenues.Metropolia),
       helios(HeliosVenues.Forum),
       helios(HeliosVenues.Riviera),
@@ -53,13 +53,13 @@ object PomorskieVenues {
       // Migrated off the legacy MSI portal onto the "POSitive Cinema" Angular SPA
       // platform in 2026; the SPA renders no server HTML, so this reads the
       // platform's own JSON REST API directly (see Cinema1Client's scaladoc).
-      own(kit => new Cinema1Client(kit.http, Cinema1Gdansk, cinemaId = "8d3b10d9-f892-4f57-bf74-9f86905ce3ea", today = kit.today)),
+      own(kit => new Cinema1Client(kit.http, Cinema1Gdansk, cinemaId = Cinema1Id("8d3b10d9-f892-4f57-bf74-9f86905ce3ea"), today = kit.today)),
       own(kit => new GdynskieCentrumFilmoweClient(kit.http, GdynskieCentrumFilmowe)),
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(
       biletyna(KinoNaSzekspirowskim, "https://biletyna.pl/Gdansk/Kino-na-Szekspirowskim"),
-      multikino("0027", MultikinoRumia),
+      multikino(MultikinoCinemaId("0027"), MultikinoRumia),
     )
 
     override val nearbyTowns: Seq[PolishVenue] = Seq(

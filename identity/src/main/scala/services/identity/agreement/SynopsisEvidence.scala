@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.vocabulary.ProseWords
 
 /**
@@ -26,8 +27,8 @@ object SynopsisEvidence {
    *  holds `description` and whose people `people` — among `namesakes`' descriptions, each film's titles' words in
    *  `titles` left out. None where the agreed film has no description, the synopsis shares a word with it no namesake
    *  shares, or no namesake shares [[Words]] the agreed film does not. */
-  def veto(venue: ProseWords, description: ProseWords, people: ProseWords, namesakes: Seq[(Int, ProseWords)],
-           titles: ProseWords): Option[(Int, Int)] =
+  def veto(venue: ProseWords, description: ProseWords, people: ProseWords, namesakes: Seq[(TmdbId, ProseWords)],
+           titles: ProseWords): Option[(TmdbId, Int)] =
     if (venue.isEmpty || description.isEmpty || namesakes.isEmpty) None
     else {
       val said   = venue -- titles
@@ -39,6 +40,6 @@ object SynopsisEvidence {
 
   /** The namesake of `theirs` the synopsis's words `said` name most, sharing [[Words]] or more the agreed film's `own`
    *  do not: with how many. */
-  private def namedOver(said: ProseWords, own: ProseWords, theirs: Seq[(Int, ProseWords)]): Option[(Int, Int)] =
+  private def namedOver(said: ProseWords, own: ProseWords, theirs: Seq[(TmdbId, ProseWords)]): Option[(TmdbId, Int)] =
     theirs.map { case (film, words) => film -> (said & (words -- own)).size }.filter(_._2 >= Words).maxByOption(_._2)
 }

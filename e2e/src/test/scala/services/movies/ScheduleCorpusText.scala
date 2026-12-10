@@ -4,7 +4,7 @@ import services.evidence.LatestTitleYear
 import tools.SpecClock.given
 
 import controllers.{FilmSchedule, MovieControllerService}
-import models.{City, MovieRecord}
+import models.{CardId, City, MovieRecord}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.FixtureTestWiring
 
@@ -25,7 +25,7 @@ object ScheduleCorpusText {
    *  Read from the REPOSITORY (its showtimes are authoritative — stitched from `screenings`
    *  under the read-split), NOT `movieCache.snapshot()`, whose resident records are stripped
    *  of showtime lists (index-only cache). */
-  def recordsByFilmId(wiring: FixtureTestWiring)(using LatestTitleYear): Map[String, MovieRecord] =
+  def recordsByFilmId(wiring: FixtureTestWiring)(using LatestTitleYear): Map[CardId, MovieRecord] =
     wiring.movieRepository.findAll().flatMap { r =>
       services.readmodel.ReadModelProjection.filmIds(r, titleNormalizer).map(_ -> r.record)
     }.toMap

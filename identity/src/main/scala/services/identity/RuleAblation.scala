@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.DecisionTrace
-import services.identity.vocabulary.Denial
+import services.identity.vocabulary.{Denial, RuleId}
 
 /** The identity rules a RULE ABLATION run switches off (`off`): each named as the identity trace names it
  *  (`accept:<rule>`, `veto:<id of its reason>`, `join:<kind>`, `apart:<id of its reason>`), or a family of them by a
@@ -15,12 +15,12 @@ import services.identity.vocabulary.Denial
 final case class RuleAblation(off: Set[String]) {
 
   /** Is the rule the trace names `ruleId` switched off? */
-  def disables(ruleId: String): Boolean =
-    off.nonEmpty && off.exists(name => if (name.endsWith("*")) ruleId.startsWith(name.dropRight(1)) else name == ruleId)
+  def disables(ruleId: RuleId): Boolean =
+    off.nonEmpty && off.exists(name => if (name.endsWith("*")) ruleId.value.startsWith(name.dropRight(1)) else name == ruleId.value)
 
   /** `denial`, unless the veto it is (`veto:<id of its why>`) is switched off. */
   private[identity] def live(denial: Option[Denial]): Option[Denial] =
-    if (denial.isEmpty || off.isEmpty) denial else denial.filterNot(d => disables("veto:" + DecisionTrace.id(d.why)))
+    if (denial.isEmpty || off.isEmpty) denial else denial.filterNot(d => disables(RuleId("veto:" + DecisionTrace.id(d.why))))
 }
 
 object RuleAblation {

@@ -2,7 +2,7 @@ package services.enrichment
 
 import scala.util.Try
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import services.movies.MovieCache
 import services.tasks.BulkRefreshResult
 
@@ -26,7 +26,7 @@ class ImdbRatings(
   imdb:  ImdbClient,
   // What a read writes, its country names in the deployment's language (`ImdbRowUpdates`).
   updates: ImdbRowUpdates,
-  cadenceRecorder: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
+  cadenceRecorder: (CacheKey, Option[TmdbId], Option[String]) => Unit = (_, _, _) => ()
 ) extends CacheRefresher(movieCache, cadenceRecorder) {
 
   override protected def sourceName: String = "IMDb"

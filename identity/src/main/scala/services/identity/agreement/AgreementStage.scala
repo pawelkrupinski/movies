@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import scala.collection.mutable
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Question, VoterFamily}
 
@@ -177,7 +177,7 @@ final class AgreementStage private[agreement] (
     val reread = republished.fold { pipeline.forgetAllRead(); true }(pipeline.forgetRead(resolution, _))
     val waited = questions.attemptedSince(pipeline.tried)
     if (waited) uncheckAttempted()
-    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread.get()), version, resolution).getOrElse {
+    AgreementStage.reused(AgreementStage.standing(last, reread, waited, unread.get()), version, resolution).getOrElse {
       val came = applied(resolution, listingOf, version, now.toEpochMilli)
       last = Some((resolution, version, came))
       came
@@ -214,10 +214,10 @@ final class AgreementStage private[agreement] (
    *  TMDB's reads begun afresh, and the full validation's turn taken ([[validating]]). */
   private def opened(resolution: Resolution, version: Long, startedAt: Long): AgreementPass = {
     val pass = new AgreementPass(version, correctionsPerApply, backfillPerApply, startedAt)
-    clusterKeys.assign(resolution, first = loadedAt.isEmpty, pass.keys, pass.merged)
-    val first = loadedAt.isEmpty
-    if (first) loadedAt = Some(version)
-    pipeline.opened(version, first)
+    val apply = AgreementStage.Apply.of(loadedAt)
+    clusterKeys.assign(resolution, apply, pass.keys, pass.merged)
+    if (apply == AgreementStage.Apply.First) loadedAt = Some(version)
+    pipeline.opened(version, apply)
     tmdbReads.begin()
     validating(pass)
     pass
@@ -228,7 +228,7 @@ final class AgreementStage private[agreement] (
   private def decidedAll(resolution: Resolution, listingOf: ListingKey => Option[Listing], pass: AgreementPass): Seq[ResolverDecision] = {
     val decisions = AgreementStage.inContentOrder(resolution.decisions)(pipeline.decide(_, listingOf, pass))
     resolution.decisions.iterator.zip(decisions).foreach { case (model, took) =>
-      if (!(took eq model)) { val key = pass.keys.get(model); if (key != null) pass.keys.put(took, key) }
+      if (!(took eq model)) { Option(pass.keys.get(model)).foreach(key => pass.keys.put(took, key)) }
     }
     decisions
   }
@@ -289,18 +289,21 @@ final class AgreementStage private[agreement] (
 }
 
 object AgreementStage {
-  /** What asks an apply to read again since the last one, though the model hand over the same decisions: a re-read
-   *  (`reread`: listings published again, or a caller that cannot tell), an attempt marked (`attempted`), a take the last
-   *  apply's budget left unread (`unread`). */
-  private[agreement] final case class Since(reread: Boolean, attempted: Boolean, unread: Boolean) {
-    def nothing: Boolean = !reread && !attempted && !unread
+  /** Which apply of the stage's life: its `First` (the boot's, which meets every cluster) or a later one. */
+  enum Apply { case First, Later }
+  object Apply {
+    def of(loadedAt: Option[?]): Apply = if (loadedAt.isEmpty) First else Later
   }
 
-  /** The `last` apply's result handed back for `resolution` at `version`: when nothing since asks to read again, it was
-   *  at `version`, and the model handed over the same decisions, object for object ([[sameDecisions]]). */
-  private[agreement] def reused(last: Option[(Resolution, Long, Resolution)], since: Since, version: Long,
+  /** The `last` apply, when nothing since asks to read again though the model hand over the same decisions: listings
+   *  published again (or a caller that cannot tell), an attempt marked, or a take the last apply's budget left unread. */
+  private def standing[A](last: Option[A], reread: Boolean, attempted: Boolean, unread: Boolean): Option[A] =
+    last.filterNot(_ => reread || attempted || unread)
+
+  /** The `last` apply's result handed back for `resolution` at `version`: it was at `version`, and the model handed over the same decisions, object for object ([[sameDecisions]]). */
+  private[agreement] def reused(last: Option[(Resolution, Long, Resolution)], version: Long,
                                 resolution: Resolution): Option[Resolution] =
-    last.collect { case (was, at, came) if since.nothing && at == version && sameDecisions(was, resolution) =>
+    last.collect { case (was, at, came) if at == version && sameDecisions(was, resolution) =>
       resolution.copy(decisions = came.decisions) }
 
   /** The same decisions, object for object: the model hands each unchanged decision over as the same object. */
@@ -398,17 +401,14 @@ object AgreementStage {
     }
   }
 
-  /** 64 bits of `parts`' text, two MurmurHash3 seeds: stable across runs, as a stored digest must be. */
-  def digest(parts: Seq[String]): Long = {
-    val text = parts.mkString("\u0000")
-    (scala.util.hashing.MurmurHash3.stringHash(text, 0x2f1d7a3b).toLong << 32) | (scala.util.hashing.MurmurHash3.stringHash(text, 0x6c8e9cf5).toLong & 0xffffffffL)
-  }
+  /** 64 bits of `parts`' text ([[tools.Digest.murmur64]]): stable across runs, as a stored digest must be. */
+  def digest(parts: Seq[String]): Long = tools.Digest.murmur64(parts.mkString("\u0000"))
 
   /** What a TMDB record read again for its day is filed as among the answers' changes ([[AnswerChanges]]):
    *  [[Question.Record]]'s id. */
-  def recordReadId(tmdbId: Int): String = Question.Record(tmdbId).id.get
+  def recordReadId(tmdbId: TmdbId): String = Question.recordId(tmdbId)
   /** The TMDB record a [[recordReadId]] names. */
-  def recordOf(id: String): Option[Int] = Question.parse(id).collect { case Question.Record(film) => film }
+  def recordOf(id: String): Option[TmdbId] = Question.parse(id).collect { case Question.Record(film) => film }
   /** What TMDB's find of an IMDb id is filed as ([[services.identity.vocabulary.Question.Find]]'s id). */
   val FindPrefix = "find|"
 

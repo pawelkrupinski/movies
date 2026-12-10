@@ -1,5 +1,7 @@
 package services.users
 
+import models.UserId
+
 import controllers.UserStateController
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.User
@@ -34,10 +36,10 @@ class MongoUserStateRepositoryOutcomesSpec extends AnyFlatSpec with Matchers {
     val store = new MongoUserStateRepository(None, writeOutcomes = outcomes)
     val now   = Instant.parse("2026-09-23T12:00:00Z")
 
-    store.changeHiddenFilms("u", "pl", HiddenFilmsChange.Hide("Film", 10), now) shouldBe None
-    store.changeHiddenFilms("u", "pl", HiddenFilmsChange.Unhide("Film"), now) shouldBe None
-    store.changeHiddenFilms("u", "pl", HiddenFilmsChange.Clear, now) shouldBe None
-    store.setLanguage("u", Some("en"), now) shouldBe None
+    store.changeHiddenFilms(UserId("u"), "pl", HiddenFilmsChange.Hide("Film", 10), now) shouldBe None
+    store.changeHiddenFilms(UserId("u"), "pl", HiddenFilmsChange.Unhide("Film"), now) shouldBe None
+    store.changeHiddenFilms(UserId("u"), "pl", HiddenFilmsChange.Clear, now) shouldBe None
+    store.setLanguage(UserId("u"), Some("en"), now) shouldBe None
 
     seen.toList shouldBe List(
       Endpoint.Hide      -> Outcome.Unavailable,
@@ -57,7 +59,7 @@ class MongoUserStateRepositoryOutcomesSpec extends AnyFlatSpec with Matchers {
     val clock    = java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)
     val store    = new MongoUserStateRepository(Some(db), writeOutcomes = new UserStateWriteMetrics(registry, "pl"))
     val users    = new InMemoryUserRepository
-    users.upsert(User(id = "u", provider = "google", providerSub = "G-u", email = None, displayName = None,
+    users.upsert(User(id = UserId("u"), provider = "google", providerSub = "G-u", email = None, displayName = None,
       avatarUrl = None, createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH))
     val controller = new UserStateController(Helpers.stubControllerComponents(), store,
       users, clock)
@@ -78,7 +80,7 @@ class MongoUserStateRepositoryOutcomesSpec extends AnyFlatSpec with Matchers {
     val db     = client.getDatabase("closed")
     client.close()
     val reported = mutable.ListBuffer.empty[Boolean]
-    val store = new MongoUserStateRepository(Some(db), indexHealth = (present: Boolean) => reported += present)
+    val store = new MongoUserStateRepository(Some(db), indexHealth = (outcome: tools.MongoIndex.Outcome) => reported += outcome.inPlace)
 
     store.enabled shouldBe true   // still serves: a missing index is not a reason to refuse every read
     reported.toList shouldBe List(false)

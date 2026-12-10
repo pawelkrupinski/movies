@@ -16,25 +16,25 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class MultikinoParserGenresSpec extends AnyFlatSpec with Matchers {
 
   "MultikinoParser" should "leave genres empty when the array is empty (current production shape)" in {
-    MultikinoParser.parse(MultikinoFilmJson(""""genres": []"""), titles = titleNormalizer).head.movie.genres shouldBe empty
+    MultikinoParser.parse(MultikinoFilmJson(""""genres": []"""), models.Multikino, titleNormalizer).head.movie.genres shouldBe empty
   }
 
   it should "leave genres empty when the field is absent" in {
-    MultikinoParser.parse(MultikinoFilmJson(), titles = titleNormalizer).head.movie.genres shouldBe empty
+    MultikinoParser.parse(MultikinoFilmJson(), models.Multikino, titleNormalizer).head.movie.genres shouldBe empty
   }
 
   it should "extract genre names from a list of {name} objects" in {
     val genres = """[{"name":"Komedia"},{"name":"Romans"}]"""
-    MultikinoParser.parse(MultikinoFilmJson(s""""genres": $genres"""), titles = titleNormalizer).head.movie.genres shouldBe Seq("Komedia", "Romans")
+    MultikinoParser.parse(MultikinoFilmJson(s""""genres": $genres"""), models.Multikino, titleNormalizer).head.movie.genres shouldBe Seq("Komedia", "Romans")
   }
 
   it should "extract genre names from a list of bare strings" in {
     val genres = """["Dramat","Historyczny"]"""
-    MultikinoParser.parse(MultikinoFilmJson(s""""genres": $genres"""), titles = titleNormalizer).head.movie.genres shouldBe Seq("Dramat", "Historyczny")
+    MultikinoParser.parse(MultikinoFilmJson(s""""genres": $genres"""), models.Multikino, titleNormalizer).head.movie.genres shouldBe Seq("Dramat", "Historyczny")
   }
 
   it should "skip entries with neither a name nor a string value" in {
     val genres = """[{"name":"Komedia"},{},{"name":""},"Sci-Fi"]"""
-    MultikinoParser.parse(MultikinoFilmJson(s""""genres": $genres"""), titles = titleNormalizer).head.movie.genres shouldBe Seq("Komedia", "Sci-Fi")
+    MultikinoParser.parse(MultikinoFilmJson(s""""genres": $genres"""), models.Multikino, titleNormalizer).head.movie.genres shouldBe Seq("Komedia", "Sci-Fi")
   }
 }

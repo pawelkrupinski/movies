@@ -1,5 +1,6 @@
 package services.cinemas.de
 
+import models.WebediaTheaterId
 import services.cinemas.common.{CineamoClient, KinoheldVenue}
 
 /** One source a German venue's programme can be read from, with the venue's handle in it. */
@@ -14,8 +15,15 @@ sealed trait GermanFeed {
 }
 
 object GermanFeed {
-  final case class Filmstarts(theaterId: String) extends GermanFeed {
-    def label = "Filmstarts"; def ref = theaterId
+  /** The feed lending its facts to the showings a venue's primary feed (its first) bills bare: kinoheld's, where the
+   *  primary is Cineamo and the venue sells through kinoheld too. */
+  def factsLender(feeds: Seq[GermanFeed]): Option[Kinoheld] = feeds.headOption match {
+    case Some(_: Cineamo) => feeds.collectFirst { case kinoheld: Kinoheld => kinoheld }
+    case _                => None
+  }
+
+  final case class Filmstarts(theaterId: WebediaTheaterId) extends GermanFeed {
+    def label = "Filmstarts"; def ref = theaterId.value
   }
   final case class Cineamo(cinemaId: CineamoClient.CinemaId) extends GermanFeed {
     def label = "Cineamo"; def ref = cinemaId.value
@@ -61,6 +69,6 @@ object GermanSources {
   def of(venueKey: String, kinoprogrammPath: Option[String]): Seq[GermanFeed] =
     GermanSourcesData.byVenueKey.getOrElse(venueKey, {
       require(!venueKey.contains(':'), s"$venueKey is no Filmstarts venue, and venue-sources.json names no source for it")
-      GermanFeed.Filmstarts(venueKey) +: kinoprogrammPath.map(GermanFeed.Kinoprogramm(_)).toSeq
+      GermanFeed.Filmstarts(WebediaTheaterId(venueKey)) +: kinoprogrammPath.map(GermanFeed.Kinoprogramm(_)).toSeq
     })
 }

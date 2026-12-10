@@ -1,6 +1,6 @@
 package controllers
 
-import models.{CinemaCityWroclavia, Helios, MovieRecord, Source, SourceData}
+import models.{CinemaCityWroclavia, Helios, ImdbId, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
@@ -22,7 +22,7 @@ class SiblingCityLinksSpec extends AnyFlatSpec with Matchers {
   private def recordShowingIn(title: String, cinemas: Source*): MovieRecord = {
     val now = TestCityControllers.now
     MovieRecord(
-      imdbId = Some("tt00000001"),
+      imdbId = Some(ImdbId("tt00000001")),
       data = cinemas.map(_ -> SourceData(
         title       = Some(title),
         releaseYear = Some(2025),
@@ -67,7 +67,7 @@ class SiblingCityLinksSpec extends AnyFlatSpec with Matchers {
     val title = "Stary Film"
     val now = TestCityControllers.now
     val record = MovieRecord(
-      imdbId = Some("tt00000002"),
+      imdbId = Some(ImdbId("tt00000002")),
       data = Map(
         Helios              -> SourceData(title = Some(title), releaseYear = Some(2020), showtimes = Seq(models.Showtime(now.plusHours(2), None, None, Nil))),
         CinemaCityWroclavia -> SourceData(title = Some(title), releaseYear = Some(2020), showtimes = Seq(models.Showtime(now.minusDays(1), None, None, Nil)))

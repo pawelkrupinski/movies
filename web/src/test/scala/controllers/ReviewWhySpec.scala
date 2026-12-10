@@ -23,7 +23,7 @@ class ReviewWhySpec extends AnyFlatSpec with Matchers with tools.ScratchDirector
   private val trace = ProdReviewSample.traces("kinowo_uk").find(_.listing.rawTitle == "Rise Fly Fishing Film Tour").get
 
   "a card's Why" should "show every evidence line of its listings' traces, for and against, and every refusal with its veto rule" in {
-    val result = controller.why(vetoed.country.code, vetoed.id)(FakeRequest())
+    val result = controller.why(vetoed.country.code, vetoed.id.value)(FakeRequest())
     status(result) shouldBe OK
     val html = play.twirl.api.HtmlFormat.raw(contentAsString(result)).body
     trace.evidence should not be empty
@@ -39,7 +39,19 @@ class ReviewWhySpec extends AnyFlatSpec with Matchers with tools.ScratchDirector
     status(controller.why("uk", "no-such-cluster")(FakeRequest())) shouldBe NOT_FOUND
     status(new ReviewPages(Helpers.stubControllerComponents(), Mode.Prod, Map(Country.Poland -> ReviewSource.empty),
       new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), Clock.fixed(java.time.Instant.parse("2026-10-06T12:00:00Z"), java.time.ZoneOffset.UTC))
-      .why("pl", vetoed.id)(FakeRequest())) shouldBe NOT_FOUND
+      .why("pl", vetoed.id.value)(FakeRequest())) shouldBe NOT_FOUND
+  }
+
+  it should "say a failed decisions read, not 404 as if the cluster were gone" in {
+    val unreadable = new ReviewSource {
+      export ReviewSource.empty.{decisions as _, *}
+      def decisions(scope: services.review.DecisionScope): Seq[services.identity.measures.ResolverDecision] = throw new IllegalStateException("mirror down")
+    }
+    val pages = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> unreadable),
+      new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), Clock.fixed(ProdReviewSample.newestSlot, ZoneOffset.UTC))
+    val result = pages.why("pl", "any-cluster")(FakeRequest())
+    status(result) shouldBe INTERNAL_SERVER_ERROR
+    contentAsString(result) should include("mirror down")
   }
 
   "an evidence line" should "read as its feature and its signed weight" in {

@@ -67,8 +67,9 @@ class MongoEnvOverrideStore private[config] (backing: Seq[OverrideDocuments]) ex
   // An immutable state swapped atomically: `set` / `clear` from concurrent request threads each apply to the latest
   // state (a `cache = cache + ...` over a volatile read lost one of two racing flips), and every local flip is stamped
   // with a sequence number so a refresh that read the collection BEFORE the flip does not wipe it out.
+  // Empty until the first refresh: the boot's, which EnvConfigService.start runs before it installs the store (CLAUDE.md,
+  // "No IO at construction").
   private val state = new java.util.concurrent.atomic.AtomicReference(State.empty)
-  locally { refresh(); () }
 
   def lookup(key: String): Option[String] = state.get.overrides.get(key)
   def all(): Map[String, String] = state.get.overrides

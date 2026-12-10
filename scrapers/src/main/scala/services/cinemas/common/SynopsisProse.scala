@@ -82,7 +82,7 @@ object SynopsisProse {
   // A char is "whitespace-like" for emphasis tidying if it's real whitespace or
   // one of our block-break sentinels — emphasis must not straddle either.
   private def isWsLike(c: Char): Boolean =
-    c.isWhitespace || c == ParaMark.head || c == LineMark.head
+    c.isWhitespace || ParaMark.contains(c) || LineMark.contains(c)
 
   /** Markers of one type are balanced toggle pairs (one before + one after each
    *  element), so split on the marker and treat the odd segments as emphasised.

@@ -2,7 +2,7 @@ package services.metrics.worker
 
 import services.metrics.{ExpositionSamples, PrometheusExposition}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.Helios
+import models.{CitySlug, Helios}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.worker.CorpusMetricsFixtures._
@@ -24,19 +24,19 @@ class WorkerShowtimesMetricsSpec extends AnyFlatSpec with Matchers {
     val counts = reading(upcomingCorpus).showtimes
 
     // Poznań: (today+tomorrow) 2 + (today) 1 = 3; the past-only slot drops out.
-    counts.getOrElse("poznan", 0)  shouldBe 3
+    counts.getOrElse(CitySlug("poznan"), 0)  shouldBe 3
     // Wrocław: a single tomorrow slot.
-    counts.getOrElse("wroclaw", 0) shouldBe 1
+    counts.getOrElse(CitySlug("wroclaw"), 0) shouldBe 1
   }
 
   it should "count individual slots, not films (a film with two upcoming slots counts twice)" in {
     val counts = reading(Seq(row("Double", ready(Helios, 9, today, tomorrow)))).showtimes
-    counts.getOrElse("poznan", 0) shouldBe 2
+    counts.getOrElse(CitySlug("poznan"), 0) shouldBe 2
   }
 
   it should "exclude a film whose TMDB enrichment hasn't concluded (not ready to project)" in {
     val counts = reading(Seq(pendingInPoznan)).showtimes
-    counts.getOrElse("poznan", 0) shouldBe 0
+    counts.getOrElse(CitySlug("poznan"), 0) shouldBe 0
   }
 
   "Its publish" should "publish the per-city showtime counts onto the shared registry" in {

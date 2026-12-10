@@ -1,6 +1,7 @@
 package integration
 
-import services.lookupfill.TmdbIdentityLookups, services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
+import models.{ImdbId, TmdbId}
+import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.Listing
 
@@ -8,7 +9,7 @@ import services.identity.agreement.FamilyAnswers
 import services.identity.vocabulary.VoterFamily
 import tools._
 
-import java.nio.file.{Files, Path}
+import java.nio.file.Path
 import scala.jdk.CollectionConverters._
 import scala.util.Try
 import services.identity.vocabulary.{Answer, Question}
@@ -63,11 +64,7 @@ object UnmatchedClustersCapture {
     val out           = arguments.requiredPath("out")
     val corpusDir     = arguments.requiredPath("corpus-dir")
     val cache         = arguments.requiredPath("agreement-cache")
-    val configuration = settings.ProcessConfiguration.resolve()
-    val harness       = new settings.HarnessConfiguration(configuration.env)
-    val root          = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
-    val target        = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to seed the corpus into"))
-    target.requireThrowaway()
+    val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "seed the corpus into")
     val storages      = new tools.Collected[ConvergenceStorage]
     val done = try IdentityShadow.full(Set(country), corpusDir, root, harness.identityLiveGaps).headOption match {
       case None    => System.err.println(s"[UnmatchedClustersCapture] no cinema-scrapes-${country.code}.json.gz in $corpusDir"); false
@@ -83,8 +80,7 @@ object UnmatchedClustersCapture {
     val harness = new settings.HarnessConfiguration(configuration.env)
     val w        = wiring(target, c, storages, root, configuration.env)
     val listings = listingsOf(w, c.normalizer)
-    val source   = new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, c.gaps)
+    val source   = lookupsOf(c, w, c.gaps)
     val lookups  = new Memo(source)
     val whole     = IdentityResolver.resolve(listings, lookups, c.normalizer, ResolveInputs.Unpinned)
     val decisions = whole.decisions.filter(d => d.film.isEmpty && d.fallback.isEmpty && d.unanswered == 0)
@@ -95,21 +91,15 @@ object UnmatchedClustersCapture {
     val cache     = new ExperimentCacheFetch(agreementCache)
     val docs      = new InMemoryTmdbDocuments
     // prod's own family answers first (`--family-seed`: `<db>.jsonl` exports of identity_family_answers), the rest filled
-    familySeed.foreach { seed =>
-      val file = seed.resolve(s"${if (c.country.code == "pl") "kinowo" else s"kinowo_${c.country.code}"}.jsonl")
-      if (Files.exists(file)) docs.put(TmdbKind.Family, Files.readAllLines(file).asScala.toSeq.filter(_.nonEmpty).map { line =>
-        val d = org.bson.BsonDocument.parse(line)
-        d.remove("_id").asString.getValue -> d
-      })
-    }
+    familySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.resolve(FamilyAnswerFile.exportName(c.country.code))))
     val store     = new FamilyAnswerStore(docs, new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")))
     val families  = UnmatchedClusters.familiesOf(c.country)
     val sources   = LiveFamilySources.of(cache, c.country, families)
     val tmdb  = new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)), language = c.country.language)
-    val finds = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
+    val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
     // a find answered once is that answer in every later round, as the file holds it: never asked anew and then failed
-    val tmdbOf: String => Answer[Option[Int]] = imdb => Option(finds.get(imdb)).fold(Try(tmdb.findByImdbId(imdb).map(_.id)).toOption
-      .fold[Answer[Option[Int]]](Answer.Unknown) { found => finds.put(imdb, found); Answer.Known(found) })(Answer.Known(_))
+    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Option(finds.get(imdb)).fold(Try(tmdb.findByImdbId(imdb).map(_.id)).toOption
+      .fold[Answer[Option[TmdbId]]](Answer.Unknown) { found => finds.put(imdb, found); Answer.Known(found) })(Answer.Known(_))
     val answers: Map[VoterFamily, FamilyAnswers] = families.map(f => f -> store.answers(f)).toMap
     val posterStore = new PosterAnswerStore(store, new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")))
     val posters     = CachedPosters.of(harness, c.country, posterCache)
@@ -122,10 +112,7 @@ object UnmatchedClustersCapture {
         modules.wiring.AgreementWiring.listedOn(c.country.code))
     // a question its host never answers is given up on, kept in the fixture as unreachable, and asked again next capture
     val asked = new AgreementQuestionRounds(store, sources, c.label).run(() => agree())(o => Question.families(o.stage.wanted),
-      pending = o => o.stage.wanted.exists { case Question.Poster(_) | Question.Catalogue(_) => true; case _ => false },
-      beside = { o =>
-        posters.file(posterStore, o.stage.wanted.toSeq.collect { case Question.Poster(q) => q }); catalogue.file(o.stage.wanted.collect { case Question.Catalogue(q) => q })
-      })
+      pending = o => PicturesAndPages.wanted(o.stage.wanted), beside = o => PicturesAndPages.file(o.stage.wanted, posters, posterStore, catalogue))
     val (outcome, rounds) = (asked.outcome, asked.rounds)
     val filed = docs.get(TmdbKind.Family, docs.fetchedBefore(TmdbKind.Family, Long.MaxValue).map(_._1))
     val capture = UnmatchedClusters.Capture(c.country, subset, decisions, recording.queries.asScala.toMap, recording.films.asScala.toMap,

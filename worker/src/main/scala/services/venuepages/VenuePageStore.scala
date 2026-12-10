@@ -123,9 +123,7 @@ final class MongoVenuePageStore(database: MongoDatabase) extends VenuePageStore 
   def foreach(onPage: VenuePage => Unit): tools.ScanOutcome =
     tools.KeysetScan.scan[Document](
       label          = "MongoVenuePageStore.foreach",
-      batchSize      = 2000,
-      maxAttempts    = 3,
-      initialBackoff = 500.millis,
+      paging = tools.MongoReplies.Paging(2000, 3, 500),
       keyOf          = _.getString("_id"),
       fetchPage      = (afterId, limit) => {
         val find = afterId.fold(collection.find())(after => collection.find(Filters.gt("_id", after)))

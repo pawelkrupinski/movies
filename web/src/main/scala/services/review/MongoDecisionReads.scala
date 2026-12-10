@@ -11,10 +11,10 @@ import services.identity.{MongoIdentityModelStore, ResolverDecisionBson}
 trait MongoDecisionReads extends MongoReviewReads {
   import ReviewBson.idText
 
-  def decisions(unmatchedOnly: Boolean): Seq[ResolverDecision] = {
+  def decisions(scope: DecisionScope): Seq[ResolverDecision] = {
     val out = Vector.newBuilder[ResolverDecision]
     scan(MongoIdentityModelStore.FamiliesCollection,
-      if (unmatchedOnly) Filters.eq("decisions.film", null) else Filters.empty(),
+      if (scope == DecisionScope.UnmatchedFamilies) Filters.eq("decisions.film", org.bson.BsonNull.VALUE) else Filters.empty(),
       Projections.include("decisions"), tools.MongoReplies.Families) { batch =>
       batch.foreach(d => d.get("decisions").filter(_.isArray).foreach(_.asArray.getValues.asScala
         .foreach(v => out += ResolverDecisionBson.decode(v.asDocument))))

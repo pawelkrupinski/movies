@@ -2,7 +2,7 @@ package modules
 
 import modules.webwiring.Wiring
 
-import models.MovieRecord
+import models.{MovieRecord, TmdbId}
 import services.MongoConnection
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -49,7 +49,7 @@ class WebServingWiringSpec extends AnyFlatSpec with Matchers {
   // `movieCache.start()`) without touching a cluster. Whatever the cache holds
   // after boot came from the repository alone — there is no scrape path to add more.
 
-  private val seededRecord = MovieRecord(tmdbId = Some(42))
+  private val seededRecord = MovieRecord(tmdbId = Some(TmdbId(42)))
 
   "The serving cache" should "hold exactly the rows already in the repository after boot" in {
     // Seed one row, boot, and assert the cache surfaces it — proving boot

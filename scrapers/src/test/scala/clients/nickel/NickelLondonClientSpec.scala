@@ -1,9 +1,8 @@
 package clients.nickel
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,10 +16,8 @@ import scala.jdk.CollectionConverters.*
 class NickelLondonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val at    = Instant.parse("2026-12-04T10:00:00Z")
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("nickel") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("nickel")
+  private val asked = http.asked
   private val films: Seq[CinemaMovie] = new NickelLondonClient(http, "https://thenickel.co.uk", UkRoster("TheNickelLondon"), () => at).fetch()
 
   "The Nickel" should "be one request: its home page lists every screening, never a request per screening page" in {

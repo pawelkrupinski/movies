@@ -11,14 +11,14 @@ import services.cinemas.common.{ChunkPlan, ChunkedCinemaScraper, CinemaScraper, 
  */
 final class ChunkedListingPublisher(publishScrape: CinemaScraper => Unit, scrapeFreshness: ScrapeFreshnessPolicy) {
 
-  /** Publish `scraper`'s reduced listing `movies`, the WHOLE listing when `whole`, and stamp it with the
+  /** Publish `scraper`'s reduced listing `movies`, the WHOLE listing when `structure` is [[ListingStructure.Whole]], and stamp it with the
    *  runway it leaves. A publish failure is raised, and nothing is stamped. */
-  def publishReduced(scraper: ChunkedCinemaScraper, movies: Seq[models.CinemaMovie], whole: Boolean, now: java.time.Instant): Unit = {
-    publishScrape(PreScrapedCinemaScraper.of(scraper, () => movies, structure = ListingStructure.wholeWhen(whole)))
+  def publishReduced(scraper: ChunkedCinemaScraper, movies: Seq[models.CinemaMovie], structure: ListingStructure, now: java.time.Instant): Unit = {
+    publishScrape(PreScrapedCinemaScraper.of(scraper, () => movies, structure = structure))
     scrapeFreshness.scraped(ScrapeFreshnessPolicy.scrapeKey(scraper.cinema), scraper.cinema, movies, now)
   }
 
-  /** Publish `scraper`'s empty `plan`, read whole when `complete`: a venue that advertised no days in the
+  /** Publish `scraper`'s empty `plan`, read whole when `structure` is [[ListingStructure.Whole]]: a venue that advertised no days in the
    *  horizon. It bypasses the terminal reduce, so it records the outcome against the cinema's due schedule
    *  ITSELF — an empty plan is a successful scrape of an empty repertoire and stamps freshness like any
    *  other. Omitting that was the German outage: a venue advertising zero showtime days never got stamped,
@@ -27,8 +27,8 @@ final class ChunkedListingPublisher(publishScrape: CinemaScraper => Unit, scrape
    *  it white — empty is visible, just not overdue.) Whether the page SAID it has nothing on travels with it
    *  to the archive (`emptyListing`). As for [[publishReduced]], a publish failure is raised and nothing is
    *  stamped: the venue stays due for the next tick. */
-  def publishEmpty(scraper: ChunkedCinemaScraper, plan: ChunkPlan, complete: Boolean, now: java.time.Instant): Unit = {
-    publishScrape(PreScrapedCinemaScraper.of(scraper, () => Seq.empty, ListingStructure.wholeWhen(complete), plan.emptyListing))
+  def publishEmpty(scraper: ChunkedCinemaScraper, plan: ChunkPlan, structure: ListingStructure, now: java.time.Instant): Unit = {
+    publishScrape(PreScrapedCinemaScraper.of(scraper, () => Seq.empty, structure, plan.emptyListing))
     // Deliberately NOT fed to VenueScrapeCadence: that mechanism is for a venue
     // with SOME showtimes about to run dry, not one advertising nothing at all.
     // A seasonally-closed venue (a drive-in shut all winter, a site between

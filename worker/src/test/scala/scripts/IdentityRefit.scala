@@ -160,8 +160,8 @@ object IdentityRefit {
         if (right.size > 1) Nil // a node the labels give two films is no unit of either
         else node.candidates.flatMap { c =>
           val film = s"tmdb:${c.tmdbId}"
-          if (right.contains(film)) Some(LabelledUnit(code, name, c.tmdbId, group, c.measures, same = true))
-          else if (right.nonEmpty || wrong(film)) Some(LabelledUnit(code, name, c.tmdbId, group, c.measures, same = false))
+          if (right.contains(film)) Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = true))
+          else if (right.nonEmpty || wrong(film)) Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = false))
           else None
         }
       }.distinctBy(u => (u.country, u.node, u.tmdbId))
@@ -333,7 +333,7 @@ object IdentityRefit {
       val (before, after) = (was.get(k), is.get(k))
       DecorationDiscovery.judge(before.fold("")(_.film), after.fold("")(_.film), billsSeveral(k), after.fold[TakeJudgements.Verdict](TakeJudgements.Verdict.Unjudged)(UnmatchedClusters.verdict(_, labels))).map { v =>
         val verdict = if (v == DecorationDiscovery.Lost && before.exists(UnmatchedClusters.verdict(_, labels) == TakeJudgements.Verdict.Confirmed)) LostRight else v
-        Moved(k._1, k._2, k._3, before.fold("")(t => s"${t.film} ${t.title}"), after.fold("")(t => s"${t.film} ${t.title}"), verdict,
+        Moved(k._1, k._2, k._3, DecorationDiscovery.shown(before), DecorationDiscovery.shown(after), verdict,
           after.orElse(before).fold(s"${k._1}:${k._3}")(group))
       }
     }

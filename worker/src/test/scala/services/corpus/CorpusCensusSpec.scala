@@ -2,7 +2,7 @@ package services.corpus
 
 import services.movies.ProjectedRows
 
-import models.CacheKey
+import models.{CacheKey, CitySlug, ImdbId, TmdbId}
 
 import services.metrics.worker.CorpusMetricsFixtures
 import services.metrics.{ExpositionSamples, PrometheusExposition}
@@ -16,7 +16,7 @@ import services.metrics.worker.WorkerSourceFilmsMetrics
 import tools.SpecClock.given
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.{Cinema, CinemaShowing, City, Country, Helios, HeliosMagnolia, Imdb, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData, Tmdb}
+import models.{Cinema, CinemaShowing, City, Country, Helios, HeliosMagnolia, Imdb, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData, StoredMovieRecord, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.worker.CorpusMetricsFixtures.{cacheOver, censusOver, now, ready, row, splitRepository, tomorrow, warsaw}
@@ -64,8 +64,8 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
       }
     }
     MovieRecord(
-      tmdbId         = Option.when(rng.nextInt(4) > 0)(1000 + n),
-      imdbId         = Option.when(rng.nextBoolean())(s"tt$n"),
+      tmdbId         = Option.when(rng.nextInt(4) > 0)(TmdbId(1000 + n)),
+      imdbId         = Option.when(rng.nextBoolean())(ImdbId(s"tt$n")),
       imdbRating     = Option.when(rng.nextBoolean())(6.5),
       rottenTomatoes = Option.when(rng.nextInt(3) == 0)(80),
       data           = slots.toMap ++ Option.when(rng.nextBoolean())(Tmdb -> SourceData(title = Some(s"Film $n"))) ++
@@ -157,6 +157,18 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** A repository holding one ready film whose every full read fails. */
+  private def unreadableFilmRepository() =
+    new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
+      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
+        services.movies.UnreadableRepositories.failed
+    }
+
+  /** A ready film with a showing slot at Helios and at KinoApollo, both titled "x". */
+  private def twoSlotRecord = ready(Helios, 1, tomorrow).copy(data = Map[Source, SourceData](
+    Helios -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None))),
+    KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))))
+
   "The corpus census" should "read what a full pass over the store reads, after every write, delete and tick" in {
     (1 to 12).foreach { seed =>
       val world = new World(seed.toLong)
@@ -188,10 +200,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   it should "publish nothing, and count the miss, while the cache has never read the whole corpus" in {
     val registry   = new PrometheusRegistry()
     val counter    = CorpusCensus.incompleteCounter(registry)
-    val unreadable = new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
-      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
-        services.movies.UnreadableRepositories.failed
-    }
+    val unreadable = unreadableFilmRepository()
     val cache  = cacheOver(unreadable)
     ProjectedRows.write(cache, cache.keyOf("Written Since Boot", Some(2026)), ready(Helios, 2, tomorrow))
     cache.hydrated shouldBe false
@@ -214,7 +223,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val cache = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = normalizer, clock = CorpusMetricsFixtures.clock) {
       override def onResident(listener: (CacheKey, Option[models.StoredMovieRecord]) => Unit): Unit =
         if (failures > 0) { failures -= 1; throw new IllegalStateException("cache busy") } else super.onResident(listener)
-    }
+    }.bootHydrated()
     val census = censusOver(cache, registry, metrics = CorpusCensusMetrics.prometheus(counter, "pl"))
     an[IllegalStateException] should be thrownBy census.seed()
     census.publish() shouldBe tools.TickRun.Completed
@@ -236,10 +245,10 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   // deriving its part there cost a pass over its thousands of slots per landing.
   it should "only note a changed film when told of it, and derive it at the next reading" in {
     val counting = new services.movies.CountingNormalizer(normalizer.rules, _.startsWith("Wide"))
-    val cache    = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = counting, clock = CorpusMetricsFixtures.clock)
+    val cache    = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = counting, clock = CorpusMetricsFixtures.clock).bootHydrated()
     val census   = censusOver(cache, new PrometheusRegistry())
     census.seed()
-    val wide = row("Wide Film", MovieRecord(tmdbId = Some(1), data = venues.map(v =>
+    val wide = row("Wide Film", MovieRecord(tmdbId = Some(TmdbId(1)), data = venues.map(v =>
       (normalizer.slotKey(v, "Wide Film"): Source) -> SourceData(title = Some("Wide Film"),
         showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))).toMap))
     val key = cache.keyOf("Wide Film", Some(2026))
@@ -252,15 +261,19 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
 
   // A film whose part cannot be derived keeps its last part — and is tried again on the next reading, not left
   // wrong until its next write.
+  /** `film` under a TMDB id, its derivation throwing while `broken`. */
+  private def failing(film: StoredMovieRecord, broken: => Boolean): StoredMovieRecord =
+    film.copy(record = new MovieRecord(tmdbId = Some(TmdbId(1)), data = film.record.data) {
+      override def readyToProject: Boolean = if (broken) throw new IllegalStateException("bug") else super.readyToProject
+    })
+
   it should "derive again at the next reading a film it could not derive" in {
     val census = censusOver(cacheOver(splitRepository()), new PrometheusRegistry())
     census.seed()
     val key    = CacheKey("Flaky", Some(2026), normalizer)
     var broken = true
     val film   = row("Flaky", ready(Helios, 1, tomorrow))
-    val flaky  = film.copy(record = new MovieRecord(tmdbId = Some(1), data = film.record.data) {
-      override def readyToProject: Boolean = if (broken) throw new IllegalStateException("bug") else super.readyToProject
-    })
+    val flaky  = failing(film, broken)
     census.parts.held(key, Some(flaky))
     census.reading().subset(Subset.Total) shouldBe 0
     broken = false
@@ -273,10 +286,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val ticks = new tools.RecordingTickRecorder
     def tick(census: CorpusCensus): Unit =
       tools.ScheduledTick.recorded("corpus-census", CorpusCensus.DefaultPublishInterval, play.api.Logger(getClass), ticks)(census.publish())
-    val unreadable = new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
-      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
-        services.movies.UnreadableRepositories.failed
-    }
+    val unreadable = unreadableFilmRepository()
     val missing = censusOver(cacheOver(unreadable), new PrometheusRegistry())
     missing.seed()
     tick(missing)
@@ -286,9 +296,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     census.seed()
     var broken = true
     val film   = row("Flaky", ready(Helios, 1, tomorrow))
-    census.parts.held(CacheKey("Flaky", Some(2026), normalizer), Some(film.copy(record = new MovieRecord(tmdbId = Some(1), data = film.record.data) {
-      override def readyToProject: Boolean = if (broken) throw new IllegalStateException("bug") else super.readyToProject
-    })))
+    census.parts.held(CacheKey("Flaky", Some(2026), normalizer), Some(failing(film, broken)))
     tick(census)
     ticks.completedRuns shouldBe empty
     broken = false
@@ -299,9 +307,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   // A scrape landing moves one slot of a film that can hold thousands: re-deriving every slot on each landing made a
   // film's landings cost the square of its venues.
   it should "re-derive only the slots a write moved" in {
-    val record = ready(Helios, 1, tomorrow).copy(data = Map[Source, SourceData](
-      Helios -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None))),
-      KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))))
+    val record = twoSlotRecord
     val stored = row("Kept", record)
     val prior  = FilmCensus.of(stored, normalizer, None)
     val moved  = stored.copy(record = record.copy(data = record.data.updated(KinoApollo, SourceData(title = Some("x")))))
@@ -315,9 +321,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   // maps and title groups whole again, each kept until the film's next change: promoted and left to die old (worker-us
   // heap dump 2026-10-05: census parts were the largest named holder of dead map nodes and lists).
   it should "keep its slots' map and title groups, the very objects, when no slot moved" in {
-    val record = ready(Helios, 1, tomorrow).copy(data = Map[Source, SourceData](
-      Helios -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None))),
-      KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))))
+    val record = twoSlotRecord
     val stored = row("Kept", record)
     val prior  = FilmCensus.of(stored, normalizer, None)
     val again  = FilmCensus.of(stored.copy(record = record.copy(metascore = Some(70))), normalizer, Some(prior))
@@ -360,6 +364,10 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     read.showtimes.get(city.slug) shouldBe Some(1)
   }
 
+  /** What the census last published of `city`'s season: 1 when every venue of it is closed for the season. */
+  private def offSeason(registry: PrometheusRegistry, city: City): Option[Double] =
+    ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
+
   // ── Seasons ───────────────────────────────────────────────────────────────────────────────────
 
   // A town whose only screen is an open-air one goes dark every autumn by design, and CityDarkInBothTiers reads
@@ -370,19 +378,17 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val allSeasonal = City.all.find(c => c.mayBeDarkAt(winter)).getOrElse(fail("no city whose every venue is seasonal"))
     val mixed       = City.all.find(c => c.cinemas.exists(_.opening != models.Opening.YearRound) && !c.mayBeDarkAt(winter))
                         .getOrElse(fail("no city with a seasonal venue beside a year-round one"))
-    val yearRound   = Country.Poland.bySlug.get("poznan").get
+    val yearRound   = Country.Poland.bySlug.get(CitySlug("poznan")).get
     val clock       = new tools.MutableClock(winter)
     val registry    = new PrometheusRegistry()
     val census      = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(allSeasonal, mixed, yearRound))
-    def offSeason(city: City): Option[Double] =
-      ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
 
     census.publish()
-    (offSeason(allSeasonal), offSeason(mixed), offSeason(yearRound)) shouldBe (Some(1.0), Some(0.0), Some(0.0))
+    (offSeason(registry, allSeasonal), offSeason(registry, mixed), offSeason(registry, yearRound)) shouldBe (Some(1.0), Some(0.0), Some(0.0))
 
     clock.setTo(java.time.Instant.parse("2026-07-15T12:00:00Z"))
     census.publish()
-    offSeason(allSeasonal) shouldBe Some(0.0)
+    offSeason(registry, allSeasonal) shouldBe Some(0.0)
   }
 
   // A seasonal-only town's programme ended on 09-27 with its window running to 09-30: the city went dark by design
@@ -395,18 +401,16 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     }
     val seasonalTown = City.all.find(c => c.cinemas.nonEmpty && c.cinemas.forall(v => septemberClose(v.opening)))
                       .getOrElse(fail("no city whose every venue's season closes in September"))
-    val yearRound = Country.Poland.bySlug.get("poznan").get
+    val yearRound = Country.Poland.bySlug.get(CitySlug("poznan")).get
     val clock     = new tools.MutableClock(java.time.Instant.parse("2026-09-28T12:00:00Z"))
     val registry  = new PrometheusRegistry()
     val census    = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(seasonalTown, yearRound))
-    def offSeason(city: City): Option[Double] =
-      ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
 
     census.publish()
-    (offSeason(seasonalTown), offSeason(yearRound)) shouldBe (Some(1.0), Some(0.0))
+    (offSeason(registry, seasonalTown), offSeason(registry, yearRound)) shouldBe (Some(1.0), Some(0.0))
 
     clock.setTo(java.time.Instant.parse("2026-08-31T12:00:00Z"))
     census.publish()
-    offSeason(seasonalTown) shouldBe Some(0.0)
+    offSeason(registry, seasonalTown) shouldBe Some(0.0)
   }
 }

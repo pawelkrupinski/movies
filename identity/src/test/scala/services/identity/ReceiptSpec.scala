@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.{AgreementVerdicts, StoredVerdict, VerdictIndex, AgreementSources, AnswerChanges, InMemoryAgreementVerdicts}
@@ -12,7 +13,7 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
 
   private def dependency(n: Int): Dependency = n % 3 match {
     case 0 => Dependency.Answer(Question.Family(VoterFamily.values(n % VoterFamily.values.length), s"title|Film $n"))
-    case 1 => Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(n))
+    case 1 => Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(n)))
     case _ => Dependency.Asked(Question.Family(VoterFamily.Imdb, s"record|film-$n"))
   }
   private def reads(size: Int, from: Int = 0): Map[Dependency, Long] = (from until from + size).map(n => dependency(n) -> (n * 7919L - 5)).toMap
@@ -61,13 +62,14 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
     index.file(filed)
     index.get("k").map(_.reads) shouldBe Some(filed.reads)
     index.get("k").get.reads shouldBe a[Receipt]
-    index.byListings(42L, correction = false).get.reads shouldBe a[Receipt]
+    index.byListings(42L, VerdictIndex.Verdicts.Takes).get.reads shouldBe a[Receipt]
   }
 
   it should "hold the dependency a twin was read as once, when loaded with the verdicts stored" in {
     val held = new InMemoryAgreementVerdicts
     held.replace(Set.empty, Seq(StoredVerdict("a", 1L, reads(20), None), StoredVerdict("b", 2L, reads(20, from = 10), None)))
     val index = new VerdictIndex(new AgreementSources.VerdictSource { val stored = held; val changes = AnswerChanges.Unknown })
+    index.load()
     val (a, b) = (index.get("a").get.reads, index.get("b").get.reads)
     val shared = dependency(15)
     a.keys.find(_ == shared).get should be theSameInstanceAs b.keys.find(_ == shared).get

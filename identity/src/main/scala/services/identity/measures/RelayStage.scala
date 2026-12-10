@@ -23,7 +23,7 @@ private[identity] object RelayStage {
   /** A relay as its billing reads: the houses it names in particular (none: a banner of the art form alone, "OPERA-
    *  PARSIFAL"), its stage works, the seasons its performance can fall in (a season by the year it opens), which records
    *  name its house ([[StageRelays.bannerNamesItsHouse]]), and the year it dates them by, when no season. */
-  final case class Billed(houses: Seq[Seq[String]], works: Set[String], seasons: Set[Int], itsHouse: Film => Boolean, year: Option[Int],
+  final case class Billed(houses: Seq[Seq[String]], works: Set[StageWorkId], seasons: Set[Int], itsHouse: Film => Boolean, year: Option[Int],
                           screeningsSeason: Option[Int] = None, airDays: Seq[java.time.LocalDate] = Nil) {
     /** Does it name a house in particular — what lifts the learned vetoes off its record? */
     def particular: Boolean = houses.nonEmpty
@@ -73,7 +73,7 @@ private[identity] object RelayStage {
    *  @param live   whether it bills the relay as live ("Royal Ballet & Opera LIVE:", "Live from the Met")
    *  One house, one work, one season is one production (one film, [[oneRelay]]); another season of the work is another
    *  production. Encore and live are how the venue screens it, no part of which production it is. */
-  final case class Production(houses: Seq[Seq[String]], works: Set[String], season: Int, encore: Boolean, live: Boolean) {
+  final case class Production(houses: Seq[Seq[String]], works: Set[StageWorkId], season: Int, encore: Boolean, live: Boolean) {
     /** Its keys, `r:<stage work>:<season>`: what joins its billings' families, whatever banner each venue spells. */
     def keys: Set[String] = works.map(work => s"r:$work:$season")
   }
@@ -88,9 +88,9 @@ private[identity] object RelayStage {
     val houses = particularHouses(l)
     val season = l.seasonYear.orElse(l.dating.screeningsSeason).filter(season => l.relayBilled.forall(_.seasons(season)))
     // a work the house's own fragment carries ("Jezioro łabędzie z opéra national de paris") is billed all the same
-    lazy val works = l.relay.workIds ++ StageRelays.stageWorksBilled(l.ownTitles, seasonNamed = true)
-    Option.when(houses.nonEmpty && season.nonEmpty && !namesTwoHouses(l) && works.nonEmpty)(
-      Production(houses, works, season.get, billsAnEncore(l), l.ownTitles.exists(title => services.titles.TitleContainment.tokens(title).contains("live"))))
+    lazy val works = l.relay.workIds ++ StageRelays.stageWorksBilledInSeason(l.ownTitles)
+    season.filter(_ => houses.nonEmpty && !namesTwoHouses(l) && works.nonEmpty).map(
+      Production(houses, works, _, billsAnEncore(l), l.ownTitles.exists(title => services.titles.TitleContainment.tokens(title).contains("live"))))
   }
 
   /** The keys of the production `l` bills ([[Production.keys]]), none when it bills none. */

@@ -139,15 +139,15 @@ class UptimeMonitor(
   def addListener(f: BucketListener): Unit = { listeners.add(f); () }
   def removeListener(f: BucketListener): Unit = { listeners.remove(f); () }
 
-  def recordSuccess(service: String): Unit = countSuccess(service, None, fallback = false, thin = false)
+  def recordSuccess(service: String): Unit = countSuccess(service, None, fallback = false, ListingThinness.Ordinary)
 
-  def recordSuccess(service: String, durationMs: Long, thin: Boolean): Unit =
+  def recordSuccess(service: String, durationMs: Long, thin: ListingThinness): Unit =
     countSuccess(service, Some(durationMs), fallback = false, thin)
 
-  def recordFallbackSuccess(service: String, durationMs: Long, thin: Boolean): Unit =
+  def recordFallbackSuccess(service: String, durationMs: Long, thin: ListingThinness): Unit =
     countSuccess(service, Some(durationMs), fallback = true, thin)
 
-  private def countSuccess(service: String, durationMs: Option[Long], fallback: Boolean, thin: Boolean): Unit = {
+  private def countSuccess(service: String, durationMs: Option[Long], fallback: Boolean, thin: ListingThinness): Unit = {
     val bucket = currentBucket(service)
     bucket.successes.incrementAndGet()
     durationMs.foreach { ms =>
@@ -155,7 +155,7 @@ class UptimeMonitor(
       bucket.durationCount.incrementAndGet()
     }
     if (fallback) bucket.fallback.set(true)
-    if (thin) bucket.thin.set(true)
+    if (thin == ListingThinness.Thin) bucket.thin.set(true)
     bucket.dirty.set(true)
     notifyListeners(service, bucket)
   }
@@ -169,17 +169,17 @@ class UptimeMonitor(
     notifyListeners(service, bucket)
   }
 
-  def averageMs1h(service: String): Option[Long] = averageMs(service, Some(60 * 60 * 1000L))
+  def averageMs1h(service: String, now: java.time.Instant): Option[Long] =
+    averageMs(service, Some(bucketTimestamp(now.toEpochMilli - 60 * 60 * 1000L)))
 
   def averageMsTotal(service: String): Option[Long] = averageMs(service, None)
 
-  private def averageMs(service: String, windowMs: Option[Long]): Option[Long] = {
-    val buckets = bucketStore.get(service)
-    if (buckets == null) None
-    else {
-      val relevant = windowMs match {
-        case Some(w) => buckets.tailMap(bucketTimestamp(clock.millis() - w)).values()
-        case None    => buckets.values()
+  /** The mean of the timed calls in the buckets from `sinceBucket` on (all of them when None). */
+  private def averageMs(service: String, sinceBucket: Option[Long]): Option[Long] = {
+    Option(bucketStore.get(service)).flatMap { buckets =>
+      val relevant = sinceBucket match {
+        case Some(since) => buckets.tailMap(since).values()
+        case None        => buckets.values()
       }
       var sum = 0L
       var cnt = 0L
@@ -197,9 +197,7 @@ class UptimeMonitor(
   }
 
   def history(service: String): Seq[BucketSnapshot] = {
-    val buckets = bucketStore.get(service)
-    if (buckets == null) Seq.empty
-    else buckets.values().asScala.toSeq.map(_.snapshot)
+    Option(bucketStore.get(service)).fold(Seq.empty[BucketSnapshot])(_.values().asScala.toSeq.map(_.snapshot))
   }
 
   def recentStatuses(service: String, limit: Int): Seq[String] =
@@ -211,13 +209,11 @@ class UptimeMonitor(
 
   /** The `limit` newest of `service`'s buckets that saw any outcome, newest first, each with its status. */
   private def newestStated(service: String, limit: Int): List[(Bucket, String)] = {
-    val buckets = bucketStore.get(service)
-    if (buckets == null) Nil
-    else buckets.descendingMap().values().iterator().asScala
+    Option(bucketStore.get(service)).fold(List.empty[(Bucket, String)])(_.descendingMap().values().iterator().asScala
       .map(b => b -> BucketSnapshot(b.timestamp, b.successes.get(), b.failures.get(), b.zeroes.get(), Seq.empty).status)
       .filter(_._2 != "empty")
       .take(limit)
-      .toList
+      .toList)
   }
 
   /** Every service's counts summed over every bucket holding any moment at or after

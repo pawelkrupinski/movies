@@ -34,7 +34,7 @@ object CutoverProperties {
     val filmOf    = tick.plan.toSeq.flatMap(_.films).flatMap(f => f.members.map(_ -> f.id)).toMap
     tick.resolution.toSeq.flatMap(_.edges).filterNot(_.must).flatMap { e =>
       for {
-        a <- bySortKey.get(e.a); b <- bySortKey.get(e.b)
+        a <- bySortKey.get(e.a.value); b <- bySortKey.get(e.b.value)
         fa <- filmOf.get(a) if filmOf.get(b).contains(fa)
       } yield s"$fa holds ${ListingKey.serialised(a)} and ${ListingKey.serialised(b)}, cannot-linked (${e.reason})"
     }

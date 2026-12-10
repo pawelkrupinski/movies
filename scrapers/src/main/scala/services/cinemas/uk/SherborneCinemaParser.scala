@@ -34,7 +34,7 @@ object SherborneCinemaParser {
   /** The programme's films with every showing from `today` on, each with what the film-info page offers. */
   def films(programme: String, filmInfo: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val doc = Jsoup.parse(programme, "https://www.sherbornecinema.co.uk/programme")
-    require(doc.selectFirst("div.alphapanel") != null, "the Sherborne's programme has no panels — the site changed")
+    require(Option(doc.selectFirst("div.alphapanel")).isDefined, "the Sherborne's programme has no panels — the site changed")
     val infos = infoByTitle(Jsoup.parse(filmInfo))
     val slots = doc.select("div.alphapanel").asScala.toSeq.flatMap(panel => dayOf(panel, today).toSeq.flatMap(slotsOf(panel, _)))
       .filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
@@ -60,8 +60,8 @@ object SherborneCinemaParser {
     }
   }
 
-  private def movie(title: String, group: Seq[Slot], info: Option[Info], showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
-    val first = group.head
+  private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], info: Option[Info], showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
+    val first = group.first
     CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = group.flatMap(_.runtime).headOption, rawTitle = Some(first.rawTitle).filter(_ != title)),
       cinema     = cinema,

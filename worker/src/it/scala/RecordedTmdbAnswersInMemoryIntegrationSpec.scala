@@ -1,13 +1,12 @@
 package integration
 
+import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import services.lookupfill.TmdbNormalizer, services.tmdb.{InMemoryTmdbDocuments, MongoTmdbDocuments, TmdbDocuments, TmdbKind, TmdbStore}
 import org.bson.BsonDocument
-import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import tools.{IntegrationMongoSuite, IsolatedMongoDatabase, SliceHttp, SpecTimeouts}
+import tools.{SliceHttp, SpecTimeouts}
 
 import java.nio.file.{Files, Path, Paths}
 import scala.concurrent.Await
@@ -20,9 +19,8 @@ import scala.util.Success
  * (one per country) normalized through `TmdbNormalizer` into a store over Mongo and into one in memory, and every
  * document each holds read back -- whole, as an answer (projected), and as a film's hit -- must come out the same.
  */
-class RecordedTmdbAnswersInMemoryIntegrationSpec extends AnyFlatSpec with Matchers with IntegrationMongoSuite with BeforeAndAfterAll {
-  private val isolated = IsolatedMongoDatabase.open(mongoTarget, "tmdbmem")
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+class RecordedTmdbAnswersInMemoryIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
+  protected def databasePurpose: String = "tmdbmem"
 
   private val Slices = Paths.get("test/resources/fixtures/identity-slices")
   private val clock  = java.time.Clock.fixed(java.time.Instant.parse("2026-11-01T00:00:00Z"), java.time.ZoneOffset.UTC)

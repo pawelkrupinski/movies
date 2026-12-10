@@ -1,13 +1,12 @@
 package integration
 
+import org.mongodb.scala.{SingleObservableFuture, documentToUntypedDocument}
 import tools.SpecTimeouts
 
-import org.mongodb.scala.{SingleObservableFuture, documentToUntypedDocument}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.MovieCodecs
-import services.tasks.{EnqueueResult, MongoTaskQueue}
+import services.tasks.{EnqueueResult, MongoTaskQueue, WorkerId}
 import services.tasktypes.TaskType
 
 import java.time.Instant
@@ -21,16 +20,14 @@ import scala.concurrent.duration._
  * ownership-guarded complete, and lease reaping — the paths the in-memory fake
  * can't prove.
  */
-class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
   // A database of its own (`IsolatedMongoDatabase` refuses a real cluster), dropped in afterAll.
-  private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "mongo-task-queue")
+  protected def databasePurpose: String = "mongo-task-queue"
   private val db = isolated.database
     .withCodecRegistry(MovieCodecs.registry)
   private val collName = "__integration_test_tasks"
   private val queue = new MongoTaskQueue(Some(db), collName)
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 
@@ -81,7 +78,7 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     counts.getOrElse(services.tasks.TaskState.Waiting, 0L) should be >= 1L
     counts.getOrElse(services.tasks.TaskState.WorkedOn, 0L) should be >= 1L
 
-    queue.complete(claimed.id, "counter")
+    queue.complete(claimed.id, WorkerId("counter"))
   }
 
   // The `$group` rewrite buckets whatever `state` value it finds, where the old
@@ -117,9 +114,9 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     val key = s"scrape|it-after-unknown-${System.nanoTime()}"
     queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0.minusSeconds(86400L * 300)) shouldBe EnqueueResult.Added
 
-    val claimed = queue.claim("w-unknown", 5.minutes, t0)
+    val claimed = queue.claim(WorkerId("w-unknown"), 5.minutes, t0)
     claimed.map(_.dedupKey) shouldBe Some(key)
-    claimed.foreach(t => queue.complete(t.id, "w-unknown"))
+    claimed.foreach(t => queue.complete(t.id, WorkerId("w-unknown")))
 
     val row = Await.result(db.getCollection(collName).find(
       org.mongodb.scala.model.Filters.eq("_id", unknown)).headOption(), SpecTimeouts.Io)
@@ -168,7 +165,7 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     val claimed = drainUntil(_.dedupKey == key, "w1", Instant.now()) // now worked_on, owned by w1
     claimed.payload shouldBe Map("title" -> "Dune")
     // It's leased now, so a further claim can never hand the same task back out.
-    queue.claim("w2", 5.minutes, t0).foreach(t => t.dedupKey should not be key)
+    queue.claim(WorkerId("w2"), 5.minutes, t0).foreach(t => t.dedupKey should not be key)
   }
 
   it should "amend a WAITING task's payload, but leave a worked-on one as it was claimed" in {
@@ -178,16 +175,16 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     val claimed = drainUntil(_.dedupKey == key, "w1", Instant.now())
     claimed.payload shouldBe Map("title" -> "Tosca", "retryMiss" -> "true")
     queue.amendWaiting(key, Map("force" -> "true")) shouldBe false
-    queue.complete(claimed.id, "w1")
+    queue.complete(claimed.id, WorkerId("w1"))
   }
 
   it should "remove on complete only for the holder, and allow re-enqueue after" in {
     val key = s"scrape|it-complete-${System.nanoTime()}"
     queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0)
     val task = drainUntil(_.dedupKey == key, "w1", Instant.now())
-    queue.complete(task.id, "intruder") // wrong owner — no-op
+    queue.complete(task.id, WorkerId("intruder")) // wrong owner — no-op
     queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Duplicate
-    queue.complete(task.id, "w1") // real owner — removes the task outright
+    queue.complete(task.id, WorkerId("w1")) // real owner — removes the task outright
     queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Added
   }
 
@@ -222,12 +219,12 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with Befor
 
     val workedSummary = mine.find(_.dedupKey == workKey).get
     workedSummary.state shouldBe services.tasks.TaskState.WorkedOn
-    workedSummary.workerId shouldBe Some("mon-w1")
+    workedSummary.workerId shouldBe Some(WorkerId("mon-w1"))
     workedSummary.leaseExpiresAt should be (defined)
     workedSummary.id shouldBe worked.id
 
     // A completed task is removed — gone from the active listing.
-    queue.complete(worked.id, "mon-w1")
+    queue.complete(worked.id, WorkerId("mon-w1"))
     queue.monitor(500).active.map(_.dedupKey) should not contain workKey
   }
 
@@ -289,8 +286,8 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with Befor
    *  leasing each — harmless, the spec's database is dropped in afterAll). */
   private def claimableKeysAt(now: Instant): Set[String] = {
     val keys = scala.collection.mutable.Set.empty[String]
-    var next = queue.claim("nb-probe", 5.minutes, now)
-    while (next.isDefined) { keys += next.get.dedupKey; next = queue.claim("nb-probe", 5.minutes, now) }
+    var next = queue.claim(WorkerId("nb-probe"), 5.minutes, now)
+    while (next.isDefined) { keys += next.get.dedupKey; next = queue.claim(WorkerId("nb-probe"), 5.minutes, now) }
     keys.toSet
   }
 
@@ -301,7 +298,7 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     var found: Option[services.tasks.Task] = None
     var tries = 0
     while (found.isEmpty && tries < 50) {
-      queue.claim(worker, lease, now) match {
+      queue.claim(WorkerId(worker), lease, now) match {
         case Some(t) if p(t) => found = Some(t)
         case Some(_)         => () // someone else's task; leave it leased
         case None            => tries = 50

@@ -95,7 +95,7 @@ private[models] object CityPickerGroups {
   lazy val polishVoivodeships: Seq[CityGroup] =
     CityListing.groupedAlphabetically(City.polishCities, Locale.forLanguageTag("pl-PL")) {
       case page: PolishPage => page.voivodeship
-      case major            => PolishPages.majorVoivodeship(major.slug)
+      case major            => PolishPages.majorVoivodeship(major.slug.value)
     }
 
   /** The UK picker's grouping: NATION over COUNTY over the pages inside it — the
@@ -123,7 +123,7 @@ private[models] object CityPickerGroups {
       val counties = placed.filter(_._1 == nation).groupBy(_._2).toSeq.map { case (county, pages) =>
         val cities = pages.map(_._3)
         CityGroup(county, Slugify.stable(county), CityListing.sorted(cities, en),
-                  absorbed = cities.flatMap(c => UkPages.formerNames.get(c.slug).map(c -> _)).toMap)
+                  absorbed = cities.flatMap(c => UkPages.formerNames.get(c.slug.value).map(c -> _)).toMap)
       }
       // By what each row SHOWS, not by the county it came from: a county that
       // collapsed onto its one place displays that place's name, and sorting on

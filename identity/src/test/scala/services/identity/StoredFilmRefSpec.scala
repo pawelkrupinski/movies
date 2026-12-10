@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{FilmId, MovieRecord, StoredMovieRecord}
+import models.{FilmId, MovieRecord, StoredMovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -8,8 +8,8 @@ import org.scalatest.matchers.should.Matchers
 class StoredFilmRefSpec extends AnyFlatSpec with Matchers {
 
   "of" should "name a stored row by its film id and its TMDB id" in {
-    val row = StoredMovieRecord("Dune", Some(2021), MovieRecord(tmdbId = Some(438631)), FilmId("dune|2021"))
-    StoredFilmRef.of(row) shouldBe StoredFilmRef("dune|2021", Some(438631))
+    val row = StoredMovieRecord("Dune", Some(2021), MovieRecord(tmdbId = Some(TmdbId(438631))), FilmId("dune|2021"))
+    StoredFilmRef.of(row) shouldBe StoredFilmRef(FilmId("dune|2021"), Some(TmdbId(438631)))
   }
 
   it should "carry no TMDB id for an unmatched row" in {

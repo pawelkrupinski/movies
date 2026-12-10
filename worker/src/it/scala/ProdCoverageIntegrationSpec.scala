@@ -1,5 +1,7 @@
 package integration
 
+import models.{FilmId, TmdbId}
+
 import tools.{ProdFilm, SpecTimeouts}
 
 import services.movies.ListedShowtimes
@@ -11,7 +13,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import tools.ProdCoverage
 
 import java.time.{Instant, LocalDateTime, ZoneOffset}
@@ -55,8 +56,8 @@ class ProdCoverageIntegrationSpec extends AnyFlatSpec with Matchers with BeforeA
       clock = java.time.Clock.systemUTC(),
       normalizer = titleNormalizer,
       stopwatch = _root_.tools.Stopwatch.System))
-  private val slots      = new MongoSlotsRepository(Some(database), stopwatch = _root_.tools.Stopwatch.System)
-  private val screenings = new MongoScreeningsRepository(Some(database), stopwatch = _root_.tools.Stopwatch.System)
+  private val slots      = MongoMovieStores.slots(database)
+  private val screenings = MongoMovieStores.screenings(database)
 
   /** Two films, identical in every way that matters except WHERE their cinema slot is
    *  stored: one migrated to `movie_slots`, one still embedded on the row. */
@@ -69,17 +70,17 @@ class ProdCoverageIntegrationSpec extends AnyFlatSpec with Matchers with BeforeA
     val soon = LocalDateTime.ofInstant(Instant.now().plusSeconds(3600), ZoneOffset.UTC)
 
     // The migrated film: row carries no slots, they live in `movie_slots`.
-    movies.upsert("side", Some(2024), MovieRecord(tmdbId = Some(1), data = Map.empty))
-    slots.upsertSlot("side|2024", sideKey.displayName, SourceData(title = Some("Ktoś całkiem obcy")), _root_.tools.SpecClock.PinnedInstant)
+    movies.upsert("side", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map.empty))
+    slots.upsertSlot(FilmId("side|2024"), sideKey.displayName, SourceData(title = Some("Ktoś całkiem obcy")), _root_.tools.SpecClock.PinnedInstant)
 
     // The un-migrated film: slots still embedded, nothing in `movie_slots`.
     movies.upsert("embedded", Some(1982), MovieRecord(
-      tmdbId = Some(2),
+      tmdbId = Some(TmdbId(2)),
       data   = Map[Source, SourceData](embeddedKey -> SourceData(title = Some("Rambo: Pierwsza krew")))))
 
     // Both are SCREENING — the baseline counts only films with a future showtime.
     Seq("side|2024" -> sideKey -> sideListing, "embedded|1982" -> embeddedKey -> embeddedListing).foreach { case ((filmId, key), listing) =>
-      screenings.upsertSlot(filmId, key.displayName, ListedShowtimes(Seq(Showtime(dateTime = soon, bookingUrl = None)), Some(listing)), _root_.tools.SpecClock.PinnedInstant)
+      screenings.upsertSlot(FilmId(filmId), key.displayName, ListedShowtimes(Seq(Showtime(dateTime = soon, bookingUrl = None)), Some(listing)), _root_.tools.SpecClock.PinnedInstant)
     }
     // The model's own decision at each listing: it took the first film itself; the second's take a later stage made.
     Await.result(database.getCollection(services.identity.MongoIdentityTraceStore.Collection).insertMany(Seq(

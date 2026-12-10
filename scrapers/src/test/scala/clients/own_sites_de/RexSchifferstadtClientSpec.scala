@@ -1,7 +1,7 @@
 package clients.own_sites_de
 
-import clients.tools.FakeHttpFetch
-import models.{Cinema, GermanRoster}
+import clients.tools.{FakeHttpFetch, WebediaVenues}
+import models.{Cinema, GermanRoster, WebediaTheaterId}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +13,7 @@ import java.time.{LocalDate, LocalDateTime}
 /** Replays rex-schifferstadt.de's home page as recorded 2026-10-12: the programme week
  *  Thursday 8 to Wednesday 14 October, one table per film, its days yearless. */
 class RexSchifferstadtClientSpec extends AnyFlatSpec with Matchers with OptionValues {
-  private val rex: Cinema = GermanRoster.theaterIdByCinema.collectFirst { case (c, "A1072") => c }.value
+  private val rex: Cinema = WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId("A1072"))
 
   private def fetch(today: LocalDate) = new RexSchifferstadtClient(
     new FakeHttpFetch("rex-schifferstadt", strict = true), "https://rex-schifferstadt.de/", rex, today

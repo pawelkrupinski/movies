@@ -47,6 +47,8 @@ common:testsupport.ModuleSourcesSpec	*/src/main/scala/* e2e/src/* repochecks/src
 common:tools.CouplingSpec	common/src/test/scala/tools/couplingfixture/imports/Charged.scala test/resources/*	the coupling baseline in the rows' shape, its limits the build's, and the layer table parsing (the ratchet itself is the sbt check's coupling step)
 common:tools.ExemptionSlackSpec	common/src/test/scala/tools/couplingfixture/slack/* project/ExemptionSlack.scala project/ClassReferences.scala	the exemption slack over its fixture's compiled classes (read from the test classpath)
 common:tools.MixedEffectsSpec	common/src/test/scala/tools/mixedfixture/* project/MixedEffects.scala project/ClassReferences.scala project/Coupling.scala	the Scala mixed measure's effect sites over its fixture's compiled classes, each asserted on the fixture source line its marker comment names
+common:tools.MeasureFixturesSpec	common/src/test/scala/tools/measurefixture/* test/resources/measure-fixtures/* project/MixedEffects.scala project/ClassReferences.scala project/Coupling.scala	the measures' negative fixtures' effect sites, read from their compiled classes, held to the sites file quality's half reads
+quality:quality.MeasureFixturesSpec	common/src/test/scala/tools/measurefixture/* test/resources/measure-fixtures/* test/resources/design-rules.tsv	the measures' negative fixtures: each marked method of the fixture source counts, or not, as its marker says, over the sites file
 common:tools.SameFileEdgesSpec	common/src/test/scala/tools/impactfixture/* project/SameFileEdges.scala project/ClassReferences.scala project/Coupling.scala	the test-impact selection's same-file edges over its fixture's compiled classes (read from the test classpath)
 common:tools.DeepExpressionLintSpec	*/src/*/scala/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source alone: its longest operator chain
 common:tools.JvmDefaultsLintSpec	*/src/fixtures/scala/* */src/test/scala/* geodata/src/* itkit/src/* web/src/it/scala/* web/src/page/scala/* worker/src/it/scala/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each spec alone: a default locale, zone or property set
@@ -103,7 +105,6 @@ repochecks:deploy.CoursierLauncherSpec	.github/actions/coursier-launcher/action.
 repochecks:deploy.DebugMirrorListSpec	common/src/main/resources/debug-mirror-collections.json
 repochecks:deploy.DeployImageReuseSpec	.github/actions/mark-grafana-deploy/mark.sh .github/workflows/ci.yml .github/workflows/main.yml Dockerfile
 repochecks:deploy.DevServerHeapCanarySpec	.jvmopts scripts/dev-server.sh scripts/review-server tools/devpanel/*
-repochecks:deploy.DiscoveryPullRequestArtefactsSpec	.github/workflows/discover-cinemas.yml android/app/src/main/* data/uk/* geodata/src/main/resources/generated/* ios/Kinowo/*
 repochecks:deploy.E2eShardCoverageSpec	e2e/src/test/scala/services/movies/* .github/workflows/ci.yml build.sbt
 repochecks:deploy.FixtureServerBootOverlapSpec	-	boots a fixture server: not a file lint
 repochecks:deploy.FleetDatabaseConfigSpec	@gitops @code
@@ -349,7 +350,7 @@ worker:services.identity.adapters.IdentityHistoryCompositionSpec	worker/src/fixt
 worker:services.identity.adapters.TmdbIdentityLookupsSpec	test/resources/fixtures/08-06-2026/api.themoviedb.org/3/movie/1018.85ac50d9 test/resources/fixtures/08-06-2026/api.themoviedb.org/3/movie/1018.cdb52e10 test/resources/fixtures/08-06-2026/api.themoviedb.org/3/search/movie.f25d5a92 test/resources/fixtures/imdb/suggestion_caligula_the_ultimate_cut.json test/resources/fixtures/tmdb/find_tt0080491.json test/resources/fixtures/tmdb/find_tt29703523.json
 worker:services.scrapes.OwnSiteEvidenceSpec	worker/src/main/resources/venue-websites.json
 worker:services.tasks.ScrapeCadenceSustainabilitySpec	@gitops worker/src/test/resources/logback-test.xml
-worker:tools.AotClassListSpec	worker/src/main/resources/aot-classes.txt scrapers/src/main/scala/services/cinemas/*	the list (ClassArchiveTraining.ClassListResource) must name every class the scrapers module ships under services.cinemas: a scraper change, which can add a class (a new source, an anonymous or inner class), selects it (Main #2601)
+worker:tools.AotClassListSpec	worker/src/main/resources/aot-classes.txt
 repochecks:deploy.PrecheckBuildCachePlanSpec	.github/workflows/precheck-build-cache.yml .github/actions/changed-paths/matches.sh .github/actions/setup-sbt-build/action.yml .github/workflows/main.yml docs/tools.md identity-impact.sbt scripts/ci/order_compare.py test/resources/fixtures/identity-judgements.tsv
 worker:tools.RoundKeyBudgetCoverageSpec	identity/src/main/scala/services/identity/agreement/* identity/src/test/scala/services/identity/agreement/*	holds every round key shape of the agreement stage to a budget scenario: reads the agreement sources and the budgets spec
 worker:services.lookupfill.VenueDetailsSpec	test/resources/fixtures/flicks/www.flicks.us/movie/a-night-at-the-opera.html

@@ -1,14 +1,16 @@
 package integration
 
+import models.FilmId
+
 import models.StoredMovieRecord
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models.{KinoMuranow, Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.MovieRecord
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
+import services.movies.{CountingScreeningsRepository, CountingSlotsRepository}
 import tools.SpecClock.given
 
 /**
@@ -43,36 +45,23 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
   private val CorpusSuite = "screenings-rewrite"
   private val title  = "__screenings-rewrite-sentinel__"
   private val year   = Some(2026)
-  private val when   =
-    java.time.LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
 
-  /** Two venues, so the rewrite this guards against is a MULTI-row one — a single-slot
-   *  film would rewrite one document and prove nothing about the shape that hurts. */
-  private def recordShowing(at: java.time.LocalDateTime): MovieRecord =
-    MovieRecord(data = Map[Source, SourceData](
-      Multikino   -> SourceData(title = Some(title), showtimes = Seq(Showtime(at, None))),
-      KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(at.plusHours(2), None)))))
+  private def recordShowing(at: java.time.LocalDateTime): MovieRecord = TwoVenueFilm.showing(title, at)
 
   it should "not rewrite a film's screenings when the upsert leaves its showtimes unchanged" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, CorpusSuite) { db =>
-    val counting   = new CountingScreeningsRepository(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
+    val counting   = new CountingScreeningsRepository(MongoMovieStores.screenings(db))
     val repository = MongoMovies.watched(
-      MovieStoreSources(
-        Some(db),
-        java.time.Clock.systemUTC(),
-        screenings = Some(counting),
-        slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-        normalizer = titleNormalizer,
-        stopwatch = _root_.tools.Stopwatch.System))
+      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(counting), slots = Some(MongoMovieStores.slots(db))))
     val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-    val record     = recordShowing(when)
+    val record     = recordShowing(TwoVenueFilm.When)
     try {
       // The rows do not exist yet, so this one has to write them.
       repository.upsert(title, year, record)
       withClue("the first write must actually create the film's screening rows: ") {
         counting.replaceFilmCalls.get() shouldBe 1
       }
-      counting.findForFilm(id).values.flatten should have size 2
+      counting.findForFilm(FilmId(id)).values.flatten should have size 2
 
       // The SAME record again. This is what a scrape tick does to a film whose listings
       // did not move: re-merge the record, write it back, showtimes byte-identical.
@@ -86,13 +75,13 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
       // …and the guard must not over-skip. A showtime that genuinely moved still writes,
       // and the stored rows follow it — otherwise "skip when unchanged" would be
       // indistinguishable from "never write again".
-      val moved = recordShowing(when.plusDays(1))
+      val moved = recordShowing(TwoVenueFilm.When.plusDays(1))
       repository.upsert(title, year, moved)
       withClue("a real showtime change must still be written: ") {
         counting.replaceFilmCalls.get() shouldBe 2
       }
-      counting.findForFilm(id).values.flatten.map(_.dateTime).toSet shouldBe
-        Set(when.plusDays(1), when.plusDays(1).plusHours(2))
+      counting.findForFilm(FilmId(id)).values.flatten.map(_.dateTime).toSet shouldBe
+        Set(TwoVenueFilm.When.plusDays(1), TwoVenueFilm.When.plusDays(1).plusHours(2))
     } finally repository.close()
   }
 
@@ -107,21 +96,15 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
   // `foreachRecordWithoutShowtimes` is the wrong tool and this asserts the slots are read.
   it should "prune the read model without reading a single showtime" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, CorpusSuite) { db =>
-    val counting   = new CountingScreeningsRepository(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
-    val countSlots = new CountingSlotsRepository(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
+    val counting   = new CountingScreeningsRepository(MongoMovieStores.screenings(db))
+    val countSlots = new CountingSlotsRepository(MongoMovieStores.slots(db))
     val repository = MongoMovies.watched(
-      MovieStoreSources(
-        Some(db),
-        java.time.Clock.systemUTC(),
-        screenings = Some(counting),
-        slots = Some(countSlots),
-        normalizer = titleNormalizer,
-        stopwatch = _root_.tools.Stopwatch.System))
+      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(counting), slots = Some(countSlots)))
     val readModel  = new services.readmodel.MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
     val projector  = services.readmodel.ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
     val sweeper    = services.readmodel.ReadModelSweeper(projector.projection)
     try {
-      repository.upsert(title, year, recordShowing(when))
+      repository.upsert(title, year, recordShowing(TwoVenueFilm.When))
       counting.reset(); countSlots.reset()
 
       sweeper.pruneOrphans()

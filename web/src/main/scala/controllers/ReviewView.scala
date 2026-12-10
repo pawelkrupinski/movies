@@ -3,14 +3,19 @@ package controllers
 import services.identity.measures.ResolverDecision
 import services.review.*
 
+/** Whether a review page lists the clusters already answered. */
+enum AnsweredCards {
+  case Shown, Hidden
+}
+
 /** Everything `review.scala.html` renders. */
 final case class ReviewView(page: ReviewPage, country: String, cards: Seq[ReviewCard], total: Int, answeredHidden: Int,
                             // every listed cluster with an answer, hidden or not — the progress bar's numerator
-                            answered: Int, showAnswered: Boolean, limit: Int, controls: ReviewView.Controls, notices: Seq[String]) {
+                            answered: Int, showAnswered: AnsweredCards, limit: Int, controls: ReviewView.Controls, notices: Seq[String]) {
   /** This page's URL with one query parameter changed. */
   def link(changes: (String, Option[String])*): String = {
     val base = Seq("country" -> Some(country), "limit" -> Option.when(limit != ReviewView.DefaultLimit)(limit.toString),
-      "answered" -> Option.when(showAnswered)("true"), "min" -> controls.min.map(_.toString),
+      "answered" -> Option.when(showAnswered == AnsweredCards.Shown)("true"), "min" -> controls.min.map(_.toString),
       "basis" -> controls.basis.map(_.toString), "hours" -> controls.hours.map(_.toString), "kind" -> controls.kind)
     val merged = changes.foldLeft(base.toMap)((m, c) => m + c)
     val query  = base.map(_._1).flatMap(k => merged.get(k).flatten.map(v => s"$k=${java.net.URLEncoder.encode(v, "UTF-8")}"))

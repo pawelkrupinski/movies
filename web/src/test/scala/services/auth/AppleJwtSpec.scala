@@ -1,5 +1,6 @@
 package services.auth
 
+import settings.AppleBundleId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsObject, Json}
@@ -28,19 +29,19 @@ class AppleJwtSpec extends AnyFlatSpec with Matchers {
   }
 
   "AppleJwt.keysStale" should "fetch again when the cache is older than its ttl or lacks the key" in {
-    AppleJwt.keysStale(10_000, 9_000, 3_600_000, kidKnown = true) shouldBe false
-    AppleJwt.keysStale(10_000, 9_000, 3_600_000, kidKnown = false) shouldBe true
-    AppleJwt.keysStale(3_700_000, 0, 3_600_000, kidKnown = true) shouldBe true
+    AppleJwt.keysStale(10_000, 9_000, 3_600_000, Set("k"), "k") shouldBe false
+    AppleJwt.keysStale(10_000, 9_000, 3_600_000, Set("k"), "other") shouldBe true
+    AppleJwt.keysStale(3_700_000, 0, 3_600_000, Set("k"), "k") shouldBe true
   }
 
   "AppleJwt.profile" should "describe a current token for this bundle" in {
-    AppleJwt.profile(token(claims()), "app.bundle", Now, Some("Ann")) shouldBe
+    AppleJwt.profile(token(claims()), AppleBundleId("app.bundle"), Now, Some("Ann")) shouldBe
       OauthProfile("apple-sub", Some("a@b.c"), Some("Ann"), None)
   }
 
   it should "refuse the wrong issuer, the wrong audience and an expired token" in {
-    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(iss = "https://evil")), "app.bundle", Now, None)
-    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(aud = "other")), "app.bundle", Now, None)
-    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(exp = Now / 1000 - 1)), "app.bundle", Now, None)
+    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(iss = "https://evil")), AppleBundleId("app.bundle"), Now, None)
+    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(aud = "other")), AppleBundleId("app.bundle"), Now, None)
+    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(exp = Now / 1000 - 1)), AppleBundleId("app.bundle"), Now, None)
   }
 }

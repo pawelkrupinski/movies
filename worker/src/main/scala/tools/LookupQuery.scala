@@ -1,10 +1,5 @@
 package tools
 
-
-import java.net.URI
-
-import scala.util.Try
-
 /** One external request, canonically: the method, the credential-masked URL and, where the body
  *  is what distinguishes two calls (IMDb's GraphQL POST), a fingerprint of it. The SAME key the
  *  recorded enrichment trees and the remembered-verdict cache use, so a fixture and a cached verdict
@@ -12,7 +7,7 @@ import scala.util.Try
 final case class LookupQuery(key: String) {
   /** The service asked, for reporting — derived from the key, never a per-source table. */
   def host: String = key.split(' ') match {
-    case Array(_, url, _*) => Try(Option(new URI(url).getHost)).toOption.flatten.getOrElse("")
+    case Array(_, url, _*) => UrlHost.of(url).getOrElse("")
     case _                 => ""
   }
 }

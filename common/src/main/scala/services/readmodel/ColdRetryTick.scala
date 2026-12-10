@@ -42,11 +42,25 @@ object ColdRetryTick {
   /** The tick's step and the backoff after it (a tick that finds both streams live resets it). */
   final case class Decision(step: Step, backoff: Backoff)
 
-  def decide(streamsLive: Boolean, backoff: Backoff, hydrated: Boolean, catchUpOwed: Boolean): Decision =
-    if (!streamsLive)
-      if (backoff.ticksUntilReopen > 0) Decision(Step.Hold(coldReload = !hydrated), backoff.held)
+  /** Whether both change streams are open and live. */
+  enum Streams { case Live, Down }
+
+  /** What the model has read: never the corpus whole (`Cold`), a warm model owed a read of the writes made while the
+   *  streams were down (`CatchUpOwed`), or up to date (`Warm`). */
+  enum ModelReads { case Cold, CatchUpOwed, Warm }
+
+  def decide(streams: Streams, backoff: Backoff, model: ModelReads): Decision = streams match {
+    case Streams.Down =>
+      if (backoff.ticksUntilReopen > 0) Decision(Step.Hold(coldReload = model == ModelReads.Cold), backoff.held)
       else Decision(Step.Reopen, backoff)
-    else Decision(if (!hydrated) Step.ColdRead else if (catchUpOwed) Step.CatchUp else Step.Idle, Backoff.Fresh)
+    case Streams.Live =>
+      val step = model match {
+        case ModelReads.Cold        => Step.ColdRead
+        case ModelReads.CatchUpOwed => Step.CatchUp
+        case ModelReads.Warm        => Step.Idle
+      }
+      Decision(step, Backoff.Fresh)
+  }
 
   /** What a read of the stream checkpoint means for the keeper: nothing to replay from, or the position to replay from
    *  (None: a standalone has none, and its streams open without one). */

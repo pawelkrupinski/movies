@@ -2,7 +2,7 @@ package services.movies
 
 import tools.SpecClock.given
 
-import models.{Helios, MovieRecord, Source, SourceData, Tmdb}
+import models.{Helios, MovieRecord, Source, SourceData, Tmdb, WikidataId}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
 
@@ -40,27 +40,13 @@ class MovieRecordFieldWiringSpec extends AnyFlatSpec with Matchers {
 
   private val codec: Codec[StoredMovieDto] = MovieCodecs.registry.get(classOf[StoredMovieDto])
 
-  private def bsonRoundTrip(dto: StoredMovieDto): StoredMovieDto = {
-    val out = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(out), dto, EncoderContext.builder().build())
-    codec.decode(new BsonDocumentReader(out), DecoderContext.builder().build())
-  }
+  private def bsonRoundTrip(dto: StoredMovieDto): StoredMovieDto = tools.BsonRoundTrip.throughCodec(codec)(dto)
 
   /** Every field carrying a value that is NOT its default, so a field left unwired
    *  anywhere downstream shows up as a difference rather than as two Nones agreeing. */
-  private val everyFieldSet = MovieRecord(
-    imdbId            = Some("tt0000001"),
-    imdbRating        = Some(7.5),
-    metascore         = Some(80),
-    filmwebUrl        = Some("https://www.filmweb.pl/film/Test-1900-1"),
-    filmwebRating     = Some(7.2),
-    rottenTomatoes    = Some(91),
-    tmdbId            = Some(424242),
-    tmdbBasis         = Some("DirectorWalk"),
+  private val everyFieldSet = EnrichedFilm.record.copy(
     tmdbProvisional   = true,
-    wikidataId        = Some("Q42"),
-    metacriticUrl     = Some("https://www.metacritic.com/movie/test"),
-    rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/test"),
+    wikidataId        = Some(WikidataId("Q42")),
     searchTitle       = Some("Test"),
     tmdbAttempt       = Some(models.TmdbAttempt("evidence-fingerprint", Instant.parse("2026-05-17T09:00:00Z"))),
     metacriticShellSeenAt = Some(Instant.parse("2026-05-18T09:00:00Z")),

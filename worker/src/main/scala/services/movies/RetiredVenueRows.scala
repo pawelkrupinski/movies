@@ -72,7 +72,7 @@ object RetiredVenueRows {
   private val logger = Logger(getClass)
 
   /** The venue a side-collection row is filed under, from its composite `_id`. */
-  def venueOf(rowId: String): String =
+  def venueOf(rowId: SideRowId): String =
     VenueRoster.venueOf(SlotKeyed.slotKeyOf(rowId))
 
   /** What a sweep does with the row ids the two stores answered: nothing, a refusal (logged), or these rows deleted. */
@@ -81,12 +81,12 @@ object RetiredVenueRows {
     case EmptyRoster
     case Unreadable
     case Refused(retired: Set[String], stored: Int)
-    case Delete(screeningRows: Set[String], slotRows: Set[String])
+    case Delete(screeningRows: Set[SideRowId], slotRows: Set[SideRowId])
   }
 
   /** PURE: which rows of the two stores' `(row id -> last write)` — None for a store whose read failed — a retired
    *  venue may be swept from, by rules 3 to 6 of the class doc. */
-  def plan(screeningIds: Option[Map[String, Instant]], slotIds: Option[Map[String, Instant]], roster: Set[String],
+  def plan(screeningIds: Option[Map[SideRowId, Instant]], slotIds: Option[Map[SideRowId, Instant]], roster: Set[String],
            cutoff: Instant): Plan =
     (screeningIds, slotIds) match {
       case _ if roster.isEmpty             => Plan.EmptyRoster
@@ -94,7 +94,7 @@ object RetiredVenueRows {
       case _                               => Plan.Unreadable
     }
 
-  private def planRead(screeningIds: Map[String, Instant], slotIds: Map[String, Instant], roster: Set[String],
+  private def planRead(screeningIds: Map[SideRowId, Instant], slotIds: Map[SideRowId, Instant], roster: Set[String],
                        cutoff: Instant): Plan = {
     val stored  = (screeningIds.keySet ++ slotIds.keySet).map(venueOf)
     val retired = stored -- roster
@@ -102,7 +102,7 @@ object RetiredVenueRows {
     // judging each store's stamp alone split pairs (prod US 2026-09-23: 8 slot rows swept, their
     // recently rewritten screenings twins left twinless with 200 future showtimes).
     val freshest = (screeningIds.toSeq ++ slotIds.toSeq).groupMapReduce(_._1)(_._2)((a, b) => if (a.isAfter(b)) a else b)
-    def sweepable(id: String): Boolean = retired(venueOf(id)) && freshest(id).isBefore(cutoff)
+    def sweepable(id: SideRowId): Boolean = retired(venueOf(id)) && freshest(id).isBefore(cutoff)
     if (retired.isEmpty) Plan.Nothing
     else if (retired.size > stored.size * MaxRetiredShare) Plan.Refused(retired, stored.size)
     else Plan.Delete(screeningIds.keySet.filter(sweepable), slotIds.keySet.filter(sweepable))
@@ -134,7 +134,7 @@ object RetiredVenueRows {
 
   /** Delete `screeningRows` and `slotRows` from their stores, and audit what went. */
   private def deleteRows(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows],
-                         screeningRows: Set[String], slotRows: Set[String]): RetiredVenueRows = {
+                         screeningRows: Set[SideRowId], slotRows: Set[SideRowId]): RetiredVenueRows = {
     val screeningsDeleted = deleteFrom(screenings, screeningRows)
     val slotsDeleted      = deleteFrom(slots, slotRows)
     val perVenue          = (screeningRows.toSeq ++ slotRows.toSeq).groupMapReduce(venueOf)(_ => 1L)(_ + _)
@@ -146,13 +146,13 @@ object RetiredVenueRows {
     }
   }
 
-  private def deleteFrom(store: Option[SlotKeyedRows], rows: Set[String]): Long =
+  private def deleteFrom(store: Option[SlotKeyedRows], rows: Set[SideRowId]): Long =
     store.filter(_ => rows.nonEmpty).fold(0L)(_.deleteRows(rows))
 
   /** A store's row ids with their last write — empty when the store is not wired — or None
    *  when its read failed (logged). */
-  private def stampsOf(store: Option[SlotKeyedRows], label: String): Option[Map[String, Instant]] =
-    store.fold(Option(Map.empty[String, Instant])) { s =>
+  private def stampsOf(store: Option[SlotKeyedRows], label: String): Option[Map[SideRowId, Instant]] =
+    store.fold(Option(Map.empty[SideRowId, Instant])) { s =>
       val read = s.rowWrittenAtChecked().answered
       if (read.isEmpty) logger.warn(s"Retired-venue rows: the $label row ids could not be read — removing no row from either collection.")
       read

@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.{TmdbId, TmdbPersonId}
 import clients.tools.FailingHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,25 +15,25 @@ class TmdbClientFailedReadSpec extends AnyFlatSpec with Matchers {
   private val client = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")))
 
   "TmdbClient" should "throw, not answer empty, when the credits read fails" in {
-    an[Exception] should be thrownBy client.crewIds(1)
-    an[Exception] should be thrownBy client.directorsFor(1)
+    an[Exception] should be thrownBy client.crewIds(TmdbId(1))
+    an[Exception] should be thrownBy client.directorsFor(TmdbId(1))
   }
 
   it should "throw, not answer empty, when a person search or filmography read fails" in {
     an[Exception] should be thrownBy client.findPersonCandidates("Denis Villeneuve")
-    an[Exception] should be thrownBy client.personDirectorCredits(137427)
-    an[Exception] should be thrownBy client.personWriterCredits(137427)
+    an[Exception] should be thrownBy client.personDirectorCredits(TmdbPersonId(137427))
+    an[Exception] should be thrownBy client.personWriterCredits(TmdbPersonId(137427))
   }
 
   it should "throw, not answer empty, when the images read fails" in {
-    an[Exception] should be thrownBy client.posters(1)
+    an[Exception] should be thrownBy client.posters(TmdbId(1))
   }
 
   // The rating sites probe under TMDB's year and English title: a failed details read answered None,
   // the sites searched without them, and the miss (or a page the year guard would have refused) sat in
   // their 24 h link cache.
   it should "throw, not answer none, when the details read fails, and answer none for an id TMDB does not know" in {
-    an[Exception] should be thrownBy client.details(1)
-    new HttpTmdbClient(new FailingHttpFetch(404), apiKey = Some(settings.TmdbApiKey("test-key"))).details(1) shouldBe None
+    an[Exception] should be thrownBy client.details(TmdbId(1))
+    new HttpTmdbClient(new FailingHttpFetch(404), apiKey = Some(settings.TmdbApiKey("test-key"))).details(TmdbId(1)) shouldBe None
   }
 }

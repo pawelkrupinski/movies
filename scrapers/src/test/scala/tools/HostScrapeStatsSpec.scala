@@ -60,20 +60,25 @@ class HostScrapeStatsSpec extends AnyFlatSpec with Matchers {
     stats.deadlineFor("h", "v") shouldBe 2000.millis
   }
 
+  /** Cineamo's host, warm with twenty one-page village cinemas a second each. */
+  private def cineamoOfVillages(): HostScrapeStats = {
+    val stats = new HostScrapeStats(minSamples = 5, multiplier = 2.0, floor = 8.seconds, ceiling = 45.seconds)
+    (1 to 20).foreach(i => stats.record("api.cineamo.com", s"village-$i", 1000))
+    stats
+  }
+
   // Cineamo, 2026-10-12: ~800 German venues on one host, ten showings a page. The host's
   // median is a one-page village cinema; at 2× that (the 8s floor) every multiplex forty
   // pages deep was cut on every run — UCI Bochum and Kinopolis Bad Godesberg never scraped.
   "a venue on a shared host" should "be held to its own usual time when it is slower than its host's" in {
-    val stats = new HostScrapeStats(minSamples = 5, multiplier = 2.0, floor = 8.seconds, ceiling = 45.seconds)
-    (1 to 20).foreach(i => stats.record("api.cineamo.com", s"village-$i", 1000))
+    val stats = cineamoOfVillages()
     stats.record("api.cineamo.com", "UCI Bochum", 12000)
     stats.deadlineFor("api.cineamo.com", "UCI Bochum") shouldBe 24.seconds
     stats.deadlineFor("api.cineamo.com", "village-1") shouldBe 8.seconds // the small ones keep the host's tight budget
   }
 
   it should "get the ceiling until it has completed a scrape, however warm its host is" in {
-    val stats = new HostScrapeStats(minSamples = 5, multiplier = 2.0, floor = 8.seconds, ceiling = 45.seconds)
-    (1 to 20).foreach(i => stats.record("api.cineamo.com", s"village-$i", 1000))
+    val stats = cineamoOfVillages()
     stats.deadlineFor("api.cineamo.com", "Kinopolis Bonn-Bad Godesberg") shouldBe 45.seconds
   }
 

@@ -1,6 +1,7 @@
 package services.identity.staging
 
-import java.time.{Clock, Instant}
+import models.TmdbId
+import java.time.Instant
 import java.util.Date
 
 import scala.collection.concurrent.TrieMap
@@ -54,8 +55,8 @@ object StagedQuestion {
  *  confidence; the film a no-match leans to; a fallback film's `source:id title`; why — the first lines of the decision's
  *  explanation (`ResolverDecision.explanationShown`), none in a document written before it was kept; the film's facts as
  *  its TMDB record states them (`filmFacts`), and the decision's trace of each listing shown (`nodes`). */
-final case class StagedTake(film: Option[Int], title: Option[String], basis: String, confidence: Double,
-                            leaning: Option[Int] = None, leaningTitle: Option[String] = None, fallback: Option[String] = None,
+final case class StagedTake(film: Option[TmdbId], title: Option[String], basis: String, confidence: Double,
+                            leaning: Option[TmdbId] = None, leaningTitle: Option[String] = None, fallback: Option[String] = None,
                             explanation: Seq[String] = Nil, filmFacts: Seq[StagedFact] = Nil, nodes: Seq[StagedNode] = Nil)
 
 object StagedTake {
@@ -80,7 +81,7 @@ object StagedTake {
 final case class StagedCluster(key: String, listings: Seq[StagedListing], listingCount: Int, take: StagedTake,
                                modelGaps: Int, onTmdb: Boolean, questions: Seq[StagedQuestion], questionCount: Int,
                                attempted: Int, since: Long, resolvedAt: Option[Long] = None, resolution: Option[String] = None,
-                               was: Option[Int] = None, before: Option[StagedTake] = None, trigger: Option[String] = None) {
+                               was: Option[TmdbId] = None, before: Option[StagedTake] = None, trigger: Option[String] = None) {
   def staging: Boolean = resolvedAt.isEmpty
 }
 
@@ -139,20 +140,21 @@ trait StagingDocuments {
  * or whose film moved — is written ONCE, its own document (a cluster that moves twice is listed twice), and deleted by
  * the database at its `expireAt` (a TTL index): the screen's history, kept across restarts.
  */
-final class IdentityStaging(docs: StagingDocuments, clock: Clock) {
+final class IdentityStaging(docs: StagingDocuments) {
   import IdentityStaging.*
 
   /** Every cluster `country` holds staging, as last published: what its worker resumes from after a restart. */
   def ofCountry(country: String): Seq[StagedCluster] = {
-    val ids = docs.index().filter(e => e.country == country && e.kind == ClusterKind).map(_.id)
+    val ids = clusterIdsOf(docs.index(), country)
     if (ids.isEmpty) Nil else docs.bodies(ids).values.toSeq.flatMap(body => Json.parse(body).asOpt[StagedCluster])
   }
 
   /** `country`'s staging clusters written or rewritten (`upserts`), those it holds no more (`removed`, by key), the
-   *  clusters resolved since its last publish (`resolved`, each kept until `keptFor` after it resolved), and its beat. */
+   *  clusters resolved since its last publish (`resolved`, each kept until `keptFor` after it resolved), and its beat,
+   *  all stamped with the beat's time, the publish's one read of the clock. */
   def publish(country: String, upserts: Seq[StagedCluster], removed: Iterable[String], beat: StagingBeat,
               resolved: Seq[StagedCluster] = Nil, keptFor: java.time.Duration = java.time.Duration.ZERO): Unit = {
-    val now = clock.instant()
+    val now = Instant.ofEpochMilli(beat.at)
     if (removed.nonEmpty) docs.remove(removed.iterator.map(clusterId(country, _)).toSeq)
     docs.put(upserts.map(c => StagingDoc(clusterId(country, c.key), country, ClusterKind, now, Json.stringify(Json.toJson(c)))) ++
       resolved.map(c => StagingDoc(resolvedId(country, c.key), country, ResolvedKind, now, Json.stringify(Json.toJson(c)),
@@ -173,14 +175,18 @@ object IdentityStaging {
   /** The collection, in each country's database. */
   val Collection = "identity_staging"
   /** The store in `database`'s [[Collection]]; in memory without one. */
-  def in(database: Option[org.mongodb.scala.MongoDatabase], clock: Clock): IdentityStaging =
-    new IdentityStaging(database.fold[StagingDocuments](new InMemoryStagingDocuments)(db => new MongoStagingDocuments(db.getCollection(Collection))), clock)
+  def in(database: Option[org.mongodb.scala.MongoDatabase]): IdentityStaging =
+    new IdentityStaging(database.fold[StagingDocuments](new InMemoryStagingDocuments)(db => new MongoStagingDocuments(db.getCollection(Collection))))
   /** The ids whose bodies a read of the entries `byCountry` needs: each country's beat and its clusters written at or after its
    *  cursor in `since` (every one, without a cursor). */
   private[staging] def wantedIds(byCountry: Map[String, Seq[StagingEntry]], since: Map[String, Instant]): Seq[String] =
     byCountry.toSeq.flatMap { case (country, entries) =>
       entries.filter(e => e.kind == BeatKind || since.get(country).forall(cursor => !e.updatedAt.isBefore(cursor))).map(_.id)
     }
+
+  /** Of the `index`'s entries, the ids of `country`'s staging clusters (not its resolutions, nor its beat). */
+  private[staging] def clusterIdsOf(index: Seq[StagingEntry], country: String): Seq[String] =
+    index.filter(e => e.country == country && e.kind == ClusterKind).map(_.id)
 
   /** Every country's part, by country, from its entries and the `bodies` read of [[wantedIds]]. */
   private[staging] def partsOf(byCountry: Map[String, Seq[StagingEntry]], bodies: Map[String, String], since: Map[String, Instant]): Seq[StagingCountry] =

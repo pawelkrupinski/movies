@@ -30,7 +30,7 @@ object VillagePictureHouseCuddingtonParser {
     val articles = Jsoup.parse(html, base + "/").select("tr:has(div.articlebody)").asScala.toSeq
     require(articles.nonEmpty, s"$base/view-page has no film articles: the site changed")
     val slots = articles.flatMap(slotsOf(_, today))
-    SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, slot.booking, None, Nil))((title, group, showtimes) => filmOf(title, group.head.article, cinema, showtimes))
+    SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, slot.booking, None, Nil))((title, group, showtimes) => filmOf(title, group.first.article, cinema, showtimes))
   }
 
   /** The article's paragraphs as text, a line break kept as a new line. */

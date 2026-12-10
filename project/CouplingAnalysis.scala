@@ -27,6 +27,7 @@ object CouplingAnalysis {
     val types = Seq.newBuilder[Coupling.Type]
     val shared = Seq.newBuilder[SharedSource]
     val compiledAll = Seq.newBuilder[ClassReferences.Compiled]
+    val primitives = Set.newBuilder[String]
     productionSources(repo, all).foreach { case (module, a, src, names, tops) =>
       names.foreach(n => topOf(n) = tops(Coupling.normalize(n)))
       // a type is abstract when its recorded API says so, under its own name or its object's
@@ -35,9 +36,11 @@ object CouplingAnalysis {
       }
       val compiled = read(a, src, converter)
       compiledAll ++= compiled
+      lazy val text = new String(java.nio.file.Files.readAllBytes(converter.toPath(src)), "UTF-8")
+      if (tops.values.exists(_.endsWith("$package"))) primitives ++= Coupling.primitiveAliases(text, tops.values.toSet)
       if (tops.values.toSet.size > 1) {
         val binaries = names.toSeq.flatMap(n => a.relations.productClassName.forward(n).map(_ -> tops(Coupling.normalize(n)))).toMap
-        shared += SharedSource(binaries, compiled, new String(java.nio.file.Files.readAllBytes(converter.toPath(src)), "UTF-8"))
+        shared += SharedSource(binaries, compiled, text)
       }
     }
     val sourceNameOf: Map[String, String] = binarySources(all)
@@ -75,7 +78,7 @@ object CouplingAnalysis {
         (c.shape.superName +: c.shape.interfaces).flatMap(p => topOfBinary.get(p)).filter(_ != u.stripSuffix("$")).toSet)
     }.groupBy(_._1).map { case (k, v) => k -> v.flatMap(_._2).toSet }
     Coupling.Graph(typed, graphEdges, Coupling.Collaborators.data(topOfUnit.keys.toSeq, reasons), reasons, Some(coupled),
-      Coupling.supertypeClosure(parents), logic = logic)
+      Coupling.supertypeClosure(parents), logic = logic, primitives = primitives.result())
   }
 
   /** The class files of the production classes `tops`, by top-level class (each with its object, its nested classes

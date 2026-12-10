@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.{TmdbId, TmdbPersonId}
 import org.bson.{BsonDocument, BsonInt64, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -9,7 +10,9 @@ import services.identity.vocabulary.Question
 class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
   private def doc(fields: (String, Long)*) = fields.foldLeft(new BsonDocument())((d, f) => d.append(f._1, BsonInt64(f._2)))
   private val Tmdb = QuestionMemory.TmdbHost
-  private val film = Question.FilmRecord(1)
+  private val film = Question.FilmRecord(TmdbId(1))
+  /** A question waiting 10 ms after its first failure, at most 35. */
+  private val ask  = QuestionMemory.FailureAsk(film, "marker", 10L, 35L)
 
   "A round's health marker" should "begin an outage when every read failed and enough were tried" in {
     val marker = QuestionMemory.roundMarker(answered = 0, failed = 2, deferred = 1, inOutage = false, now = 50L)
@@ -28,14 +31,14 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
 
   "A failure marker" should "start at the first wait and double from the previous, up to the longest" in {
     def wait(previous: Option[BsonDocument]) =
-      QuestionMemory.failureMarker(previous, 10L, 35L, 1, None, None, 100L).get("failureWaitMs").asInt64.getValue
+      QuestionMemory.failureMarker(previous, ask, 1, None, None, 100L).get("failureWaitMs").asInt64.getValue
     wait(None) shouldBe 10L
     wait(Some(doc("failureWaitMs" -> 10L))) shouldBe 20L
     wait(Some(doc("failureWaitMs" -> 20L))) shouldBe 35L
   }
 
   it should "carry the count, the turn-away start and the host" in {
-    val marker = QuestionMemory.failureMarker(None, 10L, 35L, 3, Some(7L), Some("imdb"), 100L)
+    val marker = QuestionMemory.failureMarker(None, ask, 3, Some(7L), Some("imdb"), 100L)
     marker.get("failures").asInt64.getValue shouldBe 3L
     marker.get("turnedAwaySinceMs").asInt64.getValue shouldBe 7L
     marker.get("host") shouldBe BsonString("imdb")
@@ -60,14 +63,14 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
   }
 
   "The questions failed against a host" should "be those whose held marker is a failure marked against it" in {
-    val other = Question.FilmRecord(2)
+    val other = Question.FilmRecord(TmdbId(2))
     val held  = Map("ma" -> doc("failureWaitMs" -> 5L), "mb" -> doc())
     QuestionMemory.failedOn(Tmdb, Seq(film -> "ma", other -> "mb"), held) shouldBe Set(film)
     QuestionMemory.failedOn("other", Seq(film -> "ma"), held) shouldBe Set.empty
   }
 
   "The questions that fail on a backoff" should "be the distinct ones with a marker and a failure wait" in {
-    val asks = QuestionMemory.failureAsks(Seq(film, film, Question.Person(2)), q => Option.when(q == film)("m"))
+    val asks = QuestionMemory.failureAsks(Seq(film, film, Question.Person(TmdbPersonId(2))), q => Option.when(q == film)("m"))
     asks.map(a => (a.question, a.marker)) shouldBe Seq((film, "m"))
     asks.head.firstWait should be > 0L
   }
@@ -88,6 +91,6 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
   }
 
   "The model markers not held" should "be those of the model's questions not held in the markers' collection" in {
-    QuestionMemory.unheldModelMarkers(Seq(film -> "a", Question.FilmRecord(2) -> "b"), Map("b" -> doc())) shouldBe Seq("a")
+    QuestionMemory.unheldModelMarkers(Seq(film -> "a", Question.FilmRecord(TmdbId(2)) -> "b"), Map("b" -> doc())) shouldBe Seq("a")
   }
 }

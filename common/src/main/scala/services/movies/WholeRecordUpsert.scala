@@ -38,7 +38,7 @@ private[movies] final class WholeRecordUpsert(
    *  changed since (or is gone) — [[services.MongoGuard.replaceIfUnchanged]] over this upsert's `movies` and stamps. */
   def replaceIfUnchanged(id: String, key: String, merged: MovieRecord, asRead: org.bson.BsonDocument, at: java.time.Instant): Boolean =
     services.MongoGuard.replaceIfUnchanged(movies, services.MongoGuard.wholeUnchanged(org.mongodb.scala.bson.BsonString(id), asRead),
-      StoredMovieDto.fromDomain(id, key, merged, stamps.nextAt(at)), MovieRepository.WriteTimeout, insert = false)
+      StoredMovieDto.fromDomain(id, key, merged, stamps.nextAt(at)), MovieRepository.WriteTimeout, absent = services.MongoGuard.AbsentRow.StayDeleted)
 
   /** Write the film `film` as `e` into `movies` and its side collections — see [[MovieRepository.upsert]]. */
   def upsert(film: FilmId, cacheKey: CacheKey, e: MovieRecord): WriteOutcome = {
@@ -46,7 +46,7 @@ private[movies] final class WholeRecordUpsert(
     val key   = StoredMovieRecord.keyFor(cacheKey)
     val label = s"MovieRepository.upsert(${cacheKey.cleanTitle}, ${cacheKey.year})"
     val at    = clock.instant()
-    val restitch = restitchOf(id, e)
+    val restitch = restitchOf(film, e)
     // Read the stored document FIRST, before anything is written. `MoviesUpsert.plan` needs it
     // regardless, but reading it first ALSO lets the duplicate-key guard run before the slots
     // write rather than after — see `collidesWithAnother`. Handed on as the `Try` it is: a read
@@ -58,17 +58,19 @@ private[movies] final class WholeRecordUpsert(
     if (!gate.isClear) refused(gate, label, e)
     else {
       // Slots first — see `writeSlots`.
-      val slotsWrite  = writeSlots(id, restitch, at)
+      val slotsWrite  = writeSlots(film, restitch, at)
       // What to write, and whether the stored document already equals it — the decision is
       // `MoviesUpsert`'s, so it is unit-tested apart from the three reads that feed it.
-      val plan        = MoviesUpsert.plan(id, key, e, restitch.data, slotsWrite.contains(WriteOutcome.Written), slotsForStorage, stored, stamps.nextAt(at))
+      val plan        = MoviesUpsert.plan(id, key, e.copy(data = MoviesUpsert.embeddedSlots(restitch.data, slotsWrite, slotsForStorage)),
+        stored, stamps.nextAt(at))
       val moviesWrite = RepositoryWrite.attempt(MovieRepository.Collection, "upsert", label, writeMetrics, logger) {
-        replaceMovies(id, plan).get.fold(
+        // The attempt's own failure is rethrown: `RepositoryWrite.attempt` records it as a failed write.
+        replaceMovies(id, plan).fold(failure => throw failure, identity).fold(
           // The pre-check catches every collision its read could see; this remains as defence for the residual
           // race it cannot. Slots have already landed in that narrow window, the accepted "one delayed row"
           // trade `writeSlots` makes on this path.
           detail => { logIdentityHeld(label, e, s" ($detail)"); WriteOutcome.IdentityHeld },
-          writeScreenings(id, restitch, at))
+          writeScreenings(film, restitch, at))
       }
       // A failed slots write is reported too, after the movies half has had its go: the embedded
       // copy kept the film's cinemas, but only a retry lands the rows themselves, and the caller
@@ -103,8 +105,8 @@ private[movies] final class WholeRecordUpsert(
    *  refill looks showtime-less, so the `replaceFilm` would delete it. `complete` carries that
    *  distinction down to the write, and `stored` carries the read itself, so the write can tell an
    *  unchanged film from a changed one without asking again. */
-  private def restitchOf(id: String, e: MovieRecord): ScreeningsSplit.ReStitched =
-    screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, complete = true))(ScreeningsSplit.reStitchChecked(_, id, e.data))
+  private def restitchOf(id: FilmId, e: MovieRecord): ScreeningsSplit.ReStitched =
+    screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, FilmRowsRead.Seen))(ScreeningsSplit.reStitchChecked(_, id, e.data))
 
   /** Whether another document already holds the key or tmdbId this upsert would give the film.
    *
@@ -129,7 +131,7 @@ private[movies] final class WholeRecordUpsert(
     else
       Try(Await.result(movies.find(Filters.and(
         Filters.ne("_id", id),
-        Filters.or(List(Some(Filters.eq("key", key)), e.tmdbId.map(t => Filters.eq("tmdbId", t))).flatten*)
+        Filters.or(List(Some(Filters.eq("key", key)), e.tmdbId.map(t => Filters.eq("tmdbId", t.value))).flatten*)
       )).limit(1).toFuture(), 10.seconds))
         .map(_.exists(d => MoviesUpsert.heldBy(key, e.tmdbId)(MoviesUpsert.Identity(d.key, d.tmdbId))))
 
@@ -158,7 +160,7 @@ private[movies] final class WholeRecordUpsert(
    *  this read and the write can leave us skipping a row whose value happens to match what we read;
    *  the price is one delayed row, which the film's next scrape writes. Not worth a transaction on
    *  the hottest write path. */
-  private def writeSlots(id: String, restitch: ScreeningsSplit.ReStitched, at: java.time.Instant): Option[WriteOutcome] =
+  private def writeSlots(id: FilmId, restitch: ScreeningsSplit.ReStitched, at: java.time.Instant): Option[WriteOutcome] =
     slots.map(SlotsRepository.applyFilm(_, id, SlotsRepository.slotsOf(restitch.data), at))
 
   /** Write this film's cinema showtimes to `screenings` (their authority). `replaceFilm` is upsert
@@ -179,7 +181,7 @@ private[movies] final class WholeRecordUpsert(
    *  there is no slot for `replaceFilm` to prune. A differing read — including an empty one —
    *  writes, which is the safe direction. The three-way choice lives in `ScreeningsSplit.applyFilm`
    *  so the in-memory repository makes the same one. */
-  private def writeScreenings(id: String, restitch: ScreeningsSplit.ReStitched, at: java.time.Instant): WriteOutcome =
+  private def writeScreenings(id: FilmId, restitch: ScreeningsSplit.ReStitched, at: java.time.Instant): WriteOutcome =
     screenings.fold[WriteOutcome](WriteOutcome.Written) { s =>
       ScreeningsSplit.applyFilm(s, id, ScreeningsSplit.screeningsOf(restitch.data), restitch, at)
     }
@@ -187,6 +189,8 @@ private[movies] final class WholeRecordUpsert(
   /** Mongo's duplicate-key error — a second document claiming a tmdbId the unique index
    *  already holds. */
   private def isDuplicateKey(exception: Throwable): Boolean =
-    exception.isInstanceOf[com.mongodb.MongoWriteException] &&
-      exception.asInstanceOf[com.mongodb.MongoWriteException].getError.getCategory == com.mongodb.ErrorCategory.DUPLICATE_KEY
+    exception match {
+      case write: com.mongodb.MongoWriteException => write.getError.getCategory == com.mongodb.ErrorCategory.DUPLICATE_KEY
+      case _                                      => false
+    }
 }

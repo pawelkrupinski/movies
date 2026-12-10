@@ -151,7 +151,7 @@ final class ScrapeAdmission(
   def rampedCap(now: Instant): Int =
     if (bootRamp.value.toMillis <= 0 || maxEnqueuePerTick.value == Int.MaxValue) maxEnqueuePerTick.value
     else {
-      val anchor  = rampAnchor.updateAndGet(prev => if (prev.isDefined) prev else Some(now)).get
+      val anchor  = rampAnchor.updateAndGet(prev => if (prev.isDefined) prev else Some(now)).getOrElse(now)
       val elapsed = math.max(0L, JDuration.between(anchor, now).toMillis)
       if (elapsed >= bootRamp.value.toMillis) maxEnqueuePerTick.value
       else {
@@ -174,7 +174,7 @@ final class ScrapeAdmission(
   def admissible(due: Vector[(String, String)], room: Room): Vector[(String, String)] = {
     var spent = 0.0
     due.takeWhile { case (key, _) =>
-      val ok = room.fits(spent, key, first = spent == 0.0)
+      val ok = room.fits(spent, key, if (spent == 0.0) AdmissionTurn.First else AdmissionTurn.Later)
       if (ok) spent += costOf(key)
       ok
     }
@@ -190,7 +190,12 @@ object ScrapeAdmission {
    *  than the whole budget still goes, first and alone, once the room could hold a
    *  typical venue — without that it would stay overdue forever. */
   final class Room private[ScrapeAdmission] (left: Double, costOf: String => Double, typicalVenueCost: Int) {
-    def fits(spent: Double, key: String, first: Boolean): Boolean =
-      spent + costOf(key) <= left || (first && left >= typicalVenueCost)
+    def fits(spent: Double, key: String, turn: AdmissionTurn): Boolean =
+      spent + costOf(key) <= left || (turn == AdmissionTurn.First && left >= typicalVenueCost)
   }
+}
+
+/** Whether a venue is the first one a budget admits (a venue heavier than the whole budget still goes first and alone) or a later one. */
+enum AdmissionTurn {
+  case First, Later
 }

@@ -34,14 +34,17 @@ final class ClosureRetirement(ledger: ClosureLedger, sendAlert: String => Unit, 
    *  page that fails leaves the rest unrecorded, asked and paged again on the next sweep), or paged as failed, to be
    *  asked again on the next sweep. */
   private def requestRetirement(directory: RosterDirectory, requests: Seq[RetirementRequest], raised: RaisedClosures): Unit = {
-    Try(dispatch.get.request(directory, requests)) match {
-      case Failure(e) =>
-        sendAlert(s"🪦 ${requests.map(_.name).mkString(", ")} look closed, but the retirement request failed (${e.getMessage}); retrying tomorrow.")
-      case Success(_) =>
-        requests.foreach { request =>
-          sendAlert(ClosureRetirement.requestedPage(request, raised))
-          ledger.closed(request.name, raised.now, request.evidence)
-        }
+    // requests are only made where a dispatch is wired (`dispatch.flatMap` above), so there is always one here
+    dispatch.foreach { wired =>
+      Try(wired.request(directory, requests)) match {
+        case Failure(e) =>
+          sendAlert(s"🪦 ${requests.map(_.name).mkString(", ")} look closed, but the retirement request failed (${e.getMessage}); retrying tomorrow.")
+        case Success(_) =>
+          requests.foreach { request =>
+            sendAlert(ClosureRetirement.requestedPage(request, raised))
+            ledger.closed(request.name, raised.now, request.evidence)
+          }
+      }
     }
   }
 }

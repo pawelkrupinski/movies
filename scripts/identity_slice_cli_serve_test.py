@@ -131,10 +131,12 @@ class SlotTest(SliceCase):
 
     def test_a_keeper_waits_out_its_jvms_start_then_holds_on_until_it_is_gone(self) -> None:
         # The keeper starts the moment the JVM's process does, often before that process has exec'd java: a pid not
-        # YET an IdentitySlice is the JVM still starting, not one gone (under load the keeper ended at once)
+        # YET an IdentitySlice is the JVM still starting, not one gone (under load the keeper ended at once). The shell's
+        # own command line spells the name split (`Identity"Slice"`), so it reads as the JVM only once it has exec'd;
+        # the polls inside that exec (the live pid read as `[perl]`) are kept_keeper_test's
         go = self.path("exec-now")
         jvm = subprocess.Popen(["bash", "-c", 'until [ -e "$0" ]; do sleep 0.05; done; '
-                                'exec perl -e "sleep 60" scripts.IdentitySlice', go])
+                                'exec perl -e "sleep 60" scripts.Identity"Slice"', go])
         self.addCleanup(lambda: (jvm.kill(), jvm.wait()))
         keeper = subprocess.Popen([self.tool, "--keep-served", str(jvm.pid)], env=self.tool_env(),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

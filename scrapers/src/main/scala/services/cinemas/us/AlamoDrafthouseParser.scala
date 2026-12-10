@@ -3,7 +3,6 @@ package services.cinemas.us
 import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import org.jsoup.Jsoup
@@ -11,6 +10,7 @@ import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{FilmDetail, ReReleaseBilling}
+import tools.TimeValue
 
 /**
  * Pure JSON → `CinemaMovie` transformation for Alamo Drafthouse's own schedule
@@ -62,7 +62,7 @@ object AlamoDrafthouseParser {
    *  payload is whatever the venue advertises and we keep all of it, this only
    *  stops a garbage far-future date landing in the read model.
    */
-  def parse(json: String, venueSlug: String, cinema: Cinema, notAfter: LocalDate): Seq[CinemaMovie] = {
+  def parse(json: String, venueSlug: AlamoVenueSlug, cinema: Cinema, notAfter: LocalDate): Seq[CinemaMovie] = {
     // A body that is not JSON throws: it is no programme, and as JsNull it landed an empty one.
     val data          = (Json.parse(json) \ "data")
     val presentations = parsePresentations(data)
@@ -82,7 +82,7 @@ object AlamoDrafthouseParser {
         val shows = group.map(_._1)
         Some(
           toCinemaMovie(
-            shows.head.copy(
+            group.first._1.copy(
               posterUrl     = shows.flatMap(_.posterUrl).headOption,
               certification = shows.flatMap(_.certification).headOption
             ),
@@ -161,7 +161,7 @@ object AlamoDrafthouseParser {
    *  older date is the film's own whatever the billing, and 1900-01-01 is Alamo's
    *  "no date". */
   def releaseYear(date: Option[String], title: String, headline: Option[String], today: LocalDate): Option[Int] =
-    date.flatMap(d => Try(LocalDate.parse(d.take(10))).toOption)
+    date.flatMap(d => TimeValue.of(LocalDate.parse(d.take(10))))
       .filter(_.getYear > NoDateYear)
       .filterNot(d => ReReleaseBilling.recent(d, today) && ReReleaseBilling.bills(title + " " + headline.getOrElse("")))
       .map(_.getYear)
@@ -198,7 +198,7 @@ object AlamoDrafthouseParser {
    *  doesn't name it — then no filter is applied, because the endpoint is
    *  already venue-scoped and dropping every session would turn a shape change
    *  into a silently empty venue. */
-  private def cinemaIdFor(data: JsLookupResult, venueSlug: String): Option[String] =
+  private def cinemaIdFor(data: JsLookupResult, venueSlug: AlamoVenueSlug): Option[String] =
     (data \ "market").asOpt[Seq[JsValue]].getOrElse(Nil)
       .flatMap(m => (m \ "cinemas").asOpt[Seq[JsValue]].getOrElse(Nil))
       .find(c => (c \ "slug").asOpt[String].contains(venueSlug))
@@ -220,7 +220,7 @@ object AlamoDrafthouseParser {
     // `showTimeUtc` would need the venue's zone applied back to say the same
     // thing.
     (session \ "showTimeClt").asOpt[String]
-      .flatMap(s => Try(LocalDateTime.parse(s.trim)).toOption)
+      .flatMap(s => TimeValue.of(LocalDateTime.parse(s.trim)))
       .map { dateTime =>
         Showtime(
           dateTime   = dateTime,

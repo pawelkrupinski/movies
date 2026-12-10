@@ -36,7 +36,7 @@ class HailshamPavilionClient(
       showings(event).filter(showing => ScrapeHorizon.includes(today)(showing._1.toLocalDate)).map { case (dateTime, booking) => Slot(event, dateTime, booking, event.billing.formats) }
     }
     SlotsToMovies.fold(slots, _.event.billing.title, _.showtime)((title, group, showtimes) =>
-      group.head.event.detail(CinemaMovie(Movie(title = title), cinema, showtimes = showtimes)))
+      group.first.event.detail(CinemaMovie(Movie(title = title), cinema, showtimes = showtimes)))
   }
 
   /** Every card of every programme page, in the site's order. */

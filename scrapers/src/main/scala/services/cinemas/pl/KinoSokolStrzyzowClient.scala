@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime, MonthDay}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ListingPageScraper
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Sokół (Dom Kultury "Sokół", Strzyżów) — not to be confused with the
@@ -68,7 +67,7 @@ object KinoSokolStrzyzowClient {
         day       <- dayText.toIntOption
         monthText <- Option(li.selectFirst(".screening-term-date em")).map(_.text.trim)
         month     <- ScrapeDates.polishMonthAbbrev(monthText)
-        monthDay  <- Try(MonthDay.of(month, day)).toOption
+        monthDay  <- TimeValue.of(MonthDay.of(month, day))
         date      <- ScrapeDates.upcomingDate(monthDay, today)
         timeText  <- Option(li.selectFirst(".screening-term-time")).map(_.text.trim)
         time      <- ScrapeClock.parseHHmm(timeText)

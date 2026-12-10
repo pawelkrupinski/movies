@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Try
@@ -29,7 +31,7 @@ final class MoviesChangeCursor(
   postImages:          ChangeEventDecoder[StoredMovieDto]
 ) extends Logging {
 
-  private val changeSub    = new AtomicReference[Subscription]()
+  private val changeSub    = new AtomicReference[Option[Subscription]](None)
   // The demand window of this cursor (each side cursor has its own, since each is a separate
   // subscription). All drain into the apply thread, so its queue is capped at the sum of the windows.
   private val moviesDemand = new ChangeStreamDemand(changeDemandWindow)
@@ -42,7 +44,7 @@ final class MoviesChangeCursor(
   def open(resumeFrom: Option[BsonDocument]): Unit = {
     subscribe(resumeFrom, new Observer[ChangeStreamDocument[BsonDocument]] {
       override def onSubscribe(s: Subscription): Unit = {
-        changeSub.set(s); moviesDemand.opened(s); liveness.watching(ChangeStreamLiveness.Movies)
+        changeSub.set(Some(s)); moviesDemand.opened(s); liveness.watching(ChangeStreamLiveness.Movies)
       }
       override def onNext(change: ChangeStreamDocument[BsonDocument]): Unit = onMoviesChange(change)
       override def onError(e: Throwable): Unit = { resumeToken.onCursorError("MovieRepository", e, logger); moviesCursorEnded() }
@@ -54,7 +56,7 @@ final class MoviesChangeCursor(
 
   /** The `movies` cursor is gone — an error or its end: reopened on the backoff. */
   private def moviesCursorEnded(): Unit = {
-    changeSub.set(null)
+    changeSub.set(None)
     moviesDemand.closed()
     reopen.failed()
   }
@@ -63,7 +65,7 @@ final class MoviesChangeCursor(
    *  projection must not run there (they made the loops contend + spin — see `MovieChangeApply.changeApply`). */
   private def onMoviesChange(change: ChangeStreamDocument[BsonDocument]): Unit = {
     reopen.opened() // a delivered event is what proves the cursor healthy — reset the backoff
-    liveness.delivered(ChangeStreamLiveness.Movies)
+    val arrived = liveness.delivered(ChangeStreamLiveness.Movies)
     recordChangeMetrics(change)
     // The resume position moves only once this event is APPLIED — in its apply task,
     // AFTER the fan-out (see `MovieChangeApply.applyReread`). Advancing HERE, at delivery, persisted a
@@ -72,7 +74,7 @@ final class MoviesChangeCursor(
     // a `clear()` (invalid token) landing while this event is still queued.
     val ack = acknowledge(change.getResumeToken)
     postImages.postImage(change) match {
-      case ChangeEventDecoder.PostImage.Present(dto) => applyMoviesUpsert(dto._id, ack)
+      case ChangeEventDecoder.PostImage.Present(dto) => applyMoviesUpsert(FilmId(dto._id), ack, arrived.toEpochMilli)
       case ChangeEventDecoder.PostImage.Absent       => applyMoviesDelete(ChangeEventDecoder.documentIdOf(change), ack)
       // A document the codec refuses (counted and logged by the decoder). Nothing to apply,
       // and it must not END the cursor: decoded inside the driver, it did — and a cursor
@@ -105,8 +107,8 @@ final class MoviesChangeCursor(
    *  content silently lost, since nothing about that path re-read `movies` itself.
    *  `reread` closes that window the same way the side cursors' own re-read already
    *  does, at the cost of one extra point read per movies apply.) */
-  private def applyMoviesUpsert(filmId: String, ack: () => Unit): Unit =
-    if (!changeApply.request(filmId, ChangeStreamLiveness.Movies, moviesDemand, ack, debounced = false)) {
+  private def applyMoviesUpsert(filmId: FilmId, ack: () => Unit, arrived: Long): Unit =
+    if (!changeApply.request(filmId, MovieChangeApply.Delivered(ChangeStreamLiveness.Movies, moviesDemand, ack), debounced = false, arrived)) {
       changeStreamMetrics.recordCoalescedChange(); moviesDemand.applied()
     }
 
@@ -120,7 +122,8 @@ final class MoviesChangeCursor(
    *  film deleted and re-created under the same key comes back with the same id — riding
    *  the earlier apply would dispatch the re-created film first and the delete last,
    *  leaving every listener on "deleted" for a film that exists. */
-  private def applyMoviesDelete(deletedId: Option[String], ack: () => Unit): Unit = {
+  private def applyMoviesDelete(deletedDocument: Option[String], ack: () => Unit): Unit = {
+    val deletedId = deletedDocument.map(FilmId(_))
     // Only a re-read already QUEUED is behind the barrier: one the debounce still holds is
     // queued after this delete, so it runs after it and reads whatever the key holds then.
     deletedId.foreach(changeApply.barrier)
@@ -132,12 +135,12 @@ final class MoviesChangeCursor(
 
   /** Stop the cursor: unsubscribed, its demand window closed. */
   def unsubscribe(): Unit = {
-    Option(changeSub.getAndSet(null)).foreach(_.unsubscribe())
+    changeSub.getAndSet(None).foreach(_.unsubscribe())
     moviesDemand.closed()
   }
 
   /** Whether the cursor is currently running. */
-  def isWatching: Boolean = changeSub.get() != null
+  def isWatching: Boolean = changeSub.get().isDefined
 
   /** Count each change event by op, and each UPDATE by which field kind changed,
    *  onto the injected sink (noop unless the worker wired the Prometheus one). Best

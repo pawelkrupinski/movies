@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.{ImdbId, TmdbId}
 import clients.{HttpTmdbClient, TmdbClient, TmdbResponses}
 import clients.tools.{FixtureFile, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,7 +23,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
 
     val results = TmdbResponses.popularFirst(json)
     results.size shouldBe 2
-    results.head.id            shouldBe 12345
+    results.head.id            shouldBe TmdbId(12345)
     results.head.title         shouldBe "Diabeł ubiera się u Prady 2"
     results.head.originalTitle shouldBe Some("The Devil Wears Prada 2")
     results.head.releaseYear   shouldBe Some(2026)
@@ -88,7 +89,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  "person_results":[],"tv_results":[]
         |}""".stripMargin
     val client = fakeClient(Map("/find/tt36437006" -> findBody))
-    val hit = client.findByImdbId("tt36437006")
+    val hit = client.findByImdbId(ImdbId("tt36437006"))
     hit.map(_.id)            shouldBe Some(1461058)
     hit.map(_.title)         shouldBe Some("Girl Climber")
     hit.flatMap(_.releaseYear) shouldBe Some(2025)
@@ -96,7 +97,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return None for a /find response with no movie_results" in {
     val client = fakeClient(Map("/find/tt00000000" -> """{"movie_results":[]}"""))
-    client.findByImdbId("tt00000000") shouldBe None
+    client.findByImdbId(ImdbId("tt00000000")) shouldBe None
   }
 
   // Regression: HP1's UK/US title divergence. TMDB returns "Philosopher's
@@ -113,7 +114,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  ]}
         |}""".stripMargin
     val client = fakeClient(Map("/movie/671?" -> body))
-    val d = client.details(671).get
+    val d = client.details(TmdbId(671)).get
     d.englishTitle shouldBe Some("Harry Potter and the Philosopher's Stone")
     d.usTitle      shouldBe Some("Harry Potter and the Sorcerer's Stone")
     d.releaseYear  shouldBe Some(2001)
@@ -124,7 +125,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       """{"id":1,"title":"Foo","release_date":"2020-01-01",
         |"alternative_titles":{"titles":[{"iso_3166_1":"FR","title":"Le Foo","type":""}]}}""".stripMargin
     val client = fakeClient(Map("/movie/1?" -> body))
-    client.details(1).flatMap(_.usTitle) shouldBe None
+    client.details(TmdbId(1)).flatMap(_.usTitle) shouldBe None
   }
 
   it should "skip 'alternative spelling' / 'working title' US entries and prefer the untyped one" in {
@@ -135,7 +136,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"iso_3166_1":"US","title":"X — The Real US Release","type":""}
         |]}}""".stripMargin
     val client = fakeClient(Map("/movie/2?" -> body))
-    client.details(2).flatMap(_.usTitle) shouldBe Some("X — The Real US Release")
+    client.details(TmdbId(2)).flatMap(_.usTitle) shouldBe Some("X — The Real US Release")
   }
 
   // ── fullDetails: Polish genres ────────────────────────────────────────────
@@ -154,7 +155,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  "credits":{"crew":[],"cast":[]}
         |}""".stripMargin
     val client = fakeClient(Map("/movie/872585?language=pl-PL" -> body))
-    client.fullDetails(872585).get.genres shouldBe Seq("Dramat", "Historyczny")
+    client.fullDetails(TmdbId(872585)).get.genres shouldBe Seq("Dramat", "Historyczny")
   }
 
   it should "carry the writing credits as part of the crew, since venues print either" in {
@@ -173,7 +174,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |    {"job":"Producer","name":"Somebody Rich"}
         |  ],"cast":[]}
         |}""".stripMargin
-    val d = fakeClient(Map("/movie/1?language=pl-PL" -> body)).fullDetails(1).get
+    val d = fakeClient(Map("/movie/1?language=pl-PL" -> body)).fullDetails(TmdbId(1)).get
     d.director shouldBe Seq("Ben Gregor")
     d.writers  shouldBe Seq("Simon Farnaby")
     d.crew     shouldBe Seq("Ben Gregor", "Simon Farnaby")
@@ -203,7 +204,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         else throw new RuntimeException(s"expected an en-GB request, got: $url"))
     val ukClient = new HttpTmdbClient(http = fake, apiKey = Some(settings.TmdbApiKey("fake")),
       language = java.util.Locale.forLanguageTag("en-GB"))
-    val d = ukClient.fullDetails(42).get
+    val d = ukClient.fullDetails(TmdbId(42)).get
     d.synopsis  shouldBe Some("Seduction and revenge among the French aristocracy.")
     d.countries shouldBe Seq("United Kingdom")
     d.genres    shouldBe Seq("Drama")
@@ -214,7 +215,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       """{"id":1,"title":"X","original_title":"X","release_date":"2020-01-01",
         |"credits":{"crew":[],"cast":[]}}""".stripMargin
     val client = fakeClient(Map("/movie/1?language=pl-PL" -> body))
-    client.fullDetails(1).get.genres shouldBe empty
+    client.fullDetails(TmdbId(1)).get.genres shouldBe empty
   }
 
   "directorsFor" should "include original_name so a native-script director name matches" in {
@@ -227,7 +228,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  "cast": []
         |}""".stripMargin
     val client = fakeClient(Map("/movie/1497970/credits" -> creditsBody))
-    val dirs = client.directorsFor(1497970)
+    val dirs = client.directorsFor(TmdbId(1497970))
     // Both the romanised name and the native-script original_name must be present
     dirs should contain ("Gang Zhang")
     dirs should contain ("张钢")
@@ -244,7 +245,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  "cast": []
         |}""".stripMargin
     val client = fakeClient(Map("/movie/872585/credits" -> creditsBody))
-    val dirs = client.directorsFor(872585)
+    val dirs = client.directorsFor(TmdbId(872585))
     dirs should contain ("Christopher Nolan")
     // Set deduplication means it appears exactly once
     dirs.size shouldBe 1
@@ -259,7 +260,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  "cast": []
         |}""".stripMargin
     val client = fakeClient(Map("/movie/99/credits" -> creditsBody))
-    client.directorsFor(99) shouldBe Set("Akira Kurosawa")
+    client.directorsFor(TmdbId(99)) shouldBe Set("Akira Kurosawa")
   }
 
   // ── fullDetails: Polish portrait poster from /movie/{id}/images ────────────
@@ -285,7 +286,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       "/movie/555/images"         -> imagesBody,
       "/movie/555?language=pl-PL" -> detailsBody
     ))
-    client.fullDetails(555).flatMap(_.posterUrl) shouldBe
+    client.fullDetails(TmdbId(555)).flatMap(_.posterUrl) shouldBe
       Some("https://image.tmdb.org/t/p/w500/polish.jpg")
   }
 
@@ -302,7 +303,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       "/movie/556/images"         -> imagesBody,
       "/movie/556?language=pl-PL" -> detailsBody
     ))
-    client.fullDetails(556).flatMap(_.posterUrl) shouldBe
+    client.fullDetails(TmdbId(556)).flatMap(_.posterUrl) shouldBe
       Some("https://image.tmdb.org/t/p/w500/default.jpg")
   }
 
@@ -313,7 +314,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       """{"id":557,"title":"Film","original_title":"Film","release_date":"2024-01-01",
         |"poster_path":"/default.jpg","credits":{"crew":[],"cast":[]}}""".stripMargin
     val client = fakeClient(Map("/movie/557?language=pl-PL" -> detailsBody))
-    client.fullDetails(557).flatMap(_.posterUrl) shouldBe
+    client.fullDetails(TmdbId(557)).flatMap(_.posterUrl) shouldBe
       Some("https://image.tmdb.org/t/p/w500/default.jpg")
   }
 
@@ -372,16 +373,16 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"id":2,"title":"b","release_date":"2024-01-01","popularity":1.0,"overview":""}
         |]}""".stripMargin
     val results = TmdbResponses.popularFirst(json)
-    results.find(_.id == 1).flatMap(_.overview) shouldBe Some("Polski opis filmu.")
-    results.find(_.id == 2).flatMap(_.overview) shouldBe None   // empty → None
+    results.find(_.id == TmdbId(1)).flatMap(_.overview) shouldBe Some("Polski opis filmu.")
+    results.find(_.id == TmdbId(2)).flatMap(_.overview) shouldBe None   // empty → None
   }
 
   // Real TMDB pl-PL data: a search for "zaproszenie" returns the 2026 Olivia
   // Wilde film "The Invite" titled "Zaproszenie." (tmdb 950028, note the
   // trailing period) alongside the 2022 horror "The Invitation" titled
   // "Zaproszenie" (tmdb 830788, no period). Cinemas report "Zaproszenie".
-  private val Invite2026      = TmdbClient.SearchResult(950028, "Zaproszenie.", Some("The Invite"),     Some(2026), 40.0)
-  private val Invitation2022  = TmdbClient.SearchResult(830788, "Zaproszenie",  Some("The Invitation"), Some(2022), 30.0)
+  private val Invite2026      = TmdbClient.SearchResult(TmdbId(950028), "Zaproszenie.", Some("The Invite"),     Some(2026), 40.0)
+  private val Invitation2022  = TmdbClient.SearchResult(TmdbId(830788), "Zaproszenie",  Some("The Invitation"), Some(2022), 30.0)
 
   "isExactTitleMatch" should "match a TMDB title that differs from the query only by a trailing period" in {
     // The bug: "Zaproszenie." (the 2026 Olivia Wilde film) was excluded from the
@@ -400,7 +401,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "preserve diacritics — punctuation-blind is not diacritic-blind" in {
     TmdbClient.isExactTitleMatch(
-      TmdbClient.SearchResult(1, "Pokłosie", Some("Aftermath"), Some(2012), 1.0), "Poklosie") shouldBe false
+      TmdbClient.SearchResult(TmdbId(1), "Pokłosie", Some("Aftermath"), Some(2012), 1.0), "Poklosie") shouldBe false
   }
 
   /** Replays a captured payload for any URL — `crewIds` reaches the network, so the
@@ -436,7 +437,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |]}""".stripMargin
     val fetch = stubFetch(body)
     new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).searchYearExactTop("Lalka", Some(2026)) shouldBe
-      Some(TmdbClient.SearchResult(1321666, "Lalka", Some("Lalka"), Some(2026), 2.5181,
+      Some(TmdbClient.SearchResult(TmdbId(1321666), "Lalka", Some("Lalka"), Some(2026), 2.5181,
         Some("Nowa adaptacja powieści Bolesława Prusa o tym samym tytule.")))
   }
 
@@ -449,7 +450,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
     val body  = FixtureFile.read(
       "test/resources/fixtures/08-06-2026/api.themoviedb.org/3/movie/365398/credits.0")
     val fetch = stubFetch(body)
-    val ids   = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).crewIds(365398)
+    val ids   = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).crewIds(TmdbId(365398))
 
     withClue(s"fetched ${fetch.gets.lastOption.getOrElse("")}: ")(fetch.gets.lastOption.getOrElse("") should include ("/movie/365398/credits"))
     // The whole crew, not only the Director: a venue crediting the film's OTHER
@@ -462,7 +463,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
   // it has no such film, which is an empty crew rather than a failure.
   it should "read a 404 as no crew, not as a failure" in {
     val fetch = new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(404, "GET", url, None))
-    new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).crewIds(365398) shouldBe empty
+    new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).crewIds(TmdbId(365398)) shouldBe empty
   }
 
   /** Every TMDB film array reads its year one way. The `/find` and credits decoder took the year's

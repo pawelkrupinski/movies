@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -68,7 +69,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   it should "leave a node a stronger tier found ambiguous alone in the weaker tiers too (B ~2 X, B ~2 Y, B ~3 Y)" in {
     val cs = Seq(Constraint("B", "X", must = true, 2, "same-title"), Constraint("B", "Y", must = true, 2, "same-title"),
       Constraint("B", "Y", must = true, 3, "same-search-form"))
-    val films = Map("X" -> 138, "Y" -> 11868)
+    val films = Map("X" -> TmdbId(138), "Y" -> TmdbId(11868))
     ConstraintSolver.solve(Seq("B", "X", "Y"), cs, films) shouldBe Seq(Seq("B"), Seq("X"), Seq("Y"))
     // Without the 1931 node the weaker link joins it, as before.
     ConstraintSolver.solve(Seq("B", "Y"), cs.filterNot(_.b == "X"), films) shouldBe Seq(Seq("B", "Y"))
@@ -80,7 +81,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     // film's, and its siblings' bare spellings, reaching it there, lost the 2026 film (recording 38363428661)
     val cs = Seq(Constraint("M", "U", must = true, 3, "same-search-form"), Constraint("O", "U", must = true, 3, "same-search-form"),
       Constraint("M", "U", must = false, 0, "denies-film"))
-    ConstraintSolver.solve(Seq("M", "O", "U"), cs, Map("M" -> 1503762, "O" -> 4584)) shouldBe Seq(Seq("M"), Seq("O"), Seq("U"))
+    ConstraintSolver.solve(Seq("M", "O", "U"), cs, Map("M" -> TmdbId(1503762), "O" -> TmdbId(4584))) shouldBe Seq(Seq("M"), Seq("O"), Seq("U"))
   }
 
   // PL "André Rieu. Pada śnieg!" (2026-11-12): M took the concert's record by its original title, Cinema City's C denies
@@ -91,10 +92,10 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val sameTitle = for { a <- bare ++ Seq("C", "M"); b <- bare if a != b && !(bare.contains(a) && a > b) } yield Constraint(a, b, must = true, 2, "same-title")
     val cs = sameTitle ++ Seq(Constraint("C", "M", must = true, 2, "same-title"), Constraint("C", "M", must = false, 0, "denies-film")) ++
       Seq("K1", "C", "M").map(Constraint("D", _, must = true, 4, "title-segment"))
-    val films = Map("M" -> 1707785)
-    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films, ambiguousTogether = true) shouldBe
+    val films = Map("M" -> TmdbId(1707785))
+    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films, ConstraintSolver.Ambiguous.Together) shouldBe
       Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
-    ConstraintSolver.solve(Seq("M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ambiguousTogether = true) shouldBe
+    ConstraintSolver.solve(Seq("M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ConstraintSolver.Ambiguous.Together) shouldBe
       Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
     // The partition a family votes over leaves each alone: each votes on its own evidence.
     ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films) shouldBe Seq("C", "D", "K1", "K2", "K3", "M").map(Seq(_))
@@ -105,7 +106,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val cs = Seq(Constraint("A", "E", must = true, 2, "same-title"), Constraint("A", "B", must = true, 3, "same-search-form"),
       Constraint("A", "X", must = true, 3, "same-search-form"), Constraint("A", "Y", must = true, 3, "same-search-form"),
       Constraint("B", "X", must = true, 3, "same-search-form"), Constraint("B", "Y", must = true, 3, "same-search-form"))
-    ConstraintSolver.solve(Seq("A", "B", "E", "X", "Y"), cs, Map("X" -> 1, "Y" -> 2), ambiguousTogether = true) shouldBe
+    ConstraintSolver.solve(Seq("A", "B", "E", "X", "Y"), cs, Map("X" -> TmdbId(1), "Y" -> TmdbId(2)), ConstraintSolver.Ambiguous.Together) shouldBe
       Seq(Seq("A", "E"), Seq("B"), Seq("X"), Seq("Y"))
   }
 
@@ -115,7 +116,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val cs = Seq(Constraint("B", "C", must = true, 3, "same-search-form"), Constraint("A", "B", must = true, 4, "title-segment"),
       Constraint("C", "D", must = true, 4, "title-segment"))
     ConstraintSolver.solve(Seq("A", "B", "C", "D"), cs) shouldBe Seq(Seq("A", "B", "C", "D"))
-    val films = Map("A" -> 1, "D" -> 2)
+    val films = Map("A" -> TmdbId(1), "D" -> TmdbId(2))
     val components = ConstraintSolver.solve(Seq("A", "B", "C", "D"), cs, films)
     components.foreach(c => c.flatMap(films.get).distinct.size should be <= 1)
     // Tier 4 joins A's film first, in the canonical order; D's then stays apart.
@@ -125,7 +126,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   it should "never put two films in one component, whatever the graph" in {
     (1L to 3000L).foreach { seed =>
       val (nodes, cs) = graph(seed)
-      val films = nodes.zipWithIndex.collect { case (n, i) if i % 3 == 0 => n -> (i % 2) }.toMap
+      val films = nodes.zipWithIndex.collect { case (n, i) if i % 3 == 0 => n -> TmdbId(i % 2) }.toMap
       ConstraintSolver.solve(nodes, cs, films).foreach(c => c.flatMap(films.get).distinct.size should be <= 1)
     }
   }
@@ -139,7 +140,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
       val ids    = 0 until (1 + rnd.nextInt(12))
       val roots  = ids.filter(_ => rnd.nextDouble() < 0.6).toSet
       val cannot = mutable.HashMap.from(ids.map(i => i -> mutable.Set.from(ids.filter(j => j != i && rnd.nextDouble() < 0.1))))
-      val film   = mutable.HashMap.from(ids.filter(_ => rnd.nextDouble() < 0.3).map(i => i -> rnd.nextInt(3)))
+      val film   = mutable.HashMap.from(ids.filter(_ => rnd.nextDouble() < 0.3).map(i => i -> TmdbId(rnd.nextInt(3))))
       val pairwise = roots.exists(r => roots.exists(ConstraintSolver.forbids(cannot, film, r, _)))
       withClue(s"seed $seed: ")(ConstraintSolver.anyForbidden(roots, cannot, film) shouldBe pairwise)
     }

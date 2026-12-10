@@ -1,9 +1,9 @@
 package clients.tickettailor
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,18 +18,15 @@ import scala.jdk.CollectionConverters.*
  * (`tickettailor.com/events/gscimax`), replayed from REAL captures (2026-12-06): the organiser's list, each of its eight events' page
  * and `/select-date` page, with their scripts, styles and comments removed. NEVER hits the network.
  */
-class ImaxGlasgowSpec extends AnyFlatSpec with Matchers with OptionValues {
+class ImaxGlasgowSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val at   = Instant.parse("2026-12-06T10:00:00Z")
   private val base = "https://www.tickettailor.com/events/gscimax"
 
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("ticket-tailor") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("ticket-tailor")
+  private val asked = http.asked
   private def client(now: Instant = at) = new TicketTailorClient(http, base, UkRoster("IMAXAtGlasgowScienceCentre"), () => now)
-  private val films: Seq[CinemaMovie] = client().fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client().fetch()
 
   "The IMAX's Ticket Tailor page" should "be the list once, then each event's days and page once, never a request for a day" in {
     val requests = asked.asScala.toSeq
@@ -86,13 +83,12 @@ class ImaxGlasgowSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "carry no production year, because Ticket Tailor prints none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   it should "leave out days before the day it is asked on" in {
     val later = client(Instant.parse("2026-12-14T10:00:00Z")).fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 14)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 14)
     later.map(_.movie.title) should not contain "The Odyssey"
   }
 

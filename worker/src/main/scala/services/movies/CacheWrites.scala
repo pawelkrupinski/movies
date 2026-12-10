@@ -10,11 +10,9 @@ object CacheWrites {
   /** The film that holds the key a write of `id` is aimed at, when it is another. */
   def heldByAnother(holder: Option[FilmId], id: FilmId): Option[FilmId] = holder.filter(_ != id)
 
-  /** Only over the production storage split (showtimes held apart from slots: a store holding them inline compares slots
-   *  showtime-blind, so a patch would not see a slot whose showtimes alone moved), and never a film changing TMDB id: that
-   *  write's order against the other films' is the unique index's, which the whole write is ordered by. */
-  def patchable(hasScreenings: Boolean, hasSlots: Boolean, before: MovieRecord, after: MovieRecord): Boolean =
-    hasScreenings && hasSlots && before.tmdbId == after.tmdbId
+  /** Never a film changing TMDB id: that write's order against the other films' is the unique index's, which the whole
+   *  write is ordered by. (Only over the production storage split too, which the cache asks: [[CaffeineMovieCache.holdsSlotsLean]].) */
+  def patchable(before: MovieRecord, after: MovieRecord): Boolean = before.tmdbId == after.tmdbId
 
   /** A before and after pair the repository diffs. */
   final case class Diff(before: MovieRecord, after: MovieRecord)

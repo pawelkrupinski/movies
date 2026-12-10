@@ -1,10 +1,9 @@
 package services.identity
 
-import models.Multikino
+import models.{Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.{Answer, CandidateQuery}
 import services.movies.SingleCountryNormalizer
 
 /** [[IdentityResolver.knownEvidenceOf]]: the evidence nodes of a resolve whose answers its rounds gathered up front, none
@@ -17,13 +16,9 @@ class KnownEvidenceSpec extends AnyFlatSpec with Matchers {
   private val listing    = FilmTable.listing(Multikino, "Samson et Dalila")
 
   /** `table`, with `gap` unanswered. */
-  private def withGap(gap: CandidateQuery => Boolean): IdentityLookups = new IdentityLookups {
-    def hasDetail(listing: Listing): Boolean                  = false
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = if (gap(query)) Answer.Unknown else table.candidates(query)
-    def film(id: Int): Answer[Option[Film]]                   = table.film(id)
-  }
-  private def filmsOf(lookups: IdentityLookups): Option[Seq[Int]] =
+  private def withGap(gap: CandidateQuery => Boolean): IdentityLookups =
+    new TmdbOnlyLookups(searches = query => if (gap(query)) Answer.Unknown else table.candidates(query), films = table.film)
+  private def filmsOf(lookups: IdentityLookups): Option[Seq[TmdbId]] =
     IdentityResolver.knownEvidenceOf(Seq(listing), lookups, normalizer, IdentityCalibration.resolver)
       .map(_.flatMap(_.candidates.map(_.tmdbId)).distinct)
 

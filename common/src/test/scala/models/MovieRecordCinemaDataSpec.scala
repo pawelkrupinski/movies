@@ -23,7 +23,7 @@ class MovieRecordCinemaDataSpec extends AnyFlatSpec with Matchers {
   ))
 
   "tmdbDetailsOwed" should "name the TMDB film a row is matched to until its TMDB slot arrives" in {
-    val matched = MovieRecord(tmdbId = Some(7))
+    val matched = MovieRecord(tmdbId = Some(TmdbId(7)))
     matched.tmdbDetailsOwed shouldBe Some(7)
     matched.copy(data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("Dune")))).tmdbDetailsOwed shouldBe None
     MovieRecord().tmdbDetailsOwed shouldBe None

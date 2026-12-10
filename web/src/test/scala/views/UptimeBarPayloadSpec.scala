@@ -91,7 +91,7 @@ class UptimeBarPayloadSpec extends AnyFlatSpec with Matchers {
 
   "the rendered uptime page" should "draw no bars server-side — the script builds them from the payload" in {
     val row = ServiceRow("Kino Muza", Seq(active("Kino Muza", ts)))
-    val html = views.html.uptime(Seq.empty, Seq.empty, Seq.empty, Seq.empty, Seq("Poznań" -> Seq(row)), Seq.empty, Seq.empty, current = models.Country.Poland).body
+    val html = UptimePage.html(cinemasByCity = Seq("Poznań" -> Seq(row)))
 
     html should not include ("data-info=")
     html should not include ("""class="bar """)
@@ -107,7 +107,7 @@ class UptimeBarPayloadSpec extends AnyFlatSpec with Matchers {
     val rows = services.map { s =>
       ServiceRow(s, (0 until 96).map(slot => empty(s, ts + slot)))
     }
-    val html = views.html.uptime(Seq.empty, Seq.empty, Seq.empty, Seq.empty, Seq("Poznań" -> rows), Seq.empty, Seq.empty, current = models.Country.Poland).body
+    val html = UptimePage.html(cinemasByCity = Seq("Poznań" -> rows))
 
     info(s"rendered ${html.length / 1024} KB for 200 services × 96 empty slots (was ~8100 KB, then ~1000 KB)")
     html.length should be < 256 * 1024

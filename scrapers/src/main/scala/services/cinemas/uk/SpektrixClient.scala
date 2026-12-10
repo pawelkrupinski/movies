@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 import java.util.regex.Pattern
 
-import scala.util.Try
 import scala.util.matching.Regex
 
 import models.*
@@ -13,7 +12,7 @@ import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies, VenueCategory}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
  * Spektrix — the box office most UK arts centres sell through (the ICA, Broadway
@@ -65,12 +64,12 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * runtime, stands rather than a guess.
  *
  * A client that is itself a cinema (Tyneside Cinema's `tynesidecinema` files its films under no attribute that says
- * "film": a film's `attribute_Medium` is "Live Action" or "Animated") sells nothing else, so `wholeProgramme` takes
+ * "film": a film's `attribute_Medium` is "Live Action" or "Animated") sells nothing else, so [[SpektrixClient.Programme.EveryEventAFilm]] takes
  * every event for a film, the [[OnlyMovieEventsFilter]] and the ticket-product markers dropping what is no screening
  * (its "Name a Seat" listings).
  *
  * @param client the Spektrix client name, the first path segment of its API.
- * @param wholeProgramme the client sells only this cinema: every event is a film.
+ * @param programme [[SpektrixClient.Programme.EveryEventAFilm]]: the client sells only this cinema, so every event is a film.
  */
 class SpektrixClient(
   http:   HttpFetch,
@@ -78,7 +77,7 @@ class SpektrixClient(
   override val cinema: Cinema,
   today:  => LocalDate,
   venue:  Option[String] = None,
-  wholeProgramme: Boolean = false
+  programme: SpektrixClient.Programme = SpektrixClient.Programme.FilmsAmongOthers
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 
   import SpektrixClient._
@@ -93,13 +92,13 @@ class SpektrixClient(
     val day       = today
     val events    = array(eventsUrl(client, day))
     val instances = array(instancesUrl(client, day))
-    parse(events, instances, cinema, day, venue, wholeProgramme, planVenues(events, instances))
+    parse(events, instances, cinema, day, venue, programme, planVenues(events, instances))
   }
 
   /** The building of each plan (a room's seating) a venue-filtered client cannot place by an attribute ([[planIdsToPlace]]): the
    *  client's `venues` list and one small `plans/<id>` answer each. Nothing is asked of a client that names its buildings itself. */
-  private def planVenues(events: JsArray, instances: JsArray): Map[String, String] =
-    Some(planIdsToPlace(events, instances, wholeProgramme)).filter(_.nonEmpty).filter(_ => venue.isDefined).fold(Map.empty[String, String]) { plans =>
+  private def planVenues(events: JsArray, instances: JsArray): Map[SpektrixPlanId, String] =
+    Some(planIdsToPlace(events, instances, programme)).filter(_.nonEmpty).filter(_ => venue.isDefined).fold(Map.empty[SpektrixPlanId, String]) { plans =>
       val names = array(venuesUrl(client)).value.collect { case o: JsObject => o }
         .flatMap(o => jsonText(o \ "id").zip(jsonText(o \ "name"))).toMap
       plans.flatMap { id =>
@@ -114,6 +113,11 @@ class SpektrixClient(
 
 object SpektrixClient {
 
+  /** What a Spektrix client sells: films among other events, or (a client that is itself a cinema) films alone. */
+  enum Programme {
+    case FilmsAmongOthers, EveryEventAFilm
+  }
+
   val BaseUrl = "https://system.spektrix.com"
 
   def eventsUrl(client: String, from: LocalDate): String =
@@ -125,7 +129,7 @@ object SpektrixClient {
   def venuesUrl(client: String): String = s"$BaseUrl/$client/api/v3/venues"
 
   /** One plan (a room's seating): small, unlike the client's whole `plans` list (56 MB at On Fife). */
-  def planUrl(client: String, planId: String): String = s"$BaseUrl/$client/api/v3/plans/$planId"
+  def planUrl(client: String, planId: SpektrixPlanId): String = s"$BaseUrl/$client/api/v3/plans/$planId"
 
   /** The industry's film number a cinema's box office reports admissions under (`attribute_EDIFilmNumber`, Newbury Corn Exchange):
    *  an event whose number is all digits is a screening (an arts centre's stage shows say "N/A"), whatever it files itself under ("Alternative Content" for the relays). */
@@ -186,8 +190,8 @@ object SpektrixClient {
   private case class Slot(event: JsObject, title: String, showtime: Showtime)
 
   def parse(events: JsArray, instances: JsArray, cinema: Cinema, today: LocalDate,
-            venue: Option[String] = None, wholeProgramme: Boolean = false, planVenues: Map[String, String] = Map.empty): Seq[CinemaMovie] = {
-    val byId = filmEventsById(events, wholeProgramme)
+            venue: Option[String] = None, programme: Programme = Programme.FilmsAmongOthers, planVenues: Map[SpektrixPlanId, String] = Map.empty): Seq[CinemaMovie] = {
+    val byId = filmEventsById(events, programme)
 
     val slots = for {
       instance <- instances.value.toSeq.collect { case o: JsObject => o }
@@ -195,12 +199,12 @@ object SpektrixClient {
       event    <- (instance \ "event" \ "id").asOpt[String].flatMap(byId.get).toSeq
       if venue.forall(isIn(_, instance, event, planVenues))
       title    <- jsonText(event \ "name").map(titleOf(_, event)).filter(_.nonEmpty).toSeq
-      start    <- (instance \ "start").asOpt[String].flatMap(s => Try(LocalDateTime.parse(s)).toOption).toSeq
+      start    <- (instance \ "start").asOpt[String].flatMap(s => TimeValue.of(LocalDateTime.parse(s))).toSeq
       if !start.toLocalDate.isBefore(today)
     } yield Slot(event, title, Showtime(dateTime = start, bookingUrl = webUrl(event), room = roomOf(instance, venue)))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val event = group.head.event
+      val event = group.first.event
       val (director, year) = directorAndYear(attribute(event, DirectorAttribute), attribute(event, YearAttribute))
       CinemaMovie(
         movie = Movie(
@@ -241,27 +245,29 @@ object SpektrixClient {
       case _                      => false
     }
 
-  private def filmEventsById(events: JsArray, wholeProgramme: Boolean): Map[String, JsObject] = {
+  private def filmEventsById(events: JsArray, programme: Programme): Map[String, JsObject] = {
     val all = events.value.toSeq.collect { case o: JsObject => o }
-    (if (wholeProgramme) all else filmsOf(all)).flatMap(e => (e \ "id").asOpt[String].map(_ -> e)).toMap
+    (if (programme == Programme.EveryEventAFilm) all else filmsOf(all)).flatMap(e => (e \ "id").asOpt[String].map(_ -> e)).toMap
   }
 
   /** Whether the performance is in `venue`: the building its own attribute names, else its event's, else (a client that files
    *  none, On Fife) the building of the plan it is booked in. */
-  private def isIn(venue: String, instance: JsObject, event: JsObject, planVenues: Map[String, String]): Boolean =
+  private def isIn(venue: String, instance: JsObject, event: JsObject, planVenues: Map[SpektrixPlanId, String]): Boolean =
     Some(venuesNamed(instance)).filter(_.nonEmpty).orElse(Some(venuesNamed(event)).filter(_.nonEmpty))
-      .getOrElse((instance \ "planId").asOpt[String].flatMap(planVenues.get).toSeq).exists(_.equalsIgnoreCase(venue))
+      .getOrElse(planOf(instance).flatMap(planVenues.get).toSeq).exists(_.equalsIgnoreCase(venue))
 
   /** The plans of the film performances that name no building by an attribute: the ones whose building is read off the plan. */
-  def planIdsToPlace(events: JsArray, instances: JsArray, wholeProgramme: Boolean): Seq[String] = {
-    val byId = filmEventsById(events, wholeProgramme)
+  def planIdsToPlace(events: JsArray, instances: JsArray, programme: Programme): Seq[SpektrixPlanId] = {
+    val byId = filmEventsById(events, programme)
     (for {
       instance <- instances.value.toSeq.collect { case o: JsObject => o }
       event    <- (instance \ "event" \ "id").asOpt[String].flatMap(byId.get)
       if venuesNamed(instance).isEmpty && venuesNamed(event).isEmpty
-      plan     <- (instance \ "planId").asOpt[String]
+      plan     <- planOf(instance)
     } yield plan).distinct
   }
+
+  private def planOf(instance: JsObject): Option[SpektrixPlanId] = (instance \ "planId").asOpt[String].map(SpektrixPlanId(_))
 
   private def venuesNamed(o: JsObject): Seq[String] = o.fields.collect {
     case (VenueAttribute(_), JsString(value)) if value.trim.nonEmpty => value.trim

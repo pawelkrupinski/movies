@@ -1,7 +1,7 @@
 package scripts
 
 import tools.CommandLine
-import models.Country
+import models.{Country, TmdbId}
 import play.api.libs.json.{JsValue, Json}
 import scripts.IdentityCalibrationData.TmdbAnswers
 import services.identity.IdentityCalibration.{Condition, EvidenceClass}
@@ -42,7 +42,7 @@ object IdentityEvidenceClasses {
   private val PseudoVenues = Set("TMDB", "IMDB", "EM", "IL KINO")
 
   /** One labelled unit whose bare title has an exact top hit. */
-  final case class Outcome(country: String, split: String, title: String, film: Int, top: Int, rivals: Int, right: Boolean)
+  final case class Outcome(country: String, split: String, title: String, film: TmdbId, top: TmdbId, rivals: Int, right: Boolean)
 
   val commandLine: CommandLine = CommandLine("IdentityEvidenceClasses", "Measures the evidence classes and writes them into the weights artefact.",
     CommandLine.Value("fixtures", "dir", "the enrichment-<cc>/ trees (required)"),
@@ -86,15 +86,14 @@ object IdentityEvidenceClasses {
       val answers = new TmdbAnswers(Seq(fixtures.resolve(s"enrichment-$cc")).filter(Files.isDirectory(_)), Map.empty,
         IdentityCalibrationData.languageOf(Country.byCode(cc).get))
       ls.flatMap { l =>
-        val film = (l \ "tmdbId").as[Int]
+        val film = (l \ "tmdbId").as[TmdbId]
         val corroborated = (l \ "status").as[String] == "corroborated"
         val bare = MeasuredListing((l \ "title").as[String], (l \ "rawTitle").asOpt[String])
-        val hits = IdentityMeasures.searchQueries(bare).flatMap(q => answers.search(q).toSeq.flatMap(_.zipWithIndex))
-        val ranked = hits.groupMapReduce(_._1.id)(h => h)((a, b) => if (a._2 <= b._2) a else b)
-        def filmOf(id: Int): Film = answers.details(id).map(_.film).getOrElse {
+        val ranked = answers.bestRanked(IdentityMeasures.searchQueries(bare))
+        def filmOf(id: Int): Film = answers.details(TmdbId(id)).map(_.film).getOrElse {
           val (h, _) = ranked(id); Film(h.title, h.originalTitle, Nil, h.year, popularity = Some(h.popularity))
         }
-        val pool = ranked.keys.toSeq.sorted.map(id => (id, filmOf(id), Some(ranked(id)._2 + 1)))
+        val pool = ranked.keys.toSeq.sorted.map(id => (TmdbId(id), filmOf(id), Option(ranked(id)._2 + 1)))
         IdentityMeasures.exactTopHits(bare, pool) match {
           case Seq(top) if corroborated || top == film =>
             val rivals = IdentityMeasures.rivals(bare, pool.map(p => p._1 -> p._2).toMap, top)

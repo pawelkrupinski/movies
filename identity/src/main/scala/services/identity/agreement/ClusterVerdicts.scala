@@ -38,7 +38,7 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
    *  (2026-10-23, 10-26) gained a listing whose title no family had been asked, waited on the queue, and was published
    *  lost until the answers came in half a minute later — where a cluster new to its key would have read them. */
   private[agreement] def newCluster(digest: Long): Boolean =
-    inline.mayAsk(digest, verdicts.byListings(digest, correction = false).isDefined) && !waiting.valuesIterator.exists(_.listings == digest)
+    inline.mayAsk(digest, verdicts.byListings(digest, VerdictIndex.Verdicts.Takes)) && !waiting.valuesIterator.exists(_.listings == digest)
 
   /** The cluster's verdict: the stored one while its listings and everything it read stand (its receipt,
    *  [[StoredVerdict.reads]]), else the resolver's over the answers now — `None` while a family's is a gap. Decided in
@@ -52,7 +52,7 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
     val source  = new VerdictSource(evidence, verdicts, inline, this, id, listings, digest, found, pass)
     val cluster = ClusterVerdicts.Cluster(id, listings, digest, found, waiting.get(id), decidedUnder, pass.version, evidence.version,
       evidence.yearNow, pass.validatesNext, pass.backfillLeft)
-    val tmdb     = evidence.hasTmdb
+    val tmdb     = evidence.tmdb
     val weighing = ClusterVerdicts.Weighing(evidence.families, VerdictSource.voted(_, decision, tmdb),
       takes.filled(decision))
     applied(id, digest, HeldAnswers.rounds(source.read)(ClusterVerdicts.decided(_, cluster, weighing))._1, pass)

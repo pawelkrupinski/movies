@@ -81,9 +81,9 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
   it should "age every change-stream cursor off its last delivered event, at scrape time" in {
     val (_, series) = newPl()
     val clock    = new tools.MutableClock(now.minusSeconds(600))
-    val liveness = new ChangeStreamLiveness(clock)                  // "booted" 600s before `now`
+    val liveness = ChangeStreamLiveness.opened(clock)                  // "booted" 600s before `now`
     clock.advanceSeconds(480)
-    liveness.delivered(ChangeStreamLiveness.Movies)                 // the movies cursor delivered 120s before `now`
+    val _ = liveness.delivered(ChangeStreamLiveness.Movies)                 // the movies cursor delivered 120s before `now`
 
     val out = series.scrape(Seq(CountryQueueSample("pl", emptySnapshot, liveness)), now)
     out should include ("""kinowo_worker_change_stream_last_event_age_seconds{collection="movies",country="pl"} 120.0""")
@@ -102,7 +102,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
   it should "publish each cursor's unapplied backlog and the oldest one's wait, at scrape time" in {
     val (_, series) = newPl()
     val clock    = new tools.MutableClock(now.minusSeconds(300))
-    val liveness = new ChangeStreamLiveness(clock)
+    val liveness = ChangeStreamLiveness.opened(clock)
     liveness.queued(ChangeStreamLiveness.Screenings)                // handed off 300s before `now`
     clock.advanceSeconds(200)
     val done = liveness.queued(ChangeStreamLiveness.Screenings)
@@ -202,15 +202,18 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
   // backoff while the pool idled (worked_on 0-3 of 4): the gauge aged tasks from
   // `submittedAt`, so a task the queue was deliberately holding back read as one the
   // pool could not reach. Head-of-line age is how long CLAIMABLE work has waited.
+  /** A chunk submitted 25 minutes ago, held back until `notBefore`. */
+  private def chunkWaiting25Minutes(notBefore: Option[Instant]) = summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), notBefore)
+
   it should "age the head of line from when a task became claimable, not from when it was submitted" in {
     val (_, series) = newPl()
     val snapshot = QueueSnapshot(
       counts = Map(TaskState.Waiting -> 3L),
       active = Seq(
         // Submitted 25 min ago, parked in backoff until 5 min from now: not claimable, not queued behind anything.
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.plusSeconds(300))),
+        chunkWaiting25Minutes(Some(now.plusSeconds(300))),
         // Submitted 25 min ago, its backoff ran out 40s ago: it has waited on the pool for 40s.
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.minusSeconds(40))),
+        chunkWaiting25Minutes(Some(now.minusSeconds(40))),
         // Only ever parked: nothing claimable of this type at all.
         summary(TaskType.ResolveImdbId, TaskState.Waiting, now.minusSeconds(6000), Some(now.plusSeconds(1800)))
       ))
@@ -241,8 +244,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val snapshot = QueueSnapshot(
       counts = Map(TaskState.Waiting -> 4L),
       active = Seq(
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.plusSeconds(300))),
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.plusSeconds(1200))),
+        chunkWaiting25Minutes(Some(now.plusSeconds(300))),
+        chunkWaiting25Minutes(Some(now.plusSeconds(1200))),
         // Its hold has already run out: claimable, not parked.
         summary(TaskType.ResolveImdbId, TaskState.Waiting, now.minusSeconds(6000), Some(now.minusSeconds(40))),
         summary(TaskType.EnrichDetails, TaskState.Waiting, now.minusSeconds(60), None)
@@ -325,8 +328,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     // A millisecond earlier than the delivery: the liveness takes its open and each delivery from a
     // strictly increasing stamp sequence, so on this unmoving clock the delivery is the open's + 1 ms.
     val clock    = new tools.MutableClock(now.minusSeconds(10).minusMillis(1))
-    val liveness = new ChangeStreamLiveness(clock)
-    liveness.delivered(ChangeStreamLiveness.Movies)                 // 10s before `now`
+    val liveness = ChangeStreamLiveness.opened(clock)
+    val _ = liveness.delivered(ChangeStreamLiveness.Movies)                 // 10s before `now`
     val queued   = QueueSnapshot(Map(TaskState.Waiting -> 5L), Nil)
     series.scrape(Seq(CountryQueueSample.read("pl", queued, liveness)), now)
 

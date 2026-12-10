@@ -76,7 +76,7 @@ object ShowtimesDigest {
 
   /** [[stripForCache]] of one slot. */
   def stripSlot(sd: SourceData): SourceData =
-    if (sd.showtimes.isEmpty && sd.showtimesDigest.isDefined) sd
+    if (sd.isStripped) sd
     else sd.copy(showtimes = Nil, showtimesDigest = Some(slotDigest(sd)), showtimeStartMinutes = Some(startMinutes(sd)))
 
   /** Whole-record content digest, for a VIEWER that has to decide "did anything I

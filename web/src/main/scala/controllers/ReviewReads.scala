@@ -8,7 +8,7 @@ import scala.util.{Failure, Success, Try}
 
 import models.Country
 import services.identity.measures.ResolverDecision
-import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewCard, ReviewCards, ReviewCluster, ReviewDigest, ReviewSource}
+import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewCard, ReviewCards, ReviewCluster, ReviewClusterId, ReviewDigest, ReviewSource, DecisionScope}
 
 /**
  * What the dev-only review pages read, country by country: each country's [[ReviewSource]] over the LOCAL read-mirror
@@ -45,33 +45,34 @@ final class ReviewReads(sources: Map[Country, ReviewSource]) {
   private val clustersKept = tools.BoundedCache.ofSize(16).weakKeys().build[Seq[ResolverDecision], Seq[ReviewCluster]]()
 
   /** Each selected country's clusters, a failed read reported rather than shown as no clusters. */
-  def clustersOf(countries: Seq[Country], unmatchedOnly: Boolean): (Seq[ReviewCluster], Seq[String]) =
-    chosenOf(countries, unmatchedOnly)(_ => identity)
+  def clustersOf(countries: Seq[Country], scope: DecisionScope): (Seq[ReviewCluster], Seq[String]) =
+    chosenOf(countries, scope)(_ => identity)
 
   /** What `choose` picks of each selected country's clusters, each country's on its own thread; a failed read reported
    *  rather than shown as no clusters. */
-  def chosenOf[A](countries: Seq[Country], unmatchedOnly: Boolean)(choose: Country => Seq[ReviewCluster] => Seq[A]): (Seq[A], Seq[String]) =
-    reported(perCountry(countries)(c => choose(c)(clustersKept.get(sources(c).decisions(unmatchedOnly), _.map(ReviewCluster.of(c, _))))))
+  def chosenOf[A](countries: Seq[Country], scope: DecisionScope)(choose: Country => Seq[ReviewCluster] => Seq[A]): (Seq[A], Seq[String]) =
+    reported(perCountry(countries)(c => choose(c)(clustersKept.get(sources(c).decisions(scope), _.map(ReviewCluster.of(c, _))))))
 
   /** Each Agent-judged item's cluster, in the items' order, each country's read on its own thread; a failed read
    *  reported rather than shown as no clusters. */
   def clustersOf(items: Seq[DigestItem]): (Seq[(ReviewCluster, DigestItem)], Seq[String]) = {
     val byCountry = items.groupBy(_.country)
     val (clusters, errors) = reported(perCountry(byCountry.keys.toSeq.flatMap(Country.byCode)) { c =>
-      val decisions = sourceOf(c).decisions(unmatchedOnly = false)
+      val decisions = sourceOf(c).allDecisions()
       byCountry(c.code).map(i => ReviewDigest.clusterOf(c, i, decisions) -> i)
     })
     val order = items.map(_.id).zipWithIndex.toMap
     (clusters.sortBy { case (_, i) => order(i.id) }, errors)
   }
 
-  /** The cluster `id` of `country`'s decisions: none when it is not there or they could not be read. */
-  def cluster(country: Country, id: String): Option[ReviewCluster] =
-    Try(sourceOf(country).decisions(unmatchedOnly = false)).toOption.flatMap(_.iterator.map(ReviewCluster.of(country, _)).find(_.id == id))
+  /** The cluster `id` of `country`'s decisions: none when it is not there, the failure when they could not be read. */
+  def cluster(country: Country, id: ReviewClusterId): Try[Option[ReviewCluster]] =
+    Try(sourceOf(country).allDecisions()).map(_.iterator.map(ReviewCluster.of(country, _)).find(_.id == id))
 
   /** The cards of `shown`, each country's built from its own source on its own thread. */
   def cards(shown: Seq[(ReviewCluster, Option[Instant])], labels: Seq[LabelRow], index: ReviewAnswers.Index): Seq[ReviewCard] = {
     val byCountry = shown.groupBy(_._1.country)
-    perCountry(byCountry.keys.toSeq)(c => ReviewCards.build(sourceOf(c), byCountry(c), labels, index)).flatMap(_._2.get)
+    perCountry(byCountry.keys.toSeq)(c => ReviewCards.build(sourceOf(c), byCountry(c), labels, index))
+      .flatMap { case (_, built) => built.fold(thrown => throw thrown, identity) }
   }
 }

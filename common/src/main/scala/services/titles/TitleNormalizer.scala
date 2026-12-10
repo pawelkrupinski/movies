@@ -38,8 +38,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
   // what it read: one volatile read a call otherwise.
   private inline def seen[A](inline method: String, inline args: Array[String])(inline read: A): A = {
     val out = read
-    val reader = TitleNormalizer.reader
-    if (reader ne null) reader.read(country, method, args, String.valueOf(out))
+    TitleNormalizer.reader.foreach(_.read(country, method, args, String.valueOf(out)))
     out
   }
 
@@ -50,13 +49,13 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
   private val tidied       = tools.BoundedCache.ofSize(memoEntries).build[String, String]()
   private val factsPeeled  = tools.BoundedCache.ofSize(memoEntries).build[String, TitleFacts.Peeled]()
   private val formatPeeled = tools.BoundedCache.ofSize(memoEntries).build[String, FormatTags.Peeled]()
-  private val ruleKeys     = new ConcurrentHashMap[String, String]()
+  private val ruleKeys     = new ConcurrentHashMap[String, TitleRuleKey]()
 
   /** Apply a cinema's per-cinema cleanup rules to a raw scraped title, after the
    *  shared tidy-up every scraped title needs (see [[TitleText.tidy]]) and the facts the country's venues bill in a
    *  title taken off it ([[TitleFacts]], [[titleFacts]]). */
-  def cinemaClean(cinemaId: String, raw: String): String =
-    seen("cinemaClean", Array(cinemaId, raw))(rules.perCinema(cinemaId, peeledFacts(raw).title))
+  def cinemaClean(cinemaId: TitleRuleKey, raw: String): String =
+    seen("cinemaClean", Array(cinemaId.value, raw))(rules.perCinema(cinemaId, peeledFacts(raw).title))
 
   /** `raw` tidied ([[TitleText.tidy]]) and its billed facts taken off ([[TitleFacts]]): the title before the venue's rules —
    *  what the identity model reads a listing's title as. */
@@ -285,7 +284,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
   // "Top Gun 40th Anniversary") don't prevent a merge.
   def mergeKeyLookup(allTitles: Iterable[String]): String => String = {
     val lookup = mergeKeyIndex(allTitles)
-    if (TitleNormalizer.reader eq null) lookup
+    if (TitleNormalizer.reader.isEmpty) lookup
     else { val all = allTitles.toArray; title => seen("mergeKey", title +: all)(lookup(title)) }
   }
 
@@ -399,7 +398,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
 
   private def displayLadder(perCinemaTitles: Seq[String], fallback: String, tmdbTitle: Option[String]): String = {
     val votePool    = if (perCinemaTitles.nonEmpty) perCinemaTitles else Seq(fallback)
-    val dominantKey = votePool.groupBy(sanitize).toSeq.sortBy { case (k, ts) => (-ts.size, k) }.head._1
+    val dominantKey = votePool.groupBy(sanitize).toSeq.minByOption { case (k, ts) => (-ts.size, k) }.fold(sanitize(fallback))(_._1)
     val chosen = tmdbTitle
       .filter(t => sanitize(t) == dominantKey && TitleText.wellFormedTitle(t))
       .getOrElse {
@@ -455,13 +454,13 @@ object TitleNormalizer {
    *  rendered. `scripts/identity-measure --footprint` replays them under another commit's rules
    *  (`services.movies.NormalizerTrace`): a reading none of them changes moves no take. Called on the reading's thread. */
   trait Reader { def read(country: String, method: String, args: Array[String], out: String): Unit }
-  private val current = new java.util.concurrent.atomic.AtomicReference[Reader]()
-  private[titles] def reader: Reader = current.get
+  private val current = new java.util.concurrent.atomic.AtomicReference[Option[Reader]](None)
+  private[titles] def reader: Option[Reader] = current.get
 
   /** `body` with every normaliser's readings told to `r` — the process's, not one instance's: a tool sets it around a
    *  whole resolve, so a normaliser the code under it builds is heard too. One at a time. */
   def reading[A](r: Reader)(body: => A): A = {
-    require(current.compareAndSet(null, r), "a title reader is already set")
-    try body finally current.set(null)
+    require(current.compareAndSet(None, Some(r)), "a title reader is already set")
+    try body finally current.set(None)
   }
 }

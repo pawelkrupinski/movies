@@ -1,5 +1,13 @@
 package services
 
+import services.identity.StoredFamilyId
+import services.identity.vocabulary.RuleId
+import _root_.integration.MongoMovieStores
+import models.{CardId, TmdbId}
+import services.movies.ChangeStreamId
+
+import services.tasks.WorkerId
+
 import models.FilmId
 
 import services.tmdb.{MongoTmdbDocuments, TmdbKind, TmdbStore}
@@ -10,8 +18,7 @@ import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
 import services.readmodel.MongoReadModelRepository
 import services.sharecards.{MongoFacebookRescrapeStore, RescrapeEntry, RescrapeKind, RescrapeTarget}
 import services.tasks.{MongoChunkScrapeStore, MongoTaskQueue}
@@ -72,11 +79,11 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       awaitIndexes(db, "tasks", 4)
       val t0    = Far
       (1 to 20).foreach(i => queue.enqueue(TaskType.ScrapeCinema, s"scrape|venue-$i", Map.empty, t0.plusSeconds(i.toLong), None, Duration.Zero))
-      val claimed = queue.claim("worker-a", 1.minute, t0.plusSeconds(60)).get
-      queue.complete(claimed.id, "worker-a")
-      val second = queue.claim("worker-a", 1.minute, t0.plusSeconds(60)).get
-      queue.release(second.id, "worker-a", Some("boom"), Some(t0.plusSeconds(600)), refundAttempt = false)
-      queue.claim("worker-b", 1.minute, t0.plusSeconds(60))
+      val claimed = queue.claim(WorkerId("worker-a"), 1.minute, t0.plusSeconds(60)).get
+      queue.complete(claimed.id, WorkerId("worker-a"))
+      val second = queue.claim(WorkerId("worker-a"), 1.minute, t0.plusSeconds(60)).get
+      queue.release(second.id, WorkerId("worker-a"), Some("boom"), Some(t0.plusSeconds(600)), refundAttempt = services.tasks.AttemptRefund.Keep)
+      queue.claim(WorkerId("worker-b"), 1.minute, t0.plusSeconds(60))
       queue.reapExpiredLeases(t0.plusSeconds(3600))
       queue.countByState()
       queue.waitingCount(TaskType.ScrapeCinema)
@@ -90,30 +97,24 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       awaitIndexes(db, services.facebook.MongoFacebookSlots.Collection, 2)
       val t0 = Far
       store.add((1 to 30).map(i => RescrapeEntry("pl", RescrapeTarget.Page(s"https://kinowo.net/f/$i"), t0.plusSeconds(i.toLong * (if (i % 2 == 0) 1 else 1000)))))
-      store.add(Seq(RescrapeEntry("us", RescrapeTarget.FilmPages("us", "film-1"), t0)))
+      store.add(Seq(RescrapeEntry("us", RescrapeTarget.FilmPages("us", CardId("film-1")), t0)))
       store.hasDue("pl", RescrapeKind.Page, t0.plusSeconds(100)) shouldBe true
       val claimed = store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).get
       store.complete(claimed)
-      store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).foreach(store.retry(_, t0.plusSeconds(900), countAttempt = true))
+      store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).foreach(store.retry(_, t0.plusSeconds(900), services.tasks.AttemptRefund.Keep))
       store.waitingPages("pl")
     })
   }
 
   "the film store and its side collections" should "find, write, patch and delete a film by index" in {
     assertIndexed(plansOf("films") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
       val repository = MongoMovies.repository(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.MongoTtlSpecClock.Pinned,
-          screenings = Some(screenings),
-          slots = Some(slots),
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(db, _root_.tools.MongoTtlSpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)))
       val at   = LocalDateTime.of(2099, 3, 1, 18, 0)
       val shop = CinemaShowing(KinoMuranow, "belle")
-      def record(title: String, tmdbId: Int, hours: Int*) = MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+      def record(title: String, tmdbId: Int, hours: Int*) = MovieRecord(tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
         shop -> SourceData(title = Some(title), filmUrl = Some(s"https://muranow.pl/$title"), showtimes = hours.map(h => Showtime(at.withHour(h), None))),
         Tmdb -> SourceData(title = Some(title))))
       (1 to 10).foreach(i => repository.upsert(s"Film $i", Some(2000 + i), record(s"Film $i", 100 + i, 18)))
@@ -188,13 +189,13 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
     import models.ListingKey
     assertIndexed(plansOf("traces") { db =>
       def key(n: Int) = ListingKey.Published(s"Venue $n", s"Film $n", None, Nil)
-      def trace(n: Int, family: String) = ListingTrace(key(n), family, Some(100 + n % 3), "OwnMatch", Seq(s"accept:rule-${n % 2}"), None, Nil,
-        Some(100 + n % 3))
+      def trace(n: Int, family: String) = ListingTrace(key(n), StoredFamilyId(family), Some(TmdbId(100 + n % 3)), "OwnMatch", Seq(RuleId(s"accept:rule-${n % 2}")), None, Nil,
+        Some(TmdbId(100 + n % 3)))
       val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       store.replace(Set.empty, FamilyTraces.of((1 to 20).map(n => trace(n, s"f${n % 4}")) :+
         trace(21, "f9").copy(film = None, blocker = Some("search:found-nothing"))))
       store.flush()
-      store.replace(Set("f1"), FamilyTraces.of(Seq(trace(1, "f1"))))
+      store.replace(Set(StoredFamilyId("f1")), FamilyTraces.of(Seq(trace(1, "f1"))))
       store.flush()
       store.close()
     }, unread = Map(
@@ -254,9 +255,9 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       ledger.record("Kino Gone", services.closure.LedgerEntry(services.closure.LedgerKind.SourceDropped, Far, "evidence")); ledger.entries(); ledger.withdraw("Kino Gone")
       val fingerprints = new MongoVenueSlotFingerprints(db)
       fingerprints.update((1L to 10L).toSet, Set.empty); fingerprints.update(Set(11L), Set(1L)); fingerprints.all()
-      val token = new ChangeStreamResumeToken("movies", new MongoResumeTokenStore(db), stopwatch = _root_.tools.Stopwatch.System)
+      val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), new MongoResumeTokenStore(db), stopwatch = _root_.tools.Stopwatch.System)
       token.advance(new org.bson.BsonDocument("_data", new org.bson.BsonString("826A")), token.generation)
-      token.save(force = true)
+      token.save(services.movies.ResumeTokenSave.Now)
       token.load().answered shouldBe defined
       token.clear()
     })

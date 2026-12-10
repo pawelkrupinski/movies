@@ -1,6 +1,6 @@
 package services.metrics.worker
 
-import models.StoredMovieRecord
+import models.{StoredMovieRecord, TmdbId}
 
 import services.corpus.{CensusGauges, CensusParts, CensusReading, CorpusCensus}
 import services.corpus.CorpusCensusMetrics
@@ -9,7 +9,7 @@ import services.movies.SingleCountryNormalizer
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{City, Helios, HeliosMagnolia, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData}
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository, MovieCache, MovieChangeFeed, MovieRepository}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, MovieCache, MovieChangeFeed, MovieRepository}
 
 import java.time.{Clock, LocalDateTime, ZoneId}
 
@@ -37,7 +37,7 @@ object CorpusMetricsFixtures {
 
   /** tmdbId set → tmdbConcluded → readyToProject, matching what the projector writes. */
   def ready(cinema: Source, tmdb: Int, times: LocalDateTime*): MovieRecord =
-    MovieRecord(tmdbId = Some(tmdb), data = Map(cinema -> slot(times*)))
+    MovieRecord(tmdbId = Some(TmdbId(tmdb)), data = Map(cinema -> slot(times*)))
 
   def row(title: String, record: MovieRecord): StoredMovieRecord =
     StoredMovieRecord.synthesised(title, Some(2026), record, services.movies.SingleCountryNormalizer.titleNormalizer)
@@ -69,19 +69,18 @@ object CorpusMetricsFixtures {
   /** A store split as production's is — showtimes in `screenings`, slots in `movie_slots` — so a cache over it holds
    *  every film LEAN, as the worker's does. */
   def splitRepository(): InMemoryMovieRepository =
-    new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()),
-      normalizer = SingleCountryNormalizer.titleNormalizer)
+    InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
 
   /** The worker's cache over `repository`, hydrated from it. */
   def cacheOver(repository: MovieRepository & MovieChangeFeed): CaffeineMovieCache =
-    new CaffeineMovieCache(repository, normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock)
+    new CaffeineMovieCache(repository, normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock).bootHydrated()
 
   /** The census over `cache`, onto `registry`'s census gauges, reading `at`. Not started: a spec seeds and publishes it. */
   def censusOver(cache: MovieCache, registry: PrometheusRegistry, at: Clock = clock,
                  metrics: CorpusCensusMetrics = CorpusCensusMetrics.noop,
                  threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged,
                  countryCode: String = "pl", cities: Seq[City] = City.all): CorpusCensus =
-    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, cities, at),
+    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, cities),
       new CensusGauges(WorkerCorpusMetrics.gauge(registry), WorkerSourceFilmsMetrics.gauge(registry), WorkerShowtimesMetrics.gauge(registry),
         WorkerSlotFanoutMetrics.gauge(registry), WorkerCitySeasonMetrics.gauge(registry), countryCode, cities), at, metrics, threadPools = threadPools)
 

@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,11 +13,11 @@ class HeldLookupsRoundSpec extends AnyFlatSpec with Matchers {
 
   "A round of keys" should "carry its finds of IMDb ids, though no lookup is among them" in {
     // the quiet tick's empty round (no lookup) must not drop a round of finds alone: each is noted as a TMDB read
-    HeldLookups.Round.of(Seq(HeldAnswers.Found("tt0111161"), HeldAnswers.Tried(gap))).map(_.finds) shouldBe Some(Seq("tt0111161"))
+    HeldLookups.Round.of(Seq(HeldAnswers.Found(ImdbId("tt0111161")), HeldAnswers.Tried(gap))).map(_.finds) shouldBe Some(Seq("tt0111161"))
   }
 
   it should "carry its records beside its finds" in {
-    val round = HeldLookups.Round.of(Seq(HeldLookups.Record(Dependency.Via.Tmdb, 550), HeldAnswers.Found("tt0137523"))).get
+    val round = HeldLookups.Round.of(Seq(HeldLookups.Record(Dependency.Via.Tmdb, TmdbId(550)), HeldAnswers.Found(ImdbId("tt0137523")))).get
     (round.records, round.finds) shouldBe (Seq(550), Seq("tt0137523"))
   }
 

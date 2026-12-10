@@ -4,8 +4,6 @@ import kinowo.build.{ClassReferences, SameFileEdges}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.nio.file.Files
-import scala.jdk.CollectionConverters.*
 
 /** The test-impact selection's same-file edges (project/SameFileEdges.scala) over the fixture's class files
  *  (tools.impactfixture, compiled into this test configuration): Zinc's record, hand-written as it records the
@@ -14,10 +12,7 @@ class SameFileEdgesSpec extends AnyFlatSpec with Matchers {
 
   private val pkg = "tools.impactfixture"
   private def n(simple: String) = s"$pkg.$simple"
-  private lazy val compiled: Seq[ClassReferences.Compiled] = {
-    val dir = java.nio.file.Paths.get(getClass.getResource("/" + pkg.replace('.', '/')).toURI)
-    Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p)))
-  }
+  private lazy val compiled: Seq[ClassReferences.Compiled] = CompiledFixture.of(pkg)
   // Walk.scala's Zinc class names and their binary names (a class and its object share one class name)
   private val names = Set("Walk", "WalkPart1", "WalkPart2", "Unrelated", "Walk$.Row").map(n)
   private val binaries = Map(n("Walk") -> Set(n("Walk"), n("Walk$")), n("Walk$.Row") -> Set(n("Walk$Row")),

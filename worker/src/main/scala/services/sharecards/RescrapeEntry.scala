@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.time.Instant
 
 /**
@@ -20,7 +22,7 @@ import java.time.Instant
 sealed trait RescrapeTarget { def key: String }
 object RescrapeTarget {
   /** A film whose pages are to be re-scraped — expanded into [[Page]]s when due. */
-  final case class FilmPages(country: String, filmId: String) extends RescrapeTarget { val key = s"film|$country|$filmId" }
+  final case class FilmPages(country: String, filmId: CardId) extends RescrapeTarget { val key = s"film|$country|$filmId" }
   /** One page URL; `previewed` when Facebook fetched it within its preview's lifetime
    *  ([[services.facebook.FacebookFetches]]) — so holds a preview a card change made stale — and
    *  sent before every page it did not. One entry per URL, whichever: a page waiting as never

@@ -8,7 +8,7 @@ import services.tasktypes.TaskType
 import tools.SpecClock.given
 
 import models.{CinemaCityChain, CinemaCityKinepolis, CinemaCityPoznanPlaza, CinemaMovie, CinemaShowing, EnrichmentUptimeService, KinoApollo, Movie, MovieRecord, Showtime, Source, SourceData}
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import services.cinemas.FakeDetailEnricher
 import services.events.RecordingEventBus
 import org.scalatest.matchers.should.Matchers
@@ -38,13 +38,22 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   /** The handler takes its country's language from the composition root; these specs are Poland's. */
   private val polish = models.Country.Poland.language
 
+  /** The handler over these specs' bus, due window, clock and language; `uptime` a quiet monitor unless a case reads its history. */
+  private def handlerOf(enrichers: Map[String, DetailEnricher], cache: services.movies.MovieCache, freshness: services.freshness.FreshnessStore,
+                        uptime: services.UptimeRecorder = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()),
+                        pages: VenuePageStore = new InMemoryVenuePageStore): EnrichDetailsHandler =
+    EnrichDetailsHandlerOf(enrichers, cache, freshness, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
+
+  /** A listing as a bare scrape leaves it: the venue's film page and one booked showtime, no detail yet. */
+  private def bareListing(movie: Movie, venue: models.Cinema, page: String): CinemaMovie =
+    CinemaMovie(movie, venue, posterUrl = None, filmUrl = Some(page), synopsis = None, cast = Seq.empty, director = Seq.empty,
+      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+
   /** A cache pre-seeded with one (KinoApollo, title) row whose slot carries
    *  showtimes but no detail — exactly what a bare scrape leaves behind. */
   private def seededCache(title: String, listedYear: Option[Int] = None, listedCountries: Seq[String] = Nil) = {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    val bare = CinemaMovie(Movie(title, releaseYear = listedYear, countries = listedCountries), KinoApollo, posterUrl = None, filmUrl = Some("http://ref"),
-      synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    val bare = bareListing(Movie(title, releaseYear = listedYear, countries = listedCountries), KinoApollo, "http://ref")
     services.movies.ListingSeed.land(cache, KinoApollo, Seq(bare))
     cache
   }
@@ -56,17 +65,24 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
       EnrichDetailsTasks.payload(enricher, key, "http://ref"), attempts = 1)
   }
 
+  /** What a case over the seeded "Dune" row drives: the cache, the freshness store, the uptime monitor, the handler over them and
+   *  the task enriching Dune through `enricher`. */
+  private final case class DuneRun(cache: CaffeineMovieCache, fresh: InMemoryFreshnessStore, uptime: UptimeMonitor,
+                                   handler: EnrichDetailsHandler, task: Task)
+  private def duneRun(enricher: DetailEnricher): DuneRun = {
+    val cache  = seededCache("Dune")
+    val fresh  = new InMemoryFreshnessStore
+    val uptime = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
+    DuneRun(cache, fresh, uptime, handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime), taskFor("kino-apollo", cache, "Dune", enricher))
+  }
+
   private val EnrichmentService = EnrichmentUptimeService.forCinema(KinoApollo.displayName)
   private def successes(m: UptimeMonitor, service: String) = m.history(service).map(_.successes).sum
   private def failures(m: UptimeMonitor, service: String)  = m.history(service).map(_.failures).sum
 
   "EnrichDetailsHandler" should "merge fetched detail into the cinema slot, preserving showtimes, and mark fresh" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(synopsis = Some("A great film"), cast = Seq("Zendaya"))))
-    val h        = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     // Per-(cinema,title) slot: read via `cinemaData` (the listing slot the detail
@@ -107,7 +123,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // the row is keyed by the base title, but its KinoApollo listing slot is keyed
     // by the decorated shown title. The EnrichDetails task carries the base title.
     val decorated = CinemaShowing(KinoApollo, "decorateddune") // != sanitize("Dune")
-    val cache     = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache     = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     // Seed the base "Dune" row directly (bypassing repo title-re-derivation) with only
     // the decorated KinoApollo slot, as the fold would leave it.
     ProjectedRows.write(cache, cache.keyOf("Dune", None), MovieRecord(data = Map(decorated -> SourceData(
@@ -115,7 +131,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book")))))))
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       Some(FilmDetail(synopsis = Some("Spice"), director = Seq("Denis Villeneuve"))))
-    val h        = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
+    val h        = handlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore)
 
     h.handle(taskFor("kino-apollo", cache, "Dune", enricher)) shouldBe Done
     val row = cache.get(cache.keyOf("Dune", None)).get
@@ -135,11 +151,11 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val c = CinemaShowing(KinoApollo, "opokazprzedpremierowy")
     def slot(t: String) = SourceData(title = Some(t),
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     ProjectedRows.write(cache, cache.keyOf("Ojczyzna", None),
       MovieRecord(data = Map(a -> slot("Pora dla seniora: Ojczyzna"), b -> slot("Za drzwiami: Ojczyzna"), c -> slot("Ojczyzna przedpremierowo"))))
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(director = Seq("Jan Komasa"))))
-    val h = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
+    val h = handlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore)
 
     h.handle(taskFor("kino-apollo", cache, "Ojczyzna", enricher)) shouldBe Done
     val row = cache.get(cache.keyOf("Ojczyzna", None)).get
@@ -161,7 +177,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val tea     = CinemaShowing(KinoApollo, "rozwaznairomantycznakinoprzyherbatce")
     def slot(title: String, url: String, runtime: Int) = SourceData(title = Some(title), filmUrl = Some(url),
       runtimeMinutes = Some(runtime), showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 11, 0), Some("https://book"))))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val key   = cache.keyOf("Rozważna i romantyczna", Some(2026))
     ProjectedRows.write(cache, key, MovieRecord(data = Map(
       parents -> slot("Rozważna i romantyczna | Kino dla rodzica", "http://ref", 112),
@@ -169,7 +185,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val fresh    = new InMemoryFreshnessStore
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(runtimeMinutes = Some(112))))
     val task     = taskFor("kino-apollo", cache, "Rozważna i romantyczna", enricher, year = Some(2026))
-    def handle() = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
+    def handle() = handlerOf(Map("kino-apollo" -> enricher), cache, fresh)
       .handle(task) shouldBe Done
 
     handle()
@@ -188,18 +204,15 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // before Cinema City's network page brought its director, missed, and only the next day's pass asked again.
     val asked = scala.collection.mutable.ListBuffer.empty[Set[services.movies.RetriggerKind]]
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer,
-      clock = _root_.tools.SpecClock.Pinned, retrigger = (_, _, kinds, _) => { asked += kinds; () })
-    val bare = CinemaMovie(Movie("Afrykanska Przygoda", releaseYear = Some(2007)), CinemaCityPoznanPlaza, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+      clock = _root_.tools.SpecClock.Pinned, retrigger = (_, _, kinds, _) => { asked += kinds; () }).bootHydrated()
+    val bare = bareListing(Movie("Afrykanska Przygoda", releaseYear = Some(2007)), CinemaCityPoznanPlaza, "http://ref")
     services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bare))
     val key = cache.keyOf("Afrykanska Przygoda", Some(2007))
     cache.putIfPresent(key, _.copy(tmdbAttempt = Some(models.TmdbAttempt.Legacy))) shouldBe true
     def land(detail: FilmDetail) = {
       val enricher = new FakeDetailEnricher(CinemaCityPoznanPlaza, "cinema-city", Some(detail), target = Some(CinemaCityChain),
         uptimeOverride = Some("Cinema City Enrichment"))
-      EnrichDetailsHandlerOf(Map("cinema-city" -> enricher), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()),
-        noBus, dueWindow, clock = specClock, enrichmentLanguage = polish).handle(taskFor("cinema-city", cache, "Afrykanska Przygoda", enricher, Some(2007)))
+      handlerOf(Map("cinema-city" -> enricher), cache, new InMemoryFreshnessStore).handle(taskFor("cinema-city", cache, "Afrykanska Przygoda", enricher, Some(2007)))
     }
     asked.clear()
     land(FilmDetail(synopsis = Some("Safari"), director = Seq("Ben Stassen"))) shouldBe Done
@@ -212,10 +225,8 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
 
   it should "write a chain enricher's detail into its shared network source, leaving venue slots untouched, so every venue shows it" in {
     // Two Cinema City venues scrape the same film (bare: showtimes only, no detail).
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    def bareAt(venue: models.Cinema) = CinemaMovie(Movie("Dune"), venue, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    def bareAt(venue: models.Cinema) = bareListing(Movie("Dune"), venue, "http://ref")
     services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bareAt(CinemaCityPoznanPlaza)))
     services.movies.ListingSeed.land(cache, CinemaCityKinepolis, Seq(bareAt(CinemaCityKinepolis)))
 
@@ -226,7 +237,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // network source, health under one global name.
     val enricher = new FakeDetailEnricher(CinemaCityPoznanPlaza, "cinema-city", Some(detail),
       target = Some(CinemaCityChain), uptimeOverride = Some("Cinema City Enrichment"))
-    val h        = EnrichDetailsHandlerOf(Map("cinema-city" -> enricher), cache, fresh, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
+    val h        = handlerOf(Map("cinema-city" -> enricher), cache, fresh, uptime)
     val task     = taskFor("cinema-city", cache, "Dune", enricher)
 
     h.handle(task) shouldBe Done
@@ -250,18 +261,15 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   it should "land a market-wide group's page on every venue slot naming that page, and on no other venue" in {
     // A listings site's film page is the same page at every venue it lists: one group for the whole market, so
     // the handler holds ONE of its enrichers — here a venue that does not even show the film.
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    def bareAt(venue: models.Cinema, page: String) = CinemaMovie(Movie("Dune"), venue, posterUrl = None,
-      filmUrl = Some(page), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    def bareAt(venue: models.Cinema, page: String) = bareListing(Movie("Dune"), venue, page)
     services.movies.ListingSeed.land(cache, KinoApollo, Seq(bareAt(KinoApollo, "http://ref")))
     services.movies.ListingSeed.land(cache, models.UkRoster("OdeonNorwich"), Seq(bareAt(models.UkRoster("OdeonNorwich"), "http://ref")))
     services.movies.ListingSeed.land(cache, CinemaCityKinepolis, Seq(bareAt(CinemaCityKinepolis, "http://another-page")))
 
     val enricher = new FakeDetailEnricher(models.UkRoster("BarnCinemaDartingtonArtCentre"), "flicks|uk",
       Some(FilmDetail(director = Seq("Denis Villeneuve"), releaseYear = Some(2021))), sharedPages = true)
-    EnrichDetailsHandlerOf(Map("flicks|uk" -> enricher), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()),
-      noBus, dueWindow, clock = specClock, enrichmentLanguage = polish).handle(taskFor("flicks|uk", cache, "Dune", enricher)) shouldBe Done
+    handlerOf(Map("flicks|uk" -> enricher), cache, new InMemoryFreshnessStore).handle(taskFor("flicks|uk", cache, "Dune", enricher)) shouldBe Done
 
     val record = cache.get(cache.keyOf("Dune", None)).get
     record.cinemaData.get(KinoApollo).map(_.director)                   shouldBe Some(Seq("Denis Villeneuve"))
@@ -273,12 +281,8 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "skip without fetching when the detail is already fresh, recording no uptime" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(synopsis = Some("x"))))
-    val h        = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
     fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant())
 
     h.handle(task) shouldBe Skipped
@@ -288,18 +292,14 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
 
   it should "drop a task whose detail group has no enricher" in {
     val cache = seededCache("Dune")
-    val h     = EnrichDetailsHandlerOf(Map.empty, cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
+    val h     = handlerOf(Map.empty, cache, new InMemoryFreshnessStore)
     val task  = taskFor("gone", cache, "Dune", new FakeDetailEnricher(KinoApollo, "gone", None))
     h.handle(task) shouldBe Done
   }
 
   it should "record a failure and stay stale when the fetch yields nothing (so the next scrape retries)" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", None) // fetch failed/absent
-    val h        = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
@@ -307,19 +307,18 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     failures(uptime, EnrichmentService) shouldBe 1 // red/yellow on the enrichment bar
   }
 
+  /** Kino Apollo, its detail page answering `code` to every ask. */
+  private def answeringStatus(code: Int): FakeDetailEnricher =
+    new FakeDetailEnricher(KinoApollo, "kino-apollo", failure = Some(new HttpStatusException(code, "GET", "http://ref", None)))
+
   // A page the cinema has taken down is not a failing fetch, it is a settled
   // answer. Left stale it never gets a freshness stamp, `DueWindow.isDue` is then
   // unconditionally true, and DetailReaper re-enqueues the film every tick —
   // once a minute, forever, each pass burning an /uptime failure. Two such films
   // held prod's "Cinema City Enrichment" row at ~90% failures.
   it should "stamp a DURABLY gone detail page, so the film stops being retried every tick" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
-    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
-    val h        = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val enricher = answeringStatus(404)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
@@ -334,14 +333,9 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave a TRANSIENTLY failed detail stale, so the next tick still retries it" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     // 503 describes the moment, not the url — the every-tick retry is correct here.
-    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(503, "GET", "http://ref", None)))
-    val h        = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val enricher = answeringStatus(503)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
@@ -353,13 +347,8 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // 2026-10-27: with the residential proxy down, ~100 Cineworld film pages failed on every ask and were asked again
   // every minute — ~9k 403s every 3h from one IP. A page that keeps failing waits its window after a few asks.
   it should "stamp a detail page that keeps failing past its retry budget, so an outage is not asked every minute" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
-    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(403, "GET", "http://ref", None)))
-    val h        = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val enricher = answeringStatus(403)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     (1 to EnrichDetailsHandler.ImmediateRetries).foreach { _ =>
       h.handle(task) shouldBe Done
@@ -393,8 +382,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(genres = Seq("Biograficzny/Muzyczny"),
       posterUrl = Some("https://kino.pl/plakaty/Czas, który nie nadszedł.jpg"))))
     val task     = taskFor("kino-apollo", cache, "Mariinka", enricher)
-    def handle() = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()),
-      noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages).handle(task) shouldBe Done
+    def handle() = handlerOf(Map("kino-apollo" -> enricher), cache, fresh, pages = pages).handle(task) shouldBe Done
     def slot = cache.get(cache.keyOf("Mariinka", None)).flatMap(_.cinemaData.get(KinoApollo))
 
     handle()
@@ -419,7 +407,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val task  = taskFor("kino-apollo", cache, "Lalka", had)
     val pages = new InMemoryVenuePageStore
 
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> had), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
+    handlerOf(Map("kino-apollo" -> had), cache, fresh, pages = pages)
       .handle(task) shouldBe Done
     cache.get(cache.keyOf("Lalka", None)).flatMap(_.cinemaData.get(KinoApollo))
       .flatMap(_.releaseYear) shouldBe Some(1968)
@@ -428,7 +416,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant().minus(2, ChronoUnit.DAYS))
     val has = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       Some(FilmDetail(releaseYear = Some(2026), runtimeMinutes = Some(162), director = Seq("Maciej Kawalski"))))
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> has), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
+    handlerOf(Map("kino-apollo" -> has), cache, fresh, pages = pages)
       .handle(task) shouldBe Done
 
     val slot = cache.get(cache.keyOf("Lalka", None)).flatMap(_.cinemaData.get(KinoApollo))
@@ -443,16 +431,13 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // page with itself, saw nothing new, and only filled gaps, so the network slot kept the old year and runtime.
   // "Changed" is measured against what the rows last TOOK from the page, not what venue_pages last read.
   it should "still overrule a slot with a changed page whose first read missed the re-keyed row" in {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(CinemaMovie(Movie("Dune"), CinemaCityPoznanPlaza, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))))
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bareListing(Movie("Dune"), CinemaCityPoznanPlaza, "http://ref")))
     val fresh = new InMemoryFreshnessStore
     val pages = new InMemoryVenuePageStore
     def handle(detail: FilmDetail, task: DetailEnricher => Task) = {
       val enricher = new FakeDetailEnricher(CinemaCityPoznanPlaza, "cinema-city", Some(detail), target = Some(CinemaCityChain))
-      EnrichDetailsHandlerOf(Map("cinema-city" -> enricher), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus,
-        dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages).handle(task(enricher)) shouldBe Done
+      handlerOf(Map("cinema-city" -> enricher), cache, fresh, pages = pages).handle(task(enricher)) shouldBe Done
     }
     def chainSlot = cache.get(cache.keyOf("Dune", None)).flatMap(_.data.get(CinemaCityChain))
     val was = FilmDetail(releaseYear = Some(1984), runtimeMinutes = Some(137))
@@ -478,17 +463,14 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // BEFORE the deploy compared the changed page with itself and kept the old year and runtime. Such a page's year and
   // runtime land authoritatively once, and the page is landed.
   it should "heal a row a page read before `landed` was kept never reached, and land that page" in {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(CinemaMovie(Movie("Dune"), CinemaCityPoznanPlaza, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))))
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bareListing(Movie("Dune"), CinemaCityPoznanPlaza, "http://ref")))
     val fresh = new InMemoryFreshnessStore
     def handle(detail: FilmDetail, pages: InMemoryVenuePageStore) = {
       val enricher = new FakeDetailEnricher(CinemaCityPoznanPlaza, "cinema-city", Some(detail), target = Some(CinemaCityChain))
       val task     = taskFor("cinema-city", cache, "Dune", enricher)
       fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant().minus(2, ChronoUnit.DAYS))
-      EnrichDetailsHandlerOf(Map("cinema-city" -> enricher), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus,
-        dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages).handle(task) shouldBe Done
+      handlerOf(Map("cinema-city" -> enricher), cache, fresh, pages = pages).handle(task) shouldBe Done
     }
     def chainSlot = cache.get(cache.keyOf("Dune", None)).flatMap(_.data.get(CinemaCityChain))
     val page = VenuePageKey("cinema-city", "http://ref")
@@ -509,15 +491,12 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // A page no slot names was taken by no row: recording it as landed made the change look already landed once a slot
   // named the page again, so the slot only filled gaps and kept the old year.
   it should "not record a page as landed when no slot of the row took it" in {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    services.movies.ListingSeed.land(cache, KinoApollo, Seq(CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None,
-      filmUrl = Some("http://another-page"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))))
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    services.movies.ListingSeed.land(cache, KinoApollo, Seq(bareListing(Movie("Dune"), KinoApollo, "http://another-page")))
     val pages    = new InMemoryVenuePageStore
     val enricher = new FakeDetailEnricher(models.UkRoster("BarnCinemaDartingtonArtCentre"), "flicks|uk",
       Some(FilmDetail(releaseYear = Some(2021))), sharedPages = true)
-    EnrichDetailsHandlerOf(Map("flicks|uk" -> enricher), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()),
-      noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages).handle(taskFor("flicks|uk", cache, "Dune", enricher)) shouldBe Done
+    handlerOf(Map("flicks|uk" -> enricher), cache, new InMemoryFreshnessStore, pages = pages).handle(taskFor("flicks|uk", cache, "Dune", enricher)) shouldBe Done
 
     val page = VenuePageKey("flicks|uk", "http://ref")
     pages.stored(page).page.map(_.outcome) shouldBe Some(VenuePage.Read(FilmDetail(releaseYear = Some(2021))))
@@ -533,12 +512,11 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // The LISTING already states 2026. A first read must not be able to overrule it.
     val cache = seededCache("Lalka", listedYear = Some(2026))
     val fresh = new InMemoryFreshnessStore
-    val gone  = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
+    val gone  = answeringStatus(404)
     val task  = taskFor("kino-apollo", cache, "Lalka", gone, year = Some(2026))
     val pages = new InMemoryVenuePageStore
 
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> gone), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
+    handlerOf(Map("kino-apollo" -> gone), cache, fresh, pages = pages)
       .handle(task) shouldBe Done
 
     // Days later the page comes back. Age the 404's own stamp so the due gate lets
@@ -548,7 +526,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // own year has to survive.
     val back = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       Some(FilmDetail(releaseYear = Some(1968), runtimeMinutes = Some(151), director = Seq("Wojciech Has"))))
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> back), cache, fresh, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
+    handlerOf(Map("kino-apollo" -> back), cache, fresh, pages = pages)
       .handle(task) shouldBe Done
 
     val slot = cache.get(cache.keyOf("Lalka", Some(2026))).flatMap(_.cinemaData.get(KinoApollo))
@@ -566,8 +544,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val page  = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       Some(FilmDetail(countries = Seq("Belgia", "Niderlandy", "Niemcy"), genres = Seq("Dokument"), runtimeMinutes = Some(95))))
     val task  = taskFor("kino-apollo", cache, "Mariinka", page)
-    def handler = EnrichDetailsHandlerOf(Map("kino-apollo" -> page), cache, fresh,
-      new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
+    def handler = handlerOf(Map("kino-apollo" -> page), cache, fresh, pages = pages)
     def slot = cache.get(cache.keyOf("Mariinka", None)).flatMap(_.cinemaData.get(KinoApollo))
 
     // The listing's countries as the slot builder canonicalised them — not the page's spelling.
@@ -608,8 +585,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
       val page = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(countries = countries)))
       val task = taskFor("kino-apollo", cache, "Mariinka", page)
       fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant().minus(2, ChronoUnit.DAYS))
-      EnrichDetailsHandlerOf(Map("kino-apollo" -> page), cache, fresh,
-        new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
+      handlerOf(Map("kino-apollo" -> page), cache, fresh, pages = pages)
         .handle(task) shouldBe Done
       cache.get(cache.keyOf("Mariinka", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.countries)
     }
@@ -627,8 +603,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val key   = cache.keyOf("Lalka", Some(2026))
     val task  = Task("id", TaskType.EnrichDetails, EnrichDetailsTasks.pageDedupKey("kino-apollo", "http://ref"),
       EnrichDetailsTasks.payload(page, key, "http://ref"), attempts = 1)
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore,
-      new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish).handle(task) shouldBe Done
+    handlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore).handle(task) shouldBe Done
 
     val slot = cache.get(key).flatMap(_.cinemaData.get(KinoApollo))
     withClue(s"slot=$slot: ")(slot.flatMap(_.releaseYear) shouldBe Some(2026))
@@ -640,7 +615,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // year, so the handler re-derived `lalka|`, found no slot of the venue on THAT film, and
   // fabricated one there: one listing held by two films.
   it should "land the page on the row the task was asked for, not on another film of the same title" in {
-    val cache   = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache   = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val showing = titleNormalizer.slotKey(KinoApollo, "Lalka")
     val bare    = models.CacheKey.stored("Lalka", "lalka|")
     val second  = models.CacheKey.stored("Lalka", "lalka~1164|")
@@ -650,8 +625,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val page = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(runtimeMinutes = Some(170))))
     val task = Task("id", TaskType.EnrichDetails, EnrichDetailsTasks.pageDedupKey("kino-apollo", "http://ref"),
       EnrichDetailsTasks.payload(page, second, "http://ref"), attempts = 1)
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore,
-      new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish).handle(task) shouldBe Done
+    handlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore).handle(task) shouldBe Done
 
     cache.get(second).flatMap(_.data.get(showing)).flatMap(_.runtimeMinutes) shouldBe Some(170)
     withClue("the other film must not gain the venue's listing: ")(cache.get(bare).map(_.data.contains(showing)) shouldBe Some(false))
@@ -664,8 +638,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(director = Seq("Denis Villeneuve"))))
     val current  = taskFor("kino-apollo", cache, "Dune", enricher)
     val queued   = current.copy(payload = current.payload - EnrichDetailsTasks.RowKey)
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore,
-      new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish).handle(queued) shouldBe Done
+    handlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore).handle(queued) shouldBe Done
     cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
     withClue("the stored key must not split the dedup key: an old and a new task for one film are one task: ")(
       queued.dedupKey shouldBe current.dedupKey)
@@ -678,16 +651,14 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val detail   = FilmDetail(director = Seq("Denis Villeneuve"), runtimeMinutes = Some(155), releaseYear = Some(2021))
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(detail))
     val dune     = seededCache("Dune")
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), dune, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow,
-      clock = specClock, enrichmentLanguage = polish, pages = read).handle(taskFor("kino-apollo", dune, "Dune", enricher)) shouldBe Done
+    handlerOf(Map("kino-apollo" -> enricher), dune, new InMemoryFreshnessStore, pages = read).handle(taskFor("kino-apollo", dune, "Dune", enricher)) shouldBe Done
     read.get(VenuePageKey("kino-apollo", "http://ref")) shouldBe
       Some(VenuePage(VenuePageKey("kino-apollo", "http://ref"), VenuePage.Read(detail), specClock.instant()))
 
     val goneStore = new InMemoryVenuePageStore
     val gone      = new FakeDetailEnricher(KinoApollo, "kino-apollo", failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
     val lalka     = seededCache("Lalka")
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> gone), lalka, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow,
-      clock = specClock, enrichmentLanguage = polish, pages = goneStore).handle(taskFor("kino-apollo", lalka, "Lalka", gone)) shouldBe Done
+    handlerOf(Map("kino-apollo" -> gone), lalka, new InMemoryFreshnessStore, pages = goneStore).handle(taskFor("kino-apollo", lalka, "Lalka", gone)) shouldBe Done
     goneStore.get(VenuePageKey("kino-apollo", "http://ref")).map(_.outcome) shouldBe Some(VenuePage.Gone(404))
   }
 
@@ -695,8 +666,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val store    = new InMemoryVenuePageStore
     val failing  = new FakeDetailEnricher(KinoApollo, "kino-apollo", None)
     val cache    = seededCache("Dune")
-    EnrichDetailsHandlerOf(Map("kino-apollo" -> failing), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), noBus, dueWindow,
-      clock = specClock, enrichmentLanguage = polish, pages = store).handle(taskFor("kino-apollo", cache, "Dune", failing)) shouldBe Done
+    handlerOf(Map("kino-apollo" -> failing), cache, new InMemoryFreshnessStore, pages = store).handle(taskFor("kino-apollo", cache, "Dune", failing)) shouldBe Done
     store.get(VenuePageKey("kino-apollo", "http://ref")) shouldBe None
   }
 }

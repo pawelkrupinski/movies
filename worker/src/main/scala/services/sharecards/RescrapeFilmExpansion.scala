@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.time.Instant
 
 import scala.util.{Failure, Success, Try}
@@ -11,7 +13,7 @@ import services.facebook.FacebookFetches
  *  `pages` is a read-model read), each marked with whether Facebook holds a preview of it ([[FacebookFetches]]), so
  *  those go first. A film whose pages cannot be read waits and tries again, and is dropped after
  *  [[RescrapePacing.MaxAttempts]]. */
-final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: String => Seq[String], fetches: FacebookFetches,
+final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: CardId => Seq[String], fetches: FacebookFetches,
                                   country: String) extends Logging {
   import RescrapePacing.*
 
@@ -28,7 +30,7 @@ final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: String =>
     expansion.warning.foreach(logger.warn(_))
     expansion.deferral.foreach(logger.info(_))
     store.add(expansion.pages)
-    expansion.retryAt.fold(store.complete(film))(store.retry(film, _, countAttempt = true))
+    expansion.retryAt.fold(store.complete(film))(store.retry(film, _, services.tasks.AttemptRefund.Keep))
     expansion.run
   }
 
@@ -48,14 +50,14 @@ object RescrapeFilmExpansion {
                              warning: Option[String] = None, deferral: Option[String] = None)
 
   /** The film a claimed film entry names. */
-  def filmIdOf(film: RescrapeEntry): String = film.target match {
+  def filmIdOf(film: RescrapeEntry): CardId = film.target match {
     case RescrapeTarget.FilmPages(_, id) => id
-    case other                           => other.key
+    case other                           => CardId(other.key)
   }
 
   /** `film`'s expansion from its pages read at `now` (each with whether Facebook holds a preview): queued, or -- when they
    *  could not be read -- put back on its backoff, and dropped after [[RescrapePacing.MaxAttempts]]. */
-  def expansion(film: RescrapeEntry, filmId: String, read: Try[Seq[(String, Boolean)]], country: String, now: Instant): Expansion =
+  def expansion(film: RescrapeEntry, filmId: CardId, read: Try[Seq[(String, Boolean)]], country: String, now: Instant): Expansion =
     read match {
       case Success(urls) =>
         Expansion(urls.map { case (url, seen) => RescrapeEntry(country, RescrapeTarget.Page(url, seen), now) }, None, tools.TickRun.Completed)

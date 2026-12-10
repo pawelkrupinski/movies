@@ -2,7 +2,7 @@ package controllers
 
 import java.time.LocalDate
 
-import models.City
+import models.{City, CitySlug}
 import play.api.libs.json.{JsValue, Json}
 
 /** A city's JSON payloads for the mobile apps — `/api/repertoire`, `/api/details` and
@@ -92,7 +92,7 @@ object CityJsonPayloads {
 
   /** What `filmJson` keys a film's serialized object by: which
    *  payload (and day window) it belongs to, the city, the day and the schedule. */
-  private[controllers] final case class FilmJsonKey(payload: String, city: String, today: java.time.LocalDate, film: FilmSchedule)
+  private[controllers] final case class FilmJsonKey(payload: String, city: CitySlug, today: java.time.LocalDate, film: FilmSchedule)
 
   /** The per-film API JSON kept: a few cities' payloads several times over
    *  (a Warsaw `/api/repertoire` is ~1.5 MB of JSON before gzip). */

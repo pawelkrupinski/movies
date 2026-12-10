@@ -1,5 +1,7 @@
 package services.identity.measures
 
+import models.{ImdbId, TmdbId}
+
 /**
  * Candidate ids of films no TMDB record holds, found in a FALLBACK SOURCE — a film database the resolver turns to only
  * once TMDB's candidates gave it no film (an [[CandidateQuery.ImdbTitled]] answer carries them). The resolver keys every candidate by an Int, a
@@ -19,21 +21,21 @@ object FallbackIds {
   private val NumberMask = (1 << NumberBits) - 1
 
   /** The candidate id of `source`'s film `number`; `None` for a number the id space cannot hold. */
-  def of(source: Source, number: Int): Option[Int] =
-    Option.when(number > 0 && number <= NumberMask)(-((source.code << NumberBits) | number))
+  def of(source: Source, number: Int): Option[TmdbId] =
+    Option.when(number > 0 && number <= NumberMask)(TmdbId(-((source.code << NumberBits) | number)))
 
   /** Is `id` a fallback source's film, not a TMDB one? */
-  def isFallback(id: Int): Boolean = id < 0
+  def isFallback(id: TmdbId): Boolean = id.value < 0
 
   /** The source and number a fallback id names. */
-  def unapply(id: Int): Option[(Source, Int)] =
-    Option.when(isFallback(id)) { val bits = -id; (bits >>> NumberBits, bits & NumberMask) }
+  def unapply(id: TmdbId): Option[(Source, Int)] =
+    Option.when(isFallback(id)) { val bits = -id.value; (bits >>> NumberBits, bits & NumberMask) }
       .flatMap { case (code, number) => Source.values.find(_.code == code).map(_ -> number) }
 
   /** The IMDb id an IMDb fallback id names ("tt0064570"). */
-  def imdbId(id: Int): Option[String] = unapply(id).collect { case (Source.Imdb, number) => number }.flatMap(IdentityMeasures.imdbId)
+  def imdbId(id: TmdbId): Option[ImdbId] = unapply(id).collect { case (Source.Imdb, number) => number }.flatMap(IdentityMeasures.imdbId)
 
   /** The fallback id of an IMDb id; `None` for anything else. */
-  def ofImdbId(imdbId: String): Option[Int] =
-    Option.when(imdbId.startsWith("tt"))(imdbId.drop(2)).flatMap(_.toIntOption).flatMap(of(Source.Imdb, _))
+  def ofImdbId(imdbId: ImdbId): Option[TmdbId] =
+    of(Source.Imdb, IdentityMeasures.imdbNumber(imdbId))
 }

@@ -75,7 +75,7 @@ object GateReport {
   def selects(mode: String, rec: models.MovieRecord): Boolean = mode match {
     case "tmdb-pl"    => rec.tmdbId.isEmpty && rec.synopsisCinema.exists(_.trim.nonEmpty)
     case "filmweb-pl" => rec.tmdbId.nonEmpty && rec.filmwebUrl.forall(_.isEmpty)
-    case "imdb-eng"   => rec.imdbId.forall(_.isEmpty) && rec.tmdbId.nonEmpty
+    case "imdb-eng"   => rec.imdbId.forall(_.value.isEmpty) && rec.tmdbId.nonEmpty
     case _            => false
   }
 
@@ -208,7 +208,7 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
       val search = rec.searchTitle.map(_.trim).filter(_.nonEmpty).getOrElse(r.title)
       Some(Film(
         id = r.id.value,
-        title = r.title, search = search, year = r.year, tmdbId = rec.tmdbId,
+        title = r.title, search = search, year = r.year, tmdbId = rec.tmdbId.map(_.value),
         queries = (Seq(search, r.title) ++ stripVariants(r.title)).map(_.trim).filter(_.nonEmpty).distinct,
         cinemaSyn = rec.synopsisCinema.getOrElse(""), dirs = rec.director.toSet
       ))

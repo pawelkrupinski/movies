@@ -12,7 +12,6 @@ import scala.util.Try
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import play.api.Logging
-import tools.ThreadPools
 
 /**
  * Periodic JVM native-memory + vitals sampler, on the SAME registry/`/metrics`
@@ -51,7 +50,9 @@ class JvmVitalsSampler(
   sampleInterval: FiniteDuration  = JvmVitalsSampler.DefaultSampleInterval,
   readNmtSummary: () => String    = JvmVitalsSampler.readNmtSummaryViaMBean,
   readProcStatus: () => String    = JvmVitalsSampler.readProcSelfStatus,
-  threadPools: ThreadPools
+  // The thread it samples on, built by the root (`threadPools.scheduler("worker-jvm-vitals")`): building the sampler starts
+  // none (CLAUDE.md, "No IO at construction"); [[stop]] shuts it.
+  scheduler:      java.util.concurrent.ScheduledExecutorService
 ) extends Logging {
   import JvmVitalsSampler._
 
@@ -79,19 +80,22 @@ class JvmVitalsSampler(
   processRss.set(0.0)
   offbookGap.set(0.0)
 
-  private val scheduler = threadPools.scheduler("worker-jvm-vitals")
   private var tick      = 0L
 
   /** Read NMT, publish per-category committed bytes, and (every `LogEveryTicks`
-   *  ticks) emit the durable VITALS line. Never throws. */
+   *  ticks) emit the durable VITALS line. Throws a reading's failure after publishing the rest ([[start]] logs it). */
   def sample(): Unit = {
-    val committed = parseCommittedByCategory(Try(readNmtSummary()).getOrElse(""))
+    val nmt       = Try(readNmtSummary())
+    val status    = Try(readProcStatus())
+    val committed = parseCommittedByCategory(nmt.getOrElse(""))
     committed.foreach { case (category, bytes) => nativeMemory.labelValues(category).set(bytes.toDouble) }
-    val rss = parseVmRssBytes(Try(readProcStatus()).getOrElse(""))
+    val rss = parseVmRssBytes(status.getOrElse(""))
     rss.foreach(r => processRss.set(r.toDouble))
     offbookBytes(committed, rss).foreach(gap => offbookGap.set(gap.toDouble))
     if (tick % LogEveryTicks == 0) logger.info(vitalsLine(committed, rss))
     tick += 1
+    // Each reading is published first, so one that failed costs only its own gauges; the tick's handler says the failure.
+    nmt.failed.toOption.orElse(status.failed.toOption).foreach(failure => throw failure)
   }
 
   def start(): Unit = {
@@ -167,17 +171,17 @@ object JvmVitalsSampler {
   /** Read `/proc/self/status` (Linux). Returns "" off Linux or on any error — the
    *  RSS gauges then stay at their seeded 0 and the sampler never throws. */
   def readProcSelfStatus(): String =
-    Try(new String(Files.readAllBytes(Paths.get("/proc/self/status")), StandardCharsets.UTF_8)).getOrElse("")
+    tools.FileRead.of(new String(Files.readAllBytes(Paths.get("/proc/self/status")), StandardCharsets.UTF_8)).getOrElse("")
 
   /** Invoke the HotSpot DiagnosticCommand MBean's `vmNativeMemory summary`
    *  in-process (equivalent to `jcmd <pid> VM.native_memory summary`). */
   def readNmtSummaryViaMBean(): String = {
     val server = ManagementFactory.getPlatformMBeanServer
     val name   = new ObjectName("com.sun.management:type=DiagnosticCommand")
-    server.invoke(
+    Option(server.invoke(
       name, "vmNativeMemory",
       Array[Object](Array[String]("summary")),
       Array("[Ljava.lang.String;")
-    ).asInstanceOf[String]
+    )).fold("")(_.toString)
   }
 }

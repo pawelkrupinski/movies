@@ -5,7 +5,7 @@ import java.util.Locale
 
 import scala.concurrent.duration.*
 
-import models.Country
+import models.{CitySlug, Country}
 import tools.Env
 import tools.HostPace
 import tools.PaceKnob
@@ -169,7 +169,7 @@ final class ProcessConfiguration(val env: Env) {
 
   /** `KINOWO_SCRAPE_CITIES` — lowercased slugs; None when unset or naming nothing. */
   def scrapeCitySlugs: Option[ScrapeCitySlugs] =
-    text("KINOWO_SCRAPE_CITIES").map(_.split(",").iterator.map(_.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).toSet)
+    text("KINOWO_SCRAPE_CITIES").map(_.split(",").iterator.map(_.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).map(CitySlug(_)).toSet)
       .filter(_.nonEmpty).map(ScrapeCitySlugs(_))
 
   // ── Tuning knobs ────────────────────────────────────────────────────────────

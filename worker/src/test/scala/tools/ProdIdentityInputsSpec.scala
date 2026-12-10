@@ -4,7 +4,7 @@ import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Pin, PinClaim}
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import java.time.Instant
 
@@ -12,8 +12,8 @@ import java.time.Instant
  *  whole: one recorded before them holds none, and says so, rather than reading as "no pins, no answers". */
 class ProdIdentityInputsSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   private val pin = Pin(Seq(ListingKey.Published("Kino Muza", "Lalka", None, Nil), ListingKey.Published("Kino Pod Baranami", "Lalka (2026)", None, Nil)),
-    PinClaim.IsFilm(1081010), "pawel", "the 2026 adaptation", Instant.parse("2026-10-20T10:00:00Z"))
-  private val never = Pin(Seq(ListingKey.Published("Helios", "Rose", None, Nil)), PinClaim.NeverFilm(1176962), "pawel", "not the 2025 Rose",
+    PinClaim.IsFilm(TmdbId(1081010)), "pawel", "the 2026 adaptation", Instant.parse("2026-10-20T10:00:00Z"))
+  private val never = Pin(Seq(ListingKey.Published("Helios", "Rose", None, Nil)), PinClaim.NeverFilm(TmdbId(1176962)), "pawel", "not the 2025 Rose",
     Instant.parse("2026-10-21T10:00:00Z"))
   private val families = Map("imdb|title|Lalka" -> new BsonDocument("films", new BsonString("tt3")), "wiki|title|Rose" -> new BsonDocument())
 

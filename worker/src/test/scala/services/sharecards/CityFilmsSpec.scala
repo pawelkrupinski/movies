@@ -1,5 +1,6 @@
 package services.sharecards
 
+import models.CitySlug
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -26,13 +27,13 @@ class CityFilmsSpec extends AnyFlatSpec with Matchers {
     val movie = film(id = "fcity01")
     reader.upsertMovie(movie); reader.upsertScreening(screening(movie._id))
     val clock = new _root_.tools.MutableClock(T0)
-    val films = new CityFilms(reader, Set("poznan"))
-    films.of("poznan", clock.instant()) shouldBe Vector(movie._id)                        // the first read
+    val films = new CityFilms(reader, Set(CitySlug("poznan")))
+    films.of(CitySlug("poznan"), clock.instant()) shouldBe Vector(movie._id)                        // the first read
     clock.advance(java.time.Duration.ofHours(2))                         // stale
-    val rereading = java.util.concurrent.CompletableFuture.runAsync(() => { films.of("poznan", clock.instant()); () })
+    val rereading = java.util.concurrent.CompletableFuture.runAsync(() => { films.of(CitySlug("poznan"), clock.instant()); () })
     try {
       entered.await(bound, TimeUnit.MILLISECONDS) shouldBe true
-      _root_.tools.Answered.at("a render while another re-reads the screenings")(films.of("poznan", clock.instant())) shouldBe Vector(movie._id)
+      _root_.tools.Answered.at("a render while another re-reads the screenings")(films.of(CitySlug("poznan"), clock.instant())) shouldBe Vector(movie._id)
     } finally { opened.countDown(); rereading.get(bound, TimeUnit.MILLISECONDS) }
   }
 }

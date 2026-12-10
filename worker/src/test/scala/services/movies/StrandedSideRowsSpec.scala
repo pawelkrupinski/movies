@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import ch.qos.logback.classic.Level
 import models.{Helios, MovieRecord, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -42,8 +44,8 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
   /** Rows filed under an id no document holds — what a pre-cascade delete or merge left. */
   private def strand(screenings: ScreeningsRepository, slots: SlotsRepository, filmId: String,
                      inScreenings: Boolean = true, inSlots: Boolean = true): Unit = {
-    if (inScreenings) screenings.upsertSlot(filmId, slotKey(filmId), ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
-    if (inSlots)      slots.upsertSlot(filmId, slotKey(filmId), SourceData(title = Some(filmId)), _root_.tools.SpecClock.PinnedInstant)
+    if (inScreenings) screenings.upsertSlot(FilmId(filmId), slotKey(filmId), ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
+    if (inSlots)      slots.upsertSlot(FilmId(filmId), slotKey(filmId), SourceData(title = Some(filmId)), _root_.tools.SpecClock.PinnedInstant)
   }
 
   "deleteStrandedSideRows" should "remove the rows of films with no document and leave a live film's rows alone" in {
@@ -54,12 +56,12 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     strand(screenings, slots, "deadslotsonly|1999", inScreenings = false)
 
     repository.deleteStrandedSideRows() shouldBe StrandedSideRows(screenings = 2, slots = 2,
-      filmIds = Set("deadboth|2020", "deadscreeningsonly|1986", "deadslotsonly|1999"))
+      filmIds = Set(FilmId("deadboth|2020"), FilmId("deadscreeningsonly|1986"), FilmId("deadslotsonly|1999")))
 
     screenings.filmIdsChecked() shouldBe tools.ReadOutcome.Answered(Set(liveId))
     slots.filmIdsChecked()      shouldBe tools.ReadOutcome.Answered(Set(liveId))
-    screenings.findForFilm(liveId) should not be empty
-    slots.findForFilm(liveId)      should not be empty
+    screenings.findForFilm(FilmId(liveId)) should not be empty
+    slots.findForFilm(FilmId(liveId))      should not be empty
     repository.findAll().map(_.id.value) shouldBe Seq(liveId)
   }
 
@@ -67,24 +69,24 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     val (repository, screenings, slots) = split()
     val liveId = liveFilm(repository, "Live")
     // A second venue's showtimes whose slot was dropped: projects nothing, inflates the census.
-    screenings.upsertSlot(liveId, "kino-x␟live", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(FilmId(liveId), "kino-x␟live", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
     screenings.rowIdsChecked().required should have size 2
     slots.rowIdsChecked().required      should have size 1
 
     repository.deleteStrandedSideRows() shouldBe StrandedSideRows(screenings = 0, slots = 0, filmIds = Set.empty, twinless = 1)
 
     screenings.rowIdsChecked() shouldBe slots.rowIdsChecked()
-    screenings.findForFilm(liveId).keySet shouldBe slots.findForFilm(liveId).keySet
+    screenings.findForFilm(FilmId(liveId)).keySet shouldBe slots.findForFilm(FilmId(liveId)).keySet
     repository.deleteStrandedSideRows() shouldBe StrandedSideRows.none
   }
 
   it should "remove no twinless row while the slot store's ids cannot be read" in {
     val unreadableSlots = new InMemorySlotsRepository() {
-      override def rowIdsChecked(): tools.ReadOutcome[Set[String]] = UnreadableRepositories.failed
+      override def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]] = UnreadableRepositories.failed
     }
     val (repository, screenings, _) = split(slots = unreadableSlots)
     val liveId = liveFilm(repository, "Live")
-    screenings.upsertSlot(liveId, "kino-x␟live", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(FilmId(liveId), "kino-x␟live", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
 
     repository.deleteStrandedSideRows().twinless shouldBe 0
     screenings.rowIdsChecked().required should have size 2
@@ -94,7 +96,7 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     val (repository, screenings, slots) = split()
     liveFilm(repository, "Live")
     strand(screenings, slots, "dead|2020")
-    repository.deleteStrandedSideRows().filmIds shouldBe Set("dead|2020")
+    repository.deleteStrandedSideRows().filmIds shouldBe Set(models.FilmId("dead|2020"))
     repository.deleteStrandedSideRows()         shouldBe StrandedSideRows.none
 
     new InMemoryMovieRepository(normalizer = titleNormalizer).deleteStrandedSideRows() shouldBe StrandedSideRows.none
@@ -106,11 +108,11 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     liveFilm(repository, "Live")
     strand(screenings, slots, "dead|2020")
 
-    repository.deleteStrandedSideRows() shouldBe StrandedSideRows(screenings = 0, slots = 1, filmIds = Set("dead|2020"))
+    repository.deleteStrandedSideRows() shouldBe StrandedSideRows(screenings = 0, slots = 1, filmIds = Set(FilmId("dead|2020")))
 
     // The unreadable store's rows survive: "could not read the ids" is not "no ids".
-    screeningsStore.findForFilm("dead|2020") should not be empty
-    slots.findForFilm("dead|2020")           shouldBe empty
+    screeningsStore.findForFilm(FilmId("dead|2020")) should not be empty
+    slots.findForFilm(FilmId("dead|2020"))           shouldBe empty
   }
 
   it should "refuse to sweep when the corpus reads as EMPTY" in {
@@ -118,8 +120,8 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     strand(screenings, slots, "dead|2020")
 
     repository.deleteStrandedSideRows() shouldBe StrandedSideRows.none
-    screenings.findForFilm("dead|2020") should not be empty
-    slots.findForFilm("dead|2020")      should not be empty
+    screenings.findForFilm(FilmId("dead|2020")) should not be empty
+    slots.findForFilm(FilmId("dead|2020"))      should not be empty
   }
 
   it should "refuse to sweep when the corpus scan was INCOMPLETE" in {
@@ -128,8 +130,8 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     strand(screenings, slots, "dead|2020")
 
     StrandedSideRows.sweep(Some(screenings), Some(slots), liveIds = () => None) shouldBe StrandedSideRows.none
-    screenings.findForFilm("dead|2020") should not be empty
-    slots.findForFilm("dead|2020")      should not be empty
+    screenings.findForFilm(FilmId("dead|2020")) should not be empty
+    slots.findForFilm(FilmId("dead|2020"))      should not be empty
   }
 
   it should "put the removal on the removal-audit log with the film ids" in {

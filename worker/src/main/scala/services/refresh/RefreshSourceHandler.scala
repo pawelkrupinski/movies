@@ -26,7 +26,7 @@ final class RefreshSourceHandler(sources: RefreshableSources, results: BulkTaskR
         val result =
           tools.AnyThrowable.rethrownAfter(source.refresh(keys))(e => record(succeeded = false, s"$name: failed: ${e.getMessage}"))
         logger.info(s"refresh $name for ${keys.size} keys: ${result.message}")
-        results.record(BulkTaskResult.from(taskType, clock.instant(), succeeded = true, result.copy(message = s"$name: ${result.message}")))
+        results.record(BulkTaskResult.from(taskType, clock.instant(), result.copy(message = s"$name: ${result.message}")))
         HandlerOutcome.Done
     }
   }

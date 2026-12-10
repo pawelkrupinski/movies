@@ -45,7 +45,7 @@ class PeriodicLoopSitesSpec extends AnyFlatSpec with Matchers {
     val scheduler = new RecordingScheduler
     val mirror    = new CorpusMirror(threadPools = SpecThreadPools.scheduling(scheduler), sleep = tools.Sleep.Blocking)
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer),
-      normalizer = SingleCountryNormalizer.titleNormalizer, clock = tools.SpecClock.Pinned, mirror = mirror)
+      normalizer = SingleCountryNormalizer.titleNormalizer, clock = tools.SpecClock.Pinned, mirror = mirror).bootHydrated()
     cache.start()
     scheduler.fixedRates.toList shouldBe List(30000L -> 30000L, 21600000L -> 21600000L)
     scheduler.oneShots shouldBe empty

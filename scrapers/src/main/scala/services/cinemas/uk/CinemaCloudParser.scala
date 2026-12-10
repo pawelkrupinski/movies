@@ -40,7 +40,7 @@ object CinemaCloudParser {
     require(days.nonEmpty, s"$base/whats-on has no day sections: the site changed")
     val slots = days.flatMap(day => dayOf(day, today).filter(ScrapeHorizon.includes(today)).toSeq.flatMap(date => day.select("div[data-cc-search]").asScala.flatMap(slotsOf(_, date))))
     SlotsToMovies.fold(slots, _.slug, _.showtime)((slug, group, showtimes) =>
-      CinemaMovie(Movie(title = group.head.title), cinema, filmUrl = Some(s"$base/film/$slug"), showtimes = showtimes, ageRating = group.flatMap(_.certificate).headOption))
+      CinemaMovie(Movie(title = group.first.title), cinema, filmUrl = Some(s"$base/film/$slug"), showtimes = showtimes, ageRating = group.flatMap(_.certificate).headOption))
   }
 
   private def dayOf(section: Element, today: LocalDate): Option[LocalDate] =

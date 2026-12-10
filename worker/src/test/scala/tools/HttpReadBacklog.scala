@@ -13,10 +13,7 @@ package tools
  */
 object HttpReadBacklog {
 
-  val Swallows: Map[(String, String, String), String] = Map(
-    ("worker/src/main/scala/clients/HttpTmdbClient.scala", "fullDetails",
-      "Try(httpGet(fullDetailsUrl(tmdbId), auth))") -> "TODO-HttpRead"
-  )
+  val Swallows: Map[(String, String, String), String] = Map.empty
 
   /** The client files that still call an `HttpFetch` directly — the migration backlog for
    *  [[ClientReadsThroughHttpReadSpec]]. Every entry is `TODO-HttpRead`. */

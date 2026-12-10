@@ -1,11 +1,11 @@
 package services.identity.agreement
 
 import services.identity.ModelResolution
-import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
+import services.identity.{FilmTable, IdentityLookups}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, CatalogueHit, CatalogueId, CatalogueQuestion, DetailFacts, Hit, Question, VoterFamily}
-import models.{Kinoteka, Multikino}
+import models.{ImdbId, Kinoteka, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -26,7 +26,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
   /** Wikidata's record of the 2025 "Fantasy", by its item. */
   private val fantasyItem = SourceRecord(Film("Fantasy", None, Nil, Some(2025), None, Some(Seq("Kukla Kesting")), None),
     Map("wikidata" -> "Q135441923", "tmdb" -> "1318829", "imdb" -> "tt36112899"))
-  private val fantasyHit = CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")
+  private val fantasyHit = CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")
 
   private def listing(year: Option[Int] = Some(2025), director: Option[String] = None, ids: Seq[CatalogueId] = Seq(fantasy),
                       page: Option[String] = None): Listing =
@@ -47,21 +47,20 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
   private def resolutionOf(listing: Listing) = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
 
   /** TMDB's find of the IMDb ids these specs name. */
-  private val finds: String => Answer[Option[Int]] =
-    Map("tt36112899" -> 1318829, "tt0015175" -> 31506, "tt37150957" -> 1445025).get.andThen(Answer.Known(_))
+  private val finds: ImdbId => Answer[Option[TmdbId]] =
+    Map(ImdbId("tt36112899") -> TmdbId(1318829), ImdbId("tt0015175") -> TmdbId(31506), ImdbId("tt37150957") -> TmdbId(1445025)).get.andThen(Answer.Known(_))
 
   /** The venue pages' facts, by page. */
   private final class Paged(pages: Map[String, DetailFacts]) extends IdentityLookups {
     def hasDetail(l: Listing): Boolean                           = l.page.exists(pages.contains)
     def detail(l: Listing): Answer[Option[DetailFacts]]          = Answer.Known(l.page.flatMap(pages.get))
     def candidates(query: CandidateQuery): Answer[Seq[Hit]]      = Answer.Known(Nil)
-    def film(tmdbId: Int): Answer[Option[Film]] = Answer.Known(None)
+    def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Known(None)
   }
 
-  private def stage(catalogue: CatalogueAnswers, fams: Map[VoterFamily, FamilyAnswers] = families(), tmdbOf: String => Answer[Option[Int]] = finds,
+  private def stage(catalogue: CatalogueAnswers, fams: Map[VoterFamily, FamilyAnswers] = families(), tmdbOf: ImdbId => Answer[Option[TmdbId]] = finds,
                     ask: Set[Question] => Unit = _ => (), venues: IdentityLookups = table) =
-    AgreementStageFixture(fams, venues, normalizer, IdentityCalibration.resolver, tmdbOf = tmdbOf, new InMemoryAgreementVerdicts,
-      ask = ask, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(table), catalogue = catalogue)
+    PinnedStage(fams, venues, new InMemoryAgreementVerdicts, tmdbOf = tmdbOf, ask = ask, tmdb = Some(table), catalogue = catalogue)
 
   private def decided(stage: AgreementStage, l: Listing) = stage.apply(resolutionOf(l), Map(l.key -> l).get, version = 1).decisions.head
 
@@ -88,13 +87,11 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val bone  = CatalogueId("webedia", "227420")
     val short = SourceRecord(Film("To the Bone", None, Nil, Some(2014), Some(8), Some(Seq("Erin Li")), None),
       Map("wikidata" -> "Q1", "tmdb" -> "900665", "imdb" -> "tt3249100"))
-    val held  = new HeldCatalogue(Map.empty, Map(bone -> Seq(CatalogueHit(Some("Q1"), Some(900665), Some("tt3249100"), "Wikidata P8531"))))
+    val held  = new HeldCatalogue(Map.empty, Map(bone -> Seq(CatalogueHit(Some("Q1"), Some(TmdbId(900665)), Some(ImdbId("tt3249100")), "Wikidata P8531"))))
     val l     = FilmTable.listing(Multikino, "To The Bone", Some(2014), Some("Erin Li"), Some(8)).copy(catalogueIds = Seq(bone))
     val tmdb  = new FilmTable(Seq(FilmTable.F(424, "To the Bone", 2017, "Marti Noxon", 107, popularity = 5.06),
       FilmTable.F(900665, "To the Bone", 2014, "Erin Li", 8, popularity = 0.3)), normalizer)
-    def bones(film: Int) = AgreementStageFixture(families(wiki = Map("Q1" -> short)), table, normalizer, IdentityCalibration.resolver,
-      tmdbOf = Map("tt3249100" -> film).get.andThen(Answer.Known(_)), new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, tmdb = Some(tmdb), catalogue = held)
+    def bones(film: Int) = PinnedStage(families(wiki = Map("Q1" -> short)), table, new InMemoryAgreementVerdicts, tmdbOf = Map(ImdbId("tt3249100") -> TmdbId(film)).get.andThen(Answer.Known(_)), tmdb = Some(tmdb), catalogue = held)
     val d = decided(bones(900665), l)
     withClue(s"${d.basis} ${d.explanation}")(d.film shouldBe None)
     // the title's own pick, though, is corroborated by TMDB's search of it, which no feed's facts enter
@@ -105,8 +102,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit)))
     val none = new FilmTable(Nil, normalizer)
     def taken(listings: Seq[Listing]) = {
-      val s = AgreementStageFixture(families(), none, normalizer, IdentityCalibration.resolver, tmdbOf = finds, new InMemoryAgreementVerdicts,
-        clock = _root_.tools.SpecClock.Pinned, tmdb = Some(none), catalogue = held)
+      val s = PinnedStage(families(), none, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(none), catalogue = held)
       val resolution = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
       s.apply(resolution, listings.map(l => l.key -> l).toMap.get, version = 1).decisions.head.film
     }
@@ -117,7 +113,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
 
   it should "take none when its ids name two films, or the id maps to no film item" in {
     val other = CatalogueId("webedia", "1")
-    val two   = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit), other -> Seq(CatalogueHit(Some("Q1"), Some(7), None, "Wikidata P1265"))))
+    val two   = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit), other -> Seq(CatalogueHit(Some("Q1"), Some(TmdbId(7)), None, "Wikidata P1265"))))
     decided(stage(two, families(wiki = Map("Q135441923" -> fantasyItem, "Q1" -> fantasyItem))), listing(ids = Seq(fantasy, other))).film shouldBe None
     decided(stage(new HeldCatalogue(Map.empty, Map(fantasy -> Nil))), listing()).film shouldBe None
     decided(stage(new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit))), families(wiki = Map.empty)), listing()).film shouldBe None
@@ -129,7 +125,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val item = SourceRecord(Film("Dann passiert das Leben", None, Nil, Some(2025), None, Some(Seq("Neele Vollmar")), None),
       Map("wikidata" -> "Q135779106"))
     val l = FilmTable.listing(Multikino, "Dann passiert das Leben", Some(2025)).copy(catalogueIds = Seq(id))
-    decided(stage(new HeldCatalogue(Map.empty, Map(id -> Seq(CatalogueHit(Some("Q135779106"), Some(1517080), Some("tt37150957"), "Wikidata P8531")))),
+    decided(stage(new HeldCatalogue(Map.empty, Map(id -> Seq(CatalogueHit(Some("Q135779106"), Some(TmdbId(1517080)), Some(ImdbId("tt37150957")), "Wikidata P8531")))),
       families(wiki = Map("Q135779106" -> item))), l).film shouldBe Some(1445025)
   }
 
@@ -142,8 +138,8 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val held = new HeldCatalogue(Map(page -> Seq(tt)), Map.empty)
     val fams = families(imdb = Map("tt0057693" -> x))
     val stated = new Paged(Map(page -> DetailFacts(Some(2026), Seq("Maya Annik Bedward"), Some(90), None)))
-    decided(stage(held, fams, tmdbOf = _ => Answer.Known(Some(32569)), venues = stated), l).film shouldBe None
-    decided(stage(held, fams, tmdbOf = _ => Answer.Known(Some(32569))), l).film shouldBe Some(32569)   // what a page stating nothing leaves
+    decided(stage(held, fams, tmdbOf = _ => Answer.Known(Some(TmdbId(32569))), venues = stated), l).film shouldBe None
+    decided(stage(held, fams, tmdbOf = _ => Answer.Known(Some(TmdbId(32569)))), l).film shouldBe Some(32569)   // what a page stating nothing leaves
   }
 
   it should "take none for a listing billing several works, but name a film whatever a stage work its title spells" in {
@@ -154,7 +150,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val lang = SourceRecord(Film("Die Nibelungen: Siegfried", None, Nil, Some(1924), None, Some(Seq("Fritz Lang")), None),
       Map("wikidata" -> "Q18341272"))
     val l = FilmTable.listing(Multikino, "Die Nibelungen - Teil 1: Siegfried", Some(1924), Some("Fritz Lang")).copy(catalogueIds = Seq(siegfried))
-    decided(stage(new HeldCatalogue(Map.empty, Map(siegfried -> Seq(CatalogueHit(Some("Q18341272"), Some(31506), Some("tt0015175"), "Wikidata P1265")))),
+    decided(stage(new HeldCatalogue(Map.empty, Map(siegfried -> Seq(CatalogueHit(Some("Q18341272"), Some(TmdbId(31506)), Some(ImdbId("tt0015175")), "Wikidata P1265")))),
       families(wiki = Map("Q18341272" -> lang))), l).film shouldBe Some(31506)
   }
 
@@ -176,7 +172,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     decided(waiting, l).film shouldBe None
     waiting.wanted.collect { case Question.Catalogue(q) => q } shouldBe Set(CatalogueQuestion.Page(page))
     val d = decided(stage(new HeldCatalogue(Map(page -> Seq(tt)), Map.empty), families(imdb = Map("tt40381362" -> taxidermist)),
-      tmdbOf = { case "tt40381362" => Answer.Known(Some(1686904)); case _ => Answer.Known(None) }), l)
+      tmdbOf = Map(ImdbId("tt40381362") -> TmdbId(1686904)).get.andThen(Answer.Known(_))), l)
     (d.film, d.basis) shouldBe ((Some(1686904), ResolverDecision.Basis.Catalogue))
     d.explanation.last shouldBe "catalogue id imdb:tt40381362 (linked from the venue's page) → TMDB 1686904 via TMDB's find 'The Taxidermist' (2025)"
   }
@@ -204,16 +200,14 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
       def linked(page: String): Answer[Seq[CatalogueId]]    = Answer.Known(Nil)
       def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = hits.get(id).fold[Answer[Seq[CatalogueHit]]](Answer.Unknown)(Answer.Known(_))
     }
-    val s = AgreementStageFixture(families(), table, normalizer, IdentityCalibration.resolver, tmdbOf = finds, new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, tmdb = Some(table), catalogue = catalogue,
-      attempted = { case Question.Catalogue(CatalogueQuestion.Id(`other`)) => failed; case _ => false })
+    val s = PinnedStage(families(), table, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(table), catalogue = catalogue, attempted = { case Question.Catalogue(CatalogueQuestion.Id(`other`)) => failed; case _ => false })
     val l = listing(ids = Seq(fantasy, other))
     def decidedAt(version: Long) = s.apply(resolutionOf(l), Map(l.key -> l).get, version).decisions.head
     decidedAt(1).film shouldBe None                                       // the other id never mapped: held
     failed = true
     decidedAt(1).film shouldBe Some(1318829)                              // its mapping failed: taken on the id that mapped
     s.wanted should contain (Question.Catalogue(CatalogueQuestion.Id(other)))
-    hits = hits + (other -> Seq(CatalogueHit(Some("Q2"), Some(31506), None, "Letterboxd")))   // it names another film:
+    hits = hits + (other -> Seq(CatalogueHit(Some("Q2"), Some(TmdbId(31506)), None, "Letterboxd")))   // it names another film:
     decidedAt(2).film shouldBe None                                       // two films named, none taken
   }
 

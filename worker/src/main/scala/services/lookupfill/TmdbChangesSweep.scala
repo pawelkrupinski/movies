@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.{TmdbId, TmdbPersonId}
 import services.tmdb.{TmdbDocuments, TmdbKind, TmdbStore}
 import java.time.{Clock, LocalDate, ZoneOffset}
 
@@ -95,7 +96,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
       val film   = held(id.toString) && edits.exists(relevantToRecord)
       if (film) client.identityRecord(id)
       val people = store.get(TmdbKind.Person, edits.flatMap(creditedPeople).distinct.map(_.toString)).keySet
-      people.foreach { p => client.personDirectorCredits(p.toInt); () }
+      people.foreach { p => client.personDirectorCredits(TmdbPersonId(p.toInt)); () }
       cursor = cursor.copy(next = cursor.next + 1, films = cursor.films + (if (film) 1 else 0), people = cursor.people + people.size)
       docs.put(TmdbKind.Query, Seq(CursorKey -> cursor.document))
     }
@@ -114,7 +115,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
   }
 
   /** The people an edit gave or took a directing or writing credit — an unreadable one names no one. */
-  private def creditedPeople(edit: TmdbClient.MovieEdit): Seq[Int] =
+  private def creditedPeople(edit: TmdbClient.MovieEdit): Seq[TmdbPersonId] =
     if (edit.key == "crew") edit.credits.collect { case (person, department) if CreditDepartments(department) => person } else Nil
 
   /** The last UTC day this country counts complete: the day before its phase-shifted today. */
@@ -169,16 +170,16 @@ object TmdbChangesSweep {
   val TickInterval: FiniteDuration = 1.minute
 
   /** A window in progress: its days, the films its change list named, the pages read of how many, and its rate. */
-  private final case class Window(from: LocalDate, to: LocalDate, ids: Vector[Int] = Vector.empty, pagesRead: Int = 0,
+  private final case class Window(from: LocalDate, to: LocalDate, ids: Vector[TmdbId] = Vector.empty, pagesRead: Int = 0,
                                   pages: Int = 0, perMinute: Int = 0) {
     def listed: Boolean = pages > 0 && pagesRead >= pages
     def document: BsonDocument = new BsonDocument("from", BsonString(from.toString)).append("to", BsonString(to.toString))
-      .append("ids", new BsonArray(ids.map(i => new BsonInt32(i): org.bson.BsonValue).asJava))
+      .append("ids", new BsonArray(ids.map(i => new BsonInt32(i.value): org.bson.BsonValue).asJava))
       .append("pagesRead", new BsonInt32(pagesRead)).append("pages", new BsonInt32(pages)).append("perMinute", new BsonInt32(perMinute))
   }
   private object Window {
     def from(d: BsonDocument): Window = Window(LocalDate.parse(d.getString("from").getValue), LocalDate.parse(d.getString("to").getValue),
-      d.getArray("ids").asScala.map(_.asInt32.getValue).toVector, d.getInt32("pagesRead").getValue, d.getInt32("pages").getValue,
+      d.getArray("ids").asScala.map(id => TmdbId(id.asInt32.getValue)).toVector, d.getInt32("pagesRead").getValue, d.getInt32("pages").getValue,
       d.getInt32("perMinute").getValue)
   }
 

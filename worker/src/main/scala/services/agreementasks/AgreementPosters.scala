@@ -1,5 +1,6 @@
 package services.agreementasks
 
+import models.TmdbId
 import services.tmdb.{FamilyAnswerStore, QuestionPolicies, TmdbStore}
 import java.nio.file.Files
 import java.time.Clock
@@ -25,14 +26,14 @@ import services.sharecards.{PosterDownload, PosterFailure, PosterShrinker}
  * [[QuestionPolicies.YoungFilmWindow]] of its filing is marked YOUNG and asked again after
  * [[QuestionPolicies.YoungPosterAge]]: TMDB gets a new film's local artwork around its release.
  */
-final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released: Int => Option[java.time.LocalDate] = _ => None)
+final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released: TmdbId => Option[java.time.LocalDate] = _ => None)
     extends PosterAnswers {
   import PosterAnswerStore._
   import PosterAnswers.idOf
 
   def venue(url: String): Answer[Option[PosterHash]] =
     document(idOf(PosterQuestion.Venue(url))).map(d => hashesOf(d).headOption).toAnswer
-  def film(tmdbId: Int): Answer[Seq[PosterHash]] =
+  def film(tmdbId: TmdbId): Answer[Seq[PosterHash]] =
     document(idOf(PosterQuestion.Film(tmdbId))).map(hashesOf).toAnswer
 
   /** `question`'s posters, filed: one at most for a venue's poster, a film's up to [[PosterEvidence.FilmPosters]], and a
@@ -45,7 +46,7 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
       val d = new BsonDocument("hashes", if (posters.isEmpty) BsonNull() else BsonArray.fromIterable(posters.map(p => BsonInt64(p.hash.bits))))
       // a venue's poster is filed under its URL already
       // and the cap they were chosen under: TMDB may keep more than a cap's worth, read once the cap is raised ([[cut]])
-      if (question.isInstanceOf[PosterQuestion.Film] && posters.nonEmpty)
+      if (isFilm(question) && posters.nonEmpty)
         d.append(PosterAnswers.Paths, PosterAnswers.pathsValue(posters.map(_.path))).append(Cap, BsonInt32(PosterEvidence.FilmPosters))
       question match {
         case PosterQuestion.Film(tmdbId) if young(tmdbId) => d.append(Young, org.bson.BsonBoolean.TRUE)
@@ -80,15 +81,20 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
    *  for a venue poster with no hash: one given up on, or one filed so before a failed read was told from data (prod PL
    *  2026-10-06: all 226 biletyna.pl posters, refused by the origin, filed as "no poster" with no unread mark, for a
    *  year)? */
+  private def isFilm(question: PosterQuestion): Boolean = question match {
+    case _: PosterQuestion.Film  => true
+    case _: PosterQuestion.Venue => false
+  }
+
   def wanted(question: PosterQuestion): Boolean = document(idOf(question)).forall { d =>
-    val unreadVenue = isUnread(d) || (question.isInstanceOf[PosterQuestion.Venue] && hashesOf(d).isEmpty)
+    val unreadVenue = isUnread(d) || (!isFilm(question) && hashesOf(d).isEmpty)
     val age         = if (unreadVenue) QuestionPolicies.PosterUnreadAge else QuestionPolicies.PosterAge
-    TmdbStore.olderThan(d, age, clock) || (question.isInstanceOf[PosterQuestion.Film] && (cut(d) ||
+    TmdbStore.olderThan(d, age, clock) || (isFilm(question) && (cut(d) ||
       (d.getBoolean(Young, org.bson.BsonBoolean.FALSE).getValue && TmdbStore.olderThan(d, QuestionPolicies.YoungPosterAge, clock))))
   }
 
   /** Is the film released within [[QuestionPolicies.YoungFilmWindow]] of today, either side? */
-  private def young(tmdbId: Int): Boolean = released(tmdbId).exists { day =>
+  private def young(tmdbId: TmdbId): Boolean = released(tmdbId).exists { day =>
     val today = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC)
     math.abs(java.time.temporal.ChronoUnit.DAYS.between(day, today)) <= QuestionPolicies.YoungFilmWindow.toDays
   }
@@ -151,7 +157,7 @@ final case class HashedPoster(path: String, hash: PosterHash)
  * serves it ([[models.SlotFields.url]]: a raw space no fetch takes is no network failure), and a film TMDB
  * answers durably gone ([[tools.HttpStatusException.isDurable]]) has no posters.
  */
-final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, images: Int => Seq[clients.TmdbClient.PosterImage], language: String) {
+final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, images: TmdbId => Seq[clients.TmdbClient.PosterImage], language: String) {
 
   /** `question`'s poster hashed, or a film's posters — those `filed` already reused by their path. */
   def of(question: PosterQuestion, filed: Seq[HashedPoster] = Nil): Seq[HashedPoster] = question match {
@@ -164,7 +170,7 @@ final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, im
 
   /** The film's posters TMDB keeps now, each path hashed once: a path `filed` already is its hash (a TMDB path names one
    *  image), so asking a film again downloads only the posters TMDB added since. */
-  def film(tmdbId: Int, filed: Seq[HashedPoster] = Nil): Seq[HashedPoster] = {
+  def film(tmdbId: TmdbId, filed: Seq[HashedPoster] = Nil): Seq[HashedPoster] = {
     val posters = try images(tmdbId) catch { case e: tools.HttpStatusException if tools.HttpStatusException.isDurable(e.code) => Nil }
     PosterHashing.chosen(posters, language).flatMap(path =>
       filed.find(_.path == path).orElse(hash(s"${PosterAnswers.FilmPosterBase}$path").map(HashedPoster(path, _))))

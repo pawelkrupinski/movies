@@ -17,12 +17,12 @@ import tools.ParallelDetailFetch
  * cause) rather than coming back as an empty "0 showtimes" success — which reads
  * white, indistinguishable from a genuinely dormant venue.
  */
-object ListingPages {
+object ListingPages extends play.api.Logging {
 
   /** Throw the first failure when `attempts` is non-empty and none of them
    *  succeeded; otherwise report each failed one as a page the listing lacks. */
   def requireAnyReached(attempts: Iterable[Try[?]])(using ListingLedger): Unit =
-    if (attempts.nonEmpty && attempts.forall(_.isFailure)) attempts.head.failed.foreach(throw _)
+    if (attempts.nonEmpty && attempts.forall(_.isFailure)) attempts.collectFirst { case Failure(error) => error }.foreach(throw _)
     else reportFailed(attempts)
 
 
@@ -96,8 +96,22 @@ object ListingPages {
    *  always timed out from ever pruning. A caller that DOES drop a film for a failed page reports
    *  that page itself ([[reportFailed]]). */
   def readEnrichment[K, T](label: String, keys: Seq[K], urlOf: K => String, maxConcurrent: Int = 2,
-                           timeout: FiniteDuration = PageTimeout)(read: String => T): Seq[(K, Try[T])] =
-    attemptEach(label, keys, urlOf, maxConcurrent, timeout)(read)
+                           timeout: FiniteDuration = PageTimeout)(read: String => T): Seq[(K, Try[T])] = {
+    val attempts = attemptEach(label, keys, urlOf, maxConcurrent, timeout)(read)
+    attempts.foreach((key, attempt) => attempt.failed.foreach(warnUnenriched(label, key, _)))
+    attempts
+  }
+
+  /** The one enrichment read a scrape makes outside a batch (a room list, a canonical link): its value, or `None`
+   *  when it failed -- seen as a WARN, like a failed [[readEnrichment]] page, and never reported to the ledger. */
+  def readOptional[T](label: String)(read: => T): Option[T] =
+    Try(read) match {
+      case Success(value)   => Some(value)
+      case Failure(failure) => warnUnenriched(label, "page", failure); None
+    }
+
+  private def warnUnenriched(label: String, key: Any, failure: Throwable): Unit =
+    logger.warn(s"$label: $key failed, carrying on without it: ${failure.getClass.getSimpleName}: ${failure.getMessage}")
 
   private def attemptEach[K, T](label: String, keys: Seq[K], urlOf: K => String, maxConcurrent: Int,
                                 timeout: FiniteDuration)(read: String => T): Seq[(K, Try[T])] = {

@@ -17,7 +17,7 @@ import scala.jdk.CollectionConverters.*
  * Replays REAL captured pages of Queen's Film Theatre's own site (2026-12-04: the all-films page trimmed to four of its 60
  * cards, and those four films' pages, scripts, styles and comments removed). NEVER hits the network.
  */
-class QftBelfastClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class QftBelfastClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://queensfilmtheatre.com"
   private val venue  = UkRoster("QueenSFilmTheatreBelfast")
@@ -26,9 +26,8 @@ class QftBelfastClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }, origin, venue, () => Instant.parse(at))
 
   private val asked = new ConcurrentLinkedQueue[String]
-  private val films: Seq[CinemaMovie] = client("2026-12-04T10:00:00Z", asked).fetch()
+  protected val films: Seq[CinemaMovie] = client("2026-12-04T10:00:00Z", asked).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "QFT Belfast" should "ask the programme once and each film's own page once, never a day" in {
     val requests = asked.asScala.toSeq

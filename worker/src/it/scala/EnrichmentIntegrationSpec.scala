@@ -97,7 +97,7 @@ class EnrichmentIntegrationSpec extends AnyFlatSpec with Matchers with ParallelT
       withClue(s"$title (${year.getOrElse("?")}): ") {
         val imdbId = resolve(title, year).map(_.id).flatMap(tmdb.imdbId)
         imdbId                       should not be empty
-        imdbId.get                   should startWith ("tt")
+        imdbId.get.value             should startWith ("tt")
         info(s"  IMDb id for $title = ${imdbId.get}")
       }
     }

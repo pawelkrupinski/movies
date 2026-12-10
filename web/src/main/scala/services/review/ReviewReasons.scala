@@ -1,5 +1,6 @@
 package services.review
 
+import services.identity.vocabulary.RuleId
 import services.identity.ListingTrace
 import services.identity.measures.ResolverDecision
 
@@ -41,5 +42,5 @@ final case class ListingReasons(trace: ListingTrace) {
   def isVeto(refusal: services.identity.measures.DecisionTrace.Refusal): Boolean =
     refusal.detail.contains("denied") || refusal.why.contains("veto") || refusal.rule.contains("veto")
   /** The rule ids that took, joined, set apart or vetoed — the refusals are listed whole on their own. */
-  def rulesApplied: Seq[String] = trace.rules.filterNot(_.startsWith("refused:"))
+  def rulesApplied: Seq[RuleId] = trace.rules.filterNot(_.value.startsWith("refused:"))
 }

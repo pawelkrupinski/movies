@@ -143,7 +143,7 @@ object MongoRetainedListingStore {
   /** When a row was last written (epoch millis, the store's clock): on every insert, replace and expiry. */
   val Updated = "updatedAt"
   /** The live rows, the marker among them: what the store reads. `null` matches a missing field, and uses [[WipeIndex]]. */
-  val Live: org.bson.conversions.Bson = Filters.eq(Expired, null)
+  val Live: org.bson.conversions.Bson = Filters.eq(Expired, org.bson.BsonNull.VALUE)
   /** The expired rows last written before `at`: what a future wipe by age deletes. `expiredAt > 0`, not `$exists` (which
    *  the index answers only by reading every key), so both fields are ranges on [[WipeIndex]]. */
   def expiredBefore(at: Long): org.bson.conversions.Bson = Filters.and(Filters.gt(Expired, 0L), Filters.lt(Updated, at))

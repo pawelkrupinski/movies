@@ -53,9 +53,9 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
   private val canonicalRules  = tier(Canonical)
   private val spellingRules   = canonicalRules.filter(_.replacement.nonEmpty)
   private val properNameRules = canonicalRules.filter(_.writesProperName)
-  private val perCinemaRules: Map[String, Seq[TitleRule]] =
+  private val perCinemaRules: Map[TitleRuleKey, Seq[TitleRule]] =
     effectiveRules.iterator.filter(_.scope == PerCinema).toSeq
-      .groupBy(_.cinemaId.getOrElse(""))
+      .groupBy(_.cinemaId.getOrElse(TitleRuleKey("")))
       .view.mapValues(_.sortBy(ruleOrder)).toMap
 
   private def fold(rs: Seq[TitleRule], in: String): String = rs.foldLeft(in)((s, r) => r(s))
@@ -65,7 +65,7 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
   private def fired(rs: Seq[TitleRule], in: String): Seq[String] =
     rs.foldLeft((in, Vector.empty[String])) { case ((acc, ids), r) => val next = r(acc); (next, if (next != acc) ids :+ r.id else ids) }._2
   /** The [[perCinema]] rules that change `raw`. */
-  def firedPerCinema(cinemaId: String, raw: String): Seq[String] = perCinemaRules.get(cinemaId).fold(Seq.empty[String])(fired(_, raw))
+  def firedPerCinema(cinemaId: TitleRuleKey, raw: String): Seq[String] = perCinemaRules.get(cinemaId).fold(Seq.empty[String])(fired(_, raw))
   /** The [[canonical]] rules that change `t`. */
   def firedCanonical(t: String): Seq[String] = fired(canonicalRules, t.trim)
   /** The [[structural]] (search) rules that change `t`. */
@@ -87,7 +87,7 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
   private val structuralCache      = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[String, String]()
   private val canonicalCache       = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[String, String]()
   private val spellingUnifiedCache = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[String, String]()
-  private val perCinemaCache       = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[(String, String), String]()
+  private val perCinemaCache       = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[(TitleRuleKey, String), String]()
   private val programmePrefixCache = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[String, Option[String]]()
   private val bannerBoundaryCache  = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[String, Option[Int]]()
   private val queryCache           = tools.BoundedCache.ofSize(TitleRuleSet.MemoEntries).build[String, String]()
@@ -147,7 +147,7 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
    *  cinema → identity. NO implicit trim — clients that trimmed carry an explicit
    *  trim rule, since some legacy clients (Helios, Cinema City, …) deliberately
    *  did NOT trim and preserved trailing whitespace. */
-  def perCinema(cinemaId: String, raw: String): String =
+  def perCinema(cinemaId: TitleRuleKey, raw: String): String =
     perCinemaRules.get(cinemaId) match {
       // Most venues have no rules of their own, and folding none is the title itself: memoising
       // that kept one (venue, title) → title entry per listing for the process's life — 104,711

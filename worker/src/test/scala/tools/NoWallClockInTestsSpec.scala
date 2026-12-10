@@ -79,8 +79,7 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
     "MoviesWriteSkippedWhenUnchangedIntegrationSpec", "ProdCoverageIntegrationSpec", "StrandedSideRowsIntegrationSpec",
     "VenueRosterIntegrationSpec",
     "RepositoryWriteFailureIntegrationSpec", "RetiredVenueRowsIntegrationSpec", "ScanStitchedPagingSpec",
-    "ScreeningsRewriteOnUpsertIntegrationSpec", "SideRowIdScanPagingSpec", "SlotsWatchProjectionIntegrationSpec",
-    "UnreadyRoundTripProjectionIntegrationSpec"
+    "ScreeningsRewriteOnUpsertIntegrationSpec", "SideRowIdScanPagingSpec"
   ).map(spec => SourceTrees("worker/src/it/scala").file(s"$spec.scala").toString -> MongoPath)
 
   import ScalaSourceScan.{TestRoots, argumentsAt, code, isProgram, read, scalaFiles}

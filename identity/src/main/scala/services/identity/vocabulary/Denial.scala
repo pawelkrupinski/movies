@@ -1,5 +1,7 @@
 package services.identity.vocabulary
 
+import models.TmdbId
+
 /** Why a candidate is ruled out for a listing: what the decision's explanation says of it (`why`), and the KIND of
  *  denial it is, which a rule asking for one compares exactly — never by the text, whose wording any rule may share. */
 private[identity] final case class Denial(why: String, kind: Denial.Kind = Denial.Kind.Evidence) {
@@ -7,7 +9,7 @@ private[identity] final case class Denial(why: String, kind: Denial.Kind = Denia
 
   /** The namesake released in the venue's country that a release veto's denial ([[ReleaseVeto.why]]) stood the vetoed
    *  film beside; None for any other denial. */
-  def releasedBeside: Option[Int] = kind match {
+  def releasedBeside: Option[TmdbId] = kind match {
     case Denial.Kind.Vetoed(released) => Some(released)
     case _                            => None
   }
@@ -32,7 +34,7 @@ private[identity] object Denial {
     case AnotherHousesSeason
     /** The release veto ([[ReleaseVeto]]): a namesake never released in the venue's country, beside `releasedBeside`,
      *  which was. */
-    case Vetoed(releasedBeside: Int)
+    case Vetoed(releasedBeside: TmdbId)
   }
 
   /** A denial of the listing's evidence, said so. */

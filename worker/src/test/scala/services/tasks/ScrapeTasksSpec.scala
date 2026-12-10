@@ -36,13 +36,52 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   // The production sink: the identity intake, which places nothing itself — so the venue's horizon
   // must come from the listing the runner fetched, not from what the sink wrote.
-  private def freshRunner() = new CinemaScrapeRunner({ val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.movies.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, specClock) }, specClock)
+  /** The identity listing intake over fresh in-memory archives, reading the time from `clock`. */
+  private def intakeOn(clock: java.time.Clock) = {
+    val acc  = new InMemoryScrapeArchiveRepository
+    val arch = new InMemoryScrapeArchiveRepository
+    new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.movies.InMemoryScrapeGuardLedger,
+      titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, clock)
+  }
+
+  /** Five venues' stub scrapers, each listing one film. */
+  /** The scrape reaper over `scrapers` and a fresh freshness store, admitting at most 20 outstanding tasks, each venue priced by `costs`. */
+  private def reaperOver(scrapers: Seq[StubCinemaScraper], queue: InMemoryTaskQueue, costs: ScrapeCostEstimates) =
+    ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
+      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20),
+      costs = costs, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+
+  private def fiveVenueScrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+
+  private def freshRunner() = new CinemaScrapeRunner(intakeOn(specClock), specClock)
 
   private def task(c: Cinema) =
     Task("id", TaskType.ScrapeCinema, ScrapeFreshnessPolicy.scrapeKey(c),
       Map(ScrapeCinemaHandler.CinemaKey -> c.displayName), attempts = 1)
 
   // ── ScrapeCinemaHandler ───────────────────────────────────────────────────
+
+  /** A handler over `scraper` on Multikino's key, scraping through the fresh runner, the freshness store it stamps and that store's key. */
+  private final case class PlainScrape(fresh: InMemoryFreshnessStore, key: String, handler: ScrapeCinemaHandler)
+  private def plainScrapeOf(scraper: CinemaScraper): PlainScrape = {
+    val fresh = new InMemoryFreshnessStore
+    PlainScrape(fresh, ScrapeFreshnessPolicy.scrapeKey(Multikino),
+      ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock))
+  }
+
+  /** Multikino's own due schedule over a 14h country default, on a clock fixed at 2026-09-08 10:00Z: what a handler stamps and a due window reads. */
+  private final class VenueCadenceRun {
+    val zone         = models.City.forCinema(Multikino).get.zoneId
+    val fixedClock   = Clock.fixed(Instant.parse("2026-09-08T10:00:00Z"), ZoneOffset.UTC)
+    val nowLocal     = LocalDateTime.now(fixedClock.withZone(zone))
+    val freshness    = new InMemoryFreshnessStore
+    val venueCadence = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
+    val dueWindow    = new DueWindow(venueCadence.periodFor, 14.hours)
+    val venueKey     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
+    private val policy = new ScrapeFreshnessPolicy(freshness, clock = fixedClock, venueCadence = Some(venueCadence))
+    def handlerOver(scraper: CinemaScraper, runner: CinemaScrapeRunner): ScrapeCinemaHandler =
+      ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), runner, freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
+  }
 
   "ScrapeCinemaHandler" should "skip (no scrape) when the cinema is already fresh" in {
     val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
@@ -63,9 +102,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "scrape and mark fresh when stale" in {
     val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
-    val fresh   = new InMemoryFreshnessStore
-    val key     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock)
+    val PlainScrape(fresh, key, h) = plainScrapeOf(scraper)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     scraper.calls shouldBe 1
     fresh.isFresh(key, FreshnessKind.CinemaScrape, specClock.instant()) shouldBe true
@@ -93,21 +130,15 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // directly, since a wiring mistake (forgetting to bind `touched`, passing the
   // wrong cinema) would pass a unit test of the pure function alone.
   it should "shorten a thin venue's own due schedule after landing a listing that runs out early" in {
-    val zone       = models.City.forCinema(Multikino).get.zoneId
-    val fixedClock = Clock.fixed(Instant.parse("2026-09-08T10:00:00Z"), ZoneOffset.UTC)
-    val nowLocal   = LocalDateTime.now(fixedClock.withZone(zone))
+    val cadence = new VenueCadenceRun
+    import cadence.{fixedClock, nowLocal}
     // 2h of runway against a 14h country default (the US cadence durant/moab sit
     // on) — well under, so periodFor halves it: 1h, still above the 30min floor.
     val thin = Seq(CinemaMovie(Movie("Coyote vs. Acme"), Multikino, posterUrl = None, filmUrl = None,
       synopsis = None, cast = Nil, director = Nil, showtimes = Seq(Showtime(nowLocal.plusHours(2), None))))
     val scraper      = new StubCinemaScraper(Multikino, thin)
-    val freshness    = new InMemoryFreshnessStore
-    val venueCadence = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
-    val dueWindow    = new DueWindow(venueCadence.periodFor, 14.hours)
-    val venueKey     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val policy = new ScrapeFreshnessPolicy(freshness, clock = fixedClock, venueCadence = Some(venueCadence))
-    val handler = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper),
-      freshRunner(), freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
+    import cadence.{dueWindow, freshness, venueKey}
+    val handler = cadence.handlerOver(scraper, freshRunner())
 
     handler.handle(task(Multikino)) shouldBe HandlerOutcome.Done
 
@@ -126,20 +157,14 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // off the listing the runner fetched. Read off what the sink placed, every venue's runway was zero,
   // so every venue came due again at the 30-minute floor — the whole roster at up to 28x its cadence.
   it should "keep a well-stocked venue on the country's cadence when the scrape goes to the identity intake" in {
-    val zone       = models.City.forCinema(Multikino).get.zoneId
-    val fixedClock = Clock.fixed(Instant.parse("2026-09-08T10:00:00Z"), ZoneOffset.UTC)
-    val nowLocal   = LocalDateTime.now(fixedClock.withZone(zone))
+    val cadence = new VenueCadenceRun
+    import cadence.{fixedClock, nowLocal}
     val stocked = Seq(CinemaMovie(Movie("Coyote vs. Acme"), Multikino, posterUrl = None, filmUrl = None,
       synopsis = None, cast = Nil, director = Nil, showtimes = Seq(Showtime(nowLocal.plusDays(2), None))))
-    val intake = { val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.movies.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, fixedClock) }
+    val intake = intakeOn(fixedClock)
     val runner = new CinemaScrapeRunner(intake, specClock)
-    val freshness    = new InMemoryFreshnessStore
-    val venueCadence = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
-    val dueWindow    = new DueWindow(venueCadence.periodFor, 14.hours)
-    val venueKey     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val policy = new ScrapeFreshnessPolicy(freshness, clock = fixedClock, venueCadence = Some(venueCadence))
-    val handler = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> new StubCinemaScraper(Multikino, stocked)),
-      runner, freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
+    import cadence.{dueWindow, freshness, venueKey}
+    val handler = cadence.handlerOver(new StubCinemaScraper(Multikino, stocked), runner)
 
     handler.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     withClue("two days of runway keeps the 14h country cadence, not the 30-minute floor: ") {
@@ -348,9 +373,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "swallow a scrape failure as Done and leave the cinema stale so the reaper retries" in {
     val scraper = new StubCinemaScraper(Multikino, throw new RuntimeException("HTTP 503 for GET https://x"))
-    val fresh   = new InMemoryFreshnessStore
-    val key     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock)
+    val PlainScrape(fresh, key, h) = plainScrapeOf(scraper)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     fresh.isFresh(key, FreshnessKind.CinemaScrape, specClock.instant()) shouldBe false
   }
@@ -400,11 +423,11 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     // Each round: the reaper enqueues one cinema, the worker runs it to completion.
     def round(): Unit = {
       reaper.tick()
-      var next = queue.claim("w", 1.minute, now)
+      var next = queue.claim(WorkerId("w"), 1.minute, now)
       while (next.isDefined) {
         handler.handle(next.get)
-        queue.complete(next.get.id, "w")
-        next = queue.claim("w", 1.minute, now)
+        queue.complete(next.get.id, WorkerId("w"))
+        next = queue.claim(WorkerId("w"), 1.minute, now)
       }
     }
 
@@ -472,8 +495,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // inside the tick interval (idle gaps let credit recover); the backlog clears
   // over later ticks. The queue dedups, so in-flight cinemas don't re-count.
   it should "enqueue at most maxEnqueuePerTick stale cinemas per tick and drain the rest on later ticks" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios)
-      .map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue  = new InMemoryTaskQueue
     val reaper = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore, maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(2), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
     reaper.tick() shouldBe 2            // first batch capped at 2
@@ -509,7 +531,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "enqueue only the ramped floor on the first post-boot tick, then the full cap once the ramp elapses" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
     val reaper   = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
       maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(5), bootRamp = settings.ScrapeBootRamp(10.minutes), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
@@ -562,7 +584,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // a 24% duty cycle. Only the BURST is the problem, so bound the outstanding work and
   // let the steady rate through.
   it should "not pile a fresh batch onto a backlog that is still draining" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
     val reaper = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
       maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(4), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
@@ -573,8 +595,8 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
     // Two chunks finish → two task-slots free → two more cinemas may go in.
     (1 to 2).foreach { _ =>
-      val c = queue.claim("w", 1.minute, _root_.tools.SpecClock.Pinned.instant()).get
-      queue.complete(c.id, "w")
+      val c = queue.claim(WorkerId("w"), 1.minute, _root_.tools.SpecClock.Pinned.instant()).get
+      queue.complete(c.id, WorkerId("w"))
     }
     reaper.tick() shouldBe 2
   }
@@ -587,10 +609,9 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // knowing what a venue costs: ~36 tasks for a UK Flicks venue, ~16 for a German one,
   // 1 for an unchunked Polish one.
   it should "admit venues by what they will FAN OUT to, not by their own count" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
-    val reaper = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20), costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, queue, new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)))
 
     // Empty queue, 5 cinemas due, a 20-task budget and 10 tasks per venue → 2 venues.
     // Without the conversion this admits all 5, i.e. ~50 tasks against a budget of 20.
@@ -601,12 +622,10 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // replaces it once scrapes have recorded one. Five venues measured at 4 tasks fit a
   // 20-task budget, where the guess of 10 a venue admitted only 2.
   it should "admit venues by their own measured cost once one is recorded" in {
-    val scrapers  = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers  = fiveVenueScrapers
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10))
     estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> 4.0).toMap)
-    val reaper = ScrapeReapers(scrapers, new InMemoryTaskQueue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20),
-      costs = estimates, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, new InMemoryTaskQueue, estimates)
 
     reaper.tick() shouldBe 5
   }
@@ -615,12 +634,10 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // tasks, which a 20-task budget cannot take in one tick — though at the typical (median)
   // cost of 1 all five would look like 5.
   it should "price each venue at its own cost, not the typical one" in {
-    val scrapers  = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers  = fiveVenueScrapers
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1))
     estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> (if (s.cinema == Multikino) 18.0 else 1.0)).toMap)
-    val reaper = ScrapeReapers(scrapers, new InMemoryTaskQueue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20),
-      costs = estimates, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, new InMemoryTaskQueue, estimates)
 
     reaper.tick() should be < 5
   }
@@ -664,7 +681,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // against 511. Prod 2026-07-29 showed the signature: pool worked_on=0 (IDLE) beside
   // 116 waiting tasks, because the waiting chunks were not yet ELIGIBLE.
   it should "size the outstanding budget for the spread, so venues can run concurrently" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
     // 5 cinemas / 2-tick window = 3 venues per tick, each dripping over a 3-tick
     // spread → 9 venues must be in flight at once. At 10 tasks a venue a flat 20-task
@@ -683,7 +700,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // more each pass, and every ~3 days the lag crossed half a period and left a cohort of
   // chunked venues un-due for hours at once (2026-10-20, 10-23, 10-26).
   it should "price the cadence floor at the mean venue's cost, not the median's" in {
-    val scrapers  = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers  = fiveVenueScrapers
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1))
     // Median 1, mean 9: one chunked venue among four unchunked ones.
     estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> (if (s.cinema == Multikino) 41.0 else 1.0)).toMap)
@@ -698,7 +715,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave a cinema whose scrape is already running out of the due set" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
     val running  = scala.collection.mutable.Set(Multikino.displayName, KinoApollo.displayName)
     val reaper = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
@@ -716,7 +733,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // Asked one venue at a time, the chunk-run store was read once per due venue every tick
   // (~24 reads/s of `scrape_runs` on US, 2026-10-01). A tick asks for one snapshot.
   it should "ask which cinemas are mid-scrape once per tick, not once per due cinema" in {
-    val scrapers  = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers  = fiveVenueScrapers
     var snapshots, single = 0
     val inFlight = new ScrapeInFlight {
       def isRunning(cinemaName: String): Boolean = { single += 1; false }
@@ -736,10 +753,9 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // the bound read as 13. Left alone it accumulates to the budget in VENUES and then
   // fans out to ~36x it, which is worse than the burst it replaced.
   it should "count an un-run planner as the fan-out it is about to become" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
-    val reaper = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20), costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, queue, new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)))
 
     // First tick admits 2 venues (20-task budget / 10). They are still WAITING — none
     // has fanned out — so the budget is already fully committed and the next tick must
@@ -791,7 +807,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // behaviour this asserts against.) A capturing `scheduleSlice` observes the stagger
   // deterministically without wall-clock waits.
   it should "enqueue only the first slice synchronously and defer the rest when enqueueSpread > 1" in {
-    val scrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
+    val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
     val deferred = scala.collection.mutable.ArrayBuffer[Runnable]()
     val reaper   = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore, enqueueSpread = settings.ScrapeEnqueueSpreadSlices(3), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"), scheduleSlice = Some((_, task) => { deferred += task; () }))
@@ -854,7 +870,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   /** Grants every tick's occurrence claim and counts them — how a spec sees that a tick ran. */
   private final class CountingRunStore extends services.schedule.ScheduledRunStore {
     val claims = new java.util.concurrent.atomic.AtomicInteger(0)
-    def claim(occurrenceId: String): Boolean = { claims.incrementAndGet(); true }
+    def claim(occurrenceId: services.schedule.OccurrenceId): Boolean = { claims.incrementAndGet(); true }
   }
 
   // Boot-storm guard: at a cold boot the freshness mirror hydrates asynchronously,
@@ -919,7 +935,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val queue = new InMemoryTaskQueue
     queue.enqueue(TaskType.ScrapeCinema, "a", submittedAt = _root_.tools.SpecClock.Pinned.instant())
     queue.enqueue(TaskType.ScrapeCinema, "b", submittedAt = _root_.tools.SpecClock.Pinned.instant())
-    val line = new WorkerHeartbeat(queue, now = () => _root_.tools.SpecClock.Pinned.millis(), threadPools = tools.ThreadPools.Unmanaged).statusLine()
+    val line = new WorkerHeartbeat(queue, now = () => _root_.tools.SpecClock.Pinned.millis(), threadPools = tools.ThreadPools.Unmanaged).statusLine(scala.util.Try(queue.countByState()))
     line should include ("waiting=2")
     line should include ("backlog=2")
   }

@@ -37,7 +37,7 @@ class ListingConstraintsSpec extends AnyFlatSpec with Matchers {
   "a director in another script" should "never deny a film" in {
     // Helios's "Mandalorets' i Grogu - UA" credits "Джон Фавро" — Jon Favreau, whom nothing here
     // can read as one man — beside a runtime a cinema rounded otherwise.
-    val favreau   = MovieRecord(tmdbId = Some(1022789), data = Map[Source, SourceData](Tmdb ->
+    val favreau   = MovieRecord(tmdbId = Some(TmdbId(1022789)), data = Map[Source, SourceData](Tmdb ->
       SourceData(title = Some("The Mandalorian & Grogu"), releaseYear = Some(2026), director = Seq("Jon Favreau"), runtimeMinutes = Some(132))))
     val ukrainian = SourceData(title = Some("Mandalorets' i Grogu - UA"), releaseYear = Some(2025), director = Seq("Джон Фавро"),
       runtimeMinutes = Some(140))
@@ -45,7 +45,7 @@ class ListingConstraintsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a listing publishing no original title" should "name no second film by one" in {
-    val itEnds = MovieRecord(tmdbId = Some(1422011), data = Map[Source, SourceData](
+    val itEnds = MovieRecord(tmdbId = Some(TmdbId(1422011)), data = Map[Source, SourceData](
       Tmdb -> SourceData(title = Some("It Ends"), releaseYear = Some(2026), runtimeMinutes = Some(89), director = Seq("Alexander Ullom"))))
     val baldoni = ListingEvidence(originalTitle = None, runtime = Some(130), year = None, director = Seq("Justin Baldoni"))
     ListingConstraints.originalTitleNamesAnotherFilm(baldoni, itEnds, normalizer) shouldBe None

@@ -4,14 +4,13 @@ import java.time.{LocalDate, LocalDateTime}
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Jedność (Sędziszów Małopolski). WordPress site with a two-level layout:
@@ -73,7 +72,7 @@ object KinoJednoscClient {
   private[cinemas] def parseShowtimes(html: String): Seq[Showtime] =
     Jsoup.parse(html, BaseUrl).select("div.available-item").asScala.toSeq.flatMap { item =>
       for {
-        date <- Option(item.selectFirst("span.date")).map(_.text.trim).flatMap(d => Try(LocalDate.parse(d)).toOption)
+        date <- Option(item.selectFirst("span.date")).map(_.text.trim).flatMap(d => TimeValue.of(LocalDate.parse(d)))
         time <- Option(item.selectFirst("span.time")).map(_.text.trim).flatMap(ScrapeClock.parseHHmm)
       } yield {
         val booking = Option(item.selectFirst("a.button-success")).map(_.attr("abs:href")).filter(_.nonEmpty)

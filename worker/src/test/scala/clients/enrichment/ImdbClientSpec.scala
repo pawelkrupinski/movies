@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.ImdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.ImdbClient
@@ -255,8 +256,8 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     // A CDN challenge or proxy error page served with HTTP 200 is no answer from IMDb: as None / Nil it
     // booked a blocked IMDb as "rating none", and the identity store kept the empty suggestion list.
     val blocked = new ImdbClient(new ConstantHttpFetch("<html><body>Request blocked</body></html>"))
-    a [tools.UnexpectedBodyException] should be thrownBy blocked.lookup("tt0468569")
-    a [tools.UnexpectedBodyException] should be thrownBy blocked.details("tt0468569")
+    a [tools.UnexpectedBodyException] should be thrownBy blocked.lookup(ImdbId("tt0468569"))
+    a [tools.UnexpectedBodyException] should be thrownBy blocked.details(ImdbId("tt0468569"))
     a [tools.UnexpectedBodyException] should be thrownBy blocked.suggestedIds("The Dark Knight")
   }
 
@@ -382,45 +383,45 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
   private def statusError(code: Int) = new HttpStatusException(code, "POST", "https://caching.graphql.imdb.com/", None)
 
   "lookup" should "rethrow the CDN block instead of reporting 'no rating'" in {
-    a[HttpStatusException] should be thrownBy failingWith(statusError(403)).lookup("tt0816692")
+    a[HttpStatusException] should be thrownBy failingWith(statusError(403)).lookup(ImdbId("tt0816692"))
   }
 
   it should "rethrow a throttle, a server error and a timeout too" in {
-    a[HttpStatusException] should be thrownBy failingWith(statusError(429)).lookup("tt0816692")
-    a[HttpStatusException] should be thrownBy failingWith(statusError(503)).lookup("tt0816692")
+    a[HttpStatusException] should be thrownBy failingWith(statusError(429)).lookup(ImdbId("tt0816692"))
+    a[HttpStatusException] should be thrownBy failingWith(statusError(503)).lookup(ImdbId("tt0816692"))
     a[java.net.http.HttpTimeoutException] should be thrownBy
-      failingWith(new java.net.http.HttpTimeoutException("slow")).lookup("tt0816692")
+      failingWith(new java.net.http.HttpTimeoutException("slow")).lookup(ImdbId("tt0816692"))
   }
 
   it should "still report None when IMDb genuinely has no such title" in {
-    failingWith(statusError(404)).lookup("tt0000000") shouldBe None
+    failingWith(statusError(404)).lookup(ImdbId("tt0000000")) shouldBe None
   }
 
   it should "THROW when a proxy relays IMDb's CDN error page as a 200 (recorded body)" in {
     // parseRating ran in Try(...).toOption, so the 403 page read as "no rating".
     val page = FixtureFile.resource("/fixtures/imdb/graphql_403_forbidden.html")
     val c = new ImdbClient(http = new RoutingHttpFetch(Seq(GraphQlHost -> page)))
-    a[tools.UnexpectedBodyException] should be thrownBy c.lookup("tt0816692")
-    a[tools.UnexpectedBodyException] should be thrownBy c.details("tt0816692")
+    a[tools.UnexpectedBodyException] should be thrownBy c.lookup(ImdbId("tt0816692"))
+    a[tools.UnexpectedBodyException] should be thrownBy c.details(ImdbId("tt0816692"))
   }
 
   it should "report None when IMDb's GraphQL answers that the title does not exist" in {
     val c = new ImdbClient(http = new RoutingHttpFetch(Seq(GraphQlHost -> """{"data":{"title":null}}""")))
-    c.lookup("tt0000000") shouldBe None
-    c.details("tt0000000") shouldBe None
+    c.lookup(ImdbId("tt0000000")) shouldBe None
+    c.details(ImdbId("tt0000000")) shouldBe None
   }
 
   it should "still report None when the title exists but carries no rating" in {
     val c = new ImdbClient(http = new RoutingHttpFetch(Seq(GraphQlHost -> """{"data":{"title":{"ratingsSummary":null}}}""")))
-    c.lookup("tt0816692") shouldBe None
+    c.lookup(ImdbId("tt0816692")) shouldBe None
   }
 
   "details" should "rethrow a block rather than emptying the SourceData(Imdb) slot" in {
-    a[HttpStatusException] should be thrownBy failingWith(statusError(403)).details("tt0816692")
+    a[HttpStatusException] should be thrownBy failingWith(statusError(403)).details(ImdbId("tt0816692"))
   }
 
   it should "still report None on a genuine not-found" in {
-    failingWith(statusError(404)).details("tt0000000") shouldBe None
+    failingWith(statusError(404)).details(ImdbId("tt0000000")) shouldBe None
   }
 
   // `findId` probes the suggestion endpoint, a DIFFERENT host that stayed healthy
@@ -440,8 +441,8 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     val film = ImdbClient.identityRecordIn(play.api.libs.json.Json.parse(body))
     film.map(f => (f.title, f.originalTitle, f.year, f.runtime, f.directors, f.countries)) shouldBe
       Some(("Kuzma", Some("Kuzma"), Some(2026), None, Some(Seq("Artem Hryhorian")), Some(Seq("UA"))))
-    ImdbClient.identityRecordId(ImdbClient.identityRecordBody("tt43338336")) shouldBe Some("tt43338336")
-    ImdbClient.identityRecordId(ImdbClient.titlesQueryBody("tt43338336")) shouldBe None
+    ImdbClient.identityRecordId(ImdbClient.identityRecordBody(ImdbId("tt43338336"))) shouldBe Some("tt43338336")
+    ImdbClient.identityRecordId(ImdbClient.titlesQueryBody(ImdbId("tt43338336"))) shouldBe None
   }
 
   it should "be no film when IMDb has no such title" in {

@@ -4,7 +4,7 @@ import services.identity.{FilmTable, GeneratedIdentityCorpus, IdentityCalibratio
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, PosterAnswers, PosterHash, PosterQuestion, Question, ScreeningDays, TitleDecorations, VoterFamily}
-import models.{KinoMuza, KinoPalacowe, Multikino, ListingKey}
+import models.{ImdbId, KinoMuza, KinoPalacowe, ListingKey, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -196,7 +196,7 @@ object IncrementalWholeEquivalenceSpec {
   }
 
   /** Each listing's cluster (its members) and take, in one order: what "equal" means — grouping and takes, exactly. */
-  def takes(resolution: Resolution): Seq[(Seq[ListingKey], Option[Int], Option[(String, String)], ResolverDecision.Basis)] =
+  def takes(resolution: Resolution): Seq[(Seq[ListingKey], Option[TmdbId], Option[(String, String)], ResolverDecision.Basis)] =
     resolution.decisions.filter(_.members.nonEmpty)
       .map(d => (d.members.sorted(using ListingKey.ordering), d.film, d.fallback.map(f => f.source -> f.id), d.basis))
       .sortBy(_._1.head)(using ListingKey.ordering)
@@ -210,7 +210,7 @@ object IncrementalWholeEquivalenceSpec {
 
   /** The first takes two resolutions differ on, named: over the listings of `standing`, only that both wait. */
   def difference(incremental: Resolution, whole: Resolution, standing: Set[Seq[ListingKey]] = Set.empty): Option[String] = {
-    def waiting(t: (Seq[ListingKey], Option[Int], Option[(String, String)], ResolverDecision.Basis)) =
+    def waiting(t: (Seq[ListingKey], Option[TmdbId], Option[(String, String)], ResolverDecision.Basis)) =
       if (standing(t._1)) (t._1, None, None, None) else (t._1, t._2, t._3, Some(t._4))
     val (a, b) = (takes(incremental).map(waiting), takes(whole).map(waiting))
     Option.when(a != b) {
@@ -224,10 +224,10 @@ object IncrementalWholeEquivalenceSpec {
    *  hashes (a venue poster's by its URL, TMDB's of a film), the IMDb ids TMDB finds, and the fill rules selected. */
   final case class Case(listings: Seq[Listing], tmdb: IdentityLookups, families: Map[VoterFamily, Map[String, SourceRecord]],
                         venuePosters: Map[String, PosterHash] = Map.empty, filmPosters: Map[Int, Seq[PosterHash]] = Map.empty,
-                        finds: Map[String, Int] = Map.empty, rules: UnifiedRules = UnifiedRules.resolver)
+                        finds: Map[ImdbId, TmdbId] = Map.empty, rules: UnifiedRules = UnifiedRules.resolver)
 
   object Case {
-    private def poster(film: Int) = PosterHash(MurmurHash3.stringHash(s"poster|$film").toLong << 32 | (MurmurHash3.stringHash(s"poster2|$film") & 0xffffffffL))
+    private def poster(film: TmdbId) = PosterHash(MurmurHash3.stringHash(s"poster|$film").toLong << 32 | (MurmurHash3.stringHash(s"poster2|$film") & 0xffffffffL))
 
     /** A generated corpus: four families holding most of its films (Filmweb's records linking no IMDb id), most listings
      *  showing a poster of the film they really are, TMDB's posters of its own films. */
@@ -249,9 +249,9 @@ object IncrementalWholeEquivalenceSpec {
         if (rnd.nextInt(10) < 7) listing.copy(poster = corpus.truth.get(listing.key).map(film => s"venue|$film|${listing.venue}")) else listing
       }
       Case(listings, corpus.lookups, families,
-        venuePosters = listings.flatMap(l => l.poster.zip(corpus.truth.get(l.key)).map { case (url, film) => url -> PosterHash(poster(film).bits ^ 0x3L) }).toMap,
-        filmPosters = corpus.films.flatMap(f => f.tmdbId.map(_ -> Seq(poster(f.id)))).toMap,
-        finds = corpus.films.flatMap(f => f.tmdbId.map(imdbOf(f) -> _)).toMap)
+        venuePosters = listings.flatMap(l => l.poster.zip(corpus.truth.get(l.key)).map { case (url, film) => url -> PosterHash(poster(TmdbId(film)).bits ^ 0x3L) }).toMap,
+        filmPosters = corpus.films.flatMap(f => f.tmdbId.map(_ -> Seq(poster(TmdbId(f.id))))).toMap,
+        finds = corpus.films.flatMap(f => f.tmdbId.map(id => ImdbId(imdbOf(f)) -> TmdbId(id))).toMap)
     }
   }
 
@@ -330,15 +330,15 @@ object IncrementalWholeEquivalenceSpec {
       def detail(listing: Listing): Answer[Option[DetailFacts]] = of.tmdb.detail(listing)
       def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
         if (filed(s"tmdb|${query.sortKey}")) of.tmdb.candidates(query) else Answer.Unknown
-      def film(tmdbId: Int): Answer[Option[Film]] =
+      def film(tmdbId: TmdbId): Answer[Option[Film]] =
         if (filed(s"tmdb|film|$tmdbId")) of.tmdb.film(tmdbId) else Answer.Unknown
     }
     /** What this round filed of TMDB's questions among those asked: the model is told of exactly these. */
     def filedNow(asked: Iterable[CandidateQuery], records: Iterable[Int]): AnswersChanged =
-      AnswersChanged(asked.filter(q => filedAt(s"tmdb|${q.sortKey}") == round).toSet, records.filter(id => filedAt(s"tmdb|film|$id") == round).toSet)
+      AnswersChanged(asked.filter(q => filedAt(s"tmdb|${q.sortKey}") == round).toSet, (records.filter(id => filedAt(s"tmdb|film|$id") == round).toSet).map(TmdbId(_)))
 
     /** TMDB's find of an IMDb id, a gap until filed. */
-    val tmdbOf: String => Answer[Option[Int]] = imdb => if (filed(s"find|$imdb")) Answer.Known(of.finds.get(imdb)) else Answer.Unknown
+    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => if (filed(s"find|$imdb")) Answer.Known(of.finds.get(imdb)) else Answer.Unknown
 
     /** Each family answering from its records, each question a gap until filed. */
     val families: Map[VoterFamily, FamilyAnswers] = of.families.map { case (voter, records) =>
@@ -358,7 +358,7 @@ object IncrementalWholeEquivalenceSpec {
       private def gated[A](question: PosterQuestion)(answer: => A): Answer[A] =
         if (filed(PosterAnswers.idOf(question))) Answer.Known(answer) else Answer.Unknown
       def venue(url: String): Answer[Option[PosterHash]] = gated(PosterQuestion.Venue(url))(of.venuePosters.get(url))
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = gated(PosterQuestion.Film(tmdbId))(of.filmPosters.getOrElse(tmdbId, Nil))
+      def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = gated(PosterQuestion.Film(tmdbId))(of.filmPosters.getOrElse(tmdbId.value, Nil))
     }
 
     /** Given up on: asked and failed for good -- the memory's give-up after its failures in a row -- never filed. One that
@@ -379,22 +379,12 @@ object IncrementalWholeEquivalenceSpec {
     private val world    = new World(seed, of, order, canonical)
     private val rnd      = new Random(seed * 7919)
     private val held     = mutable.LinkedHashMap.empty[ListingKey, Listing]
-    /** The listings held as kept for their facts ([[services.identity.ListingRetention]]): recomputed whole from
-     *  `departed` and the listings billed at every arrival and leave, as the worker's drain has it (R1, no stickiness). */
-    private val retained = mutable.Set.empty[ListingKey]
-    /** Every listing that left, with its facts as last billed: the input the kept listings are read from. */
-    private val departed = mutable.Map.empty[ListingKey, Listing]
+    private val retained = new services.identity.KeptListings(normalizer)
     /** `seen` and `gone` handed the model with the kept listings read afresh from the inputs. */
     private def retaining(seen: Seq[Listing], gone: Seq[ListingKey]): Unit = {
-      val present = held.values.filterNot(l => retained(l.key)).toSeq
-      val kept    = services.identity.ListingRetention.retained(departed.values.toSeq.sortBy(l => models.ListingKey.serialised(l.key)),
-        present, normalizer)
-      val keys    = kept.iterator.map(_.key).toSet
-      val newly   = kept.filterNot(l => retained(l.key))
-      val dropped = (gone.iterator ++ retained.iterator).filterNot(keys).toSeq.distinct
-      dropped.foreach(held.remove); newly.foreach(l => held(l.key) = l)
-      retained.clear(); retained ++= keys
-      model.batch(seen = seen ++ newly, gone = dropped)
+      val moved = retained.recomputed(held.values.filterNot(l => retained(l.key)).toSeq, gone)
+      moved.dropped.foreach(held.remove); moved.newly.foreach(l => held(l.key) = l)
+      model.batch(seen = seen ++ moved.newly, gone = moved.dropped)
     }
     private val pending  = mutable.Queue.from(rnd.shuffle(of.listings))
     private val asked    = mutable.Set.empty[CandidateQuery]
@@ -406,7 +396,7 @@ object IncrementalWholeEquivalenceSpec {
     /** The model's lookups, noting what it asked: what a round's filing announces to it. */
     private val noted: IdentityLookups = new services.identity.ForwardingIdentityLookups(world.lookups) {
       override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = { asked += query; super.candidates(query) }
-      override def film(tmdbId: Int): Answer[Option[Film]] = { recorded += tmdbId; super.film(tmdbId) }
+      override def film(tmdbId: TmdbId): Answer[Option[Film]] = { recorded += tmdbId.value; super.film(tmdbId) }
     }
     private def newModel() = new IncrementalResolver(noted, normalizer, calibration, decorations = TitleDecorations.None, store = modelStore, rules = "r")
     private def newStage(stored: AgreementVerdicts, keyStore: AgreementKeys, perApply: Int) =
@@ -454,17 +444,16 @@ object IncrementalWholeEquivalenceSpec {
     /** One event of the history: a batch arriving, some leaving (to come back), a round of filings, a restart. */
     private def event(): String = rnd.nextInt(14) match {
       case 0 | 1 | 2 | 3 if pending.nonEmpty =>
-        val batch = Seq.fill(1 + rnd.nextInt(6))(()).flatMap(_ => Option.when(pending.nonEmpty)(pending.dequeue()))
-        batch.foreach(listing => held(listing.key) = listing)
-        retained --= batch.map(_.key); departed --= batch.map(_.key)      // back: its current data replaces what was kept
+        val batch = services.identity.ArrivingListings.upToSix(pending, held, rnd)
+        retained.back(batch.map(_.key))
         retaining(batch, Nil); s"seen ${batch.size}"
       case 4 if held.keys.exists(k => !retained(k)) =>
         // a listing leaving: its showings dropped, its facts kept while a present listing bills its title (ListingRetention),
         // as the worker's drain feeds the model
-        val gone    = rnd.shuffle(held.keys.filterNot(retained).toSeq).take(1 + rnd.nextInt(3))
+        val gone    = rnd.shuffle(held.keys.filterNot(retained(_)).toSeq).take(1 + rnd.nextInt(3))
         val leaving = gone.flatMap(held.remove)
         pending ++= leaving
-        departed ++= leaving.map(l => l.key -> l)
+        retained.left(leaving)
         retaining(Nil, gone); s"gone ${gone.size}"
       case 5 | 6 if world.round < Final => nextRound()
       case 7                            => restart()
@@ -478,7 +467,7 @@ object IncrementalWholeEquivalenceSpec {
 
     /** The rest of the history: every listing held, every round filed. */
     private def finish(): String = {
-      if (pending.nonEmpty) { val rest = pending.dequeueAll(_ => true); rest.foreach(l => held(l.key) = l); retained --= rest.map(_.key); departed --= rest.map(_.key); retaining(rest, Nil) }
+      if (pending.nonEmpty) { val rest = pending.dequeueAll(_ => true); rest.foreach(l => held(l.key) = l); retained.back(rest.map(_.key)); retaining(rest, Nil) }
       while (world.round < Final) nextRound()
       "finish"
     }

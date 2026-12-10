@@ -3,13 +3,13 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure reader of the Gulbenkian's own site (`thegulbenkian.co.uk`, Canterbury), captured 2026-12-06:
@@ -40,7 +40,7 @@ object GulbenkianParser {
 
   private def listing(item: Element, today: LocalDate): Option[Listed] = {
     val showtimes = item.select("ul.event-card-performance-list li").asScala.toSeq.flatMap { performance =>
-      Option(performance.selectFirst("time[datetime]")).flatMap(time => Try(LocalDateTime.parse(time.attr("datetime").replace(' ', 'T'))).toOption)
+      Option(performance.selectFirst("time[datetime]")).flatMap(time => TimeValue.of(LocalDateTime.parse(time.attr("datetime").replace(' ', 'T'))))
         .filter(start => ScrapeHorizon.includes(today)(start.toLocalDate))
         .map(start => Showtime(dateTime = start, bookingUrl = Option(performance.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)))
     }
@@ -76,7 +76,7 @@ object GulbenkianParser {
   /** The page's summary, then its paragraphs up to the trailer, less the venue's note of a captioned screening and a summary the first paragraph already opens with (its sentence, less the full stop). */
   private def synopsis(page: Document): Option[String] = {
     val summary    = Option(page.selectFirst("div.entry-content h1.summary")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
-    val paragraphs = page.select("div.entry-content > p").asScala.toSeq.takeWhile(_.selectFirst("iframe") == null)
+    val paragraphs = page.select("div.entry-content > p").asScala.toSeq.takeWhile(element => Option(element.selectFirst("iframe")).isEmpty)
       .map(_.text.collapsedSpaces).filter(text => text.nonEmpty && CaptionedNote.findFirstIn(text).isEmpty)
     val lines = summary.filterNot(opening => paragraphs.headOption.exists(_.startsWith(opening.stripSuffix(".")))).toSeq ++ paragraphs
     Some(lines.mkString("\n")).filter(_.nonEmpty)

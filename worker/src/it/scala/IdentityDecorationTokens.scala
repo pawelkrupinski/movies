@@ -9,8 +9,7 @@ import models.ListingKey
 import services.titles.TitleContainment
 import tools.{CommandLine, ConvergenceStorage}
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
+import java.nio.file.Files
 import scala.collection.mutable
 import scala.util.Try
 
@@ -169,7 +168,7 @@ object IdentityDecorationTokens {
         val accDec = testFeatures.filterNot(_._1.e.aligned.clean)
         val dec = accDec.count { case (x, fs) => m.inner(x.segs, fs) == x.e.aligned.inner }
         val props = proposals((k, _) => unmatchedSegs.get(k).map(pairs => m.inner(pairs.map(_._2).toIndexedSeq, i => pairs(i)._1)))
-        tsv(out.resolve(s"proposals-segments$name.tsv"), "side\tdecoration\tfilms\tvenues\ttitles", props.map(_.productIterator.mkString("\t")))
+        LineFile.write(out.resolve(s"proposals-segments$name.tsv"), "side\tdecoration\tfilms\tvenues\ttitles", props.map(_.productIterator.mkString("\t")))
         if (name == "all") Files.writeString(out.resolve("segment-model.json"), Json.prettyPrint(Json.obj("names" -> m.names, "weights" -> m.weights)) + "\n")
         (name, s"segments $name: held-out exact $acc/${testFeatures.size} (decorated $dec/${accDec.size}); ${props.size} proposal runs", m)
       }
@@ -182,7 +181,7 @@ object IdentityDecorationTokens {
           .filter(_.group == g).map(_.name).toSet
         s"  $g: " + weights.names.zip(weights.weights).filter(nw => names(nw._1)).sortBy(nw => -math.abs(nw._2)).take(6).map { case (n, w) => f"$n=$w%.2f" }.mkString(", ")
       }
-      tsv(out.resolve("proposals.tsv"), "side\tdecoration\tfilms\tvenues\ttitles", tokenProposals.map(_.productIterator.mkString("\t")))
+      LineFile.write(out.resolve("proposals.tsv"), "side\tdecoration\tfilms\tvenues\ttitles", tokenProposals.map(_.productIterator.mkString("\t")))
       val report = Seq(s"examples per country: ${counts.toSeq.sorted.map { case ((cc, k), n) => s"$cc $k $n" }.mkString(", ")}",
         s"train ${train.size} titles, held-out ${test.size} titles (venue split 1 in 5)") ++ byCountry ++
         Seq(s"token model: ${tokenProposals.size} proposal runs → ${out.resolve("proposals.tsv")}",
@@ -194,7 +193,4 @@ object IdentityDecorationTokens {
       Files.writeString(out.resolve("model.json"), Json.prettyPrint(Json.obj("names" -> DecorationTokens.Names, "weights" -> model.weights)) + "\n")
     } finally storages.foreach(s => Try(s.close()))
   }
-
-  private def tsv(path: Path, header: String, lines: Seq[String]): Unit =
-    Files.writeString(path, (header +: lines).mkString("", "\n", "\n"), StandardCharsets.UTF_8)
 }

@@ -5,14 +5,16 @@ final case class DerivationVersion(value: String) {
   override def toString: String = value
 }
 
-/** What a derivation change moved, and so what the pass that owes it has to re-project. */
-enum DerivationScope(val label: String) {
+/** What a derivation change moved, and so what the pass that owes it has to re-project. `label` names it in the marker
+ *  and the metrics; `reprojected`, what a finished pass says it re-projected of each row ("the cards of " each, or each
+ *  whole). */
+enum DerivationScope(val label: String, val reprojected: String) {
   /** Only what a CARD shows moved (title, poster, facts, synopses, ratings, trailers, age rating):
    *  every card projects from the slots-only read, which leaves the `screenings` collection —
    *  most of the bytes a whole-row read pulls (US 260 of 341 MB, 2026-09-26) — unread. */
-  case Cards extends DerivationScope("cards")
+  case Cards extends DerivationScope("cards", "the cards of ")
   /** The screenings rows, or which cards a row produces, moved: every row is read whole. */
-  case Full extends DerivationScope("full")
+  case Full extends DerivationScope("full", "")
 }
 
 object DerivationScope {
@@ -87,13 +89,17 @@ object ReadModelDerivation {
     // Chile, Kolumbia, RFN, Czechosłowacja, …): "Dobry, zły i brzydki" is Włochy, Francja, RFN.
     Derivation(DerivationVersion("f66e1ab477335012"), DerivationScope.Cards))
 
-  def current: DerivationVersion = History.last.version
+  def current: DerivationVersion = latestOf(History)
+
+  /** The newest version of `history`, the table's last entry; an empty table is a programming error. */
+  def latestOf(history: Seq[Derivation]): DerivationVersion =
+    history.lastOption.map(_.version).getOrElse(throw new IllegalArgumentException("the derivation history is empty"))
 
   /** The pass a store derived under `recorded` is owed: none when it is current, everything
    *  (`Full`) when the version is unknown to this code or none was ever recorded. */
   def owedSince(recorded: Option[DerivationVersion], history: Seq[Derivation] = History): Option[DerivationScope] =
     recorded match {
-      case Some(version) if version == history.last.version => None
+      case Some(version) if version == latestOf(history) => None
       case Some(version) =>
         history.indexWhere(_.version == version) match {
           case -1    => Some(DerivationScope.Full)

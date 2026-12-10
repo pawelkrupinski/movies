@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ScrapeHorizon
-import services.cinemas.uk.{VistaBearer, OdeonClient, OdeonParser}
+import services.cinemas.uk.{OdeonClient, OdeonParser, VistaBearer, VistaSiteId}
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -39,7 +39,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "parseScreeningDates" should "read the venue's business dates, deduped + sorted" in {
-    val dates = OdeonParser.parseScreeningDates(FixtureFile.read(s"$fixtureBase/film-screening-dates.json"), siteId)
+    val dates = OdeonParser.parseScreeningDates(FixtureFile.read(s"$fixtureBase/film-screening-dates.json"), VistaSiteId(siteId))
     dates.size shouldBe 29
     dates.head shouldBe LocalDate.of(2026, 7, 27)
     dates.last shouldBe LocalDate.of(2026, 12, 13)   // ~4.5 months out — event/advance dates
@@ -47,7 +47,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   private val movies =
-    OdeonParser.parseShowtimes(FixtureFile.read(s"$fixtureBase/showtimes/by-business-date/2026-07-27.json"), cinema, siteId)
+    OdeonParser.parseShowtimes(FixtureFile.read(s"$fixtureBase/showtimes/by-business-date/2026-07-27.json"), cinema, VistaSiteId(siteId))
 
   "parseShowtimes" should "produce one row per film on the day" in {
     movies.map(_.movie.title).distinct.size shouldBe 7
@@ -127,7 +127,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val token = VistaBearer.fixed(Some("test-bearer"))
 
   private def client(today: LocalDate = date) =
-    new OdeonClient(fake, siteId, cinema, token, today = today)
+    new OdeonClient(fake, VistaSiteId(siteId), cinema, token, today = today)
 
   "planChunks" should "discover the venue's business dates bounded to the horizon" in {
     val days = client().planChunks()
@@ -161,12 +161,12 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   "planChunks" should "throw when no bearer token has been harvested" in {
     an[IllegalStateException] should be thrownBy
-      new OdeonClient(fake, siteId, cinema, VistaBearer.fixed(None), today = date).planChunks()
+      new OdeonClient(fake, VistaSiteId(siteId), cinema, VistaBearer.fixed(None), today = date).planChunks()
   }
 
   "fetchChunk" should "throw when the harvested token is empty" in {
     an[IllegalStateException] should be thrownBy
-      new OdeonClient(fake, siteId, cinema, VistaBearer.fixed(Some("")), today = date).fetchChunk("2026-07-27")
+      new OdeonClient(fake, VistaSiteId(siteId), cinema, VistaBearer.fixed(Some("")), today = date).fetchChunk("2026-07-27")
   }
 
   // ── a token revoked before its expiry ────────────────────────────────────
@@ -195,14 +195,14 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   "a 401" should "drop the revoked bearer and ask once more under the fresh one" in {
     val ocapi  = new RevokingOcapi(Set("revoked"))
     val bearer = new RotatingBearer("revoked", "fresh")
-    new OdeonClient(ocapi, siteId, cinema, bearer, today = date).fetchChunk("2026-07-27").map(_.movie.title) should contain("Toy Story 5")
+    new OdeonClient(ocapi, VistaSiteId(siteId), cinema, bearer, today = date).fetchChunk("2026-07-27").map(_.movie.title) should contain("Toy Story 5")
     (ocapi.requests, bearer.refusals) shouldBe ((2, 1))
   }
 
   it should "stand when the bearer has no other token, after one request" in {
     val ocapi  = new RevokingOcapi(Set("revoked"))
     val bearer = new RotatingBearer("revoked")
-    the[HttpStatusException] thrownBy new OdeonClient(ocapi, siteId, cinema, bearer, today = date).planChunks() should
+    the[HttpStatusException] thrownBy new OdeonClient(ocapi, VistaSiteId(siteId), cinema, bearer, today = date).planChunks() should
       have(Symbol("code")(401))
     (ocapi.requests, bearer.refusals) shouldBe ((1, 1))
   }
@@ -210,7 +210,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "be asked again once, not again and again, when the fresh bearer is refused too" in {
     val ocapi  = new RevokingOcapi(Set("revoked", "also-revoked"))
     val bearer = new RotatingBearer("revoked", "also-revoked", "third")
-    an[HttpStatusException] should be thrownBy new OdeonClient(ocapi, siteId, cinema, bearer, today = date).planChunks()
+    an[HttpStatusException] should be thrownBy new OdeonClient(ocapi, VistaSiteId(siteId), cinema, bearer, today = date).planChunks()
     (ocapi.requests, bearer.refusals) shouldBe ((2, 1))
   }
 }

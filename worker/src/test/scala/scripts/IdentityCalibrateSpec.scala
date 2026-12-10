@@ -35,7 +35,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     // A measure the resolver computes but the calibration never fits weighs nothing: the bracket
     // year of "Scary Movie (1991)" and a broadcast's season would be read and ignored.
     val lf = m(MeasuredListing("Scary Movie (1991)"), Film("Scary Movie", year = Some(1991))).keySet
-    val ll = IdentityMeasures.listingListing(MeasuredListing("A"), MeasuredListing("A"), sameVenue = false, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet
+    val ll = IdentityMeasures.listingListing(MeasuredListing("A"), MeasuredListing("A"), IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet
     IdentityCalibrate.LfSignals.toSet ++ IdentityCalibrate.Unweighted.keySet shouldBe lf
     IdentityCalibrate.LlSignals.toSet ++ IdentityCalibrate.Unweighted.keySet.intersect(ll) shouldBe ll
   }

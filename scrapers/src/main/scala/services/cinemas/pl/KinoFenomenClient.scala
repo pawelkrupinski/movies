@@ -47,7 +47,7 @@ class KinoFenomenClient(
     val slots = document.select("div.iframe_all").asScala.toSeq.flatMap(parseSlot)
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title, releaseYear = head.year),
         cinema    = cinema,
@@ -138,7 +138,7 @@ object KinoFenomenClient {
     val artistUrl  = artistLink.map(a => BaseUrl + a.attr("href"))
 
     val title = rawTitle.map { t =>
-      val beforePipe = t.split('|').head.trim
+      val beforePipe = t.split('|').headOption.getOrElse("").trim
       FormatPat.replaceFirstIn(beforePipe, "")
     }
 

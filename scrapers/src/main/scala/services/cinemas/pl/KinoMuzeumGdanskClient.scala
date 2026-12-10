@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{Instant, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -116,7 +115,7 @@ object KinoMuzeumGdanskClient {
    *  and sorted. Shares the listing metadata captured off the first slot. */
   private[cinemas] def group(slots: Seq[RawSlot], cinema: Cinema): Seq[CinemaMovie] =
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, rows, showtimes) =>
-      val primary = rows.head
+      val primary = rows.first
       CinemaMovie(
         movie     = Movie(
           title          = title,
@@ -139,7 +138,7 @@ object KinoMuzeumGdanskClient {
   // `screening-meta-duration` reads "106 min." — pull the leading integer,
   // bounded to a sane feature-length window.
   private def parseRuntime(s: String): Option[Int] =
-    """(\d+)""".r.findFirstMatchIn(s).flatMap(m => Try(m.group(1).toInt).toOption).filter(n => n >= 30 && n <= 300)
+    """(\d+)""".r.findFirstMatchIn(s).flatMap(m => m.group(1).toIntOption).filter(n => n >= 30 && n <= 300)
 
   // `span.movie-meta-year` folds in its `Rok produkcji` label, so `.text()`
   // reads "Rok produkcji 1976" — pull the 4-digit production year out of it.

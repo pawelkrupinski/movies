@@ -14,7 +14,7 @@ final class ScreeningDays private (private val epochDays: Array[Int], private va
   def days: Seq[java.time.LocalDate] = if (isUnknown) Nil else epochDays.toSeq.map(day => java.time.LocalDate.ofEpochDay(day.toLong))
   def contains(day: java.time.LocalDate): Boolean = !isUnknown && java.util.Arrays.binarySearch(epochDays, day.toEpochDay.toInt) >= 0
   def first: Option[java.time.LocalDate] = days.headOption
-  def last: Option[java.time.LocalDate]  = days.lastOption
+  def lastDay: Option[java.time.LocalDate] = days.lastOption
   /** The performing season the first day falls in, by the year it opens: a season runs from July to June, so
    *  January 2027 is the 2026/27 season's, as August 2026 is. Of a lean read's season alone, that season. */
   def season: Option[Int] = first.map(ScreeningDays.seasonOf).orElse(seasonOnly)

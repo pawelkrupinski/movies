@@ -1,5 +1,6 @@
 package views
 
+import models.CitySlug
 import testsupport.TestMessages.given
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -64,7 +65,7 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
     s"""data-region="$label"><span class="picker-item-label">$label</span>"""
 
   "the US landing page" should "list every page, each under its state, as a real link to its page" in {
-    models.Country.UnitedStates.cities.foreach(c => placeLink(usHtml, c.slug) should include (s"""href="https://showtimes.cc/us/${c.slug}/""""))
+    models.Country.UnitedStates.cities.foreach(c => placeLink(usHtml, c.slug.value) should include (s"""href="https://showtimes.cc/us/${c.slug}/""""))
     usHtml should include (heading("California"))
     usHtml should include ("""<div class="picker-level" id="pick-us-california" data-region="California">""")
     placeLink(usHtml, "los-angeles")
@@ -84,7 +85,7 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "give every place what the picker's script reads: its coordinates" in {
-    val la = models.Country.UnitedStates.cities.find(_.slug == "los-angeles").get
+    val la = models.Country.UnitedStates.cities.find(_.slug == CitySlug("los-angeles")).get
     placeLink(usHtml, "los-angeles") should include (s"""data-lat="${la.lat}" data-lon="${la.lon}"""")
   }
 
@@ -101,7 +102,7 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
     views.html.landing(models.Country.UnitedKingdom, isApex = false, picker)(using testsupport.TestMessages.forLang("en")).body
 
   "the UK landing page" should "list every county under its nation, and its places under the county" in {
-    models.Country.UnitedKingdom.cities.foreach(c => placeLink(ukHtml, c.slug))
+    models.Country.UnitedKingdom.cities.foreach(c => placeLink(ukHtml, c.slug.value))
     ukHtml should include (heading("England"))
     ukHtml should include (heading("Scotland"))
     ukHtml should include (heading("Northern Ireland"))
@@ -151,7 +152,7 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
     views.html.landing(models.Country.Germany, isApex = false, picker)(using testsupport.TestMessages.forLang("en")).body
 
   "the German landing page" should "list every page under its Bundesland" in {
-    models.Country.Germany.cities.foreach(c => placeLink(deHtml, c.slug))
+    models.Country.Germany.cities.foreach(c => placeLink(deHtml, c.slug.value))
     deHtml should include (heading("Bayern"))
     deHtml should include (heading("Nordrhein-Westfalen"))
     deHtml should include ("""<span class="picker-item-label">Köln</span>""")
@@ -320,7 +321,7 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
     val points = controllers.LandingController.handoffPoints(models.Country.Poland).split(';').toSeq
     points should not be empty
     points.foreach(_ should fullyMatch regex """-?\d+(\.\d+)?,-?\d+(\.\d+)?,[a-z0-9-]+""")
-    val poznan = models.Country.Poland.cities.find(_.slug == "poznan").get
+    val poznan = models.Country.Poland.cities.find(_.slug == CitySlug("poznan")).get
     points should contain (s"${poznan.lat},${poznan.lon},poznan")
   }
 

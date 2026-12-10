@@ -30,9 +30,9 @@ object IdentityHistoryTools {
   def main(args: Array[String]): Unit = {
     val clock           = Clock.systemUTC()
     val (command, rest) = (args.headOption.getOrElse(""), args.drop(1).toList)
-    val cc      = rest.headOption.getOrElse(sys.error("a country code"))
-    val country = Country.all.find(_.code == cc).getOrElse(sys.error(s"no country $cc"))
-    def opt(name: String) = rest.sliding(2).collectFirst { case List(`name`, value) => value }
+    val mirrorArgs = new MirrorToolArgs(rest)
+    val country    = mirrorArgs.country
+    def opt(name: String) = mirrorArgs.opt(name)
     val at      = opt("--at").map(Instant.parse(_).toEpochMilli).getOrElse(clock.millis())
     val wanted  = opt("--listing").map(_.split('|').map(_.trim.toLowerCase(java.util.Locale.ROOT)).toList)
     val uri     = opt("--mongo").getOrElse("mongodb://127.0.0.1:28017/?directConnection=true")
@@ -47,7 +47,7 @@ object IdentityHistoryTools {
       command match {
         case "why" =>
           val keys = reader.since(Seq(HistoryEntry.Take), 0L).map(_.id).distinct.filter(id => ListingKey.parse(id).exists(matches))
-          if (keys.isEmpty) println(s"no take of ${opt("--listing").getOrElse("?")} in $cc's history")
+          if (keys.isEmpty) println(s"no take of ${opt("--listing").getOrElse("?")} in ${country.code}'s history")
           keys.flatMap(TakeExplanation.explain(reader, _, at)).foreach(e => println(e.render.mkString("\n")))
         case "replay" => replay(db, reader, country, at, matches, clock)
         case other    => sys.error(s"unknown command '$other': why | replay")

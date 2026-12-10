@@ -61,14 +61,18 @@ object WellKnownController {
   def withInstalledBuildExcludes(aasa: String): String = {
     val json       = Json.parse(aasa).as[JsObject]
     val details    = (json \ "applinks" \ "details").as[Seq[JsObject]]
-    val components = (details.head \ "components").as[Seq[JsObject]]
+    val (first, rest) = details match {
+      case head +: tail => (head, tail)
+      case _            => throw new IllegalArgumentException("apple-app-site-association has no applinks.details")
+    }
+    val components = (first \ "components").as[Seq[JsObject]]
     val (excludes, claims) = components.span(c => (c \ "exclude").asOpt[Boolean].contains(true))
     val added = InstalledBuildSlugs.misopened.flatMap { case (country, segment) =>
       Seq(s"${country.pathPrefix}/$segment/", s"${country.pathPrefix}/$segment/*")
         .map(path => Json.obj("/" -> path, "exclude" -> JsTrue))
     }
-    val detail   = details.head + ("components" -> JsArray(excludes ++ added ++ claims))
-    val applinks = (json \ "applinks").as[JsObject] + ("details" -> JsArray(detail +: details.tail))
+    val detail   = first + ("components" -> JsArray(excludes ++ added ++ claims))
+    val applinks = (json \ "applinks").as[JsObject] + ("details" -> JsArray(detail +: rest))
     Json.prettyPrint(json + ("applinks" -> applinks))
   }
 }

@@ -1,5 +1,8 @@
 package integration
 
+import models.CardId
+import services.tasks.WorkerId
+
 import tools.ScratchDirectories
 import tools.SpecTimeouts
 
@@ -50,7 +53,7 @@ class ShareCardsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
           service.request(service.inputs(newer), askedAt = T0.plusSeconds(1))
         }
 
-        val card     = store.cardPath(id)
+        val card     = store.cardPath(CardId(id))
         val renders  = new CountDownLatch(services.size * 2)
         val samples  = new AtomicInteger()
         val torn     = new AtomicInteger()
@@ -62,8 +65,8 @@ class ShareCardsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
         val drainers = for { ((service, queue), w) <- services.zipWithIndex; thread <- 1 to 2 } yield () => {
           try {
             val handler = new RenderShareCardHandler(service)
-            Iterator.continually(queue.claim(s"worker-$w-$thread", 1.minute, T0.plusSeconds(365L * 86400)))
-              .takeWhile(_.isDefined).flatten.foreach { task => handler.handle(task); queue.complete(task.id, s"worker-$w-$thread") }
+            Iterator.continually(queue.claim(WorkerId(s"worker-$w-$thread"), 1.minute, T0.plusSeconds(365L * 86400)))
+              .takeWhile(_.isDefined).flatten.foreach { task => handler.handle(task); queue.complete(task.id, WorkerId(s"worker-$w-$thread")) }
             // A backfill sweep on each worker that read the film BEFORE its newer version, landing
             // after the queue drained: superseded, it must not put the older card back.
             service.renderIfLatest(service.inputs(older), Seq("backfill"))

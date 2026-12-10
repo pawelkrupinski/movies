@@ -72,7 +72,7 @@ class MongoScrapeArchiveRepository(
       val (id, update) = successUpdate(cinema, city, scrape)
       versionedWrite(cinema, "replaceListing")(
         MongoGuard.updateIfUnchanged(c, MongoGuard.atVersion(new BsonString(id), MongoScrapeArchiveRepository.VersionField, expected),
-          update, 30.seconds, insert = true))
+          update, 30.seconds, absent = MongoGuard.AbsentRow.Create))
     }
 
   private def successUpdate(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): (String, Bson) = {
@@ -106,7 +106,7 @@ class MongoScrapeArchiveRepository(
         } { (asRead, update) =>
           MongoGuard.updateIfUnchanged(c,
             MongoGuard.unchanged(new BsonString(cinema.displayName), asRead, MongoScrapeArchiveRepository.BarrenGuardFields),
-            update, 30.seconds, insert = true)
+            update, 30.seconds, absent = MongoGuard.AbsentRow.Create)
         }
         written match {
           case tools.GuardedWrite.ChangedUnderYou(attempts) =>
@@ -168,9 +168,7 @@ class MongoScrapeArchiveRepository(
     val collected = Seq.newBuilder[ContentStampDto]
     val complete  = tools.KeysetScan.scan[ContentStampDto](
       label          = "ScrapeArchiveRepository content-stamp batch",
-      batchSize      = MongoScrapeArchiveRepository.FindAllBatchSize,
-      maxAttempts    = 5,
-      initialBackoff = 2.seconds,
+      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, 5, 2000),
       keyOf          = _._id,
       fetchPage      = (afterId, limit) => {
         val filter = afterId.fold(Filters.empty())(Filters.gt("_id", _))
@@ -243,7 +241,7 @@ class MongoScrapeArchiveRepository(
   /** The digested rows of a scanned page as lean listings: each film with its showtimes' digest. */
   private def leanRows(digested: Seq[StoredScrapeDto]): Seq[LeanListing] =
     digested.flatMap(dto => StoredScrapeDto.toDomain(dto).flatMap(row => row.lastSuccess.map(s =>
-      LeanListing(row.cinema, s.at, s.films.zip(dto.films.getOrElse(Nil)).map { case (film, stored) => film -> stored.showtimesDigest.get }))))
+      LeanListing(row.cinema, s.at, s.films.zip(dto.films.getOrElse(Nil)).flatMap { case (film, stored) => stored.showtimesDigest.map(film -> _) }))))
 
   /** `rows` with the days each film keeps: a stage work's ([[stageTitles]]) the days it screens on, every other
    *  film's its first day — read of the very showtimes the digest was read with: a row re-scraped between the two
@@ -357,9 +355,7 @@ class MongoScrapeArchiveRepository(
   private def keptVenueIds(c: MongoCollection[StoredScrapeDto], keep: Cinema => Boolean)(take: String => Unit): tools.ScanOutcome =
     tools.KeysetScan.scan[org.bson.BsonDocument](
       label          = "ScrapeArchiveRepository id batch",
-      batchSize      = MongoScrapeArchiveRepository.IdBatchSize,
-      maxAttempts    = ScanAttempts,
-      initialBackoff = ScanBackoff,
+      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.IdBatchSize, ScanAttempts, ScanBackoff.toMillis),
       keyOf          = _.getString("_id").getValue,
       fetchPage      = (afterId, limit) => Await.result(
         c.withDocumentClass[org.bson.BsonDocument]().find(afterId.fold(Filters.empty())(Filters.gt("_id", _)))
@@ -374,10 +370,8 @@ class MongoScrapeArchiveRepository(
     tools.KeysetScan.byKeys[StoredScrapeDto](
       label          = "ScrapeArchiveRepository keyset batch",
       keys           = ids,
-      batchSize      = MongoScrapeArchiveRepository.FindAllBatchSize,
+      paging         = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, ScanAttempts, ScanBackoff.toMillis),
       inFlight       = MongoScrapeArchiveRepository.ScanPagesInFlight,
-      maxAttempts    = ScanAttempts,
-      initialBackoff = ScanBackoff,
       fetchKeys      = page => Await.result(rowsFind(c, page, lean).toFuture(), 60.seconds),
       onIncomplete   = scanIncomplete
     )(consume)

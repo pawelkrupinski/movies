@@ -4,12 +4,11 @@ import java.time.{LocalDate, LocalDateTime, Period}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, SingleSiteScraper}
 import services.cinemas.common.{SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
@@ -52,8 +51,8 @@ class KinoPromienClient(
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val day        = today
     val detailUrls = filmUrls(HttpRead.page(http, RepertoireUrl))
-    val slots = detailUrls.flatMap { url =>
-      val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(""), day)
+    val slots = ListingPages.readMore("promien-films", detailUrls, identity)(url => HttpRead.page(http, url)).flatMap { (url, html) =>
+      val (title, dateTimes) = parseDetail(html, day)
       dateTimes.map(dt => (title, dt, url))
     }
 

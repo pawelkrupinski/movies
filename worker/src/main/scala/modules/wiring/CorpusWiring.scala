@@ -72,7 +72,7 @@ trait CorpusWiring { self: WorkerWiring =>
       listingIntakeMetrics = corpusMetrics,
       stringPool = workerMetrics.stringPool,
       mirror = movieCacheMirror,
-      titleWrites = new tools.concurrent.KeyedSerial[String](threadPools.virtualThreadEC("title-writes"))))
+      titleWrites = new tools.concurrent.KeyedSerial[String](threadPools.virtualThreadEC("title-writes"))).bootHydrated())
 
   /** How [[movieCache]] is kept in step with `movies`: the boot hydrate's retry budget, the
    *  backstop rehydrate's cadence, and the change-stream mirror ([[CorpusMirror]]). */

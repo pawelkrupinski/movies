@@ -1,6 +1,6 @@
 package services.movies
 
-import models.CityScreening
+import models.{CityScreening, CitySlug, ScreeningId}
 
 /**
  * A CITY RENAME's read-model rows, refiled under each renamed city's former slug — as an overnight
@@ -15,14 +15,14 @@ import models.CityScreening
  *   - a moved row that takes an id already present replaces that row (last write wins);
  *   - an id that is moved on again by a later rename is never written at all.
  */
-final case class CityRenameRefile(upserts: Seq[CityScreening], deletes: Seq[String])
+final case class CityRenameRefile(upserts: Seq[CityScreening], deletes: Seq[ScreeningId])
 
 object CityRenameRefile {
   /** `renames` are (current slug, former slug) pairs, applied in order. */
-  def of(screenings: Seq[CityScreening], renames: Seq[(String, String)]): CityRenameRefile = {
+  def of(screenings: Seq[CityScreening], renames: Seq[(CitySlug, CitySlug)]): CityRenameRefile = {
     val moved = renames.foldLeft(screenings) { case (rows, (current, former)) =>
       val (moving, staying) = rows.partition(_.city == current)
-      staying ++ moving.map(sc => sc.copy(_id = sc._id.replace(s"|$current|", s"|$former|"), city = former))
+      staying ++ moving.map(sc => sc.copy(_id = ScreeningId(sc._id.value.replace(s"|$current|", s"|$former|")), city = former))
     }
     val originalById = screenings.map(sc => sc._id -> sc).toMap
     val finalById    = moved.map(sc => sc._id -> sc).toMap

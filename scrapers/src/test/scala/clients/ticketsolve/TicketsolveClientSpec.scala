@@ -1,5 +1,6 @@
 package clients.ticketsolve
 
+import clients.tools.ListedFilms.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
@@ -95,7 +96,7 @@ class TicketsolveClientSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   it should "drop screenings before today" in {
     val later = scrape("mwldan", UkRoster("TheatrMwldanCardigan"), LocalDate.of(2026, 10, 17))
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 17)
+    later.firstDay shouldBe LocalDate.of(2026, 10, 17)
   }
 
   "A multi-arts Ticketsolve client" should "keep only what it files as film, not its gigs, comedy or film courses" in {

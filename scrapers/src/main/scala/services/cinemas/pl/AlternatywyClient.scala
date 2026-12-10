@@ -5,7 +5,6 @@ import java.util.Locale
 
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,6 +12,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{OnlyMovieEventsFilter, PageDetails, FilmDetail, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -103,13 +103,13 @@ class AlternatywyClient(
     val title    = cleanTitle(rawTitle, titles)
     if (title.isEmpty) return None
     for {
-      day        <- Try(dayStr.toInt).toOption
+      day        <- dayStr.toIntOption
       month      <- ScrapeDates.PolishMonths.get(monthStr.trim.toLowerCase(Locale.ROOT))
       time       <- TimePat.findFirstMatchIn(timeStr.trim).flatMap(ScrapeClock.clockAt(_, 1))
       date       <- ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.upcomingDate(_, today, Period.ofWeeks(1)))
       dateTime    = date.atTime(time)
     } yield {
-      val room      = Some(roomStr.split(":", 2).last.trim).filter(_.nonEmpty)
+      val room      = roomStr.split(":", 2).lastOption.map(_.trim).filter(_.nonEmpty)
       val posterUrl = Some(img.attr("data-src")).map(_.trim).filter(_.nonEmpty).map(ResizedPoster.fullSize)
       val filmUrl   = img.parents().asScala.find(_.tagName == "a").map(_.attr("href")).filter(_.nonEmpty)
       Screening(title, rawTitle, Showtime(dateTime, bookingUrl = None, room = room), posterUrl, filmUrl)
@@ -128,7 +128,7 @@ object AlternatywyClient {
    *  "kino-alternatywy" rules (see TitleRules); this delegates so it stays
    *  unit-testable here. */
   def cleanTitle(alt: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("kino-alternatywy", alt)
+    titles.cinemaClean(TitleRuleKey("kino-alternatywy"), alt)
 
   /** Parse a `/<slug>/` detail page into a [[FilmDetail]]. The synopsis prose is
    *  the post-content widget; the director + production countries/year sit in a

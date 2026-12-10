@@ -14,7 +14,7 @@ import play.api.libs.json.Json
 import services.cinemas.CinemaScraperCatalog
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingReads}
 import services.cinemas.pl.FilmwebCinemaIdResolver.{Fuzzy, Override, OverrideSuppressed, Resolution, Source, Unmatched}
-import services.cinemas.pl.{FilmwebCinemaIdResolver, FilmwebShowtimesClient}
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebShowtimesClient}
 import tools.DaemonExecutors
 import tools.HttpFetch
 import tools.IssuerCertificateFetching
@@ -85,7 +85,7 @@ object FilmwebDiff {
    *  needs, so text, CSV, and JSON all agree. */
   private case class CinemaDiff(
     cinema:     Cinema,
-    filmwebId:  Option[Int],
+    filmwebId:  Option[FilmwebCinemaId],
     source:     Source,
     oursCount:  Int,
     fwCount:    Int,
@@ -102,13 +102,13 @@ object FilmwebDiff {
    *  cities it is restricted to (none: all). */
   final case class Options(daysAhead: Option[Int] = Some(3), txt: String = "/temporary/filmweb-diff-output.txt",
                            csv: String = "/temporary/filmweb-diff-summary.csv", json: String = "/temporary/filmweb-diff-output.json",
-                           cities: Set[String] = Set.empty)
+                           cities: Set[CitySlug] = Set.empty)
 
   /** `[daysAhead | all] [out.txt] [out.csv] [out.json] [city-slug …]`, the paths classified by extension in any order — or
    *  why not. (A worker `main` tool: testkit's CommandLine is not on its classpath.) The old reading dropped whatever
    *  it could not classify: a mistyped city slug diffed every city, a days count that was no number diffed 3 days, and
    *  a path given first was taken for the days and lost. */
-  def parse(args: Seq[String], knownSlugs: Set[String]): Either[String, Options] = {
+  def parse(args: Seq[String], knownSlugs: Set[CitySlug]): Either[String, Options] = {
     val (days, rest) = args.headOption match {
       case Some("all")                                     => (None, args.drop(1))
       case Some(first) if first.toIntOption.exists(_ >= 0) => (first.toIntOption, args.drop(1))
@@ -119,14 +119,14 @@ object FilmwebDiff {
   }
 
   /** `o` with one more argument read into it: a report path, by its extension and each kind at most once, or a city. */
-  private def withArgument(o: Options, arg: String, knownSlugs: Set[String]): Either[String, Options] = {
+  private def withArgument(o: Options, arg: String, knownSlugs: Set[CitySlug]): Either[String, Options] = {
     def path(taken: Boolean, set: Options => Options, kind: String) =
       if (taken) Left(s"a second $kind report path: $arg") else Right(set(o))
     val defaults = Options()
     if (arg.endsWith(".txt"))       path(o.txt != defaults.txt, _.copy(txt = arg), "text")
     else if (arg.endsWith(".csv"))  path(o.csv != defaults.csv, _.copy(csv = arg), "CSV")
     else if (arg.endsWith(".json")) path(o.json != defaults.json, _.copy(json = arg), "JSON")
-    else if (knownSlugs(arg))       Right(o.copy(cities = o.cities + arg))
+    else if (knownSlugs(CitySlug(arg))) Right(o.copy(cities = o.cities + CitySlug(arg)))
     else Left(s"'$arg' is no report path (*.txt, *.csv, *.json), Polish city slug, or leading days count / `all`")
   }
 
@@ -208,7 +208,7 @@ object FilmwebDiff {
   private def compared(run: Run, resolutions: Seq[Resolution]): Seq[CinemaDiff] = {
     import run.emit
     val resolutionByCinema: Map[Cinema, Resolution] = resolutions.map(r => r.cinema -> r).toMap
-    val fwIdByCinema: Map[Cinema, Int] = resolutions.collect { case Resolution(c, Some(id), _) => c -> id }.toMap
+    val fwIdByCinema: Map[Cinema, FilmwebCinemaId] = resolutions.collect { case Resolution(c, Some(id), _) => c -> id }.toMap
     val ourScrapers: Seq[CinemaScraper] = run.catalog.all.filter(s => fwIdByCinema.contains(s.cinema))
     emit(s"Cinemas compared: ${ourScrapers.size}")
     emit("")
@@ -228,9 +228,8 @@ object FilmwebDiff {
       val cinema = scraper.cinema
       emit(s"… ${cinema.displayName}")
       val fwTry = completeListing(new FilmwebShowtimesClient(run.filmweb, fwIdByCinema(cinema), cinema).fetch())
-      run.filmwebPace.fetched(fwTry.isSuccess)
-      val r = resolutionByCinema(cinema)
-      diffFor(cinema, r.filmwebId, r.source, ourResults(cinema), fwTry, run.now, run.windowEnd, run.titles)
+      run.filmwebPace.fetched(fwTry)
+      diffFor(resolutionByCinema(cinema), ourResults(cinema), fwTry, run)
     }
   }
 
@@ -245,8 +244,8 @@ object FilmwebDiff {
     private val consecutiveFailures = new java.util.concurrent.atomic.AtomicInteger
     def intervalFor(url: String): Option[FiniteDuration] =
       Option.when(tools.UrlHost.of(url).exists(_.endsWith("filmweb.pl")))(filmwebInterval(consecutiveFailures.get))
-    def fetched(succeeded: Boolean): Unit =
-      if (succeeded) consecutiveFailures.set(0) else { consecutiveFailures.incrementAndGet(); () }
+    def fetched(fetch: scala.util.Try[?]): Unit =
+      if (fetch.isSuccess) consecutiveFailures.set(0) else { consecutiveFailures.incrementAndGet(); () }
   }
 
   private def emitSummaryAndDetail(run: Run, diffs: Seq[CinemaDiff]): Unit = {
@@ -288,7 +287,7 @@ object FilmwebDiff {
   /** Map a per-cinema [[CinemaDiff]] to the JSON renderer's input. */
   private def cinemaResult(d: CinemaDiff): FilmwebDiffJson.CinemaResult =
     FilmwebDiffJson.CinemaResult(
-      city        = City.forCinema(d.cinema).map(_.slug).getOrElse(""),
+      city        = City.forCinema(d.cinema).map(_.slug.value).getOrElse(""),
       cinema      = d.cinema.displayName,
       filmwebId   = d.filmwebId,
       resolvedVia = resolvedVia(d.source),
@@ -309,7 +308,7 @@ object FilmwebDiff {
   private[diagnostics] def completeListing(fetch: ListingLedger ?=> Seq[CinemaMovie]): Try[Seq[CinemaMovie]] =
     Try(ListingReads.during(fetch)).flatMap { (movies, reads) =>
       if (reads.complete) Success(movies)
-      else Failure(new IllegalStateException(s"${reads.failed.size} listing page(s) failed, first: ${message(reads.failed.head)}"))
+      else Failure(new IllegalStateException(s"${reads.failed.size} listing page(s) failed, first: ${reads.failed.headOption.fold("?")(message)}"))
     }
 
   /** Run every scraper's `fetch()` on a bounded pool, each result `Try`-wrapped
@@ -334,16 +333,17 @@ object FilmwebDiff {
   /** The RESOLUTION section: each cinema → its resolved id and how (override /
    *  fuzzy), then a clear list of cinemas with NO Filmweb id. */
   private def resolutionReport(resolutions: Seq[Resolution]): String = {
-    val (resolved, unresolved) = resolutions.partition(_.resolved)
+    val resolved   = resolutions.flatMap(r => r.filmwebId.map(r -> _))
+    val unresolved = resolutions.filterNot(_.resolved)
     val nameW = resolutions.map(_.cinema.displayName.length).maxOption.getOrElse(20)
     val sb = new StringBuilder
-    resolved.foreach { r =>
+    resolved.foreach { case (r, filmwebId) =>
       val how = r.source match {
         case Override               => "override"
         case Fuzzy(name, score)     => f"fuzzy  ($score%.2f ← “$name”)"
         case _                      => ""
       }
-      sb.append(f"  ${r.cinema.displayName.padTo(nameW, ' ')}  -> ${r.filmwebId.get}%5d  $how%n")
+      sb.append(f"  ${r.cinema.displayName.padTo(nameW, ' ')}  -> ${filmwebId.value}%5d  $how%n")
     }
     if (unresolved.nonEmpty) {
       sb.append(s"\n  NO_FILMWEB_ID (${unresolved.size}) — no Filmweb listing / data, excluded from diff:\n")
@@ -363,7 +363,7 @@ object FilmwebDiff {
   private def csvReport(today: LocalDate, diffs: Seq[CinemaDiff]): String = {
     val header = "date,city,cinema,ours,fw,shared,ours_only,fw_only,verdict"
     val rows = diffs.map { d =>
-      val city = City.forCinema(d.cinema).map(_.slug).getOrElse("")
+      val city = City.forCinema(d.cinema).map(_.slug.value).getOrElse("")
       List(today.toString, city, csvField(d.cinema.displayName),
         d.oursCount, d.fwCount, d.shared, d.oursOnly, d.fwOnly, verdictLabel(d.verdict))
         .mkString(",")
@@ -400,42 +400,36 @@ object FilmwebDiff {
       .groupMapReduce(_._1)(_._2)(_ ++ _)
   }
 
-  private def diffFor(
-    cinema:    Cinema,
-    filmwebId: Option[Int],
-    source:    Source,
-    oursTry:   Try[Seq[CinemaMovie]],
-    fwTry:     Try[Seq[CinemaMovie]],
-    now:       LocalDateTime,
-    windowEnd: Option[LocalDate],
-    titles:    services.titles.TitleNormalizer
-  ): CinemaDiff = (oursTry, fwTry) match {
-    case (Failure(e), _) =>
-      CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, OUR_FETCH_FAILED,
-        s"  OUR fetch failed: ${message(e)}", Map.empty, Map.empty)
-    case (_, Failure(e)) =>
-      CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, FW_FETCH_FAILED,
-        s"  Filmweb fetch failed: ${message(e)}", Map.empty, Map.empty)
-    case (Success(ours), Success(fw)) =>
-      val oursByFilm = withinWindow(ours, now, windowEnd, titles)
-      val fwByFilm   = withinWindow(fw, now, windowEnd, titles)
+  private def diffFor(resolution: Resolution, oursTry: Try[Seq[CinemaMovie]], fwTry: Try[Seq[CinemaMovie]], run: Run): CinemaDiff = {
+    val Resolution(cinema, filmwebId, source) = resolution
+    (oursTry, fwTry) match {
+      case (Failure(e), _) =>
+        CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, OUR_FETCH_FAILED,
+          s"  OUR fetch failed: ${message(e)}", Map.empty, Map.empty)
+      case (_, Failure(e)) =>
+        CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, FW_FETCH_FAILED,
+          s"  Filmweb fetch failed: ${message(e)}", Map.empty, Map.empty)
+      case (Success(ours), Success(fw)) =>
+        val oursByFilm = withinWindow(ours, run.now, run.windowEnd, run.titles)
+        val fwByFilm   = withinWindow(fw, run.now, run.windowEnd, run.titles)
 
-      val oursTimes = oursByFilm.values.flatten.toSeq
-      val fwTimes   = fwByFilm.values.flatten.toSeq
-      val shared    = multisetIntersect(oursTimes, fwTimes)
-      val oursOnly  = multisetDiff(oursTimes, fwTimes)
-      val fwOnly    = multisetDiff(fwTimes, oursTimes)
+        val oursTimes = oursByFilm.values.flatten.toSeq
+        val fwTimes   = fwByFilm.values.flatten.toSeq
+        val shared    = multisetIntersect(oursTimes, fwTimes)
+        val oursOnly  = multisetDiff(oursTimes, fwTimes)
+        val fwOnly    = multisetDiff(fwTimes, oursTimes)
 
-      val verdict =
-        if (oursOnly.isEmpty && fwOnly.isEmpty) SAME
-        else if (fwOnly.isEmpty) OURS_EXTRA
-        else if (oursOnly.isEmpty) FW_EXTRA
-        else BOTH_DIFFER
+        val verdict =
+          if (oursOnly.isEmpty && fwOnly.isEmpty) SAME
+          else if (fwOnly.isEmpty) OURS_EXTRA
+          else if (oursOnly.isEmpty) FW_EXTRA
+          else BOTH_DIFFER
 
-      CinemaDiff(
-        cinema, filmwebId, source, oursTimes.size, fwTimes.size, shared.size, oursOnly.size, fwOnly.size,
-        verdict, perFilmDetail(oursByFilm, fwByFilm), oursByFilm, fwByFilm
-      )
+        CinemaDiff(
+          cinema, filmwebId, source, oursTimes.size, fwTimes.size, shared.size, oursOnly.size, fwOnly.size,
+          verdict, perFilmDetail(oursByFilm, fwByFilm), oursByFilm, fwByFilm
+        )
+    }
   }
 
   /** Per-film breakdown: matched films with their time deltas, then films only

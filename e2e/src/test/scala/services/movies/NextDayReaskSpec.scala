@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{CacheKey, FilmId, StoredMovieRecord}
+import models.{CacheKey, FilmId, ImdbId, StoredMovieRecord, TmdbId}
 
 
 import tools.SpecClock.given
@@ -19,7 +19,7 @@ class NextDayReaskSpec extends AnyFlatSpec with Matchers {
 
   private val filmKey   = CacheKey("Cienie zapomnianych przodków", Some(1965), titleNormalizer)
   private val id    = FilmId("cienie")
-  private val asked = MovieRecord(tmdbId = Some(26782), imdbId = Some("tt0058642"),
+  private val asked = MovieRecord(tmdbId = Some(TmdbId(26782)), imdbId = Some(ImdbId("tt0058642")),
     data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Тіні забутих предків"), director = Seq("Sergei Parajanov"))))
   private val credited = asked.copy(data = asked.data +
     (models.Kinoteka -> SourceData(title = Some("Cienie zapomnianych przodków"), director = Seq("Siergiej Paradżanow"))))
@@ -55,7 +55,7 @@ class NextDayReaskSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name a field no re-askable enrichment writes as the identity take's" in {
-    NextDayReask.explain(asked, asked.copy(tmdbId = Some(1)), NextDayReask.DayOne(Nil, Map.empty)) shouldBe
+    NextDayReask.explain(asked, asked.copy(tmdbId = Some(TmdbId(1))), NextDayReask.DayOne(Nil, Map.empty)) shouldBe
       Seq("tmdbId moved: no re-askable enrichment writes it — the identity take (see day-one lag)")
   }
 }

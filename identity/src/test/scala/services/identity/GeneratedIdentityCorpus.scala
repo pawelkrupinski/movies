@@ -39,6 +39,15 @@ object GeneratedIdentityCorpus {
     "Andrzej Żuławski", "F.W. Murnau", "Danny DeVito", "Wong Kar Wai", "Justin Baldoni", "Alexander Ullom", "George Cukor")
   private val Years = Seq(1926, 1954, 1976, 1990, 2013, 2018, 2021, 2025, 2026)
 
+  /** The model specs' usual corpus: 12 films, 48 listings of `seed`. */
+  def standard(seed: Long, normalizer: TitleNormalizer): GeneratedIdentityCorpus = generate(seed, normalizer, films = 12, listings = 48)
+
+  /** [[standard]] and its lookups, the fill answering from the same seed. */
+  def filled(seed: Long, normalizer: TitleNormalizer): (GeneratedIdentityCorpus, FillingLookups) = {
+    val corpus = standard(seed, normalizer)
+    (corpus, FillingLookups.seeded(corpus.lookups, seed))
+  }
+
   /** `tmdbIdOf`: the TMDB id the `i`th film is filed under -- another bijection relabels the corpus, nothing else moving
    *  (the relabelling property: no decision may turn on an id). */
   def generate(seed: Long, normalizer: TitleNormalizer, films: Int = 10, listings: Int = 40, tmdbShare: Double = 0.85,
@@ -83,12 +92,10 @@ object GeneratedIdentityCorpus {
    *  words, most popular first), filmographies, the films IMDb lists under a title (its own) and
    *  records.
    *  One query in eleven and one record in seven are GAPS. */
-  class SyntheticLookups(universe: Seq[Film], normalizer: TitleNormalizer) extends IdentityLookups {
+  class SyntheticLookups(universe: Seq[Film], normalizer: TitleNormalizer) extends PagelessLookups {
     private val known = universe.filter(_.tmdbId.isDefined)
     private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
-    private def hit(f: Film) = Hit(f.tmdbId.get, f.title, None, Some(f.year), f.popularity)
-    override def hasDetail(l: Listing): Boolean = false
-    override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
+    private def hit(f: Film) = Hit(TmdbId(f.tmdbId.get), f.title, None, Some(f.year), f.popularity)
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
       if (math.abs(q.sortKey.hashCode) % 11 == 0) Answer.Unknown
       else q match {
@@ -107,8 +114,8 @@ object GeneratedIdentityCorpus {
       }
     // the films' order and which records never answer are the films' own -- by their index, never their TMDB id -- so a
     // corpus relabelled ([[generate]]'s `tmdbIdOf`) is the same data under other ids; filed under 1000 + index, as before
-    override def film(tmdbId: Int): Answer[Option[services.identity.measures.Film]] =
-      if (known.find(_.tmdbId.contains(tmdbId)).fold(tmdbId)(f => 1000 + f.id) % 7 == 0) Answer.Unknown
+    override def film(tmdbId: TmdbId): Answer[Option[services.identity.measures.Film]] =
+      if (known.find(_.tmdbId.contains(tmdbId)).fold(tmdbId.value)(f => 1000 + f.id) % 7 == 0) Answer.Unknown
       else Answer.Known(known.find(_.tmdbId.contains(tmdbId)).map(f =>
         services.identity.measures.Film(f.title, None, Nil, Some(f.year), Some(f.runtime), Some(Seq(f.director)), None, Some(f.popularity))))
   }

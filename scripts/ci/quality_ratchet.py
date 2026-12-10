@@ -9,10 +9,26 @@
 #   length       method-lines of a method, file-lines of a source   test/resources/length-baseline.tsv       Length:
 #   duplication  copies of the clone groups over a set of files     test/resources/duplication-baseline.tsv  Duplication:
 #                (and clone-tokens, a limit only: the shortest clone counted)
+#   test-duplication  copies of the clone groups over a set of Scala TEST files  test/resources/test-duplication-baseline.tsv  Duplication:
+#                (`test-copies`, quality.TestClones: CLAUDE.md, "Extract repeated patterns at two uses"); only falls
 #   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  Design:
 #                (its counted decisions; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
+#   safety       swallowed-error / boolean-parameter / parameters of test/resources/scala-safety-baseline.tsv  (none: only falls)
+#                a method, partial-call a source (quality.Safety: CLAUDE.md, "Errors are seen, calls are total,
+#                signatures are small"); no trailer admits a rise -- a new instance is fixed, or kept as a dated
+#                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
+#   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
+#                (quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
+#   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
+#                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
+#                "No IO at construction")
+#
+# THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method, a
+# `clock-reads` or `repeat-reads` call chain or a `copies` clone group kept on purpose, with its dated why and limit. Its key is the table's, not the baseline's: the
+# mixed ratchet leaves it out of the measured rows (`check` and `update` alike), and scripts/design-rules/mixed_exceptions.py
+# holds it to its row's limit in the same pre-push step.
 #
 # THE DATA TABLES (test/resources/quality-data-tables.tsv: the hand-written tables the length ratchet does not hold) are
 # checked by scripts/design-rules/data_tables.py, over the same measured rows, in the same pre-push step.
@@ -42,13 +58,17 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
 from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
+MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
+SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
+ID_KINDS = ("string-id",)
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS
 
 
 def integer(text: str) -> float:
@@ -68,6 +88,7 @@ class Ratchet:
     kinds: Tuple[str, ...]
     header: str
     hint: str
+    unadmitted: Tuple[str, ...] = ()  # kinds no trailer admits a rise of: the baseline only falls
 
     @property
     def spec(self) -> baseline_ratchet.Spec:
@@ -75,7 +96,7 @@ class Ratchet:
         return baseline_ratchet.Spec(
             title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header,
             hint=f"{self.hint}\n{RENAME_NOTE}", update_command=UPDATE_COMMAND, held_rows="rows past a limit",
-            trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer)
+            trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer, unadmitted=self.unadmitted)
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
@@ -100,9 +121,23 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #           them: a new group adds a row or raises one, a group gaining a copy too; an edit moving a clone's lines
 #           leaves its row
 # A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Duplication: <why>` (CLAUDE.md, "Code quality ratchets").""",
+# `Duplication: <why>`; a group kept on purpose is a `copies` row of scala-mixed-exceptions.tsv instead (CLAUDE.md, "Code quality
+# ratchets").""",
             "Extract the copied block (CLAUDE.md: extract at two uses; scripts/quality-report lists every group and its"
             " lines), or record it: scripts/quality-report --update, committed with a `Duplication: <why>` trailer."),
+    Ratchet("test-duplication", "test/resources/test-duplication-baseline.tsv", "Duplication", ("test-copies", "test-clone-tokens"),
+            """# THE TEST DUPLICATION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every clone group in the Scala TEST code (`<module>/src/{test,it,page}/scala`, testkit, itkit; PMD CPD, `package`/`import` lines
+# blanked: quality.TestClones; the owner, 2026-12-09), frozen at its introduction to be fixed:
+#   limit       test-copies 0: a file set without a row holds no clone; test-clone-tokens: the shortest token run counted
+#   test-copies <path>|<path>..., the test files a clone group spans (sorted; one path: a group inside one file), and the copies
+#               of every group spanning exactly them: a new group adds a row, a group gaining a copy raises one
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: extract the shared shape (a shared base,
+# a testkit helper, an existing fake) or keep the group as a dated, specific `test-copies` row of scala-mixed-exceptions.tsv.""",
+            "Extract the copied block where most callers already see it (a shared spec base, testkit, an existing fake or"
+            " builder; CLAUDE.md, \"Extract repeated patterns at two uses\"), named for its concept, the inline copies deleted -- or keep it as a"
+            " dated, specific `test-copies` row of scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=("test-copies",)),
     Ratchet("mixed", "test/resources/scala-mixed-baseline.tsv", "Design", ("mixed", "clock-reads", "repeat-reads"),
             """# THE SCALA MIXED BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its counted
@@ -119,6 +154,48 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             "Split it -- compute, then commit: a pure decision returning a value, a thin orchestrator doing read, decide,"
             " write (docs/design/compute-then-commit.md) -- or record it: scripts/quality-report --update, committed with"
             " a `Design: <why>` trailer."),
+    Ratchet("safety", "test/resources/scala-safety-baseline.tsv", "Design", SAFETY_KINDS,
+            """# THE SCALA SAFETY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# What the four safety rules found in the production Scala on 2026-12-09 (quality.Safety; CLAUDE.md, "Errors are seen,
+# calls are total, signatures are small"), frozen to be fixed:
+#   swallowed-error    <path>:<Owner.method>, the errors it swallows (a catch-all arm or recover that neither logs, counts,
+#                      rethrows nor carries the error; a `Try(...).toOption` / `.getOrElse`)
+#   partial-call       <path>, the source's `Option.get`, `.head`, `.last`, `.tail`, `.reduce`, `asInstanceOf`,
+#                      `isInstanceOf` and `null`
+#   boolean-parameter  <path>:<Owner.method> (a constructor `<Owner.Class>.this`), its Boolean parameters switching behaviour
+#   parameters         <path>:<Owner.method|.this>, its explicit parameters past the limit 6
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
+# dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
+            "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"
+            " total (a match, a fold, `headOption`, `Option(...)`), turn the flag into an enum or two methods, group the"
+            " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=SAFETY_KINDS),
+    Ratchet("typed-ids", "test/resources/scala-typed-ids-baseline.tsv", "Design", ID_KINDS,
+            """# THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (quality.TypedIds; CLAUDE.md,
+# "Typed ids, not strings"), frozen to be fixed:
+#   string-id  <path>, its parameters and fields named `...Id` / `...Ids` (or a city's or venue's slug) declared a bare
+#              String, Int or Long, or a collection of one
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance takes the id's type
+# (models.FilmId, ...), or a wire shape is kept as a dated, specific row of scala-mixed-exceptions.tsv under `Design: <why>`.""",
+            "Type it: the id's own type (`final case class XId(value: String) extends AnyVal`, models.FilmId, ...), converted"
+            " only at the wire edge (a codec, a controller's path, a repository's BSON) -- or keep a wire shape as a dated row of"
+            " scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=ID_KINDS),
+    Ratchet("construction", "test/resources/scala-construction-baseline.tsv", "Design", ("construction-io",),
+            """# THE SCALA CONSTRUCTION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production type (*/src/main of a deployed module) that reaches IO while it is built -- its constructor, an object's
+# static initialiser, a trait's body -- frozen at its sites (CLAUDE.md, "No IO at construction"; the owner, 2026-12-09):
+#   limit  construction-io 0: a type without a row reaches no IO while it is built
+#   construction-io  <path>:<Type> (`Foo$` an object), the source lines of its body reaching IO (`sbt effectSites`' second
+#          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
+#          environment, a process, a thread pool, a warning or error logged -- directly or through any production
+#          method, a forced lazy val included; the adapters and composition roots left out)
+# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
+# `Design: <why>`; a type kept on purpose is a `construction-io` row of scala-mixed-exceptions.tsv instead.""",
+            "Move the IO out of the body: a `start()` or a factory the composition root calls, a value read once at the root"
+            " and passed in, or a lazy val where reading it later is the honest meaning (CLAUDE.md, \"No IO at"
+            " construction\") -- or record it: scripts/quality-report --update, committed with a `Design: <why>` trailer."),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:
@@ -144,28 +221,78 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _check_chosen(chosen: List[Ratchet], current: Rows, ranges: List[str]) -> int:
-    """Each chosen ratchet checked by the engine: 0 when all hold, else 1."""
-    return 0 if all([baseline_ratchet.check(ratchet.spec, current, ranges) for ratchet in chosen]) else 1
-
-
 def _read(path: str) -> str:
     with open(path) as f:
         return f.read()
 
 
-def _run(args: argparse.Namespace, rows_text: str) -> int:
-    current = baseline_ratchet.parse_rows(rows_text, integer)
-    chosen = [RATCHETS[name] for name in (args.ratchet or sorted(RATCHETS))]
+def excepted(table_text: str) -> Set[Tuple[str, str]]:
+    """The keys the mixed exceptions table holds (`<kind><TAB><key><TAB>...`, a row of a kind the measure holds as an exception): its own, not the baseline's."""
+    cells = [line.split("\t") for line in table_text.splitlines() if line.strip() and not line.startswith("#")]
+    return {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
+
+
+def _files(key: str) -> Set[str]:
+    return set(key.split("|"))
+
+
+def _ancestor(key: str, value: float, base: Dict[str, float], counted: Rows, kind: str) -> Optional[str]:
+    """The smallest baseline row whose file set holds `key`'s files and whose budget (its value less what already counts under
+    it) covers `value`; None when there is none."""
+    holders = sorted((a for a in base if _files(key) < _files(a)), key=lambda a: (len(_files(a)), a))
+    return next((a for a in holders if base[a] - counted.get((kind, a), 0.0) >= value), None)
+
+
+def folded_into_ancestors(measured: Rows, baseline: Optional[Rows], kind: str = "test-copies") -> Rows:
+    """THE SHRUNK GROUPS (the owner's test clone ratchet, 2026-12-09): a clone group keyed by its file set that LOSES a file (one
+    spec fixed, the others still copy) is measured under a smaller file set the baseline has no row for, which would read as a
+    new group. A measured `kind` row with no baseline row is counted under the smallest baseline row whose file set holds
+    its files, while that row's budget covers it: the fix lowers the old row, the update records the fall under the old key,
+    and a group with no such ancestor, or one past the budget, stays a new row, refused."""
+    if not baseline:
+        return measured
+    base = {key: value for (k, key), value in baseline.items() if k == kind}
+    folded = dict(measured)
+    for key in sorted((key for (k, key) in measured if k == kind and key not in base), key=lambda key: (-len(_files(key)), key)):
+        ancestor = _ancestor(key, folded[(kind, key)], base, folded, kind)
+        if ancestor is not None:
+            folded[(kind, ancestor)] = folded.get((kind, ancestor), 0.0) + folded.pop((kind, key))
+    return folded
+
+
+def chosen(names: List[str], measured: Rows, exceptions: Set[Tuple[str, str]]) -> List[Tuple[Ratchet, Rows]]:
+    """Each chosen ratchet (every one when none is named) with the measured rows it holds, without the keys its exceptions
+    table holds (the mixed ratchet's and the duplication one's), the test duplication's shrunk groups folded into their
+    baseline ancestors."""
+    held = [(r, {key: value for key, value in measured.items() if key not in exceptions})
+            for r in (RATCHETS[name] for name in (names or sorted(RATCHETS)))]
+    return [(r, folded_into_ancestors(rows, baseline_ratchet.baseline_rows(r.spec)) if r.name == "test-duplication" else rows) for r, rows in held]
+
+
+def _check_chosen(ratchets: List[Tuple[Ratchet, Rows]], ranges: List[str]) -> int:
+    """Each chosen ratchet checked by the engine: 0 when all hold, else 1."""
+    return 0 if all([baseline_ratchet.check(ratchet.spec, rows, ranges) for ratchet, rows in ratchets]) else 1
+
+
+def _run(args: argparse.Namespace, rows_text: str, exceptions_text: str) -> int:
+    ratchets = chosen(args.ratchet, baseline_ratchet.parse_rows(rows_text, integer), excepted(exceptions_text))
     if args.command == "update":
-        return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, current) for ratchet in chosen]))
-    return _check_chosen(chosen, current, args.range)
+        return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, rows) for ratchet, rows in ratchets]))
+    return _check_chosen(ratchets, args.range)
+
+
+def _read_or_empty(path: str) -> str:
+    """A file's text, "" when there is none (a checkout before the exceptions table)."""
+    try:
+        return _read(path)
+    except FileNotFoundError:
+        return ""
 
 
 def main(argv: List[str]) -> int:
     args = _parse_args(argv)
     try:
-        return _run(args, _read(args.current))
+        return _run(args, _read(args.current), _read_or_empty(MIXED_EXCEPTIONS))
     except (OSError, ValueError, subprocess.CalledProcessError) as e:
         print(f"quality_ratchet: {e}", file=sys.stderr)
         return 2

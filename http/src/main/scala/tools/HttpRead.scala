@@ -65,14 +65,10 @@ object HttpRead {
     text(fetch, url, headers)(ReadOutcome.Answered(_)).required
 
   /** [[page]] for a site whose first read may be refused until a session exists: on any failure `warmup` runs
-   *  against the same fetch (best effort -- its own failure is ignored, the second read tells) and the page is read
-   *  once more. */
+   *  against the same fetch and the page is read once more ([[WarmedRetry]]: a second failure carries the first read's
+   *  and the warm-up's). */
   def pageAfterWarmup(fetch: HttpFetch, url: String)(warmup: HttpFetch => Any): String =
-    try page(fetch, url)
-    catch { case _: Exception =>
-      BestEffort(warmup(fetch))
-      page(fetch, url)
-    }
+    WarmedRetry(page(fetch, url))(_ => warmup(fetch))
 
   /** [[page]] for a page served in reply to a POST (a WordPress admin-ajax day, a GraphQL
    *  listing query): its body, and a throw for anything else, a challenge page included. */

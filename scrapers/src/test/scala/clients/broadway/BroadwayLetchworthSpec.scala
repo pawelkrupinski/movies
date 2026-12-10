@@ -1,9 +1,9 @@
 package clients.broadway
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,17 +17,14 @@ import scala.jdk.CollectionConverters.*
  * Broadway Cinema & Theatre, Letchworth, moved off the retired flicks.co.uk onto its own site, replayed from a REAL capture (2026-12-07,
  * the what's-on page and every day its date list names, then one film's page) with scripts, styles and comments removed. NEVER hits the network.
  */
-class BroadwayLetchworthSpec extends AnyFlatSpec with Matchers with OptionValues {
+class BroadwayLetchworthSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.broadway-letchworth.com"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("broadway-letchworth") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("broadway-letchworth")
+  private val asked = http.asked
   private def client(now: String) = new BroadwayLetchworthClient(http, base, UkRoster("BroadwayLetchworth"), () => Instant.parse(now))
   private val scraper = client("2026-12-07T10:00:00Z")
-  private val films: Seq[CinemaMovie] = scraper.fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = scraper.fetch()
 
   "Broadway's scrape" should "ask the what's-on page and one page for each other day of its date list, never a blind walk" in {
     val days = asked.asScala.toSeq
@@ -68,13 +65,12 @@ class BroadwayLetchworthSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   it should "carry no production year: the site prints none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   it should "leave out days before the day it is asked on" in {
     val later = client("2026-12-20T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 20)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 20)
   }
 
   it should "fail the scrape on a page that prints no day" in {

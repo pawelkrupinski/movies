@@ -35,7 +35,7 @@ private[identity] final class ListingEntries {
   /** `decisions` as the store is written: a waiting take of no film of a cluster not settled since boot (`unsettled`)
    *  held on each listing's previous film, read off its record (`stored`, by id) ([[BlankHolds.heldOverStore]]). */
   def heldOverPrevious(decisions: Seq[ResolverDecision], unsettled: ResolverDecision => Boolean,
-                       stored: String => Option[models.StoredMovieRecord]): Seq[ResolverDecision] =
+                       stored: models.FilmId => Option[models.StoredMovieRecord]): Seq[ResolverDecision] =
     BlankHolds.heldOverStore(decisions, unsettled, previousAt, stored)
 
   /** Publish `l` under its key, the entry re-filed under the listing's own key object. */

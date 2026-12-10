@@ -59,7 +59,7 @@ object DuplicateAudit {
       s"${titleKey(r.title)}|${directorKey(r.record.director)}"
     }
     auditStrategy("Strategy 3: by imdbId (only rows with imdbId)",
-                  rows.filter(_.record.imdbId.isDefined))(_.record.imdbId.get)
+                  rows.filter(_.record.imdbId.isDefined))(_.record.imdbId.get.value)
 
     // Cross-strategy: how many rows would title-only merge collapse if we
     // ALSO required imdbId consistency (the safe subset of strategy 1)?

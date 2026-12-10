@@ -1,7 +1,7 @@
 package scripts
 
 import tools.CommandLine
-import models.SourceData
+import models.{SourceData, TmdbId}
 import play.api.libs.json.{JsObject, JsValue, Json}
 import models.TitleSearch
 import services.identity.{IdentityCalibration, StoredIdentityConfidence}
@@ -97,10 +97,10 @@ object IdentityGateImpact {
           val stored = searches(tmdb)
           if (stored.nonEmpty) stored
           else answers.fold(Seq.empty[TitleSearch]) { a =>
-            val search = (q: String) => a.search(q).map(_.map(h => Hit(h.id, h.title, h.originalTitle, h.year, h.popularity)))
+            val search = (q: String) => a.search(q).map(_.map(h => Hit(TmdbId(h.id), h.title, h.originalTitle, h.year, h.popularity)))
             (r \ "venues").as[Seq[JsValue]].map(v => StoredIdentityConfidence.listing(slot(v))).filter(_.title.trim.nonEmpty)
               .sortBy(l => (l.title, l.rawTitle.getOrElse(""))).distinctBy(l => IdentityMeasures.key(l.title))
-              .flatMap(PinnedGateMeasures.titleSearch(_, tmdbId, search)).sortBy(_.titleKey)
+              .flatMap(PinnedGateMeasures.titleSearch(_, TmdbId(tmdbId), search)).sortBy(_.titleKey)
           }
         }
       }.toMap

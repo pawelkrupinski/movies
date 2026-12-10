@@ -20,6 +20,8 @@ final class OmdbBackoff(attempts: OmdbAttemptStore) {
 
   /** Whether a sweep is running — its asks are bulk ones ([[OmdbAsk.Bulk]]). */
   def sweeping: Boolean = sweep.isDefined
+  /** How OMDb is asked for this tick's film: bulk inside a sweep, else for a user waiting. */
+  def ask: OmdbAsk = if (sweeping) OmdbAsk.Bulk else OmdbAsk.UserWaiting
 
   /** `run` with every backoff read answered from one read of the store. */
   def during[A](run: => A): A = {

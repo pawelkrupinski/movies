@@ -1,6 +1,6 @@
 package services.movies
 
-import models.StoredMovieRecord
+import models.{StoredMovieRecord, TmdbId}
 
 import models.{Showtime, SourceData}
 import services.identity.measures.ResolverDecision
@@ -35,7 +35,7 @@ object CorpusDiff {
   /** Each listing whose stored film is not the one the model takes: `stored` (film title, listing, its stored tmdb id),
    *  `model` (listing -> the model's film and its headline). Whether a next day's move was the corpus lagging the model
    *  (named here) or the model lagging a whole resolve (nothing here), Verify scrape recording #14's Germany could not say. */
-  def modelAhead(stored: Seq[(String, String, Option[Int])], model: Map[String, (Option[Int], String)], limit: Int = 40): Seq[String] = {
+  def modelAhead(stored: Seq[(String, String, Option[TmdbId])], model: Map[String, (Option[TmdbId], String)], limit: Int = 40): Seq[String] = {
     val lines = stored.flatMap { case (title, listing, tmdb) =>
       val taken = model.get(listing)
       Option.when(!taken.exists(_._1 == tmdb))(
@@ -176,8 +176,8 @@ object CorpusDiff {
 
   /** Films whose per-slot showtimes differ, by slot-key sizes. The screenings
    *  collection is keyed `filmId -> slotKey -> showtimes`. */
-  def slots(a: Map[String, Map[String, Seq[Showtime]]],
-            b: Map[String, Map[String, Seq[Showtime]]],
+  def slots[K: Ordering](a: Map[K, Map[String, Seq[Showtime]]],
+            b: Map[K, Map[String, Seq[Showtime]]],
             labelA: String = "0", labelB: String = "1"): String = {
     val films = (a.keySet ++ b.keySet).filter(f => a.get(f) != b.get(f))
     s"  ${films.size} film(s) differ; first: " + films.toList.sorted.take(3).map { f =>

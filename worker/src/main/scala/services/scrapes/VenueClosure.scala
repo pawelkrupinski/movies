@@ -7,6 +7,16 @@ import scala.concurrent.duration.*
 import models.{ArchivedScrape, Opening}
 import services.fallback.FallbackState
 
+/** What covers a venue's listing besides its primary page, which decides how a gone page is corroborated and who pages it. */
+enum ListingCover {
+  /** A fallback feed corroborates the primary going gone, and `SourceFallbackScraper` pages its UNCOVERED. */
+  case Fallback
+  /** No fallback, a Filmweb-only venue: `FilmwebDropAlerter` pages its gone page. */
+  case FilmwebOnly
+  /** Neither: the primary alone, whose page-gone spells the gone-venue alert (`GoneVenueAlertingArchive`) pages. */
+  case PrimaryAlone
+}
+
 /**
  * Whether a venue has CLOSED, beyond the doubt that [[GoneUpstream]] leaves — in two
  * steps, because an aggregator dropping a venue is not the venue closing.
@@ -95,17 +105,17 @@ object VenueClosure {
   }
 
   /** Whether `row`'s venue has been dropped by its sources, or why it does not yet show it. */
-  def sourceDropped(row: ArchivedScrape, fallback: Option[FallbackState], hasFallback: Boolean, opening: Opening,
+  def sourceDropped(row: ArchivedScrape, fallback: Option[FallbackState], cover: ListingCover, opening: Opening,
                     now: Instant): Either[String, SourceDrop] = {
     val spells = new Spells(opening, now)
-    val needed = if (hasFallback) ConfirmAfter else ConfirmAfterUncorroborated
+    val needed = if (cover == ListingCover.Fallback) ConfirmAfter else ConfirmAfterUncorroborated
     for {
       _         <- Either.cond(!opening.offSeasonAt(now), (), s"seasonal ($opening), out of season")
       barren    <- row.lastBarren.toRight("serving")
       goneSince <- GoneUpstream.goneSince(row, now).toRight(s"not gone upstream (${barren.outcome.label}: ${barren.error.getOrElse("no error")})")
       _         <- Either.cond(spells.heldFor(spells.thisSeason(goneSince), needed), (), s"gone ${spells.daysSince(spells.thisSeason(goneSince))} days, needs ${needed.toDays}")
       _         <- Either.cond(spells.fresh(barren.at), (), s"primary last probed ${spells.daysSince(barren.at)} days ago")
-      evidence  <- if (hasFallback) fallbackEvidence(fallback, spells) else Right(FallbackEvidence.NoFallback)
+      evidence  <- if (cover == ListingCover.Fallback) fallbackEvidence(fallback, spells) else Right(FallbackEvidence.NoFallback)
     } yield SourceDrop(goneSince, barren.error.getOrElse(""), barren.at, row.contentAt, evidence)
   }
 

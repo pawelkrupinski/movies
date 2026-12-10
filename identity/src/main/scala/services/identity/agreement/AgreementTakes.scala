@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.agreement.StageWaits.ClusterWait
@@ -20,7 +21,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
 
   private val venueText  = new VenueText(evidence, candidates)
   private val agreed      = new AgreedTake(venueText, identities)
-  private val posterVotes = new PosterVoteTake(evidence.hasTmdb)
+  private val posterVotes = new PosterVoteTake(evidence.tmdb)
   private val broadcasts  = new BroadcastTake(evidence, candidates)
   private val fills       = new FillTake(evidence, rules, venueText)
   private val catalogues  = new CatalogueTake(evidence, candidates)
@@ -76,8 +77,8 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
    *  on is not in (pending); else the first of [[AgreementTakes.FallThrough]] to take one, and the line saying why none did. */
   private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String]): AgreementTakes.Took = {
     import AgreementTakes.Took
-    val AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, held, asking) = cluster
-    piece.fold(agreed.agreedTake(decision, id, digest, listings, v, held, asking, distances) match {
+    val AgreementTakes.Unagreed(decision, _, digest, listings, v, _, _, asking) = cluster
+    piece.fold(agreed.agreedTake(cluster) match {
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
       case Take.Taken(agreed) =>
@@ -106,7 +107,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   private[agreement] lazy val takes: Map[String, AgreementTakes.Unagreed => Option[ResolverDecision]] = Map(
     AgreementTakes.PosterVoteTake -> (u => posterVotes.voted(u.decision, u.distances(None), u.held)),
     AgreementTakes.BroadcastTake  -> (u => broadcasts.broadcast(u.decision, u.id, u.digest, u.listings, u.asking)),
-    AgreementTakes.FillTake       -> (u => fills.filledTake(u.decision, u.id, u.digest, u.listings, u.verdict, u.held, u.asking, u.distances)),
+    AgreementTakes.FillTake       -> (u => fills.filledTake(u.decision, AgreementEvidence.Cluster(u.id, u.listings, u.digest), u.verdict, u.held, u.asking, u.distances)),
     AgreementTakes.CatalogueTake  -> (u => catalogues.catalogued(u.decision, u.listings, u.asking)))
   private def ruleTake(rule: String, untaken: AgreementTakes.Unagreed): Option[ResolverDecision] = takes(rule)(untaken)
   private[agreement] lazy val fallThrough = AgreementTakes.FallThrough.map(takes)
@@ -150,10 +151,10 @@ private[identity] object AgreementTakes {
 
   /** A cluster's venue posters' distances to its candidates and to the film given (an agreed or filled one): what a take
    *  is screened by ([[Take.screened]]). `Unknown` while a poster is not hashed. */
-  private[agreement] type Distances = Option[Int] => Answer[Seq[Map[Int, Option[Int]]]]
+  private[agreement] type Distances = Option[TmdbId] => Answer[Seq[Map[TmdbId, Option[Int]]]]
 
   /** `d` taken on `basis`, `line` explaining it — with the `film`, `fallback` and `agreed` ids it takes, where they move. */
-  private[agreement] def taking(d: ResolverDecision)(basis: ResolverDecision.Basis, line: String, film: Option[Int] = d.film,
+  private[agreement] def taking(d: ResolverDecision)(basis: ResolverDecision.Basis, line: String, film: Option[TmdbId] = d.film,
                                           fallback: Option[ResolverDecision.Fallback] = d.fallback, agreed: Map[String, String] = d.agreed,
                                           rule: Option[String] = None): ResolverDecision =
     d.copy(film = film, basis = basis, explanation = d.explanation :+ line, fallback = fallback, agreed = agreed)(

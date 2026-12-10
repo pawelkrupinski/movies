@@ -16,6 +16,14 @@ final class RatingSiteFilms(tmdb: TmdbClient, normalizer: TitleNormalizer) {
   /** The film a site's ask is about, under the latest title year its unit of work read (CLAUDE.md, "Read once"). */
   def of(key: CacheKey, row: MovieRecord)(using LatestTitleYear): RatingSiteFilms.Film =
     new RatingSiteFilms.Film(key, row, tmdb, normalizer)
+
+  /** What a site's search finds for the row's film: `withTmdb` over the titles TMDB's record gives it, or `without` for a
+   *  film TMDB has no record of. */
+  def search[A](key: CacheKey, row: MovieRecord)(withTmdb: (RatingSiteFilms.Film, RatingSiteTitles) => Option[A])(
+    without: RatingSiteFilms.Film => Option[A])(using LatestTitleYear): Option[A] = {
+    val film = of(key, row)
+    film.tmdbTitles.fold(without(film))(withTmdb(film, _))
+  }
 }
 
 object RatingSiteFilms {

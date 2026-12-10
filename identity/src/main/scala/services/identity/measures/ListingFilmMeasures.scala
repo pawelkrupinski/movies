@@ -35,5 +35,6 @@ object ListingFilmMeasures {
     "season.delta", "director", "runtime.delta", "country", "search.rank", "popularity.log2", "rivals", "venues.corroborating",
     "certificate")
   private val Slots = { val m = new java.util.HashMap[String, Integer](Keys.length * 2); Keys.zipWithIndex.foreach { case (k, i) => m.put(k, i) }; m }
-  private def slotOf(key: String): Int = { val i = Slots.get(key); if (i == null) -1 else i.intValue }
+  private val NoSlot: Integer = -1
+  private def slotOf(key: String): Int = Slots.getOrDefault(key, NoSlot).intValue
 }

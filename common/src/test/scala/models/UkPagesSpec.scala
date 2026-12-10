@@ -13,12 +13,10 @@ import java.nio.file.Files
  *  page or a cluster of nearby small towns, and no venue is more than 40 km from
  *  the town its page is named after — see `data/uk/scripts/build_pages.py` and
  *  [[UkPages]]. The UK counterpart of [[SpanishPagesSpec]]. */
-class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
+class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues with CountryPages {
   import UkPagesSpec._
 
-  private def page(slug: String): City = Country.UnitedKingdom.bySlug.get(slug).value
-  private def venue(name: String): Cinema = Cinema.byDisplayName.get(name).value
-  private def pageOf(name: String): String = City.forCinema(venue(name)).value.slug
+  protected def country: Country = Country.UnitedKingdom
 
   /** Every UK venue's coordinates, by the display name it is stored under. */
   private val fixes: Map[String, GeoPoint] = {
@@ -119,18 +117,18 @@ class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "every retired UK slug" should "redirect to a UK page" in {
-    val gone = HandFiled.filterNot(slug => Country.UnitedKingdom.bySlug.contains(slug))
+    val gone = HandFiled.map(CitySlug(_)).filterNot(Country.UnitedKingdom.bySlug.contains)
     gone.filterNot(Country.UnitedKingdom.renamedSlugs.contains) shouldBe empty
     gone.map(Country.UnitedKingdom.renamedSlugs).filterNot(Country.UnitedKingdom.bySlug.contains) shouldBe empty
     // A region named after a town goes to the page holding it; a county, to the
     // page holding most of its venues.
-    Country.UnitedKingdom.renamedSlugs("antrim") shouldBe pageOf("Omniplex Antrim")
-    Country.UnitedKingdom.renamedSlugs("west-yorkshire") shouldBe "leeds"
+    Country.UnitedKingdom.renamedSlugs(CitySlug("antrim")) shouldBe CitySlug(pageOf("Omniplex Antrim"))
+    Country.UnitedKingdom.renamedSlugs(CitySlug("west-yorkshire")) shouldBe CitySlug("leeds")
     // A page folded into a neighbour before the re-cut follows its venues too,
     // not the neighbour it was folded into.
-    Country.UnitedKingdom.renamedSlugs("sandwell") shouldBe pageOf("Odeon Cinema West Bromwich")
-    Country.UnitedKingdom.renamedSlugs("lanarkshire") shouldBe pageOf("Vue Cinemas Hamilton")
-    Country.UnitedKingdom.renamedSlugs("highlands-and-islands") shouldBe pageOf("Eden Court Theatre Inverness")
+    Country.UnitedKingdom.renamedSlugs(CitySlug("sandwell")) shouldBe CitySlug(pageOf("Odeon Cinema West Bromwich"))
+    Country.UnitedKingdom.renamedSlugs(CitySlug("lanarkshire")) shouldBe CitySlug(pageOf("Vue Cinemas Hamilton"))
+    Country.UnitedKingdom.renamedSlugs(CitySlug("highlands-and-islands")) shouldBe CitySlug(pageOf("Eden Court Theatre Inverness"))
   }
 
   "The UK's tables" should "read exactly as the generated Scala did: every page, venue, retired slug and former name" in {
@@ -160,7 +158,7 @@ object UkPagesSpec {
   /** Everything [[UkPages]] holds, one line a fact, in its order. */
   def dump: String = {
     def page(r: UkPages.Row): Seq[String] =
-      s"ROW ${r.slug}|${r.name}|${r.lat}|${r.lon}|${r.nation}|${r.county}|${r.multiTown}|${r.towns.mkString(";")}|${r.nominative}" +:
+      s"ROW ${r.slug}|${r.name}|${r.lat}|${r.lon}|${r.nation}|${r.county}|${r.span == PageSpan.TownCluster}|${r.towns.mkString(";")}|${r.nominative}" +:
         r.cinemas.map("  " + venueLine(_))
     (Seq("NATIONS " + UkPages.nations.mkString(";")) ++ (UkPages.london +: UkPages.rows).flatMap(page) ++
       UkPages.retired.toSeq.sorted.map { case (k, v) => s"RETIRED $k -> $v" } ++

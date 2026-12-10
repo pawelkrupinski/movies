@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -18,7 +19,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
 
   /** Every key the whole context holds, read through both. */
   private def differences(live: LiveCorpus, held: Iterable[Listing], lookups: FillingLookups): Seq[String] = {
-    val whole = new CandidateGeneration(held.toSeq.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
+    val whole = CandidateGeneration.gathered(held.toSeq.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
     val reads = CorpusContext.Reads.of(whole.nodes, whole.recorded.values.map(_.film).toSeq, whole.recorded.keySet, whole.answers.keySet.toSet, normalizer.sanitize)
     val (a, b) = (live.slice(reads), whole.context.slice(reads))
     Seq(
@@ -37,7 +38,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   }
 
   private def divergence(seed: Long): Option[String] = {
-    val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+    val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
     divergence(s"seed $seed", corpus.listings, corpus.lookups, seed)
   }
 
@@ -63,14 +64,13 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   /** What the corpus holds beside its node evidence, after every event of `seed`'s sequence, and the films it holds a
    *  candidate of: its records, their candidates and its indexes. */
   private def heldBesideEvidence(seed: Long): (org.openjdk.jol.info.GraphLayout, LiveCorpus, FillingLookups, Set[Int]) = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val live    = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     random.events.foreach(take(live, _, lookups))
     val evidence = random.held.values.flatMap(live.evidenceOf).toSeq
     val layout   = Footprint.of(live).subtract(Footprint.of((Seq[AnyRef](normalizer, PinConstraints(Nil), TitleDecorations.None) ++ evidence)*))
-    (layout, live, lookups, lookups.namedFilms.filter(live.candidate(_).isDefined))
+    (layout, live, lookups, lookups.namedFilms.filter(live.candidate(_).isDefined).map(_.value))
   }
 
   "the live corpus context" should "equal the whole one on every key after every event" in {
@@ -90,12 +90,12 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       def hasDetail(listing: Listing)          = inner.hasDetail(listing)
       def detail(listing: Listing)             = inner.detail(listing)
       def candidates(query: CandidateQuery)    = inner.candidates(query)
-      def film(tmdbId: Int)                    = inner.film(tmdbId)
-      override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit =
+      def film(tmdbId: TmdbId)                    = inner.film(tmdbId)
+      override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit =
         { prefetched.add((queries.size, films.size, details.size)); () }
     }
     IndependentCases.flatMap(Seeds) { seed =>
-      val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
       divergence(s"seed $seed", corpus.listings, corpus.lookups, seed, slices, counting)
     } shouldBe empty
     prefetched.asScala.map(_._2).max should (be > 0 and be <= slices.records)
@@ -107,8 +107,8 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     val candidate = classOf[services.identity.measures.Candidate]
     IndependentCases.flatMap(1L to 6L) { seed =>
       val (layout, live, lookups, films) = heldBesideEvidence(seed)
-      val retitled = films.count(id => live.candidate(id).map(_.film.alternativeTitles) !=
-        lookups.film(id).answered.flatten.map(_.alternativeTitles).orElse(live.candidate(id).map(_ => Nil)))
+      val retitled = films.count(id => live.candidate(TmdbId(id)).map(_.film.alternativeTitles) !=
+        lookups.film(TmdbId(id)).answered.flatten.map(_.alternativeTitles).orElse(live.candidate(TmdbId(id)).map(_ => Nil)))
       Seq(
         Option.when(layout.getClassCounts.count(titleForm) > 0)(s"seed $seed: ${layout.getClassCounts.count(titleForm)} title forms held on records"),
         Option.when(layout.getClassCounts.count(candidate) > films.size + retitled)(
@@ -121,13 +121,13 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
    *  document ([[IdentityAnswerBson]]), as `StoredTmdbLookups` decodes them -- equal values, never one instance. */
   private final class StoredRecords(inner: IdentityLookups) extends IdentityLookups {
     // as the driver reads it: raw bytes, each string decoded afresh, never the instances the record was written from
-    private def stored(id: Int) = inner.film(id).answered.flatten.map(film =>
+    private def stored(id: Int) = inner.film(TmdbId(id)).answered.flatten.map(film =>
       new org.bson.RawBsonDocument(IdentityAnswerBson.record(film), new org.bson.codecs.BsonDocumentCodec()))
     def hasDetail(listing: Listing)       = inner.hasDetail(listing)
     def detail(listing: Listing)          = inner.detail(listing)
     def candidates(query: CandidateQuery) = inner.candidates(query).map(_.map(hit =>
-      stored(hit.tmdbId).fold(hit)(IdentityAnswerBson.hitOf(hit.tmdbId, _, hit.popularity))))
-    def film(id: Int)                     = inner.film(id).map(_.flatMap(_ => stored(id).map(IdentityAnswerBson.recordOf)))
+      stored(hit.tmdbId.value).fold(hit)(IdentityAnswerBson.hitOf(hit.tmdbId, _, hit.popularity))))
+    def film(id: TmdbId)                     = inner.film(id).map(_.flatMap(_ => stored(id.value).map(IdentityAnswerBson.recordOf)))
   }
 
   private def heldField[A](live: LiveCorpus, name: String): A = {
@@ -150,11 +150,11 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     import services.identity.measures.Film
     import services.identity.vocabulary.{Answer, Hit}
     IndependentCases.flatMap(1L to 6L) { seed =>
-      val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
       val live   = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
       live.seen(corpus.listings, new StoredRecords(corpus.lookups))
-      val records = heldField[scala.collection.mutable.LongMap[Answer[Option[Film]]]](live, "records")
-      val hits    = heldField[scala.collection.mutable.LongMap[Map[CandidateQuery, Hit]]](live, "bestHits")
+      val records = heldField[LiveCorpus.FilmMap[Answer[Option[Film]]]](live, "records")
+      val hits    = heldField[LiveCorpus.FilmMap[Map[CandidateQuery, Hit]]](live, "bestHits")
       val recorded = hits.collect { case (id, byQuery) if records.get(id).exists(_.answered.flatten.isDefined) => byQuery.values }.flatten.toSeq
       val films    = records.values.flatMap(_.answered.flatten).toSeq
       val beside   = Footprint.of(recorded*).subtract(Footprint.of(films*))

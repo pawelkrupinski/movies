@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, Showtime}
 import services.cinemas.common.{DetailFetchOutcome, FilmDetail}
-import services.cinemas.pl.{CinemaCityClient, CinemaCityScraper}
+import services.cinemas.pl.{CinemaCityClient, CinemaCityId, CinemaCityScraper}
 import tools.HttpStatusException
 
 import java.time.LocalDateTime
@@ -15,7 +15,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
 
   private val kinepolisClient = new CinemaCityClient(new FakeHttpFetch("cinema-city-kinepolis"), titles = titleNormalizer)
-  private val kinepolis   = kinepolisClient.fetch("1081", CinemaCityKinepolis)
+  private val kinepolis   = kinepolisClient.fetch(CinemaCityId("1081"), CinemaCityKinepolis)
   private val byKinepolis = kinepolis.map(cm => cm.movie.title -> cm).toMap
 
   /** The per-film detail (countries/cast/director/synopsis/genres/trailer) is
@@ -25,7 +25,7 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
   private def detailFor(title: String): Option[FilmDetail] =
     byKinepolis(title).filmUrl.flatMap(kinepolisClient.fetchFilmDetail)
 
-  private val plaza   = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch("1078", CinemaCityPoznanPlaza)
+  private val plaza   = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch(CinemaCityId("1078"), CinemaCityPoznanPlaza)
   private val byPlaza = plaza.map(cm => cm.movie.title -> cm).toMap
 
   // ─── Kinepolis: totals ────────────────────────────────────────────────────
@@ -92,45 +92,47 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return correct runtime for every film" in {
     val runtimes = kinepolis.map(m => m.movie.title -> m.movie.runtimeMinutes).toMap
-    runtimes("2026 TXT MOA CON IN JAPAN: LIVE VIEWING")                      shouldBe Some(225)
-    runtimes("90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona") shouldBe Some(92)
-    runtimes("Athiradi")                                                      shouldBe Some(157)
-    runtimes("Billie Eilish – Hit Me Hard and Soft: The Tour")          shouldBe Some(114)
-    runtimes("Diabeł ubiera się u Prady 2")                                  shouldBe Some(119)
-    runtimes("Drama")                                                         shouldBe Some(106)
-    runtimes("Drzewo magii")                                                  shouldBe Some(110)
-    runtimes("Erupcja")                                                       shouldBe Some(71)
-    runtimes("Gwiezdne Wojny: Mandalorian i Grogu")                           shouldBe Some(132)
-    runtimes("Hopnięci")                                                      shouldBe Some(104)
-    runtimes("Iron Maiden: Burning Ambition")                                 shouldBe Some(105)
-    runtimes("Karuppu")                                                       shouldBe Some(150)
-    runtimes("Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas")    shouldBe Some(98)
-    runtimes("Kurozając i świątynia świstaka")                                shouldBe Some(88)
-    runtimes("La Traviata Verdiego z Arena di Verona")                        shouldBe Some(160)
-    runtimes("Liga Mistrzów UEFA - Finał")                                    shouldBe Some(140)
-    runtimes("Michael")                                                       shouldBe Some(127)
-    runtimes("Milcząca przyjaciółka")                                         shouldBe Some(145)
-    runtimes("Mortal Kombat II")                                              shouldBe Some(116)
-    runtimes("Mumia: Film Lee Cronina")                                       shouldBe Some(134)
-    runtimes("Ladies Night - Narodziny gwiazdy")                                             shouldBe Some(135)
-    runtimes("Normal")                                                        shouldBe Some(90)
-    runtimes("Obsesja")                                                       shouldBe Some(109)
-    runtimes("Odrodzony jako galareta. Film: Łzy Morza Lazurowego")           shouldBe Some(105)
-    runtimes("Projekt Hail Mary")                                             shouldBe Some(156)
-    runtimes("Przepis na morderstwo")                                         shouldBe Some(105)
-    runtimes("Pucio")                                                         shouldBe Some(45)
-    runtimes("Romeria")                                                       shouldBe Some(114)
-    runtimes("Sabotażysta 5")                                                 shouldBe None
-    runtimes("Sprawiedliwość owiec")                                          shouldBe Some(109)
-    runtimes("Straszny film")                                                 shouldBe Some(94)
-    runtimes("Super Mario Galaxy Film")                                       shouldBe Some(98)
-    runtimes("The Amazing Digital Circus: The Last Act")                      shouldBe Some(93)
-    runtimes("Top Gun 40th Anniversary")                                      shouldBe Some(110)
-    runtimes("Top Gun Maverick")                                              shouldBe Some(131)
-    runtimes("Wolność po włosku")                                             shouldBe Some(115)
-    runtimes("Władcy Wszechświata")                                           shouldBe Some(141)
-    runtimes("Za duży na bajki 3")                                            shouldBe Some(90)
-    runtimes("Zabawa w pochowanego 2")                                        shouldBe Some(104)
+    Seq(
+      "2026 TXT MOA CON IN JAPAN: LIVE VIEWING" -> Some(225),
+      "90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona" -> Some(92),
+      "Athiradi" -> Some(157),
+      "Billie Eilish – Hit Me Hard and Soft: The Tour" -> Some(114),
+      "Diabeł ubiera się u Prady 2" -> Some(119),
+      "Drama" -> Some(106),
+      "Drzewo magii" -> Some(110),
+      "Erupcja" -> Some(71),
+      "Gwiezdne Wojny: Mandalorian i Grogu" -> Some(132),
+      "Hopnięci" -> Some(104),
+      "Iron Maiden: Burning Ambition" -> Some(105),
+      "Karuppu" -> Some(150),
+      "Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas" -> Some(98),
+      "Kurozając i świątynia świstaka" -> Some(88),
+      "La Traviata Verdiego z Arena di Verona" -> Some(160),
+      "Liga Mistrzów UEFA - Finał" -> Some(140),
+      "Michael" -> Some(127),
+      "Milcząca przyjaciółka" -> Some(145),
+      "Mortal Kombat II" -> Some(116),
+      "Mumia: Film Lee Cronina" -> Some(134),
+      "Ladies Night - Narodziny gwiazdy" -> Some(135),
+      "Normal" -> Some(90),
+      "Obsesja" -> Some(109),
+      "Odrodzony jako galareta. Film: Łzy Morza Lazurowego" -> Some(105),
+      "Projekt Hail Mary" -> Some(156),
+      "Przepis na morderstwo" -> Some(105),
+      "Pucio" -> Some(45),
+      "Romeria" -> Some(114),
+      "Sabotażysta 5" -> None,
+      "Sprawiedliwość owiec" -> Some(109),
+      "Straszny film" -> Some(94),
+      "Super Mario Galaxy Film" -> Some(98),
+      "The Amazing Digital Circus: The Last Act" -> Some(93),
+      "Top Gun 40th Anniversary" -> Some(110),
+      "Top Gun Maverick" -> Some(131),
+      "Wolność po włosku" -> Some(115),
+      "Władcy Wszechświata" -> Some(141),
+      "Za duży na bajki 3" -> Some(90),
+      "Zabawa w pochowanego 2" -> Some(104)
+    ).foreach { case (title, expected) => withClue(s"$title: ")(runtimes(title) shouldBe expected) }
   }
 
   // ─── Kinepolis: release years ─────────────────────────────────────────────
@@ -241,14 +243,14 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
     val thrown = intercept[HttpStatusException](client.fetchFilmDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r"))
     thrown.code shouldBe 404
     // What the enrichment handler actually sees, via the DetailEnricher seam.
-    new CinemaCityScraper(client, "1081", CinemaCityKinepolis)
+    new CinemaCityScraper(client, CinemaCityId("1081"), CinemaCityKinepolis)
       .fetchDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r") shouldBe DetailFetchOutcome.Gone(404)
   }
 
   it should "still swallow a TRANSIENT failure, so the detail is retried next tick" in {
     val client = failingClient(503)
     client.fetchFilmDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r") shouldBe None
-    new CinemaCityScraper(client, "1081", CinemaCityKinepolis)
+    new CinemaCityScraper(client, CinemaCityId("1081"), CinemaCityKinepolis)
       .fetchDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r") shouldBe DetailFetchOutcome.Failed
   }
 
@@ -262,90 +264,94 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return correct poster URL for every film" in {
     val posters = kinepolis.map(m => m.movie.title -> m.posterUrl).toMap
-    posters("2026 TXT MOA CON IN JAPAN: LIVE VIEWING")                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8178O2R.jpg")
-    posters("90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona") shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8131S2R.jpg")
-    posters("Athiradi")                                                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8204S2R.jpg")
-    posters("Billie Eilish – Hit Me Hard and Soft: The Tour")          shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7912S2R.jpg")
-    posters("Diabeł ubiera się u Prady 2")                                  shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7795S2R.jpg")
-    posters("Drama")                                                         shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7997S2R.jpg")
-    posters("Drzewo magii")                                                  shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8180D2R.jpg")
-    posters("Erupcja")                                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8170S2R.jpg")
-    posters("Gwiezdne Wojny: Mandalorian i Grogu")                           shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7667S2R.jpg")
-    posters("Hopnięci")                                                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7499D2R.jpg")
-    posters("Iron Maiden: Burning Ambition")                                 shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8078S2R.jpg")
-    posters("Karuppu")                                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8203S2R.jpg")
-    posters("Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas")    shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8068S2R.jpg")
-    posters("Kurozając i świątynia świstaka")                                shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7921D2R.jpg")
-    posters("La Traviata Verdiego z Arena di Verona")                        shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8130S2R.jpg")
-    posters("Liga Mistrzów UEFA - Finał")                                    shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8063O2R.jpg")
-    posters("Michael")                                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7785S2R.jpg")
-    posters("Milcząca przyjaciółka")                                         shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8143S2R.jpg")
-    posters("Mortal Kombat II")                                              shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7478S2R.jpg")
-    posters("Mumia: Film Lee Cronina")                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7949S2R.jpg")
-    posters("Ladies Night - Narodziny gwiazdy")                                             shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/3026S2R1.jpg")
-    posters("Normal")                                                        shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8129S2R.jpg")
-    posters("Obsesja")                                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8134S2R.jpg")
-    posters("Odrodzony jako galareta. Film: Łzy Morza Lazurowego")           shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8076S2R.jpg")
-    posters("Projekt Hail Mary")                                             shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7449S2R.jpg")
-    posters("Przepis na morderstwo")                                         shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7933S2R.jpg")
-    posters("Pucio")                                                         shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8099D2R.jpg")
-    posters("Romeria")                                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7807S2R.jpg")
-    posters("Sabotażysta 5")                                                 shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8186O2R.jpg")
-    posters("Sprawiedliwość owiec")                                          shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7956D2R.jpg")
-    posters("Straszny film")                                                 shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8117S2R.jpg")
-    posters("Super Mario Galaxy Film")                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7999D2R.jpg")
-    posters("The Amazing Digital Circus: The Last Act")                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8150O2R.jpg")
-    posters("Top Gun 40th Anniversary")                                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8091S2R.jpg")
-    posters("Top Gun Maverick")                                              shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/3639S2R.jpg")
-    posters("Wolność po włosku")                                             shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8002S2R.jpg")
-    posters("Władcy Wszechświata")                                           shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7992S2R.jpg")
-    posters("Za duży na bajki 3")                                            shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7982O2R.jpg")
-    posters("Zabawa w pochowanego 2")                                        shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7998S2R.jpg")
+    Seq(
+      "2026 TXT MOA CON IN JAPAN: LIVE VIEWING" -> "8178O2R",
+      "90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona" -> "8131S2R",
+      "Athiradi" -> "8204S2R",
+      "Billie Eilish – Hit Me Hard and Soft: The Tour" -> "7912S2R",
+      "Diabeł ubiera się u Prady 2" -> "7795S2R",
+      "Drama" -> "7997S2R",
+      "Drzewo magii" -> "8180D2R",
+      "Erupcja" -> "8170S2R",
+      "Gwiezdne Wojny: Mandalorian i Grogu" -> "7667S2R",
+      "Hopnięci" -> "7499D2R",
+      "Iron Maiden: Burning Ambition" -> "8078S2R",
+      "Karuppu" -> "8203S2R",
+      "Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas" -> "8068S2R",
+      "Kurozając i świątynia świstaka" -> "7921D2R",
+      "La Traviata Verdiego z Arena di Verona" -> "8130S2R",
+      "Liga Mistrzów UEFA - Finał" -> "8063O2R",
+      "Michael" -> "7785S2R",
+      "Milcząca przyjaciółka" -> "8143S2R",
+      "Mortal Kombat II" -> "7478S2R",
+      "Mumia: Film Lee Cronina" -> "7949S2R",
+      "Ladies Night - Narodziny gwiazdy" -> "3026S2R1",
+      "Normal" -> "8129S2R",
+      "Obsesja" -> "8134S2R",
+      "Odrodzony jako galareta. Film: Łzy Morza Lazurowego" -> "8076S2R",
+      "Projekt Hail Mary" -> "7449S2R",
+      "Przepis na morderstwo" -> "7933S2R",
+      "Pucio" -> "8099D2R",
+      "Romeria" -> "7807S2R",
+      "Sabotażysta 5" -> "8186O2R",
+      "Sprawiedliwość owiec" -> "7956D2R",
+      "Straszny film" -> "8117S2R",
+      "Super Mario Galaxy Film" -> "7999D2R",
+      "The Amazing Digital Circus: The Last Act" -> "8150O2R",
+      "Top Gun 40th Anniversary" -> "8091S2R",
+      "Top Gun Maverick" -> "3639S2R",
+      "Wolność po włosku" -> "8002S2R",
+      "Władcy Wszechświata" -> "7992S2R",
+      "Za duży na bajki 3" -> "7982O2R",
+      "Zabawa w pochowanego 2" -> "7998S2R"
+    ).foreach { case (title, expected) => withClue(s"$title: ")(posters(title) shouldBe Some(s"https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/$expected.jpg")) }
   }
 
   // ─── Kinepolis: film URLs ─────────────────────────────────────────────────
 
   it should "return correct film URL for every film" in {
     val filmUrls = kinepolis.map(m => m.movie.title -> m.filmUrl).toMap
-    filmUrls("2026 TXT MOA CON IN JAPAN: LIVE VIEWING")                      shouldBe Some("https://www.cinema-city.pl/filmy/2026-txt-moa-con-in-japan-live-viewing/8178o2r")
-    filmUrls("90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona") shouldBe Some("https://www.cinema-city.pl/filmy/90-urodziny-pavarottiego-koncert-gwiazd-z-arena-di-verona/8131s2r")
-    filmUrls("Athiradi")                                                      shouldBe Some("https://www.cinema-city.pl/filmy/athiradi/8204s2r")
-    filmUrls("Billie Eilish – Hit Me Hard and Soft: The Tour")          shouldBe Some("https://www.cinema-city.pl/filmy/billie-eilish-hit-me-hard-and-soft-the-tour/7912s2r")
-    filmUrls("Diabeł ubiera się u Prady 2")                                  shouldBe Some("https://www.cinema-city.pl/filmy/diabel-ubiera-sie-u-prady-2/7795s2r")
-    filmUrls("Drama")                                                         shouldBe Some("https://www.cinema-city.pl/filmy/drama/7997s2r")
-    filmUrls("Drzewo magii")                                                  shouldBe Some("https://www.cinema-city.pl/filmy/drzewo-magii/8180d2r")
-    filmUrls("Erupcja")                                                       shouldBe Some("https://www.cinema-city.pl/filmy/erupcja/8170s2r")
-    filmUrls("Gwiezdne Wojny: Mandalorian i Grogu")                           shouldBe Some("https://www.cinema-city.pl/filmy/gwiezdne-wojny-mandalorian-i-grogu/7667s2r")
-    filmUrls("Hopnięci")                                                      shouldBe Some("https://www.cinema-city.pl/filmy/hopnieci/7499d2r")
-    filmUrls("Iron Maiden: Burning Ambition")                                 shouldBe Some("https://www.cinema-city.pl/filmy/iron-maiden-burning-ambition/8078s2r")
-    filmUrls("Karuppu")                                                       shouldBe Some("https://www.cinema-city.pl/filmy/karuppu/8203s2r")
-    filmUrls("Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas")    shouldBe Some("https://www.cinema-city.pl/filmy/kolekcja-mamoru-hosody-o-dziewczynie-skaczacej-przez-czas/8068s2r")
-    filmUrls("Kurozając i świątynia świstaka")                                shouldBe Some("https://www.cinema-city.pl/filmy/kurozajac-i-swiatynia-swistaka/7921d2r")
-    filmUrls("La Traviata Verdiego z Arena di Verona")                        shouldBe Some("https://www.cinema-city.pl/filmy/la-traviata-verdiego-z-arena-di-verona/8130s2r")
-    filmUrls("Liga Mistrzów UEFA - Finał")                                    shouldBe Some("https://www.cinema-city.pl/filmy/liga-mistrzow-uefa-final/8063o2r")
-    filmUrls("Michael")                                                       shouldBe Some("https://www.cinema-city.pl/filmy/michael/7785s2r")
-    filmUrls("Milcząca przyjaciółka")                                         shouldBe Some("https://www.cinema-city.pl/filmy/milczaca-przyjaciolka/8143s2r")
-    filmUrls("Mortal Kombat II")                                              shouldBe Some("https://www.cinema-city.pl/filmy/mortal-kombat-ii/7478s2r")
-    filmUrls("Mumia: Film Lee Cronina")                                       shouldBe Some("https://www.cinema-city.pl/filmy/mumia-film-lee-cronina/7949s2r")
-    filmUrls("Ladies Night - Narodziny gwiazdy")                                             shouldBe Some("https://www.cinema-city.pl/filmy/ladies-night-narodziny-gwiazdy/3026s2r1")
-    filmUrls("Normal")                                                        shouldBe Some("https://www.cinema-city.pl/filmy/normal/8129s2r")
-    filmUrls("Obsesja")                                                       shouldBe Some("https://www.cinema-city.pl/filmy/obsesja/8134s2r")
-    filmUrls("Odrodzony jako galareta. Film: Łzy Morza Lazurowego")           shouldBe Some("https://www.cinema-city.pl/filmy/odrodzony-jako-galareta-film-lzy-morza-lazurowego/8076s2r")
-    filmUrls("Projekt Hail Mary")                                             shouldBe Some("https://www.cinema-city.pl/filmy/projekt-hail-mary/7449s2r")
-    filmUrls("Przepis na morderstwo")                                         shouldBe Some("https://www.cinema-city.pl/filmy/przepis-na-morderstwo/7933s2r")
-    filmUrls("Pucio")                                                         shouldBe Some("https://www.cinema-city.pl/filmy/pucio/8099d2r")
-    filmUrls("Romeria")                                                       shouldBe Some("https://www.cinema-city.pl/filmy/romeria/7807s2r")
-    filmUrls("Sabotażysta 5")                                                 shouldBe Some("https://www.cinema-city.pl/filmy/sabotazysta-5/8186o2r")
-    filmUrls("Sprawiedliwość owiec")                                          shouldBe Some("https://www.cinema-city.pl/filmy/sprawiedliwosc-owiec/7956d2r")
-    filmUrls("Straszny film")                                                 shouldBe Some("https://www.cinema-city.pl/filmy/straszny-film/8117s2r")
-    filmUrls("Super Mario Galaxy Film")                                       shouldBe Some("https://www.cinema-city.pl/filmy/super-mario-galaxy-film/7999d2r")
-    filmUrls("The Amazing Digital Circus: The Last Act")                      shouldBe Some("https://www.cinema-city.pl/filmy/the-amazing-digital-circus-the-last-act/8150o2r")
-    filmUrls("Top Gun 40th Anniversary")                                      shouldBe Some("https://www.cinema-city.pl/filmy/top-gun-40th-anniversary/8091s2r")
-    filmUrls("Top Gun Maverick")                                              shouldBe Some("https://www.cinema-city.pl/filmy/top-gun-maverick/3639s2r")
-    filmUrls("Wolność po włosku")                                             shouldBe Some("https://www.cinema-city.pl/filmy/wolnosc-po-wlosku/8002s2r")
-    filmUrls("Władcy Wszechświata")                                           shouldBe Some("https://www.cinema-city.pl/filmy/wladcy-wszechswiata/7992s2r")
-    filmUrls("Za duży na bajki 3")                                            shouldBe Some("https://www.cinema-city.pl/filmy/za-duzy-na-bajki-3/7982o2r")
-    filmUrls("Zabawa w pochowanego 2")                                        shouldBe Some("https://www.cinema-city.pl/filmy/zabawa-w-pochowanego-2/7998s2r")
+    Seq(
+      "2026 TXT MOA CON IN JAPAN: LIVE VIEWING" -> "2026-txt-moa-con-in-japan-live-viewing/8178o2r",
+      "90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona" -> "90-urodziny-pavarottiego-koncert-gwiazd-z-arena-di-verona/8131s2r",
+      "Athiradi" -> "athiradi/8204s2r",
+      "Billie Eilish – Hit Me Hard and Soft: The Tour" -> "billie-eilish-hit-me-hard-and-soft-the-tour/7912s2r",
+      "Diabeł ubiera się u Prady 2" -> "diabel-ubiera-sie-u-prady-2/7795s2r",
+      "Drama" -> "drama/7997s2r",
+      "Drzewo magii" -> "drzewo-magii/8180d2r",
+      "Erupcja" -> "erupcja/8170s2r",
+      "Gwiezdne Wojny: Mandalorian i Grogu" -> "gwiezdne-wojny-mandalorian-i-grogu/7667s2r",
+      "Hopnięci" -> "hopnieci/7499d2r",
+      "Iron Maiden: Burning Ambition" -> "iron-maiden-burning-ambition/8078s2r",
+      "Karuppu" -> "karuppu/8203s2r",
+      "Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas" -> "kolekcja-mamoru-hosody-o-dziewczynie-skaczacej-przez-czas/8068s2r",
+      "Kurozając i świątynia świstaka" -> "kurozajac-i-swiatynia-swistaka/7921d2r",
+      "La Traviata Verdiego z Arena di Verona" -> "la-traviata-verdiego-z-arena-di-verona/8130s2r",
+      "Liga Mistrzów UEFA - Finał" -> "liga-mistrzow-uefa-final/8063o2r",
+      "Michael" -> "michael/7785s2r",
+      "Milcząca przyjaciółka" -> "milczaca-przyjaciolka/8143s2r",
+      "Mortal Kombat II" -> "mortal-kombat-ii/7478s2r",
+      "Mumia: Film Lee Cronina" -> "mumia-film-lee-cronina/7949s2r",
+      "Ladies Night - Narodziny gwiazdy" -> "ladies-night-narodziny-gwiazdy/3026s2r1",
+      "Normal" -> "normal/8129s2r",
+      "Obsesja" -> "obsesja/8134s2r",
+      "Odrodzony jako galareta. Film: Łzy Morza Lazurowego" -> "odrodzony-jako-galareta-film-lzy-morza-lazurowego/8076s2r",
+      "Projekt Hail Mary" -> "projekt-hail-mary/7449s2r",
+      "Przepis na morderstwo" -> "przepis-na-morderstwo/7933s2r",
+      "Pucio" -> "pucio/8099d2r",
+      "Romeria" -> "romeria/7807s2r",
+      "Sabotażysta 5" -> "sabotazysta-5/8186o2r",
+      "Sprawiedliwość owiec" -> "sprawiedliwosc-owiec/7956d2r",
+      "Straszny film" -> "straszny-film/8117s2r",
+      "Super Mario Galaxy Film" -> "super-mario-galaxy-film/7999d2r",
+      "The Amazing Digital Circus: The Last Act" -> "the-amazing-digital-circus-the-last-act/8150o2r",
+      "Top Gun 40th Anniversary" -> "top-gun-40th-anniversary/8091s2r",
+      "Top Gun Maverick" -> "top-gun-maverick/3639s2r",
+      "Wolność po włosku" -> "wolnosc-po-wlosku/8002s2r",
+      "Władcy Wszechświata" -> "wladcy-wszechswiata/7992s2r",
+      "Za duży na bajki 3" -> "za-duzy-na-bajki-3/7982o2r",
+      "Zabawa w pochowanego 2" -> "zabawa-w-pochowanego-2/7998s2r"
+    ).foreach { case (title, expected) => withClue(s"$title: ")(filmUrls(title) shouldBe Some(s"https://www.cinema-city.pl/filmy/$expected")) }
   }
 
   // ─── Kinepolis: showtime counts ───────────────────────────────────────────
@@ -492,123 +498,129 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return correct runtime for every film" in {
     val runtimes = plaza.map(m => m.movie.title -> m.movie.runtimeMinutes).toMap
-    runtimes("90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona") shouldBe Some(92)
-    runtimes("Billie Eilish – Hit Me Hard and Soft: The Tour")          shouldBe Some(114)
-    runtimes("Diabeł ubiera się u Prady 2")                                  shouldBe Some(119)
-    runtimes("Diabeł ubiera się u Prady 2 ukraiński dubbing")                shouldBe Some(119)
-    runtimes("Drama")                                                         shouldBe Some(106)
-    runtimes("Drzewo magii")                                                  shouldBe Some(110)
-    runtimes("Gwiezdne Wojny: Mandalorian i Grogu")                           shouldBe Some(132)
-    runtimes("Gwiezdne Wojny: Mandalorian i Grogu - ukraiński dubbing")       shouldBe Some(132)
-    runtimes("Hopnięci")                                                      shouldBe Some(104)
-    runtimes("Iron Maiden: Burning Ambition")                                 shouldBe Some(105)
-    runtimes("Kicia Kocia w podróży")                                         shouldBe Some(45)
-    runtimes("Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas")    shouldBe Some(98)
-    runtimes("Kurozając i świątynia świstaka")                                shouldBe Some(88)
-    runtimes("La Traviata Verdiego z Arena di Verona")                        shouldBe Some(160)
-    runtimes("Lars jest LOL")                                                 shouldBe Some(89)
-    runtimes("Liga Mistrzów UEFA - Finał")                                    shouldBe Some(140)
-    runtimes("Michael")                                                       shouldBe Some(127)
-    runtimes("Mortal Kombat II")                                              shouldBe Some(116)
-    runtimes("Mortal Kombat II ukraiński dubbing")                            shouldBe Some(116)
-    runtimes("Ladies Night - Narodziny gwiazdy")                                             shouldBe Some(135)
-    runtimes("Niesamowite przygody skarpetek 3. Ale ko")                      shouldBe Some(55)
-    runtimes("Normal")                                                        shouldBe Some(90)
-    runtimes("Obsesja")                                                       shouldBe Some(109)
-    runtimes("Odrodzony jako galareta. Film: Łzy Morza Lazurowego")           shouldBe Some(105)
-    runtimes("Piep*zyć Mickiewicza 3")                                        shouldBe Some(89)
-    runtimes("Projekt Hail Mary")                                             shouldBe Some(156)
-    runtimes("Pucio")                                                         shouldBe Some(45)
-    runtimes("Sabotażysta 5")                                                 shouldBe None
-    runtimes("Sprawiedliwość owiec")                                          shouldBe Some(109)
-    runtimes("Straszny film")                                                 shouldBe Some(94)
-    runtimes("Super Mario Galaxy Film")                                       shouldBe Some(98)
-    runtimes("The Amazing Digital Circus: The Last Act")                      shouldBe Some(93)
-    runtimes("Top Gun 40th Anniversary")                                      shouldBe Some(110)
-    runtimes("Top Gun Maverick")                                              shouldBe Some(131)
-    runtimes("Władcy Wszechświata")                                           shouldBe Some(141)
+    Seq(
+      "90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona" -> Some(92),
+      "Billie Eilish – Hit Me Hard and Soft: The Tour" -> Some(114),
+      "Diabeł ubiera się u Prady 2" -> Some(119),
+      "Diabeł ubiera się u Prady 2 ukraiński dubbing" -> Some(119),
+      "Drama" -> Some(106),
+      "Drzewo magii" -> Some(110),
+      "Gwiezdne Wojny: Mandalorian i Grogu" -> Some(132),
+      "Gwiezdne Wojny: Mandalorian i Grogu - ukraiński dubbing" -> Some(132),
+      "Hopnięci" -> Some(104),
+      "Iron Maiden: Burning Ambition" -> Some(105),
+      "Kicia Kocia w podróży" -> Some(45),
+      "Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas" -> Some(98),
+      "Kurozając i świątynia świstaka" -> Some(88),
+      "La Traviata Verdiego z Arena di Verona" -> Some(160),
+      "Lars jest LOL" -> Some(89),
+      "Liga Mistrzów UEFA - Finał" -> Some(140),
+      "Michael" -> Some(127),
+      "Mortal Kombat II" -> Some(116),
+      "Mortal Kombat II ukraiński dubbing" -> Some(116),
+      "Ladies Night - Narodziny gwiazdy" -> Some(135),
+      "Niesamowite przygody skarpetek 3. Ale ko" -> Some(55),
+      "Normal" -> Some(90),
+      "Obsesja" -> Some(109),
+      "Odrodzony jako galareta. Film: Łzy Morza Lazurowego" -> Some(105),
+      "Piep*zyć Mickiewicza 3" -> Some(89),
+      "Projekt Hail Mary" -> Some(156),
+      "Pucio" -> Some(45),
+      "Sabotażysta 5" -> None,
+      "Sprawiedliwość owiec" -> Some(109),
+      "Straszny film" -> Some(94),
+      "Super Mario Galaxy Film" -> Some(98),
+      "The Amazing Digital Circus: The Last Act" -> Some(93),
+      "Top Gun 40th Anniversary" -> Some(110),
+      "Top Gun Maverick" -> Some(131),
+      "Władcy Wszechświata" -> Some(141)
+    ).foreach { case (title, expected) => withClue(s"$title: ")(runtimes(title) shouldBe expected) }
   }
 
   // ─── Plaza: poster URLs ───────────────────────────────────────────────────
 
   it should "return correct poster URL for every film" in {
     val posters = plaza.map(m => m.movie.title -> m.posterUrl).toMap
-    posters("90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona") shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8131S2R.jpg")
-    posters("Billie Eilish – Hit Me Hard and Soft: The Tour")          shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7912S2R.jpg")
-    posters("Diabeł ubiera się u Prady 2")                                  shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7795S2R.jpg")
-    posters("Diabeł ubiera się u Prady 2 ukraiński dubbing")                shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7795S2R2.jpg")
-    posters("Drama")                                                         shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7997S2R.jpg")
-    posters("Drzewo magii")                                                  shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8180D2R.jpg")
-    posters("Gwiezdne Wojny: Mandalorian i Grogu")                           shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7667S2R.jpg")
-    posters("Gwiezdne Wojny: Mandalorian i Grogu - ukraiński dubbing")       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7667S2R3.jpg")
-    posters("Hopnięci")                                                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7499D2R.jpg")
-    posters("Iron Maiden: Burning Ambition")                                 shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8078S2R.jpg")
-    posters("Kicia Kocia w podróży")                                         shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7975O2R.jpg")
-    posters("Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas")    shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8068S2R.jpg")
-    posters("Kurozając i świątynia świstaka")                                shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7921D2R.jpg")
-    posters("La Traviata Verdiego z Arena di Verona")                        shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8130S2R.jpg")
-    posters("Lars jest LOL")                                                 shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/6547D2R.jpg")
-    posters("Liga Mistrzów UEFA - Finał")                                    shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8063O2R.jpg")
-    posters("Michael")                                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7785S2R.jpg")
-    posters("Mortal Kombat II")                                              shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7478S2R.jpg")
-    posters("Mortal Kombat II ukraiński dubbing")                            shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7478S2R1.jpg")
-    posters("Ladies Night - Narodziny gwiazdy")                                             shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/3026S2R1.jpg")
-    posters("Niesamowite przygody skarpetek 3. Ale ko")                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8188D2R.jpg")
-    posters("Normal")                                                        shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8129S2R.jpg")
-    posters("Obsesja")                                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8134S2R.jpg")
-    posters("Odrodzony jako galareta. Film: Łzy Morza Lazurowego")           shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8076S2R.jpg")
-    posters("Piep*zyć Mickiewicza 3")                                        shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7841O2R.jpg")
-    posters("Projekt Hail Mary")                                             shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7449S2R.jpg")
-    posters("Pucio")                                                         shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8099D2R.jpg")
-    posters("Sabotażysta 5")                                                 shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8186O2R.jpg")
-    posters("Sprawiedliwość owiec")                                          shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7956D2R.jpg")
-    posters("Straszny film")                                                 shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8117S2R.jpg")
-    posters("Super Mario Galaxy Film")                                       shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7999D2R.jpg")
-    posters("The Amazing Digital Circus: The Last Act")                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8150O2R.jpg")
-    posters("Top Gun 40th Anniversary")                                      shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8091S2R.jpg")
-    posters("Top Gun Maverick")                                              shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/3639S2R.jpg")
-    posters("Władcy Wszechświata")                                           shouldBe Some("https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/7992S2R.jpg")
+    Seq(
+      "90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona" -> "8131S2R",
+      "Billie Eilish – Hit Me Hard and Soft: The Tour" -> "7912S2R",
+      "Diabeł ubiera się u Prady 2" -> "7795S2R",
+      "Diabeł ubiera się u Prady 2 ukraiński dubbing" -> "7795S2R2",
+      "Drama" -> "7997S2R",
+      "Drzewo magii" -> "8180D2R",
+      "Gwiezdne Wojny: Mandalorian i Grogu" -> "7667S2R",
+      "Gwiezdne Wojny: Mandalorian i Grogu - ukraiński dubbing" -> "7667S2R3",
+      "Hopnięci" -> "7499D2R",
+      "Iron Maiden: Burning Ambition" -> "8078S2R",
+      "Kicia Kocia w podróży" -> "7975O2R",
+      "Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas" -> "8068S2R",
+      "Kurozając i świątynia świstaka" -> "7921D2R",
+      "La Traviata Verdiego z Arena di Verona" -> "8130S2R",
+      "Lars jest LOL" -> "6547D2R",
+      "Liga Mistrzów UEFA - Finał" -> "8063O2R",
+      "Michael" -> "7785S2R",
+      "Mortal Kombat II" -> "7478S2R",
+      "Mortal Kombat II ukraiński dubbing" -> "7478S2R1",
+      "Ladies Night - Narodziny gwiazdy" -> "3026S2R1",
+      "Niesamowite przygody skarpetek 3. Ale ko" -> "8188D2R",
+      "Normal" -> "8129S2R",
+      "Obsesja" -> "8134S2R",
+      "Odrodzony jako galareta. Film: Łzy Morza Lazurowego" -> "8076S2R",
+      "Piep*zyć Mickiewicza 3" -> "7841O2R",
+      "Projekt Hail Mary" -> "7449S2R",
+      "Pucio" -> "8099D2R",
+      "Sabotażysta 5" -> "8186O2R",
+      "Sprawiedliwość owiec" -> "7956D2R",
+      "Straszny film" -> "8117S2R",
+      "Super Mario Galaxy Film" -> "7999D2R",
+      "The Amazing Digital Circus: The Last Act" -> "8150O2R",
+      "Top Gun 40th Anniversary" -> "8091S2R",
+      "Top Gun Maverick" -> "3639S2R",
+      "Władcy Wszechświata" -> "7992S2R"
+    ).foreach { case (title, expected) => withClue(s"$title: ")(posters(title) shouldBe Some(s"https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/$expected.jpg")) }
   }
 
   // ─── Plaza: film URLs ─────────────────────────────────────────────────────
 
   it should "return correct film URL for every film" in {
     val filmUrls = plaza.map(m => m.movie.title -> m.filmUrl).toMap
-    filmUrls("90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona") shouldBe Some("https://www.cinema-city.pl/filmy/90-urodziny-pavarottiego-koncert-gwiazd-z-arena-di-verona/8131s2r")
-    filmUrls("Billie Eilish – Hit Me Hard and Soft: The Tour")          shouldBe Some("https://www.cinema-city.pl/filmy/billie-eilish-hit-me-hard-and-soft-the-tour/7912s2r")
-    filmUrls("Diabeł ubiera się u Prady 2")                                  shouldBe Some("https://www.cinema-city.pl/filmy/diabel-ubiera-sie-u-prady-2/7795s2r")
-    filmUrls("Diabeł ubiera się u Prady 2 ukraiński dubbing")                shouldBe Some("https://www.cinema-city.pl/filmy/diabel-ubiera-sie-u-prady-2-ukrainski-dubbing/7795s2r2")
-    filmUrls("Drama")                                                         shouldBe Some("https://www.cinema-city.pl/filmy/drama/7997s2r")
-    filmUrls("Drzewo magii")                                                  shouldBe Some("https://www.cinema-city.pl/filmy/drzewo-magii/8180d2r")
-    filmUrls("Gwiezdne Wojny: Mandalorian i Grogu")                           shouldBe Some("https://www.cinema-city.pl/filmy/gwiezdne-wojny-mandalorian-i-grogu/7667s2r")
-    filmUrls("Gwiezdne Wojny: Mandalorian i Grogu - ukraiński dubbing")       shouldBe Some("https://www.cinema-city.pl/filmy/gwiezdne-wojny-mandalorian-i-grogu-ukrainski-dubbing/7667s2r3")
-    filmUrls("Hopnięci")                                                      shouldBe Some("https://www.cinema-city.pl/filmy/hopnieci/7499d2r")
-    filmUrls("Iron Maiden: Burning Ambition")                                 shouldBe Some("https://www.cinema-city.pl/filmy/iron-maiden-burning-ambition/8078s2r")
-    filmUrls("Kicia Kocia w podróży")                                         shouldBe Some("https://www.cinema-city.pl/filmy/kicia-kocia-w-podrozy/7975o2r")
-    filmUrls("Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas")    shouldBe Some("https://www.cinema-city.pl/filmy/kolekcja-mamoru-hosody-o-dziewczynie-skaczacej-przez-czas/8068s2r")
-    filmUrls("Kurozając i świątynia świstaka")                                shouldBe Some("https://www.cinema-city.pl/filmy/kurozajac-i-swiatynia-swistaka/7921d2r")
-    filmUrls("La Traviata Verdiego z Arena di Verona")                        shouldBe Some("https://www.cinema-city.pl/filmy/la-traviata-verdiego-z-arena-di-verona/8130s2r")
-    filmUrls("Lars jest LOL")                                                 shouldBe Some("https://www.cinema-city.pl/filmy/lars-jest-lol/6547d2r")
-    filmUrls("Liga Mistrzów UEFA - Finał")                                    shouldBe Some("https://www.cinema-city.pl/filmy/liga-mistrzow-uefa-final/8063o2r")
-    filmUrls("Michael")                                                       shouldBe Some("https://www.cinema-city.pl/filmy/michael/7785s2r")
-    filmUrls("Mortal Kombat II")                                              shouldBe Some("https://www.cinema-city.pl/filmy/mortal-kombat-ii/7478s2r")
-    filmUrls("Mortal Kombat II ukraiński dubbing")                            shouldBe Some("https://www.cinema-city.pl/filmy/mortal-kombat-ii-ukrainski-dubbing/7478s2r1")
-    filmUrls("Ladies Night - Narodziny gwiazdy")                                             shouldBe Some("https://www.cinema-city.pl/filmy/ladies-night-narodziny-gwiazdy/3026s2r1")
-    filmUrls("Niesamowite przygody skarpetek 3. Ale ko")                      shouldBe Some("https://www.cinema-city.pl/filmy/niesamowite-przygody-skarpetek-3-ale-ko/8188d2r")
-    filmUrls("Normal")                                                        shouldBe Some("https://www.cinema-city.pl/filmy/normal/8129s2r")
-    filmUrls("Obsesja")                                                       shouldBe Some("https://www.cinema-city.pl/filmy/obsesja/8134s2r")
-    filmUrls("Odrodzony jako galareta. Film: Łzy Morza Lazurowego")           shouldBe Some("https://www.cinema-city.pl/filmy/odrodzony-jako-galareta-film-lzy-morza-lazurowego/8076s2r")
-    filmUrls("Piep*zyć Mickiewicza 3")                                        shouldBe Some("https://www.cinema-city.pl/filmy/piepzyc-mickiewicza-3/7841o2r")
-    filmUrls("Projekt Hail Mary")                                             shouldBe Some("https://www.cinema-city.pl/filmy/projekt-hail-mary/7449s2r")
-    filmUrls("Pucio")                                                         shouldBe Some("https://www.cinema-city.pl/filmy/pucio/8099d2r")
-    filmUrls("Sabotażysta 5")                                                 shouldBe Some("https://www.cinema-city.pl/filmy/sabotazysta-5/8186o2r")
-    filmUrls("Sprawiedliwość owiec")                                          shouldBe Some("https://www.cinema-city.pl/filmy/sprawiedliwosc-owiec/7956d2r")
-    filmUrls("Straszny film")                                                 shouldBe Some("https://www.cinema-city.pl/filmy/straszny-film/8117s2r")
-    filmUrls("Super Mario Galaxy Film")                                       shouldBe Some("https://www.cinema-city.pl/filmy/super-mario-galaxy-film/7999d2r")
-    filmUrls("The Amazing Digital Circus: The Last Act")                      shouldBe Some("https://www.cinema-city.pl/filmy/the-amazing-digital-circus-the-last-act/8150o2r")
-    filmUrls("Top Gun 40th Anniversary")                                      shouldBe Some("https://www.cinema-city.pl/filmy/top-gun-40th-anniversary/8091s2r")
-    filmUrls("Top Gun Maverick")                                              shouldBe Some("https://www.cinema-city.pl/filmy/top-gun-maverick/3639s2r")
-    filmUrls("Władcy Wszechświata")                                           shouldBe Some("https://www.cinema-city.pl/filmy/wladcy-wszechswiata/7992s2r")
+    Seq(
+      "90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona" -> "90-urodziny-pavarottiego-koncert-gwiazd-z-arena-di-verona/8131s2r",
+      "Billie Eilish – Hit Me Hard and Soft: The Tour" -> "billie-eilish-hit-me-hard-and-soft-the-tour/7912s2r",
+      "Diabeł ubiera się u Prady 2" -> "diabel-ubiera-sie-u-prady-2/7795s2r",
+      "Diabeł ubiera się u Prady 2 ukraiński dubbing" -> "diabel-ubiera-sie-u-prady-2-ukrainski-dubbing/7795s2r2",
+      "Drama" -> "drama/7997s2r",
+      "Drzewo magii" -> "drzewo-magii/8180d2r",
+      "Gwiezdne Wojny: Mandalorian i Grogu" -> "gwiezdne-wojny-mandalorian-i-grogu/7667s2r",
+      "Gwiezdne Wojny: Mandalorian i Grogu - ukraiński dubbing" -> "gwiezdne-wojny-mandalorian-i-grogu-ukrainski-dubbing/7667s2r3",
+      "Hopnięci" -> "hopnieci/7499d2r",
+      "Iron Maiden: Burning Ambition" -> "iron-maiden-burning-ambition/8078s2r",
+      "Kicia Kocia w podróży" -> "kicia-kocia-w-podrozy/7975o2r",
+      "Kolekcja Mamoru Hosody: O dziewczynie skaczącej przez czas" -> "kolekcja-mamoru-hosody-o-dziewczynie-skaczacej-przez-czas/8068s2r",
+      "Kurozając i świątynia świstaka" -> "kurozajac-i-swiatynia-swistaka/7921d2r",
+      "La Traviata Verdiego z Arena di Verona" -> "la-traviata-verdiego-z-arena-di-verona/8130s2r",
+      "Lars jest LOL" -> "lars-jest-lol/6547d2r",
+      "Liga Mistrzów UEFA - Finał" -> "liga-mistrzow-uefa-final/8063o2r",
+      "Michael" -> "michael/7785s2r",
+      "Mortal Kombat II" -> "mortal-kombat-ii/7478s2r",
+      "Mortal Kombat II ukraiński dubbing" -> "mortal-kombat-ii-ukrainski-dubbing/7478s2r1",
+      "Ladies Night - Narodziny gwiazdy" -> "ladies-night-narodziny-gwiazdy/3026s2r1",
+      "Niesamowite przygody skarpetek 3. Ale ko" -> "niesamowite-przygody-skarpetek-3-ale-ko/8188d2r",
+      "Normal" -> "normal/8129s2r",
+      "Obsesja" -> "obsesja/8134s2r",
+      "Odrodzony jako galareta. Film: Łzy Morza Lazurowego" -> "odrodzony-jako-galareta-film-lzy-morza-lazurowego/8076s2r",
+      "Piep*zyć Mickiewicza 3" -> "piepzyc-mickiewicza-3/7841o2r",
+      "Projekt Hail Mary" -> "projekt-hail-mary/7449s2r",
+      "Pucio" -> "pucio/8099d2r",
+      "Sabotażysta 5" -> "sabotazysta-5/8186o2r",
+      "Sprawiedliwość owiec" -> "sprawiedliwosc-owiec/7956d2r",
+      "Straszny film" -> "straszny-film/8117s2r",
+      "Super Mario Galaxy Film" -> "super-mario-galaxy-film/7999d2r",
+      "The Amazing Digital Circus: The Last Act" -> "the-amazing-digital-circus-the-last-act/8150o2r",
+      "Top Gun 40th Anniversary" -> "top-gun-40th-anniversary/8091s2r",
+      "Top Gun Maverick" -> "top-gun-maverick/3639s2r",
+      "Władcy Wszechświata" -> "wladcy-wszechswiata/7992s2r"
+    ).foreach { case (title, expected) => withClue(s"$title: ")(filmUrls(title) shouldBe Some(s"https://www.cinema-city.pl/filmy/$expected")) }
   }
 
   // ─── Plaza: showtime counts ───────────────────────────────────────────────

@@ -48,7 +48,8 @@ class LivenessWatchdog(
 ) extends Stoppable with Logging {
 
   private val fired = new AtomicBoolean(false)
-  private val scheduler: ScheduledExecutorService = threadPools.scheduler("liveness-watchdog")
+  // lazy: the pool is made when the watchdog starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler: ScheduledExecutorService = threadPools.scheduler("liveness-watchdog")
 
   /** True once the heartbeat pulse has been stale for at least `stalenessThreshold`.
    *  A non-positive pulse (never stamped) is treated as alive — the heartbeat seeds

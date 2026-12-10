@@ -3,7 +3,7 @@ package clients.filmweb_showtimes
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.pl.FilmwebProgrammes
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebProgrammes}
 import services.identity.vocabulary.ScreeningDays
 import services.identity.agreement.Showing
 
@@ -16,7 +16,7 @@ class FilmwebProgrammesSpec extends AnyFlatSpec with Matchers {
 
   private val today      = LocalDate.of(2026, 10, 5)
   private val programmes = new FilmwebProgrammes(new FakeHttpFetch("filmweb-programmes", strict = true),
-    Map("Kozienicki Dom Kultury" -> 1913).get, FilmwebProgrammes.townsOf, () => today)
+    Map("Kozienicki Dom Kultury" -> FilmwebCinemaId(1913)).get, FilmwebProgrammes.townsOf, () => today)
   private def days(ds: String*) = ScreeningDays.of(ds.map(LocalDate.parse))
 
   "A venue Filmweb lists" should "be answered by its own programme: each film with every day it screens it" in {

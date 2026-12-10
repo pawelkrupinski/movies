@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import scala.annotation.unused
 
 import services.identity.measures.{Film, IdentityMeasures}
@@ -10,16 +11,19 @@ final case class SourceHit(id: String, title: String, originalTitle: Option[Stri
 
 /** A family's record of a film: what the identity measures read of it, and the ids other databases know it by
  *  (`"imdb" -> "tt0087843"`, `"tmdb" -> "311"`) — what links two families' films without comparing their facts. */
-final case class SourceRecord(film: Film, crossIds: Map[String, String] = Map.empty)
+final case class SourceRecord(film: Film, crossIds: Map[String, String] = Map.empty) {
+  def tmdb: Option[TmdbId] = crossIds.get("tmdb").flatMap(_.toIntOption).map(TmdbId(_))
+  def imdb: Option[ImdbId] = crossIds.get("imdb").map(ImdbId(_))
+}
 
 object SourceRecord {
   /** TMDB's record of film `tmdbId`: linked by its TMDB id, and by the IMDb id TMDB names, if any. */
-  def ofTmdb(tmdbId: Int, film: Film): SourceRecord =
-    SourceRecord(film, Map("tmdb" -> tmdbId.toString) ++ IdentityMeasures.imdbId(film.imdbNumber).map("imdb" -> _))
+  def ofTmdb(tmdbId: TmdbId, film: Film): SourceRecord =
+    SourceRecord(film, Map("tmdb" -> tmdbId.toString) ++ IdentityMeasures.imdbId(film.imdbNumber).map("imdb" -> _.value))
 
   /** The TMDB film a no-match leans to, as the agreement links it: by its TMDB and IMDb ids alone. */
   def ofLeaning(lean: services.identity.measures.ResolverDecision.Leaning): SourceRecord =
-    SourceRecord(Film(""), Map("tmdb" -> lean.film.toString) ++ IdentityMeasures.imdbId(lean.imdbNumber).map("imdb" -> _))
+    SourceRecord(Film(""), Map("tmdb" -> lean.film.toString) ++ IdentityMeasures.imdbId(lean.imdbNumber).map("imdb" -> _.value))
 }
 
 /** One film a venue's programme on a family's site screens — the family's own id for it — and the days it does. */
@@ -34,7 +38,7 @@ trait FamilyAnswers {
   def record(id: String): Answer[Option[SourceRecord]]
   /** The films the family's site lists a venue screening ([[VenueListings]]): its own programme of the venue, else its
    *  town's; `Known(Nil)` for a family that lists no programmes. */
-  def showing(@unused venue: String): Answer[Seq[Showing]] = Answer.Known(Nil)
+  def showing(@unused venue: String): Answer[Seq[Showing]] = Answer.Known(Nil) // default: a family that lists no programmes
   /** Is there an answer to `question` (`title|<text>`, `director|<name>`, `record|<id>`, `showing|<venue>`), and is it
    *  still fresh? A stale one is read all the same, and asked again; a missing one is a gap. */
   def fresh(question: String): Boolean = true

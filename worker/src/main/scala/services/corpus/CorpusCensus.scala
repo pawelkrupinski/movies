@@ -1,6 +1,6 @@
 package services.corpus
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -58,21 +58,24 @@ final class CorpusCensus(
   private val seeded = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   gauges.seeded()
-  gauges.seasons(clock.instant())
 
-  private val scheduler = threadPools.scheduler("corpus-census")
+  // lazy: the pool is made when the census starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler = threadPools.scheduler("corpus-census")
 
-  private val loop = PeriodicLoop.repeating("corpus-census", () => publish(), publishInterval, publishInterval, ticks, logger, scheduler)
+  private lazy val loop = PeriodicLoop.repeating("corpus-census", () => publish(), publishInterval, publishInterval, ticks, logger, scheduler)
 
   /** The census as the films the cache holds now give it, against the clock now. */
-  def reading(): CensusReading = parts.drainedReading()._1
+  def reading(): CensusReading = parts.drainedReading(clock.instant())._1
 
   /** Publish [[reading]] (seeding first, when the seed has not yet succeeded) — or, while the cache does not hold the
    *  whole corpus, nothing, counted as a miss. The
    *  off-season verdicts are published either way: they read no corpus. [[TickRun.Incomplete]] for a miss (its gauges
    *  keep old values), or a reading with a film it could not count. */
-  def publish(): TickRun = {
-    gauges.seasons(clock.instant())
+  def publish(): TickRun = publishAt(clock.instant())
+
+  /** [[publish]] at `now`, the tick's one read of the clock. */
+  private def publishAt(now: Instant): TickRun = {
+    gauges.seasons(now)
     if (!seeded.get) seedLogged()
     if (!seeded.get || !cache.hydrated) {
       metrics.recordIncompleteSample()
@@ -80,8 +83,8 @@ final class CorpusCensus(
         "values rather than publishing a partial count as if the corpus had shrunk.")
       TickRun.Incomplete
     } else {
-      val (now, whole) = parts.drainedReading()
-      gauges.published(now)
+      val (reading, whole) = parts.drainedReading(now)
+      gauges.published(reading)
       TickRun.completedWhen(whole)
     }
   }

@@ -101,21 +101,25 @@ class UptimeRecordingScraperSpec extends AnyFlatSpec with Matchers {
     def onOutcome(cinema: Cinema, outcome: ScrapeOutcome): Unit = { seen += ((cinema, outcome)); () }
   }
 
+  /** Multikino scraped once, with `answer`, its outcome told to `listener`. */
+  private def toldTo(listener: ScrapeOutcomeListener, answer: Either[Throwable, Seq[models.CinemaMovie]]): UptimeRecordingScraper =
+    new UptimeRecordingScraper(ScriptedCinemaScraper(List(answer)), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), listener, clock = _root_.tools.SpecClock.Pinned)
+
   it should "forward a Success outcome to the listener" in {
     val l = new RecordingListener
-    new UptimeRecordingScraper(ScriptedCinemaScraper(List(Right(OneMovie))), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), l, clock = _root_.tools.SpecClock.Pinned).fetch()
+    toldTo(l, Right(OneMovie)).fetch()
     l.seen.toList shouldBe List(Multikino -> ScrapeOutcome.Success)
   }
 
   it should "forward an Empty outcome to the listener" in {
     val l = new RecordingListener
-    new UptimeRecordingScraper(ScriptedCinemaScraper(List(Right(Seq.empty))), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), l, clock = _root_.tools.SpecClock.Pinned).fetch()
+    toldTo(l, Right(Seq.empty)).fetch()
     l.seen.toList shouldBe List(Multikino -> ScrapeOutcome.Empty)
   }
 
   it should "forward a Failure outcome to the listener and still rethrow" in {
     val l = new RecordingListener
-    val s = new UptimeRecordingScraper(ScriptedCinemaScraper(List(Left(new RuntimeException("down")))), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), l, clock = _root_.tools.SpecClock.Pinned)
+    val s = toldTo(l, Left(new RuntimeException("down")))
     intercept[RuntimeException] { s.fetch() }
     l.seen.toList shouldBe List(Multikino -> ScrapeOutcome.Failure)
   }

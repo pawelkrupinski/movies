@@ -35,22 +35,22 @@ class MultikinoParserTrailerSpec extends AnyFlatSpec with Matchers {
   """
 
   "MultikinoParser" should "lift a single YouTube trailer URL out of the trailers array" in {
-    val movies = MultikinoParser.parse(filmJson("""["https://www.youtube.com/watch?v=dQw4w9WgXcQ"]"""), titles = titleNormalizer)
+    val movies = MultikinoParser.parse(filmJson("""["https://www.youtube.com/watch?v=dQw4w9WgXcQ"]"""), models.Multikino, titleNormalizer)
     movies.head.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
   }
 
   it should "canonicalise an /embed/ URL back to watch?v= form" in {
-    val movies = MultikinoParser.parse(filmJson("""["https://www.youtube.com/embed/dQw4w9WgXcQ"]"""), titles = titleNormalizer)
+    val movies = MultikinoParser.parse(filmJson("""["https://www.youtube.com/embed/dQw4w9WgXcQ"]"""), models.Multikino, titleNormalizer)
     movies.head.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
   }
 
   it should "return None when trailers is empty" in {
-    val movies = MultikinoParser.parse(filmJson("""[]"""), titles = titleNormalizer)
+    val movies = MultikinoParser.parse(filmJson("""[]"""), models.Multikino, titleNormalizer)
     movies.head.trailerUrl shouldBe None
   }
 
   it should "drop non-YouTube trailer URLs (until we learn how to embed them)" in {
-    val movies = MultikinoParser.parse(filmJson("""["https://cdn.multikino.pl/raw/trailer.mp4"]"""), titles = titleNormalizer)
+    val movies = MultikinoParser.parse(filmJson("""["https://cdn.multikino.pl/raw/trailer.mp4"]"""), models.Multikino, titleNormalizer)
     movies.head.trailerUrl shouldBe None
   }
 }

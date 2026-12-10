@@ -114,7 +114,7 @@ object SquarespaceEventsClient {
     ))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val event = group.head.event
+      val event = group.first.event
       CinemaMovie(
         movie     = Movie(title = title),
         cinema    = cinema,

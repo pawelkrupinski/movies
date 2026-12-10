@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.{TmdbId, TmdbPersonId}
 import java.time.Instant
 
 import play.api.Logging
@@ -103,7 +104,7 @@ object QuestionRenewals {
     def aged(kind: TmdbKind, held: Seq[(String, Long)])(of: Int => Question) = held.collect {
       case (id, at) if live.contains(TmdbStore.keyOf(kind, id)) && id.toIntOption.isDefined => at -> of(id.toInt)
     }
-    (aged(TmdbKind.Film, films)(Question.FilmRecord(_)) ++ aged(TmdbKind.Person, people)(Question.Person(_))).sortBy(_._1).map(_._2).toVector
+    (aged(TmdbKind.Film, films)(id => Question.FilmRecord(TmdbId(id))) ++ aged(TmdbKind.Person, people)(id => Question.Person(TmdbPersonId(id)))).sortBy(_._1).map(_._2).toVector
   }
 
   /** Each query's settledness: a question of any unsettled family is unsettled. */

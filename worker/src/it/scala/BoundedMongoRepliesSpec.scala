@@ -1,13 +1,10 @@
 package services.movies
 
-import tools.SpecTimeouts
 
-import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.MongoIdentityModelStore
 
-import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
 
 /**
@@ -20,21 +17,12 @@ import scala.jdk.CollectionConverters._
  */
 class BoundedMongoRepliesSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
-  private def withFinds(label: String)(body: (org.mongodb.scala.MongoDatabase, () => Seq[org.bson.BsonDocument]) => Unit): Unit = {
-    val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
-    val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
-    try body(db, () => finds.asScala.toSeq)
-    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
-  }
-
   private def batchOf(cmd: org.bson.BsonDocument): Int =
     Option(cmd.get("batchSize")).map(_.asNumber.intValue).getOrElse(Int.MaxValue)
 
   "the identity model's families read" should "ask for replies sized to family documents" in withFinds("bounded-families") { (db, finds) =>
     new MongoIdentityModelStore(db).families() shouldBe empty
-    finds() should not be empty
-    finds().foreach(cmd => withClue(s"$cmd ")(batchOf(cmd) should (be > 0 and be <= tools.MongoReplies.Families)))
+    finds.asScala.toSeq should not be empty
+    finds.asScala.toSeq.foreach(cmd => withClue(s"$cmd ")(batchOf(cmd) should (be > 0 and be <= tools.MongoReplies.Families)))
   }
 }

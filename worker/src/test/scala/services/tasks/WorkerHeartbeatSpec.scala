@@ -28,7 +28,8 @@ class WorkerHeartbeatSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "log an unreadable queue as UNKNOWN, never as an empty one" in {
-    val line = new WorkerHeartbeat(new FailingReadTaskQueue(new RuntimeException("Mongo down")), now = () => 1000L, threadPools = tools.ThreadPools.Unmanaged).statusLine()
+    val queue = new FailingReadTaskQueue(new RuntimeException("Mongo down"))
+    val line  = new WorkerHeartbeat(queue, now = () => 1000L, threadPools = tools.ThreadPools.Unmanaged).statusLine(scala.util.Try(queue.countByState()))
     line should include ("UNKNOWN")
     line should include ("Mongo down")
     line should not include ("waiting=0")

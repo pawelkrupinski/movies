@@ -44,12 +44,17 @@ object AgreementQuestions {
       // an ask ahead of the agreement's own, its question already queued behind them: the queued task moved up to this
       // ask's place -- else it kept its place 7 days behind, and a listing the model's input gate held on it waited for an
       // idle queue (prod, 2026-11-06: held 1.6-2.8 h)
-      if (queued == services.tasks.EnqueueResult.Duplicate && claimAhead > -Behind)
-        queue.raise(key, now.minusMillis(claimAhead.toMillis))
+      raisedTo(queued, claimAhead, now).foreach(queue.raise(key, _))
       val result  = Enqueued.of(queued)
-      metrics.enqueued(labelOf(asked.head), result.added > 0)
+      asked.headOption.foreach(first => metrics.enqueued(labelOf(first), result.added > 0))
       sum + result
     }
+
+  /** Where an ask `claimAhead` of the agreement's own moves the task its enqueue `queued`: up to its own place when the
+   *  question was queued already (a duplicate) behind it; none for an ask claimed as far [[Behind]] as the queued one is,
+   *  or for a task the enqueue added itself. */
+  def raisedTo(queued: services.tasks.EnqueueResult, claimAhead: scala.concurrent.duration.FiniteDuration, now: Instant): Option[Instant] =
+    Option.when(queued == services.tasks.EnqueueResult.Duplicate && claimAhead > -Behind)(now.minusMillis(claimAhead.toMillis))
 
   /** The payload of the [[TaskType.AskQuestion]] task asking `questions`: their ids. */
   def payloadOf(questions: Seq[Question]): Map[String, String] = Map(QuestionsKey -> questions.flatMap(_.id).mkString(Separator))
@@ -78,14 +83,13 @@ object AgreementQuestions {
   def hostOf(failure: Throwable, requested: Option[String] = None): Option[String] = {
     def urlHost(url: String) = tools.UrlHost.of(url)
     def named(e: Throwable, depth: Int): Option[String] = e match {
-      case null                          => None
       case status: HttpStatusException   => urlHost(status.url)
       case open: CircuitOpenException    => Some(open.host)
       case body: UnexpectedBodyException => urlHost(body.url)
       case other                         =>
-        tools.RequestedHost.of(other).orElse(if (depth < 4) named(other.getCause, depth + 1) else None)
+        tools.RequestedHost.of(other).orElse(if (depth < 4) Option(other.getCause).flatMap(named(_, depth + 1)) else None)
     }
-    named(failure, 0).orElse(requested).map(_.toLowerCase(java.util.Locale.ROOT))
+    Option(failure).flatMap(named(_, 0)).orElse(requested).map(_.toLowerCase(java.util.Locale.ROOT))
   }
 
   /** What a question is counted under ([[AgreementQuestionMetrics]]): its family's label, else its kind's. */

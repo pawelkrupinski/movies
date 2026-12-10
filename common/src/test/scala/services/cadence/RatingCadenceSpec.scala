@@ -167,13 +167,13 @@ class RatingCadenceSpec extends AnyFlatSpec with Matchers {
     val quiet = RatingChangeStats(unchangedStreak = 12, windowChecks = 12, windowChanges = 0,
       windowStartedAt = t0, lastCheckedAt = t0, backoffLevel = 4)
     RatingCadence.intervalFor(Some(quiet)) shouldBe 32.hours
-    RatingCadence.intervalFor(Some(quiet), awaitingFirstRating = true) shouldBe RatingCadence.PremiereInterval
-    RatingCadence.intervalFor(Some(quiet), awaitingFirstRating = false) shouldBe 32.hours
+    RatingCadence.intervalAwaitingFirstRating(Some(quiet)) shouldBe RatingCadence.PremiereInterval
+    RatingCadence.intervalFor(Some(quiet)) shouldBe 32.hours
     RatingCadence.PremiereInterval shouldBe 4.hours
   }
 
   it should "never lengthen a film already faster than the premiere interval" in {
-    RatingCadence.intervalFor(None, awaitingFirstRating = true) shouldBe RatingCadence.BaseInterval
+    RatingCadence.intervalAwaitingFirstRating(None) shouldBe RatingCadence.BaseInterval
   }
 
   "aroundPremiere" should "hold from the day before the release to seven days after it, inclusive" in {

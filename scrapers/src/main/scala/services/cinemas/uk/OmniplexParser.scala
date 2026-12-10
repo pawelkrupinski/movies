@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -35,7 +34,7 @@ object OmniplexParser {
 
   /** The day the page prints. */
   def shownDay(html: String): LocalDate =
-    DefaultDay.findFirstMatchIn(html).flatMap(m => Try(LocalDate.parse(m.group(1))).toOption)
+    DefaultDay.findFirstMatchIn(html).flatMap(m => ScrapeClock.isoDate(m.group(1)))
       .getOrElse(throw new IllegalStateException("no 'defaultDate' on the Omniplex page — the template changed"))
 
   /** Every day the venue has a screening on, from the site's own calendar. */

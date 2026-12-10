@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.Json
-import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SiteFilmId}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -79,7 +79,7 @@ object KinoBajkaBlonieClient {
   private val FilmLink = """^https://kino\.blonie\.pl/film/[^/]+/?$""".r
 
   /** The film-dates POST: every upcoming day after yesterday, up to the shared horizon. */
-  def datesBody(filmId: String, today: LocalDate): String =
+  def datesBody(filmId: SiteFilmId, today: LocalDate): String =
     s"action=base_cinema_film_dates&film_id=$filmId&direction=next&cursor_date=${today.minusDays(1)}&limit=${ScrapeHorizon.MaxDays}"
 
   def filmLinks(html: String): Seq[String] =
@@ -88,8 +88,8 @@ object KinoBajkaBlonieClient {
       .filter(FilmLink.findFirstIn(_).isDefined)
       .distinct
 
-  private def filmIdOf(page: Document): Option[String] =
-    Option(page.selectFirst("[data-cinema-film-dates][data-film-id]")).map(_.attr("data-film-id")).filter(_.nonEmpty)
+  private def filmIdOf(page: Document): Option[SiteFilmId] =
+    Option(page.selectFirst("[data-cinema-film-dates][data-film-id]")).map(_.attr("data-film-id")).filter(_.nonEmpty).map(SiteFilmId(_))
 
   /** Showtimes from the film-dates answer: `{success, data: {html}}` whose html
    *  holds one `article.film-showtime-day-card` per day. An answer without

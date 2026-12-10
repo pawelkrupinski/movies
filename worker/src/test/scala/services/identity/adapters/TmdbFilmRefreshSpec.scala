@@ -4,7 +4,7 @@ package adapters
 import services.lookupfill.{NormalizingHttpFetch, TmdbFilmRefresh, TmdbNormalizer}
 import services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.HttpTmdbClient
-import models.{KinoMuza, Kinoteka}
+import models.{KinoMuza, Kinoteka, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -33,8 +33,7 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
     def searched: Seq[String] = asked.toSeq.filter(_.contains("/3/search/movie")).map(u => java.net.URLDecoder.decode(u.split("query=")(1).takeWhile(_ != '&'), "UTF-8"))
   }
 
-  private def listing(title: String, venue: models.Cinema) =
-    Listing(venue, models.ListingKey.Published(venue.displayName, title, None, Nil), title, title, title, None, Nil, None, None, None)
+  private def listing(title: String, venue: models.Cinema): Listing = services.identity.PublishedListing(title, venue)
   private def unmatched(l: Listing) = ResolverDecision(Seq(l.key), None, 0.0, ResolverDecision.Basis.OwnMatch, Nil)()
 
   private val oczy  = listing("Oczy Ghany", Kinoteka)
@@ -43,7 +42,7 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
   private val banner = listing("AfryKamera: Oczy Ghany", KinoMuza)   // billed under a banner, searched as its peeled title
   private val questions = Seq(
     Set[CandidateQuery](CandidateQuery.Title("Oczy Ghany"))     -> Seq(unmatched(oczy)),
-    Set[CandidateQuery](CandidateQuery.Title("Zar"))            -> Seq(ResolverDecision(Seq(zar.key), None, 0.0, ResolverDecision.Basis.OwnMatch, Nil, leaning = Some(ResolverDecision.Leaning(heat, 0)))()),
+    Set[CandidateQuery](CandidateQuery.Title("Zar"))            -> Seq(ResolverDecision(Seq(zar.key), None, 0.0, ResolverDecision.Basis.OwnMatch, Nil, leaning = Some(ResolverDecision.Leaning(TmdbId(heat), 0)))()),
     Set[CandidateQuery](CandidateQuery.Title("Lalka"))          -> Seq(unmatched(lalka)),
     Set[CandidateQuery](CandidateQuery.Title("AfryKamera: Oczy Ghany"), CandidateQuery.Title("OCZY GHANY")) -> Seq(unmatched(banner)))
 
@@ -61,17 +60,17 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
 
   "a refresh" should "fetch the films' records, then ask again the questions of the families they reach — and only those" in {
     val w = new World
-    val r = w.refresh.refreshFilms(Seq(ghana, heat, ghana))
+    val r = w.refresh.refreshFilms(Seq(TmdbId(ghana), TmdbId(heat), TmdbId(ghana)))
     w.tmdb.asked.map(u => new java.net.URI(u).getPath).filter(_.startsWith("/3/movie/")).toSet shouldBe Set(s"/3/movie/$ghana", s"/3/movie/$heat")
     // "Oczy Ghany" bills the record's new Polish title; "Zar" leans to Heat; the banner's billing searches the title;
     // "Lalka" is reached by none
     w.tmdb.searched.toSet shouldBe Set("Oczy Ghany", "Zar", "AfryKamera: Oczy Ghany", "OCZY GHANY")
-    r shouldBe TmdbFilmRefresh.Refreshed(films = 2, records = 2, modelUp = true, families = 3, questions = 4, answered = 4)
+    r shouldBe TmdbFilmRefresh.Refreshed(films = 2, records = 2, reached = Some(TmdbFilmRefresh.Reached(families = 3, questions = 4, answered = 4)))
   }
 
   it should "file what moved, so the model re-resolves the families that read it" in {
     val w = new World
-    w.refresh.refreshFilms(Seq(ghana))
+    w.refresh.refreshFilms(Seq(TmdbId(ghana)))
     w.filed(CandidateQuery.Title("Oczy Ghany")) shouldBe true
     w.changed should contain(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId("pl-PL", CandidateQuery.Title("Oczy Ghany"))))
     w.changed should contain(TmdbStore.keyOf(TmdbKind.Film, ghana.toString))
@@ -79,9 +78,9 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
 
   it should "fetch the records but reach no family while the model is not taken up, and say so" in {
     val w = new World(modelUp = false)
-    val r = w.refresh.refreshFilms(Seq(ghana))
+    val r = w.refresh.refreshFilms(Seq(TmdbId(ghana)))
     w.tmdb.searched shouldBe Nil
-    r.modelUp shouldBe false
+    r.reached shouldBe None
     r.records shouldBe 1
     r.message should include("no model taken up")
   }

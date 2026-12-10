@@ -1,5 +1,6 @@
 package clients.glitterfish
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -120,7 +121,7 @@ class GlitterfishGuideClientSpec extends AnyFlatSpec with Matchers with OptionVa
     val script = fixtures.get("https://walsall.thelight.co.uk/resource/services/miniguide/data.ashx")
     val origin = "https://walsall.thelight.co.uk"
     GlitterfishGuideParser.parse(script, origin, UkRoster("TheLightWalsall"), LocalDate.of(2026, 12, 5))
-      .flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 5)
+      .firstDay shouldBe LocalDate.of(2026, 12, 5)
     GlitterfishGuideParser.parse(script, origin, UkRoster("TheLightWalsall"), LocalDate.of(2029, 1, 1)) shouldBe empty
   }
 

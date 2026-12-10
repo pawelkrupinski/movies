@@ -1,30 +1,25 @@
 package services.contracts
 
-import java.time.{Instant, LocalDateTime}
+import java.time.Instant
 
 import models.*
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.{ListingRetention, ModelRead}
+import services.identity.ListingRetention
 import services.identity.vocabulary.ScreeningDays
 import services.tmdb.{MongoRetainedListingStore, RetainedListingStore}
-import services.movies.SingleCountryNormalizer
-import tools.{IsolatedMongoDatabase, MutableClock}
+import tools.MutableClock
 
 /** The departed listings, as both stores keep them: nothing read until something was written, the rows in key order with
  *  the time they left, a released row no input until it departs again, a replace leaving exactly the listings it names,
  *  a delete for good. (Mongo's expiry of a released row -- kept, days stripped, indexed -- is
  *  `MongoRetainedListingStoreIntegrationSpec`'s.) */
-class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private lazy val isolated = IsolatedMongoDatabase.open(mongoTarget, "retained-contract")
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+  protected def databasePurpose: String = "retained-contract"
 
   private val t0 = Instant.parse("2026-11-07T10:00:00Z")
-  private def listing(title: String) = ModelRead.corpus(Seq(Multikino -> Seq(CinemaMovie(Movie(title), Multikino, None,
-    Some(s"${Multikino.displayName}/$title"), None, Nil, Nil, Seq(Showtime(LocalDateTime.of(2026, 10, 1, 18, 0), None))))),
-    SingleCountryNormalizer.titleNormalizer).head.copy(screenings = ScreeningDays.of(Seq(java.time.LocalDate.of(2026, 10, 1))))
+  private def listing(title: String) = ContractListings.listing(title).copy(screenings = ScreeningDays.of(Seq(java.time.LocalDate.of(2026, 10, 1))))
   private def departed(title: String, at: Long = t0.toEpochMilli) = ListingRetention.Departed(listing(title), at)
   private val Seq(first, second, third) = Seq("Lalka", "Diuna", "Zjawa").map(departed(_)).sortBy(d => models.ListingKey.serialised(d.listing.key))
 

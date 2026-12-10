@@ -14,7 +14,7 @@ final class DebugRowFeed(stack: DebugStack, country: models.Country, clock: java
   // The frames render under the country the connection WATCHES — its stack's own title rules
   // and one of its own cities. They used to render under `City.all.head` (Poznań) and Poland's
   // rules in every deployment, so a UK /debug stream keyed its rows with Polish sanitizing.
-  private given frameCity: models.City = country.cities.head
+  private given frameCity: models.City = country.cities.headOption.getOrElse(models.Poznan)
 
   private[controllers] def upsertFrame(row: StoredMovieRecord): String = {
     // each frame reads the latest title year once, as it renders (CLAUDE.md, "Read once")

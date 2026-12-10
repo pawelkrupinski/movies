@@ -52,7 +52,7 @@ class RatingEnqueuer(
    *  `limit` lets the reaper honour its per-tick cap across rows; the newcomer path
    *  leaves it unbounded — one row enqueues at most the four sources.
    *
-   *  `force` re-fetches every source regardless of the adaptive cadence: it drops
+   *  [[enqueueForcedFor]] re-fetches every source regardless of the adaptive cadence: it drops
    *  EVERY source's freshness stamps first — including those the row isn't eligible
    *  for yet — so a stamp that would otherwise read "recently checked" no longer
    *  gates the enqueue. A (re)resolve uses this — `resetToScrapedData` strips the
@@ -61,10 +61,21 @@ class RatingEnqueuer(
    *  the ineligible sources puts the row in the same schedule state as a film
    *  resolving for the FIRST time (no stamps at all), which is the whole intent of a
    *  forced re-enrich. */
-  def enqueueDueFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue, force: Boolean = false): Enqueued = {
+  def enqueueDueFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue): Enqueued =
+    enqueueDue(questionsFor(key, record), key, record, now, limit)
+
+  /** [[enqueueDueFor]] after clearing EVERY source's stamps: the forced re-fetch described above. */
+  def enqueueForcedFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue): Enqueued = {
+    val questions = questionsFor(key, record)
+    questions.foreach(clearSchedule)
+    enqueueDue(questions, key, record, now, limit)
+  }
+
+  private def questionsFor(key: CacheKey, record: MovieRecord): Seq[RatingEnqueuer.Question] =
+    sources.map(s => RatingEnqueuer.Question(s, RatingTasks.dedupKey(s.kind, key, record.tmdbId), RatingTasks.dedupKey(s.kind, key)))
+
+  private def enqueueDue(questions: Seq[RatingEnqueuer.Question], key: CacheKey, record: MovieRecord, now: Instant, limit: Int): Enqueued = {
     given LatestTitleYear = LatestTitleYear.at(now) // the caller's one read of the time (CLAUDE.md, "Read once")
-    val questions = sources.map(s => RatingEnqueuer.Question(s, RatingTasks.dedupKey(s.kind, key, record.tmdbId), RatingTasks.dedupKey(s.kind, key)))
-    if (force) questions.foreach(clearSchedule)
     val payload = RatingTasks.payload(key)
     val due     = RatingEnqueuer.due(questions.filter(_.source.eligible(record)).map(q => q -> lastFetched(q)), payload,
       giveUps.snapshot, dueWindow, now)

@@ -31,7 +31,7 @@ check "a Python tool runs the Python quality ratchet" "pyquality" "$(plan script
 check "...and so do its baseline, the measure and the pyright config" "pyquality|pyquality|pyquality" \
   "$(plan test/resources/py-quality-baseline.tsv)|$(plan scripts/py-quality/clones.py | tr ' ' '\n' | grep -x pyquality)|$(plan pyrightconfig.json)"
 check "...an extension-less tool by its python shebang, a bash one never" "pyquality|" \
-  "$(plan scripts/agent-procs | tr ' ' '\n' | grep -x pyquality)|$(plan scripts/floor-bash | tr ' ' '\n' | grep -x pyquality)"
+  "$(plan scripts/agent-procs | tr ' ' '\n' | grep -x pyquality)|$(plan scripts/ci-status | tr ' ' '\n' | grep -x pyquality)"
 check "a version-dashboard test is reported, not gated: no check" "" "$(plan infra/version-dashboard/test/mobile/view.test.ts)"
 check "a page spec's JS is not gated by the JS/TS quality ratchet" "eslint sbt" "$(plan web/src/page/resources/listing/grid.js)"
 check "--js-quality-plan keeps the production JS/TS alone" "web/src/main/assets/js/i18n.js infra/version-dashboard/src/shared/exec.ts" \
@@ -204,10 +204,12 @@ check "a production Scala source of every deployed module selects the quality st
 check "...and the measure, its dependencies, the baselines, the data tables, the ratchet and the naming lint do" \
   "quality/src/main/scala/quality/MethodMeasures.scala project/Dependencies.scala test/resources/complexity-baseline.tsv test/resources/length-baseline.tsv test/resources/duplication-baseline.tsv test/resources/quality-data-tables.tsv scripts/ci/quality_ratchet.py scripts/design-rules/naming_lint.py" \
   "$(qualities quality/src/main/scala/quality/MethodMeasures.scala project/Dependencies.scala test/resources/complexity-baseline.tsv test/resources/length-baseline.tsv test/resources/duplication-baseline.tsv test/resources/quality-data-tables.tsv scripts/ci/quality_ratchet.py scripts/design-rules/naming_lint.py)"
-check "...but no test, tool, template, Java source or script does" "" \
-  "$(qualities worker/src/test/scala/A.scala testkit/src/main/scala/A.scala e2e/src/main/scala/A.scala web/src/main/java/A.java web/src/main/twirl/a.scala.html scripts/x.sh)"
-# what the ratchet reads, exactly (landing-speed proposal 1, 2026-11-21): the measure's own tests decide no row
-check "...nor the measure's own tests" "" "$(qualities quality/src/test/scala/quality/MethodMeasuresSpec.scala)"
+check "...and so does every Scala test source and kit (their clone groups are held: the test-duplication ratchet, 2026-12-09)" \
+  "worker/src/test/scala/A.scala testkit/src/main/scala/A.scala" "$(qualities worker/src/test/scala/A.scala testkit/src/main/scala/A.scala)"
+check "...but no tool, template, Java source or script does" "" \
+  "$(qualities e2e/src/main/scala/A.scala web/src/main/java/A.java web/src/main/twirl/a.scala.html scripts/x.sh)"
+# what the ratchet reads, exactly (landing-speed proposal 1, 2026-11-21): the measure's own tests decide no production row, but their own clones count
+check "...the measure's own tests too" "quality/src/test/scala/quality/MethodMeasuresSpec.scala" "$(qualities quality/src/test/scala/quality/MethodMeasuresSpec.scala)"
 check "a quality baseline alone runs the sbt check (where the quality step rides)" "sbt" "$(plan test/resources/complexity-baseline.tsv)"
 check "...and so does the data-table declaration" "sbt" "$(plan test/resources/quality-data-tables.tsv)"
 check "...and so does the ratchet (beside its self-tests)" "sbt" "$(plan scripts/ci/quality_ratchet.py | tr ' ' '\n' | grep -x sbt)"

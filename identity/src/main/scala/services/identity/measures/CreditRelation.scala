@@ -61,7 +61,10 @@ object CreditRelation {
    *  credits "Madhumitha", Odeon's and TMDB's "Madhumita". No other word anchors a mononym, so any
    *  other letter's slip ("Shankar"/"Sankar", "Bala"/"Balu") is another name. */
   private def mononymRespelled(a: Seq[String], b: Seq[String]): Boolean =
-    a.sizeIs == 1 && b.sizeIs == 1 && a.head.length >= 6 && b.head.length >= 6 && transliterated(a.head, b.head)
+    (a, b) match {
+      case (Seq(x), Seq(y)) => x.length >= 6 && y.length >= 6 && transliterated(x, y)
+      case _                => false
+    }
 
   /** Two spellings of one word that romanisations write either way: an aspirate's `h` written or
    *  not ("th"/"t", "dh"/"d", "bh"/"b", "gh"/"g", "kh"/"k", "ph"/"p") and a letter doubled or not

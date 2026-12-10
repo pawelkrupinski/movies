@@ -64,14 +64,14 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     /** Run every claimable task once; `announce` = whether a finished chunk reaches the
      *  coordinator (the TaskFinished event). A failing task backs off for an hour. */
     def drain(announce: Boolean = true): Unit =
-      Iterator.continually(rig.queue.claim("w", 30.seconds, rig.clock.instant())).takeWhile(_.isDefined).flatten.foreach { task =>
+      Iterator.continually(rig.queue.claim(WorkerId("w"), 30.seconds, rig.clock.instant())).takeWhile(_.isDefined).flatten.foreach { task =>
         val handler = if (task.taskType == TaskType.ScrapeChunk) chunkH else reduceH
         handler.handle(task) match {
           case HandlerOutcome.Done | HandlerOutcome.Skipped =>
-            rig.queue.complete(task.id, "w")
+            rig.queue.complete(task.id, WorkerId("w"))
             if (announce && task.taskType == TaskType.ScrapeChunk)
               rig.coord.onTaskFinished(TaskFinished(task.taskType, task.dedupKey, task.payload))
-          case _ => rig.queue.release(task.id, "w", None, Some(rig.clock.instant().plusSeconds(3600)))
+          case _ => rig.queue.release(task.id, WorkerId("w"), None, Some(rig.clock.instant().plusSeconds(3600)))
         }
       }
   }
@@ -194,7 +194,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     val reaper = rig.reaper()
     reaper.start()
     rig.scheduler.advance(Duration.ofMinutes(16)) // the boot-armed deadline fires
-    reaper.sweep()                                 // and a sweep finds the same stale run
+    reaper.sweep(rig.clock.instant())                                 // and a sweep finds the same stale run
     rig.reduces shouldBe 1
   }
 

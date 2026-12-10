@@ -24,16 +24,16 @@ import tools.concurrent.ExpiringSnapshot
  * @param siteIds every Curzon venue the catalog scrapes: the estate asked for
  * @param now     the clock, read once per call
  */
-final class CurzonSharedOcapi(ocapi: VistaOcapi, siteIds: Seq[String], now: () => Instant) extends VistaSource {
+final class CurzonSharedOcapi(ocapi: VistaOcapi, siteIds: Seq[VistaSiteId], now: () => Instant) extends VistaSource {
   private type Held = (Instant, Array[Byte])
 
   private val dates = new ExpiringSnapshot[Held]
   private val days  = new ConcurrentHashMap[String, ExpiringSnapshot[Held]]
 
-  def screeningDates(siteId: String): String =
+  def screeningDates(siteId: VistaSiteId): String =
     fresh(dates, now(), VistaSource.datesUrl(VistaChain.Curzon, siteIds))
 
-  def showtimes(siteId: String, dateKey: String): String = {
+  def showtimes(siteId: VistaSiteId, dateKey: String): String = {
     val at = now()
     days.values.removeIf(held => held.peek.exists(CurzonSharedOcapi.stale(at)))
     fresh(days.computeIfAbsent(dateKey, _ => new ExpiringSnapshot[Held]), at, VistaSource.showtimesUrl(VistaChain.Curzon, dateKey, siteIds))

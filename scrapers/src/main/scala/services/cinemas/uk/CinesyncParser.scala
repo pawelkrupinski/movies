@@ -2,12 +2,11 @@ package services.cinemas.uk
 
 import java.time.{Duration, LocalDate, LocalDateTime, OffsetDateTime}
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.{JsObject, JsValue}
 import services.cinemas.common.{AgeRating, ScrapeHorizon}
-import tools.JsonLdNodes
+import tools.{JsonLdNodes, TimeValue}
 
 /**
  * Pure parser for a Cinesync venue's own site (`<venue>.co.uk`: the CINEsync booking platform's Next.js website, one
@@ -42,7 +41,7 @@ object CinesyncParser {
       movie = Movie(
         title          = text(movie, "name").getOrElse(throw new IllegalStateException(s"no title on $url")),
         runtimeMinutes = text(movie, "duration").flatMap(runtime),
-        releaseYear    = text(movie, "datePublished").flatMap(date => Try(LocalDate.parse(date.take(10)).getYear).toOption),
+        releaseYear    = text(movie, "datePublished").flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear)),
         countries      = names(movie, "countryOfOrigin"),
         genres         = (movie \ "genre").asOpt[Seq[String]].getOrElse(Nil)),
       cinema     = cinema,
@@ -65,9 +64,9 @@ object CinesyncParser {
 
   /** The venue's wall clock at an instant: the platform writes `…Z` in winter and `…+01:00` in summer. */
   private def localStart(instant: String): Option[LocalDateTime] =
-    Try(OffsetDateTime.parse(instant).atZoneSameInstant(TimeZones.UnitedKingdom).toLocalDateTime).toOption
+    TimeValue.of(OffsetDateTime.parse(instant).atZoneSameInstant(TimeZones.UnitedKingdom).toLocalDateTime)
 
-  private def runtime(iso: String): Option[Int] = Try(Duration.parse(iso).toMinutes.toInt).toOption.filter(_ > 0)
+  private def runtime(iso: String): Option[Int] = TimeValue.of(Duration.parse(iso).toMinutes.toInt).filter(_ > 0)
 
   private def text(node: JsValue, field: String): Option[String] = (node \ field).asOpt[String].map(_.trim).filter(_.nonEmpty)
 

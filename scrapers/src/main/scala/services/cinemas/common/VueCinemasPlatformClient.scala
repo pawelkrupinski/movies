@@ -49,7 +49,7 @@ import tools.{HttpFetch, HttpRead}
 class VueCinemasPlatformClient(
   http:                HttpFetch,
   baseUrl:             String,
-  cinemaId:            String,
+  cinemaId:            VueCinemaId,
   override val cinema: Cinema
 ) extends CinemaScraper {
   import VueCinemasPlatformClient._
@@ -93,7 +93,7 @@ object VueCinemasPlatformClient {
    *  minted from the anonymous-session path) but it must be valid JSON. */
   private val EmptyTokenRequestBody = "{}"
 
-  def filmsUrlFor(baseUrl: String, cinemaId: String): String =
+  def filmsUrlFor(baseUrl: String, cinemaId: VueCinemaId): String =
     s"${baseUrl.stripSuffix("/")}/api/microservice/showings/cinemas/$cinemaId/films"
 
   def tokenUrlFor(baseUrl: String): String =

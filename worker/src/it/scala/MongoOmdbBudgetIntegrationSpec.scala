@@ -1,18 +1,15 @@
 package integration
 
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.{MongoOmdbBudget, OmdbAsk, OmdbBudget}
-import tools.{IntegrationMongoSuite, IsolatedMongoDatabase}
 
 import java.time.Instant
 
 /** The fleet's OMDb budget in Mongo: two countries' workers draw on one day's count, each ask stopping at its own
  *  ceiling — what `InMemoryOmdbBudget` does in one process, here across processes. */
-class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with IntegrationMongoSuite with BeforeAndAfterAll {
-  private val isolated = IsolatedMongoDatabase.open(mongoTarget, "omdb_budget")
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
+  protected def databasePurpose: String = "omdb_budget"
 
   "the fleet's OMDb budget" should "count every worker's permits against one day, by ask" in {
     val (pl, de) = (new MongoOmdbBudget(isolated.database, limit = 10), new MongoOmdbBudget(isolated.database, limit = 10))

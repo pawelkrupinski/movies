@@ -4,7 +4,6 @@ import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime, LocalTime, YearMonth}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,7 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.{JsObject, JsString, Json}
 import services.cinemas.common.{PageDetails, FilmDetail, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /** The WordPress page on which a venue embeds its Modern Events Calendar
  *  shortcode. The shortcode's own attributes (skin, category filter) travel
@@ -150,7 +149,7 @@ object ModernEventsCalendarClient {
   private def dayOf(article: Element): Option[LocalDate] =
     article.parents.asScala.iterator.flatMap { parent =>
       Seq(parent.attr("data-mec-cell"), parent.id).flatMap(DayId.findFirstMatchIn(_).map(_.group(1)))
-    }.nextOption().flatMap(day => Try(LocalDate.parse(day, DayFormat)).toOption)
+    }.nextOption().flatMap(day => TimeValue.of(LocalDate.parse(day, DayFormat)))
 
   /** The first clock time in `text`, 24-hour or with an am/pm marker. */
   private def clockTime(text: String): Option[LocalTime] =
@@ -161,7 +160,7 @@ object ModernEventsCalendarClient {
       CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,
-        filmUrl   = Some(group.head.eventUrl),
+        filmUrl   = Some(group.first.eventUrl),
         showtimes = showtimes
       )
     }
@@ -190,7 +189,7 @@ object ModernEventsCalendarClient {
     val body      = Option(document.selectFirst(".mec-single-event-description"))
                       .orElse(Option(document.selectFirst(".entry-content")))
     val paragraphs = body.toSeq.flatMap(_.select("p").asScala)
-                      .filterNot(p => p.closest(".widget, form") != null)
+                      .filterNot(p => Option(p.closest(".widget, form")).isDefined)
                       .map(_.text.trim).filter(_.nonEmpty)
     val excerpt   = meta(document, "og:description").toSeq.flatMap(_.split("\n")).map(_.trim).filter(_.nonEmpty)
     val fields    = labelled(excerpt ++ paragraphs)

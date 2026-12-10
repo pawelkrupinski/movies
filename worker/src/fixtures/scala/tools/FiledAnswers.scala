@@ -7,6 +7,7 @@ import java.nio.file.{Files, Path}
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.nowarn
 import scala.jdk.CollectionConverters._
+import OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 import OlderRefTypes.TmdbFilm
 
 /**
@@ -25,7 +26,7 @@ final case class FiledAnswers(capture: UnmatchedClusters.Capture, source: String
   import services.identity.vocabulary.*
   import services.identity.measures.*
   def families: Map[String, BsonDocument] = capture.families
-  def finds: Map[String, Option[Int]] = capture.finds
+  def finds: Map[RefImdbId, Option[RefTmdbId]] = capture.finds
   def isEmpty: Boolean = capture.families.isEmpty && capture.finds.isEmpty && capture.queries.isEmpty && capture.films.isEmpty &&
     capture.details.isEmpty && capture.casts.isEmpty && live.isEmpty
   /** How many answers of each kind it holds. */
@@ -72,9 +73,9 @@ object FiledAnswers {
   /** `recorded`'s answers, and `filed`'s where the recording has none (`Unknown`): each filed one read noted. */
   final class Lookups(recorded: IdentityLookups, filed: FiledAnswers) extends IdentityLookups {
     val queries = new ConcurrentHashMap[CandidateQuery, Seq[Hit]]()
-    val films   = new ConcurrentHashMap[Int, Option[TmdbFilm]]()
+    val films   = new ConcurrentHashMap[RefTmdbId, Option[TmdbFilm]]()
     val details = new ConcurrentHashMap[String, Option[DetailFacts]]()
-    val casts   = new ConcurrentHashMap[Int, Option[Seq[String]]]()
+    val casts   = new ConcurrentHashMap[RefTmdbId, Option[Seq[String]]]()
     private def orFiled[A](answer: Answer[A], held: Option[A], note: A => Any): Answer[A] = answer match {
       case Answer.Unknown => held.fold[Answer[A]](Answer.Unknown) { a => note(a); Answer.Known(a) }
       case known          => known
@@ -85,21 +86,21 @@ object FiledAnswers {
       orFiled(recorded.detail(listing), filed.capture.details.get(key(listing)), (d: Option[DetailFacts]) => details.put(key(listing), d))
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
       orFiled(recorded.candidates(query), filed.capture.queries.get(query), (h: Seq[Hit]) => queries.put(query, h))
-    override def film(tmdbId: Int): Answer[Option[TmdbFilm]] =
+    override def film(tmdbId: RefTmdbId): Answer[Option[TmdbFilm]] =
       orFiled(recorded.film(tmdbId), filed.capture.films.get(tmdbId), (f: Option[TmdbFilm]) => films.put(tmdbId, f))
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]] =
+    override def cast(tmdbId: RefTmdbId): Answer[Option[Seq[String]]] =
       orFiled(recorded.cast(tmdbId), filed.capture.casts.get(tmdbId), (c: Option[Seq[String]]) => casts.put(tmdbId, c))
-    override def prefetch(qs: Iterable[CandidateQuery], ids: Iterable[Int], pages: Iterable[Listing]): Unit = recorded.prefetch(qs, ids, pages)
+    override def prefetch(qs: Iterable[CandidateQuery], ids: Iterable[RefTmdbId], pages: Iterable[Listing]): Unit = recorded.prefetch(qs, ids, pages)
   }
 
   /** What a slice read of `filed`: its family answers and finds, and the lookups' filed answers. */
-  def read(filed: FiledAnswers, families: Map[String, BsonDocument], finds: Map[String, Option[Int]], lookups: Option[Lookups]): FiledAnswers =
+  def read(filed: FiledAnswers, families: Map[String, BsonDocument], finds: Map[RefImdbId, Option[RefTmdbId]], lookups: Option[Lookups]): FiledAnswers =
     FiledAnswers(filed.capture.copy(listings = Nil, decisions = Nil, families = families, finds = finds,
       queries = lookups.fold(Map.empty[CandidateQuery, Seq[Hit]])(_.queries.asScala.toMap),
-      films = lookups.fold(Map.empty[Int, Option[TmdbFilm]])(_.films.asScala.toMap),
+      films = lookups.fold(Map.empty[RefTmdbId, Option[TmdbFilm]])(_.films.asScala.toMap),
       details = lookups.fold(Map.empty[String, Option[DetailFacts]])(_.details.asScala.toMap),
       withDetail = lookups.fold(Set.empty[String])(_.details.keySet.asScala.toSet),
-      casts = lookups.fold(Map.empty[Int, Option[Seq[String]]])(_.casts.asScala.toMap), unreachable = Set.empty), filed.source) // the live HTTP answers a slice read are in its own HTTP notes
+      casts = lookups.fold(Map.empty[RefTmdbId, Option[Seq[String]]])(_.casts.asScala.toMap), unreachable = Set.empty), filed.source) // the live HTTP answers a slice read are in its own HTTP notes
 
   /** `filed` with `families` — prod's own, read from the local prod mirror ([[ProdMirror]]) — in preference to its own. */
   def preferring(filed: FiledAnswers, families: Map[String, BsonDocument], source: String): FiledAnswers =

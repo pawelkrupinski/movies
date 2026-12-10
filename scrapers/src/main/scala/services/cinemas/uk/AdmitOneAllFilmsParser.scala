@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -40,7 +40,7 @@ object AdmitOneAllFilmsParser {
   /** The page's film cards as films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
-    require(page.selectFirst("div.grid-cols-10 h1") != null, s"no film cards on the Admit One page $url — the template changed")
+    require(Option(page.selectFirst("div.grid-cols-10 h1")).isDefined, s"no film cards on the Admit One page $url — the template changed")
     val slots = for {
       card     <- page.select("div.grid-cols-10:has(h1)").asScala.toSeq
       title    <- Option(card.selectFirst("h1")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
@@ -49,14 +49,14 @@ object AdmitOneAllFilmsParser {
       button   <- day.select("> div.grid > a.btn-primary[href]").asScala.toSeq
       start    <- ScrapeClock.atClock(date, button.text).toSeq
     } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(button.attr("abs:href")), format = formats(button)))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+    AdmitOneSlot.films(slots, cinema)(found)
   }
 
   /** A day's heading: the text of its `<div>` (Dome, Station) or of the `<p>` inside it (Penistone). */
   private def headingOf(day: Element): String = s"${day.ownText} ${day.select("> p").text}".trim
 
-  private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
-    AdmitOneSlot.film(title, card, showtimes, cinema,
+  private def found(card: Element): AdmitOneSlot.Found =
+    AdmitOneSlot.Found(
       poster    = Option(card.selectFirst("img[src]")).filterNot(_.attr("src").contains("/ratings/")),
       link      = Option(card.selectFirst("h1 a[href]")),
       ageRating = Option(card.selectFirst("img[src*=/ratings/]")).flatMap(img => Rating.findFirstMatchIn(img.attr("src"))).map(_.group(1))

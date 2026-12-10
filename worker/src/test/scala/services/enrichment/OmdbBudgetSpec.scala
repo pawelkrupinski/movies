@@ -15,6 +15,13 @@ class OmdbBudgetSpec extends AnyFlatSpec with Matchers {
   private def spend(budget: OmdbBudget, ask: OmdbAsk, now: Instant): Int =
     Iterator.continually(budget.take(ask, now)).takeWhile(_ == OmdbBudget.Granted).size
 
+  "A permit taken" should "refuse the read only when spent, with the wait until its retry (none once past it)" in {
+    OMDbClient.refusal(OmdbBudget.Granted, OmdbAsk.Bulk, noon) shouldBe None
+    val refused = OMDbClient.refusal(OmdbBudget.Spent(noon.plusSeconds(90)), OmdbAsk.Bulk, noon).get
+    (refused.ask, refused.retryAt, refused.retryAfter) shouldBe (OmdbAsk.Bulk, noon.plusSeconds(90), scala.concurrent.duration.Duration(90, "seconds"))
+    OMDbClient.refusal(OmdbBudget.Spent(dayStart), OmdbAsk.Bulk, noon).get.retryAfter shouldBe scala.concurrent.duration.Duration.Zero
+  }
+
   "OMDb's day" should "turn at midnight US Central, which was 05:00 UTC on 2026-10-26" in {
     OmdbBudget.dayOf(Instant.parse("2026-10-26T04:59:59Z")).toString shouldBe "2026-10-25"
     OmdbBudget.dayOf(dayStart).toString shouldBe "2026-10-26"

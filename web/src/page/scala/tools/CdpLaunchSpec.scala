@@ -2,10 +2,8 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json.{JsValue, Json}
 import settings.CdpBrowserBinary
 
-import java.net.URI
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
@@ -20,16 +18,11 @@ import java.util.concurrent.TimeUnit
  * installed". Chrome now picks and binds its port itself, and the driver reads it from the
  * profile only that Chrome writes, checking the browser that answers is the one named there.
  */
-class CdpLaunchSpec extends AnyFlatSpec with Matchers with SuiteConfiguration with ScratchDirectories {
+class CdpLaunchSpec extends AnyFlatSpec with Matchers with SuiteConfiguration with ScratchDirectories with ChromeProcesses {
 
   /** The pids of the browser processes answering on `chrome`'s DevTools port. */
-  private def answeringBrowsers(chrome: Chrome): Seq[Long] = {
-    val version = Json.parse(Chrome.httpGet(s"http://${Chrome.Loopback}:${chrome.debuggingPort}/json/version"))
-    val browser = new CdpPage(URI.create((version \ "webSocketDebuggerUrl").as[String]))
-    try (browser.send("SystemInfo.getProcessInfo") \ "processInfo").as[Seq[JsValue]]
-      .collect { case p if (p \ "type").as[String] == "browser" => (p \ "id").as[Long] }
-    finally browser.close()
-  }
+  /** The pids of the browser processes answering on `chrome`'s DevTools port. */
+  private def answeringBrowsers(chrome: Chrome): Seq[Long] = processIds(chrome, "browser")
 
   private def withChrome(body: Chrome => Unit): Unit =
     Chrome.tryStart(harness.cdpBrowserBinary) match {

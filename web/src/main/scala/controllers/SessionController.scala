@@ -65,7 +65,7 @@ object SessionController {
   /** The warning a logout owes for how its revocation went (`None` when nothing went wrong): `revoked` is the signed-in
    *  user's id and whether the store revoked their sessions. A failure to read the user is the lookup's; any other
    *  failure stays one. */
-  private[controllers] def revocationNote(revoked: Try[Option[(String, Boolean)]]): Option[String] = revoked match {
+  private[controllers] def revocationNote(revoked: Try[Option[(models.UserId, Boolean)]]): Option[String] = revoked match {
     case Success(Some((id, false)))                       => Some(s"logout: sessions of $id could not be revoked; only this cookie is dropped")
     case Failure(SignedInUser.LookupFailed(exception))    => Some(s"logout: user unreadable, only this cookie is dropped: ${exception.getMessage}")
     case Failure(other)                                   => throw other

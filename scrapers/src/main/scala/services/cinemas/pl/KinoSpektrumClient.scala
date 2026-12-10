@@ -3,13 +3,13 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies, ScrapeImages}
 import tools.HttpFetch
+import tools.TimeValue
 
 /**
  * Kino Spektrum (Gdańsk — part of the Klub Filmowy Kot, Trójmiasto city scope).
@@ -120,10 +120,10 @@ object KinoSpektrumClient {
   /** The exact start encoded in the booking-URL slug tail. */
   private def parseBookingDateTime(href: String): Option[LocalDateTime] =
     BookingTailPat.findFirstMatchIn(href).flatMap { m =>
-      Try(LocalDateTime.of(
+      TimeValue.of(LocalDateTime.of(
         m.group(1).toInt, m.group(2).toInt, m.group(3).toInt,
         m.group(4).toInt, m.group(5).toInt
-      )).toOption
+      ))
     }
 
   private def absolute(url: String): String =

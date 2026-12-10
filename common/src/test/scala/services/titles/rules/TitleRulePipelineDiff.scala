@@ -52,7 +52,7 @@ object TitleRulePipelineDiff {
     ids.filterNot(expanded.contains).foreach(id => println(s"no row '$id' in the table"))
 
     def readings(n: TitleNormalizer, s: String): Seq[String] = {
-      val cleans   = ("" +: venues).map(v => n.cinemaClean(v, s))
+      val cleans   = (TitleRuleKey("") +: venues).map(v => n.cinemaClean(v, s))
       val listings = cleans.map(c => BillingParse(c).peeled.title)
       val texts    = (n.factFree(s) +: (cleans ++ listings)).distinct
       cleans ++ listings ++ texts.flatMap(t => Seq(n.apiQuery(t), n.apiQuery(n.recase(t)), n.searchQuery(t), n.sanitize(t),

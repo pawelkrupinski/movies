@@ -93,12 +93,12 @@ class CouplingReportTest(cli_harness.ToolCase):
         done = self.report("--out", out, RATCHET_EXIT="1")
         self.assertEqual(1, done.code, done.output)
         self.assertEqual("# couplingReport report.md\n\nratchet check\n", done.stdout)
-        files = [f"{out}/{name}" for name in ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "logic.tsv")]
+        files = [f"{out}/{name}" for name in ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "logic.tsv", "datauses.tsv")]
         self.assertEqual([["couplingReport " + " ".join(files)]], self.sbt_called())
         self.assertEqual([["check", "--current", f"{out}/rows.tsv", "--edges", f"{out}/edges.tsv",
                            "--fanouts", f"{out}/fanouts.tsv", "--collaborators", f"{out}/collaborators.tsv"]],
                          self.ratchet_called())
-        self.assertEqual(["collaborators.tsv", "edges.tsv", "fanouts.tsv", "logic.tsv", "report.md", "rows.tsv", "sbt.log"],
+        self.assertEqual(["collaborators.tsv", "datauses.tsv", "edges.tsv", "fanouts.tsv", "logic.tsv", "report.md", "rows.tsv", "sbt.log"],
                          sorted(os.listdir(out)), "--out keeps every file")
 
     def test_a_relative_out_is_under_the_checkout(self) -> None:

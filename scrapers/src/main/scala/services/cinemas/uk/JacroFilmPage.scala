@@ -94,7 +94,7 @@ object JacroFilmPage {
   /** A row of the screening's popup ("Screen:" "Screen 3"); none where its value is empty. */
   private def popupFact(popup: Element, label: String): Option[String] =
     popup.select("p").asScala.map(_.select("span")).collectFirst {
-      case spans if spans.size == 2 && spans.first.text.trim.stripSuffix(":") == label => spans.last.text.trim
+      case spans if spans.size == 2 && spans.first.text.trim.stripSuffix(":") == label => spans.get(1).text.trim
     }.filter(_.nonEmpty)
 
   /** A `<li><i>Label</i> value</li>` or `<li><strong>Label:</strong> value</li>`. */

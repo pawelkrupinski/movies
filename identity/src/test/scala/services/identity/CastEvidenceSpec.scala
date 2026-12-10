@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, Listing}
+import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, Listing, TmdbGenreId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{FilmCast, ListedCast, TitleDecorations, VenueNames}
@@ -106,12 +106,8 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     // its cast FIELD is inside it: the model reads it ([[CastEvidence.mismatch]])
     listing should not be Listing.of(models.KinoMuza, cm.copy(cast = Nil), normalizer)
     Listing.of(models.KinoMuza, cm.copy(externalIds = Map("webedia" -> "1")), normalizer).names shouldBe VenueNames.None
-    def perListing(row: models.CinemaMovie) = {
-      Listing.of(models.KinoMuza, row, normalizer)
-      tools.ThreadAllocation.of { var i = 0; while (i < 200) { Listing.of(models.KinoMuza, row, normalizer); i += 1 } }._2 / 200
-    }
-    val without = perListing(cm.copy(synopsis = None, cast = Nil))
-    val withText = perListing(cm)
+    val without = ListingCost.bytes(cm.copy(synopsis = None, cast = Nil), normalizer)
+    val withText = ListingCost.bytes(cm, normalizer)
     info(s"Listing.of: $without bytes without its text, $withText with (+${withText - without}); held: ${16 + 4 * listing.names.size + 16} bytes")
     (withText - without) should be < 2_000L
   }
@@ -137,7 +133,7 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
 
   private def lalkaAt(cast: Seq[String], director: Option[String] = None, title: String = "Lalka") =
     FilmTable.listing(models.Multikino, title, director = director).copy(listedCast = ListedCast.of(cast))
-  private val Drama = Film.genreBitsOf(Seq(18))
+  private val Drama = Film.genreBitsOf(Seq(TmdbGenreId(18)))
   private def film(cast: Seq[String], year: Int, director: String, language: String = "pl", genres: Int = Drama) =
     Film("Lalka", year = Some(year), directors = Some(Seq(director)), originalLanguage = Some(language), genreBits = genres,
       cast = FilmCast.of(cast))

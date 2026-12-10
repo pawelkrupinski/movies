@@ -4,8 +4,6 @@ import kinowo.build.{ClassReferences, ExemptionSlack}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.nio.file.Files
-import scala.jdk.CollectionConverters.*
 
 /** The slack in a fan-out exemption (project/ExemptionSlack.scala, `scripts/coupling-report --exemption-slack`): which of
  *  a class's collaborators its class files' methods show it could give up, over the fixture's compiled classes
@@ -13,10 +11,7 @@ import scala.jdk.CollectionConverters.*
 class ExemptionSlackSpec extends AnyFlatSpec with Matchers {
 
   private val pkg = "tools.couplingfixture.slack"
-  private lazy val compiled: Seq[ClassReferences.Compiled] = {
-    val dir = java.nio.file.Paths.get(getClass.getResource("/" + pkg.replace('.', '/')).toURI)
-    Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p)))
-  }
+  private lazy val compiled: Seq[ClassReferences.Compiled] = CompiledFixture.of(pkg)
   private def in(name: String) = s"$pkg.$name"
   private val asker = in("Asker")
   private val targets = Set("Store", "Hashing", "Metrics", "Tally", "Corpus", "Fence", "Decoder", "Cursor", "Seed").map(in)

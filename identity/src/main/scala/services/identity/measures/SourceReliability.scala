@@ -1,5 +1,6 @@
 package services.identity.measures
 
+import models.TmdbId
 import services.identity.vocabulary.{CatalogueId, CatalogueSources}
 
 /**
@@ -63,7 +64,7 @@ object SourceReliability {
 
   /** A source: how it is recognised, how far each fact it states is trusted and why, and — for a feed whose catalogue is
    *  TMDB's own — the TMDB film an id of it names. */
-  final case class Source(name: String, recognition: Recognition, rules: Map[Fact, Rule], tmdbFilm: String => Option[Int] = _ => None) {
+  final case class Source(name: String, recognition: Recognition, rules: Map[Fact, Rule], tmdbFilm: String => Option[TmdbId] = _ => None) {
     require(Fact.values.forall(rules.contains), s"$name: every fact needs a rule")
     def trust(fact: Fact): Trust = rules(fact).trust
     def decides(fact: Fact): Boolean = trust(fact) == Trust.Decide
@@ -107,7 +108,7 @@ object SourceReliability {
       "\"L`Estive\" a 3-minute \"Summer Meadow\"); it measures the linked film alone (ListingScoring.Subject.copiedFrom: DE \"Jakob der " +
       "Lügner\" took Kassovitz's 1999 \"Jakob the Liar\" by the copy of Beyer's 1974 film's) and names none but the link's in " +
       "an agreement (Agreement.copiesAnothersTitle)")) ++ rules(EntrysPoster, EntrysText),
-    tmdbFilm = id => CineamoFilm.unapplySeq(id).flatMap(_.headOption).flatMap(_.toIntOption))
+    tmdbFilm = id => CineamoFilm.unapplySeq(id).flatMap(_.headOption).flatMap(_.toIntOption).map(TmdbId(_)))
 
   /** The TMDB film id an Indy Systems venue's operator picked for a film (UK), TMDB's own number: a TMDB-keyed feed as
    *  Cineamo's is, its link the film's ([[FeedLink]]) and its facts the picked record's, which the platform fills the
@@ -121,7 +122,7 @@ object SourceReliability {
       "(97.9-99.0). So it stands against rivals other sources back and falls only to the venue's own facts or a title " +
       "naming another film exactly (the owner, 2026-12-06; docs/design/indy-feed-link-trust.md)")) ++
     rules(copied(Fact.Year, Fact.Directors, Fact.Runtime)*) ++ rules(CopiedOriginalTitle, EntrysPoster, EntrysText),
-    tmdbFilm = _.toIntOption)
+    tmdbFilm = _.toIntOption.map(TmdbId(_)))
 
   /** kinoprogramm.com, by the catalogue page it serves as every venue's listing (`/kinofilm/<slug>-<id>`). */
   val Kinoprogramm: Source = Source("kinoprogramm", Recognition.Pages(Seq("https://www.kinoprogramm.com/", "https://kinoprogramm.com/")), rules(
@@ -160,12 +161,17 @@ object SourceReliability {
 
   /** Whose claim a listing's facts are: the feed that linked it (by its id, else its page), else the listings site whose
    *  entry page the facts were read off ([[Listing.pageFacts]]), else its venue. */
-  def factsOf(catalogueIds: Seq[CatalogueId], page: Option[String], pageFacts: Boolean): Source =
-    catalogueIds.iterator.flatMap(byId).nextOption()
-      .orElse(page.flatMap(byPage))
-      .orElse(page.filter(_ => pageFacts).flatMap(entryOf))
+  def factsOf(listing: Listing): Source =
+    feedLinking(listing.catalogueIds, listing.page)
+      .orElse(listing.page.filter(_ => listing.pageFacts).flatMap(entryOf))
       .getOrElse(Venue)
-  def factsOf(listing: Listing): Source = factsOf(listing.catalogueIds, listing.page, listing.pageFacts)
+
+  /** The feed that linked a listing: by its id, else its page. */
+  private def feedLinking(catalogueIds: Seq[CatalogueId], page: Option[String]): Option[Source] =
+    catalogueIds.iterator.flatMap(byId).nextOption().orElse(page.flatMap(byPage))
+
+  /** Whose claim a link alone makes a listing's facts ([[factsOf]] with no page facts read): its feed, else its venue. */
+  def linkedBy(catalogueIds: Seq[CatalogueId], page: Option[String]): Source = feedLinking(catalogueIds, page).getOrElse(Venue)
 
   def trust(listing: Listing, fact: Fact): Trust = factsOf(listing).trust(fact)
 
@@ -175,10 +181,10 @@ object SourceReliability {
     !decides(if (listing.originalTitle.isDefined) listing else listing.copy(pageFacts = true), Fact.OriginalTitle)
   def decides(listing: Listing, fact: Fact): Boolean = trust(listing, fact) == Trust.Decide
 
-  /** Are the facts a feed's claim — its id or its page on the listing — whether or not they were read ([[factsOf]] with no
-   *  page facts): what a listing held as its ids and page alone carries (the review pages' stored listing). */
+  /** Are the facts a feed's claim — its id or its page on the listing — whether or not they were read
+   *  ([[linkedBy]]): what a listing held as its ids and page alone carries (the review pages' stored listing). */
   def feedStated(catalogueIds: Seq[CatalogueId], page: Option[String]): Boolean =
-    factsOf(catalogueIds, page, pageFacts = false) ne Venue
+    linkedBy(catalogueIds, page) ne Venue
 
   /** Does any source but the venue speak for the listing — a feed's id or page, or a listings site's entry as its page,
    *  its facts read off it or not? What the broadcast join requires a confirming year or director to be free of. */
@@ -194,7 +200,7 @@ object SourceReliability {
   def linkStandsUnlessContradicted(id: CatalogueId): Boolean = linkOf(id).trust(Fact.Link) == Trust.StandsUnlessContradicted
 
   /** The TMDB film a TMDB-keyed feed linked `listing` to, with the id that links it. */
-  def tmdbLinked(listing: Listing): Option[(CatalogueId, Int)] =
+  def tmdbLinked(listing: Listing): Option[(CatalogueId, TmdbId)] =
     listing.catalogueIds.iterator.flatMap(id => byId(id).flatMap(_.tmdbFilm(id.id)).map(id -> _)).nextOption()
 
   /** Whose claim `listing`'s facts are, for counting the sources that back a film ([[VenueBacking]]): the

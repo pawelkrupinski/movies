@@ -18,7 +18,8 @@ import scala.util.Using
  *  into metaspace at run time.
  *
  *  WHICH classes: those a class list on the launcher's classpath names ([[ClassListResource]] — the
- *  worker's, generated from production heap dumps by scripts/aot-class-list.py), or every class the
+ *  worker's, generated from production heap dumps by scripts/aot-class-list.py) plus every scraper class
+ *  the jars carry ([[ScraperPackage]]: the list never needs a new scraper added by hand), or every class the
  *  jars carry when there is none (the web). Archiving only what production loads mattered: in the
  *  worker image under PL's options, the fixture pipeline held 559 MB anonymous RSS and 17 MB of
  *  metaspace on a cache of the classes it used, against 638 MB and 35 MB on one of all 31k. A class
@@ -33,9 +34,15 @@ object ClassArchiveTraining {
   def classList(text: String): Seq[String] =
     text.linesIterator.map(_.trim).filterNot(line => line.isEmpty || line.startsWith("#")).toSeq
 
-  /** What to load: the class list's names when there is one, every class the jars carry otherwise. */
+  /** The packages whose classes train whether or not the list names them: the scrapers, where one country's
+   *  classes differ from another's and no heap dump may have seen a new source yet. */
+  val ScraperPackage = "services.cinemas."
+
+  /** What to load: the class list's names plus every scraper class the jars carry when there is a list, every
+   *  class the jars carry otherwise. */
   def trainingNames(jars: Seq[Path], listed: Option[String]): Seq[String] =
-    listed.fold(jars.flatMap(classNames))(classList)
+    listed.fold(jars.flatMap(classNames))(text =>
+      (classList(text) ++ jars.flatMap(classNames).filter(_.startsWith(ScraperPackage))).distinct)
 
   /** Every class a jar carries, by binary name — not `module-info`, nor a multi-release jar's
    *  `META-INF/versions/` copies, which the loader resolves from the base name. */

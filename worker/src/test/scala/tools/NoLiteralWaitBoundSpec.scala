@@ -48,7 +48,7 @@ import java.nio.file.{Files, Path, Paths}
  */
 class NoLiteralWaitBoundSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan.{TestRoots, argumentsAt, codeOf, isProgram, read, scalaFiles, topLevelParts}
+  import ScalaSourceScan.{TestRoots, argumentsAt, read, topLevelParts}
 
   // (file, a substring of the flagged line) → why that bound is a deliberate literal.
   private val Allowlist: Map[(String, String), String] = Map(
@@ -122,7 +122,7 @@ class NoLiteralWaitBoundSpec extends AnyFlatSpec with Matchers {
   }
 
   private lazy val sources: Seq[(Path, String)] =
-    scalaFiles(TestRoots).filterNot(isProgram).map(p => p -> codeOf(p))
+    ScalaSourceScan.specCode(TestRoots)
 
   /** Each flagged line as (file, raw line text, "file:line: text"). */
   private lazy val flagged: Seq[(String, String, String)] = sources.flatMap { case (p, src) =>

@@ -1,12 +1,14 @@
 package services.venuepages
 
+import services.tasks.WorkerId
+
 import services.movies.ProjectedRows
 
-import models.CacheKey
+import models.{CacheKey, FilmwebId}
 
 import services.tasks.{ClaimedEnqueueReaper, DueWindow, Enqueued, FailingEnqueueTaskQueue, HandlerOutcome, InMemoryTaskQueue, TaskProducer, TaskState}
 import models.{CinemaMovie, CinemaShowing, KinoApollo, Movie, MovieRecord, Showtime, SourceData}
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository, MovieCacheReader}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository, MovieCacheReader, HydratedMovieCache}
 import services.cinemas.common.DetailEnricher
 import services.cinemas.FakeDetailEnricher
 import services.events.InProcessEventBus
@@ -35,14 +37,19 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
    *  also sit ahead of the synthetic `t0` the phase-spread tests tick from. */
   private def screeningSoon = LocalDateTime.now(specClock).plusMonths(6)
 
-  /** Seed the cache with one KinoApollo film carrying (optionally) a filmUrl —
-   *  exactly what a bare deferred scrape persists. */
-  private def cacheWith(filmUrl: Option[String]) = {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+  private def landBareDune(cache: CaffeineMovieCache, filmUrl: Option[String]): Unit = {
     val bare  = CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = filmUrl,
       synopsis = None, cast = Seq.empty, director = Seq.empty,
       showtimes = Seq(Showtime(screeningSoon, Some("https://book"))))
     services.movies.ListingSeed.land(cache, KinoApollo, Seq(bare))
+    ()
+  }
+
+  /** Seed the cache with one KinoApollo film carrying (optionally) a filmUrl —
+   *  exactly what a bare deferred scrape persists. */
+  private def cacheWith(filmUrl: Option[String]) = {
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    landBareDune(cache, filmUrl)
     cache
   }
 
@@ -97,11 +104,8 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
   private def splitCacheWith(filmUrl: Option[String]) = {
     val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
                                                  slots      = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    val bare  = CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = filmUrl,
-      synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(screeningSoon, Some("https://book"))))
-    services.movies.ListingSeed.land(cache, KinoApollo, Seq(bare))
+    val cache = HydratedMovieCache.over(repository)
+    landBareDune(cache, filmUrl)
     (cache, repository)
   }
 
@@ -128,7 +132,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
   /** Seed the cache with `n` distinct deferred films, each carrying a filmUrl —
    *  a synchronized stale cohort, as a re-key / title-rule wave produces. */
   private def cacheWithMany(n: Int) = {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val films = (1 to n).map { i =>
       CinemaMovie(Movie(s"Film $i"), KinoApollo, posterUrl = None, filmUrl = Some(s"http://ref/$i"),
         synopsis = None, cast = Seq.empty, director = Seq.empty,
@@ -182,7 +186,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
    *  pipeline keeps one page per venue and film. */
   it should "ask one page per venue and film by default, and every page a venue slot names per page" in {
     def cacheWithTwoPages = {
-      val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
       ProjectedRows.write(cache, cache.keyOf("Dune", None), MovieRecord(data = Map(
         CinemaShowing(KinoApollo, "dune")         -> SourceData(title = Some("Dune"), filmUrl = Some("http://ref/dune")),
         CinemaShowing(KinoApollo, "dunesingalong") -> SourceData(title = Some("Dune sing-along"), filmUrl = Some("http://ref/dune-sing-along")))))
@@ -216,7 +220,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "skip a Filmweb-fallback row whose filmUrl is a filmweb.pl page the native enricher can't fetch" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    reaper(cacheWith(Some(FilmwebShowtimesClient.filmPageUrl(1089))), queue, fresh).tick().added shouldBe 0
+    reaper(cacheWith(Some(FilmwebShowtimesClient.filmPageUrl(FilmwebId(1089)))), queue, fresh).tick().added shouldBe 0
   }
 
   it should "skip a film whose detail is already fresh" in {
@@ -261,13 +265,13 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
 
   "DetailReaper on its claimed schedule" should "not enqueue when another machine has claimed the occurrence" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), NeverClaimScheduledRunStore).tickIfClaimed() shouldBe None
+    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), NeverClaimScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
   }
 
   it should "tick when it wins the occurrence claim" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), new InMemoryScheduledRunStore).tickIfClaimed() shouldBe
+    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), new InMemoryScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe
       Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
@@ -283,9 +287,9 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val hydrating = new InMemoryFreshnessStore {
       override def whenReady(kind: FreshnessKind): scala.concurrent.Future[Unit] = scala.concurrent.Promise[Unit]().future
     }
-    scheduled(reaperOver(Seq(enricher), cache, queue, hydrating), windows).tickIfClaimed() shouldBe None
+    scheduled(reaperOver(Seq(enricher), cache, queue, hydrating), windows).tickIfClaimed(specClock.millis()) shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    scheduled(reaperOver(Seq(enricher), cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed() shouldBe
+    scheduled(reaperOver(Seq(enricher), cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(specClock.millis()) shouldBe
       Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
@@ -309,9 +313,9 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     r.tick().added shouldBe 1
     // Run the task the way the worker does, so the queue is clear for the next tick
     // and only the freshness stamp can hold the film back.
-    val task = queue.claim("worker", 1.minute, specClock.instant()).getOrElse(fail("nothing queued"))
+    val task = queue.claim(WorkerId("worker"), 1.minute, specClock.instant()).getOrElse(fail("nothing queued"))
     h.handle(task) shouldBe HandlerOutcome.Done
-    queue.complete(task.id, "worker")
+    queue.complete(task.id, WorkerId("worker"))
 
     r.tick().added shouldBe 0
     gone.calls shouldBe 1

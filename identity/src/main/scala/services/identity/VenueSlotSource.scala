@@ -21,6 +21,12 @@ trait VenueSlotSource {
   private[identity] def pagesDigest(cinema: Cinema, keys: Seq[ListingKey]): Int
 }
 
+object VenueSlotSource {
+  /** How many venues' rows a projection reads at once ([[VenueSlotSource.rowsOf]]) to build their slots: a batch's rows
+   *  are let go before the next. */
+  private[identity] val RowBatch = 200
+}
+
 /** The [[VenueSlotSource]] of one projection, under the latest year a title may name as that projection read it once
  *  (CLAUDE.md, "Read once"): no slot source keeps a year across projections. */
 trait VenueSlotSources {

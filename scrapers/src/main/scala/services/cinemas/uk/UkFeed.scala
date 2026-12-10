@@ -1,6 +1,7 @@
 package services.cinemas.uk
 
-import models.Cinema
+import models.{Cinema, FlicksCinemaSlug}
+import services.cinemas.common.{BoxOfficeTheaterId, VueCinemaId}
 
 /** The source a UK venue's programme is scraped from, with the venue's handle in it — a row's
  *  `primary` in `data/uk/roster.json`, generated into [[UkSourcesData]]'s table. `UkScraperCatalog`
@@ -19,16 +20,16 @@ object UkFeed {
 
   /** flicks.co.uk's page for the venue: its only source, RETIRED 2026-12-03 (flicks.co.uk 403s every route), so the
    *  venue is kept but not scraped (`RetiredSourceScraper`) until it gets an own-site client. */
-  final case class Flicks(slug: String) extends UkFeed
+  final case class Flicks(slug: FlicksCinemaSlug) extends UkFeed
   final case class Cineworld(slug: String) extends Chain
-  final case class Vue(id: String) extends Chain
-  final case class Showcase(id: String) extends Chain
-  final case class Everyman(id: String) extends Chain
-  final case class Odeon(id: String) extends Chain
+  final case class Vue(id: VueCinemaId) extends Chain
+  final case class Showcase(id: BoxOfficeTheaterId) extends Chain
+  final case class Everyman(id: BoxOfficeTheaterId) extends Chain
+  final case class Odeon(id: VistaSiteId) extends Chain
   /** A Curzon venue, by its Vista ocapi site id (`SOH1`) ([[CurzonClient]]). */
-  final case class Curzon(id: String) extends Chain
+  final case class Curzon(id: VistaSiteId) extends Chain
   /** A Picturehouse cinema, by Vista's cinema id on the chain's one schedule ([[PicturehouseClient]]). */
-  final case class Picturehouse(id: String) extends Chain
+  final case class Picturehouse(id: PicturehouseCinemaId) extends Chain
   /** An Admit One venue site, by the URL of the page that carries its whole programme, read in the site's `layout`
    *  ([[AdmitOneClient]]). */
   sealed trait AdmitOne extends BoxOffice {
@@ -183,10 +184,10 @@ object UkFeed {
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */
-  final case class Indy(siteId: String, origin: String) extends OriginSite
+  final case class Indy(siteId: IndySiteId, origin: String) extends OriginSite
 
   /** An Electric Cinema venue, by its cinema id in the chain's one data file and its site's origin ([[ElectricCinemaClient]]). */
-  final case class ElectricCinema(cinemaId: String, origin: String) extends OriginSite
+  final case class ElectricCinema(cinemaId: ElectricCinemaId, origin: String) extends OriginSite
   /** An Omniplex cinema's page on the chain's own site (`omniplexcinemas.co.uk/cinema/showtimes/<venue>`) ([[OmniplexClient]]). */
   final case class Omniplex(origin: String) extends OriginSite
   /** A Savoy Systems box office, by its dll base, read from the `listing` page ([[SavoyClient]]). */
@@ -198,14 +199,14 @@ object UkFeed {
   final case class Savoy(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.WhatsOn }
   /** A booking-only Savoy host: the venue's site is elsewhere, Savoy only sells its tickets. */
   final case class SavoyBoxOffice(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.BoxOffice }
-  /** A Spektrix client; `building` names the venue's, for a client that sells several; `wholeProgramme` for one that sells one
-   *  cinema and nothing else, where every event is a film. */
-  final case class Spektrix(client: String, building: Option[String], wholeProgramme: Boolean = false) extends BoxOffice
+  /** A Spektrix client; `building` names the venue's, for a client that sells several; `programme` for one that sells one
+   *  cinema and nothing else ([[SpektrixClient.Programme.EveryEventAFilm]]), where every event is a film. */
+  final case class Spektrix(client: String, building: Option[String], programme: SpektrixClient.Programme = SpektrixClient.Programme.FilmsAmongOthers) extends BoxOffice
   /** A Ticketsolve client, and which of its shows are films: its own filing or a seating layout's. */
   final case class Ticketsolve(client: String, programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed) extends BoxOffice
   /** An independent cinema on Webedia's Gatsby box office (the platform Cineworld, Showcase and Everyman run on), by its own host and the
    *  platform's venue id ([[services.cinemas.common.GatsbyBoxOfficeClient]]). */
-  final case class GatsbyBoxOffice(origin: String, theaterId: String) extends OwnSite
+  final case class GatsbyBoxOffice(origin: String, theaterId: BoxOfficeTheaterId) extends OwnSite
   /** Derby QUAD's Spektrix with its own detail pages ([[QuadDerbyClient]], built for that one venue). */
   case object QuadDerby extends BoxOffice
   /** One of the BFI's two London venues on its cinemas site ([[BfiCinemasClient]]). */
@@ -262,14 +263,14 @@ object UkFeed {
 
   /** [[parse]]'s kinds that take one argument: the venue's handle on that source. */
   private val OneArgument: Map[String, String => UkFeed] = OwnSiteKinds ++ Map(
-    "flicks"         -> (Flicks(_)),
+    "flicks"         -> ((slug: String) => Flicks(FlicksCinemaSlug(slug))),
     "cineworld"      -> (Cineworld(_)),
-    "vue"            -> (Vue(_)),
-    "showcase"       -> (Showcase(_)),
-    "everyman"       -> (Everyman(_)),
-    "odeon"          -> (Odeon(_)),
-    "curzon"         -> (Curzon(_)),
-    "picturehouse"   -> (Picturehouse(_)),
+    "vue"            -> ((id: String) => Vue(VueCinemaId(id))),
+    "showcase"       -> ((id: String) => Showcase(BoxOfficeTheaterId(id))),
+    "everyman"       -> ((id: String) => Everyman(BoxOfficeTheaterId(id))),
+    "odeon"          -> ((id: String) => Odeon(VistaSiteId(id))),
+    "curzon"         -> ((id: String) => Curzon(VistaSiteId(id))),
+    "picturehouse"   -> ((id: String) => Picturehouse(PicturehouseCinemaId(id))),
     "admitOnePanels"   -> (AdmitOnePanels(_)),
     "admitOneSchedule" -> (AdmitOneSchedule(_)),
     "admitOneAdvance"  -> (AdmitOneAdvance(_)),
@@ -301,7 +302,7 @@ object UkFeed {
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),
-    "spektrixCinema" -> (Spektrix(_, None, wholeProgramme = true)),
+    "spektrixCinema" -> (Spektrix(_, None, SpektrixClient.Programme.EveryEventAFilm)),
     "ticketsolve"    -> (Ticketsolve(_))
   )
 
@@ -309,10 +310,10 @@ object UkFeed {
   private val TwoArguments: Map[String, (String, String) => UkFeed] = Map(
     "spektrix" -> ((client, building) => Spektrix(client, Some(building))),
     "eventsCalendarCinema" -> ((origin, category) => EventsCalendarCinema(origin, Some(category))),
-    "gatsbyBoxOffice" -> (GatsbyBoxOffice(_, _)),
+    "gatsbyBoxOffice" -> ((origin, theater) => GatsbyBoxOffice(origin, BoxOfficeTheaterId(theater))),
     "ticketsolveLayout" -> ((client, layout) => Ticketsolve(client, TicketsolveClient.Programme.InLayout(layout))),
-    "indy"     -> (Indy(_, _)),
-    "electricCinema" -> (ElectricCinema(_, _)),
+    "indy"     -> ((site, origin) => Indy(IndySiteId(site), origin)),
+    "electricCinema" -> ((cinema, origin) => ElectricCinema(ElectricCinemaId(cinema), origin)),
     "squarespaceCinema" -> (SquarespaceCinema(_, _)),
     "monadBoxOffice" -> (MonadBoxOffice(_, _)),
     "digiticketsCinema" -> (DigiticketsCinema(_, _)),
@@ -326,6 +327,5 @@ object UkFeed {
 }
 
 /** One UK venue's sources: its primary, and — for an own-site primary Flicks also lists — its flicks.co.uk
- *  slug, which nothing scrapes since flicks.co.uk was retired (2026-12-03); roster.json keeps it as the venue's
- *  address source (`harvest_towns.py`). */
+ *  slug, which nothing scrapes since flicks.co.uk was retired (2026-12-03). */
 final case class UkVenueSources(cinema: Cinema, primary: UkFeed, flicksFallback: Option[String])

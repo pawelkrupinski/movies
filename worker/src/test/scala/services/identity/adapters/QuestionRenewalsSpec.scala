@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.{TmdbId, TmdbPersonId}
 import services.lookupfill.TmdbNormalizer
 import services.tmdb.{InMemoryTmdbDocuments, QuestionRenewals, TmdbKind, TmdbStore}
 import org.bson.{BsonArray, BsonDocument, BsonInt64}
@@ -95,8 +96,8 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
   "the records and people the model reads" should "be asked again past a month, after the questions, oldest first, a round's share at a time" in {
     val w = new World(records(), Some(read), perRound = 2, start = start)
     w.asked("Lalka"); w.later(2)
-    w.due(Set[CandidateQuery](lalka) -> false) shouldBe candidates(lalka) ++ Seq(Question.FilmRecord(2), Question.Person(7))
-    w.due() shouldBe Seq(Question.FilmRecord(1))
+    w.due(Set[CandidateQuery](lalka) -> false) shouldBe candidates(lalka) ++ Seq(Question.FilmRecord(TmdbId(2)), Question.Person(TmdbPersonId(7)))
+    w.due() shouldBe Seq(Question.FilmRecord(TmdbId(1)))
     w.due() shouldBe empty
   }
 

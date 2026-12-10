@@ -4,13 +4,13 @@ import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
+import tools.TimeValue
 
 /**
  * Pure reading of The Avenue, Belfast's own site (theavenuecinema.com, Omniplex's boutique brand on the Admit One booking platform,
@@ -53,9 +53,9 @@ object AvenueBelfastParser {
 
   /** One day's showings: each booking link with its time, and its picture and event type as formats beyond plain "2D". */
   private def showingsOf(day: Element, today: LocalDate): Seq[Showtime] =
-    Try(LocalDate.parse(day.attr("data-date"), DataDate)).toOption.filter(ScrapeHorizon.includes(today)).toSeq.flatMap { date =>
+    TimeValue.of(LocalDate.parse(day.attr("data-date"), DataDate)).filter(ScrapeHorizon.includes(today)).toSeq.flatMap { date =>
       day.select("a.OMP_buttonSelection[href*=/booking/]").asScala.toSeq.flatMap { link =>
-        Try(LocalTime.parse(link.selectFirst("span").text.plain)).toOption.map { time =>
+        TimeValue.of(LocalTime.parse(link.selectFirst("span").text.plain)).map { time =>
           Showtime(LocalDateTime.of(date, time), Some(link.attr("abs:href")), None, formatsOf(link.attr("data-at")))
         }
       }

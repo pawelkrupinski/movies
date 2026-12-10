@@ -121,7 +121,8 @@ class ArchiveReplayWiring(
   /** Over a hermetic leaf a retried IMDb-id lookup is answered exactly as its first ask was, so retrying it only made the
    *  outcome hang on the wall clock: a retry fired 30 s or more later, and a pass snapshotted before it landed held no
    *  imdbId where a pass snapshotted after held one (Verify scrape recording #2245). Concluded in the pass instead. */
-  override protected def imdbIdRetriesFailures: Boolean = hermetic.isEmpty
+  override protected def imdbIdFailedLookups: services.enrichment.FailedLookups =
+    if (hermetic.isEmpty) services.enrichment.FailedLookups.Retried else services.enrichment.FailedLookups.Abandoned
 
   /** A replay or a recording spends no part of prod's OMDb day ([[services.enrichment.OmdbBudget]]): a hermetic leaf
    *  asks no wire, and a recording asks with CI's own key. Metered, a run's frozen clock would also set how much of
@@ -339,6 +340,13 @@ class ArchiveReplayWiring(
       .map { case (cinema, films) =>
         PreScrapedCinemaScraper.replaying(cinema, films)
       }
+
+  /** The archived cinemas in an order drawn from `rnd`, each serving its films in an order drawn from it — the two
+   *  orders production varies (the reaper's due-time queue, a site reordering its list). */
+  def shuffledArrivals(rnd: scala.util.Random): Seq[CinemaScraper] =
+    rnd.shuffle(archivedListings.toSeq.sortBy(_._1.displayName)).map { case (cinema, films) =>
+      PreScrapedCinemaScraper.replaying(cinema, rnd.shuffle(films.toList))
+    }
 }
 
 object ArchiveReplayWiring {

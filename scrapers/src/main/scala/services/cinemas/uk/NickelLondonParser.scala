@@ -37,7 +37,7 @@ object NickelLondonParser {
       film  <- filmTime(when).toSeq
       start <- (film +: otherTimes(when)).distinct
     } yield Slot(card, title, day.atTime(start), if (start == film) bookingOf(card) else None, formatOf(when))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => movie(title, group.head.card, showtimes, cinema))
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => movie(title, group.first.card, showtimes, cinema))
   }
 
   /** The card's booking page: the link wrapping it, or (a day with several times) the one inside it, for the time the film card names. */

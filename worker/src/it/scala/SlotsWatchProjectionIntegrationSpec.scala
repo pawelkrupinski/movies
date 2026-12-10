@@ -1,5 +1,8 @@
 package integration
 
+import models.{CardId, TmdbId}
+import models.FilmId
+
 import models.StoredMovieRecord
 
 import tools.SpecTimeouts
@@ -47,10 +50,10 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
     ProjectedMongoCorpus.withCorpus(mongoTarget, "slots_watch") { corpus =>
       import corpus._
       val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-      val when       = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
+      val when       = _root_.integration.UpcomingShowing.in(_root_.tools.SpecClock.Pinned, days = 3)
 
       def venueRows(venue: Source): Seq[String] =
-        readModel.findAllScreenings().filter(s => s.filmId == id && s.cinema == venue.displayName).map(_._id)
+        readModel.findAllScreenings().filter(s => s.filmId == CardId(id) && s.cinema == venue.displayName).map(_._id.value)
 
       // The projector on the repository's shared cursor — the production subscription
       // (`ReadModelProjector.start` does exactly this) without its scheduled sweeps. The second
@@ -61,7 +64,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       projecting should not be empty
       try {
         // The film at ONE venue, projected — the state every one of the prod pairs was in.
-        repository.upsert(title, year, MovieRecord(tmdbId = Some(Tmdb), data = Map[Source, SourceData](
+        repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(Tmdb)), data = Map[Source, SourceData](
           KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(when, None))))))
         withClue("the film's first venue never reached the read model, so nothing below tests what it claims: ") {
           Eventually.poll()(venueRows(KinoMuranow).nonEmpty) shouldBe true
@@ -72,7 +75,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
         // venue stays invisible. That is correct, and asserted so the final assertion can only be
         // satisfied by the slot write itself.
         val seenBefore = dispatched.get()
-        screenings.upsertSlot(id, KinoLuna.displayName, ListedShowtimes(Seq(Showtime(when.plusHours(1), None)), None), _root_.tools.SpecClock.PinnedInstant)
+        screenings.upsertSlot(FilmId(id), KinoLuna.displayName, ListedShowtimes(Seq(Showtime(when.plusHours(1), None)), None), _root_.tools.SpecClock.PinnedInstant)
         withClue("the screenings cursor never delivered the second venue's row: ") {
           Eventually.poll()(dispatched.get() > seenBefore) shouldBe true
         }
@@ -81,7 +84,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
         // Step two, THE DEFECT: the venue's slot arrives last, and nothing else about the film
         // moves — no `movies` write, no `screenings` write, and a repertory film never writes
         // either again. Only a cursor on `movie_slots` can carry this to the projector.
-        slots.upsertSlot(id, KinoLuna.displayName, SourceData(title = Some(title)), _root_.tools.SpecClock.PinnedInstant)
+        slots.upsertSlot(FilmId(id), KinoLuna.displayName, SourceData(title = Some(title)), _root_.tools.SpecClock.PinnedInstant)
         withClue(s"the slot row for ${KinoLuna.displayName} landed after the film's last projection and " +
                  "nothing re-projected the film, so the venue never reaches the site: ") {
           Eventually.poll()(venueRows(KinoLuna).nonEmpty) shouldBe true
@@ -108,11 +111,11 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       val projecting = repository.watchUpserts(projector.onMovieUpsert)
       projecting should not be empty
       try {
-        repository.upsert(fixpointTitle, year, MovieRecord(tmdbId = Some(FixpointTmdb), data = Map[Source, SourceData](
+        repository.upsert(fixpointTitle, year, MovieRecord(tmdbId = Some(TmdbId(FixpointTmdb)), data = Map[Source, SourceData](
           KinoMuranow -> SourceData(title = Some(fixpointTitle), showtimes = Seq(Showtime(FarFuture, None))),
           KinoLuna    -> SourceData(title = Some(fixpointTitle), showtimes = Nil))))
         withClue("the film never reached the read model, so there is no second pass to measure: ") {
-          Eventually.poll()(readModel.findAllScreenings().exists(_.filmId == id)) shouldBe true
+          Eventually.poll()(readModel.findAllScreenings().exists(_.filmId == CardId(id))) shouldBe true
         }
         // The film's three writes reach the projector on three cursors, asynchronously. Let the
         // last of them land before counting, or a late first-pass projection reads as churn.
@@ -142,15 +145,15 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
     ProjectedMongoCorpus.withCorpus(mongoTarget, "boot_attach") { corpus =>
       import corpus.{boot, readModel, repository, sweeper}
       val id   = StoredMovieRecord.keyFor(bootTitle, year, titleNormalizer)
-      val when = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
+      val when = _root_.integration.UpcomingShowing.in(_root_.tools.SpecClock.Pinned, days = 3)
       boot.prepare(sweeper)
       repository.isWatchingChangeStream shouldBe false      // attached, but it opened nothing
       val cache = repository.watchChanges(_ => (), _ => ())  // the cache's watch opens the cursor
       try {
-        repository.upsert(bootTitle, year, MovieRecord(tmdbId = Some(BootTmdb), data = Map[Source, SourceData](
+        repository.upsert(bootTitle, year, MovieRecord(tmdbId = Some(TmdbId(BootTmdb)), data = Map[Source, SourceData](
           KinoMuranow -> SourceData(title = Some(bootTitle), showtimes = Seq(Showtime(when, None))))))
         withClue("a film the cache's cursor delivered after the projector's boot reads never reached the read model: ") {
-          Eventually.poll()(readModel.findAllScreenings().exists(s => s.filmId == id && s.cinema == KinoMuranow.displayName)) shouldBe true
+          Eventually.poll()(readModel.findAllScreenings().exists(s => s.filmId == CardId(id) && s.cinema == KinoMuranow.displayName)) shouldBe true
         }
       } finally { cache.foreach(_.close()); boot.stop() }
     }

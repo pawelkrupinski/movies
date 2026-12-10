@@ -44,7 +44,7 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
 
   def scan(each: Seq[BsonDocument] => Unit): ScanOutcome = scanWhere(None)(each)
 
-  def scanAbsent(field: String, each: Seq[BsonDocument] => Unit): ScanOutcome = scanWhere(Some(Filters.eq(field, null)))(each)
+  def scanAbsent(field: String, each: Seq[BsonDocument] => Unit): ScanOutcome = scanWhere(Some(Filters.eq(field, org.bson.BsonNull.VALUE)))(each)
 
   def editAbsent(field: String, selection: IdSelection, edit: DocumentEdit): Int = {
     val chosen = selection match {
@@ -52,15 +52,13 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
       case IdSelection.AllBut(ids) => Filters.nin("_id", ids*)
     }
     val changes = edit.set.map((f, v) => Updates.set(f, v)) ++ edit.unset.map(Updates.unset)
-    written(await(collection.updateMany(Filters.and(chosen, Filters.eq(field, null)), Updates.combine(changes*)).toFuture())).getModifiedCount.toInt
+    written(await(collection.updateMany(Filters.and(chosen, Filters.eq(field, org.bson.BsonNull.VALUE)), Updates.combine(changes*)).toFuture())).getModifiedCount.toInt
   }
 
   private def scanWhere(where: Option[org.bson.conversions.Bson])(each: Seq[BsonDocument] => Unit): ScanOutcome =
     tools.KeysetScan.scan[BsonDocument](
       label          = s"$name scan",
-      batchSize      = ScanPage,
-      maxAttempts    = 3,
-      initialBackoff = 500.millis,
+      paging = MongoReplies.Paging(ScanPage, 3, 500),
       keyOf          = d => KeyCodec.text(d.get("_id")),
       fetchPage      = (after, limit) => {
         val past = after.map(a => Filters.gt("_id", KeyCodec.value(a)))
@@ -131,8 +129,13 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
 
   /** A secondary index on `keys`, made now (idempotent; throws when it cannot be made): a store whose reads depend on it
    *  makes it at boot, before its first read. */
-  def createIndex(keys: org.bson.conversions.Bson, unique: Boolean = false): Unit = {
-    await(collection.createIndex(keys, IndexOptions().unique(unique)).toFuture())
+  def createIndex(keys: org.bson.conversions.Bson): Unit = makeIndex(keys, IndexOptions())
+
+  /** [[createIndex]] refusing a second row with the same `keys`. */
+  def createUniqueIndex(keys: org.bson.conversions.Bson): Unit = makeIndex(keys, IndexOptions().unique(true))
+
+  private def makeIndex(keys: org.bson.conversions.Bson, options: IndexOptions): Unit = {
+    await(collection.createIndex(keys, options).toFuture())
     ()
   }
 
@@ -153,7 +156,7 @@ object MongoStoreDocuments {
   /** A bulk insert refused ONLY for documents already held (a duplicate `_id` or unique key). A write-concern failure
    *  arrives as the same exception with no write errors, and must throw, not read as "every document was already there". */
   private[tools] def onlyAlreadyHeld(bulk: com.mongodb.MongoBulkWriteException): Boolean =
-    bulk.getWriteConcernError == null && bulk.getWriteErrors.asScala.forall(_.getCode == DuplicateKey)
+    Option(bulk.getWriteConcernError).isEmpty && bulk.getWriteErrors.asScala.forall(_.getCode == DuplicateKey)
 
   /** Every document of `collection` in `_id`-keyset pages of 2,000, each page retried with backoff and given
    *  `pageTimeout`: the way a whole small collection is read by a store that keeps it in documents of its own. */
@@ -161,9 +164,7 @@ object MongoStoreDocuments {
                     pageTimeout: FiniteDuration = ScanPageTimeout)(each: Seq[Document] => Unit): ScanOutcome =
     tools.KeysetScan.scan[Document](
       label          = label,
-      batchSize      = ScanPage,
-      maxAttempts    = 3,
-      initialBackoff = 500.millis,
+      paging = MongoReplies.Paging(ScanPage, 3, 500),
       keyOf          = _.getString("_id"),
       fetchPage      = documentsAfter(collection, pageTimeout)
     )(each)

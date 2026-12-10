@@ -59,10 +59,11 @@ class GrafanaCorpusIntegritySpec extends AnyFlatSpec with Matchers {
   private lazy val exposed: String = {
     val metrics = WorkerMetrics.singleCountry(Country.Poland, poolSize = settings.WorkerPoolSize(1), threadPools = tools.ThreadPools.Unmanaged)
     val cache = services.metrics.worker.CorpusMetricsFixtures.cacheOver(services.metrics.worker.CorpusMetricsFixtures.repositoryOf())
-    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, Country.Poland.cities, _root_.tools.SpecClock.Pinned),
+    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, Country.Poland.cities),
       new CensusGauges(metrics.corpusGauge, metrics.servedGauge, metrics.showtimesGauge, metrics.widestSlotsGauge, metrics.cityOffSeasonGauge,
         Country.Poland.code, Country.Poland.cities),
       _root_.tools.SpecClock.Pinned, CorpusCensusMetrics.prometheus(metrics.corpusCensusIncomplete, Country.Poland.code), threadPools = tools.ThreadPools.Unmanaged)
+      .publish() // the off-season gauge stands from a tick, not from building the census
     PrometheusExposition.render(metrics.registry)
   }
 

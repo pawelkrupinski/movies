@@ -5,6 +5,7 @@ import java.time.{LocalDate, LocalDateTime, LocalTime}
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
+import tools.TimeValue
 
 /**
  * Pure reading of the one data file behind Electric Cinema's programme pages (`electriccinema.co.uk/data/data.json`, which the
@@ -28,7 +29,7 @@ object ElectricCinemaParser {
   }
 
   /** The venue's (`cinemaId`'s) films with their screenings within the horizon of `today`. */
-  def films(data: String, cinemaId: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+  def films(data: String, cinemaId: ElectricCinemaId, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val root      = Json.parse(data)
     val catalogue = (root \ "films").asOpt[JsObject].map(_.value.toMap).getOrElse(Map.empty)
     val types     = (root \ "screeningTypes").asOpt[JsObject].map(_.value.toMap).getOrElse(Map.empty)
@@ -37,8 +38,8 @@ object ElectricCinemaParser {
       screening <- (root \ "screenings").asOpt[JsObject].map(_.value.values.toSeq).getOrElse(Nil)
       if text(screening \ "cinema").contains(cinemaId) && !closed(screening)
       film      <- text(screening \ "film").toSeq if catalogue.contains(film)
-      day       <- text(screening \ "d").flatMap(d => scala.util.Try(LocalDate.parse(d)).toOption).toSeq if ScrapeHorizon.includes(today)(day)
-      time      <- text(screening \ "t").flatMap(t => scala.util.Try(LocalTime.parse(t)).toOption).toSeq
+      day       <- text(screening \ "d").flatMap(d => TimeValue.of(LocalDate.parse(d))).toSeq if ScrapeHorizon.includes(today)(day)
+      time      <- text(screening \ "t").flatMap(t => TimeValue.of(LocalTime.parse(t))).toSeq
     } yield Slot(film, day.atTime(time), text(screening \ "link").map(base + _),
                  text(screening \ "st").flatMap(code => types.get(code)).flatMap(kind => text(kind \ "title")).toList, text(screening \ "sn").map(screen => s"Screen $screen"))
     SlotsToMovies.fold(slots, _.film, _.showtime)((id, _, showtimes) => movie(catalogue(id), base, showtimes, cinema))
@@ -50,7 +51,7 @@ object ElectricCinemaParser {
     CinemaMovie(
       movie      = Movie(
         title                 = text(film \ "title").getOrElse(""),
-        releaseYearUpperBound = text(film \ "premiere").flatMap(date => scala.util.Try(LocalDate.parse(date).getYear).toOption)),
+        releaseYearUpperBound = text(film \ "premiere").flatMap(date => TimeValue.of(LocalDate.parse(date).getYear))),
       cinema     = cinema,
       posterUrl  = text(film \ "image").map(path => if (path.startsWith("http")) path else base + path),
       filmUrl    = text(film \ "link").map(base + _),

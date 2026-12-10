@@ -17,9 +17,9 @@ final case class RosterEntry(directory: RosterDirectory, id: String)
 
 object RosterEntry {
   def of(cinema: Cinema): Option[RosterEntry] =
-    GermanRoster.theaterIdByCinema.get(cinema).map(RosterEntry(RosterDirectory("germany"), _))
-      .orElse(SpanishRoster.theaterIdByCinema.get(cinema).map(RosterEntry(RosterDirectory("spain"), _)))
-      .orElse(UsRoster.flicksSlugByCinema.get(cinema).map(RosterEntry(RosterDirectory("us"), _)))
+    GermanRoster.theaterIdByCinema.get(cinema).map(id => RosterEntry(RosterDirectory("germany"), id.value))
+      .orElse(SpanishRoster.theaterIdByCinema.get(cinema).map(id => RosterEntry(RosterDirectory("spain"), id.value)))
+      .orElse(UsRoster.flicksSlugByCinema.get(cinema).map(slug => RosterEntry(RosterDirectory("us"), slug.value)))
 }
 
 /** A closed venue to retire: its evidence line, the venue-level pages the live re-check

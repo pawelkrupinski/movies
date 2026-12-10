@@ -1,5 +1,7 @@
 package services.users
 
+import models.UserId
+
 import models.User
 import tools.{DedicatedThreads, SpecTimeouts}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,7 +20,7 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
   // and gets its own integration spec against a real Mongo in `it/`.
 
   private val Alice = User(
-    id          = "uuid-alice",
+    id          = UserId("uuid-alice"),
     provider    = "google",
     providerSub = "g-12345",
     email       = Some("alice@example.com"),
@@ -31,7 +33,7 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
   "UserRepository" should "round-trip a freshly upserted user via findById" in {
     val repository = new InMemoryUserRepository
     repository.upsert(Alice)
-    repository.findById("uuid-alice") shouldBe Some(Alice)
+    repository.findById(UserId("uuid-alice")) shouldBe Some(Alice)
   }
 
   it should "look up by (provider, providerSub) for the OAuth callback's 'returning user?' check" in {
@@ -42,7 +44,7 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
 
   it should "return None for an unknown id" in {
     val repository = new InMemoryUserRepository
-    repository.findById("never-seen") shouldBe empty
+    repository.findById(UserId("never-seen")) shouldBe empty
   }
 
   it should "return None for a (provider, sub) combo that doesn't exist" in {
@@ -60,7 +62,7 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
       displayName = Some("Alice (renamed)")
     )
     repository.upsert(laterSeen)
-    repository.findById("uuid-alice").map(_.displayName) shouldBe Some(Some("Alice (renamed)"))
+    repository.findById(UserId("uuid-alice")).map(_.displayName) shouldBe Some(Some("Alice (renamed)"))
     // Sub index must still resolve, not double up.
     repository.findByProviderSub("google", "g-12345") shouldBe Some(laterSeen)
   }
@@ -72,16 +74,16 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
   "UserRepository.delete" should "remove the user row + its provider/sub index entry" in {
     val repository = new InMemoryUserRepository
     repository.upsert(Alice)
-    repository.findById("uuid-alice") should be (defined)
+    repository.findById(UserId("uuid-alice")) should be (defined)
 
-    repository.delete("uuid-alice")
-    repository.findById("uuid-alice")                          shouldBe empty
+    repository.delete(UserId("uuid-alice"))
+    repository.findById(UserId("uuid-alice"))                          shouldBe empty
     repository.findByProviderSub("google", "g-12345")          shouldBe empty
   }
 
   it should "no-op on a delete of a non-existent id" in {
     val repository = new InMemoryUserRepository
-    noException should be thrownBy repository.delete("never-existed")
+    noException should be thrownBy repository.delete(UserId("never-existed"))
   }
 
   // Readers racing writers: a user whose upsert has returned is found, by id and by provider pair, by every reader after it.
@@ -93,7 +95,7 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
     val writers    = (0 until 4).map { w => DedicatedThreads.future {
       start.await()
       (0 until 500).foreach { n =>
-        val user = Alice.copy(id = s"u-$w-$n", providerSub = s"sub-$w-$n")
+        val user = Alice.copy(id = UserId(s"u-$w-$n"), providerSub = s"sub-$w-$n")
         repository.upsert(user); done.add(user)
       }
     } }

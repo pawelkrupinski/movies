@@ -14,7 +14,7 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   private def rule(id: String, scope: RuleScope, pattern: String, repl: String,
                    applyAll: Boolean = false, order: Int = 10, enabled: Boolean = true,
                    cinemaId: Option[String] = None, tag: Option[String] = None) =
-    TitleRule(id, scope, cinemaId, pattern, repl, applyAll, order, enabled = enabled, tag = tag)
+    TitleRule(id, scope, cinemaId.map(TitleRuleKey(_)), pattern, repl, applyAll, order, enabled = enabled, tag = tag)
 
   "perCinema" should "apply only the rules scoped to that cinema, in order, then trim" in {
     val rs = TitleRuleSet(Seq(
@@ -22,18 +22,18 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
       rule("b", PerCinema, " - powrót do kin$", "", cinemaId = Some("cc"), order = 20),
       rule("c", PerCinema, """\s*\|\s*""", ": ", applyAll = true, cinemaId = Some("bok"), order = 10)
     ))
-    rs.perCinema("cc", "Ladies Night - Wicked - powrót do kin") shouldBe "Wicked"
-    rs.perCinema("bok", "Diuna | CZ.2") shouldBe "Diuna: CZ.2"
-    rs.perCinema("unknown", "Untouched Title") shouldBe "Untouched Title"
+    rs.perCinema(TitleRuleKey("cc"), "Ladies Night - Wicked - powrót do kin") shouldBe "Wicked"
+    rs.perCinema(TitleRuleKey("bok"), "Diuna | CZ.2") shouldBe "Diuna: CZ.2"
+    rs.perCinema(TitleRuleKey("unknown"), "Untouched Title") shouldBe "Untouched Title"
   }
 
   it should "memoise only the titles of cinemas that have rules of their own" in {
     // A venue without rules folds nothing; caching its titles held one entry per US listing (~8 MB).
     val rs = TitleRuleSet(Seq(rule("a", PerCinema, "^Ladies Night - ", "", cinemaId = Some("cc"))))
-    rs.perCinema("unknown", "Untouched Title") shouldBe "Untouched Title"
-    rs.perCinema("other", "Another Title") shouldBe "Another Title"
+    rs.perCinema(TitleRuleKey("unknown"), "Untouched Title") shouldBe "Untouched Title"
+    rs.perCinema(TitleRuleKey("other"), "Another Title") shouldBe "Another Title"
     rs.perCinemaCached shouldBe 0
-    rs.perCinema("cc", "Ladies Night - Wicked") shouldBe "Wicked"
+    rs.perCinema(TitleRuleKey("cc"), "Ladies Night - Wicked") shouldBe "Wicked"
     rs.perCinemaCached shouldBe 1
   }
 
@@ -43,15 +43,15 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   // it. Runs against the REAL default rule set so the seed itself is covered.
   "the default Kino Wybrzeże rule" should "strip the trailing venue name so the film keys to its canonical row" in {
     val rs = TitleRules.ruleSet
-    rs.perCinema("wybrzeze", "Dzień objawienia-kino wybrzeże") shouldBe "Dzień objawienia"
+    rs.perCinema(TitleRuleKey("wybrzeze"), "Dzień objawienia-kino wybrzeże") shouldBe "Dzień objawienia"
     // The all-caps raw form: suffix stripped, casing left to canonicalizeBySanitize.
-    rs.perCinema("wybrzeze", "DZIEŃ OBJAWIENIA-KINO WYBRZEŻE") shouldBe "DZIEŃ OBJAWIENIA"
+    rs.perCinema(TitleRuleKey("wybrzeze"), "DZIEŃ OBJAWIENIA-KINO WYBRZEŻE") shouldBe "DZIEŃ OBJAWIENIA"
     // Both now sanitise to the SAME key as the bare title — so they merge.
     def key(t: String): String = titleNormalizer.sanitize(t)
-    key(rs.perCinema("wybrzeze", "Dzień objawienia-kino wybrzeże")) shouldBe key("Dzień objawienia")
-    key(rs.perCinema("wybrzeze", "DZIEŃ OBJAWIENIA-KINO WYBRZEŻE")) shouldBe key("Dzień objawienia")
+    key(rs.perCinema(TitleRuleKey("wybrzeze"), "Dzień objawienia-kino wybrzeże")) shouldBe key("Dzień objawienia")
+    key(rs.perCinema(TitleRuleKey("wybrzeze"), "DZIEŃ OBJAWIENIA-KINO WYBRZEŻE")) shouldBe key("Dzień objawienia")
     // A title without the suffix is untouched.
-    rs.perCinema("wybrzeze", "Inny film") shouldBe "Inny film"
+    rs.perCinema(TitleRuleKey("wybrzeze"), "Inny film") shouldBe "Inny film"
   }
 
   // ── placeholders: a rule referencing {{SEP}} expands before it compiles ─────
@@ -128,7 +128,7 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   }
 
   "perCinema with no rules for a key" should "be an identity transform" in {
-    TitleRuleSet.empty.perCinema("anything", "Untouched - X") shouldBe "Untouched - X"
+    TitleRuleSet.empty.perCinema(TitleRuleKey("anything"), "Untouched - X") shouldBe "Untouched - X"
   }
 
   // The tier folds are memoised per-instance for the hot path. The one way that
@@ -140,11 +140,11 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
       rule("a", PerCinema, "^Gala: ", "", cinemaId = Some("cc")),
       rule("b", PerCinema, " - wieczór$", "", cinemaId = Some("bok"))
     ))
-    rs.perCinema("cc",  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór" // only cc's strip
-    rs.perCinema("bok", "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"     // only bok's strip
+    rs.perCinema(TitleRuleKey("cc"),  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór" // only cc's strip
+    rs.perCinema(TitleRuleKey("bok"), "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"     // only bok's strip
     // Re-query in the opposite order — a collision would now serve the wrong cached value.
-    rs.perCinema("bok", "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"
-    rs.perCinema("cc",  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór"
+    rs.perCinema(TitleRuleKey("bok"), "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"
+    rs.perCinema(TitleRuleKey("cc"),  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór"
   }
 
   it should "return a stable result on repeated calls (cache hit == cold value)" in {

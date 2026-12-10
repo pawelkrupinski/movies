@@ -16,7 +16,7 @@ import tools.HttpFetch
  */
 class ElectricCinemaClient(
   source:   HttpFetch,
-  cinemaId: String,
+  cinemaId: ElectricCinemaId,
   origin:   String,
   venue:    Cinema,
   clock:    () => Instant

@@ -38,10 +38,7 @@ object SuspectTakesDump {
       val outcome  = capture.map(UnmatchedClusters.replay(_))
       val agreed   = outcome.toSeq.flatMap(_.agreed.decisions)
       val covered  = agreed.flatMap(_.members).toSet
-      val decisions = agreed ++ model.decisions.filter(_.basis != ResolverDecision.Basis.Pinned).flatMap { d =>
-        val kept = d.members.filterNot(covered)
-        Option.when(kept.nonEmpty)(d.copy(members = kept)(d.trace))
-      }
+      val decisions = agreed ++ DecorationCorpora.beyond(covered, model.decisions)
       val candidates = scored.evidence.flatMap(_.candidates).map(k => k.tmdbId -> k.film)
       val films = (candidates ++ capture.toSeq.flatMap(_.films.collect { case (id, Some(f)) => id -> f }) ++
         outcome.toSeq.flatMap(_.agreed.films) ++ model.films).toMap

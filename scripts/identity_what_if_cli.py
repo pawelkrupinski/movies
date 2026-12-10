@@ -93,7 +93,10 @@ tailed between its sides moved, its base-vs-base control the same one). Refused 
 exit 2 when either is not the same before the base, between the sides and after the head. Kept base sides and the kept
 JVM's corpora are keyed by it, so nothing resolved off one copy is served against another. A side whose live asks
 failed past $KINOWO_WHAT_IF_MAX_FAILED_ASKS (25) is exit 2 too, and is not kept: an unanswered question is a gap the
-side takes as pending, and the diff would read every one as a move.
+side takes as pending, and the diff would read every one as a move. A live ask that failed on a connect timeout or an
+open circuit is asked again (up to twice) after the breaker's cool-down first, and counts as failed only if it still
+fails (WhatIfAnswers.AskRetry); a persistent outage still exhausts the budget. The verdict's upload to the release is
+retried on a 5xx or a refused connection (identity_stamp_carry_published.upload_retrying: 3 tries).
 
 Exit 0 done (CLEAN or BLOCKING is printed per country), 1 --verify found a take the selection missed, 2 usage / a
 side failed / HARNESS ERROR (mirror not ready, re-seeded during the run, answers failed, or a head of the base's very

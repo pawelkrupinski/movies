@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,6 +11,7 @@ import org.jsoup.nodes.Document
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure reading of The Capitol Horsham's own site (`thecapitolhorsham.com`, a WordPress theatre and cinema, captured 2026-12-04):
@@ -43,7 +43,7 @@ object CapitolHorshamParser {
     val doc   = Jsoup.parse(page, url)
     val slots = for {
       row  <- doc.select("div#book-tickets div.row").asScala.toSeq
-      day  <- row.select("p").asScala.headOption.flatMap(p => Try(LocalDate.parse(p.text.trim.split(' ').last, DayFormat)).toOption).toSeq if ScrapeHorizon.includes(today)(day)
+      day  <- row.select("p").asScala.headOption.flatMap(p => p.text.trim.split(' ').lastOption.flatMap(last => TimeValue.of(LocalDate.parse(last, DayFormat)))).toSeq if ScrapeHorizon.includes(today)(day)
       link <- row.select("a[href*=book-tickets]").asScala
       time <- ScrapeClock.meridiemClockIn(link.ownText).toSeq
     } yield Slot(day.atTime(time), Some(link.attr("abs:href")), Option(link.selectFirst("small")).map(_.text.trim).filter(_.nonEmpty).toList)
@@ -51,17 +51,17 @@ object CapitolHorshamParser {
     val title   = heading.map(Certified.replaceFirstIn(_, ""))
     // The certificate is the title's rating icon or, on an event without one, the "(12A)" its title ends with.
     val rating  = Option(doc.selectFirst("h1 img.bbfc-rating")).map(_.attr("alt").stripPrefix("Age rating ")).orElse(heading.flatMap(Certified.findFirstMatchIn(_).map(_.group(1)))).flatMap(AgeRating.normalize)
-    title.filter(_ => slots.nonEmpty).flatMap(name => SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, rating, doc, page, url, showtimes, cinema)).headOption)
+    title.filter(_ => slots.nonEmpty).flatMap(name => SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, rating, doc, page, showtimes, cinema)).headOption)
   }
 
-  private def movie(title: String, rating: Option[String], doc: Document, html: String, url: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
+  private def movie(title: String, rating: Option[String], doc: Document, html: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val lines   = doc.select("article div.entry-content p").asScala.toSeq.flatMap(paragraph => paragraph.html.split("""<br\s*/?>""").toSeq.map(line => Jsoup.parse(line).text.collapsedSpaces)).filter(_.nonEmpty)
     val details = doc.select("div.event-details dl dt").asScala.flatMap(dt => Option(dt.nextElementSibling).map(dt.text.trim -> _.text.trim)).toMap
     CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = details.get("Duration").flatMap(ScraperParse.minutesIn)),
       cinema     = cinema,
       posterUrl  = Option(doc.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty),
-      filmUrl    = Some(url),
+      filmUrl    = Some(doc.location),
       synopsis   = Some(synopsis(doc)).filter(_.nonEmpty),
       cast       = lines.find(_.startsWith("CAST ")).toSeq.flatMap(_.stripPrefix("CAST ").split(",").toSeq).map(_.trim).filter(_.nonEmpty),
       director   = lines.collectFirst { case DirectorLine(names) => names }.toSeq.flatMap(_.split(",").toSeq).map(_.trim).filter(_.nonEmpty),

@@ -46,4 +46,16 @@ class ClassArchiveTrainingSpec extends AnyFlatSpec with Matchers {
     ClassArchiveTraining.trainingNames(Seq(jar), Some("x.Listed\n")) shouldBe Seq("x.Listed")
     ClassArchiveTraining.trainingNames(Seq(jar), None) should contain theSameElementsAs Seq("a.B", "a.C")
   }
+
+  /** The scrapers are where one country's classes differ and no heap dump may have seen them yet, so
+   *  a class list never has to name them: every scraper class a jar carries trains beside the list's. */
+  it should "add every scraper class a jar carries to the class list's, once each" in {
+    val jar = TempDirectories.createFile("training", ".jar")
+    Using.resource(new JarOutputStream(Files.newOutputStream(jar))) { out =>
+      Seq("services/cinemas/pl/NewClient.class", "services/cinemas/pl/NewClient$$anon$1.class", "services/movies/Other.class")
+        .foreach { name => out.putNextEntry(new JarEntry(name)); out.closeEntry() }
+    }
+    ClassArchiveTraining.trainingNames(Seq(jar), Some("x.Listed\nservices.cinemas.pl.NewClient\n")) shouldBe
+      Seq("x.Listed", "services.cinemas.pl.NewClient", "services.cinemas.pl.NewClient$$anon$1")
+  }
 }

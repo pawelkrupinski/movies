@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.{CardId, CitySlug, ScreeningId}
+
 import models.{ResolvedMovie, ResolvedRatings}
 import org.bson.codecs.{DecoderContext, EncoderContext}
 import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
@@ -30,12 +32,8 @@ class MongoReadModelRepositoryDecodeSpec extends AnyFlatSpec with Matchers {
   private val skipped = scala.collection.mutable.ListBuffer.empty[String]
   private val repo  = new MongoReadModelRepository(None, decodeFailures = collection => { skipped += collection; () }, stopwatch = new _root_.tools.Stopwatch(() => 0L))
 
-  private def movie(id: String): ResolvedMovie = ResolvedMovie(
-    _id = id, title = "T", originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
-    runtimeMinutes = None, releaseYear = None, genres = Seq.empty, countries = Seq.empty,
-    directors = Seq.empty, cast = Seq.empty, synopsis = None, trailerUrls = Seq.empty,
-    ratings = ResolvedRatings(None, None, None, "https://mc", None, "https://rt", None, "https://fw"),
-    weightedRating = 0.0)
+  private def movie(id: String): ResolvedMovie = BareResolvedMovie.of(id, "T").copy(
+    ratings = ResolvedRatings(None, None, None, "https://mc", None, "https://rt", None, "https://fw"))
 
   private def encode(m: ResolvedMovie): BsonDocument = {
     val out = new BsonDocument()
@@ -102,7 +100,7 @@ class MongoReadModelRepositoryDecodeSpec extends AnyFlatSpec with Matchers {
     val screeningCodec = ReadModelCodecs.registry.get(classOf[models.CityScreening])
     val out = new BsonDocument()
     screeningCodec.encode(new BsonDocumentWriter(out),
-      models.CityScreening(_id = "s1", filmId = "b|2", city = "poznan", cinema = "Kino", filmUrl = None,
+      models.CityScreening(_id = ScreeningId("s1"), filmId = CardId("b|2"), city = CitySlug("poznan"), cinema = "Kino", filmUrl = None,
         showtimes = Seq(models.Showtime(java.time.LocalDateTime.parse("2027-01-01T18:00"), None))),
       EncoderContext.builder().build())
     out.getArray("showtimes").get(0).asDocument().remove("dateTime")

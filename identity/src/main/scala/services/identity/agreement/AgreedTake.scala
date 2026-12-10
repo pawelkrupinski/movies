@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.BilledPiece
@@ -14,13 +15,11 @@ import services.identity.vocabulary.{Answer, Question, VoterFamily}
 private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[VoterFamily]) {
   import AgreementTakes.taking
 
-  /** What became of the film the families agree on for the cluster `id` (its `listings` digesting to `digest`) on their
-   *  `verdict` ([[taken]]), over what its take's rounds hold (`held`): none to take where they agree on none. What it
-   *  waits on is noted in `finding`. */
-  def agreedTake(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
-         held: HeldAnswers, finding: mutable.Set[Question], distances: AgreementTakes.Distances): Take[ResolverDecision] =
-    verdict.agreed.fold[Take[ResolverDecision]](Take.Untaken)(taken(decision, _, held, finding, distances,
-      film => venueText.synopsisAgainst(id, digest, listings, film)))
+  /** What became of the film the families agree on for `cluster` on their verdict ([[taken]]), over what its take's rounds
+   *  hold: none to take where they agree on none. What it waits on is noted in its `asking`. */
+  def agreedTake(cluster: AgreementTakes.Unagreed): Take[ResolverDecision] =
+    cluster.verdict.agreed.fold[Take[ResolverDecision]](Take.Untaken)(taken(cluster.decision, _, cluster.held, cluster.asking, cluster.distances,
+      film => venueText.synopsisAgainst(cluster.id, cluster.digest, cluster.listings, film)))
 
   /** Does a listing of the cluster bill a stage work ([[services.identity.measures.ListingShape.stagesAWork]])? Then a screen
    *  adaptation agreed for it yields to the relay its screening days name ([[AgreementTakes.BroadcastTake]]). */
@@ -33,7 +32,7 @@ private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[
   def pieceOf(verdict: StoredVerdict, listings: Seq[Listing]): Option[String] =
     verdict.agreed.flatMap { agreed =>
       val film = agreed.record.film
-      BilledPiece.ofFamilies(listings, film, agreed.crossId("tmdb").flatMap(_.toIntOption))
+      BilledPiece.ofFamilies(listings, film, agreed.record.tmdb)
         .map(piece => s"no film: the families agree on '${film.title}', one piece of the billing${if (piece.staging) " beside a staging" else ""} — ${piece.why}")
     }
 
@@ -42,10 +41,10 @@ private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[
    *  poster names another candidate; nor when the venue's synopsis names another's description (`synopsis`): REFUSED,
    *  saying why. */
   private def taken(decision: ResolverDecision, agreed: AgreedFilm, held: HeldAnswers, finding: mutable.Set[Question],
-                    distances: AgreementTakes.Distances, synopsis: Int => Option[String]): Take[ResolverDecision] = {
-    val imdb = agreed.crossId("imdb")
+                    distances: AgreementTakes.Distances, synopsis: TmdbId => Option[String]): Take[ResolverDecision] = {
+    val imdb = agreed.record.imdb
     // read only for a film the families' take may stand on: a find only review sites' agreement waits on is none to ask
-    lazy val tmdb = AgreementEvidence.filmNamed(held)(agreed.crossId("tmdb").flatMap(_.toIntOption), imdb, finding)
+    lazy val tmdb = AgreementEvidence.filmNamed(held)(agreed.record.tmdb, imdb, finding)
     val leaning = Option.when(agreed.leaning.nonEmpty)(s", ${agreed.leaning.toSeq.map(_.label).sorted.mkString(", ")} leaning to it").getOrElse("") +
       Option.when(agreed.corroborated.nonEmpty)(s", corroborated by ${agreed.corroborated.toSeq.sorted.mkString(", ")}").getOrElse("")
     val line = s"${agreed.families.toSeq.map(_.label).sorted.mkString(", ")}$leaning agree on ${agreed.record.film.titled}${imdb.fold("")(id => s" $id")}"

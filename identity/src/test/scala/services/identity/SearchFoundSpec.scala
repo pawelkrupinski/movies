@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.MeasuredListing
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,13 +16,13 @@ class SearchFoundSpec extends AnyFlatSpec with Matchers {
     // learned and 14 listings the old pipeline had right went unmatched.
     val camino  = MeasuredListing("Camino dla opornych", year = Some(2026), directors = Seq("Yann Samuell"))
     val answers = (query: CandidateQuery) => query match {
-      case CandidateQuery.Imdb("Camino dla opornych") => Some(Seq(1404604, 777))
+      case CandidateQuery.Imdb("Camino dla opornych") => Some(Seq(TmdbId(1404604), TmdbId(777)))
       case _                                          => Some(Nil)
     }
     CorpusContext.searchFound(camino, answers) shouldBe Seq(1404604)
     // a director's filmography is still no title's search
     CorpusContext.searchFound(camino, {
-      case CandidateQuery.Director(_) => Some(Seq(1404604))
+      case CandidateQuery.Director(_) => Some(Seq(TmdbId(1404604)))
       case _                          => Some(Nil)
     }) shouldBe empty
   }

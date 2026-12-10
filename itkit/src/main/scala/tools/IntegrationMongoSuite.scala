@@ -1,6 +1,7 @@
 package tools
 
 import org.scalatest.Assertions
+import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 
 /**
  * A suite that writes to a real Mongo: the target it resolved from its configuration, checked
@@ -18,5 +19,35 @@ trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
     assume(target.isDefined, "MONGODB_URI not set")
     target.get.requireThrowaway()
     target.get
+  }
+
+  /** `collection`'s indexes, which `matching` must accept at least one of; a miss prints them all. */
+  protected final def shouldHaveIndex(db: org.mongodb.scala.MongoDatabase, collection: String)(matching: org.mongodb.scala.Document => Boolean): Unit = {
+    val indexes = scala.concurrent.Await.result(db.getCollection[org.mongodb.scala.Document](collection).listIndexes().toFuture(), SpecTimeouts.Io)
+    withClue(s"indexes: ${indexes.map(_.toJson())}\n")(assert(indexes.exists(matching)))
+  }
+
+  /** A throwaway database named `label`, its client recording every `find` command it sends (for `body` to clear and read), dropped
+   *  and closed after `body`. */
+  protected final def withFinds(label: String)(body: (org.mongodb.scala.MongoDatabase, java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]) => Unit): Unit = {
+    val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
+    withListener(label, ListeningMongo.onStarted(event => if (event.getCommandName == "find") finds.add(event.getCommand.clone())))(body(_, finds))
+  }
+
+  /** As [[withFinds]], recording the name of every command. */
+  protected final def withCommandNames(label: String)(body: (org.mongodb.scala.MongoDatabase, java.util.concurrent.ConcurrentLinkedQueue[String]) => Unit): Unit = {
+    val commands = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    withListener(label, ListeningMongo.onStarted(event => { commands.add(event.getCommandName); () }))(body(_, commands))
+  }
+
+  /** A throwaway database named `label`, its client telling `listener` of every command, dropped and closed after `body`. */
+  protected final def withListener(label: String, listener: com.mongodb.event.CommandListener)(body: org.mongodb.scala.MongoDatabase => Unit): Unit = {
+    val client = ListeningMongo.client(mongoTarget, listener)
+    val db = client.getDatabase(IntegrationCorpusDatabase.named(mongoTarget, label))
+    try body(db)
+    finally {
+      scala.concurrent.Await.result(db.drop().toFuture(), SpecTimeouts.Io)
+      client.close()
+    }
   }
 }

@@ -57,9 +57,9 @@ class InMemoryFacebookRescrapeStore extends FacebookRescrapeStore {
     }
   })
 
-  def retry(claimed: RescrapeEntry, at: Instant, countAttempt: Boolean): Unit = serial.run {
+  def retry(claimed: RescrapeEntry, at: Instant, refund: services.tasks.AttemptRefund): Unit = serial.run {
     ifStillClaimed(claimed)(enqueued =>
-      put(claimed.key, claimed.copy(notBefore = at, attempts = if (countAttempt) claimed.attempts else claimed.attempts - 1), enqueued))
+      put(claimed.key, claimed.copy(notBefore = at, attempts = if (refund == services.tasks.AttemptRefund.Keep) claimed.attempts else claimed.attempts - 1), enqueued))
   }
 
   def takeSlot(now: Instant, spacing: FiniteDuration, slack: FiniteDuration): Boolean = serial.run {

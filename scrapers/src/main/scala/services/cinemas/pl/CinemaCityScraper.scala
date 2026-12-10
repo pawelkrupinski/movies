@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import models.*
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, DetailEnricher, FilmDetail, ListingFeed, ListingLedger}
+import services.cinemas.common.{ChainVenueId, ChunkedCinemaScraper, CinemaScraper, DayChunks, DetailEnricher, FilmDetail, ListingFeed, ListingLedger}
 
 /**
  * Adapter for `CinemaCityClient`, whose `fetch(cinemaId, cinema)` serves
@@ -20,7 +20,7 @@ import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, 
  */
 class CinemaCityScraper(
   client:   CinemaCityClient,
-  cinemaId: String,
+  cinemaId: CinemaCityId,
   val cinema: Cinema
 ) extends ChunkedCinemaScraper with DetailEnricher {
   // Chunked per-WEEK. The quickbook API has no range/multi-cinema endpoint (only
@@ -39,7 +39,7 @@ class CinemaCityScraper(
   def fetchChunk(key: String)(using ListingLedger): Seq[CinemaMovie] =
     DayChunks.days(key).flatMap(d => client.fetchDay(cinemaId, cinema, d))
   override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
-    client.reduce(chunks.values.flatten.toSeq)
+    client.mergeDays(chunks.values.flatten.toSeq)
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(CinemaCityClient.BaseApiUrl)
   // The numeric `cinemaId` is Cinema City's externalCode (e.g. 1078 = Poznań
   // Plaza); the public venue page is `/kina/<slug>/<id>` where the id is
@@ -50,5 +50,5 @@ class CinemaCityScraper(
   override def enrichmentServiceOverride: Option[String] = Some("Cinema City Enrichment")
   override def fetchFilmDetail(ref: String): Option[FilmDetail] = client.fetchFilmDetail(ref)
   override def listingFeed: ListingFeed = ListingFeed.Chain
-  override def chainVenueId: Option[String] = Some(cinemaId)
+  override def chainVenueId: Option[ChainVenueId] = Some(ChainVenueId(cinemaId.value))
 }

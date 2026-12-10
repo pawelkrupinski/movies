@@ -13,8 +13,8 @@ object NativeTokenVerifier {
   /** No token validator: only a code one of `providers` exchanges (a `redirectUri` sign-in) names anybody. */
   def codeExchangeOnly(providers: Map[String, OauthProvider]): NativeTokenVerifier =
     new NativeTokenVerifier(Seq("google" -> "Google", "facebook" -> "Facebook").map { case (name, label) =>
-      name -> NativeSignIn(label, token = None, code = providers.get(name), codeOnRedirect = true)
-    }.toMap + ("apple" -> NativeSignIn("Apple", token = None, code = None, codeOnRedirect = false)))
+      name -> NativeSignIn(label, token = None, code = providers.get(name), codeExchange = CodeExchange.OnRedirect)
+    }.toMap + ("apple" -> NativeSignIn("Apple", token = None, code = None, codeExchange = CodeExchange.Never)))
 
   /** Nothing configured: every native sign-in refused. */
   val Unconfigured: NativeTokenVerifier = codeExchangeOnly(Map.empty)

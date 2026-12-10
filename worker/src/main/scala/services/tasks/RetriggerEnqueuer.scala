@@ -2,7 +2,7 @@ package services.tasks
 
 import java.time.Instant
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import services.freshness.FreshnessStore
 import services.tasktypes.TaskType
 
@@ -17,7 +17,7 @@ final class RetriggerEnqueuer(queue: TaskProducer, freshness: FreshnessStore) {
 
   /** Enqueue `task` for the row at `key` (its TMDB id `tmdbId`), stamped `submittedAt` (the write's instant, read by
    *  its caller); the IMDb-id resolve searches `searchTitle`. */
-  def enqueue(task: RetriggerTask, key: CacheKey, tmdbId: Option[Int], searchTitle: => String, submittedAt: Instant): Unit = {
+  def enqueue(task: RetriggerTask, key: CacheKey, tmdbId: Option[TmdbId], searchTitle: => String, submittedAt: Instant): Unit = {
     val job = RetriggerEnqueuer.jobOf(task, key, tmdbId, searchTitle)
     job.staleStamp.foreach(freshness.invalidate)
     queue.enqueue(job.taskType, job.dedup, job.payload, submittedAt = submittedAt)
@@ -30,7 +30,7 @@ object RetriggerEnqueuer {
   final case class Job(taskType: TaskType, dedup: String, payload: Map[String, String], staleStamp: Option[String])
 
   /** PURE: `task`'s job for the row at `key`; only the IMDb-id resolve reads `searchTitle`. */
-  def jobOf(task: RetriggerTask, key: CacheKey, tmdbId: Option[Int], searchTitle: => String): Job = task match {
+  def jobOf(task: RetriggerTask, key: CacheKey, tmdbId: Option[TmdbId], searchTitle: => String): Job = task match {
     case RetriggerTask.Rating(taskType, kind) =>
       val dedup = RatingTasks.dedupKey(kind, key, tmdbId)
       Job(taskType, dedup, RatingTasks.payload(key), staleStamp = Some(dedup))

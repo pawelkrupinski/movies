@@ -27,22 +27,28 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   private def at(d: String): Showtime = Showtime(LocalDateTime.parse(d), bookingUrl = Some("https://book"))
 
   private def record(rating: Double, showtimes: Seq[Showtime]): MovieRecord =
-    MovieRecord(imdbRating = Some(rating), tmdbId = Some(1), data = Map[Source, SourceData](
+    MovieRecord(imdbRating = Some(rating), tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("Foo"), releaseYear = Some(2024), filmUrl = Some("https://mk/foo"), showtimes = showtimes)))
 
   private def cardOf(repository: InMemoryMovieRepository): String =
     ReadModelProjection.filmIds(repository.findAll().find(_.title == "Foo").get, titleNormalizer).loneElementOf
 
-  extension (ids: Seq[String]) private def loneElementOf: String = { ids should have size 1; ids.head }
+  extension (ids: Seq[CardId]) private def loneElementOf: String = { ids should have size 1; ids.head.value }
 
   private def audit(card: String, repository: InMemoryMovieRepository, rm: ReadModelReader): Option[Seq[String]] =
-    ReadModelContentAudit.differences(card, repository, rm)
+    ReadModelContentAudit.differences(CardId(card), repository, rm)
 
-  "a card projected from its current row" should "match, whatever share card the projector gave it" in {
+  /** A store holding "Foo", an empty read model, and the projector between them. */
+  private def fooStored(): (InMemoryMovieRepository, InMemoryReadModelRepository, ReadModelProjector) = {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
     val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
     repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
+    (repository, rm, projector)
+  }
+
+  "a card projected from its current row" should "match, whatever share card the projector gave it" in {
+    val (repository, rm, projector) = fooStored()
     projector.onMovieUpsert(repository.findAll().head)
     val card = cardOf(repository)
     audit(card, repository, rm) shouldBe Some(Nil)
@@ -63,15 +69,12 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
     projector.onMovieUpsert(repository.findAll().head)
     val card = cardOf(repository)
-    ReadModelContentAudit.differences(card, repository, rm, withholdAll) shouldBe Some(Nil)
+    ReadModelContentAudit.differences(CardId(card), repository, rm, withholdAll) shouldBe Some(Nil)
     audit(card, repository, rm).get should contain ("ratings")   // the ungated projection differs
   }
 
   "a lost change event" should "leave a stale card the audit names field by field, until the content check repairs it" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
-    val rm         = new InMemoryReadModelRepository()
-    val first      = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
-    repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
+    val (repository, rm, first) = fooStored()
     first.onMovieUpsert(repository.findAll().head)
     // The source moves and no event is delivered; the stream then carries on with OTHER films —
     // the production shape (see ReadModelProjectorSpec), beyond the catch-up and the heal.
@@ -101,10 +104,10 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     def enabled: Boolean = true
     def upsertMovie(m: ResolvedMovie): Unit =
       if (!dropping.get) store.upsertMovie(m) else if (throwing) throw new RuntimeException("write failed")
-    def deleteMovie(id: String): Unit = store.deleteMovie(id)
+    def deleteMovie(id: CardId): Unit = store.deleteMovie(id)
     def upsertScreening(s: CityScreening): Unit =
       if (!dropping.get) store.upsertScreening(s) else if (throwing) throw new RuntimeException("write failed")
-    def deleteScreening(id: String): Unit = store.deleteScreening(id)
+    def deleteScreening(id: ScreeningId): Unit = store.deleteScreening(id)
     def close(): Unit = ()
   }
 
@@ -146,16 +149,14 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     val rm         = new InMemoryReadModelRepository()
     ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned).onMovieUpsert({
       repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00")))); repository.findAll().head })
-    val blind = new InMemoryReadModelRepository { override def findCard(id: String): tools.ReadOutcome[StoredCard] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new RuntimeException("down"))) }
+    val blind = new InMemoryReadModelRepository { override def findCard(id: CardId): tools.ReadOutcome[StoredCard] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new RuntimeException("down"))) }
     audit(cardOf(repository), repository, blind) shouldBe None
   }
 
   "the comparison" should "name a missing and an unexpected screenings row" in {
-    val movie = ResolvedMovie(_id = "f1", title = "Foo", originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil,
-      runtimeMinutes = None, releaseYear = Some(2024), genres = Nil, countries = Nil, directors = Nil, cast = Nil,
-      synopsis = None, trailerUrls = Nil, ratings = ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0)
-    val row   = CityScreening("f1|poznan|Muza", "f1", "poznan", "Muza", None, Seq(at("2026-06-12T20:00")))
-    val other = row.copy(_id = "f1|krakow|Kijow", city = "krakow", cinema = "Kijow")
+    val movie = BareResolvedMovie.of("f1", "Foo", Some(2024))
+    val row   = CityScreening(ScreeningId("f1|poznan|Muza"), CardId("f1"), CitySlug("poznan"), "Muza", None, Seq(at("2026-06-12T20:00")))
+    val other = row.copy(_id = ScreeningId("f1|krakow|Kijow"), city = CitySlug("krakow"), cinema = "Kijow")
     ReadModelContentAudit.differences((movie, Seq(row)), (movie, Seq(other))) shouldBe
       Seq("screenings[f1|poznan|Muza] missing", "screenings[f1|krakow|Kijow] unexpected")
     ReadModelContentAudit.differences((movie, Seq(row)), (movie.copy(title = "Bar"), Seq(row.copy(filmUrl = Some("u"))))) shouldBe

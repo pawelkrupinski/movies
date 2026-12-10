@@ -26,7 +26,7 @@ class UnreadableSignedInUserSpec extends AnyFlatSpec with Matchers {
   private val auth  = AuthControllerFixture(Helpers.stubControllerComponents(), Map.empty, users,
     new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock), Country.Poland, clock = clock)
   private val sso   = new SsoController(Helpers.stubControllerComponents(), users,
-    new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock), Country.Poland)
+    new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock), Country.Poland, clock)
   private def signedIn(method: String, path: String) =
     FakeRequest(method, path).withSession(SignedInUser.UserIdKey -> "alice@example.com")
 

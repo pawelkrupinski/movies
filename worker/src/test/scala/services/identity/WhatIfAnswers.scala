@@ -4,6 +4,7 @@ import models.Country
 import org.bson.{BsonDocument, RawBsonDocument}
 
 import services.titles.TitleNormalizer
+import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId, tmdbId}
 
 import java.io.{DataInputStream, DataOutputStream, EOFException, FileInputStream}
 import java.nio.charset.StandardCharsets
@@ -72,10 +73,10 @@ object WhatIfAnswers {
   /** The mirror's store over the local what-if store under `dir`, every gap asked of the real services through `wire`
    *  (production's paced wire over a real fetch, [[Throttled]]) with TMDB's key `tmdbKey`. */
   def live(mirror: TmdbDocuments, dir: Path, wire: tools.HttpFetch, tmdbKey: settings.TmdbApiKey, country: Country,
-           clock: java.time.Clock): Source = new Source {
+           clock: java.time.Clock, pause: Long => Unit = tools.Sleep.BlockingMillis): Source = new Source {
     private val local     = new DiskTmdbDocuments(dir)
     val docs: TmdbDocuments = new Layered(new OwnFreshPosters(mirror, clock), local)
-    private val throttled = new Throttled(wire)
+    private val throttled = new Throttled(wire, pause = pause)
     private val bodies    = new tools.JsonBodies
     private val normalizer = new TmdbNormalizer(new TmdbStore(docs, clock), bodies,
       new KeptFailures(IdentityHistory.Discard, clock, "what-if"))
@@ -98,23 +99,23 @@ object WhatIfAnswers {
 
   /** The country's agreement families ([[tools.UnmatchedClusters.familiesOf]], as every harness's stage asks them), each
    *  asked of its site in `sites`. */
-  private def sources(of: Country, sites: Map[VoterFamily, FamilySource], over: tools.HttpFetch, images: Int => Seq[clients.TmdbClient.PosterImage],
-                      found: String => Answer[Option[Int]]): scripts.StageAnswers.Sources = new scripts.StageAnswers.Sources {
+  private def sources(of: Country, sites: Map[VoterFamily, FamilySource], over: tools.HttpFetch, images: RefTmdbId => Seq[clients.TmdbClient.PosterImage],
+                      found: RefImdbId => Answer[Option[RefTmdbId]]): scripts.StageAnswers.Sources = new scripts.StageAnswers.Sources {
     val country: Country                            = of
     val normalizer: TitleNormalizer                 = TitleNormalizer.forCountry(of)
     val families: Seq[VoterFamily]                  = tools.UnmatchedClusters.familiesOf(of)
     val sources: Map[VoterFamily, FamilySource]     = sites.filter(site => families.contains(site._1))
     val fetch: tools.HttpFetch                      = over
-    def posterImages(tmdbId: Int): Seq[clients.TmdbClient.PosterImage] = images(tmdbId)
-    def find(imdb: String): Answer[Option[Int]]     = found(imdb)
+    def posterImages(tmdbId: RefTmdbId): Seq[clients.TmdbClient.PosterImage] = images(tmdbId)
+    def find(imdb: RefImdbId): Answer[Option[RefTmdbId]] = found(imdb)
   }
 
   /** An IMDb id's TMDB film as `docs` holds its find; one it does not, `ask`ed (filed into `docs` by the asking fetch)
    *  and read again. */
-  private def findIn(docs: TmdbDocuments, clock: java.time.Clock, ask: String => Option[Unit]): String => Answer[Option[Int]] = imdb => {
+  private def findIn(docs: TmdbDocuments, clock: java.time.Clock, ask: RefImdbId => Option[Unit]): RefImdbId => Answer[Option[RefTmdbId]] = imdb => {
     val store = new TmdbStore(docs, clock)
     store.foundFirst(imdb).orElse(ask(imdb).flatMap(_ => store.foundFirst(imdb)))
-      .fold[Answer[Option[Int]]](Answer.Unknown)(Answer.Known(_))
+      .fold[Answer[Option[RefTmdbId]]](Answer.Unknown)(Answer.Known(_))
   }
 
   /** No request leaves: a family, poster or catalogue ask fails, as an unreachable site's. */
@@ -133,7 +134,7 @@ object WhatIfAnswers {
     private val FilmPrefix = "poster|film|"
     private val own        = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock), clock)
     private def outOfDate(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && id.startsWith(FilmPrefix) &&
-      id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(film)))
+      id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(tmdbId(film))))
     def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
       mirror.get(kind, ids).filterNot { case (id, _) => outOfDate(kind, id) }
     override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
@@ -259,29 +260,80 @@ object WhatIfAnswers {
   /** How many requests one host is asked at once to start with; a 429 or 503 halves it, never below 1. */
   object HostLimit { val Start = 8 }
 
-  /** `inner`, each host behind its own [[tools.AdaptiveLimit]], and every request counted by host for the throughput line. */
-  final class Throttled(inner: tools.HttpFetch, start: Int = HostLimit.Start) extends tools.ForwardingHttpFetch {
+  /** WHEN A FAILED LIVE ASK IS ASKED AGAIN (pure). A connect timeout, or a skip by an open circuit breaker, says the host
+   *  was briefly unreachable, not that it refused: the ask is made again after the breaker's cool-down, so a short outage
+   *  is not charged to the failed-asks budget (2026-12-08/09: 29/367, 77/343 and 34/34 failed, a circuit-open skip
+   *  counted as one each). Any other failure is final. An ask that still fails after its retries IS failed: a question
+   *  with no answer never passes silently, and a persistent outage still exhausts the budget. */
+  object AskRetry {
+    /** Asks again after a failure: the second covers a half-open trial another ask claimed first. */
+    val Retries = 2
+    /** The breaker's own cool-down (`HostCircuitBreakerHttpFetch.openDuration`), waited after a connect timeout. */
+    val ConnectCoolDownMillis = 60_000L
+    /** A breaker open longer than this is an outage, not a blip: not waited out. */
+    val LongestWaitMillis = 150_000L
+    /** Slack past the breaker's `openForMs`, so the retry meets it half-open. */
+    val Slack = 1_000L
+
+    /** The milliseconds to wait before asking again after `failure`, `left` retries remaining; none when it is final. */
+    def waitFor(failure: Throwable, left: Int): Option[Long] =
+      if (left <= 0) None
+      else causes(failure).collectFirst {
+        case open: tools.CircuitOpenException => open.openForMs + Slack
+        case _ if connectTimeout(failure)      => ConnectCoolDownMillis
+      }.filter(_ <= LongestWaitMillis)
+
+    private def causes(e: Throwable): Seq[Throwable] =
+      Iterator.iterate(e)(_.getCause).takeWhile(_ != null).take(8).toSeq
+
+    private def connectTimeout(e: Throwable): Boolean = causes(e).exists {
+      case _: java.net.http.HttpConnectTimeoutException => true
+      case _: java.net.ConnectException                 => false
+      case t => Option(t.getMessage).exists(_.toLowerCase(java.util.Locale.ROOT).contains("connect timed out"))
+    }
+  }
+
+  /** `inner`, each host behind its own [[tools.AdaptiveLimit]], and every request counted by host for the throughput line.
+   *  A request that failed on a connect timeout or an open circuit is asked again after the cool-down ([[AskRetry]]),
+   *  `pause` (milliseconds) waited with no slot held; the ask counts as failed only when its last try did. */
+  final class Throttled(inner: tools.HttpFetch, start: Int = HostLimit.Start,
+                        pause: Long => Unit = tools.Sleep.BlockingMillis) extends tools.ForwardingHttpFetch {
     private val limits   = new ConcurrentHashMap[String, tools.AdaptiveLimit]()
     private val asked    = new ConcurrentHashMap[String, AtomicLong]()
     private val failed   = new ConcurrentHashMap[String, AtomicLong]()
+    private val retried  = new AtomicLong
     private val halvings = new AtomicLong
     private val started  = System.nanoTime()
     private def hostOf(url: String) = scala.util.Try(java.net.URI.create(url).getHost).toOption.flatMap(Option(_)).getOrElse("?")
     protected def next(url: String): tools.HttpFetch = inner
     protected def around[T](url: String)(call: tools.HttpFetch => T): T = {
-      val host  = hostOf(url)
+      val host = hostOf(url)
+      asked.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet()
+      asking(host, AskRetry.Retries)(call)
+    }
+    private def asking[T](host: String, left: Int)(call: tools.HttpFetch => T): T =
+      try once(host)(call)
+      catch {
+        case scala.util.control.NonFatal(e) =>
+          AskRetry.waitFor(e, left) match {
+            case Some(millis) =>
+              retried.incrementAndGet()
+              System.err.println(s"[what-if] $host unreachable (${e.getMessage}): asked again in ${millis / 1000}s")
+              pause(millis)
+              asking(host, left - 1)(call)
+            case None =>
+              failed.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet(); throw e
+          }
+      }
+    private def once[T](host: String)(call: tools.HttpFetch => T): T = {
       val limit = limits.computeIfAbsent(host, _ => new tools.AdaptiveLimit(start))
       limit.acquire()
-      try {
-        asked.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet()
-        call(inner)
-      } catch {
+      try call(inner)
+      catch {
         case e: tools.HttpStatusException if e.code == 429 || e.code == 503 =>
           val now = limit.halve(); halvings.incrementAndGet()
           System.err.println(s"[what-if] $host answered ${e.code}: at most $now request(s) at once from now on")
-          failed.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet(); throw e
-        case scala.util.control.NonFatal(e) =>
-          failed.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet(); throw e
+          throw e
       } finally limit.release()
     }
     def requests: Long = asked.values.asScala.map(_.get).sum
@@ -291,7 +343,8 @@ object WhatIfAnswers {
       val byHost  = asked.asScala.toSeq.sortBy(-_._2.get).map { case (h, n) => s"$h ${n.get}" }.mkString(", ")
       val fails   = failed.values.asScala.map(_.get).sum
       f"$requests live request(s) ($byHost; $fails failed) in $seconds%.0fs, ~${requests / seconds}%.1f req/s" +
-        (if (halvings.get > 0) s", concurrency halved ${halvings.get} time(s)" else "")
+        (if (halvings.get > 0) s", concurrency halved ${halvings.get} time(s)" else "") +
+        (if (retried.get > 0) s", ${retried.get} asked again after an outage" else "")
     }
   }
 }

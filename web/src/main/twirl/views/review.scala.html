@@ -2,7 +2,7 @@
 @(view: controllers.ReviewView)
 @pct(p: Double) = @{ f"${p * 100}%.1f%%" }
 @isOn(card: ReviewCard, verdict: String) = @{ card.answer.exists(_.verdict.code == verdict) }
-@isPicked(card: ReviewCard, tmdb: Int) = @{ card.answer.exists(a => a.verdict == ReviewVerdict.Film && a.ref.contains(FilmRef.tmdb(tmdb))) }
+@isPicked(card: ReviewCard, tmdb: models.TmdbId) = @{ card.answer.exists(a => a.verdict == ReviewVerdict.Film && a.ref.contains(FilmRef.tmdb(tmdb))) }
 @pickedOwn(card: ReviewCard) = @{
   card.answer.filter(_.verdict == ReviewVerdict.Film).flatMap(_.ref)
     .filterNot(r => (card.otherCandidates ++ card.vetoedCandidates).exists(c => r == FilmRef.tmdb(c.film)))
@@ -18,10 +18,10 @@
 @* A cast, its first names shown and the rest folded behind "+N more": tapped open on a phone, hovered whole on a desktop. *@
 @castList(names: Seq[String]) = {@if(names.size <= ReviewCards.CastShown) {<span class="cast">@names.mkString(", ")</span>} else {<details class="cast" title="@names.mkString(", ")"><summary>@names.take(ReviewCards.CastShown).mkString(", ") <span class="more">+@(names.size - ReviewCards.CastShown) more</span></summary>@names.drop(ReviewCards.CastShown).mkString(", ")</details>}}
 @factRows(rows: Seq[(String, String)], cast: Seq[String], extra: String) = {<dl class="facts@extra">@for((name, value) <- rows){<dt>@name</dt><dd>@if(name == "Cast"){@castList(cast)} else {@value}</dd>}</dl>}
-@filmBody(card: ReviewCard, tmdb: Int, candidate: Option[ReviewCandidate]) = {
+@filmBody(card: ReviewCard, tmdb: models.TmdbId, candidate: Option[ReviewCandidate]) = {
   @defining(card.films.get(tmdb)) { known =>
     @* no stored read gives this film a poster: asked of TMDB live, the "no TMDB poster" placeholder should none load *@
-    @poster(known.flatMap(_.poster).orElse(Some(controllers.routes.TmdbPosterController.tmdbPoster(tmdb, Some(card.cluster.country.code)).url)), "TMDB")
+    @poster(known.flatMap(_.poster).orElse(Some(controllers.routes.TmdbPosterController.tmdbPoster(tmdb.value, Some(card.cluster.country.code)).url)), "TMDB")
     <div class="t">
       <b>@known.flatMap(_.title).getOrElse(s"tmdb:$tmdb")</b>@for(k <- known; o <- k.originalTitle if !k.title.contains(o)){ <span class="s">(@o)</span>}
       @for(c <- candidate if c.vetoed){<span class="tag veto">vetoed</span>}
@@ -125,7 +125,7 @@
   </div>
   <pre id="export-summary"></pre>
   <div class="bar" data-total="@{view.total + view.answeredHidden}" data-answered="@view.answered" data-hidden="@view.answeredHidden"
-       data-show-answered="@view.showAnswered" data-answered-link="@view.link("answered" -> Some("true"))"
+       data-show-answered="@(view.showAnswered == controllers.AnsweredCards.Shown)" data-answered-link="@view.link("answered" -> Some("true"))"
        data-open-link="@view.link("answered" -> None)">
     <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
     <span class="count" id="count">@view.answered / @{view.total + view.answeredHidden} answered</span>
@@ -137,7 +137,7 @@
   </div>
   <div class="summary">
     @view.cards.size shown of @view.total@if(view.answeredHidden > 0){ · @view.answeredHidden answered hidden (<a href="@view.link("answered" -> Some("true"))">show</a>)}
-    @if(view.showAnswered){ · <a href="@view.link("answered" -> None)">hide answered</a>}
+    @if(view.showAnswered == controllers.AnsweredCards.Shown){ · <a href="@view.link("answered" -> None)">hide answered</a>}
     @if(view.total > view.cards.size){ · <strong>@(view.total - view.cards.size) more beyond the limit</strong>
       (<a href="@view.link("limit" -> Some((view.limit * 2).toString))">show @(view.limit * 2)</a> ·
       <a href="@view.link("limit" -> Some(view.total.toString))">show all</a>)}
@@ -236,7 +236,7 @@
         @for(f <- c.reasons.fallback){<li>fallback: @f.source:@f.id at @pct(f.probability)@for(t <- f.title){ · @t}@for(y <- f.year){ (@y)}</li>}
         @for((family, id) <- c.reasons.agreed.toSeq.sorted){<li>agreement: @family named @id</li>}
         @if(c.reasons.unanswered > 0){<li>@c.reasons.unanswered question(s) unanswered</li>}
-      </ul>@if(card.item.isEmpty){<div class="traces" data-src="/debug/review/why?country=@c.country.code&amp;cluster=@java.net.URLEncoder.encode(c.id, "UTF-8")"></div>}</details>
+      </ul>@if(card.item.isEmpty){<div class="traces" data-src="/debug/review/why?country=@c.country.code&amp;cluster=@java.net.URLEncoder.encode(c.id.value, "UTF-8")"></div>}</details>
       @if(card.otherCandidates.nonEmpty) {
         @if(card.shown.isDefined){<div class="s">Other candidates</div>}
         <div class="cands">

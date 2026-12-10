@@ -1,6 +1,5 @@
 package services.contracts
 
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tasks.{InMemoryScrapeCostStore, MongoScrapeCostStore, ScrapeCost, ScrapeCostStore}
@@ -10,11 +9,9 @@ import services.tasks.{InMemoryScrapeCostStore, MongoScrapeCostStore, ScrapeCost
  * server-side `$push` + `$slice`), and a read of every cinema across more than one keyset page. Mongo's half runs in a
  * database of its own, dropped in `afterAll`.
  */
-class ScrapeCostStoreContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class ScrapeCostStoreContractSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "scrape-cost-store")
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+  protected def databasePurpose: String = "scrape-cost-store"
 
   private val implementations: Seq[(String, () => ScrapeCostStore)] = Seq(
     "InMemoryScrapeCostStore" -> (() => new InMemoryScrapeCostStore),

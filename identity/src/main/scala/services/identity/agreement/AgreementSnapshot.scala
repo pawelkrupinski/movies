@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import java.util.concurrent.ConcurrentHashMap
 
 import services.identity.{BatchAnswers, ForwardingIdentityLookups, IdentityLookups}
@@ -20,19 +21,17 @@ import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, Cat
  * asked ([[refetched]]). Safe to read from any thread: each question's first answer read is the one every reader gets.
  */
 private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, FamilyAnswers], posterSource: PosterAnswers,
-                                                 catalogueSource: CatalogueAnswers, tmdbOfSource: String => Answer[Option[Int]],
+                                                 catalogueSource: CatalogueAnswers, tmdbOfSource: ImdbId => Answer[Option[TmdbId]],
                                                  tmdbSource: Option[IdentityLookups] = None) {
   private val held  = new ConcurrentHashMap[Any, AnyRef]()
 
   /** `key`'s one answer in this snapshot: the one held, else `read` now, kept unless another reader kept one first. */
   private def once[A <: AnyRef](key: Any)(read: => A): A = {
-    val prior = held.get(key)
-    if (prior != null) prior.asInstanceOf[A]
-    else {
+    // `held` takes any answer under any key: the one cast, `key` naming what `A` is
+    Option(held.get(key)).getOrElse {
       val now = read
-      val won = held.putIfAbsent(key, now)
-      (if (won == null) now else won).asInstanceOf[A]
-    }
+      Option(held.putIfAbsent(key, now)).getOrElse(now)
+    }.asInstanceOf[A]
   }
 
   /** Each family's answers, as this snapshot holds them. */
@@ -43,7 +42,7 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
   /** The posters' hashes, as this snapshot holds them. */
   val posters: PosterAnswers = new PosterAnswers {
     def venue(url: String): Answer[Option[PosterHash]] = once(Question.Poster(PosterQuestion.Venue(url)))(posterSource.venue(url))
-    def film(tmdbId: Int): Answer[Seq[PosterHash]]     = once(Question.Poster(PosterQuestion.Film(tmdbId)))(posterSource.film(tmdbId))
+    def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = once(Question.Poster(PosterQuestion.Film(tmdbId)))(posterSource.film(tmdbId))
     override def unread(question: PosterQuestion): Boolean =
       once(AgreementSnapshot.Unread(question))(java.lang.Boolean.valueOf(posterSource.unread(question))).booleanValue
     override def fresh(question: PosterQuestion): Boolean =
@@ -57,7 +56,7 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
   }
 
   /** The TMDB film TMDB finds by an IMDb id, as this snapshot holds it. */
-  val tmdbOf: String => Answer[Option[Int]] = imdb => once(Question.Find(imdb))(tmdbOfSource(imdb))
+  val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => once(Question.Find(imdb))(tmdbOfSource(imdb))
 
   /** TMDB's searches and records, as this snapshot holds them: each search and record once ([[BatchAnswers]]), and each
    *  record's release day, cast and overview once. */
@@ -109,19 +108,19 @@ private[agreement] object AgreementSnapshot {
   /** Whether a poster was given up on. */
   private final case class Unread(question: PosterQuestion)
   /** A TMDB record's aspect beside its film ([[services.identity.vocabulary.Dependency.Aspect]]). */
-  private final case class RecordAspect(aspect: Dependency.Aspect, tmdbId: Int)
+  private final case class RecordAspect(aspect: Dependency.Aspect, tmdbId: TmdbId)
 
   /** A snapshot over `sources`' families, posters, catalogue and finds. */
   def of(sources: AgreementSources.FamilySource & AgreementSources.PosterSource & AgreementSources.CatalogueSource,
-         tmdbOf: String => Answer[Option[Int]], tmdb: Option[IdentityLookups]): AgreementSnapshot =
+         tmdbOf: ImdbId => Answer[Option[TmdbId]], tmdb: Option[IdentityLookups]): AgreementSnapshot =
     new AgreementSnapshot(sources.families, sources.posters, sources.catalogue, tmdbOf, tmdb)
 
   /** TMDB's records' release day, cast and overview held in `snapshot` beside the searches and films `inner` holds. */
   private final class HeldRecords(inner: IdentityLookups, snapshot: AgreementSnapshot) extends ForwardingIdentityLookups(inner) {
-    override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] =
+    override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] =
       snapshot.held(RecordAspect(Dependency.Aspect.Release, tmdbId))(inner.releaseDay(tmdbId))
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]] = snapshot.held(RecordAspect(Dependency.Aspect.Cast, tmdbId))(inner.cast(tmdbId))
-    override def overview(tmdbId: Int): Answer[Option[ProseWords]] =
+    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = snapshot.held(RecordAspect(Dependency.Aspect.Cast, tmdbId))(inner.cast(tmdbId))
+    override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
       snapshot.held(RecordAspect(Dependency.Aspect.Overview, tmdbId))(inner.overview(tmdbId))
   }
 

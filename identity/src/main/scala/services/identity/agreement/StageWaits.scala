@@ -37,7 +37,7 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
 
   /** A settled take is always filmed ([[StandingTakes.stands]] compares film), so a decision that stands has one. */
   private def standsPending(decision: ResolverDecision): Boolean =
-    standingTakes.stands(keyOf(decision), decision) && outcomeOf(decision).isInstanceOf[services.identity.measures.TakeOutcome.Pending]
+    standingTakes.stands(keyOf(decision), decision) && outcomeOf(decision).isPending
 
   /** What `decision` comes to as the last [[AgreementStage.apply]] served it, typed: its film, or no film -- Pending while
    *  the model or the stage still waits on something ([[ResolverDecision.awaits]], [[waitingOn]]: a verdict's or a

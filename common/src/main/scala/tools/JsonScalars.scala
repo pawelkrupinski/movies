@@ -1,6 +1,5 @@
 package tools
 
-import scala.util.Try
 
 import play.api.libs.json.{JsNumber, JsReadable, JsString, JsValue}
 
@@ -21,8 +20,8 @@ object JsonScalars {
   def text(js: JsReadable): Option[String] = js.asOpt[String].map(_.trim).filter(_.nonEmpty)
 
   def intValue(v: JsValue): Option[Int] = v match {
-    case JsString(s) => Try(s.trim.toInt).toOption
-    case JsNumber(n) => Try(n.toInt).toOption
+    case JsString(s) => s.trim.toIntOption
+    case JsNumber(n) => Some(n.toInt)
     case _           => None
   }
 }

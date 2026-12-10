@@ -5,9 +5,7 @@ import java.net.URLEncoder
 import java.net.http.HttpRequest
 import java.nio.charset.StandardCharsets
 
-import scala.util.Try
 
-import play.api.libs.json.Json
 
 /** Asks Facebook to fetch a page again, so a preview it cached (image included) is replaced. */
 trait FacebookGraph {
@@ -47,7 +45,7 @@ object FacebookScrape {
   def of(status: Int, body: String): FacebookScrape =
     if (status / 100 == 2) Accepted
     else {
-      val error   = Try(Json.parse(body) \ "error").toOption.flatMap(_.toOption)
+      val error   = tools.JsonText.parsed(body).flatMap(js => (js \ "error").toOption)
       val code    = error.flatMap(e => (e \ "code").asOpt[Int])
       val message = error.flatMap(e => (e \ "message").asOpt[String])
       val why     = (Seq(s"HTTP $status") ++ code.map(c => s"code $c") ++ message).mkString(" ")

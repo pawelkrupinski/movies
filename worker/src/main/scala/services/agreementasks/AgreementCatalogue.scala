@@ -1,5 +1,6 @@
 package services.agreementasks
 
+import models.{ImdbId, TmdbId}
 import services.tmdb.{FamilyAnswerStore, QuestionPolicies, TmdbStore}
 import java.time.Clock
 
@@ -31,8 +32,8 @@ final class CatalogueAnswerStore(answers: FamilyAnswerStore, clock: Clock, pages
   def fileMapped(id: CatalogueId, hits: Seq[CatalogueHit]): Unit = answers.put(idOf(id), new BsonDocument("hits", BsonArray.fromIterable(hits.map { hit =>
     val d = new BsonDocument("via", BsonString(hit.via))
     hit.item.foreach(item => d.append("item", BsonString(item)))
-    hit.tmdb.foreach(tmdb => d.append("tmdb", BsonInt32(tmdb)))
-    hit.imdb.foreach(imdb => d.append("imdb", BsonString(imdb)))
+    hit.tmdb.foreach(tmdb => d.append("tmdb", BsonInt32(tmdb.value)))
+    hit.imdb.foreach(imdb => d.append("imdb", BsonString(imdb.value)))
     d
   })))
 
@@ -66,8 +67,8 @@ object CatalogueAnswerStore {
 
   private def hitsOf(d: BsonDocument): Seq[CatalogueHit] =
     BsonFields.documentsOf(d, "hits").map { h =>
-      CatalogueHit(Option(h.get("item")).map(_.asString.getValue), Option(h.get("tmdb")).map(_.asInt32.getValue),
-        Option(h.get("imdb")).map(_.asString.getValue), h.getString("via").getValue)
+      CatalogueHit(Option(h.get("item")).map(_.asString.getValue), Option(h.get("tmdb")).map(id => TmdbId(id.asInt32.getValue)),
+        Option(h.get("imdb")).map(id => ImdbId(id.asString.getValue)), h.getString("via").getValue)
     }
   private def linksOf(d: BsonDocument): Seq[CatalogueId] =
     BsonFields.documentsOf(d, "links")

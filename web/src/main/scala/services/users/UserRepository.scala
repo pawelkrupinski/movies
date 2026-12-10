@@ -5,7 +5,7 @@ import scala.concurrent.duration.*
 import scala.util.Try
 
 import com.mongodb.client.model.{FindOneAndUpdateOptions, ReturnDocument, Updates}
-import models.User
+import models.{User, UserId}
 import org.bson.codecs.EncoderContext
 import org.bson.{BsonDocument, BsonDocumentWriter, BsonInt32}
 import org.mongodb.scala.bson.conversions.Bson
@@ -25,7 +25,7 @@ trait UserLookup {
    *
    *  Every lookup THROWS when the store cannot be read: `None` is "no such user",
    *  and each caller acts on that answer. */
-  def findById(id: String): Option[User]
+  def findById(id: UserId): Option[User]
 
   def findByProviderSub(provider: String, providerSub: String): Option[User]
 }
@@ -44,7 +44,7 @@ trait UserRepository extends UserLookup {
   def enabled: Boolean
 
   /** THROWS when the store cannot perform it — see [[AccountDeletion]]. */
-  def delete(id: String): Unit
+  def delete(id: UserId): Unit
 
   /** Write `user` as the whole row — except `sessionVersion`, which never
    *  moves backwards: the store keeps the higher of its own and `user`'s. A
@@ -60,7 +60,7 @@ trait UserRepository extends UserLookup {
    *  step and answer the row right after it — `None` when there is no such row
    *  (or the store could not write). Never a read-then-write, which two
    *  requests at once could each bump to the same value. */
-  def revokeSessions(id: String): Option[User]
+  def revokeSessions(id: UserId): Option[User]
 
   def close(): Unit
 }
@@ -92,10 +92,10 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
 
   def enabled: Boolean = coll.isDefined
 
-  def findById(id: String): Option[User] = coll.flatMap { c =>
+  def findById(id: UserId): Option[User] = coll.flatMap { c =>
     // A read failure PROPAGATES: `None` means "no such row", and callers act on it —
     // sign the visitor out, rebuild the user as new, confirm a deletion that never ran.
-    Await.result(c.find(Filters.eq("id", id)).headOption(), 10.seconds)
+    Await.result(c.find(Filters.eq("id", id.value)).headOption(), 10.seconds)
   }
 
   def findByProviderSub(provider: String, providerSub: String): Option[User] = coll.flatMap { c =>
@@ -107,26 +107,26 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
   }
 
   // A failure PROPAGATES, as a read's does: the deletion's callers answer "done" on return.
-  def delete(id: String): Unit = coll.foreach { c =>
-    Await.result(c.deleteOne(Filters.eq("id", id)).toFuture(), 10.seconds)
+  def delete(id: UserId): Unit = coll.foreach { c =>
+    Await.result(c.deleteOne(Filters.eq("id", id.value)).toFuture(), 10.seconds)
     ()
   }
 
   // A failure PROPAGATES: a sign-in hands out a cookie naming the row this returns, and
   // one never written is a session every later request reads as signed out.
   def upsert(user: User): User = coll.fold(user) { c =>
-    Option(Await.result(c.findOneAndUpdate(Filters.eq("id", user.id), MongoUserRepository.upsertPipeline(user),
+    Option(Await.result(c.findOneAndUpdate(Filters.eq("id", user.id.value), MongoUserRepository.upsertPipeline(user),
       new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER)).toFuture(), 10.seconds))
       .getOrElse(user)
   }
 
-  def revokeSessions(id: String): Option[User] = coll.flatMap { c =>
-    Try(Option(Await.result(c.findOneAndUpdate(Filters.eq("id", id), Updates.inc("sessionVersion", 1),
+  def revokeSessions(id: UserId): Option[User] = coll.flatMap { c =>
+    Try(Option(Await.result(c.findOneAndUpdate(Filters.eq("id", id.value), Updates.inc("sessionVersion", 1),
       new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)).toFuture(), 10.seconds)))
       .recover { case exception =>
         logger.error(s"UserRepository.revokeSessions($id) failed: ${exception.getMessage}")
         None
-      }.get
+      }.getOrElse(None)
   }
 
   def close(): Unit = ()
@@ -159,13 +159,13 @@ object MongoUserRepository {
  */
 class InMemoryUserRepository extends UserRepository {
   /** Both indexes as one immutable value, swapped atomically: a reader sees a state that was whole, never a write half done. */
-  private final case class State(byId: Map[String, User], bySub: Map[(String, String), String])
+  private final case class State(byId: Map[UserId, User], bySub: Map[(String, String), UserId])
   private val state  = new java.util.concurrent.atomic.AtomicReference(State(Map.empty, Map.empty))
   private val stored = tools.BsonRoundTrip.throughCodec(UserCodecs.registry.get(classOf[User]))
 
   def enabled: Boolean = true
 
-  def findById(id: String): Option[User] = state.get.byId.get(id)
+  def findById(id: UserId): Option[User] = state.get.byId.get(id)
 
   def findByProviderSub(provider: String, providerSub: String): Option[User] = {
     val now = state.get
@@ -185,7 +185,7 @@ class InMemoryUserRepository extends UserRepository {
     kept
   }
 
-  def revokeSessions(id: String): Option[User] = {
+  def revokeSessions(id: UserId): Option[User] = {
     var revoked = Option.empty[User]
     state.updateAndGet { was =>
       revoked = was.byId.get(id).map(found => stored(found.copy(sessionVersion = found.sessionVersion + 1)))
@@ -194,7 +194,7 @@ class InMemoryUserRepository extends UserRepository {
     revoked
   }
 
-  def delete(id: String): Unit = {
+  def delete(id: UserId): Unit = {
     state.updateAndGet(was => was.byId.get(id).fold(was)(u => State(was.byId - id, was.bySub - ((u.provider, u.providerSub)))))
     ()
   }

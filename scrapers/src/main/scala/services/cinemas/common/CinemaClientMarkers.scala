@@ -32,14 +32,14 @@ object CinemaClientMarkers {
    *  in Filmweb fallback. Kept here, beside the marker format they share, so both
    *  the boot reconcile and the per-event retag in `WorkerWiring` compute the
    *  same set. */
-  def tagsFor(clientMarker: Option[String], sourceUrl: Option[String], inFallback: Boolean): Set[String] =
+  def tagsFor(clientMarker: Option[String], sourceUrl: Option[String], fallback: Option[services.fallback.FallbackState]): Set[String] =
     clientMarker.toSet ++
       // The venue's public source page (`url:<https…>`); the /uptime + /debug
       // pages turn the cinema name into a link to it. Not a chip — the page
       // reads it for the `href` and skips it in the chip row. Prefix shared
       // with the reader via `ServiceTags.UrlTagPrefix`.
       sourceUrl.map(u => ServiceTags.UrlTagPrefix + u) ++
-      (if (inFallback) Set(FilmwebFallbackTag) else Set.empty[String])
+      (if (fallback.exists(_.active)) Set(FilmwebFallbackTag) else Set.empty[String])
 
   /** `cinema displayName -> "<kind>:<ClientClass>"`, derived from the raw
    *  (unwrapped) scrapers. Reusability is counted over `scrapers`, so pass the

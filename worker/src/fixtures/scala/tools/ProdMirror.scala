@@ -53,8 +53,9 @@ object ProdSide {
   /** The model's stored decision on a listing: its film, basis and the cluster's members. */
   final case class Model(film: Option[Int], basis: String, members: Seq[ListingKey])
 
-  /** A cluster's first listing ([[StoredFamily.idOf]]): what its stored verdict is found by ([[ProdMirror.verdicts]]). */
-  def clusterId(members: Seq[ListingKey]): String = StoredFamily.idOf(members)
+  /** A cluster's first listing ([[StoredFamily.idOf]]): what its stored verdict is found by ([[ProdMirror.verdicts]]),
+   *  as text: a ref from before the id had a type compiles this too. */
+  def clusterId(members: Seq[ListingKey]): String = StoredFamily.idOf(members).toString
 }
 
 /** What a slice reads of prod's state beside its recording: the stage's stored verdicts, the operator pins, and each
@@ -120,7 +121,7 @@ final class ProdMirror(client: MongoClient, val country: Country) extends AutoCl
     // decoded as the model store wrote them (its members bucketed by venue): ResolverDecisionBson reads either layout
     val models = families.flatMap(f => Option(f.get("decisions")).filter(_.isArray).toSeq.flatMap(_.asArray.getValues.asScala).map(_.asDocument))
       .map(ResolverDecisionBson.decode).flatMap { d =>
-        val model = ProdSide.Model(d.film, d.basis.toString, d.members)
+        val model = ProdSide.Model(d.film.map(OlderRefTypes.FilmIds.numberOf), d.basis.toString, d.members)
         d.members.map(_ -> model)
       }.toMap
     val clusters = keys.flatMap(models.get).map(m => ProdSide.clusterId(m.members)).distinct

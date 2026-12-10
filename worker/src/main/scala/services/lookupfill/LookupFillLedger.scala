@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.TmdbId
 import java.time.Instant
 
 import services.agreementasks.AgreementQuestions
@@ -13,7 +14,7 @@ import services.identity.vocabulary.{Answer, AnswersChanged, Question}
  *  ([[QuestionPolicies]]), the fill's with its pacing and rate: a round's budget it reads only for what its asks came to. `fileAbsent` files a TMDB film's
  *  record absent, as a 404 is (`TmdbNormalizer.recordAbsent`): one whose reads keep failing while its host answers
  *  others. */
-final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) extends Logging {
+final class LookupFillLedger(memory: QuestionMemory, fileAbsent: TmdbId => Unit) extends Logging {
   /** Of the questions the identity model found unanswered, and the records it lacks, the ones due to be asked at `now`
    *  (the round's one read of the clock, as in [[remember]] and [[roundEnded]]). */
   def due(gaps: AnswersChanged, now: Instant): AnswersChanged = memory.due(gaps, now)
@@ -23,12 +24,12 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) ex
    *  failed on a short backoff, marked against the host that read went to (an IMDb suggestion's is IMDb's), whose
    *  recovery releases it. */
   private def asked[A](budget: LookupFillBudget)(answer: => Answer[A]): (LookupFill.Asked, Option[String]) = {
-    val (deferred, failed) = (budget.deferred.get, budget.failed.get)
+    val (deferred, failed) = (budget.deferred.get(), budget.failed.get())
     // A read that failed wins over the deferrals its back-off then caused within the same question.
     if (answer.isAnswered) (LookupFill.Asked.Answered, None)
-    else if (budget.failed.get != failed)
+    else if (budget.failed.get() != failed)
       (LookupFill.Asked.Failed, budget.lastFailure.flatMap(read => AgreementQuestions.hostOf(read.failure, Some(read.host))))
-    else if (budget.deferred.get != deferred) (LookupFill.Asked.Settled, None)
+    else if (budget.deferred.get() != deferred) (LookupFill.Asked.Settled, None)
     else (LookupFill.Asked.Unanswered, None)
   }
 
@@ -81,7 +82,7 @@ object LookupFillLedger {
   /** The films whose record read keeps failing (`failures`: each question, its host and its failures in a row) while its
    *  host answers others (`hosts`: each host's answered, failed and deferred this round), with their failures: filed
    *  absent, as a 404 is, never pending for good. One host down says nothing of another's health. */
-  def givenUp(failures: Seq[(Question, Option[String], Int)], hosts: Map[String, (Int, Int, Int)]): Seq[(Int, Int)] = {
+  def givenUp(failures: Seq[(Question, Option[String], Int)], hosts: Map[String, (Int, Int, Int)]): Seq[(TmdbId, Int)] = {
     val answering = hosts.collect { case (host, (answered, _, _)) if answered > 0 => host }.toSet
     failures.collect {
       case (Question.FilmRecord(id), host, times)

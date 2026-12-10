@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{BannerHouses, Candidate, EvidenceNode, Film, Measure, MeasuredListing}
 import services.identity.vocabulary.{Denial, PinConstraints}
 
@@ -10,9 +11,9 @@ private[identity] final class CandidateScoring(val generation: CandidateGenerati
                                                weights: EvidenceWeights, val pins: PinConstraints) {
 
   /** Whether the curation's pins deny `node`'s listings the film `id` (`PinConstraints.deniedFilms`, by its first listing). */
-  def pinDenies(node: EvidenceNode, id: Int): Boolean = pins.deniedFilms(node.key)(id)
+  def pinDenies(node: EvidenceNode, id: TmdbId): Boolean = pins.deniedFilms(node.key)(id)
   /** The film the curation's pins give `node`'s listings (`PinConstraints.filmOf`, by its first listing), if any. */
-  def pinnedFilm(node: EvidenceNode): Option[Int] = pins.filmOf(node.key)
+  def pinnedFilm(node: EvidenceNode): Option[TmdbId] = pins.filmOf(node.key)
 
   /** Which house each listing banner is, learned from how every node's candidates bill its works
    *  (`BannerHouses`): the title relation reads a record of the listing's house as

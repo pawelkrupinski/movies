@@ -1,6 +1,6 @@
 package services.review
 
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.ResolverDecision
@@ -42,14 +42,14 @@ class ProdExplanationParseSpec extends AnyFlatSpec with Matchers {
       "search.rank=1(+3.48) title=exact(+1.50) venues.corroborating=0(-1.38) runtime.delta=8(-0.93))"
     clusters.exists(_._1.explanation.contains(line)) shouldBe true
     val unmatched = ResolverDecision(Nil, None, 0.5, Basis.BelowThreshold, Seq(line))()
-    ReviewCluster.of(Country.Poland, unmatched).candidates shouldBe Seq(ReviewCandidate(1233208, Some(0.625)))
+    ReviewCluster.of(Country.Poland, unmatched).candidates shouldBe Seq(ReviewCandidate(TmdbId(1233208), Some(0.625)))
     clusters.filter(_._1.film.isDefined).foreach { case (d, c) => c.candidates.map(_.film) should not contain d.film.get }
   }
 
   "a 'pooled evidence' line" should "name the film the members' pooled evidence chose, at its probability" in {
     // The format ResolverDecisions writes for a pooled match; the recorded sample happens to hold none.
     val pooled = ResolverDecision(Nil, None, 0.4, Basis.BelowThreshold, Seq("pooled evidence of 3 node(s) → 677558 at 86.4%"))()
-    ReviewCluster.of(Country.Poland, pooled).candidates shouldBe Seq(ReviewCandidate(677558, Some(0.864)))
+    ReviewCluster.of(Country.Poland, pooled).candidates shouldBe Seq(ReviewCandidate(TmdbId(677558), Some(0.864)))
   }
 
   "the matchable page" should "list the real decisions the resolver rated at the threshold or more, and only those" in {

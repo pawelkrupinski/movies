@@ -1,5 +1,9 @@
 package integration
 
+import services.schedule.OccurrenceId
+
+import services.tasks.WorkerId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.schedule.MongoScheduledRunStore
@@ -37,7 +41,7 @@ class TaskClaimsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
         val overlaps = ConcurrentHashMap.newKeySet[String]()
         val runs     = new ConcurrentHashMap[String, AtomicInteger]()
         val work     = (0 until 64).map(_ => round.random.nextInt(300_000).toLong)   // seeded run times, ns
-        def drain(queue: MongoTaskQueue, workerId: String): Unit =
+        def drain(queue: MongoTaskQueue, workerId: WorkerId): Unit =
           Iterator.continually(queue.claim(workerId, Lease, Now)).takeWhile(_.isDefined).flatten.foreach { task =>
             if (!running.add(task.id)) overlaps.add(task.dedupKey)
             runs.computeIfAbsent(task.dedupKey, _ => new AtomicInteger()).incrementAndGet()
@@ -47,7 +51,7 @@ class TaskClaimsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
           }
         // Leases run to Now + 5min; a sweep at Now + 1min must re-queue nothing that is being worked.
         val reaper = () => { (1 to 20).foreach(_ => queues(0).reapExpiredLeases(Now.plusSeconds(60))); () }
-        val claimers = for { (queue, w) <- queues.zipWithIndex; thread <- 1 to 3 } yield () => drain(queue, s"worker-$w-$thread")
+        val claimers = for { (queue, w) <- queues.zipWithIndex; thread <- 1 to 3 } yield () => drain(queue, WorkerId(s"worker-$w-$thread"))
         successes(race(claimers :+ reaper, Some(round)))
 
         withClue("a task two claimers held at once: ") { overlaps.asScala shouldBe empty }
@@ -65,14 +69,14 @@ class TaskClaimsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
     ConcurrentInstances.withInstances(mongoTarget, "task-claims-reaped-lease") { instances =>
       val Seq(first, second) = instances.map(instance => new MongoTaskQueue(Some(instance.database)))
       first.enqueue(TaskType.ScrapeCinema, "scrape|reaped", submittedAt = Now)
-      val stalled = first.claim("worker-1", 1.minute, Now).get
+      val stalled = first.claim(WorkerId("worker-1"), 1.minute, Now).get
       second.reapExpiredLeases(Now.plusSeconds(120)) shouldBe 1
-      val reclaimed = second.claim("worker-2", 1.minute, Now.plusSeconds(120)).get
+      val reclaimed = second.claim(WorkerId("worker-2"), 1.minute, Now.plusSeconds(120)).get
       reclaimed.id shouldBe stalled.id
 
-      first.complete(stalled.id, "worker-1")
+      first.complete(stalled.id, WorkerId("worker-1"))
       second.countByState().values.sum shouldBe 1L
-      second.complete(reclaimed.id, "worker-2")
+      second.complete(reclaimed.id, WorkerId("worker-2"))
       second.countByState() shouldBe empty
     }
 
@@ -82,9 +86,9 @@ class TaskClaimsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
     ConcurrentInstances.withInstances(mongoTarget, "scheduled-runs-two-workers") { instances =>
       val stores = instances.map(instance => new MongoScheduledRunStore(instance.database.getCollection("scheduledRuns"), clock = _root_.tools.MongoTtlSpecClock.Pinned))
       rounds(4, tools.ConcurrentInstances.baseSeed(harness)) { round =>
-        val occurrences = (1 to 25).map(i => s"sweep|round-${round.number}|$i")
+        val occurrences = (1 to 25).map(i => OccurrenceId(s"sweep|round-${round.number}|$i"))
         val claimed = successes(race(stores.map(store => () => occurrences.filter(store.claim)), Some(round)))
-        claimed.flatten.sorted shouldBe occurrences.sorted
+        claimed.flatten.map(_.value).sorted shouldBe occurrences.map(_.value).sorted
       }
     }
 }

@@ -1,8 +1,8 @@
 package scripts
 
 import clients.tools.RecordingHttpFetch
-import models.{Cinema, CinemaMovie, Country, ListingKey}
-import play.api.libs.json.{JsObject, JsValue, Json}
+import models.{Cinema, CinemaMovie, Country, ListingKey, TmdbId}
+import play.api.libs.json.{JsObject, Json}
 import services.identity.measures.{Film, IdentityMeasures, Measure, MeasuredListing, TmdbFilmRecord}
 import services.identity.vocabulary.TitleDecorations
 import services.movies.ScrapeListing
@@ -86,17 +86,21 @@ object IdentityCalibrationData {
     /** Every film the recorded answers know, by each of its titles' keys: the candidates a
      *  family's title names even where no search for that exact spelling was recorded. */
     lazy val byTitleKey: Map[String, Seq[Int]] =
-      movieDirFiles.keys.toSeq.flatMap(id => details(id).toSeq.flatMap { d =>
+      movieDirFiles.keys.toSeq.flatMap(id => details(TmdbId(id)).toSeq.flatMap { d =>
         (Seq(d.film.title) ++ d.film.originalTitle ++ d.film.alternativeTitles).map(IdentityMeasures.key).filter(_.nonEmpty).distinct.map(_ -> id)
       }).groupMap(_._1)(_._2).view.mapValues(_.distinct.sorted).toMap
 
     /** Every film record the recorded answers hold, by id. */
-    def films: Seq[Film] = movieDirFiles.keys.toSeq.sorted.flatMap(details).map(_.film)
+    def films: Seq[Film] = movieDirFiles.keys.toSeq.sorted.flatMap(id => details(TmdbId(id))).map(_.film)
 
     private val searchCache  = mutable.HashMap.empty[String, Option[Seq[Hit]]]
     private val detailsCache = mutable.HashMap.empty[Int, Option[Details]]
 
     /** The recorded answer to `TmdbClient`'s yearless title search, `None` when not recorded. */
+    /** Every film `queries` returned, by TMDB id, with its best rank from 0. */
+    def bestRanked(queries: Seq[String]): Map[Int, (Hit, Int)] =
+      queries.flatMap(search(_).toSeq.flatMap(_.zipWithIndex)).groupMapReduce(_._1.id)(identity)((a, b) => if (a._2 <= b._2) a else b)
+
     def search(query: String): Option[Seq[Hit]] = searchCache.getOrElseUpdate(query, {
       val url = s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=" +
         URLEncoder.encode(query, StandardCharsets.UTF_8)
@@ -110,9 +114,9 @@ object IdentityCalibrationData {
     })
 
     /** TMDB's record of `id`, merged from every recorded answer about it (`TmdbFilmRecord`). */
-    def details(id: Int): Option[Details] = detailsCache.getOrElseUpdate(id,
-      TmdbFilmRecord.parse(movieDirFiles.getOrElse(id, Nil).sorted.flatMap(body).flatMap(b => Try(Json.parse(b)).toOption))
-        .map { case (film, imdb) => Details(id, film, imdb) })
+    def details(id: TmdbId): Option[Details] = detailsCache.getOrElseUpdate(id.value,
+      TmdbFilmRecord.parse(movieDirFiles.getOrElse(id.value, Nil).sorted.flatMap(body).flatMap(b => Try(Json.parse(b)).toOption))
+        .map { case (film, imdb) => Details(id.value, film, imdb.map(_.value)) })
   }
 
   /** A hard-cluster responses file (`"GET <url>" → {"text": body}`) keyed by fixture name. */

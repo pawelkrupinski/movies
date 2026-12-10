@@ -10,11 +10,10 @@ import services.cinemas.pl.HeliosClient
 import java.time.{LocalDate, LocalDateTime}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class HeliosClientFullRepertoireSpec extends AnyFlatSpec with Matchers {
+class HeliosClientFullRepertoireSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new HeliosClient(new FakeHttpFetch("helios/rest-enrichment"), titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

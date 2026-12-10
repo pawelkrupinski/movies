@@ -30,7 +30,7 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     val world = new World
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb, imdb).foreach(world.index.held)
-    world.index.primed(first = false)
+    world.index.primed(AgreementStage.Apply.Later)
     world.primed.toSeq shouldBe Seq(imdb)
     // what its documents' filings were before the index knew them is unknown: filed, a receipt checked before read again
     world.filed.toSeq shouldBe Seq(imdb)
@@ -42,7 +42,7 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     val world = new World
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb).foreach(world.index.held)
-    world.index.primed(first = true)
+    world.index.primed(AgreementStage.Apply.First)
     (world.primed.toSeq, world.filed.toSet) shouldBe ((Seq(imdb), Set(lalka, imdb)))
   }
 

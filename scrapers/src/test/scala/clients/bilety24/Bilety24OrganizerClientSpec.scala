@@ -1,5 +1,6 @@
 package clients.bilety24
 
+import clients.tools.ListedFilms.*
 import models._
 import org.scalatest.prop.TableDrivenPropertyChecks
 import org.scalatest.OptionValues
@@ -22,7 +23,7 @@ class Bilety24OrganizerClientSpec
     extends AnyFlatSpec
     with Matchers
     with OptionValues
-    with TableDrivenPropertyChecks {
+    with TableDrivenPropertyChecks with clients.tools.VenueListingBehaviours {
 
   // (label, fixtureDirectory, organizerUrl, cinema, pinned title substring (lower-cased), pinned showtime)
   private val venues = Table(
@@ -46,14 +47,10 @@ class Bilety24OrganizerClientSpec
   forAll(venues) { (label, directory, url, cinema, titleSub, when) =>
     lazy val movies = new Bilety24OrganizerClient(new FakeHttpFetch(directory), url, cinema, titles = titleNormalizer).fetch()
 
-    it should s"return a non-empty, single-cinema film list — $label" in {
-      movies should not be empty
-      movies.map(_.cinema).toSet shouldBe Set(cinema)
-      all(movies.map(_.showtimes)) should not be empty
-    }
+    singleCinemaListing(label, movies, cinema)
 
     it should s"pin a concrete screening that books on www.bilety24.pl — $label" in {
-      val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains(titleSub)).value
+      val film = movies.titledLike(titleSub)
       val slot = film.showtimes.find(_.dateTime == when).value
       slot.bookingUrl.value should startWith("https://www.bilety24.pl/kino/")
     }
@@ -71,12 +68,12 @@ class Bilety24OrganizerClientSpec
       "https://www.bilety24.pl/kino/organizator/kino-kosmos-1501", KinoKosmos, titles = titleNormalizer)
 
   it should "expose each film's /kino event page as filmUrl for deferred detail" in {
-    val film = kosmos.fetch().find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("dzień objawienia")).value
+    val film = kosmos.fetch().titledLike("dzień objawienia")
     film.filmUrl.value shouldBe "https://www.bilety24.pl/kino/1501-dzien-objawienia-157217?id=935542"
   }
 
   it should "harvest synopsis and poster off the event page" in {
-    val ref    = kosmos.fetch().find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("dzień objawienia")).value.filmUrl.value
+    val ref    = kosmos.fetch().titledLike("dzień objawienia").filmUrl.value
     val detail = kosmos.fetchFilmDetail(ref).value
 
     detail.synopsis.value should startWith("Gdybyś dowiedział się, że nie jesteśmy sami")
@@ -149,7 +146,7 @@ class Bilety24OrganizerClientSpec
   private lazy val kosmosFilms = kosmos.fetch()
 
   "Bilety24OrganizerClient" should "take a film's poster from the page's banner under the same title" in {
-    kosmosFilms.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("żywot briana")).value.posterUrl.value shouldBe
+    kosmosFilms.titledLike("żywot briana").posterUrl.value shouldBe
       "https://image.bilety24.pl/nf_repertoire_cinema_medium/dealer-default/1501/zywot-briana-plakat.png"
     kosmosFilms.count(_.posterUrl.isDefined) should be > kosmosFilms.size / 2
   }

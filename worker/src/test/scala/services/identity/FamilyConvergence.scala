@@ -120,7 +120,7 @@ object FamilyConvergence {
     import corpus.{inputs, lookups, reads}
     val all        = corpus.listings.sorted.distinctBy(_.key)
     val built      = FamilyIndex.build(all, lookups, reads.normalizer, inputs, threads = options.threads)
-    val generation = new CandidateGeneration(all, lookups, reads.normalizer, inputs.pins, inputs.decorations)
+    val generation = CandidateGeneration.gathered(all, lookups, reads.normalizer, inputs.pins, inputs.decorations)
     val without    = new PopulationMonotonicity.Without.Index(generation)
     val whole      = FamilyFinalReads.settle(reads, all, built.whole, lookups, corpus.at, corpus.docs)
     val oracle     = new FamilyFinalReads.AnswerOracle(reads, lookups, corpus.at, corpus.docs)
@@ -143,7 +143,7 @@ object FamilyConvergence {
       val members = all.filter(l => entry.members.contains(l.key))
       val family  = FamilyFinalReads.settle(reads, members, built.whole, lookups, corpus.at, corpus.docs)
       val key     = keyOf(entry, family)
-      def reached(v: Verdict) = options.reach.exists(p => reaches(v.rules ++ entry.rules.values.flatten, p))
+      def reached(v: Verdict) = options.reach.exists(p => reaches(v.rules ++ entry.rules.values.flatten.map(_.value), p))
       cache.get(key).filter(_.closure.forall(read => now(read).contains(read.digest))).filterNot(reached).getOrElse {
         walked.incrementAndGet()
         walk(entry, members, family, key, inner)
@@ -172,7 +172,7 @@ object FamilyConvergence {
         val recorded = new RecordingLookups(lookups, ledger.record)
         val regions  = IdentityResolver.resolveRegion(present, recorded, reads.normalizer, inputs.calibration, inputs.pins, inputs.decorations, context)
         val decided  = regions.flatMap(_.decisions)
-        decided.foreach(d => d.members.foreach(k => fired.updateWith(k)(was => Some(was.getOrElse(Set.empty) ++ d.trace.rulesOf(k) ++ d.trace.stage))))
+        decided.foreach(d => d.members.foreach(k => fired.updateWith(k)(was => Some(was.getOrElse(Set.empty) ++ d.trace.rulesOf(k).map(_.value) ++ d.trace.stage))))
         val settled  = FamilyFinalReads.settle(reads, present, UnmatchedClusters.resolutionOf(decided), lookups, corpus.at, corpus.docs)
         // a context read by the WHOLE corpus's value: the subset's view of it (its absent listings taken out) is a function
         // of that value and the family's members, which the key holds
@@ -331,7 +331,7 @@ object FamilyConvergence {
         f"${run.flips.size} flip(s) over ${run.flips.map(_._2.listing).distinct.size} listing(s), levels ${options.levels}, ${started.seconds}%.0fs")
       run.verdicts.groupBy(_.tier.takeWhile(_ != ' ')).toSeq.sortBy(_._1).foreach { case (tier, vs) =>
         println(s"## ${country.code} tier $tier: ${vs.size} families, ${vs.map(_.subsets).sum} subsets") }
-      run.flips.foreach { case (v, f) => println(s"  ${f.stage}\t${f.kind}\t${f.listing}\t${f.witness}\t[${v.tier}]") }
+      printFlips(run)
       if (run.lacking.nonEmpty) println(s"## ${country.code} the recording lacks ${run.lacking.size} answer(s), read as unknown")
       return
     }
@@ -343,7 +343,7 @@ object FamilyConvergence {
       if (run.lacking.nonEmpty) println(s"# ${dir.getFileName}: LACKS ${run.lacking.size} answer(s), cut it again: ${run.lacking.take(5).mkString("; ")}")
       println(f"# ${dir.getFileName}: ${run.verdicts.size} families, ${run.walked} walked, ${run.reused} reused, ${run.flips.size} flip(s), " +
         f"${started.seconds}%.1fs")
-      run.flips.foreach { case (v, f) => println(s"  ${f.stage}\t${f.kind}\t${f.listing}\t${f.witness}\t[${v.tier}]") }
+      printFlips(run)
       slices += flipsTsv(dir.getParent.getFileName.toString, run,
         slice = s"drift-slices/${dir.getParent.getFileName}/${dir.getFileName}", header = false)
     }
@@ -354,6 +354,9 @@ object FamilyConvergence {
   }
 
   val header = "kind\tcountry\tseed\tslice\tvenue\trawTitle\ttakes\tfirstSeen\towner\tnote"
+
+  private def printFlips(run: Run): Unit =
+    run.flips.foreach { case (v, f) => println(s"  ${f.stage}\t${f.kind}\t${f.listing}\t${f.witness}\t[${v.tier}]") }
 
   /** A run's flips in identity-flip-backlog.tsv's row shape (kind `family`), one row a listing: its stages and kinds in
    *  the note, its first witness as the takes. */

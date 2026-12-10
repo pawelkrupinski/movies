@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.ImdbId
 import services.resolution.{ResolutionCache, ResolutionKeys}
 import services.titles.{SearchTitles, TitleNormalizer}
 
@@ -35,25 +36,25 @@ final class ImdbSuggestions(
    * Deliberately NOT a fold of the decorated row onto the base film — a cycle
    * screening is its own card by design. It just needs the film's id.
    */
-  private def cachedFindId(searchTitle: String, year: Option[Int]): Option[String] =
+  private def cachedFindId(searchTitle: String, year: Option[Int]): Option[ImdbId] =
     SearchTitles.candidates(searchTitle, originalTitle = None)
       .map(normalizer.apiQuery).filter(_.nonEmpty).distinct
       .iterator
       .flatMap(query => imdbIdCache.getOrResolve(ResolutionKeys.imdb(query, year, normalizer))(
-        imdb.findId(query, year)))
+        imdb.findId(query, year).map(_.value))).map(ImdbId(_))
       .nextOption()
 
   /** The year-anchored cached search, then — when the year-anchored search returns nothing (e.g. IMDb hasn't set a
    *  release year yet for a fresh film) — confirming an exact-deburr-title candidate via director. Not routed through
    *  the cache — the basic path already cached a miss; this live fallback only fires when directors are known and can
    *  disambiguate. */
-  def rungs(query: ImdbIdQuery): Seq[() => Option[String]] =
+  def rungs(query: ImdbIdQuery): Seq[() => Option[ImdbId]] =
     query.years.map(y => () => cachedFindId(query.searchTitle, y)) ++
       (if (query.directors.nonEmpty) query.years.map(y => () => imdb.findId(query.searchTitle, y, query.directors)) else Nil)
 
   /** The film's other venue titles, last of all the ladder's rungs: a take that arrived late, TMDB down meanwhile,
    *  searched as the film's other listings call it, and IMDb finds PL "Samson i Dalila" (2026) only as "Opera-samson i
    *  dalila" (Main #2617). After every rung, so a film the search title finds asks nothing more. */
-  def otherTitleRungs(query: ImdbIdQuery): Seq[() => Option[String]] =
+  def otherTitleRungs(query: ImdbIdQuery): Seq[() => Option[ImdbId]] =
     query.otherTitles.flatMap(title => query.years.map(y => () => cachedFindId(title, y)))
 }

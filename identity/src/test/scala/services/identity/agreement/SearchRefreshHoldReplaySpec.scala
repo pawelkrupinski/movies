@@ -1,11 +1,10 @@
 package services.identity.agreement
 
-import services.identity.ModelResolution
-import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
+import services.identity.{FilmTable, IdentityCalibration, IdentityLookups, ModelResolution, NoFilmLookups}
 import services.identity.measures.{Listing, Resolution, ResolverDecision, TakeOutcome}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, Dependency, PosterAnswers, PosterHash, VoterFamily}
-import models.{KinoMuza, KinoPalacowe, Multikino}
+import models.{KinoMuza, KinoPalacowe, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -93,19 +92,19 @@ object SearchRefreshHoldReplaySpec {
       def hasDetail(l: Listing): Boolean = false
       def detail(l: Listing) = table.detail(l)
       def candidates(q: services.identity.vocabulary.CandidateQuery) = { asked += q; table.candidates(q) }
-      def film(id: Int) = table.film(id)
+      def film(id: TmdbId) = table.film(id)
     }
     private val posters: PosterAnswers = new PosterAnswers {
       def venue(url: String) = Answer.Known(Option.when(url == venuePoster)(shown))
-      def film(id: Int)      = films.get(id).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
+      def film(id: TmdbId)      = films.get(id.value).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
     }
     private val record   = Film("Game", None, Nil, Some(2026), Some(100), Some(Seq("Jane Doe")), None, None)
     private val families = Map[VoterFamily, FamilyAnswers](
       VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt39000001" -> SourceRecord(record, Map("imdb" -> "tt39000001"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val listings: Seq[Listing] = Seq(KinoMuza, Multikino, KinoPalacowe).map(venue => FilmTable.listing(venue, "Game").copy(poster = Some(venuePoster)))
-    private def fresh(): AgreementStage = AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver,
-      tmdbOf = _ => Answer.Known(Some(Game)), new InMemoryAgreementVerdicts, clock = clock, posters = posters, tmdb = Some(lookups),
+    private def fresh(): AgreementStage = AgreementStageFixture(families, NoFilmLookups, normalizer, IdentityCalibration.resolver,
+      tmdbOf = _ => Answer.Known(Some(TmdbId(Game))), new InMemoryAgreementVerdicts, clock = clock, posters = posters, tmdb = Some(lookups),
       changes = _ => Some(filed.toSet), rules = UnifiedRules("t", UnifiedEvidence.Guards, Seq("venues.current")))
     val stage: AgreementStage = fresh()
     /** The model's decision: none, as prod's `pooled:no-film` -- a new object each projection, as a refreshed search hands. */

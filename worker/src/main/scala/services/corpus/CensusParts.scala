@@ -1,6 +1,6 @@
 package services.corpus
 
-import java.time.Clock
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
@@ -15,7 +15,7 @@ import services.titles.TitleNormalizer
  *  running sums over them; and the films the cache changed since, noted for the next drain to derive. Keyed by `K`
  *  (the cache's key, `describe`d in a log line), each film an `F` its part is derived from (`derive`, given its last). */
 final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear ?=> FilmCensus, describe: K => String,
-                                              cities: Seq[City], clock: Clock) extends Logging {
+                                              cities: Seq[City]) extends Logging {
 
   // Both changed together, only inside `draining` (a short, IO-free section: the drain derives and sums).
   private val draining = new tools.concurrent.SerialRunner
@@ -29,10 +29,9 @@ final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear
    *  release at 3,300 venues was re-derived whole for each venue's landing, inside that lock. */
   def held(key: K, film: Option[F]): Unit = { dirty.put(key, film); () }
 
-  /** The census as the films held now give it, against the clock now (read once for the drain: its films' latest
+  /** The census as the films held now give it, against `now` (the caller's one read of the clock: its films' latest
    *  title year and its tally's instant), and whether every film noted since the last drain could be counted. */
-  def drainedReading(): (CensusReading, Boolean) = draining.run {
-    val now = clock.instant()
+  def drainedReading(now: Instant): (CensusReading, Boolean) = draining.run {
     val whole = drain()(using LatestTitleYear.at(now))
     (CensusReading.tally(parts.valuesIterator, static.toSeq, cities, now), whole)
   }
@@ -63,7 +62,7 @@ final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear
 
 object CensusParts {
   /** The parts of the cache's films: each derived under `normalizer`'s title rules and the latest year a title may
-   *  name as its drain read it off `clock`, and described by its clean title. */
-  def ofFilms(normalizer: TitleNormalizer, cities: Seq[City], clock: Clock): CensusParts[CacheKey, StoredMovieRecord] =
-    new CensusParts[CacheKey, StoredMovieRecord]((film, prior) => FilmCensus.of(film, normalizer, prior), _.cleanTitle, cities, clock)
+   *  name as of each drain, and described by its clean title. */
+  def ofFilms(normalizer: TitleNormalizer, cities: Seq[City]): CensusParts[CacheKey, StoredMovieRecord] =
+    new CensusParts[CacheKey, StoredMovieRecord]((film, prior) => FilmCensus.of(film, normalizer, prior), _.cleanTitle, cities)
 }

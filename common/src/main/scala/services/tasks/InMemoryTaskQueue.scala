@@ -28,7 +28,7 @@ class InMemoryTaskQueue extends LeasedTaskQueue {
     state:          String,
     submittedAt:    Instant,
     attempts:       Int,
-    workerId:       Option[String],
+    workerId:       Option[WorkerId],
     leaseExpiresAt: Option[Instant],
     nextEligibleAt: Option[Instant] = None,
     enqueuedAt:     Option[Instant] = None,
@@ -65,7 +65,7 @@ class InMemoryTaskQueue extends LeasedTaskQueue {
     val stored = tools.BsonRoundTrip(MongoTaskQueue.inserted(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead))
     def instant(field: String) = stored.get(field).map(at => Instant.ofEpochMilli(at.asDateTime.getValue))
     val row = Row(id, taskType, dedupKey, MongoTaskQueue.payloadOf(stored), TaskState.Waiting,
-      instant("submittedAt").get, 0, None, None, instant("nextEligibleAt"), instant("enqueuedAt"))
+      instant("submittedAt").getOrElse(submittedAt), 0, None, None, instant("nextEligibleAt"), instant("enqueuedAt"))
     val result = rows.modify { current =>
       // `complete` removes the row, so any row still present with this key is active.
       if (current.values.exists(_.dedupKey == dedupKey)) (current, EnqueueResult.Duplicate)

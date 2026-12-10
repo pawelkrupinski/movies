@@ -3,12 +3,16 @@ package services.enrichment
 import java.util.concurrent.{ConcurrentHashMap, ScheduledExecutorService, TimeUnit}
 
 import scala.concurrent.ExecutionContextExecutorService
-import scala.util.control.NonFatal
 import scala.util.{Failure, Success, Try}
 
 import play.api.Logging
 import services.Drainable
 import services.events.{DomainEvent, ImdbIdMissing}
+
+/** Whether a failed IMDb-id lookup is asked again later ([[FailedLookups.Retried]]) or left unconcluded ([[FailedLookups.Abandoned]]). */
+enum FailedLookups {
+  case Retried, Abandoned
+}
 
 /**
  * Recovers missing IMDb ids off the bus: each `ImdbIdMissing` is resolved ([[ImdbIdRecovery]]) on the resolver's own
@@ -31,11 +35,11 @@ class ImdbIdResolver(
   // next attempt ([[ImdbIdRetryPolicy.retryDelay]]). Nothing else re-asks a missing id outside Poland
   // (Filmweb's refresh does there), so without it one blip cost the film its IMDb rating for good.
   retries: ScheduledExecutorService,
-  // Whether a failed lookup waits on [[retries]] at all. False only over a hermetic replay (`ArchiveReplayWiring`),
+  // Whether a failed lookup waits on [[retries]] at all. [[FailedLookups.Abandoned]] only over a hermetic replay (`ArchiveReplayWiring`),
   // whose wire answers a retry exactly as it answered the first ask: there a retry fired a minute or more later on the
   // WALL clock, so whether its answer landed before a pass was snapshotted decided the film's imdbId, and two passes
   // over one recording disagreed (Verify scrape recording #2245: 'Royal Ballet & Opera 2026/27: Swan Lake').
-  val retriesFailures: Boolean = true,
+  val failedLookups: FailedLookups = FailedLookups.Retried,
   random: () => Double = () => scala.util.Random.nextDouble(),
   // The wiring's monotonic clock: how long a `drain` has waited on the resolver's pool.
   stopwatch: tools.Stopwatch,
@@ -59,29 +63,34 @@ class ImdbIdResolver(
    *  a "no match", and the film is asked again on a growing backoff until a source answers or the
    *  failure is itself the answer (`TaskWorker.failedDefinitively`: a 404, a deterministic error). */
   private def resolveOrRetry(title: String, year: Option[Int], searchTitle: String, attempt: Int): Unit =
-    try recovery.resolve(title, year, searchTitle)
-    catch {
-      case NonFatal(failure) if ImdbIdRetryPolicy.definitive(failure) =>
-        logger.info(s"IMDb-id: lookup for '$title' (${year.getOrElse("?")}) [search='$searchTitle'] failed for good: ${failure.getMessage}")
-      case NonFatal(failure) if !retriesFailures =>
-        logger.info(s"IMDb-id: lookup for '$title' (${year.getOrElse("?")}) [search='$searchTitle'] failed, not concluded; " +
-          s"not retried (a hermetic replay answers a retry as it answered this): ${failure.getMessage}")
-      case NonFatal(failure) =>
-        val delay = ImdbIdRetryPolicy.retryDelay(attempt, failure, random())
-        // None: a retry for the film already waits. A failed schedule is the scheduler stopping with the worker:
-        // the film is asked again on its next trigger.
-        val retry = Option.when(waiting.add(title -> year))(Try(retries.schedule(
-          (() => { waiting.remove(title -> year); pool.submit(resolveOrRetry(title, year, searchTitle, attempt + 1)) }): Runnable,
-          delay.toMillis, TimeUnit.MILLISECONDS)))
-        retry.foreach(_.failed.foreach(_ => waiting.remove(title -> year)))
-        val next = retry match {
-          case Some(Success(_))       => s"retrying in ${delay.toSeconds}s (attempt ${attempt + 1})"
-          case Some(Failure(stopped)) => s"not retried (${stopped.getClass.getSimpleName}: the resolver is stopping)"
-          case None                   => "a retry already waits"
-        }
-        logger.warn(s"IMDb-id: lookup for '$title' (${year.getOrElse("?")}) [search='$searchTitle'] failed, not concluded; " +
-          s"$next: ${failure.getMessage}")
+    Try(recovery.resolve(title, year, searchTitle)).failed.foreach(afterFailure(title, year, searchTitle, attempt, _))
+
+  /** What a failed lookup came to: logged, and asked again on a growing backoff unless [[ImdbIdResolver.verdict]] says not. */
+  private def afterFailure(title: String, year: Option[Int], searchTitle: String, attempt: Int, failure: Throwable): Unit = {
+    val lookup = s"IMDb-id: lookup for '$title' (${year.getOrElse("?")}) [search='$searchTitle'] failed"
+    ImdbIdResolver.verdict(failure, failedLookups) match {
+      case ImdbIdResolver.Verdict.GaveUp     => logger.info(s"$lookup for good: ${failure.getMessage}")
+      case ImdbIdResolver.Verdict.NotRetried =>
+        logger.info(s"$lookup, not concluded; not retried (a hermetic replay answers a retry as it answered this): ${failure.getMessage}")
+      case ImdbIdResolver.Verdict.Retry      => logger.warn(s"$lookup, not concluded; ${retryLater(title, year, searchTitle, attempt, failure)}: ${failure.getMessage}")
     }
+  }
+
+  /** Asks the film again after the policy's delay; what came of it, for the log. */
+  private def retryLater(title: String, year: Option[Int], searchTitle: String, attempt: Int, failure: Throwable): String = {
+    val delay = ImdbIdRetryPolicy.retryDelay(attempt, failure, random())
+    // None: a retry for the film already waits. A failed schedule is the scheduler stopping with the worker:
+    // the film is asked again on its next trigger.
+    val retry = Option.when(waiting.add(title -> year))(Try(retries.schedule(
+      (() => { waiting.remove(title -> year); pool.submit(resolveOrRetry(title, year, searchTitle, attempt + 1)) }): Runnable,
+      delay.toMillis, TimeUnit.MILLISECONDS)))
+    retry.foreach(_.failed.foreach(_ => waiting.remove(title -> year)))
+    retry match {
+      case Some(Success(_))       => s"retrying in ${delay.toSeconds}s (attempt ${attempt + 1})"
+      case Some(Failure(stopped)) => s"not retried (${stopped.getClass.getSimpleName}: the resolver is stopping)"
+      case None                   => "a retry already waits"
+    }
+  }
 
   /** Wait for in-flight id write-backs, leaving the pool able to take more. Waits for
    *  the queue to drain, not a fixed window — the bounded cap was returning before
@@ -102,4 +111,16 @@ class ImdbIdResolver(
   }
 
   def stop(): Unit = stopWithin(tools.ManagedResources.Grace)
+}
+
+object ImdbIdResolver {
+  /** What a failed lookup is owed: nothing, as the failure is itself the answer; nothing, as the wiring retries no lookup;
+   *  or another ask later. */
+  enum Verdict { case GaveUp, NotRetried, Retry }
+
+  /** A failure that would only replay ends the lookup; where `failedLookups` says so no lookup is retried; else it is. */
+  def verdict(failure: Throwable, failedLookups: FailedLookups): Verdict =
+    if (ImdbIdRetryPolicy.definitive(failure)) Verdict.GaveUp
+    else if (failedLookups == FailedLookups.Abandoned) Verdict.NotRetried
+    else Verdict.Retry
 }

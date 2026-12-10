@@ -1,5 +1,7 @@
 package integration
 
+import models.FilmId
+
 import models.StoredMovieRecord
 
 import tools.SpecTimeouts
@@ -9,7 +11,6 @@ import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.movies._
 import tools._
 
@@ -55,19 +56,10 @@ class ListingKeyDualWriteIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   "every repository write path" should "stamp movie_slots and screenings with the row's listing key" in {
     IsolatedMongoDatabase.withDatabase(mongoTarget, "listing-key-dual-write") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val repository = MongoMovies.repository(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          screenings = Some(screenings),
-          slots = Some(slots),
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+      val MongoMovieStores.SideStores(screenings, slots, repository) = MongoMovieStores.sideStores(db, _root_.tools.SpecClock.Pinned)
       val (title, year) = ("Belle", Some(2013))
       val id = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-      def rowId(s: Source) = SlotKeyed.idOf(id, s.displayName)
+      def rowId(s: Source) = SlotKeyed.idOf(FilmId(id), s.displayName).value
       val record = MovieRecord(data = Map[Source, SourceData](paged -> pagedSlot, pageless -> pagelessSlot,
                                                               Tmdb -> SourceData(title = Some("Belle"), releaseYear = Some(2013))))
 
@@ -94,7 +86,7 @@ class ListingKeyDualWriteIntegrationSpec extends AnyFlatSpec with Matchers with 
       val correctedKey = serialised(pagelessKey.copy(year = Some(2014)))
       keys(db, SlotsRepository.Collection)(rowId(pageless)) shouldBe correctedKey
       keys(db, ScreeningsRepository.Collection)(rowId(pageless)) shouldBe correctedKey
-      screenings.findForFilm(id)(pageless.displayName) shouldBe pagelessSlot.showtimes
+      screenings.findForFilm(FilmId(id))(pageless.displayName) shouldBe pagelessSlot.showtimes
       // Idempotent: the same patch again finds the row already stamped and writes nothing.
       repository.updateIfPresent(title, year, ShowtimesDigest.stripForCache(moreShows), ShowtimesDigest.stripForCache(corrected)) shouldBe true
       keys(db, ScreeningsRepository.Collection)(rowId(pageless)) shouldBe correctedKey
@@ -103,10 +95,10 @@ class ListingKeyDualWriteIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   "movie_slots and screenings" should "index listingKey, so a read by one listing is an index scan, not a collection scan" in {
     IsolatedMongoDatabase.withDatabase(mongoTarget, "listing-key-index") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      slots.upsertSlot("belle|2013", paged.displayName, pagedSlot, _root_.tools.SpecClock.PinnedInstant)
-      screenings.upsertSlot("belle|2013", paged.displayName, ListedShowtimes(pagedSlot.showtimes, Some(pagedKey)), _root_.tools.SpecClock.PinnedInstant)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
+      slots.upsertSlot(FilmId("belle|2013"), paged.displayName, pagedSlot, _root_.tools.SpecClock.PinnedInstant)
+      screenings.upsertSlot(FilmId("belle|2013"), paged.displayName, ListedShowtimes(pagedSlot.showtimes, Some(pagedKey)), _root_.tools.SpecClock.PinnedInstant)
       Seq(SlotsRepository.Collection, ScreeningsRepository.Collection).foreach { collection =>
         val explained = Await.result(db.runCommand(Document(
           "explain"   -> Document("find" -> collection, "filter" -> Document("listingKey" -> ListingKey.serialised(pagedKey))),

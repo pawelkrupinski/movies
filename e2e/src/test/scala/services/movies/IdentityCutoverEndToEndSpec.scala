@@ -1,7 +1,7 @@
 package services.movies
 
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
@@ -34,7 +34,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
     val first = w.bootCutover()
     Iterator.continually(w.projectIdentity()).take(4).find(_.atRest).getOrElse(first)
     // One of the whole corpus over the settled store: its plan is every film (a scoped projection's, only what moved).
-    val tick  = w.identityProjection.tick(whole = true)
+    val tick  = w.identityProjection.tickWhole()
     tools.WholeReconcile(w.readModelSweeper)
     w.webReadModel.reload()
     (w, tick)
@@ -69,11 +69,11 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
     val (w, tick) = booted
     // The first projection's films were enriched since (IMDb ids, ratings, an IMDb year that can move
     // a yearless film's key): the next projection takes that in without regrouping anything...
-    val settled = w.identityProjection.tick(whole = true)
+    val settled = w.identityProjection.tickWhole()
     settled.plan.get.regroupings.isEmpty shouldBe true
     settled.plan.get.films.map(_.id).toSet shouldBe tick.plan.get.films.map(_.id).toSet
     // ...and the one after it, over nothing new, writes nothing at all.
-    val again = w.identityProjection.tick(whole = true)
+    val again = w.identityProjection.tickWhole()
     withClue(s"${again.written} written, ${again.retired} retired, ${again.plan.map(_.regroupings)}\n") {
       again.wroteNothing shouldBe true
     }
@@ -86,7 +86,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
   it should "tell, each projection, exactly the takes it moved on the site" in {
     val w = stoppedAfterAll(new CutOver)
     // a listing's state on the site: on no stored film (None), or on one of this TMDB film (or none)
-    var before = Map.empty[ListingKey, Option[Int]]   // the boot's projection starts from no stored film
+    var before = Map.empty[ListingKey, Option[TmdbId]]   // the boot's projection starts from no stored film
     var told   = 0
     (Iterator.single(() => w.bootCutover()) ++ Iterator.continually(() => w.projectIdentity())).take(5).zipWithIndex.foreach { case (project, n) =>
       w.drainTold()
@@ -121,7 +121,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
       tmdbId <- film.record.tmdbId.toSeq
       kind   <- Seq(services.freshness.FreshnessKind.ImdbRating, services.freshness.FreshnessKind.RtRating,
                     services.freshness.FreshnessKind.McRating)
-      at     <- w.freshnessStore.lastFetchedAt(services.attempts.RatingKeys.tmdbKey(kind, tmdbId)).toSeq
+      at     <- w.freshnessStore.lastFetchedAt(kind.tmdbKey(tmdbId)).toSeq
     } yield at
     stamps should not be empty
     stamps.distinct shouldBe Seq(w.clock.instant())
@@ -174,7 +174,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
     // A tick runs on the projection's writer thread, its caller only waiting: each reports what it allocated there.
     def measured(tick: ProjectionTick): Long = { ticks += tick; tick.allocatedBytes }
     val quiet  = tools.costs.AllocationMeter.medianReported(warmups = 3, runs = 7)(measured(w.identityProjection.tick()))
-    val whole  = tools.costs.AllocationMeter.medianReported(warmups = 1, runs = 3)(measured(w.identityProjection.tick(whole = true)))
+    val whole  = tools.costs.AllocationMeter.medianReported(warmups = 1, runs = 3)(measured(w.identityProjection.tickWhole()))
     val all    = ticks.result()
     info(tools.costs.PerformanceBudgets.QuietProjectionTick.render(quiet))
     info(tools.costs.PerformanceBudgets.WholeProjectionTick.render(whole))

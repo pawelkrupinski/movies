@@ -2,10 +2,23 @@ package services
 
 import org.mongodb.scala.MongoClient
 import scala.concurrent.duration.*
+import UptimeSync.StoredBucket
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
+  /** Another process's write of one of `service`'s buckets, as the poller reads it: no durations. */
+  private def external(monitor: UptimeMonitor, service: String, at: Long, successes: Int, failures: Int = 0, zeroes: Int = 0, errors: Seq[String] = Seq.empty,
+                       fallback: Boolean = false, thin: Boolean = false): Unit =
+    monitor.sync.applyExternalUpdate(StoredBucket(service, at, successes, failures, zeroes, 0L, 0, errors, fallback = fallback, thin = thin))
+
+  /** A monitor with a listener counting what it is told, and the bucket another process writes now. */
+  private final class Heard {
+    val monitor       = new UptimeMonitor(clock = specClock, sleep = _ => ())
+    val timestamp     = UptimeMonitor.bucketTimestamp(specClock.millis())
+    var notifications = 0
+    monitor.addListener((_, _) => notifications += 1)
+  }
 
   // Every monitor here buckets at one fixed instant, so a bucket a test writes is the one it reads.
   private val specClock = java.time.Clock.fixed(java.time.Instant.parse("2026-06-01T10:00:00Z"), java.time.ZoneOffset.UTC)
@@ -43,10 +56,10 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     val step = UptimeMonitor.BucketDurationMs
     // Oldest → newest: green, zero, red, red.
-    monitor.sync.applyExternalUpdate("Kino", base - 3 * step, successes = 1, failures = 0, zeroes = 0, 0L, 0, Seq.empty)
-    monitor.sync.applyExternalUpdate("Kino", base - 2 * step, successes = 0, failures = 0, zeroes = 1, 0L, 0, Seq.empty)
-    monitor.sync.applyExternalUpdate("Kino", base - 1 * step, successes = 0, failures = 1, zeroes = 0, 0L, 0, Seq.empty)
-    monitor.sync.applyExternalUpdate("Kino", base,            successes = 0, failures = 1, zeroes = 0, 0L, 0, Seq.empty)
+    external(monitor, "Kino", base - 3 * step, successes = 1, failures = 0, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base - 2 * step, successes = 0, failures = 0, zeroes = 1, Seq.empty)
+    external(monitor, "Kino", base - 1 * step, successes = 0, failures = 1, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base,            successes = 0, failures = 1, zeroes = 0, Seq.empty)
 
     monitor.recentStatuses("Kino", 3) shouldBe Seq("zero", "red", "red")
     monitor.recentStatuses("Kino", 10) shouldBe Seq("green", "zero", "red", "red")
@@ -56,8 +69,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     val step = UptimeMonitor.BucketDurationMs
-    monitor.sync.applyExternalUpdate("Kino", base - step, successes = 1, failures = 0, zeroes = 0, 0L, 0, Seq.empty)
-    monitor.sync.applyExternalUpdate("Kino", base,        successes = 0, failures = 0, zeroes = 0, 0L, 0, Seq.empty)
+    external(monitor, "Kino", base - step, successes = 1, failures = 0, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base,        successes = 0, failures = 0, zeroes = 0, Seq.empty)
 
     monitor.recentStatuses("Kino", 3) shouldBe Seq("green")
   }
@@ -75,16 +88,24 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB", 100L)
     monitor.recordSuccess("TMDB", 300L)
-    monitor.averageMs1h("TMDB")    shouldBe Some(200L)
+    monitor.averageMs1h("TMDB", specClock.instant()) shouldBe Some(200L)
     monitor.averageMsTotal("TMDB") shouldBe Some(200L)
+  }
+
+  it should "window the 1h average on the caller's instant, not on a clock read of its own" in {
+    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
+    monitor.recordSuccess("TMDB", 100L)
+    monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(30 * 60)) shouldBe Some(100L)
+    monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(2 * 60 * 60)) shouldBe None
+    monitor.averageMsTotal("TMDB") shouldBe Some(100L)
   }
 
   it should "be None when no call has been timed" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB")            // untimed
-    monitor.averageMs1h("TMDB")    shouldBe None
+    monitor.averageMs1h("TMDB", specClock.instant()) shouldBe None
     monitor.averageMsTotal("TMDB") shouldBe None
-    monitor.averageMs1h("never-seen") shouldBe None
+    monitor.averageMs1h("never-seen", specClock.instant()) shouldBe None
   }
 
   it should "not let untimed successes drag the average toward zero" in {
@@ -217,8 +238,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     monitor.addListener((s, _) => notified = s :: notified)
 
     val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
-    monitor.sync.applyExternalUpdate("TMDB", timestamp,
-      successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503"))
+    monitor.sync.applyExternalUpdate(StoredBucket("TMDB", timestamp,
+      successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503")))
 
     val h = monitor.history("TMDB")
     h should have size 1
@@ -237,8 +258,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   it should "replace (not add to) the bucket's counts when applied repeatedly" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
-    monitor.sync.applyExternalUpdate("IMDb", timestamp, successes = 3, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty)
-    monitor.sync.applyExternalUpdate("IMDb", timestamp, successes = 5, failures = 1, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq("boom"))
+    external(monitor, "IMDb", timestamp, successes = 3)
+    external(monitor, "IMDb", timestamp, successes = 5, failures = 1, errors = Seq("boom"))
 
     monitor.history("IMDb").head.successes shouldBe 5
     monitor.history("IMDb").head.failures shouldBe 1
@@ -250,21 +271,18 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // must NOT fire listeners — otherwise every poll would spam the /uptime SSE
   // with ~one event per bucket regardless of activity.
   it should "fire listeners only when the applied snapshot actually changed" in {
-    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    var notifications = 0
-    monitor.addListener((_, _) => notifications += 1)
-    val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
+    val heard = new Heard; import heard.*
 
-    monitor.sync.applyExternalUpdate("RT", timestamp, successes = 4, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty)
+    external(monitor, "RT", timestamp, successes = 4)
     notifications shouldBe 1
     // Same snapshot again (next poll, no new worker activity) → no listener fire.
-    monitor.sync.applyExternalUpdate("RT", timestamp, successes = 4, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty)
+    external(monitor, "RT", timestamp, successes = 4)
     notifications shouldBe 1
     // A real change (worker recorded more) → fires.
-    monitor.sync.applyExternalUpdate("RT", timestamp, successes = 5, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty)
+    external(monitor, "RT", timestamp, successes = 5)
     notifications shouldBe 2
     // A change confined to the zeroes dimension also counts as a change → fires.
-    monitor.sync.applyExternalUpdate("RT", timestamp, successes = 5, failures = 0, zeroes = 1, durationSumMs = 0L, durationCount = 0, errors = Seq.empty)
+    external(monitor, "RT", timestamp, successes = 5, zeroes = 1)
     notifications shouldBe 3
   }
 
@@ -475,13 +493,13 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // thin scrapes in a row can be pulled into their own triage section.
   "recentStatuses" should "report a thin green bucket as \"thin\"" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    monitor.recordSuccess("Kino Polonez", 20L, thin = true)
+    monitor.recordSuccess("Kino Polonez", 20L, thin = services.ListingThinness.Thin)
     monitor.recentStatuses("Kino Polonez", 3) shouldBe Seq("thin")
   }
 
   "recordSuccess with thin" should "stay green, mark the bucket thin, and carry it into the flushed write" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    monitor.recordSuccess("Kino Polonez", 20L, thin = true)
+    monitor.recordSuccess("Kino Polonez", 20L, thin = services.ListingThinness.Thin)
     val bucket = monitor.history("Kino Polonez").head
     bucket.status shouldBe "green"
     bucket.thin   shouldBe true
@@ -495,15 +513,10 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   }
 
   "an external bucket update" should "propagate the thin flag and fire listeners when it flips" in {
-    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    var notifications = 0
-    monitor.addListener((_, _) => notifications += 1)
-    val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
-    monitor.sync.applyExternalUpdate("Kino Polonez", timestamp,
-      successes = 1, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, thin = true)
+    val heard = new Heard; import heard.*
+    external(monitor, "Kino Polonez", timestamp, successes = 1, thin = true)
     monitor.history("Kino Polonez").head.thin shouldBe true
-    monitor.sync.applyExternalUpdate("Kino Polonez", timestamp,
-      successes = 1, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, thin = false)
+    external(monitor, "Kino Polonez", timestamp, successes = 1)
     monitor.history("Kino Polonez").head.thin shouldBe false
     notifications shouldBe 2
   }
@@ -512,20 +525,15 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // bucket write it polls — so the flag must survive applyExternalUpdate, and a
   // flip in the flag must be treated as a change so the /uptime SSE updates.
   "an external bucket update" should "propagate the fallback flag and fire listeners when it flips" in {
-    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    var notifications = 0
-    monitor.addListener((_, _) => notifications += 1)
-    val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
+    val heard = new Heard; import heard.*
 
-    monitor.sync.applyExternalUpdate("Kino Praha", timestamp,
-      successes = 2, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, fallback = true)
+    external(monitor, "Kino Praha", timestamp, successes = 2, fallback = true)
     monitor.history("Kino Praha").head.fallback shouldBe true
     notifications shouldBe 1
 
     // Same counts, fallback flipped off (primary recovered) — the flag change
     // alone must register as a change and fire.
-    monitor.sync.applyExternalUpdate("Kino Praha", timestamp,
-      successes = 2, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, fallback = false)
+    external(monitor, "Kino Praha", timestamp, successes = 2)
     monitor.history("Kino Praha").head.fallback shouldBe false
     notifications shouldBe 2
   }
@@ -541,10 +549,10 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     val step = UptimeMonitor.BucketDurationMs
-    monitor.sync.applyExternalUpdate("Residential proxy", base - 4 * step, successes = 99, failures = 99, zeroes = 99, 0L, 0, Seq.empty)
-    monitor.sync.applyExternalUpdate("Residential proxy", base - 1 * step, successes = 0,  failures = 12, zeroes = 1, 0L, 0, Seq("boom"))
-    monitor.sync.applyExternalUpdate("Residential proxy", base,            successes = 1,  failures = 3,  zeroes = 0, 0L, 0, Seq.empty)
-    monitor.sync.applyExternalUpdate("TMDB",              base,            successes = 7,  failures = 0,  zeroes = 0, 0L, 0, Seq.empty)
+    external(monitor, "Residential proxy", base - 4 * step, successes = 99, failures = 99, zeroes = 99, Seq.empty)
+    external(monitor, "Residential proxy", base - 1 * step, successes = 0,  failures = 12, zeroes = 1, Seq("boom"))
+    external(monitor, "Residential proxy", base,            successes = 1,  failures = 3,  zeroes = 0, Seq.empty)
+    external(monitor, "TMDB",              base,            successes = 7,  failures = 0,  zeroes = 0, Seq.empty)
 
     val totals = monitor.recentTotals(base - 2 * step).toMap
 
@@ -564,9 +572,9 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     val step = UptimeMonitor.BucketDurationMs
-    monitor.sync.applyExternalUpdate("Residential proxy", base - 3 * step, successes = 50, failures = 50, zeroes = 0, 0L, 0, Seq.empty)
-    monitor.sync.applyExternalUpdate("Residential proxy", base - 2 * step, successes = 0,  failures = 697, zeroes = 0, 0L, 0, Seq("Tunnel failed, got: 503"))
-    monitor.sync.applyExternalUpdate("Residential proxy", base - 1 * step, successes = 335, failures = 239, zeroes = 0, 0L, 0, Seq.empty)
+    external(monitor, "Residential proxy", base - 3 * step, successes = 50, failures = 50, zeroes = 0, Seq.empty)
+    external(monitor, "Residential proxy", base - 2 * step, successes = 0,  failures = 697, zeroes = 0, Seq("Tunnel failed, got: 503"))
+    external(monitor, "Residential proxy", base - 1 * step, successes = 335, failures = 239, zeroes = 0, Seq.empty)
 
     // 30 seconds past the (base - 2*step) boundary: that bucket still holds 14.5
     // minutes of the window; the one before it ended before the cutoff.
@@ -581,8 +589,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   it should "still emit a service whose buckets all fall outside the window" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
-    monitor.sync.applyExternalUpdate("Quiet cinema", base - 10 * UptimeMonitor.BucketDurationMs,
-      successes = 5, failures = 5, zeroes = 5, 0L, 0, Seq.empty)
+    monitor.sync.applyExternalUpdate(StoredBucket("Quiet cinema", base - 10 * UptimeMonitor.BucketDurationMs,
+      successes = 5, failures = 5, zeroes = 5, 0L, 0, Seq.empty))
 
     monitor.recentTotals(base) shouldBe Seq("Quiet cinema" -> UptimeMonitor.RecentTotals(0, 0, 0))
   }
@@ -607,8 +615,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val services = (1 to 1000).map(i => s"Cinema $i")
     services.foreach { service =>
       (0 until UptimeMonitor.MaxBuckets).foreach { slot =>
-        monitor.sync.applyExternalUpdate(service, base - slot * step,
-          successes = 3, failures = 1, zeroes = 0, 0L, 0, Seq("connect timed out", "certificate_expired"))
+        monitor.sync.applyExternalUpdate(StoredBucket(service, base - slot * step,
+          successes = 3, failures = 1, zeroes = 0, 0L, 0, Seq("connect timed out", "certificate_expired")))
       }
     }
     val cutoff = base - 2 * step

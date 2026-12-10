@@ -82,7 +82,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
     // that it fetches its listings in one `fetch()`, never through the chunk fan-out.
     classOf[MultiListingScraper] -> ((d: CinemaScraper) => new MultiListingScraper(d.cinema, Seq(d)), Set("chunkedScraper")),
     // A German venue's fallback chain; a chain of one is that one source.
-    classOf[FirstAnsweringScraper] -> ((d: CinemaScraper) => new FirstAnsweringScraper(Seq(d)), Set.empty[String]),
+    classOf[FirstAnsweringScraper] -> ((d: CinemaScraper) => new FirstAnsweringScraper(d, Nil), Set.empty[String]),
     // A listing with its second feed's facts lent: it reaches both feeds' hosts, and is its primary otherwise.
     classOf[SecondFeedFacts] -> ((d: CinemaScraper) => new SecondFeedFacts(d, PreScrapedCinemaScraper.of(d, () => Seq.empty), _ => scala.util.Success(Nil)), Set.empty[String]),
     // A client composing its listing scrape (handed in by the catalog): the venue, its hosts and its public page are

@@ -1,7 +1,7 @@
 package services.identity.adapters
 
-import services.agreementasks.{AgreementQuestionMetrics, IdentityAgreementMetrics}
 import services.metrics.{ExpositionSamples, PrometheusExposition}
+import services.agreementasks.{AgreementQuestionMetrics, IdentityAgreementMetrics}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -69,8 +69,6 @@ class IdentityAgreementMetricsSpec extends AnyFlatSpec with Matchers {
   }
 
   "the drift line" should "name the country, verdict, answer kind, question and both digests" in {
-    val search = services.identity.vocabulary.Dependency.Lookup(services.identity.vocabulary.Dependency.Via.Tmdb,
-      services.identity.vocabulary.Dependency.Aspect.Answer, services.identity.vocabulary.Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("dune")))
     IdentityAgreementMetrics.drift("uk", services.identity.vocabulary.Memo.Moved("c7", search, 5L, None)).shouldBe(
       s"identity agreement validation drifted: country=uk verdict=c7 kind=lookup-tmdb-Answer-Candidate " +
         s"question=${services.identity.vocabulary.Dependency.encode(search)} recorded=5 reread=none")

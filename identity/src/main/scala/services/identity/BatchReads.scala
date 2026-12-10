@@ -30,11 +30,11 @@ final class BatchReads(trackedQuestions: Int = BatchReads.TrackedQuestions) {
   private val closed = new java.util.concurrent.atomic.AtomicReference[Counts](Counts.None)
 
   /** The counts of the last batch that finished. */
-  def last: Counts = closed.get()
+  def lastFinished: Counts = closed.get()
 
   /** `body` as one batch, handed the batch's [[Reading]]: only what is read through it, and through the resolves it
    *  opens ([[Reading.inResolve]]), is counted -- so another reader of the same lookups (a projection, the agreement
-   *  stage) never reads as one of the batch's. Its counts are [[last]] once it ends. */
+   *  stage) never reads as one of the batch's. Its counts are [[lastFinished]] once it ends. */
   def inBatch[A](body: Reading => A): A = if (trackedQuestions <= 0) body(Reading.Uncounted) else {
     val batch = new Open(trackedQuestions)
     try body(new Reading(Some(batch), None)) finally closed.set(batch.counts)
@@ -55,16 +55,19 @@ object BatchReads {
   }
   object Counts { val None: Counts = Counts(0, 0, 0, 0, 0, 0, 0) }
 
+  /** How a read was answered: from a prefetch, or asked one by one. */
+  enum Served { case Prefetched, Singly }
+
   /** Where a read is counted: the batch it is one of, and the resolve inside it whose repeats are its own -- handed down
    *  with the lookups that read ([[TrackedLookups]]), whatever thread reads through them. */
   final class Reading private[BatchReads] (batch: Option[Open], resolve: Option[java.util.Set[Question]]) {
     /** An ask of `question`, answered `answer`: `served` from a prefetch, else asked one by one. */
-    def read(question: => Question, answer: Answer[?], served: Boolean): Unit = batch.foreach(_.read(question, answer, served, resolve))
+    def read(question: => Question, answer: Answer[?], served: Served): Unit = batch.foreach(_.read(question, answer, served, resolve))
     /** What a round of `questions` served (`snapshot`): each search, record and venue page it answered, as `served`. */
     def served(questions: AnswerSource.Questions, snapshot: AnswerSnapshot): Unit = {
-      snapshot.searches.foreach { case (query, answer) => read(Question.Candidate(query), answer, served = true) }
-      snapshot.records.foreach { case (id, answer) => read(Question.FilmRecord(id), answer, served = true) }
-      questions.pages.foreach(listing => snapshot.page(listing).flatten.foreach(answer => read(Question.VenuePage(listing.key), answer, served = true)))
+      snapshot.searches.foreach { case (query, answer) => read(Question.Candidate(query), answer, Served.Prefetched) }
+      snapshot.records.foreach { case (id, answer) => read(Question.FilmRecord(id), answer, Served.Prefetched) }
+      questions.pages.foreach(listing => snapshot.page(listing).flatten.foreach(answer => read(Question.VenuePage(listing.key), answer, Served.Prefetched)))
     }
     /** One resolve of this batch: its repeats are its own. */
     def inResolve: Reading = if (batch.isEmpty) this else new Reading(batch, Some(ConcurrentHashMap.newKeySet[Question]()))
@@ -76,8 +79,8 @@ object BatchReads {
 
   // What a question's latest read was: its answer's hash in the low 32 bits, then whether it was inside a resolve and
   // whether a prefetch served it.
-  private def packed(hash: Int, inResolve: Boolean, served: Boolean): java.lang.Long =
-    (hash.toLong & 0xFFFFFFFFL) | (if (inResolve) 1L << 32 else 0L) | (if (served) 1L << 33 else 0L)
+  private def packed(hash: Int, inResolve: Boolean, served: Served): java.lang.Long =
+    (hash.toLong & 0xFFFFFFFFL) | (if (inResolve) 1L << 32 else 0L) | (if (served == Served.Prefetched) 1L << 33 else 0L)
 
   private def hashOf(read: java.lang.Long): Long    = read.longValue & 0xFFFFFFFFL
   private def inResolveRead(read: java.lang.Long)   = (read.longValue & (1L << 32)) != 0
@@ -88,13 +91,13 @@ object BatchReads {
     private val latest = new ConcurrentHashMap[Question, java.lang.Long]()
     private val held   = new AtomicInteger()
 
-    def read(question: => Question, answer: Answer[?], served: Boolean, resolve: Option[java.util.Set[Question]]): Unit = {
+    def read(question: => Question, answer: Answer[?], served: Served, resolve: Option[java.util.Set[Question]]): Unit = {
       val asked = question
       asks.incrementAndGet()
       resolve.foreach(set => if (!set.add(asked)) repeats.incrementAndGet())
       val now   = packed(answer.hashCode, resolve.isDefined, served)
       val first = if (held.get < room) latest.putIfAbsent(asked, now) else latest.get(asked)
-      if (first == null) remembered() else moved(asked, first, now)
+      Option(first).fold(remembered())(moved(asked, _, now))
     }
 
     /** The answer to `asked` moved from `seen` to `now`: counted by the one read that swaps it in, so two threads reading

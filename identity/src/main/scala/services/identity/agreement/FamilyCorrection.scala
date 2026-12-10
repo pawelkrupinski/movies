@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.Listing
@@ -15,7 +16,7 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
   /** What the evidence against the take `model` decides ([[Correction.decide]]): (a) the posters' veto (`vetoed`: the
    *  candidate a venue poster matches, with its bits), (e) the record the venues' programmes list (`programme`) and (b)
    *  the families — asked only when the posters `questioned` the take or a programme contradicts it. */
-  def decided(digested: AgreementEvidence.Cluster, model: Int, families: Seq[VoterFamily], listedOn: Option[VoterFamily],
+  def decided(digested: AgreementEvidence.Cluster, model: TmdbId, families: Seq[VoterFamily], listedOn: Option[VoterFamily],
               against: FamilyCorrection.Evidence, reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[Correction.Outcome] = {
     import against.{vetoed, questioned, programme}
     records.source(model).flatMap { modelRecord =>
@@ -42,9 +43,9 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
    *  film of `reached` its record is by its facts — with what they say, `uncounted`'s take aside; `Unknown` while a
    *  family's question, or TMDB's find of a taken IMDb id, is not answered yet — and not attempted: a family attempted and
    *  not answered is left out as no verdict, as a settled cluster leaves it (the settle rule). */
-  private def familiesAgainst(listings: Seq[Listing], model: Int, modelRecord: SourceRecord, families: Seq[VoterFamily],
-                              reached: => Seq[Int], uncounted: Option[VoterFamily], reads: mutable.Map[Dependency, Long],
-                              asked: mutable.Set[Question]): Answer[Option[(Int, String)]] = {
+  private def familiesAgainst(listings: Seq[Listing], model: TmdbId, modelRecord: SourceRecord, families: Seq[VoterFamily],
+                              reached: => Seq[TmdbId], uncounted: Option[VoterFamily], reads: mutable.Map[Dependency, Long],
+                              asked: mutable.Set[Question]): Answer[Option[(TmdbId, String)]] = {
     val held  = records.held
     val keys  = families.map(CorrectionKeySource.Verdict(listings, _))
     held.hold(keys)
@@ -63,8 +64,8 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
 
   /** The TMDB film a family's `pick` is: its record's TMDB or IMDb id ([[AgreementEvidence.filmNamed]]) — a record
    *  linking none (Filmweb's) the one film the take's evidence reaches (`reached`) that its facts are. */
-  private def pickedFilm(pick: FamilyPick, reached: => Seq[Int], asked: mutable.Set[Question]): Answer[Option[Int]] =
-    records.tmdbFilmOf(pick.record.crossIds.get("tmdb").flatMap(_.toIntOption), pick.record.crossIds.get("imdb"), asked) match {
+  private def pickedFilm(pick: FamilyPick, reached: => Seq[TmdbId], asked: mutable.Set[Question]): Answer[Option[TmdbId]] =
+    records.tmdbFilmOf(pick.record.tmdb, pick.record.imdb, asked) match {
       case Answer.Known(None) => Answer.Known(records.sameFilm(pick.record, reached) match {
         case Seq(one) => Some(one)
         case _        => None
@@ -74,7 +75,7 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
 
   /** The film more families take (`mapped`: each pick with its TMDB film) than take the model's, alone at that count —
    *  with what they say. */
-  private def outvoting(mapped: Seq[(FamilyPick, Answer[Option[Int]])], model: Int, modelRecord: SourceRecord): Option[(Int, String)] = {
+  private def outvoting(mapped: Seq[(FamilyPick, Answer[Option[TmdbId]])], model: TmdbId, modelRecord: SourceRecord): Option[(TmdbId, String)] = {
     val forModel = mapped.collect { case (pick, id) if id.answered.flatten.contains(model) || SameFilm.sameFilm(pick.record, modelRecord) => pick.family }
     val others   = othersTaken(mapped, model, forModel)
     others.headOption.filter { case (_, takers) => takers.size > forModel.size && !others.drop(1).exists(_._2.size == takers.size) }
@@ -86,7 +87,7 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
 
   /** The films other than `model` the families not taking it (`forModel` aside) take, each with its takers, most taken
    *  first. */
-  private def othersTaken(mapped: Seq[(FamilyPick, Answer[Option[Int]])], model: Int, forModel: Seq[VoterFamily]): Seq[(Int, Seq[VoterFamily])] =
+  private def othersTaken(mapped: Seq[(FamilyPick, Answer[Option[TmdbId]])], model: TmdbId, forModel: Seq[VoterFamily]): Seq[(TmdbId, Seq[VoterFamily])] =
     mapped.collect { case (pick, Answer.Known(Some(id))) if id != model && !forModel.contains(pick.family) => id -> pick.family }
       .groupMap(_._1)(_._2).toSeq.sortBy { case (id, takers) => (-takers.size, id) }
 }
@@ -94,5 +95,5 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
 private[agreement] object FamilyCorrection {
   /** What the other kinds of evidence came to: the posters' veto (`vetoed`: the candidate a venue poster matches, with
    *  its bits) and whether they `questioned` the take, and the record the venues' programmes list (`programme`). */
-  final case class Evidence(vetoed: Option[(Int, Int)], questioned: Boolean, programme: Option[SourceRecord])
+  final case class Evidence(vetoed: Option[(TmdbId, Int)], questioned: Boolean, programme: Option[SourceRecord])
 }

@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import java.util.concurrent.ConcurrentHashMap
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -78,8 +79,8 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
   "reads outside any batch" should "count nothing" in {
     val reads   = new BatchReads
     val tracked = new TrackedLookups(corpus.lookups, new ObservationReads, reads)
-    tracked.film(1)
-    reads.last shouldBe BatchReads.Counts.None
+    tracked.film(TmdbId(1))
+    reads.lastFinished shouldBe BatchReads.Counts.None
   }
 
   // The batch is the lookups it hands down, not the thread that opened it: a read through them counts whichever thread
@@ -90,8 +91,8 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val tracked = new TrackedLookups(corpus.lookups, new ObservationReads, reads)
     tracked.inBatch { (batch: IdentityLookups) =>
       val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
-      try pool.submit(() => batch.film(1)).get() finally pool.shutdown()
-      tracked.film(2)
+      try pool.submit(() => batch.film(TmdbId(1))).get() finally pool.shutdown()
+      tracked.film(TmdbId(2))
     }
     tracked.lastBatchReads.asks shouldBe 1L
   }

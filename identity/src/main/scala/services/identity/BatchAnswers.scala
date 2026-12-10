@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentHashMap}
 
 import services.identity.measures.{Film, Listing}
@@ -28,9 +29,12 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
   private def once[A](question: Question)(ask: => Answer[A]): Answer[A] = {
     val mine  = new BatchAnswers.Asking(Thread.currentThread)
     val prior = held.putIfAbsent(question, mine)
-    if (prior == null) asked(question, mine)(ask)
-    else if ((prior.asker eq Thread.currentThread) && !prior.answer.isDone) ask
-    else BatchAnswers.joined(prior)
+    Option(prior) match {
+      case None => asked(question, mine)(ask)
+      case Some(other) =>
+        if ((other.asker eq Thread.currentThread) && !other.answer.isDone) ask
+        else BatchAnswers.joined(other)
+    }
   }
 
   private def asked[A](question: Question, mine: BatchAnswers.Asking)(ask: => Answer[A]): Answer[A] =
@@ -42,7 +46,7 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
 
   override def detail(listing: Listing): Answer[Option[DetailFacts]] = once(Question.VenuePage(listing.key))(inner.detail(listing))
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]]  = once(Question.Candidate(query))(inner.candidates(query))
-  override def film(tmdbId: Int): Answer[Option[Film]]              = once(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
+  override def film(tmdbId: TmdbId): Answer[Option[Film]]              = once(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
 
   /** The round's questions this batch holds no answer to fetched from `inner` together (its batching and parallelism),
    *  every other one read from what the batch holds: one snapshot of the batch's answers. */
@@ -56,7 +60,7 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
     IdentityLookups.fetched(questions, inner, IdentityLookups.Held)(detail, candidates, film)
   }
 
-  override def released(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[models.ListingKey]): Unit = {
+  override def released(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[models.ListingKey]): Unit = {
     queries.foreach(query => held.remove(Question.Candidate(query)))
     films.foreach(id => held.remove(Question.FilmRecord(id)))
     details.foreach(key => held.remove(Question.VenuePage(key)))
@@ -70,14 +74,14 @@ private object BatchAnswers {
 
   def joined[A](asking: Asking): Answer[A] =
     try asking.answer.join().asInstanceOf[Answer[A]]
-    catch { case e: CompletionException if e.getCause != null => throw e.getCause }
+    catch { case e: CompletionException => throw Option(e.getCause).getOrElse(e) }
 
   /** The questions one fetch claimed: the ones no reader of the batch held or was asking, now its to answer. */
   final class Claims(held: ConcurrentHashMap[Question, Asking], thread: Thread) {
     private val mine = scala.collection.mutable.LinkedHashMap.empty[Question, Asking]
     def apply(question: Question): Boolean = {
       val asking = new Asking(thread)
-      val claimed = held.putIfAbsent(question, asking) == null
+      val claimed = Option(held.putIfAbsent(question, asking)).isEmpty
       if (claimed) mine(question) = asking
       claimed
     }

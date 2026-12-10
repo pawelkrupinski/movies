@@ -23,6 +23,13 @@ object AlertRule {
       .split("(?m)^\\s*- uid:")
       .find(_.trim.startsWith(uid))
 
+  /** The rule block of `uid`, or a failure naming the file that lacks it. */
+  def blockOf(uid: String): String =
+    withUid(uid).getOrElse(throw new IllegalStateException(s"no rule with uid `$uid` in $File"))
+
+  /** Every query of a rule block with its recording rules expanded: what the rule evaluates. */
+  def expandedQueries(ruleBlock: String): Seq[String] = expressionsIn(ruleBlock).map(withRecordingsExpanded)
+
   /** Every `expr:` PromQL in a rule block, unquoted and in file order. */
   def expressionsIn(ruleBlock: String): Seq[String] =
     """(?m)^\s*expr:\s*'(.*)'\s*$""".r

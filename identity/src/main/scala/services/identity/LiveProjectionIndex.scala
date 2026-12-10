@@ -2,7 +2,7 @@ package services.identity
 
 import scala.collection.mutable
 
-import models.{LeanRecords, ListingKey, Source, SourceData, StoredMovieRecord}
+import models.{FilmId, LeanRecords, ListingKey, Source, SourceData, StoredMovieRecord}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.StoredSlots
 import services.titles.TitleNormalizer
@@ -40,8 +40,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   // the stored record as it is now, so a record read again is not kept.
   private val slots         = mutable.HashMap.empty[(String, String), LiveProjectionIndex.Slot]
 
-  private var storedById    = Map.empty[String, StoredMovieRecord]
-  private var listingsOf    = Map.empty[String, Set[ListingKey]]
+  private var storedById    = Map.empty[FilmId, StoredMovieRecord]
+  private var listingsOf    = Map.empty[FilmId, Set[ListingKey]]
 
   // Decisions, by identity: the model hands back an unmoved family's own objects.
   private val decisions     = new java.util.IdentityHashMap[ResolverDecision, ClusterId]()
@@ -130,7 +130,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val moved = repoint(republished.iterator ++ reslot.iterator, latestYear)
 
     // 4. Clusters: of the decisions as they are served, a waiting take of no film held on the film the store shows (3.)
-    val regrouped = recluster(entries.heldOverPrevious(resolved, unsettled, storedById.get), republished)
+    val regrouped = recluster(entries.heldOverPrevious(resolved, unsettled, storedById.get(_)), republished)
     val changed = ProjectionScope.Changes((republished ++ moved ++ regrouped ++ afterWrites).toSet, films.toSet, freed.toSet)
     afterWrites.clear()
     changed
@@ -237,11 +237,11 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  wrote; a film this index was told was written is held as written). Its slots move the listings at them. Returns the
    *  films changed or gone (as the changes name them), their freed plain keys, and the listings whose previous film may
    *  have moved. */
-  private def restoreStored(stored: Seq[StoredMovieRecord]): (mutable.HashSet[String], mutable.HashSet[String], mutable.HashSet[ListingKey]) = {
-    val films   = mutable.HashSet.empty[String]          // changed or gone, as the changes name them
+  private def restoreStored(stored: Seq[StoredMovieRecord]): (mutable.HashSet[FilmId], mutable.HashSet[String], mutable.HashSet[ListingKey]) = {
+    val films   = mutable.HashSet.empty[FilmId]          // changed or gone, as the changes name them
     val freed   = mutable.HashSet.empty[String]
     val reslot  = mutable.HashSet.empty[ListingKey]      // whose previous film may have moved
-    val now     = stored.iterator.map(r => r.id.value -> r).toMap
+    val now     = stored.iterator.map(r => r.id -> r).toMap
     storedById.foreach { case (id, was) =>
       if (!restoredAsWas(id, was, now.get(id))) {
         films += id
@@ -255,7 +255,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
 
   /** Is the film `id`, stored as `was`, still the same film as it `is` stored now — held as it is when another object of
    *  it? */
-  private def restoredAsWas(id: String, was: StoredMovieRecord, is: Option[StoredMovieRecord]): Boolean = is match {
+  private def restoredAsWas(id: FilmId, was: StoredMovieRecord, is: Option[StoredMovieRecord]): Boolean = is match {
     case Some(is) if is eq was => true
     // The cache wraps the record it holds anew on every snapshot: the same record, the film held as it was.
     case Some(is) if (is.record eq was.record) && sameFilm(is, was) => true
@@ -339,14 +339,14 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   def written(films: Seq[ProjectedFilm], retired: Seq[models.FilmId], latestYear: Int): Seq[TakeChange] = {
     unplacedLast = Nil
     val reslot = mutable.HashSet.empty[ListingKey]
-    retired.foreach(id => unstore(id.value, reslot))
+    retired.foreach(id => unstore(id, reslot))
     films.foreach(f => restore(StoredMovieRecord(f.title, f.year, f.record, f.id, Some(f.key)), reslot, f.touched))
     // A listing the store, as written, puts on the film it was written into is where the writes meant it to be. Any other
     // listing they moved, and any written into a film the store does not put it on, is moved for the next projection: a
     // written slot is not always the slot of the listing it was built from (a director carried forward from its prior is
     // part of the slot's own listing key), and a whole projection reading the store afresh finds the listing on another
     // film — and drafts its cluster again.
-    val writtenInto = films.iterator.flatMap(f => f.members.iterator.map(_ -> f.id.value)).toMap
+    val writtenInto = films.iterator.flatMap(f => f.members.iterator.map(_ -> f.id)).toMap
     val before      = mutable.HashMap.empty[ListingKey, Option[StoredFilmRef]]
     val moved       = repoint(reslot.iterator, latestYear, Some(before))
     def placedAsWritten(k: ListingKey): Boolean = writtenInto.get(k).exists(id => entries.previousAt(k).exists(_.id == id))
@@ -432,8 +432,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     is.storedKey == was.storedKey && is.title == was.title && is.year == was.year &&
       LeanRecords.equal(is.record, was.record)
 
-  private def unstore(id: String, reslot: mutable.HashSet[ListingKey]): Unit = {
-    storedById.get(id).foreach(r => reslot ++= listingsOf.getOrElse(r.id.value, Set.empty))
+  private def unstore(id: FilmId, reslot: mutable.HashSet[ListingKey]): Unit = {
+    storedById.get(id).foreach(r => reslot ++= listingsOf.getOrElse(r.id, Set.empty))
     // Each slot of the film as stored: where it is and the listing it is — worked out from the record, not kept beside it.
     storedById.get(id).map(layoutOf(_)).foreach(_.foreach { case (at, key) =>
       // What it moves by leaving is a listing it was on (above): another film's listing at its slot was not picked
@@ -452,7 +452,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     at.fold(r.record.data.iterator)(_.iterator.flatMap(s => r.record.data.get(s).map(s -> _)))
 
   private def restore(r: StoredMovieRecord, reslot: mutable.HashSet[ListingKey], touched: Option[Set[Source]] = None): Unit = {
-    val id     = r.id.value
+    val id     = r.id
     // The same film at the same slots, each read the same by a listing's pick: no listing's previous film can move, so
     // only the record is replaced — most films written are written for their showtimes, and the wide ones (thousands of
     // slots) re-pointed every listing at every slot of theirs for nothing. Of a film written as patched from its last
@@ -492,7 +492,7 @@ private object LiveProjectionIndex {
   /** One venue slot: the published listings at it, and the stored films with a slot there (by id: the film and its source). */
   private final class Slot {
     var keys: Set[ListingKey]                         = Set.empty
-    var films: Map[String, (StoredFilmRef, Source)] = Map.empty
+    var films: Map[FilmId, (StoredFilmRef, Source)] = Map.empty
     def holdsNothing: Boolean = keys.isEmpty && films.isEmpty
   }
 }

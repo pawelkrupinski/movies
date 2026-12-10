@@ -33,7 +33,7 @@ final class ChunkFanOut(
 ) extends Logging {
 
   /** Enqueue run `runId`'s chunks of `scraper`'s venue, keyed `cinema`; returns how many were added. */
-  def enqueue(scraper: ChunkedCinemaScraper, cinema: String, runId: String, keys: Seq[String], now: Instant): Int = {
+  def enqueue(scraper: ChunkedCinemaScraper, cinema: String, runId: ChunkRunId, keys: Seq[String], now: Instant): Int = {
     // Stagger the fan-out's eligibility evenly across the (clamped) spread
     // window so this venue's chunks don't all become claimable at once and
     // monopolise the pool — see `chunkSpread`. `Zero` window → no offset.

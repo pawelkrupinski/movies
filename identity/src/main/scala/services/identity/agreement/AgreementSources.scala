@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import services.identity.vocabulary.{Answer, CatalogueAnswers, PosterAnswers, Question, VoterFamily}
 import services.identity.{IdentityCalibration, IdentityLookups}
 import services.titles.TitleNormalizer
@@ -7,7 +8,7 @@ import services.titles.TitleNormalizer
 /** Everything an agreement stage reads ([[AgreementStageComposition.Sources]]): the worker's live stores and lookups, or a
  *  harness's recorded ones — each stage handed the role it reads ([[AgreementSources.StageSources]]), never these sources whole. */
 final case class AgreementSources(families: Map[VoterFamily, FamilyAnswers], venuePages: IdentityLookups, tmdb: IdentityLookups,
-                                  tmdbOf: String => Answer[Option[Int]], stored: AgreementVerdicts, clock: java.time.Clock,
+                                  tmdbOf: ImdbId => Answer[Option[TmdbId]], stored: AgreementVerdicts, clock: java.time.Clock,
                                   normalizer: TitleNormalizer, identities: Seq[VoterFamily], listedOn: Option[VoterFamily],
                                   changes: AnswerChanges, posters: PosterAnswers, catalogue: CatalogueAnswers,
                                   attempted: Question => Boolean,
@@ -46,7 +47,7 @@ object AgreementSources {
     /** The calibration the families' resolves and the model's evidence are scored under. */
     def calibration: IdentityCalibration
     /** The TMDB film TMDB finds by an IMDb id, as filed. */
-    def tmdbOf: String => Answer[Option[Int]]
+    def tmdbOf: ImdbId => Answer[Option[TmdbId]]
     /** Whether a question was asked and its answer given up on or not given yet (the settle rule). */
     def attempted: Question => Boolean
     /** Whether a question is answered or given up on: one whose ask failed and sits in its retry backoff is not. */

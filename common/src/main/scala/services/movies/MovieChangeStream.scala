@@ -1,7 +1,7 @@
 package services.movies
 
 import com.mongodb.client.model.changestream.ChangeStreamDocument
-import models.StoredMovieRecord
+import models.{FilmId, StoredMovieRecord}
 import org.bson.BsonDocument
 import org.mongodb.scala.Observer
 import tools.ChangeStreamLiveness
@@ -53,7 +53,7 @@ final class MovieChangeStream(
   // The side collections whose applied rows the two side cursors watch (`screenings`, `movie_slots`); None, unsplit.
   screenings:          Option[SlotKeyedRows],
   slots:               Option[SlotKeyedRows],
-  reread:              String => tools.ReadOutcome[StoredMovieRecord],
+  reread:              FilmId => tools.ReadOutcome[StoredMovieRecord],
   // Marked before every `reread`, so a consumer that also writes films (the cache) can tell a
   // read taken before its own write from one taken after — see [[FilmWriteFence]].
   fence:               FilmWriteFence = new FilmWriteFence(),
@@ -83,7 +83,7 @@ final class MovieChangeStream(
   // Reads a film's slots at some venues as a whole-film read stitches them — what lets a change
   // confined to a few venues' showtimes skip the whole-film re-read ([[applyVenues]]). None (every
   // repository but the worker's) re-reads every change whole.
-  readVenues:          Option[(String, Set[models.Cinema]) => Option[VenueSlots]] = None,
+  readVenues:          Option[(FilmId, Set[models.Cinema]) => Option[VenueSlots]] = None,
   // Waits out each film's debounce (built only when `debounce` is set) — injected so a spec can
   // step a debounce boundary on a hand-moved `clock` instead of sleeping across it.
   debounceScheduler:   () => java.util.concurrent.ScheduledExecutorService = MovieChangeApply.DebounceScheduler,
@@ -137,11 +137,11 @@ final class MovieChangeStream(
 
   /** Attach a consumer, starting the shared cursor if it isn't running; the returned
    *  handle detaches just that consumer and stops the cursor once none remain. */
-  def watch(onUpsert: StoredMovieRecord => Unit, onDelete: String => Unit): AutoCloseable =
+  def watch(onUpsert: StoredMovieRecord => Unit, onDelete: FilmId => Unit): AutoCloseable =
     watchFenced((film, _) => onUpsert(film), onDelete)
 
   /** [[watch]] handing each upsert the [[FilmWriteFence]] mark its re-read was taken under. */
-  def watchFenced(onUpsert: (StoredMovieRecord, Long) => Unit, onDelete: String => Unit,
+  def watchFenced(onUpsert: (StoredMovieRecord, Long) => Unit, onDelete: FilmId => Unit,
                   onVenues: (VenueSlots, Long) => VenueVerdict = (_, _) => VenueVerdict.Declined(ChangeStreamFanout.NoPartHandler)): AutoCloseable = {
     val handle = attachFenced(onUpsert, onDelete, onVenues)
     ensureWatching()
@@ -152,7 +152,7 @@ final class MovieChangeStream(
    *  event from the cursor's first, whenever another consumer's watch — or [[open]] — opens it. For a
    *  consumer that must see everything a cursor another one opens applies: attached any later, it
    *  misses every event applied before it, and the resume position moves past them. */
-  def attachFenced(onUpsert: (StoredMovieRecord, Long) => Unit, onDelete: String => Unit,
+  def attachFenced(onUpsert: (StoredMovieRecord, Long) => Unit, onDelete: FilmId => Unit,
                    onVenues: (VenueSlots, Long) => VenueVerdict = (_, _) => VenueVerdict.Declined(ChangeStreamFanout.NoPartHandler)): AutoCloseable = {
     val handle = movieChanges.register(d => onUpsert(d.film, d.mark), onDelete, d => onVenues(d.venues, d.mark))
     new AutoCloseable { override def close(): Unit = { handle.close(); stopWatchingIfIdle() } }
@@ -194,7 +194,7 @@ final class MovieChangeStream(
   private def stopWatchingIfIdle(): Unit = changeReopen.serially {
     if (movieChanges.isEmpty) {
       // Persist the final position synchronously so the next process resumes from here.
-      resumeToken.save(force = true)
+      resumeToken.save(ResumeTokenSave.Now)
       moviesCursor.unsubscribe()
       sideCursors.foreach(_.close())
     }
@@ -214,7 +214,7 @@ final class MovieChangeStream(
     // are applied before the final positions are saved; and the applies already queued FINISH
     // (bounded) before them: saved first, a position misses them ([[MovieChangeApply.drainForClose]]).
     changeApply.drainForClose()
-    resumeToken.save(force = true)
+    resumeToken.save(ResumeTokenSave.Now)
     // Each side handle stops its own reopen driver too — left open, a Mongo side cursor whose
     // client is closed under it would fail and reschedule its reopen for the life of the JVM.
     // Closing one persists its final position, so it comes after the drain as well.

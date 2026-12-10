@@ -41,13 +41,12 @@ final class ChangeStreamLiveness(
   clock:  Clock,
   // Where the open, subscribe and delivery instants — every one a catch-up floor — come from.
   // A repository hands in the sequence it stamps `updatedAt` from, so a floor and a row's stamp
-  // are ordered even inside one millisecond (see [[now]]); None keeps a sequence of its own.
-  stamps: Option[tools.MonotonicStampSequence] = None
+  // are ordered even inside one millisecond (see [[now]]).
+  sequence: tools.MonotonicStampSequence,
+  /** When this instance was opened — the floor every never-delivered cursor ages from: the sequence's stamp
+   *  [[ChangeStreamLiveness.opened]] took, never one the constructor reads (CLAUDE.md, "No IO at construction"). */
+  val openedAt: Instant
 ) {
-  private val sequence: tools.MonotonicStampSequence = stamps.getOrElse(new tools.MonotonicStampSequence(clock))
-
-  /** When this instance was created — the floor every never-delivered cursor ages from. */
-  val openedAt: Instant = sequence.next()
 
   private val last       = new ConcurrentHashMap[String, Instant]()
   private val subscribed = new ConcurrentHashMap[String, Instant]()
@@ -61,8 +60,9 @@ final class ChangeStreamLiveness(
   def isWatching(collection: String): Boolean = subscribed.containsKey(collection)
 
   /** One event was DELIVERED by `collection`'s cursor (the driver's `onNext`), whatever
-   *  it carried and whatever the apply does with it. */
-  def delivered(collection: String): Unit = { last.put(collection, sequence.next()); () }
+   *  it carried and whatever the apply does with it: the instant it arrived, the event's one
+   *  clock read, which its apply's debounce reads by too (CLAUDE.md, "Read once"). */
+  def delivered(collection: String): Instant = { val at = sequence.next(); last.put(collection, at); at }
 
   /** The instant of the last delivered event, `None` when the cursor delivered nothing
    *  since [[openedAt]]. */
@@ -166,7 +166,14 @@ object ChangeStreamLiveness {
   /** Every cursor a [[MovieChangeStream]] runs — the label set the gauge is seeded with. */
   val Collections: Seq[String] = Seq(Movies, Screenings, Slots)
 
+  /** A liveness opened now: on `stamps` (a repository's `updatedAt` sequence), or a sequence of its own on `clock`, its
+   *  [[ChangeStreamLiveness.openedAt]] the sequence's next stamp. */
+  def opened(clock: Clock, stamps: Option[tools.MonotonicStampSequence] = None): ChangeStreamLiveness = {
+    val sequence = stamps.getOrElse(new tools.MonotonicStampSequence(clock))
+    new ChangeStreamLiveness(clock, sequence, sequence.next())
+  }
+
   /** For a repository with no change stream at all: every cursor ages from creation on
    *  `clock` and nothing ever stamps it. */
-  def unwatched(clock: Clock): ChangeStreamLiveness = new ChangeStreamLiveness(clock)
+  def unwatched(clock: Clock): ChangeStreamLiveness = opened(clock)
 }

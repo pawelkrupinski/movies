@@ -2,7 +2,7 @@ package services.tasks
 
 import services.tasktypes.TaskType
 
-import models.{Cinema, CinemaMovie, Multikino}
+import models.{Cinema, CinemaMovie, Movie, Multikino, Showtime}
 import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingLedger}
 import services.events.TaskFinished
 import services.freshness.InMemoryFreshnessStore
@@ -115,23 +115,30 @@ class ChunkScrapeHarness private (
   def drain(at: Instant): Int = {
     import HandlerOutcome._
     var n = 0
-    var next = queue.claim("w", 30.seconds, at)
+    var next = queue.claim(WorkerId("w"), 30.seconds, at)
     while (next.isDefined && n < 500) {
       val task = next.get
       handlerFor(task).handle(task) match {
         case Done | Skipped =>
-          queue.complete(task.id, "w")
+          queue.complete(task.id, WorkerId("w"))
           if (task.taskType == TaskType.ScrapeChunk)
             coord.onTaskFinished(TaskFinished(task.taskType, task.dedupKey, task.payload))
-        case Reschedule(err) => queue.release(task.id, "w", err, Some(at.plusSeconds(60)))
+        case Reschedule(err) => queue.release(task.id, WorkerId("w"), err, Some(at.plusSeconds(60)))
         // Mirrors TaskWorker: a deferred chunk waits out the block it named and
         // gets its attempt back, since it never ran.
         case Deferred(err, notBefore) =>
-          queue.release(task.id, "w", err, Some(notBefore.getOrElse(at.plusSeconds(60))), refundAttempt = true)
+          queue.release(task.id, WorkerId("w"), err, Some(notBefore.getOrElse(at.plusSeconds(60))), refundAttempt = AttemptRefund.Refund)
       }
       n += 1
-      next = queue.claim("w", 30.seconds, at)
+      next = queue.claim(WorkerId("w"), 30.seconds, at)
     }
     n
   }
+}
+
+/** A one-showtime listing of `title` at `cinema` on the `day`th of June 2026 at 18:00: `day` doubles as the chunk key, one date per chunk, as the real clients chunk. */
+object ChunkedFilm {
+  def of(cinema: Cinema, title: String, day: Int): CinemaMovie =
+    CinemaMovie(Movie(title), cinema, None, Some(s"https://f/$title"), None, Nil, Nil,
+      Seq(Showtime(java.time.LocalDateTime.of(2026, 6, day, 18, 0), None)), Map.empty, None)
 }

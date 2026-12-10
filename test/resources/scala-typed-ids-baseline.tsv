@@ -1,0 +1,8 @@
+# THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (quality.TypedIds; CLAUDE.md,
+# "Typed ids, not strings"), frozen to be fixed:
+#   string-id  <path>, its parameters and fields named `...Id` / `...Ids` (or a city's or venue's slug) declared a bare
+#              String, Int or Long, or a collection of one
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance takes the id's type
+# (models.FilmId, ...), or a wire shape is kept as a dated, specific row of scala-mixed-exceptions.tsv under `Design: <why>`.
+limit	string-id	0

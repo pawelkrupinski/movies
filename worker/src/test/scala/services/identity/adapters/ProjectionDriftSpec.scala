@@ -1,7 +1,7 @@
 package services.identity
 package adapters
 
-import models.{FilmId, ListingKey, MovieRecord, StoredMovieRecord}
+import models.{FilmId, ImdbId, ListingKey, MovieRecord, StoredMovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identityprojection.{IdentityProjectionMetrics, ProjectionDrift, ProjectionTick}
@@ -28,22 +28,22 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
   "a reconcile's drift" should "count and name each film written or retired outside its scope, and none inside it" in {
     val inScope  = ListingKey.Published("Kino Muza", "Inside", None, Nil)
     val stored   = Seq(
-      StoredMovieRecord("Moved", Some(2020), MovieRecord(imdbId = Some("tt1")), FilmId("f-moved")),
+      StoredMovieRecord("Moved", Some(2020), MovieRecord(imdbId = Some(ImdbId("tt1"))), FilmId("f-moved")),
       StoredMovieRecord("Old Key", Some(2019), MovieRecord(), FilmId("f-key")),
       StoredMovieRecord("Scoped", Some(2020), MovieRecord(), FilmId("f-scoped")))
-    val changed  = Seq(film("f-new", "New", MovieRecord()), film("f-moved", "Moved", MovieRecord(imdbId = Some("tt2"))),
-      film("f-key", "New Key", MovieRecord()), film("f-scoped", "Scoped", MovieRecord(imdbId = Some("tt3"))),
-      film("f-listed", "Listed", MovieRecord(imdbId = Some("tt4")), members = Seq(inScope)),
+    val changed  = Seq(film("f-new", "New", MovieRecord()), film("f-moved", "Moved", MovieRecord(imdbId = Some(ImdbId("tt2")))),
+      film("f-key", "New Key", MovieRecord()), film("f-scoped", "Scoped", MovieRecord(imdbId = Some(ImdbId("tt3")))),
+      film("f-listed", "Listed", MovieRecord(imdbId = Some(ImdbId("tt4"))), members = Seq(inScope)),
       // stored under the plain key a film inside the scope is drafted under: the closed scope takes it in
-      film("f-collide", "Scoped Again", MovieRecord(imdbId = Some("tt5"))))
+      film("f-collide", "Scoped Again", MovieRecord(imdbId = Some(ImdbId("tt5")))))
     val collider = StoredMovieRecord("Scoped", Some(2020), MovieRecord(), FilmId("f-collide"))
     val plan     = ProjectionPlan(changed, Seq(FilmId("f-gone"), FilmId("f-scoped-gone")), Nil, Regroupings(0, 0, 0, 0, 0))
     val tick     = ProjectionTick(None, Some(plan), 0, 0, 0, 0, None, changed = changed)
     val gone     = StoredMovieRecord("Scoped Gone", Some(2020), MovieRecord(), FilmId("f-scoped-gone"))
     // only stored films are films of a scope: the scope's own, and those its keys reach
-    val index    = ProjectionIndex(Map.empty, (stored ++ Seq(collider, gone)).map(r => r.id.value -> r).toMap, Map.empty, Map.empty,
+    val index    = ProjectionIndex(Map.empty, (stored ++ Seq(collider, gone)).map(r => r.id -> r).toMap, Map.empty, Map.empty,
       FilmIdCounters.empty, Nil, Map.empty, Map.empty)(normalizer)
-    val scope    = ProjectionScope(whole = false, Set("f-scoped", "f-scoped-gone"), Set.empty, Set(inScope))
+    val scope    = ProjectionScope(whole = false, Set(FilmId("f-scoped"), FilmId("f-scoped-gone")), Set.empty, Set(inScope))
     val metrics  = new Counted
     val drift    = new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))
     val logged   = tools.LogCapture.capture(loggerName)(drift(scope, Set.empty, index, tick, stored ++ Seq(collider, gone)))
@@ -59,7 +59,7 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
     val index   = ProjectionIndex(Map.empty, Map.empty, Map.empty, Map.empty, FilmIdCounters.empty, Nil, Map.empty, Map.empty)(normalizer)
     val metrics = new Counted
     val logged  = tools.LogCapture.capture(loggerName)(new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))(
-      ProjectionScope(whole = false, Set("f-scoped"), Set.empty, Set.empty), Set.empty, index,
+      ProjectionScope(whole = false, Set(FilmId("f-scoped")), Set.empty, Set.empty), Set.empty, index,
       ProjectionTick(None, Some(plan), 0, 0, 0, 0, None, changed = changed), Nil))
     metrics.drifts.toSeq shouldBe Seq(0)
     logged shouldBe empty

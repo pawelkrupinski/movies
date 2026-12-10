@@ -1,6 +1,6 @@
 package controllers
 
-import models.City
+import models.{City, CitySlug}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +18,7 @@ class ConditionalResponseSpec extends AnyFlatSpec with Matchers with OptionValue
 
   private val stamp = Instant.parse("2026-09-05T10:20:30Z")
   private val zone  = ZoneId.of("Europe/Warsaw")
-  private val city: City = models.Country.Poland.bySlug.get("poznan").getOrElse(fail("no city 'poznan'"))
+  private val city: City = models.Country.Poland.bySlug.get(CitySlug("poznan")).getOrElse(fail("no city 'poznan'"))
 
   /** A response builder whose model stamp never moves and whose clock is `now`,
    *  answering as a `Future` so Play's result extractors read it like a
@@ -30,8 +30,8 @@ class ConditionalResponseSpec extends AnyFlatSpec with Matchers with OptionValue
     private val underlying = new ConditionalResponse(cache, modelStamp = _ => stamp, now = () => now, build = build)
     def serve(request: play.api.mvc.RequestHeader, contentType: String, policy: CachePolicy,
               cacheKey: String = "", city: Option[City] = None,
-              cacheBody: Boolean = true)(body: => String): Future[play.api.mvc.Result] =
-      Future.successful(underlying.serve(request, contentType, policy, cacheKey, city, cacheBody)(ResponseBody.text(body)))
+              bodyCache: BodyCache = BodyCache.Shared)(body: => String): Future[play.api.mvc.Result] =
+      Future.successful(underlying.serve(request, contentType, policy, cacheKey, city, bodyCache)(ResponseBody.text(body)))
   }
   private def responses(cache: EncodedResponseCache = TestResponseCache(), now: Instant = stamp,
                         build: settings.CommitSha = build) =
@@ -93,7 +93,7 @@ class ConditionalResponseSpec extends AnyFlatSpec with Matchers with OptionValue
 
   "Cache-Control" should "be private, no-cache, no-transform under BrowserOnly" in {
     val result = responses().serve(gzipRequest("/poznan/?date=tomorrow"), "text/html", CachePolicy.BrowserOnly,
-      cacheKey = "|q=date=tomorrow", cacheBody = false)("<p>")
+      cacheKey = "|q=date=tomorrow", bodyCache = BodyCache.Bypassed)("<p>")
     header("Cache-Control", result) shouldBe Some("private, no-cache, no-transform")
   }
 
@@ -104,7 +104,7 @@ class ConditionalResponseSpec extends AnyFlatSpec with Matchers with OptionValue
   "an uncached body" should "go out already gzipped to a client that takes gzip, and stay out of the cache" in {
     val cache  = TestResponseCache()
     val result = responses(cache).serve(gzipRequest("/poznan/?date=tomorrow"), "text/html", CachePolicy.BrowserOnly,
-      cacheKey = "|q=date=tomorrow", cacheBody = false)("<p>tomorrow</p>")
+      cacheKey = "|q=date=tomorrow", bodyCache = BodyCache.Bypassed)("<p>tomorrow</p>")
     header("Content-Encoding", result) shouldBe Some("gzip")
     val gzipped = scala.concurrent.Await.result(result, scala.concurrent.duration.Duration.Inf).body match {
       case play.api.http.HttpEntity.Strict(data, _) => data
@@ -116,7 +116,7 @@ class ConditionalResponseSpec extends AnyFlatSpec with Matchers with OptionValue
 
   it should "go out plain to a client that refuses gzip" in {
     val result = responses().serve(FakeRequest("GET", "/poznan/?date=tomorrow").withHeaders("Host" -> "kinowo.net"),
-      "text/html", CachePolicy.BrowserOnly, cacheKey = "|q=date=tomorrow", cacheBody = false)("<p>tomorrow</p>")
+      "text/html", CachePolicy.BrowserOnly, cacheKey = "|q=date=tomorrow", bodyCache = BodyCache.Bypassed)("<p>tomorrow</p>")
     header("Content-Encoding", result) shouldBe None
     contentAsString(result) shouldBe "<p>tomorrow</p>"
   }

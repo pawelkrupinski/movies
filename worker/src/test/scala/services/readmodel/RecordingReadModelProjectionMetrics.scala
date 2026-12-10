@@ -27,19 +27,19 @@ final class RecordingReadModelProjectionMetrics extends ReadModelProjectionMetri
   def recordDrift(cause: String, documents: Int): Unit          = drift(cause) += documents
   /** Each sweep's unlisted venue rows, and whether they were withheld as over the cap. */
   val unlistedVenues = scala.collection.mutable.Buffer.empty[(Int, Boolean)]
-  def recordUnlistedVenues(rows: Int, withheld: Boolean): Unit   = unlistedVenues += (rows -> withheld)
+  def recordUnlistedVenues(rows: Int, fate: ReadModelProjectionMetrics.UnlistedFate): Unit = unlistedVenues += (rows -> (fate == ReadModelProjectionMetrics.UnlistedFate.Withheld))
   def recordProject(trigger: ReadModelProjectionMetrics.ProjectTrigger, wallSeconds: Double, cpuSeconds: Double): Unit = {
     projectTriggers   += trigger
     projectDurations  += wallSeconds
     projectCpuSeconds += cpuSeconds
   }
   def recordWriteBurst(trigger: ReadModelProjectionMetrics.ProjectTrigger, seconds: Double): Unit = writeBursts += (trigger -> seconds)
-  def recordMetadataProjection(trigger: ReadModelProjectionMetrics.ProjectTrigger, reused: Boolean): Unit =
-    metadataProjections += (trigger -> reused)
+  def recordMetadataProjection(trigger: ReadModelProjectionMetrics.ProjectTrigger, outcome: ReadModelProjectionMetrics.MetadataOutcome): Unit =
+    metadataProjections += (trigger -> (outcome == ReadModelProjectionMetrics.MetadataOutcome.Reused))
   var venuesRebuilt = 0
   var venuesReused  = 0
   def recordVenueProjection(rebuilt: Int, reused: Int): Unit   = { venuesRebuilt += rebuilt; venuesReused += reused }
-  def recordReconcileSweep(kind: String, didWork: Boolean): Unit = sweeps += (kind -> didWork)
+  def recordReconcileSweep(kind: String, work: ReadModelProjectionMetrics.SweepWork): Unit = sweeps += (kind -> (work == ReadModelProjectionMetrics.SweepWork.DidWork))
   val caughtUp = scala.collection.mutable.Buffer.empty[Int]
   def recordCatchUp(rows: Int): Unit                             = caughtUp += rows
   val heals = scala.collection.mutable.Buffer.empty[(String, Int)]

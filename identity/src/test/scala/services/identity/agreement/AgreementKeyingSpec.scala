@@ -1,11 +1,9 @@
 package services.identity.agreement
 
-import services.identity.ModelResolution
-import services.identity.{FilmTable, IdentityCalibration, StoredFamily}
+import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups, StoredFamily}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
-import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, Question, VoterFamily}
-import models.{KinoMuza, KinoPalacowe, Multikino, ListingKey}
+import models.{KinoMuza, KinoPalacowe, ListingKey, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.staging.StagingEvent
@@ -18,14 +16,10 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   import FilmTable.listing
 
-  private val klondike = Film("Klondike", None, Nil, Some(2022), Some(100), Some(Seq("Maryna Er Gorbach")), None, None)
   // RT never answers: once its question is attempted, a cluster settles on the other three, which agree — their reads
   // `counted` (RT's is read on every pass, to tell whether it was attempted)
-  private def families(counted: () => Unit): Map[VoterFamily, FamilyAnswers] = Map(
-    VoterFamily.Imdb           -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt16315948" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))),
-    VoterFamily.Wiki           -> new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q1" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))),
-    VoterFamily.Filmweb        -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880000" -> SourceRecord(klondike))),
-    VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true)).map { case (family, answers) =>
+  private def families(counted: () => Unit): Map[VoterFamily, FamilyAnswers] = KlondikeFamilies.agreeing(rtAnswered = false)
+    .updated(VoterFamily.RottenTomatoes, new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true)).map { case (family, answers) =>
     val count: () => Unit = if (family == VoterFamily.RottenTomatoes) () => () else counted
     family -> new FamilyAnswers {
       val family: VoterFamily = answers.family
@@ -40,7 +34,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   private val listingOf: ListingKey => Option[Listing] = Seq(first, second, third).map(l => l.key -> l).toMap.get
 
   private def unmatched(listings: Listing*) = ResolverDecision(listings.map(_.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()
-  private def modelTook(listings: Listing*) = ResolverDecision(listings.map(_.key), Some(438631), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()
+  private def modelTook(listings: Listing*) = ResolverDecision(listings.map(_.key), Some(TmdbId(438631)), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()
 
   /** A stage over [[families]], RT's question attempted while `tried` holds: once it lapses, a cluster that settled has
    *  nothing but its own settle memory ([[AgreementStage.unreached]]) to settle again by. */
@@ -49,7 +43,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
                             metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent) {
     var tried = true
     val told  = scala.collection.mutable.ArrayBuffer.empty[StagingEvent]
-    val stage = AgreementStageFixture(families(counted), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
+    val stage = AgreementStageFixture(families(counted), NoFilmLookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(TmdbId(913760))),
       // nothing filed since the boot: a restart's stored verdicts stand unread
       verdicts, metrics = metrics, clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), askNow = askNow, staging = Some(told ++= _), clusterKeys = new ClusterKeys(keys),
       attempted = { case Question.Family(VoterFamily.RottenTomatoes, _) => tried; case _ => false })
@@ -60,7 +54,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   private def whole(resolution: Resolution): Seq[Option[Int]] = {
     val fresh = new Stage
     fresh.tried = false
-    fresh.apply(resolution, version = 2).map(_.film)
+    fresh.apply(resolution, version = 2).map(_.film.map(_.value))
   }
 
   "a settled cluster a listing sorting first joins" should "keep its key, and be decided as a whole resolve decides it, its past settle no input" in {
@@ -126,8 +120,8 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val (verdicts, keys) = (new InMemoryAgreementVerdicts, new InMemoryAgreementKeys)
     val before  = new Stage(verdicts, keys)
     val Seq(kept, gone) = before.apply(ModelResolution.of(unmatched(second), unmatched(third)), version = 1)
-    keys.all().keys.map(k => k.key.toString -> k.first).toSet shouldBe Set(before.stage.keyOf(kept) -> StoredFamily.idOf(Seq(second.key)),
-      before.stage.keyOf(gone) -> StoredFamily.idOf(Seq(third.key)))
+    keys.all().keys.map(k => k.key.toString -> k.first).toSet shouldBe Set(before.stage.keyOf(kept) -> StoredFamily.idOf(Seq(second.key)).value,
+      before.stage.keyOf(gone) -> StoredFamily.idOf(Seq(third.key)).value)
     // the clusters the resolver was asked about again: one apply's answers are read once whoever reads them
     // ([[AgreementSnapshot]]), so two clusters billing one title read alike as many answers as one does
     var resolved = 0
@@ -159,7 +153,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val decided  = new Stage(verdicts).apply(ModelResolution.of(unmatched(second)), version = 1).head
     decided.film shouldBe Some(913760)
     // as a build before keys stored it
-    val legacy = StoredFamily.idOf(Seq(second.key))
+    val legacy = StoredFamily.idOf(Seq(second.key)).value
     verdicts.replace(verdicts.all().map(_.id).toSet, verdicts.all().map(_.copy(id = legacy)))
     var read = 0
     val s       = new Stage(verdicts, counted = () => read += 1)
@@ -172,7 +166,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   it should "be decided again under the cluster's key where its listings moved, the old document deleted" in {
     val verdicts = new InMemoryAgreementVerdicts
     new Stage(verdicts).apply(ModelResolution.of(unmatched(second)), version = 1)
-    val legacy = StoredFamily.idOf(Seq(second.key))
+    val legacy = StoredFamily.idOf(Seq(second.key)).value
     val stored = verdicts.all()
     verdicts.replace(stored.map(_.id).toSet, stored.map(_.copy(id = legacy, listings = 42L)))
     var read = 0

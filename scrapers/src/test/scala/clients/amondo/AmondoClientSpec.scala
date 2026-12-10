@@ -10,16 +10,10 @@ import services.cinemas.pl.AmondoClient
 
 import java.time.LocalDateTime
 
-class AmondoClientSpec extends AnyFlatSpec with Matchers {
+class AmondoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[AmondoClient] {
 
-  private val client  = new AmondoClient(new FakeHttpFetch("kino-amondo"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(
-      byTitle.getOrElse(title, fail(s"no movie for '$title'")).filmUrl.getOrElse(fail(s"no filmUrl for '$title'"))
-    ).getOrElse(fail(s"fetchFilmDetail returned None for '$title'"))
+  protected val client  = new AmondoClient(new FakeHttpFetch("kino-amondo"))
+  protected val results = client.fetch()
 
   "AmondoClient.fetch" should "return 29 films and 32 showtimes" in {
     results.size shouldBe 29

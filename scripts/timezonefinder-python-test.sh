@@ -12,9 +12,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 printf '\033[36m▸\033[0m timezonefinder-python\n'
 base="$(mktemp -d)"
 trap 'rm -rf "$base"' EXIT
-# The tool's copy beside its own lock file, so a case can change the lock.
+# The tool's copy beside its own lock file, so a case can change the lock; scripts/lib whole, python-venv's modules in it.
 mkdir -p "$base/scripts"
-cp "$HERE/timezonefinder-python" "$HERE/python-venv" "$HERE/timezonefinder-requirements.txt" "$base/scripts/" && spec_copy_conventions "$base/scripts"
+cp "$HERE/timezonefinder-python" "$HERE/python-venv" "$HERE/timezonefinder-requirements.txt" "$base/scripts/" && spec_copy_conventions "$base/scripts" &&
+  cp -R "$HERE/lib" "$base/scripts/"
 tool="$base/scripts/timezonefinder-python"
 export KINOWO_TIMEZONEFINDER_VENVS="$base/venvs"
 . "$HERE/timezonefinder-python-stub.sh"

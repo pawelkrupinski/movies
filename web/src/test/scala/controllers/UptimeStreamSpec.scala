@@ -64,13 +64,16 @@ class UptimeStreamSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll 
     frames shouldBe empty
   }
 
-  it should "deliver a lone update as a one-element batch frame" in {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
+  /** The updates in the first frame the stream sends once `recorded` reaches its monitor. */
+  private def firstFrameAfter(recorded: UptimeMonitor => Unit): List[JsObject] = {
+    val monitor    = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val collecting = controller(monitor).eventSource().take(1).runWith(Sink.seq)
-    monitor.recordFailure("TMDB", "boom")
+    recorded(monitor)
+    Json.parse(Await.result(collecting, SpecTimeouts.Io).head.stripPrefix("data: ").trim).as[List[JsObject]]
+  }
 
-    val frames = Await.result(collecting, SpecTimeouts.Io)
-    val updates = Json.parse(frames.head.stripPrefix("data: ").trim).as[List[JsObject]]
+  it should "deliver a lone update as a one-element batch frame" in {
+    val updates = firstFrameAfter(_.recordFailure("TMDB", "boom"))
     updates should have size 1
     (updates.head \ "service").as[String] shouldBe "TMDB"
     (updates.head \ "status").as[String] shouldBe "red"
@@ -80,12 +83,7 @@ class UptimeStreamSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll 
   // feed pushes: a scrape that came back empty must surface as status "zero"
   // with a non-zero `zeroes` count, never green.
   it should "surface an empty scrape as a zero-status bar in the JSON frame" in {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
-    val collecting = controller(monitor).eventSource().take(1).runWith(Sink.seq)
-    monitor.recordEmpty("Multikino Stary Browar", 120L)
-
-    val frames = Await.result(collecting, SpecTimeouts.Io)
-    val updates = frames.flatMap(f => Json.parse(f.stripPrefix("data: ").trim).as[List[JsObject]])
+    val updates = firstFrameAfter(_.recordEmpty("Multikino Stary Browar", 120L))
     updates should have size 1
     (updates.head \ "status").as[String] shouldBe "zero"
     (updates.head \ "zeroes").as[Int] shouldBe 1

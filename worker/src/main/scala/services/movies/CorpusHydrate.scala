@@ -31,7 +31,7 @@ private[movies] final class CorpusHydrate(
   private val wholeCorpusRead = new java.util.concurrent.atomic.AtomicBoolean(false)
   def hydrated: Boolean = wholeCorpusRead.get
 
-  // Hydrate from Mongo on construction (the cache calls this, through its mirror, from its constructor).
+  // Hydrate from Mongo at boot (the cache's `bootHydrated`, which its root calls as it builds it, calls this through its mirror).
   // Synchronous: Wiring builds the cache during `start()`, so the first HTTP request only lands after the initial
   // findAll has completed. Pages render against a fully-populated cache; no
   // first-request flicker, no scrape-vs-hydrate race.
@@ -54,7 +54,7 @@ private[movies] final class CorpusHydrate(
     while (CorpusHydrate.readAgain(read, attempt, bootHydrateMaxAttempts.value)) {
       bootReaders.foreach(_.bootReadEnded(BootReadEnd.Retrying))
       attempt += 1
-      sleep(bootHydrateRetry.value) // an interrupt (shutdown mid-boot) ends the construction
+      sleep(bootHydrateRetry.value) // an interrupt (shutdown mid-boot) ends the boot hydrate
       read = rehydrateFrom(offer).getOrElse(0)
     }
     bootReaders.foreach(_.bootReadEnded(CorpusHydrate.bootEnd(read)))
@@ -154,7 +154,7 @@ private[movies] final class CorpusHydrate(
       // Several documents under one key are the same film twice; the lowest id is the
       // survivor, deterministically, and the others are reconciled later.
       val survivor = held.ids.minBy(_.value)
-      writeFence.ifUndisturbed(survivor.value, marks.of(survivor.value)) {
+      writeFence.ifUndisturbed(survivor, marks.of(survivor)) {
         if (!holdsLeanEqual(k, held.record)) changed += 1
         store(k, held.record, survivor)
       }
@@ -167,7 +167,7 @@ private[movies] final class CorpusHydrate(
    *  because it is NEWER, not gone. */
   private def evictGone(byKey: java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows], marks: FilmWriteFence.Marks): Int = {
     corpus.heldKeys.filterNot(byKey.containsKey).count { k =>
-      idOf(k).fold { evict(k); true }(id => writeFence.ifUndisturbed(id.value, marks.of(id.value))(evict(k)))
+      idOf(k).fold { evict(k); true }(id => writeFence.ifUndisturbed(id, marks.of(id))(evict(k)))
     }
   }
 

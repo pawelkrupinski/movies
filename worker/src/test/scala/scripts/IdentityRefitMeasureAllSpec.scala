@@ -14,11 +14,15 @@ class IdentityRefitMeasureAllSpec extends AnyFlatSpec with Matchers with tools.C
 
   private val shipped = IdentityCalibration.resolver
 
+  private def polandAndSpain(): Seq[CaptureReplay] = {
+    assumeInScope("pl", "es")
+    Seq(models.Country.Poland, models.Country.Spain).map(c => new CaptureReplay(tools.UnmatchedClusters.read(tools.UnmatchedClusters.fixturePath(c)), None))
+  }
+
   "Measuring the changes" should "give each change the measure it has alone, its captures in order, whatever task finished first" in {
     // Poland's and Spain's captures (2.5 MB and 0.2, against Germany's 5.7): the claim is about order and pairing across
     // two captures, and Poland's takes move with the rating cut, so the strict change still takes fewer films.
-    assumeInScope("pl", "es")
-    val replays = Seq(models.Country.Poland, models.Country.Spain).map(c => new CaptureReplay(tools.UnmatchedClusters.read(tools.UnmatchedClusters.fixturePath(c)), None))
+    val replays = polandAndSpain()
     SpecPool.usingContext(4) { ec =>
       given scala.concurrent.ExecutionContext = ec
       val control = baseline(replays, shipped)
@@ -33,10 +37,9 @@ class IdentityRefitMeasureAllSpec extends AnyFlatSpec with Matchers with tools.C
   }
 
   "A refit whose round 1 shards measured on other runners" should "refit and report byte for byte as the refit measured whole" in {
-    assumeInScope("pl", "es")
     // Poland's and Spain's captures, as above: Poland's takes move with the cut, so the reports compare moves (asserted
     // below), at under half the resolve of Germany's 5.7 MB capture, which made this the worker's slowest test.
-    val replays  = Seq(models.Country.Poland, models.Country.Spain).map(c => new CaptureReplay(tools.UnmatchedClusters.read(tools.UnmatchedClusters.fixturePath(c)), None))
+    val replays  = polandAndSpain()
     val labels   = tools.IdentityJudgements.labels()
     val expected = tools.UnmatchedClusters.readTakeLines(tools.UnmatchedClusters.Directory.resolve("expected-matches.tsv"))
     // three proposals, not the ~58 a real round makes: a cut far up (it loses takes), a cut a step down, a bound

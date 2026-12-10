@@ -56,20 +56,23 @@ class FacebookFetchRecorderSpec extends AnyFlatSpec with Matchers {
     store.recorded.keySet should contain(Page)
   }
 
+  /** A store refusing every write until it is up again. */
+  private final class UnreachableAtFirst extends FacebookFetches {
+    val down    = new AtomicBoolean(true)
+    val reached = new InMemoryFacebookFetches
+    def record(fetched: Map[String, Instant]): Unit = if (down.get) throw new IllegalStateException("fleet database unreachable") else reached.record(fetched)
+    def fetchedSince(urls: Seq[String], since: Instant): Set[String] = reached.fetchedSince(urls, since)
+  }
+
   "A batch the store refuses" should "not stop the next one being written" in {
-    var down  = true
-    val inner = new InMemoryFacebookFetches
-    val store = new FacebookFetches {
-      def record(fetched: Map[String, Instant]): Unit = if (down) throw new IllegalStateException("fleet database unreachable") else inner.record(fetched)
-      def fetchedSince(urls: Seq[String], since: Instant): Set[String] = inner.fetchedSince(urls, since)
-    }
-    val rig = new Rig(store)
+    val store = new UnreachableAtFirst
+    val rig   = new Rig(store)
     rig.recorder.served(Crawler, Page)
     rig.recorder.flush()
-    down = false
+    store.down.set(false)
     rig.recorder.served(Crawler, s"$Page-2")
     rig.recorder.flush()
-    inner.recorded.keySet shouldBe Set(s"$Page-2")
+    store.reached.recorded.keySet shouldBe Set(s"$Page-2")
   }
 
   "Stopping" should "write the batch still held" in {
@@ -81,12 +84,7 @@ class FacebookFetchRecorderSpec extends AnyFlatSpec with Matchers {
   }
 
   "A flush" should "complete the flush tick only when its write landed" in {
-    val down = new AtomicBoolean(true)
-    val store = new FacebookFetches {
-      private val inner = new InMemoryFacebookFetches
-      def record(fetched: Map[String, Instant]): Unit = if (down.get) throw new IllegalStateException("fleet database unreachable") else inner.record(fetched)
-      def fetchedSince(urls: Seq[String], since: Instant): Set[String] = inner.fetchedSince(urls, since)
-    }
+    val store = new UnreachableAtFirst
     val rig   = new Rig(store)
     val ticks = new _root_.tools.RecordingTickRecorder
     def tick(): Unit = _root_.tools.ScheduledTick.recorded("facebook-fetch-flush", FacebookFetchRecorder.FlushEvery,
@@ -94,7 +92,7 @@ class FacebookFetchRecorderSpec extends AnyFlatSpec with Matchers {
     rig.recorder.served(Crawler, Page)
     tick()
     ticks.completedRuns shouldBe empty   // the write failed: logged, and not a completed run
-    down.set(false)
+    store.down.set(false)
     tick()
     ticks.completedRuns should have size 1
   }

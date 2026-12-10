@@ -20,7 +20,7 @@ object Catalog {
 
   /** Every city's `slug` as the catalog emits it ([[InstalledBuildSlugs]]) — see
    *  `formerSlugs` in [[json]]. */
-  private lazy val catalogSlugs: Set[String] =
+  private lazy val catalogSlugs: Set[CitySlug] =
     Country.switchable.flatMap(c => c.cities.map(InstalledBuildSlugs.of(c, _))).toSet
 
   /** The zone a country is published under — see [[Country.zone]]. */
@@ -34,14 +34,19 @@ object Catalog {
   private def text(value: String): Option[JsValue] = Some(JsString(value))
   private def texts(values: Seq[String]): Option[JsValue] = Option.when(values.nonEmpty)(JsArray(values.map(JsString(_))))
 
-  /** One city's row — see the fields' reasons in [[json]]. */
-  private[models] def cityRow(slug: String, pageSlug: String, name: String, lat: Double, lon: Double, country: String,
+  /** One city's facts as the catalog's row carries them — see the fields' reasons in [[json]]. */
+  private[models] final case class CityRow(slug: CitySlug, pageSlug: CitySlug, name: String, lat: Double, lon: Double, country: String,
       region: Option[String], subregion: Option[String], aliases: Seq[String], timezone: Option[String],
-      formerSlugs: Seq[String], otherSlugs: Seq[String]): JsObject =
-    row("slug" -> text(slug), "pageSlug" -> text(pageSlug), "name" -> text(name), "lat" -> Some(JsNumber(lat)),
+      formerSlugs: Seq[CitySlug], otherSlugs: Seq[CitySlug])
+
+  /** One city's row. */
+  private[models] def cityRow(city: CityRow): JsObject = {
+    import city.*
+    row("slug" -> text(slug.value), "pageSlug" -> text(pageSlug.value), "name" -> text(name), "lat" -> Some(JsNumber(lat)),
       "lon" -> Some(JsNumber(lon)), "country" -> text(country), "region" -> region.flatMap(text),
       "subregion" -> subregion.flatMap(text), "aliases" -> texts(aliases), "timezone" -> timezone.flatMap(text),
-      "formerSlugs" -> texts(formerSlugs), "otherSlugs" -> texts(otherSlugs))
+      "formerSlugs" -> texts(formerSlugs.map(_.value)), "otherSlugs" -> texts(otherSlugs.map(_.value)))
+  }
 
   /**
    * Canonical, deterministic JSON body: `{"countries":[…],"cities":[…]}`. Order
@@ -85,7 +90,7 @@ object Catalog {
     val countries = Country.switchable.map(countryRow)
     val cities = Country.switchable.flatMap(cityRows)
     val owners = JsObject(LegacySlugOwners.owners.toSeq.sorted.map { case (slug, code) => slug -> JsString(code) })
-    val genres = JsObject(models.GenreNames.spellings.map { case (id, spellings) => id -> JsArray(spellings.map(JsString(_))) })
+    val genres = JsObject(models.GenreNames.spellings.map { case (id, spellings) => id.value -> JsArray(spellings.map(JsString(_))) })
     Json.stringify(Json.obj("countries" -> countries, "cities" -> cities, "bareSlugOwners" -> owners, "genres" -> genres))
   }
 
@@ -118,7 +123,7 @@ object Catalog {
     // filter matched nothing in Germany (`OmU`/`DF`) or Spain (`VOSE`/`DOB`).
     // Absent for a country that marks neither, and the apps then hide the
     // row rather than offer a filter that can only match nothing.
-    row("code" -> text(c.code), "name" -> text(c.displayName), "baseUrl" -> text(c.webUrl.get),
+    row("code" -> text(c.code), "name" -> text(c.displayName), "baseUrl" -> text(c.ogOrigin),
       "language" -> text(c.language.getLanguage), "brand" -> text(c.brandName), "timezone" -> text(timezone),
       "versionTokens" -> c.versionTokens.map(t => Json.obj("subtitled" -> t.subtitled, "dubbed" -> t.dubbed)))
   }
@@ -142,7 +147,7 @@ object Catalog {
   // one thing under it costs a tap for nothing, so that city shows as a
   // direct row on the region STEP instead, exactly where a flat
   // country's cities always have.
-  private def regionOf(c: Country): Map[String, String] =
+  private def regionOf(c: Country): Map[CitySlug, String] =
     c.cityGroups.filter(_.soleCity.isEmpty).flatMap(g => g.allCities.map(_.slug -> g.label)).toMap
 
   // The SECOND level — present only for a sub-group that actually holds MORE
@@ -153,7 +158,7 @@ object Catalog {
   // absent entirely for every other country, whose groups don't nest a level
   // this deep. The apps' third picker step reads this field and skip it when
   // it's absent, same shape as `region`/`timezone` below.
-  private def subregionOf(c: Country): Map[String, String] = c.cityGroups.flatMap { g =>
+  private def subregionOf(c: Country): Map[CitySlug, String] = c.cityGroups.flatMap { g =>
     g.groups.filter(_.soleCity.isEmpty).flatMap(sub => sub.allCities.map(_.slug -> sub.label))
   }.toMap
 
@@ -165,7 +170,7 @@ object Catalog {
   // (`data-alias`); without it here, an app user typing "guam" finds
   // nothing, the row being "Dededo Village area". Absent where there is
   // nothing to add.
-  private def aliasesOf(c: Country): Map[String, Seq[String]] = {
+  private def aliasesOf(c: Country): Map[CitySlug, Seq[String]] = {
     def everyGroup(groups: Seq[CityGroup]): Seq[CityGroup] =
       groups.flatMap(g => g +: everyGroup(g.groups))
     everyGroup(c.cityGroups).flatMap(g => g.cities.map(city => city.slug -> g.aliasesOf(city))).toMap
@@ -186,7 +191,7 @@ object Catalog {
   // for those builds and as current builds' fallback from an older server
   // without `otherSlugs`; it goes when that fallback does. Such a link still
   // 301s on the web.
-  private def formerSlugsOf(c: Country, slug: String): Seq[String] = c.formerSlugs(slug).filterNot(catalogSlugs)
+  private def formerSlugsOf(c: Country, slug: CitySlug): Seq[CitySlug] = c.formerSlugs(slug).filterNot(catalogSlugs)
 
   // EVERY other slug of its own country that leads here, unfiltered — what
   // current app builds read in place of `formerSlugs`, resolving a link within
@@ -194,7 +199,7 @@ object Catalog {
   // `/kent/` → Chatham, though the US has a Kent), a town the page covers
   // (`/uk/ilkley/`) and the page's qualified slug (`/uk/york-north-yorkshire/`)
   // — every URL the App Links and Universal Links claim that the web 301s here.
-  private def otherSlugsOf(c: Country, slug: String, aliasesByPage: Map[String, Seq[String]]): Seq[String] =
+  private def otherSlugsOf(c: Country, slug: CitySlug, aliasesByPage: Map[CitySlug, Seq[CitySlug]]): Seq[CitySlug] =
     (c.formerSlugs(slug) ++ aliasesByPage.getOrElse(slug, Nil)).distinct.sorted
 
   /** One country's city rows. */
@@ -223,9 +228,9 @@ object Catalog {
       // ([[InstalledBuildSlugs]]); `pageSlug` is the city's own slug on its own
       // country, what current builds key on with `country`. TEMPORARY: once those
       // builds are gone, `slug` goes back to being `pageSlug`.
-      cityRow(InstalledBuildSlugs.of(c, city), city.slug, city.labels.nominative, city.lat, city.lon, c.code,
+      cityRow(CityRow(InstalledBuildSlugs.of(c, city), city.slug, city.labels.nominative, city.lat, city.lon, c.code,
         regions.get(city.slug), subregions.get(city.slug), aliases.getOrElse(city.slug, Nil),
-        Option.when(zone != countryZone)(zone), formerSlugsOf(c, city.slug), otherSlugsOf(c, city.slug, aliasesByPage))
+        Option.when(zone != countryZone)(zone), formerSlugsOf(c, city.slug), otherSlugsOf(c, city.slug, aliasesByPage)))
     }
   }
 

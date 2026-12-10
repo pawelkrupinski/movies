@@ -35,7 +35,7 @@ object TestReadModel {
    *  `FilmId`, so a spec that matches rendered rows back to cache rows must project
    *  the cache's own rows, not rebuild them from (title, year, record). */
   def fromRows(rows: Seq[StoredMovieRecord], clock: Clock = tools.SpecClock.Pinned): WebReadModel = {
-    val readModel = new WebReadModel(storeRows(rows), clock = clock)
+    val readModel = WebReadModel.opened(storeRows(rows), clock = clock)
     readModel.reload()
     readModel
   }
@@ -49,7 +49,7 @@ object TestReadModel {
            driftSettle: ReadModelUpkeep.DriftSettle = ReadModelUpkeep.DefaultDriftSettle,
            ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
            sleep: FiniteDuration => Unit = tools.Sleep.Blocking): KeptReadModel = {
-    val model   = new WebReadModel(reader, clock = clock, servingCountry = servingCountry)
+    val model   = WebReadModel.opened(reader, clock = clock, servingCountry = servingCountry)
     val streams = new ReadModelStreams(reader, model, ReadModelUpkeep.DefaultReloadInterval, ReadModelUpkeep.DefaultColdRetryInterval,
       streamMetrics, clock)
     new KeptReadModel(model, streams, new ReadModelUpkeep(model, streams, ReadModelUpkeep.DefaultReloadInterval,

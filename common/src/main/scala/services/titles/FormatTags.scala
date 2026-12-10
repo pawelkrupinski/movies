@@ -173,9 +173,13 @@ object FormatTags {
    *  format word in front and is left whole. Separators between the two are
    *  skipped; the PL itself yields no token. */
   private def isLanguageQualifier(toks: Vector[String]): Boolean =
-    LanguageQualifiers.contains(bareWord(toks.last)) &&
-      toks.init.reverseIterator.map(bareWord).find(w => w.nonEmpty && !FormatSeparators.contains(w))
-        .exists(FormatVersionWords.contains)
+    toks match {
+      case init :+ last =>
+        LanguageQualifiers.contains(bareWord(last)) &&
+          init.reverseIterator.map(bareWord).find(w => w.nonEmpty && !FormatSeparators.contains(w))
+            .exists(FormatVersionWords.contains)
+      case _ => false
+    }
 
   /** The version words that are also a title's own last word: "Mexico DF" is Mexico City (Distrito Federal), not
    *  Mexico's German version. "OV" is no title's word: "Digger OV" is Digger in its original version. */
@@ -185,16 +189,22 @@ object FormatTags {
    *  or other format word marks it as a tag, and nothing but one word goes before it ("Mexico DF"). Behind a longer
    *  title it is the version ("The Odyssey OV", "Shaun das Schaf - Spuk im Kürbisfeld df"). */
   private def endsAOneWordTitle(toks: Vector[String]): Boolean =
-    TitleWordVersions(bareWord(toks.last)) && toks.last.forall(_.isLetter) && {
-      val words = toks.init.map(bareWord).filter(w => w.nonEmpty && !FormatSeparators(w))
-      words.length == 1 && !FormatVersionWords(words.head) && toks.init.last.forall(_.isLetterOrDigit)
+    toks match {
+      case init :+ last if TitleWordVersions(bareWord(last)) && last.forall(_.isLetter) =>
+        init.map(bareWord).filter(w => w.nonEmpty && !FormatSeparators(w)) match {
+          case Seq(only) => !FormatVersionWords(only) && init.lastOption.exists(_.forall(_.isLetterOrDigit))
+          case _         => false
+        }
+      case _ => false
     }
 
   /** True when the trailing token is a dub/lektor word directly preceded by
    *  `ukraiński`/`ukrainian` — the Ukrainian version marker, kept (not stripped). */
   private def uaGuardedTail(toks: Vector[String]): Boolean =
-    toks.length >= 2 && DubLektorWord.contains(bareWord(toks.last)) &&
-      UaWord.findFirstIn(bareWord(toks(toks.length - 2))).isDefined
+    toks match {
+      case _ :+ before :+ last => DubLektorWord.contains(bareWord(last)) && UaWord.findFirstIn(bareWord(before)).isDefined
+      case _                   => false
+    }
 
   /** Strip the trailing format/version tags a ticketing-portal title carries, so
    *  the same film's screening variants collapse to one title and merge. */
@@ -289,9 +299,12 @@ object FormatTags {
 
     private def trailingTags(): Unit = {
       var toks = title.split(" ").filter(_.nonEmpty).toVector
-      while (toks.length > 1 && (isDroppableTag(toks.last) || isLanguageQualifier(toks)) && !uaGuardedTail(toks) && !endsAOneWordTitle(toks)) {
-        captureTagWords(toks.last, dropped)
-        toks = toks.dropRight(1)
+      var dropping = true
+      while (dropping) toks match {
+        case init :+ last if init.nonEmpty && (isDroppableTag(last) || isLanguageQualifier(toks)) && !uaGuardedTail(toks) && !endsAOneWordTitle(toks) =>
+          captureTagWords(last, dropped)
+          toks = init
+        case _ => dropping = false
       }
       // Some portals glue the format tag to the title with a separator and a
       // space ("Straszny Film- 2D dubbing"): dropping the format words leaves a

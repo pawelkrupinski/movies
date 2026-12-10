@@ -5,7 +5,7 @@ import models.MultikinoZabrze
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.pl.{MultikinoClient, MultikinoParser}
+import services.cinemas.pl.{MultikinoCinemaId, MultikinoClient, MultikinoParser}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
@@ -25,10 +25,10 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class MultikinoParserAgeRatingSpec extends AnyFlatSpec with Matchers {
 
   private def ageRatingOf(certificate: String): Option[String] =
-    MultikinoParser.parse(MultikinoFilmJson(""""genres": []""", s""""certificate": $certificate"""), titles = titleNormalizer).head.ageRating
+    MultikinoParser.parse(MultikinoFilmJson(""""genres": []""", s""""certificate": $certificate"""), models.Multikino, titleNormalizer).head.ageRating
 
   "MultikinoParser" should "read the Polish rating from certificate.name (real fixture)" in {
-    val movies  = new MultikinoClient(new FakeHttpFetch("new-cities"), "0003", MultikinoZabrze, titles = titleNormalizer).fetch()
+    val movies  = new MultikinoClient(new FakeHttpFetch("new-cities"), MultikinoCinemaId("0003"), MultikinoZabrze, titles = titleNormalizer).fetch()
     val pasazer = movies.find(_.movie.rawTitle.exists(_.toLowerCase(java.util.Locale.ROOT).contains("pasażer")))
     pasazer.flatMap(_.ageRating) shouldBe Some("15+")
     // The fixture carries exactly the two "15+" films it was recorded with…

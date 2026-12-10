@@ -2,12 +2,12 @@ package services.cinemas.es
 
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.es.SpanishFeedText.{certificate, field, fold}
+import tools.TimeValue
 
 /**
  * Pure JSON → `CinemaMovie` transformation for taquilla.com's venue endpoints
@@ -33,7 +33,7 @@ object TaquillaParser {
     val root = Json.parse(json)
     (root \ "objects").toOption.collect {
       case JsObject(days) =>
-        days.collect { case (day, JsNumber(n)) if n > 0 => Try(LocalDate.parse(day)).toOption }.flatten.toSeq.sorted
+        days.collect { case (day, JsNumber(n)) if n > 0 => TimeValue.of(LocalDate.parse(day)) }.flatten.toSeq.sorted
       case JsArray(empty) if empty.isEmpty => Nil
     }
   }
@@ -46,18 +46,17 @@ object TaquillaParser {
       .getOrElse(throw new IllegalStateException(s"taquilla.com day body has no events: ${json.take(200)}"))
     val catalog = (root \ "entity_map").asOpt[JsObject].getOrElse(Json.obj())
     events.groupBy(e => (e \ "main_entity_id").asOpt[Long]).toSeq.flatMap {
-      case (None, _)          => Nil
-      case (Some(id), shown)  => film(id, shown, (catalog \ id.toString \ "details" \ "movie_info").toOption, cinema)
+      case (Some(id), shown @ (first +: _)) => film(id, first, shown, (catalog \ id.toString \ "details" \ "movie_info").toOption, cinema)
+      case _                                => Nil
     }.sortBy(_.movie.title)
   }
 
-  private def film(id: Long, events: Seq[JsValue], info: Option[JsValue], cinema: Cinema): Option[CinemaMovie] = {
-    val first     = events.head
+  private def film(id: Long, first: JsValue, events: Seq[JsValue], info: Option[JsValue], cinema: Cinema): Option[CinemaMovie] = {
     val rawTitle  = field(first, "entity_name").orElse(field(first, "event_name"))
       .getOrElse(throw new IllegalStateException(s"taquilla.com film $id has no name"))
     val title     = cleanTitle(rawTitle)
     val showtimes = events.flatMap { e =>
-      val date = field(e, "datetime").flatMap(d => Try(LocalDate.parse(d.take(10))).toOption)
+      val date = field(e, "datetime").flatMap(d => TimeValue.of(LocalDate.parse(d.take(10))))
       (e \ "sessions").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(s => date.flatMap(session(_, s, title)))
     }.distinctBy(s => (s.dateTime, s.bookingUrl)).sortBy(_.dateTime)
 
@@ -93,7 +92,7 @@ object TaquillaParser {
    *  the ticketing link asks for — entradas.com's `language=VOSE` names a VOSE
    *  session its plain name ("Vengadores: Doomsday") does not. */
   private def session(date: LocalDate, s: JsValue, title: String): Option[Showtime] =
-    field(s, "time").flatMap(t => Try(LocalTime.parse(t)).toOption).map { time =>
+    field(s, "time").flatMap(t => TimeValue.of(LocalTime.parse(t))).map { time =>
       val sellLink = (s \ "p").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(field(_, "sell_link")).headOption
         .map(_.replace("&amp;", "&"))
       val linked   = sellLink.flatMap(LinkLanguage.findFirstMatchIn(_)).map(m => s" (${m.group(1)})").getOrElse("")

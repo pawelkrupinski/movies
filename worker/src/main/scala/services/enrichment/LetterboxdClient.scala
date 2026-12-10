@@ -1,7 +1,7 @@
 package services.enrichment
 
+import models.{ImdbId, TmdbId}
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import org.jsoup.Jsoup
 import tools.{HttpFetch, HttpRead, ReadOutcome}
@@ -27,11 +27,11 @@ class LetterboxdClient(http: HttpFetch) {
   import LetterboxdClient._
 
   /** Resolve the film page keyed by a known IMDb id (`tt…`) and read its ids. */
-  def byImdbId(imdbId: String): Option[FilmIds] =
-    fetchAndParse(s"$Site/imdb/${imdbId.trim}/")
+  def byImdbId(imdbId: ImdbId): Option[FilmIds] =
+    fetchAndParse(s"$Site/imdb/${imdbId.value.trim}/")
 
   /** Resolve the film page keyed by a known TMDB (movie) id and read its ids. */
-  def byTmdbId(tmdbId: Int): Option[FilmIds] =
+  def byTmdbId(tmdbId: TmdbId): Option[FilmIds] =
     fetchAndParse(s"$Site/tmdb/$tmdbId/")
 
   /** Read the film page of a Letterboxd slug (`/film/<slug>/`, which its robots.txt allows) — the catalogue mapping's
@@ -58,10 +58,10 @@ class LetterboxdClient(http: HttpFetch) {
     val body = Jsoup.parse(html).body()
     val tmdbId =
       if (body.attr("data-tmdb-type") == "movie")
-        Try(body.attr("data-tmdb-id").trim.toInt).toOption
+        body.attr("data-tmdb-id").trim.toIntOption.map(TmdbId(_))
       else None
     val imdbId = body.select("a[href*=/title/tt]").asScala.iterator
-      .flatMap(a => ImdbIdPattern.findFirstIn(a.attr("href")))
+      .flatMap(a => ImdbIdPattern.findFirstIn(a.attr("href")).map(ImdbId(_)))
       .nextOption()
     FilmIds(tmdbId, imdbId)
   }
@@ -76,5 +76,5 @@ object LetterboxdClient {
   private val UnknownIdTitles = Seq("TMDB Import Result &bull; Letterboxd", "IMDb ID Not found &bull; Letterboxd")
 
   /** The two external ids Letterboxd publishes on a film page. */
-  case class FilmIds(tmdbId: Option[Int], imdbId: Option[String])
+  case class FilmIds(tmdbId: Option[TmdbId], imdbId: Option[ImdbId])
 }

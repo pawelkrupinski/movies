@@ -2,10 +2,9 @@ package services.cinemas.common
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.time.LocalDate
+import java.time.{LocalDate, ZoneId}
 
 import scala.util.Try
-import scala.util.control.NonFatal
 
 import models.{Cinema, CinemaMovie, TimeZones}
 import tools.{HttpFetch, HttpRead}
@@ -60,11 +59,11 @@ import tools.{HttpFetch, HttpRead}
 class GatsbyBoxOfficeClient(
   http:      HttpFetch,
   baseUrl:   String,        // e.g. "https://www.showcasecinemas.co.uk"
-  theaterId: String,        // e.g. "X06JR" — the platform's own venue id
+  theaterId: BoxOfficeTheaterId,        // e.g. "X06JR" — the platform's own venue id
   override val cinema: Cinema,
   // Every UK venue reports `Europe/London`; parameterised anyway
   // because the query needs it verbatim and the platform is multi-country.
-  timeZone:  String         = GatsbyBoxOfficeClient.UkTimeZone,
+  timeZone:  ZoneId         = GatsbyBoxOfficeClient.UkTimeZone,
   // The venue's public page path from the roster query
   // (`/theaters/x06jr-showcase-cinema-de-lux-bluewater`). Not derivable from
   // `theaterId` alone — the slug carries the venue name, and `/theaters/x06jr`
@@ -106,35 +105,35 @@ class GatsbyBoxOfficeClient(
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val catalogue = HttpRead.page(http, catalogueUrl(baseUrl))
     val schedule  = HttpRead.page(http, scheduleUrl(baseUrl, theaterId, timeZone, today, today.plusDays(MaxHorizonDays.toLong)))
-    GatsbyBoxOfficeParser.parse(schedule, catalogue, theaterId, cinema, baseUrl,
-      details(GatsbyBoxOfficeParser.scheduledMovieIds(schedule, theaterId)), ageRatings)
+    GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(theaterId, cinema, baseUrl, ageRatings),
+      details(GatsbyBoxOfficeParser.scheduledMovieIds(schedule, theaterId)))
   }
 
   /** The scheduled films' credits and running times, [[DetailsBatch]] ids per request. Optional: a
    *  batch that fails leaves its films without them — the schedule is the scrape, and a listing
    *  without a credit is what every scrape published before this request existed. */
-  private def details(ids: Seq[String]): Map[String, GatsbyBoxOfficeParser.FilmDetails] =
+  private def details(ids: Seq[SiteFilmId]): Map[SiteFilmId, GatsbyBoxOfficeParser.FilmDetails] =
     ids.distinct.sorted.grouped(DetailsBatch).flatMap(detailsOfBatch).toMap
 
-  private def detailsOfBatch(batch: Seq[String]): Map[String, GatsbyBoxOfficeParser.FilmDetails] =
-    try (1 until DetailsAttempts).foldLeft(Try(askDetails(batch)))((tried, _) => tried.orElse(Try(askDetails(batch)))).get
-    catch {
-      case NonFatal(e) =>
+  private def detailsOfBatch(batch: Seq[SiteFilmId]): Map[SiteFilmId, GatsbyBoxOfficeParser.FilmDetails] =
+    (1 until DetailsAttempts).foldLeft(Try(askDetails(batch)))((tried, _) => tried.orElse(Try(askDetails(batch)))).fold(
+      e => {
         logger.warn(s"${cinema.displayName}: film details for ${batch.size} film(s) unavailable, listing them without credits: ${e.getMessage}")
         Map.empty
-    }
+      },
+      identity)
 
   // A 200 naming none of the batch's films is a failed read too, asked once more: three Landmark
   // venues' whole batches came back unparseable on 2026-09-29, and every film there was listed
   // bare ("Nosferatu", Eggers' 132 minutes, then resolved as the 1922 film).
-  private def askDetails(batch: Seq[String]): Map[String, GatsbyBoxOfficeParser.FilmDetails] =
+  private def askDetails(batch: Seq[SiteFilmId]): Map[SiteFilmId, GatsbyBoxOfficeParser.FilmDetails] =
     GatsbyBoxOfficeClient.namedFilms(GatsbyBoxOfficeParser.parseDetails(HttpRead.page(http, detailsUrl(baseUrl, batch))), batch.size)
 }
 
 object GatsbyBoxOfficeClient {
 
   /** An independent cinema on the platform's own host: its own source, no chain's fallback shadowed. */
-  def independent(http: HttpFetch, baseUrl: String, theaterId: String, cinema: Cinema, today: => LocalDate): GatsbyBoxOfficeClient =
+  def independent(http: HttpFetch, baseUrl: String, theaterId: BoxOfficeTheaterId, cinema: Cinema, today: => LocalDate): GatsbyBoxOfficeClient =
     new IndependentGatsbyBoxOfficeClient(http, baseUrl, theaterId, cinema, today)
 
   val ShowcaseBaseUrl = "https://www.showcasecinemas.co.uk"
@@ -152,7 +151,7 @@ object GatsbyBoxOfficeClient {
    *  in `AlamoDrafthouseClient` for why that check gates every US chain here. */
   val LandmarkBaseUrl = "https://www.landmarktheatres.com"
 
-  val UkTimeZone: String = TimeZones.UnitedKingdom.getId
+  val UkTimeZone: ZoneId = TimeZones.UnitedKingdom
 
   /** The shared scrape horizon — see [[ScrapeHorizon]]. This one bounds the PAYLOAD we
    *  parse rather than a request count, but the consequence of cutting it was the same:
@@ -173,8 +172,8 @@ object GatsbyBoxOfficeClient {
    *  as a query parameter, so it must be URL-encoded; the timestamps are the
    *  venue's own wall-clock and are sent unencoded, exactly as the site's own
    *  client does. */
-  def scheduleUrl(baseUrl: String, theaterId: String, timeZone: String, from: LocalDate, to: LocalDate): String = {
-    val theaters = URLEncoder.encode(s"""{"id":"$theaterId","timeZone":"$timeZone"}""", StandardCharsets.UTF_8)
+  def scheduleUrl(baseUrl: String, theaterId: BoxOfficeTheaterId, timeZone: ZoneId, from: LocalDate, to: LocalDate): String = {
+    val theaters = URLEncoder.encode(s"""{"id":"$theaterId","timeZone":"${timeZone.getId}"}""", StandardCharsets.UTF_8)
     s"$baseUrl/api/gatsby-source-boxofficeapi/schedule?theaters=$theaters&from=${from}T00:00:00&to=${to}T00:00:00"
   }
 
@@ -185,17 +184,17 @@ object GatsbyBoxOfficeClient {
   val DetailsAttempts = 2
 
   /** `answered` unless it names none of the `asked` films, which is a failed read. */
-  def namedFilms(answered: Map[String, GatsbyBoxOfficeParser.FilmDetails], asked: Int): Map[String, GatsbyBoxOfficeParser.FilmDetails] =
+  def namedFilms(answered: Map[SiteFilmId, GatsbyBoxOfficeParser.FilmDetails], asked: Int): Map[SiteFilmId, GatsbyBoxOfficeParser.FilmDetails] =
     if (answered.isEmpty) throw new IllegalStateException(s"the response named none of the $asked film(s) asked") else answered
 
   /** The films' credits and running times, as the film page loads them: one repeated `ids` per film. */
-  def detailsUrl(baseUrl: String, ids: Seq[String]): String =
-    s"$baseUrl/api/gatsby-source-boxofficeapi/movies?${ids.map(id => s"ids=${URLEncoder.encode(id, StandardCharsets.UTF_8)}").mkString("&")}"
+  def detailsUrl(baseUrl: String, ids: Seq[SiteFilmId]): String =
+    s"$baseUrl/api/gatsby-source-boxofficeapi/movies?${ids.map(id => s"ids=${URLEncoder.encode(id.value, StandardCharsets.UTF_8)}").mkString("&")}"
 }
 
 /** An independent cinema on the platform's own host (the Waterfront, Greenock): one venue's own source, so no chain's feed that
  *  Filmweb's per-cinema fallback must leave alone. */
-final class IndependentGatsbyBoxOfficeClient(http: HttpFetch, baseUrl: String, theaterId: String, venue: Cinema, day: => LocalDate)
+final class IndependentGatsbyBoxOfficeClient(http: HttpFetch, baseUrl: String, theaterId: BoxOfficeTheaterId, venue: Cinema, day: => LocalDate)
     extends GatsbyBoxOfficeClient(http, baseUrl, theaterId, venue, today = day) {
   override def listingFeed: ListingFeed = ListingFeed.OwnSource
 }

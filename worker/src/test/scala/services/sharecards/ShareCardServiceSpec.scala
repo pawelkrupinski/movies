@@ -1,5 +1,7 @@
 package services.sharecards
 
+import services.tasks.WorkerId
+
 import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -64,7 +66,7 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val inputs = rig.service.inputs(film())
     rig.service.render(inputs, Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.RenderedNoPoster
     rig.service.render(inputs, Seq(ShareCardReason.Backfill), RenderMode.PosterRetry) shouldBe ShareCardMetrics.Outcome.Existing
-    (series.posterLoadCount("pl", ok = false, retry = false), series.posterLoadCount("pl", ok = false, retry = true)) shouldBe ((1.0, 1.0))
+    (series.posterLoadCount("pl", ok = false, attempt = PosterAttempt.First), series.posterLoadCount("pl", ok = false, attempt = PosterAttempt.Retry)) shouldBe ((1.0, 1.0))
   }
 
   it should "count a film without posters whose card cannot be written as failed, and retry the task" in {
@@ -111,15 +113,15 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val rig = new Rig
     val movie = film()
     rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
-    rig.service.onProjected(movie, screened = true)
+    rig.service.onProjected(movie)
     // The fallback list churning is not a change: the card was drawn from the primary.
-    rig.service.onProjected(movie.copy(fallbackPosterUrls = Seq("https://cinema.example/x.jpg")), screened = true)
+    rig.service.onProjected(movie.copy(fallbackPosterUrls = Seq("https://cinema.example/x.jpg")))
     // Nor is a rating moving below the precision the badge shows.
-    rig.service.onProjected(movie.copy(ratings = movie.ratings.copy(imdb = Some(7.84))), screened = true)
+    rig.service.onProjected(movie.copy(ratings = movie.ratings.copy(imdb = Some(7.84))))
     drain(rig.queue) shouldBe empty
 
     val rerated = movie.copy(ratings = movie.ratings.copy(imdb = Some(8.1)))
-    rig.service.onProjected(rerated, screened = true)
+    rig.service.onProjected(rerated)
     val queued = drain(rig.queue)
     queued.map(_.taskType) shouldBe Seq(TaskType.RenderShareCard)
     queued.head.payload("reasons") shouldBe ShareCardReason.Ratings
@@ -130,9 +132,9 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val movie = film()
     rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
     rig.service.current(movie)
-    Seq(8.0, 8.3).foreach(imdb => rig.service.onProjected(movie.copy(ratings = movie.ratings.copy(imdb = Some(imdb))), screened = true))
+    Seq(8.0, 8.3).foreach(imdb => rig.service.onProjected(movie.copy(ratings = movie.ratings.copy(imdb = Some(imdb)))))
     // Both claimable now: nothing is held back for a day.
-    val now = Iterator.continually(rig.queue.claim("spec", 1.minute, T0)).takeWhile(_.isDefined).flatten.toSeq
+    val now = Iterator.continually(rig.queue.claim(WorkerId("spec"), 1.minute, T0)).takeWhile(_.isDefined).flatten.toSeq
     now.map(t => ShareCardInputs.fromPayload(t.payload).flatMap(_.imdb)) shouldBe Seq(Some(8.0), Some(8.3))
     now.map(_.payload("reasons")).distinct shouldBe Seq(ShareCardReason.Ratings)
   }
@@ -151,7 +153,7 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
 
   it should "not render a card for a film with no screenings" in {
     val rig = new Rig
-    rig.service.onProjected(film(), screened = false)
+    rig.service.onUnscreened(film())
     drain(rig.queue) shouldBe empty
   }
 

@@ -1,9 +1,10 @@
 package services.identity
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, MeasuredListing, RelayStage, Scored, SearchMeasures, SourceReliability}
-import services.identity.vocabulary.{CatalogueId, Denial}
+import services.identity.vocabulary.{CatalogueId, Denial, NodeId}
 
 /** One family's scoring: every member node's candidates — the family's pool — scored on the node's
  *  own evidence ([[of]]), or on a cluster's evidence pooled into one listing ([[pooled]]). A `fallback` scope's pool is
@@ -19,11 +20,11 @@ import services.identity.vocabulary.{CatalogueId, Denial}
  *  flicks.co.uk "Rose (2023)" now serves "Rose Parade 2023", its search's one hit, provisionally until the parade's record
  *  denies it, and the pending tally (IdentityDrift) counts how often such a take differs from the final one. */
 private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scoring: CandidateScoring, acceptance: Acceptance,
-                                          counted: () => Unit, related: () => Unit = () => (), fallback: Boolean = false) {
+                                          counted: () => Unit, related: () => Unit = () => (), poolOf: FamilyScope.PoolOf = FamilyScope.PoolOf.Reached) {
   import scoring.generation.{candidateById, candidateOf, fallbackOf, sharedOf}
 
   val pool: Seq[Candidate] =
-    if (fallback) members.flatMap(member => fallbackOf(member.id)).distinct.sorted.flatMap(candidateOf)
+    if (poolOf == FamilyScope.PoolOf.Fallback) members.flatMap(member => fallbackOf(member.id)).distinct.sorted.flatMap(candidateOf)
     else members.flatMap(member => scoring.generation.reached(member)).distinct.sorted.map(candidateById)
 
   /** The pool as the members' titles relate to it: its records' qualifiers among them ([[FamilyPool.qualifiers]]). */
@@ -35,16 +36,16 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  reason, the ones its node (`deniedByNode`: a pin, a venue's own name, an overruled feed link) or its own evidence
    *  rules out (`CandidateScoring.evidenceDenial`), which are never eligible. `names`: whether its venue's own text names
    *  a name whole ([[textNames]]). */
-  def score(subject: ListingScoring.Subject, deniedByNode: Int => Option[Denial], names: String => Boolean): Seq[Scored] = {
+  def score(subject: ListingScoring.Subject, deniedByNode: TmdbId => Option[Denial], names: String => Boolean): Seq[Scored] = {
     counted()
     new ListingScoring(family, scoring, acceptance, subject, deniedByNode, names).scored
   }
 
   /** The TMDB film a TMDB-keyed feed links `node` to ([[FeedLinkOverrule.linked]]). */
-  private[identity] def feedLinked(node: EvidenceNode): Option[(CatalogueId, Int)] = links.linked(node)
+  private[identity] def feedLinked(node: EvidenceNode): Option[(CatalogueId, TmdbId)] = links.linked(node)
 
   /** The film a TMDB-keyed feed links `node` to ([[feedLinked]]), unless the title's other sources overrule the link ([[overruled]]). */
-  def standingFeedLink(node: EvidenceNode): Option[Int] = feedLinked(node).filter(_ => overruled(node).isEmpty).map(_._2)
+  def standingFeedLink(node: EvidenceNode): Option[TmdbId] = feedLinked(node).filter(_ => overruled(node).isEmpty).map(_._2)
 
   /** `node`'s feed link, when the title's other sources overrule it ([[FeedLinkOverrule.overruled]]). */
   def overruled(node: EvidenceNode): Option[FeedLink] = links.overruled(node)
@@ -68,7 +69,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   private[identity] def reach(node: EvidenceNode): CandidateGeneration.Reach =
     if (overruled(node).isEmpty) scoring.generation.reach(node.id)
     else reachMemo.getOrElseUpdate(node.id, scoring.generation.reachOf(CandidateQueries.of(node.evidence.titlesOnly)))
-  private val reachMemo = mutable.HashMap.empty[String, CandidateGeneration.Reach]
+  private val reachMemo = mutable.HashMap.empty[NodeId, CandidateGeneration.Reach]
 
   /** The films a TMDB-keyed feed links `cluster`, read as ONE listing, to where the original title they carry is that
    *  feed's copy of a title the venue does not bill ([[FeedLinkOverrule.copyingLink]], [[FeedLink.copiesAnotherTitle]]: a
@@ -77,16 +78,16 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  apart or together, reads the copy as stated -- read as no title of another film there, DE "Das Ding mit Federn"'s
    *  copied "The Thing with Feathers" stopped holding Mal seh'n's "THE THING WITH FEATHERS" (kinoheld's page carrying
    *  the namesake short's credit) in its cluster, and that listing took the short alone. */
-  private def copiedFrom(cluster: Seq[EvidenceNode]): Set[Int] = {
+  private def copiedFrom(cluster: Seq[EvidenceNode]): Set[TmdbId] = {
     val stating = cluster.filter(node => evidenceOf(node).measured.originalTitle.nonEmpty)
     val copied  = stating.filter(node => FeedLink.copiesAnotherTitle(evidenceOf(node).measured)).map(links.copyingLink)
     if (stating.nonEmpty && copied.size == stating.size && copied.forall(_.isDefined)) copied.flatten.map(_._2).toSet else Set.empty
   }
 
   /** Whose claim `node`'s facts are, for the sources backing a film ([[SourceReliability.claimOf]]). */
-  private def sourceOf(node: EvidenceNode): String = SourceReliability.claimOf(node.listings.head)
+  private def sourceOf(node: EvidenceNode): String = SourceReliability.claimOf(node.first)
 
-  private val memo = mutable.HashMap.empty[String, Seq[Scored]]
+  private val memo = mutable.HashMap.empty[NodeId, Seq[Scored]]
   def of(node: EvidenceNode): Seq[Scored] = memo.getOrElseUpdate(node.id, scoreOf(node))
   private def scoreOf(node: EvidenceNode): Seq[Scored] = {
     val reached = reach(node)
@@ -105,7 +106,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  record titled with that year is no answer to which house's staging a bare work is. UK Empire Halstead's "Carmen"
    *  [215′] and Riverside Woodbridge's "Carmen (2026)" screen the RBO 2026/27 relay on its day, 10 November 2026; "Carmen
    *  de Bizet 2026" found only Salzburg's festival Carmen, which they took. */
-  private def soleResultsOf(listing: MeasuredListing, reached: CandidateGeneration.Reach): Set[Int] =
+  private def soleResultsOf(listing: MeasuredListing, reached: CandidateGeneration.Reach): Set[TmdbId] =
     if (RelayStage.searchedInItsSeason(listing)) reached.soleResults
     else {
       val seasonSearches = SearchMeasures.stageWorkQueries(listing).map(_.trim).toSet
@@ -116,9 +117,9 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  every round of `Families.grow` keeping the scope asks again, and so do the decisions, each node's trace for
    *  every title-linked sibling among them. */
   def takenAlone(node: EvidenceNode): Option[(Scored.Accepted, String)] = takenAloneMemo.getOrElseUpdate(node.id, acceptance.aloneNamed(of(node)))
-  private val takenAloneMemo = mutable.HashMap.empty[String, Option[(Scored.Accepted, String)]]
+  private val takenAloneMemo = mutable.HashMap.empty[NodeId, Option[(Scored.Accepted, String)]]
   /** The rule `node` took `film` by alone, if it took that film. */
-  def acceptedBy(node: EvidenceNode, film: Int): Option[String] = Acceptance.ruleTaking(takenAlone(node), film)
+  def acceptedBy(node: EvidenceNode, film: TmdbId): Option[String] = Acceptance.ruleTaking(takenAlone(node), film)
 
   /** Each film's place in IMDb's suggestions for the nodes' own titles — its best place, among the most suggested. */
   private def placedByImdb(nodes: Seq[EvidenceNode])(scored: Scored): Scored = {
@@ -133,7 +134,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  directors credited beside that year are only those of the members publishing it. */
   def pooled(cluster: Seq[EvidenceNode]): Seq[Scored] = pooledMemo.getOrElseUpdate(cluster.map(_.id), scorePooled(cluster))
   // Voting, the vote on a cluster's rest and the decisions each pool the same clusters again.
-  private val pooledMemo = mutable.HashMap.empty[Seq[String], Seq[Scored]]
+  private val pooledMemo = mutable.HashMap.empty[Seq[NodeId], Seq[Scored]]
 
   private def scorePooled(cluster: Seq[EvidenceNode]): Seq[Scored] = {
     val lead    = cluster.minBy(node => (-node.weight, node.id))
@@ -179,6 +180,9 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
 }
 
 private[identity] object FamilyScope {
+  /** The pool a scope reads: the TMDB films its members reached, or their fallback-source films. */
+  enum PoolOf { case Reached, Fallback }
+
   /** The value of the greatest summed weight, the smallest on a tie. */
   private def modal[A: Ordering](values: Seq[(A, Int)]): Option[A] =
     values.groupMapReduce(_._1)(_._2)(_ + _).toSeq.sortBy { case (value, weight) => (-weight, value) }.headOption.map(_._1)

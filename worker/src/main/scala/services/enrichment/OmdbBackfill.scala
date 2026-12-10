@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import scala.util.control.NonFatal
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import services.movies.MovieCache
 import services.tasks.BulkRefreshResult
 
@@ -44,7 +44,7 @@ class OmdbBackfill(
   backoff:    OmdbBackoff,
   // What a sweep, or a single film's ask, reads the time off: once, at its start (CLAUDE.md, "Read once").
   clock:      java.time.Clock,
-  cadenceRecorder: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
+  cadenceRecorder: (CacheKey, Option[TmdbId], Option[String]) => Unit = (_, _, _) => ()
 ) extends CacheRefresher(movieCache, cadenceRecorder) {
 
   override protected def sourceName: String = "OMDb"
@@ -57,7 +57,7 @@ class OmdbBackfill(
     cache.get(key).flatMap { e =>
       if (e.imdbId.isDefined || e.tmdbId.isEmpty) None // already identified, or the resolver's to identify
       else if (backoff.holds(key.cleanTitle, key.year, now)) None               // recently probed + missed → still backing off (no HTTP)
-      else search.imdbIdOf(key, e, inSweep = backoff.sweeping) match {
+      else search.imdbIdOf(key, e, backoff.ask) match {
         // A miss backs off: the next sweep skips the film until the (doubling) window elapses.
         case None => backoff.missed(key.cleanTitle, key.year, now); None
         case Some(imdbId) =>

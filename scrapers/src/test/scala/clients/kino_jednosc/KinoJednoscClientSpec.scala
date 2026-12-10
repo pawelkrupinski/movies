@@ -1,5 +1,6 @@
 package clients.kino_jednosc
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
@@ -27,7 +28,7 @@ class KinoJednoscClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   }
 
   it should "pin a concrete screening read off the film's detail page" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("władcy wszechświata")).value
+    val film = movies.titledLike("władcy wszechświata")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 12, 17, 15))
   }
 }

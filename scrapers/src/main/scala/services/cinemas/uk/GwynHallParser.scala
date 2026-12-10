@@ -3,13 +3,13 @@ package services.cinemas.uk
 import java.time.{Duration, LocalDate, LocalDateTime, LocalTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.{JsNull, JsObject, JsValue, Json}
 import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure parser for Gwyn Hall, Neath (`gwynhall.com`: WordPress with the Bigwave events plugin, ticketed by Tapos at
@@ -61,7 +61,7 @@ object GwynHallParser {
 
   private def showtime(source: JsObject, when: JsObject, permalink: Option[String], subtitled: Boolean, today: LocalDate): Option[Showtime] =
     for {
-      day   <- text(when, "event_date").orElse(text(when, "date")).flatMap(date => Try(LocalDate.parse(date)).toOption) if ScrapeHorizon.includes(today)(day)
+      day   <- text(when, "event_date").orElse(text(when, "date")).flatMap(date => TimeValue.of(LocalDate.parse(date))) if ScrapeHorizon.includes(today)(day)
       start <- text(when, "start_time").flatMap(clock)
       if !(source \ "cancelled").asOpt[Boolean].contains(true)
     } yield Showtime(
@@ -78,7 +78,7 @@ object GwynHallParser {
       minutes = Duration.between(start, end).toMinutes.toInt if minutes > 0
     } yield minutes
 
-  private def clock(value: String): Option[LocalTime] = Try(LocalTime.parse(value)).toOption
+  private def clock(value: String): Option[LocalTime] = TimeValue.of(LocalTime.parse(value))
 
   private def text(node: JsValue, field: String): Option[String] = (node \ field).asOpt[String].map(_.trim).filter(_.nonEmpty)
 

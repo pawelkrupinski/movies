@@ -5,7 +5,7 @@ import services.identity.measures.{Listing, Resolution}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, CatalogueAnswers, CatalogueHit, CatalogueId, CatalogueQuestion, DetailFacts, Hit, Pin, PinConstraints, PosterAnswers, PosterHash, PosterQuestion, ProseWords, Question, TitleDecorations, VoterFamily}
 
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import services.movies.SingleCountryNormalizer
 import scala.collection.mutable
 
@@ -83,7 +83,7 @@ object LateInputs {
    */
   final case class Scenario(name: String, kind: Kind, listings: Seq[Listing], tmdb: IdentityLookups,
                             families: Map[VoterFamily, FamilyAnswers] = Map.empty,
-                            finds: String => Answer[Option[Int]] = _ => Answer.Known(None),
+                            finds: ImdbId => Answer[Option[TmdbId]] = _ => Answer.Known(None),
                             posters: PosterAnswers = PosterAnswers.Silent, catalogue: CatalogueAnswers = CatalogueAnswers.Silent,
                             rules: UnifiedRules = UnifiedRules.resolver, identities: Seq[VoterFamily] = Seq(VoterFamily.Wiki),
                             late: Input => Boolean = _ => false, absence: Absence = Absence.Unfiled,
@@ -122,22 +122,22 @@ object LateInputs {
       override def numbersFilmsByTmdbId: Boolean = s.tmdb.numbersFilmsByTmdbId
       def detail(listing: Listing): Answer[Option[DetailFacts]] = gate(Input.Page(listing.key), Option.empty[DetailFacts])(s.tmdb.detail(listing))
       def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-        gate(Input.Search(query), Seq.empty[Hit])(s.tmdb.candidates(query)).map(_.filterNot(hit => newFilmGone(hit.tmdbId)))
+        gate(Input.Search(query), Seq.empty[Hit])(s.tmdb.candidates(query)).map(_.filterNot(hit => newFilmGone(hit.tmdbId.value)))
       // a record filed before its release day is known holds only the year it was released in
-      def film(tmdbId: Int): Answer[Option[Film]] =
-        if (newFilmGone(tmdbId)) Answer.Known(None)
-        else gate(Input.Record(tmdbId), Option.empty[Film])(s.tmdb.film(tmdbId))
-          .map(_.map(record => if (gated(Input.Day(tmdbId)).isDefined) record.copy(released = None) else record))
-      override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] =
-        if (newFilmGone(tmdbId)) Answer.Known(None)
-        else gate(Input.Day(tmdbId), Option.empty[java.time.LocalDate])(film(tmdbId).map(_.flatMap(_.released)))
-      override def cast(tmdbId: Int): Answer[Option[Seq[String]]] = gate(Input.Cast(tmdbId), Option.empty[Seq[String]])(s.tmdb.cast(tmdbId))
-      override def overview(tmdbId: Int): Answer[Option[ProseWords]] = gate(Input.Overview(tmdbId), Option.empty[ProseWords])(s.tmdb.overview(tmdbId))
+      def film(tmdbId: TmdbId): Answer[Option[Film]] =
+        if (newFilmGone(tmdbId.value)) Answer.Known(None)
+        else gate(Input.Record(tmdbId.value), Option.empty[Film])(s.tmdb.film(tmdbId))
+          .map(_.map(record => if (gated(Input.Day(tmdbId.value)).isDefined) record.copy(released = None) else record))
+      override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] =
+        if (newFilmGone(tmdbId.value)) Answer.Known(None)
+        else gate(Input.Day(tmdbId.value), Option.empty[java.time.LocalDate])(film(tmdbId).map(_.flatMap(_.released)))
+      override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = gate(Input.Cast(tmdbId.value), Option.empty[Seq[String]])(s.tmdb.cast(tmdbId))
+      override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] = gate(Input.Overview(tmdbId.value), Option.empty[ProseWords])(s.tmdb.overview(tmdbId))
     }
     /** The model's lookups, noting what it asked: what an arrival announces to it, as the fill does. */
     private val modelLookups: IdentityLookups = new services.identity.ForwardingIdentityLookups(lookups) {
       override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = { askedQueries += query; super.candidates(query) }
-      override def film(tmdbId: Int): Answer[Option[Film]] = { askedFilms += tmdbId; super.film(tmdbId) }
+      override def film(tmdbId: TmdbId): Answer[Option[Film]] = { askedFilms += tmdbId.value; super.film(tmdbId) }
       override def detail(listing: Listing): Answer[Option[DetailFacts]] = { askedPages += listing.key; super.detail(listing) }
     }
 
@@ -151,11 +151,11 @@ object LateInputs {
       override def fresh(question: String): Boolean = inner.fresh(question)
     }
     val families: Map[VoterFamily, FamilyAnswers] = s.families.map { case (of, inner) => of -> family(of, inner) }
-    val tmdbOf: String => Answer[Option[Int]] = imdb => gate(Input.Agreement(Question.Find(imdb)), Option.empty[Int])(s.finds(imdb))
+    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => gate(Input.Agreement(Question.Find(imdb)), Option.empty[TmdbId])(s.finds(imdb))
     val posters: PosterAnswers = new PosterAnswers {
       private def q(question: PosterQuestion) = Input.Agreement(Question.Poster(question))
       def venue(url: String): Answer[Option[PosterHash]] = gate(q(PosterQuestion.Venue(url)), Option.empty[PosterHash])(s.posters.venue(url))
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = gate(q(PosterQuestion.Film(tmdbId)), Seq.empty[PosterHash])(s.posters.film(tmdbId))
+      def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = gate(q(PosterQuestion.Film(tmdbId)), Seq.empty[PosterHash])(s.posters.film(tmdbId))
       override def unread(question: PosterQuestion): Boolean = s.posters.unread(question)
       override def fresh(question: PosterQuestion): Boolean  = s.posters.fresh(question)
     }
@@ -169,9 +169,9 @@ object LateInputs {
     val tried: Question => Boolean = question => {
       val as = question match {
         case Question.Candidate(query) => Input.Search(query)
-        case Question.FilmRecord(id)   => Input.Record(id)
+        case Question.FilmRecord(id)   => Input.Record(id.value)
         case Question.VenuePage(key)   => Input.Page(key)
-        case Question.Record(id)       => Input.Day(id)
+        case Question.Record(id)       => Input.Day(id.value)
         case other                     => Input.Agreement(other)
       }
       gated(as).forall(_ == Absence.Attempted)
@@ -225,10 +225,10 @@ object LateInputs {
     private def arrive(): Unit = {
       val (waitedOn, read) = (stage.wanted, stage.reads)
       arrived = true
-      def record(id: Int) = Option.when(waitedOn(Question.Record(id)) || read(AgreementStage.recordReadId(id)))(AgreementStage.recordReadId(id))
+      def record(id: Int) = Option.when(waitedOn(Question.Record(TmdbId(id))) || read(AgreementStage.recordReadId(TmdbId(id))))(AgreementStage.recordReadId(TmdbId(id)))
       val tmdbFilings = askedWhileWithheld.toSeq.flatMap {
         case Input.Agreement(q @ Question.Find(_))  => q.id.filter(id => waitedOn(q) || read(id))
-        case Input.Agreement(Question.Record(id))   => record(id)
+        case Input.Agreement(Question.Record(id))   => record(id.value)
         case Input.Day(id)                          => record(id)
         case Input.Record(id)                       => record(id)
         case Input.Cast(id)                         => record(id)
@@ -243,7 +243,7 @@ object LateInputs {
       val newFilms = askedWhileWithheld.collect { case Input.NewFilm(id) => id }
       model.batch(answered = AnswersChanged(
         askedQueries.filter(q => s.late(Input.Search(q)) || newFilms.nonEmpty).toSet,
-        askedFilms.filter(id => s.late(Input.Record(id)) || newFilms(id)).toSet,
+        (askedFilms.filter(id => s.late(Input.Record(id)) || newFilms(id)).toSet).map(TmdbId(_)),
         askedPages.filter(key => s.late(Input.Page(key))).toSet))
       if (s.pins.nonEmpty) { model = newModel(); model.restore(held.values.toSeq.sorted) }
       s.joining.foreach(l => held(l.key) = l)

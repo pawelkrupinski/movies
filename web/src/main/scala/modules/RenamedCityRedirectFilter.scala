@@ -2,7 +2,7 @@ package modules
 
 import scala.concurrent.Future
 
-import models.Country
+import models.{CitySlug, Country}
 import org.apache.pekko.stream.Materializer
 import play.api.mvc.{Filter, RequestHeader, Result, Results}
 import services.metrics.web.{LegacyAddressKind, LegacyAddressMetrics}
@@ -61,6 +61,6 @@ class RenamedCityRedirectFilter(country: Country, legacy: LegacyAddressMetrics)(
     Option.when(path.startsWith(s"$mount/")) {
       val rest              = path.substring(mount.length + 1)
       val (city, remainder) = rest.span(_ != '/')
-      country.redirect(city).map(r => s"$mount/${r.to}${if (remainder.isEmpty) "/" else remainder}" -> r.kind)
+      country.redirect(CitySlug(city)).map(r => s"$mount/${r.to}${if (remainder.isEmpty) "/" else remainder}" -> r.kind)
     }.flatten
 }

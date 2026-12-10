@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.{CardId, CitySlug}
+
 import java.time.Instant
 
 import scala.concurrent.duration.*
@@ -13,15 +15,15 @@ import services.readmodel.{ReadModelReader, ScreeningRef}
  *  (the janitor's daily prune reads the same) is cheaper than a query per city on a collection with no city index.
  *  Held: each city's first [[CityFilms.Candidates]] film ids -- strings the ids already are -- so at most
  *  cities × 24 references. */
-final class CityFilms(reader: ReadModelReader, cities: Set[String]) extends Logging {
+final class CityFilms(reader: ReadModelReader, cities: Set[CitySlug]) extends Logging {
   import CityFilms.{Candidates, FilmsMaxAge}
 
-  private final case class Films(byCity: Map[String, Vector[String]], readAt: Instant)
+  private final case class Films(byCity: Map[CitySlug, Vector[CardId]], readAt: Instant)
   // The last read: one render re-reads it once it is an hour old, the others drawing from it meanwhile.
   private val films = new tools.concurrent.ExpiringSnapshot[Films]
 
   /** The city's films, the most widely shown first, the read judged old by `now`. Throws when no read has ever succeeded. */
-  def of(citySlug: String, now: Instant): Vector[String] = {
+  def of(citySlug: CitySlug, now: Instant): Vector[CardId] = {
     val snapshot = films.get(!_.exists(_.readAt.isAfter(now.minusMillis(FilmsMaxAge.toMillis)))) {
       val read = reader.findAllScreeningRefsChecked().answered.map(refs => Films(rank(refs), now))
       if (read.isEmpty) logger.warn("city cards: web_screenings read failed — drawing from the last read, if any.")
@@ -30,8 +32,8 @@ final class CityFilms(reader: ReadModelReader, cities: Set[String]) extends Logg
     snapshot.byCity.getOrElse(citySlug, Vector.empty)
   }
 
-  private def rank(refs: Seq[ScreeningRef]): Map[String, Vector[String]] = {
-    val venues = scala.collection.mutable.HashMap.empty[String, scala.collection.mutable.HashMap[String, Int]]
+  private def rank(refs: Seq[ScreeningRef]): Map[CitySlug, Vector[CardId]] = {
+    val venues = scala.collection.mutable.HashMap.empty[CitySlug, scala.collection.mutable.HashMap[CardId, Int]]
     refs.foreach(ref => ref.citySlug.filter(cities.contains).foreach { slug =>
       val counts = venues.getOrElseUpdate(slug, scala.collection.mutable.HashMap.empty)
       counts.update(ref.filmId, counts.getOrElse(ref.filmId, 0) + 1)

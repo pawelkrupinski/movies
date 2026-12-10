@@ -36,10 +36,9 @@ class GrafanaServedSwingCorpusDiscriminantSpec extends AnyFlatSpec with Matchers
   private val SwingUid = "kinowo-movies-served-swing"
 
 
-  private lazy val swingRule: String =
-    AlertRule.withUid(SwingUid).getOrElse(fail(s"no rule with uid `$SwingUid` in ${AlertRule.File}"))
+  private lazy val swingRule: String = AlertRule.blockOf(SwingUid)
 
-  private lazy val swingQueries: Seq[String] = AlertRule.expressionsIn(swingRule).map(AlertRule.withRecordingsExpanded)
+  private lazy val swingQueries: Seq[String] = AlertRule.expandedQueries(swingRule)
 
   /** Query A of `kinowo-movies-served-swing` — the one `condition: C` thresholds on. */
   private lazy val queryA: Seq[String] =

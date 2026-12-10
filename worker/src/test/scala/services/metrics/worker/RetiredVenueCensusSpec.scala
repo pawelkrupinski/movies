@@ -1,6 +1,8 @@
 package services.metrics.worker
 
-import services.movies.ListedShowtimes
+import models.FilmId
+
+import services.movies.{ListedShowtimes, SideRowId}
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{Country, KinoMuranow, Showtime, SourceData}
@@ -24,6 +26,8 @@ class RetiredVenueCensusSpec extends AnyFlatSpec with Matchers {
 
   private val now     = Instant.parse("2026-09-23T10:00:00Z")   // 12:00 in Warsaw
   private val retired = "Kino Etiuda OBK"
+  private val foo     = FilmId("foo|2026")
+  private val bar     = FilmId("bar|2026")
 
   private def at(local: String) = Showtime(LocalDateTime.parse(local), None)
 
@@ -40,12 +44,12 @@ class RetiredVenueCensusSpec extends AnyFlatSpec with Matchers {
     val screenings = new InMemoryScreeningsRepository()
     val slots      = new InMemorySlotsRepository()
     // A live venue: never counted, however many rows.
-    screenings.upsertSlot("foo|2026", s"${KinoMuranow.displayName}␟foo", ListedShowtimes(Seq(at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)
-    slots.upsertSlot("foo|2026", s"${KinoMuranow.displayName}␟foo", SourceData(title = Some("Foo")), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(foo, s"${KinoMuranow.displayName}␟foo", ListedShowtimes(Seq(at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(foo, s"${KinoMuranow.displayName}␟foo", SourceData(title = Some("Foo")), _root_.tools.SpecClock.PinnedInstant)
     // The retired venue: two films, three showtimes of which two are still ahead (Warsaw time).
-    screenings.upsertSlot("foo|2026", s"$retired␟foo", ListedShowtimes(Seq(at("2026-09-22T18:00"), at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)
-    screenings.upsertSlot("bar|2026", s"$retired␟bar", ListedShowtimes(Seq(at("2026-09-25T20:00")), None), _root_.tools.SpecClock.PinnedInstant)
-    slots.upsertSlot("foo|2026", s"$retired␟foo", SourceData(title = Some("Foo")), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(foo, s"$retired␟foo", ListedShowtimes(Seq(at("2026-09-22T18:00"), at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(bar, s"$retired␟bar", ListedShowtimes(Seq(at("2026-09-25T20:00")), None), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(foo, s"$retired␟foo", SourceData(title = Some("Foo")), _root_.tools.SpecClock.PinnedInstant)
 
     val (c, rows, future) = census(screenings, slots)
     c.sample()
@@ -61,7 +65,7 @@ class RetiredVenueCensusSpec extends AnyFlatSpec with Matchers {
     val venue      = losAngeles.cinemas.head.displayName
     val screenings = new InMemoryScreeningsRepository()
     // 05:00 UTC on 2 November: 00:00 in New York, 21:00 on the 1st in Los Angeles — a 21:30 show is still ahead.
-    screenings.upsertSlot("foo|2026", s"$venue␟foo", ListedShowtimes(Seq(at("2026-11-01T21:30")), None), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(foo, s"$venue␟foo", ListedShowtimes(Seq(at("2026-11-01T21:30")), None), _root_.tools.SpecClock.PinnedInstant)
     val registry       = new PrometheusRegistry()
     val (rows, future) = RetiredVenueCensus.gauges(registry)
     new RetiredVenueCensus(screenings, new InMemorySlotsRepository(), VenueRoster.venuesOf(Country.UnitedStates) - venue,
@@ -75,8 +79,8 @@ class RetiredVenueCensusSpec extends AnyFlatSpec with Matchers {
   // other and either hide the retired rows or convict the live ones.
   it should "compare a row's venue to the roster by equality, never by prefix" in {
     val screenings = new InMemoryScreeningsRepository()
-    screenings.upsertSlot("foo|2026", s"${KinoMuranow.displayName} OBK␟foo", ListedShowtimes(Seq(at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)
-    screenings.upsertSlot("foo|2026", KinoMuranow.displayName, ListedShowtimes(Seq(at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)   // a legacy bare key
+    screenings.upsertSlot(foo, s"${KinoMuranow.displayName} OBK␟foo", ListedShowtimes(Seq(at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(foo, KinoMuranow.displayName, ListedShowtimes(Seq(at("2026-09-24T18:00")), None), _root_.tools.SpecClock.PinnedInstant)   // a legacy bare key
 
     val (c, rows, _) = census(screenings, new InMemorySlotsRepository())
     c.sample()
@@ -96,10 +100,10 @@ class RetiredVenueCensusSpec extends AnyFlatSpec with Matchers {
   // load, not a country whose every venue retired: neither may publish a count.
   it should "publish nothing when a read failed or the roster is empty" in {
     val screenings = new InMemoryScreeningsRepository() {
-      override def rowIdsChecked(): tools.ReadOutcome[Set[String]] = services.movies.UnreadableRepositories.failed
+      override def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]] = services.movies.UnreadableRepositories.failed
     }
     val slots = new InMemorySlotsRepository()
-    slots.upsertSlot("foo|2026", s"$retired␟foo", SourceData(title = Some("Foo")), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(foo, s"$retired␟foo", SourceData(title = Some("Foo")), _root_.tools.SpecClock.PinnedInstant)
 
     val (c, rows, future) = census(screenings, slots)
     rows.labelValues("pl", "screenings").set(7.0)   // the last good reading

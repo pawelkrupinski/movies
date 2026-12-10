@@ -1,6 +1,6 @@
 package services.identity.agreement
 
-import services.identity.{FilmTable, IdentityCalibration}
+import services.identity.{FilmTable, IdentityCalibration, NoFilmLookups}
 import services.identity.measures.{Listing, ListingShape}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CatalogueId, CatalogueSources, VenueNames, VoterFamily}
@@ -21,7 +21,7 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
   private val klondike1932 = film("Klondike", 1932, "Phil Rosen", 68)
 
   private def picks(listings: Seq[Listing], families: Seq[FamilyAnswers]): Seq[FamilyVerdict] =
-    families.flatMap(answers => new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(listings, FamilyResolveKeys.Source(answers, NoVenueDetails)).answered)
+    families.flatMap(answers => new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(listings, FamilyResolveKeys.Source(answers, NoFilmLookups)).answered)
 
   "Three families each identifying the listing" should "agree on the film, by cross-id or by its facts" in {
     val bare = Seq(listing(KinoMuza, "Klondike", year = Some(2022)))
@@ -467,6 +467,14 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       thisYear = Some(2026)) shouldBe None
   }
 
+  "A relay linking a listings site's entry" should "be read without the entry only when it bills a stage work and links one" in {
+    val relay  = listing(KinoMuza, "ReTransmisje Met: Na żywo w HD - Così fan tutte")
+    val linked = relay.copy(page = Some("https://www.flicks.co.uk/movie/met-opera-cosi-fan-tutte/"))
+    AgreementCandidates.catalogueLinkedRelay(Seq(relay, linked)) shouldBe true
+    AgreementCandidates.catalogueLinkedRelay(Seq(relay)) shouldBe false
+    AgreementCandidates.catalogueLinkedRelay(Seq(listing(KinoMuza, "Klondike").copy(page = linked.page))) shouldBe false
+  }
+
   "A listing naming a stage work" should "agree on none of its screen namesakes" in {
     val relay = listing(KinoMuza, "ReTransmisje Met: Na żywo w HD - Così fan tutte")
     ListingShape.stagesAWork(relay) shouldBe true
@@ -502,7 +510,7 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
 
   /** `ask` of a family's lookups over `answers` (no venue page), each answer it reads read of them once, in rounds. */
   private def asking(answers: FamilyAnswers, titles: Seq[String])(ask: FamilyLookups => Unit): Unit =
-    FamilyResolveKeys.resolved(FamilyResolveKeys.Source(answers, NoVenueDetails))(held => ask(new FamilyLookups(held, titles)))
+    FamilyResolveKeys.resolved(FamilyResolveKeys.Source(answers, NoFilmLookups))(held => ask(new FamilyLookups(held, titles)))
 
   "A family's questions" should "fetch a hit's record only if its search ranked it first or its title shares a word, and at most six" in {
     val asked = scala.collection.mutable.ArrayBuffer.empty[String]
@@ -550,7 +558,7 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       def directedBy(name: String) = { asked += s"director|$name"; held.directedBy(name) }
       def record(id: String)       = held.record(id)
     }
-    val verdict = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(counted, NoVenueDetails))
+    val verdict = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(counted, NoFilmLookups))
     verdict.answered.map(_.pick) shouldBe Some(None)
     asked.groupBy(identity).collect { case (question, times) if times.size > 1 => question } shouldBe empty
   }
@@ -565,14 +573,14 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val fed  = bare.copy(catalogueIds = Seq(services.identity.vocabulary.CatalogueId("cineamo", "1669788m")))
     def chosen(of: Listing) = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(Seq(of), FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb,
       Map("tt33394780" -> SourceRecord(film444, Map("imdb" -> "tt33394780")))),
-      NoVenueDetails)).answered.map(verdict => verdict.pick.map(_.record.film).orElse(verdict.leaning.map(_.film)))
+      NoFilmLookups)).answered.map(verdict => verdict.pick.map(_.record.film).orElse(verdict.leaning.map(_.film)))
     chosen(bare) shouldBe Some(Some(film444))
     chosen(fed) shouldBe chosen(bare)
   }
 
   "A family whose questions are not answered yet" should "pick nothing yet — a gap, not a verdict" in {
     val bare = Seq(listing(KinoMuza, "Klondike"))
-    new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = true), NoVenueDetails)) shouldBe Answer.Unknown
+    new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = true), NoFilmLookups)) shouldBe Answer.Unknown
   }
 
   "Two records of one film in two languages" should "be the same film by director, year and a shared title word" in {

@@ -5,7 +5,6 @@ import java.util.Locale
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Sokół (Sokółka). Its repertoire at `kinosokolka.pl/repertuar/` is a
@@ -87,7 +86,7 @@ object KinoSokolSokolkaClient {
 
     val cells = document.select("dt.mec-calendar-day[data-mec-cell]").asScala.toSeq.flatMap { cell =>
       val date = CellDate.findFirstMatchIn(cell.attr("data-mec-cell"))
-        .flatMap(m => Try(LocalDate.of(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt)).toOption)
+        .flatMap(m => TimeValue.of(LocalDate.of(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt)))
       date.toSeq.flatMap { d =>
         cell.select("a.event-single-link-novel").asScala.toSeq.flatMap { a =>
           for {

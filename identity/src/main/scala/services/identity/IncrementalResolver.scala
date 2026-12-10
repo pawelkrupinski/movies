@@ -39,7 +39,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   // A family keeps the DIGEST of the corpus facts it read, not the facts: comparing digests tells
   // whether it still reads the same, and it holds no copy of another family's records.
   private final case class Family(resolved: RegionFamily, digest: Long) {
-    val storeId: String = StoredFamily.idOf(resolved.listings)
+    val storeId: StoredFamilyId = StoredFamily.idOf(resolved.listings)
     lazy val nodes: Int = resolved.nodeKeys.values.toSet.size
   }
 
@@ -54,7 +54,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   private val readersOf     = mutable.HashMap.empty[String, Set[Int]]
   // Which families asked each question and read each record: what an answer event re-resolves.
   private val askersOf      = mutable.HashMap.empty[CandidateQuery, Set[Int]]
-  private val filmReadersOf = mutable.LongMap.empty[Set[Int]]
+  private val filmReadersOf = LiveCorpus.FilmMap.empty[Set[Int]]
   private val familiesOfKey = mutable.HashMap.empty[String, Set[Int]]
   // Family ids number the LIVE families: a freed id is taken again, smallest first, so ids stay
   // below the family count and inside the worker's raised small-integer cache
@@ -123,7 +123,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     listings.foreach(hold)
     clock.context(corpus.seen(listings, answers))
     val since = titleRulesSince
-    val (stored, outruled) = since.fold((Seq.empty[StoredFamily], store.families().map(_.id).toSet))(_ => (store.families(), Set.empty[String]))
+    val (stored, outruled) = since.fold((Seq.empty[StoredFamily], store.families().map(_.id).toSet))(_ => (store.families(), Set.empty[StoredFamilyId]))
     val titles = since.flatten
     // The keys two stored families claim, found in one pass — not by grouping every stored key.
     val claimed = { val once = mutable.HashSet.empty[ListingKey]
@@ -189,7 +189,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   def holdsOpen(question: Question): Boolean = corpus.holdsOpen(question)
 
   /** Every decision, in the whole resolve's order. */
-  def decisions: Seq[ResolverDecision] = families.values.flatMap(_.resolved.decisions).toSeq.sortBy(_.members.head)(using ListingKey.ordering)
+  def decisions: Seq[ResolverDecision] = families.values.flatMap(_.resolved.decisions).toSeq.sortBy(_.firstMember)(using ListingKey.ordering)
   /** Each listing's family. */
   def familyOf: Map[ListingKey, Int] = byKey.collect { case (key, k) if k.family >= 0 => key -> k.family }.toMap
   /** What the family holding `key` read of the corpus's learned context ([[staleOf]] wakes it when that moves), with the
@@ -328,7 +328,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     }
     clock.slices(settled.foreach(family => remember(family.copy(decisions = family.decisions.map(_.withTraceKept)),
       context.slice(family.reads).digest)))
-    val added   = settled.flatMap(family => familyOf(family.listings.head).flatMap(families.get).map { kept =>
+    val added   = settled.flatMap(family => family.listings.headOption.flatMap(first => familyOf(first)).flatMap(families.get).map { kept =>
       StoredFamily(kept.storeId, kept.resolved, kept.digest, titlesOf.get(family.listings),
         Some(TitleRuleChange.membersDigest(family.listings.toSeq.flatMap(heldListing))))
     })

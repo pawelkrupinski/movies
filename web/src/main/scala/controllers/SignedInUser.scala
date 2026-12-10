@@ -2,7 +2,7 @@ package controllers
 
 import scala.util.control.NonFatal
 
-import models.User
+import models.{User, UserId}
 import play.api.Logging
 import play.api.libs.json.Json
 import play.api.mvc.{RequestHeader, Result, Results, Session}
@@ -49,7 +49,7 @@ object SignedInUser extends Logging {
   def apply(request: RequestHeader, users: UserLookup): Option[User] =
     request.session.get(UserIdKey)
       .flatMap(id =>
-        try users.findById(id)
+        try users.findById(UserId(id))
         catch { case NonFatal(e) => throw LookupFailed(e) })
       .filter(_.sessionVersion == sessionVersionOf(request.session))
 
@@ -76,7 +76,7 @@ object SignedInUser extends Logging {
     answering(apply(request, users).fold(NotSignedIn)(answer))
 
   /** [[forUser]], by the user's id. */
-  def forUserId(request: RequestHeader, users: UserLookup)(answer: String => Result): Result =
+  def forUserId(request: RequestHeader, users: UserLookup)(answer: UserId => Result): Result =
     forUser(request, users)(user => answer(user.id))
 
   /** What an endpoint acting for the signed-in visitor answers a visitor who is not one. */
@@ -85,7 +85,7 @@ object SignedInUser extends Logging {
   /** `session`, carrying `user`. Callers that mean to discard everything else
    *  pass an empty `Session()`; callers continuing an existing one pass it. */
   def establish(session: Session, user: User): Session =
-    session + (UserIdKey -> user.id) + (SessionVersionKey -> user.sessionVersion.toString)
+    session + (UserIdKey -> user.id.value) + (SessionVersionKey -> user.sessionVersion.toString)
 
   private def sessionVersionOf(session: Session): Int =
     session.get(SessionVersionKey).flatMap(_.toIntOption).getOrElse(0)

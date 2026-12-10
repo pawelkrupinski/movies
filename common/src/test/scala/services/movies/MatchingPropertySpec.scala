@@ -57,8 +57,11 @@ class MatchingPropertySpec extends IdentityPropertySpec {
 
   private def genNotation(base: String, n: Int): Gen[String] = Gen.oneOf(notations(base, n))
 
+  /** Two instalments of one series, each in a notation of its own. */
+  private val genTwoInstalments: Gen[(String, String)] = genInstalments.flatMap { case (base, n, m) => genNotation(base, n).flatMap(a => genNotation(base, m).map(a -> _)) }
+
   "titles differing only in an instalment ordinal" should "always read as different instalments, in any notation" in {
-    forAll(genInstalments.flatMap { case (base, n, m) => genNotation(base, n).flatMap(a => genNotation(base, m).map(a -> _)) }) {
+    forAll(genTwoInstalments) {
       case (a, b) =>
         SequelMarker(LatestTitleYear.current).differentInstalments(tokens(a), tokens(b)) shouldBe true
         SequelMarker(LatestTitleYear.current).differentInstalments(tokens(b), tokens(a)) shouldBe true
@@ -66,7 +69,7 @@ class MatchingPropertySpec extends IdentityPropertySpec {
   }
 
   it should "never decorate one another, nor share a merge key" in {
-    forAll(genInstalments.flatMap { case (base, n, m) => genNotation(base, n).flatMap(a => genNotation(base, m).map(a -> _)) }) {
+    forAll(genTwoInstalments) {
       case (a, b) =>
         TitleContainment.decorates(tokens(a), tokens(b), LatestTitleYear.current) shouldBe false
         TitleContainment.decorates(tokens(b), tokens(a), LatestTitleYear.current) shouldBe false
@@ -76,7 +79,7 @@ class MatchingPropertySpec extends IdentityPropertySpec {
 
   it should "stay different instalments when either side carries a rerelease year or a format tag" in {
     val trailing = Seq(" (2026)", " (2026 Re-Release)", " 4K", " 3D", " - Re-Release")
-    forAll(genInstalments.flatMap { case (base, n, m) => genNotation(base, n).flatMap(a => genNotation(base, m).map(a -> _)) },
+    forAll(genTwoInstalments,
            Gen.oneOf(trailing)) { case ((a, b), tag) =>
       SequelMarker(LatestTitleYear.current).differentInstalments(tokens(a + tag), tokens(b)) shouldBe true
       SequelMarker(LatestTitleYear.current).differentInstalments(tokens(b), tokens(a + tag)) shouldBe true

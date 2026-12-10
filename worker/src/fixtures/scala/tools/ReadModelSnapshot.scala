@@ -1,6 +1,6 @@
 package tools
 
-import models.{CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
+import models.{CityScreening, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
 import play.api.libs.json._
 import services.readmodel.{ReadModelReader, ReadModelWriter}
 
@@ -71,19 +71,19 @@ object ReadModelSnapshot {
     // The stand-in comes from the film's PLAIN card (its own title); a split row whose
     // plain card is absent takes the first variant's, which is as stable as it gets.
     val stable: Map[String, String] = snapshot.movies
-      .groupBy(_._id.split("~", 2).head)
-      .map { case (film, cards) => film -> standIn(cards.find(!_._id.contains("~")).getOrElse(cards.minBy(_._id))) }
+      .groupBy(_._id.value.split("~", 2).head)
+      .map { case (film, cards) => film -> standIn(cards.find(!_._id.value.contains("~")).getOrElse(cards.minBy(_._id))) }
     val collisions = stable.groupMap(_._2)(_._1).collect { case (_, films) if films.sizeIs > 1 => films }.flatten.toSet
-    def rewrite(id: String): String = id.split("~", 2) match {
+    def rewrite(id: models.CardId): models.CardId = models.CardId(id.value.split("~", 2) match {
       case Array(film, variant) => s"${rewriteFilm(film)}~$variant"
-      case _                    => rewriteFilm(id)
-    }
+      case _                    => rewriteFilm(id.value)
+    })
     def rewriteFilm(film: String): String = if (collisions(film)) film else stable.getOrElse(film, film)
     Snapshot(
       snapshot.movies.map(m => m.copy(_id = rewrite(m._id))).sortBy(_._id),
       snapshot.screenings.map { s =>
         val filmId = rewrite(s.filmId)
-        s.copy(_id = filmId + s._id.stripPrefix(s.filmId), filmId = filmId)
+        s.copy(_id = ScreeningId(filmId.value + s._id.value.stripPrefix(s.filmId.value)), filmId = filmId)
       }.sortBy(_._id))
   }
 

@@ -2,7 +2,7 @@ package services.identity
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import models.ListingKey
+import models.{FilmId, ListingKey, TmdbId}
 import services.identity.measures.ResolverDecision
 
 /** The causes no listing's leaving decides (the projection's spec holds those): what set the projection off, whether the
@@ -11,7 +11,7 @@ class TakeCausesSpec extends AnyFlatSpec with Matchers {
 
   private val pionier: ListingKey =
     ListingKey.Published("Kino Pionier 1907", "Kupiłem motocykl, który jest wampirem", Some(1990), Seq("Dirk Campbell"))
-  private val lost  = TakeChange(pionier, Some("film-41153"), Some(41153), None)
+  private val lost  = TakeChange(pionier, Some(FilmId("film-41153")), Some(TmdbId(41153)), None)
   private val prior = Some(TakeChange.Prior(ResolverDecision.Basis.OwnMatch, 0.9, None))
   private def reading(trigger: String = "periodic", ownTakes: Boolean = true,
                       republished: Option[ListingKey => Boolean] = Some(_ => false)) =
@@ -34,6 +34,6 @@ class TakeCausesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name no cause for a new listing's first take" in {
-    TakeCauses.of(TakeChange(pionier, None, None, Some(41153)), reading()) shouldBe None
+    TakeCauses.of(TakeChange(pionier, None, None, Some(TmdbId(41153))), reading()) shouldBe None
   }
 }

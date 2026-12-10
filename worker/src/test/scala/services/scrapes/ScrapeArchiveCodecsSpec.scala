@@ -91,15 +91,9 @@ class ScrapeArchiveCodecsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read a film's booking URLs split at the film's prefix, before or after its showtimes" in {
-    services.movies.SplitBookingUrlShapes.rows.foreach { case (fields, showtimes) =>
-      val json = s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "director": [], $fields, "externalIds": {} }] }"""
-      withClue(json) {
-        val films = both(json)._2.get.films.get
-        films.head.showtimes shouldBe showtimes
-        films.head.showtimes.map(_.bookingUrl) shouldBe showtimes.map(_.bookingUrl)
-        films.head.showtimes.exists(_.awaitsRowPrefix) shouldBe false
-      }
-    }
+    services.movies.SplitBookingUrlShapes.shouldReadWhole(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto]))(fields =>
+      s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "director": [], $fields, "externalIds": {} }] }""")(
+      _.films.get.head.showtimes)
   }
 
   it should "write a film's booking URLs split at the prefix they share, and read them back unchanged" in {

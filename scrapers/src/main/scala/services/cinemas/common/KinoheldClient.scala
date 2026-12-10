@@ -3,19 +3,18 @@ package services.cinemas.common
 import java.time.{LocalDate, LocalDateTime, OffsetDateTime, ZoneId}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.*
 import play.api.Logging
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead, TextNormalization}
+import tools.{HttpFetch, HttpRead, TextNormalization, TimeValue}
 
 /** A venue as kinoheld.de knows it: the id its GraphQL API filters shows by, and the
  *  path of its public programme page (`/kino/<city>/<venue>`), which the API never
  *  asks for but a visitor and /uptime link to. */
-final case class KinoheldVenue(cinemaId: String, path: String)
+final case class KinoheldVenue(cinemaId: KinoheldCinemaId, path: String)
 
 /**
  * One German venue's programme from kinoheld.de — the ticketing aggregator nearly
@@ -118,15 +117,15 @@ object KinoheldClient {
 
   /** The POST body for one page of a venue's programme. Deterministic — the recorded
    *  fixtures are keyed by its hash. */
-  def requestBody(cinemaId: String, page: Int): String =
-    Json.obj("query" -> Query, "variables" -> Json.obj("cinema" -> cinemaId, "page" -> page)).toString
+  def requestBody(cinemaId: KinoheldCinemaId, page: Int): String =
+    Json.obj("query" -> Query, "variables" -> Json.obj("cinema" -> cinemaId.value, "page" -> page)).toString
 
   /** One page of a programme: its shows and whether another page follows. */
   final case class Page(shows: Seq[Show], hasMorePages: Boolean)
 
   /** Does another page follow `pages`: the last one says so and lists a show -- an empty page ends the walk whatever
    *  it claims, so a paginator that never says "no more" cannot spin the scrape forever. */
-  def morePages(pages: Seq[Page]): Boolean = pages.last.hasMorePages && pages.last.shows.nonEmpty
+  def morePages(pages: Seq[Page]): Boolean = pages.lastOption.exists(last => last.hasMorePages && last.shows.nonEmpty)
 
   /** One screening, the film it shows already decided ([[linkTrusted]]); `renamedEntry` the catalogue id of a linked
    *  entry its venue renamed for this show ([[entryRenamed]]), `guessedEntry` that of an event's entry kinoheld filled
@@ -161,7 +160,7 @@ object KinoheldClient {
    *  reads as none. */
   def parsePage(body: String, latestYear: Int): Page = {
     val js       = Json.parse(body)
-    val program  = (js \ "data" \ "programShows").toOption.filter(_.isInstanceOf[JsObject]).getOrElse(
+    val program  = (js \ "data" \ "programShows").toOption.collect { case shows: JsObject => shows }.getOrElse(
       throw new IllegalStateException(s"kinoheld answered no programShows: ${(js \ "errors").toOption.getOrElse(js).toString.take(300)}"))
     Page(
       shows        = (program \ "data").as[Seq[JsValue]].flatMap(parseShow(_, latestYear)),
@@ -172,7 +171,7 @@ object KinoheldClient {
   private def parseShow(js: JsValue, latestYear: Int): Option[Show] =
     for {
       name     <- (js \ "name").asOpt[String].map(_.trim)
-      dateTime <- (js \ "beginning").asOpt[String].flatMap(s => Try(OffsetDateTime.parse(s)).toOption)
+      dateTime <- (js \ "beginning").asOpt[String].flatMap(s => TimeValue.of(OffsetDateTime.parse(s)))
                     .map(_.atZoneSameInstant(Zone).toLocalDateTime)
       (film, leftOut) <- filmOf(name, js \ "movie", latestYear)
     } yield Show(
@@ -215,7 +214,7 @@ object KinoheldClient {
           entryRenamed(title, original, jsonText(movie \ "urlSlug"), jsonText(movie \ "thumbnailImage" \ "url")) =>
         venueOwn.map(_ -> Some(id -> Renamed))
       case Some((id, title, original)) if linkTrusted(showName, title, original) &&
-          entryGuessed(title, original, jsonText(movie \ "productionYear").flatMap(y => Try(y.take(4).toInt).toOption),
+          entryGuessed(title, original, jsonText(movie \ "productionYear").flatMap(y => y.take(4).toIntOption),
             (movie \ "duration").asOpt[Int].filter(_ > 0), names(movie \ "productionCountries")) =>
         venueOwn.map(_ -> Some(id -> Guessed))
       case Some((id, title, original)) if linkTrusted(showName, title, original) =>
@@ -225,7 +224,7 @@ object KinoheldClient {
           originalTitle  = original.filter(_ != title),
           slug           = jsonText(movie \ "urlSlug"),
           runtimeMinutes = (movie \ "duration").asOpt[Int].filter(_ > 0),
-          year           = jsonText(movie \ "productionYear").flatMap(y => Try(y.take(4).toInt).toOption).filter(_ <= latestYear),
+          year           = jsonText(movie \ "productionYear").flatMap(y => y.take(4).toIntOption).filter(_ <= latestYear),
           countries      = names(movie \ "productionCountries"),
           genres         = names(movie \ "genres"),
           director       = names(movie \ "directors"),
@@ -386,7 +385,7 @@ object KinoheldClient {
       (show: Show) => show.film.id.getOrElse("name:" + show.film.title),
       (s: Show) => Showtime(s.dateTime, s.bookingUrl, s.room, s.format), SlotsToMovies.byTimeBookingAndFormat) {
       (_, same, showtimes) =>
-        val film = same.head.film
+        val film = same.first.film
         CinemaMovie(
           movie       = Movie(film.title, runtimeMinutes = film.runtimeMinutes, releaseYear = film.year,
                               countries = film.countries, genres = film.genres, originalTitle = film.originalTitle),

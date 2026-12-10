@@ -1,6 +1,6 @@
 package services.identity
 
-import models.FilmId
+import models.{FilmId, TmdbId}
 
 import models.{Cinema, CinemaShowing, Helios, KinoApollo, KinoMuza, MovieRecord, Multikino, Rialto, Showtime, SourceData, Tmdb, ShowtimesDigest}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,7 +29,7 @@ class ProjectionDraftCompleteSpec extends AnyFlatSpec with Matchers {
     val slot    = (hour: Int) => ShowtimesDigest.stripSlot(SourceData(title = Some("Diuna"), filmUrl = Some("https://venue/diuna"),
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 10, 6, hour, 0), None))))
     val film    = ProjectedFilm(FilmId("diuna|2021"), 1L, "Diuna", Some(2021), "diuna|2021",
-      MovieRecord(tmdbId = Some(438631), data = cinemas.map(c => at(c) -> slot(18)).toMap + (Tmdb -> SourceData(title = Some("Dune"), cast = cast))), Nil)
+      MovieRecord(tmdbId = Some(TmdbId(438631)), data = cinemas.map(c => at(c) -> slot(18)).toMap + (Tmdb -> SourceData(title = Some("Dune"), cast = cast))), Nil)
     val draft   = ProjectionDraft(Nil, Nil, Nil, FilmIdCounters.empty, Nil, Regroupings(0, 0, 0, 0, 0),
       venues = Map(1L -> cinemas.map(_ -> Nil).toMap))
     val slotSource = new VenueSlotSource {

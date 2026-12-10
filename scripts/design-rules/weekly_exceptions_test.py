@@ -116,9 +116,9 @@ class WeeklyExceptionsTest(ScratchRepositoryCase):
 
 class AdapterAndStandingTest(ScratchRepositoryCase):
     ADAPTER = "adapter\tscala\tweb/src/main/scala/ShareCardStore.scala\tfiles"
-    KEEP = ("keep\tworker/a/B.scala:B.run\t2026-12-03\t"
-            "thin dispatch: it only dispatches on the store's answer, whose read heads the branch")
-    MIXED_KEEPS = "test/resources/scala-mixed-keeps.tsv"
+    KEEP = ("mixed\tworker/a/B.scala:B.run\t2026-12-03\t"
+            "retry loop: each attempt's own outcome decides the next wait, the IO and its answer one step\t3")
+    MIXED_KEEPS = "test/resources/scala-mixed-exceptions.tsv"
 
     def setUp(self) -> None:
         super().setUp()
@@ -139,8 +139,8 @@ class AdapterAndStandingTest(ScratchRepositoryCase):
     def test_the_standing_listing_shows_every_kept_row_with_its_reason(self) -> None:
         self.commit({self.MIXED_KEEPS: f"# keeps\n{self.KEEP}\n"}, f"keep one\n\nDesign: thin\n{CO}")
         out = self.run_python(TOOL, "--standing").stdout
-        self.assertIn("## Mixed rows kept as thin dispatch (scala-mixed-keeps.tsv): 1", out)
-        self.assertIn("- worker/a/B.scala:B.run (added 2026-12-03): thin dispatch: it only dispatches", out)
+        self.assertIn("## Mixed methods, read call chains and clone groups kept as exceptions (scala-mixed-exceptions.tsv): 1", out)
+        self.assertIn("- worker/a/B.scala:B.run (added 2026-12-03): retry loop: each attempt's own outcome", out)
 
 
 class QuietWeekTest(ScratchRepositoryCase):

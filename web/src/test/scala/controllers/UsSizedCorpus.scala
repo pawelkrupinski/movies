@@ -2,7 +2,7 @@ package controllers
 
 import java.time.LocalDateTime
 
-import models.{Cinema, City, Country, MovieRecord, Showtime, Source, SourceData, UsRoster}
+import models.{Cinema, City, Country, MovieRecord, Showtime, Source, SourceData, TmdbId, UsRoster}
 
 /** A US read model about prod's size, built through the real projection ([[services.readmodel.TestReadModel]]):
  *  `films` films, each at `venuesPerFilm` US venues spread over the country's cities (prod, 2026-11-30: 46,863
@@ -40,7 +40,7 @@ object UsSizedCorpus {
         val venue = venues((film * 7 + j * 131) % venues.size)
         val times = localTimes.zipWithIndex.collect { case (t, i) if (film + j + i) % 3 != 0 => Showtime(t, bookingUrl = None) }
         (venue: Source) -> SourceData(title = Some(title), releaseYear = Some(2026), showtimes = times,
-          posterUrl = poster(film), filmUrl = Some(s"https://${venue.displayName.hashCode.abs}.example.com/$film"))
+          posterUrl = poster(TmdbId(film).value), filmUrl = Some(s"https://${venue.displayName.hashCode.abs}.example.com/$film"))
       }.toMap
       (title, Some(2026), MovieRecord(data = data))
     }

@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.vocabulary.{Answer, PosterAnswers, PosterHash, PosterQuestion}
 
 /** The posters' hashes as a decision reads them in rounds ([[HeldAnswers]]): each a key of the apply's answers
@@ -17,7 +18,7 @@ object PosterKeys {
     def readFrom(posters: PosterAnswers): Answer[Option[PosterHash]] = posters.venue(url)
   }
   /** The hashes of TMDB's posters of `tmdbId`. */
-  final case class Film(tmdbId: Int) extends PosterKey[Answer[Seq[PosterHash]]] {
+  final case class Film(tmdbId: TmdbId) extends PosterKey[Answer[Seq[PosterHash]]] {
     def readFrom(posters: PosterAnswers): Answer[Seq[PosterHash]] = posters.film(tmdbId)
   }
   /** Was `question`'s poster given up on ([[PosterAnswers.unread]])? */

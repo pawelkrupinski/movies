@@ -79,10 +79,7 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
   )
 
   /** file → why a fixed temp path written in it is not a shared file. */
-  private val FixedTempAllowed: Map[String, String] = Map(
-    "worker/src/test/scala/tools/AotClassListSpec.scala" ->
-      "the `> /tmp/aot-classes.txt && mv` is the regeneration command a failure message prints for a person to run, not one the spec runs",
-  )
+  private val FixedTempAllowed: Map[String, String] = Map.empty
 
   private val Roots = Seq("scripts", ".github", "data", "android", "ios", "infra", "tools", "page-tests-playwright").map(Paths.get(_)) ++
     SourceTrees("common/src", "identity/src", "web/src", "worker/src", "testkit/src", "e2e/src").directories

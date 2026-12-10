@@ -30,9 +30,17 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   private val now    = Instant.parse("2026-06-25T00:00:00Z")
   private val stale  = 15.minutes
 
-  private def film(title: String, day: Int): CinemaMovie =
-    CinemaMovie(Movie(title), cinema, None, Some(s"https://f/$title"), None, Nil, Nil,
-      Seq(Showtime(LocalDateTime.of(2026, 6, day, 18, 0), None)), Map.empty, None)
+  /** Plans `stack`'s one chunk "a" and runs it: rescheduled on its first attempt, done on the second; the run's id. */
+  private def chunkRescheduledOnceThenDone(stack: ChunkScrapeHarness) = {
+    stack.planner.plan(cinemaName) shouldBe 1
+    val runId = stack.store.activeRun(cinemaName).value.runId
+    val chunk = Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1)
+    stack.chunkH.handle(chunk) shouldBe a[Reschedule]
+    stack.chunkH.handle(chunk.copy(attempts = 2)) shouldBe Done
+    runId
+  }
+
+  private def film(title: String, day: Int): CinemaMovie = ChunkedFilm.of(cinema, title, day)
 
   /** The chunked-scrape stack publishing into `published`. As production's recording
    *  wrapper does, a failed scrape re-raises — unless the venue's fallback served it
@@ -55,6 +63,12 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     }, clock, chunkStore, venueCadence = Some(venueCadence), staleAfter = stale)
     export stack.{queue, store, freshness, planner, chunkH, reduceH, coord, reaper}
     def drain(at: Instant = now): Int = stack.drain(at)
+
+    /** The venue's run planned: its id. */
+    def plannedRun(): ChunkRunId = { planner.plan(cinemaName); store.activeRun(cinemaName).get.runId }
+
+    def scrapeChunk(runId: ChunkRunId, key: String): HandlerOutcome =
+      chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, key), 1))
   }
 
   "a chunked scrape" should "fan out, gather, and publish the merged listing once every chunk lands" in {
@@ -78,11 +92,11 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val h = new Harness(new FakeChunkedScraper(Map("2026-06-25" -> Seq(film("Dune", 25)))), chunkStore = store)
     h.planner.plan(cinemaName) shouldBe 1
     // Run the chunk with the store readable, which enqueues the reduce…
-    val chunk = h.queue.claim("w", 30.seconds, now).value
+    val chunk = h.queue.claim(WorkerId("w"), 30.seconds, now).value
     h.chunkH.handle(chunk) shouldBe Done
-    h.queue.complete(chunk.id, "w")
+    h.queue.complete(chunk.id, WorkerId("w"))
     h.coord.onTaskFinished(TaskFinished(chunk.taskType, chunk.dedupKey, chunk.payload))
-    val reduce = h.queue.claim("w", 30.seconds, now).value
+    val reduce = h.queue.claim(WorkerId("w"), 30.seconds, now).value
     reduce.taskType shouldBe TaskType.ScrapeChunkReduce
 
     // …then blind the reduce's reads: it must fail, not publish "nothing" and clean up.
@@ -119,8 +133,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
 
   it should "NOT reduce until every expected chunk has landed" in {
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)), "b" -> Seq(film("Y", 25)))))
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
-    h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName,runId, "a"), 1)) shouldBe Done
+    val runId = h.plannedRun()
+    h.scrapeChunk(runId, "a") shouldBe Done
     h.coord.maybeReduce(cinemaName, runId, now) shouldBe Enqueued.Zero // only 1 of 2 chunks
     h.queue.waitingCount(TaskType.ScrapeChunkReduce) shouldBe 0
   }
@@ -151,7 +165,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     // The fetch never reached the wire, so this is not a chunk failure and must not
     // be charged as one: it waits exactly as long as the breaker has left to run.
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25))), circuitOpen = Set("a")))
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
+    val runId = h.plannedRun()
     val payload = ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a")
 
     h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", payload, 1)) match {
@@ -175,8 +189,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
       override def fetchChunk(k: String)(using ListingLedger): Seq[CinemaMovie] = { routes.get(s"https://${FakeChunkedScraper.Host}/$k"); Nil }
     }
     val h = new Harness(routed)
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
-    h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1))
+    val runId = h.plannedRun()
+    h.scrapeChunk(runId, "a")
   }
 
   // Flicks 2026-10-29..11-12: the chunks read through a proxy -> direct chain, so a host whose direct leg's
@@ -201,7 +215,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   // said once per host per block, the rest at DEBUG.
   it should "say a host's deferrals once per block, not once per chunk" in {
     val h = new Harness(new FakeChunkedScraper((1 to 30).map(i => s"c$i" -> Seq(film("X", 25))).toMap, circuitOpen = (1 to 30).map(i => s"c$i").toSet))
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
+    val runId = h.plannedRun()
 
     val infos = tools.LogCapture.thisThread(classOf[HostDownDeferrals].getName) {
       (1 to 30).foreach(i => h.chunkH.handle(Task(s"t$i", TaskType.ScrapeChunk, s"d$i", ChunkScrapeKeys.chunkPayload(cinemaName, runId, s"c$i"), 1)) shouldBe a [Deferred])
@@ -229,7 +243,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     }
 
     h.published shouldBe empty
-    h.queue.claim("probe", 30.seconds, clock.instant()).map(_.attempts) shouldBe Some(1)
+    h.queue.claim(WorkerId("probe"), 30.seconds, clock.instant()).map(_.attempts) shouldBe Some(1)
   }
 
   it should "refuse a second concurrent run for the same cinema (the conflict guard)" in {
@@ -261,7 +275,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     h.drain()                 // 'a' stores; 'b' fails (rescheduled, held back); not complete
     h.published shouldBe empty
     val past = now.plusSeconds(16 * 60)
-    h.reaper(Clock.fixed(past, ZoneOffset.UTC)).sweep().added shouldBe 1 // abandoned → enqueue partial reduce
+    h.reaper(Clock.fixed(past, ZoneOffset.UTC)).sweep(past).added shouldBe 1 // abandoned → enqueue partial reduce
     h.drain(past)
     h.published should have size 1
     h.published.head.map(_.movie.title) shouldBe Seq("X") // partial: only the chunk that landed
@@ -282,21 +296,21 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     planner.plan(cinemaName) // one instance plans; the run + chunk tasks are shared
 
     // Instance A handles one chunk and fires ITS coordinator (not complete yet).
-    val ta = queue.claim("A", 30.seconds, now).get
-    chunkH.handle(ta) shouldBe Done; queue.complete(ta.id, "A")
+    val ta = queue.claim(WorkerId("A"), 30.seconds, now).get
+    chunkH.handle(ta) shouldBe Done; queue.complete(ta.id, WorkerId("A"))
     coordA.onTaskFinished(TaskFinished(ta.taskType, ta.dedupKey, ta.payload))
     queue.waitingCount(TaskType.ScrapeChunkReduce) shouldBe 0
 
     // Instance B handles the other chunk; its coordinator reads the shared store,
     // sees the run complete, and enqueues the single reduce.
-    val tb = queue.claim("B", 30.seconds, now).get
-    chunkH.handle(tb) shouldBe Done; queue.complete(tb.id, "B")
+    val tb = queue.claim(WorkerId("B"), 30.seconds, now).get
+    chunkH.handle(tb) shouldBe Done; queue.complete(tb.id, WorkerId("B"))
     coordB.onTaskFinished(TaskFinished(tb.taskType, tb.dedupKey, tb.payload))
     queue.waitingCount(TaskType.ScrapeChunkReduce) shouldBe 1
 
     // Either instance reduces — exactly once.
-    val tr = queue.claim("A", 30.seconds, now).get
-    reduceH.handle(tr) shouldBe Done; queue.complete(tr.id, "A")
+    val tr = queue.claim(WorkerId("A"), 30.seconds, now).get
+    reduceH.handle(tr) shouldBe Done; queue.complete(tr.id, WorkerId("A"))
     published should have size 1
     published.head.map(_.movie.title).toSet shouldBe Set("X", "Y")
     store.activeRun(cinemaName) shouldBe None
@@ -370,7 +384,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)))))
     h.planner.plan(cinemaName)
     // Instance A claims the chunk on a 1s lease, then "crashes" (never completes).
-    val ta = h.queue.claim("A", 1.second, now).get
+    val ta = h.queue.claim(WorkerId("A"), 1.second, now).get
     ta.taskType shouldBe TaskType.ScrapeChunk
     // Lease expires → the task returns to waiting and another instance drains it.
     h.queue.reapExpiredLeases(now.plusSeconds(2)) should be >= 1
@@ -435,17 +449,17 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
 
     planAt(now, older) shouldBe 2                   // chunks eligible at +0s and +150s
     planAt(now.plusSeconds(60), newer) shouldBe 2   // chunks eligible at +60s and +210s
-    queue.claim("w", 30.seconds, now).map(_.payload) should not be empty // the older run's first chunk
+    queue.claim(WorkerId("w"), 30.seconds, now).map(_.payload) should not be empty // the older run's first chunk
 
     // At +160s the older run's second chunk has been claimable 10s, the newer run's first 100s.
-    queue.claim("w", 30.seconds, now.plusSeconds(160)).map(_.payload("cinema")) shouldBe Some(KinoApollo.displayName)
+    queue.claim(WorkerId("w"), 30.seconds, now.plusSeconds(160)).map(_.payload("cinema")) shouldBe Some(KinoApollo.displayName)
   }
 
   /** Claim every currently-eligible waiting task at `at` (leaving them worked_on,
    *  not completed), returning how many were claimable. */
   private def claimAllWaiting(queue: InMemoryTaskQueue, at: Instant): Int = {
     var n = 0
-    while (queue.claim("probe", 30.seconds, at).isDefined) n += 1
+    while (queue.claim(WorkerId("probe"), 30.seconds, at).isDefined) n += 1
     n
   }
 
@@ -478,11 +492,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val completeness = mutable.ListBuffer.empty[Boolean]
     val stack = new ChunkScrapeHarness(new FakeChunkedScraper(Map("a" -> Seq(film("Dune", 25))), pageFailsOnceIn = Set("a")),
       s => { completeness += s.listingStructure == ListingStructure.Whole; () }, Clock.fixed(now, ZoneOffset.UTC), blipOnce, staleAfter = stale)
-    stack.planner.plan(cinemaName) shouldBe 1
-    val runId = stack.store.activeRun(cinemaName).value.runId
-    val chunk = Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1)
-    stack.chunkH.handle(chunk) shouldBe a[Reschedule]
-    stack.chunkH.handle(chunk.copy(attempts = 2)) shouldBe Done
+    val runId = chunkRescheduledOnceThenDone(stack)
     stack.reduceH.handle(Task("r", TaskType.ScrapeChunkReduce, "r", ChunkScrapeKeys.reducePayload(cinemaName, runId), 1)) shouldBe Done
     completeness shouldBe Seq(true)
   }
@@ -490,7 +500,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   /** A store whose writes of `key` throw `times` times, then land. */
   private def failingWrites(key: String, times: Int) = new InMemoryChunkScrapeStore {
     private var left = times
-    override def storeChunk(cinema: String, runId: String, k: String, chunk: StoredChunk, now: Instant): Unit =
+    override def storeChunk(cinema: String, runId: ChunkRunId, k: String, chunk: StoredChunk, now: Instant): Unit =
       if (k == key && left > 0) { left -= 1; throw new RuntimeException("mongo blip") }
       else super.storeChunk(cinema, runId, k, chunk, now)
   }
@@ -502,7 +512,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
       _ => (), Clock.fixed(now, ZoneOffset.UTC), failingWrites(ChunkScrapeKeys.PlanIncomplete, 1), staleAfter = stale)
     a[RuntimeException] should be thrownBy stack.planner.plan(cinemaName)
     stack.store.activeRun(cinemaName) shouldBe None
-    stack.queue.claim("w", 30.seconds, now) shouldBe None
+    stack.queue.claim(WorkerId("w"), 30.seconds, now) shouldBe None
   }
 
   // A chunk gone upstream lands empty — and when that store fails, the chunk retries like any
@@ -510,11 +520,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   it should "reschedule a gone chunk whose empty slice failed to store" in {
     val stack = new ChunkScrapeHarness(new FakeChunkedScraper(Map("a" -> Nil), gone = Set("a")),
       _ => (), Clock.fixed(now, ZoneOffset.UTC), failingWrites("a", 1), staleAfter = stale)
-    stack.planner.plan(cinemaName) shouldBe 1
-    val runId = stack.store.activeRun(cinemaName).value.runId
-    val chunk = Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1)
-    stack.chunkH.handle(chunk) shouldBe a[Reschedule]
-    stack.chunkH.handle(chunk.copy(attempts = 2)) shouldBe Done
+    val runId = chunkRescheduledOnceThenDone(stack)
     stack.store.storedKeys(cinemaName, runId) shouldBe Set("a")
   }
 

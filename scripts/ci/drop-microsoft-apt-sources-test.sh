@@ -21,12 +21,16 @@ URIs: https://packages.microsoft.com/ubuntu/26.04/prod
 Suites: resolute
 Components: main'
 
-drop() {  # drop: run the script over $work/d and $work/sources.list; echoes its exit status
+# drop: run the script over $work/d and $work/sources.list, on a host it cannot rebuild Ubuntu's archive for unless
+# $work/os-release names one; echoes its exit status.
+drop() {
   APT_SOURCES_DIR="$work/d" APT_SOURCES_LIST="$work/sources.list" APT_SOURCES_SUDO="" \
+    APT_OS_RELEASE="$work/os-release" APT_UBUNTU_KEYRING="$work/keyring.gpg" \
     bash "$REPO_ROOT/scripts/ci/drop-microsoft-apt-sources.sh" > "$work/out" 2>&1
   echo $?
 }
-fresh() { rm -rf "$work/d" "$work/sources.list"; mkdir -p "$work/d"; }
+fresh() { rm -rf "$work/d" "$work/sources.list" "$work/os-release" "$work/keyring.gpg"; mkdir -p "$work/d"; }
+ubuntu_host() { printf 'ID=ubuntu\nVERSION_CODENAME=resolute\n' > "$work/os-release"; : > "$work/keyring.gpg"; }
 count() { grep -o "$1" "$2" 2>/dev/null | wc -l | tr -d ' '; }  # count <pattern> <file>: 0 for a file that is gone
 
 # Runner image 20261101.64 (Main #2149): apt-get update fetched nothing -- two bare "Reading package lists..." and no
@@ -74,6 +78,24 @@ fresh
 : > "$work/d/ubuntu.sources"
 check "an empty sources file fails" "1" "$(drop)"
 check "...saying it is empty" "1" "$(count 'ubuntu.sources (0 bytes, no entries)' "$work/out")"
+
+# Main #3492 (image 20261207.23.1): the image shipped ubuntu.sources empty, before any step touched apt. On an Ubuntu host
+# the script writes Ubuntu's archive for the host's release back, and warns instead of failing.
+fresh; ubuntu_host
+: > "$work/d/ubuntu.sources"
+echo 'deb https://packages.microsoft.com/ubuntu/26.04/prod resolute main' > "$work/d/microsoft-prod.list"
+check "an Ubuntu host with no source left gets Ubuntu's archive back" "0" "$(drop)"
+check "...for its own release, every pocket" "1" \
+  "$(count 'Suites: resolute resolute-updates resolute-backports resolute-security' "$work/d/ubuntu.sources")"
+check "...from the archive, signed by its keyring" "1|1" \
+  "$(count 'URIs: http://archive.ubuntu.com/ubuntu/' "$work/d/ubuntu.sources")|$(count "Signed-By: $work/keyring.gpg" "$work/d/ubuntu.sources")"
+check "...warning what the image shipped" "1" "$(count '::warning::.*ubuntu.sources (0 bytes, no entries)' "$work/out")"
+check "...and Microsoft's source still gone" "absent" "$([ -e "$work/d/microsoft-prod.list" ] && echo present || echo absent)"
+
+fresh; ubuntu_host; rm "$work/keyring.gpg"
+check "an Ubuntu host without the archive keyring still fails" "1" "$(drop)"
+fresh; printf 'ID=debian\nVERSION_CODENAME=trixie\n' > "$work/os-release"; : > "$work/keyring.gpg"
+check "a host that is not Ubuntu still fails" "1" "$(drop)"
 
 if [ "$(id -u)" != 0 ]; then  # root reads a mode-000 file
   fresh

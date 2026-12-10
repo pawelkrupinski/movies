@@ -7,7 +7,7 @@ import scala.concurrent.Await
 import scala.util.control.NonFatal
 
 import org.mongodb.scala.bson.collection.immutable.Document
-import org.mongodb.scala.{MongoClient, MongoCollection, MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.{MongoClient, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 
 /**
  * A throwaway database with a name nobody else can be using, for specs that need
@@ -46,6 +46,22 @@ final class IsolatedMongoDatabase private (val client: MongoClient, val database
     } else finished.await()
 
   override def close(): Unit = drop()
+
+  /**
+   * Drop the database until it STAYS dropped, then close the handle: a daemon thread of the code under test (a monitor's
+   * init) can recreate the database after one drop. Never throws, so a cleanup cannot replace the suite's own result;
+   * false when the database could not be confirmed gone, for the suite to say so.
+   */
+  def dropConfirmed(): Boolean = {
+    val gone = Eventually.poll(pollMs = 250) {
+      scala.util.Try {
+        Await.result(database.drop().toFuture(), SpecTimeouts.Io)
+        Await.result(database.listCollectionNames().toFuture(), SpecTimeouts.Io).isEmpty
+      }.toEither.fold(_ => false, identity)
+    }
+    drop()
+    gone
+  }
 
   /**
    * An empty, EXISTING collection `name` in this database: any earlier one dropped, the new one

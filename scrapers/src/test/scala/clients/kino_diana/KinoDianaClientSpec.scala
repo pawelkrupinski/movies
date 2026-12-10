@@ -1,5 +1,6 @@
 package clients.kino_diana
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
@@ -27,7 +28,7 @@ class KinoDianaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "pin a concrete screening — date from JSON, time from the HTML blob" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("chłopiec na krańcach świata")).value
+    val film = movies.titledLike("chłopiec na krańcach świata")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 19, 15, 30))
   }
 
@@ -39,7 +40,7 @@ class KinoDianaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "attach the /Bilety/Sala booking link to a screening" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("chłopiec na krańcach świata")).value
+    val film = movies.titledLike("chłopiec na krańcach świata")
     film.showtimes.flatMap(_.bookingUrl).exists(_.contains("/Bilety/Sala/")) shouldBe true
   }
 }

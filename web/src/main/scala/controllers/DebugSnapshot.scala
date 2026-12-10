@@ -64,7 +64,7 @@ final class FileSnapshotStore(dir: Path) extends SnapshotStore with Logging {
     val file = fileFor(key)
     if (!Files.exists(file)) None
     else Try(Using.resource(new ClassLoaderObjectInputStream(Files.newInputStream(file), getClass.getClassLoader))(
-      _.readObject().asInstanceOf[DebugSnapshot[A]])) match {
+      _.readObject() match { case snapshot: DebugSnapshot[A @unchecked] => snapshot })) match {
       case Success(snapshot)  => Some(snapshot)
       case Failure(exception) =>
         logger.info(s"$key: stored snapshot unreadable, reading fresh: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
@@ -89,7 +89,7 @@ final class FileSnapshotStore(dir: Path) extends SnapshotStore with Logging {
    *  lookup can miss. */
   private final class ClassLoaderObjectInputStream(in: InputStream, loader: ClassLoader) extends ObjectInputStream(in) {
     override def resolveClass(desc: ObjectStreamClass): Class[?] =
-      Try(Class.forName(desc.getName, false, loader)).getOrElse(super.resolveClass(desc))
+      try Class.forName(desc.getName, false, loader) catch { case _: ClassNotFoundException => super.resolveClass(desc) }
   }
 }
 

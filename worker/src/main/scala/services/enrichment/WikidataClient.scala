@@ -1,6 +1,7 @@
 package services.enrichment
 
 
+import models.{FilmwebId, ImdbId, TmdbId}
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -40,17 +41,11 @@ import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUserAgent.Default) {
   import WikidataClient._
 
-  /** IMDb tt-id for the given Filmweb entity id, or None when Wikidata has no
-   *  cross-reference; a failed read throws. Thin accessor over
-   *  [[findIdsByFilmwebId]] for callers that only want the IMDb id. */
-  def findImdbIdByFilmwebId(filmwebId: String): Option[String] =
-    findIdsByFilmwebId(filmwebId).flatMap(_.imdbId)
-
-  /** Every film-database id Wikidata records for the given Filmweb entity id, or
-   *  None when no item matches; a failed read throws. */
-  def findIdsByFilmwebId(filmwebId: String): Option[WikidataIds] = {
+  /** IMDb tt-id for the given Filmweb film id, or None when Wikidata has no item for it or the item no IMDb id; a failed
+   *  read throws. Only the IMDb id: an item names its RT and Metacritic pages too, which those ratings' own tasks find. */
+  def findImdbIdByFilmwebId(filmwebId: FilmwebId): Option[ImdbId] = {
     val qids = searchByFilmwebId(filmwebId)
-    if (qids.isEmpty) None else harvest(qids)
+    if (qids.isEmpty) None else firstImdbId(qids)
   }
 
   /** IMDb id for a film found by TITLE (not a Filmweb id) — the direct-title rung
@@ -60,7 +55,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
    *  or contains + a P577 publication year within one of the queried year). A year
    *  gap of >1 vetoes even an exact label — two films share a title often enough
    *  that a title-only lookup must not cross a year gap. A failed read throws. */
-  def findImdbIdByTitle(title: String, year: Option[Int]): Option[String] = {
+  def findImdbIdByTitle(title: String, year: Option[Int]): Option[ImdbId] = {
     val qids = searchFilmsByTitle(title)
     if (qids.isEmpty) None
     else {
@@ -68,7 +63,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
       qids.iterator.flatMap { qid =>
         entities.get(qid).flatMap { e =>
           val label   = (e \ "labels" \ "en" \ "value").asOpt[String]
-          val imdbId  = firstClaim(e, PImdb).filter(_.startsWith("tt"))
+          val imdbId  = firstClaim(e, PImdb).filter(_.startsWith("tt")).map(ImdbId(_))
           val pubYear = firstPublicationYear(e)
           imdbId.filter(_ => titleCorroborates(title, label, year, pubYear))
         }
@@ -174,33 +169,16 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
   private def entitySearch(url: String): Seq[(String, String)] =
     answered(url, "no search")(WikidataClient.searchedItems)
 
-  private def searchByFilmwebId(filmwebId: String): Seq[String] = {
+  private def searchByFilmwebId(filmwebId: FilmwebId): Seq[String] = {
     val encoded = URLEncoder.encode(s"haswbstatement:P5032=$filmwebId", StandardCharsets.UTF_8)
     searchHits(s"$ActionBase?action=query&list=search&srsearch=$encoded&srnamespace=0&srlimit=3&format=json")
   }
 
-  private def harvest(qids: Seq[String]): Option[WikidataIds] = {
+  /** The IMDb id of the first of `qids` (by search rank) that states one. */
+  private def firstImdbId(qids: Seq[String]): Option[ImdbId] = {
     val entities = entitiesOf(entitiesUrl(qids, Seq("claims")))
-    // Extract each id independently, each from the first Q-ID (by search rank)
-    // that carries that property. Keeping the id-types independent preserves the
-    // original imdbId behaviour ("first Q-ID with a P345 claim") while letting a
-    // sibling Q-ID that happens to hold, say, the RT slug still contribute it.
-    def claim(property: String): Option[String] =
-      qids.iterator.flatMap { qid =>
-        entities.get(qid).iterator.flatMap { entity =>
-          (entity \ "claims" \ property).asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-            .flatMap(c => (c \ "mainsnak" \ "datavalue" \ "value").asOpt[String])
-        }
-      }.nextOption()
-
-    val ids = WikidataIds(
-      imdbId           = claim(PImdb).filter(_.startsWith("tt")),
-      tmdbId           = claim(PTmdb).filter(_.forall(_.isDigit)).map(_.toInt),
-      rottenTomatoesId = claim(PRottenTomatoes),
-      metacriticId     = claim(PMetacritic),
-      letterboxdId     = claim(PLetterboxd)
-    )
-    Some(ids).filter(_.nonEmpty)
+    qids.iterator.flatMap(entities.get).flatMap(claimValues(_, PImdb)).flatMap(_.asOpt[String])
+      .nextOption().filter(_.startsWith("tt")).map(ImdbId(_))
   }
 }
 
@@ -209,7 +187,7 @@ object WikidataClient {
   private val SparqlBase = "https://query.wikidata.org/sparql"
 
   /** An item stating a catalogue id, the property it states it under, and the TMDB and IMDb ids it states. */
-  final case class StatingItem(item: String, property: String, tmdbId: Option[Int], imdbId: Option[String])
+  final case class StatingItem(item: String, property: String, tmdbId: Option[TmdbId], imdbId: Option[ImdbId])
 
   /** The SPARQL query [[WikidataClient.itemsStating]] asks: each value, the items stating it under any of the properties
    *  (and which), and their TMDB and IMDb ids — in a stable order, so the same batch is the same request. */
@@ -224,8 +202,8 @@ object WikidataClient {
     rows.flatMap(row => for { value <- field(row, "value"); item <- field(row, "item") } yield
       (value, lastSegment(item), field(row, "property").fold("")(lastSegment), field(row, "tmdb"), field(row, "imdb")))
       .groupBy(_._1).view.mapValues(_.groupBy(_._2).toSeq.sortBy(_._1).map { case (item, stated) =>
-        StatingItem(item, stated.map(_._3).distinct.sorted.mkString("/"), sole(stated.flatMap(_._4)).flatMap(_.toIntOption),
-          sole(stated.flatMap(_._5)).filter(_.startsWith("tt")))
+        StatingItem(item, stated.map(_._3).distinct.sorted.mkString("/"), sole(stated.flatMap(_._4)).flatMap(_.toIntOption).map(TmdbId(_)),
+          sole(stated.flatMap(_._5)).filter(_.startsWith("tt")).map(ImdbId(_)))
       }).toMap
 
   /** A SPARQL row's binding `name`. */
@@ -267,7 +245,6 @@ object WikidataClient {
   private val PTmdb            = "P4947"  // TMDB movie id      → "603"
   private val PRottenTomatoes  = "P1258"  // RT id (with path)  → "m/the_matrix"
   private val PMetacritic      = "P1712"  // Metacritic id      → "movie/the-matrix"
-  private val PLetterboxd      = "P6127"  // Letterboxd id      → "the-matrix"
   private val PPublicationDate = "P577"   // publication date   → {"time":"+2026-…"}
   private val QFilm            = "Q11424" // instance-of value: film (title-search filter)
 
@@ -350,26 +327,4 @@ object WikidataClient {
     val c = (byte & 0xff).toChar
     if ((c.isLetterOrDigit && c < 128) || "_.-~".contains(c)) c.toString else f"%%${byte & 0xff}%02X"
   }.mkString
-
-  /** Extract the numeric Filmweb entity id from a canonical Filmweb film/serial
-   *  URL (`…/film/Title-Year-<id>` or `…/serial/…`). Returns None for
-   *  search-redirect URLs (`filmweb.pl/search?query=…`), which have no entity
-   *  id and aren't actionable. */
-  def filmwebEntityId(url: String): Option[String] =
-    raw"-(\d+)/?$$".r.findFirstMatchIn(url).map(_.group(1))
-}
-
-/** The film-database cross-reference ids Wikidata records for one film. Each is
- *  optional — an item rarely carries all five. `letterboxdId` has no row field
- *  yet; it's harvested here so a Letterboxd resolver can consume it later. */
-case class WikidataIds(
-  imdbId:           Option[String],   // P345  — "tt0052080"
-  tmdbId:           Option[Int],      // P4947 — 603
-  rottenTomatoesId: Option[String],   // P1258 — "m/the_matrix"
-  metacriticId:     Option[String],   // P1712 — "movie/the-matrix"
-  letterboxdId:     Option[String]    // P6127 — "the-matrix"
-) {
-  def nonEmpty: Boolean =
-    imdbId.isDefined || tmdbId.isDefined || rottenTomatoesId.isDefined ||
-      metacriticId.isDefined || letterboxdId.isDefined
 }

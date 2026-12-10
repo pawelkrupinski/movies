@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models.{CinemaCityChain, CinemaShowing, Country, KinoEtiuda, Showtime, SourceData, Tmdb, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +23,7 @@ class VenueRosterSpec extends AnyFlatSpec with Matchers {
   private val polish   = CinemaShowing(KinoEtiuda, "odyseja").displayName
   private val foreign  = CinemaShowing(UkRoster("CineworldFeltham"), "odyseja").displayName
   private val tomorrow = Seq(Showtime(_root_.tools.SpecClock.PinnedDay.plusDays(1).atTime(12, 0), bookingUrl = None))
-  private val film     = "odyseja|2026"
+  private val film     = FilmId("odyseja|2026")
 
   "VenueRoster.of" should "admit the country's own venues and the non-venue sources, and nothing foreign" in {
     roster.admits(polish) shouldBe true

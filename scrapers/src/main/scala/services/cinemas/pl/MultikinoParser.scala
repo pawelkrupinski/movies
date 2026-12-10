@@ -2,9 +2,10 @@ package services.cinemas.pl
 
 import java.time.LocalDateTime
 
-import models.{Cinema, CinemaMovie, Movie, Multikino, Showtime}
+import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, ScraperParse, VueCinemasPlatformParser}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 
 /**
@@ -16,10 +17,8 @@ import services.titles.TitleNormalizer
 object MultikinoParser {
   private val BaseUrl = "https://www.multikino.pl"
 
-  /** `cinema` defaults to Poznań's Multikino (Stary Browar) so the existing
-   *  parser specs and fixture stay byte-identical; the multi-city clients pass
-   *  their own Multikino venue. */
-  def parse(json: String, cinema: Cinema = Multikino, titles: TitleNormalizer): Seq[CinemaMovie] =
+  /** `cinema` is the Multikino venue the response lists: each multi-city client passes its own. */
+  def parse(json: String, cinema: Cinema, titles: TitleNormalizer): Seq[CinemaMovie] =
     (Json.parse(json) \ "result").as[JsArray].value.map(parseFilm(_, cinema, titles)).toSeq
 
   /** Strip cycle decoration so a decorated screening merges onto the same row
@@ -32,7 +31,7 @@ object MultikinoParser {
   // TitleRules); this delegates so it stays unit-testable here. The rules are
   // country-scoped, so the caller says whose they are.
   def cleanTitle(filmTitle: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("multikino", filmTitle)
+    titles.cinemaClean(TitleRuleKey("multikino"), filmTitle)
 
   private def parseFilm(film: JsValue, cinema: Cinema, titles: TitleNormalizer): CinemaMovie = {
     val multikinoId = (film \ "filmId").asOpt[String].filter(_.nonEmpty)

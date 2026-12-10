@@ -1,18 +1,15 @@
 package services.movies
 
-import models.StoredMovieRecord
+import _root_.integration.MongoMovieStores
+import models.{StoredMovieRecord, TmdbId}
 
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import tools.SpecTimeouts
+import modules.moviestore.MongoMovies
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
-import org.mongodb.scala.{Document, ObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.Instant
-import scala.concurrent.Await
 import tools.SpecClock.given
 
 /** The bounded catch-up read for a silent change stream: every `movies` row whose
@@ -32,28 +29,19 @@ class MovieRepositoryUpdatedSinceIntegrationSpec extends AnyFlatSpec with Matche
   private val when  = java.time.LocalDateTime.of(2026, 9, 9, 18, 0)
 
   private def row(title: String, tmdbId: Int): MovieRecord =
-    MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+    MovieRecord(tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some(title), releaseYear = Some(2026), showtimes = Seq(Showtime(when, None)))))
 
   "the movies collection" should "index updatedAt and scan the rows written after an instant, stitched" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "updated-since") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
       val repository = MongoMovies.watched(
-        MovieStoreSources(
-          Some(db),
-          clock,
-          screenings = Some(screenings),
-          slots = Some(slots),
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(db, clock, screenings = Some(screenings), slots = Some(slots)))
       try {
         repository.enabled shouldBe true
-        val indexes = Await.result(db.getCollection[Document]("movies").listIndexes().toFuture(), SpecTimeouts.Io)
-        withClue(s"indexes: ${indexes.map(_.toJson())}\n") {
-          indexes.exists(i => i.get("key").exists(_.asDocument().containsKey("updatedAt")) &&
-                              !i.get("unique").exists(_.asBoolean().getValue)) shouldBe true
-        }
+        shouldHaveIndex(db, "movies")(i => i.get("key").exists(_.asDocument().containsKey("updatedAt")) &&
+                                           !i.get("unique").exists(_.asBoolean().getValue))
 
         // A catch-up's floor is the repository's own liveness stamp — what the read-model sweep reads from.
         val liveness = repository.changeStreamLiveness
