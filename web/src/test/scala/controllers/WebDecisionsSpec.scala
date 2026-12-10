@@ -70,7 +70,7 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     import models.ListingKey
     import services.review.ReviewCluster
     def cluster(title: String) = ReviewCluster(models.Country.Germany, Seq(ListingKey.Native("Muza", s"https://muza/$title", title)), None, 0.2,
-      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil, fallback = false, Nil)
+      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil, answer = services.review.ClusterAnswer.Own, Nil)
     val (a, b, c) = (cluster("a"), cluster("b"), cluster("c"))
     val selected  = Seq(a, b, c).map(_ -> None)
     val answered  = Set(a.id)

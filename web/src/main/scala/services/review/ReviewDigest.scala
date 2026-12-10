@@ -167,7 +167,7 @@ object ReviewDigest {
     val key      = decisions.iterator.flatMap(_.members).find(k => k.rawTitle == item.rawTitle && (item.venue == "*" || k.venue == item.venue))
     val member   = key.getOrElse(models.ListingKey.Published(if (item.venue == "*") "" else item.venue, item.rawTitle, None, Nil))
     val seed     = key.flatMap(k => decisions.find(_.members.contains(k))).map(ReviewCluster.of(country, _))
-      .getOrElse(ReviewCluster(country, Seq(member), None, 0.0, services.identity.measures.ResolverDecision.Basis.NoCandidate, Nil, false, Nil))
+      .getOrElse(ReviewCluster(country, Seq(member), None, 0.0, services.identity.measures.ResolverDecision.Basis.NoCandidate, Nil, ClusterAnswer.Own, Nil))
     val judged   = item.film.tmdb
     val agrees   = judged.isDefined && seed.film == judged
     val tookOther = seed.film.filterNot(judged.contains).map(ReviewCandidate(_, Some(seed.confidence)))

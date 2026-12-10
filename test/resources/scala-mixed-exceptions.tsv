@@ -238,8 +238,6 @@ boolean-parameter	web/src/main/scala/controllers/ListingHtml.scala:ListingHtml.t
 boolean-parameter	web/src/main/scala/controllers/ReviewQueueController.scala:ReviewQueueController.matchable	2026-12-10	route-bound action: `answered` is a query-string flag conf/routes binds from the review page's link	1
 boolean-parameter	web/src/main/scala/controllers/ReviewQueueController.scala:ReviewQueueController.queue	2026-12-10	route-bound action: `answered` is a query-string flag conf/routes binds from the review page's link	1
 boolean-parameter	web/src/main/scala/controllers/ReviewQueueController.scala:ReviewQueueController.recent	2026-12-10	route-bound action: `answered` is a query-string flag conf/routes binds from the review page's link	1
-boolean-parameter	web/src/main/scala/services/review/ReviewCluster.scala:ReviewCandidate.this	2026-12-10	review card row: whether the stored decision vetoed the film, a fact the page prints beside it	1
-boolean-parameter	web/src/main/scala/services/review/ReviewCluster.scala:ReviewCluster.this	2026-12-10	review card row: whether the stored decision fell back to another database's record, a fact the page prints	1
 #
 # a partial call kept: the null protocol of a concurrent map, an erased codec lookup or a no-allocation read (2026-12-10)
 partial-call	common/src/main/scala/services/movies/MovieChangeApply.scala	2026-12-10	pending re-reads: ConcurrentHashMap.computeIfPresent removes a queued re-read when its function answers null, atomically against a rider joining it	1

@@ -6,9 +6,17 @@ import models.{Country, TmdbId}
 import models.ListingKey
 import services.identity.measures.ResolverDecision
 
+/** Whether the stored decision vetoed a candidate film. */
+enum CandidateStanding { case Weighed, Vetoed }
+
+/** Whether a cluster's stored decision answered from its own record or fell back to another database's. */
+enum ClusterAnswer { case Own, FromFallback }
+
 /** A film the resolver weighed for a cluster: its probability where the explanation states one, and
  *  whether a member's own evidence denied it (and why). */
-final case class ReviewCandidate(film: TmdbId, probability: Option[Double], vetoed: Boolean = false, denial: Option[String] = None) {
+final case class ReviewCandidate(film: TmdbId, probability: Option[Double], standing: CandidateStanding = CandidateStanding.Weighed,
+                                 denial: Option[String] = None) {
+  def vetoed: Boolean = standing == CandidateStanding.Vetoed
   def survives: Boolean = !vetoed && denial.isEmpty
 }
 
@@ -18,7 +26,7 @@ final case class ReviewCandidate(film: TmdbId, probability: Option[Double], veto
  * its pooled scoring, the members' own matches and their pooled vote, and the `candidate` / `leaning` it stored.
  */
 final case class ReviewCluster(country: Country, members: Seq[ListingKey], film: Option[TmdbId], confidence: Double,
-                               basis: ResolverDecision.Basis, explanation: Seq[String], fallback: Boolean,
+                               basis: ResolverDecision.Basis, explanation: Seq[String], answer: ClusterAnswer,
                                candidates: Seq[ReviewCandidate], reasons: ReviewReasons = ReviewReasons(),
                                // an answer's key when it is not the members' own: the Agent-judged tab answers one listing AND film
                                answerKey: Option[ReviewClusterId] = None) {
@@ -34,7 +42,7 @@ final case class ReviewCluster(country: Country, members: Seq[ListingKey], film:
   def candidateFilms: Seq[TmdbId] = candidates.map(_.film)
   /** The best candidate's probability, 0 when none is stated. */
   def bestProbability: Double = best.flatMap(_.probability).getOrElse(0.0)
-  def unmatched: Boolean = film.isEmpty && !fallback
+  def unmatched: Boolean = film.isEmpty && answer == ClusterAnswer.Own
   /** The best candidate no veto denied — never a vetoed film, which the resolver does not suggest. */
   def lead: Option[ReviewCandidate] = candidates.find(_.survives)
   /** The candidates a member's own evidence denied, best first. */
@@ -57,7 +65,7 @@ object ReviewCluster {
 
   def of(country: Country, decision: ResolverDecision): ReviewCluster = {
     val best = decision.explanation.collectFirst { case Best(kind, film, pct, denial) =>
-      ReviewCandidate(TmdbId(film.toInt), fraction(pct), vetoed = kind == "vetoed", Option(denial)) }
+      ReviewCandidate(TmdbId(film.toInt), fraction(pct), if (kind == "vetoed") CandidateStanding.Vetoed else CandidateStanding.Weighed, Option(denial)) }
     val own = decision.explanation.collect {
       case Own(film, pct)    => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
       case Pooled(film, pct) => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
@@ -66,7 +74,7 @@ object ReviewCluster {
     val candidates = (best.toSeq ++ own.sortBy(-_.probability.getOrElse(0.0)) ++ stored)
       .filterNot(c => decision.film.contains(c.film)).distinctBy(_.film)
     ReviewCluster(country, decision.members, decision.film, decision.confidence, decision.basis, decision.explanation,
-      decision.fallback.isDefined, candidates, ReviewReasons.of(decision))
+      if (decision.fallback.isDefined) ClusterAnswer.FromFallback else ClusterAnswer.Own, candidates, ReviewReasons.of(decision))
   }
 }
 
