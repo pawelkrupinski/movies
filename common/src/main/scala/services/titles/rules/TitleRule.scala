@@ -20,12 +20,11 @@ case class TitleRule(
   cinemaId:    Option[TitleRuleKey],
   pattern:     String,
   replacement: String,
-  // replaceAllIn (true) vs replaceFirstIn (false) — matches whether the legacy
-  // code used `.replaceAll` / String.replace (all) or `.replaceFirstIn` (first).
-  applyAll:    Boolean,
+  // Every match (replaceAllIn, the table's `all` flag) or the first (replaceFirstIn).
+  reach:       MatchReach,
   // Application order within a scope. Lower runs first; ties broken by id. A table row's is its place in the table.
   order:       Int,
-  enabled:     Boolean        = true,
+  state:       RuleState      = RuleState.Enabled,
   // Optional semantic label. The programme-prefix rule carries
   // tag = Some("programmePrefix") so `TitleNormalizer.programmePrefix` can find
   // it to EXTRACT (not strip) the matched banner for separate-row casing.
@@ -39,11 +38,18 @@ case class TitleRule(
   // `minionsimonster` — a key no German cinema slot can ever produce, so every
   // settle re-canonicalised the row.
   countries:   Option[Set[Country]] = None,
-  // True when the words `replacement` writes are a PROPER NAME every country's cinemas bill alike — a
+  // ProperName when the words `replacement` writes are a PROPER NAME every country's cinemas bill alike — a
   // broadcaster's banner ("Royal Ballet & Opera", "National Theatre Live") — rather than words of one language.
   // Such a rewrite is as language-neutral as a strip, so it may stay unscoped (see [[countryScopeValid]]).
-  writesProperName: Boolean = false
+  writes:      ReplacementWords = ReplacementWords.LanguageWords
 ) {
+  /** Does it rewrite every match, not only the first? */
+  def applyAll: Boolean = reach == MatchReach.EveryMatch
+  /** Is it in force at all ([[RuleState]])? */
+  def enabled: Boolean = state == RuleState.Enabled
+  /** Does its replacement write a broadcaster's proper name rather than one language's words? */
+  def writesProperName: Boolean = writes == ReplacementWords.ProperName
+
   /** True when this rule is in force for the country a process serves. A rule
    *  with no declared countries applies everywhere. */
   def appliesTo(country: Country): Boolean = countries.forall(_.contains(country))
@@ -120,6 +126,22 @@ case class TitleRule(
       } catch { case _: IllegalArgumentException | _: IndexOutOfBoundsException => in }
     case _ => in
   }
+}
+
+/** How many of its pattern's matches a [[TitleRule]] rewrites: every one, or the first. */
+enum MatchReach {
+  case EveryMatch, FirstMatch
+}
+
+/** Whether a [[TitleRule]] is in force: every table row is; a row whose `{{NAME}}` placeholder no expansion resolves is
+ *  switched off ([[TitleRuleSet]]). */
+enum RuleState {
+  case Enabled, Disabled
+}
+
+/** What a [[TitleRule]]'s replacement writes: one language's words, or a PROPER NAME every country bills alike. */
+enum ReplacementWords {
+  case LanguageWords, ProperName
 }
 
 object TitleRule {

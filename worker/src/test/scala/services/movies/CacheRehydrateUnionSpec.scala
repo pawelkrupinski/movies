@@ -11,7 +11,7 @@ import tools.SpecClock.given
 import models.{CinemaCityKinepolis, MovieRecord, Multikino, Source, SourceData, ShowtimesDigest}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.titles.rules.{RuleScope, TitleRule, TitleRuleSet}
+import services.titles.rules.{MatchReach, RuleScope, TitleRule, TitleRuleSet}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /** Pins the fix for the late-added-merge-rule data-loss bug: when a merge-key
@@ -43,7 +43,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   // under it both titles sanitise to the same key. (A GlobalStructural strip
   // would NOT collide them — that tier feeds external lookups, not the key.)
   private val kinoCafeRule = TitleRule("test-kino-cafe", RuleScope.Canonical, None,
-    """(?i)\s*/\s*Kino\s+Cafe\s*$""", "", applyAll = false, order = 100)
+    """(?i)\s*/\s*Kino\s+Cafe\s*$""", "", reach = MatchReach.FirstMatch, order = 100)
 
   // A boot that finds Mongo not ready yet must retry rather than start empty: the cache starts empty —
   // the row only ever arrives if it's later re-written (via the change stream), so a quiescent row

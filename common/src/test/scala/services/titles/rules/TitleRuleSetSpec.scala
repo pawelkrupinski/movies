@@ -12,15 +12,15 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   import RuleScope._
 
   private def rule(id: String, scope: RuleScope, pattern: String, repl: String,
-                   applyAll: Boolean = false, order: Int = 10, enabled: Boolean = true,
+                   reach: MatchReach = MatchReach.FirstMatch, order: Int = 10, state: RuleState = RuleState.Enabled,
                    cinemaId: Option[String] = None, tag: Option[String] = None) =
-    TitleRule(id, scope, cinemaId.map(TitleRuleKey(_)), pattern, repl, applyAll, order, enabled = enabled, tag = tag)
+    TitleRule(id, scope, cinemaId.map(TitleRuleKey(_)), pattern, repl, reach, order, state = state, tag = tag)
 
   "perCinema" should "apply only the rules scoped to that cinema, in order, then trim" in {
     val rs = TitleRuleSet(Seq(
       rule("a", PerCinema, "^Ladies Night - ", "", cinemaId = Some("cc"), order = 10),
       rule("b", PerCinema, " - powrót do kin$", "", cinemaId = Some("cc"), order = 20),
-      rule("c", PerCinema, """\s*\|\s*""", ": ", applyAll = true, cinemaId = Some("bok"), order = 10)
+      rule("c", PerCinema, """\s*\|\s*""", ": ", reach = MatchReach.EveryMatch, cinemaId = Some("bok"), order = 10)
     ))
     rs.perCinema(TitleRuleKey("cc"), "Ladies Night - Wicked - powrót do kin") shouldBe "Wicked"
     rs.perCinema(TitleRuleKey("bok"), "Diuna | CZ.2") shouldBe "Diuna: CZ.2"
@@ -76,7 +76,7 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   }
 
   "a disabled rule" should "be a no-op" in {
-    val rs = TitleRuleSet(Seq(rule("x", GlobalStructural, "^Strip ", "", enabled = false)))
+    val rs = TitleRuleSet(Seq(rule("x", GlobalStructural, "^Strip ", "", state = RuleState.Disabled)))
     rs.structural("Strip Me") shouldBe "Strip Me"
   }
 
@@ -98,13 +98,13 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be a no-op rather than throw (replaceAllIn)" in {
-    val rs = TitleRuleSet(Seq(rule("price", GlobalStructural, "x", "$9.99 $", applyAll = true)))
+    val rs = TitleRuleSet(Seq(rule("price", GlobalStructural, "x", "$9.99 $", reach = MatchReach.EveryMatch)))
     noException should be thrownBy rs.structural("xx")
     rs.structural("xx") shouldBe "xx"
   }
 
   it should "still honour valid group references" in {
-    val rs = TitleRuleSet(Seq(rule("grp", GlobalStructural, """(\d+)D""", "$1 D", applyAll = true)))
+    val rs = TitleRuleSet(Seq(rule("grp", GlobalStructural, """(\d+)D""", "$1 D", reach = MatchReach.EveryMatch)))
     rs.structural("Avatar 3D") shouldBe "Avatar 3 D"
   }
 

@@ -72,14 +72,14 @@ class PolishRewriteScopingSpec extends AnyFlatSpec with Matchers {
   // applied everywhere — the same degradation a malformed pattern gets.
   "an unscoped canonical word rewrite" should "be a no-op instead of applying everywhere" in {
     val leaky = TitleRule("test-unscoped-rewrite", RuleScope.Canonical, None,
-      """(?iu)^The Mandalorian and Grogu$""", "Mandalorian i Grogu", applyAll = false, order = 0)
+      """(?iu)^The Mandalorian and Grogu$""", "Mandalorian i Grogu", reach = MatchReach.FirstMatch, order = 0)
     leaky.countryScopeValid shouldBe false
     leaky("The Mandalorian and Grogu") shouldBe "The Mandalorian and Grogu"
   }
 
   it should "still apply once it names its countries" in {
     val scoped = TitleRule("test-scoped-rewrite", RuleScope.Canonical, None,
-      """(?iu)^The Mandalorian and Grogu$""", "Mandalorian i Grogu", applyAll = false, order = 0,
+      """(?iu)^The Mandalorian and Grogu$""", "Mandalorian i Grogu", reach = MatchReach.FirstMatch, order = 0,
       countries = Some(Set(Country.Poland)))
     scoped.countryScopeValid shouldBe true
     scoped("The Mandalorian and Grogu") shouldBe "Mandalorian i Grogu"
@@ -91,7 +91,7 @@ class PolishRewriteScopingSpec extends AnyFlatSpec with Matchers {
   // would be noise, not safety.
   "a per-cinema word rewrite" should "stay valid without declaring countries" in {
     TitleRule("test-per-cinema-rewrite", RuleScope.PerCinema, Some(TitleRuleKey("farys")),
-      """(?iu)^Tot Story$""", "Toy Story 5", applyAll = false, order = 0)
+      """(?iu)^Tot Story$""", "Toy Story 5", reach = MatchReach.FirstMatch, order = 0)
       .countryScopeValid shouldBe true
   }
 
@@ -101,7 +101,7 @@ class PolishRewriteScopingSpec extends AnyFlatSpec with Matchers {
   // for no safety gain — it is the reason the guard is Canonical-only.
   "a structural format rewrite carrying a letter" should "stay valid without declaring countries" in {
     val formatRule = TitleRule("test-structural-format", RuleScope.GlobalStructural, None,
-      """(\d+)D""", "$1 D", applyAll = true, order = 0)
+      """(\d+)D""", "$1 D", reach = MatchReach.EveryMatch, order = 0)
     formatRule.countryScopeValid shouldBe true
     formatRule("Avatar 3D") shouldBe "Avatar 3 D"
   }
@@ -111,8 +111,8 @@ class PolishRewriteScopingSpec extends AnyFlatSpec with Matchers {
   // instead hang the other countries' values off each one's rule graph (CountryIsolationMatrixSpec).
   "a canonical rewrite to a proper name" should "apply in every country without declaring any" in {
     val banner = TitleRule("test-proper-name", RuleScope.Canonical, None,
-      """(?iu)^NT\s+Live\s*:\s*(\S.*)$""", "National Theatre Live: $1", applyAll = false, order = 0,
-      writesProperName = true)
+      """(?iu)^NT\s+Live\s*:\s*(\S.*)$""", "National Theatre Live: $1", reach = MatchReach.FirstMatch, order = 0,
+      writes = ReplacementWords.ProperName)
     banner.countries shouldBe None
     banner.countryScopeValid shouldBe true
     banner("NT Live: Audiencja") shouldBe "National Theatre Live: Audiencja"

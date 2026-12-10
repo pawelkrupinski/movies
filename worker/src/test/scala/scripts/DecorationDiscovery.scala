@@ -7,7 +7,7 @@ import services.identity.measures.ListingShape
 import services.identity.measures._
 import models.ListingKey
 import services.titles.{TitleContainment, TitleNormalizer}
-import services.titles.rules.{ExtraTitleRules, RuleScope, TitleRule, TitleRuleSet, TitleRules}
+import services.titles.rules.{ExtraTitleRules, MatchReach, RuleScope, TitleRule, TitleRuleSet, TitleRules}
 import tools.{CommandLine, UnmatchedClusters}
 
 import play.api.libs.json.Json
@@ -128,7 +128,7 @@ object DecorationDiscovery {
         if (candidate.side == "prefix") s"""(?iu)^[\\s\\[(]*$body(?![\\p{L}\\p{N}])[\\s\\-–—:|/.,;)\\]]+(?=[\\p{L}\\p{N}„"“'(\\[])"""
         else s"""(?iu)(?<=[\\p{L}\\p{N}\\p{M})\\]."'”!?])[\\s\\-–—:|/.,;(\\[]+$body[\\s)\\].!]*$$"""
       val id = s"xtra-discovered-${candidate.side}-${candidate.run.mkString("-")}"
-      val rule = TitleRule(id, RuleScope.GlobalStructural, None, pattern, "", applyAll = false, order = 0,
+      val rule = TitleRule(id, RuleScope.GlobalStructural, None, pattern, "", reach = MatchReach.FirstMatch, order = 0,
         note = Some(s"'${if (candidate.side == "prefix") s"${candidate.text} <film>" else s"<film> ${candidate.text}"}' — discovered around " +
           s"${candidate.films} unmatched titles at ${candidate.venues} venue(s) (${candidate.examples.take(3).mkString(", ")})"))
       Proposal(candidate, rule, carriers.distinct.sorted.map(c => c -> rule(c).trim))

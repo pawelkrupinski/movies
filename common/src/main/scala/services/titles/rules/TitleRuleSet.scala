@@ -34,7 +34,7 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
     else rules.map { raw =>
       val expandedPattern = PlaceholderExpander.expand(raw.pattern, placeholders)
       val unresolved      = PlaceholderExpander.containsToken(expandedPattern)
-      (raw, raw.copy(pattern = expandedPattern, enabled = raw.enabled && !unresolved))
+      (raw, raw.copy(pattern = expandedPattern, state = if (unresolved) RuleState.Disabled else raw.state))
     }
 
   /** Rules with their `{{NAME}}` placeholder tokens expanded — what actually

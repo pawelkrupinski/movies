@@ -57,9 +57,11 @@ object TitleRuleTable {
       if (season.nonEmpty && !Season.matches(season)) fail(s"season '$season' is not mmm or mmm-mmm")
       val scope = scopeOf(kind)
       if ((kind == "venue") != cinema.nonEmpty) fail("a venue row names its cinema, and only a venue row does")
-      val rule = TitleRule(id, scope, Option.when(cinema.nonEmpty)(TitleRuleKey(cinema)), pattern, replacement, applyAll = flagSet("all"),
+      val rule = TitleRule(id, scope, Option.when(cinema.nonEmpty)(TitleRuleKey(cinema)), pattern, replacement,
+        reach = if (flagSet("all")) MatchReach.EveryMatch else MatchReach.FirstMatch,
         order = position, tag = Option.when(kind == "banner")("programmePrefix"), note = Option.when(note.nonEmpty)(note),
-        countries = countriesOf(countries), writesProperName = kind == "name")
+        countries = countriesOf(countries),
+        writes = if (kind == "name") ReplacementWords.ProperName else ReplacementWords.LanguageWords)
       Row(rule, effect, Option.when(season.nonEmpty)(season), flagSet("seed"), examplesOf(examples))
     }
 

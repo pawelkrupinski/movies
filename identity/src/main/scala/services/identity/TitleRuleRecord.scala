@@ -3,7 +3,7 @@ package services.identity
 import models.Country
 import play.api.libs.json.{JsArray, JsObject, JsString, Json}
 import services.titles.TitleNormalizer
-import services.titles.rules.{RuleScope, TitleRule, TitleRuleKey, TitleRuleSet, TitleRuleTable}
+import services.titles.rules.{MatchReach, ReplacementWords, RuleScope, RuleState, TitleRule, TitleRuleKey, TitleRuleSet, TitleRuleTable}
 import tools.JsonText
 
 /**
@@ -63,7 +63,8 @@ object TitleRuleRecord {
       properName  <- flag("properName")
       if codes.map(_.size) == known.map(_.size)
     } yield TitleRule(id = id, scope = scope, cinemaId = (js \ "cinema").asOpt[String].map(TitleRuleKey(_)), pattern = pattern,
-      replacement = replacement, applyAll = applyAll, order = order, enabled = enabled, tag = (js \ "tag").asOpt[String],
-      countries = known.map(_.toSet), writesProperName = properName)
+      replacement = replacement, reach = if (applyAll) MatchReach.EveryMatch else MatchReach.FirstMatch, order = order,
+      state = if (enabled) RuleState.Enabled else RuleState.Disabled, tag = (js \ "tag").asOpt[String],
+      countries = known.map(_.toSet), writes = if (properName) ReplacementWords.ProperName else ReplacementWords.LanguageWords)
   }
 }
