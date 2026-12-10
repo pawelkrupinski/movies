@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import errno
 import os
-import shutil
 import signal
 import subprocess
 import time
@@ -311,6 +310,7 @@ def replace(argv: Sequence[str], cwd: Optional[str] = None) -> NoReturn:
 
 def on_path(program: str, path: str) -> Optional[str]:
     """Where `program` is found on the search path `path` (a PATH value), None when nowhere."""
+    import shutil  # here, not at the top: it costs 11 ms to load, which every tool importing this module (the git hooks, per commit) would pay
     return shutil.which(program, path=path)
 
 

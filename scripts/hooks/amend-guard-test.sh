@@ -58,7 +58,10 @@ check "a plain commit is never refused" "a plain commit while queued" "$(subject
 timed() { local s e; s=$(python3 -c 'import time;print(time.time())'); for i in 1 2 3 4 5 6 7 8 9 10; do
   echo "$i" >> "$repo/a.txt"; scratch_git "$repo" commit -qam "t$i"; done; e=$(python3 -c 'import time;print(time.time())')
   python3 -c "print(int(($e-$s)*100))"; }
-with="$(timed)"; scratch_git "$repo" config core.hooksPath /dev/null; without="$(timed)"
+# the best of three rounds each: a load spike during one round is no cost of the hook (the Python pre-commit failed this at 1250 ms
+# under a loaded laptop's test run, 630 ms quiet)
+best() { local b="" v r; for r in 1 2 3; do v="$(timed)"; if [ -z "$b" ] || [ "$v" -lt "$b" ]; then b=$v; fi; done; echo "$b"; }
+with="$(best)"; scratch_git "$repo" config core.hooksPath /dev/null; without="$(best)"
 echo "  10 plain commits: ${with}0 ms with the hook, ${without}0 ms without"
 check "10 plain commits cost under 1 s more with the hook" 1 "$([ $((with - without)) -lt 100 ] && echo 1 || echo 0)"
 
