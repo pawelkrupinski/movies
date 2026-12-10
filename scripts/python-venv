@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # Purpose: Prints a directory whose python3 imports <module>, from a pinned venv of <requirements.txt> built once and reused
 # Prints a directory whose python3 imports <module>, from a pinned venv of <requirements.txt> built once and reused --
 # for a check to put first on PATH when the PATH's python3 lacks a package (the pre-push `drift` check's timezonefinder,
@@ -16,37 +16,139 @@
 #
 # Exit 0 with the directory; 1 when the venv cannot be built (no network, no wheel and no compiler), the pip log's tail
 # on stderr; 2 on a usage error.
-set -euo pipefail
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-conventions="$here/tool-conventions"
-die() { TOOL_NAME=$(basename "$0") "$conventions" die "$@"; exit 1; }
-usage_error() { TOOL_NAME=$(basename "$0") "$conventions" usage-error "$@"; exit 2; }
-case "${1:-}" in -h|--help) "$conventions" usage-from-header "$0"; exit 0 ;; esac
-[ $# -eq 2 ] || usage_error "usage: python-venv <requirements.txt> <module>"
-lock="$1"; module="$2"
-[ -f "$lock" ] || usage_error "no requirements file: $lock"
-rerun="${PYTHON_VENV_RERUN:-scripts/python-venv $lock $module}"
 
-python="$(command -v python3)" || die "python3 not found: install Python 3 (brew install python)"
-if "$python" -c "import $module" 2>/dev/null; then dirname "$python"; exit 0; fi
+from __future__ import annotations
 
-version="$("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
-key="py$version-$( { echo "$version"; cat "$lock"; } | git hash-object --stdin | cut -c1-12)"
-venvs="${KINOWO_PYTHON_VENVS:-${XDG_CACHE_HOME:-$HOME/.cache}/kinowo-python-venvs}"
-venv="$venvs/$key"
-if [ -x "$venv/bin/python3" ] && "$venv/bin/python3" -c "import $module" 2>/dev/null; then
-    echo "$venv/bin"; exit 0
-fi
+import hashlib
+import os
+import sys
+from dataclasses import dataclass
+from typing import List, Mapping, Optional, Sequence
 
-# Built aside and renamed into place: two agents building at once each finish, and one rename wins.
-mkdir -p "$venvs"
-build="$(mktemp -d "$venvs/.build.XXXXXX")"
-trap 'rm -rf "$build"' EXIT
-echo "python-venv: building the pinned $module venv (once) at $venv" >&2
-"$python" -m venv "$build/venv" >"$build/log" 2>&1 \
-    && "$conventions" bounded 600 "$build/venv/bin/python3" -m pip install --quiet --disable-pip-version-check -r "$lock" >>"$build/log" 2>&1 \
-    && "$build/venv/bin/python3" -c "import $module" >>"$build/log" 2>&1 \
-    || { tail -20 "$build/log" >&2; die "could not build the $module venv (python $version, $lock): fix the error above and run $rerun again"; }
-rm -rf "$venv" 2>/dev/null || true
-mv "$build/venv" "$venv" 2>/dev/null || [ -x "$venv/bin/python3" ] || die "could not move the venv into $venv"
-echo "$venv/bin"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from cli import tool_cli, tool_conventions  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
+
+TOOL = "python-venv"
+USAGE = "usage: python-venv <requirements.txt> <module>"
+BUILD_SECONDS = 600
+LOG_TAIL = 20
+VERSION_PROBE = 'import sys; print("%d.%d" % sys.version_info[:2])'
+
+
+@dataclass(frozen=True)
+class Request:
+    lock: str
+    module: str
+    rerun: str
+
+
+def parse(argv: Sequence[str], env: Mapping[str, str], lock_exists: bool) -> Request:
+    """The request, or the usage error a shell tool refused it with."""
+    if len(argv) != 2:
+        raise tool_cli.UsageError(USAGE)
+    lock, module = argv
+    if not lock_exists:
+        raise tool_cli.UsageError(f"no requirements file: {lock}")
+    return Request(lock, module, env.get("PYTHON_VENV_RERUN") or f"scripts/python-venv {lock} {module}")
+
+
+def blob_hash(data: bytes) -> str:
+    """git hash-object's id of `data` as a blob."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def venv_key(version: str, lock: bytes) -> str:
+    """The venv's directory name: the python's version and the lock's hash, so a new pin or python builds a new one."""
+    digest = blob_hash(version.encode() + b"\n" + lock)
+    return f"py{version}-{digest[:12]}"
+
+
+def venvs_directory(env: Mapping[str, str], home: str) -> str:
+    return env.get("KINOWO_PYTHON_VENVS") or os.path.join(env.get("XDG_CACHE_HOME") or os.path.join(home, ".cache"),
+                                                          "kinowo-python-venvs")
+
+
+def failure_lines(message: str) -> str:
+    return "".join(f"{line}\n" for line in tool_conventions.failure(TOOL, message))
+
+
+def build_failure(request: Request, version: str) -> str:
+    return (f"could not build the {request.module} venv (python {version}, {request.lock}): "
+            f"fix the error above and run {request.rerun} again")
+
+
+def imports(python: str, module: str) -> bool:
+    return machine.status([python, "-c", f"import {module}"], out=machine.QUIET, err=machine.QUIET) == 0
+
+
+def build_steps(python: str, build: str, request: Request) -> List[List[str]]:
+    venv_python = f"{build}/venv/bin/python3"
+    return [[python, "-m", "venv", f"{build}/venv"],
+            [venv_python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", request.lock],
+            [venv_python, "-c", f"import {request.module}"]]
+
+
+def build_in(python: str, build: str, request: Request) -> bool:
+    """The three steps, each appending to the build's log, the pip install bounded; True when all went."""
+    log = f"{build}/log"
+    for step in build_steps(python, build, request):
+        if machine.appended_to(step, log, BUILD_SECONDS if "pip" in step else None) != 0:
+            return False
+    return True
+
+
+def say_tail(files: Files, log: str) -> None:
+    sys.stderr.write("".join(files.read_text(log).splitlines(keepends=True)[-LOG_TAIL:]))
+
+
+def build(python: str, request: Request, version: str, venvs: str, venv: str) -> int:
+    """The venv built aside and renamed into place: two agents building at once each finish, and one rename wins."""
+    files = Files(LocalDisk(), "/")
+    files.make_directories(venvs)
+    with files.scratch(f"{venvs}/.build.") as aside:
+        sys.stderr.write(f"python-venv: building the pinned {request.module} venv (once) at {venv}\n")
+        if not build_in(python, aside, request):
+            say_tail(files, f"{aside}/log")
+            sys.stderr.write(failure_lines(build_failure(request, version)))
+            return 1
+        files.remove_tree(venv)
+        if not files.rename(f"{aside}/venv", venv) and not files.is_file(f"{venv}/bin/python3"):
+            sys.stderr.write(failure_lines(f"could not move the venv into {venv}"))
+            return 1
+    print(f"{venv}/bin")
+    return 0
+
+
+def serve(request: Request, python: str, env: Mapping[str, str]) -> int:
+    """The directory of a python3 importing the module: the PATH's own, a venv built before, or one built now."""
+    if imports(python, request.module):
+        print(os.path.dirname(python))
+        return 0
+    _, version = machine.output([python, "-c", VERSION_PROBE])
+    venvs = venvs_directory(env, env.get("HOME") or machine.home())
+    venv = os.path.join(venvs, venv_key(version.strip(), Files(LocalDisk(), "/").read_bytes(request.lock)))
+    if imports(f"{venv}/bin/python3", request.module):
+        print(f"{venv}/bin")
+        return 0
+    return build(python, request, version.strip(), venvs, venv)
+
+
+def main(argv: Sequence[str]) -> int:
+    env = machine.environment()
+    if tool_cli.help_asked(argv, __file__):
+        return 0
+    try:
+        request = parse(argv, env, Files(LocalDisk(), "/").is_file(argv[0]) if argv else False)
+    except tool_cli.UsageError as error:
+        return tool_cli.usage_failed(TOOL, error)
+    python: Optional[str] = machine.on_path("python3", env.get("PATH", ""))
+    if python is None:
+        sys.stderr.write(failure_lines("python3 not found: install Python 3 (brew install python)"))
+        return 1
+    return serve(request, python, env)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

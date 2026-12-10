@@ -150,6 +150,17 @@ class Ran:
     timeout: Optional[float] = None
 
 
+def appended_to(argv: Sequence[str], log: str, timeout: Optional[float] = None, cwd: Optional[str] = None,
+                env: Optional[MutableMapping[str, str]] = None) -> int:
+    """A command's status, its stdout and stderr appended to the file `log`; 124 past `timeout`, 127 when it cannot be run."""
+    with open(log, "ab") as sink:
+        return status(argv, cwd=cwd, env=env, out=sink, err=subprocess.STDOUT, timeout=timeout)
+
+
+def is_executable(path: str) -> bool:
+    return os.access(path, os.X_OK) and os.path.isfile(path)
+
+
 def run(argv: Sequence[str], how: Ran, text_in: Optional[str] = None) -> Tuple[int, str]:
     """(status, stdout when piped) of a command: 124 past its bound, 127 when it cannot be run."""
     try:
@@ -239,6 +250,10 @@ def working_directory() -> str:
 
 def own_pid() -> int:
     return os.getpid()
+
+
+def parent_pid() -> int:
+    return os.getppid()
 
 
 def waited(proc: "subprocess.Popen[bytes]", seconds: Optional[float]) -> bool:

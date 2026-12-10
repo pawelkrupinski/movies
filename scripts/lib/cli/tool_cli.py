@@ -11,14 +11,16 @@ with 128 + the signal, as a shell does.
   Refused(line, with_usage)      a command line refused as a shell tool refused it (`echo line >&2; usage >&2; exit 2`):
                                  `refused(r, usage)` prints it and gives the exit, 2
   say_as(tool)                   the tool's `say(line)`: `tool: line` on stderr, flushed
+  help_asked(argv, tool_file)    whether argv is -h / --help, the tool's header printed as the usage
   header_usage(path)             a tool's header comment as its usage, as tool-conventions.sh's usage_from_header
                                  prints a shell tool's: from line 2 to the first line that is no comment"""
 from __future__ import annotations
 
+import os
 import signal
 import sys
 from types import FrameType
-from typing import Callable, List, Optional, Tuple, TypeVar
+from typing import Callable, List, Optional, Sequence, Tuple, TypeVar
 
 EX_USAGE = 64
 T = TypeVar("T")
@@ -30,6 +32,14 @@ def header_usage(path: str) -> str:
     header = lines[: next((i for i, line in enumerate(lines) if not line.startswith("#")), len(lines))]
     text = [line[2:] if line.startswith("# ") else line[1:] for line in header]
     return "\n".join(text[1:] if text and text[0] == "" else text) + "\n"
+
+
+def help_asked(argv: Sequence[str], tool_file: str) -> bool:
+    """Whether the command line is -h or --help as its first word: the tool's header comment printed as its usage."""
+    asked = argv[:1] in (["-h"], ["--help"])
+    if asked:
+        sys.stdout.write(header_usage(os.path.abspath(tool_file)))
+    return asked
 
 
 def say_as(tool: str) -> Callable[[str], None]:

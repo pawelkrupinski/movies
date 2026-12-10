@@ -20,6 +20,7 @@ scratch_repo "$repo" -b main
 scratch_git "$repo" remote add origin "$origin"
 mkdir -p "$repo/scripts/hooks"
 cp "$REPO_ROOT/scripts/hooks/amend-guard" "$REPO_ROOT/scripts/hooks/pre-commit" "$repo/scripts/hooks/"
+mkdir -p "$repo/scripts/lib/processes" && cp "$REPO_ROOT/scripts/lib/processes/machine.py" "$repo/scripts/lib/processes/" # the hook's one import
 printf 'scripts/\nqueue.txt\n' >> "$repo/.git/info/exclude"
 scratch_git "$repo" config core.hooksPath scripts/hooks
 echo a > "$repo/a.txt"; scratch_git "$repo" add -A; scratch_git "$repo" commit -qm base

@@ -8,6 +8,7 @@ import errno
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from typing import Any, List
 from unittest import mock
@@ -64,6 +65,41 @@ class StartTest(unittest.TestCase):
 
     def test_a_timeout_is_still_124(self) -> None:
         self.assertEqual(124, machine.status(["sleep", "5"], timeout=0.2))
+
+
+class LoggedCommandTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.log = os.path.join(self.directory.name, "log")
+
+    def test_stdout_and_stderr_are_appended_to_the_log_and_the_status_is_the_commands(self) -> None:
+        script = "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"
+        self.assertEqual(3, machine.appended_to([sys.executable, "-c", script], self.log))
+        self.assertEqual(0, machine.appended_to([sys.executable, "-c", "print('more')"], self.log))
+        with open(self.log) as f:
+            self.assertEqual({"out", "err", "more"}, set(f.read().split()))
+
+    def test_it_runs_where_and_with_what_it_is_told_and_is_bounded(self) -> None:
+        script = "import os; print(os.path.basename(os.getcwd()), os.environ['SPEC'])"
+        env = {**os.environ, "SPEC": "set"}
+        self.assertEqual(0, machine.appended_to([sys.executable, "-c", script], self.log, cwd=self.directory.name, env=env))
+        with open(self.log) as f:
+            self.assertEqual(f"{os.path.basename(self.directory.name)} set\n", f.read())
+        self.assertEqual(124, machine.appended_to(["sleep", "5"], self.log, timeout=0.2))
+
+    def test_executable_is_a_file_that_can_be_run(self) -> None:
+        tool = os.path.join(self.directory.name, "tool")
+        self.assertFalse(machine.is_executable(tool))
+        with open(tool, "w") as f:
+            f.write("#!/bin/sh\n")
+        self.assertFalse(machine.is_executable(tool))
+        os.chmod(tool, 0o755)
+        self.assertTrue(machine.is_executable(tool))
+        self.assertFalse(machine.is_executable(self.directory.name))
+
+    def test_the_parent_pid_is_the_parents(self) -> None:
+        self.assertEqual(os.getppid(), machine.parent_pid())
 
 
 if __name__ == "__main__":

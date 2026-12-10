@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # Purpose: The floor bash: the oldest bash every script tool promises to run under -- macOS's /bin/bash, gnu bash 3.2.57 -- found or built, its path printed
 # THE FLOOR BASH: the oldest bash every script tool promises to run under -- macOS's /bin/bash, GNU bash 3.2.57 --
 # found or built, its path printed. The pre-push hook's `scripttests` runs the self-tests again under it
@@ -11,7 +11,7 @@
 # ~/.cache/kinowo-floor-bash/bash-3.2.57), which --install makes from GNU's bash-3.2.57 tarball, sha256-pinned. A Linux
 # host has no bash 3 of its own: before this, the hook's floor run passed there in silence, and ci-runner's landing
 # checks let a `case … in pat)` inside `$( )` through that 3.2 cannot parse (ed160b94b; Order independence #72).
-# A build that does not report 3.2.57 is no floor: it is removed and --install fails. Tested by scripts/floor-bash-test.sh.
+# A build that does not report 3.2.57 is no floor: it is removed and --install fails. Tested by scripts/floor_bash_test.py.
 #
 # THE BUILD IS SERIAL AND LANDS WHOLE (2026-11-22: ci-runner missed its cache and built with -j32, and bash 3.2's
 # Makefile raced itself -- `mv: cannot stat 'newversion.h'`, Makefile:553 -- refusing a land as "check (rest) (no
@@ -20,79 +20,180 @@
 # builds into a staging directory beside the cache and renames it into place only once it reports 3.2.57, so a half
 # build is never the floor. A failure names its step (fetch, configure, make, install, version), its exit and the log's
 # last lines -- on GitHub Actions also as an `::error title=floor bash` annotation.
-set -euo pipefail
 
-FloorVersion=3.2.57
-FloorTarballSha256=3fa9daf85ebf35068f090ce51283ddeeb3c75eb5bc70b1a4a7cb05868bfe06a4
-FloorTarballUrl="${FLOOR_BASH_TARBALL_URL:-https://ftp.gnu.org/gnu/bash/bash-$FloorVersion.tar.gz}" # the test's file:// stand-in
-FloorTarballSha256="${FLOOR_BASH_TARBALL_SHA256:-$FloorTarballSha256}"
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-dir="${FLOOR_BASH_DIR:-$HOME/.cache/kinowo-floor-bash/bash-$FloorVersion}"
-system_bash="${FLOOR_BASH_SYSTEM:-/bin/bash}" # the test's stand-in for macOS's
+from __future__ import annotations
 
-# shellcheck disable=SC2016 # expanded by that bash
-version_of() { "$1" -c 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}"' 2> /dev/null; }
-is_bash3() { [ -x "$1" ] && case "$(version_of "$1")" in 3.*) return 0 ;; *) return 1 ;; esac; }
+import os
+import sys
+from typing import Mapping, Optional, Sequence
 
-install=0
-case "${1:-}" in
-  '') ;;
-  --install) install=1 ;;
-  -h | --help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-  *) echo "floor-bash: unknown argument $1" >&2; exit 64 ;;
-esac
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from cli import tool_cli  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
+from seams.tool_locks import FileLock  # noqa: E402
 
-if is_bash3 "$system_bash"; then echo "$system_bash"; exit 0; fi
-if [ "$(version_of "$dir/bin/bash" || true)" = "$FloorVersion" ]; then echo "$dir/bin/bash"; exit 0; fi
-if [ $install = 0 ]; then
-  echo "floor-bash: no bash $FloorVersion here ($system_bash is bash $(version_of "$system_bash" || echo '?'), none built in $dir)" \
-    "-- build it once: scripts/floor-bash --install (~1 min; cc, make, bison, curl)" >&2
-  exit 1
-fi
+TOOL = "floor-bash"
+VERSION = "3.2.57"
+SHA256 = "3fa9daf85ebf35068f090ce51283ddeeb3c75eb5bc70b1a4a7cb05868bfe06a4"
+BUILD_TOOLS = ("cc", "make", "bison", "curl")
+VERSION_PROBE = 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}"'  # expanded by that bash
+LOG_TAIL = 30
+C89 = "cc -std=gnu89 -w"  # in CC, not CFLAGS: the build-time tools (mkbuiltins) compile with CC_FOR_BUILD's flags alone
+# Its 2006 config.sub knows no aarch64: the old script answers where it can, else the build type is taken as it is
+CONFIG_SUB = '#!/bin/sh\n"{old}" "$@" 2> /dev/null || case "$1" in *-*-*-*) echo "$1" ;; *) exit 1 ;; esac\n'
 
-# ── --install: GNU's tarball, verified, built with the flags a C23 compiler needs for 2006 C ──
-# bison: the shipped y.tab.c predates the 57 patches' parse.y, so the parser is generated again
-for tool in cc make bison curl; do
-  command -v "$tool" > /dev/null || { echo "floor-bash: --install needs $tool" >&2; exit 1; }
-done
-# failed <step> <exit> [<log>]: the step named, its log's tail, an annotation on GitHub Actions; exit 1
-failed() {
-  local why="building bash $FloorVersion failed at $1 (exit $2)" last=""
-  if [ -n "${3:-}" ] && [ -f "$3" ]; then tail -30 "$3" >&2; last="$(grep -v '^[[:space:]]*$' "$3" | tail -1)"; fi
-  echo "floor-bash: $why${last:+: $last}" >&2
-  [ "${GITHUB_ACTIONS:-}" != true ] || echo "::error title=floor bash::$why${last:+: $last}" >&2
-  exit 1
-}
-mkdir -p "$(dirname "$dir")"
-# one builder at a time (a kernel flock on descriptor 8, held to this script's end); the next finds its build
-exec 8> "$dir.lock"
-if command -v python3 > /dev/null; then python3 -c 'import fcntl; fcntl.flock(8, fcntl.LOCK_EX)'; fi
-if [ "$(version_of "$dir/bin/bash" || true)" = "$FloorVersion" ]; then echo "$dir/bin/bash"; exit 0; fi
-work="$(mktemp -d)"
-stage="$(mktemp -d "$dir.build.XXXXXX")" # beside the cache: the same filesystem, so the rename is atomic
-trap 'rm -rf "$work" "$stage"' EXIT
-"$root/scripts/ci/fetch-verified.sh" "$work/bash.tar.gz" "$FloorTarballUrl" "$FloorTarballSha256" >&2 || failed fetch $?
-tar -C "$work" -xzf "$work/bash.tar.gz" || failed unpack $?
-# K&R definitions and implicit declarations are errors from GCC 14 / C23 on: build it as the C it was written in.
-# bash's own malloc misbehaves on 64-bit glibc; the system one is what macOS's build uses too.
-# Its 2006 config.sub knows no aarch64: the build type is the compiler's own, in config.sub's four parts, taken as it
-# is where the old script rejects it. Configured for its home ($dir), installed into the staging directory.
-cd "$work/bash-$FloorVersion"
-machine="$(cc -dumpmachine)"
-case "$machine" in *-*-*-*) ;; *-linux-*) machine="${machine%%-*}-unknown-${machine#*-}" ;; esac
-mv support/config.sub support/config.sub.2006
-# shellcheck disable=SC2016 # expanded by that config.sub
-printf '#!/bin/sh\n"%s/support/config.sub.2006" "$@" 2> /dev/null || case "$1" in *-*-*-*) echo "$1" ;; *) exit 1 ;; esac\n' \
-  "$PWD" > support/config.sub
-chmod +x support/config.sub
-cc89="cc -std=gnu89 -w" # in CC, not CFLAGS: the build-time tools (mkbuiltins) compile with CC_FOR_BUILD's flags alone
-CC="$cc89" CC_FOR_BUILD="$cc89" CFLAGS="-O2" \
-  ./configure --quiet --prefix="$dir" --build="$machine" --without-bash-malloc --disable-nls > "$work/configure.log" 2>&1 \
-  || failed configure $? "$work/configure.log"
-make -s -j1 > "$work/make.log" 2>&1 || failed make $? "$work/make.log" # serial: 3.2's makefile races (above)
-make -s install prefix="$stage" exec_prefix="$stage" > "$work/install.log" 2>&1 || failed install $? "$work/install.log"
-built="$(version_of "$stage/bin/bash" || true)"
-[ "$built" = "$FloorVersion" ] || { echo "floor-bash: the build reports bash ${built:-nothing}, not $FloorVersion" >&2; failed version 1; }
-rm -rf "$dir"
-mv "$stage" "$dir" || failed "the rename into $dir" $?
-echo "$dir/bin/bash"
+
+class BuildFailed(Exception):
+    """A step of the build that did not go: its name, its exit and what its log said (""), which `report` tells."""
+
+    def __init__(self, step: str, code: int, log_text: str = "") -> None:
+        super().__init__(step)
+        self.step, self.code, self.log_text = step, code, log_text
+
+
+def is_bash3(version: str) -> bool:
+    return version.startswith("3.")
+
+
+def build_triple(machine_name: str) -> str:
+    """The build type, in config.sub's four parts: the compiler's own, with `unknown` where a Linux one has three."""
+    parts = machine_name.split("-")
+    if len(parts) >= 4 or "linux" not in parts[1:-1]:
+        return machine_name
+    return f"{parts[0]}-unknown-{machine_name.split('-', 1)[1]}"
+
+
+def not_found(system_bash: str, system_version: str, directory: str) -> str:
+    return (f"floor-bash: no bash {VERSION} here ({system_bash} is bash {system_version or '?'}, none built in {directory}) "
+            "-- build it once: scripts/floor-bash --install (~1 min; cc, make, bison, curl)\n")
+
+
+def failure_report(step: str, code: int, last_line: str, annotate: bool) -> str:
+    why = f"building bash {VERSION} failed at {step} (exit {code})"
+    said = f"{why}: {last_line}" if last_line else why
+    return f"floor-bash: {said}\n" + (f"::error title=floor bash::{said}\n" if annotate else "")
+
+
+def last_line(log_text: str) -> str:
+    return next((line for line in reversed(log_text.splitlines()) if line.strip()), "")
+
+
+def tail(log_text: str) -> str:
+    return "".join(log_text.splitlines(keepends=True)[-LOG_TAIL:])
+
+
+def version_of(bash: str) -> str:
+    return machine.output([bash, "-c", VERSION_PROBE])[1].strip()
+
+
+class Build:
+    """One --install: GNU's tarball, verified, built with the flags a C23 compiler needs for 2006 C, into `directory`."""
+
+    def __init__(self, root: str, directory: str, tarball: str, sha256: str, env: Mapping[str, str]) -> None:
+        self.root, self.directory, self.tarball, self.sha256, self.env = root, directory, tarball, sha256, env
+        self.files = Files(LocalDisk(), "/")
+
+    def step(self, name: str, argv: Sequence[str], log: str, cwd: Optional[str] = None,
+             env: Optional[Mapping[str, str]] = None) -> None:
+        code = machine.appended_to(argv, log, cwd=cwd, env=dict(env) if env else None)
+        if code != 0:
+            raise BuildFailed(name, code, self.files.read_text_or(log, ""))
+
+    def configure(self, source: str, work: str) -> None:
+        """bison: the shipped y.tab.c predates the 57 patches' parse.y, so the parser is generated again."""
+        triple = build_triple(machine.output(["cc", "-dumpmachine"])[1].strip())
+        self.files.rename(f"{source}/support/config.sub", f"{source}/support/config.sub.2006")
+        self.files.replace_text(f"{source}/support/config.sub", CONFIG_SUB.format(old=f"{source}/support/config.sub.2006"), 0o755)
+        flags = {**self.env, "CC": C89, "CC_FOR_BUILD": C89, "CFLAGS": "-O2"}
+        self.step("configure", ["./configure", "--quiet", f"--prefix={self.directory}", f"--build={triple}",
+                                "--without-bash-malloc", "--disable-nls"], f"{work}/configure.log", source, flags)
+
+    def compile(self, source: str, work: str, stage: str) -> None:
+        self.step("make", ["make", "-s", "-j1"], f"{work}/make.log", source)  # serial: 3.2's makefile races itself
+        self.step("install", ["make", "-s", "install", f"prefix={stage}", f"exec_prefix={stage}"], f"{work}/install.log", source)
+
+    def fetch_and_unpack(self, work: str) -> None:
+        archive = f"{work}/bash.tar.gz"
+        fetched = machine.status([f"{self.root}/scripts/ci/fetch-verified.sh", archive, self.tarball, self.sha256], out=sys.stderr)
+        if fetched != 0:
+            raise BuildFailed("fetch", fetched)
+        unpacked = machine.status(["tar", "-C", work, "-xzf", archive])
+        if unpacked != 0:
+            raise BuildFailed("unpack", unpacked)
+
+    def run(self) -> str:
+        """The staging directory is beside the cache, the same filesystem, so the rename into place is atomic."""
+        with self.files.scratch("floor-bash-") as work, self.files.scratch(f"{self.directory}.build.") as stage:
+            self.fetch_and_unpack(work)
+            source = f"{work}/bash-{VERSION}"
+            self.configure(source, work)
+            self.compile(source, work, stage)
+            built = version_of(f"{stage}/bin/bash")
+            if built != VERSION:
+                sys.stderr.write(f"floor-bash: the build reports bash {built or 'nothing'}, not {VERSION}\n")
+                raise BuildFailed("version", 1)
+            self.files.remove_tree(self.directory)
+            if not self.files.rename(stage, self.directory):
+                raise BuildFailed(f"the rename into {self.directory}", 1)
+        return f"{self.directory}/bin/bash"
+
+
+def report(failed: BuildFailed, annotate: bool) -> None:
+    sys.stderr.write(tail(failed.log_text))
+    sys.stderr.write(failure_report(failed.step, failed.code, last_line(failed.log_text), annotate))
+
+
+def missing_tool(path: str) -> Optional[str]:
+    return next((tool for tool in BUILD_TOOLS if machine.on_path(tool, path) is None), None)
+
+
+def install(root: str, directory: str, env: Mapping[str, str]) -> int:
+    """The build, one builder at a time (a kernel flock, held to this process's end); the next finds its build."""
+    absent = missing_tool(env.get("PATH", ""))
+    if absent:
+        sys.stderr.write(f"floor-bash: --install needs {absent}\n")
+        return 1
+    Files(LocalDisk(), "/").make_directories(os.path.dirname(directory))
+    FileLock(f"{directory}.lock").take(machine.own_pid(), wait=True)
+    if version_of(f"{directory}/bin/bash") == VERSION:
+        print(f"{directory}/bin/bash")
+        return 0
+    url = env.get("FLOOR_BASH_TARBALL_URL") or f"https://ftp.gnu.org/gnu/bash/bash-{VERSION}.tar.gz"
+    try:
+        print(Build(root, directory, url, env.get("FLOOR_BASH_TARBALL_SHA256") or SHA256, env).run())
+    except BuildFailed as failed:
+        report(failed, env.get("GITHUB_ACTIONS") == "true")
+        return 1
+    return 0
+
+
+def find(system_bash: str, directory: str) -> Optional[str]:
+    """The floor already here: macOS's bash 3, else the kept build; None when neither."""
+    if machine.is_executable(system_bash) and is_bash3(version_of(system_bash)):
+        return system_bash
+    return f"{directory}/bin/bash" if version_of(f"{directory}/bin/bash") == VERSION else None
+
+
+def main(argv: Sequence[str]) -> int:
+    env = machine.environment()
+    if tool_cli.help_asked(argv, __file__):
+        return 0
+    if argv not in ([], ["--install"]):
+        sys.stderr.write(f"floor-bash: unknown argument {argv[0]}\n")
+        return 64
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    directory = env.get("FLOOR_BASH_DIR") or os.path.join(env.get("HOME") or machine.home(), ".cache", "kinowo-floor-bash", f"bash-{VERSION}")
+    system_bash = env.get("FLOOR_BASH_SYSTEM") or "/bin/bash"
+    found = find(system_bash, directory)
+    if found:
+        print(found)
+        return 0
+    if argv:
+        return install(root, directory, env)
+    sys.stderr.write(not_found(system_bash, version_of(system_bash), directory))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
