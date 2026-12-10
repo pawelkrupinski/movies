@@ -1,6 +1,5 @@
 package integration
 
-import models.Country
 import play.api.libs.json.{JsNull, JsNumber, JsObject, JsString, JsValue, Json}
 import services.identity._
 import services.identity.measures.{Listing, Resolution}
@@ -55,8 +54,7 @@ object IdentityRuleAblation {
 
   def main(args: Array[String]): Unit = {
     val arguments = commandLine.parseOrExit(args)
-    val countries = arguments.required("full").split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(code =>
-      Country.byCode(code).getOrElse(arguments.fail(s"--full: no country $code")))
+    val countries = CorpusArgs.countriesOf(arguments)
     val out       = arguments.requiredPath("out")
     val plan      = readPlan(arguments.requiredPath("plan"))
     val corpusDir = arguments.requiredPath("corpus-dir")

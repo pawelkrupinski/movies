@@ -74,10 +74,16 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   private def slotTitles(intake: IdentityListingIntake): Set[String] =
     intake.listingOf(cinema).map(_.movie.title).toSet
 
+  /** A complete run over both chunks: the listing it left, and the stack to scrape it again. */
+  private def bothFilmsScraped(): (IdentityListingIntake, ChunkScrapeHarness) = {
+    val (intake, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
+    healthy.planner.plan(cinemaName)
+    healthy.drain(now)
+    (intake, healthy)
+  }
+
   "a healthy chunked scrape" should "hold both the daily and the advance-booking film" in {
-    val (cache, h) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    h.planner.plan(cinemaName)
-    h.drain(now)
+    val (cache, _) = bothFilmsScraped()
     slotTitles(cache) should contain allOf ("Daily Blockbuster", "Met Opera 2026/27 Macbeth")
   }
 
@@ -87,9 +93,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   // nobody looked at its date.
   it should "not prune a film whose only chunk never landed" in {
     // First, a COMPLETE run, so the cinema legitimately holds both films.
-    val (cache, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    healthy.planner.plan(cinemaName)
-    healthy.drain(now)
+    val (cache, healthy) = bothFilmsScraped()
     slotTitles(cache) should contain ("Met Opera 2026/27 Macbeth")
 
     // Now the same cinema re-scrapes and chunk "b" is dead. The reaper gives up and
@@ -112,9 +116,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   // real evidence it stopped screening, and must still prune. Otherwise every chunked
   // venue accumulates films forever.
   it should "still prune a film a COMPLETE run no longer lists" in {
-    val (cache, h) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    h.planner.plan(cinemaName)
-    h.drain(now)
+    val (cache, h) = bothFilmsScraped()
     slotTitles(cache) should contain ("Met Opera 2026/27 Macbeth")
 
     // Same cinema, every chunk lands, but the advance title is gone from the listing.
@@ -132,9 +134,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   // landed: the film on the failed page is missing for the same reason. It used to reduce as
   // a complete listing and prune it.
   it should "not prune a film whose chunk stored with a failed page" in {
-    val (cache, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    healthy.planner.plan(cinemaName)
-    healthy.drain(now)
+    val (cache, healthy) = bothFilmsScraped()
     slotTitles(cache) should contain ("Met Opera 2026/27 Macbeth")
 
     val pageDown = healthy.rescraping(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq.empty), pageFailsIn = Set("b")))
@@ -146,9 +146,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not prune when the plan's own day walk lost a page" in {
-    val (cache, healthy) = harness(new FakeChunkedScraper(Map("a" -> Seq(daily), "b" -> Seq(advance))))
-    healthy.planner.plan(cinemaName)
-    healthy.drain(now)
+    val (cache, healthy) = bothFilmsScraped()
 
     val planShort = healthy.rescraping(new FakeChunkedScraper(Map("a" -> Seq(daily)), planPageFails = true))
     planShort.planner.plan(cinemaName)

@@ -7,7 +7,7 @@ import tools.SpecTimeouts
 
 import models.{CinemaCityKinepolis, Helios, HeliosMagnolia, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import org.bson.BsonDocument
-import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.MongoDatabase
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.worker.WorkerCorpusMetrics
@@ -18,7 +18,6 @@ import services.readmodel.{BootCorpusStudy, MongoReadModelRepository, ReadModelP
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
 import tools.SpecClock.given
 
@@ -62,15 +61,12 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
 
   private def withDatabase(label: String)(body: (MongoDatabase, Returned) => Unit): Unit = {
     val returned = new Returned
-    val client = tools.ListeningMongo.client(mongoTarget, returned)
-    val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
-    try body(db, returned)
-    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
+    withListener(label, returned)(body(_, returned))
   }
 
   private def repositoryOn(db: MongoDatabase) =
     MongoMovies.watched(
-      MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots = Some(MongoMovieStores.slots(db))))
+      MongoMovieStores.splitSources(db, _root_.tools.SpecClock.Pinned))
 
   /** One worker boot's corpus readers, as `WorkerWiring` builds and starts them, until `done`; how long it took. */
   private def boot(db: MongoDatabase, handOver: Boolean, done: () => Boolean = () => true): Long = {

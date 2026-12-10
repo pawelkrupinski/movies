@@ -11,7 +11,7 @@ import tools.MutableClock
 
 import java.time.{Duration, Instant}
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, Question}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, Question}
 
 /** The model asks live what is new, at once; a gap it already asked and was left without waits out its backoff, the
  *  fill's to ask (docs/design/identity-questions.md, step 3). */
@@ -23,9 +23,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
   private final class Live(answer: => Answer[Seq[Hit]], fail: Boolean = false, failing: String = "https://api.themoviedb.org/3/x",
                            elsewhere: Boolean = false) {
     var asked = 0
-    def over(requests: LiveAsks.Requests): IdentityLookups = new IdentityLookups {
-      def hasDetail(listing: Listing): Boolean                  = false
-      def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
+    def over(requests: LiveAsks.Requests): IdentityLookups = new PagelessLookups {
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
         asked += 1
         if (fail) {
@@ -70,6 +68,14 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     asked.map(read.searches) shouldBe Seq.fill(3)(Answer.Known(Nil))
   }
 
+  /** Every search of `asked`, unanswered at `marked`, is due again a day after that instant and no earlier. */
+  private def shouldWaitADay(memory: QuestionMemory, asked: Set[CandidateQuery], marked: Instant): Unit = {
+    val gaps = AnswersChanged(asked, Set.empty)
+    memory.due(gaps, marked.plus(Duration.ofHours(23))) shouldBe AnswersChanged.Empty
+    memory.due(gaps, marked.plus(Duration.ofHours(25))) shouldBe gaps
+    ()
+  }
+
   it should "leave every one unanswered to the fill at the round's one instant" in {
     val started = Instant.parse("2026-10-24T12:00:00Z")
     val moving  = new MutableClock(started).movingEachReadBy(Duration.ofDays(1))
@@ -77,9 +83,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val asked   = Set(lalka, CandidateQuery.Title("Faraon"))
     new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown).over, moving, LiveAsks.remembered(memory))
       .fetch(AnswerSource.Questions(searches = asked.toSeq.sorted))
-    val gaps = AnswersChanged(asked, Set.empty)
-    memory.due(gaps, started.plus(Duration.ofHours(23))) shouldBe AnswersChanged.Empty
-    memory.due(gaps, started.plus(Duration.ofHours(25))) shouldBe gaps
+    shouldWaitADay(memory, asked, started)
   }
 
   // Read once (CLAUDE.md): a live ask is one unit of work, the wait it checks and the non-answer it marks one instant. With a
@@ -92,9 +96,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val before  = moving.readCount
     lookups.candidates(lalka) shouldBe Answer.Unknown
     moving.readCount - before shouldBe 1
-    val gaps = AnswersChanged(Set(lalka), Set.empty)
-    memory.due(gaps, started.plus(Duration.ofHours(23))) shouldBe AnswersChanged.Empty
-    memory.due(gaps, started.plus(Duration.ofHours(25))) shouldBe gaps
+    shouldWaitADay(memory, Set(lalka), started)
   }
 
   it should "remember a read that failed on the failure backoff, minutes not a day" in {

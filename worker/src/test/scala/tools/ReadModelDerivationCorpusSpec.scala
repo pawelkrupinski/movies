@@ -27,10 +27,7 @@ class ReadModelDerivationCorpusSpec extends AnyFlatSpec with Matchers {
   private val n = titleNormalizer
 
   private def record(title: String, tmdbId: Int, poster: String): MovieRecord =
-    MovieRecord(imdbRating = Some(7.0), tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
-      Multikino -> SourceData(title = Some(title), releaseYear = Some(2024), filmUrl = Some(s"https://mk/$tmdbId"),
-        posterUrl = Some(poster + s"?$tmdbId"),
-        showtimes = Seq(Showtime(LocalDateTime.parse("2026-06-12T20:00"), bookingUrl = Some("https://book"))))))
+    MultikinoFilm.record(title, tmdbId, poster = s"$poster?$tmdbId")
 
   private def rows(films: Seq[(String, Int)], poster: String = "https://mk/poster.jpg"): Seq[StoredMovieRecord] = {
     val repository = new InMemoryMovieRepository(normalizer = n)

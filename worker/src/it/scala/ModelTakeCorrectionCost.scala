@@ -8,8 +8,6 @@ import services.identity.measures.ResolverDecision
 import services.identity.agreement.{AgreementStage, AgreementVerdicts, InMemoryAgreementVerdicts}
 import tools.{CommandLine, ConvergenceStorage, SpecClock, UnmatchedClusters}
 
-import java.nio.file.Files
-import scala.jdk.CollectionConverters._
 import services.identity.vocabulary.Answer
 
 /**
@@ -40,9 +38,7 @@ object ModelTakeCorrectionCost {
       val inputs = loaded.map { l =>
         val code = l.c.country.code
         val docs = new InMemoryTmdbDocuments
-        val file = answers.resolve(s"answers-$code.jsonl")
-        if (Files.exists(file)) docs.put(TmdbKind.Family, Files.readAllLines(file).asScala.toSeq.filter(_.nonEmpty).map { line =>
-          val d = org.bson.BsonDocument.parse(line); d.remove("_id").asString.getValue -> d })
+        FamilyAnswerFile.fileInto(docs, answers.resolve(s"answers-$code.jsonl"))
         val store = new FamilyAnswerStore(docs, SpecClock.Pinned)
         val resolution = IdentityResolver.resolve(l.listings, l.lookups, l.c.normalizer, ResolveInputs.Unpinned)
         // the stage as it was: every model take passed by, as a pin is

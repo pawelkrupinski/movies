@@ -55,11 +55,15 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     cache.get(keyOf(cache)).flatMap(_.imdbId) shouldBe None
   }
 
-  it should "recover a missing imdbId by title and write no Rotten Tomatoes link" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
+  /** `row` as it is once the backfill asked OMDb about it. */
+  private def backfilled(row: MovieRecord): MovieRecord = {
+    val cache = cacheWith(row)
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
+    cache.get(keyOf(cache)).get
+  }
 
-    val e = cache.get(keyOf(cache)).get
+  it should "recover a missing imdbId by title and write no Rotten Tomatoes link" in {
+    val e = backfilled(MovieRecord(tmdbId = Some(TmdbId(603))))
     e.imdbId            shouldBe Some("tt0133093")
     // The RT link is RottenTomatoesRatings' to find and verify: a second writer raced it.
     e.rottenTomatoesUrl shouldBe None
@@ -84,10 +88,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "recover imdbId via title search when only the rottenTomatoesUrl is already set" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603)), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
-    ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
-
-    val e = cache.get(keyOf(cache)).get
+    val e = backfilled(MovieRecord(tmdbId = Some(TmdbId(603)), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
     e.imdbId            shouldBe Some("tt0133093")                                  // recovered
     e.rottenTomatoesUrl shouldBe Some("https://www.rottentomatoes.com/m/existing")  // untouched
   }

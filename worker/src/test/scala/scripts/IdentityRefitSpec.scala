@@ -188,10 +188,14 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
 
   // ── the captures ──
 
-  "A splice" should "keep every captured cluster a change decides alike, and replace one it decides otherwise whole" in {
+  /** The cluster of the listings numbered `members`, taking `film`. */
+  private def decision(film: Option[Int], members: Int*) = {
     import services.identity.measures.ResolverDecision
-    def key(n: Int) = models.ListingKey.Native("Kino", s"https://kino.example/$n", s"Film $n")
-    def decision(film: Option[Int], members: Int*) = ResolverDecision(members.map(key), film.map(TmdbId(_)), 0.9, ResolverDecision.Basis.values.head, Seq("why"))()
+    val keys = members.map(n => models.ListingKey.Native("Kino", s"https://kino.example/$n", s"Film $n"))
+    ResolverDecision(keys, film.map(TmdbId(_)), 0.9, ResolverDecision.Basis.values.head, Seq("why"))()
+  }
+
+  "A splice" should "keep every captured cluster a change decides alike, and replace one it decides otherwise whole" in {
     val captured = Seq(decision(Some(1), 1, 2), decision(None, 3), decision(Some(5), 4))
     val was      = Seq(decision(Some(1), 1, 2), decision(None, 3), decision(Some(5), 4))
     // reweighed: the same outcomes at other confidences and explanations — nothing to splice
@@ -202,9 +206,6 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
   }
 
   it should "replace whole every cluster a chain of shared listings reaches from a moved one, across the three partitions" in {
-    import services.identity.measures.ResolverDecision
-    def key(n: Int) = models.ListingKey.Native("Kino", s"https://kino.example/$n", s"Film $n")
-    def decision(film: Option[Int], members: Int*) = ResolverDecision(members.map(key), film.map(TmdbId(_)), 0.9, ResolverDecision.Basis.values.head, Seq("why"))()
     // listing 3 joins film 1 now; the capture held 3 beside 6, the control resolve 6 beside 7 and 8: one chain, every
     // capture cluster on it replaced — and film 9's, which shares no listing with it, kept as captured
     val captured = Seq(decision(Some(1), 1, 2), decision(None, 3, 6), decision(Some(7), 7, 8), decision(Some(9), 9))

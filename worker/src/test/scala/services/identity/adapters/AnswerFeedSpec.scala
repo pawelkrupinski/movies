@@ -80,12 +80,17 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     before.version should be > kept.toLong   // the drop of the oldest was met
   }
 
-  "the agreement's view" should "count a TMDB find or record the stage waits on, as the question it waits on — and no other" in {
-    val clock    = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
-    val docs     = new InMemoryTmdbDocuments
+  /** The TMDB and the family stores filing into one feed. */
+  private final class Filings {
+    private val clock = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
+    private val docs  = new InMemoryTmdbDocuments
     val feed     = new FiledAnswerFeed
     val tmdb     = new TmdbStore(docs, clock, feed)
     val families = new FamilyAnswerStore(docs, clock, feed)
+  }
+
+  "the agreement's view" should "count a TMDB find or record the stage waits on, as the question it waits on — and no other" in {
+    val filings = new Filings; import filings.*
     val awaited  = mutable.Set[Question](Question.Find(ImdbId("tt2")), Question.Record(TmdbId(7)))
     families.follow(FamilyAnswerStore.Followed(awaited.contains, _ => false, _ => Set.empty))
     def film(id: TmdbId, year: Int): Unit = TmdbStoreWrites.film(tmdb, id.value, year)
@@ -111,11 +116,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
   // anything one read — a TMDB record, a search (below) — must reach the stage, waited on or not (DE "Dolly": the record
   // of the film TMDB leaned to, filed after the verdict, never reopened it)
   it should "count a TMDB record a kept verdict read, as its receipt names it, waited on or not" in {
-    val clock    = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
-    val docs     = new InMemoryTmdbDocuments
-    val feed     = new FiledAnswerFeed
-    val tmdb     = new TmdbStore(docs, clock, feed)
-    val families = new FamilyAnswerStore(docs, clock, feed)
+    val filings = new Filings; import filings.*
     val read     = mutable.Set[String](AgreementStage.recordReadId(TmdbId(7)))
     families.follow(FamilyAnswerStore.Followed(_ => false, read.contains, _ => Set.empty))
     def film(id: TmdbId, year: Int): Unit = TmdbStoreWrites.film(tmdb, id.value, year)
@@ -151,11 +152,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
   // docs/design/search-filing-ids.md: each search filed by its own id, through the stage's index of what it read
   "a search's filing" should "come as that search's own id, through its root or a hit's film, while a verdict reads it, and never as another's" in {
     import services.identity.vocabulary.{CandidateQuery, Dependency, ObservationReads}
-    val clock    = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
-    val docs     = new InMemoryTmdbDocuments
-    val feed     = new FiledAnswerFeed
-    val tmdb     = new TmdbStore(docs, clock, feed)
-    val families = new FamilyAnswerStore(docs, clock, feed)
+    val filings = new Filings; import filings.*
     val reads    = new ObservationReads
     val index    = new services.identity.agreement.SearchFilings(reads, _ => (), families.fileSearch)
     val (lalka, akira) = (CandidateQuery.Title("lalka"), CandidateQuery.Title("akira"))

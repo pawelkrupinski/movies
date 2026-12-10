@@ -49,7 +49,17 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     MovieRecord(tmdbId = tmdbId.map(TmdbId(_)), imdbId = imdbId.map(ImdbId(_)), data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
 
   private def mortalKombat2Cache(row: MovieRecord) =
-    HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer))
+    HydratedMovieCache.holding(("Mortal Kombat 2", Some(2026), row))
+
+  /** The id "Mortal Kombat 2" holds once the resolver heard it has none and looked it up in IMDb's recorded suggestions. */
+  private def mortalKombat2IdAfterMissing(cache: services.movies.CaffeineMovieCache): Option[String] = {
+    val bus      = new InProcessEventBus()
+    val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))))
+    bus.subscribe(resolver.onImdbIdMissing)
+    bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
+    resolver.drain()
+    cache.get(cache.keyOf("Mortal Kombat 2", Some(2026))).flatMap(_.imdbId.map(_.value))
+  }
 
   "onImdbIdMissing" should "find the IMDb id via the suggestion endpoint and write it back to the cache" in {
     val bus = new InProcessEventBus()
@@ -73,16 +83,11 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   it should "never give a second film the imdbId another film already holds" in {
     // Two read-model films sharing one imdbId show one film's ratings on the other.
-    val bus     = new InProcessEventBus()
     val holder  = MovieRecord(tmdbId = Some(TmdbId(999)), imdbId = Some(ImdbId("tt17490712")))
     val seeking = mortalKombat2Seeking()
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(
       Seq(("Mortal Kombat", Some(1995), holder), ("Mortal Kombat 2", Some(2026), seeking)), normalizer = titleNormalizer))
-    val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))))
-    bus.subscribe(resolver.onImdbIdMissing)
-    bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
-    resolver.drain()
-    cache.get(cache.keyOf("Mortal Kombat 2", Some(2026))).flatMap(_.imdbId) shouldBe None
+    mortalKombat2IdAfterMissing(cache) shouldBe None
     cache.get(cache.keyOf("Mortal Kombat", Some(1995))).flatMap(_.imdbId) shouldBe Some("tt17490712")
   }
 
@@ -90,13 +95,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     // A film TMDB has no record of takes its IMDb id from the identity resolver's fallback source, on every fact it
     // publishes (`ResolverDecision.fallback`): a title search here guessed PL "Lalka" (2026) the 1968 film's id.
     def run(tmdbId: Option[Int], imdbId: Option[String]): Option[String] = {
-      val bus   = new InProcessEventBus()
-      val cache = mortalKombat2Cache(mortalKombat2Seeking(tmdbId, imdbId))
-      val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))))
-      bus.subscribe(resolver.onImdbIdMissing)
-      bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
-      resolver.drain()
-      cache.get(cache.keyOf("Mortal Kombat 2", Some(2026))).flatMap(_.imdbId.map(_.value))
+      mortalKombat2IdAfterMissing(mortalKombat2Cache(mortalKombat2Seeking(tmdbId, imdbId)))
     }
     run(tmdbId = None, imdbId = None) shouldBe None
     run(tmdbId = None, imdbId = Some("tt1477111")) shouldBe Some("tt1477111")
@@ -185,35 +184,31 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     cache.get(key).flatMap(_.imdbId) shouldBe Some("tt17490712")
   }
 
-  // A deterministic failure (TaskWorker.isDeterministic) replays on every retry: it is the answer, not an outage.
-  it should "not retry a lookup whose failure would only replay" in {
+  /** How often IMDb was asked for "Swan Lake"'s id, every ask failing with `failure` of its URL: at first, and by a day later. */
+  private def asksOfAFailingLookup(failedLookups: FailedLookups)(failure: String => Exception): (Int, Int) = {
     val (scheduler, asked) = (retryScheduler(), new java.util.concurrent.atomic.AtomicInteger())
-    val row   = MovieRecord(tmdbId = Some(TmdbId(1024)))
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Nothing Known", Some(2026), row)), normalizer = titleNormalizer))
-    val resolver = ImdbIdResolverOf(cache, imdbAnswering { url => asked.incrementAndGet(); throw new IllegalArgumentException(s"malformed query $url") },
-      retries = scheduler, random = () => 0.0)
-    resolver.onImdbIdMissing(ImdbIdMissing("Nothing Known", Some(2026), "Nothing Known"))
+    val cache    = HydratedMovieCache.holding(("Swan Lake", Some(2027), MovieRecord(tmdbId = Some(TmdbId(1024)))))
+    val resolver = ImdbIdResolverOf(cache, imdbAnswering { url => asked.incrementAndGet(); throw failure(url) },
+      retries = scheduler, failedLookups = failedLookups, random = () => 0.0)
+    resolver.onImdbIdMissing(ImdbIdMissing("Swan Lake", Some(2027), "Swan Lake"))
     resolver.drain()
     val first = asked.get
     scheduler.advance(java.time.Duration.ofDays(1)); resolver.drain()
-    asked.get shouldBe first
+    (first, asked.get)
+  }
+
+  // A deterministic failure (TaskWorker.isDeterministic) replays on every retry: it is the answer, not an outage.
+  it should "not retry a lookup whose failure would only replay" in {
+    val (first, aDayLater) = asksOfAFailingLookup(FailedLookups.Retried)(url => new IllegalArgumentException(s"malformed query $url"))
+    aDayLater shouldBe first
   }
 
   // A hermetic replay's wire answers a retry as it answered the first ask, so a retry there only raced the pass's
   // snapshot on the wall clock (Verify scrape recording #2245): with retries off, a failed lookup is never asked again.
   it should "not retry a failed lookup when its wiring turns retries off" in {
-    val (scheduler, asked) = (retryScheduler(), new java.util.concurrent.atomic.AtomicInteger())
-    val row   = MovieRecord(tmdbId = Some(TmdbId(1024)))
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Swan Lake", Some(2027), row)), normalizer = titleNormalizer))
-    val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
-      asked.incrementAndGet(); throw new java.io.IOException(s"HERMETIC: no recorded fixture for $url")
-    }, retries = scheduler, failedLookups = FailedLookups.Abandoned, random = () => 0.0)
-    resolver.onImdbIdMissing(ImdbIdMissing("Swan Lake", Some(2027), "Swan Lake"))
-    resolver.drain()
-    val first = asked.get
+    val (first, aDayLater) = asksOfAFailingLookup(FailedLookups.Abandoned)(url => new java.io.IOException(s"HERMETIC: no recorded fixture for $url"))
     first should be > 0
-    scheduler.advance(java.time.Duration.ofDays(1)); resolver.drain()
-    asked.get shouldBe first
+    aDayLater shouldBe first
   }
 
   "ImdbIdResolver.verdict" should "end a lookup whose failure would only replay, retry any other, and retry none where retries are off" in {
@@ -308,7 +303,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       tmdbId = Some(TmdbId(5252)),
       data   = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Another Obscure Film"), releaseYear = Some(2017)))
     )
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Another Obscure Film", Some(2017), tmdbOnly)), normalizer = titleNormalizer))
+    val cache = HydratedMovieCache.holding(("Another Obscure Film", Some(2017), tmdbOnly))
     val letterboxd = new LetterboxdIdResolver(new LetterboxdClient(
       RoutingHttpFetch.getOnly(Seq("/tmdb/5252/" ->
         """<html><body data-tmdb-id="5252" data-tmdb-type="movie"><a href="https://www.imdb.com/title/tt7002002/">imdb</a></body></html>"""))))
@@ -324,7 +319,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     // endpoint doesn't index — the Malayalam/Indian long tail OMDb's English DB
     // covers. This is the rung that would previously only fire on the daily sweep.
     val noImdb = MovieRecord(tmdbId = Some(TmdbId(7701)))
-    val cache  = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Varavu", Some(2026), noImdb)), normalizer = titleNormalizer))
+    val cache  = HydratedMovieCache.holding(("Varavu", Some(2026), noImdb))
     val omdb   = new OMDbClient(RoutingHttpFetch.getOnly(Seq("?t=" ->
       """{"Title":"Varavu","Year":"2026","imdbID":"tt37963237","Director":"Shaji Kailas","Response":"True"}""")),
       apiKey = Some(settings.OmdbApiKey("stub")), clock = tools.SpecClock.Pinned)
@@ -335,29 +330,24 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     cache.get(cache.keyOf("Varavu", Some(2026))).flatMap(_.imdbId) shouldBe Some("tt37963237")
   }
 
-  "the Cinemeta backstop" should "recover the imdbId via Cinemeta when every earlier rung (incl. OMDb) abstains" in {
-    val noImdb = MovieRecord(tmdbId = Some(TmdbId(7702)))
-    val cache  = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Cactus Pears", Some(2026), noImdb)), normalizer = titleNormalizer))
-    val cinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
-      """{"metas":[{"id":"tt31000001","type":"movie","name":"Cactus Pears","releaseInfo":"2026"}]}""")))
-    val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")),
-      cinemeta = Some(cinemeta))
+  private def cactusPearsCinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
+    """{"metas":[{"id":"tt31000001","type":"movie","name":"Cactus Pears","releaseInfo":"2026"}]}""")))
 
-    resolver.resolveSync("Cactus Pears", Some(2026), "Cactus Pears")
-    cache.get(cache.keyOf("Cactus Pears", Some(2026))).flatMap(_.imdbId) shouldBe Some("tt31000001")
+  /** The id Cinemeta gives "Cactus Pears" where IMDb suggests nothing and `omdb` is the rung before it. */
+  private def cactusPearsIdByCinemeta(omdb: Option[OMDbClient]): Option[String] = {
+    val cache    = HydratedMovieCache.holding(("Cactus Pears", Some(2026), MovieRecord(tmdbId = Some(TmdbId(7702)))))
+    ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")), omdb = omdb, cinemeta = Some(cactusPearsCinemeta))
+      .resolveSync("Cactus Pears", Some(2026), "Cactus Pears")
+    cache.get(cache.keyOf("Cactus Pears", Some(2026))).flatMap(_.imdbId.map(_.value))
+  }
+
+  "the Cinemeta backstop" should "recover the imdbId via Cinemeta when every earlier rung (incl. OMDb) abstains" in {
+    cactusPearsIdByCinemeta(omdb = None) shouldBe Some("tt31000001")
   }
 
   it should "still reach Cinemeta when OMDb cannot be read (down, or its daily quota spent)" in {
-    val noImdb = MovieRecord(tmdbId = Some(TmdbId(7702)))
-    val cache  = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Cactus Pears", Some(2026), noImdb)), normalizer = titleNormalizer))
     val omdb   = new OMDbClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)), apiKey = Some(settings.OmdbApiKey("stub")), clock = tools.SpecClock.Pinned)
-    val cinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
-      """{"metas":[{"id":"tt31000001","type":"movie","name":"Cactus Pears","releaseInfo":"2026"}]}""")))
-    val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")),
-      omdb = Some(omdb), cinemeta = Some(cinemeta))
-
-    resolver.resolveSync("Cactus Pears", Some(2026), "Cactus Pears")
-    cache.get(cache.keyOf("Cactus Pears", Some(2026))).flatMap(_.imdbId) shouldBe Some("tt31000001")
+    cactusPearsIdByCinemeta(omdb = Some(omdb)) shouldBe Some("tt31000001")
   }
 
   // ── a failed rung is not a "no match" ───────────────────────────────────────
@@ -374,8 +364,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   it should "still take a later rung's answer when an earlier rung failed" in {
     val cache    = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    val cinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
-      """{"metas":[{"id":"tt31000001","type":"movie","name":"Cactus Pears","releaseInfo":"2026"}]}""")))
+    val cinemeta = cactusPearsCinemeta
     val resolver = ImdbIdResolverOf(cache, imdbDown, cinemeta = Some(cinemeta))
     resolver.lookupId("Cactus Pears", Some(2026)) shouldBe Some("tt31000001")
   }

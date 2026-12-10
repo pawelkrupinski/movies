@@ -52,7 +52,7 @@ class MovieRepositoryFindManyContractSpec extends AnyFlatSpec with Matchers with
 
   "MongoMovieRepository.findManyChecked" should "answer each id as findByIdChecked does, in the order asked" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "find-many-contract") { db =>
-      assertFindManyContract(MongoMovies.repository(MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots = Some(MongoMovieStores.slots(db)))))
+      assertFindManyContract(MongoMovies.repository(MongoMovieStores.splitSources(db, _root_.tools.SpecClock.Pinned)))
     }
   }
 
@@ -66,7 +66,7 @@ class MovieRepositoryFindManyContractSpec extends AnyFlatSpec with Matchers with
     val client = tools.ListeningMongo.client(mongoTarget, listener)
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "find_many_chunks"))
     try {
-      val store = MongoMovies.repository(MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots = Some(MongoMovieStores.slots(db))), tuning = MovieStoreTuning(findAllBatchSize = 2))
+      val store = MongoMovies.repository(MongoMovieStores.splitSources(db, _root_.tools.SpecClock.Pinned), tuning = MovieStoreTuning(findAllBatchSize = 2))
       (1 to 5).foreach(n => store.upsert(s"Film $n", Some(2024), record(900 + n, s"https://mk/$n")))
       val stored  = store.findAll().map(_.id)
       val asked   = stored.reverse.take(3) ++ Seq(FilmId("__missing__")) ++ stored.take(2)

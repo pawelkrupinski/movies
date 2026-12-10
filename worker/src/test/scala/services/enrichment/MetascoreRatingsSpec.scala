@@ -197,12 +197,14 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
 
+  private val url2        = "https://www.metacritic.com/movie/inception"
+  private val scored70    = ("A", None, mkEnrichment("tt1", mcUrl = Some(Url),  metascore = Some(70)))
+  private val inception74 = ("B", None, mkEnrichment("tt2", mcUrl = Some(url2), metascore = Some(74)))
+
   "refreshAll" should "walk every cached row with an MC URL and update each score that changed" in {
-    val url2 = "https://www.metacritic.com/movie/inception"
     val url3 = "https://www.metacritic.com/movie/the-godfather"
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, mkEnrichment("tt1", mcUrl = Some(Url),  metascore = Some(70))),
-      ("B", None, mkEnrichment("tt2", mcUrl = Some(url2), metascore = Some(74))),
+      scored70, inception74,
       ("C", None, mkEnrichment("tt3", mcUrl = Some(url3), metascore = Some(100))),
       ("D", None, mkEnrichment("tt4", mcUrl = None,       metascore = None))   // skipped: no URL
     ), normalizer = titleNormalizer)
@@ -224,12 +226,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   // Since a failed TMDB details read THROWS (e94caf82b3), the walk's URL re-resolve throws for every row TMDB
   // cannot answer: each is that row's failure, the walk goes on, and the score is still re-read off the stored link.
   it should "survive a TMDB details read that fails, counting each row failed and still rescoring its stored link" in {
-    val url2 = "https://www.metacritic.com/movie/inception"
-    val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, mkEnrichment("tt1", mcUrl = Some(Url),  metascore = Some(70))),
-      ("B", None, mkEnrichment("tt2", mcUrl = Some(url2), metascore = Some(74)))
-    ), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
+    val cache = HydratedMovieCache.holding(scored70, inception74)
     val tmdbDown = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")))
     val rates = SiteRatingsOf.metacritic(cache, tmdbDown, mcStub(Map(Url -> Some(85), url2 -> Some(60))))
 

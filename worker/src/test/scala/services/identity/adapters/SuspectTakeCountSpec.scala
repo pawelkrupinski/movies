@@ -66,11 +66,9 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
 
   it should "read a listing's running time from its venue's page" in {
     val short = listing("Herr der Ringe")
-    val page  = new IdentityLookups {
+    val page  = new ForwardingIdentityLookups(NoFilmLookups) {
       override def hasDetail(l: Listing): Boolean = true
       override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(Some(DetailFacts(None, Nil, Some(263), None)))
-      override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = Answer.Known(Nil)
-      override def film(id: TmdbId): Answer[Option[Film]] = Answer.Known(None)
     }
     var reported = Map.empty[Signal, Int]
     count(page, _ => Map.empty, counts => reported = counts)(
@@ -89,10 +87,8 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
 
   "a store's records" should "be read in one prefetch of every film asked for, and let go once read" in {
     val calls  = scala.collection.mutable.ListBuffer.empty[String]
-    val store  = new IdentityLookups {
+    val store  = new PagelessLookups {
       private var held = Set.empty[Int]
-      override def hasDetail(l: Listing): Boolean = false
-      override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
       override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = Answer.Known(Nil)
       override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit = {
         calls += s"prefetch ${films.mkString(",")}"; held = films.toSet.map(_.value)
@@ -139,11 +135,16 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     fields("suspect_era") shouldBe 0
   }
 
+  /** One listing of "Lalka", and the resolution giving it the 2026 film. */
+  private def lalkaTaken: (Listing, Resolution) = {
+    val l = listing("Lalka")
+    (l, resolutionOf(Seq(decision(Seq(l), 2)), Map(TmdbId(2) -> Film("Lalka", year = Some(2026)))))
+  }
+
   it should "count the decisions and listings last counted over only once" in {
     var counted = 0
     val counter = count(NoFilmLookups, _ => Map.empty, _ => counted += 1)
-    val l = listing("Lalka")
-    val resolution = resolutionOf(Seq(decision(Seq(l), 2)), Map(TmdbId(2) -> Film("Lalka", year = Some(2026))))
+    val (l, resolution) = lalkaTaken
     counter.submit(resolution, Seq(l))
     counter.submit(resolution, Seq(l))
     counted shouldBe 1
@@ -155,8 +156,7 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     var counted = 0
     var pressed = true
     val counter = count(NoFilmLookups, _ => Map.empty, _ => counted += 1, pressed = () => pressed)
-    val l = listing("Lalka")
-    val resolution = resolutionOf(Seq(decision(Seq(l), 2)), Map(TmdbId(2) -> Film("Lalka", year = Some(2026))))
+    val (l, resolution) = lalkaTaken
     counter.submit(resolution, Seq(l))
     counted shouldBe 0
     pressed = false

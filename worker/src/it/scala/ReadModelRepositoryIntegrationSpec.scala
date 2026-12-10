@@ -32,10 +32,7 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   override protected def afterAll(): Unit = try { rm.close(); isolated.drop() } finally super.afterAll()
 
-  private def resolvedMovie(id: String): models.ResolvedMovie = models.ResolvedMovie(_id = models.CardId(id), title = "Diuna",
-    originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil, runtimeMinutes = None, releaseYear = Some(2021),
-    genres = Nil, countries = Nil, directors = Nil, cast = Nil, synopsis = None, trailerUrls = Nil,
-    ratings = models.ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0)
+  private def resolvedMovie(id: String): models.ResolvedMovie = services.readmodel.BareResolvedMovie.of(id, "Diuna", Some(2021))
 
   "findAllMovieIds" should "project the same ids as a full findAllMovies decode" in {
     val ids = (0 until 3).map(i => s"__it-rm-movie-${i}__")
@@ -47,13 +44,13 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
   // The city cards rank a city's films off these refs' ids (`ScreeningRef.citySlug`), read through
   // the real projection: a projected `_id` that lost its city would draw every city card empty.
   "A city card" should "draw its city's films, ranked by how many of its cinemas show them, off the Mongo refs" in {
-    import models.{CityScreening, Country}
+    import models.Country
     val poznan = Country.Poland.bySlug(CitySlug("poznan"))
     val rows = Seq(("fitwide", "Kino Muza"), ("fitwide", "Rialto"), ("fitnarrow", "Kino Muza"), ("Diuna|2021", "Rialto"))
     rows.foreach { case (film, cinema) =>
-      rm.upsertScreening(CityScreening(_id = ScreeningId(s"$film|poznan|$cinema"), filmId = models.CardId(film), city = CitySlug("poznan"), cinema = cinema, filmUrl = None, showtimes = Nil))
+      rm.upsertScreening(services.readmodel.BareScreening.of(s"$film|poznan|$cinema", film, cinema))
     }
-    rm.upsertScreening(CityScreening(_id = ScreeningId("fitelsewhere|krakow|Kijów"), filmId = models.CardId("fitelsewhere"), city = CitySlug("krakow"), cinema = "Kijów", filmUrl = None, showtimes = Nil))
+    rm.upsertScreening(services.readmodel.BareScreening.of("fitelsewhere|krakow|Kijów", "fitelsewhere", "Kijów", city = "krakow"))
     val store = new services.sharecards.ShareCardStore(tempDirectory("city-cards-it-"))
     assert(store.usable)
     // A poster cached for every film, each its own colour: the first tile is the widest-shown film's.
@@ -84,10 +81,9 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
   }
 
   "findAllScreeningRefs" should "project the same (_id, filmId) pairs as a full findAllScreenings decode" in {
-    import models.CityScreening
     val pairs = (0 until 3).map(i => s"__it-rm-pair-${i}__" -> s"__it-rm-pair-film-${i % 2}__")
     pairs.foreach { case (id, film) =>
-      rm.upsertScreening(CityScreening(_id = ScreeningId(id), filmId = models.CardId(film), city = CitySlug("poznan"), cinema = "Cinema", filmUrl = None, showtimes = Nil))
+      rm.upsertScreening(services.readmodel.BareScreening.of(id, film, "Cinema"))
     }
     try {
       rm.findAllScreenings().map(s => s._id.value -> s.filmId.value).toSet shouldBe pairs.toSet

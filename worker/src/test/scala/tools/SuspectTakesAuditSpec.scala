@@ -13,8 +13,7 @@ import services.identity.agreement.SuspectTakes.Take
  *  for any more is named for striking, never a failure. */
 class SuspectTakesAuditSpec extends AnyFlatSpec with Matchers {
 
-  private def listing(title: String, venue: models.Cinema) =
-    Listing(venue, models.ListingKey.Published(venue.displayName, title, None, Nil), title, title, title, None, Nil, None, None, None)
+  private def listing(title: String, venue: models.Cinema): Listing = services.identity.PublishedListing(title, venue)
   private def take(title: String, film: String, year: Int, tmdb: Int, venue: models.Cinema = KinoMuza) =
     Take(listing(title, venue), s"tmdb:$tmdb", Some(TmdbId(tmdb)), Film(film, year = Some(year)),
       ResolverDecision(Seq(listing(title, venue).key), Some(TmdbId(tmdb)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())

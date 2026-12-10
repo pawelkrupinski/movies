@@ -391,12 +391,20 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     again.wroteNothing shouldBe true
   }
 
+  private def heliosWithASecondDiuna = Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6))
+
+  /** Helios's scrape finds Diuna at hour 6 too, and the projection writes that film alone. */
+  private def heliosAddsADiuna(w: ProjectionWorld): Unit = {
+    w.scrape(Map(Helios -> heliosWithASecondDiuna))
+    w.projection.tick().written shouldBe 1
+    ()
+  }
+
   it should "draft only the film whose listing changed, rebuilding only the venue that moved, and write it with every showtime" in {
     val w = projectedProgramme()
     // Diuna drafted once over what the first projection stored (the first was over no stored film, so its venues'
     // prior slots all moved with that projection's writes).
-    w.scrape(Map(Helios -> Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6))))
-    w.projection.tick().written shouldBe 1
+    heliosAddsADiuna(w)
     val tick = scopedTickBuildingKinoMuzaOnly(w, Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
     tick.written shouldBe 1
     w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))
@@ -411,9 +419,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       slots = Some(new services.movies.InMemorySlotsRepository()), normalizer = normalizer))
     w.scrape(programme)
     w.projection.tick()
-    w.scrape(Map(Helios -> Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6))))
-    w.projection.tick().written shouldBe 1
-    val tick = scopedTickBuildingKinoMuzaOnly(w, Map(Helios -> Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6)),
+    heliosAddsADiuna(w)
+    val tick = scopedTickBuildingKinoMuzaOnly(w, Map(Helios -> heliosWithASecondDiuna,
       KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
     tick.changed.flatMap(_.touched).flatten.flatMap(models.Source.cinemaOf).toSet shouldBe Set(KinoMuza)
     w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))

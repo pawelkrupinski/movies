@@ -21,7 +21,7 @@ import javax.imageio.ImageIO
  */
 class PosterColourSpaceSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
-  import PosterColourSpaceSpec.{file, image, posters, rendersThrough, serving}
+  import PosterColourSpaceSpec.{file, image, posters, rendersThrough, serviceRendering}
 
   for ((what, poster) <- posters) {
     s"$what" should "render through the JDK decode" in rendersThrough(new VipsPosterShrinker(binary = None), poster)
@@ -48,8 +48,7 @@ class PosterColourSpaceSpec extends AnyFlatSpec with Matchers with ScratchDirect
   it should "leave the film a card without a poster, not an exception, when every poster fails" in {
     val shrinker = new PosterShrinker { def coverSlot(f: Path): Either[String, BufferedImage] = throw new javax.imageio.IIOException("Bogus input colorspace") }
     val store = tempStore(tempDirectory)
-    val posters = new ShareCardPosters(store, serving(() => file(image(BufferedImage.TYPE_INT_RGB), "jpg")), shrinker, ShareCardMetrics.noop, _root_.tools.SpecStopwatch.Frozen)
-    val service = new ShareCardService(models.Country.default, store, new ShareCardDrawing(store, posters, ShareCardMetrics.noop, clockAt(T0)), new services.tasks.InMemoryTaskQueue, ShareCardRescrapes.disabled(ShareCardMetrics.noop), ShareCardMetrics.noop, clockAt(T0))
+    val service = serviceRendering(store, shrinker, () => file(image(BufferedImage.TYPE_INT_RGB), "jpg"))
     service.render(service.inputs(film()), Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.RenderedNoPoster
   }
 }
@@ -81,11 +80,17 @@ object PosterColourSpaceSpec extends Matchers {
     def fetch(url: String): Either[String, Path] = Right(Files.copy(poster(), TempDirectories.createFile("dl-", ".img"), java.nio.file.StandardCopyOption.REPLACE_EXISTING))
   }
 
+  /** The card service over `store`, every poster it downloads `poster`, cut to the slot by `shrinker`. */
+  def serviceRendering(store: ShareCardStore, shrinker: PosterShrinker, poster: () => Path): ShareCardService = {
+    val posters = new ShareCardPosters(store, serving(poster), shrinker, ShareCardMetrics.noop, _root_.tools.SpecStopwatch.Frozen)
+    new ShareCardService(models.Country.default, store, new ShareCardDrawing(store, posters, ShareCardMetrics.noop, clockAt(T0)),
+      new services.tasks.InMemoryTaskQueue, ShareCardRescrapes.disabled(ShareCardMetrics.noop), ShareCardMetrics.noop, clockAt(T0))
+  }
+
   def rendersThrough(shrinker: PosterShrinker, poster: () => Path) = {
     val store = tempStore()
-    val posters = new ShareCardPosters(store, serving(poster), shrinker, ShareCardMetrics.noop, _root_.tools.SpecStopwatch.Frozen)
     val movie = film()
-    val service = new ShareCardService(models.Country.default, store, new ShareCardDrawing(store, posters, ShareCardMetrics.noop, clockAt(T0)), new services.tasks.InMemoryTaskQueue, ShareCardRescrapes.disabled(ShareCardMetrics.noop), ShareCardMetrics.noop, clockAt(T0))
+    val service = serviceRendering(store, shrinker, poster)
     service.render(service.inputs(movie), Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.Rendered
     ImageIO.read(store.cardPath(movie._id).toFile).getWidth shouldBe 1200
     ImageIO.read(store.posterPath(movie._id).toFile).getWidth shouldBe 420

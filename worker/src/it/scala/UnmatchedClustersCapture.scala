@@ -9,7 +9,7 @@ import services.identity.agreement.FamilyAnswers
 import services.identity.vocabulary.VoterFamily
 import tools._
 
-import java.nio.file.{Files, Path}
+import java.nio.file.Path
 import scala.jdk.CollectionConverters._
 import scala.util.Try
 import services.identity.vocabulary.{Answer, Question}
@@ -91,13 +91,7 @@ object UnmatchedClustersCapture {
     val cache     = new ExperimentCacheFetch(agreementCache)
     val docs      = new InMemoryTmdbDocuments
     // prod's own family answers first (`--family-seed`: `<db>.jsonl` exports of identity_family_answers), the rest filled
-    familySeed.foreach { seed =>
-      val file = seed.resolve(s"${if (c.country.code == "pl") "kinowo" else s"kinowo_${c.country.code}"}.jsonl")
-      if (Files.exists(file)) docs.put(TmdbKind.Family, Files.readAllLines(file).asScala.toSeq.filter(_.nonEmpty).map { line =>
-        val d = org.bson.BsonDocument.parse(line)
-        d.remove("_id").asString.getValue -> d
-      })
-    }
+    familySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.resolve(FamilyAnswerFile.exportName(c.country.code))))
     val store     = new FamilyAnswerStore(docs, new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")))
     val families  = UnmatchedClusters.familiesOf(c.country)
     val sources   = LiveFamilySources.of(cache, c.country, families)
@@ -118,10 +112,7 @@ object UnmatchedClustersCapture {
         modules.wiring.AgreementWiring.listedOn(c.country.code))
     // a question its host never answers is given up on, kept in the fixture as unreachable, and asked again next capture
     val asked = new AgreementQuestionRounds(store, sources, c.label).run(() => agree())(o => Question.families(o.stage.wanted),
-      pending = o => o.stage.wanted.exists { case Question.Poster(_) | Question.Catalogue(_) => true; case _ => false },
-      beside = { o =>
-        posters.file(posterStore, o.stage.wanted.toSeq.collect { case Question.Poster(q) => q }); catalogue.file(o.stage.wanted.collect { case Question.Catalogue(q) => q })
-      })
+      pending = o => PicturesAndPages.wanted(o.stage.wanted), beside = o => PicturesAndPages.file(o.stage.wanted, posters, posterStore, catalogue))
     val (outcome, rounds) = (asked.outcome, asked.rounds)
     val filed = docs.get(TmdbKind.Family, docs.fetchedBefore(TmdbKind.Family, Long.MaxValue).map(_._1))
     val capture = UnmatchedClusters.Capture(c.country, subset, decisions, recording.queries.asScala.toMap, recording.films.asScala.toMap,

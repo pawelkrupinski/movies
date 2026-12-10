@@ -11,7 +11,6 @@ import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import modules.moviestore.MongoMovies
 import services.movies._
 import tools._
 
@@ -57,10 +56,7 @@ class ListingKeyDualWriteIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   "every repository write path" should "stamp movie_slots and screenings with the row's listing key" in {
     IsolatedMongoDatabase.withDatabase(mongoTarget, "listing-key-dual-write") { db =>
-      val screenings = MongoMovieStores.screenings(db)
-      val slots      = MongoMovieStores.slots(db)
-      val repository = MongoMovies.repository(
-        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)))
+      val MongoMovieStores.SideStores(screenings, slots, repository) = MongoMovieStores.sideStores(db, _root_.tools.SpecClock.Pinned)
       val (title, year) = ("Belle", Some(2013))
       val id = StoredMovieRecord.keyFor(title, year, titleNormalizer)
       def rowId(s: Source) = SlotKeyed.idOf(FilmId(id), s.displayName).value

@@ -2,7 +2,7 @@ package integration
 
 import scripts.IdentityCalibrationData.{TmdbAnswers, languageOf}
 import services.identity._
-import services.identity.measures.Listing
+import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import models.ListingKey
 import tools.{ConvergenceStorage, IntegrationMongoTarget}
 
@@ -55,7 +55,21 @@ final class DecorationCorpora(configuration: settings.ProcessConfiguration, stor
 }
 
 object DecorationCorpora {
-  final case class Loaded(c: IdentityShadow.Corpus, listings: Seq[Listing], lookups: IdentityShadow.Memo)
+  final case class Loaded(c: IdentityShadow.Corpus, listings: Seq[Listing], lookups: IdentityShadow.Memo) {
+    /** The listings resolved whole with no pin. */
+    lazy val unpinned: Resolution = IdentityResolver.resolve(listings, lookups, c.normalizer, ResolveInputs.Unpinned)
+    lazy val byKey: Map[ListingKey, Listing] = listings.map(x => x.key -> x).toMap
+    /** Each listing's node, every candidate scored as a resolve scores it. */
+    lazy val nodeOf: Map[ListingKey, IdentityResolver.NodeEvidence] =
+      IdentityResolver.evidenceOf(listings, lookups, c.normalizer)(_ => true).flatMap(n => n.keys.map(_ -> n)).toMap
+  }
+  /** `decisions` of the listings no decision of `covered` takes: what the model decided beyond the unmatched fixture's clusters,
+   *  a pinned decision left out. */
+  def beyond(covered: Set[ListingKey], decisions: Seq[ResolverDecision]): Seq[ResolverDecision] =
+    decisions.filter(_.basis != ResolverDecision.Basis.Pinned).flatMap { d =>
+      val kept = d.members.filterNot(covered)
+      Option.when(kept.nonEmpty)(d.copy(members = kept)(d.trace))
+    }
   /** One listing's film under a decoration set: `tmdb:<id>`, `imdb:<tt>` for a fallback, `""` for none; its cluster, and
    *  the TMDB record's display line and titles. */
   final case class Taken(film: String, cluster: Int, title: String, titles: Seq[String] = Nil)

@@ -89,13 +89,14 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
 
+  /** Three films rated 5, 6 and 7; IMDb now rates them 7.4, 6 and 8.1: A and C change, B does not. */
+  private def ratedAbc: Seq[(String, Option[Int], MovieRecord)] = Seq(
+    ("A", None, mkEnrichment("tt1", rating = Some(5.0))),
+    ("B", None, mkEnrichment("tt2", rating = Some(6.0))),
+    ("C", None, mkEnrichment("tt3", rating = Some(7.0))))
+
   "refreshAll" should "walk every cached row and update each rating that changed" in {
-    val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, mkEnrichment("tt1", rating = Some(5.0))),
-      ("B", None, mkEnrichment("tt2", rating = Some(6.0))),
-      ("C", None, mkEnrichment("tt3", rating = Some(7.0)))
-    ), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
+    val cache = HydratedMovieCache.holding(ratedAbc*)
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map(
       "tt1" -> 7.4,  // changed
       "tt2" -> 6.0,  // unchanged
@@ -110,13 +111,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "return a summary of the walk (walked / changed / failed) matching what it logs" in {
-    val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, mkEnrichment("tt1", rating = Some(5.0))),  // changes → 7.4
-      ("B", None, mkEnrichment("tt2", rating = Some(6.0))),  // unchanged
-      ("C", None, mkEnrichment("tt3", rating = Some(7.0))),  // changes → 8.1
-      ("D", None, MovieRecord(tmdbId = Some(TmdbId(1))))             // no imdbId → skipped (not walked)
-    ), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
+    val cache = HydratedMovieCache.holding(ratedAbc :+ ("D", None, MovieRecord(tmdbId = Some(TmdbId(1))))*)   // D: no imdbId → skipped (not walked)
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map("tt1" -> 7.4, "tt2" -> 6.0, "tt3" -> 8.1)))
 
     val summary = ratings.refreshAll()

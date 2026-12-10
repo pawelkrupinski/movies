@@ -50,7 +50,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
     ProjectedMongoCorpus.withCorpus(mongoTarget, "slots_watch") { corpus =>
       import corpus._
       val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-      val when       = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
+      val when       = _root_.integration.UpcomingShowing.in(days = 3)
 
       def venueRows(venue: Source): Seq[String] =
         readModel.findAllScreenings().filter(s => s.filmId == CardId(id) && s.cinema == venue.displayName).map(_._id.value)
@@ -145,7 +145,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
     ProjectedMongoCorpus.withCorpus(mongoTarget, "boot_attach") { corpus =>
       import corpus.{boot, readModel, repository, sweeper}
       val id   = StoredMovieRecord.keyFor(bootTitle, year, titleNormalizer)
-      val when = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
+      val when = _root_.integration.UpcomingShowing.in(days = 3)
       boot.prepare(sweeper)
       repository.isWatchingChangeStream shouldBe false      // attached, but it opened nothing
       val cache = repository.watchChanges(_ => (), _ => ())  // the cache's watch opens the cursor

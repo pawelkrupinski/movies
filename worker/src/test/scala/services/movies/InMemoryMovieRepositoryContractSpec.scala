@@ -76,27 +76,27 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   // CLAUDE.md, "Read once": one write is one unit of work, so every row it lands in `screenings` and `movie_slots` is
   // stamped with the ONE instant the write read at its start. A clock that moves on every read gives a second read a
   // different answer, so a write reading twice stamps its rows apart.
-  "InMemoryMovieRepository writes" should "stamp every side row of one whole-record write with one instant" in {
-    val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z")).movingEachReadBy(java.time.Duration.ofSeconds(1))
-    val screenings = new InMemoryScreeningsRepository()
-    val slots      = new InMemorySlotsRepository()
+  /** A store whose clock moves on with every read, and the instant each of its side rows was written at. */
+  private final class StampedStore {
+    private val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z")).movingEachReadBy(java.time.Duration.ofSeconds(1))
+    private val screenings = new InMemoryScreeningsRepository()
+    private val slots      = new InMemorySlotsRepository()
     val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots),
       normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock)
+    def rowStamps = screenings.rowWrittenAtChecked().required.toSeq ++ slots.rowWrittenAtChecked().required.toSeq
+  }
+
+  "InMemoryMovieRepository writes" should "stamp every side row of one whole-record write with one instant" in {
+    val store = new StampedStore; import store.*
     repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened)))
 
-    val stamps = screenings.rowWrittenAtChecked().required.values.toSet ++ slots.rowWrittenAtChecked().required.values
-    stamps should have size 1
+    rowStamps.map(_._2).toSet should have size 1
   }
 
   it should "stamp every side row of one in-place update with one instant" in {
-    val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z")).movingEachReadBy(java.time.Duration.ofSeconds(1))
-    val screenings = new InMemoryScreeningsRepository()
-    val slots      = new InMemorySlotsRepository()
-    val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots),
-      normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock)
+    val store = new StampedStore; import store.*
     val before     = MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened))
     repository.upsert(title, year, before)
-    def rowStamps  = screenings.rowWrittenAtChecked().required.toSeq ++ slots.rowWrittenAtChecked().required.toSeq
     val written    = rowStamps.toSet
 
     val moved = SourceData(title = Some(title + " (retitled)"), showtimes = Seq(Showtime(when.plusHours(3), None)))
@@ -143,6 +143,15 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     updatedSince(t0.plusSeconds(60)).map(_.id) shouldBe Seq(idOf("Written First"))
   }
 
+  /** A store holding the screened film, and the changes it has announced since, deletions among them. */
+  private def watchedWithOneFilm() = {
+    val repository = InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
+    repository.upsert(title, year, record(screened))
+    val deliveries = new java.util.concurrent.atomic.AtomicInteger(0)
+    repository.watchChanges(_ => { deliveries.incrementAndGet(); () }, _ => { deliveries.incrementAndGet(); () })
+    (repository, deliveries)
+  }
+
   // THE UNCHANGED WRITE. `MongoMovieRepository.upsert` skips a `movies` write whose document
   // equals the stored one (`MoviesUpsert.plan`, 6365b8e95) — a byte-identical `replaceOne`
   // still costs an oplog entry and a change-stream delivery to every consumer. The fake
@@ -150,10 +159,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   // of unresolved rows — which puts back exactly what each row held — read as 283 writes and
   // 282 re-projections per sweep that production never makes.
   it should "announce nothing when an upsert changes nothing, as Mongo writes nothing" in {
-    val repository = InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
-    repository.upsert(title, year, record(screened))
-    val deliveries = new java.util.concurrent.atomic.AtomicInteger(0)
-    repository.watchChanges(_ => { deliveries.incrementAndGet(); () }, _ => { deliveries.incrementAndGet(); () })
+    val (repository, deliveries) = watchedWithOneFilm()
 
     repository.upsert(title, year, record(screened))
     deliveries.get shouldBe 0
@@ -164,10 +170,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   }
 
   it should "still announce a write that changed only the film's side rows" in {
-    val repository = InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
-    repository.upsert(title, year, record(screened))
-    val deliveries = new java.util.concurrent.atomic.AtomicInteger(0)
-    repository.watchChanges(_ => { deliveries.incrementAndGet(); () }, _ => ())
+    val (repository, deliveries) = watchedWithOneFilm()
 
     // Same `movies` document, one more showtime: production's screenings cursor re-delivers the
     // film, so the fake's single stream must too, or the projector never sees the showtime.

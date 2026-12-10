@@ -21,10 +21,14 @@ object CorpusArgs {
     CommandLine.Value("corpus-dir", "dir", "the directory holding cinema-scrapes-<cc>.json.gz (required)"),
     CommandLine.Value("fixtures", "dir", "the directory holding enrichment-<cc>/ (default: KINOWO_FIXTURE_ROOT, else the repository's)"))
 
+  /** The countries `--full` names, a code no country has stopping the tool. */
+  def countriesOf(arguments: CommandLine.Arguments): Seq[Country] =
+    arguments.required("full").split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(code =>
+      Country.byCode(code).getOrElse(arguments.fail(s"--full: no country $code (one of ${Country.all.map(_.code).mkString(", ")})")))
+
   /** `arguments` read; a country `--corpus-dir` holds no corpus of is named on stderr under `tool`. */
   def of(arguments: CommandLine.Arguments, tool: String): CorpusArgs = {
-    val countries = arguments.required("full").split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(code =>
-      Country.byCode(code).getOrElse(arguments.fail(s"--full: no country $code (one of ${Country.all.map(_.code).mkString(", ")})")))
+    val countries = countriesOf(arguments)
     val out           = arguments.requiredPath("out")
     val corpusDir     = arguments.requiredPath("corpus-dir")
     val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "seed the corpora into")

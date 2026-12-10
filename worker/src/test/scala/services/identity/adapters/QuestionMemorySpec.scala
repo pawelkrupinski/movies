@@ -167,12 +167,13 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.due(unremembered, clock.instant()) shouldBe unremembered
   }
 
+  private val (find, record, poster) = (Question.Find(ImdbId("tt1")), Question.Record(TmdbId(7)), Question.Poster(PosterQuestion.Film(TmdbId(7))))
+
   // What the next step's settle rule reads: a question is waited on until it was attempted — answered, durably not, or
   // failed — and merely queued is not attempted.
   it should "say of each question whether it was attempted, and how it came out, with the failing host" in {
     val clock  = at
     val memory = this.memory()
-    val (find, record, poster) = (Question.Find(ImdbId("tt1")), Question.Record(TmdbId(7)), Question.Poster(PosterQuestion.Film(TmdbId(7))))
     memory.attempted(imdbLalka) shouldBe false
     memory.answered(Seq(imdbLalka), clock.instant()); memory.unanswered(Seq(find), clock.instant())
     memory.failed(Seq(record), clock.instant(), Some("api.themoviedb.org")); memory.failed(Seq(record), clock.instant(), Some("api.themoviedb.org"))
@@ -192,7 +193,6 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   it should "call a question given up on once answered, durably unanswered or failed its kind's give-up count in a row, never in its backoff" in {
     val clock  = at
     val memory = this.memory()
-    val (find, record, poster) = (Question.Find(ImdbId("tt1")), Question.Record(TmdbId(7)), Question.Poster(PosterQuestion.Film(TmdbId(7))))
     memory.answered(Seq(imdbLalka), clock.instant()); memory.unanswered(Seq(find), clock.instant())
     Seq(imdbLalka, find).forall(memory.givenUp) shouldBe true
     (1 until QuestionPolicies.SettleGiveUpFailures).foreach(_ => memory.failed(Seq(record), clock.instant()))

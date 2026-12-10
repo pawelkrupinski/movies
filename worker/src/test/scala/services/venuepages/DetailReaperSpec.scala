@@ -37,14 +37,19 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
    *  also sit ahead of the synthetic `t0` the phase-spread tests tick from. */
   private def screeningSoon = LocalDateTime.now(specClock).plusMonths(6)
 
-  /** Seed the cache with one KinoApollo film carrying (optionally) a filmUrl —
-   *  exactly what a bare deferred scrape persists. */
-  private def cacheWith(filmUrl: Option[String]) = {
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+  private def landBareDune(cache: CaffeineMovieCache, filmUrl: Option[String]): Unit = {
     val bare  = CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = filmUrl,
       synopsis = None, cast = Seq.empty, director = Seq.empty,
       showtimes = Seq(Showtime(screeningSoon, Some("https://book"))))
     services.movies.ListingSeed.land(cache, KinoApollo, Seq(bare))
+    ()
+  }
+
+  /** Seed the cache with one KinoApollo film carrying (optionally) a filmUrl —
+   *  exactly what a bare deferred scrape persists. */
+  private def cacheWith(filmUrl: Option[String]) = {
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    landBareDune(cache, filmUrl)
     cache
   }
 
@@ -100,10 +105,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
                                                  slots      = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val bare  = CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = filmUrl,
-      synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(screeningSoon, Some("https://book"))))
-    services.movies.ListingSeed.land(cache, KinoApollo, Seq(bare))
+    landBareDune(cache, filmUrl)
     (cache, repository)
   }
 

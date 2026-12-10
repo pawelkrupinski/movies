@@ -11,9 +11,7 @@ import services.identity.vocabulary.{Answer, VoterFamily}
 /** Every store that keeps a film's record writes it in the ONE format ([[IdentityAnswerBson]]) and reads it back with
  *  every fact: a family's record answer, IMDb's record of a title (the agreed film: AgreementVerdictsSpec). */
 class FilmRecordWritesSpec extends AnyFlatSpec with Matchers {
-  private val roots = measures.Film("Roots", Some("Raíces"), Seq("Raices", "Wurzeln"), Some(1954), Some(83), Some(Seq("Benito Alazraki")),
-    Some(Seq("MX")), Some(1.5), 47395, Some(java.time.LocalDate.of(1955, 4, 21)), Some("MXUS"), Seq(85, 80), Some("MX1955P"), 123,
-    Some("US=PG"), Some("es"), 18, vocabulary.FilmCast.ofPairs(Seq(Seq(1, 2), Seq(3))))
+  private val roots = measures.RootsFilm.record
 
   "a family's record answer" should "be filed in the one format and read back with every fact" in {
     val docs  = new InMemoryTmdbDocuments

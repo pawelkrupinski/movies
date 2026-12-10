@@ -6,7 +6,7 @@ import tools.SpecTimeouts
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models.{KinoMuranow, Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.MovieRecord
 import org.bson.types.ObjectId
 import org.mongodb.scala.model.changestream.ChangeStreamDocument
 import org.mongodb.scala.{Document, Observer, SingleObservableFuture, Subscription}
@@ -58,17 +58,14 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
   }
 
   private val repository = MongoMovies.repository(
-    MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(MongoMovieStores.screenings(db)), slots      = Some(MongoMovieStores.slots(db))))
+    MongoMovieStores.splitSources(db, java.time.Clock.systemUTC()))
 
   private val title = "__movies-write-skip-sentinel__"
   private val year  = Some(2026)
-  private val when  =
-    java.time.LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
+  private val when  = _root_.integration.UpcomingShowing.in(days = 3)
 
   private def recordShowing(at: java.time.LocalDateTime): MovieRecord =
-    MovieRecord(tmdbId = Some(TmdbId(4242)), data = Map[Source, SourceData](
-      Multikino   -> SourceData(title = Some(title), showtimes = Seq(Showtime(at, None))),
-      KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(at.plusHours(2), None)))))
+    TwoVenueFilm.showing(title, at).copy(tmdbId = Some(TmdbId(4242)))
 
   /** `movies` writes `upsert` made: the changes the database's stream delivers from a time
    *  read just before it to a marker written just after it. Its outcome must be `Written` — a

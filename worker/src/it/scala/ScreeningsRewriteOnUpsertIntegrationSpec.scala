@@ -6,7 +6,7 @@ import models.StoredMovieRecord
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models.{KinoMuranow, Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.MovieRecord
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import modules.moviestore.MongoMovies
@@ -45,15 +45,9 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
   private val CorpusSuite = "screenings-rewrite"
   private val title  = "__screenings-rewrite-sentinel__"
   private val year   = Some(2026)
-  private val when   =
-    java.time.LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
+  private val when   = _root_.integration.UpcomingShowing.in(days = 3)
 
-  /** Two venues, so the rewrite this guards against is a MULTI-row one — a single-slot
-   *  film would rewrite one document and prove nothing about the shape that hurts. */
-  private def recordShowing(at: java.time.LocalDateTime): MovieRecord =
-    MovieRecord(data = Map[Source, SourceData](
-      Multikino   -> SourceData(title = Some(title), showtimes = Seq(Showtime(at, None))),
-      KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(at.plusHours(2), None)))))
+  private def recordShowing(at: java.time.LocalDateTime): MovieRecord = TwoVenueFilm.showing(title, at)
 
   it should "not rewrite a film's screenings when the upsert leaves its showtimes unchanged" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, CorpusSuite) { db =>

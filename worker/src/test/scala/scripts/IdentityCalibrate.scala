@@ -158,8 +158,7 @@ object IdentityCalibrate {
 
     // Candidate pools: every film the listing's own title queries returned, best rank kept.
     val searched: IndexedSeq[Map[Int, (Option[Int], Film)]] = obs.map { o =>
-      val hits = queries(o.listing).flatMap(q => answers.search(q).toSeq.flatMap(_.zipWithIndex))
-      val ranked = hits.groupMapReduce(_._1.id)(h => h)((a, b) => if (a._2 <= b._2) a else b)
+      val ranked = answers.bestRanked(queries(o.listing))
       val fromSearch = ranked.map { case (id, (hit, rank)) =>
         id -> (Some(rank + 1), answers.details(TmdbId(id)).map(_.film).getOrElse(
           Film(hit.title, hit.originalTitle, Nil, hit.year, None, None, None, Some(hit.popularity))))
@@ -380,6 +379,8 @@ object IdentityCalibrate {
     val totP = lab.count(_._2); val totN = lab.size - totP
     val numeric = lab.exists(_._1.exists(_.isInstanceOf[Number]))
     val missing = tallied(lab.collect { case (Some(Missing(s)), y) => s -> y })
+    val missingCounts = missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) }
+    val neutral       = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap
     if (numeric) {
       val values = tallied(lab.collect { case (Some(Number(x)), y) => x -> y }).toSeq
       val merged = mergeBins(values)
@@ -392,8 +393,7 @@ object IdentityCalibrate {
       }
       val miss = missing.map { case (s, (p, n)) => s -> (if (Neutral.contains(signal -> s)) 0.0 else llr(p, n, totP, totN, cells)) }
       Table(signal, SignalWeights("numeric", bins = bs, missing = miss,
-        counts = missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) },
-        neutral = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap), totP, totN)
+        counts = missingCounts, neutral = neutral), totP, totN)
     } else {
       val cats = tallied(lab.collect { case (Some(Category(v)), y) => v -> y })
       val cells = cats.size + missing.size
@@ -402,8 +402,7 @@ object IdentityCalibrate {
       Table(signal, SignalWeights("categorical",
         categories = weighed.map { case (v, (p, n)) => v -> llr(p, n, totP, totN, cells) },
         missing = miss,
-        counts = cats.map { case (v, (p, n)) => v -> Seq(p, n) } ++ missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) },
-        neutral = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap), totP, totN)
+        counts = cats.map { case (v, (p, n)) => v -> Seq(p, n) } ++ missingCounts, neutral = neutral), totP, totN)
     }
   }
 
@@ -708,10 +707,10 @@ object IdentityCalibrate {
   val LlSignals: Seq[String] = Seq("title", "originalTitle", "year.delta", "titleYear.delta", "season.delta", "director",
     "runtime.delta", "venue", "chainId")
   /** The atoms the cannot-link rules are searched over, per scope. */
-  val LfCatAtoms: Seq[Atom] = Seq(Atom("director", Seq("different")), Atom("originalTitle", Seq("disjoint")), Atom("title", Seq("none")),
-    Atom("title", Seq("none", "overlap")), Atom("country", Seq("mismatch")))
-  val LlCatAtoms: Seq[Atom] = Seq(Atom("director", Seq("different")), Atom("originalTitle", Seq("disjoint")), Atom("title", Seq("none")),
-    Atom("title", Seq("none", "overlap")), Atom("venue", Seq("same")), Atom("chainId", Seq("different")))
+  private val CatAtomsOfEveryScope: Seq[Atom] = Seq(Atom("director", Seq("different")), Atom("originalTitle", Seq("disjoint")),
+    Atom("title", Seq("none")), Atom("title", Seq("none", "overlap")))
+  val LfCatAtoms: Seq[Atom] = CatAtomsOfEveryScope :+ Atom("country", Seq("mismatch"))
+  val LlCatAtoms: Seq[Atom] = CatAtomsOfEveryScope ++ Seq(Atom("venue", Seq("same")), Atom("chainId", Seq("different")))
   /** The listing-film rules read the runtime's SIZE ([[IdentityMeasures.RuntimeGap]]), not the signed `runtime.delta` its
    *  table weighs: a veto on one side alone was certified on whichever side the same-film units of a thin conjunction
    *  happened to fall ("director in {different} AND runtime.delta >= 6" beside the old ">= 54"). */

@@ -8,7 +8,7 @@ import services.titles.TitleContainment
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
+import java.nio.file.Files
 import scala.collection.mutable
 import scala.util.Try
 import services.identity.vocabulary.TitleDecorations
@@ -73,7 +73,7 @@ object IdentityDecorationCandidates {
           learned.zipWithIndex.collect { case (d, i) if i % every == 0 => d }
       }
       val base = TitleDecorationsLearner.without(TitleDecorations.resolver, withheld.map(d => d.side -> d.decoration.split(" ").toSeq).toSet)
-      tsv(out.resolve("withheld.tsv"), "side\tdecoration\tfilms\tvenues", withheld.map(d => Seq(d.side, d.decoration, d.films, d.venues).mkString("\t")))
+      LineFile.write(out.resolve("withheld.tsv"), "side\tdecoration\tfilms\tvenues", withheld.map(d => Seq(d.side, d.decoration, d.films, d.venues).mkString("\t")))
       val titled = loaded.flatMap(l => l.listings.flatMap(x => Seq(x.title, x.rawTitle).distinct.map(x.venue -> _)))
 
       val baseline = resolveAll(base)
@@ -91,7 +91,7 @@ object IdentityDecorationCandidates {
         .map(d => d.copy(measured = signalOf.get((d.side, d.decoration)))).toSeq.sortBy(d => (-d.films, d.side, d.decoration))
       println(s"proposed ${proposed.size} candidate decoration(s) (${recurring.size} recurring, ${aligned.size} aligned) from ${titled.size} listing titles, " +
         s"${records.size} record titles")
-      tsv(out.resolve("candidates.tsv"), "side\tdecoration\tsignal\tfilms\tvenues\ttitles\texamples",
+      LineFile.write(out.resolve("candidates.tsv"), "side\tdecoration\tsignal\tfilms\tvenues\ttitles\texamples",
         proposed.map(d => Seq(d.side, d.decoration, d.measured.getOrElse(""), d.films, d.venues, d.titles, d.examples.mkString(" | ")).mkString("\t")))
       // what the corpus says of each candidate ([[DecorationScore.Features]]), and the fitted score, if one ships
       val keyOf     = (d: TitleDecorations.Learned) => s"${d.side}:${d.decoration}"
@@ -147,7 +147,7 @@ object IdentityDecorationCandidates {
             }
           Judged(cc, key.venue, key.rawTitle, was, s"${t.film} ${t.title}".trim, verdict, by.map(d => s"${d.side}:${d.decoration}"))
         }.sortBy(j => (j.country, j.venue, j.rawTitle))
-        tsv(out.resolve(s"round-$round.tsv"), "country\tvenue\trawTitle\tbefore\tafter\tverdict\tcandidates",
+        LineFile.write(out.resolve(s"round-$round.tsv"), "country\tvenue\trawTitle\tbefore\tafter\tverdict\tcandidates",
           judged.map(j => Seq(j.country, j.venue, j.rawTitle, j.before, j.after, j.verdict, j.by.mkString(", ")).mkString("\t")))
         val bad = judged.filter(j => j.verdict == "wrong" || j.verdict == "move").flatMap(_.by).toSet
         val unattributed = judged.count(j => (j.verdict == "wrong" || j.verdict == "move") && j.by.isEmpty)
@@ -168,7 +168,7 @@ object IdentityDecorationCandidates {
         d.copy(measured = Some(s"${d.measured.getOrElse("")}: ${rightOf(d)} right, 0 wrong, 0 moved, ${unjudgedOf(d)} unjudged" +
           score.fold("")(s => f", score ${s.probability(features(keyOf(d)))}%.3f") + s" (${arguments.required("version")})"))
       }
-      tsv(out.resolve("measured.tsv"), "side\tdecoration\toutcome\tright\tunjudged\tscore\tfilms\tvenues\texamples",
+      LineFile.write(out.resolve("measured.tsv"), "side\tdecoration\toutcome\tright\tunjudged\tscore\tfilms\tvenues\texamples",
         proposed.map { d =>
           val outcome = if (badEver(keyOf(d))) "bad" else if (rightOf(d) > 0) "good" else "none"
           Seq(d.side, d.decoration, outcome, rightOf(d), unjudgedOf(d), score.fold("")(s => f"${s.probability(features(keyOf(d)))}%.3f"),
@@ -184,7 +184,4 @@ object IdentityDecorationCandidates {
       }
     } finally storages.foreach(s => Try(s.close()))
   }
-
-  private def tsv(path: Path, header: String, lines: Seq[String]): Unit =
-    Files.writeString(path, (header +: lines).mkString("", "\n", "\n"), StandardCharsets.UTF_8)
 }

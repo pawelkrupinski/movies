@@ -322,6 +322,13 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       }
   }
 
+  private val Diuna = ("Diuna", 2024, 438631, "tt15239678")
+
+  /** A store of films TMDB and IMDb both know, each its title, year, TMDB id and IMDb id: every rating source has one to ask about. */
+  private def ratedFilms(films: (String, Int, Int, String)*): services.movies.InMemoryMovieRepository =
+    new services.movies.InMemoryMovieRepository(films.map { case (title, year, tmdbId, imdbId) =>
+      (title, Some(year), models.MovieRecord(tmdbId = Some(TmdbId(tmdbId)), imdbId = Some(ImdbId(imdbId)))) }, normalizer = services.movies.SingleCountryNormalizer.titleNormalizer)
+
   /** A wiring that records which rating sources the sweep actually drove. Asserting
    *  on the SOURCE rather than on an HTTP call is deliberate: `enrichRatingsSync`
    *  wraps all four refreshes in one `try`, so a throw from any earlier source (a stub
@@ -333,9 +340,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
 
     // `TestWiring` pins Mongo disabled, so the production repository swallows the
     // seed and the sweep would walk an empty cache — passing whatever the gate did.
-    override lazy val movieRepository: services.movies.MovieRepository & services.movies.MovieChangeFeed =
-      new services.movies.InMemoryMovieRepository(
-        Seq(("Diuna", Some(2024), models.MovieRecord(tmdbId = Some(TmdbId(438631)), imdbId = Some(ImdbId("tt15239678"))))), normalizer = titleNormalizer)
+    override lazy val movieRepository: services.movies.MovieRepository & services.movies.MovieChangeFeed = ratedFilms(Diuna)
 
     def sources: Seq[String] = refreshed.toArray(Array.empty[String]).toSeq
   }
@@ -393,11 +398,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     // Four films rather than one: a single film's four sources would let a serial
     // drain look concurrent if the queue ever handed the same task out twice.
     override lazy val movieRepository: services.movies.MovieRepository & services.movies.MovieChangeFeed =
-      new services.movies.InMemoryMovieRepository(Seq(
-        ("Diuna",     Some(2024), models.MovieRecord(tmdbId = Some(TmdbId(438631)), imdbId = Some(ImdbId("tt15239678")))),
-        ("Zimna wojna", Some(2018), models.MovieRecord(tmdbId = Some(TmdbId(468622)), imdbId = Some(ImdbId("tt6543652")))),
-        ("Ida",       Some(2013), models.MovieRecord(tmdbId = Some(TmdbId(228150)), imdbId = Some(ImdbId("tt2718492")))),
-        ("Boże Ciało", Some(2019), models.MovieRecord(tmdbId = Some(TmdbId(550310)), imdbId = Some(ImdbId("tt9078374"))))), normalizer = titleNormalizer)
+      ratedFilms(Diuna, ("Zimna wojna", 2018, 468622, "tt6543652"), ("Ida", 2013, 228150, "tt2718492"), ("Boże Ciało", 2019, 550310, "tt9078374"))
 
   }
 
@@ -529,8 +530,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val venues   = Seq(models.KinoMuza, models.Multikino, models.KinoPalacowe)
     val listings = venues.map(venue => services.identity.measures.Listing(venue, models.ListingKey.Published(venue.displayName, "Dolly", None, Nil),
       "Dolly", "Dolly", "Dolly", None, Nil, None, None, None))
-    val model = services.identity.measures.Resolution(Seq(services.identity.measures.ResolverDecision(listings.map(_.key), None, 0.2,
-      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size, listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = services.identity.ModelResolution.of(services.identity.measures.ResolverDecision(listings.map(_.key), None, 0.2,
+      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)())
     val byKey = listings.map(l => l.key -> l).toMap
     def apply() = wiring.agreementStage.apply(model, byKey.get, wiring.familyAnswerStore.version)
     apply()

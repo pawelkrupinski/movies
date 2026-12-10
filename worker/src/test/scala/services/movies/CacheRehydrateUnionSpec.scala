@@ -227,12 +227,8 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
 
   /** A clock a year further on at every read, as one that passes New Year between any two reads: a unit of work that
    *  reads it twice has two years. */
-  private def aYearLaterEachRead: java.time.Clock = new java.time.Clock {
-    private val reads = new java.util.concurrent.atomic.AtomicInteger(0)
-    def getZone: java.time.ZoneId = java.time.ZoneOffset.UTC
-    override def withZone(zone: java.time.ZoneId): java.time.Clock = this
-    def instant(): java.time.Instant = java.time.Instant.parse("2026-06-01T00:00:00Z").plus(java.time.Duration.ofDays(366L * reads.getAndIncrement()))
-  }
+  private def aYearLaterEachRead: java.time.Clock =
+    new _root_.tools.MutableClock(java.time.Instant.parse("2026-06-01T00:00:00Z")).movingEachReadBy(java.time.Duration.ofDays(366))
 
   // Read once (CLAUDE.md): the page read and the re-reads of the documents a late rule collides are one unit of work, so
   // a clock passing New Year between them must not give the second read another year's cap.

@@ -1,7 +1,6 @@
 package scripts
 
 import tools.CommandLine
-import services.MongoConnection
 import org.mongodb.scala.model.{Filters, Sorts}
 import org.mongodb.scala.{Document, MongoCollection, ObservableFuture, SingleObservableFuture}
 import services.movies.{MovieCodecs, MovieRepository, ScreeningsRepository, SlotsRepository, StoredMovieDto}
@@ -52,8 +51,7 @@ object ReapOrphanedFilmRows {
     val arguments = commandLine.parseOrExit(args)
     val apply  = arguments.flag("apply")
     val max    = arguments.requiredInt("max")
-    val conn   = new MongoConnection(_root_.settings.ProcessConfiguration.resolve().toolMongoConnection, services.MongoRequirement.Required)
-    val db     = conn.database.getOrElse { println("Could not open the database — is MONGODB_URI set?"); sys.exit(1) }
+    val (conn, db) = ScriptDatabase.open(_root_.settings.ProcessConfiguration.resolve())
     val dbName = db.name
     try {
       val movies = db.withCodecRegistry(MovieCodecs.registry)

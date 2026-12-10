@@ -49,19 +49,23 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     calls shouldBe 0
   }
 
+  /** Film 7's IMDb rating refreshed at `clock`, the refresh reporting `shown` as the value it displays now. */
+  private def refreshReporting(shown: Option[String], cadence: services.cadence.InMemoryRatingCadenceStore, fresh: InMemoryFreshnessStore, clock: Clock): Unit = {
+    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cadence, (_, _) => shown, clock)
+      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    ()
+  }
+
   it should "record the displayed-value change into the cadence: no-change grows the streak, a change resets it" in {
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
     // First refresh reports NO visible change → streak grows to 1.
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(4.hours), cad, (_, _) => None, earlier)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(None, cad, fresh, earlier)
     cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)
 
     // A later refresh that DOES move the value snaps the streak back to 0 and
     // records the new displayed value as the last change.
-    val later = Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC)
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cad, (_, _) => Some("7.2"), later)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(Some("7.2"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
     cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak)        shouldBe Some(0)
     cad.statsFor("imdb|tmdb:7").flatMap(_.lastChange).map(_.to) shouldBe Some("7.2")
   }
@@ -73,13 +77,10 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     // not two changes that pin the film to the base interval.
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(4.hours), cad, (_, _) => Some("7.3"), earlier)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(Some("7.3"), cad, fresh, earlier)
     cad.statsFor("imdb|tmdb:7").map(_.windowChanges) shouldBe Some(1)
 
-    val later = Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC)
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cad, (_, _) => Some("7.3"), later)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+    refreshReporting(Some("7.3"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
     cad.statsFor("imdb|tmdb:7").map(_.windowChanges)   shouldBe Some(1)  // still one change, no phantom
     cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)  // backed off instead
     cad.statsFor("imdb|tmdb:7").flatMap(_.prevChange)  shouldBe None

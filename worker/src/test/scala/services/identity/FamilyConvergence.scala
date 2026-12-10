@@ -331,7 +331,7 @@ object FamilyConvergence {
         f"${run.flips.size} flip(s) over ${run.flips.map(_._2.listing).distinct.size} listing(s), levels ${options.levels}, ${started.seconds}%.0fs")
       run.verdicts.groupBy(_.tier.takeWhile(_ != ' ')).toSeq.sortBy(_._1).foreach { case (tier, vs) =>
         println(s"## ${country.code} tier $tier: ${vs.size} families, ${vs.map(_.subsets).sum} subsets") }
-      run.flips.foreach { case (v, f) => println(s"  ${f.stage}\t${f.kind}\t${f.listing}\t${f.witness}\t[${v.tier}]") }
+      printFlips(run)
       if (run.lacking.nonEmpty) println(s"## ${country.code} the recording lacks ${run.lacking.size} answer(s), read as unknown")
       return
     }
@@ -343,7 +343,7 @@ object FamilyConvergence {
       if (run.lacking.nonEmpty) println(s"# ${dir.getFileName}: LACKS ${run.lacking.size} answer(s), cut it again: ${run.lacking.take(5).mkString("; ")}")
       println(f"# ${dir.getFileName}: ${run.verdicts.size} families, ${run.walked} walked, ${run.reused} reused, ${run.flips.size} flip(s), " +
         f"${started.seconds}%.1fs")
-      run.flips.foreach { case (v, f) => println(s"  ${f.stage}\t${f.kind}\t${f.listing}\t${f.witness}\t[${v.tier}]") }
+      printFlips(run)
       slices += flipsTsv(dir.getParent.getFileName.toString, run,
         slice = s"drift-slices/${dir.getParent.getFileName}/${dir.getFileName}", header = false)
     }
@@ -354,6 +354,9 @@ object FamilyConvergence {
   }
 
   val header = "kind\tcountry\tseed\tslice\tvenue\trawTitle\ttakes\tfirstSeen\towner\tnote"
+
+  private def printFlips(run: Run): Unit =
+    run.flips.foreach { case (v, f) => println(s"  ${f.stage}\t${f.kind}\t${f.listing}\t${f.witness}\t[${v.tier}]") }
 
   /** A run's flips in identity-flip-backlog.tsv's row shape (kind `family`), one row a listing: its stages and kinds in
    *  the note, its first witness as the takes. */

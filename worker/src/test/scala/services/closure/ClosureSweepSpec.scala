@@ -186,10 +186,16 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.pages.last should (include ("looks closed") and include ("retirement PR requested"))
   }
 
-  "ClosureSweep" should "raise a dropped venue with nothing known about the venue itself as a coverage gap, never a closure" in {
+  /** Hochland swept once: gone from its source for twenty days, its fallback empty for fifteen, nothing else known of it. */
+  private def hochlandSwept(): Harness = {
     val h = new Harness(Seq(ClosureCandidate(hochland, cover = ListingCover.Fallback)))
     h.gone(hochland, daysAgo(20)); h.emptyFallback(hochland, daysAgo(15))
     h.sweep.sweep()
+    h
+  }
+
+  "ClosureSweep" should "raise a dropped venue with nothing known about the venue itself as a coverage gap, never a closure" in {
+    val h = hochlandSwept()
     h.requested shouldBe empty
     h.pages.head should (include ("coverage gap") and include ("no own website or second listing on record"))
     h.ledger.entries()(hochland.displayName).kind shouldBe LedgerKind.SourceDropped
@@ -263,9 +269,7 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
   }
 
   it should "withdraw a coverage gap once the venue is listed again" in {
-    val h = new Harness(Seq(ClosureCandidate(hochland, cover = ListingCover.Fallback)))
-    h.gone(hochland, daysAgo(20)); h.emptyFallback(hochland, daysAgo(15))
-    h.sweep.sweep()
+    val h = hochlandSwept()
     h.serving(hochland)
     h.sweep.sweep()
     h.ledger.entries() shouldBe empty

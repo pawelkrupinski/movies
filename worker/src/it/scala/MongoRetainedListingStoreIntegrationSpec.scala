@@ -11,7 +11,7 @@ import services.tmdb.MongoRetainedListingStore
 import services.movies.SingleCountryNormalizer
 import tools.{IsolatedMongoDatabase, MutableClock, SpecTimeouts}
 
-import java.time.{Duration, Instant, LocalDateTime}
+import java.time.{Duration, Instant}
 import scala.concurrent.Await
 
 /** `identity_retained` through a real Mongo, as an archive (the owner, 2026-11-07: "write and update all listings forever
@@ -23,8 +23,7 @@ import scala.concurrent.Await
 class MongoRetainedListingStoreIntegrationSpec extends AnyFlatSpec with Matchers with org.scalatest.LoneElement with tools.IntegrationMongoSuite {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   private val cinema     = Multikino
-  private def listing(title: String) = ModelRead.corpus(Seq(cinema -> Seq(CinemaMovie(Movie(title), cinema, None,
-    Some(s"${cinema.displayName}/$title"), None, Nil, Nil, Seq(Showtime(LocalDateTime.of(2026, 10, 1, 18, 0), None))))), normalizer).head
+  private def listing(title: String) = ModelRead.corpus(Seq(cinema -> Seq(services.identity.adapters.OneShowing.of(cinema, title))), normalizer).head
     // its screening days, as a kept relay's are held (ListingRetention.kept): what an expired row must not carry
     .copy(screenings = ScreeningDays.of(Seq(java.time.LocalDate.of(2026, 10, 1))))
   private val t0 = Instant.parse("2026-11-07T10:00:00Z")

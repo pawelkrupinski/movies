@@ -6,7 +6,7 @@ import models.{KinoMuza, MovieRecord, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.matchers.should.Matchers
-import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
+import services.movies.HydratedMovieCache
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.TmdbAttempt
 import services.tasks.RatingSources
@@ -23,7 +23,7 @@ class TmdbLessRatingLinksSpec extends AnyFlatSpec with Matchers {
   /** A row TMDB was asked about and could not match, as one cinema published it. */
   private def unmatched(title: String, year: Option[Int], director: Seq[String]) = {
     val row = MovieRecord(tmdbAttempt = asked, data = Map(KinoMuza -> SourceData(title = Some(title), releaseYear = year, director = director)))
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq((title, year, row)), normalizer = titleNormalizer))
+    val cache = HydratedMovieCache.holding((title, year, row))
     (cache, cache.keyOf(title, year), row)
   }
 

@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CitySlug, ScreeningId}
+import models.CitySlug
 import org.mongodb.scala.MongoClient
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,12 +19,9 @@ import java.net.URI
  */
 class WebReadModelMongoOutageIntegrationSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
-  private def movie(id: String) = models.ResolvedMovie(_id = models.CardId(id), title = id, originalTitle = None, posterUrl = None,
-    fallbackPosterUrls = Nil, runtimeMinutes = None, releaseYear = Some(2026), genres = Nil, countries = Nil,
-    directors = Nil, cast = Nil, synopsis = None, trailerUrls = Nil,
-    ratings = models.ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0)
+  private def movie(id: String) = BareResolvedMovie.of(id, title = id, Some(2026))
   private def screening(id: String, film: String) =
-    models.CityScreening(_id = ScreeningId(id), filmId = models.CardId(film), city = CitySlug("poznan"), cinema = "Kino Muza", filmUrl = None, showtimes = Nil)
+    BareScreening.of(id, film, "Kino Muza")
 
   "the web read model" should "serve its last good corpus through a Mongo outage, and catch up and stream again after it" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "web-readmodel-outage") { db =>

@@ -1,6 +1,6 @@
 package integration
 
-import models.{CitySlug, FilmId, ScreeningId}
+import models.FilmId
 
 import models.StoredMovieRecord
 
@@ -8,7 +8,7 @@ import tools.SpecTimeouts
 
 import services.movies.ListedShowtimes
 
-import models.{CardId, CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showtime, SourceData}
+import models.{MovieRecord, Showtime, SourceData}
 import org.mongodb.scala.{Document, MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,6 +45,9 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
       counted.toArray.toSeq shouldBe Seq(collection)
     }
 
+  /** A side collection's listener that tells `seen` each film and applies it at once. */
+  private def telling(seen: String => Unit): (FilmId, () => Unit) => Unit = (filmId, applied) => { seen(filmId.value); applied() }
+
   private val undecodableFilm =
     Document("_id" -> "__malformed__", "key" -> "malformed|2026", "title" -> "Malformed", "sourceData" -> "not a document")
 
@@ -62,7 +65,7 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
 
   "the screenings change stream" should "deliver a valid row after a row with no filmId" in
     survives("screenings") { (db, failures) => seen =>
-      new MongoScreeningsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId.value); applied() }, ChangeStreamDemand.unbounded).get
+      new MongoScreeningsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied(telling(seen), ChangeStreamDemand.unbounded).get
     } { db =>
       val screenings = MongoMovieStores.screenings(db)
       n => { screenings.upsertSlot(FilmId(s"film$n"), "Cinema", ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, 10, 0), None)), None), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
@@ -70,16 +73,13 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
 
   "the movie_slots change stream" should "deliver a valid row after a row with no filmId" in
     survives("movie_slots") { (db, failures) => seen =>
-      new MongoSlotsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId.value); applied() }, ChangeStreamDemand.unbounded).get
+      new MongoSlotsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied(telling(seen), ChangeStreamDemand.unbounded).get
     } { db =>
       val slots = MongoMovieStores.slots(db)
       n => { slots.upsertSlot(FilmId(s"film$n"), "Cinema", SourceData(title = Some(s"Valid $n")), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 
-  private def film(id: String) = ResolvedMovie(_id = CardId(id), title = id, originalTitle = None, posterUrl = None,
-    fallbackPosterUrls = Nil, runtimeMinutes = None, releaseYear = None, genres = Nil, countries = Nil, directors = Nil,
-    cast = Nil, synopsis = None, trailerUrls = Nil, ratings = ResolvedRatings(None, None, None, "", None, "", None, ""),
-    weightedRating = 0.0)
+  private def film(id: String) = services.readmodel.BareResolvedMovie.of(id, title = id)
 
   "the web_movies change stream" should "deliver a valid film after a document it cannot decode" in
     survives(MongoReadModelRepository.MoviesCollection) { (db, failures) => seen =>
@@ -95,8 +95,7 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
     } { db =>
       val readModel = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       n => {
-        readModel.upsertScreening(CityScreening(_id = ScreeningId(s"screening$n"), filmId = CardId("film"), city = CitySlug("poznan"), cinema = "Cinema",
-          filmUrl = None, showtimes = Nil))
+        readModel.upsertScreening(services.readmodel.BareScreening.of(s"screening$n", "film", "Cinema"))
         s"screening$n"
       }
     }(Document("_id" -> "__malformed__", "showtimes" -> "not an array"))

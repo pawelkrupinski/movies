@@ -63,6 +63,12 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     }, clock, chunkStore, venueCadence = Some(venueCadence), staleAfter = stale)
     export stack.{queue, store, freshness, planner, chunkH, reduceH, coord, reaper}
     def drain(at: Instant = now): Int = stack.drain(at)
+
+    /** The venue's run planned: its id. */
+    def plannedRun(): ChunkRunId = { planner.plan(cinemaName); store.activeRun(cinemaName).get.runId }
+
+    def scrapeChunk(runId: ChunkRunId, key: String): HandlerOutcome =
+      chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, key), 1))
   }
 
   "a chunked scrape" should "fan out, gather, and publish the merged listing once every chunk lands" in {
@@ -127,8 +133,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
 
   it should "NOT reduce until every expected chunk has landed" in {
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)), "b" -> Seq(film("Y", 25)))))
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
-    h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName,runId, "a"), 1)) shouldBe Done
+    val runId = h.plannedRun()
+    h.scrapeChunk(runId, "a") shouldBe Done
     h.coord.maybeReduce(cinemaName, runId, now) shouldBe Enqueued.Zero // only 1 of 2 chunks
     h.queue.waitingCount(TaskType.ScrapeChunkReduce) shouldBe 0
   }
@@ -159,7 +165,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     // The fetch never reached the wire, so this is not a chunk failure and must not
     // be charged as one: it waits exactly as long as the breaker has left to run.
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25))), circuitOpen = Set("a")))
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
+    val runId = h.plannedRun()
     val payload = ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a")
 
     h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", payload, 1)) match {
@@ -183,8 +189,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
       override def fetchChunk(k: String)(using ListingLedger): Seq[CinemaMovie] = { routes.get(s"https://${FakeChunkedScraper.Host}/$k"); Nil }
     }
     val h = new Harness(routed)
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
-    h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1))
+    val runId = h.plannedRun()
+    h.scrapeChunk(runId, "a")
   }
 
   // Flicks 2026-10-29..11-12: the chunks read through a proxy -> direct chain, so a host whose direct leg's
@@ -209,7 +215,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   // said once per host per block, the rest at DEBUG.
   it should "say a host's deferrals once per block, not once per chunk" in {
     val h = new Harness(new FakeChunkedScraper((1 to 30).map(i => s"c$i" -> Seq(film("X", 25))).toMap, circuitOpen = (1 to 30).map(i => s"c$i").toSet))
-    val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
+    val runId = h.plannedRun()
 
     val infos = tools.LogCapture.thisThread(classOf[HostDownDeferrals].getName) {
       (1 to 30).foreach(i => h.chunkH.handle(Task(s"t$i", TaskType.ScrapeChunk, s"d$i", ChunkScrapeKeys.chunkPayload(cinemaName, runId, s"c$i"), 1)) shouldBe a [Deferred])

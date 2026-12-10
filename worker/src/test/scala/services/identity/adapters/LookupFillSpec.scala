@@ -351,21 +351,24 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     ticks.completedRuns shouldBe Seq(LookupFill.Tick -> 30.minutes)        // and once it ran to its end
   }
 
+  /** One fill round asking for film 77's record beside `searches`, the clock then moved past the longest failure wait: due again. */
+  private def roundAskingFilm77(tmdb: TmdbStore, service: tools.HttpFetch, memory: QuestionMemory, clock: tools.MutableClock,
+                                searches: Set[CandidateQuery] = Set(CandidateQuery.Title("Answered"))): Unit = {
+    fill(tmdb, service, gaps = _ => AnswersChanged(searches, Set(TmdbId(77))), memory = Some(memory), fillClock = clock).round()
+    clock.advance(java.time.Duration.ofHours(7))
+  }
+
   // A take whose pool's record is pending is provisional (Pending) until it is filed: a record whose read failed for good
   // would hold its listings provisional for good. A run of failed reads while TMDB answers the rest files it absent, as a 404.
   it should "file a film's record absent once its read has failed as many rounds in a row as the policy allows" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val tmdb    = store()
-    val search  = CandidateQuery.Title("Answered")
     val service = new AnyMethodByUrlHttpFetch(url =>
       if (url.contains("/movie/77?")) throw new HttpStatusException(500, "GET", url, None)
       else """{"results":[],"crew":[],"cast":[]}""")
     def model = new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads)
-    def round(): Unit = {
-      fill(tmdb, service, gaps = _ => AnswersChanged(Set(search), Set(TmdbId(77))), memory = Some(memory), fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))   // past the longest failure wait: due again
-    }
+    def round(): Unit = roundAskingFilm77(tmdb, service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
     model.film(TmdbId(77)) shouldBe Answer.Unknown                              // failing, not yet given up on
     round()
@@ -378,8 +381,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val tmdb    = store()
     val service = new FailingHttpFetch(500)
     (1 to QuestionPolicies.RecordGiveUpFailures + 2).foreach { _ =>
-      fill(tmdb, service, gaps = _ => AnswersChanged(Set.empty, Set(TmdbId(77))), memory = Some(memory), fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))
+      roundAskingFilm77(tmdb, service, memory, clock, searches = Set.empty)
     }
     new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)) shouldBe Answer.Unknown
   }
@@ -393,11 +395,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val service = new AnyMethodByUrlHttpFetch(url =>
       if (failing && url.contains("/movie/77?")) throw new HttpStatusException(500, "GET", url, None)
       else """{"id":77,"title":"Seventy-Seven","results":[],"crew":[],"cast":[]}""")
-    def round(): Unit = {
-      fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Title("Answered")), Set(TmdbId(77))), memory = Some(memory),
-        fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))
-    }
+    def round(): Unit = roundAskingFilm77(store(), service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
     failing = false
     round()                                                              // answered: the run of failures is over
@@ -413,9 +411,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
       else if (url.contains("/movie/77?")) """{"id":77,"title":"Siedemdziesiąt siedem","original_title":"Seventy-Seven","release_date":"2026-01-02","credits":{"crew":[],"cast":[]}}"""
       else """{"results":[],"crew":[],"cast":[]}""")
     (1 to QuestionPolicies.RecordGiveUpFailures).foreach { _ =>
-      fill(tmdb, service, gaps = _ => AnswersChanged(Set(CandidateQuery.Title("Answered")), Set(TmdbId(77))), memory = Some(memory),
-        fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))
+      roundAskingFilm77(tmdb, service, memory, clock)
     }
     new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)).answered.flatten.map(_.title) shouldBe
       Some("Siedemdziesiąt siedem")

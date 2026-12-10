@@ -28,8 +28,7 @@ class IdentityHistoryReplaySpec extends AnyFlatSpec with Matchers {
   private final class World extends HistoryWorld {
     val reads   = new ObservationReads
     var model   = Option.empty[IncrementalResolver]
-    private val row = CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None, Some("Multikino/Lalka"), None, Nil, Nil,
-      Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None)))
+    private val row = OneShowing.of(Multikino, "Lalka", Some(2025))
     val first: Seq[Listing] = Listing.distinct(Listing.all(Seq(Multikino -> Seq(row)), titles))
     val service = new IdentityModelService(
       () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads), reads), titles, IdentityCalibration.resolver); model = Some(m); m },

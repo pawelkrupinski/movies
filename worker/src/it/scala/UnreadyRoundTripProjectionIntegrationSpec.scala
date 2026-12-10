@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import models.TmdbAttempt
 import tools.Eventually
 
-import java.time.{Instant, LocalDateTime}
+import java.time.Instant
 import tools.SpecClock.given
 
 /**
@@ -38,7 +38,7 @@ class UnreadyRoundTripProjectionIntegrationSpec extends AnyFlatSpec with Matcher
     ProjectedMongoCorpus.withCorpus(mongoTarget, "unready_round_trip") { corpus =>
       import corpus._
       val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-      val when       = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
+      val when       = _root_.integration.UpcomingShowing.in(days = 3)
 
       def concluded(at: Instant) = MovieRecord(
         tmdbAttempt = Some(TmdbAttempt("fingerprint", at)),

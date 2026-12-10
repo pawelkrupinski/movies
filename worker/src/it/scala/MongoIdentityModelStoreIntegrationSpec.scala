@@ -30,13 +30,8 @@ class MongoIdentityModelStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       nodeKeys  = Map(key -> s"node-$n")), digest = n.toLong)
   }
 
-  private def withStore(label: String)(body: (MongoIdentityModelStore, () => Seq[String]) => Unit): Unit = {
-    val commands = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event => { commands.add(event.getCommandName); () }))
-    val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
-    try body(new MongoIdentityModelStore(db), () => commands.asScala.toSeq)
-    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
-  }
+  private def withStore(label: String)(body: (MongoIdentityModelStore, () => Seq[String]) => Unit): Unit =
+    withCommandNames(label)((db, commands) => body(new MongoIdentityModelStore(db), () => commands.asScala.toSeq))
 
   "the identity model's store" should "keep what a replace adds and drop what it removes" in withStore("model-store-round-trip") { (store, _) =>
     val first = (1 to 5).map(family)

@@ -184,13 +184,18 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     docs.written shouldBe Seq("pl|beat")   // a resolution is never written again: the database deletes it
   }
 
+  /** Belle published with film 1, the clock moved on twenty seconds. */
+  private def publishBelleOf2013(live: IdentityStagingPublisher): Unit = {
+    taken = Some(resolution(decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
+    live.publish()
+    clock.advanceSeconds(20)
+  }
+
   it should "list a cluster whose film moves twice twice" in {
     val docs = new InMemoryStagingDocuments
     val live = publisher(docs)
     waits = Map.empty
-    taken = Some(resolution(decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
-    live.publish()
-    clock.advanceSeconds(20)
+    publishBelleOf2013(live)
     taken = Some(resolution(decision(Seq(belle), Some(2), ResolverDecision.Basis.OwnMatch)))
     projected(moved(belle, Some(1), Some(2)))
     live.publish()
@@ -205,9 +210,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   it should "say what a moved take was before and why — its film titled, basis, confidence, reason, rule and runner-up" in {
     val docs = new InMemoryStagingDocuments
     val live = publisher(docs, storedFilm = Map(1 -> Film("Belle (2013)"), 2 -> Film("Belle (2021)")).get)
-    taken = Some(resolution(decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
-    live.publish()
-    clock.advanceSeconds(20)
+    publishBelleOf2013(live)
     taken = Some(resolution(decision(Seq(belle), Some(2), ResolverDecision.Basis.Agreed)))
     projected(moved(belle, Some(1), Some(2)).copy(basisAfter = Some(ResolverDecision.Basis.Agreed), prior = Some(TakeChange.Prior(
       ResolverDecision.Basis.OwnMatch, 0.71, Some("best tmdb 1 at 71.0%"), Some("resolver:title-year"), runnerUp = Some(TmdbId(2))))))
@@ -236,9 +239,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
       TmdbId(2) -> Film("Belle", originalTitle = Some("竜とそばかすの姫"), year = Some(2021), directors = Some(Seq("Mamoru Hosoda")),
         runtime = Some(121), countries = Some(Seq("JP")), genreBits = Film.genreBitsOf(Seq(TmdbGenreId(16), TmdbGenreId(14)))))
     val live   = publisher(docs, storedFilm = films.get)
-    taken = Some(resolution(decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
-    live.publish()
-    clock.advanceSeconds(20)
+    publishBelleOf2013(live)
     taken = Some(resolution(ResolverDecision(Seq(belle), Some(TmdbId(2)), 0.92, ResolverDecision.Basis.OwnMatch, Nil)(
       DecisionTrace(None, None, Map(belle -> node(2, 0))))))
     val now = published(belle, 2021, "Mamoru Hosoda")
@@ -366,16 +367,18 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     resolved.questions.map(q => q.text -> q.outcome) shouldBe Seq("imdb|title|Diuna" -> StagedQuestion.Answered)
   }
 
+  /** `docs`, refusing every write while `broken`. */
+  private def refusingWrites(docs: StagingDocuments, broken: => Boolean): StagingDocuments = new StagingDocuments {
+    def index()                  = docs.index()
+    def bodies(ids: Seq[String]) = docs.bodies(ids)
+    def put(ds: Seq[StagingDoc]) = if (broken) throw new IllegalStateException("mongo down") else docs.put(ds)
+    def remove(ids: Seq[String]) = docs.remove(ids)
+  }
+
   it should "write the changes a failed publish drained with the next" in {
     val docs   = new InMemoryStagingDocuments
     var broken = true
-    val flaky  = new StagingDocuments {
-      def index()                    = docs.index()
-      def bodies(ids: Seq[String])   = docs.bodies(ids)
-      def put(ds: Seq[StagingDoc])   = if (broken) throw new IllegalStateException("mongo down") else docs.put(ds)
-      def remove(ids: Seq[String])   = docs.remove(ids)
-    }
-    val live = publisher(flaky)
+    val live = publisher(refusingWrites(docs, broken))
     waits = Map.empty
     taken = Some(resolution(decision(Seq(belle), Some(2), ResolverDecision.Basis.OwnMatch)))
     projected(moved(belle, Some(1), Some(2)))
@@ -529,12 +532,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
       val rng     = new scala.util.Random(seed)
       val docs    = new InMemoryStagingDocuments
       var broken  = false
-      val flaky   = new StagingDocuments {
-        def index()                  = docs.index()
-        def bodies(ids: Seq[String]) = docs.bodies(ids)
-        def put(ds: Seq[StagingDoc]) = if (broken) throw new IllegalStateException("mongo down") else docs.put(ds)
-        def remove(ids: Seq[String]) = docs.remove(ids)
-      }
+      val flaky   = refusingWrites(docs, broken)
       val told    = scala.collection.mutable.ArrayBuffer.empty[String]
       var live    = publisher(flaky)
       var stored  = Map.empty[ListingKey, Option[Int]]   // each listing's film on the site, as the projection wrote it

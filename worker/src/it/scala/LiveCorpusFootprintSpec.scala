@@ -2,12 +2,11 @@ package services.identity
 
 import services.identity.measures.{Film, Listing}
 import integration.Reachable
-import models.{CinemaMovie, Helios, Movie, Showtime, TmdbId}
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
-import java.time.LocalDateTime
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, TitleDecorations}
 
 /** What the live corpus keeps per film. Its film-keyed maps each boxed every TMDB id — above the
@@ -18,7 +17,6 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   private val Films      = 3000
   private val FirstId    = 500000                        // TMDB-sized ids, never the cached -128..127
-  private val show       = Showtime(LocalDateTime.of(2099, 3, 1, 18, 0), None)
 
   /** Each listing's own title, whose search names one film of its own. No years anywhere: a year
    *  such as 2020 boxes too, and the count below is of what the corpus's structures box for ids. */
@@ -34,8 +32,7 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
   }
 
   "the live corpus" should "not box a TMDB id per film-keyed map" in {
-    val listings = (0 until Films).map(n => Listing.of(Helios, CinemaMovie(Movie(s"Film $n"), Helios, None,
-      Some(s"https://helios.pl/film/$n"), None, Nil, Nil, Seq(show)), normalizer))
+    val listings = FilmsAtHelios.listings(Films)
     val live   = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
     live.seen(listings, Lookups)
     (0 until Films).filterNot(n => live.candidate(TmdbId(FirstId + n)).isDefined) shouldBe empty

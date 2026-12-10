@@ -33,8 +33,7 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
     def searched: Seq[String] = asked.toSeq.filter(_.contains("/3/search/movie")).map(u => java.net.URLDecoder.decode(u.split("query=")(1).takeWhile(_ != '&'), "UTF-8"))
   }
 
-  private def listing(title: String, venue: models.Cinema) =
-    Listing(venue, models.ListingKey.Published(venue.displayName, title, None, Nil), title, title, title, None, Nil, None, None, None)
+  private def listing(title: String, venue: models.Cinema): Listing = services.identity.PublishedListing(title, venue)
   private def unmatched(l: Listing) = ResolverDecision(Seq(l.key), None, 0.0, ResolverDecision.Basis.OwnMatch, Nil)()
 
   private val oczy  = listing("Oczy Ghany", Kinoteka)

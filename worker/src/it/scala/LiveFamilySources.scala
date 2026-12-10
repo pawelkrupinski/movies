@@ -1,6 +1,6 @@
 package integration
 
-import services.agreementasks.{FamilySource, FilmwebFamily, ImdbFamily, MetacriticFamily, RottenTomatoesFamily, WikiFamily}
+import services.agreementasks.FamilySource
 
 import services.identity.vocabulary.VoterFamily
 import tools.HttpFetch
@@ -11,10 +11,5 @@ import tools.HttpFetch
  *  one). */
 object LiveFamilySources {
   def of(fetch: HttpFetch, country: models.Country, families: Seq[VoterFamily]): Map[VoterFamily, FamilySource] =
-    Seq(new ImdbFamily(new services.enrichment.ImdbClient(fetch), new services.enrichment.ImdbSearch(fetch)),
-      new WikiFamily(new services.enrichment.WikidataClient(fetch), country.language.getLanguage),
-      new FilmwebFamily(new services.enrichment.FilmwebClient(fetch),
-        services.cinemas.pl.FilmwebProgrammes.resolving(fetch, () => new models.VenueClock(java.time.Clock.systemUTC()).todayInPoland).of),
-      new RottenTomatoesFamily(new services.enrichment.RottenTomatoesClient(fetch)),
-      new MetacriticFamily(new services.enrichment.MetacriticClient(fetch))).filter(source => families.contains(source.family)).map(s => s.family -> s).toMap
+    scripts.IdentitySlice.familySources(fetch, country, families, new models.VenueClock(java.time.Clock.systemUTC()))
 }

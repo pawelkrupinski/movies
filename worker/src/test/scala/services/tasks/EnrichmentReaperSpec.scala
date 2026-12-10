@@ -171,18 +171,22 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   // ── cluster occurrence claim ─────────────────────────────────────────────────
 
-  "EnrichmentReaper on its claimed schedule" should "not enqueue when another machine has claimed the tick window" in {
+  /** One tick claimed from `runs`, over a cache holding one film every rating source can be asked about: its outcome and the queue. */
+  private def tickOverOneResolvedRow(runs: ScheduledRunStore): (Option[tools.TickRun], InMemoryTaskQueue) = {
     val cache = newCache(); val queue = new InMemoryTaskQueue
     seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2))))
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), NeverClaimScheduledRunStore).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe None
+    (scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), runs).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()), queue)
+  }
+
+  "EnrichmentReaper on its claimed schedule" should "not enqueue when another machine has claimed the tick window" in {
+    val (ticked, queue) = tickOverOneResolvedRow(NeverClaimScheduledRunStore)
+    ticked shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
   }
 
   it should "tick when it wins the claim" in {
-    val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2))))
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), new InMemoryScheduledRunStore).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe
-      Some(tools.TickRun.Completed)
+    val (ticked, queue) = tickOverOneResolvedRow(new InMemoryScheduledRunStore)
+    ticked shouldBe Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
   }
 

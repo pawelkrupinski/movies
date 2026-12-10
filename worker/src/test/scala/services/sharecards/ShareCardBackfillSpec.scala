@@ -101,11 +101,17 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     waiting(rig) shouldBe 3                           // swept at the next pass, not a day later
   }
 
-  it should "sweep again after the daily prune, not after every budget pass" in {
+  /** Two films on screen, their cards rendered, and a backfill reporting to the series. */
+  private def twoCardsRendered(): (Rig, ShareCardMetrics.Series, ShareCardBackfill) = {
     val rig = new Rig
     seed(rig, 2).foreach(m => rig.service.render(rig.service.inputs(m), Seq(ShareCardReason.NewFilm)))
     val series   = newSeries()
     val backfill = backfillOn(rig, series)
+    (rig, series, backfill)
+  }
+
+  it should "sweep again after the daily prune, not after every budget pass" in {
+    val (rig, series, backfill) = twoCardsRendered()
     prunePass(backfill)
     series.coverageFor("pl") shouldBe 1.0
 
@@ -120,10 +126,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "count a newly projected film as missing its card until that card's render finishes" in {
-    val rig = new Rig
-    seed(rig, 2).foreach(m => rig.service.render(rig.service.inputs(m), Seq(ShareCardReason.NewFilm)))
-    val series   = newSeries()
-    val backfill = backfillOn(rig, series)
+    val (rig, series, backfill) = twoCardsRendered()
     val ledger   = new BackfilledShareCardLedger(rig.service, backfill)
     prunePass(backfill)
 

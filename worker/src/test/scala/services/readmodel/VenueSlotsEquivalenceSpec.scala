@@ -68,6 +68,16 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
   private def boot(projector: ReadModelProjector, bootStudy: Option[BootCorpusStudy] = None) =
     new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler(), bootStudy)
 
+  /** `record` with one or two cinemas' showtimes scraped anew, and those cinemas' slots as it then holds them. */
+  private def rescrapedAtTwoCinemas(record: MovieRecord, rng: Random): (MovieRecord, Map[Cinema, Seq[(CinemaShowing, SourceData)]]) = {
+    val touched = rng.shuffle(cinemas).take(1 + rng.nextInt(2)).toSet
+    val now = record.copy(data = record.data.map {
+      case (s @ CinemaShowing(cinema, _), slot) if touched(cinema) => s -> slot.copy(showtimes = showtimes(rng))
+      case other => other
+    })
+    (now, touched.map(cinema => cinema -> now.data.toSeq.collect { case (s @ CinemaShowing(`cinema`, _), slot) => s -> slot }).toMap)
+  }
+
   "A change at some venues" should "write from those venues alone exactly what projecting the whole film writes" in {
     var accepted, declined = 0
     val reasons = scala.collection.mutable.Set.empty[String]
@@ -78,15 +88,10 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
       var record = film(rng)
       whole.onMovieUpsert(stored(record)); venue.onMovieUpsert(stored(record))
       (0 until 6).foreach { step =>
-        val touched = rng.shuffle(cinemas).take(1 + rng.nextInt(2)).toSet
-        record = record.copy(data = record.data.map {
-          case (s @ CinemaShowing(cinema, _), slot) if touched(cinema) => s -> slot.copy(showtimes = showtimes(rng))
-          case other => other
-        })
+        val (rescraped, atCinemas) = rescrapedAtTwoCinemas(record, rng)
+        record = rescraped
         val now = stored(record)
         whole.onMovieUpsert(now)
-        val atCinemas = touched.map(cinema => cinema -> record.data.toSeq.collect {
-          case (s @ CinemaShowing(`cinema`, _), slot) => s -> slot }).toMap
         venue.onVenueSlots(VenueSlots(FilmId(now.id.value), atCinemas)) match {
           case services.movies.VenueVerdict.Applied          => accepted += 1
           case services.movies.VenueVerdict.Declined(reason) => declined += 1; reasons += reason; venue.onMovieUpsert(now)
@@ -117,15 +122,10 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
       var record = film(rng)
       whole.mirroring.applyUpsert(stored(record), FilmWriteFence.Unfenced); venue.mirroring.applyUpsert(stored(record), FilmWriteFence.Unfenced)
       (0 until 6).foreach { step =>
-        val touched = rng.shuffle(cinemas).take(1 + rng.nextInt(2)).toSet
-        record = record.copy(data = record.data.map {
-          case (s @ CinemaShowing(cinema, _), slot) if touched(cinema) => s -> slot.copy(showtimes = showtimes(rng))
-          case other => other
-        })
+        val (rescraped, atCinemas) = rescrapedAtTwoCinemas(record, rng)
+        record = rescraped
         val now = stored(record)
         whole.mirroring.applyUpsert(now, FilmWriteFence.Unfenced)
-        val atCinemas = touched.map(cinema => cinema -> record.data.toSeq.collect {
-          case (s @ CinemaShowing(`cinema`, _), slot) => s -> slot }).toMap
         if (venue.mirroring.applyVenueSlots(VenueSlots(FilmId(now.id.value), atCinemas), FilmWriteFence.Unfenced) == services.movies.VenueVerdict.Applied) accepted += 1
         else { declined += 1; venue.mirroring.applyUpsert(now, FilmWriteFence.Unfenced) }
         val key = now.cacheKey(titleNormalizer)

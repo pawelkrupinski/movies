@@ -47,14 +47,17 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
       .foreach(queue.waitingCount(_) shouldBe 1)
   }
 
+  private def stampEverySourceFresh(freshness: InMemoryFreshnessStore, key: CacheKey, row: MovieRecord): Unit =
+    Seq(FreshnessKind.ImdbRating, FreshnessKind.FilmwebRating, FreshnessKind.RtRating, FreshnessKind.McRating)
+      .foreach(k => freshness.markFresh(RatingTasks.dedupKey(k, key, row.tmdbId), k, now))
+
   it should "force-re-enqueue every source even when its freshness stamp is still fresh (a re-resolve stripped the scores)" in {
     val queue     = new InMemoryTaskQueue
     val freshness = new InMemoryFreshnessStore
     val enq       = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), new RatingGiveUps)
     val key       = CacheKey("Film", None, titleNormalizer)
     // Stamp all four sources fresh — the cadence now judges each "recently checked".
-    Seq(FreshnessKind.ImdbRating, FreshnessKind.FilmwebRating, FreshnessKind.RtRating, FreshnessKind.McRating)
-      .foreach(k => freshness.markFresh(RatingTasks.dedupKey(k, key, row.tmdbId), k, now))
+    stampEverySourceFresh(freshness, key, row)
 
     // The normal, cadence-gated enqueue does nothing — every source reads fresh.
     enq.enqueueDueFor(key, row, now).added shouldBe 0
@@ -78,8 +81,7 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     val key       = CacheKey("Film", None, titleNormalizer)
     // TMDB-resolved, but the imdbId hasn't been recovered yet.
     val row       = MovieRecord(tmdbId = Some(TmdbId(2)))
-    Seq(FreshnessKind.ImdbRating, FreshnessKind.FilmwebRating, FreshnessKind.RtRating, FreshnessKind.McRating)
-      .foreach(k => freshness.markFresh(RatingTasks.dedupKey(k, key, row.tmdbId), k, now))
+    stampEverySourceFresh(freshness, key, row)
 
     // Only the three tmdbId-gated sources can be enqueued now — IMDb has no id yet.
     enq.enqueueForcedFor(key, row, now).added shouldBe 3

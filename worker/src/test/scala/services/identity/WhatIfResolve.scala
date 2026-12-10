@@ -105,6 +105,12 @@ object WhatIfResolve {
   /** Between two tries of a mirror read that timed out ([[WhatIfAnswers.patient]]). */
   val Pause: () => Unit = () => Thread.sleep(2000)
 
+  /** The ids of every family answer `db` holds. */
+  def familyAnswerIds(db: MongoDatabase, within: FiniteDuration): Seq[String] =
+    Await.result(db.getCollection[BsonDocument](TmdbKind.Family.collection).find()
+      .projection(new BsonDocument("_id", new org.bson.BsonInt32(1))).batchSize(tools.MongoReplies.Default).toFuture(), within)
+      .map(_.getString("_id").getValue)
+
   /** The country's corpus as the mirror's history held it at `at`: listings, venue pages and TMDB documents; a question
    *  the mirror's store lacks answered by `answering` (the composition root's pick: [[WhatIfAnswers.offline]] refuses,
    *  [[WhatIfAnswers.live]] asks the real services and files into the local what-if store). */
@@ -113,9 +119,7 @@ object WhatIfResolve {
     val world    = MirrorWorld.at(db, country, at, normalizer)
     // the mirror's store as it stood at `at`, each document read once: its family answers all read up front, in batches
     val mirror   = new WhatIfAnswers.Memoised(world.documents, Pause)
-    mirror.warm(TmdbKind.Family, WhatIfAnswers.patient(Pause)(Await.result(db.getCollection[BsonDocument](TmdbKind.Family.collection).find()
-      .projection(new BsonDocument("_id", new org.bson.BsonInt32(1))).batchSize(tools.MongoReplies.Default).toFuture(), 5.minutes))
-      .map(_.getString("_id").getValue))
+    mirror.warm(TmdbKind.Family, WhatIfAnswers.patient(Pause)(familyAnswerIds(db, 5.minutes)))
     val answers  = answering(mirror)
     // the world's clock: the moment replayed, never the wall's (MirrorWorld)
     val lookups  = tools.ProdLookupInputs.lookups(answers.docs, world.pages, tools.ProdLookupInputs.enrichersOf(country, world.clock), answers.live,

@@ -25,10 +25,16 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
     IdentityStaging.clusterIdsOf(index, "de") shouldBe Nil
   }
 
-  "The staging store" should "hand back what a country published, every country at once, its beat included" in {
+  /** A store Poland published clusters a and b to, and the UK cluster c. */
+  private def polandAndUkPublished() = {
     val staging = store()
     staging.publish("pl", Seq(cluster("a"), cluster("b")), Nil, beat(2))
     staging.publish("uk", Seq(cluster("c")), Nil, beat(1))
+    staging
+  }
+
+  "The staging store" should "hand back what a country published, every country at once, its beat included" in {
+    val staging = polandAndUkPublished()
 
     val read = staging.read(Map.empty)
     read.map(_.country) shouldBe Seq("pl", "uk")
@@ -40,9 +46,7 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "carry from each country's cursor only the clusters written since, and the keys still held" in {
-    val staging = store()
-    staging.publish("pl", Seq(cluster("a"), cluster("b")), Nil, beat(2))
-    staging.publish("uk", Seq(cluster("c")), Nil, beat(1))
+    val staging = polandAndUkPublished()
     val cursors = staging.read(Map.empty).flatMap(c => c.cursor.map(c.country -> _)).toMap
 
     clock.advanceSeconds(20)

@@ -364,6 +364,10 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     read.showtimes.get(city.slug) shouldBe Some(1)
   }
 
+  /** What the census last published of `city`'s season: 1 when every venue of it is closed for the season. */
+  private def offSeason(registry: PrometheusRegistry, city: City): Option[Double] =
+    ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
+
   // ── Seasons ───────────────────────────────────────────────────────────────────────────────────
 
   // A town whose only screen is an open-air one goes dark every autumn by design, and CityDarkInBothTiers reads
@@ -378,15 +382,13 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val clock       = new tools.MutableClock(winter)
     val registry    = new PrometheusRegistry()
     val census      = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(allSeasonal, mixed, yearRound))
-    def offSeason(city: City): Option[Double] =
-      ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
 
     census.publish()
-    (offSeason(allSeasonal), offSeason(mixed), offSeason(yearRound)) shouldBe (Some(1.0), Some(0.0), Some(0.0))
+    (offSeason(registry, allSeasonal), offSeason(registry, mixed), offSeason(registry, yearRound)) shouldBe (Some(1.0), Some(0.0), Some(0.0))
 
     clock.setTo(java.time.Instant.parse("2026-07-15T12:00:00Z"))
     census.publish()
-    offSeason(allSeasonal) shouldBe Some(0.0)
+    offSeason(registry, allSeasonal) shouldBe Some(0.0)
   }
 
   // A seasonal-only town's programme ended on 09-27 with its window running to 09-30: the city went dark by design
@@ -403,14 +405,12 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val clock     = new tools.MutableClock(java.time.Instant.parse("2026-09-28T12:00:00Z"))
     val registry  = new PrometheusRegistry()
     val census    = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(seasonalTown, yearRound))
-    def offSeason(city: City): Option[Double] =
-      ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
 
     census.publish()
-    (offSeason(seasonalTown), offSeason(yearRound)) shouldBe (Some(1.0), Some(0.0))
+    (offSeason(registry, seasonalTown), offSeason(registry, yearRound)) shouldBe (Some(1.0), Some(0.0))
 
     clock.setTo(java.time.Instant.parse("2026-08-31T12:00:00Z"))
     census.publish()
-    offSeason(seasonalTown) shouldBe Some(0.0)
+    offSeason(registry, seasonalTown) shouldBe Some(0.0)
   }
 }

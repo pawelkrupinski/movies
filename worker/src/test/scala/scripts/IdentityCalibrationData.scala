@@ -2,7 +2,7 @@ package scripts
 
 import clients.tools.RecordingHttpFetch
 import models.{Cinema, CinemaMovie, Country, ListingKey, TmdbId}
-import play.api.libs.json.{JsObject, JsValue, Json}
+import play.api.libs.json.{JsObject, Json}
 import services.identity.measures.{Film, IdentityMeasures, Measure, MeasuredListing, TmdbFilmRecord}
 import services.identity.vocabulary.TitleDecorations
 import services.movies.ScrapeListing
@@ -97,6 +97,10 @@ object IdentityCalibrationData {
     private val detailsCache = mutable.HashMap.empty[Int, Option[Details]]
 
     /** The recorded answer to `TmdbClient`'s yearless title search, `None` when not recorded. */
+    /** Every film `queries` returned, by TMDB id, with its best rank from 0. */
+    def bestRanked(queries: Seq[String]): Map[Int, (Hit, Int)] =
+      queries.flatMap(search(_).toSeq.flatMap(_.zipWithIndex)).groupMapReduce(_._1.id)(identity)((a, b) => if (a._2 <= b._2) a else b)
+
     def search(query: String): Option[Seq[Hit]] = searchCache.getOrElseUpdate(query, {
       val url = s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=" +
         URLEncoder.encode(query, StandardCharsets.UTF_8)

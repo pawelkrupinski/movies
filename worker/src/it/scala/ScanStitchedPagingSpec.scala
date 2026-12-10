@@ -1,7 +1,7 @@
 package services.movies
 
 import _root_.integration.MongoMovieStores
-import modules.moviestore.{MongoMovies, MovieStoreTuning}
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
 import tools.SpecTimeouts
 
 import models.{MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
@@ -27,11 +27,21 @@ import tools.SpecClock.given
  */
 class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
-  private val when = java.time.LocalDateTime.now().plusDays(2).withHour(18).withMinute(0).withSecond(0).withNano(0)
+  private val when = _root_.integration.UpcomingShowing.in(days = 2, hour = 18)
 
   /** The sentinels, as (title, year) — the pair both `upsert` and `delete` are addressed
    *  by, so the teardown cannot drift from what the setup wrote. */
   private val sentinels: Seq[(String, Option[Int])] = (1 to 5).map(n => (s"__scanpaging-$n", Some(1900 + n)))
+
+  private def pagingByTwo(sources: MovieStoreSources): MongoMovieRepository =
+    MongoMovies.repository(sources, tuning = MovieStoreTuning(findAllBatchSize = 2))
+
+  /** Every sentinel stored at Multikino, the one at each index with `showtimes` of it. */
+  private def storeSentinels(repository: MongoMovieRepository)(showtimes: Int => Seq[Showtime]): Unit =
+    sentinels.zipWithIndex.foreach { case ((title, year), index) =>
+      repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(6001 + index)),
+        data = Map[Source, SourceData](Multikino -> SourceData(title = Some(s"scan ${index + 1}"), showtimes = showtimes(index)))))
+    }
 
   it should "page the side-collection reads instead of preloading them whole" in {
     // In a database of its own, dropped (and its client closed) even when a repository's
@@ -41,14 +51,8 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
       val realSlots  = MongoMovieStores.slots(db)
       val slots      = new CountingSlotsRepository(realSlots)
       // batchSize 2 so a handful of sentinels spans several pages
-      val repository = MongoMovies.repository(
-        MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(screenings), slots = Some(slots)),
-        tuning = MovieStoreTuning(findAllBatchSize = 2))
-      sentinels.zipWithIndex.foreach { case ((title, year), index) =>
-        repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(6001 + index)),
-          data = Map[Source, SourceData](Multikino -> SourceData(
-            title = Some(s"scan ${index + 1}"), showtimes = Seq(Showtime(when, None))))))
-      }
+      val repository = pagingByTwo(MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(screenings), slots = Some(slots)))
+      storeSentinels(repository)(_ => Seq(Showtime(when, None)))
 
       slots.reset()
       var seen = 0
@@ -78,15 +82,10 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
     // A scan holding the corpus (the boot's one read) decoded each showtime's afresh: worker-us held 1.2M
     // LocalDateTimes, each with its LocalDate and LocalTime, for a few thousand distinct instants.
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "scan-stitched-sharing") { db =>
-      val screenings = MongoMovieStores.screenings(db)
-      val repository = MongoMovies.repository(
-        MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(screenings), slots = Some(MongoMovieStores.slots(db))),
-        tuning = MovieStoreTuning(findAllBatchSize = 2))
-      sentinels.zipWithIndex.foreach { case ((title, year), index) =>
-        repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(6001 + index)),
-          data = Map[Source, SourceData](Multikino -> SourceData(title = Some(s"scan ${index + 1}"),
-            showtimes = Seq(Showtime(when, Some(s"https://book/order/s$index"), Some("Sala 1"), List("2D")),
-              Showtime(when.plusHours(2), Some(s"https://book/order/t$index"), Some("Sala 1"), List("2D")))))))
+      val repository = pagingByTwo(MongoMovieStores.splitSources(db, java.time.Clock.systemUTC()))
+      storeSentinels(repository) { index =>
+        Seq(Showtime(when, Some(s"https://book/order/s$index"), Some("Sala 1"), List("2D")),
+          Showtime(when.plusHours(2), Some(s"https://book/order/t$index"), Some("Sala 1"), List("2D")))
       }
       val read = Seq.newBuilder[Showtime]
       repository.foreachRecord(r => if (r.record.tmdbId.exists(t => t.value > 6000 && t.value <= 6005)) read ++= r.record.data.values.flatMap(_.showtimes)) shouldBe tools.ScanOutcome.Complete

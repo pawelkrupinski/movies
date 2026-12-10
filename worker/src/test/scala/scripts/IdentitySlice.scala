@@ -214,13 +214,18 @@ object IdentitySlice {
     /** Prod's filed find of `imdb`, read noted. */
     def filedFind(imdb: RefImdbId): Option[Option[RefTmdbId]] = { val found = filed.finds.get(imdb); found.foreach(findsRead.put(imdb, _)); found }
     val families: Seq[VoterFamily] = UnmatchedClusters.familiesOf(country)
-    val sources: Map[VoterFamily, FamilySource] = Seq(OlderRefs.imdbFamily[FamilySource](fetch),
+    val sources: Map[VoterFamily, FamilySource] = familySources(fetch, country, families, venueClock)
+  }
+
+  /** The film-database families the agreement stage asks, `families` of them, over `fetch`; Filmweb's programmes are named by
+   *  `venueClock`'s date in Poland. */
+  def familySources(fetch: tools.HttpFetch, country: Country, families: Seq[VoterFamily], venueClock: models.VenueClock): Map[VoterFamily, FamilySource] =
+    Seq(OlderRefs.imdbFamily[FamilySource](fetch),
       new WikiFamily(new services.enrichment.WikidataClient(fetch), country.language.getLanguage),
       new FilmwebFamily(new services.enrichment.FilmwebClient(fetch),
         services.cinemas.pl.FilmwebProgrammes.resolving(fetch, () => venueClock.todayInPoland).of),
       new RottenTomatoesFamily(new services.enrichment.RottenTomatoesClient(fetch)),
       new MetacriticFamily(new services.enrichment.MetacriticClient(fetch))).filter(s => families.contains(s.family)).map(s => s.family -> s).toMap
-  }
 
   /** `inner`, every question it leaves unanswered noted as a trace renders it (`imdb "When Pigs Fly"`, `tmdb 149933`) and
    *  read as `unanswered` (`Unknown`, or given up on: [[Reads.settling]]). Overrides only what every ref this file is
@@ -432,6 +437,12 @@ object IdentitySlice {
 
   def filmOf(d: ResolverDecision): String = d.film.map(id => s"tmdb:$id").orElse(d.fallback.map(f => s"${f.source}:${f.id}")).getOrElse("none")
 
+  /** What refused each film `node` weighed, and what left it without one. */
+  def printRefusals(node: DecisionTrace.Node): Unit = {
+    node.refusals.foreach(r => println(s"  refused by ${r.rule}: ${r.why}${r.film.fold("")(f => s" (tmdb $f)")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))
+    node.blocker.foreach(b => println(s"  blocker: $b"))
+  }
+
   def rows(selector: String, wanted: Seq[ListingKey], decided: Decided, labels: Seq[UnmatchedClusters.Label], country: Country,
            films: RefTmdbId => Option[TmdbFilm]): Seq[TakeRow] = {
     val model = UnmatchedClusters.resolutionOf(decided.model)
@@ -468,8 +479,7 @@ object IdentitySlice {
         d.trace.nodes.get(first).foreach { node =>
           node.searched.foreach(s => println(s"  searched: $s"))
           if (node.candidates.nonEmpty) println(s"  pool: ${node.candidates.take(8).mkString("; ")}")
-          node.refusals.foreach(r => println(s"  refused by ${r.rule}: ${r.why}${r.film.fold("")(f => s" (tmdb $f)")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))
-          node.blocker.foreach(b => println(s"  blocker: $b"))
+          printRefusals(node)
           val pool = node.candidates.map(_.takeWhile(_.isDigit)).toSet
           labels.filter(l => l.country == slice.country.code && IdentityJudgements.normalise(l.rawTitle) == IdentityJudgements.normalise(first.rawTitle) && (l.venue == "*" || l.venue == first.venue) && l.right &&
             l.film.startsWith("tmdb:") && !pool(l.film.drop(5))).foreach(l => println(s"  NOT IN POOL: ${l.film}, which the judgements call right (${l.venue}: ${l.note})"))
@@ -505,8 +515,7 @@ object IdentitySlice {
     val country = Country.all.find(_.code == o.country).getOrElse(sys.error(s"no country '${o.country}'"))
     val labels  = o.labels.filter(Files.exists(_)).fold(Seq.empty[UnmatchedClusters.Label])(IdentityJudgements.labels)
     val started = tools.Stopwatch.start()
-    val out     = o.out.map { p => Files.createDirectories(p.toAbsolutePath.getParent); new java.io.PrintWriter(Files.newBufferedWriter(p, StandardCharsets.UTF_8)) }
-    out.foreach(_.println(TakeHeader))
+    val out     = takesWriter(o)
     val lacked = scala.collection.mutable.ListBuffer.empty[String]
     // prod's filed family answers, from an unmatched-cluster capture: what no recording holds
     val captured = o.families.filter(Files.exists(_)).fold(tools.FiledAnswers.of(country))(tools.FiledAnswers.ofCapture)
@@ -628,13 +637,20 @@ object IdentitySlice {
     tools.KeptJvm.serve(socket, base.idleMinutes, "identity-slice")(request(session, base, _))
   }
 
+  /** The `--out` file open for take rows, its header written. */
+  private def takesWriter(o: Options): Option[java.io.PrintWriter] = o.out.map { p =>
+    Files.createDirectories(p.toAbsolutePath.getParent)
+    val writer = new java.io.PrintWriter(Files.newBufferedWriter(p, StandardCharsets.UTF_8))
+    writer.println(TakeHeader)
+    writer
+  }
+
   /** One batch asked of a served session; its exit code (3: some slice lacked a request). */
   private def request(session: Session, base: Options, args: List[String]): Int = {
     val started = tools.Stopwatch.start()
     val o       = parse(args, Options(country = base.country, ref = base.ref, cache = base.cache, slices = base.slices))
     val labels  = o.labels.filter(Files.exists(_)).fold(Seq.empty[UnmatchedClusters.Label])(IdentityJudgements.labels)
-    val out     = o.out.map { p => Files.createDirectories(p.toAbsolutePath.getParent); new java.io.PrintWriter(Files.newBufferedWriter(p, StandardCharsets.UTF_8)) }
-    out.foreach(_.println(TakeHeader))
+    val out     = takesWriter(o)
     if (o.selectors.isEmpty) sys.error("no selector: --venue/--title, --key or --batch")
     val lacked = try slices(session, o, labels, out, tools.ProdState.none) finally out.foreach(_.close())
     System.err.println(f"[identity-slice] served a request of ${o.selectors.size} selector(s) in ${started.seconds}%.1fs")

@@ -392,20 +392,17 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   // ── pickBest: director verification ─────────────────────────────────────────
 
+  /** Two films called "Belle", told apart by their directors. */
+  private def belles = Seq(
+    candidate(id = 1, title = "Belle", year = Some(2013), directors = Set("Amma Asante")),
+    candidate(id = 2, title = "Belle", year = Some(2021), directors = Set("Mamoru Hosoda")))
+
   it should "require director overlap when caller AND candidate both have directors" in {
-    val hits = Seq(
-      candidate(id = 1, title = "Belle", year = Some(2013), directors = Set("Amma Asante")),
-      candidate(id = 2, title = "Belle", year = Some(2021), directors = Set("Mamoru Hosoda"))
-    )
-    client.pickBest(hits, "Belle", None, Set("Mamoru Hosoda")).map(_.id) shouldBe Some(2)
+    client.pickBest(belles, "Belle", None, Set("Mamoru Hosoda")).map(_.id) shouldBe Some(2)
   }
 
   it should "reject every candidate when the caller's director matches none of them" in {
-    val hits = Seq(
-      candidate(id = 1, title = "Belle", year = Some(2013), directors = Set("Amma Asante")),
-      candidate(id = 2, title = "Belle", year = Some(2021), directors = Set("Mamoru Hosoda"))
-    )
-    client.pickBest(hits, "Belle", None, Set("Christopher Nolan")) shouldBe None
+    client.pickBest(belles, "Belle", None, Set("Christopher Nolan")) shouldBe None
   }
 
   it should "match directors case-insensitively and ignore diacritics" in {

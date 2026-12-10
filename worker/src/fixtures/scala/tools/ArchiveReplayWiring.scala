@@ -340,6 +340,13 @@ class ArchiveReplayWiring(
       .map { case (cinema, films) =>
         PreScrapedCinemaScraper.replaying(cinema, films)
       }
+
+  /** The archived cinemas in an order drawn from `rnd`, each serving its films in an order drawn from it — the two
+   *  orders production varies (the reaper's due-time queue, a site reordering its list). */
+  def shuffledArrivals(rnd: scala.util.Random): Seq[CinemaScraper] =
+    rnd.shuffle(archivedListings.toSeq.sortBy(_._1.displayName)).map { case (cinema, films) =>
+      PreScrapedCinemaScraper.replaying(cinema, rnd.shuffle(films.toList))
+    }
 }
 
 object ArchiveReplayWiring {

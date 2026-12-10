@@ -73,8 +73,7 @@ object FamilyCounterfactual {
 
   def main(args: Array[String]): Unit = {
     val mirrorArgs = new MirrorToolArgs(args.toSeq)
-    val country    = mirrorArgs.country
-    def opt(name: String) = mirrorArgs.opt(name)
+    import mirrorArgs.{country, opt}
     val at      = Instant.parse(opt("--at").getOrElse(sys.error("--at ISO")))
     val threads = opt("--threads").fold(4)(_.toInt)
     val maxAdds = opt("--max-adds").fold(10)(_.toInt)

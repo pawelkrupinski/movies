@@ -1,8 +1,8 @@
 package integration
 
 import services.identity.agreement.SuspectTakes
-import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
-import play.api.libs.json.{JsArray, JsNull, JsNumber, JsObject, JsString, Json}
+import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments}
+import play.api.libs.json.{JsArray, JsNull, JsNumber, JsObject, JsString, JsValue, Json}
 import services.identity._
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 
@@ -63,6 +63,17 @@ object IdentityResolveDump {
     read.missing.nonEmpty || failed.nonEmpty
   }
 
+  private def orNull[A](value: Option[A])(json: A => JsValue): JsValue = value.fold[JsValue](JsNull)(json)
+  private def filmOf(d: ResolverDecision): JsValue = orNull(d.film)(id => JsNumber(id.value))
+  private def filmTitleOf(d: ResolverDecision, resolution: Resolution): JsValue =
+    orNull(d.film.flatMap(resolution.films.get))(f => JsString(s"${f.title} (${f.year.getOrElse("?")})"))
+
+  /** A JSON line a listing of `decisions`: its venue and raw title, then `fields` of it and its decision. */
+  private def listingLines(decisions: Seq[ResolverDecision], byKey: Map[ListingKey, Listing])(
+      fields: (Listing, ResolverDecision) => Seq[(String, JsValue)]): Seq[String] =
+    decisions.flatMap(d => d.members.flatMap(byKey.get).map(l =>
+      Json.stringify(JsObject(Seq("venue" -> JsString(l.key.venue), "rawTitle" -> JsString(l.key.rawTitle)) ++ fields(l, d)))))
+
   /** Every listing of `c` resolved and its decision written to `<out>/decisions-<cc>.jsonl` (and the rest, above). */
   private def dump(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus, dir: Path,
                    storages: tools.Collected[ConvergenceStorage], population: Option[(Int, Double)]): Unit = {
@@ -88,8 +99,8 @@ object IdentityResolveDump {
         "venue"       -> JsString(l.key.venue),
         "rawTitle"    -> JsString(l.key.rawTitle),
         "cluster"     -> JsNumber(clusterOf.getOrElse(l.key, -1)),
-        "film"        -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
-        "filmTitle"   -> d.film.flatMap(resolution.films.get).fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.title} (${f.year.getOrElse("?")})")),
+        "film"        -> filmOf(d),
+        "filmTitle"   -> filmTitleOf(d, resolution),
         "confidence"  -> JsNumber(BigDecimal(d.confidence).setScale(4, BigDecimal.RoundingMode.HALF_UP)),
         "basis"       -> JsString(d.basis.toString),
         "explanation" -> JsArray(d.explanation.take(4).map(JsString(_))),
@@ -178,24 +189,16 @@ object IdentityResolveDump {
     val byKey = listings.map(l => l.key -> l).toMap
     // each family's questions four at a time, as the experiment read the sites unblocked; one its host never answers given up
     val asked = new AgreementQuestionRounds(store, sources, s"${c.label} agreement").run(() => stage.apply(resolution, byKey.get, store.version))(
-      _ => Question.families(stage.wanted), pending = _ => stage.wanted.exists { case Question.Poster(_) | Question.Catalogue(_) => true; case _ => false },
-      beside = { _ =>
-        posters.file(posterStore, stage.wanted.toSeq.collect { case Question.Poster(q) => q }); catalogue.file(stage.wanted.collect { case Question.Catalogue(q) => q })
-      })
+      _ => Question.families(stage.wanted), pending = _ => PicturesAndPages.wanted(stage.wanted),
+      beside = _ => PicturesAndPages.file(stage.wanted, posters, posterStore, catalogue))
     val (taken, rounds) = (asked.outcome, asked.rounds)
     // every answer the stage read, in the family seed's format: what `integration.ModelTakeCorrectionCost` measures over
-    Files.writeString(dir.resolve(s"answers-${c.country.code}.jsonl"), answered.get(TmdbKind.Family, answered.fetchedBefore(TmdbKind.Family, Long.MaxValue)
-      .map(_._1)).toSeq.sortBy(_._1).map { case (id, d) =>
-      val copy = d.clone(); copy.put("_id", new org.bson.BsonString(id)); copy.toJson }.mkString("", "\n", "\n"))
+    FamilyAnswerFile.write(answered, dir.resolve(s"answers-${c.country.code}.jsonl"))
     val taking = Set(ResolverDecision.Basis.Agreed, ResolverDecision.Basis.Poster, ResolverDecision.Basis.Broadcast, ResolverDecision.Basis.Filled,
       ResolverDecision.Basis.Catalogue, ResolverDecision.Basis.Withdrawn, ResolverDecision.Basis.Corrected)
-    val lines = taken.decisions.filter(d => taking(d.basis)).flatMap { d =>
-      d.members.flatMap(byKey.get).map(l => Json.stringify(JsObject(Seq(
-        "venue" -> JsString(l.key.venue), "rawTitle" -> JsString(l.key.rawTitle), "basis" -> JsString(d.basis.toString),
-        "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
-        "fallback" -> d.fallback.fold[play.api.libs.json.JsValue](JsNull)(f => JsString(f.id)),
-        "agreement" -> JsString(d.explanation.lastOption.getOrElse(""))))))
-    }
+    val lines = listingLines(taken.decisions.filter(d => taking(d.basis)), byKey)((_, d) => Seq(
+      "basis" -> JsString(d.basis.toString), "film" -> filmOf(d), "fallback" -> orNull(d.fallback)(f => JsString(f.id)),
+      "agreement" -> JsString(d.explanation.lastOption.getOrElse(""))))
     Files.writeString(dir.resolve(s"agreed-${c.country.code}.jsonl"), lines.mkString("", "\n", "\n"))
     println(s"[${c.label}] agreement: ${taken.decisions.count(_.basis == ResolverDecision.Basis.Agreed)} cluster(s) agreed, " +
       s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Poster)} taken by their poster, " +
@@ -206,12 +209,9 @@ object IdentityResolveDump {
       s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Corrected)} corrected after $rounds round(s); " +
       s"${Question.families(stage.wanted).size} question(s), ${stage.wanted.count(_.isInstanceOf[Question.Poster])} poster(s) still open")
     // every listing's film after the stage — what a change compares against its base: a film switched, gained or lost
-    Files.writeString(dir.resolve(s"final-${c.country.code}.jsonl"), taken.decisions.flatMap { d =>
-      d.members.flatMap(byKey.get).map(l => Json.stringify(JsObject(Seq(
-        "venue" -> JsString(l.key.venue), "rawTitle" -> JsString(l.key.rawTitle), "key" -> JsString(ListingKey.serialised(l.key)),
-        "basis" -> JsString(d.basis.toString), "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
-        "fallback" -> d.fallback.fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.source}:${f.id}"))))))
-    }.sorted.mkString("", "\n", "\n"))
+    Files.writeString(dir.resolve(s"final-${c.country.code}.jsonl"), listingLines(taken.decisions, byKey)((l, d) => Seq(
+      "key" -> JsString(ListingKey.serialised(l.key)), "basis" -> JsString(d.basis.toString), "film" -> filmOf(d),
+      "fallback" -> orNull(d.fallback)(f => JsString(s"${f.source}:${f.id}")))).sorted.mkString("", "\n", "\n"))
     catalogueReport(c, taken, byKey, catalogue, imdb => Try(tmdb.findByImdbId(imdb).map(_.id)).toOption.flatten, dir)
   }
 
@@ -243,15 +243,15 @@ object IdentityResolveDump {
         }
         Json.stringify(JsObject(Seq(
           "verdict" -> JsString(verdict), "basis" -> JsString(d.basis.toString),
-          "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
-          "filmTitle" -> d.film.flatMap(taken.films.get).fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.title} (${f.year.getOrElse("?")})")),
-          "fallback" -> d.fallback.fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.source}:${f.id}")),
-          "catalogue" -> mapped.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
-          "id" -> named.fold[play.api.libs.json.JsValue](JsNull)(n => JsString(s"${n.id.source}:${n.id.id}")),
+          "film" -> filmOf(d),
+          "filmTitle" -> filmTitleOf(d, taken),
+          "fallback" -> orNull(d.fallback)(f => JsString(s"${f.source}:${f.id}")),
+          "catalogue" -> orNull(mapped)(id => JsNumber(id.value)),
+          "id" -> orNull(named)(n => JsString(s"${n.id.source}:${n.id.id}")),
           "linked" -> JsString(named.fold("")(n => if (n.linked) "page" else "listing")),
-          "item" -> named.flatMap(_.item).fold[play.api.libs.json.JsValue](JsNull)(JsString(_)),
-          "imdb" -> named.flatMap(_.imdb).fold[play.api.libs.json.JsValue](JsNull)(id => JsString(id.value)),
-          "via" -> named.fold[play.api.libs.json.JsValue](JsNull)(n => JsString(n.hit.via)),
+          "item" -> orNull(named.flatMap(_.item))(JsString(_)),
+          "imdb" -> orNull(named.flatMap(_.imdb))(id => JsString(id.value)),
+          "via" -> orNull(named)(n => JsString(n.hit.via)),
           "listings" -> JsNumber(ls.size),
           "members" -> JsArray(ls.take(6).map(l => JsString(s"${l.key.venue} | ${l.key.rawTitle}"))))))
       }

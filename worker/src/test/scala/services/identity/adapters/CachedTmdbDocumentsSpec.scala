@@ -92,14 +92,20 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   private def recordDoc(film: Film) = new BsonDocument("record", IdentityAnswerBson.film(Some(film)))
   private val lalka = Film("Lalka", Some("Lalka"), year = Some(2025), popularity = Some(7.3))
 
-  // A resolve asks every film its questions name for its hit, and the hit of a recorded film is read off its record:
-  // keeping the record for it held the whole film beside the record the corpus keeps decoded — 31k of worker-uk's 33k
-  // cached film answers, 9.2 MiB of their 12.3 (heap dump 2026-10-07).
-  "a resolve's candidates" should "keep each named film's hit, not its record, answering it as the record reads it" in {
+  /** A world whose backend holds "Lalka"'s record and the title search finding it, and that search. */
+  private def lalkaFiled(): (World, CandidateQuery) = {
     val w = new World
     w.backend.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka)))
     w.store.question(TmdbStore.titleSearchId(language, "Lalka"), Seq(hit(1018, "Lalka")))
     val q = CandidateQuery.Title("Lalka")
+    (w, q)
+  }
+
+  // A resolve asks every film its questions name for its hit, and the hit of a recorded film is read off its record:
+  // keeping the record for it held the whole film beside the record the corpus keeps decoded — 31k of worker-uk's 33k
+  // cached film answers, 9.2 MiB of their 12.3 (heap dump 2026-10-07).
+  "a resolve's candidates" should "keep each named film's hit, not its record, answering it as the record reads it" in {
+    val (w, q) = lalkaFiled()
     w.lookups.prefetch(Seq(q), Nil, Nil)
     w.lookups.candidates(q) shouldBe Answer.Known(TmdbStore.filmHit(TmdbId(1018), recordDoc(lalka)).toSeq)
     w.lookups.prefetchAnswered()
@@ -110,10 +116,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "answer a rewritten film's new hit" in {
-    val w = new World
-    w.backend.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka)))
-    w.store.question(TmdbStore.titleSearchId(language, "Lalka"), Seq(hit(1018, "Lalka")))
-    val q = CandidateQuery.Title("Lalka")
+    val (w, q) = lalkaFiled()
     w.tick(Seq(q))
     w.cached.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka.copy(title = "Lalka (2025)", popularity = Some(9.9)))))
     w.lookups.prefetch(Seq(q), Nil, Nil)

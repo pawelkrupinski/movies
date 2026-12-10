@@ -28,11 +28,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
       (titleNormalizer.slotKey(c, t): Source) -> SourceData(title = Some(t), showtimes = Seq(Showtime(Seven, None)))
     }.toMap), FilmId(id))
 
-  private def card(id: String): ResolvedMovie = ResolvedMovie(
-    _id = CardId(id), title = id, originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil, runtimeMinutes = None,
-    releaseYear = Some(2026), genres = Nil, countries = Nil, directors = Nil, cast = Nil, synopsis = None,
-    trailerUrls = Nil, ratings = ResolvedRatings(imdb = None, imdbUrl = None, metascore = None, metacriticUrl = "",
-      rottenTomatoes = None, rottenTomatoesUrl = "", filmweb = None, filmwebUrl = ""), weightedRating = 0.0)
+  private def card(id: String): ResolvedMovie = services.readmodel.BareResolvedMovie.of(id, title = id, Some(2026))
 
   private def screening(filmId: String, cinema: Cinema, at: LocalDateTime*): CityScreening =
     CityScreening(ScreeningId(s"$filmId|poznan|${cinema.displayName}"), CardId(filmId), CitySlug("poznan"), cinema.displayName, None,

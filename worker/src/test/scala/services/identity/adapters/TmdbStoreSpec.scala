@@ -33,10 +33,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   /** The one listing the model specs resolve: Multikino's "Lalka" (2025), one showtime. */
   private def lalkaAtMultikino: Seq[Listing] = {
-    import models.{Movie, CinemaMovie, Multikino, Showtime}
-    Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
-      Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))),
-      services.movies.SingleCountryNormalizer.titleNormalizer))
+    import models.Multikino
+    Listing.distinct(Listing.all(Seq(Multikino -> Seq(OneShowing.of(Multikino, "Lalka", Some(2025)))), services.movies.SingleCountryNormalizer.titleNormalizer))
   }
 
   /** TMDB's search for `text`. */
@@ -434,9 +432,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val query = CandidateQuery.TitleCredit("ES (ULRICH SCHAMONI)")
     w.lookups.candidates(query) shouldBe Answer.Unknown
     val asked = new java.util.concurrent.atomic.AtomicInteger()
-    val live = new IdentityLookups {
-      def hasDetail(listing: Listing): Boolean = false
-      def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
+    val live = new PagelessLookups {
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = { asked.incrementAndGet(); schamoni(w); w.lookups.candidates(q) }
       def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Known(None)
     }
@@ -540,12 +536,11 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  the films, the second reads them back after that filing. Each answer the round hands the model was read after
    *  every filing of the round, so no filing of the round wakes a question of it. */
   "a round whose gaps' live asks file what each other reads" should "leave its first drain nothing to resolve again" in {
-    import models.{Movie, CinemaMovie, Multikino, CinemaCity, Showtime}
+    import models.{Multikino, CinemaCity}
     val w        = new World
     val reads    = new ObservationReads
     val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
-    def showing(title: String, cinema: models.Cinema) = cinema -> Seq(CinemaMovie(Movie(title, releaseYear = Some(2025)), cinema, None,
-      Some(s"${cinema.displayName}/$title"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))
+    def showing(title: String, cinema: models.Cinema) = cinema -> Seq(OneShowing.of(cinema, title, Some(2025)))
     val listings = Listing.distinct(Listing.all(Seq(showing("Lalka", Multikino), showing("The Doll", CinemaCity)), titles))
     val (results, records) = (lalka(12.4).head._2, lalka(12.4).tail)
     val live = new LiveTmdb(w, popularity = 12.4) {
@@ -925,13 +920,17 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       }
   }
 
+  /** The live lookups over `fetch`, filing what they read into `world`'s store, with the question of IMDb's "Snow Leopard"s and the
+   *  fallback film it finds: the one TMDB has no record of. */
+  private def snowLeopardAskedLive(world: World, fetch: SnowLeopardFetch): (TmdbIdentityLookups, CandidateQuery, TmdbId) = {
+    val filing = new NormalizingHttpFetch(fetch, world.normalizer)
+    (new TmdbIdentityLookups(new HttpTmdbClient(filing, apiKey = Some(settings.TmdbApiKey("k"))), new services.enrichment.ImdbClient(filing), Nil),
+      CandidateQuery.ImdbTitled("Snow Leopard"), FallbackIds.ofImdbId(ImdbId("tt13920372")).get)
+  }
+
   "a fallback question" should "offer only the film IMDb lists under the title that TMDB has no record of, read back from the store as asked live" in {
     val w     = new World
-    val fetch = new NormalizingHttpFetch(new SnowLeopardFetch, w.normalizer)
-    val live  = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
-      new services.enrichment.ImdbClient(fetch), Nil)
-    val query = CandidateQuery.ImdbTitled("Snow Leopard")
-    val wang  = FallbackIds.ofImdbId(ImdbId("tt13920372")).get
+    val (live, query, wang) = snowLeopardAskedLive(w, new SnowLeopardFetch)
     live.candidates(query).answered.map(_.map(hit => (hit.tmdbId, hit.year))) shouldBe Some(Seq((wang, Some(2020))))
     w.lookups.candidates(query) shouldBe live.candidates(query)
     val record = live.film(wang)
@@ -954,14 +953,10 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   // their re-recording held such 404s (hc-pl "2D", hc-uk "It (1990)").
   it should "read IMDb's 404 on a title's titles or record from the store as the live lookup reads it" in {
     val w     = new World
-    val fetch = new NormalizingHttpFetch(new SnowLeopardFetch {
+    val (live, query, wang) = snowLeopardAskedLive(w, new SnowLeopardFetch {
       override def post(url: String, body: String, contentType: String): String =
         throw new HttpStatusException(404, "POST", url, None)
-    }, w.normalizer)
-    val live  = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
-      new services.enrichment.ImdbClient(fetch), Nil)
-    val query = CandidateQuery.ImdbTitled("Snow Leopard")
-    val wang  = FallbackIds.ofImdbId(ImdbId("tt13920372")).get
+    })
     val asked = live.candidates(query)
     asked.answered shouldBe defined
     w.lookups.candidates(query) shouldBe asked

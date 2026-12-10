@@ -121,7 +121,7 @@ object UnmatchedClustersFill {
         modules.wiring.AgreementWiring.listedOn(country.code))
     // a question its host never answers is given up on, kept in the fixture as unreachable, and asked again next time
     val asked = new AgreementQuestionRounds(store, sources, s"${country.code} fill").run(() => agree())(o => Question.families(o.stage.wanted),
-      pending = o => o.stage.wanted.exists { case Question.Poster(_) | Question.Catalogue(_) | Question.Find(_) => true; case _ => false } ||
+      pending = o => PicturesAndPages.wanted(o.stage.wanted) || o.stage.wanted.exists { case Question.Find(_) => true; case _ => false } ||
         (live.isDefined && (!lookups.queries.isEmpty || !lookups.films.isEmpty)) ||
         (overviewsOf.isDefined && lookups.overviews.asScala.exists(id => !capture.overviews.contains(id))) ||
         (overviewsOf.isDefined && lookups.casts.asScala.exists(id => !capture.casts.contains(id))),

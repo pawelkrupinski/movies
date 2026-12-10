@@ -17,7 +17,7 @@ import services.movies.SingleCountryNormalizer
 import java.time.LocalDateTime
 import java.util.concurrent.Executors
 import scala.concurrent.duration._
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Question}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
 import services.identity.vocabulary.VoterFamily
 
 /** The model kept by the pipeline's events: venues' archived scrapes diffed into listings seen and
@@ -30,12 +30,10 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
 
   /** A film database whose every answer is read under a store key (`q:`, `f:`), named as its question's as the
    *  observation store's readers name them — and whose answers a test can change, as the fill does. */
-  private final class Keyed(reads: ObservationReads) extends IdentityLookups {
+  private final class Keyed(reads: ObservationReads) extends PagelessLookups {
     var titles: Map[String, Seq[Hit]] = Map(
       "lalka"   -> Seq(Hit(TmdbId(1), "Lalka", None, Some(1968), 10), Hit(TmdbId(2), "Lalka", None, Some(2025), 50)),
       "matilda" -> Seq(Hit(TmdbId(3), "Matilda", None, Some(1996), 20)))
-    def hasDetail(listing: Listing): Boolean = false
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
       reads.reading(Question.Candidate(query))("q:" + query.sortKey)
       query match {
@@ -49,9 +47,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     }
   }
 
-  private def movie(cinema: Cinema, title: String, year: Option[Int] = None): CinemaMovie =
-    CinemaMovie(Movie(title, releaseYear = year), cinema, None, Some(s"${cinema.displayName}/$title"), None, Nil, Nil,
-      Seq(Showtime(LocalDateTime.of(2026, 10, 1, 18, 0), None)))
+  private def movie(cinema: Cinema, title: String, year: Option[Int] = None): CinemaMovie = OneShowing.of(cinema, title, year)
 
   /** The Lalka (2025) listing Multikino stops billing in [[World.lalkaLeavesMultikino]]. */
   private def keptLalka = ListingKey.of(Multikino, movie(Multikino, "Lalka", Some(2025)))
@@ -736,14 +732,19 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   }
   private def ticking = new tools.MutableClock(java.time.Instant.parse("2026-10-01T10:00:00Z"))
   private def paging(world: World, pages: Pages, clock: java.time.Clock) = serviceOver(world, pageWait = pages, clock = clock)
+  /** An empty world, the pages it is told to ask for, a moving clock, and the service over them taken up. */
+  private def pagingFromTakeUp(): (World, Pages, _root_.tools.MutableClock, IdentityModelService) = {
+    val (world, pages, clock) = (new World, new Pages, ticking)
+    val service = paging(world, pages, clock)
+    service.takeUp()
+    (world, pages, clock, service)
+  }
   private def held(service: IdentityModelService) = service.peek(10.seconds).get.resolution.decisions.flatMap(_.listings).toSet
 
   // Step 6 (the owner, 2026-10-31): decide from the inputs as they stand. A new listing waited out of the model for its
   // page up to an hour, shown with no film meanwhile; it is taken in at once, its page asked for once.
   "a new listing whose venue page is unread" should "be taken in at once, its page asked for once" in {
-    val (world, pages, clock) = (new World, new Pages, ticking)
-    val service = paging(world, pages, clock)
-    service.takeUp()
+    val (world, pages, _, service) = pagingFromTakeUp()
     val lalka = movie(Multikino, "Lalka", Some(2025))
     pages.unread = listingsOf(Map(Multikino -> Seq(lalka))).map(_.key).toSet
     world.scrape(service, Multikino, Seq(lalka))
@@ -756,9 +757,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   }
 
   it should "not have its page asked for again once the model holds it, and leave with its venue's listing" in {
-    val (world, pages, clock) = (new World, new Pages, ticking)
-    val service = paging(world, pages, clock)
-    service.takeUp()
+    val (world, pages, _, service) = pagingFromTakeUp()
     val lalka   = movie(Multikino, "Lalka", Some(2025))
     val matilda = movie(Multikino, "Matilda")
     world.scrape(service, Multikino, Seq(lalka))
@@ -852,13 +851,18 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.pendingStore.read() shouldBe empty
   }
 
+  /** Multikino's "Lalka" taken in with no poster, then re-published with `poster` alone. */
+  private def republishLalkaWith(poster: String, world: World, service: IdentityModelService): Unit = {
+    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
+    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)).copy(posterUrl = Some(poster))))
+    service.drain()
+  }
+
   it should "take a listing re-published with only a new poster in at once when that poster is hashed already" in {
     val world   = new World
     val service = world.takenUp()
-    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
-    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)).copy(posterUrl = Some("https://example.org/p.jpg"))))
-    service.drain()
-    service.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).loneElement.poster shouldBe Some("https://example.org/p.jpg")
+    republishLalkaWith("https://example.org/p.jpg", world, service)
+    multikinoPoster(service) shouldBe Some("https://example.org/p.jpg")
     world.families.asked shouldBe empty
     world.pendingStore.read() shouldBe empty
   }
@@ -883,9 +887,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val asks  = new PosterAsks(clock)
     world.readiness = asks.readiness
     val service = world.takenUp()
-    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
-    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)).copy(posterUrl = Some(poster))))
-    service.drain()
+    republishLalkaWith(poster, world, service)
     (world, service, asks, clock)
   }
   private def multikinoPoster(service: IdentityModelService) =

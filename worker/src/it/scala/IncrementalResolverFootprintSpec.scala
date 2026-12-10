@@ -1,13 +1,10 @@
 package services.identity
 
 import integration.Reachable
-import models.{CinemaMovie, Helios, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
-import java.time.LocalDateTime
-import services.identity.measures.Listing
 
 /** What the model keeps per listing beside the corpus: which listing it holds and which family it is
  *  in. Two maps over the same keys kept a hash node each per listing, and the family id boxed —
@@ -16,10 +13,9 @@ class IncrementalResolverFootprintSpec extends AnyFlatSpec with Matchers {
 
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   private val Listings   = 2000
-  private val show       = Showtime(LocalDateTime.of(2099, 3, 1, 18, 0), None)
+
   "the model" should "keep one entry per listing for what it holds and which family it is in" in {
-    val listings = (0 until Listings).map(n => Listing.of(Helios, CinemaMovie(Movie(s"Film $n"), Helios, None,
-      Some(s"https://helios.pl/film/$n"), None, Nil, Nil, Seq(show)), normalizer))
+    val listings = FilmsAtHelios.listings(Listings)
     val model = new IncrementalResolver(NoFilmLookups, normalizer, IdentityCalibration.resolver)
     model.batch(seen = listings)
     model.familyOf.size shouldBe Listings

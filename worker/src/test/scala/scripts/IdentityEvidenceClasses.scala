@@ -89,8 +89,7 @@ object IdentityEvidenceClasses {
         val film = (l \ "tmdbId").as[TmdbId]
         val corroborated = (l \ "status").as[String] == "corroborated"
         val bare = MeasuredListing((l \ "title").as[String], (l \ "rawTitle").asOpt[String])
-        val hits = IdentityMeasures.searchQueries(bare).flatMap(q => answers.search(q).toSeq.flatMap(_.zipWithIndex))
-        val ranked = hits.groupMapReduce(_._1.id)(h => h)((a, b) => if (a._2 <= b._2) a else b)
+        val ranked = answers.bestRanked(IdentityMeasures.searchQueries(bare))
         def filmOf(id: Int): Film = answers.details(TmdbId(id)).map(_.film).getOrElse {
           val (h, _) = ranked(id); Film(h.title, h.originalTitle, Nil, h.year, popularity = Some(h.popularity))
         }

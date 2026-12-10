@@ -697,6 +697,15 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     projectorBoot.stop()
   }
 
+  /** A projector restarted over `repository` and `rm`, its boot studying the corpus the cache's boot read hands it. */
+  private def studyingBoot(repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository) = {
+    val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
+    val booted = projectorOver(repository, rm)
+    val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
+    val bootedSweeper = ReadModelSweeper(booted.projection)
+    (study, booted, bootedBoot, bootedSweeper)
+  }
+
   // Every heal is a row the change-stream path failed to write, and on 2026-09-22 they ran
   // A boot read the corpus three times: the cache hydrate, this check (slots only, 4.0 s on worker-us)
   // and the census's first pass, whose rows taught `learn` (12.5 s), all within two minutes (2026-10-04).
@@ -714,10 +723,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val before = rm.movieUpserts.size
     scans.set(0)
 
-    val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
-    val booted = projectorOver(repository, rm)
-    val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
-    val bootedSweeper = ReadModelSweeper(booted.projection)
+    val (study, booted, bootedBoot, bootedSweeper) = studyingBoot(repository, rm)
     study.bootPage(repository.findAll())
     study.bootReadEnded(services.movies.BootReadEnd.Whole)
     bootedBoot.prepare(bootedSweeper)
@@ -736,10 +742,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
-    val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
-    val booted = projectorOver(repository, rm)
-    val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
-    val bootedSweeper = ReadModelSweeper(booted.projection)
+    val (study, booted, bootedBoot, bootedSweeper) = studyingBoot(repository, rm)
     study.bootReadEnded(services.movies.BootReadEnd.GaveUp)
     bootedBoot.prepare(bootedSweeper)
     scans.get() shouldBe 1
