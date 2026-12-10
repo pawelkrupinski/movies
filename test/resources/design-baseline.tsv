@@ -418,7 +418,7 @@ effect	scripts/lib/script_tests/select/script_tests_found.py:files	3
 effect	scripts/lib/script_tests/select/script_tests_select.py:files	1
 effect	scripts/lib/script_tests/select/script_tests_tree.py:files	4
 effect	scripts/lib/tool_process.py:files	2
-effect	scripts/lib/vcs/gh_download.py:files	14
+effect	scripts/lib/vcs/gh_download.py:files	12
 effect	scripts/lib/vcs/tool_dispatch.py	1
 effect	scripts/lib/vcs/tool_github.py	1
 effect	scripts/lib/vcs/tool_github.py:files	5
@@ -701,11 +701,10 @@ mixed	scripts/ci/identity_drift_check_store.py:Keys.recording_key	6
 mixed	scripts/ci/identity_drift_check_store.py:Store.keep	8
 mixed	scripts/ci/identity_drift_check_store.py:Store.list	4
 mixed	scripts/ci/identity_drift_check_store.py:enrichment_listing	3
-mixed	scripts/ci/identity_family_nightly.py:Cache.fetch	6
-mixed	scripts/ci/identity_family_nightly.py:Cache.keep	6
+mixed	scripts/ci/identity_family_nightly.py:Cache.keep	3
 mixed	scripts/ci/identity_family_nightly.py:Walk._forget	3
 mixed	scripts/ci/identity_family_nightly.py:Walk.reach_argument	5
-mixed	scripts/ci/identity_family_nightly.py:Walk.report	9
+mixed	scripts/ci/identity_family_nightly.py:Walk.report	3
 mixed	scripts/ci/identity_findings_report.py:download	3
 mixed	scripts/ci/identity_impact.py:read_excluded	3
 mixed	scripts/ci/identity_impact.py:read_impact	6
@@ -1079,10 +1078,8 @@ mixed	scripts/lib/script_tests/select/script_tests_select.py:direct_changes	4
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.move_aside	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.restore	3
 mixed	scripts/lib/vcs/gh_download.py:download	4
-mixed	scripts/lib/vcs/gh_download.py:emptied	9
-mixed	scripts/lib/vcs/gh_download.py:part_of	4
+mixed	scripts/lib/vcs/gh_download.py:part_of	3
 mixed	scripts/lib/vcs/gh_download.py:prod_latest_run	4
-mixed	scripts/lib/vcs/gh_download.py:rate_limit_wait	4
 mixed	scripts/lib/vcs/tool_github.py:GitHub.call	3
 mixed	scripts/lib/vcs/tool_github.py:GitHub.download	3
 mixed	scripts/lib/vcs/tool_github.py:GitHub.fetch_gzipped	3

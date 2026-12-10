@@ -79,21 +79,13 @@ class Cache:
         """The asset gunzipped to `path`; False when the store holds none (no store, an unreadable one or a missing
         asset are one answer: nothing cached, every family walks)."""
         store = self.night.store
-        if not store:
-            return False
         listed = self.gh.read(["release", "view", store, "--json", "assets", "--jq", ".assets[].name"],
-                              timeout=120, quiet=True)
-        if listed is None or asset not in listed.split("\n"):
+                              timeout=120, quiet=True) if store else None
+        if not holds(listed, asset):
             return False
         if not self.gh.succeeds(["release", "download", store, "-p", asset, "-O", path + ".gz", "--clobber"], 300):
             return False
-        try:
-            with gzip.open(path + ".gz", "rb") as source, open(path, "wb") as target:
-                shutil.copyfileobj(source, target)
-            os.remove(path + ".gz")
-        except OSError:
-            return False
-        return os.path.getsize(path) > 0
+        return gunzipped(path)
 
     def _quiet(self, argv: Sequence[str], timeout: float) -> bool:
         return self.runner.run(tool_process.Command(argv, self.env, log=os.devnull, timeout=timeout)) == 0
@@ -101,16 +93,19 @@ class Cache:
     def keep(self, path: str, asset: str) -> None:
         """The file stored as `asset`, never failing the walk."""
         store = self.night.store
-        if not store or not os.path.isfile(path) or os.path.getsize(path) == 0:
+        if not storable(store, file_size(path)):
             return
-        if not self.gh.succeeds(["release", "view", store], 120):
-            self._quiet([GH_RELEASE, "create", store, "--prerelease", "--title", "Identity family explorer store (rolling)",
-                         "--notes", STORE_NOTES], 600)
+        self._ensure_release(store)
         packed = os.path.join(self.env.get("RUNNER_TEMP") or tempfile.gettempdir(), asset)
         with open(path, "rb") as source, gzip.open(packed, "wb") as target:
             shutil.copyfileobj(source, target)
         if not self._quiet([GH_RELEASE, "upload", store, packed, "--clobber"], 600):
             print(self.night.say(f"could not store {asset} -- a later night walks it again"), flush=True)
+
+    def _ensure_release(self, store: str) -> None:
+        if not self.gh.succeeds(["release", "view", store], 120):
+            self._quiet([GH_RELEASE, "create", store, "--prerelease", "--title", "Identity family explorer store (rolling)",
+                         "--notes", STORE_NOTES], 600)
 
 
 class Walk:
@@ -174,16 +169,16 @@ class Walk:
         log = os.path.join(self.night.out, "sbt.log")
         with open(log, errors="replace") as f:
             lines = f.read().splitlines()
-        kept = [line for line in lines if REPORT_LINE.match(line)]
+        kept = report_lines(lines)
         with open(os.path.join(self.night.out, "report.txt"), "w") as f:
             f.writelines(line + "\n" for line in kept)
         flips = os.path.join(self.night.out, f"family-flips-{self.night.cc}.tsv")
-        if not os.path.isfile(flips) or not any(line.startswith(f"## {self.night.cc} family check: ") for line in kept):
+        verdict = verdict_lines(kept, self.night.cc, os.path.isfile(flips))
+        if verdict is None:
             sys.stderr.write("\n".join(lines[-40:]) + "\n")
             print(f"family explorer ({self.night.cc}, shard {self.night.shard}): no verdict (sbt exit {walked})",
                   file=sys.stderr)
-            return None
-        return [line for line in kept if line.startswith("## ")]
+        return verdict
 
     def run(self) -> int:
         verdict = self.report(self.sbt(self.reach_argument()))
@@ -196,6 +191,42 @@ class Walk:
         self.cache.keep(self.sha_file, self.night.stem + ".sha.gz")
         self._forget(self.cache_file)  # the cache is a store's, not an artifact
         return 0
+
+
+def holds(listed: Optional[str], asset: str) -> bool:
+    """Whether a release's asset listing (one name a line; None when unreadable or there is no store) names `asset`."""
+    return listed is not None and asset in listed.split("\n")
+
+
+def storable(store: str, size: Optional[int]) -> bool:
+    """A file of `size` bytes (None: absent) is worth storing in `store` (empty: none) only when it has content."""
+    return bool(store) and bool(size)
+
+
+def report_lines(lines: Sequence[str]) -> List[str]:
+    return [line for line in lines if REPORT_LINE.match(line)]
+
+
+def verdict_lines(kept: Sequence[str], cc: str, flips_written: bool) -> Optional[List[str]]:
+    """The report's `## ` lines; None when the walk wrote no verdict (no flips file, or no `family check` heading)."""
+    if not flips_written or not any(line.startswith(f"## {cc} family check: ") for line in kept):
+        return None
+    return [line for line in kept if line.startswith("## ")]
+
+
+def file_size(path: str) -> Optional[int]:
+    return os.path.getsize(path) if os.path.isfile(path) else None
+
+
+def gunzipped(path: str) -> bool:
+    """`path`.gz gunzipped to `path` and removed; whether that left a non-empty file."""
+    try:
+        with gzip.open(path + ".gz", "rb") as source, open(path, "wb") as target:
+            shutil.copyfileobj(source, target)
+        os.remove(path + ".gz")
+    except OSError:
+        return False
+    return os.path.getsize(path) > 0
 
 
 def fixtures_of(env: Mapping[str, str]) -> str:

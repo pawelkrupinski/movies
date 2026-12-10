@@ -123,5 +123,28 @@ class IdentityFamilyNightlyTest(cli_harness.ToolCase):
         self.assertEqual(0, len(self.lines("sbt-calls")))
 
 
+class PureDecisionsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import identity_family_nightly
+        self.nightly = identity_family_nightly
+
+    def test_a_store_holds_an_asset_only_when_its_listing_names_it(self) -> None:
+        self.assertTrue(self.nightly.holds("a.gz\nb.gz", "b.gz"))
+        self.assertFalse(self.nightly.holds("a.gz\nb.gz", "b"))
+        self.assertFalse(self.nightly.holds(None, "a.gz"))
+
+    def test_a_file_is_stored_only_in_a_named_store_and_with_content(self) -> None:
+        self.assertEqual([True, False, False, False], [self.nightly.storable("s", 5), self.nightly.storable("", 5),
+                                                         self.nightly.storable("s", 0), self.nightly.storable("s", None)])
+
+    def test_a_verdict_needs_the_flips_file_and_the_family_check_heading(self) -> None:
+        kept = self.nightly.report_lines(["noise", "## pl family check: 3 flips", "  ab\tx", "## pl more"])
+        self.assertEqual(["## pl family check: 3 flips", "  ab\tx", "## pl more"], kept)
+        self.assertEqual(["## pl family check: 3 flips", "## pl more"], self.nightly.verdict_lines(kept, "pl", True))
+        self.assertIsNone(self.nightly.verdict_lines(kept, "pl", False))
+        self.assertIsNone(self.nightly.verdict_lines(kept, "uk", True))
+
+
 if __name__ == "__main__":
     unittest.main()

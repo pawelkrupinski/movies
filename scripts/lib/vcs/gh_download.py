@@ -153,14 +153,20 @@ def part_of(dest: str) -> Optional[str]:
     """Where the fetch writes before it lands: a temporary file for stdout, else one of its own beside `dest` -- two
     fetches of one asset at once (two specs reading one pinned corpus) shared `dest.part`, and the first to land renamed
     it from under the other; None when its directory cannot be made."""
-    if dest == "-":
-        return fresh_file(None, "")
-    directory = os.path.dirname(dest) or "."
+    directory, prefix = part_place(dest)
     try:
-        os.makedirs(directory, exist_ok=True)
-        return fresh_file(directory, os.path.basename(dest) + ".")
+        if directory is not None:
+            os.makedirs(directory, exist_ok=True)
+        return fresh_file(directory, prefix)
     except OSError:
         return None
+
+
+def part_place(dest: str) -> Tuple[Optional[str], str]:
+    """(directory, name prefix) of the temporary file a fetch of `dest` writes: the system's own (None) for stdout."""
+    if dest == "-":
+        return None, ""
+    return os.path.dirname(dest) or ".", os.path.basename(dest) + "."
 
 
 def fresh_file(directory: Optional[str], prefix: str) -> str:
@@ -274,22 +280,43 @@ def backoff(env: MutableMapping[str, str], args: Sequence[str], err: str, status
 
 def emptied(args: Sequence[str]) -> None:
     """A `run download`'s --dir emptied: gh refuses to overwrite what a cut-short attempt left."""
+    for directory in run_download_dirs(args):
+        for entry in entries_of(directory):
+            remove_entry(entry)
+
+
+def entries_of(directory: str) -> List["os.DirEntry[str]"]:
+    try:
+        return list(os.scandir(directory))
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+
+
+def remove_entry(entry: "os.DirEntry[str]") -> None:
+    shutil.rmtree(entry.path) if entry.is_dir(follow_symlinks=False) else os.remove(entry.path)
+
+
+def run_download_dirs(args: Sequence[str]) -> List[str]:
+    """The --dir a `run download` fills (the last one given); none for any other command."""
     where = [args[i + 1] for i in range(len(args) - 1) if args[i] == "--dir"]
-    if args[:1] == ["run"] and where and os.path.isdir(where[-1]):
-        for entry in os.listdir(where[-1]):
-            path = os.path.join(where[-1], entry)
-            shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
+    return where[-1:] if args[:1] == ["run"] else []
 
 
 def rate_limit_wait(env: MutableMapping[str, str]) -> Optional[int]:
     status, reset = captured(env, 30, [gh(env), "api", "rate_limit", "--jq", RATE_LIMIT_RESET], quiet=True)
+    jitter = random.randrange(number(env, "GH_RATE_LIMIT_JITTER", 10) + 1)
+    return reset_wait(status, reset, int(machine.wall()), number(env, "GH_RATE_LIMIT_MAX_WAIT", 600),
+                      number(env, "GH_RATE_LIMIT_SLACK", 5), jitter)
+
+
+def reset_wait(status: int, reset: str, now: int, max_wait: int, slack: int, jitter: int) -> Optional[int]:
+    """Seconds to wait for the spent limit's reset (epoch seconds, as gh printed them), plus slack and jitter; None when
+    gh failed, printed no reset, or the reset is over `max_wait` away."""
     reset = reset.strip()
     if status != 0 or not reset.isdigit():
         return None
-    wait = max(0, int(reset) - int(machine.wall()))
-    if wait > number(env, "GH_RATE_LIMIT_MAX_WAIT", 600):
-        return None
-    return wait + number(env, "GH_RATE_LIMIT_SLACK", 5) + random.randrange(number(env, "GH_RATE_LIMIT_JITTER", 10) + 1)
+    wait = max(0, int(reset) - now)
+    return None if wait > max_wait else wait + slack + jitter
 
 
 def prod_latest_run(env: MutableMapping[str, str], cc: str) -> int:
