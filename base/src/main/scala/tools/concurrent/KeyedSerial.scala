@@ -1,14 +1,12 @@
 package tools.concurrent
 
-import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentHashMap, Executor}
-
-import scala.util.control.NonFatal
+import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentHashMap, ExecutionException, Executor, FutureTask}
 
 /** A single-writer chain per key, no lock anywhere: a job on one key runs after every job queued before it on that key, jobs on
  *  different keys proceed side by side, a job on several keys waits for all of them and runs alone on each. Each key holds the
  *  TAIL of its chain (a future); a job links itself on as the new tail of its keys, and runs on `executor` (virtual threads, for work that does IO) once the tails it
- *  replaced have completed -- so no lock is held while a job runs and a job may do IO. A job's failure comes back through its
- *  own future and never stalls the chain. A key's entry goes when its chain goes idle, so the map holds only keys in flight.
+ *  replaced have completed -- so no lock is held while a job runs and a job may do IO. A job's failure, an interrupt included, comes back
+ *  through its own future and never stalls the chain. A key's entry goes when its chain goes idle, so the map holds only keys in flight.
  *
  *  Why linking goes through one [[SerialRunner]]: two multi-key jobs linking key by key could meet in opposite orders on two
  *  keys (A before B on one, B before A on the other) and wait on each other for ever. One writer links them one at a time, so
@@ -41,10 +39,11 @@ final class KeyedSerial[K](executor: Executor) {
 
   /** Runs `task`, then clears its keys' entries (before anyone is told, so a caller woken by `result` sees a map without them). */
   private def execute[A](own: Set[K], result: CompletableFuture[A], done: CompletableFuture[Unit])(task: => A): Unit = {
-    val outcome = try Right(task) catch { case NonFatal(e) => Left(e) }
+    val job = new FutureTask[A](() => task)
+    job.run()
     own.foreach(tails.remove(_, done))
     done.complete(())
-    outcome.fold(result.completeExceptionally, result.complete)
+    try result.complete(job.get()) catch { case e: ExecutionException => result.completeExceptionally(e.getCause) }
     ()
   }
 }

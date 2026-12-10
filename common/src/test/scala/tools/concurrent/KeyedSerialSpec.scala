@@ -97,4 +97,12 @@ class KeyedSerialSpec extends AnyFlatSpec with Matchers {
     release.countDown()
     held.get(timeout, TimeUnit.MILLISECONDS)
   }
+
+  it should "let a key's next job through after one that was interrupted" in {
+    val serial      = KeyedSerial.callerRuns[String]
+    val interrupted = serial.submit(Seq("k"))(throw new InterruptedException("stopped"))
+    interrupted.isCompletedExceptionally shouldBe true
+    serial.submit(Seq("k"))(42).get(timeout, TimeUnit.MILLISECONDS) shouldBe 42
+    serial.inFlight shouldBe 0
+  }
 }

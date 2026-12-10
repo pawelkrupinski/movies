@@ -2,7 +2,6 @@ package tools
 
 import scala.concurrent.duration.{Duration, FiniteDuration}
 import scala.concurrent.{Await, Promise}
-import scala.util.Try
 
 /**
  * Work a harness runs BESIDE its critical path rather than on it: a read or a sweep that depends on
@@ -22,7 +21,7 @@ object Alongside {
   def start[A](label: String)(body: => A): Started[A] = {
     val result = Promise[A]()
     // A thread per unit of beside-work, named for the label in a thread dump (`label-0`).
-    OffThreadInit.start(label) { result.complete(Try(body)); () }
+    OffThreadInit.start(label) { result.complete(AnyThrowable.captured(body).toTry); () }
     new Started(result)
   }
 
