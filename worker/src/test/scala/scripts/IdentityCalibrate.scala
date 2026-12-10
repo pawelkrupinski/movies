@@ -371,14 +371,17 @@ object IdentityCalibrate {
 
   final case class Table(signal: String, weights: SignalWeights, positives: Int, negatives: Int)
 
+  /** Each key's labelled positives and negatives, counted as (positives, negatives). */
+  private def tallied[K](labelled: Seq[(K, Boolean)]): Map[K, (Int, Int)] =
+    labelled.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
+
   def fitSignal(signal: String, rows: Seq[Row], labelFor: String => Set[String]): Table = {
     val lab = rows.flatMap(r => r.label(labelFor(signal)).observed(y => (r.unit, r.measures.get(signal), y))).distinct.map(t => t._2 -> t._3)
     val totP = lab.count(_._2); val totN = lab.size - totP
     val numeric = lab.exists(_._1.exists(_.isInstanceOf[Number]))
-    val missing = lab.collect { case (Some(Missing(s)), y) => s -> y }.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
+    val missing = tallied(lab.collect { case (Some(Missing(s)), y) => s -> y })
     if (numeric) {
-      val values = lab.collect { case (Some(Number(x)), y) => x -> y }
-        .groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2)).toSeq
+      val values = tallied(lab.collect { case (Some(Number(x)), y) => x -> y }).toSeq
       val merged = mergeBins(values)
       val bins = IdentityMeasures.NumericDirection.get(signal).fold(merged)(monotone(merged, _, llr(_, _, totP, totN, merged.size + missing.size)))
       val cells = bins.size + missing.size
@@ -392,7 +395,7 @@ object IdentityCalibrate {
         counts = missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) },
         neutral = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap), totP, totN)
     } else {
-      val cats = lab.collect { case (Some(Category(v)), y) => v -> y }.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
+      val cats = tallied(lab.collect { case (Some(Category(v)), y) => v -> y })
       val cells = cats.size + missing.size
       val miss = missing.map { case (s, (p, n)) => s -> (if (Neutral.contains(signal -> s)) 0.0 else llr(p, n, totP, totN, cells)) }
       val weighed = inOrder(cats, IdentityMeasures.EvidenceOrder.getOrElse(signal, Nil), llr(_, _, totP, totN, cells))
@@ -775,11 +778,7 @@ object IdentityCalibrate {
       i -> (if (m.exists(_.isInstanceOf[Number]) && runtimeDeny.weight(m) <= RuntimeDenial) e.copy(deny = e.deny + "runtime") else e)
     }
 
-    def lfRows(k: Int): Seq[Row] = data.flatMap(_.lf).map { p =>
-      val ev = evidence.get(p.obs)
-      Row(split(p.obs), familyOf(p.obs), s"${familyOf(p.obs)}|${p.tmdbId}", obsAll(p.obs).country, p.measures,
-        excluded => PairLabel.ofEvidence(ev.filter(_.positive(excluded, k)))(_.tmdbId == p.tmdbId))
-    }
+    def lfRows(k: Int): Seq[Row] = lfRowsOf(evidence, k)
     def llRows(k: Int): Seq[Row] = data.flatMap(_.ll).map { p =>
       val (ea, eb) = (evidence.get(p.a), evidence.get(p.b))
       Row(split(p.a), familyOf(p.a), familyOf(p.a) + "|" + familyOf(p.b), obsAll(p.a).country, p.measures, excluded =>
