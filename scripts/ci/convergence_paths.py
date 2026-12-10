@@ -43,12 +43,16 @@ REFERENCE = re.compile(r"(?<!!)(?:\./)?((?:\.github|scripts)/[\w./*-]*[\w*])")  
 EXCLUSION = re.compile(r"!((?:\.github|scripts)/[\w./*-]*[\w*])")
 
 
-def named(text, globs_count):
-    """PURE: (plain references, wildcard references, exclusion wildcards) a file's text names, comment lines aside."""
+def named(text):
+    """PURE: (references, exclusion wildcards) a file's text names, comment lines aside."""
     lines = [l for l in text.splitlines() if not l.strip().startswith("#")]
-    refs = [r for line in lines for r in REFERENCE.findall(line)]
+    return [r for line in lines for r in REFERENCE.findall(line)], [r for line in lines for r in EXCLUSION.findall(line)]
+
+
+def split_wildcards(refs, globs_count):
+    """PURE: (plain references, wildcard references); a wildcard counts only where `globs_count` (a .yml)."""
     wild = [r for r in refs if globs_count and is_wildcard(r)]
-    return [r for r in refs if r not in wild], wild, [r for line in lines for r in EXCLUSION.findall(line)]
+    return [r for r in refs if r not in wild], wild
 
 
 def is_wildcard(ref):
@@ -65,7 +69,8 @@ def referenced_by(root, path):
         text = read(root, path)
     except OSError:
         return set()
-    plain, wild, out = named(text, path.endswith(".yml"))
+    refs, out = named(text)
+    plain, wild = split_wildcards(refs, path.endswith(".yml"))
     excluded = {m for pattern in out for m in matching(root, pattern)}
     found = {c for ref in plain for c in candidates(ref) if is_file(root, c)}
     return found | {m for pattern in wild for m in matching(root, pattern)} - excluded
