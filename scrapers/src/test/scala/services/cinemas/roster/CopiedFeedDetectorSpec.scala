@@ -32,6 +32,21 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
         (1 to 4).map(s => Showtime(start.plusHours(f * 10L + s), Some(s"https://$host/purchase/$site-$f-$s?siteToken=$site"))))
     }
 
+  /** [[feed]]'s showtimes booked at `url(n)`, `n` counting the venue's sessions from 0 in listing order, four to a film. */
+  private def bookedAt(venue: Cinema, url: Int => String): Seq[CinemaMovie] = feed(venue, "x").zipWithIndex.map { case (film, f) =>
+    film.copy(showtimes = film.showtimes.zipWithIndex.map { case (s, i) => s.copy(bookingUrl = Some(url(f * 4 + i))) })
+  }
+
+  /** The pickwick/parkRidge pair, named as the detector names a pair: by display name, sorted. */
+  private val pickwickAndParkRidge: (String, String) = Seq(pickwick, parkRidge).map(_.displayName).sorted match { case Seq(a, b) => (a, b) }
+
+  /** Both venues' scrapes, booking through Park Ridge's own sessions, filed in `archive`. */
+  private def recordBothSharingParkRidgesSessions(archive: services.scrapes.ScrapeArchiveRepository): Unit = {
+    val at = Instant.parse("2026-09-30T10:00:00Z")
+    archive.record(ScrapeAttempt(parkRidge, None, at, listingComplete = true, feed(parkRidge, "parkridge")))
+    archive.record(ScrapeAttempt(pickwick, None, at, listingComplete = true, feed(pickwick, "parkridge")))
+  }
+
   private final class World {
     val registry = new PrometheusRegistry()
     val detector = new CopiedFeedDetector(CopiedFeedDetector.gauge(registry), Country.Poland, watched)
@@ -44,7 +59,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     val w = new World
     w.detector.venueScraped(parkRidge, feed(parkRidge, "parkridge"))
     w.detector.venueScraped(pickwick, feed(pickwick, "parkridge"))   // Park Ridge's very links
-    w.detector.copiedPairs shouldBe Set(Seq(pickwick, parkRidge).map(_.displayName).sorted match { case Seq(a, b) => (a, b) })
+    w.detector.copiedPairs shouldBe Set(pickwickAndParkRidge)
   }
 
   // The Syracuse IN Pickwick, 2026-09-23: Flicks booked it through the Park Ridge IL Pickwick's Veezi
@@ -54,7 +69,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     val w = new World
     w.detector.venueScraped(parkRidge, feed(parkRidge, "parkridge", host = "ticketing.useast.veezi.com"))
     w.detector.venueScraped(pickwick, feed(pickwick, "parkridge"))
-    w.detector.copiedPairs shouldBe Set(Seq(pickwick, parkRidge).map(_.displayName).sorted match { case Seq(a, b) => (a, b) })
+    w.detector.copiedPairs shouldBe Set(pickwickAndParkRidge)
   }
 
   // 2026-10-08..10: Reel Cinema Quinton and Borehamwood held DuplicateVenueListing (uk) for two days,
@@ -63,10 +78,8 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
   // venue's performances on its own counter, so `/?p=seats&perfCode=20303` is a session at both
   // (8 perfCodes in common over the fortnight probed live 2026-10-12).
   it should "not flag two venues whose own booking hosts happen to number their sessions alike" in {
-    def admitOne(venue: Cinema, tenant: String) = feed(venue, "x").zipWithIndex.map { case (film, f) =>
-      film.copy(showtimes = film.showtimes.zipWithIndex.map { case (s, i) =>
-        s.copy(bookingUrl = Some(s"https://$tenant.admit-one.co.uk/?p=seats&perfCode=${20300 + f * 4 + i}")) })
-    }
+    def admitOne(venue: Cinema, tenant: String) =
+      bookedAt(venue, (n: Int) => s"https://$tenant.admit-one.co.uk/?p=seats&perfCode=${20300 + n}")
     val w = new World
     w.detector.venueScraped(parkRidge, admitOne(parkRidge, "reelquinton"))
     w.detector.venueScraped(pickwick, admitOne(pickwick, "reelborehamwood"))
@@ -77,10 +90,8 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
   // (`www.`, `tickets.`) and the product's path, and number sessions on their own counters: keeping
   // only the first label read them as one venue listing the other's feed.
   it should "not flag two venues on different domains whose hosts share only the first label" in {
-    def ownDomain(venue: Cinema, domain: String) = feed(venue, "x").zipWithIndex.map { case (film, f) =>
-      film.copy(showtimes = film.showtimes.zipWithIndex.map { case (s, i) =>
-        s.copy(bookingUrl = Some(s"https://www.$domain/Ticketing/visSelectTickets.aspx?txtSessionId=${1000 + f * 4 + i}")) })
-    }
+    def ownDomain(venue: Cinema, domain: String) =
+      bookedAt(venue, (n: Int) => s"https://www.$domain/Ticketing/visSelectTickets.aspx?txtSessionId=${1000 + n}")
     val w = new World
     w.detector.venueScraped(parkRidge, ownDomain(parkRidge, "parkridgecinema.com"))
     w.detector.venueScraped(pickwick, ownDomain(pickwick, "pickwicktheatre.co.uk"))
@@ -191,9 +202,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
 
   "Its boot seed" should "find a copy already in the archive, and publish only once the archive was read whole" in {
     val archive = new InMemoryScrapeArchiveRepository
-    val at      = Instant.parse("2026-09-30T10:00:00Z")
-    archive.record(ScrapeAttempt(parkRidge, None, at, listingComplete = true, feed(parkRidge, "parkridge")))
-    archive.record(ScrapeAttempt(pickwick, None, at, listingComplete = true, feed(pickwick, "parkridge")))
+    recordBothSharingParkRidgesSessions(archive)
     val w = new World
     w.gauge shouldBe None                       // nothing published before the seed: a restart is no "zero"
     w.detector.seedFrom(archive)
@@ -206,9 +215,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
   it should "run on a managed scheduler after its delay, and a stop before the delay cancels the seed and shuts the scheduler" in {
     import scala.concurrent.duration.*
     val archive = new InMemoryScrapeArchiveRepository
-    val at      = Instant.parse("2026-09-30T10:00:00Z")
-    archive.record(ScrapeAttempt(parkRidge, None, at, listingComplete = true, feed(parkRidge, "parkridge")))
-    archive.record(ScrapeAttempt(pickwick, None, at, listingComplete = true, feed(pickwick, "parkridge")))
+    recordBothSharingParkRidgesSessions(archive)
     def detectorOn(scheduler: tools.ManualScheduler) =
       new CopiedFeedDetector(CopiedFeedDetector.gauge(new PrometheusRegistry()), Country.Poland, watched, tools.SpecThreadPools.scheduling(scheduler))
 
@@ -240,9 +247,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     val underlying = new InMemoryScrapeArchiveRepository
     val w          = new World
     val archive    = new CopiedFeedArchive(underlying, w.detector)
-    val at         = Instant.parse("2026-09-30T10:00:00Z")
-    archive.record(ScrapeAttempt(parkRidge, None, at, listingComplete = true, feed(parkRidge, "parkridge")))
-    archive.record(ScrapeAttempt(pickwick, None, at, listingComplete = true, feed(pickwick, "parkridge")))
+    recordBothSharingParkRidgesSessions(archive)
     underlying.find(pickwick).flatMap(_.lastSuccess).map(_.films.size) shouldBe Some(5)
     w.detector.copiedPairs should have size 1
   }
