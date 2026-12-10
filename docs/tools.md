@@ -711,7 +711,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 3 tools | prod-ops-test.sh | KEEP |
 | `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 9 tools | with-prod-mongo-test.sh | KEEP |
 
-## Infra and deploy (90)
+## Infra and deploy (92)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -720,12 +720,14 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/actions/mark-grafana-deploy/mark.sh` | The deploy marker the action posts: inputs in GRAFANA_URL, GRAFANA_ANNOTATION_TOKEN, tier, SHA, msg (see action.yml) | `.github/actions/mark-grafana-deploy/mark.sh` | 1 tool | mark-test.sh | KEEP |
 | `.github/workflows/nix-stage-closures.yml` | Build every NixOS host's closure on merge, put it on the host, and activate NOTHING. | `workflow: push, workflow_dispatch, pull_request` | wf nix-update; 6 tools | - | - |
 | `.github/workflows/nix-update.yml` | Every nix dependency upgrade, weekly, as one pull request (ported from bitcashier/infra's nix-update.yaml, 2026-10-22) | `workflow: schedule, repository_dispatch, workflow_dispatch` | 4 tools | - | - |
-| `infra/bin/backtest-alerts` | Replay every alerting rule against the fleet's REAL Prometheus history, and say what it did. | `infra/bin/backtest-alerts` | wf alert-backtest; 12 tools | - | Python |
-| `infra/bin/backtest-alerts-local` | Run the alert backtest on the laptop, over a local copy of the Prometheus blocks ci-runner pulls nightly. | `infra/bin/backtest-alerts-local` | skill CLAUDE.md, agent-ops; 5 tools | backtest_alerts_local_test.py | Python |
+| `infra/bin/backtest-alerts` | Replay every alerting rule against the fleet's REAL Prometheus history, and say what it did. | `infra/bin/backtest-alerts` | wf alert-backtest; 13 tools | - | Python |
+| `infra/bin/backtest-alerts-local` | Run the alert backtest on the laptop, over a local copy of the Prometheus blocks ci-runner pulls nightly. | `infra/bin/backtest-alerts-local` | skill CLAUDE.md, agent-ops; 7 tools | backtest_alerts_local_test.py | Python |
 | `infra/bin/backtest-alerts-replay` | Replay a red Alert backtest at two revisions, here or on ci-runner, and say whether a fix turned it green. | `infra/bin/backtest-alerts-replay` | by hand | backtest-alerts-replay-test.sh | Python |
 | `infra/bin/backtest_checks.py` | What the alert backtest asks of Prometheus, alert by alert (infra/bin/backtest-alerts; unit-tested in | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_clock.py` | The alert backtest's clock (infra/bin/backtest-alerts): the one module that reads the time or waits, handed to whoever | `imported` | 3 tools | - | Python |
-| `infra/bin/backtest_local_binary.py` | The Prometheus binary the local backtest replays on (infra/bin/backtest-alerts-local, step 2): the override, the movies | `imported` | 1 tool | - | Python |
+| `infra/bin/backtest_local_binary.py` | The Prometheus binary the local backtest replays on (infra/bin/backtest-alerts-local, step 2): the override, the movies | `imported` | 3 tools | - | Python |
+| `infra/bin/backtest_local_sync.py` | THE SYNC of infra/bin/backtest-alerts-local: ci-runner's newest generation of Prometheus blocks copied (read-only, | `imported` | 1 tool | - | Python |
+| `infra/bin/backtest_local_values.py` | THE VALUES of infra/bin/backtest-alerts-local: which names the cache holds, which generation is newest, what a failed | `imported` | 2 tools | backtest_local_values_test.py | Python |
 | `infra/bin/backtest_prometheus.py` | Prometheus's HTTP API for the alert backtest (infra/bin/backtest-alerts): `curl` for the transport, because only | `imported` | 4 tools | - | Python |
 | `infra/bin/backtest_replay.py` | WHERE the alert backtest's history comes from (infra/bin/backtest-alerts): production's own Prometheus (`LiveSource`), | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
