@@ -35,7 +35,9 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
+from identity_tooling.base import tool_file_list  # noqa: E402
 from identity_tooling.ci import identity_ref_trees  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -45,8 +47,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def tool_files() -> List[str]:
     """The files dropped into every ref, in the order the cache keys hash them: scripts/title-trace-tool-files.txt."""
-    with open(os.path.join(REPO, "scripts", "title-trace-tool-files.txt")) as f:
-        return [line.strip() for line in f if line.strip() and not line.startswith("#")]
+    return tool_file_list.read_listed(Files.here(), os.path.join(REPO, "scripts", "title-trace-tool-files.txt"))
 
 
 def usage() -> str:
@@ -84,8 +85,12 @@ class Options:
 
     def trace_args(self) -> List[str]:
         """What TitleTrace is handed; the usage for a call naming no title and country, or no readable batch."""
+        return self.args_for(os.path.isfile(self.batch))
+
+    def args_for(self, batch_readable: bool) -> List[str]:
+        """`trace_args` over the one fact it reads from the disk: whether the batch file is there."""
         if self.batch:
-            if self.raw or not os.path.isfile(self.batch):
+            if self.raw or not batch_readable:
                 raise tool_cli.Refused("", with_usage=True)
             args = ["--batch", self.batch]
         elif self.raw and self.country:
@@ -164,15 +169,19 @@ def read(path: str) -> str:
 
 
 def traces(path: str) -> Dict[str, List[str]]:
+    return traces_of(read(path).splitlines(keepends=True))
+
+
+def traces_of(lines: Sequence[str]) -> Dict[str, List[str]]:
+    """A batch's output split at its `### <billing>` heads: each billing's lines (those before the first head are none's)."""
     out: Dict[str, List[str]] = {}
     key: Optional[str] = None
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            if line.startswith("### "):
-                key = line[4:].rstrip("\n")
-                out[key] = []
-            elif key is not None:
-                out[key].append(line)
+    for line in lines:
+        if line.startswith("### "):
+            key = line[4:].rstrip("\n")
+            out[key] = []
+        elif key is not None:
+            out[key].append(line)
     return out
 
 

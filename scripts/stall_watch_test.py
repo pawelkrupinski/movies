@@ -333,6 +333,15 @@ class DecisionsTest(unittest.TestCase):
         self.assertEqual(31, self.sw.quiet_after(1, 30, False))
         self.assertEqual(0, self.sw.quiet_after(90, 30, True))
 
+    def test_the_watchdogs_own_processes_and_the_root_are_not_watched(self) -> None:
+        self.assertEqual([12, 14], self.sw.watched_pids([10, 11, 12, 13, 14], {11, 13}))
+        self.assertEqual([], self.sw.watched_pids([10], set()))
+
+    def test_stalled_needs_no_move_and_a_quiet_as_long_as_the_bound(self) -> None:
+        self.assertTrue(self.sw.stalled(False, 90, 90))
+        self.assertFalse(self.sw.stalled(False, 89, 90))
+        self.assertFalse(self.sw.stalled(True, 900, 90))
+
     def test_the_other_groups_and_their_pids_leave_out_the_roots_own_group(self) -> None:
         listed = "  11   10\n  12   20\n  13   20\n  14   30\n  garbage\n"
         self.assertEqual(([20, 30], [12, 13, 14]), self.sw.groups_apart("10", listed))

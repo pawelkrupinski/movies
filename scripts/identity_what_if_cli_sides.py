@@ -9,13 +9,13 @@ from __future__ import annotations
 import datetime
 import os
 import random
-import re
 import shutil
-from typing import List, Optional
+from typing import Dict, List
 
 from identity_what_if_cli_context import Context, Exit, alive
 from processes import machine  # scripts/lib, on the path the context put it on
 from identity_what_if_cli_resolve import Resolver, read
+from identity_what_if_cli_sides_values import LockStep, freshest, is_complete, lock_step, matched
 
 
 class SideKey:
@@ -40,19 +40,12 @@ class Sides:
 
     def cached_at(self, cc: str, sha: str) -> str:
         """The newest snapshot moment `sha` was already resolved at for `cc` within --max-age hours, else ""."""
-        root = self.root(cc, sha)
-        if not os.path.isdir(root):
-            return ""
         now = datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc)
-        want = "final.tsv" if self.final else "prod.tsv"
         window = datetime.timedelta(hours=float(self.ctx.o.max_age))
-        fresh = [d for d in os.listdir(root) if os.path.exists(os.path.join(root, d, "prod.tsv"))
-                 and os.path.exists(os.path.join(root, d, want)) and within(d, now, window)]
-        return max(fresh) if fresh else ""
+        return freshest(kept_snapshots(self.root(cc, sha)), self.final, now, window)
 
     def complete(self, directory: str) -> bool:
-        return os.path.isfile(os.path.join(directory, "prod.tsv")) and (
-            not self.final or os.path.isfile(os.path.join(directory, "final.tsv")))
+        return is_complete(files_in(directory), self.final)
 
     def whole(self, sha: str, cc: str, snapshot: str) -> str:
         """The directory of `sha`'s every family resolved at `snapshot`, resolved here only when it is not kept;
@@ -96,21 +89,35 @@ class Sides:
         os.makedirs(os.path.dirname(directory), exist_ok=True)
         while not made(lock):
             holder = read(os.path.join(lock, "pid"))
-            if holder and not alive(holder):
-                self.ctx.log(f"breaking the lock of {os.path.basename(directory)} left by {holder} (no longer running)")
-                shutil.rmtree(lock, ignore_errors=True)
-                continue
-            if self.ctx.seconds() - started >= self.lock_wait:
-                self.ctx.harness_error(f"{self.ctx.cc}: another what-if (pid {holder or '?'}) has been resolving this "
-                                       f"side for {self.lock_wait}s ({lock})")
-                raise Exit(2)
-            if not said:
-                self.ctx.log(f"{self.ctx.cc}: another what-if (pid {holder or '?'}) is resolving this side: waiting to "
-                             "read it")
-                said = True
-            self.ctx.sleep(self.lock_poll)
+            step, said = lock_step(dead(holder), self.ctx.seconds() - started, self.lock_wait, said)
+            self.at_poll(step, lock, holder)
         with open(os.path.join(lock, "pid"), "w") as f:
             f.write(f"{self.ctx.pid}\n")
+
+    def at_poll(self, step: LockStep, lock: str, holder: str) -> None:
+        """One poll of a lock another run holds: break it, give up (exit 2), or wait."""
+        if step is LockStep.BREAK:
+            self.break_lock(lock, holder)
+        elif step is LockStep.GIVE_UP:
+            self.give_up(lock, holder)
+        else:
+            self.wait(step, holder)
+
+    def break_lock(self, lock: str, holder: str) -> None:
+        self.ctx.log(f"breaking the lock of {os.path.basename(lock[:-len('.lock')])} left by {holder} (no longer running)")
+        shutil.rmtree(lock, ignore_errors=True)
+
+    def give_up(self, lock: str, holder: str) -> None:
+        self.ctx.harness_error(f"{self.ctx.cc}: another what-if (pid {holder or '?'}) has been resolving this "
+                               f"side for {self.lock_wait}s ({lock})")
+        raise Exit(2)
+
+    def wait(self, step: LockStep, holder: str) -> None:
+        """Sleep a poll, saying first (once per lock) whom it waits for."""
+        if step is LockStep.SAY_AND_WAIT:
+            self.ctx.log(f"{self.ctx.cc}: another what-if (pid {holder or '?'}) is resolving this side: waiting to "
+                         "read it")
+        self.ctx.sleep(self.lock_poll)
 
     def answers_ok(self, directory: str, label: str) -> bool:
         """Whether the side's live asks failed within the bound (answers.txt: WhatIfAnswers' `N live request(s) (...;
@@ -126,15 +133,6 @@ class Sides:
         return False
 
 
-def matched(pattern: str, text: str) -> int:
-    """sed -nE 's/<pattern>/\\1/p' over the first line it matches, 0 when none does."""
-    for line in text.split("\n"):
-        m = re.match(pattern, line)
-        if m:
-            return int(m.group(1))
-    return 0
-
-
 def made(directory: str) -> bool:
     try:
         os.mkdir(directory)
@@ -143,10 +141,19 @@ def made(directory: str) -> bool:
     return True
 
 
-def within(name: str, now: datetime.datetime, window: datetime.timedelta) -> bool:
-    """Whether the snapshot directory `name` is a moment within `window` of now (a `.part` or `.lock` is none)."""
+def files_in(directory: str) -> List[str]:
+    """The names in `directory`, none when it is not one."""
     try:
-        moment: Optional[datetime.datetime] = datetime.datetime.fromisoformat(name.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return moment.tzinfo is not None and now - moment <= window
+        return os.listdir(directory)
+    except OSError:
+        return []
+
+
+def kept_snapshots(root: str) -> Dict[str, List[str]]:
+    """Each snapshot directory under `root` with the files it holds."""
+    return {name: files_in(os.path.join(root, name)) for name in files_in(root)}
+
+
+def dead(holder: str) -> bool:
+    """Whether the lock names a holder that is no longer running."""
+    return bool(holder) and not alive(holder)

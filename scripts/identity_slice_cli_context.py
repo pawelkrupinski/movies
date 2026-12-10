@@ -15,6 +15,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
+from identity_tooling.base import tool_file_list  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from identity_slice_cli_options import TOOL, Options  # noqa: E402
 
 REPO = os.path.dirname(HERE)
@@ -23,8 +25,7 @@ LABEL = "identity-slice"  # what the JVM gate and the governor name this tool's 
 
 def read_tool_files(repo: str) -> List[str]:
     """The files dropped into every ref, in the order the cache keys hash them."""
-    with open(os.path.join(repo, "scripts/identity-slice-tool-files.txt")) as f:
-        return [line.rstrip("\n") for line in f if line.rstrip("\n") and not line.startswith("#")]
+    return tool_file_list.read_listed(Files.here(), os.path.join(repo, "scripts/identity-slice-tool-files.txt"))
 
 
 TOOL_FILES = read_tool_files(REPO)

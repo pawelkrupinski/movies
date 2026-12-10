@@ -14,7 +14,8 @@ from identity_what_if_cli_bisect import minute_now
 from identity_what_if_cli_context import Context, Exit, lines_of, write
 from identity_what_if_cli_mirror import Mirror
 from identity_what_if_cli_resolve import Resolver, read
-from identity_what_if_cli_sides import SideKey, Sides
+from identity_what_if_cli_country_values import diff_args, same_code_failure, side_is_kept
+from identity_what_if_cli_sides import SideKey, Sides, files_in
 from identity_what_if_cli_verdict import Verdicts, rows_moved
 import identity_what_if_transient as transient
 import tool_process  # (scripts/lib, on the path the context put it on)
@@ -137,9 +138,7 @@ class Country:
         return transient.side_of(lines_of(os.path.join(directory, "unsteady.tsv")), series)
 
     def base_kept(self, snapshot: str) -> bool:
-        side = os.path.join(self.sides.root(self.cc, self.change.base), snapshot)
-        return os.path.isfile(os.path.join(side, "transient.tsv")) or (
-            not self.ctx.o.final and os.path.isfile(os.path.join(side, "prod.tsv")))
+        return side_is_kept(files_in(os.path.join(self.sides.root(self.cc, self.change.base), snapshot)), self.ctx.o.final)
 
     def unchanged(self, gen: str, when: str, base_dir: str, kept: bool) -> None:
         """Exit 2 when the mirror changed: a base resolved here off a copy that changed under it is not kept."""
@@ -189,21 +188,17 @@ class Country:
             raise Exit(2)
 
     def diff(self, base_dir: str, head_dir: str) -> int:
-        o, cc, out = self.ctx.o, self.cc, self.change.out
-        args = ["diff", "--cc", cc, "--base", base_dir, "--head", head_dir, "--judgements", self.change.judgements,
-                "--tsv", os.path.join(out, f"takes-diff-{cc}.tsv"), *(["--verify"] if o.verify else []),
-                *(["--json"] if o.json else [])]
+        o, cc, out, change = self.ctx.o, self.cc, self.change.out, self.change
+        args = diff_args(cc, base_dir, head_dir, change.judgements, os.path.join(out, f"takes-diff-{cc}.tsv"), o.verify,
+                         o.json)
         rc = self.ctx.runner.run(tool_process.Command(self.ctx.what_if_py(args), self.ctx.env))
         moved = self.moved = rows_moved([os.path.join(out, f"takes-diff-{cc}.tsv"),
                                          os.path.join(out, f"final-diff-{cc}.tsv")])
-        if self.change.same_code and moved > 0:
+        failure = same_code_failure(change.same_code, moved, cc, change.head_label, change.base)
+        if failure is not None:
             # the base side is dropped whether kept or not: one of the two read other inputs, and a kept one is the suspect
             shutil.rmtree(base_dir, ignore_errors=True)
-            self.ctx.harness_error(
-                f"{cc}: the same code moved {moved} take(s) (head {self.change.head_label} = base "
-                f"{self.change.base[:12]}): the sides read different inputs -- a mirror changed under a kept base side "
-                "or its fence, or live answers one side had and the other did not (answers above); nothing recorded, "
-                "the base side dropped -- run again")
+            self.ctx.harness_error(failure)
             raise Exit(2)
         return rc
 

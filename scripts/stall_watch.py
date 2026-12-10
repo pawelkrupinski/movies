@@ -44,7 +44,7 @@ import sys
 import time
 from dataclasses import dataclass
 from types import FrameType
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes.machine import any_runnable, children_flag, cpu_centis, pid_list, ps, send, tree_pids  # noqa: E402
@@ -182,20 +182,29 @@ def quiet_after(quiet: int, poll: float, moved: bool) -> int:
     return 0 if moved else int(quiet + poll + 0.5)
 
 
+def watched_pids(tree: Sequence[int], own: Set[int]) -> List[int]:
+    """The root's descendants (the root itself leads `tree`), less the watchdog's own."""
+    return [p for p in tree[1:] if p not in own]
+
+
+def stalled(moved: bool, quiet: int, bound: float) -> bool:
+    """Whether the step is declared stalled: it did not move this poll and has been quiet for the bound."""
+    return not moved and quiet >= bound
+
+
 def watch_loop(w: Watch, mark: str) -> None:
     flag = children_flag()
     last, quiet = -1, 0
     while exists(w.root):
         time.sleep(w.poll)
-        mine = set(tree_pids(os.getpid()))
-        pids = [p for p in tree_pids(w.root)[1:] if p not in mine]
+        pids = watched_pids(tree_pids(w.root), set(tree_pids(os.getpid())))
         now = cpu_centis(pids, flag)
         mark_ns = os.stat(mark).st_mtime_ns
         moved = made_progress(w, pids, last, now, mark_ns)
         quiet = quiet_after(quiet, w.poll, moved)
         os.utime(mark, None)
         last = now
-        if not moved and quiet >= w.bound:
+        if stalled(moved, quiet, w.bound):
             declare_stalled(w, quiet, pids)
             return
 

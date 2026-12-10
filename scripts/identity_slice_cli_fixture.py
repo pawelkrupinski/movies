@@ -18,11 +18,13 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from typing import Dict, List, Mapping, Optional, Set
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 import ps_table  # noqa: E402
+from identity_tooling.base import tool_file_list  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/identity_slice_cli.py", "scripts/identity-slice")
 ROOT = cli_harness.ROOT
@@ -35,8 +37,7 @@ HEADER = "selector\tkey\tvenue\trawTitle\tfilm\ttitle\tbasis\tconfidence\tmodel\
 
 def tool_files() -> List[str]:
     """The files the tool drops into every ref, read from its own list: a hand-kept copy drifted from it."""
-    with open(os.path.join(ROOT, "scripts/identity-slice-tool-files.txt")) as f:
-        return [line.strip() for line in f if line.strip() and not line.startswith("#")]
+    return tool_file_list.read_listed(Files.here(), os.path.join(ROOT, "scripts/identity-slice-tool-files.txt"))
 
 
 # java records its arguments and writes the takes the base and the head ref take; IdentityDrift ends as STUB_DRIFT says,
@@ -118,16 +119,28 @@ def zinc_build(checkout: str, module: str, *classes: str) -> None:
     """scratch-zinc.sh's scratch_zinc_build: each class file (and its .tasty) under <module>'s classes, and a stand-in
     Zinc analysis listing them as its products -- a class file written after it is an orphan no build produced."""
     target = os.path.join(checkout, module, "target/scala-3.x")
-    for c in classes:
-        os.makedirs(os.path.dirname(os.path.join(target, "classes", c)), exist_ok=True)
-        for path, text in ((c, "class\n"), (c[:-len(".class")] + ".tasty", "tasty\n")):
-            with open(os.path.join(target, "classes", path), "w") as f:
-                f.write(text)
-    products = [f"${{BASE}}/{module}/target/scala-3.x/classes/{c}" for c in classes]
-    body = b"".join(_proto_string(p) for p in products + [f"${{BASE}}/{module}/src/main/scala/Source.scala"])
+    for path, text in zinc_class_files(classes).items():
+        os.makedirs(os.path.dirname(os.path.join(target, path)), exist_ok=True)
+        with open(os.path.join(target, path), "w") as f:
+            f.write(text)
     os.makedirs(os.path.join(target, "zinc"), exist_ok=True)
     with zipfile.ZipFile(os.path.join(target, "zinc/inc_compile_3.zip"), "w") as z:
-        z.writestr("inc_compile.bin", body)
+        z.writestr("inc_compile.bin", zinc_analysis(module, classes))
+
+
+def zinc_class_files(classes: Sequence[str]) -> Dict[str, str]:
+    """Each class file and its .tasty, by path under the target, with the text a stand-in build writes."""
+    files: Dict[str, str] = {}
+    for c in classes:
+        files[f"classes/{c}"] = "class\n"
+        files[f"classes/{c[:-len('.class')]}.tasty"] = "tasty\n"
+    return files
+
+
+def zinc_analysis(module: str, classes: Sequence[str]) -> bytes:
+    """The stand-in analysis: the classes as its products, then the module's one source."""
+    products = [f"${{BASE}}/{module}/target/scala-3.x/classes/{c}" for c in classes]
+    return b"".join(_proto_string(p) for p in products + [f"${{BASE}}/{module}/src/main/scala/Source.scala"])
 
 
 def _proto_string(text: str) -> bytes:
@@ -148,17 +161,27 @@ def keeper_of(jvm: int) -> List[int]:
     """The keeper watching <jvm>: the process whose arguments hold `--keep-served <jvm>` as two words, not a subshell
     of its poll (which carries the same command line for a moment) -- a substring match would take a co-agent's keeper
     of JVM 4242 for one of JVM 424."""
-    parents: Dict[int, int] = {}
-    for process in ps_table.ProcessTable.here(os.environ).read().values():
-        if any(w == "--keep-served" and nxt == str(jvm) for w, nxt in zip(process.words, process.words[1:])):
-            parents[process.pid] = process.ppid
+    return keepers_among(list(process_table()), jvm)
+
+
+def keepers_among(processes: Sequence[ps_table.Process], jvm: int) -> List[int]:
+    """`keeper_of` over a process list: those holding `--keep-served <jvm>` as two words, less a subshell of one."""
+    parents = {p.pid: p.ppid for p in processes
+               if any(w == "--keep-served" and nxt == str(jvm) for w, nxt in zip(p.words, p.words[1:]))}
     return sorted(pid for pid, parent in parents.items() if parent not in parents)
 
 
 def children(pid: int, command: str) -> Set[int]:
     """The pids of <pid>'s children running <command> (its first word)."""
-    return {p.pid for p in ps_table.ProcessTable.here(os.environ).read().values()
-            if p.ppid == pid and os.path.basename(p.words[0]) == command}
+    return children_among(list(process_table()), pid, command)
+
+
+def children_among(processes: Sequence[ps_table.Process], pid: int, command: str) -> Set[int]:
+    return {p.pid for p in processes if p.ppid == pid and os.path.basename(p.words[0]) == command}
+
+
+def process_table() -> Iterable[ps_table.Process]:
+    return ps_table.ProcessTable.here(os.environ).read().values()
 
 
 class SliceCase(cli_harness.ToolCase):

@@ -12,6 +12,7 @@ import os
 import sys
 from typing import List, Sequence
 
+from identity_what_if_cli_country_values import moved_in
 from identity_what_if_cli_context import TOOL_FILES, Context, Exit, lines_of, own_files, tools_hash
 from processes import machine  # (scripts/lib, too)
 import tool_process  # (scripts/lib, on the path the context put it on)
@@ -26,11 +27,15 @@ def record(ctx: Context, head: str, base: str, cc: str, verdict: str, *more: str
 def rows_moved(files: Sequence[str]) -> int:
     """The listings the diffs hold, their headers aside; a listing in both the model's and the final diff counts once,
     so the count is the takes diff's own rows (a missing file reads empty)."""
-    lines: List[str] = []
-    for path in files:
-        if os.path.isfile(path):
-            lines += lines_of(path)
-    return len({line.split("\t")[:3].__repr__() for line in lines if not line.startswith("country")})
+    return moved_in([lines_if_there(path) for path in files])
+
+
+def lines_if_there(path: str) -> List[str]:
+    """The file's lines; none when there is no such file."""
+    try:
+        return lines_of(path)
+    except FileNotFoundError:
+        return []
 
 
 def verdict_of(diff_code: int, transient_failed: bool) -> str:
