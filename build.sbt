@@ -384,7 +384,7 @@ lazy val common = (project in file("common"))
     // The shared time doubles (`sharedTestDoubles`), the test-impact selection's reader names, which
     // SourceTreeWalksLintSpec reads source-tree declarations with exactly as the build does, and the coupling
     // numbers `sbt couplingReport` writes (CouplingSpec) and the same-file edges the selection reads (SameFileEdgesSpec), and the Scala mixed measure's effect sites (MixedEffectsSpec).
-    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala", "ClassCycles.scala", "CouplingSimulation.scala", "ExemptionSlack.scala", "MixedEffects.scala", "ExceptionTable.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
+    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala", "ClassCycles.scala", "CouplingSimulation.scala", "ExemptionSlack.scala", "MixedEffects.scala", "ExceptionTable.scala", "TypeShapes.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -836,7 +836,9 @@ lazy val quality = (project in file("quality"))
     libraryDependencies ++= Seq(scalametaParsers, pmdScala, scalatestPlay % Test),
     // the one exception table's reader, shared with the build (project/ExceptionTable.scala): quality.DataTables reads
     // test/resources/quality-data-tables.tsv through it
-    Compile / unmanagedSources += (LocalRootProject / baseDirectory).value / "project" / "ExceptionTable.scala",
+    // and "is this type data?" (project/TypeShapes.scala): quality.Safety reads it, as coupling's typed ids do
+    Compile / unmanagedSources ++= Seq("ExceptionTable.scala", "TypeShapes.scala").map(
+      (LocalRootProject / baseDirectory).value / "project" / _),
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))

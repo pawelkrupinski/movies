@@ -35,7 +35,7 @@ object Coupling {
   /** The graph: every type, the dependencies between them (`from` uses `to`; both types' names), the types that are
    *  DATA ([[Collaborators]]: no coupling to depend on), why each other type is a collaborator, and each type's
    *  supertypes among the types ([[supertypeClosure]]), and each named type's `logic` ([[Collaborators.logic]]), and the
-   *  `primitives`, the types that only alias a String, Int or Long ([[primitiveAliases]]). */
+   *  `primitives`, the types that only alias a standard value or a container of them ([[primitiveAliases]], read by [[TypeShapes]]). */
   final case class Graph(types: Seq[Type], edges: Set[(String, String)], data: Set[String] = Set.empty,
                          collaboratorWhy: Map[String, String] = Map.empty, coupledEdges: Option[Set[(String, String)]] = None,
                          supertypes: Map[String, Set[String]] = Map.empty, units: Set[String] = Set.empty,
@@ -56,7 +56,7 @@ object Coupling {
 
   private val WrappedDefinition =
     """(?m)^(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:private(?:\[\w+\])?|protected(?:\[\w+\])?|inline|transparent|final|implicit|lazy|infix)\s+)*(?:(opaque\s+)?type|def|val|var|given|extension|export)\b.*$""".r
-  private val PrimitiveAlias = """\btype\s+\w+(?:\s*<:[^=]*)?\s*=\s*(?:String|Int|Long)\s*(?://.*)?$""".r
+  private val PrimitiveAlias = """\btype\s+\w+(?:\s*<:[^=]*)?\s*=\s*([^/\n]+?)\s*(?://.*)?$""".r
 
   /** THE TYPED IDS (the owner, 2026-12-10: "count ids as primitives"): a source's wrapper of top-level definitions
    *  (`<file>$package`, the class holding `opaque type TmdbId = Int` and its companion) when every definition it wraps is an
@@ -65,7 +65,7 @@ object Coupling {
    *  Empty: no such wrapper, or one holding anything else (an alias of another type, a function, a plain type alias). */
   def primitiveAliases(source: String, tops: Set[String]): Set[String] = {
     val wrapped = WrappedDefinition.findAllMatchIn(source).toSeq
-    val onlyPrimitives = wrapped.nonEmpty && wrapped.forall(m => m.group(1) != null && PrimitiveAlias.findFirstIn(m.matched).isDefined)
+    val onlyPrimitives = wrapped.nonEmpty && wrapped.forall(m => m.group(1) != null && PrimitiveAlias.findFirstMatchIn(m.matched).exists(a => TypeShapes.isDataAlias(a.group(1), Set.empty)))
     if (onlyPrimitives) tops.filter(_.endsWith("$package")) else Set.empty
   }
 

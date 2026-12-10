@@ -1,5 +1,7 @@
 package quality
 
+import kinowo.build.TypeShapes
+
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.prettyprinters.XtensionSyntax
@@ -246,30 +248,14 @@ object Safety {
     Signature(if (params.forall(p => p.decltpe.exists(collaborator(_, data)))) 0 else params.size, booleans(params))
 
   /** The opaque types a tree declares as an alias of data (`opaque type FilmId = String`, a settings value, an alias of a
-   *  `Seq[Int]`): each stands for the primitive it is, as coupling counts a typed id (`Coupling.primitiveAliases`), so a
-   *  parameter of one is data. `data`: the data type names known so far. */
+   *  `Seq[Int]`): each stands for the primitive it is, as coupling counts a typed id (`Coupling.primitiveAliases`; one
+   *  reading, [[TypeShapes.isDataAlias]]), so a parameter of one is data. `data`: the data type names known so far. */
   def dataAliases(tree: Tree, data: Set[String] = Set.empty): Set[String] =
-    tree.collect { case d: Defn.Type if d.mods.exists(_.is[Mod.Opaque]) && !collaborator(d.body, data ++ StandardValues) => d.name.value }.toSet
+    tree.collect { case d: Defn.Type if d.mods.exists(_.is[Mod.Opaque]) && TypeShapes.isDataAlias(d.body.syntax, data) => d.name.value }.toSet
 
-  /** Names of the standard value types: a parameter of one is data, never a collaborator. */
-  val StandardValues: Set[String] = Set("String", "Int", "Long", "Double", "Float", "Short", "Byte", "Char", "Boolean", "BigDecimal",
-    "BigInt", "Unit", "Duration", "FiniteDuration", "Instant", "LocalDate", "LocalTime", "LocalDateTime", "ZonedDateTime", "ZoneId",
-    "Path", "URI", "URL", "Regex", "UUID", "Locale", "Any", "AnyRef", "Nothing")
-  private val Containers = Set("Option", "Seq", "List", "Vector", "Set", "Map", "Array", "Iterable", "IndexedSeq", "Either", "Try")
+  val StandardValues: Set[String] = TypeShapes.StandardValues
 
-  private def collaborator(t: Type, data: Set[String]): Boolean = t match {
-    case Type.Name(n)                         => !data(n)
-    case Type.Select(_, Type.Name(n))         => !data(n)
-    case Type.Apply.After_4_6_0(base, args)   => if (Containers(simpleName(base))) args.values.forall(collaborator(_, data)) else !data(simpleName(base))
-    case _: Type.Function | _: Type.ContextFunction | _: Type.ByName => true
-    case _                                    => false // a tuple, a refinement ...: counted as data, the cautious reading
-  }
-
-  private def simpleName(t: Type): String = t match {
-    case Type.Name(n)                 => n
-    case Type.Select(_, Type.Name(n)) => n
-    case other                        => other.syntax
-  }
+  private def collaborator(t: Type, data: Set[String]): Boolean = TypeShapes.isCollaborator(t.syntax, data)
 
   /** Whether a class body reads a name (a case class field branched on, or otherwise used, inside its own class); a
    *  named argument (`copy(recorded = true)`) writes the field, it does not read it. */

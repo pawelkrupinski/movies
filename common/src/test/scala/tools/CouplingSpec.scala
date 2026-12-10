@@ -596,14 +596,16 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     Coupling.dataUseRows(g).map(_.takeWhile(_ != '\t')) should not contain "models.Shape1"
   }
 
-  "a typed id" should "be an opaque alias of a String, Int or Long, and nothing else" in {
+  "a typed id" should "be an opaque alias of a standard value, and nothing else" in {
     def primitives(source: String): Set[String] = Coupling.primitiveAliases(source, Set("models.TmdbId$package", "models.Film"))
     val wrapper = Set("models.TmdbId$package")
     val companion = "\nobject TmdbId {\n  def apply(value: Int): TmdbId = value\n  given Ordering[TmdbId] = Ordering.Int\n}\n"
     Seq("String", "Int", "Long").foreach(p => withClue(p)(primitives(s"package models\n\nopaque type TmdbId = $p\n$companion") shouldBe wrapper))
     primitives(s"private[models] opaque type TmdbId <: Int = Int // an id\nopaque type ImdbId = String\n$companion") shouldBe wrapper
     primitives(s"opaque type ListingLedger = Throwable => Unit\n$companion") shouldBe empty
-    primitives("opaque type Ids = Set[String]\n") shouldBe empty
+    primitives("opaque type Ids = Set[String]\n") shouldBe wrapper // a container of values is a value too (TypeShapes)
+    primitives("opaque type Counts = Map[String, Int]\nopaque type Ids = Seq[Long]\n") shouldBe wrapper
+    primitives("opaque type Handle = Repo\n") shouldBe empty // an alias of a production type is no id
     primitives("type Alias = String\n") shouldBe empty // a plain alias is no id
     primitives("opaque type TmdbId = Int\ndef next(id: TmdbId): TmdbId = id\n") shouldBe empty // the wrapper holds a function too
     primitives("final case class Film(title: String)\n") shouldBe empty
