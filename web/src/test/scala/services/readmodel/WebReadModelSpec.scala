@@ -35,6 +35,42 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   // CLAUDE.md, "No IO at construction": the model's change stamps start at the instant it is built with, which its root
   // reads (`WebReadModel.opened`); the constructor reads no clock.
+  /** A read model over Belle (2021) alone, started on a clock fixed at 2026-06-10 and with no drift settling. */
+  private def startedOverBelle(): (InMemoryReadModelRepository, KeptReadModel) = {
+    val clock      = java.time.Clock.fixed(java.time.Instant.parse("2026-06-10T10:00:00Z"), java.time.ZoneOffset.UTC)
+    val repository = new InMemoryReadModelRepository
+    repository.upsertMovie(titled("belle|2021", "Belle", Some(2021)))
+    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
+    rm.start()
+    (repository, rm)
+  }
+
+  /** A read model started over a repository whose streams and checkpoints a case fails, on a hand-moved clock. */
+  private def startedOverUnreadableReadModel(): (_root_.tools.MutableClock, UnreadableReadModelRepository, KeptReadModel) = {
+    val clock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-10-13T12:00:00Z"))
+    val repository = new UnreadableReadModelRepository
+    repository.healReads()
+    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
+    rm.start()
+    (clock, repository, rm)
+  }
+
+  /** The "no stream checkpoint" warnings `ticks` cold-retry ticks log, a retry interval apart. */
+  private def checkpointWarningsOver(rm: KeptReadModel, clock: _root_.tools.MutableClock, ticks: Int): Seq[String] =
+    _root_.tools.LogCapture.thisThread(classOf[ReadModelStreams].getName) {
+      (1 to ticks).foreach { _ =>
+        rm.coldRetryTick()
+        clock.advanceSeconds(ReadModelUpkeep.DefaultColdRetryInterval.value.toSeconds)
+      }
+    }.map(_.getFormattedMessage).filter(_.contains("no stream checkpoint"))
+
+  /** Streamed like `MongoReadModelRepository`'s: partway through, and reporting it, while `fails` is set. */
+  private class ScreeningsScanFailingPartway(fails: AtomicBoolean) extends InMemoryReadModelRepository {
+    override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
+      if (!fails.get) super.foreachScreening(f)
+      else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
+  }
+
   "lastModified" should "start at the open instant the model was built with, read by `opened` off its clock" in {
     val opened = java.time.Instant.parse("2026-12-09T10:00:00Z")
     new WebReadModel(new InMemoryReadModelRepository, _root_.tools.SpecClock.Pinned, None, opened).lastModified shouldBe opened
@@ -408,21 +444,12 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // news; the rest of the outage is the same line, so it logs again once a backstop's
   // interval has passed, carrying how many it held back.
   it should "log a failing checkpoint once, then again only after a backstop's interval" in {
-    val clock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-10-13T12:00:00Z"))
-    val repository = new UnreadableReadModelRepository
-    repository.healReads()
-    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
-    rm.start()
+    val (clock, repository, rm) = startedOverUnreadableReadModel()
     repository.failingCheckpoint.set(true)
     repository.failMovieStream()
 
     def checkpointWarnings(ticks: Int): Seq[String] =
-      _root_.tools.LogCapture.thisThread(classOf[ReadModelStreams].getName) {
-        (1 to ticks).foreach { _ =>
-          rm.coldRetryTick()
-          clock.advanceSeconds(ReadModelUpkeep.DefaultColdRetryInterval.value.toSeconds)
-        }
-      }.map(_.getFormattedMessage).filter(_.contains("no stream checkpoint"))
+      checkpointWarningsOver(rm, clock, ticks)
 
     checkpointWarnings(10) should have size 1
     clock.advance(java.time.Duration.ofSeconds(ReadModelUpkeep.DefaultReloadInterval.value.toSeconds))
@@ -435,21 +462,12 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // The throttle is per OUTAGE: a second outage starting within a backstop's interval of the
   // first one's last line is news again, and its count must not carry the first one's ticks.
   it should "log the first failing checkpoint of a new outage at once, whatever the last one logged" in {
-    val clock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-10-13T12:00:00Z"))
-    val repository = new UnreadableReadModelRepository
-    repository.healReads()
-    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
-    rm.start()
+    val (clock, repository, rm) = startedOverUnreadableReadModel()
 
     def outage(ticks: Int): Seq[String] = {
       repository.failingCheckpoint.set(true)
       repository.failMovieStream()
-      _root_.tools.LogCapture.thisThread(classOf[ReadModelStreams].getName) {
-        (1 to ticks).foreach { _ =>
-          rm.coldRetryTick()
-          clock.advanceSeconds(ReadModelUpkeep.DefaultColdRetryInterval.value.toSeconds)
-        }
-      }.map(_.getFormattedMessage).filter(_.contains("no stream checkpoint"))
+      checkpointWarningsOver(rm, clock, ticks)
     }
 
     outage(5) should have size 1
@@ -665,12 +683,9 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val screeningsFail = new AtomicBoolean(false)
     // Both read shapes fail the way `MongoReadModelRepository`'s do: the buffered one empty,
     // the streamed one partway through and reporting it.
-    val repository = new InMemoryReadModelRepository {
+    val repository = new ScreeningsScanFailingPartway(screeningsFail) {
       override def findAllScreenings(): Seq[CityScreening] =
         if (screeningsFail.get) Seq.empty else super.findAllScreenings()
-      override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-        if (!screeningsFail.get) super.foreachScreening(f)
-        else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
     }
     seedBelle(repository, "wroclaw")
     repository.upsertScreening(screening("s2", "belle|2021", "krakow"))
@@ -685,11 +700,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   "backstopTick" should "complete its tick only when its reload read the corpus whole" in {
     val screeningsFail = new AtomicBoolean(false)
-    val repository = new InMemoryReadModelRepository {
-      override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-        if (!screeningsFail.get) super.foreachScreening(f)
-        else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
-    }
+    val repository = new ScreeningsScanFailingPartway(screeningsFail)
     seedBelle(repository, "wroclaw")
     val rm    = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     val ticks = new _root_.tools.RecordingTickRecorder
@@ -869,11 +880,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // stepped back, or one too coarse to have moved) left the city's validator where it was:
   // a cached page and every client's 304 kept naming bytes the city no longer renders.
   it should "move a city's validator on its first change after a reload, whatever the clock reads" in {
-    val clock      = java.time.Clock.fixed(java.time.Instant.parse("2026-06-10T10:00:00Z"), java.time.ZoneOffset.UTC)
-    val repository = new InMemoryReadModelRepository
-    repository.upsertMovie(titled("belle|2021", "Belle", Some(2021)))
-    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
-    rm.start()
+    val (repository, rm) = startedOverBelle()
     val before = rm.lastModifiedFor("warszawa")
 
     repository.upsertScreening(screening("s-waw", "belle|2021", "warszawa"))
@@ -886,11 +893,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // only past ITSELF. A city stamped after the floor then fell back below where it stood, and a
   // validator that moves backwards is a cached copy that looks newer than the reload's data.
   it should "never move a city's validator backwards across a reload" in {
-    val clock      = java.time.Clock.fixed(java.time.Instant.parse("2026-06-10T10:00:00Z"), java.time.ZoneOffset.UTC)
-    val repository = new InMemoryReadModelRepository
-    repository.upsertMovie(titled("belle|2021", "Belle", Some(2021)))
-    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
-    rm.start()
+    val (repository, rm) = startedOverBelle()
     repository.upsertScreening(screening("s-waw", "belle|2021", "warszawa"))
     val before = rm.lastModifiedFor("warszawa")
 
@@ -906,11 +909,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // response cache still held a body for, rendered before the city's change. A race loop: the
   // window is two reads wide, so the loop runs until it is seen or the budget is spent.
   it should "never move a city's validator backwards for a request racing a reload" in {
-    val clock      = java.time.Clock.fixed(java.time.Instant.parse("2026-06-10T10:00:00Z"), java.time.ZoneOffset.UTC)
-    val repository = new InMemoryReadModelRepository
-    repository.upsertMovie(titled("belle|2021", "Belle", Some(2021)))
-    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
-    rm.start()
+    val (repository, rm) = startedOverBelle()
     val racing = new AtomicBoolean(true)
     val backwards = new java.util.concurrent.atomic.AtomicReference[Option[(java.time.Instant, java.time.Instant)]](None)
     val requests = DedicatedThreads.future {
