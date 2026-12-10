@@ -37,14 +37,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   }
   private def single(title: String, year: Option[Int]) = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, title, year)) -> Option.empty[Int])
 
-  private def agreeing(rtAnswered: Boolean = true): Map[VoterFamily, FamilyAnswers] = {
-    val klondike = Film("Klondike", None, Nil, Some(2022), Some(100), Some(Seq("Maryna Er Gorbach")), None, None)
-    Map(
-      VoterFamily.Imdb           -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt16315948" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))),
-      VoterFamily.Wiki           -> new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q1" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))),
-      VoterFamily.Filmweb        -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880000" -> SourceRecord(klondike))),
-      VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("klondike_2022" -> SourceRecord(klondike)), unanswered = !rtAnswered))
-  }
+  import KlondikeFamilies.agreeing
   private val klondikeFind: String => Answer[Option[Int]] = imdb => Answer.Known(Option.when(imdb == "tt16315948")(tmdbFilm))
 
   private def stage(families: Map[VoterFamily, FamilyAnswers], lookups: IdentityLookups = NoVenueDetails, tmdbOf: String => Answer[Option[Int]] = _ => Answer.Known(None),

@@ -3,7 +3,6 @@ package services.identity.agreement
 import services.identity.ModelResolution
 import services.identity.{FilmTable, IdentityCalibration, StoredFamily}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
-import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, Question, VoterFamily}
 import models.{KinoMuza, KinoPalacowe, Multikino, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,14 +17,10 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   import FilmTable.listing
 
-  private val klondike = Film("Klondike", None, Nil, Some(2022), Some(100), Some(Seq("Maryna Er Gorbach")), None, None)
   // RT never answers: once its question is attempted, a cluster settles on the other three, which agree — their reads
   // `counted` (RT's is read on every pass, to tell whether it was attempted)
-  private def families(counted: () => Unit): Map[VoterFamily, FamilyAnswers] = Map(
-    VoterFamily.Imdb           -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt16315948" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))),
-    VoterFamily.Wiki           -> new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q1" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))),
-    VoterFamily.Filmweb        -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880000" -> SourceRecord(klondike))),
-    VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true)).map { case (family, answers) =>
+  private def families(counted: () => Unit): Map[VoterFamily, FamilyAnswers] = KlondikeFamilies.agreeing(rtAnswered = false)
+    .updated(VoterFamily.RottenTomatoes, new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true)).map { case (family, answers) =>
     val count: () => Unit = if (family == VoterFamily.RottenTomatoes) () => () else counted
     family -> new FamilyAnswers {
       val family: VoterFamily = answers.family
