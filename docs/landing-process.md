@@ -560,7 +560,7 @@ same fixer. A commit that only collects evidence (more logging, a job summary, a
 `Diagnoses-Red: <run>` instead: it never counts as the fix, and once it lands agentctl dispatches the red's workflow
 to collect the evidence and tells the fixer the run's verdict. The pre-push trailer lint (`scripts/ci/trailers.py`)
 suggests it for a `Fixes-Red:` commit touching only CI or report plumbing. A landed fix's verification is dispatched
-as it lands unless `.github/red-workflows.tsv` says `verify_dispatch no` (a workflow over ~60 runner-minutes a run);
+as it lands unless `.github/red-workflows.tsv` says `verify_dispatch no` (only one whose dispatch could not prove the fix);
 one whose verification misses its deadline goes back to a fixer, escalated (`~/bin/AGENTCTL.md`, VERIFY PROMPTLY BY
 DEFAULT).
 
