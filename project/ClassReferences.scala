@@ -221,7 +221,7 @@ object ClassReferences {
       (0 until handlers).foreach { _ => in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); classEntry(in.readUnsignedShort()) }
       attributes(code = true)
       operandsAt = Operands.of(code, starts.toSeq, constantText, invoked, fieldNamed,
-        (slot, at) => localNames.collectFirst { case (s, from, to, name) if s == slot && from <= at && at < to => name })
+        (slot, at) => localNames.collectFirst { case (s, from, to, name) if s == slot && from <= at && at < to => Operands.sourceName(name) })
     }
     val access: Int = in.readUnsignedShort()
     val self: Int = in.readUnsignedShort()
@@ -340,6 +340,10 @@ object ClassReferences {
    *  every operand is `?`. Two reads of one source differ only where both operands are resolved and unequal
    *  (quality.MixedMethods). */
   object Operands {
+    /** A local's name as the source wrote it: the compiler's copies of one local (a lambda's captured `path$1`, `path$2`) are
+     *  one local. */
+    def sourceName(name: String): String = name.replaceFirst("\\$\\d+$", "")
+
     /** A constant's text without the characters the sites file separates by. */
     def clean(text: String): String = text.map(c => if (c == ',' || c == '\t' || c == '\n' || c == '\r') '_' else c)
 

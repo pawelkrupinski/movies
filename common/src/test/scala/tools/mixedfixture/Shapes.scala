@@ -125,6 +125,13 @@ final class Probing(root: Path) {
     Files.isDirectory(root) // site: operand field
     || Files.isDirectory(path) // site: operand beside field
   def computed(path: Path): Boolean = Files.isDirectory(path.resolve("a")) // site: operand computed
+  /** A local captured by lambdas: the compiler renames the copies (`path$1`, `path$2`), one source local. */
+  def capturedTwice(path: Path): Seq[Boolean] =
+    Seq(1).map(_ => Files.isDirectory(path)) // site: operand captured first
+      ++ Seq(2).map(_ => Files.isDirectory(path)) // site: operand captured second
+  def capturedTwo(path: Path, file: Path): Seq[Boolean] =
+    Seq(1).map(_ => Files.isDirectory(path)) // site: operand captured path
+      ++ Seq(2).map(_ => Files.isDirectory(file)) // site: operand captured file
 }
 
 /** A lazy val that only BUILDS a lambda it hands to a production class runs none: reading the val is no site, though the

@@ -12,8 +12,8 @@ final class RecordedPageReader(reader: VenuePageReader, uptime: UptimeRecorder) 
   def read(enricher: DetailEnricher, page: String, label: String): VenuePageRead = {
     val read    = reader.read(enricher, page)
     val service = enricher.enrichmentServiceOverride.getOrElse(EnrichmentUptimeService.forCinema(enricher.cinema.displayName))
-    // Kept clock-reads row (RecordedPageReader.read, 2): each UptimeMonitor.record* call reads the clock for its own bucket; one `at`
-    // would mean adding it to UptimeRecorder across its ~21 call sites, a change of its own.
+    // Kept clock-reads row (RecordedPageReader.read, 2): the 2 reads are the arms of one fold (success or failure, never both), so one
+    // read runs; an `at` for the arms would mean adding it to UptimeRecorder across its ~21 call sites.
     RecordedPageReader.failureOf(read.outcome, label).fold(uptime.recordSuccess(service))(uptime.recordFailure(service, _))
     read
   }

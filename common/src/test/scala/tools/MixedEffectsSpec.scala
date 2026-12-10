@@ -143,6 +143,15 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     sites.find(_.line == marked("operand computed")).map(_.operands) shouldBe Some("")
   }
 
+  it should "name a captured local by its source name: the compiler's renamed copies of one local are one local" in {
+    operands2("operand captured first") shouldBe Some("L:path")
+    operands2("operand captured second") shouldBe Some("L:path")
+    operands2("operand captured path") shouldBe Some("L:path")
+    operands2("operand captured file") shouldBe Some("L:file")
+  }
+
+  private def operands2(what: String) = sites.find(_.line == marked(what)).map(_.operands.split(",", -1).head)
+
   // THE CONSTRUCTION MEASURE (MixedEffects.constructionSites): the IO reached while an object or class is built
   private val built = "tools.constructionfixture"
   private val builtPath = "common/src/test/scala/tools/constructionfixture/Built.scala"
