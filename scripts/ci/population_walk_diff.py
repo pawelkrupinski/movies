@@ -102,24 +102,28 @@ def read_candidates(directory: str) -> Dict[str, Candidate]:
 
 
 def read_base(path: str) -> Tuple[Dict[str, Flips], Dict[str, str]]:
+    """The base's walk file, parsed (`parse_base`); nothing walked when there is none."""
+    if not os.path.exists(path):
+        return {}, {}
+    return parse_base(_lines(path))
+
+
+def parse_base(lines: Iterable[str]) -> Tuple[Dict[str, Flips], Dict[str, str]]:
     """({slice: {(venue, title): shape-and-path}} of every slice the base walked, {slice: why} of those it could not)."""
     walked: Dict[str, Flips] = {}
     failed: Dict[str, str] = {}
-    if not os.path.exists(path):
-        return walked, failed
-    with open(path, encoding="utf-8") as fh:
-        for raw in fh:
-            line = raw.rstrip("\n")
-            if line.startswith("# "):
-                head, _, rest = line[2:].partition(": ")
-                if rest.startswith("FAILED"):
-                    failed[head] = rest
-                else:
-                    walked.setdefault(head, {})
-                continue
-            cols = line.split("\t")
-            if len(cols) >= 4:
-                walked.setdefault(cols[0], {})[(cols[1], cols[2])] = cols[3]
+    for raw in lines:
+        line = raw.rstrip("\n")
+        if line.startswith("# "):
+            head, _, rest = line[2:].partition(": ")
+            if rest.startswith("FAILED"):
+                failed[head] = rest
+            else:
+                walked.setdefault(head, {})
+            continue
+        cols = line.split("\t")
+        if len(cols) >= 4:
+            walked.setdefault(cols[0], {})[(cols[1], cols[2])] = cols[3]
     return walked, failed
 
 
@@ -153,15 +157,18 @@ def population_rows(text: Optional[str]) -> Dict[str, List[Key]]:
     return {k: sorted(v) for k, v in out.items()}
 
 
-def _rows_at(base: str, cwd: str) -> Tuple[Dict[str, List[Key]], Dict[str, List[Key]]]:
-    """The backlog's `population` rows at `base` and in the working tree."""
-    shown = tool_git.Git.here(cwd).out("show", f"{base}:{BACKLOG}", quiet=True) or ""
+def _working_rows(cwd: str) -> Dict[str, List[Key]]:
     try:
         with open(os.path.join(cwd, BACKLOG), encoding="utf-8") as fh:
-            head = population_rows(fh.read())
+            return population_rows(fh.read())
     except FileNotFoundError:
-        head = {}
-    return population_rows(shown), head
+        return {}
+
+
+def _rows_at(base: str, cwd: str) -> Tuple[Dict[str, List[Key]], Dict[str, List[Key]]]:
+    """The backlog's `population` rows at `base` and in the working tree."""
+    shown = tool_git.Git.here(cwd).out("show", f"{base}:{BACKLOG}", quiet=True)
+    return population_rows(shown), _working_rows(cwd)
 
 
 def brought(candidates: Collection[str], base: str, cwd: str = ".") -> List[str]:
@@ -169,14 +176,20 @@ def brought(candidates: Collection[str], base: str, cwd: str = ".") -> List[str]
     edited slice, an untracked file in it) or `population` rows of it the backlog added or removed."""
     base_rows, head_rows = _rows_at(base, cwd)
     git = tool_git.Git.here(cwd)
-    out: List[str] = []
-    for name in sorted(candidates):
-        path = f"{FIXTURES}/{name}"
-        changed = not git.ok("diff", "--quiet", base, "--", path, quiet=True)
-        untracked = any(git.lines("ls-files", "--others", "--exclude-standard", "--", path))
-        if changed or untracked or base_rows.get(name, []) != head_rows.get(name, []):
-            out.append(name)
-    return out
+    return slices_brought([(name, _data_differs(git, base, name)) for name in sorted(candidates)], base_rows, head_rows)
+
+
+def _data_differs(git: tool_git.Git, base: str, name: str) -> bool:
+    """Whether a slice's files differ from `base` or it holds an untracked file."""
+    path = f"{FIXTURES}/{name}"
+    changed = not git.ok("diff", "--quiet", base, "--", path, quiet=True)
+    return changed or any(git.lines("ls-files", "--others", "--exclude-standard", "--", path))
+
+
+def slices_brought(data: Sequence[Tuple[str, bool]], base_rows: Mapping[str, List[Key]],
+                   head_rows: Mapping[str, List[Key]]) -> List[str]:
+    """The slices (name, data differ) whose data differ or whose `population` rows differ between base and head."""
+    return [name for name, differs in data if differs or base_rows.get(name, []) != head_rows.get(name, [])]
 
 
 SLICE_ROOTS = ("drift-slices", "identity-slices")
@@ -200,23 +213,36 @@ def changed_slices(base: str, cwd: str = ".") -> List[str]:
     git = tool_git.Git.here(cwd)
     paths = git.lines("diff", "--name-only", "--no-renames", base, "--", *roots)
     paths += git.lines("ls-files", "--others", "--exclude-standard", "--", *roots)
-    names = {slice_of(p[len(FIXTURES) + 1:]) for p in paths if p.startswith(FIXTURES + "/")}
     base_rows, head_rows = _rows_at(base, cwd)
+    return list(filter(lambda name: _has_files(os.path.join(cwd, FIXTURES, name)),
+                       slices_changed(paths, base_rows, head_rows)))
+
+
+def _has_files(root: str) -> bool:
+    return any(files for _, _, files in os.walk(root))
+
+
+def slices_changed(paths: Iterable[str], base_rows: Mapping[str, List[Key]],
+                   head_rows: Mapping[str, List[Key]]) -> List[str]:
+    """The slices, sorted, of the changed fixture paths and of the `population` rows that differ."""
+    names = {slice_of(p[len(FIXTURES) + 1:]) for p in paths if p.startswith(FIXTURES + "/")}
     names |= {n for n in set(base_rows) | set(head_rows) if base_rows.get(n, []) != head_rows.get(n, [])}
-    def on_disk(name: str) -> bool:
-        root = os.path.join(cwd, FIXTURES, name)
-        return os.path.isdir(root) and any(files for _, _, files in os.walk(root))
-    return sorted(n for n in names if n and on_disk(n))
+    return sorted(n for n in names if n)
 
 
 def struck_listings(cwd: str = ".") -> Set[Tuple[str, ...]]:
     """(country, venue, raw title) of every struck flip (identity-flips-struck.tsv): they pass in any slice."""
     try:
         with open(os.path.join(cwd, FIXTURES, "identity-flips-struck.tsv"), encoding="utf-8") as fh:
-            lines = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip() and not ln.startswith("#")]
+            return struck_from(fh)
     except FileNotFoundError:
         return set()
-    return {tuple(c[:3]) for c in lines[1:] if len(c) >= 3}
+
+
+def struck_from(lines: Iterable[str]) -> Set[Tuple[str, ...]]:
+    """The struck listings of the file's lines (a header first, `#` comments and blanks aside)."""
+    rows = [ln.rstrip("\n").split("\t") for ln in lines if ln.strip() and not ln.startswith("#")]
+    return {tuple(c[:3]) for c in rows[1:] if len(c) >= 3}
 
 
 def _parse_walk(lines: Iterable[str]) -> Tuple[Dict[str, Flips], List[str], List[str]]:
@@ -241,7 +267,7 @@ def _parse_walk(lines: Iterable[str]) -> Tuple[Dict[str, Flips], List[str], List
     return walked, failed, breaches
 
 
-def judge_walk(lines: Iterable[str], cwd: str = ".") -> Tuple[List[str], List[str]]:
+def judge_walk(lines: Iterable[str], today: str, cwd: str = ".") -> Tuple[List[str], List[str]]:
     """(refusals, notes) of PopulationMonotonicitySpec.main's walk of some slices, judged on the working tree's known
     rows alone -- what main's spec does with them: a flip no `population` row names (a struck listing's aside), a known
     row whose listing no longer flips, a rule contract breach and a walk that failed each refuse."""
@@ -256,13 +282,13 @@ def judge_walk(lines: Iterable[str], cwd: str = ".") -> Tuple[List[str], List[st
         cc = country_of(name)
         head = {k: v for k, v in head.items() if (cc, k[0], k[1]) not in struck}
         known = {k: "a known row" for k in known_rows.get(name, [])}
-        more, note = strict(name, head, known, "walked at the change's head", "brought")
+        more, note = strict(name, head, known, "walked at the change's head", "brought", today)
         refusals += more
         notes.append(f"{note}: {len(head)} flip(s), {len(known)} known row(s)")
     return refusals, notes
 
 
-def strict(name: str, head: Flips, known: Mapping[Key, str], why: str, label: str) -> Tuple[List[str], str]:
+def strict(name: str, head: Flips, known: Mapping[Key, str], why: str, label: str, today: str) -> Tuple[List[str], str]:
     """Judged on the known rows alone, as main's spec judges: (refusals, note)."""
     refusals: List[str] = []
     for k, line in head.items():
@@ -270,7 +296,7 @@ def strict(name: str, head: Flips, known: Mapping[Key, str], why: str, label: st
             refusals.append(f"NEW flip ({label}): {name}: {line}" if label != "brought" else
                             f"NEW flip in a slice or known rows this change brings: {name}: {line} -- main's spec fails "
                             f"on it: add its row to identity-flip-backlog.tsv (the owner's OK named in the commit) or "
-                            f"fix it:\n  {backlog_row(name, k[0], k[1], line, datetime.date.today().isoformat())}")
+                            f"fix it:\n  {backlog_row(name, k[0], k[1], line, today)}")
     for k, note in known.items():
         if k not in head:
             refusals.append(f"CURED known row ({label}) -- remove it from identity-flip-backlog.tsv: "
@@ -305,14 +331,14 @@ def _unjudgeable(name: str, brought_slices: Collection[str], failed: Dict[str, s
 
 
 def judge(candidates: Dict[str, Candidate], walked: Dict[str, Flips], failed: Dict[str, str],
-          brought_slices: Collection[str] = ()) -> Tuple[List[str], List[str]]:
+          today: str, brought_slices: Collection[str] = ()) -> Tuple[List[str], List[str]]:
     """(refusals, notes): one line each."""
     refusals: List[str] = []
     notes: List[str] = []
     for name, c in sorted(candidates.items()):
         if name in brought_slices or name not in walked:
             why, label = _unjudgeable(name, brought_slices, failed)
-            more, note = strict(name, c["head"], c["known"], why, label)
+            more, note = strict(name, c["head"], c["known"], why, label, today)
             refusals += more
             notes.append(note)
         else:
@@ -339,22 +365,35 @@ def rows(lines: Iterable[str], first_seen: str, owner: str) -> Tuple[List[str], 
     return out, failed
 
 
-def file_rows(backlog: str, new_rows: Sequence[str]) -> List[str]:
-    """Append to `backlog` each row whose (kind, slice, venue, raw title) no row of it holds; the rows appended."""
-    def key(row: str) -> Optional[Tuple[str, str, str, str]]:
-        c = row.split("\t")
-        return (c[0], c[3], c[4], c[5]) if len(c) >= 6 else None
-    with open(backlog, encoding="utf-8") as fh:
-        text = fh.read()
-    held = {key(ln) for ln in text.splitlines() if ln and not ln.startswith("#")}
+def _row_key(row: str) -> Optional[Tuple[str, str, str, str]]:
+    c = row.split("\t")
+    return (c[0], c[3], c[4], c[5]) if len(c) >= 6 else None
+
+
+def rows_to_add(text: str, new_rows: Sequence[str]) -> List[str]:
+    """The `new_rows` whose (kind, slice, venue, raw title) no row of the backlog `text` holds, once each."""
+    held = {_row_key(ln) for ln in text.splitlines() if ln and not ln.startswith("#")}
     added: List[str] = []
     for r in new_rows:
-        if key(r) not in held:
-            held.add(key(r))
+        if _row_key(r) not in held:
+            held.add(_row_key(r))
             added.append(r)
+    return added
+
+
+def appended(text: str, added: Sequence[str]) -> str:
+    """The text to append to a backlog `text` for the rows `added`: a newline first when it does not end in one."""
+    return ("" if text.endswith("\n") or not text else "\n") + "".join(f"{r}\n" for r in added)
+
+
+def file_rows(backlog: str, new_rows: Sequence[str]) -> List[str]:
+    """Append to `backlog` each row whose (kind, slice, venue, raw title) no row of it holds; the rows appended."""
+    with open(backlog, encoding="utf-8") as fh:
+        text = fh.read()
+    added = rows_to_add(text, new_rows)
     if added:
         with open(backlog, "a", encoding="utf-8") as fh:
-            fh.write(("" if text.endswith("\n") or not text else "\n") + "".join(f"{r}\n" for r in added))
+            fh.write(appended(text, added))
     return added
 
 
@@ -367,15 +406,15 @@ def _print_names(names: Collection[str]) -> int:
     return 0
 
 
-def _slices_command(argv: List[str]) -> int:
+def _slices_command(argv: List[str], _today: str) -> int:
     return _print_names(sorted(read_candidates(argv[1])))
 
 
-def _brought_command(argv: List[str]) -> int:
+def _brought_command(argv: List[str], _today: str) -> int:
     return _print_names(brought(read_candidates(argv[1]), argv[2]))
 
 
-def _changed_slices_command(argv: List[str]) -> int:
+def _changed_slices_command(argv: List[str], _today: str) -> int:
     return _print_names(changed_slices(argv[1]))
 
 
@@ -383,8 +422,8 @@ def _verdict_line(refusals: List[str], clean: str) -> str:
     return f"REFUSED, {len(refusals)} row(s)" if refusals else clean
 
 
-def _judge_walk_command(argv: List[str]) -> int:
-    refusals, notes = judge_walk(_lines(argv[1]))
+def _judge_walk_command(argv: List[str], today: str) -> int:
+    refusals, notes = judge_walk(_lines(argv[1]), today)
     for line in notes + refusals:
         print(f"population walk: {line}")
     print(f"population walk: {len(notes)} slice(s) the change brings, judged on the known rows: "
@@ -392,11 +431,7 @@ def _judge_walk_command(argv: List[str]) -> int:
     return 1 if refusals else 0
 
 
-def _rows_command(argv: List[str]) -> int:
-    return _rows_from(argv, datetime.date.today().isoformat())
-
-
-def _rows_from(argv: List[str], today: str) -> int:
+def _rows_command(argv: List[str], today: str) -> int:
     """`rows` over stdin, first seen `today` unless `--first-seen` says otherwise."""
     opts = dict(zip(argv[1::2], argv[2::2]))
     out, failed = rows(sys.stdin, opts.get("--first-seen", today), opts.get("--owner", "identity"))
@@ -409,24 +444,24 @@ def _rows_from(argv: List[str], today: str) -> int:
     return 1 if failed else 0
 
 
-def _judge_files(candidates_dir: str, base_rows: str, brought_file: Optional[str]) -> int:
+def _judge_files(candidates_dir: str, base_rows: str, brought_file: Optional[str], today: str) -> int:
     candidates = read_candidates(candidates_dir)
     walked, failed = read_base(base_rows)
     listed = {ln.strip() for ln in (_lines(brought_file) if brought_file else []) if ln.strip()}
-    refusals, notes = judge(candidates, walked, failed, listed)
+    refusals, notes = judge(candidates, walked, failed, today, listed)
     for line in notes + refusals:
         print(f"population walk: {line}")
     print(f"population walk: {len(candidates)} slice(s) judged against the base: {_verdict_line(refusals, 'nothing new')}")
     return 1 if refusals else 0
 
 
-def _judge_command(argv: List[str]) -> int:
+def _judge_command(argv: List[str], today: str) -> int:
     brought_file = None
     if len(argv) == 5 and argv[3] == "--brought":
         brought_file, argv = argv[4], argv[:3]
     if len(argv) != 3:
         return _usage()
-    return _judge_files(argv[1], argv[2], brought_file)
+    return _judge_files(argv[1], argv[2], brought_file, today)
 
 
 def _usage() -> int:
@@ -444,13 +479,13 @@ COMMANDS = {
 }
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], today: str) -> int:
     if argv and argv[0] in COMMANDS:
         arity, handler = COMMANDS[argv[0]]
         if arity is None or len(argv) == arity:
-            return handler(argv)
-    return _judge_command(argv) if argv[:1] == ["judge"] else _usage()
+            return handler(argv, today)
+    return _judge_command(argv, today) if argv[:1] == ["judge"] else _usage()
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], datetime.date.today().isoformat()))
