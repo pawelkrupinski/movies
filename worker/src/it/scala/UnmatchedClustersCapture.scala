@@ -63,11 +63,7 @@ object UnmatchedClustersCapture {
     val out           = arguments.requiredPath("out")
     val corpusDir     = arguments.requiredPath("corpus-dir")
     val cache         = arguments.requiredPath("agreement-cache")
-    val configuration = settings.ProcessConfiguration.resolve()
-    val harness       = new settings.HarnessConfiguration(configuration.env)
-    val root          = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
-    val target        = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to seed the corpus into"))
-    target.requireThrowaway()
+    val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "seed the corpus into")
     val storages      = new tools.Collected[ConvergenceStorage]
     val done = try IdentityShadow.full(Set(country), corpusDir, root, harness.identityLiveGaps).headOption match {
       case None    => System.err.println(s"[UnmatchedClustersCapture] no cinema-scrapes-${country.code}.json.gz in $corpusDir"); false

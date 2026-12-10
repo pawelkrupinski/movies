@@ -62,11 +62,7 @@ object IdentityRuleAblation {
     val out       = arguments.requiredPath("out")
     val plan      = readPlan(arguments.requiredPath("plan"))
     val corpusDir = arguments.requiredPath("corpus-dir")
-    val configuration = settings.ProcessConfiguration.resolve()
-    val harness       = new settings.HarnessConfiguration(configuration.env)
-    val root      = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
-    val target    = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to seed the corpora into"))
-    target.requireThrowaway()
+    val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "seed the corpora into")
     Files.createDirectories(out)
     Files.writeString(out.resolve("title-rules.tsv"), (TitleRules.all ++ ExtraTitleRules.all).map(r =>
       s"${r.id}\t${r.scope}\t${r.countries.fold("*")(_.map(_.code).toSeq.sorted.mkString(","))}").mkString("", "\n", "\n"))

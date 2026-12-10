@@ -27,11 +27,7 @@ object CorpusArgs {
       Country.byCode(code).getOrElse(arguments.fail(s"--full: no country $code (one of ${Country.all.map(_.code).mkString(", ")})")))
     val out           = arguments.requiredPath("out")
     val corpusDir     = arguments.requiredPath("corpus-dir")
-    val configuration = settings.ProcessConfiguration.resolve()
-    val harness       = new settings.HarnessConfiguration(configuration.env)
-    val root          = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
-    val target        = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to seed the corpora into"))
-    target.requireThrowaway()
+    val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "seed the corpora into")
     val read = CorpusArgs(countries, out, corpusDir, configuration, root, target,
       IdentityShadow.full(countries.toSet, corpusDir, root, harness.identityLiveGaps))
     read.missing.foreach(c => System.err.println(s"[$tool] no cinema-scrapes-${c.code}.json.gz in $corpusDir"))
