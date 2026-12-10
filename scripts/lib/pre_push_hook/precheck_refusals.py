@@ -23,6 +23,7 @@ HEADING_ITEMS = 6
 # the hook's own chatter and the rows saying a ratchet held: never the reason
 CHATTER = re.compile(r"^(?:▸ pre-push|! pre-push|WARN frozen-rows|blocked by:)|^\W*$")
 PASSING = re.compile(r": within |exemptions: \d+ rows|: no two names|: \d+ declared, every one")
+FAILED_CHECK = re.compile(r"^! pre-push (\S+) FAILED")
 CLUE_LINE = re.compile(r"^\[info\]   +[^ ]")
 STACK_FRAME = re.compile(r"^\[info\] +at ")
 FAILED_TEST = re.compile(r"\*\*\* FAILED")
@@ -133,7 +134,14 @@ def refusal_detail(text: str) -> str:
     if not refused:
         refused = text.splitlines()
     kept = [line for line in refused if not (CHATTER.search(line.strip()) or PASSING.search(line))]
-    return "\n".join(kept[:DETAIL_LINES]) + "\n"
+    return "\n".join(failed_checks(text) + kept[:DETAIL_LINES]) + "\n"
+
+
+def failed_checks(text: str) -> List[str]:
+    """`failed checks: designrules, catalogue` from the hook's `! pre-push <check> FAILED` markers, in order; [] when
+    the log has none -- so the refusal names the check that refused, which agentctl shows as the reason's first line."""
+    names = [m.group(1) for m in map(FAILED_CHECK.match, (line.strip() for line in text.splitlines())) if m]
+    return [f"failed checks: {', '.join(dict.fromkeys(names))}"] if names else []
 
 
 def wide_selection(code: int, listing: str, cap: int) -> str:

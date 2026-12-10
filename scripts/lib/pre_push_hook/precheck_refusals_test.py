@@ -31,12 +31,18 @@ class RefusalDetailTest(unittest.TestCase):
     def test_a_ratchet_refusal_names_each_entry_with_its_kind_and_key_before_anything_else(self) -> None:
         lines = r.refusal_detail(RATCHET_LOG).splitlines()
         self.assertEqual([
+            "failed checks: sbt",
             "COMPLEXITY GREW past test/resources/complexity-baseline.tsv: cyclomatic scrapers/A.scala:A.run: 11, "
             "past the limit 10 (no baseline row)",
             "COMPLEXITY GREW past test/resources/complexity-baseline.tsv: cognitive scrapers/B.scala:B.go: 12, "
             "past the limit 10 (no baseline row)",
             "MIXED FELL BELOW test/resources/scala-mixed-baseline.tsv, UNRECORDED (2 rows): lock the fall in: "
             "mixed worker/C.scala:C.wanted 4 -> within the limit"], lines)
+
+    def test_the_checks_that_failed_are_named_first_once_each_in_order(self) -> None:
+        log = ("! pre-push designrules FAILED (2s)\nCOMPLEXITY GREW past x:\n  - a 1\n"
+               "\x1b[33m! pre-push\x1b[0m catalogue FAILED (1s)\n! pre-push designrules FAILED (3s)\n")
+        self.assertEqual("failed checks: designrules, catalogue", r.refusal_detail(log).splitlines()[0])
 
     def test_a_heading_with_no_entries_stays_as_the_line(self) -> None:
         self.assertEqual("PYTHON QUALITY PAST A LIMIT where no row is admitted\n",
