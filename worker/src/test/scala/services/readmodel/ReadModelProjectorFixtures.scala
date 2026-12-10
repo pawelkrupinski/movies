@@ -37,6 +37,47 @@ trait ReadModelProjectorFixtures {
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
   }
 
+  /** Foo (tmdbId 1) showing at Multikino on the 12th and listed at KinoMuranow with `muranow` showtimes (none: a spent slot). */
+  protected def fooAtMultikinoAnd(muranow: Seq[Showtime]): MovieRecord =
+    MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+      Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))),
+      KinoMuranow -> SourceData(title = Some("Foo"), showtimes = muranow)))
+
+  /** Foo (tmdbId 1) and Bar (tmdbId 2), each showing at Multikino on the 12th and, when `spentVenue` is given, listed there with no showtimes. */
+  protected def seedFooAndBarShowingAtMultikino(repository: InMemoryMovieRepository, spentVenue: Option[Source] = None): Unit =
+    Seq("Foo" -> 1, "Bar" -> 2).foreach { case (title, tmdbId) =>
+      val spent = spentVenue.map(_ -> SourceData(title = Some(title), showtimes = Nil))
+      repository.upsert(title, Some(2024), MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+        Multikino -> SourceData(title = Some(title), showtimes = Seq(at("2026-06-12T20:00")))) ++ spent))
+    }
+
+  /** Foo showing at Multikino on the 12th under its own title and at KinoMuranow on the 13th under `title`. */
+  protected def fooRetitledAtMuranow(title: String): MovieRecord =
+    MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+      Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))),
+      KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(at("2026-06-13T20:00")))))
+
+  /** A projector that has projected every row `repository` holds, and a sweeper over it that, at its stream barrier, applies the events in `queued`:
+   *  the stream's apply thread, holding what it had queued when the sweep took the lock and running it once the lock is free. */
+  protected final case class BehindSweep(projector: ReadModelProjector, sweeper: ReadModelSweeper,
+                                         queued: scala.collection.mutable.Buffer[StoredMovieRecord])
+
+  protected def streamBehindSweep(repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository,
+                                  metrics: ReadModelProjectionMetrics): BehindSweep = {
+    val queued    = scala.collection.mutable.Buffer.empty[StoredMovieRecord]
+    val projector = projectorOver(repository, rm, metrics)
+    val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => queued.foreach(projector.onMovieUpsert))
+    repository.findAll().foreach(projector.onMovieUpsert)
+    BehindSweep(projector, sweeper, queued)
+  }
+
+  /** The last process's work: a projector over `repository` that has projected every row it holds into `rm`. */
+  protected def projectEveryRow(repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository): ReadModelProjector = {
+    val previous = projectorOver(repository, rm)
+    repository.findAll().foreach(previous.onMovieUpsert)
+    previous
+  }
+
   /** The sweeper over `projector`'s projection. */
   protected def sweeperOf(projector: ReadModelProjector): ReadModelSweeper = ReadModelSweeper(projector.projection)
 
