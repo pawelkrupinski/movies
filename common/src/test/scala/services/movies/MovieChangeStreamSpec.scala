@@ -136,6 +136,26 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     def release(): Unit = { gate.countDown(); drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true }
   }
 
+  /** A stream over `source` whose every re-read waits on `gate`, watched by a handler counting down `applied`. */
+  private final case class GatedWatch(gate: CountDownLatch, under: MovieChangeStream, applied: CountDownLatch, handle: AutoCloseable)
+  private def gatedWatchOver(source: HandFedSource, token: ChangeStreamResumeToken): GatedWatch = {
+    val gate    = new CountDownLatch(1)
+    val under   = stream(source, resumeToken = token, reread = id => { gate.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); Some(recordOf(id)) })
+    val applied = new CountDownLatch(1)
+    GatedWatch(gate, under, applied, under.watch(_ => applied.countDown(), _ => ()))
+  }
+
+  /** A stream whose re-read of "broken|2024" fails past the apply's own quick retries, then recovers, watched by a handler queueing each delivered id. */
+  private def watchingBrokenThenRecovering(source: HandFedSource, token: ChangeStreamResumeToken) = {
+    val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
+    val failures  = new AtomicInteger(0)
+    val under     = stream(source, resumeToken = token, rereadChecked = Some { id =>
+      if (id == "broken|2024" && failures.incrementAndGet() <= MovieChangeApply.RereadAttempts + 2) (None, false)
+      else (Some(recordOf(id)), true)
+    })
+    (delivered, under, under.watch(r => delivered.put(r.id.value), _ => ()))
+  }
+
   private def recordOf(id: String, imdbId: Option[String] = None): StoredMovieRecord =
     StoredMovieRecord(id, None, MovieRecord(imdbId = imdbId), id = FilmId(id))
 
@@ -730,11 +750,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "advance the resume position only once the event's apply has run" in {
     val source = new HandFedSource
     val token  = new StallingResumeToken
-    val gate   = new CountDownLatch(1)
-    val under  = stream(source, resumeToken = token, reread = id => { gate.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); Some(recordOf(id)) })
-    val applied = new CountDownLatch(1)
-
-    val handle = under.watch(_ => applied.countDown(), _ => ())
+    val GatedWatch(gate, under, applied, handle) = gatedWatchOver(source, token)
     try {
       source.emit(emptyEvent("insert", "film|2024"))
       token.current shouldBe None // delivered, still queued behind the gate — not applied
@@ -841,15 +857,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "re-read a film whose re-read failed again later, and apply it once a read answers" in {
     val source    = new HandFedSource
     val token     = ephemeralToken()
-    val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
-    val failures  = new AtomicInteger(0)
-    val under     = stream(source, resumeToken = token, rereadChecked = Some { id =>
-      // Fails past the apply's own quick retries, then recovers.
-      if (id == "broken|2024" && failures.incrementAndGet() <= MovieChangeApply.RereadAttempts + 2) (None, false)
-      else (Some(recordOf(id)), true)
-    })
-
-    val handle = under.watch(r => delivered.put(r.id.value), _ => ())
+    val (delivered, under, handle) = watchingBrokenThenRecovering(source, token)
     try {
       source.emit(emptyEvent("insert", "broken|2024"))
       withClue("the failed film must reach the listeners once a later read answers: ")(
@@ -865,14 +873,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "release the held position once every film whose re-read failed has been applied" in {
     val source    = new HandFedSource
     val token     = ephemeralToken()
-    val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
-    val failures  = new AtomicInteger(0)
-    val under     = stream(source, resumeToken = token, rereadChecked = Some { id =>
-      if (id == "broken|2024" && failures.incrementAndGet() <= MovieChangeApply.RereadAttempts + 2) (None, false)
-      else (Some(recordOf(id)), true)
-    })
-
-    val handle = under.watch(r => delivered.put(r.id.value), _ => ())
+    val (delivered, under, handle) = watchingBrokenThenRecovering(source, token)
     try {
       source.emit(emptyEvent("insert", "broken|2024"))
       delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "broken|2024"
@@ -981,11 +982,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "not re-arm a token that an invalid-token error cleared while its event was still queued" in {
     val source = new HandFedSource
     val token  = ephemeralToken()
-    val gate   = new CountDownLatch(1)
-    val under  = stream(source, resumeToken = token, reread = id => { gate.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); Some(recordOf(id)) })
-    val applied = new CountDownLatch(1)
-
-    val handle = under.watch(_ => applied.countDown(), _ => ())
+    val GatedWatch(gate, under, applied, handle) = gatedWatchOver(source, token)
     try {
       source.emit(emptyEvent("insert", "film|2024"))
       source.fail(new com.mongodb.MongoCommandException(
