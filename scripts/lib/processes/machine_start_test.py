@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import errno
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -108,6 +109,31 @@ class LoggedCommandTest(unittest.TestCase):
 
     def test_the_parent_pid_is_the_parents(self) -> None:
         self.assertEqual(os.getppid(), machine.parent_pid())
+
+
+class ProcessTableTest(unittest.TestCase):
+    def test_a_process_group_is_alive_while_it_has_a_member(self) -> None:
+        self.assertTrue(machine.group_alive(os.getpgrp()))
+        self.assertFalse(machine.group_alive(2 ** 22 + 12345))
+
+    def test_a_processs_group_is_found_and_a_missing_process_has_none(self) -> None:
+        self.assertEqual(os.getpgrp(), machine.group_of(os.getpid()))
+        self.assertIsNone(machine.group_of(2 ** 22 + 12345))
+
+    def test_the_environments_hold_this_processs_own_where_proc_exists_and_nothing_elsewhere(self) -> None:
+        found = machine.environments()
+        if os.path.exists("/proc/self/environ"):
+            self.assertIn(b"PATH=", found[os.getpid()])
+        else:
+            self.assertEqual({}, found)
+
+    def test_a_signal_this_process_gets_is_put_on_the_queue(self) -> None:
+        before = signal.getsignal(signal.SIGUSR1)
+        self.addCleanup(signal.signal, signal.SIGUSR1, before)
+        received = machine.signals_into([signal.SIGUSR1])
+        self.assertTrue(received.empty())
+        os.kill(os.getpid(), signal.SIGUSR1)
+        self.assertEqual(signal.SIGUSR1, received.get(timeout=5))
 
 
 if __name__ == "__main__":

@@ -14,6 +14,8 @@ signal and wait for processes only through it; their tests hand in fakes where t
   forward_signals(pid, signums)    the signals this process gets passed on to `pid`
   home() / working_directory()     the user's home / this process's current directory
   own_pid() / waited(proc, s)      this process's pid / whether a spawned command ended within s seconds
+  signals_into(signums)            a queue the signals this process gets are put on (a main loop reads them)
+  group_alive(pgid) / group_of(pid) / environments()   whether a process group has a member / a process's group / every readable process's environment (/proc)
   replace(argv)                    this process becomes the command (exec)
   spawn_group(argv, env, tty[, mask]) a command leading a process group of its own, handed the terminal (tool_bounded)
   piped(producer, consumer, how)   one command's stdout the next one's stdin (`a | b`): the consumer's status
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import errno
 import os
+import queue
 import signal
 import subprocess
 import time
@@ -237,6 +240,14 @@ def send(pid: int, signum: int, group: bool = False) -> bool:
     return True
 
 
+def signals_into(signums: Sequence[int]) -> "queue.SimpleQueue[int]":
+    """A queue each of `signums` this process gets is put on, for its main loop to read: nothing runs in the handler but the put."""
+    received: "queue.SimpleQueue[int]" = queue.SimpleQueue()
+    for signum in signums:
+        signal.signal(signum, lambda got, _frame: received.put(got))
+    return received
+
+
 def forward_signals(pid: int, signums: Sequence[int]) -> None:
     """Each of `signums` this process gets is passed on to `pid` (a shell's `trap "kill -TERM $child" TERM INT HUP`)."""
     for signum in signums:
@@ -276,6 +287,39 @@ def alive(pid: int) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def group_of(pid: int) -> Optional[int]:
+    """The process group a process is in; None when there is no such process."""
+    try:
+        return os.getpgid(pid)
+    except OSError:
+        return None
+
+
+def group_alive(pgid: int) -> bool:
+    """Whether a process group still has a member."""
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def environments() -> Dict[int, bytes]:
+    """Every readable process's environment block (NUL-separated `NAME=value`s), off /proc: Linux only, nothing elsewhere."""
+    if not os.path.exists("/proc/self/environ"):
+        return {}
+    found: Dict[int, bytes] = {}
+    for name in os.listdir("/proc"):
+        try:
+            with open(f"/proc/{name}/environ", "rb") as block:
+                found[int(name)] = block.read()
+        except (OSError, ValueError):
+            continue  # gone since the listing, another user's, or no pid
+    return found
 
 
 def listing() -> List[Tuple[int, str, str]]:

@@ -118,6 +118,7 @@ scripts/ci/identity_judgements.py
 .github/scripts/convergence_fill.py
 .github/scripts/convergence_fill_folds.py
 scripts/ci/dispatch_takes.py
+scripts/ci/bounded_step.py
 scripts/lib/**
 # scripts/sbt-warm (Python since 2026-11-26) imports scripts/lib/sbt_warm_*.py (above) and scripts/stall_watch.py.
 scripts/stall_watch.py
