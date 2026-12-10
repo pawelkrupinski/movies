@@ -41,12 +41,7 @@ object WriteTicketsolve {
     val today  = VenueClock.system.today(TimeZones.UnitedKingdom)
     Venues.filter { case (client, _) => run.wants(client) }.foreach { case (client, cinema) =>
       val http = if (run.record && Recorded(client)) new RecordingHttpFetch("ticketsolve", live) else live
-      scala.util.Try(new TicketsolveClient(http, client, cinema, today).fetch()).fold(
-        e => println(s"MEASURE\t${cinema.displayName}\t$client\tFAILED ${e.getMessage}"),
-        movies => {
-          val times = movies.flatMap(_.showtimes)
-          println(s"MEASURE\t${cinema.displayName}\t$client\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
-        })
+      VenueMeasure.report(cinema, client)(new TicketsolveClient(http, client, cinema, today).fetch())
     }
   }
 }

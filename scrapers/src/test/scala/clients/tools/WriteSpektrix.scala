@@ -70,12 +70,7 @@ object WriteSpektrix {
     val today  = VenueClock.system.today(TimeZones.UnitedKingdom)
     Venues.filter { case (client, _, _) => run.wants(client) }.foreach { case (client, cinema, venue) =>
       val http = if (run.record && Recorded(client)) new RecordingHttpFetch("spektrix", live) else live
-      scala.util.Try(new SpektrixClient(http, client, cinema, today, venue).fetch()).fold(
-        e => println(s"MEASURE\t${cinema.displayName}\t$client\tFAILED ${e.getMessage}"),
-        movies => {
-          val times = movies.flatMap(_.showtimes)
-          println(s"MEASURE\t${cinema.displayName}\t$client\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
-        })
+      VenueMeasure.report(cinema, client)(new SpektrixClient(http, client, cinema, today, venue).fetch())
     }
   }
 }

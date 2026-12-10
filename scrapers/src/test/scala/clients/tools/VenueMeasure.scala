@@ -22,4 +22,13 @@ object VenueMeasure {
     named.filterNot(known.contains).foreach(name => arguments.fail(s"no venue '$name' (one of ${known.distinct.mkString(", ")})"))
     Run(arguments.flag("record"), named.toSet)
   }
+
+  /** One measure line of `cinema` read through `client`: its films, their showtimes and the last day listed -- or what the fetch failed with. */
+  def report(cinema: models.Cinema, client: String)(fetch: => Seq[models.CinemaMovie]): Unit =
+    scala.util.Try(fetch).fold(
+      e => println(s"MEASURE\t${cinema.displayName}\t$client\tFAILED ${e.getMessage}"),
+      movies => {
+        val times = movies.flatMap(_.showtimes)
+        println(s"MEASURE\t${cinema.displayName}\t$client\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
+      })
 }
