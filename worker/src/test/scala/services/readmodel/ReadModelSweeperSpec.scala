@@ -25,6 +25,27 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // the heap → GC thrash → credit starvation; it has been retired (the change stream
   // covers missed upserts). The remaining scheduled backstop is a cheap id-only prune
   // that removes deleted/re-keyed rows WITHOUT re-projecting anything.
+  /** The prune sweep of `projector`'s projection, started on a thread of its own. */
+  private def startedPruneSweepOf(projector: ReadModelProjector) = {
+    val sweeper  = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
+    val sweeping = DedicatedThreads.unstarted("prune-sweep", () => { sweeper.pruneOrphans(); () })
+    sweeping.start()
+    sweeping
+  }
+
+  /** What one prune sweep logs of the venues a film no longer lists, level first. */
+  private def droppedVenueLinesOf(sweeper: ReadModelSweeper): Seq[String] =
+    tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)(sweeper.pruneOrphans())
+      .filter(_.getFormattedMessage.contains("no longer lists the venue")).map(e => s"${e.getLevel} ${e.getFormattedMessage}")
+
+  /** The movies cursor is open and never delivers: Foo is written out of band, past it, a minute after and a minute before the sweep. */
+  private def stalledCursorMissesFoo(repository: services.movies.InMemoryMovieRepository, clock: _root_.tools.MutableClock): Unit = {
+    repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)
+    clock.advanceSeconds(60)
+    repository.putEmbeddedOutOfBand("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    clock.advanceSeconds(60)
+  }
+
   "pruneOrphans" should "prune a vanished film WITHOUT re-projecting live rows" in {
     val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     seedFoo(repository)
@@ -93,9 +114,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val rm     = new InMemoryReadModelRepository()
     paused.repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     val projector = projectorOver(paused.repository, rm)
-    val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
-    val sweeping  = DedicatedThreads.unstarted("prune-sweep", () => { sweeper.pruneOrphans(); () })
-    sweeping.start()
+    val sweeping  = startedPruneSweepOf(projector)
     try {
       paused.entered.await(paused.bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       _root_.tools.Answered.at("a stream apply while a prune sweep scans") {
@@ -114,9 +133,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val bar       = paused.repository.findAll().find(_.record.tmdbId.contains(2)).get
     paused.repository.findAll().foreach(projector.onMovieUpsert)
     paused.repository.delete(bar.id)                                     // gone when the sweep reads, its card still served
-    val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
-    val sweeping  = DedicatedThreads.unstarted("prune-sweep", () => { sweeper.pruneOrphans(); () })
-    sweeping.start()
+    val sweeping  = startedPruneSweepOf(projector)
     try {
       paused.entered.await(paused.bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       // Bar is back, and the stream applies it while the sweep is past its read: the sweep's scan never saw it.
@@ -176,8 +193,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     // Bar's drop of Kino Muranow never reaches the stream: the real miss.
     repository.upsert("Bar", Some(2024), film("Bar", 2, Multikino))
 
-    val lines = tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)(sweeper.pruneOrphans())
-      .filter(_.getFormattedMessage.contains("no longer lists the venue")).map(e => s"${e.getLevel} ${e.getFormattedMessage}")
+    val lines = droppedVenueLinesOf(sweeper)
 
     rm.findAllScreenings() should have size 2
     withClue("only the removal the stream never applied is a miss: ") {
@@ -202,8 +218,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val before = rm.findAllScreenings().map(_._id)
     before should have size 22
     repository.upsert("Foo", Some(2024), foo(cinemas.drop(dropped)))     // removals the stream never delivered
-    val lines = tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)(sweeper.pruneOrphans())
-      .filter(_.getFormattedMessage.contains("no longer lists the venue")).map(e => s"${e.getLevel} ${e.getFormattedMessage}")
+    val lines = droppedVenueLinesOf(sweeper)
     (rm, m, before, lines)
   }
 
@@ -265,11 +280,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   it should "catch a silent cursor's missed row up once, then only rows written after that" in {
     val clock = movableClock()
     val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
-    repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)   // open, and never delivers:
-    // every write below goes past the cursor, as a stalled one lets it
-    clock.advanceSeconds(60)
-    repository.putEmbeddedOutOfBand("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    clock.advanceSeconds(60)
+    stalledCursorMissesFoo(repository, clock)
     sweeper.pruneOrphans()
     m.caughtUp.last shouldBe 1
 
@@ -355,10 +366,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
         if (failing) throw new RuntimeException("read model unreachable") else super.upsertMovie(movie)
     }
     val Swept(repository, _, _, _, sweeper) = sweptOver(repositoryOn(clock), rm)
-    repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)
-    clock.advanceSeconds(60)
-    repository.putEmbeddedOutOfBand("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    clock.advanceSeconds(60)
+    stalledCursorMissesFoo(repository, clock)
     sweeper.pruneOrphans()                                 // the write throws: Foo is still stale
 
     failing = false

@@ -50,6 +50,26 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     def runAll(): Unit = scheduled.foreach(_.run())
   }
 
+  /** A split-storage repository whose first scan of records with slots, once it completes, runs `afterScan` on the repository
+   *  itself: a write landing just after a scan has read. The flag says it ran. */
+  private def repositoryRunningAfterFirstScan(afterScan: InMemoryMovieRepository => Unit): (InMemoryMovieRepository, java.util.concurrent.atomic.AtomicBoolean) = {
+    val ran = new java.util.concurrent.atomic.AtomicBoolean(false)
+    lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
+        slots = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer) {
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
+        val complete = super.foreachRecordWithSlots(f)
+        if (ran.compareAndSet(false, true)) afterScan(repository)
+        complete
+      }
+    }
+    (repository, ran)
+  }
+
+  /** A change at a film the projector does not know is re-read whole at once, not waited for. */
+  private def assertUnknownRowReReadWhole(projector: ReadModelProjector): Unit =
+    projector.onVenueSlots(services.movies.VenueSlots(FilmId("absent|2024"), Map.empty)) shouldBe
+      services.movies.VenueVerdict.Declined(services.movies.ChangeStreamMetrics.VenueDecline.ProjectorRowUnprojected)
+
   // Whether splitting `synopsisByCity` off the card would spare any rewrites is a question
   // of how many card writes move ONLY that map. The projector names the parts each write moved.
   "a card write" should "be metered by the parts of the card that moved" in {
@@ -639,16 +659,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
 
   it should "project what the stream delivered while they ran, once they finish" in {
     // The scrape lands just after the heal's scan has read Foo — as on the US, a second before the watch.
-    val landed = new java.util.concurrent.atomic.AtomicBoolean(false)
-    lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
-        slots = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
-        val complete = super.foreachRecordWithSlots(f)
-        if (landed.compareAndSet(false, true))
-          repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
-        complete
-      }
-    }
+    val (repository, landed) = repositoryRunningAfterFirstScan(repository => repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00")))
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00"))
     projectorOver(repository, rm).onMovieUpsert(repository.findAll().head) // the last process's card
@@ -668,15 +679,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   it should "retire a film the stream deleted while they ran, once they finish" in {
     val record  = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00")))))
-    val deleted = new java.util.concurrent.atomic.AtomicBoolean(false)
-    lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
-        slots = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
-        val complete = super.foreachRecordWithSlots(f)
-        if (deleted.compareAndSet(false, true)) repository.delete("Foo", Some(2024))
-        complete
-      }
-    }
+    val (repository, deleted) = repositoryRunningAfterFirstScan(repository => repository.delete("Foo", Some(2024)))
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), record)
     projectorOver(repository, rm).onMovieUpsert(repository.findAll().head) // the last process's card
@@ -720,8 +723,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     scans.get() shouldBe 0
     rm.movieUpserts.drop(before).map(_._id) shouldBe Seq("bar|2024")                     // the uncarded row healed
     // Every row learned: a change at a film the projector does not know is re-read whole.
-    booted.onVenueSlots(services.movies.VenueSlots(FilmId("absent|2024"), Map.empty)) shouldBe
-      services.movies.VenueVerdict.Declined(services.movies.ChangeStreamMetrics.VenueDecline.ProjectorRowUnprojected)
+    assertUnknownRowReReadWhole(booted)
     bootedBoot.stop()
   }
 
@@ -741,8 +743,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     scans.get() shouldBe 1
     rm.movieUpserts.map(_._id) shouldBe Seq("bar|2024")
     // No later pass teaches it a row: one it does not know is re-read whole at once, not waited for.
-    booted.onVenueSlots(services.movies.VenueSlots(FilmId("absent|2024"), Map.empty)) shouldBe
-      services.movies.VenueVerdict.Declined(services.movies.ChangeStreamMetrics.VenueDecline.ProjectorRowUnprojected)
+    assertUnknownRowReReadWhole(booted)
     bootedBoot.stop()
   }
 
