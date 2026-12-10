@@ -56,13 +56,13 @@ from __future__ import annotations
 import fcntl
 import glob
 import os
-import re
 import shutil
 import sys
 import tempfile
 import time
+from contextlib import suppress
 from dataclasses import dataclass, field
-from typing import IO, Dict, List, Mapping, Optional
+from typing import IO, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -71,8 +71,10 @@ from cli import tool_countries  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_python  # noqa: E402
+from identity_measure_local_decisions import (  # noqa: E402
+    TOOL, Failed, Kept, cache_of, chosen_recording, countries_in, first_exception, kept_moves, landing,
+    lock_limits, session_lines, waiting)
 
-TOOL = "identity-measure-local"
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JUDGEMENTS = "test/resources/fixtures/identity-judgements.tsv"
@@ -87,11 +89,6 @@ RATCHET = "worker/IntegrationTest/runMain scripts.UnmatchedClustersRatchet"
 SESSION = '''gate=$1 tree=$2 log=$3; shift 3
 [ -x "$tree/scripts/sbt-warm" ] && ( cd "$tree" && scripts/sbt-warm --seed ) > "$log" 2>&1
 ( cd "$tree" && SBT_OPTS="${SBT_OPTS:-} $("$gate" cpu-options)" scripts/it-local.sh "$@" ) >> "$log" 2>&1'''
-EXCEPTION = re.compile(r"([A-Za-z_$][A-Za-z0-9_$]*\.)+[A-Za-z0-9_$]*(Exception|Error)(: |$)|\[ratchet\] no takes written")
-
-
-class Failed(Exception):
-    """A setup error: `<tool>: <message>` on stderr, exit 2 (the shell's DIE_STATUS=2)."""
 
 
 def say(line: str, err: bool = False) -> None:
@@ -107,8 +104,8 @@ def nonempty(path: str) -> bool:
 
 
 def link(target: str, name: str) -> None:
-    """`ln -sfn target name`."""
-    if os.path.islink(name) or os.path.isfile(name):
+    """`ln -sfn target name`: a file or link in the way goes; a directory stays, and the symlink then refuses it."""
+    with suppress(FileNotFoundError, IsADirectoryError, PermissionError):
         os.remove(name)
     os.symlink(target, name)
 
@@ -137,6 +134,31 @@ class Measure:
         """Where a ref's finished takes are: each file whole, moved in, never rewritten."""
         return os.path.join(self.store, sha, "whole")
 
+    def read_links(self, sha: str, log: str, log_exists: bool) -> List[Tuple[str, str]]:
+        """(target, name) of <out>/<sha>'s links to the shared takes (and its log, when it has one): for reading them."""
+        whole = self.whole(sha)
+        links = [(f"{whole}/decisions-{cc}.jsonl", os.path.join(self.out, sha, f"decisions-{cc}.jsonl"))
+                 for cc in self.countries]
+        links.append((f"{whole}/ratchet-{self.ratchet_key()}", os.path.join(self.out, sha, "ratchet")))
+        own_log = os.path.join(self.out, f"{sha}.log")
+        return links + ([(log, own_log)] if log_exists and log != own_log else [])
+
+    def classified_links(self, run: str) -> List[Tuple[str, str, str]]:
+        """(directory, decisions, final takes) of each side of each country, as each takes row's artifact lays them."""
+        return [(os.path.join(run, "classified", f"identity-takes-{cc}", side), f"{self.whole(sha)}/decisions-{cc}.jsonl",
+                 f"{self.whole(sha)}/ratchet-{self.ratchet_key()}/ratchet-takes.tsv")
+                for cc in self.countries for side, sha in (("base", self.base), ("head", self.head))]
+
+
+def install(move: Kept, staging: str, whole: str) -> None:
+    """One staged name into whole/: a file replaces the one there, the final takes' directory the old directory."""
+    target = os.path.join(whole, move.name)
+    if move.directory:
+        shutil.rmtree(target, ignore_errors=True)
+        os.rename(os.path.join(staging, move.name), target)
+    else:
+        os.replace(os.path.join(staging, move.name), target)
+
 
 class Resolver:
     def __init__(self, m: Measure) -> None:
@@ -153,24 +175,14 @@ class Resolver:
 
     def lock(self, path: str) -> None:
         """`until jvm_lock <path>; do …; done`: this process holds its kernel lock, its pid written in."""
-        bound = float(self.m.env.get("KINOWO_MEASURE_LOCAL_LOCK_WAIT") or str(4 * 3600))  # seconds; a hung holder
+        bound, poll = lock_limits(self.m.env)
         deadline = machine.monotonic() + bound
         name = os.path.basename(path)[:-len(".flock")]
         waited = False
-        while True:
-            f = open(path, "a")
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError:
-                f.close()
-            if machine.monotonic() >= deadline:
-                raise Failed(f"{name} is still being resolved by pid {read(path)} after {bound:g}s "
-                             "(KINOWO_MEASURE_LOCAL_LOCK_WAIT): stop that run, or it is hung")
-            if not waited:
-                say(f"{TOOL}: {name} is being resolved by pid {read(path)}: waiting for it")
-                waited = True
-            time.sleep(float(self.m.env.get("KINOWO_MEASURE_LOCAL_POLL") or "5"))
+        while (f := try_lock(path)) is None:
+            announce(waiting(name, read(path), machine.monotonic(), deadline, waited, bound))
+            waited = True
+            time.sleep(poll)
         f.truncate(0)
         f.write(f"{os.getpid()}\n")
         f.flush()
@@ -200,10 +212,7 @@ class Resolver:
         # recording: what any run already resolved is kept, and only what is missing is resolved -- into a staging
         # directory, moved into whole/ once the session succeeded
         self.staging = tempfile.mkdtemp(prefix=".staging.", dir=os.path.join(self.m.store, sha))
-        commands = self.commands(sha)
-        if not commands:
-            say(f"{TOOL}: {sha} already resolved in {whole}")
-        elif not self.session(sha, commands):
+        if not self.session(sha, self.commands(sha)):
             self.close()
             return False
         self.close()
@@ -212,31 +221,44 @@ class Resolver:
 
     def session(self, sha: str, commands: List[str]) -> bool:
         """The commands in one sbt session in the ref's worktree; False only when its worktree could not be made."""
+        if not commands:
+            say(f"{TOOL}: {sha} already resolved in {self.m.whole(sha)}")
+            return True
+        return self.in_worktree(sha, commands)
+
+    def worktree(self, tree: str, sha: str) -> bool:
+        """The ref's worktree, made when it is not there: whether it is."""
+        if os.path.isdir(tree):
+            return True
+        m = self.m
+        return m.runner.run(tool_process.Command(
+            ["git", "-C", m.repo, "worktree", "add", "--detach", "--quiet", tree, sha], m.env)) == 0
+
+    def in_worktree(self, sha: str, commands: List[str]) -> bool:
         m, tree, log = self.m, os.path.join(self.m.store, "trees", sha), self.log(sha)
-        if not os.path.isdir(tree) and m.runner.run(tool_process.Command(
-                ["git", "-C", m.repo, "worktree", "add", "--detach", "--quiet", tree, sha], m.env)) != 0:
+        if not self.worktree(tree, sha):
             return False
         started, gate = machine.monotonic(), os.path.join(m.repo, "scripts", "jvm-gate")
         status = m.runner.run(tool_process.Command(
             [gate, "slot", TOOL, "--", "bash", "-c", SESSION, TOOL, gate, tree, log, *commands], m.env))
-        say(f"{TOOL}: {sha} resolved in {int(machine.monotonic() - started)}s (exit {status}, log {log})")
+        self.settle(sha, status, int(machine.monotonic() - started), log)
+        return True
+
+    def settle(self, sha: str, status: int, seconds: int, log: str) -> None:
+        """What a finished session says, and keeps (only a session that exited 0)."""
+        for line, err in session_lines(sha, status, seconds, log):
+            say(line, err=err)
         if status == 0:
             self.keep(sha)
-        else:
-            say(f"{TOOL}: {sha}'s session failed (exit {status}): nothing it wrote is kept", err=True)
-        return True
 
     def keep(self, sha: str) -> None:
         """A rename within one directory tree: each file appears in whole/ at once, finished."""
-        whole, key = self.m.whole(sha), self.m.ratchet_key()
-        for cc in self.m.countries:
-            if nonempty(f"{self.staging}/decisions-{cc}.jsonl"):
-                for file in glob.glob(f"{glob.escape(self.staging)}/*-{cc}.*"):
-                    os.replace(file, os.path.join(whole, os.path.basename(file)))
-        ratchet = f"{self.staging}/ratchet-{key}"
-        if nonempty(f"{ratchet}/ratchet-takes.tsv"):
-            shutil.rmtree(f"{whole}/ratchet-{key}", ignore_errors=True)
-            os.rename(ratchet, f"{whole}/ratchet-{key}")
+        m, staging = self.m, self.staging
+        names = sorted(os.listdir(staging))
+        filled = frozenset(filter(lambda name: nonempty(os.path.join(staging, name)), names))
+        ratchet = f"ratchet-{m.ratchet_key()}"
+        for move in kept_moves(names, filled, nonempty(f"{staging}/{ratchet}/ratchet-takes.tsv"), m.countries, ratchet):
+            install(move, staging, m.whole(sha))
 
     def log(self, sha: str) -> str:
         return os.path.join(self.m.store, f"{sha}.log")
@@ -244,13 +266,10 @@ class Resolver:
     def links(self, sha: str) -> None:
         """<out>/<sha>: links to the shared takes for reading them. The verdict reads whole/ itself: a run sharing <out>
         re-points these."""
-        m, whole, log = self.m, self.m.whole(sha), self.log(sha)
-        os.makedirs(os.path.join(m.out, sha), exist_ok=True)
-        for cc in m.countries:
-            link(f"{whole}/decisions-{cc}.jsonl", os.path.join(m.out, sha, f"decisions-{cc}.jsonl"))
-        link(f"{whole}/ratchet-{m.ratchet_key()}", os.path.join(m.out, sha, "ratchet"))
-        if os.path.exists(log) and log != os.path.join(m.out, f"{sha}.log"):
-            link(log, os.path.join(m.out, f"{sha}.log"))
+        log = self.log(sha)
+        os.makedirs(os.path.join(self.m.out, sha), exist_ok=True)
+        for target, name in self.m.read_links(sha, log, os.path.exists(log)):
+            link(target, name)
 
     def finished(self, sha: str) -> bool:
         whole, key = self.m.whole(sha), self.m.ratchet_key()
@@ -269,6 +288,22 @@ class Resolver:
         return False
 
 
+def announce(message: str) -> None:
+    if message:
+        say(message)
+
+
+def try_lock(path: str) -> Optional[IO[str]]:
+    """The file with this process holding its kernel lock, or None when another holds it."""
+    f = open(path, "a")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError:
+        f.close()
+        return None
+
+
 def read(path: str) -> str:
     try:
         with open(path) as f:
@@ -278,16 +313,12 @@ def read(path: str) -> str:
 
 
 def died_of(log: str) -> str:
-    """`grep -m1 -A1 <exception> log`: the first line naming an exception, and the line after it."""
+    """`grep -m1 -A1 <exception> log` (`first_exception` of its lines); nothing when the log cannot be read."""
     try:
         with open(log, errors="replace") as f:
-            lines = f.read().split("\n")
+            return first_exception(f.read().split("\n"))
     except OSError:
         return ""
-    for i, line in enumerate(lines):
-        if EXCEPTION.search(line):
-            return "\n".join(lines[i:i + 2])
-    return ""
 
 
 def usage() -> str:
@@ -328,21 +359,13 @@ def options(argv: List[str]) -> Optional[Options]:
     return o
 
 
-def newest_recording(cache: str) -> str:
-    runs = [int(run) for run in (laid.split(os.sep)[-6] for laid in
-                                 glob.glob(os.path.join(cache, "recordings", "*", "pair", "test", "resources",
-                                                        "fixtures", "corpus")))
-            if re.fullmatch(r"[0-9]+", run)]
-    if not runs:
-        raise Failed(f"no laid recording in {cache}/recordings (lay one with scripts/identity-slice first)")
-    return str(max(runs))
+def laid_corpora(cache: str) -> List[str]:
+    """The corpus directory of every recording whose pair is laid in the cache."""
+    return glob.glob(os.path.join(cache, "recordings", "*", "pair", "test", "resources", "fixtures", "corpus"))
 
 
-def countries_of(o: Options, pair: str) -> List[str]:
-    if o.countries:
-        return o.countries
-    return [os.path.basename(d)[len("enrichment-"):] for d in sorted(glob.glob(os.path.join(pair, "enrichment-*")))
-            if os.path.isdir(d)]
+def enrichment_directories(pair: str) -> List[str]:
+    return list(filter(os.path.isdir, sorted(glob.glob(os.path.join(pair, "enrichment-*")))))
 
 
 def live_env(o: Options, env: Dict[str, str]) -> None:
@@ -354,24 +377,38 @@ def live_env(o: Options, env: Dict[str, str]) -> None:
     env["KINOWO_IDENTITY_LIVE_GAPS_TMDB_KEY"] = key
 
 
+def out_of(o: Options, m: Measure) -> str:
+    """Where the run writes: the asked directory, else target/<tool>/<recording>/<base>..<head>[-live]."""
+    return o.out or os.path.join(REPO, "target", TOOL, m.recording, f"{m.base}..{m.head}" + ("-live" if o.live else ""))
+
+
+def store_of(live: bool, m: Measure) -> str:
+    """Where takes are kept: the run's own out when they are live (they change with time), else shared per recording."""
+    return m.out if live else os.path.join(m.cache, "measure-local", m.recording)
+
+
+def announcement(m: Measure, live: bool) -> str:
+    return (f"identity-measure-local: base {m.base}, head {m.head}, recording {m.recording}, countries "
+            f"{' '.join(m.countries)}{', live gaps' if live else ''}, out {m.out}")
+
+
 def measure_of(o: Options, env: Dict[str, str], runner: tool_process.Runner) -> Measure:
-    cache = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(env.get("HOME", ""), ".cache", "kinowo-identity")
+    cache = cache_of(env)
     env["KINOWO_IDENTITY_CACHE"] = cache
     m = Measure(runner, env, REPO, cache)
     m.base, m.head = m.short(o.base), m.short(o.head)
-    m.recording = o.recording or newest_recording(cache)
+    m.recording = chosen_recording(o.recording, laid_corpora(cache), cache)
     m.pair = os.path.join(cache, "recordings", m.recording, "pair", "test", "resources", "fixtures")
     if not os.path.isdir(os.path.join(m.pair, "corpus")):
         raise Failed(f"recording {m.recording} has no laid pair at {m.pair}")
-    m.countries = countries_of(o, m.pair)
+    m.countries = countries_in(o.countries, enrichment_directories(m.pair))
     live_env(o, env)
-    out = o.out or os.path.join(REPO, "target", TOOL, m.recording, f"{m.base}..{m.head}" + ("-live" if o.live else ""))
+    out = out_of(o, m)
     os.makedirs(out, exist_ok=True)
     m.out = os.path.abspath(out)  # each ref's commands run from its own worktree
-    m.store = m.out if o.live else os.path.join(cache, "measure-local", m.recording)
+    m.store = store_of(o.live, m)
     os.makedirs(os.path.join(m.store, "trees"), exist_ok=True)
-    say(f"identity-measure-local: base {m.base}, head {m.head}, recording {m.recording}, countries "
-        f"{' '.join(m.countries)}{', live gaps' if o.live else ''}, out {m.out}")
+    say(announcement(m, o.live))
     return m
 
 
@@ -395,17 +432,13 @@ def diffs(m: Measure, judgements: str) -> bool:
 def classified(m: Measure, run: str, judgements: str) -> bool:
     """The verdict CI's measure prints: the moves split by the judgements (cure, right lost, new wrong, ...), from the
     two refs' takes laid out as each takes row's artifact is. Whether it found none that fails."""
-    root = os.path.join(run, "classified")
-    for cc in m.countries:
-        for side, sha in (("base", m.base), ("head", m.head)):
-            directory = os.path.join(root, f"identity-takes-{cc}", side)
-            os.makedirs(directory, exist_ok=True)
-            os.symlink(f"{m.whole(sha)}/decisions-{cc}.jsonl", os.path.join(directory, f"decisions-{cc}.jsonl"))
-            os.symlink(f"{m.whole(sha)}/ratchet-{m.ratchet_key()}/ratchet-takes.tsv",
-                       os.path.join(directory, "ratchet-takes.tsv"))
+    for directory, decisions, final in m.classified_links(run):
+        os.makedirs(directory, exist_ok=True)
+        os.symlink(decisions, os.path.join(directory, os.path.basename(decisions)))
+        os.symlink(final, os.path.join(directory, "ratchet-takes.tsv"))
     say("")
     return m.runner.run(tool_process.Command(tool_python.isolated(
-        os.path.join(REPO, "scripts", "identity_measure.py"), root, "--judgements", judgements, "--countries",
+        os.path.join(REPO, "scripts", "identity_measure.py"), os.path.join(run, "classified"), "--judgements", judgements, "--countries",
         ",".join(m.countries)), m.env)) == 0
 
 
@@ -420,16 +453,9 @@ def verdict(m: Measure, run: str) -> int:
     passed = diffs(m, judgements)
     clean = classified(m, run, judgements)
     say(BLIND_SPOT)
-    # the classification decides (a right take lost or turned wrong, a new wrong one); a move nobody judged fails the
-    # takes diff alone, and must be judged before landing, as CI's measure says
-    if not clean:
-        say("NOT LANDABLE (local): see the classification above")
-        return 1
-    if not passed:
-        say("LANDABLE ONCE JUDGED (local): judge every unjudged move listed above first")
-        return 1
-    say("LANDABLE (local)")
-    return 0
+    status, line = landing(clean, passed)
+    say(line)
+    return status
 
 
 def measured(m: Measure) -> int:
@@ -437,13 +463,17 @@ def measured(m: Measure) -> int:
     run = tempfile.mkdtemp(prefix=".run.", dir=m.out)
     resolver = Resolver(m)
     try:
-        for side, sha in (("base", m.base), ("head", m.head)):
-            if not resolver.resolve(sha):
-                raise Failed(f"the {side} did not resolve (log {m.out}/{sha}.log)")
+        resolve_both(m, resolver)
         return verdict(m, run)
     finally:
         resolver.close()
         shutil.rmtree(run, ignore_errors=True)
+
+
+def resolve_both(m: Measure, resolver: "Resolver") -> None:
+    for side, sha in (("base", m.base), ("head", m.head)):
+        if not resolver.resolve(sha):
+            raise Failed(f"the {side} did not resolve (log {m.out}/{sha}.log)")
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:
