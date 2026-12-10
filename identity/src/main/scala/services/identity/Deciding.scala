@@ -20,7 +20,6 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
   final class FamilyDecisions(family: Clustered) {
     import family.{accepted, members, scope, votes}
     private val edges        = family.round.edges
-    private val clusterIndex = family.round.clusterIndex
 
     // A member billing several works is none of them, whichever film its cluster took or voted
     // ("We're Going on a Bear Hunt + The Tiger Who Came to Tea" {Joanna Harrison, Robin Shaw}, joined by its
@@ -47,7 +46,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
       val weak   = film.filterNot(_ => pinned).toSeq.flatMap(Corroboration.refused(placed, _, scope.of, linked, edges, backed)).toMap
       val rest   = placed.filterNot(weak.contains)
       if ((bills.isEmpty && piecesOf.isEmpty && weak.isEmpty) || film.isEmpty)
-        Seq(decisions.of(cluster, scope, family.filmOf, accepted, votes, edges, clusterIndex))
+        Seq(decisions.of(cluster, scope, accepted, votes, family.round))
       else
         restDecided(rest, film) ++
           Option.when(bills.nonEmpty)(none(bills, Seq("bills several works: none of them"), DecisionTrace.BillsBoth)) ++
@@ -61,7 +60,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
 
     // a cluster of bills or pieces alone takes no film its vote reaches either
     private def none(nodes: Seq[EvidenceNode], why: Seq[String], veto: String): ResolverDecision = {
-      val neither = decisions.of(nodes, scope, _ => None, Map.empty, Map.empty, edges, clusterIndex)
+      val neither = decisions.of(nodes, scope, Map.empty, Map.empty, family.round)
       neither.copy(explanation = why ++ neither.explanation)(neither.trace.copy(vetoed = Some(DecisionTrace.Veto(veto, None))))
     }
 
@@ -78,8 +77,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
         else votes -- rest.map(_.id) ++ voting.vote(rest, scope).collect {
           case (id, (taken, probability)) if film.contains(taken) => id -> ResolverDecisions.Vote(taken, probability, None)
         }
-      val restFilm: NodeId => Option[TmdbId] = id => accepted.get(id).orElse(restVotes.get(id).map(_.film))
-      Option.when(rest.nonEmpty)(decisions.of(rest, scope, restFilm, accepted, restVotes, edges, clusterIndex)).toSeq
+      Option.when(rest.nonEmpty)(decisions.of(rest, scope, accepted, restVotes, family.round)).toSeq
     }
   }
 }
@@ -91,5 +89,7 @@ private[identity] object Deciding {
   /** A family as clustering and voting left it: its members and scope, the films they took alone (`accepted`) or voted
    *  (`votes`) -- `filmOf` either --, and its final round of clusters. */
   final case class Clustered(members: Seq[EvidenceNode], scope: FamilyScope, accepted: Map[NodeId, TmdbId],
-                             votes: Map[NodeId, ResolverDecisions.Vote], filmOf: NodeId => Option[TmdbId], round: Clustering.Round)
+                             votes: Map[NodeId, ResolverDecisions.Vote], round: Clustering.Round) {
+    val filmOf: NodeId => Option[TmdbId] = ResolverDecisions.filmOf(accepted, votes)
+  }
 }

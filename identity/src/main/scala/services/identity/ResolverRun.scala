@@ -53,9 +53,9 @@ private[identity] final class ResolverRun(stages: ResolveStages, mutation: Mutat
     /** Each listing of a facts-free cluster whose title family backs two films or more by its siblings' own statements
      *  ([[ClusterVoting.contested]]), with those films and their venues: report only. */
     def contested: Seq[(ListingKey, Map[TmdbId, Set[String]])] = voting.contested(unaccepted, members, accepted, roundA.titleEdges)
-    private val filmOf: NodeId => Option[TmdbId] = id => accepted.get(id).orElse(votes.get(id).map(_.film))
+    private val filmOf = ResolverDecisions.filmOf(accepted, votes)
     private val finalRound = clustering.finalRound(members, filmOf)
-    private val decisions  = deciding.of(Deciding.Clustered(members, scope, accepted, votes, filmOf, finalRound))
+    private val decisions  = deciding.of(Deciding.Clustered(members, scope, accepted, votes, finalRound))
 
     def decided: (Seq[ResolverEdge], Seq[ResolverDecision], Int) = (finalRound.edges, decisions.all, finalRound.violations)
   }
