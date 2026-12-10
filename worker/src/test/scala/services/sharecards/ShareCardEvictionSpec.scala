@@ -11,7 +11,7 @@ import services.readmodel.ShareCardRef
 
 /** Which files a budget pass deletes and which films a prune re-projects, decided from values alone. */
 class ShareCardEvictionSpec extends AnyFlatSpec with Matchers {
-  private def file(name: String, bytes: Long) = StoredFile(Paths.get(name), name, "card", temp = false, bytes, Instant.EPOCH)
+  private def file(name: String, bytes: Long) = StoredFile(Paths.get(name), name, "card", StoredFileState.Finished, bytes, Instant.EPOCH)
   private val Seq(f1, f2, f3) = Seq(file("a", 40), file("b", 30), file("c", 20))
 
   "An eviction round" should "take the oldest files that free the excess, if every delete succeeds" in {

@@ -75,7 +75,11 @@ object ReviewDigest {
    *  (precision-sample, confidence medium): …`), and whether it judged the film by an alternative title alone (the
    *  record's "alternative title", an "alt '…'" one) — a billing judged by a title TMDB files beside the film's own, not
    *  by the billing's own facts. */
-  final case class Doubt(confidence: Option[String], byAlternativeTitle: Boolean) {
+  /** What an agent's judgement stood on: the billing's own facts, or a title TMDB files beside the film's own. */
+  enum JudgedBy { case OwnFacts, AlternativeTitle }
+
+  final case class Doubt(confidence: Option[String], judgedBy: JudgedBy) {
+    def byAlternativeTitle: Boolean = judgedBy == JudgedBy.AlternativeTitle
     /** Its place on the page: low, then medium, then judged by an alternative title, then the rest (high, or unstated). */
     def rank: Int = confidence match {
       case Some("low")             => 0
@@ -90,7 +94,7 @@ object ReviewDigest {
     private val AlternativeTitle = """(?i)\balternative[- ]titles?\b|\balt ['"‘“]""".r
 
     def of(evidence: String): Doubt = Doubt(Confidence.findFirstMatchIn(evidence).map(_.group(1).toLowerCase(java.util.Locale.ROOT)),
-      AlternativeTitle.findFirstIn(evidence).isDefined)
+      if (AlternativeTitle.findFirstIn(evidence).isDefined) JudgedBy.AlternativeTitle else JudgedBy.OwnFacts)
   }
 
   def readCandidates(path: Path): Seq[DigestItem] = parseCandidates(ReviewFiles.lines(path))

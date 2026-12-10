@@ -122,7 +122,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
     val name = path.getFileName.toString
     tools.FileRead.of {
       Option.when(Files.isRegularFile(path))(StoredFile(path, name, if (kind == Kind.Card && isCityCard(name)) Kind.City else kind,
-        temp = name.endsWith(TempSuffix), bytes = Files.size(path), modified = Files.getLastModifiedTime(path).toInstant))
+        state = if (name.endsWith(TempSuffix)) StoredFileState.WriteInProgress else StoredFileState.Finished, bytes = Files.size(path), modified = Files.getLastModifiedTime(path).toInstant))
     }.flatten
   }
 
@@ -274,9 +274,14 @@ object ShareCardStore {
   }
 }
 
-/** One file in the store. `kind` is where it lives (cards, posters or bases); `temp` marks a write
- *  in progress (or abandoned by a writer that died). */
-final case class StoredFile(path: Path, name: String, kind: String, temp: Boolean, bytes: Long, modified: Instant) {
+/** Whether a stored file is finished or a write in progress (or abandoned by a writer that died). */
+enum StoredFileState { case Finished, WriteInProgress }
+
+/** One file in the store. `kind` is where it lives (cards, posters or bases); `state` says whether it is a write
+ *  in progress. */
+final case class StoredFile(path: Path, name: String, kind: String, state: StoredFileState, bytes: Long, modified: Instant) {
+  def temp: Boolean = state == StoredFileState.WriteInProgress
+
   /** The film token its name carries (`<token>.jpg`), for a finished file. */
   def token: Option[String] = Option.when(!temp && kind != ShareCardStore.Kind.City && name.endsWith(".jpg"))(name.stripSuffix(".jpg"))
 
