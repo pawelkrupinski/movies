@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (327)
+## Landing and CI (328)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -229,7 +229,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 21 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 61 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
-| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +19; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 190 tools | - | KEEP |
+| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +19; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 191 tools | - | KEEP |
 | `scripts/ci/sbt-invalidate-exporters.sh` | Delete the compiled classes of every Scala source holding a wildcard export (`export X.*`, `export x.{a as _, *}`) | `scripts/ci/sbt-invalidate-exporters.sh` | skill CLAUDE.md; 2 tools | sbt-invalidate-exporters-test.sh | KEEP |
 | `scripts/ci/sbt-sources-key.sh` | The hash an sbt build cache is keyed by: the content of the sources a job compiles | `scripts/ci/sbt-sources-key.sh` | wf ci; 1 tool | sbt-sources-key-test.sh | KEEP |
 | `scripts/ci/sbt_guard.py` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH (scripts/ci/sbt-guard/sbt) | `scripts/ci/sbt_guard.py` | 2 tools | sbt_guard_test.py | Python |
@@ -280,7 +280,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/claude-hooks/unbounded-poll-guard` | Refuse a background poll loop that has no bound: it outlives the agent that started it. | `scripts/claude-hooks/unbounded-poll-guard` | skill CLAUDE.md, agent-ops; 2 tools | unbounded-poll-guard-test.sh | Python |
 | `scripts/config-quality-report` | The Nix, Terraform and Twirl-markup quality report and its ratchet (entry; the measure is scripts/ci/config_quality_report.py) | `scripts/config-quality-report` | hook pre-push; skill CLAUDE.md; 6 tools | - | - |
 | `scripts/coupling-report` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record (a name for coupling_report.py) | `scripts/coupling-report` | wf coupling-exemptions; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation; 11 tools | coupling_report_test.py | KEEP |
-| `scripts/coupling_report.py` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record. | `scripts/coupling_report.py` | 1 tool | coupling_report_test.py | Python |
+| `scripts/coupling_report.py` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record. | `scripts/coupling_report.py` | 2 tools | coupling_report_test.py | Python |
+| `scripts/coupling_report_values.py` | THE VALUES of scripts/coupling_report.py: which sbt task a markdown command runs and the split-check's arguments. No IO here. | `imported` | 1 tool | coupling_report_values_test.py | Python |
 | `scripts/design-rules/coupling_exemptions.py` | The coupling exemptions' check (coupling-exemptions.tsv): each row's date, specific why and kind, a row added or loosened under Coupling: | `python3 scripts/design-rules/coupling_exemptions.py` | 8 tools | coupling_exemptions_test.py | Python |
 | `scripts/e2e/sbt_stub.py` | The `sbt` of the tools' e2e worlds that run scripts/sbt-warm (sbt_warm_e2e_test, land_precheck_e2e_test) or the identity tools | `imported` | by hand | - | Python |
 | `scripts/fail-before` | Proves the commit gate: a test that fails before the change and passes after it | `scripts/fail-before` | wf identity-run; agentctl; skill CLAUDE.md, agent-ops; 11 tools | fail_before_test.py | MIGRATE |
@@ -339,7 +340,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
 | `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 9 tools | wait_for_test.py | KEEP |
 
-## Identity (278)
+## Identity (279)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -596,7 +597,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/identity_tooling/cache/identity_recordings.py` | A RECORDING DOWNLOADED ONCE INTO THE SHARED CACHE (scripts/lib; scripts/identity-tools's identity_recording, | `imported` | by hand | - | Python |
 | `scripts/lib/identity_tooling/cache/identity_tools_cache.py` | THE CACHE COMMANDS OF scripts/lib/identity_tooling/identity_tools.py (captures, trees, classpaths, recordings), and the composition root | `imported` | 1 tool | - | Python |
 | `scripts/lib/identity_tooling/cache/identity_tree_eviction.py` | THE REF TREES' CACHE KEPT TO A BUDGET (scripts/lib; refs/<sha> of identity_trees.py): a laid-out tree is a built git | `imported` | 1 tool | identity_tree_eviction_test.py | Python |
-| `scripts/lib/identity_tooling/cache/identity_trees.py` | A REF'S SOURCES LAID OUT ONCE UNDER THE CACHE (scripts/lib; scripts/identity-tools's identity_tree and the layout it | `imported` | 1 tool | identity_trees_test.py | Python |
+| `scripts/lib/identity_tooling/cache/identity_trees.py` | A REF'S SOURCES LAID OUT ONCE UNDER THE CACHE (scripts/lib; scripts/identity-tools's identity_tree and the layout it | `imported` | 2 tools | identity_trees_test.py | Python |
+| `scripts/lib/identity_tooling/cache/identity_trees_values.py` | THE VALUES of identity_trees.py: what a tool file's drop and a kept classpath depend on, decided from facts the tree's | `imported` | by hand | identity_trees_values_test.py | Python |
 | `scripts/lib/identity_tooling/ci/identity_dispatch.py` | A COMMIT MEASURED ON CI, the steps the identity tools share (scripts/lib; scripts/identity-tools's identity_measure_branch, | `imported` | 6 tools | - | Python |
 | `scripts/lib/identity_tooling/ci/identity_gate_commands.py` | THE COMMAND LINES OF THE JVM SEQUENCES THE IDENTITY TOOLS RUN (scripts/lib; scripts/identity-tools is the command that | `imported` | wf main; 1 tool | - | Python |
 | `scripts/lib/identity_tooling/ci/identity_jvm.py` | THE JVM EVERY IDENTITY TOOL RUNS IN, for the Python tools (scripts/lib; stdlib only): scripts/identity-tools's | `imported` | 6 tools | - | Python |
@@ -845,7 +847,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (196)
+## Dev (197)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -976,7 +978,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 29 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | skill CLAUDE.md; 2 tools | twirl_scripts_test.py | Python |
 | `scripts/linux-tree-slots.py` | choose where run-script-tests --linux keeps its tree slots and remove the idle ones; prints the base | `scripts/linux-tree-slots.py` | 2 tools | linux_tree_slots_test.py | Python |
-| `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 2 tools | linux_tree_sync_test.py | Python |
+| `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 3 tools | linux_tree_sync_test.py | Python |
+| `scripts/linux_tree_sync_values.py` | THE VALUES of scripts/linux-tree-sync.py: what to do with one path, decided from the facts the tool read. No IO here. | `imported` | 1 tool | linux_tree_sync_values_test.py | Python |
 | `scripts/listing_mirror.py` | WHAT THE LOCAL PROD MIRROR HOLDS of a listing (scripts/listing_history.py): the mongosh query over its identity | `imported` | 1 tool | - | Python |
 | `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 5 tools | - | KEEP |
 | `scripts/mobile_release.py` | Cut a mobile release: one version, one branch, both platforms. | `scripts/mobile_release.py` | wf android; 1 tool | mobile_release_test.py | Python |
