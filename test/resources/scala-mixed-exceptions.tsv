@@ -78,3 +78,4 @@ construction-io	identity/src/main/scala/services/identity/ResolveStages.scala:Re
 #
 # a safety instance kept: the rule's alternative would only say the same failure twice
 swallowed-error	base/src/main/scala/tools/concurrent/BackgroundRefreshed.scala:BackgroundRefreshed.refreshIf	2026-12-09	background re-read: the re-read's failure already went to onFailure inside refresh (its one owner, DebugSnapshot, logs it at WARN); the caller's Future only says when it ended	1
+test-copies	identity/src/test/scala/services/identity/agreement/PinnedStage.scala|testkit/src/main/scala/services/identity/agreement/AgreementStageFixture.scala	2026-12-10	spec stage builder: PinnedStage restates the fixture's parameter list to default the normalizer, calibration and clock for 60+ spec call sites; the fixture is testkit's stable older-ref seam and keeps its positional signature	2

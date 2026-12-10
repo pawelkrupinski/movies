@@ -71,7 +71,7 @@ test-copies	identity/src/test/scala/services/identity/OneRelaySpec.scala	2
 test-copies	identity/src/test/scala/services/identity/OneVersionPerBatchSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/RuleAblationSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/TrackedLookupsSpec.scala|worker/src/test/scala/services/identity/adapters/IdentityModelServiceSpec.scala	2
-test-copies	identity/src/test/scala/services/identity/agreement/AgreementBroadcastSpec.scala	9
+test-copies	identity/src/test/scala/services/identity/agreement/AgreementBroadcastSpec.scala	4
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementCorrectionSpec.scala	8
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementCorrectionSpec.scala|identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementKeyingSpec.scala|identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala	2
