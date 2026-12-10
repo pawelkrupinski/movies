@@ -50,13 +50,13 @@ class ListingResumptionSpec extends AnyFlatSpec with Matchers {
 
   "the departures of a drain" should "be the billed listings leaving, with their facts as last held and the drain's time" in {
     val held   = Map(listing(1).key -> listing(1))
-    val found  = ListingRetainer.departures(Seq(listing(1).key), Seq(listing(3)), Set(listing(3).key), Nil, _ => false, held.get, now)
+    val found  = ListingRetainer.departures(Seq(listing(1).key), ListingRetainer.Seen.of(Seq(listing(3))), Nil, _ => false, held.get, now)
     found shouldBe ListingRetainer.Departures(Map(listing(1).key -> Departed(listing(1), now)), Set.empty)
   }
 
   it should "not depart a listing held as kept, billed again, or unknown to the model" in {
     val held = Map(listing(1).key -> listing(1), listing(2).key -> listing(2))
-    val found = ListingRetainer.departures(Seq(listing(1).key, listing(2).key, listing(9).key), Seq(listing(2)), Set(listing(2).key), Nil,
+    val found = ListingRetainer.departures(Seq(listing(1).key, listing(2).key, listing(9).key), ListingRetainer.Seen.of(Seq(listing(2))), Nil,
       _ == listing(1).key, held.get, now)
     found.left shouldBe Map.empty
   }
