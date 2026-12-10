@@ -55,6 +55,28 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   // ── ScrapeCinemaHandler ───────────────────────────────────────────────────
 
+  /** A handler over `scraper` on Multikino's key, scraping through the fresh runner, the freshness store it stamps and that store's key. */
+  private final case class PlainScrape(fresh: InMemoryFreshnessStore, key: String, handler: ScrapeCinemaHandler)
+  private def plainScrapeOf(scraper: CinemaScraper): PlainScrape = {
+    val fresh = new InMemoryFreshnessStore
+    PlainScrape(fresh, ScrapeFreshnessPolicy.scrapeKey(Multikino),
+      ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock))
+  }
+
+  /** Multikino's own due schedule over a 14h country default, on a clock fixed at 2026-09-08 10:00Z: what a handler stamps and a due window reads. */
+  private final class VenueCadenceRun {
+    val zone         = models.City.forCinema(Multikino).get.zoneId
+    val fixedClock   = Clock.fixed(Instant.parse("2026-09-08T10:00:00Z"), ZoneOffset.UTC)
+    val nowLocal     = LocalDateTime.now(fixedClock.withZone(zone))
+    val freshness    = new InMemoryFreshnessStore
+    val venueCadence = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
+    val dueWindow    = new DueWindow(venueCadence.periodFor, 14.hours)
+    val venueKey     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
+    private val policy = new ScrapeFreshnessPolicy(freshness, clock = fixedClock, venueCadence = Some(venueCadence))
+    def handlerOver(scraper: CinemaScraper, runner: CinemaScrapeRunner): ScrapeCinemaHandler =
+      ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), runner, freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
+  }
+
   "ScrapeCinemaHandler" should "skip (no scrape) when the cinema is already fresh" in {
     val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
     val fresh   = new InMemoryFreshnessStore
@@ -74,9 +96,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "scrape and mark fresh when stale" in {
     val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
-    val fresh   = new InMemoryFreshnessStore
-    val key     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock)
+    val PlainScrape(fresh, key, h) = plainScrapeOf(scraper)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     scraper.calls shouldBe 1
     fresh.isFresh(key, FreshnessKind.CinemaScrape, specClock.instant()) shouldBe true
@@ -104,21 +124,15 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // directly, since a wiring mistake (forgetting to bind `touched`, passing the
   // wrong cinema) would pass a unit test of the pure function alone.
   it should "shorten a thin venue's own due schedule after landing a listing that runs out early" in {
-    val zone       = models.City.forCinema(Multikino).get.zoneId
-    val fixedClock = Clock.fixed(Instant.parse("2026-09-08T10:00:00Z"), ZoneOffset.UTC)
-    val nowLocal   = LocalDateTime.now(fixedClock.withZone(zone))
+    val cadence = new VenueCadenceRun
+    import cadence.{fixedClock, nowLocal}
     // 2h of runway against a 14h country default (the US cadence durant/moab sit
     // on) — well under, so periodFor halves it: 1h, still above the 30min floor.
     val thin = Seq(CinemaMovie(Movie("Coyote vs. Acme"), Multikino, posterUrl = None, filmUrl = None,
       synopsis = None, cast = Nil, director = Nil, showtimes = Seq(Showtime(nowLocal.plusHours(2), None))))
     val scraper      = new StubCinemaScraper(Multikino, thin)
-    val freshness    = new InMemoryFreshnessStore
-    val venueCadence = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
-    val dueWindow    = new DueWindow(venueCadence.periodFor, 14.hours)
-    val venueKey     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val policy = new ScrapeFreshnessPolicy(freshness, clock = fixedClock, venueCadence = Some(venueCadence))
-    val handler = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper),
-      freshRunner(), freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
+    import cadence.{dueWindow, freshness, venueKey}
+    val handler = cadence.handlerOver(scraper, freshRunner())
 
     handler.handle(task(Multikino)) shouldBe HandlerOutcome.Done
 
@@ -137,20 +151,14 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // off the listing the runner fetched. Read off what the sink placed, every venue's runway was zero,
   // so every venue came due again at the 30-minute floor — the whole roster at up to 28x its cadence.
   it should "keep a well-stocked venue on the country's cadence when the scrape goes to the identity intake" in {
-    val zone       = models.City.forCinema(Multikino).get.zoneId
-    val fixedClock = Clock.fixed(Instant.parse("2026-09-08T10:00:00Z"), ZoneOffset.UTC)
-    val nowLocal   = LocalDateTime.now(fixedClock.withZone(zone))
+    val cadence = new VenueCadenceRun
+    import cadence.{fixedClock, nowLocal}
     val stocked = Seq(CinemaMovie(Movie("Coyote vs. Acme"), Multikino, posterUrl = None, filmUrl = None,
       synopsis = None, cast = Nil, director = Nil, showtimes = Seq(Showtime(nowLocal.plusDays(2), None))))
     val intake = intakeOn(fixedClock)
     val runner = new CinemaScrapeRunner(intake, specClock)
-    val freshness    = new InMemoryFreshnessStore
-    val venueCadence = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
-    val dueWindow    = new DueWindow(venueCadence.periodFor, 14.hours)
-    val venueKey     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val policy = new ScrapeFreshnessPolicy(freshness, clock = fixedClock, venueCadence = Some(venueCadence))
-    val handler = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> new StubCinemaScraper(Multikino, stocked)),
-      runner, freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
+    import cadence.{dueWindow, freshness, venueKey}
+    val handler = cadence.handlerOver(new StubCinemaScraper(Multikino, stocked), runner)
 
     handler.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     withClue("two days of runway keeps the 14h country cadence, not the 30-minute floor: ") {
@@ -359,9 +367,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "swallow a scrape failure as Done and leave the cinema stale so the reaper retries" in {
     val scraper = new StubCinemaScraper(Multikino, throw new RuntimeException("HTTP 503 for GET https://x"))
-    val fresh   = new InMemoryFreshnessStore
-    val key     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock)
+    val PlainScrape(fresh, key, h) = plainScrapeOf(scraper)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     fresh.isFresh(key, FreshnessKind.CinemaScrape, specClock.instant()) shouldBe false
   }
