@@ -2,4 +2,4 @@
 # Purpose: Every step one raw billing goes through, in production order, to the title the resolver reads
 # The name its callers run (the skills, CLAUDE.md, identity-slice-old-ref-test.sh); scripts/title_trace.py is the tool,
 # its header (`--help`) says what it traces, and how.
-exec python3 "$(dirname "$0")/title_trace.py" "$@"
+exec python3 -B "$(dirname "$0")/title_trace.py" "$@"

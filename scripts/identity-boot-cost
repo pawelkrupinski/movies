@@ -2,4 +2,4 @@
 # Purpose: The identity boot-cost check: what the identity model allocates and spends a family
 # The name its callers run (the test-layers skill, docs/landing-process.md); scripts/identity_boot_cost_cli.py is the
 # tool, its header (`--help`) says what it measures, and how.
-exec python3 "$(dirname "$0")/identity_boot_cost_cli.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_boot_cost_cli.py" "$@"

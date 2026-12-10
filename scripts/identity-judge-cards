@@ -2,4 +2,4 @@
 # Purpose: An evidence card for every unjudged take of the unmatched-cluster capture
 # The name its callers run (the identity-investigation skill, CLAUDE.md); scripts/identity_judge_cards.py is the tool,
 # its header (`--help`) says what it cards, and how.
-exec python3 "$(dirname "$0")/identity_judge_cards.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_judge_cards.py" "$@"

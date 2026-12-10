@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Commit the review pages' answers as the user's judgements (a name for review_commit.py)
 # The name its callers run: scripts/review_commit.py is the tool, its header (`--help`) says what it does.
-exec python3 "$(dirname "$0")/review_commit.py" "$@"
+exec python3 -B "$(dirname "$0")/review_commit.py" "$@"

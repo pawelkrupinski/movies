@@ -2,4 +2,4 @@
 # Purpose: One sbt command on ci-runner's measure lane, with its verdict: the laptop's heavy test runs off the laptop (a name for ci_sbt.py)
 # ONE sbt COMMAND ON ci-runner's MEASURE LANE -- the name its callers run (scripts/sbt-warm --ci, scripts/fail-before --ci,
 # CLAUDE.md): scripts/ci_sbt.py is the tool, its header (`--help`) says what it does, and how.
-exec python3 "$(dirname "$0")/ci_sbt.py" "$@"
+exec python3 -B "$(dirname "$0")/ci_sbt.py" "$@"

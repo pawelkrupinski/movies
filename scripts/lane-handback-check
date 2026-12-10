@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Refuses a lane's hand-back that lacks its evidence (fail-before, what-if, unit run, commit rules, sbt stopped)
 # The name its callers run: scripts/lane_handback_check.py is the tool (its header says what it checks).
-exec python3 "$(dirname "$0")/lane_handback_check.py" "$@"
+exec python3 -B "$(dirname "$0")/lane_handback_check.py" "$@"

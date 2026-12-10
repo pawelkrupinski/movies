@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py)
 # The name its callers run: scripts/local-mirror/freshness.py is the tool, its header (`--help`) says what it does.
-exec python3 "$(dirname "$0")/freshness.py" "$@"
+exec python3 -B "$(dirname "$0")/freshness.py" "$@"

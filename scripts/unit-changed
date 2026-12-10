@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: The unit tests of the modules a change touches, in this checkout's warm sbt server (a name for unit_changed.py)
 # The name its callers run: scripts/unit_changed.py is the tool, its header (`--help`) says what it does.
-exec python3 "$(dirname "$0")/unit_changed.py" "$@"
+exec python3 -B "$(dirname "$0")/unit_changed.py" "$@"

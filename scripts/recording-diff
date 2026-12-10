@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Two "Record scrape fixtures" recordings compared — "is it the code, or new data?" in seconds
 # The name its callers run: scripts/recording_diff_cli.py is the tool (its header says what it does, and why).
-exec python3 "$(dirname "$0")/recording_diff_cli.py" "$@"
+exec python3 -B "$(dirname "$0")/recording_diff_cli.py" "$@"

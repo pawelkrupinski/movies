@@ -2,4 +2,4 @@
 # Purpose: The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs (a name for ratchet_diff_cli.py)
 # THE RATCHET DIFF -- the name its callers run (CLAUDE.md, a lane's report): scripts/ratchet_diff_cli.py is the tool,
 # its header (`--help`) says what it does, and how.
-exec python3 "$(dirname "$0")/ratchet_diff_cli.py" "$@"
+exec python3 -B "$(dirname "$0")/ratchet_diff_cli.py" "$@"

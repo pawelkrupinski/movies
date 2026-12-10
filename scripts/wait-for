@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture)
 # The name its callers run: scripts/wait_for.py is the tool (its header says what it does, and why).
-exec python3 "$(dirname "$0")/wait_for.py" "$@"
+exec python3 -B "$(dirname "$0")/wait_for.py" "$@"

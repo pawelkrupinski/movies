@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: The population walk's base side, for the pre-push hook's identity check
 # The name the pre-push hook runs: population_walk_base.py beside it is the tool, its header says what it does.
-exec python3 "$(dirname "$0")/population_walk_base.py" "$@"
+exec python3 -B "$(dirname "$0")/population_walk_base.py" "$@"

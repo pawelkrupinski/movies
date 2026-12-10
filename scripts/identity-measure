@@ -2,4 +2,4 @@
 # Purpose: Whole-corpus measure of a resolver change before landing it: every take it moves, every country
 # THE WHOLE-CORPUS MEASURE's entry, the name its callers run (identity-landing-check, agentctl, the skills, CLAUDE.md):
 # scripts/identity_measure_cli.py is the tool -- its header (`--help`) says what it measures, and how.
-exec python3 "$(dirname "$0")/identity_measure_cli.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_measure_cli.py" "$@"

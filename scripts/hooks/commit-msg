@@ -8,4 +8,4 @@ set -euo pipefail
 top="$(git rev-parse --show-toplevel)"
 tool="$top/scripts/ci/check_commit_message.py"
 [ -f "$tool" ] && command -v python3 > /dev/null || exit 0
-exec python3 "$tool" "$1"
+exec python3 -B "$tool" "$1"

@@ -2,4 +2,4 @@
 # Purpose: The proof of the identity test-impact selection (scripts/ci/identity_impact.py): mutations, the hook's own selection, a replay of history
 # The name its callers and docs give (CLAUDE.md, pre-push, project/TestImpact.scala); scripts/identity_impact_check.py
 # is the tool, its header (`--help`) says what each mode proves, and how.
-exec python3 "$(dirname "$0")/identity_impact_check.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_impact_check.py" "$@"

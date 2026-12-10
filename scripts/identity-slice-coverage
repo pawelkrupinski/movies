@@ -2,4 +2,4 @@
 # Purpose: Slice answer coverage: every pinned slice decided again from its own answers, naming each missing request
 # The name its callers run (the pre-push hook's identity area, local-tests.txt); scripts/identity_slice_coverage.py is
 # the tool, its header (`--help`) says what it checks, and how.
-exec python3 "$(dirname "$0")/identity_slice_coverage.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_slice_coverage.py" "$@"

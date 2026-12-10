@@ -19,5 +19,5 @@ cd "$(dirname "$0")/.."
 # the server: the it/ suites run in the sbt JVM and read MONGODB_URI from its environment, which a kept server lacks.
 # scripts/own_mongod.py run starts the server, runs this with OWN_MONGOD_URI set and ends the server after it, however it
 # ends (a TERM, INT or HUP included); its status is sbt's, or 1 when the server never became PRIMARY.
-exec python3 scripts/own_mongod.py run it -- sh -c \
+exec python3 -B scripts/own_mongod.py run it -- sh -c \
   'MONGODB_URI="$OWN_MONGOD_URI" MONGODB_DB=kinowo_it exec scripts/sbt-warm --exclusive scripts/it-local.sh sbt "$@"' _ "${@:-itAll}"

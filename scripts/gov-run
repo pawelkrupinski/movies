@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: The governor for one command: <command> run under a governor ticket (scripts/jvm-gate gov_hold, `agentctl gov`, ~/bin/AGENTCTL.md "gov")
 # The name its callers run: scripts/gov_run.py is the tool (its header says what it does, and why).
-exec python3 "$(dirname "$0")/gov_run.py" "$@"
+exec python3 -B "$(dirname "$0")/gov_run.py" "$@"

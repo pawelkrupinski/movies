@@ -2,4 +2,4 @@
 # Purpose: The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record (a name for coupling_report.py)
 # THE COUPLING REPORT -- the name its callers run (CLAUDE.md, the pre-push hook, agentctl, coupling-exemptions.yml):
 # scripts/coupling_report.py is the tool, its header (`--help`) says what it does, and how.
-exec python3 "$(dirname "$0")/coupling_report.py" "$@"
+exec python3 -B "$(dirname "$0")/coupling_report.py" "$@"

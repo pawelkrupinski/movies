@@ -2,4 +2,4 @@
 # Purpose: A local what-if of a resolver change over prod's current corpus, in minutes
 # A LOCAL WHAT-IF OF A RESOLVER CHANGE's entry, the name its callers run (agentctl, identity-stamp-carry, the skills,
 # CLAUDE.md): scripts/identity_what_if_cli.py is the tool -- its header (`--help`) says what it resolves, and how.
-exec python3 "$(dirname "$0")/identity_what_if_cli.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_what_if_cli.py" "$@"

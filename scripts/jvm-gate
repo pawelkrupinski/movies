@@ -2,4 +2,4 @@
 # Purpose: The JVM gate as a command: a JVM slot, governor ticket or lock held for a command it runs (slot, cpu, hold, lock, keep, keeper, width, route)
 # The name its callers run: scripts/jvm_gate_cli.py is the tool (its header says what it does, and why).
 here=$(dirname "$0")
-exec python3 "$here/jvm_gate_cli.py" "$@"
+exec python3 -B "$here/jvm_gate_cli.py" "$@"

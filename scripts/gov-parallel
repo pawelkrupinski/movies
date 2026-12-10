@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: THE GOVERNED FAN-OUT for a shell: xargs -P under a governor ticket charged its width, or within the ticket it runs under
 # The name its callers run: scripts/gov_parallel.py is the tool (its header says what it does, and why).
-exec python3 "$(dirname "$0")/gov_parallel.py" "$@"
+exec python3 -B "$(dirname "$0")/gov_parallel.py" "$@"

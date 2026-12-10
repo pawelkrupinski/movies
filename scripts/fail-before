@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Proves the commit gate: a test that fails before the change and passes after it
 # The name its callers run (agentctl, the skills, the hook's messages): scripts/fail_before.py is the tool (its header says what it does).
-exec python3 "$(dirname "$0")/fail_before.py" "$@"
+exec python3 -B "$(dirname "$0")/fail_before.py" "$@"

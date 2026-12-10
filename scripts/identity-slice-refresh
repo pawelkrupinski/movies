@@ -2,4 +2,4 @@
 # Purpose: Re-pin identity slice cases on this checkout's code, in place, keeping each case's expected.tsv
 # The name its callers run (the identity-investigation skill); scripts/identity_slice_refresh.py is the tool, its header
 # (`--help`) says what it re-pins, and how.
-exec python3 "$(dirname "$0")/identity_slice_refresh.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_slice_refresh.py" "$@"

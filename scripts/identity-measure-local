@@ -2,4 +2,4 @@
 # Purpose: The identity measure, locally: scripts/identity-measure's whole-corpus base-vs-head verdict with no GitHub
 # The name its callers run (the skills, CLAUDE.md); scripts/identity_measure_local.py is the tool, its header (`--help`)
 # says what it measures, and how.
-exec python3 "$(dirname "$0")/identity_measure_local.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_measure_local.py" "$@"

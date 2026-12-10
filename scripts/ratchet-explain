@@ -2,4 +2,4 @@
 # Purpose: The ratchet explainer (CLAUDE.md, "Code quality ratchets"): why a Scala measure counts a row (a name for ratchet_explain.py)
 # THE RATCHET EXPLAINER -- the name its callers run: scripts/ratchet_explain.py is the tool, its header (`--help`) says
 # what it does, and how.
-exec python3 "$(dirname "$0")/ratchet_explain.py" "$@"
+exec python3 -B "$(dirname "$0")/ratchet_explain.py" "$@"

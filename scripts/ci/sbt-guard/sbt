@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH
 # The name every workflow runs (OneSbtPathSpec): ../sbt_guard.py is the tool, its header says what it does and why.
-exec python3 "$(dirname "$0")/../sbt_guard.py" "$@"
+exec python3 -B "$(dirname "$0")/../sbt_guard.py" "$@"

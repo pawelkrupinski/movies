@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9)
 # The name its callers run: fleet_db_finish.py beside it is the tool, its header (`--help`) says what it does.
-exec python3 "$(dirname "$0")/fleet_db_finish.py" "$@"
+exec python3 -B "$(dirname "$0")/fleet_db_finish.py" "$@"

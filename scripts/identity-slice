@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Reproduce one listing's identity take — matched or not, model and agreement — from a recording, in seconds
 # The name its callers run (the skills, identity-explain, prod's `repro` lines); the tool: scripts/identity_slice_cli.py
-exec python3 "$(dirname "$0")/identity_slice_cli.py" "$@"
+exec python3 -B "$(dirname "$0")/identity_slice_cli.py" "$@"

@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: No network for the tests: run a command that may reach loopback and nothing else
 # The name the workflows run: scripts/ci/no_network.py is the tool (its header says what it does).
-exec python3 "$(dirname "$0")/no_network.py" "$@"
+exec python3 -B "$(dirname "$0")/no_network.py" "$@"
