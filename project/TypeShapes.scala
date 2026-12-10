@@ -21,15 +21,17 @@ object TypeShapes {
   /** Whether the type written `text` is a collaborator, `data` being the data type names known besides [[StandardValues]]
    *  when the caller passes them in (as `quality.Safety` does; coupling passes none). */
   def isCollaborator(text: String, data: Set[String]): Boolean = {
-    val t = text.trim
-    if (hasTopLevel(t, "=>")) true
-    else if (t.startsWith("(") || Seq(" & ", " | ", " with ", "{").exists(hasTopLevel(t, _))) false // tuple, intersection, union, refinement
+    val t = text.takeWhile(_ != '{').trim // a refinement is judged by its base
+    val members = splitTopLevel(t, Seq(" & ", " | ", " with "))
+    if (members.size > 1) members.exists(isCollaborator(_, data)) // a compound is data only when every member is
+    else if (t.isEmpty || t.startsWith("(") && !hasTopLevel(t, "=>")) false // a bare refinement or a tuple
+    else if (hasTopLevel(t, "=>")) true
     else {
       val open = t.indexOf('[')
       if (open < 0) !data(simpleName(t))
       else {
         val base = simpleName(t.substring(0, open))
-        val args = splitTopLevel(t.substring(open + 1, t.lastIndexOf(']')))
+        val args = splitTopLevel(t.substring(open + 1, t.lastIndexOf(']')), Seq(","))
         if (Containers(base)) args.forall(isCollaborator(_, data)) else !data(base)
       }
     }
@@ -46,9 +48,10 @@ object TypeShapes {
   private def hasTopLevel(text: String, token: String): Boolean =
     text.indices.exists(i => text.startsWith(token, i) && depthAt(text)(i) == 0)
 
-  private def splitTopLevel(text: String): Seq[String] = {
+  private def splitTopLevel(text: String, separators: Seq[String]): Seq[String] = {
     val depth = depthAt(text)
-    val cuts = text.indices.filter(i => text(i) == ',' && depth(i) == 0)
-    (-1 +: cuts :+ text.length).sliding(2).map { case Seq(from, to) => text.substring(from + 1, to) }.toSeq
+    val cuts = text.indices.flatMap(i => separators.find(text.startsWith(_, i)).filter(_ => depth(i) == 0).map(i -> _.length))
+    val bounds = (0 -> 0) +: cuts.map { case (i, n) => i -> (i + n) }
+    bounds.zip(bounds.drop(1).map(_._1) :+ text.length).map { case ((_, start), end) => text.substring(start, end) }
   }
 }
