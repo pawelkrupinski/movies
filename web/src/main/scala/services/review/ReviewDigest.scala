@@ -71,13 +71,11 @@ object ReviewDigest {
   /** An agent's judgement the user has not confirmed or overruled yet. */
   def agentJudged(evidence: String): Boolean = AgentMarker.findFirstIn(evidence).isDefined && !userJudged(evidence)
 
-  /** How sure an agent said it was of a judgement: the `confidence <word>` its evidence states (`AGENT-JUDGED 2026-11-13
-   *  (precision-sample, confidence medium): …`), and whether it judged the film by an alternative title alone (the
-   *  record's "alternative title", an "alt '…'" one) — a billing judged by a title TMDB files beside the film's own, not
-   *  by the billing's own facts. */
   /** What an agent's judgement stood on: the billing's own facts, or a title TMDB files beside the film's own. */
   enum JudgedBy { case OwnFacts, AlternativeTitle }
 
+  /** How sure an agent said it was of a judgement: the `confidence <word>` its evidence states (`AGENT-JUDGED 2026-11-13
+   *  (precision-sample, confidence medium): …`), and whether it judged the film by an alternative title alone. */
   final case class Doubt(confidence: Option[String], judgedBy: JudgedBy) {
     def byAlternativeTitle: Boolean = judgedBy == JudgedBy.AlternativeTitle
     /** Its place on the page: low, then medium, then judged by an alternative title, then the rest (high, or unstated). */
