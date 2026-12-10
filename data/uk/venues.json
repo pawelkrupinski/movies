@@ -59,9 +59,9 @@
   "cinemaObject": "AlexandraNewtonAbbot",
   "displayName": "Alexandra Newton Abbot",
   "town": "Newton Abbot",
-  "address": "Market Street, Newton Abbot TQ12 6YQ",
-  "lat": 50.51675,
-  "lon": -3.62663
+  "address": "Market Street, Newton Abbot TQ12 2RB",
+  "lat": 50.53088,
+  "lon": -3.61207
  },
  {
   "cinemaObject": "AnLanntairArtsCentreStornowayIsleOfLewis",
@@ -475,9 +475,9 @@
   "cinemaObject": "CinemaSaltcoatsPremierLeisure",
   "displayName": "Cinema Saltcoats (Premier Leisure)",
   "town": "Saltcoats",
-  "address": "The Esplanade, Saltcoats KA8 8EX",
-  "lat": 55.46943,
-  "lon": -4.62851
+  "address": "The Esplanade, Saltcoats KA21 5DA",
+  "lat": 55.63109,
+  "lon": -4.79384
  },
  {
   "cinemaObject": "CinemacMacclesfield",
@@ -3419,25 +3419,25 @@
   "cinemaObject": "OdeonCinemaPreston",
   "displayName": "Odeon Cinema Preston",
   "town": "Preston",
-  "address": "Riversway, Preston PR2 2QY",
-  "lat": 53.8045,
-  "lon": -2.6307
+  "address": "Riversway, Preston PR2 2YQ",
+  "lat": 53.75965,
+  "lon": -2.72909
  },
  {
   "cinemaObject": "OdeonCinemaRichmond",
   "displayName": "Odeon Cinema Richmond",
   "town": "London",
   "address": "72 Hill Street, Richmond, London TW9 1TW",
-  "lat": 51.4728,
-  "lon": -0.3008
+  "lat": 51.45868,
+  "lon": -0.30554
  },
  {
   "cinemaObject": "OdeonCinemaRochdale",
   "displayName": "Odeon Cinema Rochdale",
   "town": "Rochdale",
-  "address": "Sandbrook Park, Rochdale BL1 1QD",
-  "lat": 53.577,
-  "lon": -2.42564
+  "address": "Sandbrook Park, Rochdale OL11 1RY",
+  "lat": 53.60299,
+  "lon": -2.16438
  },
  {
   "cinemaObject": "OdeonCinemaSalisbury",
@@ -3926,6 +3926,14 @@
   "address": "Oaks Road, Dungannon BT71 4AR",
   "lat": 54.5102,
   "lon": -6.76597
+ },
+ {
+  "cinemaObject": "OmniplexGlasgow",
+  "displayName": "Omniplex Glasgow",
+  "town": "Glasgow",
+  "address": "7 Renfrew Street, Glasgow G2 3AB",
+  "lat": 55.86495,
+  "lon": -4.25426
  },
  {
   "cinemaObject": "OmniplexHighWycombeFormerlyEmpire",
@@ -4472,6 +4480,14 @@
   "lon": -1.70879
  },
  {
+  "cinemaObject": "ReelCinemaBishopAuckland",
+  "displayName": "Reel Cinema Bishop Auckland",
+  "town": "Bishop Auckland",
+  "address": "Bishop Auckland Retail Park, Bishop Auckland DL14 9AA",
+  "lat": 54.63864,
+  "lon": -1.68885
+ },
+ {
   "cinemaObject": "ReelCinemaBlackburn",
   "displayName": "Reel Cinema Blackburn",
   "town": "Blackburn",
@@ -4944,6 +4960,14 @@
   "lon": -1.13155
  },
  {
+  "cinemaObject": "SavoyGainsborough",
+  "displayName": "Savoy Gainsborough",
+  "town": "Gainsborough",
+  "address": "1 Marshalls Walk, Gainsborough DN21 2FR",
+  "lat": 53.39916,
+  "lon": -0.77574
+ },
+ {
   "cinemaObject": "SavoyGrantham",
   "displayName": "Savoy Grantham",
   "town": "Grantham",
@@ -5131,9 +5155,9 @@
   "cinemaObject": "ShowcaseDeLuxReading",
   "displayName": "Showcase de Lux Reading",
   "town": "Reading",
-  "address": "Reading Road, Winnersh, Reading RG41 5EH",
-  "lat": 51.42422,
-  "lon": -0.86904
+  "address": "Reading Road, Winnersh, Reading RG41 5HG",
+  "lat": 51.43815,
+  "lon": -0.8986
  },
  {
   "cinemaObject": "ShowcaseDeLuxSouthampton",

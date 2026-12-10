@@ -423,6 +423,15 @@
    "population": 1157603,
    "landmass": "Great Britain"
   },
+  "Bishop Auckland, County Durham": {
+   "name": "Bishop Auckland",
+   "nation": "England",
+   "county": "County Durham",
+   "lat": 54.65554,
+   "lon": -1.67706,
+   "population": 26050,
+   "landmass": "Great Britain"
+  },
   "Bishop's Stortford, Hertfordshire": {
    "name": "Bishop's Stortford",
    "nation": "England",
@@ -1717,6 +1726,15 @@
    "lat": 51.22834,
    "lon": -2.32211,
    "population": 26203,
+   "landmass": "Great Britain"
+  },
+  "Gainsborough, Lincolnshire": {
+   "name": "Gainsborough",
+   "nation": "England",
+   "county": "Lincolnshire",
+   "lat": 53.38333,
+   "lon": -0.76667,
+   "population": 20537,
    "landmass": "Great Britain"
   },
   "Galashiels, Scottish Borders": {
@@ -3447,6 +3465,15 @@
    "population": 44748,
    "landmass": "Great Britain"
   },
+  "Saltcoats, Ayrshire": {
+   "name": "Saltcoats",
+   "nation": "Scotland",
+   "county": "Ayrshire",
+   "lat": 55.63616,
+   "lon": -4.78588,
+   "population": 12250,
+   "landmass": "Great Britain"
+  },
   "Sandwich, Kent": {
    "name": "Sandwich",
    "nation": "England",
@@ -4543,7 +4570,7 @@
   "CineLumiereLondon": "London, Greater London",
   "CinebowlUttoxeter": "Uttoxeter, Staffordshire",
   "CinemaCityPicturehouseNorwich": "Norwich, Norfolk",
-  "CinemaSaltcoatsPremierLeisure": "Ayr, Ayrshire",
+  "CinemaSaltcoatsPremierLeisure": "Saltcoats, Ayrshire",
   "CinemacMacclesfield": "Macclesfield, Cheshire",
   "CinemarshTheMarshAcademy": "New Romney, Kent",
   "CineworldAldershot": "Aldershot, Hampshire",
@@ -4975,6 +5002,7 @@
   "OmniplexDownpatrick": "Downpatrick, Newry, Mourne and Down",
   "OmniplexDundonald": "Belfast, Belfast",
   "OmniplexDungannon": "Dungannon, Mid Ulster",
+  "OmniplexGlasgow": "Glasgow, Glasgow",
   "OmniplexHighWycombeFormerlyEmpire": "High Wycombe, Buckinghamshire",
   "OmniplexIpswichFormerlyEmpire": "Ipswich, Suffolk",
   "OmniplexLarne": "Larne, Mid and East Antrim",
@@ -5043,6 +5071,7 @@
   "ReadingBiscuitFactory": "Reading, Berkshire",
   "RebelCinema": "Bude, Cornwall",
   "RedCarpetBartonMarina": "Barton-under-Needwood, Staffordshire",
+  "ReelCinemaBishopAuckland": "Bishop Auckland, County Durham",
   "ReelCinemaBlackburn": "Blackburn, Lancashire",
   "ReelCinemaBorehamwood": "Borehamwood, Hertfordshire",
   "ReelCinemaBridgnorthMajestic": "Bridgnorth, Shropshire",
@@ -5102,6 +5131,7 @@
   "SavoyCinemaCorby": "Corby, Northamptonshire",
   "SavoyCinemaNottingham": "Nottingham, Nottinghamshire",
   "SavoyDoncaster": "Doncaster, South Yorkshire",
+  "SavoyGainsborough": "Gainsborough, Lincolnshire",
   "SavoyGrantham": "Grantham, Lincolnshire",
   "SavoyHeatonMoor": "Stockport, Greater Manchester",
   "SavoyScottCinemasExmouth": "Exmouth, Devon",

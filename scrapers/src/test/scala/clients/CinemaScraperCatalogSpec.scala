@@ -540,13 +540,13 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     admitOne.find(_.cinema == UkRoster("MovieHouseCitySideBelfast")).value.url shouldBe "https://moviehouse.co.uk/cityside-belfast/whatson"
   }
 
-  // Twelve of those venues are Reel Cinemas' Jacro sites (`reelcinemas.co.uk/<town>/`) and read their own site: what's on,
+  // Thirteen of those venues are Reel Cinemas' Jacro sites (`reelcinemas.co.uk/<town>/`) and read their own site: what's on,
   // coming soon and the film pages (`ReelClientSpec`).
   it should "read the Reel Jacro venues off their own site, no longer awaiting a source" in {
     val reel = catalog().all.collect { case client: ReelJacroClient => client }
-    reel should have size 12
+    reel should have size 13
     reel.foreach(_.awaitingSource shouldBe false)
-    reel.flatMap(_.sourceUrl).distinct should have size 12
+    reel.flatMap(_.sourceUrl).distinct should have size 13
     reel.flatMap(_.scrapeHosts).toSet shouldBe Set("reelcinemas.co.uk")
     reel.find(_.cinema == UkRoster("ReelCinemaChippenhamAstoria")).value.sourceUrl.value shouldBe "https://reelcinemas.co.uk/chippenham/"
   }
@@ -614,13 +614,13 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     imc.find(_.cinema == UkRoster("IMCCinemaEnniskillen")).value.sourceUrl.value shouldBe "https://imc.ie/Schedule/Enniskillen/"
   }
 
-  // Twenty-one of those venues are Omniplex cinemas (14 in Northern Ireland, 6 in England, Clydebank in Scotland) and
+  // Twenty-two of those venues are Omniplex cinemas (14 in Northern Ireland, 6 in England, Clydebank and Glasgow in Scotland) and
   // read the chain's own site, one venue page and one request for each other day of its calendar (`OmniplexClientSpec`).
   it should "read the Omniplex venues off the chain's own site, no longer awaiting a source" in {
     val omniplex = catalog().all.collect { case client: OmniplexClient => client }
-    omniplex should have size 21
+    omniplex should have size 22
     omniplex.foreach(_.awaitingSource shouldBe false)
-    omniplex.flatMap(_.sourceUrl).distinct should have size 21
+    omniplex.flatMap(_.sourceUrl).distinct should have size 22
     omniplex.flatMap(_.scrapeHosts).toSet shouldBe Set("www.omniplexcinemas.co.uk")
     omniplex.find(_.cinema == UkRoster("OmniplexDundonald")).value.sourceUrl.value shouldBe "https://www.omniplexcinemas.co.uk/cinema/showtimes/belfast"
   }
@@ -712,7 +712,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ilkley.sourceUrl.value shouldBe "https://book.ilkleycinema.co.uk/IlkleyCinema.dll/"
     ilkley.fetch().flatMap(_.showtimes) should have size 166
     val savoyVenues = c.all.collect { case s: SavoyClient => s.cinema }
-    savoyVenues should have size 76
+    savoyVenues should have size 77
   }
 
   // The ICA never had a showtime from Flicks; its Spektrix box office sells two months

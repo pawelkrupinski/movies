@@ -382,7 +382,7 @@ struct City: Codable, Hashable {
         City(slug: "ashford", name: "Ashford", lat: 51.1465, lon: 0.8738, country: "uk", region: "England", subregion: "Kent"),
         City(slug: "aviemore", name: "Aviemore", lat: 57.1955, lon: -3.8259, country: "uk", region: "Scotland", subregion: "Highland"),
         City(slug: "aylesbury", name: "Aylesbury", lat: 51.8167, lon: -0.8146, country: "uk", region: "England", subregion: "Buckinghamshire"),
-        City(slug: "ayr", name: "Ayr", lat: 55.4627, lon: -4.6339, country: "uk", region: "Scotland"),
+        City(slug: "ayr", name: "Ayr area", lat: 55.4627, lon: -4.6339, country: "uk", region: "Scotland"),
         City(slug: "bala", name: "Bala", lat: 52.9111, lon: -3.5972, country: "uk", region: "Wales", subregion: "Gwynedd"),
         City(slug: "ballymena", name: "Ballymena", lat: 54.8636, lon: -6.2763, country: "uk", region: "Northern Ireland"),
         City(slug: "banbridge", name: "Banbridge", lat: 54.3500, lon: -6.2833, country: "uk", region: "Northern Ireland"),

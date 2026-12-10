@@ -94,8 +94,7 @@ a name it cannot place stops the run:
   town its address names, beside (3 km) a place in another council area, is in
   that area's biggest town nearby: Cumbernauld's Lanternhouse ("Glasgow G67") is
   Cumbernauld, Pocklington's arts centre ("York YO42") Pocklington, the NEC
-  ("Birmingham") Solihull. `MISPLACED` exempts a venue harvested at the wrong
-  coordinates (Odeon Rochdale, at Bolton's).
+  ("Birmingham") Solihull.
 - **Towns GeoNames lacks** (`OWN_TOWNS`: Beeston, Cromarty, Crosby, Wellington
   in Somerset) are centred on their venues, with no population.
 - **A town is its name AND its county.** Newport (Isle of Wight) and Newport

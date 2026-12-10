@@ -430,7 +430,7 @@ object Cities {
         City("ashford", "Ashford", 51.1465, 0.8738, "uk", "England", "Kent"),
         City("aviemore", "Aviemore", 57.1955, -3.8259, "uk", "Scotland", "Highland"),
         City("aylesbury", "Aylesbury", 51.8167, -0.8146, "uk", "England", "Buckinghamshire"),
-        City("ayr", "Ayr", 55.4627, -4.6339, "uk", "Scotland"),
+        City("ayr", "Ayr area", 55.4627, -4.6339, "uk", "Scotland"),
         City("bala", "Bala", 52.9111, -3.5972, "uk", "Wales", "Gwynedd"),
         City("ballymena", "Ballymena", 54.8636, -6.2763, "uk", "Northern Ireland"),
         City("banbridge", "Banbridge", 54.3500, -6.2833, "uk", "Northern Ireland"),

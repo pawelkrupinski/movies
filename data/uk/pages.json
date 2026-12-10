@@ -182,6 +182,7 @@
     "GrosvenorCinemaGlasgow",
     "IMAXAtGlasgowScienceCentre",
     "OdeonLuxeGlasgow",
+    "OmniplexGlasgow",
     "VueCinemasGlasgowFort",
     "VueCinemasGlasgowStEnoch"
    ]
@@ -1960,7 +1961,7 @@
   },
   {
    "slug": "ayr",
-   "kind": "town",
+   "kind": "cluster",
    "name": "Ayr",
    "anchor": "Ayr, Ayrshire",
    "nation": "Scotland",
@@ -1969,7 +1970,8 @@
    "lat": 55.4627,
    "lon": -4.6339,
    "towns": [
-    "Ayr, Ayrshire"
+    "Ayr, Ayrshire",
+    "Saltcoats, Ayrshire"
    ],
    "cinemas": [
     "AstoriaCinemaAyr",
@@ -2877,10 +2879,12 @@
    "lon": -1.5504,
    "towns": [
     "Darlington, County Durham",
+    "Bishop Auckland, County Durham",
     "Catterick Garrison, North Yorkshire",
     "Richmond, North Yorkshire"
    ],
    "cinemas": [
+    "ReelCinemaBishopAuckland",
     "SavoyCinemaCatterickGarrison",
     "StationCinemaRichmond",
     "VueCinemasDarlington"
@@ -4622,10 +4626,12 @@
    "lon": -0.6544,
    "towns": [
     "Scunthorpe, Lincolnshire",
-    "Goole, East Riding of Yorkshire"
+    "Goole, East Riding of Yorkshire",
+    "Gainsborough, Lincolnshire"
    ],
    "cinemas": [
     "JunctionGoole",
+    "SavoyGainsborough",
     "VueCinemasScunthorpe"
    ]
   },

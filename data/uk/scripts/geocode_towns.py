@@ -174,11 +174,6 @@ VENUE_TOWNS = {
     "CineworldStHelierJersey": "Saint Helier",               # "Jersey"
 }
 
-#: Venues whose harvested coordinates are not where the venue is, so the town
-#: their address names is trusted over them: Odeon Rochdale (Sandbrook Park,
-#: Rochdale) was harvested at Bolton's coordinates, beside a "BL1" postcode.
-MISPLACED = {"OdeonCinemaRochdale"}
-
 #: Towns GeoNames' cities1000 does not list (or lists far from the town), each a
 #: real town with a cinema: centred on its venues, with no population. Keyed by
 #: the normalised harvested name; the value is the name the page shows.
@@ -318,8 +313,7 @@ def place(venues, gazetteer, venue_towns=VENUE_TOWNS):
             # a place in another council area, is in that area's biggest town
             # nearby — Showcase Coatbridge sits in Bargeddie, which is Coatbridge.
             beside = nearest(at, BESIDE_KM)
-            if (town_pages.km(at, g[7]) > POSTAL_REACH_KM and beside and beside[8] != g[8]
-                    and v["cinemaObject"] not in MISPLACED):
+            if (town_pages.km(at, g[7]) > POSTAL_REACH_KM and beside and beside[8] != g[8]):
                 g = max((h for h in gazetteer if h[8] == beside[8] and town_pages.km(at, h[7]) <= AREA_TOWN_KM),
                         key=lambda h: (h[4], h[1]))
             town_of[v["cinemaObject"]] = keep(g)

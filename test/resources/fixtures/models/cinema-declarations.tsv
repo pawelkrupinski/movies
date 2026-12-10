@@ -1,5 +1,5 @@
-# Source.all order	dce91e7153200ebd1296af48802399446fdfc2c950acbe57435f7f612d95d3c2
-# Cinema.byCity order	a9b01b3d1119d49e57d3ce365b77b58fb899f1309e923953e439c7204ede2f5f
+# Source.all order	7b8785762448191007e8499e3849d42ff5e68d09f8f72daed1595e03fa2f7cb4
+# Cinema.byCity order	08418fc189bb651913b65c9f140dd292182923c05e01a851b46c330d6d1e0a17
 Multikino	models.Multikino$	Multikino Stary Browar	Multikino	multikino	YearRound	797699128
 KinoApollo	models.KinoApollo$	Kino Apollo	Apollo	kino-apollo	YearRound	1769211246
 KinoBulgarska	models.KinoBulgarska$	Kino Bułgarska 19	Bułgarska 19	kino-bulgarska	YearRound	-1470409237

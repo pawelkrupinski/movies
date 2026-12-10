@@ -114,6 +114,18 @@ def synthetic():
           refuses(lambda: g.place([venue("Hampstead1", "Hampstead", 51.556, -0.178)], gaz, venue_towns={})))
 
 
+#: Where six venues whose postcodes were once mistyped stand, off their OpenStreetMap entries: each had been
+#: placed at the wrong postcode, 1.6 to 20 km away.
+MAPPED = {
+    "AlexandraNewtonAbbot": (50.5308, -3.6121),
+    "CinemaSaltcoatsPremierLeisure": (55.6311, -4.7938),
+    "OdeonCinemaPreston": (53.7596, -2.7291),
+    "OdeonCinemaRichmond": (51.4587, -0.3055),
+    "OdeonCinemaRochdale": (53.6030, -2.1644),
+    "ShowcaseDeLuxReading": (51.4381, -0.8986),
+}
+
+
 def committed():
     data = json.loads((g.DATA / "towns.json").read_text())
     venues = json.loads((g.DATA / "venues.json").read_text())
@@ -122,9 +134,12 @@ def committed():
     check("towns.json: every town a venue names is listed", set(data["venues"].values()) <= set(data["towns"]))
     far = [(o, k) for o, k in data["venues"].items()
            for v in venues if v["cinemaObject"] == o and k != "London, Greater London"
-           and o not in g.MISPLACED
            and g.town_pages.km((v["lat"], v["lon"]), (data["towns"][k]["lat"], data["towns"][k]["lon"])) > 25]
     check(f"towns.json: every venue outside London is within 25 km of its town {far}", not far)
+    at = {v["cinemaObject"]: (v["lat"], v["lon"]) for v in venues}
+    off = {o: round(g.town_pages.km(at[o], mapped), 1) for o, mapped in MAPPED.items()
+           if g.town_pages.km(at[o], mapped) > 0.3}
+    check(f"venues.json: the once misplaced venues are where the map has them {off}", not off)
     for obj, town in sorted(g.VENUE_TOWNS.items()):
         check(f"towns.json: {obj} is in {town}, as VENUE_TOWNS says",
               data["towns"][data["venues"][obj]]["name"] == g.display(town))

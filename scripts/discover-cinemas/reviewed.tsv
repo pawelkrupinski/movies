@@ -6,10 +6,7 @@
 node/6374552907	Eatflix	to-wire	own site lists December 2026 showings (2026-12-10)
 way/409126372	Newcastle Community Cinema	to-wire	own site lists December 2026 showings (2026-12-10)
 node/13978794338	Northern Light Cinema Stretford	to-wire	own site lists December 2026 showings (2026-12-10); a second venue of the Northern Light, Sale
-node/1938587065	Omniplex	to-wire	own site lists December 2026 showings (2026-12-10); omniplex client
-way/1418746809	REEL Cinema	to-wire	own site lists December 2026 showings (2026-12-10); reelJacro client
 node/14433253201	Regal Cinema	to-wire	own site lists December 2026 showings (2026-12-10)
-way/1455418595	Savoy Gainsborough	to-wire	own site lists December 2026 showings (2026-12-10); savoy client
 node/13652571395	The Plaza Cinema	to-wire	own site lists December 2026 showings (2026-12-10)
 way/175406725	20th Century Flicks Video Shop	unchecked	baseline of 2026-12-10; mapped site https://www.20thcenturyflicks.co.uk
 node/4840976402	@BillericayCine	unchecked	baseline of 2026-12-10; mapped site http://www.BillericayCine.com
@@ -69,13 +66,7 @@ way/171757597	Union Films	unchecked	baseline of 2026-12-10; no website mapped
 node/705228239	Whirled Cinema	unchecked	baseline of 2026-12-10; mapped site https://www.whirledcinema.com/
 way/254831625	Woodside Drive-In	unchecked	baseline of 2026-12-10; mapped site https://woodsidedrivein.co.uk/
 node/12641887145	York Student Cinema	unchecked	baseline of 2026-12-10; mapped site https://www.yorkstudentcinema.org/
-way/241913797	Alexandra Cinema	wired	Alexandra Newton Abbot is ours: the coordinates in data/uk/venues.json are 1.9 km off
-node/778242941	Odeon	wired	Odeon Cinema Rochdale is ours: the coordinates in data/uk/venues.json are 17 km off
-way/91030820	Odeon	wired	Odeon Cinema Richmond is ours: the coordinates in data/uk/venues.json are 1.6 km off
-way/56017834	Odeon Preston	wired	Odeon Cinema Preston is ours: the coordinates in data/uk/venues.json are 8 km off
 node/423375292	Pickaquoy Leisure Centre & Cinema	wired	Phoenix Kirkwall, in the Pickaquoy Centre
-node/3176629719	Premier Leisure Cinema	wired	Cinema Saltcoats (Premier Leisure) is ours: the coordinates in data/uk/venues.json are 20 km off
-way/56419133	Showcase Cinemas	wired	Showcase de Lux Reading is ours: the coordinates in data/uk/venues.json are 2.5 km off
 way/456576365	Armagh Omniplex	closed	permanently closed 25 Jan 2026 (lease not renewed)
 way/188382650	Odeon	closed	permanently closed 31 Aug 2026 (dropped from Odeon's own Vista estate)
 way/162119956	Palace Cinema	closed	closed since Jul 2021 for renovation, no reopening date (cinematreasures; own site 2026-10-12)

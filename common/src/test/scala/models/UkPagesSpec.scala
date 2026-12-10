@@ -135,7 +135,7 @@ class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues with Count
     // UkRosterData.scala and UkPages.scala became tables under generated/ (2026-11-12). This digest
     // is of the dump below as the generated Scala gave it; it moves only when roster.json or
     // pages.json do, so regenerate it then (the failure prints the new dump's digest).
-    sha256(UkPagesSpec.dump) shouldBe "6382b266b8426b8e49f37b294e64502a628fef36dd31a73ecec5e5b681ab994f"
+    sha256(UkPagesSpec.dump) shouldBe "eb80c15e10beaff62bf2845a1d1d996437f73f0c872b26741f76f04bf3d9b5cf"
   }
 
   "The UK picker" should "file every page under its nation and county, nations in their fixed order" in {

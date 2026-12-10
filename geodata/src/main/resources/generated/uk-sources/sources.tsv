@@ -14,6 +14,7 @@ OdeonCinemaLincoln	odeon	568	odeon-cinema-lincoln
 ParkwayCinemaLouth	glitterfish	https://louth.parkwaycinemas.co.uk	playhouse-louth
 ParkwayCleethorpes	glitterfish	https://cleethorpes.parkwaycinemas.co.uk	parkway-cleethorpes
 SavoyBoston	savoy	https://savoyboston.co.uk/SavoyBoston.dll/	savoy-boston
+SavoyGainsborough	savoy	https://savoygainsborough.co.uk/SavoyGainsborough.dll/	
 SavoyGrantham	savoy	https://savoygrantham.co.uk/SavoyGrantham.dll/	savoy-grantham
 SleafordPlayhouse	flicks	sleaford-playhouse	
 TowerCinemaSkegness	savoy	https://towercinema.co.uk/TowerSkegness.dll/	tower-skegness
@@ -154,6 +155,7 @@ IMAXAtGlasgowScienceCentre	ticketTailor	https://www.tickettailor.com/events/gsci
 LanternhouseCinema	spektrix	cumbernauldtheatretrust	cumbernauld-theatre-at-lanternhouse
 OdeonLuxeEastKilbride	odeon	923	odeon-luxe-east-kilbride
 OdeonLuxeGlasgow	odeon	530	odeon-luxe-glasgow
+OmniplexGlasgow	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-renfrew-street	
 ShowcaseGlasgowCoatbridge	showcase	X06KE	showcase-de-lux-coatbridge
 VueCinemasGlasgowFort	vue	10086	vue-cinemas-glasgow
 VueCinemasGlasgowStEnoch	vue	10097	vue-cinemas-glasgow-st-enoch
@@ -252,6 +254,7 @@ EverymanCinemaDurham	everyman	G01IW	everyman-cinema-durham
 FuseCommunityCinemaPrudhoe	flicks	fuse-community-cinema-prudhoe	
 GalaCinemaDurham	spektrix	galadurham|Gala Theatre & Cinema	gala-theatre-and-cinema-durham-county
 OdeonLuxeDurham	odeon	859	odeon-luxe-durham-county
+ReelCinemaBishopAuckland	reelJacro	https://reelcinemas.co.uk/bishop-auckland	
 ShowcaseCinemaDeLuxTeesside	showcase	X06JP	showcase-cinema-de-lux-stockton-on-tees
 VueCinemasDarlington	vue	10090	vue-cinemas-darlington
 VueCinemasHartlepool	vue	10035	vue-cinemas-hartlepool-county

@@ -19,6 +19,7 @@
    {"object": "ParkwayCinemaLouth", "displayName": "Parkway Cinema Louth", "pillName": "Parkway Louth", "flicks": "playhouse-louth", "primary": ["glitterfish", "https://louth.parkwaycinemas.co.uk"]},
    {"object": "ParkwayCleethorpes", "displayName": "Parkway Cleethorpes", "pillName": "Parkway Cleethorpes", "flicks": "parkway-cleethorpes", "primary": ["glitterfish", "https://cleethorpes.parkwaycinemas.co.uk"]},
    {"object": "SavoyBoston", "displayName": "Savoy Boston", "pillName": "Savoy Boston", "flicks": "savoy-boston", "primary": ["savoy", "https://savoyboston.co.uk/SavoyBoston.dll/"]},
+   {"object": "SavoyGainsborough", "displayName": "Savoy Gainsborough", "pillName": "Savoy Gainsborough", "primary": ["savoy", "https://savoygainsborough.co.uk/SavoyGainsborough.dll/"]},
    {"object": "SavoyGrantham", "displayName": "Savoy Grantham", "pillName": "Savoy Grantham", "flicks": "savoy-grantham", "primary": ["savoy", "https://savoygrantham.co.uk/SavoyGrantham.dll/"]},
    {"object": "SleafordPlayhouse", "displayName": "Sleaford Playhouse", "pillName": "Sleaford Playhouse", "flicks": "sleaford-playhouse"},
    {"object": "TowerCinemaSkegness", "displayName": "Tower Cinema Skegness", "pillName": "Tower Skegness", "flicks": "tower-skegness", "primary": ["savoy", "https://towercinema.co.uk/TowerSkegness.dll/"]},
@@ -193,6 +194,7 @@
    {"object": "LanternhouseCinema", "displayName": "Lanternhouse Cinema", "pillName": "Lanternhouse", "flicks": "cumbernauld-theatre-at-lanternhouse", "primary": ["spektrix", "cumbernauldtheatretrust"]},
    {"object": "OdeonLuxeEastKilbride", "displayName": "Odeon Luxe East Kilbride", "pillName": "Odeon Luxe East Kilbride", "flicks": "odeon-luxe-east-kilbride", "primary": ["odeon", "923"]},
    {"object": "OdeonLuxeGlasgow", "displayName": "Odeon Luxe Glasgow", "pillName": "Odeon Luxe Glasgow", "flicks": "odeon-luxe-glasgow", "primary": ["odeon", "530"]},
+   {"object": "OmniplexGlasgow", "displayName": "Omniplex Glasgow", "pillName": "Omniplex Glasgow", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-renfrew-street"]},
    {"object": "ShowcaseGlasgowCoatbridge", "displayName": "Showcase Glasgow Coatbridge", "pillName": "Showcase Glasgow Coatbridge", "flicks": "showcase-de-lux-coatbridge", "primary": ["showcase", "X06KE"]},
    {"object": "VueCinemasGlasgowFort", "displayName": "Vue Cinemas Glasgow Fort", "pillName": "Vue Glasgow Fort", "flicks": "vue-cinemas-glasgow", "primary": ["vue", "10086"]},
    {"object": "VueCinemasGlasgowStEnoch", "displayName": "Vue Cinemas Glasgow St. Enoch", "pillName": "Vue Glasgow St. Enoch", "flicks": "vue-cinemas-glasgow-st-enoch", "primary": ["vue", "10097"]},
@@ -315,6 +317,7 @@
    {"object": "FuseCommunityCinemaPrudhoe", "displayName": "Fuse Community Cinema Prudhoe", "pillName": "Fuse Community Prudhoe", "flicks": "fuse-community-cinema-prudhoe"},
    {"object": "GalaCinemaDurham", "displayName": "Gala Cinema Durham", "pillName": "Gala Durham", "flicks": "gala-theatre-and-cinema-durham-county", "primary": ["spektrix", "galadurham", "Gala Theatre & Cinema"]},
    {"object": "OdeonLuxeDurham", "displayName": "Odeon Luxe Durham", "pillName": "Odeon Luxe Durham", "flicks": "odeon-luxe-durham-county", "primary": ["odeon", "859"]},
+   {"object": "ReelCinemaBishopAuckland", "displayName": "Reel Cinema Bishop Auckland", "pillName": "Reel Bishop Auckland", "primary": ["reelJacro", "https://reelcinemas.co.uk/bishop-auckland"]},
    {"object": "ShowcaseCinemaDeLuxTeesside", "displayName": "Showcase Cinema de Lux Teesside", "pillName": "Showcase de Lux Teesside", "flicks": "showcase-cinema-de-lux-stockton-on-tees", "primary": ["showcase", "X06JP"]},
    {"object": "VueCinemasDarlington", "displayName": "Vue Cinemas Darlington", "pillName": "Vue Darlington", "flicks": "vue-cinemas-darlington", "primary": ["vue", "10090"]},
    {"object": "VueCinemasHartlepool", "displayName": "Vue Cinemas Hartlepool", "pillName": "Vue Hartlepool", "flicks": "vue-cinemas-hartlepool-county", "primary": ["vue", "10035"]}
