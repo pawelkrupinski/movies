@@ -20,6 +20,32 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   private val weights    = IdentityCalibration.fromResource("services/identity/test-calibration.json").get
   import FilmTable.{F, listing}
 
+  // The films and listings several cases read their incident's table from.
+  private val leonasInstinto  = F(1651192, "Leonas, el instinto más salvaje", 2026, "Juan Manuel Cotelo", 94, 2)
+  private val leonasListings  = Seq(Multikino, Helios).map(listing(_, "Leonas", Some(2026), Some("Juan Manuel Cotelo"), Some(94)))
+  private val lastWhaleSinger = F(677558, "The Last Whale Singer", 2025, "Reza Memari", 91, 5)
+  private val vincentCredited = Seq(Multikino, Helios).map(listing(_, "Vincent. Legenda oceanu", Some(2025), Some("Reza Memari")))
+  private val tonyFilms       = Seq(F(1329016, "Tony", 2026, "Matt Johnson", 106, 5), F(2, "Tony", 2003, "Someone Else", 90, 8))
+  private val tonyDecorated   = Seq(Multikino, KinoMuza).map(listing(_, "Kino bez barier: Tony (AD + CC)", Some(2026), Some("Matt Johnson")))
+  private val samsonFilms     = Seq(F(29993, "Samson i Dalila", 1949, "Cecil B. DeMille", 131, 20))
+  private val samsonSeason    = listing(Multikino, "Samson i dalila | metropolitan opera: live in hd 2026/27")
+  private val samsonBare      = Seq(Helios, KinoApollo).map(listing(_, "Samson i Dalila"))
+  private val lalkaCredited   = Seq(Multikino, Helios, KinoApollo).map(listing(_, "Lalka", Some(2026), Some("Maciej Kawalski"), Some(162)))
+  private val obcyReleasedInPoland = F(923171, "Obcy w domu", 1986, "", 0, 3, releaseCountries = Some("PL"))
+  private val obcyNamesake    = F(56669, "Obcy w domu", 1989, "", 0, 1, releaseCountries = Some("CAUS"))
+  /** TMDB's Royal Ballet & Opera and Metropolitan Opera 2026/27 season records. */
+  private val seasonRecords   = Seq(F(1702782, "Royal Ballet & Opera 2026/27: Swan Lake", 2027, "", 0, 3),
+    F(1702778, "Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", 2027, "", 0, 3),
+    F(1703631, "The Metropolitan Opera 2026/27: Manon", 2027, "", 0, 5),
+    F(1703622, "The Metropolitan Opera 2026/27: Macbeth", 2026, "", 0, 5))
+  private def unitedStatesCinema = models.Cinema.all.find(c => models.City.forCinema(c).exists(_.country == models.Country.UnitedStates)).get
+  /** The Met's Carmen records: the 2010 Live in HD one (`director2010` its stage director), the 2019 revival and the 2024 one. */
+  private def metCarmenRecords(director2010: String) = Seq(
+    F(248042, "Bizet: Carmen", 2010, director2010, 166, 2, alternatives = Seq("The Metropolitan Opera - Bizet: Carmen"),
+      released = Some(java.time.LocalDate.of(2010, 1, 15))),
+    F(543711, "The Metropolitan Opera: Carmen", 2019, "Richard Eyre", 210, 3, released = Some(java.time.LocalDate.of(2019, 2, 2))),
+    F(1143037, "The Metropolitan Opera: Carmen", 2024, "Carrie Cracknell", 225, 3, released = Some(java.time.LocalDate.of(2024, 1, 27))))
+
   private def resolve(listings: Seq[Listing], films: Seq[F]): Resolution =
     IdentityResolver.resolve(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = weights))
 
@@ -71,8 +97,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // TMDB ranks it fifth for "Leonas", below four other films of the word.
     val films = Seq(F(9101, "Leonas", 2019, "Ana Ruiz", 88, 40), F(9102, "Las leonas", 2021, "Pedro Gil", 101, 35),
       F(9103, "Leonas de Atlas", 2012, "Eva Sanz", 76, 30), F(9104, "Leonas del mar", 2008, "Luis Mora", 90, 25),
-      F(1651192, "Leonas, el instinto más salvaje", 2026, "Juan Manuel Cotelo", 94, 2))
-    val ls    = Seq(Multikino, Helios).map(listing(_, "Leonas", Some(2026), Some("Juan Manuel Cotelo"), Some(94)))
+      leonasInstinto)
+    val ls    = leonasListings
     val r = shipped(ls, films)
     allTake(r, ls, 1651192)
   }
@@ -241,12 +267,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // "MetOpera" read as no house, so the record was a screen namesake, and the learned runtime-gap veto denied it besides:
     // a relay's running time is its screening's, intervals and all. The Met's later records of the work, and the Opéra
     // Comique's 2009 one, are other productions.
-    val us = models.Cinema.all.find(c => models.City.forCinema(c).exists(_.country == models.Country.UnitedStates)).get
-    val films = Seq(
-      F(248042, "Bizet: Carmen", 2010, "Gary Halvorson", 166, 2, alternatives = Seq("The Metropolitan Opera - Bizet: Carmen"),
-        released = Some(java.time.LocalDate.of(2010, 1, 15))),
-      F(543711, "The Metropolitan Opera: Carmen", 2019, "Richard Eyre", 210, 3, released = Some(java.time.LocalDate.of(2019, 2, 2))),
-      F(1143037, "The Metropolitan Opera: Carmen", 2024, "Carrie Cracknell", 225, 3, released = Some(java.time.LocalDate.of(2024, 1, 27))),
+    val us = unitedStatesCinema
+    val films = metCarmenRecords("Gary Halvorson") ++ Seq(
       F(980603, "CARMEN (2009) Opéra Comique", 2009, "", 0, 1),
       F(21193, "Carmen", 1984, "Francesco Rosi", 152, 8))
     def met(raw: String, year: Option[Int], director: Option[String], runtime: Int) =
@@ -268,12 +290,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // 573): an encore of "the indelible 2010 Met performance", its synopsis says — TMDB's "Bizet: Carmen" (aired 15 January
     // 2010). Its year dates the encore, so the billing dated no season, and it took the Met's 2019 revival of the staging,
     // which credits the same stage director.
-    val us = models.Cinema.all.find(c => models.City.forCinema(c).exists(_.country == models.Country.UnitedStates)).get
-    val films = Seq(
-      F(248042, "Bizet: Carmen", 2010, "Richard Eyre", 166, 2, alternatives = Seq("The Metropolitan Opera - Bizet: Carmen"),
-        released = Some(java.time.LocalDate.of(2010, 1, 15))),
-      F(543711, "The Metropolitan Opera: Carmen", 2019, "Richard Eyre", 210, 3, released = Some(java.time.LocalDate.of(2019, 2, 2))),
-      F(1143037, "The Metropolitan Opera: Carmen", 2024, "Carrie Cracknell", 225, 3, released = Some(java.time.LocalDate.of(2024, 1, 27))))
+    val us = unitedStatesCinema
+    val films = metCarmenRecords("Richard Eyre")
     val synopsis = "Richard Eyre’s beloved production of Bizet’s masterpiece returns to theaters, led by mezzo-soprano Elīna " +
       "Garanča as the title character and tenor Roberto Alagna as Don José in the indelible 2010 Met performance—a fan " +
       "favorite of The Met: Live in HD series. Yannick Nézet-Séguin conducts in his company-debut season."
@@ -330,7 +348,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // credit is title-linked to both — ambiguous, so it stays alone (A2) — and, with no candidate
     // of its own, was NoCandidate. Its identical title's siblings' candidates are its candidates
     // too, scored on its own facts.
-    val films    = Seq(F(677558, "The Last Whale Singer", 2025, "Reza Memari", 91, 5))
+    val films    = Seq(lastWhaleSinger)
     val credited = Seq(Multikino, Helios, Rialto).map(listing(_, "Vincent. Legenda oceanu", Some(2025), Some("Reza Memari")))
     val denier   = listing(KinoMuza, "Vincent. Legenda oceanu", Some(1998), Some("Pavel Hrubos"))
     val dated    = listing(KinoApollo, "VINCENT. LEGENDA OCEANU", Some(2025), runtime = Some(91))
@@ -482,8 +500,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // bare listing's title shares no word with it (`title=none`). The credited siblings reach it
     // through their director; the bare same-titled one and the bannered one must follow them —
     // nothing they publish contradicts the film, and a title relation is a score, not a veto.
-    val films     = Seq(F(677558, "The Last Whale Singer", 2025, "Reza Memari", 91, 5))
-    val credited  = Seq(Multikino, Helios).map(listing(_, "Vincent. Legenda oceanu", Some(2025), Some("Reza Memari")))
+    val films     = Seq(lastWhaleSinger)
+    val credited  = vincentCredited
     val bare      = listing(KinoApollo, "VINCENT. LEGENDA OCEANU")
     val bannered  = listing(KinoMuza, "Dyskusyjny Klub Bajkowy: Vincent. Legenda oceanu")
     val r = resolve(credited ++ Seq(bare, bannered), films)
@@ -499,8 +517,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   it should "still be denied a film one published fact contradicts" in {
     // The same shape, but the bare listing states a year decades from the film's: a fact, so the
     // veto stands and the listing stays off the credited cluster.
-    val films    = Seq(F(677558, "The Last Whale Singer", 2025, "Reza Memari", 91, 5))
-    val credited = Seq(Multikino, Helios).map(listing(_, "Vincent. Legenda oceanu", Some(2025), Some("Reza Memari")))
+    val films    = Seq(lastWhaleSinger)
+    val credited = vincentCredited
     val dated    = listing(KinoApollo, "VINCENT. LEGENDA OCEANU", Some(1975))
     val r = resolve(credited :+ dated, films)
     r.decisionOf(credited.head.key).film shouldBe Some(677558)
@@ -521,8 +539,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // bare one publishes can contradict its siblings, so the pair's score is no veto and the
     // title-segment must-link joins them. (The bare listing's venue sorts first, so the pair is
     // measured from its side: the order the veto used to depend on.)
-    val films     = Seq(F(1329016, "Tony", 2026, "Matt Johnson", 106, 5), F(2, "Tony", 2003, "Someone Else", 90, 8))
-    val decorated = Seq(Multikino, KinoMuza).map(listing(_, "Kino bez barier: Tony (AD + CC)", Some(2026), Some("Matt Johnson")))
+    val films     = tonyFilms
+    val decorated = tonyDecorated
     val bare      = listing(Helios, "Tony")
     val r = IdentityResolver.resolve(decorated :+ bare, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = strictPairCut))
     withClue(rendered(r, (decorated :+ bare))) {
@@ -534,8 +552,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stay apart from them when a year it publishes contradicts theirs" in {
-    val films     = Seq(F(1329016, "Tony", 2026, "Matt Johnson", 106, 5), F(2, "Tony", 2003, "Someone Else", 90, 8))
-    val decorated = Seq(Multikino, KinoMuza).map(listing(_, "Kino bez barier: Tony (AD + CC)", Some(2026), Some("Matt Johnson")))
+    val films     = tonyFilms
+    val decorated = tonyDecorated
     val dated     = listing(Helios, "Tony", Some(2003))
     val r = IdentityResolver.resolve(decorated :+ dated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = strictPairCut))
     r.decisionOf(decorated.head.key).film shouldBe Some(1329016)
@@ -627,9 +645,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   "A broadcast's bare listing" should "not take an old film its title-linked sibling's season denies" in {
     // The Met's 2026/27 "Samson et Dalila": one venue names the season, another lists the bare
     // title. TMDB's search for the Polish title returns only DeMille's 1949 film.
-    val films  = Seq(F(29993, "Samson i Dalila", 1949, "Cecil B. DeMille", 131, 20))
-    val season = listing(Multikino, "Samson i dalila | metropolitan opera: live in hd 2026/27")
-    val bare   = Seq(Helios, KinoApollo).map(listing(_, "Samson i Dalila"))
+    val films  = samsonFilms
+    val season = samsonSeason
+    val bare   = samsonBare
     val r = resolve(season +: bare, films)
     (season +: bare).foreach(l => withClue(l.title + "\n" + (season +: bare).map(x => r.decisionOf(x.key).render).distinct.mkString("\n"))(r.decisionOf(l.key).film should not be Some(29993)))
     r.violations shouldBe 0
@@ -713,10 +731,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // UK venues list the Royal Ballet & Opera season as "RBO Cinema Season 2026-27: …"; TMDB files
     // RBO's Swan Lake and Alice, but its Manon only under the Met. Which house a banner is, is what
     // its other works' records say — never a list of houses.
-    val films = Seq(F(1702782, "Royal Ballet & Opera 2026/27: Swan Lake", 2027, "", 0, 3),
-      F(1702778, "Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", 2027, "", 0, 3),
-      F(1703631, "The Metropolitan Opera 2026/27: Manon", 2027, "", 0, 5),
-      F(1703622, "The Metropolitan Opera 2026/27: Macbeth", 2026, "", 0, 5))
+    val films = seasonRecords
     def rbo(work: String) = Seq(Helios, KinoApollo).map(listing(_, s"RBO Cinema Season 2026-27: $work"))
     def met(work: String) = Seq(Multikino, Rialto).map(listing(_, s"Met Opera 2026-27: $work"))
     val (swan, alice, rboManon) = (rbo("Swan Lake"), rbo("Alice's Adventures in Wonderland"), rbo("Manon"))
@@ -738,11 +753,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // about the sibling's banner, not the work: two houses' stagings are two productions, and a banner wrongly learned as
     // another house denies nothing — either way it says nothing of a listing whose own banner the record bills. Left
     // unmatched, they split off the Met's film.
-    val films = Seq(F(1702782, "Royal Ballet & Opera 2026/27: Swan Lake", 2027, "", 0, 3),
-      F(1702778, "Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", 2027, "", 0, 3),
-      F(1703631, "The Metropolitan Opera 2026/27: Manon", 2027, "", 0, 5),
-      F(1703622, "The Metropolitan Opera 2026/27: Macbeth", 2026, "", 0, 5),
-      F(295526, "The Metropolitan Opera - Verdi: Macbeth", 2014, "Gary Halvorson", 180, 2))
+    val films = seasonRecords :+ F(295526, "The Metropolitan Opera - Verdi: Macbeth", 2014, "Gary Halvorson", 180, 2)
     def rbo(work: String, director: Option[String] = None) = Seq(Helios, KinoApollo).map(listing(_, s"RBO Cinema Season 2026-27: $work", director = director))
     def met(work: String) = Seq(Multikino, Rialto).map(listing(_, s"Met Opera 2026-27: $work"))
     val rboMacbeth = rbo("Macbeth", Some("Louisa Proske")).map(_.copy(originalTitle = Some("The Metropolitan Opera: Macbeth (2026)")))
@@ -1681,7 +1692,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // credited listings may decide between them.
     val films    = Seq(F(1321666, "Lalka", 2026, "Maciej Kawalski", 162, 3), F(1309083, "Dolly", 2026, "Rod Blackhurst", 83, 10),
       F(81315, "Lalka", 1968, "Wojciech Has", 152, 2.5))
-    val credited = Seq(Multikino, Helios, KinoApollo).map(listing(_, "Lalka", Some(2026), Some("Maciej Kawalski"), Some(162)))
+    val credited = lalkaCredited
     val horror   = listing(Rialto, "Lalka (ale to horror)", Some(2025), Some("Rod Blackhurst"), Some(82))
     val both     = listing(KinoMuza, "Lalka (Dolly)")
     val r = shipped(credited ++ Seq(horror, both), films)
@@ -1699,7 +1710,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // 162-minute "Lalka" credited everywhere else.
     val films    = Seq(F(1321666, "Lalka", 2026, "Maciej Kawalski", 162, 3), F(1309083, "Dolly", 2026, "Rod Blackhurst", 83, 10,
       alternatives = Seq("Lalka")), F(81315, "Lalka", 1968, "Wojciech Has", 152, 2.5))
-    val credited = Seq(Multikino, Helios, KinoApollo).map(listing(_, "Lalka", Some(2026), Some("Maciej Kawalski"), Some(162)))
+    val credited = lalkaCredited
     val horror   = Seq(CinemaCityPoznanPlaza, CinemaCityKinepolis, CinemaCityWroclavia).map(listing(_, "Lalka (ale to horror)", Some(2025), None, Some(82)))
     val r = shipped(credited ++ horror, films)
     withClue(rendered(r, (credited ++ horror))) {
@@ -2392,8 +2403,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     "take the namesake released there as its exact top hit, the other no rival" in {
     // PL Kino Kameralne Cafe's bare "Obcy w domu" ×1: TMDB's first hit is the 1986 Polish film, released in Poland;
     // a 1989 US film of that title, never released there, rivalled it and held the top-hit class off.
-    val released = F(923171, "Obcy w domu", 1986, "", 0, 3, releaseCountries = Some("PL"))
-    val namesake = F(56669, "Obcy w domu", 1989, "", 0, 1, releaseCountries = Some("CAUS"))
+    val (released, namesake) = (obcyReleasedInPoland, obcyNamesake)
     val bare = listing(Rialto, "Obcy w domu")
     val d = IdentityResolver.resolve(Seq(bare), new FilmTable(Seq(released, namesake), normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = withTopHitClass(0.5))).decisionOf(bare.key)
     withClue(d.render) {
@@ -2434,8 +2444,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "veto nothing the listing's own facts back, nor on release dates TMDB was not asked for, nor when no namesake is released there" in {
-    val released = F(923171, "Obcy w domu", 1986, "", 0, 3, releaseCountries = Some("PL"))
-    val namesake = F(56669, "Obcy w domu", 1989, "", 0, 1, releaseCountries = Some("CAUS"))
+    val (released, namesake) = (obcyReleasedInPoland, obcyNamesake)
     def film(l: Listing, films: Seq[F]) =
       IdentityResolver.resolve(Seq(l), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = withTopHitClass(0.5))).decisionOf(l.key).film
     // The year the venue states is the unreleased namesake's: it is not vetoed, and stays a rival.
@@ -2455,9 +2464,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still leave a broadcast's bare listing off the old film its title-linked sibling's season denies" in {
-    val films  = Seq(F(29993, "Samson i Dalila", 1949, "Cecil B. DeMille", 131, 20))
-    val season = listing(Multikino, "Samson i dalila | metropolitan opera: live in hd 2026/27")
-    val bare   = Seq(Helios, KinoApollo).map(listing(_, "Samson i Dalila"))
+    val films  = samsonFilms
+    val season = samsonSeason
+    val bare   = samsonBare
     // On the case's own weights, where the sibling's season denies the film: the class must not undo that.
     val r = IdentityResolver.resolve(season +: bare, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = withTopHitClass(0.5, weights)))
     (season +: bare).foreach(l => withClue(l.title)(r.decisionOf(l.key).film should not be Some(29993)))
@@ -2877,8 +2886,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   // "Lalka" family): a family a round of `Families.grow` left unchanged keeps its scores, and a
   // cluster voting and the decisions both pool is pooled once.
   "A resolve" should "score each node once when the next round leaves its family as it was" in {
-    val films = Seq(F(1651192, "Leonas, el instinto más salvaje", 2026, "Juan Manuel Cotelo", 94, 2))
-    val ls    = Seq(Multikino, Helios).map(listing(_, "Leonas", Some(2026), Some("Juan Manuel Cotelo"), Some(94)))
+    val films = Seq(leonasInstinto)
+    val ls    = leonasListings
     val r     = shipped(ls, films)
     ls.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1651192))
     r.scorings shouldBe r.nodes + r.decisions.size
@@ -2895,8 +2904,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   // A title relation reads only the listing's titles, so the venues billing one title — and a cluster read
   // under its lead's titles — share each pool film's relation instead of reading it per node.
   it should "relate a title the family's venues share to each pool film once" in {
-    val films = Seq(F(1651192, "Leonas, el instinto más salvaje", 2026, "Juan Manuel Cotelo", 94, 2))
-    val ls    = Seq(Multikino, Helios).map(listing(_, "Leonas", Some(2026), Some("Juan Manuel Cotelo"), Some(94)))
+    val films = Seq(leonasInstinto)
+    val ls    = leonasListings
     val r     = shipped(ls, films)
     ls.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1651192))
     r.scorings should be > 1
