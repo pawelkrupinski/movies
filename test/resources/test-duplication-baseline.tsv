@@ -259,8 +259,6 @@ test-copies	worker/src/test/scala/services/tasks/CinemaContentCensusSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/ClaimedPeriodicTaskSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/EnrichmentReaperSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/PartialReducePruneSpec.scala	4
-test-copies	worker/src/test/scala/services/tasks/RatingEnqueuerSpec.scala	2
-test-copies	worker/src/test/scala/services/tasks/PremiereRatingWatchSpec.scala	5
 test-copies	worker/src/test/scala/services/tasks/RatingTasksSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/ScrapeFreshnessPolicySpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/ScrapeTasksSpec.scala	4
