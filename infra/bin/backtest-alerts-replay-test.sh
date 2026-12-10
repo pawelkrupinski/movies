@@ -76,7 +76,7 @@ if [ -n "$nix_bin" ]; then
   scratch_repo "$local_repo"
   mkdir -p "$local_repo/scripts"; : > "$local_repo/scripts/.keep"
   for tool in backtest-alerts backtest-alerts-local backtest-alerts-replay backtest_checks.py backtest_clock.py \
-      backtest_local_binary.py backtest_prometheus.py backtest_replay.py backtest_rules.py backtest_run.py backtest_series.py; do
+      backtest_local_binary.py backtest_local_binary_values.py backtest_local_sync.py backtest_local_values.py backtest_prometheus.py backtest_replay.py backtest_rules.py backtest_run.py backtest_series.py; do
     cp "$REPO_ROOT/infra/bin/$tool" "$local_repo/infra/bin/"
   done
   cp "$REPO_ROOT/infra/test/promql_selectors.py" "$local_repo/infra/test/"
