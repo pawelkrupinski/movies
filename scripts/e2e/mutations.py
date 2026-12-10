@@ -62,7 +62,7 @@ MUTATIONS: List[Tuple[str, str, str, str, str]] = [
      "the person's own ssh config overwritten"),
     ("sbt_warm_e2e_test", "scripts/lib/sbt_warm/sbt_warm_servers.py", "        if not self.procs.signal(pid, signum):",
      "        if not self.procs.signal(pid, 0):", "--stop reporting a stop and leaving the server running"),
-    ("sbt_warm_e2e_test", "scripts/ci/sbt_guard.py", "    if status == 0 or STALE_READ not in log or PLUGIN_RETRIED in log:",
+    ("sbt_warm_e2e_test", "scripts/ci/sbt_guard.py", "    if status == 0 or not STALE_READ.search(log) or PLUGIN_RETRIED in log:",
      "    if True:", "a stale-TASTy failure not retried: the call fails"),
     ("land_precheck_e2e_test", "scripts/land_precheck.py", "        if replay.code == 0:", "        if True:",
      "a change that conflicts with main read as rebasing cleanly"),
