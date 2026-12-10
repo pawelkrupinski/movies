@@ -7,8 +7,8 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import convergence_forge as forge  # noqa: E402
 
 LISTING = "100644 blob aaa\tscripts/a.py\n100644 blob bbb\tdocs/b.md\n100755 blob ccc\tscripts/c.py\n"

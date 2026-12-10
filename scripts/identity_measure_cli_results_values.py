@@ -2,9 +2,9 @@
 blobs are digested, whether this request caches, whether a verdict is stored, the record stored, and the notices printed."""
 from __future__ import annotations
 
+import datetime
 import hashlib
 import os
-import time
 from typing import Any, List, Mapping, Sequence, Tuple
 
 
@@ -40,7 +40,7 @@ def store_message(stored: bool, name: str, release: str) -> str:
 
 def cached_notice(mode: str, run: str, recording: str, countries: str, stored_at: int) -> str:
     """The line announcing an answer from the result cache."""
-    when = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(stored_at))
+    when = datetime.datetime.fromtimestamp(stored_at, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     return (f"CACHED verdict of run {run} ({mode}, {recording or 'pinned'} {countries}, stored {when}) -- "
             "--no-cache to measure again")
 
