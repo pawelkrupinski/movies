@@ -285,14 +285,51 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     wiring.stop()
   }
 
+  /** A Spanish probe wiring whose TMDB answers every search with no results, and the count of the requests it was asked. */
+  private def spainWithEmptyTmdb(): (Probe, java.util.concurrent.atomic.AtomicInteger) = {
+    val requests = new java.util.concurrent.atomic.AtomicInteger()
+    val counting: HttpFetch = new AnyMethodByUrlHttpFetch(_ => { requests.incrementAndGet(); """{"results":[]}""" })
+    (new Probe(Country.Spain, new SharedExecutionBudget(4), tools.Env.of("TMDB_API_KEY" -> "test-key")) {
+      override lazy val enrichmentFetch: HttpFetch = counting
+    }, requests)
+  }
+
+  /** A wiring whose four rating sources do no work of their own: each `refreshOneSync` is `droveSource(<source>)`, so a spec sees
+   *  which the sweep drove, hermetic and reaching the gate -- the real sources would go to the network on the first call and a
+   *  swallowed throw would skip everything after it. */
+  abstract class RatingRefreshStubbedWiring extends SpyWiring {
+    protected def droveSource(source: String): Option[String]
+
+    protected def stubbedRottenTomatoes(refresh: () => Option[String]): services.enrichment.SiteRatings[Int] =
+      new services.enrichment.SiteRatings(movieCache, new services.enrichment.RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer),
+        services.enrichment.RatingColumns.RottenTomatoes, stopwatch, clock) {
+        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = refresh()
+      }
+    override lazy val imdbRatings: services.enrichment.ImdbRatings =
+      new services.enrichment.ImdbRatings(movieCache, imdbClient, new services.enrichment.ImdbRowUpdates(country.language)) {
+        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = droveSource("imdb")
+      }
+    override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] = stubbedRottenTomatoes(() => droveSource("rt"))
+    override lazy val metascoreRatings: services.enrichment.SiteRatings[Int] =
+      new services.enrichment.SiteRatings(movieCache, new services.enrichment.MetascoreRatings(ratingSiteFilms, metacriticClient, movieCache.normalizer, clock),
+        services.enrichment.RatingColumns.Metacritic, stopwatch, clock) {
+        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = droveSource("mc")
+      }
+    override lazy val filmwebRatings: services.enrichment.SiteRatings[Double] =
+      new services.enrichment.SiteRatings(movieCache, new services.enrichment.FilmwebRatings(ratingSiteFilms, filmwebClient, movieCache.normalizer),
+        services.enrichment.RatingColumns.Filmweb, stopwatch, clock) {
+        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = droveSource("filmweb")
+      }
+  }
+
   /** A wiring that records which rating sources the sweep actually drove. Asserting
    *  on the SOURCE rather than on an HTTP call is deliberate: `enrichRatingsSync`
    *  wraps all four refreshes in one `try`, so a throw from any earlier source (a stub
    *  leaf's unparseable body will do it) skips the rest — and a test watching the wire
    *  would then pass for Filmweb whether the gate existed or not. */
-  class RatingSourceRecordingWiring extends SpyWiring {
+  class RatingSourceRecordingWiring extends RatingRefreshStubbedWiring {
     val refreshed = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    private def record(name: String): Unit = { refreshed.add(name); () }
+    protected def droveSource(name: String): Option[String] = { refreshed.add(name); None }
 
     // `TestWiring` pins Mongo disabled, so the production repository swallows the
     // seed and the sweep would walk an empty cache — passing whatever the gate did.
@@ -300,28 +337,6 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       new services.movies.InMemoryMovieRepository(
         Seq(("Diuna", Some(2024), models.MovieRecord(tmdbId = Some(438631), imdbId = Some("tt15239678")))), normalizer = titleNormalizer)
 
-    // All FOUR stubbed, so the sweep is hermetic and reaches the gate: the real
-    // sources would go to the network on the first call and the swallowed throw
-    // would skip everything after it.
-    override lazy val imdbRatings: services.enrichment.ImdbRatings =
-      new services.enrichment.ImdbRatings(movieCache, imdbClient, new services.enrichment.ImdbRowUpdates(country.language)) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = { record("imdb"); None }
-      }
-    override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
-      new services.enrichment.SiteRatings(movieCache, new services.enrichment.RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.RottenTomatoes, stopwatch, clock) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = { record("rt"); None }
-      }
-    override lazy val metascoreRatings: services.enrichment.SiteRatings[Int] =
-      new services.enrichment.SiteRatings(movieCache, new services.enrichment.MetascoreRatings(ratingSiteFilms, metacriticClient, movieCache.normalizer, clock),
-        services.enrichment.RatingColumns.Metacritic, stopwatch, clock) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = { record("mc"); None }
-      }
-    override lazy val filmwebRatings: services.enrichment.SiteRatings[Double] =
-      new services.enrichment.SiteRatings(movieCache, new services.enrichment.FilmwebRatings(ratingSiteFilms, filmwebClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.Filmweb, stopwatch, clock) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = { record("filmweb"); None }
-      }
     def sources: Seq[String] = refreshed.toArray(Array.empty[String]).toSeq
   }
 
@@ -362,14 +377,14 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
    *  claimant and a pooled one peaks at the budget's cap. The sleep is what makes the
    *  difference observable at all — without it a handler returns before the next
    *  claimant has started and even four threads peak at one. */
-  class ConcurrencyRecordingWiring(budget: tools.ExecutionBudget) extends SpyWiring {
+  class ConcurrencyRecordingWiring(budget: tools.ExecutionBudget) extends RatingRefreshStubbedWiring {
     override lazy val backgroundBudget: tools.ExecutionBudget = budget
 
     private val inFlight = new java.util.concurrent.atomic.AtomicInteger(0)
     private val peak     = new java.util.concurrent.atomic.AtomicInteger(0)
     def peakInFlight: Int = peak.get()
 
-    private def occupyASlot(): Option[String] = {
+    protected def droveSource(name: String): Option[String] = {
       val now = inFlight.incrementAndGet()
       peak.updateAndGet(seen => math.max(seen, now))
       try { Thread.sleep(120); None } finally { inFlight.decrementAndGet(); () }
@@ -384,25 +399,6 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
         ("Ida",       Some(2013), models.MovieRecord(tmdbId = Some(228150), imdbId = Some("tt2718492"))),
         ("Boże Ciało", Some(2019), models.MovieRecord(tmdbId = Some(550310), imdbId = Some("tt9078374")))), normalizer = titleNormalizer)
 
-    override lazy val imdbRatings: services.enrichment.ImdbRatings =
-      new services.enrichment.ImdbRatings(movieCache, imdbClient, new services.enrichment.ImdbRowUpdates(country.language)) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = occupyASlot()
-      }
-    override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
-      new services.enrichment.SiteRatings(movieCache, new services.enrichment.RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.RottenTomatoes, stopwatch, clock) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = occupyASlot()
-      }
-    override lazy val metascoreRatings: services.enrichment.SiteRatings[Int] =
-      new services.enrichment.SiteRatings(movieCache, new services.enrichment.MetascoreRatings(ratingSiteFilms, metacriticClient, movieCache.normalizer, clock),
-        services.enrichment.RatingColumns.Metacritic, stopwatch, clock) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = occupyASlot()
-      }
-    override lazy val filmwebRatings: services.enrichment.SiteRatings[Double] =
-      new services.enrichment.SiteRatings(movieCache, new services.enrichment.FilmwebRatings(ratingSiteFilms, filmwebClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.Filmweb, stopwatch, clock) {
-        override def refreshOneSync(t: String, y: Option[Int]): Option[String] = occupyASlot()
-      }
   }
 
   /**
@@ -464,11 +460,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   it should "keep refreshing the other sources when one of them throws" in {
     val wiring = new RatingSourceRecordingWiring {
       override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
-        new services.enrichment.SiteRatings(movieCache, new services.enrichment.RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.RottenTomatoes, stopwatch, clock) {
-          override def refreshOneSync(t: String, y: Option[Int]): Option[String] =
-            throw new RuntimeException("RT slug probe 404'd")
-        }
+        stubbedRottenTomatoes(() => throw new RuntimeException("RT slug probe 404'd"))
     }
     wiring.movieCache.rehydrate()
 
@@ -519,12 +511,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // store has no answer to is asked live once, filed into the store as it arrives, and read from there
   // after — never asked again per take-up.
   "the identity model's lookups" should "ask TMDB live only for what the model's store lacks, and file the answer there" in {
-    val requests = new java.util.concurrent.atomic.AtomicInteger()
-    val counting: HttpFetch = new AnyMethodByUrlHttpFetch(_ => { requests.incrementAndGet(); """{"results":[]}""" })
-    val wiring = new Probe(Country.Spain, new SharedExecutionBudget(4),
-      tools.Env.of("TMDB_API_KEY" -> "test-key")) {
-      override lazy val enrichmentFetch: HttpFetch = counting
-    }
+    val (wiring, requests) = spainWithEmptyTmdb()
     val question = services.identity.vocabulary.CandidateQuery.Title("dune")
     wiring.cutoverLookups().candidates(question) shouldBe services.identity.vocabulary.Answer.Known(Nil)
     val asked = requests.get
@@ -538,11 +525,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // the store alone, those were gaps nothing asked, and the fill never took (PL "Lalka (Dolly)" ×5, right → unmatched).
   "the agreement stage's fill" should "read TMDB as the model does: what the store lacks asked live" in {
     import services.identity.vocabulary.VoterFamily
-    val requests = new java.util.concurrent.atomic.AtomicInteger()
-    val counting: HttpFetch = new AnyMethodByUrlHttpFetch(_ => { requests.incrementAndGet(); """{"results":[]}""" })
-    val wiring = new Probe(Country.Spain, new SharedExecutionBudget(4), tools.Env.of("TMDB_API_KEY" -> "test-key")) {
-      override lazy val enrichmentFetch: HttpFetch = counting
-    }
+    val (wiring, requests) = spainWithEmptyTmdb()
     val venues   = Seq(models.KinoMuza, models.Multikino, models.KinoPalacowe)
     val listings = venues.map(venue => services.identity.measures.Listing(venue, models.ListingKey.Published(venue.displayName, "Dolly", None, Nil),
       "Dolly", "Dolly", "Dolly", None, Nil, None, None, None))
