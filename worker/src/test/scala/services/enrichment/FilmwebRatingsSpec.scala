@@ -55,6 +55,10 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   // Filmweb URL carries its film's year in the path, so the contradiction is
   // readable without fetching anything; re-resolution can never clear it,
   // because it writes only when it finds a page and there is none to find.
+  /** Filmweb's ratings over `cache`, the site answering `routes` (path to body) and no TMDB. */
+  private def filmwebRatingsOver(cache: services.movies.MovieCache, routes: Map[String, String]) =
+    SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(filmwebSite(routes)))
+
   "a stored URL naming a different film's year" should "be dropped rather than refreshed" in {
     val url = "https://www.filmweb.pl/film/Zaproszenie-2026-10109168"
     val repository = new InMemoryMovieRepository(Seq(
@@ -63,8 +67,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
           originalTitle = Some("The Invite"), director = Seq("Olivia Wilde"), releaseYear = Some(2026)))))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map("/film/10109168/rating" -> """{"rate":7.4,"count":1000}""")))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    val ratings = filmwebRatingsOver(cache, Map("/film/10109168/rating" -> """{"rate":7.4,"count":1000}"""))
 
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(1986)))
 
@@ -112,8 +115,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ("Zaproszenie", Some(2026), mkEnrichment("tt14173636", filmwebUrl = Some(url), filmwebRating = Some(6.0)))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map("/film/10109168/rating" -> """{"rate":7.4,"count":1000}""")))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    val ratings = filmwebRatingsOver(cache, Map("/film/10109168/rating" -> """{"rate":7.4,"count":1000}"""))
 
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(2026)))
 
@@ -128,8 +130,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ("Lalka", Some(1968), mkEnrichment("tt0064570", filmwebUrl = Some(url), filmwebRating = Some(6.0)))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map("/film/1174/rating" -> """{"rate":6.6,"count":1000}""")))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    val ratings = filmwebRatingsOver(cache, Map("/film/1174/rating" -> """{"rate":6.6,"count":1000}"""))
 
     ratings.refreshOneSync(cache.keyOf("Lalka", Some(1968)))
 
@@ -142,10 +143,9 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ("Mortal Kombat II", Some(2026), mkEnrichment("tt1", filmwebUrl = Some(url), filmwebRating = Some(6.0)))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/film/10007434/rating" -> """{"rate":6.72,"count":1000}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     ratings.refreshOneSync(cache.keyOf("Mortal Kombat II", Some(2026)))
 
@@ -161,10 +161,9 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(Seq(("X", None, mkEnrichment("tt1", filmwebUrl = Some(url))
       .copy(data = Map[Source, SourceData](Filmweb -> SourceData(originalTitle = Some("Title")))))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/film/9999/rating" -> """{"rate":7.5,"count":1}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     noException should be thrownBy ratings.refreshOneSync(cache.keyOf("X", None))
     cache.get(cache.keyOf("X", None)).flatMap(_.filmwebRating) shouldBe Some(7.5)
@@ -179,12 +178,11 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(Seq(("Flow", Some(2024), MovieRecord(filmwebUrl = Some(url),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Flow"), releaseYear = Some(2024)))))), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/film/10052360/info"    -> """{"title":"Flow","originalTitle":"Straume","year":2024}""",
       "/film/10052360/preview" -> """{"directors":[{"id":1,"name":"Gints Zilbalodis"}],"genres":[{"id":2,"name":{"text":"Animacja"}}],"plot":{"synopsis":"Kot w łódce."}}""",
       "/film/10052360/rating"  -> """{"rate":8.04,"count":900}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     ratings.refreshOneSync(cache.keyOf("Flow", Some(2024)))
 
@@ -204,12 +202,11 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   "refreshOneSync (no stored URL)" should "fall through to filmweb.lookup, populating both URL and rating" in {
     val repository  = new InMemoryMovieRepository(Seq(("Drama", Some(2024), mkEnrichment("tt1"))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/live/search"          -> """{"searchHits":[{"id":555,"type":"film","matchedTitle":"Drama"}]}""",
       "/film/555/info"        -> """{"title":"Drama","year":2024}""",
       "/film/555/rating"      -> """{"rate":7.2,"count":500}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     ratings.refreshOneSync(cache.keyOf("Drama", Some(2024)))
 
@@ -344,13 +341,12 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ))
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/live/search"      -> """{"searchHits":[{"id":900,"type":"film","matchedTitle":"Ostatni konsjerż"}]}""",
       "/film/900/info"    -> """{"title":"Ostatni konsjerż","originalTitle":"Der letzte Concierge","year":2025}""",
       "/film/900/preview" -> """{"directors":[{"id":1,"name":"Gastón Solnicki"}],"genres":[{"id":2,"name":{"text":"Dramat"}}],"plot":{"synopsis":"Lucius Glantz walczy o hotel."}}""",
       "/film/900/rating"  -> """{"rate":4.7,"count":50}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     val key = cache.entries.head._1
     ratings.refreshOneSync(key)
@@ -377,13 +373,12 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ))
     ), normalizer = titleNormalizer)
     val cache = new CaffeineMovieCache(repository, retrigger = (_, _, kinds, _) => { captured += kinds; () }, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/live/search"      -> """{"searchHits":[{"id":900,"type":"film","matchedTitle":"Ostatni konsjerż"}]}""",
       "/film/900/info"    -> """{"title":"Ostatni konsjerż","originalTitle":"Der letzte Concierge","year":2025}""",
       "/film/900/preview" -> """{"directors":[{"id":1,"name":"Gastón Solnicki"}],"genres":[{"id":2,"name":{"text":"Dramat"}}]}""",
       "/film/900/rating"  -> """{"rate":4.7,"count":50}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     ratings.refreshOneSync(cache.entries.head._1)
 
@@ -419,8 +414,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(Seq(("Foo", None, mkEnrichment("tt1", filmwebUrl = Some(url), filmwebRating = Some(7.5)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     repository.upserts.clear()
-    val filmweb = new FilmwebClient(filmwebSite(Map("/film/12/rating" -> """{"rate":7.5,"count":1}""")))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    val ratings = filmwebRatingsOver(cache, Map("/film/12/rating" -> """{"rate":7.5,"count":1}"""))
 
     ratings.refreshOneSync(cache.keyOf("Foo", None))
 
@@ -437,8 +431,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ("Foo", None, mkEnrichment("tt1", filmwebUrl = Some(url), filmwebRating = Some(7.5)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     repository.upserts.clear()
-    val filmweb = new FilmwebClient(filmwebSite(Map("/film/12/rating" -> """{"rate":7.53,"count":1001}""")))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    val ratings = filmwebRatingsOver(cache, Map("/film/12/rating" -> """{"rate":7.53,"count":1001}"""))
 
     ratings.refreshOneSync(cache.keyOf("Foo", None))
 
@@ -456,14 +449,13 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ("C", None, mkEnrichment("tt3"))                                                       // full lookup
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/film/1/rating"   -> """{"rate":7.4,"count":1}""",
       "/film/2/rating"   -> """{"rate":6.0,"count":1}""",
       "/live/search"     -> """{"searchHits":[{"id":33,"type":"film","matchedTitle":"C"}]}""",
       "/film/33/info"    -> """{"title":"C","year":2024}""",
       "/film/33/rating"  -> """{"rate":8.1,"count":1}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     val result = ratings.refreshAll()
 
@@ -493,11 +485,10 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ))
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/live/search"     -> """{"searchHits":[{"id":838929,"type":"film","matchedTitle":"Wartość sentymentalna"}]}""",
       "/film/838929/info" -> """{"title":"It's About Time","year":2015}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     val outcome = ratings.auditOneSync("Wartość sentymentalna", Some(2025))
 
@@ -514,12 +505,11 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ("Foo", Some(2024), mkEnrichment("tt1", filmwebUrl = Some(staleUrl), filmwebRating = Some(5.0)))
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/live/search"          -> s"""{"searchHits":[{"id":$rightId,"type":"film","matchedTitle":"Foo"}]}""",
       s"/film/$rightId/info"  -> """{"title":"Foo","year":2024}""",
       s"/film/$rightId/rating"-> """{"rate":8.0,"count":1}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     val outcome = ratings.auditOneSync("Foo", Some(2024))
 
@@ -536,13 +526,12 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       ("Foo", Some(2024), mkEnrichment("tt1", filmwebUrl = Some(rightUrl), filmwebRating = Some(7.0)))
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
+    val ratings = filmwebRatingsOver(cache, Map(
       "/live/search"           -> s"""{"searchHits":[{"id":$rightId,"type":"film","matchedTitle":"Foo"}]}""",
       s"/film/$rightId/info"   -> """{"title":"Foo","originalTitle":"Foo Original","year":2024}""",
       s"/film/$rightId/preview"-> """{"directors":[{"id":1,"name":"Jane Doe"}],"genres":[{"id":2,"name":{"text":"Dramat"}}],"plot":{"synopsis":"Blurb po polsku."}}""",
       s"/film/$rightId/rating" -> """{"rate":7.0,"count":1}"""
-    )))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb)
+    ))
 
     val outcome = ratings.auditOneSync("Foo", Some(2024))
 
