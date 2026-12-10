@@ -35,20 +35,6 @@ object ListingStructure {
   def of(listings: Seq[ListingStructure]): ListingStructure = wholeWhen(listings.forall(_ == Whole))
 }
 
-/** What an EMPTY listing means ([[CinemaScraper.emptyListing]]). */
-enum EmptyListing {
-  /** Nothing vouches for it: as likely a parser that stopped matching as a venue with nothing on. */
-  case Unvouched
-  /** The venue's own source parsed and says it has no schedule. */
-  case NoScheduleListed
-}
-
-object EmptyListing {
-  /** The source said so only when every listing composed did. */
-  def of(listings: Seq[EmptyListing]): EmptyListing =
-    if (listings.forall(_ == NoScheduleListed)) NoScheduleListed else Unvouched
-}
-
 /** Told the completeness of every listing the runner lands, venue by venue — what keeps a
  *  venue that is ALWAYS incomplete (whose stopped films are therefore never pruned) visible. */
 trait ListingCompletenessRecorder {
