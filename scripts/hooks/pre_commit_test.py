@@ -7,6 +7,7 @@ Run: python3 scripts/hooks/pre_commit_test.py"""
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import unittest
 from typing import Mapping, Optional
@@ -41,8 +42,10 @@ class PreCommitCase(ToolCase):
 
     def commit_in(self, repo: str, message: str, *flags: str, env: Optional[Mapping[str, Optional[str]]] = None) -> Done:
         """`git commit` of every tracked change in `repo`, as a person runs it (the hook runs from core.hooksPath)."""
-        return cli_harness.run_bounded(["git", "commit", "-qa", *flags, "-m", message],
-                                       env=self.env({"AGENTCTL": "/nonexistent", **(env or {})}), cwd=repo, stdin=None)
+        try:
+            return Done(0, cli_harness.scratch_git(repo, "commit", "-qa", *flags, "-m", message, extra={"AGENTCTL": "/nonexistent", **(env or {})}), "")
+        except subprocess.CalledProcessError as refused:
+            return Done(refused.returncode, refused.stdout or "", refused.stderr or "")
 
     def change(self, repo: str) -> None:
         with open(os.path.join(repo, "a.txt"), "a") as f:
