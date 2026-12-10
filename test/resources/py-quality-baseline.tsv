@@ -21,7 +21,7 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
-pyright	infra/bin/backtest-alerts-local	121
+pyright	infra/bin/backtest-alerts-local	68
 pyright	infra/bin/backtest-alerts-replay	41
 pyright	infra/bin/fleet-ssh	13
 pyright	infra/bin/fleet_hosts.py	13
