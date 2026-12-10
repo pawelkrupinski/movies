@@ -408,7 +408,8 @@ class LandPrecheckTest(cli_harness.ToolCase):
         done = self.precheck(RATCHET_HEADING="1")
         self.assertEqual(1, done.code, done.output)
         detail = done.output.split("precheck ratchets FAIL")[1].splitlines()[1:3]
-        self.assertEqual(["    COMPLEXITY GREW past c.tsv: cyclomatic a/B.scala:B.run: 11, past the limit 10"], detail[:1])
+        self.assertEqual(["    failed checks: sbt",
+                          "    COMPLEXITY GREW past c.tsv: cyclomatic a/B.scala:B.run: 11, past the limit 10"], detail)
         self.assertNotIn("red gate", done.output)
         self.assertNotIn("frozen-rows", done.output)
 
