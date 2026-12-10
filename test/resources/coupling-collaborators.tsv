@@ -2660,9 +2660,13 @@ services.titles.billing.DecorationWords	data
 services.titles.billing.NumberedTitles	collaborator
 services.titles.billing.VersionTags	collaborator
 services.titles.rules.ExtraTitleRules	data
+services.titles.rules.MatchReach	data
 services.titles.rules.PlaceholderExpander	data
+services.titles.rules.ReplacementWords	data
 services.titles.rules.RuleScope	data
+services.titles.rules.RuleState	data
 services.titles.rules.TitleRule	data
+services.titles.rules.TitleRuleJson	data
 services.titles.rules.TitleRuleKey$package	data
 services.titles.rules.TitleRulePlaceholders	data
 services.titles.rules.TitleRuleSet	collaborator

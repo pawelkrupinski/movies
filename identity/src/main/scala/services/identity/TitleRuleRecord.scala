@@ -1,9 +1,8 @@
 package services.identity
 
-import models.Country
-import play.api.libs.json.{JsArray, JsObject, JsString, Json}
+import play.api.libs.json.{JsArray, JsObject, Json}
 import services.titles.TitleNormalizer
-import services.titles.rules.{MatchReach, ReplacementWords, RuleScope, RuleState, TitleRule, TitleRuleKey, TitleRuleSet, TitleRuleTable}
+import services.titles.rules.{TitleRuleJson, TitleRuleSet, TitleRuleTable}
 import tools.JsonText
 
 /**
@@ -22,13 +21,13 @@ object TitleRuleRecord {
    *  then id), so the record keeps each rule's rank in the whole set instead: within every tier and venue the same
    *  rules keep the same ranks whatever other countries' rows sit between them in the table. */
   def of(rules: TitleRuleSet): String =
-    Json.stringify(JsArray(rules.effectiveRules.sortBy(rule => (rule.order, rule.id)).zipWithIndex.map { case (rule, rank) => encode(rule, rank) }))
+    Json.stringify(JsArray(rules.effectiveRules.sortBy(rule => (rule.order, rule.id)).zipWithIndex.map(TitleRuleJson.encode)))
 
   /** `like` -- the same country's facts and code -- under the rules `record` names; `None` for a record this code cannot
    *  read, which a restore takes as rules it cannot compare. */
   def normalizer(record: String, like: TitleNormalizer): Option[TitleNormalizer] =
     JsonText.parsed(record).flatMap(_.asOpt[Seq[JsObject]])
-      .flatMap(rows => Some(rows.flatMap(decode)).filter(_.size == rows.size))   // every rule read, or none
+      .flatMap(rows => Some(rows.flatMap(TitleRuleJson.decode)).filter(_.size == rows.size))   // every rule read, or none
       .map(rules => new TitleNormalizer(TitleRuleSet(rules, placeholders = Map.empty), facts = like.facts, country = like.country))
 
   /** The relay rows of the title-rule table, which `services.titles.RelayBanner` reads in every country alike, outside
@@ -37,34 +36,4 @@ object TitleRuleRecord {
   lazy val relayVersion: String =
     java.lang.Long.toHexString(services.identity.vocabulary.ContentHash.of(
       of(TitleRuleSet(TitleRuleTable.rows.filter(_.effect == TitleRuleTable.RelayEffect).map(_.rule)))))
-
-  private def encode(rule: TitleRule, rank: Int): JsObject = JsObject(Seq(
-    "id" -> JsString(rule.id), "scope" -> JsString(rule.scope.name), "pattern" -> JsString(rule.pattern),
-    "replacement" -> JsString(rule.replacement), "all" -> Json.toJson(rule.applyAll), "rank" -> Json.toJson(rank),
-    "enabled" -> Json.toJson(rule.enabled), "properName" -> Json.toJson(rule.writesProperName)) ++
-    rule.cinemaId.map(key => "cinema" -> JsString(key.value)) ++ rule.tag.map("tag" -> JsString(_)) ++
-    rule.countries.map(countries => "countries" -> JsArray(countries.toSeq.map(_.code).sorted.map(JsString(_)))))
-
-  /** A rule as [[encode]] wrote it; none for a field missing or of another type, a scope or a country this code does
-   *  not know (a rule naming no countries holds in every country). */
-  private def decode(js: JsObject): Option[TitleRule] = {
-    def text(field: String) = (js \ field).asOpt[String]
-    def flag(field: String) = (js \ field).asOpt[Boolean]
-    val codes = (js \ "countries").asOpt[Seq[String]]
-    val known = codes.map(_.flatMap(code => Country.all.find(_.code == code)))
-    for {
-      id          <- text("id")
-      scope       <- text("scope").flatMap(RuleScope.byName)
-      pattern     <- text("pattern")
-      replacement <- text("replacement")
-      applyAll    <- flag("all")
-      order       <- (js \ "rank").asOpt[Int]
-      enabled     <- flag("enabled")
-      properName  <- flag("properName")
-      if codes.map(_.size) == known.map(_.size)
-    } yield TitleRule(id = id, scope = scope, cinemaId = (js \ "cinema").asOpt[String].map(TitleRuleKey(_)), pattern = pattern,
-      replacement = replacement, reach = if (applyAll) MatchReach.EveryMatch else MatchReach.FirstMatch, order = order,
-      state = if (enabled) RuleState.Enabled else RuleState.Disabled, tag = (js \ "tag").asOpt[String],
-      countries = known.map(_.toSet), writes = if (properName) ReplacementWords.ProperName else ReplacementWords.LanguageWords)
-  }
 }
