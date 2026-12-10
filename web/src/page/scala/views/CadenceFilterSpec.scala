@@ -1,12 +1,11 @@
 package views
 
 import models.Poznan
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.JsString
 import services.cadence.CadenceReport
-import tools.{CdpPage, Chrome, TestHttpServer}
+import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 import java.time.Instant
 import scala.concurrent.duration._
@@ -21,7 +20,7 @@ import scala.concurrent.duration._
  * Skips gracefully when Chrome isn't installed — CI images without a browser
  * get cancelled tests; a dev with Chrome gets the full coverage.
  */
-class CadenceFilterSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration {
+class CadenceFilterSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
   private implicit val city: models.City = Poznan
   private val now = Instant.parse("2026-07-21T00:00:00Z")
@@ -40,26 +39,9 @@ class CadenceFilterSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
 
   private val cadenceHtml: String = views.html.cadence(groups, now, current = models.Country.Poland).body
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
+  protected def servePages(): TestHttpServer = new TestHttpServer({ case "/debug/cadence" => cadenceHtml })
 
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer({ case "/debug/cadence" => cadenceHtml })
-  }
-
-  override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
-  }
-
-  private def onCadence(body: CdpPage => Any): Unit = chrome match {
-    case Some(c) => c.openPage(server.baseUrl + "/debug/cadence") { page =>
-      page.useScript("common/dom.js")
-      body(page)
-    }
-    case None    => cancel("Chrome not installed — skipping cadence filter JS behaviour test")
-  }
+  private def onCadence(body: CdpPage => Any): Unit = openPage("/debug/cadence", "common/dom.js")(body)
 
   // JSON array of the titles of every row not currently hidden, sorted — a clean,
   // collapse-independent read of "what the filter is letting through".

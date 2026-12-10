@@ -3,13 +3,12 @@ package views
 import models.TmdbId
 import com.sun.net.httpserver.HttpExchange
 import controllers.IdentityStagingController
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout, status}
 import play.api.test.{FakeRequest, Helpers}
 import services.identity.staging.{IdentityStaging, InMemoryStagingDocuments, StagedCluster, StagedFact, StagedListing, StagedNode, StagedQuestion, StagedTake, StagingBeat}
-import tools.{CdpPage, Chrome, MutableClock, TestHttpServer}
+import tools.{CdpPage, MutableClock, ServedPageSuite, TestHttpServer}
 
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -21,7 +20,7 @@ import java.time.Instant
  *
  * Skips gracefully when Chrome isn't installed, same as the other PageTest specs.
  */
-class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration {
+class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
   private val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
   private val staging = new IdentityStaging(new InMemoryStagingDocuments)
@@ -52,25 +51,11 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     true
   }
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
+  protected def servePages(): TestHttpServer = new TestHttpServer(
+    { case "/debug/identity/staging" => contentAsString(controller.index(admin("/debug/identity/staging"))) },
+    dynamicRoute = data)
 
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer(
-      { case "/debug/identity/staging" => contentAsString(controller.index(admin("/debug/identity/staging"))) },
-      dynamicRoute = data)
-  }
-
-  override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
-  }
-
-  private def onPage(body: CdpPage => Any): Unit = chrome match {
-    case Some(c) => c.openPage(server.baseUrl + "/debug/identity/staging")(body)
-    case None    => cancel("Chrome not installed — skipping /debug/identity/staging page test")
-  }
+  private def onPage(body: CdpPage => Any): Unit = openPage("/debug/identity/staging")(body)
 
   "the staging page" should "show every country at once, open a cluster onto its questions, and follow the next publish live" in {
     staging.publish("pl", Seq(diuna), Nil, beat(1))

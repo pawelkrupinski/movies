@@ -3,12 +3,10 @@ package integration
 import tools.SpecTimeouts
 
 import org.mongodb.scala.{Document, SingleObservableFuture}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import controllers.MongoMirrorFreshness
-import tools.IsolatedMongoDatabase
 
 import java.util.Date
 import scala.concurrent.Await
@@ -21,11 +19,11 @@ import scala.concurrent.Await
  * most of the time, and precisely when a half-synced mirror is at its most
  * convincing. Requires MONGODB_URI against a throwaway db; skips otherwise.
  */
-class MirrorFreshnessIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class MirrorFreshnessIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
   // A database of its own (`IsolatedMongoDatabase` refuses a real cluster), so the
   // newest stamp is one this spec wrote, not whatever a co-running suite last touched.
-  private val isolated = IsolatedMongoDatabase.open(mongoTarget, "mirror-freshness")
+  protected def databasePurpose: String = "mirror-freshness"
   private val db       = isolated.database
 
   private val older      = Date.from(java.time.Instant.parse("2099-08-30T08:03:00Z"))
@@ -33,8 +31,6 @@ class MirrorFreshnessIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   private def stamp(collection: String, suffix: String, at: Date): Unit =
     Await.result(db.getCollection(collection).insertOne(Document("_id" -> suffix, "updatedAt" -> at)).toFuture(), SpecTimeouts.Io)
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   "mirror freshness" should "report the newest stamp across movies AND screenings" in {
     // The corpus behind, the showtimes ahead: reading `movies` alone would call

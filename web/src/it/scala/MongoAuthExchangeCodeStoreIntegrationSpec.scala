@@ -6,12 +6,11 @@ import tools.SpecTimeouts
 
 import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{Document, ObservableFuture, SingleObservableFuture, ToSingleObservableUnit}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.auth.{MongoAuthExchangeCodeStore, PendingExchangeCode}
-import tools.{DedicatedThreads, Eventually, IsolatedMongoDatabase, MongoTtlSpecClock}
+import tools.{DedicatedThreads, Eventually, MongoTtlSpecClock}
 
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Promise}
@@ -21,14 +20,12 @@ import scala.util.Try
  *  pod mints, the showtimes.cc pod redeems, and all they share is this
  *  collection — a binding dropped on the way through would make every bound
  *  handoff land signed out. The same goes for a native code's challenge. */
-class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private lazy val isolated = IsolatedMongoDatabase.open(mongoTarget, "auth-exchange-codes")
+  protected def databasePurpose: String = "auth-exchange-codes"
   // Not the production 5s redirect budget: that is a latency policy, and this
   // spec checks field fidelity on a Mongo a parallel `itAll` can stall for 15s.
   private lazy val store = new MongoAuthExchangeCodeStore(Some(isolated.database), timeout = 60.seconds)
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   // From the TTL-safe clock, not a past literal: the store's TTL index on
   // `issuedAt` let Mongo's monitor delete an already-expired code between `put`

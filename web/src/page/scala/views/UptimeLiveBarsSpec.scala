@@ -1,12 +1,11 @@
 package views
 
 import controllers.{BarData, ServiceRow}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 import services.UptimeMonitor
-import tools.{CdpPage, Chrome, TestHttpServer}
+import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 /**
  * JS-behaviour regression for the /uptime page's live SSE bar-append path
@@ -25,7 +24,7 @@ import tools.{CdpPage, Chrome, TestHttpServer}
  * an hour past the last rendered bar and asserts the skipped slots are
  * backfilled as empty bars, keeping the same grid the full render produces.
  */
-class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration {
+class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
   private val step   = UptimeMonitor.BucketDurationMs
   private val lastTs = UptimeMonitor.bucketTimestamp(1_752_400_000_000L)
@@ -59,26 +58,9 @@ class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAl
   private val uptimeHtml: String =
     views.html.uptime(Seq.empty, Seq.empty, Seq.empty, Seq.empty, Seq.empty, Seq.empty, Seq(row, detailRow, thinRow), current = models.Country.Poland).body
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
+  protected def servePages(): TestHttpServer = new TestHttpServer({ case "/uptime" => uptimeHtml })
 
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer({ case "/uptime" => uptimeHtml })
-  }
-
-  override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
-  }
-
-  private def onUptime(body: CdpPage => Any): Unit = chrome match {
-    case Some(c) => c.openPage(server.baseUrl + "/uptime") { page =>
-      page.useScript("uptime/bars.js")
-      body(page)
-    }
-    case None    => cancel("Chrome not installed — skipping uptime JS behaviour test")
-  }
+  private def onUptime(body: CdpPage => Any): Unit = openPage("/uptime", "uptime/bars.js")(body)
 
   private def barSel(ts: Long): String = s"__uptime.bar('TestSvc', $ts)"
   private val allBars = "__uptime.bars('TestSvc')"

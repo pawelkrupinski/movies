@@ -2,9 +2,6 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json.{JsValue, Json}
-
-import java.net.URI
 
 /**
  * `waitFor`'s budget is the time the PAGE had to reach the state, not wall time
@@ -23,15 +20,9 @@ import java.net.URI
  * The freeze here is the real mechanism: every renderer process is SIGSTOPped
  * mid-wait and SIGCONTed later, as the kernel's scheduler or pager would.
  */
-class CdpWaitForSpec extends AnyFlatSpec with Matchers with SuiteConfiguration {
+class CdpWaitForSpec extends AnyFlatSpec with Matchers with SuiteConfiguration with ChromeProcesses {
 
-  private def rendererPids(chrome: Chrome): Seq[Long] = {
-    val version = Json.parse(Chrome.httpGet(s"http://${Chrome.Loopback}:${chrome.debuggingPort}/json/version"))
-    val browser = new CdpPage(URI.create((version \ "webSocketDebuggerUrl").as[String]))
-    try (browser.send("SystemInfo.getProcessInfo") \ "processInfo").as[Seq[JsValue]]
-      .collect { case p if (p \ "type").as[String] == "renderer" => (p \ "id").as[Long] }
-    finally browser.close()
-  }
+  private def rendererPids(chrome: Chrome): Seq[Long] = processIds(chrome, "renderer")
 
   private def signal(name: String, pids: Seq[Long]): Unit =
     new ProcessBuilder(("kill" +: s"-$name" +: pids.map(_.toString))*).inheritIO().start().waitFor()

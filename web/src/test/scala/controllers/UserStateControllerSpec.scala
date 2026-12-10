@@ -449,6 +449,15 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
 
   // ── PUT/DELETE /api/me/:country/hidden-films(/:title) ────────────────────
 
+  /** The answer, and the stored bucket of Poland, hold "Madagaskar" alone; the US one keeps the "Sing" it had. */
+  private def shouldHideMadagaskarInPolandAlone(result: scala.concurrent.Future[play.api.mvc.Result], repository: InMemoryUserStateRepository): Unit = {
+    status(result) shouldBe OK
+    (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe Seq("Madagaskar")
+    hiddenAfter(repository, "pl") shouldBe Set("Madagaskar")
+    hiddenAfter(repository, "us") shouldBe Set("Sing") // untouched
+    ()
+  }
+
   "PUT /api/me/:country/hidden-films/:title" should "401 anonymous requests" in {
     val (ctl, _, _) = fixture()
     status(ctl.hideFilm("pl", "Sing")(FakeRequest("PUT", "/api/me/pl/hidden-films/Sing"))) shouldBe UNAUTHORIZED
@@ -465,10 +474,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, _) = fixture(Some(stored))
     val result = ctl.hideFilm("pl", "Madagaskar")(FakeRequest("PUT", "/api/me/pl/hidden-films/Madagaskar").withSession("userId" -> "u1"))
 
-    status(result) shouldBe OK
-    (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe Seq("Madagaskar")
-    hiddenAfter(repository, "pl") shouldBe Set("Madagaskar")
-    hiddenAfter(repository, "us") shouldBe Set("Sing") // untouched
+    shouldHideMadagaskarInPolandAlone(result, repository)
   }
 
   it should "be idempotent — hiding an already-hidden title changes nothing" in {
@@ -502,10 +508,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, _) = fixture(Some(stored))
     val result = ctl.unhideFilm("pl", "Sing")(FakeRequest("DELETE", "/api/me/pl/hidden-films/Sing").withSession("userId" -> "u1"))
 
-    status(result) shouldBe OK
-    (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe Seq("Madagaskar")
-    hiddenAfter(repository, "pl") shouldBe Set("Madagaskar")
-    hiddenAfter(repository, "us") shouldBe Set("Sing") // untouched
+    shouldHideMadagaskarInPolandAlone(result, repository)
   }
 
   it should "be idempotent — unhiding a title that isn't hidden changes nothing" in {
@@ -604,16 +607,16 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     repository.find(UserId("u1")).value.language shouldBe Some("es")
   }
 
+  private def inGerman: UserState = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
+
   it should "preserve a stored language the body omits" in {
-    val initial = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
-    val (ctl, repository, _) = fixture(Some(initial))
+    val (ctl, repository, _) = fixture(Some(inGerman))
     status(putState(ctl, Json.obj("hiddenFilms" -> Json.arr("X")))) shouldBe OK
     repository.find(UserId("u1")).value.language shouldBe Some("de")
   }
 
   it should "clear a stored language when the body sends it as explicit null" in {
-    val initial = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
-    val (ctl, repository, _) = fixture(Some(initial))
+    val (ctl, repository, _) = fixture(Some(inGerman))
     status(putState(ctl, Json.obj("language" -> JsNull))) shouldBe OK
     repository.find(UserId("u1")).value.language shouldBe None
   }

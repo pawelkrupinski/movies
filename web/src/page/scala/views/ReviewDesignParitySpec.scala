@@ -6,7 +6,6 @@ import models.Country
 import controllers.CspFilter
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
@@ -14,7 +13,7 @@ import play.api.libs.json.{JsObject, Json}
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.{FakeRequest, Helpers}
 import services.review._
-import tools.{CdpPage, Chrome, TestHttpServer}
+import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Paths}
@@ -32,7 +31,7 @@ import scala.concurrent.{Await, ExecutionContext}
  * the page must load the three Google families the template does. Side-by-side screenshots land in
  * `web/target/review-screenshots/`.
  */
-class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration with tools.ScratchDirectories {
+class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with ServedPageSuite with tools.ScratchDirectories {
 
   private implicit val system: ActorSystem             = ActorSystem("review-design-parity")
   private implicit val materializer: Materializer      = Materializer(system)
@@ -79,17 +78,10 @@ class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with BeforeAndAft
       true
     }
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
-
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer({ case "/reference" => reference }, dynamicRoute = local)
-  }
+  protected def servePages(): TestHttpServer = new TestHttpServer({ case "/reference" => reference }, dynamicRoute = local)
 
   override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
+    super.afterAll()
     Files.deleteIfExists(labels): Unit
     system.terminate(): Unit
   }
@@ -137,32 +129,28 @@ class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with BeforeAndAft
   }
 
   "the local review page" should "compute the published review page's fonts, sizes, spacing and colours, element for element" in {
-    chrome match {
-      case None => cancel("Chrome not installed — skipping the review design parity test")
-      case Some(c) =>
-        val published = c.openPage(server.baseUrl + "/reference") { page =>
-          page.eval(s"state.items = ${Json.toJson(items)}; state.filter = 'all'; render(); notice('');")
-          page.waitFor("!!document.querySelector('.card')")
-          // the template filters to the open items; show the same filter state as the local page
-          page.eval("document.getElementById('fOpen').setAttribute('aria-pressed', 'true')")
-          measure(page, "reference")
-        }
-        val ours = c.openPage(server.baseUrl + "/local")(measure(_, "local"))
-        for (label <- Viewports.map(_._1)) {
-          val (want, wantFonts) = published(label)
-          val (got, gotFonts)   = ours(label)
-          withClue(s"[$label] ") {
-            val differing = for {
-              sel      <- Selectors
-              property <- (want(sel).keySet ++ got(sel).keySet).toSeq.sorted
-              if want(sel).get(property) != got(sel).get(property)
-            } yield s"$sel $property: published ${want(sel).getOrElse(property, "-")}, local ${got(sel).getOrElse(property, "-")}"
-            differing shouldBe empty
-            // the reference loads them from Google; where it cannot (no network) there is nothing to match
-            assume(Families.subsetOf(wantFonts), s"the published template loaded only $wantFonts — no network to Google Fonts?")
-            gotFonts should contain allElementsOf Families
-          }
-        }
+    val published = openPage("/reference") { page =>
+      page.eval(s"state.items = ${Json.toJson(items)}; state.filter = 'all'; render(); notice('');")
+      page.waitFor("!!document.querySelector('.card')")
+      // the template filters to the open items; show the same filter state as the local page
+      page.eval("document.getElementById('fOpen').setAttribute('aria-pressed', 'true')")
+      measure(page, "reference")
+    }
+    val ours = openPage("/local")(measure(_, "local"))
+    for (label <- Viewports.map(_._1)) {
+      val (want, wantFonts) = published(label)
+      val (got, gotFonts)   = ours(label)
+      withClue(s"[$label] ") {
+        val differing = for {
+          sel      <- Selectors
+          property <- (want(sel).keySet ++ got(sel).keySet).toSeq.sorted
+          if want(sel).get(property) != got(sel).get(property)
+        } yield s"$sel $property: published ${want(sel).getOrElse(property, "-")}, local ${got(sel).getOrElse(property, "-")}"
+        differing shouldBe empty
+        // the reference loads them from Google; where it cannot (no network) there is nothing to match
+        assume(Families.subsetOf(wantFonts), s"the published template loaded only $wantFonts — no network to Google Fonts?")
+        gotFonts should contain allElementsOf Families
+      }
     }
   }
 }

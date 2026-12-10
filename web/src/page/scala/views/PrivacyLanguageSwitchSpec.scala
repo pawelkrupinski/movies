@@ -1,12 +1,11 @@
 package views
 
 import controllers.LegalController
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.{FakeRequest, Helpers}
-import tools.{CdpPage, Chrome, TestHttpServer}
+import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 /**
  * The language picker on `/privacy-policy`, driven in real Chrome: choosing a
@@ -17,7 +16,7 @@ import tools.{CdpPage, Chrome, TestHttpServer}
  * Every request is answered by the real `LegalController`, keyed on the query
  * the browser actually sent, so the assertion is on what a visitor would get.
  */
-class PrivacyLanguageSwitchSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration {
+class PrivacyLanguageSwitchSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
   private val Path       = "/uk/privacy-policy"
   private val controller = new LegalController(Helpers.stubControllerComponents(), models.Country.UnitedKingdom)
@@ -25,26 +24,12 @@ class PrivacyLanguageSwitchSpec extends AnyFlatSpec with Matchers with BeforeAnd
   private def render(lang: Option[String]): String =
     contentAsString(controller.privacy(lang)(FakeRequest("GET", Path)))
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
+  protected def servePages(): TestHttpServer = new TestHttpServer({
+    case Path                                    => render(None)
+    case p if p.startsWith(Path + "?lang=")      => render(Some(p.stripPrefix(Path + "?lang=")))
+  })
 
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer({
-      case Path                                    => render(None)
-      case p if p.startsWith(Path + "?lang=")      => render(Some(p.stripPrefix(Path + "?lang=")))
-    })
-  }
-
-  override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
-  }
-
-  private def onPolicy(body: CdpPage => Any): Unit = chrome match {
-    case Some(c) => c.openPage(server.baseUrl + Path)(body)
-    case None    => cancel("Chrome not installed — skipping privacy language switch test")
-  }
+  private def onPolicy(body: CdpPage => Any): Unit = openPage(Path)(body)
 
   private def choose(page: CdpPage, code: String): Unit = {
     page.navigateBy(

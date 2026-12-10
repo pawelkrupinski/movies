@@ -59,6 +59,10 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
 
   /** A request as it arrives behind the proxy, which terminates TLS and forwards
    *  the original host — see `ForwardedUrl`. */
+  /** The visitor back on Poland with a code minted for `userId` in this browser, `query` after it. */
+  private def finishing(codes: AuthExchangeCodes, userId: String, query: String = "") =
+    arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant(), Some("this-browser"))}$query")
+
   private def arrivingAt(origin: String, path: String) = {
     val (scheme, host) = origin.split("://") match { case Array(s, h) => (s, h) }
     FakeRequest("GET", path).withHeaders("X-Forwarded-Proto" -> scheme, "X-Forwarded-Host" -> host)
@@ -372,8 +376,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant(), Some("this-browser"))}&next=https://evil.example.com")
-        .withSession(bound*))
+      finishing(codes, userId, "&next=https://evil.example.com").withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
     redirectLocation(landed).value should not include "evil.example.com"
@@ -385,7 +388,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant(), Some("this-browser"))}").withSession(bound*))
+      finishing(codes, userId).withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
     redirectLocation(landed).value should not include "/auth/sso/"

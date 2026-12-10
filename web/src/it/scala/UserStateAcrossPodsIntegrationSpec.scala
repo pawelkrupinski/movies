@@ -107,6 +107,13 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
     } finally pods.foreach(_.close())
   }
 
+  /** [[bootTogether]] when no pod may drop an index: what each reported. */
+  private def bootTogetherDroppingNothing(instances: Seq[ConcurrentInstances.Instance], round: ConcurrentInstances.Round): Seq[List[Boolean]] = {
+    val (reported, drops) = bootTogether(instances, round)
+    withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+    reported
+  }
+
   private def userIdIndex(db: MongoDatabase): Option[Document] =
     await(db.getCollection[Document](UserStateRepository.Collection).listIndexes().toFuture())
       .find(_.get("name").exists(_.asString().getValue == "userId_1"))
@@ -141,9 +148,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
         .createIndex(Indexes.ascending("userId"), IndexOptions().unique(true)).toFuture())
       finally held.close()
       rounds(3, tools.ConcurrentInstances.baseSeed(harness)) { round =>
-        val (reported, drops) = bootTogether(instances, round)
-        reported shouldBe Seq(List(true), List(true))
-        withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+        bootTogetherDroppingNothing(instances, round) shouldBe Seq(List(true), List(true))
         userIdIndex(instances.head.database).flatMap(_.get("unique")).map(_.asBoolean().getValue) shouldBe Some(true)
       }
     }
@@ -161,8 +166,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
       rounds(4, tools.ConcurrentInstances.baseSeed(harness)) { round =>
         await(coll.drop().toFuture())
         await(coll.createIndex(Indexes.ascending("userId"), IndexOptions()).toFuture())
-        val (reported, drops) = bootTogether(instances, round)
-        withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+        val reported = bootTogetherDroppingNothing(instances, round)
         withClue("both pods must find the index unique once they are done: ") { reported shouldBe Seq(List(true), List(true)) }
         userIdIndex(instances.head.database).flatMap(_.get("unique")).map(_.asBoolean().getValue) shouldBe Some(true)
       }
@@ -177,8 +181,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
         await(coll.drop().toFuture())
         await(coll.insertMany(Seq(Document("userId" -> "twice"), Document("userId" -> "twice"))).toFuture())
         await(coll.createIndex(Indexes.ascending("userId"), IndexOptions()).toFuture())
-        val (reported, drops) = bootTogether(instances, round)
-        withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+        val reported = bootTogetherDroppingNothing(instances, round)
         reported shouldBe Seq(List(false), List(false))
         val index = userIdIndex(instances.head.database)
         index.isDefined shouldBe true

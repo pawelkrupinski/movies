@@ -91,22 +91,21 @@ class AuthExchangeCodesSpec extends AnyFlatSpec with Matchers {
   // A code is spent by the redirect that carries it, so the budget is one HTTP
   // hop and a slow phone — not a browser tab someone comes back to tomorrow.
 
-  "A code inside the TTL" should "still redeem at the last moment" in {
+  /** Whom a code minted for Alice redeems to once `elapsed` has passed. */
+  private def redeemedAfter(elapsed: java.time.Duration): Option[UserId] = {
     val clock = new tools.MutableClock(Now)
-    val codes = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock)
+    val codes = fixture(clock)
     val code  = codes.mint(UserId("alice@example.com"), Now)
+    clock.setTo(Now.plus(elapsed))
+    codes.redeem(code)
+  }
 
-    clock.setTo(Now.plus(AuthExchangeCodes.Ttl))
-    codes.redeem(code).value shouldBe UserId("alice@example.com")
+  "A code inside the TTL" should "still redeem at the last moment" in {
+    redeemedAfter(AuthExchangeCodes.Ttl).value shouldBe UserId("alice@example.com")
   }
 
   "A code past the TTL" should "redeem to nothing" in {
-    val clock = new tools.MutableClock(Now)
-    val codes = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock)
-    val code  = codes.mint(UserId("alice@example.com"), Now)
-
-    clock.setTo(Now.plus(AuthExchangeCodes.Ttl).plusSeconds(1))
-    codes.redeem(code) shouldBe empty
+    redeemedAfter(AuthExchangeCodes.Ttl.plusSeconds(1)) shouldBe empty
   }
 
   // Removed, not merely refused: an expired code is spent either way, and

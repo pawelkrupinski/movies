@@ -3,19 +3,16 @@ package integration
 import models.TmdbId
 import java.time.Instant
 
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.review.*
-import tools.IsolatedMongoDatabase
 
 /** The answer history, as both stores keep it: empty at first, every answer read back whole, and in the order of the
  *  answers' own times (`at`), the order given breaking a tie -- whatever order they were appended in. The in-memory
  *  store kept append order until 2026-11-26, when it moved onto the keyed store beside Mongo's. */
-class ReviewAnswerStoreContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class ReviewAnswerStoreContractSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private lazy val isolated = IsolatedMongoDatabase.open(mongoTarget, "review-answer-contract")
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+  protected def databasePurpose: String = "review-answer-contract"
 
   private val at     = Instant.parse("2026-10-06T08:00:00Z")
   private val member = ReviewMember("Kino A", "Film", Some("https://a/film"), Some(2001), Seq("Ada"))

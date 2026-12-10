@@ -4,21 +4,19 @@ import models.UserId
 
 import java.time.Instant
 
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.auth.{AuthExchangeCodeStore, InMemoryAuthExchangeCodeStore, MongoAuthExchangeCodeStore, PendingExchangeCode}
-import tools.{IsolatedMongoDatabase, MongoTtlSpecClock}
+import tools.MongoTtlSpecClock
 
 import scala.concurrent.duration.*
 
 /** The handoff codes, as both stores keep them: a code is handed back whole, once (a second redeem and a code never
  *  minted find nothing), a code minted twice keeps its first, and a store without a database holds nothing. The slow-Mongo
  *  and binding fidelity cases are `MongoAuthExchangeCodeStoreIntegrationSpec`'s. */
-class AuthExchangeCodeStoreContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class AuthExchangeCodeStoreContractSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private lazy val isolated = IsolatedMongoDatabase.open(mongoTarget, "auth-code-contract")
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+  protected def databasePurpose: String = "auth-code-contract"
 
   // The TTL-safe clock, not a past literal: the store's expiry would delete a code minted in the past before it is redeemed.
   private val clock = MongoTtlSpecClock.Pinned

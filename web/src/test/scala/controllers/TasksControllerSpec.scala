@@ -1,5 +1,6 @@
 package controllers
 
+import services.tasks.BulkRefreshResult
 import services.tasks.WorkerId
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -89,8 +90,8 @@ class TasksControllerSpec extends AnyFlatSpec with Matchers {
   // ── Last bulk-run results: the outcome that outlives the deleted task doc ─────
   it should "surface each bulk job's last result — counts + when — keyed by taskType" in {
     val store = new InMemoryBulkTaskResultStore
-    store.record(BulkTaskResult(TaskType.RefreshAllImdb, t0, succeeded = true,
-      "tick done — 4 changed, 0 failed.", walked = Some(578), changed = Some(4), discovered = Some(0), failed = Some(0)))
+    store.record(BulkTaskResult.from(TaskType.RefreshAllImdb, t0,
+      BulkRefreshResult.counts(walked = 578, changed = 4, discovered = 0, failed = 0, message = "tick done — 4 changed, 0 failed.")))
     store.record(BulkTaskResult(TaskType.SettleNow, t0, succeeded = false, "failed: boom"))
 
     val result = controller(new InMemoryTaskQueue, results = store).data.apply(adminSession)
