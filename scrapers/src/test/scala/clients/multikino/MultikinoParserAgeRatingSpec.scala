@@ -25,7 +25,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class MultikinoParserAgeRatingSpec extends AnyFlatSpec with Matchers {
 
   private def ageRatingOf(certificate: String): Option[String] =
-    MultikinoParser.parse(MultikinoFilmJson(""""genres": []""", s""""certificate": $certificate"""), titles = titleNormalizer).head.ageRating
+    MultikinoParser.parse(MultikinoFilmJson(""""genres": []""", s""""certificate": $certificate"""), models.Multikino, titleNormalizer).head.ageRating
 
   "MultikinoParser" should "read the Polish rating from certificate.name (real fixture)" in {
     val movies  = new MultikinoClient(new FakeHttpFetch("new-cities"), MultikinoCinemaId("0003"), MultikinoZabrze, titles = titleNormalizer).fetch()

@@ -190,7 +190,6 @@ databag	modules.webwiring.MovieControllerWiring	11
 databag	services.agreementasks.AgreementQuestions	29
 databag	services.cinemas.pl.HeliosVenues	54
 databag	services.cinemas.pl.MsiScraper	10
-databag	services.cinemas.pl.MultikinoParser	10
 databag	services.cinemas.pl.venues.DolnoslaskieVenues	52
 databag	services.cinemas.pl.venues.KujawskoPomorskieVenues	31
 databag	services.cinemas.pl.venues.LodzkieVenues	45
