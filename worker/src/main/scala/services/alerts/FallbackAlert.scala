@@ -2,7 +2,7 @@ package services.alerts
 
 import java.time.Duration
 
-import models.Opening
+import models.{Cinema, Opening}
 import services.cinemas.common.SourceFallbackScraper
 import services.fallback.{FallbackEvent, FallbackState}
 
@@ -41,12 +41,19 @@ object FallbackAlert {
   val PageAfter: Duration = Duration.ofHours(24)
 
   /** Whose listing a venue's primary reads: its own site, or an aggregator as its fallback is. */
-  private enum Primary { case OwnSite, PeerListing }
+  enum Primary { case OwnSite, PeerListing }
 
   /** The page `event` is worth at a venue whose primary reads its own site. */
   def messageFor(state: FallbackState, event: FallbackEvent, opening: Opening): Option[String] = messageFor(state, event, opening, Primary.OwnSite)
   /** [[messageFor]] at a venue whose primary is a peer listing: its empty spell is not a page. */
   def peerMessageFor(state: FallbackState, event: FallbackEvent, opening: Opening): Option[String] = messageFor(state, event, opening, Primary.PeerListing)
+
+  /** The page `event` is worth for the venue `state` names: its season is the roster's, its primary's reading says whether
+   *  its empty spells page ([[Primary.OwnSite]]) or not ([[Primary.PeerListing]]). */
+  def pageFor(state: FallbackState, event: FallbackEvent, primary: Primary): Option[String] = {
+    val opening = Cinema.byDisplayName.get(state.cinema).fold[Opening](Opening.YearRound)(_.opening)
+    messageFor(state, event, opening, primary)
+  }
 
   private def messageFor(state: FallbackState, event: FallbackEvent, opening: Opening, primary: Primary): Option[String] = {
     val spell = Spell.of(state, event, primary)

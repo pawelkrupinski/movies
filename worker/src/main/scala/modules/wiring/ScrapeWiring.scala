@@ -6,8 +6,9 @@ import scala.concurrent.duration.DurationLong
 
 import models.{Cinema, CitySlug, WebediaTheaterId}
 import services.MongoCachingDetailFetch
+import services.closure.ClosureCandidate
 import services.alerts.{FallbackAlert, GoneVenueAlertingArchive}
-import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, FallbackAfter, FallbackEligibility, FirstAnsweringScraper, FlicksClient, ListingFeed, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
+import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, FallbackAfter, ClosureCovers, FallbackEligibility, FirstAnsweringScraper, FlicksClient, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
 import services.cinemas.de.GermanFeed
 import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebShowtimesClient}
 import services.cinemas.{ChainFlicksFallback, CinemaScraperCatalog}
@@ -140,11 +141,10 @@ trait ScrapeWiring { self: WorkerWiring =>
   // Telegram is configured, and (re)writes the cinema's /uptime tags so the FtFW chip appears
   // on ENTER and clears on RECOVER. `state.active` is the post-transition truth
   // (put() runs before onEvent), so no store round-trip is needed.
-  // A peer listing's empty spell is not paged (FallbackAlert): `primaryIsPeerListing` comes from the venue's FallbackPlan.
-  private def fallbackOnEvent(primaryIsPeerListing: Boolean): (FallbackState, FallbackEvent) => Unit =
+  // A peer listing's empty spell is not paged (FallbackAlert): `primary` comes from the venue's FallbackPlan.
+  private def fallbackOnEvent(primary: FallbackAlert.Primary): (FallbackState, FallbackEvent) => Unit =
     (state, event) => {
-      val opening = models.Cinema.byDisplayName.get(state.cinema).fold[models.Opening](models.Opening.YearRound)(_.opening)
-      val message = if (primaryIsPeerListing) FallbackAlert.peerMessageFor(state, event, opening) else FallbackAlert.messageFor(state, event, opening)
+      val message = FallbackAlert.pageFor(state, event, primary)
       message.foreach(fallbackPager(FallbackAlert.kindOf(event)))
       uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), Some(state)))
     }
@@ -153,10 +153,7 @@ trait ScrapeWiring { self: WorkerWiring =>
   // design, not as a fallback. Feeds the FilmwebDropAlerter (a Filmweb-only venue
   // going empty means migrate it to an own-site scraper).
   lazy val filmwebOnlyCinemas: Set[String] =
-    countryScrapers.groupBy(_.cinema)
-      .collect { case (c, scrapers) if scrapers.nonEmpty && scrapers.forall(_.listingFeed == ListingFeed.Filmweb) =>
-        c.displayName }
-      .toSet
+    ClosureCovers.filmwebOnlyNames(countryScrapers)
 
   lazy val cinemaScrapers: Seq[CinemaScraper] =
     scopedScrapers
@@ -211,7 +208,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     ref:    () => Option[String],          // the feed's per-venue handle, for the status page's link
     client: () => Option[CinemaScraper],
     after:  FallbackAfter,
-    primaryIsPeerListing: Boolean = false  // the primary is an aggregator like the fallback: its empty spells don't page
+    primary: FallbackAlert.Primary = FallbackAlert.Primary.OwnSite  // a PeerListing primary is an aggregator like the fallback: its empty spells don't page
   )
 
   /** Which fallback a venue gets, if any — the ONE decision both [[recordingScraper]]
@@ -242,7 +239,7 @@ trait ScrapeWiring { self: WorkerWiring =>
           case Seq(only)         => only
           case Seq(first, rest*) => new FirstAnsweringScraper(first, rest)
         }),
-        FallbackAfter.FailedRuns(GermanFailedRuns), primaryIsPeerListing = germanAggregatorPrimaries(cinema))
+        FallbackAfter.FailedRuns(GermanFailedRuns), primary = if (germanAggregatorPrimaries(cinema)) FallbackAlert.Primary.PeerListing else FallbackAlert.Primary.OwnSite)
     }).orElse(spanishSensacineFallback.get(cinema).map { theaterId =>
       FallbackPlan("SensaCine", () => Some(theaterId.value),
         () => Some(cinemaScraperCatalog.sensacineScraper(theaterId, cinema)), FallbackAfter.FailedRuns(SpanishFailedRuns))
@@ -271,7 +268,7 @@ trait ScrapeWiring { self: WorkerWiring =>
       new SourceFallbackScraper(inner,
         fallback = () => plan.client().map(boundedFallback), fallbackName = plan.name, fallbackRef = plan.ref,
         uptimeMonitor, filmwebFallbackStore, now = () => clock.instant(),
-        fallbackAfter = plan.after, onEvent = fallbackOnEvent(plan.primaryIsPeerListing)))
+        fallbackAfter = plan.after, onEvent = fallbackOnEvent(plan.primary)))
 
   /** The venues another alert already pages for when their page is gone: those with
    *  a fallback (`SourceFallbackScraper` pages UNCOVERED) and the Filmweb-only ones
@@ -282,14 +279,8 @@ trait ScrapeWiring { self: WorkerWiring =>
   /** Every scraped venue, with whether [[fallbackFor]] gives it a fallback feed — what
    *  [[services.closure.ClosureSweep]] needs to judge it closed — and whether
    *  [[GoneVenueAlertingArchive]] pages its gone page, so the sweep does not page that again. */
-  lazy val closureCandidates: Seq[services.closure.ClosureCandidate] =
-    countryScrapers.map { s =>
-      val candidate =
-        if (fallbackFor(s.cinema, FallbackEligibility.eligible(s)).isDefined) services.closure.ClosureCandidate.withFallback
-        else if (filmwebOnlyCinemas(s.cinema.displayName)) services.closure.ClosureCandidate.filmwebOnly
-        else services.closure.ClosureCandidate.primaryAlone
-      candidate(s.cinema, s.sourceUrl)
-    }
+  lazy val closureCandidates: Seq[ClosureCandidate] =
+    ClosureCovers.candidates(countryScrapers, s => fallbackFor(s.cinema, FallbackEligibility.eligible(s)).isDefined)
 
   /** Rolling per-host and per-venue scrape-duration stats backing the adaptive scrape timeout.
    *  In-memory by design — it adds no Mongo write load (the throttle this guards

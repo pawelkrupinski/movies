@@ -1,6 +1,6 @@
 package services.alerts
 
-import models.{Opening, SeasonWindow}
+import models.{Cinema, Opening, SeasonWindow}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -94,5 +94,19 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
     val gone26  = event(FallbackEvent.ProbeFailed, 26, "HttpStatusException: HTTP 404")
     peer(gone26, quiet24, enterEmpty).value should include ("HTTP 404")
     peer(event(FallbackEvent.ProbeFailed, 27, "HttpStatusException: HTTP 404"), gone26, quiet24, enterEmpty) shouldBe None
+  }
+
+  // The wiring hands `pageFor` only the venue's name and how its primary reads: the season comes from the roster.
+  "FallbackAlert.pageFor" should "read a rostered venue's season and pick the peer reading by its flag" in {
+    val seasonal = Cinema.byDisplayName.values.find(_.opening != Opening.YearRound).value
+    val january  = FallbackEvent(Instant.parse("2027-01-15T12:00:00Z"), FallbackEvent.Uncovered, "HTTP 404")
+    val state    = stateWith(january).copy(cinema = seasonal.displayName)
+    seasonal.opening.offSeasonAt(january.at) shouldBe true   // the roster's seasonal venue is shut in January
+    FallbackAlert.pageFor(state, january, FallbackAlert.Primary.OwnSite) shouldBe None
+    FallbackAlert.pageFor(stateWith(january), january, FallbackAlert.Primary.OwnSite).value should include ("nothing is covering it")   // unrostered: year round
+    val empty   = event(FallbackEvent.ProbeFailed, 24, SourceFallbackScraper.EmptyReason)
+    val enter   = event(FallbackEvent.Enter, reason = SourceFallbackScraper.EmptyReason)
+    FallbackAlert.pageFor(stateWith(empty, enter), empty, FallbackAlert.Primary.PeerListing) shouldBe None
+    FallbackAlert.pageFor(stateWith(empty, enter), empty, FallbackAlert.Primary.OwnSite).value should include ("serving via Filmweb fallback")
   }
 }

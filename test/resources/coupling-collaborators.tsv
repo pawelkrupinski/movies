@@ -1057,6 +1057,7 @@ services.cinemas.common.CinemaClientMarkers	data
 services.cinemas.common.CinemaMovieJson	collaborator
 services.cinemas.common.CinemaScrapeRunner	collaborator
 services.cinemas.common.CinemaScraper	collaborator
+services.cinemas.common.ClosureCovers	collaborator
 services.cinemas.common.CreditedScreening	data
 services.cinemas.common.DayChunks	data
 services.cinemas.common.DayPickerProgramme	collaborator

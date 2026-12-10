@@ -78,7 +78,7 @@ ce	services.alerts	7
 ce	services.attempts	2
 ce	services.auth	6
 ce	services.cadence	2
-ce	services.cinemas	12
+ce	services.cinemas	13
 ce	services.closure	5
 ce	services.config	2
 ce	services.corpus	17
@@ -176,7 +176,7 @@ fanout	services.movies.MongoScreeningsRepository	13
 fanout	services.movies.MovieChangeStream	14
 datafanout	models.City	61
 datafanout	modules.wiring.IdentityModelWiring	17
-datafanout	modules.wiring.ScrapeWiring	23
+datafanout	modules.wiring.ScrapeWiring	22
 datafanout	modules.wiring.ShareCardWiring	19
 datafanout	modules.wiring.WorkerWiring	18
 datafanout	settings.ProcessConfiguration	84
