@@ -200,7 +200,7 @@ effect	scripts/ci/identity_takes_check_runs.py:files	19
 effect	scripts/ci/identity_takes_check_sides.py:files	7
 effect	scripts/ci/identity_takes_check_store.py:files	9
 effect	scripts/ci/identity_takes_check_verdict.py:files	3
-effect	scripts/ci/job_metrics.py:files	17
+effect	scripts/ci/job_metrics.py:files	16
 effect	scripts/ci/job_metrics.py:network	1
 effect	scripts/ci/js_quality_ratchet.py:files	1
 effect	scripts/ci/lint_per_file_check.py:files	9
