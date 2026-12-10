@@ -39,6 +39,15 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     (700002, Film("The Misanthrope", year = Some(2011), runtime = Some(125)), Some(4)))
   private val national = (1693710, Film("National Theatre Live: The Misanthrope", year = Some(2026), runtime = Some(181)), Some(3))
 
+  // The records and listings several cases read their incident's table from.
+  private val manOfIronListing = MeasuredListing("Man of Iron", directors = Seq("Andrzej Wajda"), runtime = Some(153))
+  private val wajdaManOfIron   = (225, Film("Man of Iron", year = Some(1981), runtime = Some(144), directors = Some(Seq("Andrzej Wajda"))), Some(7))
+  private val favreauIronMan   = (1726, Film("Iron Man", year = Some(2008), runtime = Some(126), directors = Some(Seq("Jon Favreau")), popularity = Some(40.0)), Some(1))
+  private val trollRecords     = Seq((1180831, Film("Troll 2", year = Some(2025), popularity = Some(20.0)), Some(1)),
+    (736526, Film("Troll", year = Some(2022), popularity = Some(10.0)), Some(2)), (33061, Film("Troll", year = Some(1986)), Some(3)))
+  private val btsBuenosAiresListing = MeasuredListing("BTS World Tour 'ARIRANG' In Buenos Aires: Live", year = Some(2026), runtime = Some(195), directors = Seq("Jungjae Ha"))
+  private val btsBuenosAiresRecord  = (1770237, Film("BTS World Tour 'Arirang'  in Buenos Aires: Live Viewing", year = Some(2026)), Some(1))
+
   "favoured-calibrated" should "refuse no own match for a closer record only a sibling's search reached" in {
     // structural fix 2, as for its runner-up (Scored.ownReach, DE "Es"): the record a title sits inside refuses the take
     // only when the listing's own evidence reached it -- one a sibling's search brought into the pool comes and goes with
@@ -259,9 +268,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
 
   "a listing crediting a director" should "take the one record its title names exactly by that director, however the database ranks it" in {
     // US "Man of Iron" {Andrzej Wajda}: TMDB's search ranks Wajda's 1981 film seventh, behind "Iron Man".
-    val listing = MeasuredListing("Man of Iron", directors = Seq("Andrzej Wajda"), runtime = Some(153))
-    val wajda   = (225, Film("Man of Iron", year = Some(1981), runtime = Some(144), directors = Some(Seq("Andrzej Wajda"))), Some(7))
-    val favreau = (1726, Film("Iron Man", year = Some(2008), runtime = Some(126), directors = Some(Seq("Jon Favreau")), popularity = Some(40.0)), Some(1))
+    val listing = manOfIronListing
+    val (wajda, favreau) = (wajdaManOfIron, favreauIronMan)
     taken(ranked(listing, favreau, wajda)) shouldBe Some(225)
   }
 
@@ -586,8 +594,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
   "a listing dating its title" should "take the one record its title names exactly from that year, however the database ranks it" in {
     // US "Troll (1986)": TMDB ranks "Troll 2" and the 2022 "Troll" above the 1986 film.
     val troll = MeasuredListing("Troll (1986)")
-    val films = Seq((1180831, Film("Troll 2", year = Some(2025), popularity = Some(20.0)), Some(1)),
-      (736526, Film("Troll", year = Some(2022), popularity = Some(10.0)), Some(2)), (33061, Film("Troll", year = Some(1986)), Some(3)))
+    val films = trollRecords
     taken(ranked(troll, films *)) shouldBe Some(33061)
     // Two records of that title from that year are no answer.
     taken(ranked(troll, films :+ (33062, Film("Troll", year = Some(1986)), Some(4)) *)) shouldBe None
@@ -696,12 +703,10 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
   "every own match" should "name the rule that took it" in {
     // PL Kinoteka's "Basia. Humor w paski mam + Kocia Szajka…" was an own match at 38.2%, far under
     // the calibrated cut, and nothing said which rule took it.
-    val manOfIron = MeasuredListing("Man of Iron", directors = Seq("Andrzej Wajda"), runtime = Some(153))
-    val wajda     = (225, Film("Man of Iron", year = Some(1981), runtime = Some(144), directors = Some(Seq("Andrzej Wajda"))), Some(7))
-    val favreau   = (1726, Film("Iron Man", year = Some(2008), runtime = Some(126), directors = Some(Seq("Jon Favreau")), popularity = Some(40.0)), Some(1))
+    val manOfIron = manOfIronListing
+    val (wajda, favreau) = (wajdaManOfIron, favreauIronMan)
     acceptedBy(ranked(manOfIron, favreau, wajda), 225) shouldBe Some("directors-title")
-    val troll = Seq((1180831, Film("Troll 2", year = Some(2025), popularity = Some(20.0)), Some(1)),
-      (736526, Film("Troll", year = Some(2022), popularity = Some(10.0)), Some(2)), (33061, Film("Troll", year = Some(1986)), Some(3)))
+    val troll = trollRecords
     acceptedBy(ranked(MeasuredListing("Troll (1986)"), troll *), 33061) shouldBe Some("dated-title")
     acceptedBy(ranked(misanthrope, bare :+ national *), 1693710) shouldBe Some("house-production")
     // never a record from another year than the title dates: US "MetOpera: Carmen (2009)" ×513 took the Met's 2024
@@ -718,8 +723,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // ES "BTS World Tour 'ARIRANG' In Buenos Aires: Live" ×82 took the Busan concert: TMDB's
     // Buenos Aires record states no runtime and credits no director, so the Busan record's matching
     // credit and 195 minutes out-weighed a record that merely lacks them.
-    val listing     = MeasuredListing("BTS World Tour 'ARIRANG' In Buenos Aires: Live", year = Some(2026), runtime = Some(195), directors = Seq("Jungjae Ha"))
-    val buenosAires = (1770237, Film("BTS World Tour 'Arirang'  in Buenos Aires: Live Viewing", year = Some(2026)), Some(1))
+    val listing     = btsBuenosAiresListing
+    val buenosAires = btsBuenosAiresRecord
     val busan       = (1701849, Film("BTS WORLD TOUR [ARIRANG] in Busan", year = Some(2026), runtime = Some(195), directors = Some(Seq("Ha Jung-jae"))), Some(2))
     taken(ranked(listing, buenosAires, busan)) should not be Some(1701849)
     // Nor pooled: the 82 listings are one node, which then took Busan by its pooled vote.
@@ -729,8 +734,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
   it should "take the one record, TMDB's first, that bills the listing's work under another subtitle" in {
     // DE ×140 and ES ×82 "BTS World Tour 'ARIRANG' In Buenos Aires: Live" are TMDB's "…: Live Viewing",
     // its own search's first hit, which the title only measures as a fragment of ("Live" / "Live Viewing").
-    val listing     = MeasuredListing("BTS World Tour 'ARIRANG' In Buenos Aires: Live", year = Some(2026), runtime = Some(195), directors = Seq("Jungjae Ha"))
-    val buenosAires = (1770237, Film("BTS World Tour 'Arirang'  in Buenos Aires: Live Viewing", year = Some(2026)), Some(1))
+    val listing     = btsBuenosAiresListing
+    val buenosAires = btsBuenosAiresRecord
     val busan       = (1701849, Film("BTS WORLD TOUR [ARIRANG] in Busan", year = Some(2026), runtime = Some(195), directors = Some(Seq("Ha Jung-jae"))), None)
     acceptedBy(ranked(listing, buenosAires, busan), 1770237) shouldBe Some("sole-work")
     // Two records billing that work are no answer, whichever TMDB ranks first.
