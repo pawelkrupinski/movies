@@ -1,7 +1,7 @@
 package services.movies
 
 
-import models.{Helios, MovieRecord, Source, SourceData}
+import models.{Helios, ImdbId, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -15,7 +15,7 @@ import tools.costs.{CostScaling, Work}
 class UnscreenedCleanupCostSpec extends AnyFlatSpec with Matchers {
 
   private def row(title: String, screened: Boolean): (String, Option[Int], MovieRecord) =
-    (title, Some(2026), MovieRecord(imdbId = Some(s"tt-$title"),
+    (title, Some(2026), MovieRecord(imdbId = Some(ImdbId(s"tt-$title")),
       data = if (screened) Map[Source, SourceData](Helios -> SourceData(title = Some(title))) else Map.empty))
 
   /** Rows the cleanup reads from the store, over `corpus` screened films and three that are not. */

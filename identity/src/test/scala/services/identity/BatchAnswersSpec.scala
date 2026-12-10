@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
@@ -23,9 +24,9 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
       asks.add(query)
       reading("q:" + query.sortKey)
       val n = asks.toArray.count(_ == query)
-      Answer.Known(Seq(Hit(n, s"version $n", None, None, 1)))
+      Answer.Known(Seq(Hit(TmdbId(n), s"version $n", None, None, 1)))
     }
-    def film(id: Int): Answer[Option[Film]] = Answer.Known(None)
+    def film(id: TmdbId): Answer[Option[Film]] = Answer.Known(None)
   }
 
   private val queries = (1 to 6).map(i => CandidateQuery.Title(s"Film $i"))
@@ -45,7 +46,7 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     val batch = new BatchAnswers(store)
     batch.candidates(queries.head)
     batch.released(Seq(queries.head), Nil, Nil)
-    batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(2, "version 2", None, None, 1)))
+    batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(2), "version 2", None, None, 1)))
   }
 
   it should "hold nothing of a failed ask: its next reader asks again" in {
@@ -56,13 +57,13 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     }
     val batch = new BatchAnswers(store)
     an[IllegalStateException] should be thrownBy batch.candidates(queries.head)
-    batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(1, "version 1", None, None, 1)))
+    batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1)))
   }
 
   "a new batch" should "read what was filed since the last" in {
     val store = new Filing
     new BatchAnswers(store).candidates(queries.head)
-    new BatchAnswers(store).candidates(queries.head) shouldBe Answer.Known(Seq(Hit(2, "version 2", None, None, 1)))
+    new BatchAnswers(store).candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(2), "version 2", None, None, 1)))
   }
 
   // A take-up resolves its regions side by side (IncrementalResolver's `takeUpThreads`), and two regions may ask one
@@ -93,7 +94,7 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
       TrackedLookupsSpec.until(store.asks.size == 2 ||
         Option(asker.get).exists(_.getState == Thread.State.WAITING) || second.isDone)
       release.countDown()
-      Seq(first.get, second.get) shouldBe Seq.fill(2)(Answer.Known(Seq(Hit(1, "version 1", None, None, 1))))
+      Seq(first.get, second.get) shouldBe Seq.fill(2)(Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1))))
       store.asks.size shouldBe 1
       reads.changedBy(Seq("early:" + query.sortKey)).queries shouldBe Set(query)
       reads.changedBy(Seq("q:" + query.sortKey)).queries shouldBe Set(query)

@@ -4,7 +4,7 @@ import services.identity.ModelResolution
 import services.identity.{FilmTable, IdentityCalibration, StoredFamily}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Answer, Question, VoterFamily}
-import models.{KinoMuza, KinoPalacowe, Multikino, ListingKey}
+import models.{KinoMuza, KinoPalacowe, ListingKey, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.staging.StagingEvent
@@ -35,7 +35,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   private val listingOf: ListingKey => Option[Listing] = Seq(first, second, third).map(l => l.key -> l).toMap.get
 
   private def unmatched(listings: Listing*) = ResolverDecision(listings.map(_.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()
-  private def modelTook(listings: Listing*) = ResolverDecision(listings.map(_.key), Some(438631), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()
+  private def modelTook(listings: Listing*) = ResolverDecision(listings.map(_.key), Some(TmdbId(438631)), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()
 
   /** A stage over [[families]], RT's question attempted while `tried` holds: once it lapses, a cluster that settled has
    *  nothing but its own settle memory ([[AgreementStage.unreached]]) to settle again by. */
@@ -44,7 +44,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
                             metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent) {
     var tried = true
     val told  = scala.collection.mutable.ArrayBuffer.empty[StagingEvent]
-    val stage = AgreementStageFixture(families(counted), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
+    val stage = AgreementStageFixture(families(counted), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(TmdbId(913760))),
       // nothing filed since the boot: a restart's stored verdicts stand unread
       verdicts, metrics = metrics, clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), askNow = askNow, staging = Some(told ++= _), clusterKeys = new ClusterKeys(keys),
       attempted = { case Question.Family(VoterFamily.RottenTomatoes, _) => tried; case _ => false })
@@ -55,7 +55,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   private def whole(resolution: Resolution): Seq[Option[Int]] = {
     val fresh = new Stage
     fresh.tried = false
-    fresh.apply(resolution, version = 2).map(_.film)
+    fresh.apply(resolution, version = 2).map(_.film.map(_.value))
   }
 
   "a settled cluster a listing sorting first joins" should "keep its key, and be decided as a whole resolve decides it, its past settle no input" in {

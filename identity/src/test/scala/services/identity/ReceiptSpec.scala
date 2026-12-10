@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.{AgreementVerdicts, StoredVerdict, VerdictIndex, AgreementSources, AnswerChanges, InMemoryAgreementVerdicts}
@@ -12,7 +13,7 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
 
   private def dependency(n: Int): Dependency = n % 3 match {
     case 0 => Dependency.Answer(Question.Family(VoterFamily.values(n % VoterFamily.values.length), s"title|Film $n"))
-    case 1 => Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(n))
+    case 1 => Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(n)))
     case _ => Dependency.Asked(Question.Family(VoterFamily.Imdb, s"record|film-$n"))
   }
   private def reads(size: Int, from: Int = 0): Map[Dependency, Long] = (from until from + size).map(n => dependency(n) -> (n * 7919L - 5)).toMap

@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
@@ -21,7 +22,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
     val asked = mutable.ArrayBuffer.empty[String]
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = { asked += s"page ${listing.key}"; super.detail(listing) }
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = { asked += s"search $query"; super.candidates(query) }
-    override def film(tmdbId: Int): Answer[Option[Film]]               = { asked += s"record $tmdbId"; super.film(tmdbId) }
+    override def film(tmdbId: TmdbId): Answer[Option[Film]]               = { asked += s"record $tmdbId"; super.film(tmdbId) }
   }
 
   private def generation(listings: Seq[Listing], lookups: IdentityLookups, corpus: Option[CorpusContext] = None) =

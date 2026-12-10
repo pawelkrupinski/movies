@@ -4,7 +4,7 @@ import org.scalatest.exceptions.TestFailedException
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import models.{Cinema, City, Country, KinoMuza}
+import models.{Cinema, City, Country, ImdbId, KinoMuza, TmdbId}
 import services.identity.measures.{Film, Listing, ResolverDecision}
 import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, PosterHash, ScreeningDays, VoterFamily}
 import services.identity.{FilmTable, IdentityCalibration, IdentityLookups, ModelResolution}
@@ -31,16 +31,16 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   /** What `stage` decides for `groups` (each its own cluster, with the film the model took for it), at `version`. */
   private def decide(stage: AgreementStage, groups: Seq[(Seq[Listing], Option[Int])], version: Long = 1L): Seq[ResolverDecision] = {
     val model = ModelResolution.of(groups.map { case (listings, film) =>
-      ResolverDecision(listings.map(_.key), film, if (film.isDefined) 0.9 else 0.4,
+      ResolverDecision(listings.map(_.key), film.map(TmdbId(_)), if (film.isDefined) 0.9 else 0.4,
         if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, Nil)() }*)
     stage.apply(model, groups.flatMap(_._1).map(l => l.key -> l).toMap.get, version).decisions
   }
   private def single(title: String, year: Option[Int]) = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, title, year)) -> Option.empty[Int])
 
   import KlondikeFamilies.agreeing
-  private val klondikeFind: String => Answer[Option[Int]] = imdb => Answer.Known(Option.when(imdb == "tt16315948")(tmdbFilm))
+  private val klondikeFind: ImdbId => Answer[Option[TmdbId]] = imdb => Answer.Known(Option.when(imdb == ImdbId("tt16315948"))(TmdbId(tmdbFilm)))
 
-  private def stage(families: Map[VoterFamily, FamilyAnswers], lookups: IdentityLookups = NoVenueDetails, tmdbOf: String => Answer[Option[Int]] = _ => Answer.Known(None),
+  private def stage(families: Map[VoterFamily, FamilyAnswers], lookups: IdentityLookups = NoVenueDetails, tmdbOf: ImdbId => Answer[Option[TmdbId]] = _ => Answer.Known(None),
                     tmdb: Option[IdentityLookups] = None, posters: services.identity.vocabulary.PosterAnswers = services.identity.vocabulary.PosterAnswers.Silent,
                     catalogue: CatalogueAnswers = CatalogueAnswers.Silent, rules: services.identity.agreement.UnifiedRules = services.identity.agreement.UnifiedRules.resolver,
                     askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never, changes: AnswerChanges = AnswerChanges.Unknown) =
@@ -108,11 +108,11 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
       Map("wikidata" -> "Q135441923", "tmdb" -> "1318829", "imdb" -> "tt36112899"))
     val answers = new CatalogueAnswers {
       def linked(page: String): Answer[Seq[CatalogueId]]    = Answer.Unknown
-      def mapped(of: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")))
+      def mapped(of: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
     }
     val families = VoterFamily.values.map(family => family -> (new HeldFamilyAnswers(family, if (family == VoterFamily.Wiki) Map("Q135441923" -> item) else Map.empty): FamilyAnswers)).toMap
     val groups = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, "Fantasy", Some(2025)).copy(catalogueIds = Seq(id))) -> Option.empty[Int])
-    val s      = stage(families, table, tmdbOf = Map("tt36112899" -> 1318829).get.andThen(Answer.Known(_)), tmdb = Some(table), catalogue = answers)
+    val s      = stage(families, table, tmdbOf = Map(ImdbId("tt36112899") -> TmdbId(1318829)).get.andThen(Answer.Known(_)), tmdb = Some(table), catalogue = answers)
     () => decide(s, groups)
   }
 
@@ -171,10 +171,10 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
     val counted     = new services.identity.ForwardingIdentityLookups(lalkas) {
       private def ask[A](answer: => A): A = { asks += 1; answer }
       override def candidates(query: services.identity.vocabulary.CandidateQuery) = ask(lalkas.candidates(query))
-      override def film(tmdbId: Int)                                             = ask(lalkas.film(tmdbId))
-      override def releaseDay(tmdbId: Int)                                       = ask(lalkas.releaseDay(tmdbId))
-      override def cast(tmdbId: Int)                                             = ask(lalkas.cast(tmdbId))
-      override def overview(tmdbId: Int)                                         = ask(lalkas.overview(tmdbId))
+      override def film(tmdbId: TmdbId)                                             = ask(lalkas.film(tmdbId))
+      override def releaseDay(tmdbId: TmdbId)                                       = ask(lalkas.releaseDay(tmdbId))
+      override def cast(tmdbId: TmdbId)                                             = ask(lalkas.cast(tmdbId))
+      override def overview(tmdbId: TmdbId)                                         = ask(lalkas.overview(tmdbId))
     }
     val (s, groups) = correcting(changes = _ => Some(Set("filmweb|title|another film")), tmdb = counted)
     val first       = decide(s, groups)

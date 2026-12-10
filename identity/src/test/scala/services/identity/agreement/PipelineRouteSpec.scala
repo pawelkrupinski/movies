@@ -1,6 +1,6 @@
 package services.identity.agreement
 
-import models.KinoMuza
+import models.{KinoMuza, TmdbId}
 import services.identity.FilmTable
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,12 +15,12 @@ class PipelineRouteSpec extends AnyFlatSpec with Matchers {
   private def unread: Option[String] = fail("the event was read")
 
   "A correctable take" should "be corrected unless its cluster is an event, which it keeps" in {
-    routeOf(noMatch.copy(film = Some(1))(noMatch.trace), Correctable.Yes, None) shouldBe Route.Correct
-    routeOf(noMatch.copy(film = Some(1))(noMatch.trace), Correctable.Yes, Some("marathon")) shouldBe Route.Keep
+    routeOf(noMatch.copy(film = Some(TmdbId(1)))(noMatch.trace), Correctable.Yes, None) shouldBe Route.Correct
+    routeOf(noMatch.copy(film = Some(TmdbId(1)))(noMatch.trace), Correctable.Yes, Some("marathon")) shouldBe Route.Keep
   }
 
   "A decision that is no correctable take but has a film, unanswered questions, a fallback or no members" should "stand without reading its event" in {
-    routeOf(noMatch.copy(film = Some(1), basis = ResolverDecision.Basis.Agreed)(noMatch.trace), Correctable.No, unread) shouldBe Route.Keep
+    routeOf(noMatch.copy(film = Some(TmdbId(1)), basis = ResolverDecision.Basis.Agreed)(noMatch.trace), Correctable.No, unread) shouldBe Route.Keep
     routeOf(noMatch.copy(unanswered = 1)(noMatch.trace), Correctable.No, unread) shouldBe Route.Keep
     routeOf(noMatch.copy(members = Nil)(noMatch.trace), Correctable.No, unread) shouldBe Route.Keep
   }

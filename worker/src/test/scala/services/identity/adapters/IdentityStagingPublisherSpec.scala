@@ -10,7 +10,7 @@ import services.identity.measures.{DecisionTrace, Film, Listing, Measure, Resolu
 import services.identity.vocabulary.VoterFamily
 import services.identity.staging.{ChangeFeed, IdentityStaging, InMemoryStagingDocuments, StagedCluster, StagedFact,
   StagedQuestion, StagingDoc, StagingDocuments, StagingEvent}
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import tools.MutableClock
 
 import java.time.Instant
@@ -30,12 +30,12 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   private val belle  = key("Kino Amok", "Belle")
   private val search = Question.Family(VoterFamily.Imdb, "title|Diuna")
   private val record = Question.Family(VoterFamily.Wiki, "record|Q123")
-  private val find   = Question.Find("tt1160419")
+  private val find   = Question.Find(ImdbId("tt1160419"))
 
   private def decision(keys: Seq[ListingKey], film: Option[Int] = None, basis: ResolverDecision.Basis = ResolverDecision.Basis.NoEvidence,
-                       unanswered: Int = 0) = ResolverDecision(keys, film, 0.9, basis, Nil, unanswered = unanswered)()
+                       unanswered: Int = 0) = ResolverDecision(keys, film.map(TmdbId(_)), 0.9, basis, Nil, unanswered = unanswered)()
   private def resolution(ds: ResolverDecision*) =
-    Resolution(ds, ds.size, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map(438631 -> Film("Dune: Part One")))
+    Resolution(ds, ds.size, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map(TmdbId(438631) -> Film("Dune: Part One")))
 
   /** What the test's stage waits on and its memory knows, set as each case goes. */
   private var waits: Map[Set[ListingKey], WaitingOn] = Map.empty
@@ -43,8 +43,8 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   private var taken: Option[Resolution] = None
   /** What happened, as the projection and the stage tell it: the events the publisher drains. */
   private val feed = new ChangeFeed[StagingEvent](100)
-  private def moved(listing: ListingKey, before: Option[Int], after: Option[Int]) = TakeChange(listing, Some("film"), before, after)
-  private def decidedOn(listing: ListingKey, film: Option[Int], joined: Boolean = false) = TakeChange(listing, None, None, film, joined = joined)
+  private def moved(listing: ListingKey, before: Option[Int], after: Option[Int]) = TakeChange(listing, Some("film"), before.map(TmdbId(_)), after.map(TmdbId(_)))
+  private def decidedOn(listing: ListingKey, film: Option[Int], joined: Boolean = false) = TakeChange(listing, None, None, film.map(TmdbId(_)), joined = joined)
   private var projections = 0L
   /** One written projection's change list, told to the feed. */
   private def projected(changes: TakeChange*): Unit = {
@@ -64,7 +64,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   }
 
   private def publisher(docs: StagingDocuments, stagingCap: Int = 500, metrics: IdentityStagingPublisher.TakeMetrics = IdentityStagingPublisher.TakeMetrics.Unrecorded,
-                        storedFilm: Int => Option[Film] = _ => None,
+                        storedFilm: TmdbId => Option[Film] = _ => None,
                         read: () => Iterator[Listing] = () => Iterator.empty,
                         clusterKey: ResolverDecision => String = d => StoredFamily.idOf(d.members)) =
     new IdentityStagingPublisher("pl", new IdentityStaging(docs), () => taken, () => feed.drain(),
@@ -129,7 +129,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     live.publish()
 
     clock.advanceSeconds(20)
-    taken = Some(resolution(ResolverDecision(Seq(dune), Some(438631), 0.96, ResolverDecision.Basis.OwnMatch, why)()))
+    taken = Some(resolution(ResolverDecision(Seq(dune), Some(TmdbId(438631)), 0.96, ResolverDecision.Basis.OwnMatch, why)()))
     projected(decidedOn(dune, Some(438631)))
     live.publish()
     val Seq(decided) = shown(docs)
@@ -210,7 +210,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     clock.advanceSeconds(20)
     taken = Some(resolution(decision(Seq(belle), Some(2), ResolverDecision.Basis.Agreed)))
     projected(moved(belle, Some(1), Some(2)).copy(basisAfter = Some(ResolverDecision.Basis.Agreed), prior = Some(TakeChange.Prior(
-      ResolverDecision.Basis.OwnMatch, 0.71, Some("best tmdb 1 at 71.0%"), Some("resolver:title-year"), runnerUp = Some(2)))))
+      ResolverDecision.Basis.OwnMatch, 0.71, Some("best tmdb 1 at 71.0%"), Some("resolver:title-year"), runnerUp = Some(TmdbId(2))))))
     projected(decidedOn(dune, Some(438631)))
     live.publish()
     val changed = shown(docs).find(_.resolution.contains(StagedCluster.Changed)).get
@@ -227,19 +227,19 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
       poster = Some(s"https://kino.example/${key.rawTitle}.jpg"))
   private def node(film: Int, yearGap: Double) = DecisionTrace.Node(Some("title-year"), Nil, Nil,
     Map("year.gap" -> Measure.Number(yearGap), "director" -> Measure.Category("same_person")),
-    candidate = Some(film), score = Some(0.9), runnerUp = Some(DecisionTrace.Rival(3, 0.04)),
-    refusals = Seq(DecisionTrace.Refusal("sole-work", "below the cut", Some(3), "p 4.0% < 40.0%")))
+    candidate = Some(TmdbId(film)), score = Some(0.9), runnerUp = Some(DecisionTrace.Rival(TmdbId(3), 0.04)),
+    refusals = Seq(DecisionTrace.Refusal("sole-work", "below the cut", Some(TmdbId(3)), "p 4.0% < 40.0%")))
 
   it should "list every fact a moved take was decided on, before and after: the listing's, each film's and each trace's" in {
     val docs   = new InMemoryStagingDocuments
-    val films  = Map(1 -> Film("Belle", year = Some(2013), directors = Some(Seq("Amma Asante")), runtime = Some(104), imdbNumber = 2404639),
-      2 -> Film("Belle", originalTitle = Some("竜とそばかすの姫"), year = Some(2021), directors = Some(Seq("Mamoru Hosoda")),
+    val films  = Map(TmdbId(1) -> Film("Belle", year = Some(2013), directors = Some(Seq("Amma Asante")), runtime = Some(104), imdbNumber = 2404639),
+      TmdbId(2) -> Film("Belle", originalTitle = Some("竜とそばかすの姫"), year = Some(2021), directors = Some(Seq("Mamoru Hosoda")),
         runtime = Some(121), countries = Some(Seq("JP")), genreBits = Film.genreBitsOf(Seq(16, 14))))
     val live   = publisher(docs, storedFilm = films.get)
     taken = Some(resolution(decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
     live.publish()
     clock.advanceSeconds(20)
-    taken = Some(resolution(ResolverDecision(Seq(belle), Some(2), 0.92, ResolverDecision.Basis.OwnMatch, Nil)(
+    taken = Some(resolution(ResolverDecision(Seq(belle), Some(TmdbId(2)), 0.92, ResolverDecision.Basis.OwnMatch, Nil)(
       DecisionTrace(None, None, Map(belle -> node(2, 0))))))
     val now = published(belle, 2021, "Mamoru Hosoda")
     projected(moved(belle, Some(1), Some(2)).copy(published = Some(now), formerly = Some(now.copy(runtime = None)), trigger = Some("scrape"),

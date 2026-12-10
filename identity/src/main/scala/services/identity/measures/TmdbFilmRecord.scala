@@ -1,6 +1,7 @@
 package services.identity.measures
 
 
+import models.ImdbId
 import com.fasterxml.jackson.core.JsonProcessingException
 import play.api.libs.json.{JsValue, Json}
 import services.identity.vocabulary.{FilmCast, ProseWords}
@@ -17,7 +18,7 @@ object TmdbFilmRecord {
 
   /** The film and its IMDb id, or `None` when no answer carries a title. A body a recorder
    *  wrapped as `{"text": …}` is unwrapped. */
-  def parse(answers: Seq[JsValue]): Option[(Film, Option[String])] = {
+  def parse(answers: Seq[JsValue]): Option[(Film, Option[ImdbId])] = {
     val docs = unwrapped(answers)
     val main = docs.filter(d => (d \ "title").isDefined)
     main.headOption.flatMap { first =>
@@ -30,7 +31,7 @@ object TmdbFilmRecord {
       val title = (localized \ "title").as[String]
       val countries = main.flatMap(d => (d \ "production_countries").asOpt[Seq[JsValue]].getOrElse(Nil)
         .flatMap(c => (c \ "iso_3166_1").asOpt[String]) ++ (d \ "origin_country").asOpt[Seq[String]].getOrElse(Nil)).distinct
-      val imdbId = main.flatMap(d => (d \ "imdb_id").asOpt[String]).find(_.nonEmpty)
+      val imdbId = main.flatMap(d => (d \ "imdb_id").asOpt[String]).find(_.nonEmpty).map(ImdbId(_))
       // the localized answer's first: the cut the deployment's market screens, then the other translations' cuts
       val runtimes = TmdbFilmRecord.runtimes(main.flatMap(d => (d \ "runtime").asOpt[Int]))
       Some(Film(

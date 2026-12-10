@@ -1,5 +1,6 @@
 package integration
 
+import models.TmdbId
 import services.tmdb.{MongoTmdbDocuments, TmdbDocuments, TmdbKind}
 import tools.SpecTimeouts
 
@@ -63,7 +64,7 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       val documents = new MongoTmdbDocuments(watched.getDatabase(database.name))
       finds.clear()
       documents.filmHits(films.map(_._1) :+ "9999") shouldBe
-        films.flatMap { case (id, d) => services.tmdb.TmdbStore.filmHit(id.toInt, d).map(id -> _) }.toMap
+        films.flatMap { case (id, d) => services.tmdb.TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }.toMap
       import scala.jdk.CollectionConverters._
       finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()).keySet.asScala.toSet) shouldBe
         Seq(services.tmdb.TmdbStore.HitFields.toSet)
@@ -107,20 +108,20 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       newDocuments()
       val documents = new services.tmdb.CoalescedTmdbDocuments(new services.tmdb.CachedTmdbDocuments(
         new MongoTmdbDocuments(watched.getDatabase(database.name))))
-      def film(n: Int) = new org.bson.BsonDocument("hit", new org.bson.BsonDocument("n", new org.bson.BsonInt32(n)))
-      documents.put(TmdbKind.Film, (1 to 600).map(i => i.toString -> film(i)))
+      def film(n: TmdbId) = new org.bson.BsonDocument("hit", new org.bson.BsonDocument("n", new org.bson.BsonInt32(n.value)))
+      documents.put(TmdbKind.Film, (1 to 600).map(i => i.toString -> film(TmdbId(i))))
       val ids = (1 to 700).map(_.toString)
       documents.answers(TmdbKind.Film, ids) should have size 600
       finds.size should be > 0
       finds.clear()
       documents.answers(TmdbKind.Film, ids) should have size 600
       finds.size shouldBe 0
-      documents.put(TmdbKind.Film, Seq("5" -> film(-5), "650" -> film(650)))
+      documents.put(TmdbKind.Film, Seq("5" -> film(TmdbId(-5)), "650" -> film(TmdbId(650))))
       val again = documents.answers(TmdbKind.Film, ids)
       import scala.jdk.CollectionConverters._
       finds.asScala.toSeq shouldBe Seq("tmdb_films")
-      again("5") shouldBe film(-5)
-      again("650") shouldBe film(650)
+      again("5") shouldBe film(TmdbId(-5))
+      again("650") shouldBe film(TmdbId(650))
     } finally watched.close()
   }
 }

@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import scala.annotation.tailrec
 import scala.util.control.ControlThrowable
 
@@ -77,8 +78,8 @@ object HeldAnswers {
   trait AskedAgainSnapshotKey[A] extends SnapshotKey[A] with AskedAgain[A, KeySource]
 
   /** The TMDB film TMDB finds by IMDb id `imdb`. */
-  final case class Found(imdb: String) extends SnapshotKey[Answer[Option[Int]]] {
-    private[agreement] def readFrom(answers: AgreementSnapshot): Answer[Option[Int]] = answers.tmdbOf(imdb)
+  final case class Found(imdb: ImdbId) extends SnapshotKey[Answer[Option[TmdbId]]] {
+    private[agreement] def readFrom(answers: AgreementSnapshot): Answer[Option[TmdbId]] = answers.tmdbOf(imdb)
   }
 
   /** Has `question` been attempted: the question memory's say ([[KeySource.wasAttempted]]). */

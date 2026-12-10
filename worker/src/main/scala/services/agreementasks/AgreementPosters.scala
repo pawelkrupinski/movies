@@ -1,5 +1,6 @@
 package services.agreementasks
 
+import models.TmdbId
 import services.tmdb.{FamilyAnswerStore, QuestionPolicies, TmdbStore}
 import java.nio.file.Files
 import java.time.Clock
@@ -25,14 +26,14 @@ import services.sharecards.{PosterDownload, PosterFailure, PosterShrinker}
  * [[QuestionPolicies.YoungFilmWindow]] of its filing is marked YOUNG and asked again after
  * [[QuestionPolicies.YoungPosterAge]]: TMDB gets a new film's local artwork around its release.
  */
-final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released: Int => Option[java.time.LocalDate] = _ => None)
+final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released: TmdbId => Option[java.time.LocalDate] = _ => None)
     extends PosterAnswers {
   import PosterAnswerStore._
   import PosterAnswers.idOf
 
   def venue(url: String): Answer[Option[PosterHash]] =
     document(idOf(PosterQuestion.Venue(url))).map(d => hashesOf(d).headOption).toAnswer
-  def film(tmdbId: Int): Answer[Seq[PosterHash]] =
+  def film(tmdbId: TmdbId): Answer[Seq[PosterHash]] =
     document(idOf(PosterQuestion.Film(tmdbId))).map(hashesOf).toAnswer
 
   /** `question`'s posters, filed: one at most for a venue's poster, a film's up to [[PosterEvidence.FilmPosters]], and a
@@ -93,7 +94,7 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
   }
 
   /** Is the film released within [[QuestionPolicies.YoungFilmWindow]] of today, either side? */
-  private def young(tmdbId: Int): Boolean = released(tmdbId).exists { day =>
+  private def young(tmdbId: TmdbId): Boolean = released(tmdbId).exists { day =>
     val today = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC)
     math.abs(java.time.temporal.ChronoUnit.DAYS.between(day, today)) <= QuestionPolicies.YoungFilmWindow.toDays
   }
@@ -156,7 +157,7 @@ final case class HashedPoster(path: String, hash: PosterHash)
  * serves it ([[models.SlotFields.url]]: a raw space no fetch takes is no network failure), and a film TMDB
  * answers durably gone ([[tools.HttpStatusException.isDurable]]) has no posters.
  */
-final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, images: Int => Seq[clients.TmdbClient.PosterImage], language: String) {
+final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, images: TmdbId => Seq[clients.TmdbClient.PosterImage], language: String) {
 
   /** `question`'s poster hashed, or a film's posters — those `filed` already reused by their path. */
   def of(question: PosterQuestion, filed: Seq[HashedPoster] = Nil): Seq[HashedPoster] = question match {
@@ -169,7 +170,7 @@ final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, im
 
   /** The film's posters TMDB keeps now, each path hashed once: a path `filed` already is its hash (a TMDB path names one
    *  image), so asking a film again downloads only the posters TMDB added since. */
-  def film(tmdbId: Int, filed: Seq[HashedPoster] = Nil): Seq[HashedPoster] = {
+  def film(tmdbId: TmdbId, filed: Seq[HashedPoster] = Nil): Seq[HashedPoster] = {
     val posters = try images(tmdbId) catch { case e: tools.HttpStatusException if tools.HttpStatusException.isDurable(e.code) => Nil }
     PosterHashing.chosen(posters, language).flatMap(path =>
       filed.find(_.path == path).orElse(hash(s"${PosterAnswers.FilmPosterBase}$path").map(HashedPoster(path, _))))

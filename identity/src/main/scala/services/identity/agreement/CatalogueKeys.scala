@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, VoterFamily}
 
 /** The catalogue's answers as a decision reads them in rounds ([[HeldAnswers]]). */
@@ -24,7 +25,7 @@ object CatalogueKeys {
     def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]]                  = held(Mapped(id))
     def record(family: VoterFamily, id: String): Answer[Option[SourceRecord]] = held(FamilyKeys.Record(family, id))
     def fresh(family: VoterFamily, question: String): Boolean               = held(FamilyKeys.Fresh(family, question))
-    def found(imdb: String): Answer[Option[Int]]                            = held(HeldAnswers.Found(imdb))
+    def found(imdb: ImdbId): Answer[Option[TmdbId]]                            = held(HeldAnswers.Found(imdb))
   }
 
   /** What `decide` comes to over `catalogue`'s answers it reads, each read once ([[HeldAnswers.decided]]). */

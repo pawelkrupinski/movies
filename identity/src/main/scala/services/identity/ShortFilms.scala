@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Film, FilmCuts, IdentityMeasures, MeasuredListing}
 import services.titles.{TitleContainment, TitleWords}
 
@@ -71,7 +72,7 @@ private[identity] object ShortFilms {
    *  time the venue states is its own fact, which its evidence weighs: UK ARC's "Screwball (15)" bills a 20-minute
    *  short's premiere and its Q&A in 60 minutes, DE Lichtblick's "Buddies" [81′] {Rahul Hansraj} is the 2026 film TMDB
    *  still states 5 minutes for. */
-  def untaken(listing: MeasuredListing, tmdbId: Int, film: Film, linked: Set[Int]): Option[String] =
+  def untaken(listing: MeasuredListing, tmdbId: TmdbId, film: Film, linked: Set[TmdbId]): Option[String] =
     Option.when(isShort(film) && listing.statedRuntime.isEmpty && !linked(tmdbId) && !billsAShort(listing))(
       s"a ${runtimesOf(film).max}-minute short, its title naming a feature-length film too, or its billing more than the short")
 }

@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import services.identity.vocabulary.{Answer, CatalogueAnswers, PosterAnswers, Question, VoterFamily}
 import services.identity.{IdentityCalibration, IdentityLookups}
 import services.titles.TitleNormalizer
@@ -15,7 +16,7 @@ import services.titles.TitleNormalizer
  */
 object AgreementStageFixture {
   def apply(families: Map[VoterFamily, FamilyAnswers], venuePages: IdentityLookups, normalizer: TitleNormalizer,
-            calibration: IdentityCalibration, tmdbOf: String => Answer[Option[Int]], stored: AgreementVerdicts,
+            calibration: IdentityCalibration, tmdbOf: ImdbId => Answer[Option[TmdbId]], stored: AgreementVerdicts,
             ask: Set[Question] => Unit = _ => (), metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent,
             clock: java.time.Clock, changes: AnswerChanges = AnswerChanges.Unknown, posters: PosterAnswers = PosterAnswers.Silent,
             tmdb: Option[IdentityLookups] = None, identities: Seq[VoterFamily] = Nil,
@@ -44,6 +45,6 @@ object AgreementStageFixture {
   private final case class Given(families: Map[VoterFamily, FamilyAnswers], venuePages: IdentityLookups,
                                  tmdbLookups: Option[IdentityLookups], normalizer: TitleNormalizer, stored: AgreementVerdicts,
                                  changes: AnswerChanges, posters: PosterAnswers, catalogue: CatalogueAnswers,
-                                 calibration: IdentityCalibration, tmdbOf: String => Answer[Option[Int]],
+                                 calibration: IdentityCalibration, tmdbOf: ImdbId => Answer[Option[TmdbId]],
                                  attempted: Question => Boolean, givenUp: Question => Boolean) extends AgreementSources.StageSources
 }

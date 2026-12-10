@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, MeasuredListing, RelayStage, Scored, SearchMeasures, SourceReliability}
@@ -35,16 +36,16 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  reason, the ones its node (`deniedByNode`: a pin, a venue's own name, an overruled feed link) or its own evidence
    *  rules out (`CandidateScoring.evidenceDenial`), which are never eligible. `names`: whether its venue's own text names
    *  a name whole ([[textNames]]). */
-  def score(subject: ListingScoring.Subject, deniedByNode: Int => Option[Denial], names: String => Boolean): Seq[Scored] = {
+  def score(subject: ListingScoring.Subject, deniedByNode: TmdbId => Option[Denial], names: String => Boolean): Seq[Scored] = {
     counted()
     new ListingScoring(family, scoring, acceptance, subject, deniedByNode, names).scored
   }
 
   /** The TMDB film a TMDB-keyed feed links `node` to ([[FeedLinkOverrule.linked]]). */
-  private[identity] def feedLinked(node: EvidenceNode): Option[(CatalogueId, Int)] = links.linked(node)
+  private[identity] def feedLinked(node: EvidenceNode): Option[(CatalogueId, TmdbId)] = links.linked(node)
 
   /** The film a TMDB-keyed feed links `node` to ([[feedLinked]]), unless the title's other sources overrule the link ([[overruled]]). */
-  def standingFeedLink(node: EvidenceNode): Option[Int] = feedLinked(node).filter(_ => overruled(node).isEmpty).map(_._2)
+  def standingFeedLink(node: EvidenceNode): Option[TmdbId] = feedLinked(node).filter(_ => overruled(node).isEmpty).map(_._2)
 
   /** `node`'s feed link, when the title's other sources overrule it ([[FeedLinkOverrule.overruled]]). */
   def overruled(node: EvidenceNode): Option[FeedLink] = links.overruled(node)
@@ -77,7 +78,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  apart or together, reads the copy as stated -- read as no title of another film there, DE "Das Ding mit Federn"'s
    *  copied "The Thing with Feathers" stopped holding Mal seh'n's "THE THING WITH FEATHERS" (kinoheld's page carrying
    *  the namesake short's credit) in its cluster, and that listing took the short alone. */
-  private def copiedFrom(cluster: Seq[EvidenceNode]): Set[Int] = {
+  private def copiedFrom(cluster: Seq[EvidenceNode]): Set[TmdbId] = {
     val stating = cluster.filter(node => evidenceOf(node).measured.originalTitle.nonEmpty)
     val copied  = stating.filter(node => FeedLink.copiesAnotherTitle(evidenceOf(node).measured)).map(links.copyingLink)
     if (stating.nonEmpty && copied.size == stating.size && copied.forall(_.isDefined)) copied.flatten.map(_._2).toSet else Set.empty
@@ -105,7 +106,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  record titled with that year is no answer to which house's staging a bare work is. UK Empire Halstead's "Carmen"
    *  [215′] and Riverside Woodbridge's "Carmen (2026)" screen the RBO 2026/27 relay on its day, 10 November 2026; "Carmen
    *  de Bizet 2026" found only Salzburg's festival Carmen, which they took. */
-  private def soleResultsOf(listing: MeasuredListing, reached: CandidateGeneration.Reach): Set[Int] =
+  private def soleResultsOf(listing: MeasuredListing, reached: CandidateGeneration.Reach): Set[TmdbId] =
     if (RelayStage.searchedInItsSeason(listing)) reached.soleResults
     else {
       val seasonSearches = SearchMeasures.stageWorkQueries(listing).map(_.trim).toSet
@@ -118,7 +119,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   def takenAlone(node: EvidenceNode): Option[(Scored.Accepted, String)] = takenAloneMemo.getOrElseUpdate(node.id, acceptance.aloneNamed(of(node)))
   private val takenAloneMemo = mutable.HashMap.empty[String, Option[(Scored.Accepted, String)]]
   /** The rule `node` took `film` by alone, if it took that film. */
-  def acceptedBy(node: EvidenceNode, film: Int): Option[String] = Acceptance.ruleTaking(takenAlone(node), film)
+  def acceptedBy(node: EvidenceNode, film: TmdbId): Option[String] = Acceptance.ruleTaking(takenAlone(node), film)
 
   /** Each film's place in IMDb's suggestions for the nodes' own titles — its best place, among the most suggested. */
   private def placedByImdb(nodes: Seq[EvidenceNode])(scored: Scored): Scored = {

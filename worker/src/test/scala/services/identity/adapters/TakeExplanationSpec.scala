@@ -3,7 +3,7 @@ package adapters
 
 import services.lookupfill.TmdbNormalizer
 import services.tmdb.{HistoryEntry, HistoryTmdbDocuments, InMemoryIdentityHistory, InMemoryTmdbDocuments, KeptFailures, TakeExplanation, TakeHistory, TakeReads, TmdbKind, TmdbStore}
-import models.{Country, KinoMuza, Multikino}
+import models.{Country, KinoMuza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import models.ListingKey
@@ -34,8 +34,8 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
     def later(): Unit = clock.advance(java.time.Duration.ofMinutes(1))
     /** The projection moving `key` from `before` to `after`, its decision holding `members`. */
     def moved(key: ListingKey, before: Int, after: Int, basis: ResolverDecision.Basis, was: ResolverDecision.Basis, members: Seq[Listing]): Unit = {
-      val decision = ResolverDecision(members.map(_.key), Some(after), 0.4, basis, Seq(s"pooled evidence of ${members.size} node(s) → $after"))()
-      val take     = TakeChange(key, Some(s"film-$before"), Some(before), Some(after), Some(was), Some(basis), cause = Some(TakeChange.Cause.Evidence))
+      val decision = ResolverDecision(members.map(_.key), Some(TmdbId(after)), 0.4, basis, Seq(s"pooled evidence of ${members.size} node(s) → $after"))()
+      val take     = TakeChange(key, Some(s"film-$before"), Some(TmdbId(before)), Some(TmdbId(after)), Some(was), Some(basis), cause = Some(TakeChange.Cause.Evidence))
       val line     = lines.of(take, Some("Lalka"), Some(s"film-$after" -> "Lalka"), Some(decision), members.find(_.key == key),
         Some(TakeChange.Prior(was, 0.9, Some("before"))), Some("scrape"))
       takes.kept(Seq((take, line, Some(decision))), k => members.find(_.key == k), clock.millis())
@@ -85,8 +85,8 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
   "a take's line" should "name what it read and how many listings its decision holds" in {
     val w = new World
     val l = listing(Multikino, "Lalka")
-    val fields = w.lines.of(TakeChange(l.key, Some("f"), Some(1), Some(2)), None, None,
-      Some(ResolverDecision(Seq(l.key), Some(2), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own"))()), Some(l), None).fields.toMap
+    val fields = w.lines.of(TakeChange(l.key, Some("f"), Some(TmdbId(1)), Some(TmdbId(2))), None, None,
+      Some(ResolverDecision(Seq(l.key), Some(TmdbId(2)), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own"))()), Some(l), None).fields.toMap
     fields("members") shouldBe Some(1)
     fields("reads").toString should include (s"${HistoryEntry.answer(TmdbKind.Query)} movie|$language|Lalka")
   }

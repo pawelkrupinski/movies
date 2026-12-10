@@ -2,7 +2,7 @@ package services.identity
 
 import scala.collection.concurrent.TrieMap
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, Film, Listing, MeasuredListing, Resolution}
 import services.identity.vocabulary.{Answer, CandidateQuery, ContentHash, Dependency, DetailFacts, Hit, PinConstraints, ProseWords, Question}
 import services.titles.TitleForms
@@ -29,7 +29,7 @@ object FamilyIndex {
 
   /** One read of the corpus's learned context, by key: what [[CorpusContext]] answered it — a value of type `A`. */
   enum ContextRead[A] {
-    case Record(film: Int) extends ContextRead[Option[Candidate]]
+    case Record(film: TmdbId) extends ContextRead[Option[Candidate]]
     case House(banner: String) extends ContextRead[Option[String]]
     /** Every banner's house at once: a reader that walked the whole map. */
     case Houses extends ContextRead[Map[String, String]]
@@ -37,8 +37,8 @@ object FamilyIndex {
     case TitleGroup(key: String) extends ContextRead[Seq[(String, MeasuredListing)]]
     case WholeTitle(sanitised: String) extends ContextRead[Boolean]
     case SegmentSpread(sanitised: String) extends ContextRead[Int]
-    case ReachedBy(key: String) extends ContextRead[Seq[(String, Set[Int])]]
-    case Ranked(query: CandidateQuery) extends ContextRead[Option[Seq[Int]]]
+    case ReachedBy(key: String) extends ContextRead[Seq[(String, Set[TmdbId])]]
+    case Ranked(query: CandidateQuery) extends ContextRead[Option[Seq[TmdbId]]]
 
     /** What `context` answers for this read: the one function the recorder and a re-read both digest. */
     private[identity] def valueIn(context: CorpusContext): A = ContextRead.valueOf(this, context)
@@ -61,14 +61,14 @@ object FamilyIndex {
    *  only in where a read's value comes from, never in which read a method makes. */
   private[identity] abstract class ReadingContext extends CorpusContext {
     protected def read[A](what: ContextRead[A]): A
-    def candidate(id: Int): Option[Candidate] = read(ContextRead.Record(id))
+    def candidate(id: TmdbId): Option[Candidate] = read(ContextRead.Record(id))
     def houses: BannerHouses = BannerHouses(HousesView)
     def houseRanking: Map[String, Seq[BannerHouses.Contender]] = read(ContextRead.HouseRanking)
     def titleGroup(key: String): Seq[(String, MeasuredListing)] = read(ContextRead.TitleGroup(key))
     def wholeTitle(sanitised: String): Boolean = read(ContextRead.WholeTitle(sanitised))
     def segmentSpread(sanitised: String): Int = read(ContextRead.SegmentSpread(sanitised))
-    def reachedBy(key: String): Seq[(String, Set[Int])] = read(ContextRead.ReachedBy(key))
-    def ranked(query: CandidateQuery): Option[Seq[Int]] = read(ContextRead.Ranked(query))
+    def reachedBy(key: String): Seq[(String, Set[TmdbId])] = read(ContextRead.ReachedBy(key))
+    def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = read(ContextRead.Ranked(query))
 
     /** The houses' map, each banner read on its own; walked whole, read as [[ContextRead.Houses]]. */
     private object HousesView extends scala.collection.immutable.AbstractMap[String, String] {
@@ -98,7 +98,7 @@ object FamilyIndex {
     def parse(id: String): Option[ContextRead[?]] = id.split("\\|", 2) match {
       case Array("houses")                => Some(Houses)
       case Array("house-ranking")         => Some(HouseRanking)
-      case Array("record", film)          => film.toIntOption.map(Record(_))
+      case Array("record", film)          => film.toIntOption.map(id => Record(TmdbId(id)))
       case Array("house", banner)         => Some(House(banner))
       case Array("group", key)            => Some(TitleGroup(key))
       case Array("whole", sanitised)      => Some(WholeTitle(sanitised))
@@ -132,16 +132,16 @@ object FamilyIndex {
     protected def read[A](dependency: Dependency, ask: => Answer[A]): Answer[A]
     def detail(listing: Listing): Answer[Option[DetailFacts]] = read(Lookups.detail(listing.key), detailOf(listing))
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = read(Lookups.search(query), searchOf(query))
-    def film(tmdbId: Int): Answer[Option[Film]] = read(Lookups.record(tmdbId, Dependency.Aspect.Answer), recordOf(tmdbId))
-    override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] = read(Lookups.record(tmdbId, Dependency.Aspect.Release), releaseOf(tmdbId))
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]] = read(Lookups.record(tmdbId, Dependency.Aspect.Cast), castOf(tmdbId))
-    override def overview(tmdbId: Int): Answer[Option[ProseWords]] = read(Lookups.record(tmdbId, Dependency.Aspect.Overview), overviewOf(tmdbId))
+    def film(tmdbId: TmdbId): Answer[Option[Film]] = read(Lookups.record(tmdbId, Dependency.Aspect.Answer), recordOf(tmdbId))
+    override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = read(Lookups.record(tmdbId, Dependency.Aspect.Release), releaseOf(tmdbId))
+    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = read(Lookups.record(tmdbId, Dependency.Aspect.Cast), castOf(tmdbId))
+    override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] = read(Lookups.record(tmdbId, Dependency.Aspect.Overview), overviewOf(tmdbId))
     protected def detailOf(listing: Listing): Answer[Option[DetailFacts]]
     protected def searchOf(query: CandidateQuery): Answer[Seq[Hit]]
-    protected def recordOf(tmdbId: Int): Answer[Option[Film]]
-    protected def releaseOf(tmdbId: Int): Answer[Option[java.time.LocalDate]]
-    protected def castOf(tmdbId: Int): Answer[Option[Seq[String]]]
-    protected def overviewOf(tmdbId: Int): Answer[Option[ProseWords]]
+    protected def recordOf(tmdbId: TmdbId): Answer[Option[Film]]
+    protected def releaseOf(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]]
+    protected def castOf(tmdbId: TmdbId): Answer[Option[Seq[String]]]
+    protected def overviewOf(tmdbId: TmdbId): Answer[Option[ProseWords]]
   }
 
   /** The lookups a family's recorded answers answer, and nothing else ([[Unindexed]]). */
@@ -152,10 +152,10 @@ object FamilyIndex {
     private def never = throw new IllegalStateException("a replay reads its recorded answers only")
     protected def detailOf(listing: Listing): Answer[Option[DetailFacts]] = never
     protected def searchOf(query: CandidateQuery): Answer[Seq[Hit]] = never
-    protected def recordOf(tmdbId: Int): Answer[Option[Film]] = never
-    protected def releaseOf(tmdbId: Int): Answer[Option[java.time.LocalDate]] = never
-    protected def castOf(tmdbId: Int): Answer[Option[Seq[String]]] = never
-    protected def overviewOf(tmdbId: Int): Answer[Option[ProseWords]] = never
+    protected def recordOf(tmdbId: TmdbId): Answer[Option[Film]] = never
+    protected def releaseOf(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = never
+    protected def castOf(tmdbId: TmdbId): Answer[Option[Seq[String]]] = never
+    protected def overviewOf(tmdbId: TmdbId): Answer[Option[ProseWords]] = never
   }
 
   /** What a family read, as VALUES: what [[replayAlone]] answers it from. Kept by [[build]] only when asked (`values`):
@@ -176,7 +176,7 @@ object FamilyIndex {
   object Lookups {
     def detail(key: ListingKey): Dependency = Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.VenuePage(key))
     def search(query: CandidateQuery): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(query))
-    def record(film: Int, aspect: Dependency.Aspect): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, aspect, Question.FilmRecord(film))
+    def record(film: TmdbId, aspect: Dependency.Aspect): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, aspect, Question.FilmRecord(film))
 
     /** `dependency` read again through `lookups` (`listingOf` naming a venue page's listing); `None`: not a lookup's, or a
      *  page whose listing is gone — read as moved. */

@@ -2,7 +2,7 @@ package services.corpus
 
 import services.movies.ProjectedRows
 
-import models.CacheKey
+import models.{CacheKey, ImdbId, TmdbId}
 
 import services.metrics.worker.CorpusMetricsFixtures
 import services.metrics.{ExpositionSamples, PrometheusExposition}
@@ -16,7 +16,7 @@ import services.metrics.worker.WorkerSourceFilmsMetrics
 import tools.SpecClock.given
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.{Cinema, CinemaShowing, City, Country, Helios, HeliosMagnolia, Imdb, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData, Tmdb}
+import models.{Cinema, CinemaShowing, City, Country, Helios, HeliosMagnolia, Imdb, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData, StoredMovieRecord, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.worker.CorpusMetricsFixtures.{cacheOver, censusOver, now, ready, row, splitRepository, tomorrow, warsaw}
@@ -64,8 +64,8 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
       }
     }
     MovieRecord(
-      tmdbId         = Option.when(rng.nextInt(4) > 0)(1000 + n),
-      imdbId         = Option.when(rng.nextBoolean())(s"tt$n"),
+      tmdbId         = Option.when(rng.nextInt(4) > 0)(TmdbId(1000 + n)),
+      imdbId         = Option.when(rng.nextBoolean())(ImdbId(s"tt$n")),
       imdbRating     = Option.when(rng.nextBoolean())(6.5),
       rottenTomatoes = Option.when(rng.nextInt(3) == 0)(80),
       data           = slots.toMap ++ Option.when(rng.nextBoolean())(Tmdb -> SourceData(title = Some(s"Film $n"))) ++
@@ -248,7 +248,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val cache    = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = counting, clock = CorpusMetricsFixtures.clock).bootHydrated()
     val census   = censusOver(cache, new PrometheusRegistry())
     census.seed()
-    val wide = row("Wide Film", MovieRecord(tmdbId = Some(1), data = venues.map(v =>
+    val wide = row("Wide Film", MovieRecord(tmdbId = Some(TmdbId(1)), data = venues.map(v =>
       (normalizer.slotKey(v, "Wide Film"): Source) -> SourceData(title = Some("Wide Film"),
         showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))).toMap))
     val key = cache.keyOf("Wide Film", Some(2026))
@@ -261,15 +261,19 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
 
   // A film whose part cannot be derived keeps its last part — and is tried again on the next reading, not left
   // wrong until its next write.
+  /** `film` under a TMDB id, its derivation throwing while `broken`. */
+  private def failing(film: StoredMovieRecord, broken: => Boolean): StoredMovieRecord =
+    film.copy(record = new MovieRecord(tmdbId = Some(TmdbId(1)), data = film.record.data) {
+      override def readyToProject: Boolean = if (broken) throw new IllegalStateException("bug") else super.readyToProject
+    })
+
   it should "derive again at the next reading a film it could not derive" in {
     val census = censusOver(cacheOver(splitRepository()), new PrometheusRegistry())
     census.seed()
     val key    = CacheKey("Flaky", Some(2026), normalizer)
     var broken = true
     val film   = row("Flaky", ready(Helios, 1, tomorrow))
-    val flaky  = film.copy(record = new MovieRecord(tmdbId = Some(1), data = film.record.data) {
-      override def readyToProject: Boolean = if (broken) throw new IllegalStateException("bug") else super.readyToProject
-    })
+    val flaky  = failing(film, broken)
     census.parts.held(key, Some(flaky))
     census.reading().subset(Subset.Total) shouldBe 0
     broken = false
@@ -292,9 +296,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     census.seed()
     var broken = true
     val film   = row("Flaky", ready(Helios, 1, tomorrow))
-    census.parts.held(CacheKey("Flaky", Some(2026), normalizer), Some(film.copy(record = new MovieRecord(tmdbId = Some(1), data = film.record.data) {
-      override def readyToProject: Boolean = if (broken) throw new IllegalStateException("bug") else super.readyToProject
-    })))
+    census.parts.held(CacheKey("Flaky", Some(2026), normalizer), Some(failing(film, broken)))
     tick(census)
     ticks.completedRuns shouldBe empty
     broken = false

@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.TakeJudgements.Judgement
@@ -34,8 +35,8 @@ class TakeJudgementsSpec extends AnyFlatSpec with Matchers {
   "a take judged wrong" should "be withdrawn from its own listing alone, the rest of its decision taking the film still" in {
     def key(venue: String, title: String) = models.ListingKey.Published(venue, title, None, Nil)
     val (tywyn, ilkley, other) = (key("Magic Lantern Tywyn", "Fallen Angels"), key("Ilkley Cinema", "Fallen Angels"), key("Kino Muza", "Lalka"))
-    val pooled = ResolverDecision(Seq(tywyn, ilkley), Some(11220), 0.9, ResolverDecision.Basis.PooledMatch, Nil)()
-    val lalka  = ResolverDecision(Seq(other), Some(2), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
+    val pooled = ResolverDecision(Seq(tywyn, ilkley), Some(TmdbId(11220)), 0.9, ResolverDecision.Basis.PooledMatch, Nil)()
+    val lalka  = ResolverDecision(Seq(other), Some(TmdbId(2)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
     val resolution = Resolution(Seq(pooled, lalka), 2, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
     val index = new TakeJudgements.Index(Seq(Judgement("uk", "Magic Lantern Tywyn", "Fallen Angels", "tmdb:11220", right = false)))
     val after = TakeJudgements.withdraw(resolution, index).decisions
@@ -51,7 +52,7 @@ class TakeJudgementsSpec extends AnyFlatSpec with Matchers {
     // production served one -- the withdrawal had regrouped them, which no judgement says.
     def key(venue: String) = models.ListingKey.Published(venue, "Jezioro łabędzie", None, Nil)
     val (a, b, c) = (key("Multikino Arkadia"), key("Multikino Złote Tarasy"), key("Multikino Ursynów"))
-    val taken      = ResolverDecision(Seq(a, b, c), Some(1702782), 0.4, ResolverDecision.Basis.OwnMatch, Nil)()
+    val taken      = ResolverDecision(Seq(a, b, c), Some(TmdbId(1702782)), 0.4, ResolverDecision.Basis.OwnMatch, Nil)()
     val resolution = Resolution(Seq(taken), 1, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
     val index = new TakeJudgements.Index(Seq(Judgement("pl", "*", "Jezioro łabędzie", "tmdb:1702782", right = false)))
     TakeJudgements.withdraw(resolution, index).decisions.map(d => (d.members, d.film, d.basis)) shouldBe

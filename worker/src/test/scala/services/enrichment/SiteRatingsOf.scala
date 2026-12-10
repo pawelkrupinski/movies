@@ -1,6 +1,6 @@
 package services.enrichment
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 
 import clients.TmdbClient
 import services.movies.MovieCache
@@ -9,7 +9,7 @@ import services.resolution.ResolutionCache
 /** Each URL-keyed rating site's port run by the shared flow, as the composition root (`RatingsWiring`) builds them,
  *  for the specs: the site's collaborators in, its `SiteRatings` out. */
 object SiteRatingsOf {
-  type Cadence = (CacheKey, Option[Int], Option[String]) => Unit
+  type Cadence = (CacheKey, Option[TmdbId], Option[String]) => Unit
   private val silent: Cadence = (_, _, _) => ()
 
   /** A TMDB the spec never reaches: its HTTP fails on any request, so a flow that asks it fails loudly. */

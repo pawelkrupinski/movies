@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Pin, PinClaim, ProseWords, Question}
@@ -41,22 +42,22 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
       def hasDetail(listing: Listing) = false
       def detail(listing: Listing) = Answer.Known(None)
       def candidates(query: CandidateQuery) = Answer.Known(Nil)
-      def film(tmdbId: Int) = Answer.Unknown
-      override def overview(tmdbId: Int) = Answer.Known(Some(words))
+      def film(tmdbId: TmdbId) = Answer.Unknown
+      override def overview(tmdbId: TmdbId) = Answer.Known(Some(words))
     }
     val wrapper = new IdentityLookups {
       def hasDetail(listing: Listing) = source.hasDetail(listing)
       def detail(listing: Listing) = source.detail(listing)
       def candidates(query: CandidateQuery) = source.candidates(query)
-      def film(tmdbId: Int) = Answer.Known(None)   // its own answer
+      def film(tmdbId: TmdbId) = Answer.Known(None)   // its own answer
     }
-    wrapper.overview(577285) shouldBe Answer.Known(None)
+    wrapper.overview(TmdbId(577285)) shouldBe Answer.Known(None)
     val passing = OlderRefs.passing(classOf[IdentityLookups], wrapper, source, OlderRefs.NewerLookups)
-    passing.overview(577285) shouldBe Answer.Known(Some(words))
-    passing.film(577285) shouldBe Answer.Known(None)
+    passing.overview(TmdbId(577285)) shouldBe Answer.Known(Some(words))
+    passing.film(TmdbId(577285)) shouldBe Answer.Known(None)
     // a lookup read again (the stage's and the family index's re-read) reads through the proxy as a direct read does
-    IdentityLookups.reread(passing, Dependency.Aspect.Overview, Question.FilmRecord(577285), _ => None) shouldBe Some(Answer.Known(Some(words)))
-    IdentityLookups.reread(passing, Dependency.Aspect.Answer, Question.FilmRecord(577285), _ => None) shouldBe Some(Answer.Known(None))
+    IdentityLookups.reread(passing, Dependency.Aspect.Overview, Question.FilmRecord(TmdbId(577285)), _ => None) shouldBe Some(Answer.Known(Some(words)))
+    IdentityLookups.reread(passing, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(577285)), _ => None) shouldBe Some(Answer.Known(None))
   }
 
   // The wiring object the slice reads its agreement policy from was IdentityProjectionWiring before 2026-11-20, and
@@ -69,7 +70,7 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
   }
 
   "the resolve's inputs, read by name" should "be the ones the worker's builder makes, its pins among them" in {
-    val pin = Pin(Seq(models.ListingKey.Published("Kino Muza", "Lalka", None, Nil)), PinClaim.IsFilm(1081010), "pawel", "a spec",
+    val pin = Pin(Seq(models.ListingKey.Published("Kino Muza", "Lalka", None, Nil)), PinClaim.IsFilm(TmdbId(1081010)), "pawel", "a spec",
       java.time.Instant.EPOCH)
     val built = ResolveInputs.of(Seq(pin))
     OlderRefs.resolveInputs(Seq(pin)) shouldBe ((built.calibration, built.pins, built.decorations))

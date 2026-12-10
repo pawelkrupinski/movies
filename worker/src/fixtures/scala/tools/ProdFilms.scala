@@ -1,5 +1,6 @@
 package tools
 
+import models.TmdbId
 import play.api.libs.json._
 import services.identity.TakeJudgements
 
@@ -107,7 +108,7 @@ object ProdFilms {
     val listingsBySlot = run.flatMap(_.listings).groupBy(_.slotKey)
     prod.filter(film => film.tmdbId.exists { id =>
       val listings = film.slots.flatMap(listingsBySlot.getOrElse(_, Nil))
-      listings.nonEmpty && listings.forall(listing => judgements.denied(listing.venue, listing.raw)(id))
+      listings.nonEmpty && listings.forall(listing => judgements.denied(listing.venue, listing.raw)(TmdbId(id)))
     })
   }
 }

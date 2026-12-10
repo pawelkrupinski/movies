@@ -1,7 +1,7 @@
 package services.movies
 
 import _root_.integration.MongoMovieStores
-import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.{MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import modules.moviestore.MongoMovies
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +21,7 @@ class FindByIdWithSlotsIntegrationSpec extends AnyFlatSpec with Matchers with to
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "find-by-id-with-slots") { db =>
       val repository = MongoMovies.repository(
         MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots = Some(MongoMovieStores.slots(db))))
-      repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
+      repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1064213)), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Anora"), filmUrl = Some("https://mk/anora"), showtimes = Seq(Showtime(when, None))))))
       val id = repository.findAll().head.id
 

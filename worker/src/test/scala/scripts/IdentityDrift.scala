@@ -2,7 +2,7 @@ package scripts
 
 import java.util.concurrent.atomic.AtomicBoolean
 import services.identitymodel.ModelInputGate, services.agreementasks.AgreementReadiness, services.tmdb.{FamilyAnswerStore, PendingListingStore, TmdbDocuments, TmdbKind, TmdbStore}
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import org.bson.BsonDocument
 
 import services.identity.agreement.AgreementStage
@@ -373,8 +373,8 @@ object IdentityDrift {
     private def held(id: String) = !open.get && !released.contains(id) && share.held(id)
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
       if (held(s"q:${query.sortKey}")) { queries.add(query); Answer.Unknown } else inner.candidates(query)
-    override def film(tmdbId: Int): Answer[Option[Film]] =
-      if (held(s"f:$tmdbId")) { films.add(tmdbId); Answer.Unknown } else inner.film(tmdbId)
+    override def film(tmdbId: TmdbId): Answer[Option[Film]] =
+      if (held(s"f:$tmdbId")) { films.add(tmdbId.value); Answer.Unknown } else inner.film(tmdbId)
     override def detail(listing: Listing): Answer[Option[DetailFacts]] =
       if (held(s"d:${ListingKey.serialised(listing.key)}")) { details.add(listing.key); Answer.Unknown } else inner.detail(listing)
     private var rounds = 0
@@ -393,7 +393,7 @@ object IdentityDrift {
         now.foreach { a => asked.remove(a); released.add(id(a)) }
         now
       }
-      AnswersChanged(some[CandidateQuery](queries, q => s"q:${q.sortKey}"), some[Int](films, f => s"f:$f"),
+      AnswersChanged(some[CandidateQuery](queries, q => s"q:${q.sortKey}"), (some[Int](films, f => s"f:$f")).map(TmdbId(_)),
         some[ListingKey](details, k => s"d:${ListingKey.serialised(k)}"))
     }
     def pending: Boolean = !queries.isEmpty || !films.isEmpty || !details.isEmpty
@@ -448,7 +448,7 @@ object IdentityDrift {
    *  filed answers first, the recording's sites for the rest — as identity-slice's `agree` reads them. */
   final class Answers(reads: Reads, docs: TmdbDocuments, clock: java.time.Clock,
                       /** An IMDb id's TMDB film as a store holds its find, ahead of the recording's ([[WholeLookups.found]]). */
-                      found: String => Option[Option[Int]]) extends StageAnswers(recorded(reads), docs, clock, found)
+                      found: ImdbId => Option[Option[TmdbId]]) extends StageAnswers(recorded(reads), docs, clock, found)
 
   /** A recording's sites as a stage's answer sources: its families, its fetch, its TMDB finds and posters — a find it
    *  does not hold read from prod's filed ones. */
@@ -458,9 +458,9 @@ object IdentityDrift {
     def families: Seq[VoterFamily]                         = reads.families
     def sources: Map[VoterFamily, services.agreementasks.FamilySource] = reads.sources
     def fetch: tools.HttpFetch                             = reads.fetch
-    def posterImages(tmdbId: Int): Seq[clients.TmdbClient.PosterImage] = reads.tmdb.posters(tmdbId, also = Seq("en"))
-    def find(imdb: String): Answer[Option[Int]] = reads.gaps.answered(reads.tmdb.findByImdbId(imdb).map(_.id)) match {
-      case Answer.Unknown => reads.filedFind(imdb).fold[Answer[Option[Int]]](Answer.Unknown)(found => Answer.Known(found))
+    def posterImages(tmdbId: TmdbId): Seq[clients.TmdbClient.PosterImage] = reads.tmdb.posters(tmdbId, also = Seq("en"))
+    def find(imdb: ImdbId): Answer[Option[TmdbId]] = reads.gaps.answered(reads.tmdb.findByImdbId(imdb).map(_.id)) match {
+      case Answer.Unknown => reads.filedFind(imdb).fold[Answer[Option[TmdbId]]](Answer.Unknown)(found => Answer.Known(found))
       case known          => known
     }
   }
@@ -516,7 +516,7 @@ object IdentityDrift {
   /** What a whole resolve answers its questions from: `lookups`, the model's and the stage's, and `found`, the stage's IMDb
    *  finds ahead of the recording's — the CI gate's the recording's alone ([[WholeLookups.recorded]]), the live drift
    *  check's prod's store first, as the worker's are (`tools.ProdLookupInputs`). */
-  final case class WholeLookups(lookups: IdentityLookups, found: String => Option[Option[Int]])
+  final case class WholeLookups(lookups: IdentityLookups, found: ImdbId => Option[Option[TmdbId]])
   object WholeLookups {
     /** The recording's answers, each read once ([[memo]]), and its finds. */
     def recorded(reads: Reads): WholeLookups = WholeLookups(memo(reads), _ => None)

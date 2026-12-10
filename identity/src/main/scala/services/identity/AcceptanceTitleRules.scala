@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.AcceptanceRule.{Weighing, isEligible}
 import services.identity.measures.Scored.Accepted
 import services.identity.measures.{Film, IdentityMeasures, ListingShape, Measure, MeasuredListing, MultiFilmBill, Scored}
@@ -297,7 +298,7 @@ private[identity] final class AcceptanceTitleRules {
   /** The one film a marathon billing one title names ([[MultiFilmBill.billedOne]]): the one eligible candidate titled
    *  exactly so, when no eligible candidate's title extends it — PL "Inna Mamusia - maraton" is Inna mamusia (2026);
    *  "Władca Pierścieni - maraton" bills Jackson's films, which extend Bakshi's "Władca Pierścieni". */
-  private[identity] def billedAlone(ranked: Seq[Scored]): Option[Int] =
+  private[identity] def billedAlone(ranked: Seq[Scored]): Option[TmdbId] =
     ranked.headOption.flatMap(_.listing.billedOne).flatMap { title =>
       val named    = IdentityMeasures.key(title)
       val eligible = ranked.filter(isEligible)

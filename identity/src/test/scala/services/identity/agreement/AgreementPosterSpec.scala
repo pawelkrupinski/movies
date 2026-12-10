@@ -6,7 +6,7 @@ import services.identity.FilmTable
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, PosterAnswers, PosterHash, PosterQuestion, Question, VoterFamily}
-import models.{KinoMuza, Multikino}
+import models.{KinoMuza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -58,7 +58,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
       def hasDetail(l: Listing): Boolean = now.hasDetail(l)
       def detail(l: Listing) = now.detail(l)
       def candidates(q: services.identity.vocabulary.CandidateQuery) = { asked += q; now.candidates(q) }
-      def film(id: Int) = now.film(id)
+      def film(id: TmdbId) = now.film(id)
     }
     val posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))))
     def stageOver() = PinnedStage(silent, lookups, new InMemoryAgreementVerdicts, posters = posters, tmdb = Some(lookups), changes = _ => Some(filed.toSet))
@@ -99,7 +99,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
       def hasDetail(listing: Listing): Boolean = false
       def detail(listing: Listing) = Answer.Known(None)
       def candidates(query: services.identity.vocabulary.CandidateQuery) = if (answered) table.candidates(query) else Answer.Unknown
-      def film(tmdbId: Int) = table.film(tmdbId)
+      def film(tmdbId: TmdbId) = table.film(tmdbId)
     }
     val listing = lalka()
     val voting = PinnedStage(silent, searching, new InMemoryAgreementVerdicts, tmdb = Some(searching), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
@@ -129,7 +129,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
       def hasDetail(listing: Listing): Boolean = false
       def detail(listing: Listing) = Answer.Known(None)
       def candidates(query: services.identity.vocabulary.CandidateQuery) = { searches += 1; Answer.Unknown }
-      def film(tmdbId: Int) = table.film(tmdbId)
+      def film(tmdbId: TmdbId) = table.film(tmdbId)
     }
     val listing = lalka()
     val voting = PinnedStage(silent, blind, new InMemoryAgreementVerdicts, tmdb = Some(blind), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
@@ -150,8 +150,8 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     waiting.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Venue(venuePoster))
     val films = stage(new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(shown))), ask = handed += _)
     films.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None
-    films.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(1002))
-    handed.flatten.collect { case Question.Poster(q) => q }.toSet shouldBe Set(PosterQuestion.Venue(venuePoster), PosterQuestion.Film(1002))
+    films.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(TmdbId(1002)))
+    handed.flatten.collect { case Question.Poster(q) => q }.toSet shouldBe Set(PosterQuestion.Venue(venuePoster), PosterQuestion.Film(TmdbId(1002)))
   }
 
   // The model's input gate (fix 1) waits on a listing's own questions; its venue poster is one, a function of the listing
@@ -177,8 +177,8 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   it should "name the posters of the films its own searches find once its venue poster is hashed, and none once they are" in {
     def postersAsked(posters: PosterAnswers) = stage(posters).questionsOf(lalka()).collect { case Question.Poster(q) => q }
     val hashed = Map(venuePoster -> Some(shown))
-    postersAsked(new HeldPosters(hashed, Map.empty)) shouldBe Set(PosterQuestion.Film(1001), PosterQuestion.Film(1002))
-    postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3))))) shouldBe Set(PosterQuestion.Film(1002))
+    postersAsked(new HeldPosters(hashed, Map.empty)) shouldBe Set(PosterQuestion.Film(TmdbId(1001)), PosterQuestion.Film(TmdbId(1002)))
+    postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3))))) shouldBe Set(PosterQuestion.Film(TmdbId(1002)))
     postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3)), 1002 -> Nil))) shouldBe empty
   }
 
@@ -227,12 +227,12 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     val listing = lalka()
     val posters = new FilingPosters(shown, Map(1001 -> Seq(near(3))))
     var failed = false
-    val voting = PinnedStage(silent, table, new InMemoryAgreementVerdicts, posters = posters, tmdb = Some(table), attempted = { case Question.Poster(PosterQuestion.Film(1002)) => failed; case _ => false })
+    val voting = PinnedStage(silent, table, new InMemoryAgreementVerdicts, posters = posters, tmdb = Some(table), attempted = { case Question.Poster(PosterQuestion.Film(id)) => failed && id == TmdbId(1002); case _ => false })
     def decided(version: Long) = voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version).decisions.head
     decided(1).film shouldBe None                                         // 1002's poster never hashed: held
     failed = true
     decided(1).film shouldBe Some(1001)                                   // its hashing failed: decided on 1001's alone
-    voting.wanted should contain (Question.Poster(PosterQuestion.Film(1002)))
+    voting.wanted should contain (Question.Poster(PosterQuestion.Film(TmdbId(1002))))
     posters.filed(1002, Seq(near(2)))                                     // hashed at last, as near: no poster speaks for one
     decided(2).film shouldBe None
   }
@@ -244,7 +244,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     val held  = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))))
     val counting = new PosterAnswers {
       def venue(url: String) = { reads += s"venue $url"; held.venue(url) }
-      def film(tmdbId: Int)  = { reads += s"film $tmdbId"; held.film(tmdbId) }
+      def film(tmdbId: TmdbId)  = { reads += s"film $tmdbId"; held.film(tmdbId) }
       override def unread(question: PosterQuestion) = { reads += s"unread $question"; held.unread(question) }
       override def fresh(question: PosterQuestion)  = { reads += s"fresh $question"; held.fresh(question) }
     }
@@ -257,7 +257,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   // to hash again, each read meanwhile and nothing waiting on them: asked a few at a time as the corrections' posters are
   it should "hand the posters it asks again a few at a time, as the corrections' posters" in {
     val listing = lalka()
-    val films   = Seq(1001, 1002).map(PosterQuestion.Film(_))
+    val films   = Seq(1001, 1002).map(id => PosterQuestion.Film(TmdbId(id)))
     val renewing = PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(table), correctionPostersAtOnce = 1, posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))), stale = films.toSet), attempted = { case Question.Poster(_) => true; case _ => false })
     renewing.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe Some(1001)
     renewing.wanted.collect { case Question.Poster(poster) => poster } shouldBe Set(films.head)

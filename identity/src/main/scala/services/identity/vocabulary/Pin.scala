@@ -2,18 +2,18 @@ package services.identity.vocabulary
 
 import java.time.Instant
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 /** What a pin asserts about its listings. */
 enum PinClaim {
   /** The listings ARE this TMDB film: overrides their lookups, and must-links them to each other
    *  and to every other listing pinned to the same film. */
-  case IsFilm(tmdbId: Int)
+  case IsFilm(tmdbId: TmdbId)
   /** The listings are ONE film, whichever it resolves to. */
   case SameFilm
   /** The listings are NEVER this TMDB film: drops that answer from their lookups, and
    *  cannot-links them from every listing that is that film. */
-  case NeverFilm(tmdbId: Int)
+  case NeverFilm(tmdbId: TmdbId)
 }
 
 /**

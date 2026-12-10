@@ -26,17 +26,17 @@ case class MovieRecord(
   // ── Single-source IDs, ratings, and external-site URLs ────────────────────
   // Each of these has exactly one canonical writer in the codebase, so they
   // stay top-level Option rather than going through the per-source map.
-  imdbId:            Option[String]   = None,
+  imdbId:            Option[ImdbId]   = None,
   imdbRating:        Option[Double]   = None,
   metascore:         Option[Int]      = None,
   filmwebUrl:        Option[String]   = None,
   filmwebRating:     Option[Double]   = None,
   rottenTomatoes:    Option[Int]      = None,
-  tmdbId:            Option[Int]      = None,
+  tmdbId:            Option[TmdbId]      = None,
   // Wikidata entity id (e.g. "Q83495") captured from TMDB's `/external_ids`.
   // A resolved tmdbId thus gives a Wikidata entity directly (no Filmweb id
   // needed), from which the remaining film-database ids can be harvested.
-  wikidataId:        Option[String]   = None,
+  wikidataId:        Option[WikidataId]   = None,
   metacriticUrl:     Option[String]   = None,
   rottenTomatoesUrl: Option[String]   = None,
   // Cased + decoration-stripped title, generated once at scrape ingestion
@@ -119,7 +119,7 @@ case class MovieRecord(
 
   /** This row carrying `id` as its IMDb id unless it already carries one: a backfill never overrides an id a
    *  canonical writer supplied. */
-  def withImdbIdIfMissing(id: String): MovieRecord = if (imdbId.isDefined) this else copy(imdbId = Some(id))
+  def withImdbIdIfMissing(id: ImdbId): MovieRecord = if (imdbId.isDefined) this else copy(imdbId = Some(id))
 
   // ── Slices and views ──────────────────────────────────────────────────────
 
@@ -228,7 +228,7 @@ case class MovieRecord(
 
   /** The TMDB film this row is matched to while it still lacks that film's details (no TMDB slot yet): a film new to
    *  TMDB, or one whose details never arrived. The projection fetches them by id before it writes. */
-  def tmdbDetailsOwed: Option[Int] = tmdbId.filter(_ => tmdbSlot.isEmpty)
+  def tmdbDetailsOwed: Option[TmdbId] = tmdbId.filter(_ => tmdbSlot.isEmpty)
 
   /** TMDB-resolved original (production-language) title. None when TMDB
    *  hasn't filled this row yet. */

@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +17,7 @@ class ReviewAnswersSpec extends AnyFlatSpec with Matchers {
   private val m2 = ReviewMember("Kino B", "Film", None)
   private def answer(verdict: ReviewVerdict, members: Seq[ReviewMember] = Seq(m1), clusterId: Option[String] = None) =
     ReviewAnswer(clusterId.getOrElse(ReviewClusterId.of(members)), "pl", ReviewPage.Queue, verdict, None,
-      Some(FilmFacts(FilmRef.tmdb(1))), "Film", members, "dev", at)
+      Some(FilmFacts(FilmRef.tmdb(TmdbId(1)))), "Film", members, "dev", at)
 
   "the current answer" should "be the latest for a cluster, and none once that is an undo" in {
     ReviewAnswers.current(Seq(answer(ReviewVerdict.Right), answer(ReviewVerdict.Wrong))).map(_.verdict) shouldBe Seq(ReviewVerdict.Wrong)
@@ -103,7 +104,7 @@ class ReviewAnswersSpec extends AnyFlatSpec with Matchers {
     right.warnings shouldBe empty                                           // 2020 vs 2019: one year either side is no contradiction
     val other = AnswerRequest.parse(Json.obj("card" -> card, "verdict" -> "film", "ref" -> "https://www.themoviedb.org/movie/1-queen"), "dev", at)
       .toOption.get
-    other.ref shouldBe Some(FilmRef.tmdb(1))
+    other.ref shouldBe Some(FilmRef.tmdb(TmdbId(1)))
     other.warnings shouldBe Seq("Planken states Queen is from 2020; Queen Rock Montreal (1981) is from 1981")
     AnswerRequest.parse(Json.obj("card" -> card, "verdict" -> "film", "ref" -> "not a link"), "dev", at).isLeft shouldBe true
     AnswerRequest.parse(Json.obj("card" -> card, "verdict" -> "maybe"), "dev", at).isLeft shouldBe true

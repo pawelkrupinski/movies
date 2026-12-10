@@ -27,7 +27,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   private def at(d: String): Showtime = Showtime(LocalDateTime.parse(d), bookingUrl = Some("https://book"))
 
   private def record(rating: Double, showtimes: Seq[Showtime]): MovieRecord =
-    MovieRecord(imdbRating = Some(rating), tmdbId = Some(1), data = Map[Source, SourceData](
+    MovieRecord(imdbRating = Some(rating), tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("Foo"), releaseYear = Some(2024), filmUrl = Some("https://mk/foo"), showtimes = showtimes)))
 
   private def cardOf(repository: InMemoryMovieRepository): String =

@@ -1,6 +1,6 @@
 package controllers
 
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
@@ -214,11 +214,11 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   }
 
   it should "describe a candidate the corpus lacks from the resolver's own TMDB record, the corpus's poster kept when it has one" in {
-    def queueOver(films: Map[Int, FilmCard], records: Map[Int, FilmCard]) = contentAsString(new ReviewPages(
+    def queueOver(films: Map[TmdbId, FilmCard], records: Map[TmdbId, FilmCard]) = contentAsString(new ReviewPages(
       Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> new InMemoryReviewSource(Seq(heldDecision),
         filmsHeld = films, recordsHeld = records)), new ReviewAnswers(new InMemoryReviewAnswerStore),
       tempFile("labels", ".tsv"), clock).queue(Some("pl"), 60, false)(FakeRequest()))
-    val record = FilmCard(kafka.tmdb, Some("tt22963134"), Some("Franz (TMDB)"), Some("Franz"), Some(2025), Seq("Agnieszka Holland"), Some(127), None, None)
+    val record = FilmCard(kafka.tmdb, Some(ImdbId("tt22963134")), Some("Franz (TMDB)"), Some("Franz"), Some(2025), Seq("Agnieszka Holland"), Some(127), None, None)
 
     val recordOnly = queueOver(Map.empty, Map(kafka.tmdb -> record))
     recordOnly should include("<b>Franz (TMDB)</b>")
@@ -310,7 +310,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   "the queue" should "rank by the listings an answer settles, and say on each card how many and why the resolver is unsure" in {
     val crowded = services.identity.measures.ResolverDecision((1 to 6).map(i => models.ListingKey.Published(s"Kino $i", "Kandydaci śmierci", None, Nil)),
       None, 0.48, services.identity.measures.ResolverDecision.Basis.BelowThreshold, Seq("best rejected candidate 1703629 at 52.3% (title overlap)"))()
-    val pooled  = services.identity.measures.ResolverDecision(Seq(models.ListingKey.Published("Kino Z", "Dolly", None, Nil)), Some(500), 0.7,
+    val pooled  = services.identity.measures.ResolverDecision(Seq(models.ListingKey.Published("Kino Z", "Dolly", None, Nil)), Some(TmdbId(500)), 0.7,
       services.identity.measures.ResolverDecision.Basis.PooledMatch, Nil)()
     val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev,
       Map(Country.Poland -> new InMemoryReviewSource(Seq(heldDecision, crowded, matchedDecision, pooled))),
@@ -381,8 +381,8 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       def slots(listingKeys: Seq[String])          = meet(source.slots(listingKeys))
       def venuePages(urls: Seq[String])            = meet(source.venuePages(urls))
       def feeds(listings: Seq[(String, String)])   = meet(source.feeds(listings))
-      def films(tmdbIds: Seq[Int])                 = meet(source.films(tmdbIds))
-      def filmRecords(tmdbIds: Seq[Int])           = meet(source.filmRecords(tmdbIds))
+      def films(tmdbIds: Seq[TmdbId])                 = meet(source.films(tmdbIds))
+      def filmRecords(tmdbIds: Seq[TmdbId])           = meet(source.filmRecords(tmdbIds))
     }
     val card = ReviewCards.build(meeting, Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil, new ReviewAnswers.Index(Nil)).head
     card.members.map(_.venue) shouldBe Seq("Kino Opalenica")

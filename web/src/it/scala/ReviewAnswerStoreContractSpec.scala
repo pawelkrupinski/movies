@@ -1,5 +1,6 @@
 package integration
 
+import models.TmdbId
 import java.time.Instant
 
 import org.scalatest.BeforeAndAfterAll
@@ -19,8 +20,8 @@ class ReviewAnswerStoreContractSpec extends AnyFlatSpec with Matchers with Befor
   private val at     = Instant.parse("2026-10-06T08:00:00Z")
   private val member = ReviewMember("Kino A", "Film", Some("https://a/film"), Some(2001), Seq("Ada"))
   private def answered(verdict: ReviewVerdict, when: Instant = at, title: String = "Film") = ReviewAnswer(
-    ReviewClusterId.of(Seq(member)), "pl", ReviewPage.Queue, verdict, Some(FilmRef.tmdb(7)),
-    Some(FilmFacts(FilmRef.tmdb(1), Some("Shown"), Some(1999), Seq("Bo"))), title, Seq(member), "dev", when, Seq("warned"), Some("legacy-1"))
+    ReviewClusterId.of(Seq(member)), "pl", ReviewPage.Queue, verdict, Some(FilmRef.tmdb(TmdbId(7))),
+    Some(FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Shown"), Some(1999), Seq("Bo"))), title, Seq(member), "dev", when, Seq("warned"), Some("legacy-1"))
 
   private def mongo(): ReviewAnswerStore = {
     isolated.freshCollection(MongoReviewAnswerStore.Collection)

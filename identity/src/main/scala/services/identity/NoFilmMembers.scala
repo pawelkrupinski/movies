@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{EvidenceNode, IdentityMeasures, Listing, ListingShape, MultiFilmBill, Scored}
 import services.identity.vocabulary.{CandidateQuery, Hit}
 
@@ -9,7 +10,7 @@ import services.identity.vocabulary.{CandidateQuery, Hit}
 private[identity] final class NoFilmMembers(scope: FamilyScope, generation: CandidateGeneration) {
 
   /** The members of `unbilled` billing `film` as one piece beside another thing, or beside their screening, with why. */
-  def billedAsPieces(unbilled: Seq[EvidenceNode], film: Int): Map[EvidenceNode, String] = {
+  def billedAsPieces(unbilled: Seq[EvidenceNode], film: TmdbId): Map[EvidenceNode, String] = {
     val scored       = unbilled.flatMap(node => scope.of(node).find(_.candidate.tmdbId == film).map(node -> _))
     val corroborated = scored.flatMap(_._2.number("venues.corroborating")).maxOption.getOrElse(0.0)
     scored.flatMap { case (node, own) => billedAsPiece(node, own, corroborated, recurs, generation.answeredHits).map(node -> _) }.toMap ++
@@ -25,7 +26,7 @@ private[identity] final class NoFilmMembers(scope: FamilyScope, generation: Cand
    *  DE "Pornfilmfestival: The more the merrier" is the block "Pornfilmfestival Warm Up: The more the merrier -
    *  shortfilms presented by Paulita Pappel", not Stevens' 1943 film. A film's own bare title beside a bill of it
    *  ("The Dark Knight" beside "The Dark Knight Trilogy") carries no banner, and stays the film. */
-  def billingUnderBanner(members: Seq[EvidenceNode], bills: Set[String], filmOf: String => Option[Int],
+  def billingUnderBanner(members: Seq[EvidenceNode], bills: Set[String], filmOf: String => Option[TmdbId],
                          scored: EvidenceNode => Seq[Scored]): Set[String] = {
     def words(listing: Listing) = services.titles.TitleContainment.tokens(listing.rawTitle).toSet
     val programmes = members.filter(node => bills(node.id)).flatMap(_.listings)

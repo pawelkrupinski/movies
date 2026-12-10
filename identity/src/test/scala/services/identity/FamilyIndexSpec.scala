@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{Helios, KinoMuza}
+import models.{Helios, KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -38,7 +38,7 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     val searches = familyOf("Dune").answers.keySet.collect { case d @ Dependency.Lookup(_, _, Question.Candidate(_)) => d }
     searches should not be empty
     searches.foreach(search => base.index.readersOf(search) shouldBe Seq(familyOf("Dune")))
-    base.index.readersOf(FamilyIndex.ContextRead.Record(438631)) shouldBe Seq(familyOf("Dune"))
+    base.index.readersOf(FamilyIndex.ContextRead.Record(TmdbId(438631))) shouldBe Seq(familyOf("Dune"))
   }
 
   it should "digest equal reads equally, and read again as standing against its own corpus" in {
@@ -51,7 +51,7 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     val moved = Seq(dune.copy(runtime = 156), alien)
     val stale = base.index.stale(FamilyIndex.now(listings, new FilmTable(moved, normalizer), normalizer, ResolveInputs.Unpinned, built(moved)))
     stale.map(_._1) shouldBe Seq(familyOf("Dune"))
-    stale.head._2 should contain(FamilyIndex.ContextRead.Record(438631).id)
+    stale.head._2 should contain(FamilyIndex.ContextRead.Record(TmdbId(438631)).id)
   }
 
   it should "decide which reads moved over the answers read again, asking no lookup itself" in {

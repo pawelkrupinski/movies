@@ -1,4 +1,5 @@
 package services.identity
+import models.TmdbId
 import services.identity.measures.{Resolution, ResolverDecision}
 
 /**
@@ -79,11 +80,11 @@ object TakeJudgements {
       covering(venue, rawTitle).fold[Verdict](Verdict.Unjudged)(decide(ids, _))
     /** The TMDB films a judgement calls wrong for `rawTitle` at `venue`: its venue's or every venue's, unless its venue's
      *  calls the film right ([[decide]]'s precedence). */
-    def denied(venue: String, rawTitle: String): Set[Int] =
+    def denied(venue: String, rawTitle: String): Set[TmdbId] =
       if (judgements.isEmpty) Set.empty
-      else covering(venue, rawTitle).fold(Set.empty[Int]) { rows =>
+      else covering(venue, rawTitle).fold(Set.empty[TmdbId]) { rows =>
         val rightHere = rightAtTheVenue(rows)
-        rows.iterator.filter(j => !j.right && !rightHere(j.film) && j.film.startsWith("tmdb:")).flatMap(_.film.stripPrefix("tmdb:").toIntOption).toSet
+        rows.iterator.filter(j => !j.right && !rightHere(j.film) && j.film.startsWith("tmdb:")).flatMap(_.film.stripPrefix("tmdb:").toIntOption).map(TmdbId(_)).toSet
       }
   }
 

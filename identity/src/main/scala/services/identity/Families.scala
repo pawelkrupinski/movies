@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import scala.annotation.tailrec
 
 import services.identity.measures.IdentityMeasures.ListingFilm
@@ -18,13 +19,13 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
   import scoring.{evidenceDenies, houses}
   import scoring.generation.{candidateOf, nodeById, nodes}
 
-  val pinnedFilm: Map[String, Int] = nodes.flatMap(node => scoring.pinnedFilm(node).map(node.id -> _)).toMap
+  val pinnedFilm: Map[String, TmdbId] = nodes.flatMap(node => scoring.pinnedFilm(node).map(node.id -> _)).toMap
 
   /** A node's block keys: its title keys and the films `ids` holds it matched. */
-  private def keysOf(node: EvidenceNode, ids: Map[String, Set[Int]]): Set[String] =
-    links.titleKeys(node) ++ ids.getOrElse(node.id, Set.empty[Int]).map(filmId => s"id:${filmId}")
+  private def keysOf(node: EvidenceNode, ids: Map[String, Set[TmdbId]]): Set[String] =
+    links.titleKeys(node) ++ ids.getOrElse(node.id, Set.empty[TmdbId]).map(filmId => s"id:${filmId}")
 
-  private def familiesOf(ids: Map[String, Set[Int]]): Map[String, Int] =
+  private def familiesOf(ids: Map[String, Set[TmdbId]]): Map[String, Int] =
     FamilyClosure.families(nodes.map(node => node.id -> (
       if (blocking == Families.Blocking.TitleOnly) Set("t:" + normalizer.sanitize(node.evidence.cleanTitle)) else keysOf(node, ids))).toMap)
 
@@ -131,13 +132,13 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
   private var relationsRead = 0
   def titleRelations: Int = relationsRead
 
-  private final case class Round(matchedIds: Map[String, Set[Int]], familyOf: Map[String, Int],
+  private final case class Round(matchedIds: Map[String, Set[TmdbId]], familyOf: Map[String, Int],
                                  scopes: Map[Int, FamilyScope], bestOf: Map[String, Accepted])
 
   /** Each round scores every family, but a family the last round left as it was scores as it did:
    *  its scope (and the node scores it memoises) is kept, keyed by its members. Only the families a
    *  round merged are scored again. */
-  @tailrec private def grow(matchedIds: Map[String, Set[Int]], familyOf: Map[String, Int],
+  @tailrec private def grow(matchedIds: Map[String, Set[TmdbId]], familyOf: Map[String, Int],
                             scored: Map[Seq[String], FamilyScope] = Map.empty): Round = {
     val grouped = nodes.groupBy(node => familyOf(node.id))
     val scopes = grouped.map { case (family, members) =>
@@ -148,7 +149,7 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
       val scope = scopes(family)
       withoutSiblingDenials(members, scope, members.flatMap(node => scope.takenAlone(node).map(taken => node.id -> taken._1)).toMap)
     }.toMap
-    val grown = nodes.map(node => node.id -> (matchedIds.getOrElse(node.id, Set.empty[Int]) ++ bestOf.get(node.id).map(_._1.candidate.tmdbId) ++
+    val grown = nodes.map(node => node.id -> (matchedIds.getOrElse(node.id, Set.empty[TmdbId]) ++ bestOf.get(node.id).map(_._1.candidate.tmdbId) ++
       pinnedFilm.get(node.id))).toMap
     if (grown == matchedIds || blocking == Families.Blocking.TitleOnly) Round(grown, familyOf, scopes, bestOf)
     else {
@@ -186,7 +187,7 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
 
   /** Does `n`'s evidence deny `film` — scored, or, for a film it has no evidence path to, its own
    *  evidence against the film's record? */
-  def denies(node: EvidenceNode, film: Int): Boolean =
+  def denies(node: EvidenceNode, film: TmdbId): Boolean =
     scoredOf(node).find(_.candidate.tmdbId == film).fold(scoring.pinDenies(node, film) || {
       candidateOf(film).exists { candidate =>
         val stated = evidenceOf(node).measured

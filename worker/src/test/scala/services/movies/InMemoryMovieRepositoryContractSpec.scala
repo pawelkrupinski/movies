@@ -39,7 +39,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   private def stripped  = SourceData(title = Some(title), showtimes = Nil)
 
   private def record(slot: SourceData) =
-    MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](Multikino -> slot))
+    MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](Multikino -> slot))
 
   private def showtimesIn(store: InMemoryScreeningsRepository): Int =
     store.findAll().values.flatMap(_.values).map(_.size).sum
@@ -82,7 +82,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     val slots      = new InMemorySlotsRepository()
     val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots),
       normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock)
-    repository.upsert(title, year, MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened)))
+    repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened)))
 
     val stamps = screenings.rowWrittenAtChecked().required.values.toSet ++ slots.rowWrittenAtChecked().required.values
     stamps should have size 1
@@ -94,7 +94,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     val slots      = new InMemorySlotsRepository()
     val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots),
       normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock)
-    val before     = MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened))
+    val before     = MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened))
     repository.upsert(title, year, before)
     def rowStamps  = screenings.rowWrittenAtChecked().required.toSeq ++ slots.rowWrittenAtChecked().required.toSeq
     val written    = rowStamps.toSet
@@ -119,7 +119,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     val repository = new InMemoryMovieRepository(screenings = Some(store), clock = clock, normalizer = SingleCountryNormalizer.titleNormalizer)
     repository.upsert("Written First", year, record(screened))
     clock.advanceSeconds(60)
-    repository.upsert("Written Second", year, record(screened).copy(tmdbId = Some(8)))
+    repository.upsert("Written Second", year, record(screened).copy(tmdbId = Some(TmdbId(8))))
 
     def updatedSince(since: java.time.Instant): Seq[StoredMovieRecord] = {
       val rows = Seq.newBuilder[StoredMovieRecord]
@@ -159,7 +159,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     deliveries.get shouldBe 0
 
     // …and a real change still announces itself, or the rule would be "never notify".
-    repository.upsert(title, year, record(screened).copy(tmdbId = Some(8)))
+    repository.upsert(title, year, record(screened).copy(tmdbId = Some(TmdbId(8))))
     deliveries.get shouldBe 1
   }
 
@@ -186,7 +186,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     val slots      = new InMemorySlotsRepository()
     val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(slots), normalizer = SingleCountryNormalizer.titleNormalizer)
     repository.upsert("First", year, record(screened)) shouldBe WriteOutcome.Written
-    val second = MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](Helios -> SourceData(title = Some("Second"))))
+    val second = MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](Helios -> SourceData(title = Some("Second"))))
     repository.upsert("Second", year, second) shouldBe WriteOutcome.IdentityHeld
     repository.findAll().map(_.id.value) shouldBe Seq(StoredMovieRecord.keyFor("First", year, repository.normalizer))
     val secondId = StoredMovieRecord.keyFor("Second", year, repository.normalizer)
@@ -196,7 +196,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   it should "still let the film that holds the tmdbId re-write itself" in {
     val repository = new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer)
     repository.upsert("First", year, record(screened)) shouldBe WriteOutcome.Written
-    repository.upsert("First", year, record(screened).copy(imdbId = Some("tt1"))) shouldBe WriteOutcome.Written
+    repository.upsert("First", year, record(screened).copy(imdbId = Some(ImdbId("tt1")))) shouldBe WriteOutcome.Written
   }
 
   // A read re-derives each row (stitch + `fromStorage`), and `findAll` does it for EVERY film —

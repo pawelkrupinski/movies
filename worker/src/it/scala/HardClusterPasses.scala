@@ -107,7 +107,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     val projected = w.readModelRepository.findAllMovies()
     val slugs     = FilmSlugs(projected)
     records.map { r =>
-      Film(r.key(normalizer), r.title, r.year, r.record.tmdbId, r.record.imdbId,
+      Film(r.key(normalizer), r.title, r.year, r.record.tmdbId.map(_.value), r.record.imdbId.map(_.value),
         r.record.cinemaData.keySet.map(_.displayName).toSeq.sorted, slugs.slugFor(CardId.of(r.id)))
     }.sortBy(f => (f.key, f.title))
   }

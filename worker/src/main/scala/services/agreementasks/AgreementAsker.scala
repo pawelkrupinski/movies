@@ -1,5 +1,6 @@
 package services.agreementasks
 
+import models.{ImdbId, TmdbId}
 import services.tmdb.{FamilyAnswerStore, QuestionMemory}
 import java.time.{Clock, Instant}
 
@@ -35,7 +36,7 @@ import tools.CircuitOpenException
  * The queue's handler of [[TaskType.AskQuestion]] — the four task types before it [[retired]] — and
  * what [[InlineFamilyAsks]] asks a new cluster's family questions through.
  */
-final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily, FamilySource], find: String => Unit, reread: Int => Unit,
+final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily, FamilySource], find: ImdbId => Unit, reread: TmdbId => Unit,
                            posters: AgreementPosterQuestions, catalogue: AgreementCatalogueQuestions, filed: () => Unit, memory: QuestionMemory,
                            clock: Clock, metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent) extends TaskHandler with Logging {
   import AgreementQuestionMetrics.{Fresh, Answered, Waiting}

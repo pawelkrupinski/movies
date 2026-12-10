@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.ImdbId
 import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -25,9 +26,9 @@ class ImdbTitledSpec extends AnyFlatSpec with Matchers {
   it should "keep one whose AKA is the title, drop one whose titles are not, and be unknown while titles are" in {
     val movies = ImdbClient.movieSuggestions(Json.parse(FixtureFile.resource("/fixtures/imdb/suggestion_camino_dla_opornych.json")))
     val akas   = ImdbClient.titlesIn(Json.parse(FixtureFile.resource("/fixtures/imdb/akas_compostelle_polish_title.json")))
-    ImdbClient.titled("Camino dla opornych", movies, id => Some(if (id == "tt39814688") akas else Seq("Something Else"))) shouldBe Some(Seq("tt39814688"))
+    ImdbClient.titled("Camino dla opornych", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Seq("Something Else"))) shouldBe Some(Seq("tt39814688"))
     ImdbClient.titled("Camino dla opornych", movies, _ => None) shouldBe None
-    ImdbClient.titled("Camino", movies, id => Some(if (id == "tt39814688") akas else Nil)) shouldBe Some(Nil)
+    ImdbClient.titled("Camino", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Nil)) shouldBe Some(Nil)
   }
 
   /** DE Caligari FilmBühne's "ES (ULRICH SCHAMONI)" (recording 38713274617, the same URL): IMDb suggests the director

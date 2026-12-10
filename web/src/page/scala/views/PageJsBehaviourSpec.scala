@@ -1,6 +1,6 @@
 package views
 
-import models.StoredMovieRecord
+import models.{StoredMovieRecord, TmdbId}
 
 import tools.SpecClock.given
 
@@ -294,9 +294,9 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
       // the sort reads weightedRating, not the old raw-IMDb key (which was both
       // empty here AND never matched its header, so the column never sorted).
       val debugRows = Seq(
-        StoredMovieRecord.synthesised("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(1), imdbRating = Some(6.0)), services.movies.SingleCountryNormalizer.titleNormalizer),
+        StoredMovieRecord.synthesised("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), imdbRating = Some(6.0)), services.movies.SingleCountryNormalizer.titleNormalizer),
         StoredMovieRecord.synthesised("Unresolved Film", Some(2023), MovieRecord(), services.movies.SingleCountryNormalizer.titleNormalizer),
-        StoredMovieRecord.synthesised("Done Film",       Some(2022), MovieRecord(tmdbId = Some(7), metascore = Some(90), rottenTomatoes = Some(90)), services.movies.SingleCountryNormalizer.titleNormalizer),
+        StoredMovieRecord.synthesised("Done Film",       Some(2022), MovieRecord(tmdbId = Some(TmdbId(7)), metascore = Some(90), rottenTomatoes = Some(90)), services.movies.SingleCountryNormalizer.titleNormalizer),
       )
       val debugHtml: String = views.html.debug(controllers.DebugCorpusTable.of(debugRows, titleNormalizer), titleNormalizer, current = models.Country.Poland).body
       // A purpose-built corpus row for the Cinemas-cell layout test: ONE venue
@@ -306,7 +306,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
       // shared `/debug` corpus-count + sort tests (which assert exactly 3 rows)
       // stay untouched.
       val slotsRow = StoredMovieRecord.synthesised("Slots Film", Some(2024), MovieRecord(
-        tmdbId = Some(99),
+        tmdbId = Some(TmdbId(99)),
         data = Map(
           CinemaShowing(CinemaCityWroclavia, "slots-film")     -> SourceData(title = Some("Slots Film")),
           CinemaShowing(CinemaCityWroclavia, "slots-film-org") -> SourceData(title = Some("Slots Film Org")))), services.movies.SingleCountryNormalizer.titleNormalizer)

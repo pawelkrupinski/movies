@@ -1,6 +1,6 @@
 package services.identity
 
-import models.Multikino
+import models.{Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery}
@@ -18,7 +18,7 @@ class KnownEvidenceSpec extends AnyFlatSpec with Matchers {
   /** `table`, with `gap` unanswered. */
   private def withGap(gap: CandidateQuery => Boolean): IdentityLookups =
     new TmdbOnlyLookups(searches = query => if (gap(query)) Answer.Unknown else table.candidates(query), films = table.film)
-  private def filmsOf(lookups: IdentityLookups): Option[Seq[Int]] =
+  private def filmsOf(lookups: IdentityLookups): Option[Seq[TmdbId]] =
     IdentityResolver.knownEvidenceOf(Seq(listing), lookups, normalizer, IdentityCalibration.resolver)
       .map(_.flatMap(_.candidates.map(_.tmdbId)).distinct)
 

@@ -65,7 +65,7 @@ test-copies	identity/src/test/scala/services/identity/OneRelaySpec.scala	2
 test-copies	identity/src/test/scala/services/identity/OneVersionPerBatchSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/RuleAblationSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/TrackedLookupsSpec.scala|worker/src/test/scala/services/identity/adapters/IdentityModelServiceSpec.scala	2
-test-copies	identity/src/test/scala/services/identity/agreement/AgreementBroadcastSpec.scala	4
+test-copies	identity/src/test/scala/services/identity/agreement/AgreementBroadcastSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementCorrectionSpec.scala	6
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementCorrectionSpec.scala|identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementPosterSpec.scala	4
@@ -155,7 +155,6 @@ test-copies	worker/src/it/scala/IdentityRuleAblation.scala|worker/src/it/scala/L
 test-copies	worker/src/it/scala/IdentityRuleAblation.scala|worker/src/it/scala/UnmatchedClustersCapture.scala	2
 test-copies	worker/src/it/scala/IdentitySeedingIntegrationSpec.scala|worker/src/it/scala/UnmatchedClustersCapture.scala	2
 test-copies	worker/src/it/scala/IdentityUnifiedDataset.scala|worker/src/it/scala/ModelTakeAnswersFill.scala	4
-test-copies	worker/src/it/scala/IdentityUnifiedDataset.scala|worker/src/it/scala/ModelTakeAnswersFill.scala|worker/src/test/scala/scripts/IdentityConjunctionProbe.scala	3
 test-copies	worker/src/it/scala/IdentityUnifiedDataset.scala|worker/src/it/scala/SuspectTakesDump.scala	2
 test-copies	worker/src/it/scala/IdentityUnifiedDataset.scala|worker/src/it/scala/UnmatchedClustersCapture.scala	2
 test-copies	worker/src/it/scala/IdentityUnifiedDataset.scala|worker/src/test/scala/scripts/IdentityConjunctionProbe.scala	4
@@ -261,6 +260,7 @@ test-copies	worker/src/test/scala/services/tasks/ClaimedPeriodicTaskSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/EnrichmentReaperSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/PartialReducePruneSpec.scala	4
 test-copies	worker/src/test/scala/services/tasks/RatingEnqueuerSpec.scala	2
+test-copies	worker/src/test/scala/services/tasks/PremiereRatingWatchSpec.scala	5
 test-copies	worker/src/test/scala/services/tasks/RatingTasksSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/ScrapeFreshnessPolicySpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/ScrapeTasksSpec.scala	4

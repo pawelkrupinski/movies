@@ -1,7 +1,7 @@
 package services
 
 import _root_.integration.MongoMovieStores
-import models.CardId
+import models.{CardId, TmdbId}
 import services.movies.ChangeStreamId
 
 import services.tasks.WorkerId
@@ -112,7 +112,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
         MongoMovieStores.sources(db, _root_.tools.MongoTtlSpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)))
       val at   = LocalDateTime.of(2099, 3, 1, 18, 0)
       val shop = CinemaShowing(KinoMuranow, "belle")
-      def record(title: String, tmdbId: Int, hours: Int*) = MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+      def record(title: String, tmdbId: Int, hours: Int*) = MovieRecord(tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
         shop -> SourceData(title = Some(title), filmUrl = Some(s"https://muranow.pl/$title"), showtimes = hours.map(h => Showtime(at.withHour(h), None))),
         Tmdb -> SourceData(title = Some(title))))
       (1 to 10).foreach(i => repository.upsert(s"Film $i", Some(2000 + i), record(s"Film $i", 100 + i, 18)))
@@ -187,8 +187,8 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
     import models.ListingKey
     assertIndexed(plansOf("traces") { db =>
       def key(n: Int) = ListingKey.Published(s"Venue $n", s"Film $n", None, Nil)
-      def trace(n: Int, family: String) = ListingTrace(key(n), family, Some(100 + n % 3), "OwnMatch", Seq(s"accept:rule-${n % 2}"), None, Nil,
-        Some(100 + n % 3))
+      def trace(n: Int, family: String) = ListingTrace(key(n), family, Some(TmdbId(100 + n % 3)), "OwnMatch", Seq(s"accept:rule-${n % 2}"), None, Nil,
+        Some(TmdbId(100 + n % 3)))
       val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       store.replace(Set.empty, FamilyTraces.of((1 to 20).map(n => trace(n, s"f${n % 4}")) :+
         trace(21, "f9").copy(film = None, blocker = Some("search:found-nothing"))))

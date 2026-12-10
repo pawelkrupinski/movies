@@ -3,7 +3,7 @@ package services.enrichment
 import clients.tools.FailingHttpFetch
 import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 
-import models.MovieRecord
+import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.HttpFetch
@@ -33,7 +33,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   private def mkEnrichment(imdbId: String, rating: Option[Double] = None): MovieRecord =
-    MovieRecord(imdbId = Some(imdbId), imdbRating = rating, tmdbId = Some(42))
+    MovieRecord(imdbId = Some(ImdbId(imdbId)), imdbRating = rating, tmdbId = Some(TmdbId(42)))
 
   // ── refreshOneSync ──────────────────────────────────────────────────────────
 
@@ -71,7 +71,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   // must have. See tools.ReadOutcome.
 
   it should "be a no-op when the row has no imdbId (TMDB resolved without a cross-reference)" in {
-    val tmdbOnly = MovieRecord(tmdbId = Some(42))
+    val tmdbOnly = MovieRecord(tmdbId = Some(TmdbId(42)))
     val repository  = new InMemoryMovieRepository(Seq(("Foo", Some(2024), tmdbOnly)), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     // ImdbClient must never be invoked — the stub throws on any request.
@@ -114,7 +114,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
       ("A", None, mkEnrichment("tt1", rating = Some(5.0))),  // changes → 7.4
       ("B", None, mkEnrichment("tt2", rating = Some(6.0))),  // unchanged
       ("C", None, mkEnrichment("tt3", rating = Some(7.0))),  // changes → 8.1
-      ("D", None, MovieRecord(tmdbId = Some(1)))             // no imdbId → skipped (not walked)
+      ("D", None, MovieRecord(tmdbId = Some(TmdbId(1))))             // no imdbId → skipped (not walked)
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map("tt1" -> 7.4, "tt2" -> 6.0, "tt3" -> 8.1)))
@@ -149,8 +149,8 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "record each bulk-observed rating change into the adaptive cadence (and nothing for unchanged rows)" in {
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, MovieRecord(imdbId = Some("tt1"), imdbRating = Some(5.0), tmdbId = Some(101))),
-      ("B", None, MovieRecord(imdbId = Some("tt2"), imdbRating = Some(6.0), tmdbId = Some(102)))
+      ("A", None, MovieRecord(imdbId = Some(ImdbId("tt1")), imdbRating = Some(5.0), tmdbId = Some(TmdbId(101)))),
+      ("B", None, MovieRecord(imdbId = Some(ImdbId("tt2")), imdbRating = Some(6.0), tmdbId = Some(TmdbId(102))))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
     val cadence = new services.cadence.InMemoryRatingCadenceStore

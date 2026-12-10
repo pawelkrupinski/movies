@@ -1,5 +1,6 @@
 package services.identity.staging
 
+import models.TmdbId
 import java.time.Instant
 import java.util.Date
 
@@ -54,8 +55,8 @@ object StagedQuestion {
  *  confidence; the film a no-match leans to; a fallback film's `source:id title`; why — the first lines of the decision's
  *  explanation (`ResolverDecision.explanationShown`), none in a document written before it was kept; the film's facts as
  *  its TMDB record states them (`filmFacts`), and the decision's trace of each listing shown (`nodes`). */
-final case class StagedTake(film: Option[Int], title: Option[String], basis: String, confidence: Double,
-                            leaning: Option[Int] = None, leaningTitle: Option[String] = None, fallback: Option[String] = None,
+final case class StagedTake(film: Option[TmdbId], title: Option[String], basis: String, confidence: Double,
+                            leaning: Option[TmdbId] = None, leaningTitle: Option[String] = None, fallback: Option[String] = None,
                             explanation: Seq[String] = Nil, filmFacts: Seq[StagedFact] = Nil, nodes: Seq[StagedNode] = Nil)
 
 object StagedTake {
@@ -80,7 +81,7 @@ object StagedTake {
 final case class StagedCluster(key: String, listings: Seq[StagedListing], listingCount: Int, take: StagedTake,
                                modelGaps: Int, onTmdb: Boolean, questions: Seq[StagedQuestion], questionCount: Int,
                                attempted: Int, since: Long, resolvedAt: Option[Long] = None, resolution: Option[String] = None,
-                               was: Option[Int] = None, before: Option[StagedTake] = None, trigger: Option[String] = None) {
+                               was: Option[TmdbId] = None, before: Option[StagedTake] = None, trigger: Option[String] = None) {
   def staging: Boolean = resolvedAt.isEmpty
 }
 

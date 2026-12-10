@@ -2,7 +2,7 @@ package services.enrichment
 
 
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
-import models.MovieRecord
+import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.matchers.should.Matchers
@@ -54,8 +54,8 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
   private def mkEnrichment(rtUrl: Option[String], score: Option[Int] = None): MovieRecord =
     MovieRecord(
-      imdbId            = Some("tt0001"),
-      tmdbId            = Some(42),
+      imdbId            = Some(ImdbId("tt0001")),
+      tmdbId            = Some(TmdbId(42)),
       rottenTomatoes    = score,
       rottenTomatoesUrl = rtUrl
     )
@@ -203,8 +203,8 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     val urlA = "https://www.rottentomatoes.com/m/a"
     val urlB = "https://www.rottentomatoes.com/m/b"
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, MovieRecord(tmdbId = Some(201), rottenTomatoes = Some(50), rottenTomatoesUrl = Some(urlA))),
-      ("B", None, MovieRecord(tmdbId = Some(202), rottenTomatoes = Some(60), rottenTomatoesUrl = Some(urlB)))
+      ("A", None, MovieRecord(tmdbId = Some(TmdbId(201)), rottenTomatoes = Some(50), rottenTomatoesUrl = Some(urlA))),
+      ("B", None, MovieRecord(tmdbId = Some(TmdbId(202)), rottenTomatoes = Some(60), rottenTomatoesUrl = Some(urlB)))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
     val cadence = new services.cadence.InMemoryRatingCadenceStore
@@ -270,8 +270,8 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
   // Each fetch of /m/foo is counted; discovery probes it once, the score scrape
   // once. With the cache the SECOND row's probe is skipped (one fewer GET).
   private def twoFooRows() = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-    ("Foo", Some(2024), MovieRecord(tmdbId = Some(42))),
-    ("Foo", Some(2025), MovieRecord(tmdbId = Some(99)))
+    ("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(42)))),
+    ("Foo", Some(2025), MovieRecord(tmdbId = Some(TmdbId(99))))
   ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
   private def countingRt(gets: java.util.concurrent.atomic.AtomicInteger): RottenTomatoesClient =
     new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(_ => { gets.incrementAndGet(); pageWithScore(80) }))
@@ -307,7 +307,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
   it should "re-resolve a row that ALREADY has a URL, instead of trusting it" in {
     val stored = "https://www.rottentomatoes.com/m/the_odyssey"
     val repository = new InMemoryMovieRepository(Seq(
-      ("The Odyssey", Some(2026), MovieRecord(tmdbId = Some(1368337), rottenTomatoesUrl = Some(stored)))), normalizer = titleNormalizer)
+      ("The Odyssey", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1368337)), rottenTomatoesUrl = Some(stored)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     val asked = scala.collection.mutable.Set.empty[String]
     val client = new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(url => { asked += url; UpstreamNotFound(url) }))
@@ -344,8 +344,8 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
   "refreshAll" should "count a row whose URL re-derivation throws as failed and still refresh the rest" in {
     val url = "https://www.rottentomatoes.com/m/b"
     val repository = new InMemoryMovieRepository(Seq(
-      ("Oczy Ghany", Some(2025), MovieRecord(tmdbId = Some(1))),
-      ("B", Some(2025), MovieRecord(tmdbId = Some(2), rottenTomatoes = Some(50), rottenTomatoesUrl = Some(url)))), normalizer = titleNormalizer)
+      ("Oczy Ghany", Some(2025), MovieRecord(tmdbId = Some(TmdbId(1)))),
+      ("B", Some(2025), MovieRecord(tmdbId = Some(TmdbId(2)), rottenTomatoes = Some(50), rottenTomatoesUrl = Some(url)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     val client = new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(asked =>
       if (asked == url) pageWithScore(74)

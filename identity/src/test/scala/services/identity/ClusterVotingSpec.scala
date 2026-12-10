@@ -50,7 +50,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     families.bestOf.get(withdrawn.id) shouldBe empty
     Seq(plough, quad).map(node).flatMap(n => scope.takenAlone(n).map(taken => n.id -> (taken._1._1.candidate.tmdbId, taken._2))) shouldBe empty
     val cluster = Seq(lantern, riverside, plough, quad).map(node).distinct
-    new ClusterVoting(scoring, families, acceptance).vote(cluster, scope).map(_._2._1).distinct
+    (new ClusterVoting(scoring, families, acceptance).vote(cluster, scope).map(_._2._1).distinct).map(_.value)
   }
 
   "A cluster voting a film one member was withdrawn from" should "not vote it back on that member's evidence" in {

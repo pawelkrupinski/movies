@@ -160,8 +160,8 @@ object IdentityRefit {
         if (right.size > 1) Nil // a node the labels give two films is no unit of either
         else node.candidates.flatMap { c =>
           val film = s"tmdb:${c.tmdbId}"
-          if (right.contains(film)) Some(LabelledUnit(code, name, c.tmdbId, group, c.measures, same = true))
-          else if (right.nonEmpty || wrong(film)) Some(LabelledUnit(code, name, c.tmdbId, group, c.measures, same = false))
+          if (right.contains(film)) Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = true))
+          else if (right.nonEmpty || wrong(film)) Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = false))
           else None
         }
       }.distinctBy(u => (u.country, u.node, u.tmdbId))

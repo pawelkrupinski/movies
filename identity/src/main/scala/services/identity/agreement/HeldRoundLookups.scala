@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.{AnswerSnapshot, AnswerSource, IdentityLookups}
 import services.identity.measures.Listing
 import services.identity.vocabulary.CandidateQuery
@@ -13,7 +14,7 @@ abstract class HeldRoundLookups[K](hold: Iterable[K] => Unit) extends IdentityLo
   /** The key of whether `listing` has a venue page. */
   protected def presenceOf(listing: Listing): K
   /** The keys a round's announced questions read: its pages', its searches', its records'. */
-  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Iterable[K]
+  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Iterable[K]
 
   /** A round, every page's presence held first. */
   final override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
@@ -21,6 +22,6 @@ abstract class HeldRoundLookups[K](hold: Iterable[K] => Unit) extends IdentityLo
     super.fetch(questions)
   }
   /** A round's questions, announced: each answer they ask held. */
-  final override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit =
+  final override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit =
     hold(roundOf(queries, films, details))
 }

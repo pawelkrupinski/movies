@@ -1,7 +1,7 @@
 package modules
 
 import controllers.WellKnownController
-import models.{Catalog, City, Country, InstalledBuildSlugs}
+import models.{Catalog, City, Country, ImdbId, InstalledBuildSlugs}
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.BeforeAndAfterAll
@@ -220,7 +220,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
     // Such a build mints its share links under the catalog `slug` it knows the city by.
     val york  = Country.UnitedKingdom.bySlug("york")
     val title = "Yorkshire Feature"
-    val film = models.MovieRecord(imdbId = Some("tt1010101"), data = Map[models.Source, models.SourceData](
+    val film = models.MovieRecord(imdbId = Some(ImdbId("tt1010101")), data = Map[models.Source, models.SourceData](
       york.cinemas.head -> models.SourceData(title = Some(title), releaseYear = Some(2024),
                                              showtimes = Seq(models.Showtime(controllers.TestCityControllers.now.plusDays(2), None, None, Nil)))))
     val uk = new CityRoutesDeployment(Country.UnitedKingdom, films = Seq((title, Some(2024), film)))

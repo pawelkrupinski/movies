@@ -2,7 +2,7 @@ package controllers
 
 import java.util.Locale
 
-import models.Country
+import models.{Country, TmdbId}
 import models.StoredMovieRecord
 import play.api.mvc.{Cookie, RequestHeader}
 import services.attempts.EnrichmentAttemptReader
@@ -50,7 +50,7 @@ final class DebugStack(
     ratingCadenceSnapshot.getOrElse(DebugSnapshot.readNow(mirrorFreshness)(ratingCadenceReader.all()))
 
   /** A film's per-source enrichment log, read from this stack's attempt and cadence stores ([[FilmAttemptReport]]). */
-  def attemptReport(tmdbId: Option[Int])(using scala.concurrent.ExecutionContext): Seq[SourceAttemptStatus] =
+  def attemptReport(tmdbId: Option[TmdbId])(using scala.concurrent.ExecutionContext): Seq[SourceAttemptStatus] =
     FilmAttemptReport.buildFrom(tmdbId, attemptReader, ratingCadenceReader)
 }
 
@@ -69,7 +69,7 @@ object DebugCorpusTable {
 }
 
 /** One read of the corpus, in the two shapes the debug pages use it. */
-final case class CorpusListing(table: DebugCorpusTable, titleByTmdb: Map[Int, String])
+final case class CorpusListing(table: DebugCorpusTable, titleByTmdb: Map[TmdbId, String])
 
 object CorpusListing {
   /** The listing of `movieRepository`, its showtimes stripped in-process ([[MovieListingReader.stripping]]): a store

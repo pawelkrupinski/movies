@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.ResolverDecision
 
 /** THE PROJECTION HOLDS ONLY THE BLANKING WRITES, PER CLUSTER (the owner, 2026-12-05, docs/design/resolver-answer-snapshot.md
@@ -14,14 +14,14 @@ import services.identity.measures.ResolverDecision
 object BlankHolds {
 
   /** The film the store shows a listing on: a TMDB film, or the fallback a cluster with none was taken as. */
-  final case class Shown(film: Option[Int], fallback: Option[ResolverDecision.Fallback])
+  final case class Shown(film: Option[TmdbId], fallback: Option[ResolverDecision.Fallback])
 
   /** The film the store shows its listings on, read off the stored film's record: its TMDB id, else the fallback its
    *  links name as `FilmRecordDrafts.heldLinks` wrote them (IMDb, then Wikidata, then Filmweb); a record of neither, none. */
-  def shownOn(tmdbId: Option[Int], record: Option[models.MovieRecord]): Option[Shown] =
+  def shownOn(tmdbId: Option[TmdbId], record: Option[models.MovieRecord]): Option[Shown] =
     tmdbId.map(id => Shown(Some(id), None)).orElse(record.flatMap { r =>
       def taken(source: String, id: Option[String]) = id.map(i => Shown(None, Some(ResolverDecision.Fallback(source, i, 1.0))))
-      taken("imdb", r.imdbId).orElse(taken("wikidata", r.wikidataId))
+      taken("imdb", r.imdbId.map(_.value)).orElse(taken("wikidata", r.wikidataId.map(_.value)))
         .orElse(taken("filmweb", r.filmwebUrl.flatMap(models.FilmwebPages.idOf).map(_.toString)))
     })
 

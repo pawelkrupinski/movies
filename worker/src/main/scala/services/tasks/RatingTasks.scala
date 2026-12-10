@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import services.cadence.RatingCadenceStore
 import services.freshness.FreshnessKind
 
@@ -24,7 +24,7 @@ object RatingTasks {
    *  re-key instead of being orphaned and re-queued across all four sources — the
    *  corpus-wide rating surge that exhausted the worker's CPU credit after a merge
    *  wave. Falls back to the title key for a rare eligible row without a tmdbId. */
-  def dedupKey(kind: FreshnessKind, key: CacheKey, tmdbId: Option[Int]): String =
+  def dedupKey(kind: FreshnessKind, key: CacheKey, tmdbId: Option[TmdbId]): String =
     tmdbId.fold(dedupKey(kind, key))(kind.tmdbKey)
 
   /** Record in `attempts`, under the rating task's `key`, what one refresh attempt `attempted` at `at`, taking
@@ -52,7 +52,7 @@ object RatingTasks {
    *  (see `MovieService.publishTmdbOutcome`). tmdbId-keyed so the rating handler
    *  can correlate it with its own tmdbId-keyed rating dedup key without touching
    *  the cache — both sides derive the same `tmdb|tmdb:<id>` string. */
-  def tmdbResolvedAtKey(tmdbId: Int): String = s"${FreshnessKind.TmdbResolve.label}|tmdb:$tmdbId"
+  def tmdbResolvedAtKey(tmdbId: TmdbId): String = s"${FreshnessKind.TmdbResolve.label}|tmdb:$tmdbId"
 
   /** The `tmdbResolvedAtKey` matching a rating task's dedup key — `Some` only when
    *  the rating task is tmdbId-keyed (`<site>|tmdb:<id>`). A legacy title-keyed
@@ -71,7 +71,7 @@ object RatingTasks {
  *  `private[services]` [[models.CacheKey]] — it wires the recorder by
  *  value instead. */
 object BulkCadenceRecorder {
-  def apply(cadence: RatingCadenceStore, kind: FreshnessKind, clock: java.time.Clock): (CacheKey, Option[Int], Option[String]) => Unit =
+  def apply(cadence: RatingCadenceStore, kind: FreshnessKind, clock: java.time.Clock): (CacheKey, Option[TmdbId], Option[String]) => Unit =
     (key, tmdbId, value) => cadence.record(RatingTasks.dedupKey(kind, key, tmdbId), value, clock.instant())
 }
 

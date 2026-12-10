@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Candidate, CreditRelation, Film, IdentityMeasures, Measure, MeasuredListing, Scored}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -57,7 +58,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
 
   "the constraint solver's join check" should "ask its cannot-links without an option per call, to the same answer" in {
     val cannot = scala.collection.mutable.HashMap(1 -> scala.collection.mutable.Set(2, 3), 2 -> scala.collection.mutable.Set(1))
-    val film   = scala.collection.mutable.HashMap(4 -> 10, 5 -> 11, 6 -> 10)
+    val film   = scala.collection.mutable.HashMap(4 -> TmdbId(10), 5 -> TmdbId(11), 6 -> TmdbId(10))
     ConstraintSolver.forbids(cannot, film, 1, 2) shouldBe true
     ConstraintSolver.forbids(cannot, film, 1, 4) shouldBe false
     ConstraintSolver.forbids(cannot, film, 4, 5) shouldBe true
@@ -224,7 +225,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     val weights = new EvidenceWeights(model)
     val lynch   = MeasuredListing("Mulholland Drive", year = Some(2001), directors = Seq("David Lynch"), runtime = Some(147))
     def scored(film: Film) = { val m = IdentityMeasures.listingFilm(lynch, film, Some(1), 1, 0)
-      Scored(Candidate(film.hashCode, film), model.probability(ListingFilm, m), m, denial = None, lynch, Some(1)) }
+      Scored(Candidate(TmdbId(film.hashCode), film), model.probability(ListingFilm, m), m, denial = None, lynch, Some(1)) }
     val top    = scored(Film("Mulholland Drive", year = Some(2001), directors = None, runtime = None))
     val rivals = Seq(scored(Film("Mulholland Drive", year = Some(2001), directors = Some(Seq("David Lynch")), runtime = Some(146))),
       scored(Film("Mulholland Dr.", year = Some(1999), directors = Some(Seq("Someone Else")))), top)
@@ -246,10 +247,10 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     val films  = Seq(167179 -> Film("Drogówka", year = Some(2013)), 900001 -> Film("Drogówka", year = Some(1978)))
     val ranked = films.zipWithIndex.map { case ((id, film), i) =>
       val m = IdentityMeasures.listingFilm(dated, film, Some(i + 1), 1, 0)
-      Scored(Candidate(id, film), model.probability(ListingFilm, m), m, denial = None, dated, Some(i + 1))
+      Scored(Candidate(TmdbId(id), film), model.probability(ListingFilm, m), m, denial = None, dated, Some(i + 1))
     }.sortBy(s => (-s.probability, s.candidate.tmdbId))
-    Acceptance.ruleTaking(acceptance.aloneNamed(ranked), 167179) shouldBe Some("dated-title")
-    allocatesUnder(35000.0)(() => Acceptance.ruleTaking(acceptance.aloneNamed(ranked), 167179).size.toDouble)   // 33,392; was 41,882: both films' and the listing's titles tokenised per call
+    Acceptance.ruleTaking(acceptance.aloneNamed(ranked), TmdbId(167179)) shouldBe Some("dated-title")
+    allocatesUnder(35000.0)(() => Acceptance.ruleTaking(acceptance.aloneNamed(ranked), TmdbId(167179)).size.toDouble)   // 33,392; was 41,882: both films' and the listing's titles tokenised per call
   }
 }
 

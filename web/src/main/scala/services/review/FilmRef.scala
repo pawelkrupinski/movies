@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import java.util.Locale
 
 /**
@@ -22,11 +23,11 @@ final case class FilmRef(source: String, id: String) {
     case _            => None
   }
 
-  def tmdb: Option[Int] = Option.when(source == "tmdb")(id.toIntOption).flatten
+  def tmdb: Option[TmdbId] = Option.when(source == "tmdb")(id.toIntOption).flatten.map(TmdbId(_))
 }
 
 object FilmRef {
-  def tmdb(id: Int): FilmRef = FilmRef("tmdb", id.toString)
+  def tmdb(id: TmdbId): FilmRef = FilmRef("tmdb", id.toString)
 
   val Sources: Set[String] = Set("tmdb", "imdb", "filmweb", "wikidata", "rt", "letterboxd", "metacritic")
 

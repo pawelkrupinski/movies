@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import scala.collection.mutable
 
-import models.{KinoMuza, Multikino}
+import models.{KinoMuza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{FilmTable, IdentityCalibration, ModelResolution}
@@ -63,7 +63,7 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
     import services.identity.measures.Listing
     import services.identity.vocabulary.{CandidateQuery, DetailFacts, Hit}
     // a namesake pair TMDB finds for a bare title, no family answering: the verdict weighs the families' none and fills
-    val namesakes = Seq(Hit(1321666, "Lalka", Some("Lalka"), Some(2026), 20.0), Hit(81315, "Lalka", Some("Lalka"), Some(1968), 3.0))
+    val namesakes = Seq(Hit(TmdbId(1321666), "Lalka", Some("Lalka"), Some(2026), 20.0), Hit(TmdbId(81315), "Lalka", Some("Lalka"), Some(1968), 3.0))
     val records   = Map(
       1321666 -> Film("Lalka", Some("Lalka"), Nil, Some(2026), Some(151), Some(Seq("Maciej Kawalski")), None, None),
       81315   -> Film("Lalka", Some("Lalka"), Nil, Some(1968), Some(159), Some(Seq("Wojciech Has")), None, None))
@@ -74,7 +74,7 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
         case CandidateQuery.Title(title) if title.equalsIgnoreCase("Lalka") => namesakes
         case _ => Nil
       })
-      def film(tmdbId: Int) = Answer.Known(records.get(tmdbId))
+      def film(tmdbId: TmdbId) = Answer.Known(records.get(tmdbId.value))
     }
     val lalka = listing(KinoMuza, "Lalka")
     // the venue's page, every read of it counted
@@ -83,7 +83,7 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
       def hasDetail(listing: Listing): Boolean = true
       def detail(listing: Listing) = { pageReads += 1; Answer.Known(Some(DetailFacts(None, Nil, None, None, synopsis = Some("Marcin Dorociński gra.")))) }
       def candidates(query: CandidateQuery) = Answer.Unknown
-      def film(tmdbId: Int) = Answer.Unknown
+      def film(tmdbId: TmdbId) = Answer.Unknown
     }
     val families = HeldFamilyAnswers.silentIn(VoterFamily.Imdb, VoterFamily.Wiki)
     val stage = AgreementStageFixture(families, venues, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,

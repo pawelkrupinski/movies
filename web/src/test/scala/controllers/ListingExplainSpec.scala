@@ -1,6 +1,6 @@
 package controllers
 
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
@@ -77,9 +77,9 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
   private val kafka   = ListingKey.Native("Kino Muza", "https://muza/kafka", "FRANZ KAFKA")
   private val elsewhere = ListingKey.Native("Kino Pod Baranami", "https://baranami/kafka", "Franz Kafka")
   private val handBuilt = Map[Country, ReviewSource](Country.Poland -> new InMemoryReviewSource(
-    Seq(ResolverDecision(Seq(kafka, elsewhere), Some(1157322), 0.91, ResolverDecision.Basis.OwnMatch, Seq("own match 1157322 at 91.0%"))()),
-    filmsHeld = Map(1157322 -> FilmCard(1157322, None, Some("Franz"), None, Some(2025), Nil, None, None, None)),
-    servedHeld = Map(kafka -> Some(4321))))
+    Seq(ResolverDecision(Seq(kafka, elsewhere), Some(TmdbId(1157322)), 0.91, ResolverDecision.Basis.OwnMatch, Seq("own match 1157322 at 91.0%"))()),
+    filmsHeld = Map(TmdbId(1157322) -> FilmCard(TmdbId(1157322), None, Some("Franz"), None, Some(2025), Nil, None, None, None)),
+    servedHeld = Map(kafka -> Some(TmdbId(4321)))))
 
   private def labelsWith(rows: String*): Path = {
     val path = tempFile("labels", ".tsv")

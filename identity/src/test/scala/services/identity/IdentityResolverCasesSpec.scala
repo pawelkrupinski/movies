@@ -3,7 +3,7 @@ package services.identity
 import services.identity.measures.{Evidence, EvidenceNode, FallbackIds, Film, IdentityMeasures, Listing, ListingShape, Measure, MeasuredListing, MultiFilmBill, Resolution, ResolverDecision, TmdbFilmRecord}
 import services.titles.billing.BillingParse
 
-import models.{CharlieMonroe, Cinema, CinemaCityKinepolis, CinemaCityKorona, CinemaCityPoznanPlaza, CinemaCityWroclavia, Helios, HeliosAlejaBielany, HeliosMagnolia, KinoApollo, KinoBulgarska, KinoCytadela, KinoDKFRumcajs, KinoMikro, KinoMuza, KinoOaza, KinoPalacowe, Kinoteka, Multikino, MultikinoPasazGrunwaldzki, Rialto, StacjaFalenica, UkRoster, ListingKey}
+import models.{CharlieMonroe, Cinema, CinemaCityKinepolis, CinemaCityKorona, CinemaCityPoznanPlaza, CinemaCityWroclavia, Helios, HeliosAlejaBielany, HeliosMagnolia, KinoApollo, KinoBulgarska, KinoCytadela, KinoDKFRumcajs, KinoMikro, KinoMuza, KinoOaza, KinoPalacowe, Kinoteka, ListingKey, Multikino, MultikinoPasazGrunwaldzki, Rialto, StacjaFalenica, TmdbId, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -1163,7 +1163,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       def hasDetail(l: Listing): Boolean                  = table.hasDetail(l)
       def detail(l: Listing): Answer[Option[DetailFacts]] = table.detail(l)
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-      def film(id: Int): Answer[Option[Film]] = if (FallbackIds.isFallback(id)) Answer.Unknown else table.film(id)
+      def film(id: TmdbId): Answer[Option[Film]] = if (FallbackIds.isFallback(id)) Answer.Unknown else table.film(id)
     }
     val bare = listing(KinoMuza, "Kuźma", year = Some(2025))
     val d = IdentityResolver.resolve(Seq(bare), unanswered, normalizer, ResolveInputs.Unpinned.copy(calibration = weights)).decisionOf(bare.key)
@@ -1195,7 +1195,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val bill   = listing(KinoMuza, "Tatarak + Lalka")
     val r      = IdentityResolver.resolve(Seq(lean, tie, bill), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     def of(l: Listing) = { val d = r.decisionOf(l.key); withClue(d.render)(d.film shouldBe None); d }
-    of(lean).leaning shouldBe Some(ResolverDecision.Leaning(1, 1))
+    of(lean).leaning shouldBe Some(ResolverDecision.Leaning(TmdbId(1), 1))
     of(tie).leaning shouldBe None
     of(bill).leaning shouldBe None
   }
@@ -1575,7 +1575,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val table = new FilmTable(films, normalizer)
     def denied(l: Listing) = NodeCandidates.of(Seq(l), table, normalizer, ResolveInputs.Unpinned)(_ => true)
       .flatMap(_.candidates).filter(_.denied).map(_.tmdbId).toSet
-    denied(slot) shouldBe Set(311764, 33665)
+    denied(slot) shouldBe Set(TmdbId(311764), TmdbId(33665))
     withClue(shipped(Seq(slot), films).decisionOf(slot.key).render)(shipped(Seq(slot), films).decisionOf(slot.key).film shouldBe None)
     // the film itself, billed by its own title, is still the film
     denied(bare) should not contain 33665
@@ -1606,7 +1606,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     took(coward, Seq(wong, capture)) should not contain 11220
     // the author's own film, the credit inside the film's own title, an author named by a lone surname, a host or a
     // score credited beside the film, a namesake of the season itself: none is ruled out
-    def recordOf(film: F) = new FilmTable(Seq(film), normalizer).film(film.id) match {
+    def recordOf(film: F) = new FilmTable(Seq(film), normalizer).film(TmdbId(film.id)) match {
       case Answer.Known(Some(record)) => record
       case other                      => fail(s"no record of ${film.id}: $other")
     }
@@ -2567,13 +2567,13 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     together(none, dated, other) shouldBe false
 
     // Pinned AGAINST what its siblings' evidence would give it.
-    val isFilm = withPins(pin(Seq(bare), PinClaim.IsFilm(2)))
+    val isFilm = withPins(pin(Seq(bare), PinClaim.IsFilm(TmdbId(2))))
     isFilm.decisionOf(bare.key).film shouldBe Some(2)
     isFilm.decisionOf(bare.key).basis shouldBe ResolverDecision.Basis.Pinned
     isFilm.decisionOf(bare.key).confidence shouldBe 1.0
     together(isFilm, bare, dated) shouldBe false
 
-    val never = withPins(pin(Seq(dated), PinClaim.NeverFilm(1)))
+    val never = withPins(pin(Seq(dated), PinClaim.NeverFilm(TmdbId(1))))
     never.decisionOf(dated.key).film should not be Some(1)
 
     val same = withPins(pin(Seq(dated, other), PinClaim.SameFilm))
@@ -3128,8 +3128,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // its 2026 no backing beside Limkilde's credit and 85 minutes; and the copied original title's search ranks nothing
     val bare = NodeCandidates.of(linked ++ stated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)(linked.contains).flatMap(_.candidates)
     withClue(bare.map(_.render).mkString("\n")) {
-      bare.filter(_.tmdbId == 1630377).map(candidate => candidate.releasedBeside.isDefined || candidate.untaken.isDefined).distinct shouldBe Seq(true)
-      bare.filter(_.tmdbId == 864101).map(_.searchRank).distinct shouldBe Seq(None)
+      bare.filter(_.tmdbId == TmdbId(1630377)).map(candidate => candidate.releasedBeside.isDefined || candidate.untaken.isDefined).distinct shouldBe Seq(true)
+      bare.filter(_.tmdbId == TmdbId(864101)).map(_.searchRank).distinct shouldBe Seq(None)
     }
   }
 
@@ -3184,7 +3184,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(1273948, "以父亲之名", 2026, "Somebody Else", 100, 0.5, alternatives = Seq("Unspoken"), searched = false))
     val linked = Seq(fed(listing(KinoMikro, "UNSPOKEN"), "cineamo", "68360m").copy(originalTitle = Some("Unspoken")))
     val pool   = NodeCandidates.of(linked, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)(linked.contains).flatMap(_.candidates)
-    withClue(pool.map(_.render).mkString("\n"))(pool.filter(_.tmdbId == 946385).flatMap(_.denial).filter(_.startsWith("a short, its feed")) shouldBe empty)
+    withClue(pool.map(_.render).mkString("\n"))(pool.filter(_.tmdbId == TmdbId(946385)).flatMap(_.denial).filter(_.startsWith("a short, its feed")) shouldBe empty)
   }
 
   it should "deny the listing a film only the original title it copied names" in {
@@ -3636,10 +3636,10 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val lookups = new IdentityLookups {
       def hasDetail(l: Listing): Boolean = false
       def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-      def film(id: Int): Answer[Option[Film]] = table.film(id)
+      def film(id: TmdbId): Answer[Option[Film]] = table.film(id)
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = q match {
         case CandidateQuery.Title(text) => Answer.Known(searched.getOrElse(text.trim, Nil).flatMap(id => films.find(_.id == id))
-          .map(f => Hit(f.id, f.title, None, Some(f.year), f.popularity)))
+          .map(f => Hit(TmdbId(f.id), f.title, None, Some(f.year), f.popularity)))
         case _ => Answer.Known(Nil)
       }
     }

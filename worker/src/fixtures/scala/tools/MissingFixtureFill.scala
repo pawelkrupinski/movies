@@ -1,5 +1,6 @@
 package tools
 
+import models.ImdbId
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.FiniteDuration
@@ -128,10 +129,10 @@ object MissingFixtureFill {
     verdicts.preload()
     gap => gap.body match {
       case Some(body) =>
-        verdicts.lookup(CachingEnrichmentFetch.keyOf("POST", gap.url, Some(body.text))).exists(_.definitive) ||
+        verdicts.lookup(ImdbId(CachingEnrichmentFetch.keyOf("POST", gap.url, Some(body.text))).value).exists(_.definitive) ||
           scala.util.Try(recorded.post(gap.url, body.text, body.contentType).length).isSuccess
       case None =>
-        Seq("BYTES", "GET").exists(verb => verdicts.lookup(CachingEnrichmentFetch.keyOf(verb, gap.url)).exists(_.definitive)) ||
+        Seq("BYTES", "GET").exists(verb => verdicts.lookup(ImdbId(CachingEnrichmentFetch.keyOf(verb, gap.url)).value).exists(_.definitive)) ||
           scala.util.Try(if (gap.verb == "BYTES") recorded.getBytes(gap.url).length else recorded.get(gap.url).length).isSuccess
     }
   }

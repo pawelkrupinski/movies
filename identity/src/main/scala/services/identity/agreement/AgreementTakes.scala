@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.agreement.StageWaits.ClusterWait
@@ -150,10 +151,10 @@ private[identity] object AgreementTakes {
 
   /** A cluster's venue posters' distances to its candidates and to the film given (an agreed or filled one): what a take
    *  is screened by ([[Take.screened]]). `Unknown` while a poster is not hashed. */
-  private[agreement] type Distances = Option[Int] => Answer[Seq[Map[Int, Option[Int]]]]
+  private[agreement] type Distances = Option[TmdbId] => Answer[Seq[Map[TmdbId, Option[Int]]]]
 
   /** `d` taken on `basis`, `line` explaining it — with the `film`, `fallback` and `agreed` ids it takes, where they move. */
-  private[agreement] def taking(d: ResolverDecision)(basis: ResolverDecision.Basis, line: String, film: Option[Int] = d.film,
+  private[agreement] def taking(d: ResolverDecision)(basis: ResolverDecision.Basis, line: String, film: Option[TmdbId] = d.film,
                                           fallback: Option[ResolverDecision.Fallback] = d.fallback, agreed: Map[String, String] = d.agreed,
                                           rule: Option[String] = None): ResolverDecision =
     d.copy(film = film, basis = basis, explanation = d.explanation :+ line, fallback = fallback, agreed = agreed)(

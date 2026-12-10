@@ -6,7 +6,7 @@ import services.metrics.worker.CorpusMetricsFixtures
 import tools.SpecTimeouts
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
-import models.{CinemaCityKinepolis, Helios, HeliosMagnolia, Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.{CinemaCityKinepolis, Helios, HeliosMagnolia, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import org.bson.BsonDocument
 import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -107,7 +107,7 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
   "a worker boot" should "read the corpus once, where its readers read it three times" in withDatabase("boot-corpus-read-once") { (db, returned) =>
     val repository = repositoryOn(db)
     (1 to Films).foreach { film =>
-      repository.upsert(s"Film $film", Some(2024), MovieRecord(tmdbId = Some(film), data = cinemas.map { cinema =>
+      repository.upsert(s"Film $film", Some(2024), MovieRecord(tmdbId = Some(TmdbId(film)), data = cinemas.map { cinema =>
         cinema -> SourceData(title = Some(s"Film $film"), filmUrl = Some(s"https://site/$film"), showtimes = (1 to 8).map(showtime(film, _)))
       }.toMap))
     }

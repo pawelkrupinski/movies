@@ -1,5 +1,6 @@
 package services.identity.measures
 
+import models.TmdbId
 import services.identity.measures.IdentityMeasures.*
 import services.titles.SearchTitles
 import services.titles.StageHouse.{HouseCommonWords, abbreviates, initialsOf, namesAHouseInParticular, namesOneHouse, particularWords}
@@ -24,7 +25,7 @@ object StageRelays {
   /** Which of one broadcast's records ([[sameBroadcast]]) every listing of it takes, first in this order: the one dating
    *  its season (the series the house files its season under), then one IMDb also holds, then the lower id — so all of
    *  a broadcast's listings land on one card, whichever record each one's evidence reaches first. */
-  def broadcastRecordOrder(id: Int, f: Film): (Int, Int, Int) = (if (f.season.isDefined) 0 else 1, if (f.imdbNumber > 0) 0 else 1, id)
+  def broadcastRecordOrder(id: TmdbId, f: Film): (Int, Int, TmdbId) = (if (f.season.isDefined) 0 else 1, if (f.imdbNumber > 0) 0 else 1, id)
 
   /** Does the film's own title name the listing's SEASON PRODUCTION: both name the same season,
    *  and they share a whole title segment outside it — the work. "Met Opera 2026-27: Samson et

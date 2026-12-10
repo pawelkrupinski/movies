@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import scala.collection.mutable
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Question, VoterFamily}
 
@@ -406,9 +406,9 @@ object AgreementStage {
 
   /** What a TMDB record read again for its day is filed as among the answers' changes ([[AnswerChanges]]):
    *  [[Question.Record]]'s id. */
-  def recordReadId(tmdbId: Int): String = Question.recordId(tmdbId)
+  def recordReadId(tmdbId: TmdbId): String = Question.recordId(tmdbId)
   /** The TMDB record a [[recordReadId]] names. */
-  def recordOf(id: String): Option[Int] = Question.parse(id).collect { case Question.Record(film) => film }
+  def recordOf(id: String): Option[TmdbId] = Question.parse(id).collect { case Question.Record(film) => film }
   /** What TMDB's find of an IMDb id is filed as ([[services.identity.vocabulary.Question.Find]]'s id). */
   val FindPrefix = "find|"
 

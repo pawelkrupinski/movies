@@ -4,7 +4,7 @@ import scala.concurrent.Await
 import scala.concurrent.duration.DurationInt
 import scala.util.chaining.scalaUtilChainingOps
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonInt32, BsonNull, BsonString, BsonValue}
 import org.mongodb.scala.model.{Filters, IndexModel, Indexes, Projections, ReplaceOneModel, ReplaceOptions}
@@ -23,8 +23,8 @@ import services.identity.vocabulary.{BsonFields, DocumentDigest, ListingKeyBson}
  *  @param candidates its best candidates as scored (five when no rule took it; the runner-up it beat when one did)
  *  @param blocker  for a listing left with no film, what stopped it ([[DecisionTrace.blockerOf]]) — what the
  *                  unresolved listings are ranked by, the next win first */
-final case class ListingTrace(listing: ListingKey, family: String, film: Option[Int], basis: String, rules: Seq[String],
-                              vetoedBy: Option[String], evidence: Seq[String] = Nil, weighedFilm: Option[Int] = None,
+final case class ListingTrace(listing: ListingKey, family: String, film: Option[TmdbId], basis: String, rules: Seq[String],
+                              vetoedBy: Option[String], evidence: Seq[String] = Nil, weighedFilm: Option[TmdbId] = None,
                               refusals: Seq[DecisionTrace.Refusal] = Nil, searched: Seq[String] = Nil,
                               candidates: Seq[String] = Nil, blocker: Option[String] = None)
 
@@ -231,13 +231,13 @@ object MongoIdentityTraceStore {
   def decode(d: BsonDocument): ListingTrace = {
     def strings(name: String) = BsonFields.stringsOf(d, name)
     def int(name: String)     = Option(d.get(name)).filter(_.isInt32).map(_.asInt32.getValue)
-    ListingTrace(ListingKeyBson.decode(d.getDocument("listing")), d.getString("family").getValue, int("film"),
+    ListingTrace(ListingKeyBson.decode(d.getDocument("listing")), d.getString("family").getValue, int("film").map(TmdbId(_)),
       d.getString("basis").getValue, strings("rules"), Option(d.get("vetoedBy")).filter(_.isString).map(_.asString.getValue),
-      strings("evidence"), int("weighedFilm"),
+      strings("evidence"), int("weighedFilm").map(TmdbId(_)),
       BsonFields.elementsOf(d, "refusals").map { value =>
         val r = value.asDocument
         DecisionTrace.Refusal(r.getString("rule").getValue, r.getString("why").getValue,
-          Option(r.get("film")).filter(_.isInt32).map(_.asInt32.getValue), Option(r.get("detail")).filter(_.isString).fold("")(_.asString.getValue))
+          Option(r.get("film")).filter(_.isInt32).map(id => TmdbId(id.asInt32.getValue)), Option(r.get("detail")).filter(_.isString).fold("")(_.asString.getValue))
       }, strings("searched"), strings("candidates"), Option(d.get("blocker")).filter(_.isString).map(_.asString.getValue))
   }
 
@@ -245,17 +245,17 @@ object MongoIdentityTraceStore {
     .append("_id", BsonString(ListingKey.serialised(trace.listing)))
     .append("listing", ListingKeyBson.encode(trace.listing))
     .append("family", BsonString(trace.family))
-    .append("film", trace.film.fold[BsonValue](BsonNull())(BsonInt32(_)))
+    .append("film", trace.film.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)))
     .append("basis", BsonString(trace.basis))
     .append("rules", BsonArray.fromIterable(trace.rules.map(BsonString(_))))
     .append("vetoedBy", trace.vetoedBy.fold[BsonValue](BsonNull())(BsonString(_)))
     // why: each measure of the listing against `weighedFilm` (its decision's film, else its best candidate), with its weight
-    .append("weighedFilm", trace.weighedFilm.fold[BsonValue](BsonNull())(BsonInt32(_)))
+    .append("weighedFilm", trace.weighedFilm.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)))
     .append("evidence", BsonArray.fromIterable(trace.evidence.map(BsonString(_))))
     // why not: each rule's refusal of a listing no rule took — its condition, the candidate it weighed, what that said
     .append("refusals", BsonArray.fromIterable(trace.refusals.map(r => new BsonDocument()
       .append("rule", BsonString(r.rule)).append("why", BsonString(r.why))
-      .append("film", r.film.fold[BsonValue](BsonNull())(BsonInt32(_))).append("detail", BsonString(r.detail)))))
+      .append("film", r.film.fold[BsonValue](BsonNull())(id => BsonInt32(id.value))).append("detail", BsonString(r.detail)))))
     // what it searched and weighed, and what stopped it when it was left with no film
     .append("searched", BsonArray.fromIterable(trace.searched.map(BsonString(_))))
     .append("candidates", BsonArray.fromIterable(trace.candidates.map(BsonString(_))))

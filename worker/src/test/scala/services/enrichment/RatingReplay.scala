@@ -21,7 +21,7 @@ private[enrichment] object RatingReplay {
   /** A row as the scenario names it: its title, year and record. */
   final case class Row(title: String, year: Option[Int], record: MovieRecord)
 
-  type Cadence = (CacheKey, Option[Int], Option[String]) => Unit
+  type Cadence = (CacheKey, Option[models.TmdbId], Option[String]) => Unit
 
   /** `rows` in a cache over an in-memory repository whose seeding writes are forgotten: the replay counts its own. */
   def cacheOf(rows: Seq[Row]): (CaffeineMovieCache, InMemoryMovieRepository) = {

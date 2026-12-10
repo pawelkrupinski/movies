@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import scala.jdk.CollectionConverters.*
 import scala.util.chaining.scalaUtilChainingOps
 
@@ -17,7 +18,7 @@ object ResolverDecisionBson {
    *  ([[MongoIdentityModelStore.bucketed]]), which [[read]] reads back in their sorted order. */
   def encodeWith(decision: ResolverDecision, members: Seq[models.ListingKey] => BsonValue): BsonDocument = new BsonDocument()
     .append("members", members(decision.members))
-    .append("film", decision.film.fold[BsonValue](BsonNull())(BsonInt32(_)))
+    .append("film", decision.film.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)))
     .append("confidence", BsonDouble(decision.confidence))
     .append("basis", BsonString(decision.basis.toString))
     .append("explanation", BsonArray.fromIterable(decision.explanation.map(BsonString(_))))
@@ -29,9 +30,9 @@ object ResolverDecisionBson {
       d
     }))
     .append("leaning", decision.leaning.fold[BsonValue](BsonNull())(lean =>
-      new BsonDocument("film", BsonInt32(lean.film)).append("imdbNumber", BsonInt32(lean.imdbNumber))))
+      new BsonDocument("film", BsonInt32(lean.film.value)).append("imdbNumber", BsonInt32(lean.imdbNumber))))
     .append("candidate", decision.candidate.fold[BsonValue](BsonNull())(best =>
-      new BsonDocument("film", BsonInt32(best.film)).append("imdbNumber", BsonInt32(best.imdbNumber))))
+      new BsonDocument("film", BsonInt32(best.film.value)).append("imdbNumber", BsonInt32(best.imdbNumber))))
     .append("unanswered", BsonInt32(decision.unanswered))
     .append("awaits", BsonArray.fromIterable(decision.awaits.toSeq.flatMap(awaitedId).sorted.map(BsonString(_))))
     .append("agreed", new BsonDocument(decision.agreed.toSeq.sorted.map { case (family, id) => new org.bson.BsonElement(family, BsonString(id)) }.asJava))
@@ -49,7 +50,7 @@ object ResolverDecisionBson {
   }
   private[identity] def awaitedOf(stored: String): Option[Question] = stored.split("\\|", 2) match {
     case Array("q", key)  => CandidateQuery.fromSortKey(key).map(Question.Candidate(_))
-    case Array("f", id)   => id.toIntOption.map(Question.FilmRecord(_))
+    case Array("f", id)   => id.toIntOption.map(film => Question.FilmRecord(TmdbId(film)))
     case Array("p", key)  => models.ListingKey.parse(key).map(Question.VenuePage(_))
     case Array("a", id)   => Question.parse(id)
     case _                => None
@@ -64,7 +65,7 @@ object ResolverDecisionBson {
       val sorted = decision.members.sorted(using models.ListingKey.ordering)
       val d = new BsonDocument("nodes", BsonArray.fromIterable(sorted.zipWithIndex.flatMap { case (key, at) =>
         kept.nodes.get(key).flatMap(node => node.accepted.map(accepted => new BsonDocument("at", BsonInt32(at)).append("accepted", BsonString(accepted))
-          .append("candidate", node.candidate.fold[BsonValue](BsonNull())(BsonInt32(_)))))
+          .append("candidate", node.candidate.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)))))
       }))
       kept.pooled.foreach(rule => d.append("pooled", BsonString(rule)))
       d
@@ -76,7 +77,7 @@ object ResolverDecisionBson {
     val sorted = members.sorted(using models.ListingKey.ordering)
     val nodes  = d.getArray("nodes").asScala.map(_.asDocument).flatMap { node =>
       sorted.lift(node.getInt32("at").getValue).map(key => key -> DecisionTrace.Node(Some(node.getString("accepted").getValue), Nil, Nil,
-        candidate = Option(node.get("candidate")).filter(_.isInt32).map(_.asInt32.getValue)))
+        candidate = Option(node.get("candidate")).filter(_.isInt32).map(id => TmdbId(id.asInt32.getValue))))
     }.toMap
     DecisionTrace(Option(d.get("pooled")).filter(_.isString).map(_.asString.getValue), None, nodes)
   }
@@ -93,7 +94,7 @@ object ResolverDecisionBson {
   /** A decision's fields as [[read]] meets them, then the decision they make. */
   private final class DecisionFields {
     var members: Option[Seq[models.ListingKey]]              = None
-    var film: Option[Int]                                    = None
+    var film: Option[TmdbId]                                 = None
     var confidence: Option[Double]                           = None
     var basis: Option[String]                                = None
     var explanation, contradictions: Option[Seq[String]]     = None
@@ -117,7 +118,7 @@ object ResolverDecisionBson {
     import org.bson.BsonType
     Map(
       "members"        -> ((f, reader) => f.members = Some(readMembers(reader))),
-      "film"           -> ((f, reader) => f.film = BsonFields.when(reader, BsonType.INT32)(reader.readInt32())),
+      "film"           -> ((f, reader) => f.film = BsonFields.when(reader, BsonType.INT32)(TmdbId(reader.readInt32()))),
       "confidence"     -> ((f, reader) => f.confidence = Some(BsonFields.number(reader, "confidence"))),
       "basis"          -> ((f, reader) => f.basis = Some(reader.readString())),
       "explanation"    -> ((f, reader) => f.explanation = Some(BsonFields.strings(reader))),
@@ -174,6 +175,6 @@ object ResolverDecisionBson {
       case "imdbNumber" => imdbNumber = Some(reader.readInt32())
       case _            => reader.skipValue()
     }
-    ResolverDecision.Leaning(BsonFields.required(film, "film"), BsonFields.required(imdbNumber, "imdbNumber"))
+    ResolverDecision.Leaning(TmdbId(BsonFields.required(film, "film")), BsonFields.required(imdbNumber, "imdbNumber"))
   }
 }

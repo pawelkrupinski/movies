@@ -1,6 +1,6 @@
 package controllers
 
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
@@ -64,7 +64,7 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "carry each take's explanation for the page to show why it was decided" in {
-    uk.publish("uk", Seq(cluster("c1", "Groundswell").copy(take = StagedTake(Some(7), Some("Groundswell"), "OwnMatch", 0.96,
+    uk.publish("uk", Seq(cluster("c1", "Groundswell").copy(take = StagedTake(Some(TmdbId(7)), Some("Groundswell"), "OwnMatch", 0.96,
       explanation = Seq("best tmdb 7 at 96.0%")))), Nil, beat(1))
     val ukNow = (data(None) \ "countries").as[Seq[JsValue]].find(c => (c \ "code").as[String] == "uk").get
     (ukNow \ "changed" \ 0 \ "take" \ "explanation").as[Seq[String]] shouldBe Seq("best tmdb 7 at 96.0%")
@@ -73,7 +73,7 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
   // The screen's title search matches as the city page's does (SearchTitles): besides the titles a row shows, each
   // film's original and alternative titles, unaccented, an original in another script romanised.
   it should "carry the spellings the title search matches besides a row's titles: originals, unaccented and romanised" in {
-    def film(facts: StagedFact*) = cluster("s1", "Lewiatan").copy(take = StagedTake(Some(265180), Some("Leviathan"), "OwnMatch", 0.9, filmFacts = facts))
+    def film(facts: StagedFact*) = cluster("s1", "Lewiatan").copy(take = StagedTake(Some(TmdbId(265180)), Some("Leviathan"), "OwnMatch", 0.9, filmFacts = facts))
     // an original no source spells in Latin letters is romanised
     IdentityStagingJson.searchTitlesOf(film(StagedFact("original title", "Левиафан"))) should contain allOf ("Левиафан", "Leviafan")
     // beside a Latin spelling it is not (a machine romanisation is the fallback); each Latin one also unaccented

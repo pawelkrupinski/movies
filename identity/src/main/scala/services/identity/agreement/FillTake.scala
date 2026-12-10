@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Listing, ResolverDecision}
@@ -61,11 +62,11 @@ private[agreement] object FillTake {
   import AgreementTakes.taking
 
   /** `decision` taking the film a `fill` names: TMDB's (`tmdbFilm`, when its find named one), else the fill's IMDb id as a fallback. */
-  def taken(decision: ResolverDecision, fill: StoredFill, tmdbFilm: Option[Int]): Option[ResolverDecision] = {
+  def taken(decision: ResolverDecision, fill: StoredFill, tmdbFilm: Option[TmdbId]): Option[ResolverDecision] = {
     val rule = Some(s"fill:${fill.rule}")
     tmdbFilm.map(id => taking(decision)(ResolverDecision.Basis.Filled, fill.line, film = Some(id), rule = rule))
       .orElse(fill.imdb.map(id => taking(decision)(ResolverDecision.Basis.Filled, fill.line, rule = rule,
-        fallback = Some(ResolverDecision.Fallback(VoterFamily.Imdb.database, id, 1.0)))))
+        fallback = Some(ResolverDecision.Fallback(VoterFamily.Imdb.database, id.value, 1.0)))))
   }
 
   /** A cluster the families agreed on no film for, as its fill reads it: the cluster's `listings`, the families' known

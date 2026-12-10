@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.{TmdbId, TmdbPersonId}
 import java.time.Instant
 
 import org.bson.{BsonDocument, BsonInt32, BsonInt64, BsonString}
@@ -14,8 +15,8 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
   private val failed: QuestionMemory.Outcome.Failed = QuestionMemory.Outcome.Failed(2, Instant.parse("2026-12-03T10:00:00Z"), None)
 
   "A question's admission" should "hold a poster failed short of its give-up, and admit every other attempted kind" in {
-    val poster = Question.Poster(services.identity.vocabulary.PosterQuestion.Film(1))
-    val film   = Question.FilmRecord(1)
+    val poster = Question.Poster(services.identity.vocabulary.PosterQuestion.Film(TmdbId(1)))
+    val film   = Question.FilmRecord(TmdbId(1))
     QuestionMemory.admits(poster, Some(failed)) shouldBe false
     QuestionMemory.admits(poster, Some(QuestionMemory.Outcome.Answered)) shouldBe true
     QuestionMemory.admits(film, Some(failed)) shouldBe true
@@ -23,7 +24,7 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A question's give-up" should "read a failure only past its kind's failure count, and every other outcome as given up on or not" in {
-    val film  = Question.FilmRecord(1)
+    val film  = Question.FilmRecord(TmdbId(1))
     val never = failed.copy(attempts = QuestionPolicies.giveUpFailures(film.kind))
     QuestionMemory.givenUp(film, Some(failed)) shouldBe false
     QuestionMemory.givenUp(film, Some(never)) shouldBe true
@@ -34,7 +35,7 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "The outcomes of held markers" should "read a failure, an answer and a durable non-answer, and leave out a question holding none" in {
-    val (failing, answering, absent, none) = (Question.FilmRecord(1), Question.FilmRecord(2), Question.FilmRecord(3), Question.FilmRecord(4))
+    val (failing, answering, absent, none) = (Question.FilmRecord(TmdbId(1)), Question.FilmRecord(TmdbId(2)), Question.FilmRecord(TmdbId(3)), Question.FilmRecord(TmdbId(4)))
     val held = Map(
       "f" -> marker("fetchedAt" -> 100L, "failureWaitMs" -> 50L, "failures" -> 3L),
       "a" -> new BsonDocument("fetchedAt", BsonInt64(100L)).append("outcome", BsonString("answered")),
@@ -50,16 +51,16 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
       Map("ma" -> marker("recoveredAtMs" -> 7L), "mb" -> marker("outageSinceMs" -> 5L))) shouldBe Map("a" -> 7L)
   }
 
-  private val first  = Question.FilmRecord(1)
-  private val second = Question.FilmRecord(2)
+  private val first  = Question.FilmRecord(TmdbId(1))
+  private val second = Question.FilmRecord(TmdbId(2))
 
   "The outstanding questions" should "be those never attempted, or failed and due again" in {
     val now   = Instant.parse("2026-12-03T12:00:00Z")
     val known = Map[Question, QuestionMemory.Outcome](
       first  -> QuestionMemory.Outcome.Failed(1, now.minusSeconds(1), None),
       second -> QuestionMemory.Outcome.Answered)
-    val third = Question.FilmRecord(3)
-    val later = Question.FilmRecord(4)
+    val third = Question.FilmRecord(TmdbId(3))
+    val later = Question.FilmRecord(TmdbId(4))
     OutstandingQuestions.lost(Set(first, second, third), known, now) shouldBe Set(first, third)
     OutstandingQuestions.lost(Set(later), Map(later -> QuestionMemory.Outcome.Failed(1, now.plusSeconds(1), None)), now) shouldBe Set.empty
   }
@@ -67,7 +68,7 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
   "The renewable records" should "be the live, numeric-id ones, films and people together, oldest first" in {
     val live = Set(TmdbStore.keyOf(TmdbKind.Film, "1"), TmdbStore.keyOf(TmdbKind.Film, "x"), TmdbStore.keyOf(TmdbKind.Person, "9"))
     QuestionRenewals.renewable(live, Seq("1" -> 30L, "2" -> 10L, "x" -> 5L), Seq("9" -> 20L, "8" -> 1L)) shouldBe
-      Vector(Question.Person(9), Question.FilmRecord(1))
+      Vector(Question.Person(TmdbPersonId(9)), Question.FilmRecord(TmdbId(1)))
   }
 
   "A take explanation's take" should "be the last at or before the moment, else the first after it, with the one before" in {
@@ -95,8 +96,8 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A cached film's hits" should "be derived from held answers, read, and kept ones, a film holding none left out" in {
-    val derivedFrom = new BsonDocument("hit", TmdbStore.hitDoc(Hit(1, "Lalka", None, Some(1968), 3.0)))
-    val read        = Hit(2, "Faraon", None, None, 1.0)
+    val derivedFrom = new BsonDocument("hit", TmdbStore.hitDoc(Hit(TmdbId(1), "Lalka", None, Some(1968), 3.0)))
+    val read        = Hit(TmdbId(2), "Faraon", None, None, 1.0)
     val hits = CachedTmdbDocuments.hitsOf(Map("3" -> Array.emptyByteArray), Map("1" -> derivedFrom), Map("2" -> read))
     hits.keySet shouldBe Set("1", "2")
     hits("1").title shouldBe "Lalka"

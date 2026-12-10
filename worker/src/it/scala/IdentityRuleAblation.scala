@@ -94,7 +94,7 @@ object IdentityRuleAblation {
       val resolution = IdentityResolver.resolve(listings, lookups, normalizer, ResolveInputs.Unpinned, config.identityRules)
       val takes      = listings.map { l =>
         val d = resolution.decisionOf(l.key)
-        l.key -> Take(d.film, d.film.flatMap(resolution.films.get).map(f => s"${f.title} (${f.year.getOrElse("?")})"), d.basis.toString)
+        l.key -> Take(d.film.map(_.value), d.film.flatMap(resolution.films.get).map(f => s"${f.title} (${f.year.getOrElse("?")})"), d.basis.toString)
       }.toMap
       (listings, takes, resolution)
     }

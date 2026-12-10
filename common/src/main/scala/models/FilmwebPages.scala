@@ -9,7 +9,7 @@ object FilmwebPages {
 
   /** The canonical page URL the way Filmweb encodes it: spaces as `+`, everything else percent-encoded. `kind` picks the
    *  segment: `film` → `/film/`, `serial` → `/serial/`. */
-  def url(id: Int, kind: String, title: String, year: Option[Int]): String = {
+  def url(id: FilmwebId, kind: String, title: String, year: Option[Int]): String = {
     val slug = URLEncoder.encode(title, StandardCharsets.UTF_8).replace("%20", "+")
     s"https://www.filmweb.pl/$kind/$slug-${year.fold("")(_.toString)}-$id"
   }
@@ -20,5 +20,5 @@ object FilmwebPages {
   private val IdFromUrl = "-(\\d+)/?$".r
 
   /** The film id a page URL ends in. */
-  def idOf(url: String): Option[Int] = IdFromUrl.findFirstMatchIn(url).flatMap(_.group(1).toIntOption)
+  def idOf(url: String): Option[FilmwebId] = IdFromUrl.findFirstMatchIn(url).flatMap(_.group(1).toIntOption).map(FilmwebId(_))
 }

@@ -50,7 +50,7 @@ object LeanWholeGuard {
   def reads(resolution: Resolution, listings: Seq[Listing]): Map[ListingKey, Read] = listings.map { l =>
     val d = resolution.decisionOf(l.key)
     val refused = d.trace.nodes.get(l.key).toSeq.flatMap(_.refusals).map(r => s"refused:${r.rule}")
-    l.key -> Read(d.film, (d.trace.rulesOf(l.key) ++ refused).toSet)
+    l.key -> Read(d.film.map(_.value), (d.trace.rulesOf(l.key) ++ refused).toSet)
   }.toMap
 
   /** Every listing whose two reads differ, in key order. */

@@ -6,7 +6,7 @@ import services.tmdb.{TmdbKind, TmdbStore}
 import clients.tools.ScriptedByUrlHttpFetch
 import services.movies.SingleCountryNormalizer
 
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -334,7 +334,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   private def seedUnidentifiedFilm(wiring: ArchiveReplayWiring): Unit = {
     stoppedAtEnd += wiring.imdbIdResolver
     wiring.movieRepository.upsert(models.FilmId.legacy("Stop Making Sense", None, wiring.movieRepository.normalizer), "Stop Making Sense", None,
-      models.MovieRecord(tmdbId = Some(24128)))
+      models.MovieRecord(tmdbId = Some(TmdbId(24128))))
     wiring.movieCache.rehydrate()
     ()
   }
@@ -834,7 +834,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   it should "answer its model from prod's recorded TMDB store ahead of what the tree files over it" in {
     
     val question = TmdbStore.titleSearchId("pl-PL", "Dziki")
-    val dziki    = services.identity.vocabulary.Hit(1536001, "Dziki", None, Some(2026), 1.0)
+    val dziki    = services.identity.vocabulary.Hit(TmdbId(1536001), "Dziki", None, Some(2026), 1.0)
     val recorded = ProdLookupInputs.Captured(answers = Map(
       TmdbKind.Query -> Map(question -> new org.bson.BsonDocument("ids", new org.bson.BsonArray(java.util.List.of(new org.bson.BsonInt32(1536001))))),
       TmdbKind.Film  -> Map("1536001" -> new org.bson.BsonDocument("hit", TmdbStore.hitDoc(dziki)))), whole = Map.empty, pages = Nil)

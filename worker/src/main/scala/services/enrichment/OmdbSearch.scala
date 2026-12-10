@@ -1,6 +1,6 @@
 package services.enrichment
 
-import models.CacheKey
+import models.{CacheKey, ImdbId}
 import models.MovieRecord
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
@@ -11,7 +11,7 @@ final class OmdbSearch(omdb: OMDbClient, normalizer: TitleNormalizer) {
 
   /** The film's IMDb id as OMDb gives it, or None. A sweep's `ask` is [[OmdbAsk.Bulk]]: leftover budget only, paced; a
    *  single film's is one somebody is waiting on. A read that FAILED throws ([[OMDbClient.findImdbId]]). */
-  def imdbIdOf(key: CacheKey, row: MovieRecord, ask: OmdbAsk)(using LatestTitleYear): Option[String] =
+  def imdbIdOf(key: CacheKey, row: MovieRecord, ask: OmdbAsk)(using LatestTitleYear): Option[ImdbId] =
     omdb.findImdbId((row.originalTitle.toSeq :+ label(key, row)).distinct, key.year, row.director.toSet,
       ask)
 

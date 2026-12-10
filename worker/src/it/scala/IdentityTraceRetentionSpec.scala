@@ -2,7 +2,7 @@ package services.identity
 
 import services.identity.measures.{Film, Listing}
 import integration.Reachable
-import models.{CinemaMovie, Helios, Movie, Showtime}
+import models.{CinemaMovie, Helios, Movie, Showtime, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -26,10 +26,10 @@ class IdentityTraceRetentionSpec extends AnyFlatSpec with Matchers {
     def hasDetail(l: Listing) = false
     def detail(l: Listing)    = Answer.Known(None)
     def candidates(q: CandidateQuery) = Answer.Known(q match {
-      case CandidateQuery.Title(text) => ids.map(id => Hit(id, s"$text $id", None, Some(1950), 1.0))
+      case CandidateQuery.Title(text) => ids.map(id => Hit(TmdbId(id), s"$text $id", None, Some(1950), 1.0))
       case _                          => Nil
     })
-    def film(id: Int) = Answer.Known(Some(Film(s"Namesake $id", None, Nil, Some(1950), Some(80),
+    def film(id: TmdbId) = Answer.Known(Some(Film(s"Namesake $id", None, Nil, Some(1950), Some(80),
       Some(Seq("Someone Else")), None, Some(1.0))))
   }
 

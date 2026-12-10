@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.{Executor, ForkJoinPool, TimeUnit}
 
@@ -38,7 +39,7 @@ final class CachingReviewSource(underlying: ReviewSource, clock: Clock,
 
   // by `scope`
   // the one whole read of what each listing is served as
-  private val servedKept    = kept[java.lang.Boolean, Map[String, Option[Int]]](1)(_ => underlying.served())
+  private val servedKept    = kept[java.lang.Boolean, Map[String, Option[TmdbId]]](1)(_ => underlying.served())
   private val decisionsKept = kept[DecisionScope, Seq[ResolverDecision]](2)(underlying.decisions)
   // by the look-back in whole minutes, read back from the moment of each (re-)read: a later look-back of the same window
   // starts no earlier than the kept read did, so its rows are the kept ones written since it
@@ -49,16 +50,16 @@ final class CachingReviewSource(underlying: ReviewSource, clock: Clock,
   private val slotsKept   = kept[Seq[String], Map[String, SlotFacts]](8)(underlying.slots)
   private val pagesKept   = kept[Seq[String], Map[String, VenueFacts]](8)(underlying.venuePages)
   private val feedsKept   = kept[Seq[(String, String)], Map[(String, String), ListingFeed]](8)(underlying.feeds)
-  private val filmsKept   = kept[Seq[Int], Map[Int, FilmCard]](8)(underlying.films)
-  private val recordsKept = kept[Seq[Int], Map[Int, FilmCard]](8)(underlying.filmRecords)
+  private val filmsKept   = kept[Seq[TmdbId], Map[TmdbId, FilmCard]](8)(underlying.films)
+  private val recordsKept = kept[Seq[TmdbId], Map[TmdbId, FilmCard]](8)(underlying.filmRecords)
 
   def decisions(scope: DecisionScope): Seq[ResolverDecision] = decisionsKept.get(scope)
-  def served(): Map[String, Option[Int]]                         = servedKept.get(true)
+  def served(): Map[String, Option[TmdbId]]                         = servedKept.get(true)
   def slots(listingKeys: Seq[String]): Map[String, SlotFacts]                    = slotsKept.get(listingKeys)
   def venuePages(urls: Seq[String]): Map[String, VenueFacts]                     = pagesKept.get(urls)
   def feeds(listings: Seq[(String, String)]): Map[(String, String), ListingFeed] = feedsKept.get(listings)
-  def films(tmdbIds: Seq[Int]): Map[Int, FilmCard]                               = filmsKept.get(tmdbIds)
-  def filmRecords(tmdbIds: Seq[Int]): Map[Int, FilmCard]                         = recordsKept.get(tmdbIds)
+  def films(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard]                               = filmsKept.get(tmdbIds)
+  def filmRecords(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard]                         = recordsKept.get(tmdbIds)
 
   def updatedSince(since: Instant): Map[String, Instant] = {
     val minutes = math.ceil(Duration.between(since, clock.instant()).toMillis / 60000.0).toLong.max(0L)

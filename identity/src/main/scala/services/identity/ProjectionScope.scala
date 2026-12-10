@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import models.StoredMovieRecord
 import services.identity.measures.ResolverDecision
 import services.titles.TitleNormalizer
@@ -8,7 +8,7 @@ import services.titles.TitleNormalizer
 /** A cluster across projections: the TMDB film a matched one is (the clusters of one film are one), or an unmatched
  *  decision's first listing — so a cluster that did not move is the same one next tick, whatever moved around it. */
 enum ClusterId {
-  case Matched(film: Int)
+  case Matched(film: TmdbId)
   case Unmatched(first: ListingKey)
 }
 
@@ -23,7 +23,7 @@ object ClusterId {
  *  they stand, served marked so (step 6). The model's awaits alone -- a pure function of the inputs, read off decisions the
  *  projection holds anyway -- not the agreement stage's own waits, which depend on what an apply read and cost a pass
  *  over every decision each tick. */
-final case class Cluster(members: Set[ListingKey], film: Option[Int], fallback: Option[ResolverDecision.Fallback] = None,
+final case class Cluster(members: Set[ListingKey], film: Option[TmdbId], fallback: Option[ResolverDecision.Fallback] = None,
                          provisional: Boolean = false)
 
 object Cluster {

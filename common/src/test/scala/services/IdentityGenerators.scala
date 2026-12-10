@@ -142,8 +142,8 @@ object IdentityGenerators {
     retained  <- Gen.someOf(data.keys.toSeq).flatMap(keys =>
                    Gen.listOfN(keys.size, Gen.oneOf("Krótki.", "A longer retained synopsis.")).map(keys.zip(_)))
   } yield MovieRecord(
-    imdbId = imdbId, imdbRating = imdb, metascore = meta, filmwebUrl = fwUrl, filmwebRating = filmweb,
-    rottenTomatoes = rt, tmdbId = tmdbId, searchTitle = search, data = data, retainedSynopses = retained.toMap)
+    imdbId = imdbId.map(ImdbId(_)), imdbRating = imdb, metascore = meta, filmwebUrl = fwUrl, filmwebRating = filmweb,
+    rottenTomatoes = rt, tmdbId = tmdbId.map(TmdbId(_)), searchTitle = search, data = data, retainedSynopses = retained.toMap)
 
   val genCacheKey: Gen[CacheKey] =
     for { title <- genTitle; year <- genYear } yield CacheKey(title, year, titleNormalizer)
@@ -166,7 +166,7 @@ object IdentityGenerators {
   } yield {
     val cinemaSlots = cinema.map { case (source, slot) => source -> slot.copy(releaseYear = year) }.toMap
     val data        = if (tmdbId.isDefined) cinemaSlots + (Tmdb -> tmdb.copy(englishTitle = english)) else cinemaSlots
-    CacheKey(title, year, titleNormalizer) -> MovieRecord(tmdbId = tmdbId, imdbId = imdbId, data = data)
+    CacheKey(title, year, titleNormalizer) -> MovieRecord(tmdbId = tmdbId.map(TmdbId(_)), imdbId = imdbId.map(ImdbId(_)), data = data)
   }
 
   /** Up to six rows under DISTINCT keys — a corpus never holds two rows of one key. */
@@ -192,5 +192,5 @@ object IdentityGenerators {
     runtime <- genRuntime
     crew    <- Gen.someOf(names)
     cast    <- Gen.someOf(latinNames.take(4))
-  } yield Candidate(tmdbId, titles.toSet, year, runtime, crew.toSeq, cast.toSeq)
+  } yield Candidate(TmdbId(tmdbId), titles.toSet, year, runtime, crew.toSeq, cast.toSeq)
 }

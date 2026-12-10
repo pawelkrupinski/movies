@@ -1,6 +1,6 @@
 package controllers
 
-import models.Country
+import models.{Country, TmdbId}
 import play.api.Mode
 import play.api.mvc.*
 import services.review.TmdbPosterLookup
@@ -11,10 +11,10 @@ import services.review.TmdbPosterLookup
 class TmdbPosterController(cc: ControllerComponents, environment: Mode, tmdbPosters: Option[TmdbPosterLookup])
   extends AbstractController(cc) {
 
-  def tmdbPoster(tmdbId: Int, country: Option[String]): Action[AnyContent] = Action {
+  def tmdbPoster(id: Int, country: Option[String]): Action[AnyContent] = Action {
     DevMode.gate(environment) {
       val language = country.flatMap(Country.byCode).fold(java.util.Locale.UK)(_.language)
-      tmdbPosters.flatMap(_.poster(tmdbId, language)).fold(NotFound("no TMDB poster"))(Redirect(_))
+      tmdbPosters.flatMap(_.poster(TmdbId(id), language)).fold(NotFound("no TMDB poster"))(Redirect(_))
     }
   }
 }

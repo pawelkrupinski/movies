@@ -1,13 +1,14 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{EvidenceNode, IdentityMeasures, ResolverDecision}
 import services.identity.vocabulary.Question
 
 /** What one cluster's decision reads: its film, its pooled scoring, the confidence and basis they make, and what it
  *  falls back to, leans to or waits on. */
 private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, families: Families, acceptance: Acceptance,
-                                          val cluster: Seq[EvidenceNode], val scope: FamilyScope, val film: Option[Int],
-                                          accepted: Map[String, Int], val votes: Map[String, ResolverDecisions.Vote]) {
+                                          val cluster: Seq[EvidenceNode], val scope: FamilyScope, val film: Option[TmdbId],
+                                          accepted: Map[String, TmdbId], val votes: Map[String, ResolverDecisions.Vote]) {
   import scoring.generation.{awaitsAnswer, queriesOf}
   import families.pinnedFilm
 
@@ -74,8 +75,8 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
   // a film a reused page's copied original title and director alone name ([[Acceptance.copiedBeyondItsBilling]]): facts
   // that agree with it by construction, so no vote of TMDB's for it (DE Scheune Dresden's "Regio Tales", an event on
   // kinoheld's "Heads and Tales" page)
-  private def copiedOnly(tmdbId: Int) = eligible.exists(s => s.candidate.tmdbId == tmdbId && acceptance.copiedBeyondItsBilling(s))
-  private def deniedByMember(tmdbId: Int) = cluster.exists(node => families.denies(node, tmdbId))
+  private def copiedOnly(tmdbId: TmdbId) = eligible.exists(s => s.candidate.tmdbId == tmdbId && acceptance.copiedBeyondItsBilling(s))
+  private def deniedByMember(tmdbId: TmdbId) = cluster.exists(node => families.denies(node, tmdbId))
 
   /** The one TMDB film the members lean to, none of them denying it. */
   val leaning: Option[ResolverDecision.Leaning] = {

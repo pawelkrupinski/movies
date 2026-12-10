@@ -1,6 +1,6 @@
 package modules
 
-import models.{Cinema, City, Country, DeploymentOrigins, MovieRecord, Showtime, Source, SourceData, Tmdb}
+import models.{Cinema, City, Country, DeploymentOrigins, ImdbId, MovieRecord, Showtime, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
@@ -52,7 +52,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
       (cinemaOf(c): Source) -> SourceData(title = Some(Title), showtimes = Seq(Showtime(evening, None, None, List("2D"))))
     }.toMap
     Seq((Title, Some(2025), MovieRecord(
-      tmdbId = Some(1000001), imdbId = Some("tt1000001"),
+      tmdbId = Some(TmdbId(1000001)), imdbId = Some(ImdbId("tt1000001")),
       data = slots + (Tmdb -> SourceData(title = Some(Title), synopsis = Some("A film that exists to be filtered."),
         director = Seq("Jane Doe"), cast = Seq("John Roe"), runtimeMinutes = Some(101), releaseYear = Some(2025))))))
   }

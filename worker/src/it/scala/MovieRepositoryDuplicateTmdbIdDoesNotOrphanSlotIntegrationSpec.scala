@@ -1,6 +1,6 @@
 package integration
 
-import models.{FilmId, StoredMovieRecord}
+import models.{FilmId, StoredMovieRecord, TmdbId}
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -51,7 +51,7 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
     val idB = StoredMovieRecord.keyFor(titleB, year, titleNormalizer)
     try {
       // Film A claims the tmdbId first.
-      repository.upsert(titleA, year, MovieRecord(tmdbId = Some(sharedTmdbId)))
+      repository.upsert(titleA, year, MovieRecord(tmdbId = Some(TmdbId(sharedTmdbId))))
       withClue("film A's own resolution must land: ") {
         repository.findByIdChecked(FilmId(idA)).answered.flatMap(_.record.tmdbId) shouldBe Some(sharedTmdbId)
       }
@@ -62,7 +62,7 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
       // Film B's own resolution now (wrongly) lands on the SAME tmdbId A already holds,
       // carrying a `Tmdb` slot along with it — the shape a real resolution takes.
       val wrongMatch = SourceData(title = Some(titleA), synopsis = Some("actually A's film"))
-      repository.upsert(titleB, year, MovieRecord(tmdbId = Some(sharedTmdbId), data = Map(Tmdb -> wrongMatch)))
+      repository.upsert(titleB, year, MovieRecord(tmdbId = Some(TmdbId(sharedTmdbId)), data = Map(Tmdb -> wrongMatch)))
 
       withClue("the colliding write must not set tmdbId on B: ") {
         repository.findByIdChecked(FilmId(idB)).answered.flatMap(_.record.tmdbId) shouldBe None

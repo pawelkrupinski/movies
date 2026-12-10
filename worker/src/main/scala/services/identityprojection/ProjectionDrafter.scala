@@ -2,7 +2,7 @@ package services.identityprojection
 
 import scala.util.Try
 
-import models.{ListingKey, MovieRecord}
+import models.{ListingKey, MovieRecord, TmdbId}
 import services.evidence.LatestTitleYear
 import services.identity.*
 import services.titles.TitleNormalizer
@@ -14,7 +14,7 @@ import services.titles.TitleNormalizer
  *  by id ([[ProjectionDrafter.detailed]]), then titled and keyed ([[FilmKeys.finish]]). `details` is a
  *  film's record with the TMDB details of `film`. */
 final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlotSources,
-                              details: (MovieRecord, Int) => Option[MovieRecord], fingerprints: RecordedSlotFingerprints,
+                              details: (MovieRecord, TmdbId) => Option[MovieRecord], fingerprints: RecordedSlotFingerprints,
                               /** The venue slot memo, made under its environment (`VenueSlotMemo.environment`). */
                               slotMemoOf: Long => VenueSlotMemo = new VenueSlotMemo(_)) {
   /** The venue slots the last projection built, so this one rebuilds only the films whose listings changed. */
@@ -94,7 +94,7 @@ object ProjectionDrafter extends play.api.Logging {
    *  side, since each is its own film's: one at a time, a country's first projection waited on
    *  ~2,250 of them in a row (a US boot). The details builder owns the TMDB side; what the projection
    *  derived stays the projection's, and a fetch that fails leaves its draft as it was, said out loud. */
-  private[services] def detailed(drafts: Seq[FilmDraft], details: (MovieRecord, Int) => Option[MovieRecord]): Seq[FilmDraft] =
+  private[services] def detailed(drafts: Seq[FilmDraft], details: (MovieRecord, TmdbId) => Option[MovieRecord]): Seq[FilmDraft] =
     tools.BoundedParallel.map("identity-projection-details", drafts, DetailsConcurrency) { d =>
       d.needsDetails.fold(d) { film =>
         Try(details(d.record, film)).fold(e => { logger.warn(s"identity projection: TMDB details of $film failed, drafted without them: $e"); None },

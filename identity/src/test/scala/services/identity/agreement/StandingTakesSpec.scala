@@ -1,7 +1,7 @@
 package services.identity.agreement
 
 import services.identity.ModelResolution
-import models.{Helios, KinoMuza, KinoPalacowe, Multikino}
+import models.{Helios, KinoMuza, KinoPalacowe, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.FilmTable
@@ -15,11 +15,11 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
   import FilmTable.listing
 
   private val (muza, multikino) = (listing(KinoMuza, "Klondike", year = Some(2022)), listing(Multikino, "Klondike", year = Some(2022)))
-  private val record            = Question.Record(913760)
+  private val record            = Question.Record(TmdbId(913760))
   private val helios            = listing(Helios, "Klondike", year = Some(2022))
 
   private def took(film: Option[Int], listings: Listing*) =
-    ResolverDecision(listings.map(_.key), film, 0.9, ResolverDecision.Basis.Agreed, Nil)()
+    ResolverDecision(listings.map(_.key), film.map(TmdbId(_)), 0.9, ResolverDecision.Basis.Agreed, Nil)()
 
   /** One apply: `model` keyed "7", taken as `take`, served by `standing` while the cluster waits on `waits`. */
   private def served(standing: StandingTakes, model: ResolverDecision, take: ResolverDecision, waits: Set[Question] = Set.empty) = {

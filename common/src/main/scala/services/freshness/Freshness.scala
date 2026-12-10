@@ -1,5 +1,6 @@
 package services.freshness
 
+import models.TmdbId
 
 import scala.concurrent.duration.*
 
@@ -13,7 +14,7 @@ sealed trait FreshnessKind {
   /** The tmdbId-keyed dedup/freshness key of this kind, `<label>|tmdb:<id>`, in ONE place. Four stores key on this exact
    *  string — freshness, the task queue's dedup, the rating cadence and the enrichment-attempt log — and the /debug page
    *  joins all four on it, so a second spelling would not fail to compile: it would silently show an empty history. */
-  def tmdbKey(tmdbId: Int): String = s"$label|tmdb:$tmdbId"
+  def tmdbKey(tmdbId: TmdbId): String = s"$label|tmdb:$tmdbId"
 }
 
 object FreshnessKind {

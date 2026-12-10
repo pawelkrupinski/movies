@@ -3,7 +3,7 @@ package services.identity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.Correction
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.vocabulary.{RuleKind, VoterFamily}
 import services.identity.measures.{DecisionTrace, ResolverDecision}
 
@@ -21,7 +21,7 @@ class RuleContractSpec extends AnyFlatSpec with Matchers {
 
   "Every basis a decision is taken by" should "name a rule of a declared kind when its trace names none" in {
     val ids = ResolverDecision.Basis.values.toSeq.map(basis =>
-      DecidedBy.of(ResolverDecision(Seq(muza), Some(1), 0.5, basis, Nil)(DecisionTrace.Empty), muza))
+      DecidedBy.of(ResolverDecision(Seq(muza), Some(TmdbId(1)), 0.5, basis, Nil)(DecisionTrace.Empty), muza))
     undeclared(ids) shouldBe empty
   }
 
@@ -42,7 +42,7 @@ class RuleContractSpec extends AnyFlatSpec with Matchers {
     val agreed   = (1 to families.size).flatMap(families.combinations).map(c => "agreed:" + c.sorted.mkString("+"))
     val kinds    = Seq(Correction.Families, Correction.Filmweb, Correction.Poster)
     val against  = (1 to kinds.size).flatMap(kinds.combinations).map(_.map(kind => s"$kind: says so").mkString("; ")) ++ Seq("relay: newer")
-    val corrected = for (says <- against; film <- Seq(Some(1), None)) yield Correction.ruleOf(Correction.Outcome(film, s"x — $says"))
+    val corrected = for (says <- against; film <- Seq(Some(1), None)) yield Correction.ruleOf(Correction.Outcome(film.map(TmdbId(_)), s"x — $says"))
     undeclared(agreed ++ corrected) shouldBe empty
     RuleContract.kindOf("withdrawal:judged-wrong") shouldBe Some(RuleKind.PopulationIndependent)
     RuleContract.kindOf("withdrawal:filmweb") shouldBe Some(RuleKind.NonMonotone)

@@ -8,7 +8,7 @@ import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonInt32, BsonInt64, BsonNull, BsonString, BsonValue}
 import org.mongodb.scala.model.{Filters, ReplaceOneModel, ReplaceOptions}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import services.identity.measures.{Film, Listing, ResolverDecision}
 import services.identity.vocabulary.{BsonFields, Dependency, Receipt, VoterFamily}
 
@@ -45,7 +45,7 @@ final case class StoredVerdict(id: String, listings: Long, reads: Map[Dependency
 /** A model take's correction as stored ([[Correction]], under the id `correction|<cluster>`): the film it switched to
  *  and the line explaining it — `line` none where the evidence corrects nothing — and whether it was still waiting on an
  *  answer. What it read is its verdict's receipt (a filing of any of it decides it again). */
-final case class StoredCorrection(film: Option[Int], line: Option[String], waiting: Boolean) {
+final case class StoredCorrection(film: Option[TmdbId], line: Option[String], waiting: Boolean) {
   def outcome: Option[Correction.Outcome] = line.map(Correction.Outcome(film, _))
 
   /** The model's `decision` as this correction takes it: withdrawn, or switched to its film, under its rule
@@ -74,7 +74,7 @@ object StoredCorrection {
 
 /** The film a fill rule takes for a cluster: the rule's signal, the film's TMDB id or IMDb id, and the explanation line
  *  naming the rule, the guards it passed and the signals firing on the film. */
-final case class StoredFill(rule: String, tmdb: Option[Int], imdb: Option[String], line: String)
+final case class StoredFill(rule: String, tmdb: Option[TmdbId], imdb: Option[ImdbId], line: String)
 
 /** The storage seam of the agreement's verdicts, as [[services.identity.IdentityModelStore]] is the model's. */
 trait AgreementVerdicts {
@@ -143,14 +143,14 @@ object AgreementVerdicts {
     })
     .append("correction", verdict.correction.fold[BsonValue](BsonNull()) { c =>
       val d = new BsonDocument("waiting", org.bson.BsonBoolean.valueOf(c.waiting))
-      c.film.foreach(id => d.append("film", BsonInt32(id)))
+      c.film.foreach(id => d.append("film", BsonInt32(id.value)))
       c.line.foreach(line => d.append("line", BsonString(line)))
       d
     })
     .append("filled", verdict.filled.fold[BsonValue](BsonNull()) { fill =>
       val d = new BsonDocument("rule", BsonString(fill.rule)).append("line", BsonString(fill.line))
-      fill.tmdb.foreach(id => d.append("tmdb", BsonInt32(id)))
-      fill.imdb.foreach(id => d.append("imdb", BsonString(id)))
+      fill.tmdb.foreach(id => d.append("tmdb", BsonInt32(id.value)))
+      fill.imdb.foreach(id => d.append("imdb", BsonString(id.value)))
       d
     })
     .append("refused", verdict.refused.fold[BsonValue](BsonNull())(BsonString(_)))
@@ -187,8 +187,8 @@ object AgreementVerdicts {
           BsonFields.stringsOf(a, "corroborated").toSet)
       }, Option(d.get("rules")).filter(_.isString).fold("")(_.asString.getValue),
       Option(d.get("filled")).filter(_.isDocument).map(_.asDocument).map(f => StoredFill(f.getString("rule").getValue,
-        Option(f.get("tmdb")).map(_.asInt32.getValue), Option(f.get("imdb")).map(_.asString.getValue), f.getString("line").getValue)),
-      Option(d.get("correction")).filter(_.isDocument).map(_.asDocument).map(c => StoredCorrection(Option(c.get("film")).map(_.asInt32.getValue),
+        Option(f.get("tmdb")).map(id => TmdbId(id.asInt32.getValue)), Option(f.get("imdb")).map(id => ImdbId(id.asString.getValue)), f.getString("line").getValue)),
+      Option(d.get("correction")).filter(_.isDocument).map(_.asDocument).map(c => StoredCorrection(Option(c.get("film")).map(id => TmdbId(id.asInt32.getValue)),
         Option(c.get("line")).map(_.asString.getValue), c.getBoolean("waiting").getValue)),
       Option(d.get("refused")).filter(_.isString).map(_.asString.getValue))
   }

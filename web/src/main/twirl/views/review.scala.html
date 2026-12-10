@@ -2,7 +2,7 @@
 @(view: controllers.ReviewView)
 @pct(p: Double) = @{ f"${p * 100}%.1f%%" }
 @isOn(card: ReviewCard, verdict: String) = @{ card.answer.exists(_.verdict.code == verdict) }
-@isPicked(card: ReviewCard, tmdb: Int) = @{ card.answer.exists(a => a.verdict == ReviewVerdict.Film && a.ref.contains(FilmRef.tmdb(tmdb))) }
+@isPicked(card: ReviewCard, tmdb: models.TmdbId) = @{ card.answer.exists(a => a.verdict == ReviewVerdict.Film && a.ref.contains(FilmRef.tmdb(tmdb))) }
 @pickedOwn(card: ReviewCard) = @{
   card.answer.filter(_.verdict == ReviewVerdict.Film).flatMap(_.ref)
     .filterNot(r => (card.otherCandidates ++ card.vetoedCandidates).exists(c => r == FilmRef.tmdb(c.film)))
@@ -18,10 +18,10 @@
 @* A cast, its first names shown and the rest folded behind "+N more": tapped open on a phone, hovered whole on a desktop. *@
 @castList(names: Seq[String]) = {@if(names.size <= ReviewCards.CastShown) {<span class="cast">@names.mkString(", ")</span>} else {<details class="cast" title="@names.mkString(", ")"><summary>@names.take(ReviewCards.CastShown).mkString(", ") <span class="more">+@(names.size - ReviewCards.CastShown) more</span></summary>@names.drop(ReviewCards.CastShown).mkString(", ")</details>}}
 @factRows(rows: Seq[(String, String)], cast: Seq[String], extra: String) = {<dl class="facts@extra">@for((name, value) <- rows){<dt>@name</dt><dd>@if(name == "Cast"){@castList(cast)} else {@value}</dd>}</dl>}
-@filmBody(card: ReviewCard, tmdb: Int, candidate: Option[ReviewCandidate]) = {
+@filmBody(card: ReviewCard, tmdb: models.TmdbId, candidate: Option[ReviewCandidate]) = {
   @defining(card.films.get(tmdb)) { known =>
     @* no stored read gives this film a poster: asked of TMDB live, the "no TMDB poster" placeholder should none load *@
-    @poster(known.flatMap(_.poster).orElse(Some(controllers.routes.TmdbPosterController.tmdbPoster(tmdb, Some(card.cluster.country.code)).url)), "TMDB")
+    @poster(known.flatMap(_.poster).orElse(Some(controllers.routes.TmdbPosterController.tmdbPoster(tmdb.value, Some(card.cluster.country.code)).url)), "TMDB")
     <div class="t">
       <b>@known.flatMap(_.title).getOrElse(s"tmdb:$tmdb")</b>@for(k <- known; o <- k.originalTitle if !k.title.contains(o)){ <span class="s">(@o)</span>}
       @for(c <- candidate if c.vetoed){<span class="tag veto">vetoed</span>}

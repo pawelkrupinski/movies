@@ -1,6 +1,7 @@
 package clients.enrichment
 
 
+import models.{ImdbId, TmdbId}
 import clients.HttpTmdbClient
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.{FixtureFile, PatchedHttpFetch}
@@ -87,9 +88,9 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       case url if failing.get && url.contains("/external_ids") => throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
     })
     val svc = serviceOver(fetch)
-    svc.withFilmDetails(MovieRecord(), 1018) shouldBe None
+    svc.withFilmDetails(MovieRecord(), TmdbId(1018)) shouldBe None
     failing.set(false)
-    svc.withFilmDetails(MovieRecord(), 1018).flatMap(_.imdbId) shouldBe Some("tt0166924")
+    svc.withFilmDetails(MovieRecord(), TmdbId(1018)).flatMap(_.imdbId) shouldBe Some("tt0166924")
   }
 
   // TMDB keeps a runtime per translation: "Once Upon a Time in America" is 229 minutes in pl-PL — the cut Polish cinemas
@@ -102,7 +103,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       "/movie/311?language=pl-PL"   -> recorded("movie_311_pl.json"),
       "/movie/311?language=en-US"   -> recorded("movie_311_en.json")))
     val svc = serviceOver(fetch)
-    svc.withFilmDetails(MovieRecord(), 311).flatMap(_.runtimeMinutes) shouldBe Some(229)
+    svc.withFilmDetails(MovieRecord(), TmdbId(311)).flatMap(_.runtimeMinutes) shouldBe Some(229)
   }
 
   // A re-resolve whose answer lacks a field keeps the slot's own -- but its LOCALIZED text (title, synopsis, countries,
@@ -120,17 +121,17 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       releaseYear = Some(1984), countries = Seq("USA"), genres = Seq("Dramat"), posterUrl = Some("https://img/p.jpg"),
       ageRating = Some("16"), language = Some(language))
     def resolvedOver(language: String) =
-      svc.withFilmDetails(MovieRecord(tmdbId = Some(311), data = Map[Source, SourceData](Tmdb -> slotIn(language))), 311).get.data(Tmdb)
+      svc.withFilmDetails(MovieRecord(tmdbId = Some(TmdbId(311)), data = Map[Source, SourceData](Tmdb -> slotIn(language))), TmdbId(311)).get.data(Tmdb)
     resolvedOver("pl-PL").copy(englishTitle = None, titleSearches = Nil) shouldBe slotIn("pl-PL")
     resolvedOver("en-US").copy(englishTitle = None, titleSearches = Nil) shouldBe
       slotIn("pl-PL").copy(title = None, synopsis = None, countries = Nil, genres = Nil, posterUrl = None)
   }
 
   private val pradyEnrichment = MovieRecord(
-    imdbId        = Some("tt33612209"),
+    imdbId        = Some(ImdbId("tt33612209")),
     imdbRating    = Some(6.7),
     metascore     = Some(62),
-    tmdbId        = Some(1314481),
+    tmdbId        = Some(TmdbId(1314481)),
     data          = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("The Devil Wears Prada 2")))
   )
 
@@ -145,7 +146,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "find a row regardless of colon-or-not punctuation" in {
-    val s = service(("Top Gun Maverick", Some(2022), pradyEnrichment.copy(imdbId = Some("tt1745960"))))
+    val s = service(("Top Gun Maverick", Some(2022), pradyEnrichment.copy(imdbId = Some(ImdbId("tt1745960")))))
     s.get("Top Gun: Maverick", Some(2022)).flatMap(_.imdbId) shouldBe Some("tt1745960")
     s.get("Top Gun Maverick",  Some(2022)).flatMap(_.imdbId) shouldBe Some("tt1745960")
   }

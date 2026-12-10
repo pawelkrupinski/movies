@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.{CacheKey, StoredMovieRecord}
+import models.{CacheKey, ImdbId, StoredMovieRecord, TmdbId}
 
 import services.metrics.{ExpositionSamples, PrometheusExposition}
 import tools.SpecClock.given
@@ -31,19 +31,19 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
 
   // Resolved an hour ago, both ids; imdb + fw have already run, rt + mc never have.
   private val resolvedRated = key("Resolved Rated", 2025)
-  private val recordRated   = MovieRecord(tmdbId = Some(1), imdbId = Some("tt1"))
+  private val recordRated   = MovieRecord(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")))
 
   // Resolved 100s ago, tmdbId only (no imdbId): rt/mc/fw eligible & never run; imdb not eligible.
   private val resolvedBare = key("Resolved Bare", 2024)
-  private val recordBare   = MovieRecord(tmdbId = Some(2))
+  private val recordBare   = MovieRecord(tmdbId = Some(TmdbId(2)))
 
   private def freshness(): InMemoryFreshnessStore = {
     val f = new InMemoryFreshnessStore
-    f.markFresh(RatingTasks.tmdbResolvedAtKey(1), FreshnessKind.TmdbResolve, now.minusSeconds(3600))
-    f.markFresh(RatingTasks.tmdbResolvedAtKey(2), FreshnessKind.TmdbResolve, now.minusSeconds(100))
+    f.markFresh(RatingTasks.tmdbResolvedAtKey(TmdbId(1)), FreshnessKind.TmdbResolve, now.minusSeconds(3600))
+    f.markFresh(RatingTasks.tmdbResolvedAtKey(TmdbId(2)), FreshnessKind.TmdbResolve, now.minusSeconds(100))
     // resolvedRated has already had imdb + fw run; rt + mc deliberately left un-run.
-    f.markFresh(RatingTasks.dedupKey(FreshnessKind.ImdbRating, resolvedRated, Some(1)),    FreshnessKind.ImdbRating,    now.minusSeconds(1800))
-    f.markFresh(RatingTasks.dedupKey(FreshnessKind.FilmwebRating, resolvedRated, Some(1)),  FreshnessKind.FilmwebRating, now.minusSeconds(1800))
+    f.markFresh(RatingTasks.dedupKey(FreshnessKind.ImdbRating, resolvedRated, Some(TmdbId(1))),    FreshnessKind.ImdbRating,    now.minusSeconds(1800))
+    f.markFresh(RatingTasks.dedupKey(FreshnessKind.FilmwebRating, resolvedRated, Some(TmdbId(1))),  FreshnessKind.FilmwebRating, now.minusSeconds(1800))
     f
   }
 
@@ -69,8 +69,8 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
 
   it should "report zero backlog when every eligible site has run" in {
     val f = freshness()
-    f.markFresh(RatingTasks.dedupKey(FreshnessKind.RtRating, resolvedRated, Some(1)), FreshnessKind.RtRating, now)
-    f.markFresh(RatingTasks.dedupKey(FreshnessKind.McRating, resolvedRated, Some(1)), FreshnessKind.McRating, now)
+    f.markFresh(RatingTasks.dedupKey(FreshnessKind.RtRating, resolvedRated, Some(TmdbId(1))), FreshnessKind.RtRating, now)
+    f.markFresh(RatingTasks.dedupKey(FreshnessKind.McRating, resolvedRated, Some(TmdbId(1))), FreshnessKind.McRating, now)
     val stats = RatingRunCensus.census(Seq(resolvedRated -> recordRated), f.lastFetchedAt, now)
     stats shouldBe empty
   }
@@ -117,7 +117,7 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
   // the UK carried on 2026-07-28 (count 2, age 0, unchanged for six hours) while its
   // help text promised a climbing diagonal.
   private val imdbOnly       = key("Imdb Only", 2026)
-  private val recordImdbOnly = MovieRecord(imdbId = Some("tt9"))
+  private val recordImdbOnly = MovieRecord(imdbId = Some(ImdbId("tt9")))
 
   "a backlog row with no TMDB resolve stamp" should "still age from when the census first saw it" in {
     val registry            = new PrometheusRegistry()

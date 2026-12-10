@@ -5,7 +5,7 @@ import services.identity.FilmTable
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CatalogueAnswers, PosterAnswers, PosterHash, PosterQuestion, Question, ScreeningDays, VoterFamily}
-import models.{KinoMuza, Multikino}
+import models.{KinoMuza, Multikino, TmdbId}
 import services.movies.SingleCountryNormalizer
 
 import scala.collection.mutable
@@ -44,7 +44,7 @@ final class CorrectionWorld {
   private val posters: PosterAnswers = new PosterAnswers {
     def venue(url: String): Answer[Option[PosterHash]] =
       if (url == firstPoster) Answer.Known(Some(shown)) else if (posterFiled) Answer.Known(Some(near(2))) else Answer.Unknown
-    def film(tmdbId: Int): Answer[Seq[PosterHash]] = Answer.Known(if (tmdbId == Corrected) Seq(near(3)) else Seq(far))
+    def film(tmdbId: TmdbId): Answer[Seq[PosterHash]] = Answer.Known(if (tmdbId == TmdbId(Corrected)) Seq(near(3)) else Seq(far))
   }
   private def tried(question: Question): Boolean = question match {
     case Question.Poster(PosterQuestion.Venue(url)) => url != joinedPoster || posterFiled
@@ -87,5 +87,5 @@ object CorrectionWorld {
 
   /** The model's take: its own match, the 2026 film, over every listing it holds. */
   def model(listings: Seq[Listing]): Resolution =
-    ModelResolution.of(ResolverDecision(listings.map(_.key), Some(ModelFilm), 0.46, ResolverDecision.Basis.OwnMatch, Seq(s"own match $ModelFilm"))())
+    ModelResolution.of(ResolverDecision(listings.map(_.key), Some(TmdbId(ModelFilm)), 0.46, ResolverDecision.Basis.OwnMatch, Seq(s"own match $ModelFilm"))())
 }

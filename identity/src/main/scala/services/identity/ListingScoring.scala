@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.IdentityMeasures.ListingFilm
 import services.identity.measures.{Candidate, IdentityMeasures, Measure, MeasuredListing, Scored, StageRelays}
 import services.identity.vocabulary.Denial
@@ -7,7 +8,7 @@ import services.identity.vocabulary.Denial
 /** One [[FamilyScope.score]] of `listing` against its family's pool: the pool as the listing's titles relate to it, the candidates it reaches
  *  measured, the release veto, then the denials one candidate's evidence makes of another. */
 private[identity] final class ListingScoring(pool: FamilyPool, scoring: CandidateScoring, acceptance: Acceptance,
-                                             subject: ListingScoring.Subject, deniedByNode: Int => Option[Denial],
+                                             subject: ListingScoring.Subject, deniedByNode: TmdbId => Option[Denial],
                                              names: String => Boolean) {
   import scoring.{backing, calibration, evidenceDenial, houses, namesItsSeasonProduction}
   import subject.{copiedFrom, country, directedBy, imdbTitles, linked, listing, ranks, shared, source, suggested, venue, walked}
@@ -30,13 +31,13 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   private val relationOf = titledBy.fold(related) { case (id, _) =>
     related.updated(id, pool.relate(listing, scoredPool.find(_.tmdbId == id).map(_.film).getOrElse(throw new IllegalStateException(s"the pool scored the film it titles by venue: $id")))) }
   private val relation   = relationOf.view.mapValues(_.value).toMap
-  private def ownReach(id: Int) = ranks.contains(id) || walked(id) || shared(id)
+  private def ownReach(id: TmdbId) = ranks.contains(id) || walked(id) || shared(id)
   private val reachable = scoredPool.filter(candidate => ownReach(candidate.tmdbId) ||
     IdentityMeasures.names(relation(candidate.tmdbId), listing, candidate.film))
   // A film only IMDb suggested, under a title the listing does not carry, rivals nothing: the rules other than
   // IMDb's own never see it, as before IMDb's other-language matches were followed.
-  private def onlySuggested(id: Int) = suggested(id) && !IdentityMeasures.Rivalling(relation(id))
-  private def rivalling(id: Int) = IdentityMeasures.Rivalling(relation(id)) && !onlySuggested(id)
+  private def onlySuggested(id: TmdbId) = suggested(id) && !IdentityMeasures.Rivalling(relation(id))
+  private def rivalling(id: TmdbId) = IdentityMeasures.Rivalling(relation(id)) && !onlySuggested(id)
   private val close     = reachable.count(candidate => rivalling(candidate.tmdbId))
   private val groups    = IdentityMeasures.titleGroups(listing)
   private val textNamed = IdentityMeasures.textNamedDirectors(listing, names, reachable.map(_.film))
@@ -67,9 +68,9 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   // rival in the evidence class of the namesakes left ([[ReleaseVeto]]). A namesake here is a film the title names
   // EXACTLY: an original or alternative title is the venue's spelling of another language's film, not its own.
   private def namesake(scored: Scored) = relation(scored.candidate.tmdbId) == "exact" && !onlySuggested(scored.candidate.tmdbId)
-  private val vetoed = country.fold(Map.empty[Int, Denial])(ReleaseVeto.of(_, measured, namesake,
+  private val vetoed = country.fold(Map.empty[TmdbId, Denial])(ReleaseVeto.of(_, measured, namesake,
     scored => scored.number("venues.corroborating").exists(_ > 0) || acceptance.weights.factsSupport(scored))) ++
-    country.fold(Map.empty[Int, Denial])(ReleaseVeto.ofCurrent(_, listing.dating.screeningsSeason, measured, namesake,
+    country.fold(Map.empty[TmdbId, Denial])(ReleaseVeto.ofCurrent(_, listing.dating.screeningsSeason, measured, namesake,
       scored => source == venue && acceptance.weights.factsSupport(scored)))
   private val candidates = if (vetoed.isEmpty) measured else measured.map { scored =>
     val id = scored.candidate.tmdbId
@@ -120,7 +121,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   // `broadcastRecordOrder`, and the other is no listing's ([[StageRelays.sameBroadcast]]).
   private def anotherRecordOfItsBroadcast(scored: Scored) = candidates.exists(other => other.candidate.tmdbId != scored.candidate.tmdbId &&
     StageRelays.sameBroadcast(scored.candidate.film, other.candidate.film) &&
-    Ordering[(Int, Int, Int)].lt(StageRelays.broadcastRecordOrder(other.candidate.tmdbId, other.candidate.film),
+    Ordering[(Int, Int, TmdbId)].lt(StageRelays.broadcastRecordOrder(other.candidate.tmdbId, other.candidate.film),
       StageRelays.broadcastRecordOrder(scored.candidate.tmdbId, scored.candidate.film)))
   // A short beside a feature the title names as its own is that feature's namesake, unless the venue bills a short: no
   // rule takes it, and it stays a rival ([[ShortFilms]]): DE "GINA - mit der Domschule Würzburg" is no 7-minute "Gina"
@@ -208,7 +209,7 @@ private[identity] object ListingScoring {
    *  spelling the billing ("Nonna", "Perla", "The Fence") is the venue's title again and measures as it does: set aside
    *  beside every namesake, the operator's wrong picks took over (Bali-Kino's "NONNA", the 2016 10-minute short). */
   final case class Subject(listing: MeasuredListing, venue: String, source: String, country: Option[String],
-                           ranks: Map[Int, Int], walked: Set[Int], shared: Set[Int], suggested: Set[Int] = Set.empty,
-                           directedBy: Set[Int] = Set.empty, imdbTitles: Map[Int, Set[String]] = Map.empty,
-                           linked: Set[Int] = Set.empty, copiedFrom: Set[Int] = Set.empty)
+                           ranks: Map[TmdbId, Int], walked: Set[TmdbId], shared: Set[TmdbId], suggested: Set[TmdbId] = Set.empty,
+                           directedBy: Set[TmdbId] = Set.empty, imdbTitles: Map[TmdbId, Set[String]] = Map.empty,
+                           linked: Set[TmdbId] = Set.empty, copiedFrom: Set[TmdbId] = Set.empty)
 }

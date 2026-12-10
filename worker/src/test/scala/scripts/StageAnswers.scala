@@ -5,6 +5,7 @@ import services.identity._
 
 import services.identity.agreement.{AgreementStage, AgreementStageComposition}
 import tools.CatalogueFill
+import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.nowarn
@@ -22,7 +23,7 @@ import scala.util.control.NonFatal
 @nowarn("msg=unused import")
 class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents, clock: java.time.Clock,
                    /** An IMDb id's TMDB film as a store holds its find, ahead of the sources' ([[IdentityDrift.WholeLookups.found]]). */
-                   found: String => Option[Option[Int]]) {
+                   found: RefImdbId => Option[Option[RefTmdbId]]) {
   import services.identity.vocabulary.*
   import services.identity.measures.*
   // The identity adapters, in either package a ref keeps them (OlderRefsPackage: services.identity.adapters before
@@ -74,7 +75,7 @@ class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents
   /** The catalogue questions given up on as unreachable: asked no more, as [[unreachable]]'s family questions. */
   def unreachableCatalogue: Set[CatalogueQuestion] =
     catalogueFailures.asScala.filter(_._2 >= tools.AgreementQuestionRounds.Attempts).keySet.toSet
-  def tmdbOf(imdb: String): Answer[Option[Int]] = found(imdb).fold(answering.find(imdb))(Answer.Known(_))
+  def tmdbOf(imdb: RefImdbId): Answer[Option[RefTmdbId]] = found(imdb).fold(answering.find(imdb))(Answer.Known(_))
   def stage(lookups: IdentityLookups, verdicts: services.identity.agreement.AgreementVerdicts, budgets: Boolean,
             keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys,
             askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never,
@@ -164,8 +165,8 @@ object StageAnswers {
     def families: Seq[VoterFamily]
     def sources: Map[VoterFamily, FamilySource]
     def fetch: tools.HttpFetch
-    def posterImages(tmdbId: Int): Seq[clients.TmdbClient.PosterImage]
-    def find(imdb: String): Answer[Option[Int]]
+    def posterImages(tmdbId: RefTmdbId): Seq[clients.TmdbClient.PosterImage]
+    def find(imdb: RefImdbId): Answer[Option[RefTmdbId]]
   }
 
   /** The replay's give-up of a family question, as production's memory's (`QuestionMemory.givenUp`): answered, never

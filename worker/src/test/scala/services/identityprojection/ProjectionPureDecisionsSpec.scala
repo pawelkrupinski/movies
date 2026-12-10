@@ -1,6 +1,6 @@
 package services.identityprojection
 
-import models.{FilmId, ListingKey, MovieRecord, StoredMovieRecord}
+import models.{FilmId, ImdbId, ListingKey, MovieRecord, StoredMovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.*
@@ -107,27 +107,27 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "see a film as moved when it is new, or its key or record differs, and patch only a scoped projection's kept key" in {
-    val stored = StoredMovieRecord("f", Some(2020), MovieRecord(imdbId = Some("tt1")), FilmId("f"))
+    val stored = StoredMovieRecord("f", Some(2020), MovieRecord(imdbId = Some(ImdbId("tt1"))), FilmId("f"))
     val before = Map(stored.id -> stored)
     val moved  = ProjectionWrite.movedFrom(before, normalizer)
     moved(film("new")) shouldBe true
-    moved(film("f", MovieRecord(imdbId = Some("tt1")))) shouldBe false
-    moved(film("f", MovieRecord(imdbId = Some("tt2")))) shouldBe true
+    moved(film("f", MovieRecord(imdbId = Some(ImdbId("tt1"))))) shouldBe false
+    moved(film("f", MovieRecord(imdbId = Some(ImdbId("tt2"))))) shouldBe true
     ProjectionWrite.patchSource(before, normalizer, ProjectionScope.Whole)(film("f")) shouldBe None
     ProjectionWrite.patchSource(before, normalizer, scopeOf)(film("f")) shouldBe Some(stored.record)
     ProjectionWrite.patchSource(before, normalizer, scopeOf)(film("f").copy(key = "other|2020")) shouldBe None
   }
 
   it should "announce a film whose TMDB answer is whole and which was identified otherwise" in {
-    val tmdb   = MovieRecord(tmdbId = Some(1)).copy(data = Map(models.Tmdb -> models.SourceData()))
-    val before = Map(FilmId("f") -> StoredMovieRecord("f", Some(2020), MovieRecord(tmdbId = Some(2)), FilmId("f")))
+    val tmdb   = MovieRecord(tmdbId = Some(TmdbId(1))).copy(data = Map(models.Tmdb -> models.SourceData()))
+    val before = Map(FilmId("f") -> StoredMovieRecord("f", Some(2020), MovieRecord(tmdbId = Some(TmdbId(2))), FilmId("f")))
     ProjectionWrite.identified(Seq(film("f", tmdb), film("new", tmdb)), before).map(_.id.value) shouldBe Seq("f", "new")
-    ProjectionWrite.identified(Seq(film("f", MovieRecord(tmdbId = Some(2)))), before) shouldBe empty
-    ProjectionWrite.identified(Seq(film("f", MovieRecord(tmdbId = Some(1)))), before) shouldBe empty // details still to come
+    ProjectionWrite.identified(Seq(film("f", MovieRecord(tmdbId = Some(TmdbId(2))))), before) shouldBe empty
+    ProjectionWrite.identified(Seq(film("f", MovieRecord(tmdbId = Some(TmdbId(1))))), before) shouldBe empty // details still to come
   }
 
   "the parked film" should "lose its TMDB id and take a key and a place of its own" in {
-    val parked = ProjectedFilmWrites.parkedAs(film("f", MovieRecord(tmdbId = Some(5)), touched = Some(Set.empty)))
+    val parked = ProjectedFilmWrites.parkedAs(film("f", MovieRecord(tmdbId = Some(TmdbId(5))), touched = Some(Set.empty)))
     (parked.key, parked.record.tmdbId, parked.touched) shouldBe (("~f|", None, None))
   }
 

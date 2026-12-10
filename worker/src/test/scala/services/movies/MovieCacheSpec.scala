@@ -14,7 +14,7 @@ import tools.SpecClock.given
 class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
   private def mkEnrichment(imdbId: String, rating: Option[Double] = None): MovieRecord =
-    MovieRecord(imdbId = Some(imdbId), imdbRating = rating)
+    MovieRecord(imdbId = Some(ImdbId(imdbId)), imdbRating = rating)
 
   /** A cache over `repository` holding "Erupcja" (2024) as IMDb tt1 rated 7.0, and its key. */
   private def erupcjaRatedSevenOver(repository: InMemoryMovieRepository): (CaffeineMovieCache, CacheKey) = {
@@ -140,8 +140,8 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
       Tmdb      -> SourceData(title = Some("Zaplątani"), originalTitle = Some("Tangled"), releaseYear = Some(2010)),
       Multikino -> SourceData(title = Some("Zaplątani"), releaseYear = Some(2010)))
     val repository = new InMemoryMovieRepository(Seq(
-      ("Tangled",   Some(2010), MovieRecord(tmdbId = Some(38757), data = zaplSlots)), // → _id tangled|2010, displays "Zaplątani"
-      ("Zaplątani", Some(2010), MovieRecord(tmdbId = Some(38757), data = zaplSlots))  // → _id zaplatani|2010
+      ("Tangled",   Some(2010), MovieRecord(tmdbId = Some(TmdbId(38757)), data = zaplSlots)), // → _id tangled|2010, displays "Zaplątani"
+      ("Zaplątani", Some(2010), MovieRecord(tmdbId = Some(TmdbId(38757)), data = zaplSlots))  // → _id zaplatani|2010
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     cache.entries.map(_._1.normalized).toSet shouldBe Set("tangled", "zaplatani")     // keyed by the stored keys
@@ -460,7 +460,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val key   = cache.keyOf("Unrated", Some(2026))
 
     ProjectedRows.write(cache, key, MovieRecord(
-      imdbId         = Some("tt0"),
+      imdbId         = Some(ImdbId("tt0")),
       imdbRating     = Some(0.0),
       metascore      = Some(0),
       filmwebRating  = Some(0.0),

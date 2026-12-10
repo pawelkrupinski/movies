@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import testsupport.SourceTrees
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -69,7 +70,7 @@ class ProvenanceSpec extends AnyFlatSpec with Matchers {
       val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
       val stages = new ResolveStages(Seq(l), new FilmTable(Seq(record), normalizer), normalizer, ResolveInputs(PinConstraints(Nil), IdentityCalibration.resolver, TitleDecorations.None))
       val node   = stages.generation.nodes.head
-      stages.families.scopeOf(node).of(node).find(_.candidate.tmdbId == 1462368).get
+      stages.families.scopeOf(node).of(node).find(_.candidate.tmdbId == TmdbId(1462368)).get
     }
     val credited   = scored(Seq("Christopher Hampson"))
     val uncredited = scored(Nil)

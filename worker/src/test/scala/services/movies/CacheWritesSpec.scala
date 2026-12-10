@@ -20,7 +20,7 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
   }
 
   "patchable" should "need an unchanged TMDB id" in {
-    val same = row(); val moved = same.copy(tmdbId = Some(9))
+    val same = row(); val moved = same.copy(tmdbId = Some(TmdbId(9)))
     CacheWrites.patchable(same, same) shouldBe true
     CacheWrites.patchable(same, moved) shouldBe false
   }

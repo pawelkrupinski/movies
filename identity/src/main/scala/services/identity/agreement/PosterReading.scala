@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{FallbackIds, Listing, PosterEvidence}
@@ -12,7 +13,7 @@ final class PosterReading(val held: HeldAnswers) {
   import PosterKeys.{Film, Fresh, Venue}
 
   def venue(url: String): Answer[Option[PosterHash]]  = held(Venue(url))
-  def film(tmdbId: Int): Answer[Seq[PosterHash]]      = held(Film(tmdbId))
+  def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]      = held(Film(tmdbId))
   def fresh(question: PosterQuestion): Boolean        = held(Fresh(question))
   /** `question`'s answer read by the settle rule ([[Agreement.settledBy]]): one attempted and not answered fails. */
   def settled[A](question: Question, answer: Answer[A]): Answer[A] =
@@ -37,8 +38,8 @@ final class PosterReading(val held: HeldAnswers) {
    *  over the posters held, each round of them held at once ([[hold]]). A candidate numbering another edition than a
    *  listing showing a poster is not compared ([[PosterEvidence.editionsApart]]), its record read by `records`, given the
    *  candidates first: what reads them holds them a round at once. */
-  def distances(tmdb: AgreementEvidence.Tmdb, records: Seq[Int] => Int => Option[services.identity.measures.Film])(
-      showing: Seq[Listing], also: Option[Int], asked: mutable.Set[Question], candidates: => Seq[Int]): Answer[Seq[Map[Int, Option[Int]]]] = {
+  def distances(tmdb: AgreementEvidence.Tmdb, records: Seq[TmdbId] => TmdbId => Option[services.identity.measures.Film])(
+      showing: Seq[Listing], also: Option[TmdbId], asked: mutable.Set[Question], candidates: => Seq[TmdbId]): Answer[Seq[Map[TmdbId, Option[Int]]]] = {
     val urls = PosterEvidence.urlsShown(showing)
     if (urls.isEmpty || tmdb == AgreementEvidence.Tmdb.Absent) Answer.Known(Nil)
     else {
@@ -56,11 +57,11 @@ final class PosterReading(val held: HeldAnswers) {
   /** The nearest each of `candidates` and `also` come to each venue poster `shown` -- a candidate numbering another
    *  edition than a listing showing a poster left out; `Unknown`, each poster not hashed yet noted in `asked`, while one
    *  is not. */
-  private def filmDistances(shows: Seq[Listing], also: Option[Int], shown: Seq[PosterHash], asked: mutable.Set[Question],
-                            candidates: Seq[Int], records: Seq[Int] => Int => Option[services.identity.measures.Film]): Answer[Seq[Map[Int, Option[Int]]]] = {
+  private def filmDistances(shows: Seq[Listing], also: Option[TmdbId], shown: Seq[PosterHash], asked: mutable.Set[Question],
+                            candidates: Seq[TmdbId], records: Seq[TmdbId] => TmdbId => Option[services.identity.measures.Film]): Answer[Seq[Map[TmdbId, Option[Int]]]] = {
     val showing  = shows.filter(_.poster.isDefined)
     val recordOf = records(candidates)
-    def apart(film: Int) = recordOf(film).exists(record => showing.exists(PosterEvidence.editionsApart(_, record)))
+    def apart(film: TmdbId) = recordOf(film).exists(record => showing.exists(PosterEvidence.editionsApart(_, record)))
     val films  = (candidates.filterNot(apart) ++ also.filterNot(FallbackIds.isFallback)).distinct
     hold(films.map(PosterQuestion.Film(_)))
     val filmHashes = films.map(film => film -> read(PosterQuestion.Film(film), this.film(film), Nil, asked))
@@ -80,10 +81,10 @@ object PosterReading {
    *  and TMDB's records of the candidates ([[HeldLookups.Record]], all held a round at once, read as held: a take notes
    *  no receipt of them) -- a function of `held`, with the posters it asks. What a take's distances and the model input
    *  gate's posters are decided over ([[TakePosters]]). */
-  private[agreement] def distancesOver(held: HeldAnswers, tmdb: AgreementEvidence.Tmdb, showing: Seq[Listing], also: Option[Int])(
-      candidates: => Seq[Int]): (Answer[Seq[Map[Int, Option[Int]]]], Set[Question]) = {
+  private[agreement] def distancesOver(held: HeldAnswers, tmdb: AgreementEvidence.Tmdb, showing: Seq[Listing], also: Option[TmdbId])(
+      candidates: => Seq[TmdbId]): (Answer[Seq[Map[TmdbId, Option[Int]]]], Set[Question]) = {
     val asking = mutable.Set.empty[Question]
-    val records: Seq[Int] => Int => Option[services.identity.measures.Film] = films => {
+    val records: Seq[TmdbId] => TmdbId => Option[services.identity.measures.Film] = films => {
       held.hold(films.map(HeldLookups.Record(Dependency.Via.Tmdb, _)))
       film => held(HeldLookups.Record(Dependency.Via.Tmdb, film)).answered.flatten
     }

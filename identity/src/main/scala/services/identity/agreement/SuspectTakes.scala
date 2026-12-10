@@ -1,6 +1,6 @@
 package services.identity.agreement
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{Evidence, Listing, ListingShape, Resolution, ResolverDecision, SourceReliability}
 import services.identity.measures.{FactRelations, Film, IdentityMeasures, MeasuredListing, TmdbFilmRecord}
 import services.identity.vocabulary.TitleDecorations
@@ -49,12 +49,12 @@ object SuspectTakes {
   /** One listing's take: the film its cluster took — TMDB's (`tmdb:<id>`) or a fallback source's (`imdb:<tt>`) — its
    *  record (a fallback's: its title and year alone), and the decision that took it. `listing` as its venue's page states
    *  it ([[Listing.withPage]]). */
-  final case class Take(listing: Listing, film: String, tmdb: Option[Int], record: Film, decision: ResolverDecision)
+  final case class Take(listing: Listing, film: String, tmdb: Option[TmdbId], record: Film, decision: ResolverDecision)
 
   /** Every listing's take among `decisions`: a film whose TMDB record `recordOf` holds, or a fallback film. */
-  def takes(decisions: Seq[ResolverDecision], listingOf: ListingKey => Option[Listing], recordOf: Int => Option[Film]): Seq[Take] =
+  def takes(decisions: Seq[ResolverDecision], listingOf: ListingKey => Option[Listing], recordOf: TmdbId => Option[Film]): Seq[Take] =
     decisions.flatMap { d =>
-      val taken = d.film.fold(d.fallback.map(f => (s"${f.source}:${f.id}", Option.empty[Int], Film(f.title.getOrElse(""), year = f.year))))(
+      val taken = d.film.fold(d.fallback.map(f => (s"${f.source}:${f.id}", Option.empty[TmdbId], Film(f.title.getOrElse(""), year = f.year))))(
         id => recordOf(id).map(record => (s"tmdb:$id", Some(id), record)))
       taken.toSeq.flatMap { case (film, tmdb, record) => d.members.flatMap(listingOf).map(Take(_, film, tmdb, record, d)) }
     }
@@ -65,7 +65,7 @@ object SuspectTakes {
   /** `resolution`'s takes over `listings` (every listing it decided), each listing as its venue's page states it
    *  (`venues`, as the agreement stage reads it), each film's record from the resolution, else `recordOf` (an agreed
    *  film's, which the model never decided) — and what `listings` bill ([[Billings]]). */
-  def corpus(resolution: Resolution, listings: Seq[Listing], venues: IdentityLookups, recordOf: Int => Option[Film]): Corpus = {
+  def corpus(resolution: Resolution, listings: Seq[Listing], venues: IdentityLookups, recordOf: TmdbId => Option[Film]): Corpus = {
     val byKey  = listings.iterator.map(l => l.key -> l).toMap
     val stated = (key: ListingKey) => byKey.get(key).map(l => if (venues.hasDetail(l)) venues.detail(l).answered.flatten.fold(l)(l.withPage) else l)
     val taken = takes(resolution.decisions, stated, id => resolution.films.get(id).orElse(recordOf(id)))
@@ -318,7 +318,7 @@ object SuspectTakes {
 
   /** A TMDB-keyed feed's link the stage after the model overrode: the model's own takes overrule a link on its evidence
    *  ([[FeedLink]]); a take on the agreement's or a fill's weaker evidence against the feed's is a question. */
-  private[identity] def feed(listing: Listing, tmdb: Option[Int], decision: ResolverDecision): Option[Suspicion] =
+  private[identity] def feed(listing: Listing, tmdb: Option[TmdbId], decision: ResolverDecision): Option[Suspicion] =
     if (ModelBases(decision.basis)) None
     else tmdb.flatMap(taken => SourceReliability.tmdbLinked(listing).filter(_._2 != taken)).map { case (id, linked) =>
       Suspicion(Signal.FeedId, s"${id.source} links the listing to tmdb:$linked")

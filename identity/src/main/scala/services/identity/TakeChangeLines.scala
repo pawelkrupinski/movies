@@ -1,6 +1,6 @@
 package services.identity
 
-import models.Country
+import models.{Country, TmdbId}
 import services.identity.measures.{Listing, ResolverDecision}
 import settings.CommitSha
 
@@ -159,7 +159,7 @@ object TakeChangeLines {
   /** A log line: its text and its fields (a `None` value leaves its field out). */
   final case class Line(message: String, fields: Seq[(String, Any)])
 
-  private def film(tmdb: Option[Int], title: Option[String]) = tmdb.fold("none")(id => s"tmdb $id") + title.fold("")(t => s" ($t)")
+  private def film(tmdb: Option[TmdbId], title: Option[String]) = tmdb.fold("none")(id => s"tmdb $id") + title.fold("")(t => s" ($t)")
   private def rounded(p: Double): Double = math.round(p * 1000) / 1000.0
   /** `text` as one single-quoted shell word. */
   private def quoted(text: String): String = "'" + text.replace("'", "'\\''") + "'"

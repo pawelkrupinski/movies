@@ -2,7 +2,7 @@ package services.identity
 
 import services.movies.ProjectedRows
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 
 import tools.SpecPool
 import services.identityprojection.IdentityProjection
@@ -67,7 +67,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     /** Whether TMDB fails one film in four (by film and tick); a film whose details failed is drafted again each tick. */
     var failing  = true
     /** The TMDB films the store refuses to write a film as: the projection parks it without its TMDB id, and retries. */
-    var declining = Set.empty[Int]
+    var declining = Set.empty[TmdbId]
     /** Whether a group matched to no film is decided with what the projection links it by: a fallback film, a lean, a
      *  question not answered yet — each drawn again as the group is matched again. Never a stand on Filmweb's id: the
      *  Filmweb page of a film TMDB has no record of is also Filmweb's own search's (`TmdbLessRatingLinks`), which the
@@ -87,7 +87,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
         case 1 => Some(ResolverDecision.Fallback("wikidata", s"Q${100 + rng.nextInt(3)}", 1.0))
         case _ => None
       }
-      val leaning    = Option.when(rng.nextBoolean())(ResolverDecision.Leaning(51010, 1360887 + rng.nextInt(2)))
+      val leaning    = Option.when(rng.nextBoolean())(ResolverDecision.Leaning(TmdbId(51010), 1360887 + rng.nextInt(2)))
       val unanswered = rng.nextInt(2)
       d => d.copy(fallback = fallback, leaning = leaning, unanswered = unanswered)(DecisionTrace.Empty)
     }
@@ -100,9 +100,9 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       val listings = read()
       val decisions = listings.distinctBy(_.key).groupBy(group).toSeq.map { case (g, ls) =>
         val film = filmOf(g)
-        val decided = ResolverDecision(ls.map(_.key).sorted, film, 0.9,
+        val decided = ResolverDecision(ls.map(_.key).sorted, film.map(TmdbId(_)), 0.9,
           if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil,
-          awaits = if (pending(g)) Set(Question.FilmRecord(g)) else Set.empty)()
+          awaits = if (pending(g)) Set(Question.FilmRecord(TmdbId(g))) else Set.empty)()
         if (film.isEmpty) linkOf.get(g).fold(decided)(_(decided)) else decided
       }.sortBy(_.members.head)(using ListingKey.ordering)
       Some(IdentityProjection.Resolved(Resolution(decisions, listings.size, decisions.zipWithIndex.flatMap { case (d, i) => d.members.map(_ -> i) }.toMap,
@@ -110,8 +110,8 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     }
 
     /** TMDB's details, failing for one film in four on a given tick — fetched again by a later projection. */
-    val details: (MovieRecord, Int) => Option[MovieRecord] = (record, film) =>
-      Option.unless(failing && (film + tick) % 4 == 0)(tmdb(film)).map { case (title, year) =>
+    val details: (MovieRecord, TmdbId) => Option[MovieRecord] = (record, film) =>
+      Option.unless(failing && (film.value + tick) % 4 == 0)(tmdb(film.value)).map { case (title, year) =>
         record.copy(data = record.data + (Tmdb -> SourceData(title = Some(title), releaseYear = Some(year))))
       }
 
@@ -190,7 +190,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
 
   /** Each published listing's stored film's TMDB id as the store stands now (`previousOf` of the index built afresh),
    *  and each listing's cluster's listings. */
-  private def placed(w: ProjectionWorld, s: Scenario): (Map[ListingKey, Option[Int]], Map[ListingKey, Set[ListingKey]]) = {
+  private def placed(w: ProjectionWorld, s: Scenario): (Map[ListingKey, Option[TmdbId]], Map[ListingKey, Set[ListingKey]]) = {
     val counters = FilmIdCounters.of(w.filmIds.allChecked().required).toOption.get
     val built    = indexBuiltAfresh(w, s, counters)
     (built.previousOf.map { case (k, ref) => k -> ref.tmdbId }, built.clusterOf.map { case (k, id) => k -> built.clusters(id).members })
@@ -199,7 +199,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
   /** The change list a tick must emit, read off the store before and after it: every listing on a stored film after
    *  whose TMDB film differs from the one it was on before (`lost`, `gained`, `changed`), and every one on none before
    *  (`decided`, or `joined` when another of its cluster's was on one) — each exactly once. */
-  private def transitions(before: Map[ListingKey, Option[Int]], after: Map[ListingKey, Option[Int]],
+  private def transitions(before: Map[ListingKey, Option[TmdbId]], after: Map[ListingKey, Option[TmdbId]],
                           clusterOf: Map[ListingKey, Set[ListingKey]]): Seq[String] =
     after.toSeq.flatMap { case (listing, now) =>
       val kind = before.get(listing) match {
@@ -318,7 +318,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
           case 10 if declines && rng.nextInt(3) == 0 =>
             // The store refuses one TMDB film's writes for a while, or takes them again.
             val film = 1 + rng.nextInt(6)
-            s.declining = if (s.declining(film)) s.declining - film else s.declining + film
+            s.declining = if (s.declining(TmdbId(film))) s.declining - TmdbId(film) else s.declining + TmdbId(film)
           case 10 if s.linked && s.filmOf.nonEmpty =>
             // The resolver decides a group matched to no film on other answers: another fallback, lean, or gap.
             s.linkOf(s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size))) = s.pickLinks()

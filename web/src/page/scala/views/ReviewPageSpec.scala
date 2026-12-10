@@ -2,7 +2,7 @@ package views
 
 import com.sun.net.httpserver.HttpExchange
 import controllers.{ReviewAnswerController, ReviewPages, ReviewView}
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -99,7 +99,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
   private val crowded = {
     val keys = (1 to 46).map(i => models.ListingKey.Published(f"Cinema $i%02d", "Kandydaci śmierci", None, Seq("Richard Jones"))) ++
       (47 to 50).map(i => models.ListingKey.Native(s"Cinema $i", s"https://cinema$i.example/kandydaci", "Kandydaci śmierci"))
-    val film = FilmCard(1703629, None, Some("Kandydaci"), None, Some(2026), Seq("Maciej Kozłowski"), None, None, None)
+    val film = FilmCard(TmdbId(1703629), None, Some("Kandydaci"), None, Some(2026), Seq("Maciej Kozłowski"), None, None, None)
     new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> new InMemoryReviewSource(
       Seq(services.identity.measures.ResolverDecision(keys, None, 0.3, services.identity.measures.ResolverDecision.Basis.BelowThreshold,
         Seq("best rejected candidate 1703629 at 52.3% (title overlap)"))()), filmsHeld = Map(film.tmdb -> film))),

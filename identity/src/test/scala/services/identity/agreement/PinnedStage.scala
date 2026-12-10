@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import services.identity.{IdentityCalibration, IdentityLookups}
 import services.identity.vocabulary.{Answer, CatalogueAnswers, PosterAnswers, Question, VoterFamily}
 import services.movies.SingleCountryNormalizer
@@ -8,7 +9,7 @@ import services.movies.SingleCountryNormalizer
  *  pinned clock, TMDB's film for an IMDb id a gap-free "none" unless a case says otherwise. */
 object PinnedStage {
   def apply(families: Map[VoterFamily, FamilyAnswers], venuePages: IdentityLookups, stored: AgreementVerdicts,
-            tmdbOf: String => Answer[Option[Int]] = _ => Answer.Known(None),
+            tmdbOf: ImdbId => Answer[Option[TmdbId]] = _ => Answer.Known(None),
             ask: Set[Question] => Unit = _ => (),
             metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent,
             changes: AnswerChanges = AnswerChanges.Unknown,

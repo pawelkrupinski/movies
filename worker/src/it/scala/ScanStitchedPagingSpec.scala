@@ -4,7 +4,7 @@ import _root_.integration.MongoMovieStores
 import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import tools.SpecTimeouts
 
-import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.{MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import org.mongodb.scala.MongoDatabase
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.{SingleObservableFuture}
@@ -45,7 +45,7 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(screenings), slots = Some(slots)),
         tuning = MovieStoreTuning(findAllBatchSize = 2))
       sentinels.zipWithIndex.foreach { case ((title, year), index) =>
-        repository.upsert(title, year, MovieRecord(tmdbId = Some(6001 + index),
+        repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(6001 + index)),
           data = Map[Source, SourceData](Multikino -> SourceData(
             title = Some(s"scan ${index + 1}"), showtimes = Seq(Showtime(when, None))))))
       }
@@ -55,7 +55,7 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
       // Recognise the sentinels by tmdbId, not by the derived title: the title comes from
       // the stitched slot ("Scan 1"), not from the `_id` prefix, and tying the count to
       // either spelling makes this paging spec fail for a naming reason.
-      val complete = repository.foreachRecord(r => if (r.record.tmdbId.exists(t => t > 6000 && t <= 6005)) seen += 1)
+      val complete = repository.foreachRecord(r => if (r.record.tmdbId.exists(t => t.value > 6000 && t.value <= 6005)) seen += 1)
 
       complete shouldBe tools.ScanOutcome.Complete
       withClue("the scan preloaded a whole side collection: ")(slots.findAllCalls.get() shouldBe 0)
@@ -83,13 +83,13 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(screenings), slots = Some(MongoMovieStores.slots(db))),
         tuning = MovieStoreTuning(findAllBatchSize = 2))
       sentinels.zipWithIndex.foreach { case ((title, year), index) =>
-        repository.upsert(title, year, MovieRecord(tmdbId = Some(6001 + index),
+        repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(6001 + index)),
           data = Map[Source, SourceData](Multikino -> SourceData(title = Some(s"scan ${index + 1}"),
             showtimes = Seq(Showtime(when, Some(s"https://book/order/s$index"), Some("Sala 1"), List("2D")),
               Showtime(when.plusHours(2), Some(s"https://book/order/t$index"), Some("Sala 1"), List("2D")))))))
       }
       val read = Seq.newBuilder[Showtime]
-      repository.foreachRecord(r => if (r.record.tmdbId.exists(t => t > 6000 && t <= 6005)) read ++= r.record.data.values.flatMap(_.showtimes)) shouldBe tools.ScanOutcome.Complete
+      repository.foreachRecord(r => if (r.record.tmdbId.exists(t => t.value > 6000 && t.value <= 6005)) read ++= r.record.data.values.flatMap(_.showtimes)) shouldBe tools.ScanOutcome.Complete
       val showtimes = read.result()
       showtimes should have size 10
       showtimes.map(_.bookingUrl).toSet should have size 10

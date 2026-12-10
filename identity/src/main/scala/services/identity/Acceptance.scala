@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.AcceptanceRule.Weighing
 import services.identity.measures.Scored.Accepted
 import services.identity.measures.{DecisionTrace, IdentityMeasures, Scored}
@@ -123,7 +124,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
    *  the rating gate reads: the calibrated one (rivals are in it, the `rivals` measure), its
    *  evidence class's when the film is the listing's accepted exact top hit, or the one the priors
    *  lent when the listing's facts accepted it ([[Calibrated]]). */
-  def confidenceOf(ranked: Seq[Scored], film: Int): Double =
+  def confidenceOf(ranked: Seq[Scored], film: TmdbId): Double =
     topHit(ranked).filter(_._1.candidate.tmdbId == film).map(_._2)
       .orElse(calibrated(ranked).toOption.filter(_._1.candidate.tmdbId == film).map(_._2))
       .orElse(pooled(ranked).filter(_._1.candidate.tmdbId == film).map(_._2))
@@ -234,12 +235,12 @@ private[identity] object Acceptance {
 
 
   /** The rule a node's alone acceptance (`aloneNamed`'s answer) took `film` by, if it took that film. */
-  def ruleTaking(taken: Option[(Accepted, String)], film: Int): Option[String] =
+  def ruleTaking(taken: Option[(Accepted, String)], film: TmdbId): Option[String] =
     taken.collect { case ((scored, _), rule) if scored.candidate.tmdbId == film => rule }
   /** The condition that stopped a rule (`why`, a fixed phrase: the trace's rule id), the candidate it was weighing
    *  when it did, and what that candidate's evidence said there — the facts against it, its probability against the
    *  cut, the rival it lost to. */
-  final case class Refused(why: String, film: Option[Int] = None, detail: String = "")
+  final case class Refused(why: String, film: Option[TmdbId] = None, detail: String = "")
 
   /** How many times its runner-up's probability the film a no-match leans to holds ([[AcceptanceFactRules.leaning]]): a tie
    *  between namesakes is no lean. */

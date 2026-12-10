@@ -1,7 +1,7 @@
 package services.movies
 
 import services.evidence.LatestTitleYear
-import models.SlotFields
+import models.{ImdbId, SlotFields}
 
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
@@ -143,7 +143,7 @@ object ServedOutputInvariants {
         r.filmweb.filterNot(v => v >= 1 && v <= 10).map(v => s"filmweb-out-of-range: $v") ++
         Option.when(r.imdb.isDefined && r.imdbUrl.isEmpty)("imdb-rating-without-link") ++
         r.imdbUrl.filter(_ => record.isDefined).filterNot(u => record.flatMap(models.RatingLinks.imdb).contains(u)).map(u => s"imdb-link-not-the-film's: $u (imdbId ${record.flatMap(_.imdbId).getOrElse("—")})") ++
-        record.flatMap(_.imdbId).filterNot(ImdbId.matches).map(id => s"imdb-id-malformed: $id") ++
+        record.flatMap(_.imdbId).map(_.value).filterNot(ImdbId.matches).map(id => s"imdb-id-malformed: $id") ++
         siteLink("metacritic", r.metascore, r.metacriticUrl, "www.metacritic.com", "/movie/") ++
         siteLink("rotten-tomatoes", r.rottenTomatoes, r.rottenTomatoesUrl, "www.rottentomatoes.com", "/m/") ++
         (if (country.filmwebEnabled) siteLink("filmweb", r.filmweb, r.filmwebUrl, "www.filmweb.pl", "/")

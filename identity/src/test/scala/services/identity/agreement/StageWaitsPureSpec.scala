@@ -1,6 +1,6 @@
 package services.identity.agreement
 
-import models.KinoMuza
+import models.{KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.FilmTable
@@ -11,7 +11,7 @@ import services.identity.vocabulary.{Dependency, Question}
 /** [[StageWaits.waitingOf]] and [[Dependency.readQuestion]]: what a decision waits on, decided from the waits kept, with the attempted ones dropped. */
 class StageWaitsPureSpec extends AnyFlatSpec with Matchers {
   private val decision = ResolverDecision(Seq(FilmTable.listing(KinoMuza, "Klondike").key), None, 0.5, ResolverDecision.Basis.OwnMatch, Nil, unanswered = 2)()
-  private val (record, other, held) = (Question.Record(1), Question.Record(2), Question.Record(3))
+  private val (record, other, held) = (Question.Record(TmdbId(1)), Question.Record(TmdbId(2)), Question.Record(TmdbId(3)))
   private def unread: Question => Boolean = fail("tried was read")
 
   "A decision no cluster, correction or standing take waits on" should "wait on the model's gaps alone, reading nothing of the answers" in {

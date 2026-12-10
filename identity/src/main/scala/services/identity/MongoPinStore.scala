@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import java.time.Instant
 
 import scala.util.Try
@@ -57,7 +58,7 @@ object MongoPinStore {
     Document(
       "_id"       -> pin.id,
       "kind"      -> kind,
-      "tmdbId"    -> tmdbId.fold[BsonValue](BsonNull())(BsonInt32(_)),
+      "tmdbId"    -> tmdbId.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)),
       "listings"  -> ListingKeyBson.encodeAll(pin.listings),
       "author"    -> pin.author,
       "reason"    -> pin.reason,
@@ -67,7 +68,7 @@ object MongoPinStore {
   /** A stored pin, or why it does not decode (a field missing, a kind this code does not know). */
   def decode(d: Document): Either[Throwable, Pin] = Try {
     val doc    = d.toBsonDocument
-    val tmdbId = Option(doc.get("tmdbId")).filter(_.isInt32).map(_.asInt32.getValue)
+    val tmdbId = Option(doc.get("tmdbId")).filter(_.isInt32).map(id => TmdbId(id.asInt32.getValue))
     val claim  = doc.getString("kind").getValue match {
       case "is-film"    => PinClaim.IsFilm(tmdbId.getOrElse(throw new NoSuchElementException("an is-film pin names no tmdbId")))
       case "same-film"  => PinClaim.SameFilm

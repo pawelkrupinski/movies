@@ -178,7 +178,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   it should "not count as a missed removal a venue drop the change stream applies once the sweep lets go" in {
     val (_, repository, rm) = fixture()
     val m = new RecordingReadModelProjectionMetrics()
-    def film(title: String, tmdbId: Int, venues: Source*) = MovieRecord(tmdbId = Some(tmdbId), data = venues.map(cinema =>
+    def film(title: String, tmdbId: Int, venues: Source*) = MovieRecord(tmdbId = Some(TmdbId(tmdbId)), data = venues.map(cinema =>
       cinema -> SourceData(title = Some(title), showtimes = Seq(at("2026-06-12T20:00")))).toMap)
     repository.upsert("Foo", Some(2024), film("Foo", 1, Multikino, KinoMuranow))
     repository.upsert("Bar", Some(2024), film("Bar", 2, Multikino, KinoMuranow))
@@ -212,7 +212,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val Swept(repository, rm, m, projector, sweeper) = sweptOver()
     val cinemas = Cinema.all.distinct.filter(City.forCinema(_).nonEmpty).take(22)
     cinemas should have size 22
-    def foo(screening: Seq[Cinema]) = MovieRecord(tmdbId = Some(1), data = screening.map(c => (c: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")))).toMap)
+    def foo(screening: Seq[Cinema]) = MovieRecord(tmdbId = Some(TmdbId(1)), data = screening.map(c => (c: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")))).toMap)
     repository.upsert("Foo", Some(2024), foo(cinemas))
     projector.onMovieUpsert(repository.findAll().head)
     val before = rm.findAllScreenings().map(_._id)

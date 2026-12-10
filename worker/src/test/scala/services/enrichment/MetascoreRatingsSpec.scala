@@ -3,7 +3,7 @@ package services.enrichment
 
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import clients.HttpTmdbClient
-import models.{MovieRecord, Source, SourceData, Tmdb}
+import models.{ImdbId, MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.{FailingHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
@@ -44,8 +44,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     metascore:     Option[Int]
   ): MovieRecord =
     MovieRecord(
-      imdbId        = Some(imdbId), metascore = metascore,
-      tmdbId        = Some(42),
+      imdbId        = Some(ImdbId(imdbId)), metascore = metascore,
+      tmdbId        = Some(TmdbId(42)),
       metacriticUrl = mcUrl
     )
 
@@ -264,8 +264,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
     val repository = new InMemoryMovieRepository(Seq(
       ("Harry Potter i Kamień filozoficzny", Some(2001), MovieRecord(
-        imdbId        = Some("tt0241527"),
-        tmdbId        = Some(671),
+        imdbId        = Some(ImdbId("tt0241527")),
+        tmdbId        = Some(TmdbId(671)),
         data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Harry Potter and the Philosopher's Stone")))
       ))
     ), normalizer = titleNormalizer)
@@ -302,7 +302,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     "fetch the movie page only once — the slug-probe body carries the score" in {
     val gets = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-      ("Foo", Some(2024), MovieRecord(tmdbId = Some(42)))   // no metacriticUrl → discovery
+      ("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(42))))   // no metacriticUrl → discovery
     ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, countingMc(gets))
 
@@ -323,8 +323,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   // (200). Discovery therefore costs two probes; the link cache lets the second
   // row reuse the resolved /movie/sting and pay only the score fetch.
   private def twoStingRows() = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-    ("The Sting", Some(2024), MovieRecord(tmdbId = Some(42))),
-    ("The Sting", Some(2025), MovieRecord(tmdbId = Some(99)))
+    ("The Sting", Some(2024), MovieRecord(tmdbId = Some(TmdbId(42)))),
+    ("The Sting", Some(2025), MovieRecord(tmdbId = Some(TmdbId(99))))
   ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
   private val TheSting = "https://www.metacritic.com/movie/the-sting"
   private def stingMc(gets: java.util.concurrent.atomic.AtomicInteger): MetacriticClient =

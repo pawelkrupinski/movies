@@ -3,7 +3,7 @@ package integration
 import play.api.libs.json.Json
 import services.identity._
 import services.identity.measures._
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.titles.TitleContainment
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
@@ -139,7 +139,7 @@ object IdentityDecorationCandidates {
             else if (was.nonEmpty) "move"
             // a double programme matches neither of its works: a stripped banner must not make it a single film's
             else if (services.identity.measures.ListingShape.billsSeveral(listing) || MultiFilmBill.billsTwoWorks(MeasuredListing(listing.title, Some(listing.rawTitle), decorations = base))) "wrong"
-            else UnmatchedClusters.verdict(UnmatchedClusters.Take(cc, key.venue, key.rawTitle, t.film.stripPrefix("tmdb:").toIntOption.filter(_ => t.film.startsWith("tmdb:")),
+            else UnmatchedClusters.verdict(UnmatchedClusters.Take(cc, key.venue, key.rawTitle, t.film.stripPrefix("tmdb:").toIntOption.filter(_ => t.film.startsWith("tmdb:")).map(TmdbId(_)),
               Option.when(t.film.startsWith("imdb:"))(t.film.stripPrefix("imdb:")), "", t.title), labels) match {
               case TakeJudgements.Verdict.Confirmed => "right"
               case TakeJudgements.Verdict.Denied    => "wrong"

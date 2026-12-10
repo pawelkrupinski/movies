@@ -1,7 +1,7 @@
 package services.movies
 
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
@@ -86,7 +86,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
   it should "tell, each projection, exactly the takes it moved on the site" in {
     val w = stoppedAfterAll(new CutOver)
     // a listing's state on the site: on no stored film (None), or on one of this TMDB film (or none)
-    var before = Map.empty[ListingKey, Option[Int]]   // the boot's projection starts from no stored film
+    var before = Map.empty[ListingKey, Option[TmdbId]]   // the boot's projection starts from no stored film
     var told   = 0
     (Iterator.single(() => w.bootCutover()) ++ Iterator.continually(() => w.projectIdentity())).take(5).zipWithIndex.foreach { case (project, n) =>
       w.drainTold()

@@ -9,7 +9,7 @@ import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import services.MongoConnection
 import services.events.ImdbIdMissing
 import services.tasks.ScrapeReaper
@@ -335,7 +335,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     // seed and the sweep would walk an empty cache — passing whatever the gate did.
     override lazy val movieRepository: services.movies.MovieRepository & services.movies.MovieChangeFeed =
       new services.movies.InMemoryMovieRepository(
-        Seq(("Diuna", Some(2024), models.MovieRecord(tmdbId = Some(438631), imdbId = Some("tt15239678")))), normalizer = titleNormalizer)
+        Seq(("Diuna", Some(2024), models.MovieRecord(tmdbId = Some(TmdbId(438631)), imdbId = Some(ImdbId("tt15239678"))))), normalizer = titleNormalizer)
 
     def sources: Seq[String] = refreshed.toArray(Array.empty[String]).toSeq
   }
@@ -357,7 +357,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val wiring = new RatingSourceRecordingWiring {
       override lazy val movieRepository: services.movies.MovieRepository & services.movies.MovieChangeFeed =
         new services.movies.InMemoryMovieRepository(Seq(("Brzezina", Some(1970), models.MovieRecord(
-          imdbId = Some("tt0068321"), filmwebUrl = Some("https://www.filmweb.pl/film/Brzezina-1970-8085")))), normalizer = titleNormalizer)
+          imdbId = Some(ImdbId("tt0068321")), filmwebUrl = Some("https://www.filmweb.pl/film/Brzezina-1970-8085")))), normalizer = titleNormalizer)
     }
     wiring.movieCache.rehydrate()
 
@@ -394,10 +394,10 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     // drain look concurrent if the queue ever handed the same task out twice.
     override lazy val movieRepository: services.movies.MovieRepository & services.movies.MovieChangeFeed =
       new services.movies.InMemoryMovieRepository(Seq(
-        ("Diuna",     Some(2024), models.MovieRecord(tmdbId = Some(438631), imdbId = Some("tt15239678"))),
-        ("Zimna wojna", Some(2018), models.MovieRecord(tmdbId = Some(468622), imdbId = Some("tt6543652"))),
-        ("Ida",       Some(2013), models.MovieRecord(tmdbId = Some(228150), imdbId = Some("tt2718492"))),
-        ("Boże Ciało", Some(2019), models.MovieRecord(tmdbId = Some(550310), imdbId = Some("tt9078374")))), normalizer = titleNormalizer)
+        ("Diuna",     Some(2024), models.MovieRecord(tmdbId = Some(TmdbId(438631)), imdbId = Some(ImdbId("tt15239678")))),
+        ("Zimna wojna", Some(2018), models.MovieRecord(tmdbId = Some(TmdbId(468622)), imdbId = Some(ImdbId("tt6543652")))),
+        ("Ida",       Some(2013), models.MovieRecord(tmdbId = Some(TmdbId(228150)), imdbId = Some(ImdbId("tt2718492")))),
+        ("Boże Ciało", Some(2019), models.MovieRecord(tmdbId = Some(TmdbId(550310)), imdbId = Some(ImdbId("tt9078374"))))), normalizer = titleNormalizer)
 
   }
 
@@ -619,7 +619,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
     val relay = "Samson i dalila | metropolitan opera: live in hd 2026/27"
     val stored = models.StoredMovieRecord.synthesised(relay, None, MovieRecord(
-      imdbRating = Some(6.8), imdbId = Some("tt0041838"), tmdbId = Some(29993), data = Map[Source, SourceData](
+      imdbRating = Some(6.8), imdbId = Some(ImdbId("tt0041838")), tmdbId = Some(TmdbId(29993)), data = Map[Source, SourceData](
         Kino1410 -> SourceData(title = Some(relay), rawTitle = Some(relay)),
         Tmdb     -> SourceData(title = Some("Samson i Dalia"), originalTitle = Some("Samson and Delilah"), releaseYear = Some(1949),
                       runtimeMinutes = Some(131), director = Seq("Cecil B. DeMille"), countries = Seq("USA")))), normalizer)

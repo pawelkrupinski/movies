@@ -6,7 +6,7 @@ import play.api.libs.json.{JsArray, JsNull, JsNumber, JsObject, JsString, Json}
 import services.identity._
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import tools._
 
 import java.nio.file.{Files, Path}
@@ -93,7 +93,7 @@ object IdentityResolveDump {
         "venue"       -> JsString(l.key.venue),
         "rawTitle"    -> JsString(l.key.rawTitle),
         "cluster"     -> JsNumber(clusterOf.getOrElse(l.key, -1)),
-        "film"        -> d.film.fold[play.api.libs.json.JsValue](JsNull)(JsNumber(_)),
+        "film"        -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
         "filmTitle"   -> d.film.flatMap(resolution.films.get).fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.title} (${f.year.getOrElse("?")})")),
         "confidence"  -> JsNumber(BigDecimal(d.confidence).setScale(4, BigDecimal.RoundingMode.HALF_UP)),
         "basis"       -> JsString(d.basis.toString),
@@ -197,7 +197,7 @@ object IdentityResolveDump {
     val lines = taken.decisions.filter(d => taking(d.basis)).flatMap { d =>
       d.members.flatMap(byKey.get).map(l => Json.stringify(JsObject(Seq(
         "venue" -> JsString(l.key.venue), "rawTitle" -> JsString(l.key.rawTitle), "basis" -> JsString(d.basis.toString),
-        "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(JsNumber(_)),
+        "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
         "fallback" -> d.fallback.fold[play.api.libs.json.JsValue](JsNull)(f => JsString(f.id)),
         "agreement" -> JsString(d.explanation.lastOption.getOrElse(""))))))
     }
@@ -214,7 +214,7 @@ object IdentityResolveDump {
     Files.writeString(dir.resolve(s"final-${c.country.code}.jsonl"), taken.decisions.flatMap { d =>
       d.members.flatMap(byKey.get).map(l => Json.stringify(JsObject(Seq(
         "venue" -> JsString(l.key.venue), "rawTitle" -> JsString(l.key.rawTitle), "key" -> JsString(ListingKey.serialised(l.key)),
-        "basis" -> JsString(d.basis.toString), "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(JsNumber(_)),
+        "basis" -> JsString(d.basis.toString), "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
         "fallback" -> d.fallback.fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.source}:${f.id}"))))))
     }.sorted.mkString("", "\n", "\n"))
     catalogueReport(c, taken, byKey, catalogue, imdb => Try(tmdb.findByImdbId(imdb).map(_.id)).toOption.flatten, dir)
@@ -223,7 +223,7 @@ object IdentityResolveDump {
   /** What every cluster's catalogue ids name — the matched ones too — beside the film it took: `catalogue-<cc>.jsonl`, one
    *  line a cluster carrying a mappable id, `verdict` `agrees`, `contradicts` (the exact id names another TMDB film: a
    *  likely wrong match, to list, never to switch), `untaken` (no film either way) or `unmapped` (its ids map to none). */
-  private def catalogueReport(c: Corpus, taken: Resolution, byKey: Map[ListingKey, Listing], catalogue: CatalogueFill, find: String => Option[Int],
+  private def catalogueReport(c: Corpus, taken: Resolution, byKey: Map[ListingKey, Listing], catalogue: CatalogueFill, find: ImdbId => Option[TmdbId],
                               dir: java.nio.file.Path): Unit = {
     import services.identity.agreement.Catalogue
     val clusters = taken.decisions.map(d => d -> d.members.flatMap(byKey.get)).filter(_._2.nonEmpty)
@@ -248,14 +248,14 @@ object IdentityResolveDump {
         }
         Json.stringify(JsObject(Seq(
           "verdict" -> JsString(verdict), "basis" -> JsString(d.basis.toString),
-          "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(JsNumber(_)),
+          "film" -> d.film.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
           "filmTitle" -> d.film.flatMap(taken.films.get).fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.title} (${f.year.getOrElse("?")})")),
           "fallback" -> d.fallback.fold[play.api.libs.json.JsValue](JsNull)(f => JsString(s"${f.source}:${f.id}")),
-          "catalogue" -> mapped.fold[play.api.libs.json.JsValue](JsNull)(JsNumber(_)),
+          "catalogue" -> mapped.fold[play.api.libs.json.JsValue](JsNull)(id => JsNumber(id.value)),
           "id" -> named.fold[play.api.libs.json.JsValue](JsNull)(n => JsString(s"${n.id.source}:${n.id.id}")),
           "linked" -> JsString(named.fold("")(n => if (n.linked) "page" else "listing")),
           "item" -> named.flatMap(_.item).fold[play.api.libs.json.JsValue](JsNull)(JsString(_)),
-          "imdb" -> named.flatMap(_.imdb).fold[play.api.libs.json.JsValue](JsNull)(JsString(_)),
+          "imdb" -> named.flatMap(_.imdb).fold[play.api.libs.json.JsValue](JsNull)(id => JsString(id.value)),
           "via" -> named.fold[play.api.libs.json.JsValue](JsNull)(n => JsString(n.hit.via)),
           "listings" -> JsNumber(ls.size),
           "members" -> JsArray(ls.take(6).map(l => JsString(s"${l.key.venue} | ${l.key.rawTitle}"))))))

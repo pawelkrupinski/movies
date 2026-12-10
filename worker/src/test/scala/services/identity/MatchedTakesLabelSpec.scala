@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scripts.IdentityUnifiedFit
@@ -27,7 +28,7 @@ class MatchedTakesLabelSpec extends AnyFlatSpec with Matchers {
   private val rows   = IdentityUnifiedFit.read(IdentityUnifiedFit.Takes)
 
   private def take(row: IdentityUnifiedFit.Row): Take = Take(row.country, row.venue, row.rawTitle,
-    row.film.stripPrefix("tmdb:").toIntOption.filter(_ => row.film.startsWith("tmdb:")),
+    row.film.stripPrefix("tmdb:").toIntOption.filter(_ => row.film.startsWith("tmdb:")).map(TmdbId(_)),
     Option.when(row.film.startsWith("imdb:"))(row.film.stripPrefix("imdb:")), "", row.filmTitle)
 
   private val listed = IdentityJudgements.tolerated(judged, IdentityJudgements.Scope.Rows).keySet

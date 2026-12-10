@@ -1,7 +1,7 @@
 package services.identity
 package adapters
 
-import models.{FilmId, ListingKey, MovieRecord, StoredMovieRecord}
+import models.{FilmId, ImdbId, ListingKey, MovieRecord, StoredMovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identityprojection.{IdentityProjectionMetrics, ProjectionDrift, ProjectionTick}
@@ -28,14 +28,14 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
   "a reconcile's drift" should "count and name each film written or retired outside its scope, and none inside it" in {
     val inScope  = ListingKey.Published("Kino Muza", "Inside", None, Nil)
     val stored   = Seq(
-      StoredMovieRecord("Moved", Some(2020), MovieRecord(imdbId = Some("tt1")), FilmId("f-moved")),
+      StoredMovieRecord("Moved", Some(2020), MovieRecord(imdbId = Some(ImdbId("tt1"))), FilmId("f-moved")),
       StoredMovieRecord("Old Key", Some(2019), MovieRecord(), FilmId("f-key")),
       StoredMovieRecord("Scoped", Some(2020), MovieRecord(), FilmId("f-scoped")))
-    val changed  = Seq(film("f-new", "New", MovieRecord()), film("f-moved", "Moved", MovieRecord(imdbId = Some("tt2"))),
-      film("f-key", "New Key", MovieRecord()), film("f-scoped", "Scoped", MovieRecord(imdbId = Some("tt3"))),
-      film("f-listed", "Listed", MovieRecord(imdbId = Some("tt4")), members = Seq(inScope)),
+    val changed  = Seq(film("f-new", "New", MovieRecord()), film("f-moved", "Moved", MovieRecord(imdbId = Some(ImdbId("tt2")))),
+      film("f-key", "New Key", MovieRecord()), film("f-scoped", "Scoped", MovieRecord(imdbId = Some(ImdbId("tt3")))),
+      film("f-listed", "Listed", MovieRecord(imdbId = Some(ImdbId("tt4"))), members = Seq(inScope)),
       // stored under the plain key a film inside the scope is drafted under: the closed scope takes it in
-      film("f-collide", "Scoped Again", MovieRecord(imdbId = Some("tt5"))))
+      film("f-collide", "Scoped Again", MovieRecord(imdbId = Some(ImdbId("tt5")))))
     val collider = StoredMovieRecord("Scoped", Some(2020), MovieRecord(), FilmId("f-collide"))
     val plan     = ProjectionPlan(changed, Seq(FilmId("f-gone"), FilmId("f-scoped-gone")), Nil, Regroupings(0, 0, 0, 0, 0))
     val tick     = ProjectionTick(None, Some(plan), 0, 0, 0, 0, None, changed = changed)

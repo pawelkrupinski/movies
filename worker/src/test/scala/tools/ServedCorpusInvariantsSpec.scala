@@ -24,7 +24,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     cinema -> CinemaMovie(Movie(title), cinema, None, None, None, Nil, Nil, at.map(Showtime(_, bookingUrl = None)))
 
   private def film(id: String, title: String, tmdbId: Option[Int], slots: (Cinema, String)*): StoredMovieRecord =
-    StoredMovieRecord(title, Some(2026), MovieRecord(tmdbId = tmdbId, data = slots.map { case (c, t) =>
+    StoredMovieRecord(title, Some(2026), MovieRecord(tmdbId = tmdbId.map(TmdbId(_)), data = slots.map { case (c, t) =>
       (titleNormalizer.slotKey(c, t): Source) -> SourceData(title = Some(t), showtimes = Seq(Showtime(Seven, None)))
     }.toMap), FilmId(id))
 
@@ -81,7 +81,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
   }
 
   "two films holding one tmdbId" should "be named" in {
-    check(records = Seq(records.head, records(1).copy(record = records(1).record.copy(tmdbId = Some(1))))).mkString should
+    check(records = Seq(records.head, records(1).copy(record = records(1).record.copy(tmdbId = Some(TmdbId(1)))))).mkString should
       include("tmdb 1:")
   }
 
@@ -96,7 +96,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
   "a venue whose own year and director both deny its film" should "be named as a wrong merge — and nothing weaker should" in {
     // PL sample, 2026-09-25: Kinoteka's Wong Kar Wai "Happy Together" served as Kim Jeong-hwan's 2018 film.
     def resolved(tmdbYear: Int, tmdbDirector: String, slotYear: Int, slotDirector: String) = StoredMovieRecord("Happy Together",
-      Some(tmdbYear), MovieRecord(tmdbId = Some(551655), data = Map[Source, SourceData](
+      Some(tmdbYear), MovieRecord(tmdbId = Some(TmdbId(551655)), data = Map[Source, SourceData](
         Tmdb     -> SourceData(title = Some("Happy Together"), releaseYear = Some(tmdbYear), director = Seq(tmdbDirector)),
         Kinoteka -> SourceData(title = Some("Happy Together"), releaseYear = Some(slotYear), director = Seq(slotDirector)))), FilmId("f9"))
     def keys(r: StoredMovieRecord) = ServedCorpusInvariants.wrongMerges(Seq(r), titleNormalizer).map(_._1)
@@ -108,7 +108,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
 
     // A venue that writes its year only into the title (the US shape): "A Star Is Born (1954)"
     // served as Cooper's 2018 film, found by the per-listing check on the US corpus.
-    val garland = StoredMovieRecord("A Star Is Born", Some(2018), MovieRecord(tmdbId = Some(332562), data = Map[Source, SourceData](
+    val garland = StoredMovieRecord("A Star Is Born", Some(2018), MovieRecord(tmdbId = Some(TmdbId(332562)), data = Map[Source, SourceData](
       Tmdb     -> SourceData(title = Some("A Star Is Born"), releaseYear = Some(2018), director = Seq("Bradley Cooper")),
       Kinoteka -> SourceData(title = Some("A Star Is Born (1954)"), director = Seq("George Cukor")))), FilmId("f8"))
     ServedCorpusInvariants.wrongMerges(Seq(garland), titleNormalizer).map(_._1) shouldBe Seq("astarisborn|2018")
@@ -121,7 +121,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     def paged(title: String, page: String, at: LocalDateTime) = Helios -> CinemaMovie(Movie(title), Helios, None, Some(page),
       None, Nil, Nil, Seq(Showtime(at, bookingUrl = None)))
     def holding(id: String, year: Int, page: String, at: LocalDateTime) = StoredMovieRecord("Lalka", Some(year),
-      MovieRecord(tmdbId = Some(year), data = Map[Source, SourceData](titleNormalizer.slotKey(Helios, "Lalka") ->
+      MovieRecord(tmdbId = Some(TmdbId(year)), data = Map[Source, SourceData](titleNormalizer.slotKey(Helios, "Lalka") ->
         SourceData(title = Some("Lalka"), releaseYear = Some(year), filmUrl = Some(page), showtimes = Seq(Showtime(at, None))))),
       FilmId(id))
     check(listings = Seq(paged("Lalka", pageHas, Nine), paged("Lalka", pageKawalski, Seven)),
@@ -136,7 +136,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     def dated(title: String, year: Option[Int], at: LocalDateTime) =
       Helios -> CinemaMovie(Movie(title, releaseYear = year), Helios, None, None, None, Nil, Nil, Seq(Showtime(at, bookingUrl = None)))
     def holding(id: String, year: Int, at: LocalDateTime*) = StoredMovieRecord("Sinn und Sinnlichkeit", Some(year),
-      MovieRecord(tmdbId = Some(year), data = Map[Source, SourceData](titleNormalizer.slotKey(Helios, "Sinn und Sinnlichkeit") ->
+      MovieRecord(tmdbId = Some(TmdbId(year)), data = Map[Source, SourceData](titleNormalizer.slotKey(Helios, "Sinn und Sinnlichkeit") ->
         SourceData(title = Some("Sinn und Sinnlichkeit"), releaseYear = Some(year), showtimes = at.map(Showtime(_, None))))), FilmId(id))
     check(listings = Seq(dated("Sinn und Sinnlichkeit", Some(1996), Seven), dated("Sinn und Sinnlichkeit", None, Nine)),
       records = Seq(holding("f1", 1996, Seven), holding("f2", 2026, Nine)),

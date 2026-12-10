@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.{DecisionTrace, Film, Listing, ResolverDecision, TakeOutcome}
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.LoneElement
@@ -327,7 +327,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
       def hasDetail(l: Listing): Boolean = false
       def detail(l: Listing): Answer[Option[DetailFacts]] = table.detail(l)
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-      def film(id: Int): Answer[Option[Film]] = if (unanswered(id)) Answer.Unknown else table.film(id)
+      def film(id: TmdbId): Answer[Option[Film]] = if (unanswered(id.value)) Answer.Unknown else table.film(id)
     }
     val model = new IncrementalResolver(lookups, germany, IdentityCalibration.resolver, decorations = TitleDecorations.None)
     def filmOf(l: Listing) = model.decisions.find(_.listings(l.key)).flatMap(_.film)
@@ -341,7 +341,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
       takes("schleinzer").flatten.toSet should (be(empty) or be(Set(1176962)))
     }
     unanswered = Set.empty
-    model.batch(answered = AnswersChanged(Set.empty, films.map(_.id).toSet))
+    model.batch(answered = AnswersChanged(Set.empty, (films.map(_.id).toSet).map(TmdbId(_))))
     // every record answered: each its own film, the bare billings free to join one — Cineamo's linked film
     withClue(takes)(takes shouldBe Map("schleinzer" -> Seq(Some(1176962)), "bare" -> Seq(Some(1176962)),
       "babayan" -> Seq(Some(1712584)), "saada" -> Seq(Some(846864))))
@@ -443,7 +443,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.batch(seen = Seq(listing(Multikino, "Lalka", Some(1968)), listing(Helios, "Lalka"), listing(Multikino, "Matilda", Some(1996))))
     val afterTwo = model.familiesResolved
     afterTwo shouldBe 2
-    model.batch(answered = AnswersChanged(Set(CandidateQuery.Title("Nothing anyone asked")), Set(999)))
+    model.batch(answered = AnswersChanged(Set(CandidateQuery.Title("Nothing anyone asked")), Set(TmdbId(999))))
     model.familiesResolved shouldBe afterTwo                    // nothing held asked it: nothing moves
     model.batch(seen = Seq(listing(Helios, "Faust", Some(1926))))
     model.familiesResolved shouldBe afterTwo + 1                // a film of its own: its family alone

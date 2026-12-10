@@ -1,6 +1,6 @@
 package controllers
 
-import models.{Helios, Movie, MovieRecord}
+import models.{Helios, Movie, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsBoolean, Json}
@@ -17,12 +17,12 @@ class ApiFilmProvisionalSpec extends AnyFlatSpec with Matchers {
       cinemaFilmUrls = Seq(Helios -> "https://helios.pl/film/rose"), record = record)
 
   "the repertoire film" should "say provisional while its identity take is Pending" in {
-    val json = Json.toJson(ApiFilm.from(film(MovieRecord(tmdbId = Some(901251), tmdbProvisional = true)), java.util.Locale.ENGLISH))
+    val json = Json.toJson(ApiFilm.from(film(MovieRecord(tmdbId = Some(TmdbId(901251)), tmdbProvisional = true)), java.util.Locale.ENGLISH))
     (json \ "provisional").toOption shouldBe Some(JsBoolean(true))
   }
 
   it should "carry no provisional field once its take is decided" in {
-    val json = Json.toJson(ApiFilm.from(film(MovieRecord(tmdbId = Some(901251))), java.util.Locale.ENGLISH))
+    val json = Json.toJson(ApiFilm.from(film(MovieRecord(tmdbId = Some(TmdbId(901251)))), java.util.Locale.ENGLISH))
     (json \ "provisional").toOption shouldBe None
   }
 }

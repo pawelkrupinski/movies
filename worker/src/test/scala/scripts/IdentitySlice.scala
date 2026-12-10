@@ -17,6 +17,7 @@ import java.util.Locale
 import scala.annotation.nowarn
 import scala.jdk.CollectionConverters._
 import scala.util.Try
+import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 import tools.OlderRefTypes.TmdbFilm
 
 /**
@@ -209,9 +210,9 @@ object IdentitySlice {
     lazy val settling = new Asking(filedLookups.getOrElse(recorded), tools.RecordedCorpus.givenUp)
     lazy val settled: IdentityLookups = OlderRefs.passing(classOf[IdentityLookups], settling, recorded, OlderRefs.NewerLookups)
     /** The filed IMDb finds read ([[filedFind]]): a drift slice keeps them as it keeps every other filed answer it read. */
-    val findsRead = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
+    val findsRead = new java.util.concurrent.ConcurrentHashMap[RefImdbId, Option[RefTmdbId]]()
     /** Prod's filed find of `imdb`, read noted. */
-    def filedFind(imdb: String): Option[Option[Int]] = { val found = filed.finds.get(imdb); found.foreach(findsRead.put(imdb, _)); found }
+    def filedFind(imdb: RefImdbId): Option[Option[RefTmdbId]] = { val found = filed.finds.get(imdb); found.foreach(findsRead.put(imdb, _)); found }
     val families: Seq[VoterFamily] = UnmatchedClusters.familiesOf(country)
     val sources: Map[VoterFamily, FamilySource] = Seq(OlderRefs.imdbFamily[FamilySource](fetch),
       new WikiFamily(new services.enrichment.WikidataClient(fetch), country.language.getLanguage),
@@ -229,11 +230,11 @@ object IdentitySlice {
     private def noted[A](answer: Answer[A], question: => String): Answer[A] =
       if (answer == Answer.Unknown) { unanswered.add(question); unansweredAs } else answer
     override def hasDetail(listing: Listing): Boolean = inner.hasDetail(listing)
-    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit = inner.prefetch(queries, films, details)
+    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[RefTmdbId], details: Iterable[Listing]): Unit = inner.prefetch(queries, films, details)
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = noted(inner.detail(listing), s"page ${listing.page.getOrElse(listing.key.venue)}")
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = noted(inner.candidates(query), DecisionTrace.renderQuery(query))
-    override def film(tmdbId: Int): Answer[Option[TmdbFilm]] = noted(inner.film(tmdbId), s"tmdb $tmdbId")
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]] = noted(inner.cast(tmdbId), s"cast $tmdbId")
+    override def film(tmdbId: RefTmdbId): Answer[Option[TmdbFilm]] = noted(inner.film(tmdbId), s"tmdb $tmdbId")
+    override def cast(tmdbId: RefTmdbId): Answer[Option[Seq[String]]] = noted(inner.cast(tmdbId), s"cast $tmdbId")
   }
 
   /** Why this code's model decides a captured listing otherwise, from the questions it left unanswered: (a) a question
@@ -290,10 +291,10 @@ object IdentitySlice {
     val hashing  = new PosterHashing(new services.sharecards.EgressPosterDownload(reads.fetch), new services.sharecards.VipsPosterShrinker(binary = None),
       id => reads.tmdb.posters(id, also = Seq("en")), reads.country.language.getLanguage)
     val catalogue = new CatalogueFill(store, reads.clock, reads.fetch)
-    val findsRead = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
+    val findsRead = new java.util.concurrent.ConcurrentHashMap[RefImdbId, Option[RefTmdbId]]()
     // the recording's find first; one it does not hold, prod's filed one where there is; else given up on
-    def tmdbOf(imdb: String): Answer[Option[Int]] = reads.gaps.answered(reads.tmdb.findByImdbId(imdb).map(_.id)) match {
-      case Answer.Unknown => reads.filed.finds.get(imdb).fold[Answer[Option[Int]]](tools.RecordedCorpus.givenUp) { found => findsRead.put(imdb, found); Answer.Known(found) }
+    def tmdbOf(imdb: RefImdbId): Answer[Option[RefTmdbId]] = reads.gaps.answered(reads.tmdb.findByImdbId(imdb).map(_.id)) match {
+      case Answer.Unknown => reads.filed.finds.get(imdb).fold[Answer[Option[RefTmdbId]]](tools.RecordedCorpus.givenUp) { found => findsRead.put(imdb, found); Answer.Known(found) }
       case known          => known
     }
     val periodic = OlderRefs.agreementStage(reads.families.map(f => f -> store.answers(f)).toMap, reads.settled, reads.normalizer, IdentityCalibration.resolver,
@@ -432,7 +433,7 @@ object IdentitySlice {
   def filmOf(d: ResolverDecision): String = d.film.map(id => s"tmdb:$id").orElse(d.fallback.map(f => s"${f.source}:${f.id}")).getOrElse("none")
 
   def rows(selector: String, wanted: Seq[ListingKey], decided: Decided, labels: Seq[UnmatchedClusters.Label], country: Country,
-           films: Int => Option[TmdbFilm]): Seq[TakeRow] = {
+           films: RefTmdbId => Option[TmdbFilm]): Seq[TakeRow] = {
     val model = UnmatchedClusters.resolutionOf(decided.model)
     wanted.flatMap { key =>
       decided.agreed.decisionOf.get(key).map { d =>
@@ -741,7 +742,7 @@ object IdentitySlice {
     val decided   = decide(slice.core, slice.context, reads, slice.selector)
     val wanted    = slice.seeds.toSeq.sortBy(ListingKey.serialised)
     // a tool file: `Known`, which every ref it is dropped into has, not `Answer.answered` (2026-11-06)
-    val films     = (id: Int) => reads.lookups.film(id) match { case Answer.Known(film) => film; case _ => None }
+    val films     = (id: RefTmdbId) => reads.lookups.film(id) match { case Answer.Known(film) => film; case _ => None }
     val takes     = rows(slice.selector, wanted, decided, labels, slice.country, films)
     println(s"\n## ${slice.selector}: ${wanted.size} listing(s); slice core ${slice.core.size}, context ${slice.context.size}, " +
       s"${slice.http.size} answers (${slice.http.values.count(_ == SliceHttp.Outcome.Gap)} recording gaps); decided in " +

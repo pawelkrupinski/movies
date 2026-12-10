@@ -79,7 +79,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val m = new RecordingReadModelProjectionMetrics()
     val metered = projectorOver(repository, rm, m)
     def withSynopsis(rating: Option[Double], blurb: String) =
-      MovieRecord(imdbRating = rating, tmdbId = Some(1), data = Map[Source, SourceData](
+      MovieRecord(imdbRating = rating, tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Foo"), synopsis = Some(blurb), showtimes = Seq(at("2026-06-12T20:00"))),
         Tmdb      -> SourceData(title = Some("Foo"), synopsis = Some("the shared blurb"))))
     repository.upsert("Foo", Some(2024), withSynopsis(Some(8.0), "Poznań's own blurb"))
@@ -376,7 +376,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "a synopsis change at a cinema" should "RECOMPUTE metadata (a showtimes-stripped hash still sees it)" in {
     val Swept(repository, rm, m, projector, _) = sweptOver()
     val shows = Seq(at("2026-06-12T20:00"))
-    def withSynopsis(s: String) = MovieRecord(tmdbId = Some(1),
+    def withSynopsis(s: String) = MovieRecord(tmdbId = Some(TmdbId(1)),
       data = Map[Source, SourceData](Multikino -> slot(shows).copy(synopsis = Some(s))))
 
     projector.onMovieUpsert(stored(withSynopsis("A short blurb.")))
@@ -441,11 +441,11 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     .groupMap(_._1)(_._2).toSeq.sortBy(_._1).take(3).flatMap(_._2.take(2))
 
   /** Foo showing on the 12th at the first three of `venues`. */
-  private def fooAtThreeVenues = MovieRecord(tmdbId = Some(1), data = venues.take(3).map(c => (c: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")))).toMap)
+  private def fooAtThreeVenues = MovieRecord(tmdbId = Some(TmdbId(1)), data = venues.take(3).map(c => (c: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")))).toMap)
 
   "a showtime change at one venue of several" should "rebuild only that venue's screenings row" in {
     val Swept(repository, rm, m, projector, _) = sweptOver()
-    def row(extra: Seq[Showtime]) = stored(MovieRecord(tmdbId = Some(1), data = venues.take(3).zipWithIndex.map { (cinema, i) =>
+    def row(extra: Seq[Showtime]) = stored(MovieRecord(tmdbId = Some(TmdbId(1)), data = venues.take(3).zipWithIndex.map { (cinema, i) =>
       (cinema: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")) ++ (if (i == 1) extra else Nil)) }.toMap))
 
     projector.onMovieUpsert(row(Nil))
@@ -509,7 +509,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     def rebuiltPerStep(venueCount: Int): Seq[(Int, Int)] = {
       val Swept(repository, rm, m, projector, _) = sweptOver()
       val cinemas = wide.take(venueCount)
-      def row(rating: Double, moved: Boolean) = stored(MovieRecord(imdbRating = Some(rating), tmdbId = Some(1),
+      def row(rating: Double, moved: Boolean) = stored(MovieRecord(imdbRating = Some(rating), tmdbId = Some(TmdbId(1)),
         data = cinemas.zipWithIndex.map { (cinema, i) =>
           (cinema: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")) ++ (if (moved && i == 0) Seq(at("2026-06-13T18:00")) else Nil))
         }.toMap))
@@ -555,7 +555,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
           case 5 => rating = Some(random.nextInt(10).toDouble)
           case _ => sweeper.pruneOrphans()
         }
-        val row = stored(MovieRecord(imdbRating = rating, tmdbId = Some(1), data = data))
+        val row = stored(MovieRecord(imdbRating = rating, tmdbId = Some(TmdbId(1)), data = data))
         repository.upsert(row.title, row.year, row.record)
         projector.onMovieUpsert(row)
 
@@ -679,7 +679,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // The REMOVAL half of the same blind spot, which no sweep heals: a film deleted while the boot reads ran is held,
   // read again once they finish, found absent, and retired — its card and screenings leave the read model.
   it should "retire a film the stream deleted while they ran, once they finish" in {
-    val record  = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    val record  = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00")))))
     val (repository, deleted) = repositoryRunningAfterFirstScan(repository => repository.delete("Foo", Some(2024)))
     val rm = new InMemoryReadModelRepository()
@@ -960,7 +960,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     def yearKey(y: Int) = s"${titleNormalizer.sanitize("Foo")}|$y"
     // A film whose reported year was 2025 when an earlier projector ran.
     def recordYear(y: Int) =
-      MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](Multikino ->
+      MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Multikino ->
         SourceData(title = Some("Foo"), releaseYear = Some(y),
           filmUrl = Some("https://mk/foo"), showtimes = Seq(at("2026-06-12T20:00")))))
 
@@ -1128,7 +1128,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = InMemoryMovieRepository.withSideRows(normalizer = titleNormalizer)
     val rm = new InMemoryReadModelRepository()
     val m  = new RecordingReadModelProjectionMetrics()
-    def film(times: Seq[Showtime]) = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    def film(times: Seq[Showtime]) = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino   -> SourceData(title = Some("Foo"), showtimes = times),
       KinoMuranow -> SourceData(title = Some("Foo"), showtimes = Nil)))
     repository.upsert("Foo", Some(2024), film(Seq(at("2026-06-12T20:00"))))
@@ -1311,7 +1311,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val m  = new RecordingReadModelProjectionMetrics()
     val projector = projectorOver(repository, rm, m)
     val sweeper = sweeperOf(projector)
-    def foo(showtime: String) = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    def foo(showtime: String) = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at(showtime))),
       KinoMuranow -> SourceData(title = Some("Foo"), showtimes = Nil)))
     repository.upsert("Foo", Some(2024), foo("2026-06-12T20:00"))
@@ -1679,9 +1679,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val counting  = new SlotTitleCountingNormalizer(banner)
     val repository = new InMemoryMovieRepository(normalizer = counting)
     val rm        = new InMemoryReadModelRepository()
-    repository.upsert("Foo", Some(2024), MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
-      Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))),
-      KinoMuranow -> SourceData(title = Some(banner), showtimes = Seq(at("2026-06-13T20:00"))))))
+    repository.upsert("Foo", Some(2024), fooAtMultikinoAnd(Seq(at("2026-06-13T20:00")), muranowTitle = banner))
     val row = repository.findAll().head
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clockSkippingSliceOf(row.id))
     val sweeper = sweeperOf(projector)
@@ -1716,7 +1714,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val projector = projectorOver(repository, rm)
     val sweeper = sweeperOf(projector)
     val showing   = Seq(at("2026-10-02T18:00"))
-    repository.upsert("Foo", Some(2024), MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    repository.upsert("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino -> slot(showing), Helios -> slot(showing).copy(filmUrl = Some("https://helios/foo")),
       KinoMuza -> slot(showing).copy(filmUrl = Some("https://muza/foo")))))
     sweeper.reconcile()

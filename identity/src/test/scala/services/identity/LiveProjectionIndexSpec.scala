@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{FilmId, StoredMovieRecord}
+import models.{FilmId, StoredMovieRecord, TmdbId}
 
 import tools.SpecClock.given
 
@@ -38,7 +38,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
 
   /** Each listing decided as its own film's (1) match. */
   private def ownMatches(read: Seq[ProjectedListing]): Seq[ResolverDecision] =
-    read.map(l => ResolverDecision(Seq(l.listing.key), Some(1), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
+    read.map(l => ResolverDecision(Seq(l.listing.key), Some(TmdbId(1)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
 
   /** Multikino's "Lalka" of `year`, billed with one showtime, as read; and the slot key it is stored under. */
   private def lalkaAtMultikino(year: Int): (Seq[ProjectedListing], models.Source) = {
@@ -55,7 +55,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
   private final case class Retired(read: Seq[ProjectedListing], f1: StoredMovieRecord, decided: Seq[ResolverDecision])
   private def retiredLalka: Retired = {
     val (read, at) = lalkaAtMultikino(2026)
-    val f1      = StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(7), data = Map(at -> SourceData(title = Some("Lalka"),
+    val f1      = StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(TmdbId(7)), data = Map(at -> SourceData(title = Some("Lalka"),
       rawTitle = Some("Lalka"), releaseYear = Some(2026)))), FilmId("f1"), Some("lalka|"))
     Retired(read, f1, Seq(ResolverDecision(read.map(_.listing.key), None, 0.9, ResolverDecision.Basis.Vetoed, Nil)()))
   }
@@ -68,7 +68,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
         rawTitle = Some(l.listing.rawTitle), releaseYear = if (rng.nextInt(4) == 0) Some(1990) else l.listing.year,
         director = if (rng.nextInt(4) == 0) Seq("Someone") else l.listing.directors, filmUrl = l.listing.page)
     }.toMap
-    StoredMovieRecord("Film", None, MovieRecord(tmdbId = Option.when(rng.nextBoolean())(rng.nextInt(5)), data = data), FilmId(id), Some(s"film$id|"))
+    StoredMovieRecord("Film", None, MovieRecord(tmdbId = Option.when(rng.nextBoolean())(TmdbId(rng.nextInt(5))), data = data), FilmId(id), Some(s"film$id|"))
   }
 
   "The index kept between projections" should "be, after every step, the index built afresh from the same inputs" in {
@@ -103,7 +103,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
         decisions = grouped.map { case (g, keys) =>
           val members = keys.sorted
           g -> decisions.get(g).filter(_.members == members).getOrElse(
-            ResolverDecision(members, Option.when(g % 2 == 0)(g), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
+            ResolverDecision(members, Option.when(g % 2 == 0)(TmdbId(g)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
         }
         val held    = (k: ListingKey) => !unheld(k)
         val counters = FilmIdCounters.of(stored.keys.toSeq.sorted.zipWithIndex.map { case (id, i) => FilmIdCounter(id, i + 1L) }).toOption.get
@@ -152,7 +152,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val key   = ListingKey.Published(Rialto.displayName, "Belle", None, Nil)
     val first = Listing(Rialto, key, "Belle", "Belle", "Belle", None, Nil, None, None, None)
     def publish(l: Listing, showtimes: Int = 1) = live.update(Seq(Rialto.displayName -> Seq(ProjectedListing(l, 0, showtimes))), Seq(key),
-      Seq(ResolverDecision(Seq(key), Some(1), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()), Nil, SpecYear)
+      Seq(ResolverDecision(Seq(key), Some(TmdbId(1)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()), Nil, SpecYear)
     publish(first)
     live.formerly(key) shouldBe None
     val timed = first.copy(runtime = Some(121), originalTitle = Some("竜とそばかすの姫"))
@@ -205,7 +205,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
       case ListingKey.Native(v, p, r)        => ListingKey.Native(new String(v), new String(p), new String(r))
       case ListingKey.Published(v, r, y, ds) => ListingKey.Published(new String(v), new String(r), y, ds.map(new String(_)))
     }
-    val decided = read.map(l => ResolverDecision(Seq(copy(l.listing.key)), Some(1), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
+    val decided = read.map(l => ResolverDecision(Seq(copy(l.listing.key)), Some(TmdbId(1)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
     val stored  = Seq(film(new Random(3), "f1", read))
     live.update(read.groupBy(_.listing.venue).toSeq, read.map(_.listing.key), decided, stored, SpecYear)
     val index   = live.index(FilmIdCounters.of(Seq(FilmIdCounter("f1", 1L))).toOption.get)
@@ -220,7 +220,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     // same TMDB film — moves the listing to the other.
     val live    = new LiveProjectionIndex(normalizer)
     val (read, at) = lalkaAtMultikino(1968)
-    def film(id: String, year: Int, director: String) = StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(id.last.asDigit),
+    def film(id: String, year: Int, director: String) = StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(TmdbId(id.last.asDigit)),
       data = Map(at -> SourceData(title = Some("Lalka"), rawTitle = Some("Lalka"), releaseYear = Some(year), director = Seq(director),
         filmUrl = Some(s"https://multikino.pl/filmy/lalka-$id")))),
       FilmId(id), Some(s"lalka$id|"))
@@ -247,7 +247,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, Seq(f1), SpecYear)
     live.unplaced shouldBe empty
     live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty
-    live.unplaced shouldBe Seq(TakeChange.Unplaced(read.head.listing.key, "f1", Some(7)))
+    live.unplaced shouldBe Seq(TakeChange.Unplaced(read.head.listing.key, "f1", Some(TmdbId(7))))
     // a quiet write after it names none again
     live.written(Nil, Nil, SpecYear) shouldBe empty
     live.unplaced shouldBe empty

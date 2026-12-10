@@ -1,6 +1,6 @@
 package integration
 
-import models.{FilmId, StoredMovieRecord}
+import models.{FilmId, StoredMovieRecord, TmdbId}
 
 import tools.SpecTimeouts
 
@@ -66,7 +66,7 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
     java.time.LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
 
   private def recordShowing(at: java.time.LocalDateTime): MovieRecord =
-    MovieRecord(tmdbId = Some(4242), data = Map[Source, SourceData](
+    MovieRecord(tmdbId = Some(TmdbId(4242)), data = Map[Source, SourceData](
       Multikino   -> SourceData(title = Some(title), showtimes = Seq(Showtime(at, None))),
       KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(at.plusHours(2), None)))))
 

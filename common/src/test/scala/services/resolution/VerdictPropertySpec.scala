@@ -1,5 +1,6 @@
 package services.resolution
 
+import models.TmdbId
 import services.evidence.FilmEvidence
 
 import org.scalacheck.Gen
@@ -41,7 +42,7 @@ class VerdictPropertySpec extends IdentityPropertySpec {
   it should "abstain, not accept, on a verbatim credit the fold cannot read" in {
     val unreadable = "王家衛"
     SamePerson.tokens(unreadable) shouldBe empty
-    Verdict.of(FilmEvidence.empty.withDirectors(Seq(unreadable)), Candidate(1, crew = Seq(unreadable))) shouldBe
+    Verdict.of(FilmEvidence.empty.withDirectors(Seq(unreadable)), Candidate(TmdbId(1), crew = Seq(unreadable))) shouldBe
       Verdict.Insufficient
   }
 }

@@ -1,7 +1,7 @@
 package services.enrichment
 
 import clients.tools.FixtureFile
-import models.{Imdb, MovieRecord, Source, SourceData, Tmdb}
+import models.{Imdb, ImdbId, MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.RatingReplay._
@@ -61,15 +61,15 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
   }
 
   private val imdbRows = Seq(
-    Row("Kuzma", Some(2026), MovieRecord(tmdbId = Some(1), imdbId = Some("tt1"), imdbRating = Some(5.0))),
-    Row("Snow Leopard", Some(2023), MovieRecord(tmdbId = Some(2), imdbId = Some("tt2"), imdbRating = Some(6.0))),
-    Row("Details Blocked", Some(2024), MovieRecord(tmdbId = Some(3), imdbId = Some("tt3"), imdbRating = Some(5.0))),
-    Row("Unrated", Some(2026), MovieRecord(tmdbId = Some(4), imdbId = Some("tt4"), imdbRating = Some(3.0))),
-    Row("Rating Blocked", Some(2026), MovieRecord(tmdbId = Some(5), imdbId = Some("tt5"), imdbRating = Some(2.0))),
-    Row("Both Blocked", Some(2024), MovieRecord(tmdbId = Some(6), imdbId = Some("tt6"), imdbRating = Some(2.0))),
-    Row("No Such Title", Some(2024), MovieRecord(tmdbId = Some(8), imdbId = Some("tt8"), imdbRating = Some(4.0))),
-    Row("No Id", Some(2024), MovieRecord(tmdbId = Some(9))),
-    Row("Snow Held", Some(2023), MovieRecord(imdbId = Some("tt7"), imdbRating = Some(8.0),
+    Row("Kuzma", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")), imdbRating = Some(5.0))),
+    Row("Snow Leopard", Some(2023), MovieRecord(tmdbId = Some(TmdbId(2)), imdbId = Some(ImdbId("tt2")), imdbRating = Some(6.0))),
+    Row("Details Blocked", Some(2024), MovieRecord(tmdbId = Some(TmdbId(3)), imdbId = Some(ImdbId("tt3")), imdbRating = Some(5.0))),
+    Row("Unrated", Some(2026), MovieRecord(tmdbId = Some(TmdbId(4)), imdbId = Some(ImdbId("tt4")), imdbRating = Some(3.0))),
+    Row("Rating Blocked", Some(2026), MovieRecord(tmdbId = Some(TmdbId(5)), imdbId = Some(ImdbId("tt5")), imdbRating = Some(2.0))),
+    Row("Both Blocked", Some(2024), MovieRecord(tmdbId = Some(TmdbId(6)), imdbId = Some(ImdbId("tt6")), imdbRating = Some(2.0))),
+    Row("No Such Title", Some(2024), MovieRecord(tmdbId = Some(TmdbId(8)), imdbId = Some(ImdbId("tt8")), imdbRating = Some(4.0))),
+    Row("No Id", Some(2024), MovieRecord(tmdbId = Some(TmdbId(9)))),
+    Row("Snow Held", Some(2023), MovieRecord(imdbId = Some(ImdbId("tt7")), imdbRating = Some(8.0),
       data = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Pema Tseden"))))))
 
   private def imdbOwned(r: MovieRecord): String =
@@ -122,13 +122,13 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
   private val tmdbOriginal = (title: String) => Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some(title)))
 
   private val omdbRows = Seq(
-    Row("Aftersun", Some(2022), MovieRecord(tmdbId = Some(1))),
-    Row("Po słońcu", Some(2022), MovieRecord(tmdbId = Some(2), data = tmdbOriginal("Aftersun"))),
-    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(3))),
-    Row("Aftersun", Some(2021), MovieRecord(tmdbId = Some(4))),
-    Row("Identified", Some(2022), MovieRecord(tmdbId = Some(5), imdbId = Some("tt0000005"))),
+    Row("Aftersun", Some(2022), MovieRecord(tmdbId = Some(TmdbId(1)))),
+    Row("Po słońcu", Some(2022), MovieRecord(tmdbId = Some(TmdbId(2)), data = tmdbOriginal("Aftersun"))),
+    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(TmdbId(3)))),
+    Row("Aftersun", Some(2021), MovieRecord(tmdbId = Some(TmdbId(4)))),
+    Row("Identified", Some(2022), MovieRecord(tmdbId = Some(TmdbId(5)), imdbId = Some(ImdbId("tt0000005")))),
     Row("No Tmdb", Some(2022), MovieRecord()),
-    Row("Broken", Some(2022), MovieRecord(tmdbId = Some(7))))
+    Row("Broken", Some(2022), MovieRecord(tmdbId = Some(TmdbId(7)))))
 
   private def omdbOwned(r: MovieRecord): String = s"id=${r.imdbId.getOrElse("-")}"
 

@@ -1,6 +1,6 @@
 package controllers
 
-import models.CardId
+import models.{CardId, ImdbId}
 
 import models.{Helios, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,7 +26,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   private def buildControllers(clock: java.time.Clock = TestCityControllers.clock): TestCityControllers = {
     val now = TestCityControllers.now
     val record = MovieRecord(
-      imdbId = Some("tt999"),
+      imdbId = Some(ImdbId("tt999")),
       data = Map[Source, SourceData](
         Helios -> SourceData(
           title       = Some("Test Film"),
@@ -304,7 +304,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   private def windowController() = {
     val today = TestCityControllers.now
     def rec(title: String, when: LocalDateTime) = MovieRecord(
-      imdbId = Some("tt" + title.hashCode.abs),
+      imdbId = Some(ImdbId("tt" + title.hashCode.abs)),
       data = Map[Source, SourceData](Helios -> SourceData(
         title = Some(title), releaseYear = Some(2024),
         showtimes = Seq(models.Showtime(when, None, None, Nil)))))

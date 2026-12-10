@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.IdentityLookups
 import services.identity.measures.Listing
 import services.identity.measures.{Film, IdentityMeasures}
@@ -35,10 +36,15 @@ object HeldFamilyAnswers {
 final class HeldPosters(venues: Map[String, Option[PosterHash]], films: Map[Int, Seq[PosterHash]],
                         unreadable: Set[PosterQuestion] = Set.empty,
                         stale: Set[PosterQuestion] = Set.empty) extends PosterAnswers {
-  def venue(url: String): Answer[Option[PosterHash]] = venues.get(url).fold[Answer[Option[PosterHash]]](Answer.Unknown)(Answer.Known(_))
-  def film(tmdbId: Int): Answer[Seq[PosterHash]]     = films.get(tmdbId).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
+  def venue(url: String): Answer[Option[PosterHash]] = HeldPosters.held(venues, url)
+  def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = HeldPosters.held(films, tmdbId.value)
   override def unread(question: PosterQuestion): Boolean = unreadable(question)
   override def fresh(question: PosterQuestion): Boolean  = !stale(question)
+}
+
+object HeldPosters {
+  /** What `answers` holds for `key`, not answered yet when it holds nothing. */
+  def held[K, A](answers: Map[K, A], key: K): Answer[A] = answers.get(key).fold[Answer[A]](Answer.Unknown)(Answer.Known(_))
 }
 
 /** Every venue poster hashed as `shown`, and the films' posters hashed as they are `filed`: a film not filed yet is not
@@ -47,7 +53,7 @@ final class FilingPosters(shown: PosterHash, initial: Map[Int, Seq[PosterHash]])
   private var films = initial
   def filed(tmdbId: Int, hashes: Seq[PosterHash]): Unit = films = films + (tmdbId -> hashes)
   def venue(url: String): Answer[Option[PosterHash]] = Answer.Known(Some(shown))
-  def film(tmdbId: Int): Answer[Seq[PosterHash]]     = films.get(tmdbId).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
+  def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = HeldPosters.held(films, tmdbId.value)
 }
 
 /** No venue detail page anywhere: the families' answers are all a resolve reads. */
@@ -55,5 +61,5 @@ object NoVenueDetails extends IdentityLookups {
   def hasDetail(listing: Listing): Boolean                     = false
   def detail(listing: Listing): Answer[Option[DetailFacts]]    = Answer.Known(None)
   def candidates(query: CandidateQuery): Answer[Seq[Hit]]      = Answer.Known(Nil)
-  def film(tmdbId: Int): Answer[Option[Film]] = Answer.Known(None)
+  def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Known(None)
 }

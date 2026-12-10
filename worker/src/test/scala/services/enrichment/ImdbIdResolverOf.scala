@@ -17,7 +17,7 @@ final class ImdbIdResolverOf private (val resolver: ImdbIdResolver, recovery: Im
   def drain(): Unit = resolver.drain()
   def resolveSync(title: String, year: Option[Int], searchTitle: String): Unit = recovery.resolve(title, year, searchTitle)
   def lookupId(searchTitle: String, year: Option[Int], record: MovieRecord = MovieRecord()): Option[String] =
-    ladder.lookupId(ImdbIdQuery.of(searchTitle, year, record))
+    ladder.lookupId(ImdbIdQuery.of(searchTitle, year, record)).map(_.value)
 }
 
 object ImdbIdResolverOf {

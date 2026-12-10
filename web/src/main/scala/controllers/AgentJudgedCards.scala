@@ -1,6 +1,6 @@
 package controllers
 
-import models.Country
+import models.{Country, TmdbId}
 import services.review.{DigestItem, LabelRow, ReviewCard, ReviewCluster, ReviewDigest}
 
 /** The Agent-judged tab's cards: each take awaiting the user's word ([[ReviewDigest.pending]]) as the cluster of its
@@ -22,7 +22,7 @@ final class AgentJudgedCards(filmNames: FilmNames) {
 
 object AgentJudgedCards {
   /** The films (TMDB id, country code) the pending takes file no title for, each once. */
-  private[controllers] def unnamed(pending: Seq[DigestItem]): Seq[(Int, String)] =
+  private[controllers] def unnamed(pending: Seq[DigestItem]): Seq[(TmdbId, String)] =
     pending.filter(_.filmTitle.isEmpty).flatMap(i => i.film.tmdb.map(_ -> i.country)).distinct
 
   /** The language TMDB names a country's films in. */
@@ -30,6 +30,6 @@ object AgentJudgedCards {
     Country.byCode(countryCode).fold(java.util.Locale.UK)(_.language)
 
   /** `pending` with each unnamed film titled by what TMDB `looked` up for it. */
-  private[controllers] def named(pending: Seq[DigestItem], looked: Map[(Int, String), String]): Seq[DigestItem] =
+  private[controllers] def named(pending: Seq[DigestItem], looked: Map[(TmdbId, String), String]): Seq[DigestItem] =
     pending.map(i => i.titled(i.film.tmdb.flatMap(id => looked.get(id -> i.country))))
 }

@@ -1,6 +1,6 @@
 package services.movies
 
-import models.FilmId
+import models.{FilmId, ImdbId}
 
 import models.StoredMovieRecord
 
@@ -49,7 +49,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
 
   private def mkRecord(imdbId: String, cinemas: Map[models.Cinema, SourceData]): MovieRecord =
     MovieRecord(
-      imdbId = Some(imdbId),
+      imdbId = Some(ImdbId(imdbId)),
       data   = cinemas.map { case (c, sd) => (c: Source) -> sd }
     )
 

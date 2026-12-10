@@ -2,7 +2,7 @@ package services.movies
 
 import java.time.Instant
 
-import models.{MovieRecord, Source, SourceData, StoredMovieRecord, TmdbAttempt}
+import models.{ImdbId, MovieRecord, Source, SourceData, StoredMovieRecord, TmdbAttempt, TmdbId, WikidataId}
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 
@@ -25,13 +25,13 @@ case class StoredMovieDto(
   // document written before ids existed has none, and its `_id` IS its key
   // (`StoredMovieDto.fromStorage`); `MongoMovieRepository` backfills it at boot.
   key:               Option[String],
-  imdbId:            Option[String],
+  imdbId:            Option[ImdbId],
   imdbRating:        Option[Double],
   metascore:         Option[Int],
   filmwebUrl:        Option[String],
   filmwebRating:     Option[Double],
   rottenTomatoes:    Option[Int],
-  tmdbId:            Option[Int],
+  tmdbId:            Option[TmdbId],
   // WHAT the tmdbId was concluded from (a `TmdbBasis` name). Optional on the wire
   // so legacy documents decode to None — which `CinemaCorroboration` reads as "no
   // evidence recorded", never as a guess. Without this column the basis lived only
@@ -40,7 +40,7 @@ case class StoredMovieDto(
   tmdbBasis:         Option[String],
   // Optional on the wire so legacy documents (written before this existed)
   // decode to None.
-  wikidataId:        Option[String],
+  wikidataId:        Option[WikidataId],
   metacriticUrl:     Option[String],
   rottenTomatoesUrl: Option[String],
   searchTitle:       Option[String],

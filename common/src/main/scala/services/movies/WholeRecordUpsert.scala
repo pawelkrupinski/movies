@@ -130,7 +130,7 @@ private[movies] final class WholeRecordUpsert(
     else
       Try(Await.result(movies.find(Filters.and(
         Filters.ne("_id", id),
-        Filters.or(List(Some(Filters.eq("key", key)), e.tmdbId.map(t => Filters.eq("tmdbId", t))).flatten*)
+        Filters.or(List(Some(Filters.eq("key", key)), e.tmdbId.map(t => Filters.eq("tmdbId", t.value))).flatten*)
       )).limit(1).toFuture(), 10.seconds))
         .map(_.exists(d => MoviesUpsert.heldBy(key, e.tmdbId)(MoviesUpsert.Identity(d.key, d.tmdbId))))
 

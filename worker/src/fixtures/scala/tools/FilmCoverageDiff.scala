@@ -22,7 +22,7 @@ object RunFilm {
   /** A stored film as the diff reads it: each cinema slot a listing, billed under the venue's raw title. */
   def of(stored: StoredMovieRecord): RunFilm = {
     val record = stored.record
-    RunFilm(stored.id.value, s"${stored.title}${stored.year.fold("")(year => s" ($year)")}", record.tmdbId, record.imdbId,
+    RunFilm(stored.id.value, s"${stored.title}${stored.year.fold("")(year => s" ($year)")}", record.tmdbId.map(_.value), record.imdbId.map(_.value),
       CorpusCoverage.covered(record),
       record.cinemaSlots.flatMap { case (source, slot) =>
         Source.cinemaOf(source).map(cinema => RunListing(source.displayName, cinema.displayName, slot.rawTitle.orElse(slot.title).getOrElse("")))

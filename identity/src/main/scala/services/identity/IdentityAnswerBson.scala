@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import scala.jdk.CollectionConverters.*
 
 import org.bson.{BsonDocument, BsonDouble, BsonInt32, BsonNull, BsonString, BsonValue}
@@ -60,7 +61,7 @@ object IdentityAnswerBson {
    *  read as [[filmOf]] reads them, and nothing else of it: every film a search names is asked for its hit, and decoding
    *  each one's whole record for four fields was most of what a take-up's hits allocated (docs/design/
    *  corpus-context-persistence.md). */
-  def hitOf(id: Int, record: BsonDocument, unknownPopularity: Double): Hit =
+  def hitOf(id: TmdbId, record: BsonDocument, unknownPopularity: Double): Hit =
     Hit(id, record.getString("title").getValue, string(record, "originalTitle"), RecordValues.number(int(record, "year")),
       field(record, "popularity").fold(unknownPopularity)(_.asNumber.doubleValue))
 

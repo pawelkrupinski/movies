@@ -1,7 +1,7 @@
 package scripts
 
 import testsupport.SourceTrees
-import models.Country
+import models.{Country, TmdbId}
 import play.api.libs.json.{JsArray, JsObject, Json}
 import services.identity.{Backer, IdentityCalibration, VenueBacking}
 import services.identity.measures.SourceReliability
@@ -161,21 +161,21 @@ object IdentityCalibrate {
       val hits = queries(o.listing).flatMap(q => answers.search(q).toSeq.flatMap(_.zipWithIndex))
       val ranked = hits.groupMapReduce(_._1.id)(h => h)((a, b) => if (a._2 <= b._2) a else b)
       val fromSearch = ranked.map { case (id, (hit, rank)) =>
-        id -> (Some(rank + 1), answers.details(id).map(_.film).getOrElse(
+        id -> (Some(rank + 1), answers.details(TmdbId(id)).map(_.film).getOrElse(
           Film(hit.title, hit.originalTitle, Nil, hit.year, None, None, None, Some(hit.popularity))))
       }
       // Films the recorded answers know under one of the listing's title shapes, found by no
       // recorded search: remakes and namesakes the family's other lookups surfaced.
       val known = queries(o.listing).map(IdentityMeasures.key).flatMap(answers.byTitleKey.getOrElse(_, Nil)).distinct
-        .filterNot(fromSearch.contains).flatMap(id => answers.details(id).map(d => id -> (Option.empty[Int], d.film))).toMap
-      val proposed = o.prodFilm.flatMap(prod.films.get).flatMap(_.tmdbId).flatMap(id => answers.details(id).map(d => id -> d.film))
+        .filterNot(fromSearch.contains).flatMap(id => answers.details(TmdbId(id)).map(d => id -> (Option.empty[Int], d.film))).toMap
+      val proposed = o.prodFilm.flatMap(prod.films.get).flatMap(_.tmdbId).flatMap(id => answers.details(TmdbId(id)).map(d => id -> d.film))
       val pool = fromSearch ++ known
       proposed.fold(pool)(p => if (pool.contains(p._1)) pool else pool + (p._1 -> (None, p._2)))
     }
     // Each record with the titles the venues publish for it, as the resolver reads its candidates.
     val venueTitles = IdentityMeasures.venueTitles(obs.map(_.listing),
-      searched.flatMap(_.toSeq.map { case (id, (_, f)) => id -> f }).sortBy(_._1).distinctBy(_._1))
-    val pools = searched.map(_.map { case (id, (rank, f)) => id -> (rank, IdentityMeasures.withVenueTitles(f, venueTitles.getOrElse(id, Nil))) })
+      searched.flatMap(_.toSeq.map { case (id, (_, f)) => TmdbId(id) -> f }).sortBy(_._1).distinctBy(_._1))
+    val pools = searched.map(_.map { case (id, (rank, f)) => id -> (rank, IdentityMeasures.withVenueTitles(f, venueTitles.getOrElse(TmdbId(id), Nil))) })
 
     // Venue co-occurrence: per title group, which venues' own facts back each candidate.
     val groups: Map[String, IndexedSeq[Int]] = obs.indices.groupBy(i => IdentityMeasures.key(obs(i).listing.title))
@@ -253,7 +253,7 @@ object IdentityCalibrate {
       "listings" -> obs.size, "proposed" -> proposal.size, "proposalWithDetails" -> own.size,
       "lfPairs" -> lfPairs.size, "llPairs" -> seenPairs.size)
     println(s"[$cc] $stats")
-    CountryData(cc, obs, evidence, lfPairs, ll.result(), prod.films, answers.details, stats)
+    CountryData(cc, obs, evidence, lfPairs, ll.result(), prod.films, id => answers.details(TmdbId(id)), stats)
   }
 
   // ── statistics ───────────────────────────────────────────────────────────────────────

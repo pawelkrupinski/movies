@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{EvidenceNode, Film, Listing, Measure, Resolution, ResolverDecision}
 import services.identity.vocabulary.{CandidateQuery, PinConstraints, TitleDecorations}
 import services.titles.TitleForms
@@ -95,9 +95,9 @@ object IdentityResolver {
    *  — the model's side of the unified evidence model's signals ([[UnifiedEvidence]]) — the measures it was scored
    *  on, which a refit of the calibration counts (`scripts.IdentityRefit`), and, a namesake the release veto took out
    *  ([[ReleaseVeto]]), the namesake it stood beside that TMDB dates a release of in the venue's country. */
-  final case class CandidateEvidence(tmdbId: Int, film: Film, probability: Double, rank: Option[Int], denied: Boolean,
+  final case class CandidateEvidence(tmdbId: TmdbId, film: Film, probability: Double, rank: Option[Int], denied: Boolean,
                                      titleNamesIt: Boolean, seasonProduction: Boolean, houseProduction: Boolean,
-                                     measures: Map[String, Measure] = Map.empty, releasedBeside: Option[Int] = None)
+                                     measures: Map[String, Measure] = Map.empty, releasedBeside: Option[TmdbId] = None)
   /** A node's listings and its candidates as its family scored them (best first). */
   final case class NodeEvidence(keys: Seq[ListingKey], candidates: Seq[CandidateEvidence])
 
@@ -169,7 +169,7 @@ object IdentityResolver {
    *  to merge with it), the questions and records its answers came from, and the corpus-wide facts
    *  it could read ([[CorpusContext.Reads]]). */
   private[identity] final case class RegionFamily(listings: Set[ListingKey], decisions: Seq[ResolverDecision], blockKeys: Set[String],
-                                                  queries: Set[CandidateQuery], films: Set[Int], reads: CorpusContext.Reads,
+                                                  queries: Set[CandidateQuery], films: Set[TmdbId], reads: CorpusContext.Reads,
                                                   nodeKeys: Map[ListingKey, String]) {
     /** This family naming each listing by `keyOf`'s object for its key and each node by `textOf`'s for its text — equal
      *  values, so it decides and stores exactly as before, and is built anew only where some object differs. A family

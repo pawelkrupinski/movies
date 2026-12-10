@@ -1,6 +1,6 @@
 package services.movies
 
-import models.MovieRecord
+import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -23,8 +23,8 @@ class MovieRecordDiffSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name every differing field, not just the first" in {
-    val a = MovieRecord(tmdbId = Some(1), tmdbAttempt = None, searchTitle = Some("a"))
-    val b = MovieRecord(tmdbId = Some(2), tmdbAttempt = Some(models.TmdbAttempt.Legacy), searchTitle = Some("b"))
+    val a = MovieRecord(tmdbId = Some(TmdbId(1)), tmdbAttempt = None, searchTitle = Some("a"))
+    val b = MovieRecord(tmdbId = Some(TmdbId(2)), tmdbAttempt = Some(models.TmdbAttempt.Legacy), searchTitle = Some("b"))
 
     val described = MovieRecordDiff.describe(a, b, 1)
     described should include ("tmdbId")
@@ -33,8 +33,8 @@ class MovieRecordDiffSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stay silent about the fields that match" in {
-    val a = MovieRecord(imdbId = Some("tt1"), metascore = Some(60))
-    val b = MovieRecord(imdbId = Some("tt1"), metascore = Some(61))
+    val a = MovieRecord(imdbId = Some(ImdbId("tt1")), metascore = Some(60))
+    val b = MovieRecord(imdbId = Some(ImdbId("tt1")), metascore = Some(61))
 
     val described = MovieRecordDiff.describe(a, b, 1)
     described should include ("metascore")
@@ -44,7 +44,7 @@ class MovieRecordDiffSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "say so plainly when the records differ outside their fields" in {
-    val same = MovieRecord(tmdbId = Some(7))
+    val same = MovieRecord(tmdbId = Some(TmdbId(7)))
     MovieRecordDiff.describe(same, same, 1) should include ("outside the constructor")
   }
 }

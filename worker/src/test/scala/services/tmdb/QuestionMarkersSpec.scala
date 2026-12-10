@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.{TmdbId, TmdbPersonId}
 import org.bson.{BsonDocument, BsonInt64, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -9,7 +10,7 @@ import services.identity.vocabulary.Question
 class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
   private def doc(fields: (String, Long)*) = fields.foldLeft(new BsonDocument())((d, f) => d.append(f._1, BsonInt64(f._2)))
   private val Tmdb = QuestionMemory.TmdbHost
-  private val film = Question.FilmRecord(1)
+  private val film = Question.FilmRecord(TmdbId(1))
 
   "A round's health marker" should "begin an outage when every read failed and enough were tried" in {
     val marker = QuestionMemory.roundMarker(answered = 0, failed = 2, deferred = 1, inOutage = false, now = 50L)
@@ -60,14 +61,14 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
   }
 
   "The questions failed against a host" should "be those whose held marker is a failure marked against it" in {
-    val other = Question.FilmRecord(2)
+    val other = Question.FilmRecord(TmdbId(2))
     val held  = Map("ma" -> doc("failureWaitMs" -> 5L), "mb" -> doc())
     QuestionMemory.failedOn(Tmdb, Seq(film -> "ma", other -> "mb"), held) shouldBe Set(film)
     QuestionMemory.failedOn("other", Seq(film -> "ma"), held) shouldBe Set.empty
   }
 
   "The questions that fail on a backoff" should "be the distinct ones with a marker and a failure wait" in {
-    val asks = QuestionMemory.failureAsks(Seq(film, film, Question.Person(2)), q => Option.when(q == film)("m"))
+    val asks = QuestionMemory.failureAsks(Seq(film, film, Question.Person(TmdbPersonId(2))), q => Option.when(q == film)("m"))
     asks.map(a => (a.question, a.marker)) shouldBe Seq((film, "m"))
     asks.head.firstWait should be > 0L
   }
@@ -88,6 +89,6 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
   }
 
   "The model markers not held" should "be those of the model's questions not held in the markers' collection" in {
-    QuestionMemory.unheldModelMarkers(Seq(film -> "a", Question.FilmRecord(2) -> "b"), Map("b" -> doc())) shouldBe Seq("a")
+    QuestionMemory.unheldModelMarkers(Seq(film -> "a", Question.FilmRecord(TmdbId(2)) -> "b"), Map("b" -> doc())) shouldBe Seq("a")
   }
 }

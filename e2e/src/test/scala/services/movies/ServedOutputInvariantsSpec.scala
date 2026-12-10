@@ -176,7 +176,7 @@ object ServedOutputInvariantsSpec {
       directors = Seq("Denis Villeneuve"), cast = Nil, synopsis = None, trailerUrls = Nil, ratings = ratings, weightedRating = 8.0)
     val schedule = FilmSchedule(Movie(title, Some(166), year, countries, genres), poster, None, Nil, Nil, Seq(Rialto -> filmUrl),
       Seq(LocalDate.of(2026, 6, 8) -> Seq(CinemaShowtimes(Rialto, times))), resolved, slug, LocalDate.of(2026, 6, 8))
-    val record = MovieRecord(tmdbId = tmdbId, imdbId = imdbId, data = Map(Tmdb -> SourceData(releaseYear = Some(2024))))
+    val record = MovieRecord(tmdbId = tmdbId.map(TmdbId(_)), imdbId = imdbId.map(ImdbId(_)), data = Map(Tmdb -> SourceData(releaseYear = Some(2024))))
     ServedCard(city, schedule, Some(record), Some(recordId), variants)
   }
 }

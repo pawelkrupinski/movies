@@ -3,7 +3,7 @@ package views
 import testsupport.TestMessages.given
 
 import controllers.FilmHref
-import models.{CinemaCityKinepolis, Imdb, Movie, MovieRecord, Multikino, Source, SourceData, Tmdb}
+import models.{CinemaCityKinepolis, Imdb, Movie, MovieRecord, Multikino, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.twirl.api.Html
@@ -23,7 +23,7 @@ class MovieCardSpec extends AnyFlatSpec with Matchers {
   // Step 6 (the owner, 2026-10-31): a film whose identity take is Pending is shown as decided on the inputs as they
   // stand, marked provisional -- a flag, never an earlier take.
   "_movieCard" should "mark a film whose identity is provisional, and only such a film" in {
-    val provisional = TestReadModel.resolved("Karuppu", None, MovieRecord(tmdbId = Some(1069112), tmdbProvisional = true))
+    val provisional = TestReadModel.resolved("Karuppu", None, MovieRecord(tmdbId = Some(TmdbId(1069112)), tmdbProvisional = true))
     provisional.provisional shouldBe true
     card(None, provisional) should include ("<div class=\"card\" data-provisional=\"true\">")
     card(None, emptyResolved) should not include "data-provisional"

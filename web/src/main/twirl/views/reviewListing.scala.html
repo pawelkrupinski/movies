@@ -3,7 +3,7 @@
 @* One production listing explained (/debug/review/listing): its take, where its take history is, the latest decision
    trace, the judgements filed on it and its cluster on the review pages. *@
 @pct(p: Double) = @{ f"${p * 100}%.1f%%" }
-@film(e: ListingExplain, tmdb: Option[Int]) = {@tmdb match {
+@film(e: ListingExplain, tmdb: Option[models.TmdbId]) = {@tmdb match {
   case Some(id) => {<a href="https://www.themoviedb.org/movie/@id" target="_blank" rel="noopener">@e.title(id)</a>}
   case None     => {<span class="muted">no film</span>}
 }}

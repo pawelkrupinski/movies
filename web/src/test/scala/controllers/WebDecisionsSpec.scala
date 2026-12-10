@@ -1,6 +1,6 @@
 package controllers
 
-import models.CardId
+import models.{CardId, TmdbId}
 
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
@@ -57,9 +57,9 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
 
   it should "title only the films the names answer for, asking for each unnamed film once" in {
     val cc      = models.Country.all.head.code
-    val unnamed = services.review.DigestItem(cc, "v", "raw", services.review.FilmRef.tmdb(7), None, None, "2026-10-23", "")
-    val asked   = scala.collection.mutable.Buffer.empty[Seq[(Int, String)]]
-    val names   = new FilmNames { def of(films: Seq[(Int, String)]) = { asked += films; Map((7, cc) -> "Seven (1995)") } }
+    val unnamed = services.review.DigestItem(cc, "v", "raw", services.review.FilmRef.tmdb(TmdbId(7)), None, None, "2026-10-23", "")
+    val asked   = scala.collection.mutable.Buffer.empty[Seq[(TmdbId, String)]]
+    val names   = new FilmNames { def of(films: Seq[(TmdbId, String)]) = { asked += films; Map((TmdbId(7), cc) -> "Seven (1995)") } }
     val cards   = new AgentJudgedCards(names)
     cards.nameFilms(Seq(unnamed, unnamed.copy(venue = "w"))).map(_.filmTitle) shouldBe Seq(Some("Seven (1995)"), Some("Seven (1995)"))
     asked.toSeq shouldBe Seq(Seq((7, cc)))

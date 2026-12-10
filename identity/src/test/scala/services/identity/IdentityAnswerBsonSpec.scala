@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.bson.{BsonDocument, BsonInt32, BsonNull, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -47,7 +48,7 @@ class IdentityAnswerBsonSpec extends AnyFlatSpec with Matchers {
     val stored = IdentityAnswerBson.film(Some(roots)).asDocument
     val (a, b) = (IdentityAnswerBson.recordOf(stored), IdentityAnswerBson.recordOf(stored))
     Footprint.unsharedSmallValues(a, b) shouldBe empty
-    IdentityAnswerBson.hitOf(1, stored, 0.0).year should be theSameInstanceAs a.year
+    IdentityAnswerBson.hitOf(TmdbId(1), stored, 0.0).year should be theSameInstanceAs a.year
     Footprint.beside(a, b) should be <= 448L
   }
 

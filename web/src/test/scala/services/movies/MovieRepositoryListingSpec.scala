@@ -2,7 +2,7 @@ package services.movies
 
 import tools.SpecClock.given
 
-import models.{CinemaCityWroclavia, MovieRecord, Showtime, Source, SourceData}
+import models.{CinemaCityWroclavia, ImdbId, MovieRecord, Showtime, Source, SourceData, TmdbId}
 import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,8 +21,8 @@ import java.time.LocalDateTime
 class MovieRepositoryListingSpec extends AnyFlatSpec with Matchers with LoneElement {
 
   private val withShowtimes = MovieRecord(
-    imdbId = Some("tt0000001"),
-    tmdbId = Some(42),
+    imdbId = Some(ImdbId("tt0000001")),
+    tmdbId = Some(TmdbId(42)),
     data = Map[Source, SourceData](CinemaCityWroclavia -> SourceData(
       title     = Some("Belle"),
       showtimes = Seq(

@@ -3,7 +3,7 @@ package services.identity
 import services.tmdb.{InMemoryTmdbDocuments, TmdbKind}
 import tools.SpecPool
 import clients.tools.FixtureFile
-import models.Country
+import models.{Country, TmdbId}
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -84,13 +84,13 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val source  = WhatIfAnswers.live(mirror, scratch(), tools.RoutingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
     val posters = new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
     // film 1: the mirror's cut document is hidden, so the stage asks again, files into the local store and reads that
-    posters.film(1) shouldBe Answer.Unknown
-    posters.fresh(PosterQuestion.Film(1)) shouldBe false
-    posters.file(PosterQuestion.Film(1), (1 to 6).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
-    posters.film(1).answered.get should have size 6
+    posters.film(TmdbId(1)) shouldBe Answer.Unknown
+    posters.fresh(PosterQuestion.Film(TmdbId(1))) shouldBe false
+    posters.file(PosterQuestion.Film(TmdbId(1)), (1 to 6).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
+    posters.film(TmdbId(1)).answered.get should have size 6
     // film 2: fresh to this code, so the mirror's is read even over another side's re-ask in the shared local store
-    posters.file(PosterQuestion.Film(2), (1 to 16).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
-    posters.film(2).answered.get should have size PosterEvidence.FilmPosters.toLong
+    posters.file(PosterQuestion.Film(TmdbId(2)), (1 to 16).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
+    posters.film(TmdbId(2)).answered.get should have size PosterEvidence.FilmPosters.toLong
     mirror.get(TmdbKind.Family, Seq("poster|film|1"))("poster|film|1").getArray("hashes").size shouldBe 4
   }
 

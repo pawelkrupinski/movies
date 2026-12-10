@@ -1,5 +1,6 @@
 package scripts
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity._
@@ -23,7 +24,7 @@ class IdentitySliceFaithfulnessSpec extends AnyFlatSpec with Matchers {
     val asking = new IdentitySlice.Asking(recording)
     asking.candidates(CandidateQuery.Title("Heat")) shouldBe Answer.Known(Nil)
     asking.candidates(CandidateQuery.Imdb("When Pigs Fly")) shouldBe Answer.Unknown
-    asking.film(149933) shouldBe Answer.Unknown
+    asking.film(TmdbId(149933)) shouldBe Answer.Unknown
     asking.unanswered.toArray.toSeq.map(_.toString).sorted shouldBe
       Seq(DecisionTrace.renderQuery(CandidateQuery.Imdb("When Pigs Fly")), "tmdb 149933").sorted
   }

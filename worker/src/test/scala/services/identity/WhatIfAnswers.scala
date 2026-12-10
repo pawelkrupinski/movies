@@ -4,6 +4,7 @@ import models.Country
 import org.bson.{BsonDocument, RawBsonDocument}
 
 import services.titles.TitleNormalizer
+import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId, tmdbId}
 
 import java.io.{DataInputStream, DataOutputStream, EOFException, FileInputStream}
 import java.nio.charset.StandardCharsets
@@ -98,23 +99,23 @@ object WhatIfAnswers {
 
   /** The country's agreement families ([[tools.UnmatchedClusters.familiesOf]], as every harness's stage asks them), each
    *  asked of its site in `sites`. */
-  private def sources(of: Country, sites: Map[VoterFamily, FamilySource], over: tools.HttpFetch, images: Int => Seq[clients.TmdbClient.PosterImage],
-                      found: String => Answer[Option[Int]]): scripts.StageAnswers.Sources = new scripts.StageAnswers.Sources {
+  private def sources(of: Country, sites: Map[VoterFamily, FamilySource], over: tools.HttpFetch, images: RefTmdbId => Seq[clients.TmdbClient.PosterImage],
+                      found: RefImdbId => Answer[Option[RefTmdbId]]): scripts.StageAnswers.Sources = new scripts.StageAnswers.Sources {
     val country: Country                            = of
     val normalizer: TitleNormalizer                 = TitleNormalizer.forCountry(of)
     val families: Seq[VoterFamily]                  = tools.UnmatchedClusters.familiesOf(of)
     val sources: Map[VoterFamily, FamilySource]     = sites.filter(site => families.contains(site._1))
     val fetch: tools.HttpFetch                      = over
-    def posterImages(tmdbId: Int): Seq[clients.TmdbClient.PosterImage] = images(tmdbId)
-    def find(imdb: String): Answer[Option[Int]]     = found(imdb)
+    def posterImages(tmdbId: RefTmdbId): Seq[clients.TmdbClient.PosterImage] = images(tmdbId)
+    def find(imdb: RefImdbId): Answer[Option[RefTmdbId]] = found(imdb)
   }
 
   /** An IMDb id's TMDB film as `docs` holds its find; one it does not, `ask`ed (filed into `docs` by the asking fetch)
    *  and read again. */
-  private def findIn(docs: TmdbDocuments, clock: java.time.Clock, ask: String => Option[Unit]): String => Answer[Option[Int]] = imdb => {
+  private def findIn(docs: TmdbDocuments, clock: java.time.Clock, ask: RefImdbId => Option[Unit]): RefImdbId => Answer[Option[RefTmdbId]] = imdb => {
     val store = new TmdbStore(docs, clock)
     store.foundFirst(imdb).orElse(ask(imdb).flatMap(_ => store.foundFirst(imdb)))
-      .fold[Answer[Option[Int]]](Answer.Unknown)(Answer.Known(_))
+      .fold[Answer[Option[RefTmdbId]]](Answer.Unknown)(Answer.Known(_))
   }
 
   /** No request leaves: a family, poster or catalogue ask fails, as an unreachable site's. */
@@ -133,7 +134,7 @@ object WhatIfAnswers {
     private val FilmPrefix = "poster|film|"
     private val own        = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock), clock)
     private def outOfDate(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && id.startsWith(FilmPrefix) &&
-      id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(film)))
+      id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(tmdbId(film))))
     def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
       mirror.get(kind, ids).filterNot { case (id, _) => outOfDate(kind, id) }
     override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =

@@ -26,7 +26,7 @@ class ProdDriftProofSpec extends AnyFlatSpec with Matchers {
     // web_screenings (CURRENTLY STORED, WRONG): 2026-08-03T20:25 at Prince Charles London,
     //   PLUS a phantom row at "Riverside Studios Hammersmith" that has no slot at all any more.
     val stored = StoredMovieRecord.synthesised("Troy", Some(2004), MovieRecord(
-      tmdbId = Some(652), imdbId = Some("tt0332452"),
+      tmdbId = Some(TmdbId(652)), imdbId = Some(ImdbId("tt0332452")),
       data = Map[Source, SourceData](
         UkRoster("PrinceCharlesLondon") -> SourceData(title = Some("Troy"), runtimeMinutes = Some(163),
           showtimes = Seq(at("2026-11-14T11:45:00"))))), titleNormalizer)
@@ -46,7 +46,7 @@ class ProdDriftProofSpec extends AnyFlatSpec with Matchers {
     // screenings: ONE future showtime, 2026-11-29T14:35
     // web_screenings (wrong): 2026-08-08T20:30
     val stored = StoredMovieRecord.synthesised("2046", Some(2004), MovieRecord(
-      tmdbId = Some(844), imdbId = Some("tt0212712"),
+      tmdbId = Some(TmdbId(844)), imdbId = Some(ImdbId("tt0212712")),
       data = Map[Source, SourceData](
         UkRoster("PrinceCharlesLondon") -> SourceData(title = Some("2046"), runtimeMinutes = Some(128),
           showtimes = Seq(at("2026-11-29T14:35:00"))))), titleNormalizer)
@@ -62,7 +62,7 @@ class ProdDriftProofSpec extends AnyFlatSpec with Matchers {
     // Centre, key "glastonbury". screenings: ONE future showtime, 2026-09-23T19:00.
     // web_screenings (wrong): TWO stale rows, 2026-08-05T19:00 and 2026-08-09T19:00.
     val stored = StoredMovieRecord.synthesised("Glastonbury", Some(2006), MovieRecord(
-      tmdbId = Some(53871), imdbId = Some("tt0464022"),
+      tmdbId = Some(TmdbId(53871)), imdbId = Some(ImdbId("tt0464022")),
       data = Map[Source, SourceData](
         UkRoster("SouthseaCinemaArtsCentre") -> SourceData(title = Some("Glastonbury"), runtimeMinutes = Some(138),
           showtimes = Seq(at("2026-09-23T19:00:00"))))), titleNormalizer)

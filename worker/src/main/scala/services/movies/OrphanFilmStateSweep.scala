@@ -1,5 +1,6 @@
 package services.movies
 
+import models.TmdbId
 import java.time.Clock
 
 import scala.concurrent.duration.*
@@ -36,7 +37,7 @@ import tools.StampedRows
  */
 final class OrphanFilmStateSweep(
   stores:      Seq[(String, StampedRows)],
-  liveTmdbIds: LatestTitleYear => Option[Set[Int]],
+  liveTmdbIds: LatestTitleYear => Option[Set[TmdbId]],
   clock:       Clock,
   keepFor:     FiniteDuration = OrphanFilmStateSweep.KeepFor
 ) extends Logging {
@@ -63,21 +64,21 @@ object OrphanFilmStateSweep {
 
   private val TmdbKey = """^[a-z]+\|tmdb:(\d+)$""".r
   /** The film a row's key names by its TMDB id, if that is how it is keyed. */
-  def tmdbIdOf(key: String): Option[Int] = key match {
-    case TmdbKey(id) => id.toIntOption
+  def tmdbIdOf(key: String): Option[TmdbId] = key match {
+    case TmdbKey(id) => id.toIntOption.map(TmdbId(_))
     case _           => None
   }
 
   /** Of a store's rows `stamped` before the cutoff, those keyed by the TMDB id of a film the corpus no longer holds
    *  (`live`: the tmdbIds it holds). */
-  def orphaned(stamped: Seq[(String, java.time.Instant)], live: Set[Int]): Seq[(String, java.time.Instant)] =
+  def orphaned(stamped: Seq[(String, java.time.Instant)], live: Set[TmdbId]): Seq[(String, java.time.Instant)] =
     stamped.filter((key, _) => tmdbIdOf(key).exists(id => !live(id)))
 
   /** The tmdbIds of every film the repository holds, or `None` when it could not be read whole — read
    *  from `movies` alone, the cheapest scan there is: a tmdbId is the row's own field, not a side row's. */
-  def liveTmdbIds(repository: MovieRepositoryReader): LatestTitleYear => Option[Set[Int]] = year => {
+  def liveTmdbIds(repository: MovieRepositoryReader): LatestTitleYear => Option[Set[TmdbId]] = year => {
     given LatestTitleYear = year
-    val ids      = Set.newBuilder[Int]
+    val ids      = Set.newBuilder[TmdbId]
     val complete = repository.foreachRecordWithoutShowtimes(_.record.tmdbId.foreach(ids += _))
     Option.when(complete.isComplete)(ids.result())
   }

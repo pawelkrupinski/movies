@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import play.api.libs.json.{JsObject, Json}
 
 /** What a review card's answer buttons post back ([[ReviewCard.payload]]). */
@@ -21,7 +22,7 @@ object ReviewCardPayload {
       "films" -> (shown.toSeq ++ cluster.candidates.map(_.film)).distinct.map(filmJson(card, _)))
   }
 
-  private def filmJson(card: ReviewCard, tmdb: Int): JsObject = {
+  private def filmJson(card: ReviewCard, tmdb: TmdbId): JsObject = {
     val f = card.filmFacts(tmdb)
     Json.obj("ref" -> f.ref.render, "title" -> f.title, "year" -> f.year, "directors" -> f.directors)
   }

@@ -3,7 +3,7 @@ package services.corpus
 import scala.util.{Failure, Try}
 
 import clients.TmdbClient
-import models.{MovieRecord, Source, SourceData, SlotFields, TitleSearch, Tmdb}
+import models.{MovieRecord, SlotFields, Source, SourceData, TitleSearch, Tmdb, TmdbId}
 import services.identity.StoredIdentityConfidence
 import services.identity.measures.PinnedGateMeasures
 import services.identity.vocabulary.Hit
@@ -15,7 +15,7 @@ object TmdbResolution {
 
   /** What TMDB answered for film `tmdbId`, all read before a record is built from it: its cross-reference ids, its full
    *  details, its English release title, and the row's title searches as measured (the carried ones too). */
-  final case class Fetched(tmdbId: Int, externalIds: TmdbClient.ExternalIds, details: TmdbClient.FullDetails,
+  final case class Fetched(tmdbId: TmdbId, externalIds: TmdbClient.ExternalIds, details: TmdbClient.FullDetails,
                            englishTitle: Option[String], titleSearches: Seq[TitleSearch])
 
   /** The cross-reference ids TMDB `read`: the row's own when TMDB answers that it has none, and none at all when it did not
@@ -27,11 +27,11 @@ object TmdbResolution {
     }
 
   /** The title searches `row`'s slot measured that stay while the film does: none for another film, which is measured afresh. */
-  private[corpus] def carriedSearches(row: MovieRecord, tmdbId: Int): Seq[TitleSearch] =
+  private[corpus] def carriedSearches(row: MovieRecord, tmdbId: TmdbId): Seq[TitleSearch] =
     if (differentFilm(row, tmdbId)) Nil else row.data.getOrElse(Tmdb, SourceData()).titleSearches
 
   /** Whether `row` is another TMDB film than `tmdbId`: a row resolving for the first time is none. */
-  private[corpus] def differentFilm(row: MovieRecord, tmdbId: Int): Boolean = row.tmdbId.exists(_ != tmdbId)
+  private[corpus] def differentFilm(row: MovieRecord, tmdbId: TmdbId): Boolean = row.tmdbId.exists(_ != tmdbId)
 
   /** Build the resolved `MovieRecord` from a film's TMDB details + the row's `existing`
    *  record — pure (no cache, no lock): how a resolution writes the TMDB-side fields
@@ -143,7 +143,7 @@ object TmdbResolution {
    *  shadow never moves a stored row) for every distinct listing title of `row` the same film's slot
    *  has not measured yet (`carried`), over `search` (live yearless searches in TMDB's own order). Measured once per film
    *  and title: a re-resolve to the same film — most of them answered off the id cache — asks TMDB nothing more. */
-  def measuredSearches(tmdbId: Int, row: MovieRecord, carried: Seq[TitleSearch], search: String => Option[Seq[Hit]]): Seq[TitleSearch] = {
+  def measuredSearches(tmdbId: TmdbId, row: MovieRecord, carried: Seq[TitleSearch], search: String => Option[Seq[Hit]]): Seq[TitleSearch] = {
     val known    = carried.map(_.titleKey).toSet
     val listings = titleSearchListings(row.cinemaShowings.map(_._2))
       .filterNot(l => known(PinnedGateMeasures.key(l.title)))

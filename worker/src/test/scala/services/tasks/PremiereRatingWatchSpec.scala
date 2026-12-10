@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cadence.InMemoryRatingCadenceStore
@@ -15,15 +15,15 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
 
   // "Jak żyć, żeby nie zwariować": PL release 2026-10-23, no Filmweb rating yet.
-  private val TmdbId  = 1489938
+  private val Zwariowac = TmdbId(1489938)
   private val Release = LocalDate.parse("2026-10-23")
-  private val FwKey   = s"${FreshnessKind.FilmwebRating.label}|tmdb:$TmdbId"
-  private val ImdbKey = s"${FreshnessKind.ImdbRating.label}|tmdb:$TmdbId"
-  private val RtKey   = s"${FreshnessKind.RtRating.label}|tmdb:$TmdbId"
+  private val FwKey   = s"${FreshnessKind.FilmwebRating.label}|tmdb:$Zwariowac"
+  private val ImdbKey = s"${FreshnessKind.ImdbRating.label}|tmdb:$Zwariowac"
+  private val RtKey   = s"${FreshnessKind.RtRating.label}|tmdb:$Zwariowac"
 
   private def at(instant: String): Clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)
 
-  private def watch(clock: Clock, releases: Map[Int, LocalDate] = Map(TmdbId -> Release),
+  private def watch(clock: Clock, releases: Map[TmdbId, LocalDate] = Map(Zwariowac -> Release),
                     country: Country = Country.default): PremiereRatingWatch = {
     val cache = cacheWithJakZycRatedOnlyByImdb()
     new PremiereRatingWatch(cache, ids => releases.view.filterKeys(ids.toSet).toMap, country, clock)
@@ -32,7 +32,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
   /** A cache holding "Jak żyć, żeby nie zwariować", already rated by IMDb (a festival screening): Filmweb, RT and Metacritic have nothing. */
   private def cacheWithJakZycRatedOnlyByImdb() = {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(Zwariowac), imdbId = Some(ImdbId("tt1")), imdbRating = Some(6.8)))
     cache
   }
 
@@ -53,7 +53,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val cache = cacheWithJakZycRatedOnlyByImdb()
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
-      Map(TmdbId -> Release).view.filterKeys(ids.toSet).toMap
+      Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
     }, Country.default, clock)
     w.awaitingFirstRating(FwKey) shouldBe true                           // the first build
     clock.advance(java.time.Duration.ofDays(1))                          // stale, and a new day: the dates are read again
@@ -70,7 +70,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val cache = cacheWithJakZycRatedOnlyByImdb()
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")
-      Map(TmdbId -> Release).view.filterKeys(ids.toSet).toMap
+      Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
     }, Country.default, clock)
     w.awaitingFirstRating(FwKey) shouldBe true                            // the first build
     clock.advance(java.time.Duration.ofDays(1))                           // stale, and a new day: the dates are read again, and fail

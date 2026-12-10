@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{DecisionTrace, EvidenceNode, RelayStage, SourceReliability, StageRelays}
 import services.identity.vocabulary.{CatalogueId, ResolverEdge}
 
@@ -35,7 +36,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
    *  relay's billings are one relay, not one house's record another took: PL Multikino's "Balet z Opery Paryskiej
    *  2026-2027: Jezioro łabędzie" took the Royal Ballet & Opera's 2026/27 "Swan Lake" record (judged wrong, another
    *  house's), and Kino 1410's "Jezioro łabędzie | Paris Opera Ballet In Cinemas" is no reason to take it too. */
-  private def holdsAnotherHousesRecord(node: EvidenceNode, otherFilm: Option[Int]): Boolean =
+  private def holdsAnotherHousesRecord(node: EvidenceNode, otherFilm: Option[TmdbId]): Boolean =
     otherFilm.flatMap(candidateOf).exists(candidate => StageRelays.billsAnotherHouse(node.evidence.measured, candidate.film))
 
   /** Does the rest of `decorated`'s title name a film of its own, beside the title `whole` — a
@@ -66,7 +67,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
   }
 
   /** The edges between `members`, each node's film (accepted or voted) given by `filmOf`. */
-  def of(members: Seq[EvidenceNode], filmOf: String => Option[Int]): Seq[ResolverEdge] =
+  def of(members: Seq[EvidenceNode], filmOf: String => Option[TmdbId]): Seq[ResolverEdge] =
     pinned.of(members, filmOf) ++ pairsSharingAKey(members).flatMap { case (first, second) =>
       val pair = ConstraintEdges.Pair(first, second, filmOf(first.id), filmOf(second.id))
       def edge(must: Boolean, tier: Int, reason: String) = ResolverEdge(first.id, second.id, must, tier, reason)
@@ -127,10 +128,10 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
 
 private[identity] object ConstraintEdges {
   /** Two nodes sharing a block key, with the film each holds (accepted or voted). */
-  private final case class Pair(first: EvidenceNode, second: EvidenceNode, firstFilm: Option[Int], secondFilm: Option[Int]) {
+  private final case class Pair(first: EvidenceNode, second: EvidenceNode, firstFilm: Option[TmdbId], secondFilm: Option[TmdbId]) {
     def sameFilm: Boolean = firstFilm.isDefined && firstFilm == secondFilm
     /** Does `test` hold of the pair read either way round: (node, other, node's film, other's film)? */
-    def eitherWay(test: (EvidenceNode, EvidenceNode, Option[Int], Option[Int]) => Boolean): Boolean =
+    def eitherWay(test: (EvidenceNode, EvidenceNode, Option[TmdbId], Option[TmdbId]) => Boolean): Boolean =
       test(first, second, firstFilm, secondFilm) || test(second, first, secondFilm, firstFilm)
   }
 

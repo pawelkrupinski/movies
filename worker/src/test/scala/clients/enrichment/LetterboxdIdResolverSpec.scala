@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.{ImdbId, TmdbId}
 import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,13 +17,13 @@ class LetterboxdIdResolverSpec extends AnyFlatSpec with Matchers {
   "resolveTmdbId" should "recover the tmdbId from a known imdbId" in {
     val fixture = FixtureFile.resource(InceptionFixture)
     val resolver = new LetterboxdIdResolver(clientReturning(_ => fixture))
-    resolver.resolveTmdbId("tt1375666") shouldBe Some(27205)
+    resolver.resolveTmdbId(ImdbId("tt1375666")) shouldBe Some(27205)
   }
 
   "resolveImdbId" should "recover the imdbId from a known tmdbId" in {
     val fixture = FixtureFile.resource(InceptionFixture)
     val resolver = new LetterboxdIdResolver(clientReturning(_ => fixture))
-    resolver.resolveImdbId(27205) shouldBe Some("tt1375666")
+    resolver.resolveImdbId(TmdbId(27205)) shouldBe Some("tt1375666")
   }
 
   // Guard: a Letterboxd redirect that lands on the WRONG film must not yield an
@@ -31,12 +32,12 @@ class LetterboxdIdResolverSpec extends AnyFlatSpec with Matchers {
   it should "return None when the page's echoed id does not match the queried id" in {
     val fixture = FixtureFile.resource(InceptionFixture) // echoes tt1375666 / 27205
     val resolver = new LetterboxdIdResolver(clientReturning(_ => fixture))
-    resolver.resolveTmdbId("tt9999999") shouldBe None
-    resolver.resolveImdbId(11111111) shouldBe None
+    resolver.resolveTmdbId(ImdbId("tt9999999")) shouldBe None
+    resolver.resolveImdbId(TmdbId(11111111)) shouldBe None
   }
 
   "resolveTmdbId" should "return None when the film page is unknown (404)" in {
     val resolver = new LetterboxdIdResolver(new LetterboxdClient(new ScriptedByUrlHttpFetch(url => UpstreamNotFound(url))))
-    resolver.resolveTmdbId("tt0000000") shouldBe None
+    resolver.resolveTmdbId(ImdbId("tt0000000")) shouldBe None
   }
 }

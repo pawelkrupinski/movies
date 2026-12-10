@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.measures.{FactRelations, Film, IdentityMeasures, MeasuredListing, StageRelays}
 import services.identity.measures.{Listing, ListingShape}
 import services.identity.vocabulary.{Answer, ScreeningDays}
@@ -22,7 +23,7 @@ object Broadcast {
   val EncoreDays = 60
 
   /** A record the cluster's screenings take, and why. */
-  final case class Taken(film: Int, line: String)
+  final case class Taken(film: TmdbId, line: String)
 
   /** Whether one of `listings` states a day it screens on: a cluster stating none names no broadcast ([[take]]). */
   def onScreeningDays(listings: Seq[Listing]): Boolean = listings.exists(!_.screenings.isEmpty)
@@ -42,11 +43,11 @@ object Broadcast {
    *
    *  The ONE broadcast join: the stage's take, a correction's switch and the unified fill's `broadcast.take` signal all
    *  read it; a reader that cannot wait reads a `Left` as no take. */
-  def take(listings: Seq[Listing], measured: Listing => MeasuredListing, records: Seq[(Int, Film)],
+  def take(listings: Seq[Listing], measured: Listing => MeasuredListing, records: Seq[(TmdbId, Film)],
            productions: () => Answer[Seq[Film]] = () => Answer.Known(Nil))(
-      undated: Int => Boolean = _ => false): Either[Seq[Int], Option[Taken]] =
+      undated: TmdbId => Boolean = _ => false): Either[Seq[TmdbId], Option[Taken]] =
     if (listings.exists(_.screenings.isUnknown)) Left(Nil)
-    else billed(listings, measured).fold[Either[Seq[Int], Option[Taken]]](Right(None)) { (days, billing) =>
+    else billed(listings, measured).fold[Either[Seq[TmdbId], Option[Taken]]](Right(None)) { (days, billing) =>
       credited(billing, records, productions).failedAs(Nil) match {
         case Answer.Unknown | Answer.Failed => Left(Nil) // failedAs leaves no Failed
         case Answer.Known(credited) => waitingOn(billing, records, credited, undated).toLeft(chosen(days, billing, records, credited))
@@ -54,12 +55,12 @@ object Broadcast {
     }
 
   /** The records `take` waits on, if any: those every listing's billing fits but for a day ([[take]]'s `undated`). */
-  private def waitingOn(billing: Seq[Billing], records: Seq[(Int, Film)], credited: Seq[Film], undated: Int => Boolean): Option[Seq[Int]] =
+  private def waitingOn(billing: Seq[Billing], records: Seq[(TmdbId, Film)], credited: Seq[Film], undated: TmdbId => Boolean): Option[Seq[TmdbId]] =
     Some(records.collect { case (id, film) if film.released.isEmpty && billing.forall(_.fits(film, credited)) && undated(id) => id }.distinct)
       .filter(_.nonEmpty)
 
   /** The films databases' productions, read only for a record every listing's `billing` fits but by its banner. */
-  private def credited(billing: Seq[Billing], records: Seq[(Int, Film)], productions: () => Answer[Seq[Film]]): Answer[Seq[Film]] =
+  private def credited(billing: Seq[Billing], records: Seq[(TmdbId, Film)], productions: () => Answer[Seq[Film]]): Answer[Seq[Film]] =
     if (!records.exists { case (_, film) => billing.forall(_.fitsButTheHouse(film)) && !billing.forall(_.fits(film, Nil)) })
       Answer.Known(Nil) else productions()
 
@@ -83,7 +84,7 @@ object Broadcast {
    *  the listing as the model reads it; `others`: the other records the cluster's titles find, read only once the rest
    *  holds. */
   def superseded(listings: Seq[Listing], measured: Listing => MeasuredListing, taken: Film,
-                 others: => Seq[(Int, Film)]): Option[String] = {
+                 others: => Seq[(TmdbId, Film)]): Option[String] = {
     val days = listings.map(_.screenings).foldLeft(ScreeningDays.None)(_ ++ _)
     val run  = (day: java.time.LocalDate) => day.minusDays(RelayRunDays.toLong)
     def tiedToTaken(listing: Listing) =
@@ -102,7 +103,7 @@ object Broadcast {
 
   /** The latest of `others` carrying `taken`'s very title, broadcast after it (`aired`) within the relay's run (`from`,
    *  `to`). */
-  private def newerOf(others: Seq[(Int, Film)], taken: Film, aired: java.time.LocalDate, from: java.time.LocalDate,
+  private def newerOf(others: Seq[(TmdbId, Film)], taken: Film, aired: java.time.LocalDate, from: java.time.LocalDate,
                       to: java.time.LocalDate): Option[Film] =
     others.filter { case (_, film) =>
       IdentityMeasures.key(film.title) == IdentityMeasures.key(taken.title) &&
@@ -112,14 +113,14 @@ object Broadcast {
   /** The `records` dated and fitting every listing's `billing` (with the `productions` credited), one broadcast its film
    *  database holds twice counted once: the one every listing of it takes (UK Flicks' "Royal Opera House: Carmen",
    *  1151422 and 1702759). */
-  private def fittingOf(billing: Seq[Billing], records: Seq[(Int, Film)], productions: Seq[Film]): Seq[(Int, Film)] = {
+  private def fittingOf(billing: Seq[Billing], records: Seq[(TmdbId, Film)], productions: Seq[Film]): Seq[(TmdbId, Film)] = {
     val fits = records.filter { case (_, film) => film.released.isDefined && billing.forall(_.fits(film, productions)) }.distinctBy(_._1)
     fits.filterNot { case (id, film) => fits.exists { case (other, record) => other != id &&
-      StageRelays.sameBroadcast(film, record) && Ordering[(Int, Int, Int)].lt(StageRelays.broadcastRecordOrder(other, record),
+      StageRelays.sameBroadcast(film, record) && Ordering[(Int, Int, TmdbId)].lt(StageRelays.broadcastRecordOrder(other, record),
         StageRelays.broadcastRecordOrder(id, film)) } }
   }
 
-  private def chosen(days: ScreeningDays, billing: Seq[Billing], records: Seq[(Int, Film)], productions: Seq[Film]): Option[Taken] = {
+  private def chosen(days: ScreeningDays, billing: Seq[Billing], records: Seq[(TmdbId, Film)], productions: Seq[Film]): Option[Taken] = {
     // one broadcast its film database holds twice is one record, the one every listing of it takes: the cluster's listings
     // may each reach one of them (UK Flicks' "Royal Opera House: Carmen", 1151422 and 1702759)
     val fitting = fittingOf(billing, records, productions)

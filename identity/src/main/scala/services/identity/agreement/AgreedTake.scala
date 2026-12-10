@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.BilledPiece
@@ -31,7 +32,7 @@ private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[
   def pieceOf(verdict: StoredVerdict, listings: Seq[Listing]): Option[String] =
     verdict.agreed.flatMap { agreed =>
       val film = agreed.record.film
-      BilledPiece.ofFamilies(listings, film, agreed.crossId("tmdb").flatMap(_.toIntOption))
+      BilledPiece.ofFamilies(listings, film, agreed.record.tmdb)
         .map(piece => s"no film: the families agree on '${film.title}', one piece of the billing${if (piece.staging) " beside a staging" else ""} — ${piece.why}")
     }
 
@@ -40,10 +41,10 @@ private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[
    *  poster names another candidate; nor when the venue's synopsis names another's description (`synopsis`): REFUSED,
    *  saying why. */
   private def taken(decision: ResolverDecision, agreed: AgreedFilm, held: HeldAnswers, finding: mutable.Set[Question],
-                    distances: AgreementTakes.Distances, synopsis: Int => Option[String]): Take[ResolverDecision] = {
-    val imdb = agreed.crossId("imdb")
+                    distances: AgreementTakes.Distances, synopsis: TmdbId => Option[String]): Take[ResolverDecision] = {
+    val imdb = agreed.record.imdb
     // read only for a film the families' take may stand on: a find only review sites' agreement waits on is none to ask
-    lazy val tmdb = AgreementEvidence.filmNamed(held)(agreed.crossId("tmdb").flatMap(_.toIntOption), imdb, finding)
+    lazy val tmdb = AgreementEvidence.filmNamed(held)(agreed.record.tmdb, imdb, finding)
     val leaning = Option.when(agreed.leaning.nonEmpty)(s", ${agreed.leaning.toSeq.map(_.label).sorted.mkString(", ")} leaning to it").getOrElse("") +
       Option.when(agreed.corroborated.nonEmpty)(s", corroborated by ${agreed.corroborated.toSeq.sorted.mkString(", ")}").getOrElse("")
     val line = s"${agreed.families.toSeq.map(_.label).sorted.mkString(", ")}$leaning agree on ${agreed.record.film.titled}${imdb.fold("")(id => s" $id")}"

@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentHashMap}
 
 import services.identity.measures.{Film, Listing}
@@ -45,7 +46,7 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
 
   override def detail(listing: Listing): Answer[Option[DetailFacts]] = once(Question.VenuePage(listing.key))(inner.detail(listing))
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]]  = once(Question.Candidate(query))(inner.candidates(query))
-  override def film(tmdbId: Int): Answer[Option[Film]]              = once(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
+  override def film(tmdbId: TmdbId): Answer[Option[Film]]              = once(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
 
   /** The round's questions this batch holds no answer to fetched from `inner` together (its batching and parallelism),
    *  every other one read from what the batch holds: one snapshot of the batch's answers. */
@@ -59,7 +60,7 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
     IdentityLookups.fetched(questions, inner, IdentityLookups.Held)(detail, candidates, film)
   }
 
-  override def released(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[models.ListingKey]): Unit = {
+  override def released(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[models.ListingKey]): Unit = {
     queries.foreach(query => held.remove(Question.Candidate(query)))
     films.foreach(id => held.remove(Question.FilmRecord(id)))
     details.foreach(key => held.remove(Question.VenuePage(key)))

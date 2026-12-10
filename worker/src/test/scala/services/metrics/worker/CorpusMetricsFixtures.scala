@@ -1,6 +1,6 @@
 package services.metrics.worker
 
-import models.StoredMovieRecord
+import models.{StoredMovieRecord, TmdbId}
 
 import services.corpus.{CensusGauges, CensusParts, CensusReading, CorpusCensus}
 import services.corpus.CorpusCensusMetrics
@@ -37,7 +37,7 @@ object CorpusMetricsFixtures {
 
   /** tmdbId set → tmdbConcluded → readyToProject, matching what the projector writes. */
   def ready(cinema: Source, tmdb: Int, times: LocalDateTime*): MovieRecord =
-    MovieRecord(tmdbId = Some(tmdb), data = Map(cinema -> slot(times*)))
+    MovieRecord(tmdbId = Some(TmdbId(tmdb)), data = Map(cinema -> slot(times*)))
 
   def row(title: String, record: MovieRecord): StoredMovieRecord =
     StoredMovieRecord.synthesised(title, Some(2026), record, services.movies.SingleCountryNormalizer.titleNormalizer)

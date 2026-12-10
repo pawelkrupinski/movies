@@ -3,7 +3,7 @@ package services.corpus
 import scala.util.Try
 
 import clients.TmdbClient
-import models.{CacheKey, StoredMovieRecord}
+import models.{CacheKey, StoredMovieRecord, TmdbId}
 import models.{MovieRecord, TitleSearch}
 import play.api.Logging
 import services.events.{EventBus, ImdbIdMissing}
@@ -91,7 +91,7 @@ class MovieService(
 
   /** The title searches measured for `row`'s film `tmdbId` ([[TmdbResolution.measuredSearches]]), over live yearless searches
    *  in TMDB's own order (each query asked once). A title whose searches all failed is simply not measured. */
-  private def measureTitleSearches(tmdbId: Int, row: MovieRecord, carried: Seq[TitleSearch]): Seq[TitleSearch] = {
+  private def measureTitleSearches(tmdbId: TmdbId, row: MovieRecord, carried: Seq[TitleSearch]): Seq[TitleSearch] = {
     val asked = scala.collection.mutable.HashMap.empty[String, Option[Seq[Hit]]]
     val search: String => Option[Seq[Hit]] = query => asked.getOrElseUpdate(query,
       tools.WarnedRead.option(logger, s"TMDB title search \"$query\"")(tmdb.searchAsRanked(query)).flatten.map(_.map(r => Hit(r.id, r.title, r.originalTitle, r.releaseYear, r.popularity))))
@@ -116,14 +116,14 @@ class MovieService(
    *  not answer. What the identity projection (phase 5) fills a film the resolver named with: everything TMDB is
    *  asked is read first ([[fetched]], from `existing` as it stands), then the record is built from it
    *  and `existing` alone ([[TmdbResolution.resolved]], pure). */
-  def withFilmDetails(existing: MovieRecord, tmdbId: Int): Option[MovieRecord] =
+  def withFilmDetails(existing: MovieRecord, tmdbId: TmdbId): Option[MovieRecord] =
     fetched(tmdbId, existing).map(TmdbResolution.resolved(_, existing, tmdb.language))
 
   /** What TMDB answers for film `tmdbId`, the cross-reference ids falling back to `row`'s when TMDB answers that it has
    *  none. When TMDB does not answer at all (an outage, a rate limit, a timeout — not
    *  [[services.tasks.TaskWorker.failedDefinitively]]) nothing is applied: details without the film's ids would read as
    *  a film with none, and never be asked for again. */
-  private def fetched(tmdbId: Int, row: MovieRecord): Option[TmdbResolution.Fetched] =
+  private def fetched(tmdbId: TmdbId, row: MovieRecord): Option[TmdbResolution.Fetched] =
     tmdb.fullDetails(tmdbId).flatMap { details =>
       TmdbResolution.answeredIds(Try(tmdb.externalIds(tmdbId)), row).map { ids =>
         TmdbResolution.Fetched(tmdbId, ids, details, tmdb.englishTitle(tmdbId),

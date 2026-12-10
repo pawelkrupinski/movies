@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.{TmdbId, TmdbPersonId}
 import scala.concurrent.duration.*
 import scala.util.{Failure, Success}
 
@@ -32,7 +33,7 @@ class TmdbFilingsSpec extends AnyFlatSpec with Matchers {
 
   "a 404 on a person's credits" should "be filed as no credits" in {
     TmdbFilings.ofGet("GET", "https://api.themoviedb.org/3/person/7/movie_credits", Failure(new HttpStatusException(404, "GET", "https://x", None)), parse) shouldBe
-      Seq(TmdbFiling.Person(7, Nil, Nil))
+      Seq(TmdbFiling.Person(TmdbPersonId(7), Nil, Nil))
   }
 
   "a film's record" should "be filed as the partial its append_to_response names, none else" in {
@@ -56,11 +57,11 @@ class TmdbFilingsSpec extends AnyFlatSpec with Matchers {
 
   "a refresh's reach" should "be none while the model is not up, and the families' questions once each when it is" in {
     val fold = (s: String) => s.toLowerCase(java.util.Locale.ROOT)
-    val a = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Zar")), Set(7), Set("Zar"))
-    val b = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Lalka"), CandidateQuery.Title("Zar")), Set(8), Set("Lalka"))
-    val c = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Other")), Set(9), Set("Other"))
-    TmdbFilmRefresh.Reach.decide(Seq(7), Seq(Answer.Unknown), None, fold) shouldBe TmdbFilmRefresh.Reach(0, Nil)
-    val reach = TmdbFilmRefresh.Reach.decide(Seq(7, 8), Seq(Answer.Unknown, Answer.Unknown), Some(Seq(a, b, c)), fold)
+    val a = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Zar")), Set(TmdbId(7)), Set("Zar"))
+    val b = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Lalka"), CandidateQuery.Title("Zar")), Set(TmdbId(8)), Set("Lalka"))
+    val c = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Other")), Set(TmdbId(9)), Set("Other"))
+    TmdbFilmRefresh.Reach.decide(Seq(TmdbId(7)), Seq(Answer.Unknown), None, fold) shouldBe TmdbFilmRefresh.Reach(0, Nil)
+    val reach = TmdbFilmRefresh.Reach.decide(Seq(TmdbId(7), TmdbId(8)), Seq(Answer.Unknown, Answer.Unknown), Some(Seq(a, b, c)), fold)
     reach.families shouldBe 2
     reach.queries.toSet shouldBe Set(CandidateQuery.Title("Zar"), CandidateQuery.Title("Lalka"))
     reach.queries should have size 2

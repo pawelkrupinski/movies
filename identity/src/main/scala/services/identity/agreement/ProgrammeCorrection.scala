@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
@@ -14,7 +15,7 @@ private[agreement] final class ProgrammeCorrection(records: CorrectionRecords) {
 
   /** The record the venues' programmes on `listedOn`'s site (none where the apply holds no such family, or no poster
    *  questioned the take: a few venues' a day) list against the take `model`. */
-  def listed(digested: AgreementEvidence.Cluster, model: Int, listedOn: Option[VoterFamily],
+  def listed(digested: AgreementEvidence.Cluster, model: TmdbId, listedOn: Option[VoterFamily],
              reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[SourceRecord] =
     records.source(model).flatMap { modelRecord =>
       val listed = listedOn.fold[Answer[Option[SourceRecord]]](Answer.Known(None))(programmeOf(digested, records.held, _, reads, asked))

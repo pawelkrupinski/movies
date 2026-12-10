@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Evidence, EvidenceNode, Film, IdentityMeasures, Listing, ListingShape, Measure}
 import services.identity.vocabulary.{CandidateQuery, Hit, ScreeningDays}
 import services.titles.billing.BillingPieces
@@ -57,7 +58,7 @@ private[identity] object BilledPiece {
    *  frei mit Seebrücke Würzburg e.V.", the 2026 film with free entry from a charity). */
   enum Keeps { case All, Facts, FactsOrCurrent }
 
-  def of(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film, tmdbId: Option[Int],
+  def of(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film, tmdbId: Option[TmdbId],
          measures: Map[String, Measure], corroborated: Double, recurs: String => Boolean,
          answered: CandidateQuery => Seq[Hit], keeps: Keeps = Keeps.All): Option[Piece] = {
     val read = new Reading(evidence, listings, country, film, tmdbId, measures, recurs, answered)
@@ -73,7 +74,7 @@ private[identity] object BilledPiece {
   /** One billing read against `film`, each question [[of]] asks of it a method: read only when asked, as [[of]]'s
    *  branches ask them. */
   private final class Reading(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film,
-                              tmdbId: Option[Int], measures: Map[String, Measure], recurs: String => Boolean,
+                              tmdbId: Option[TmdbId], measures: Map[String, Measure], recurs: String => Boolean,
                               answered: CandidateQuery => Seq[Hit]) {
     import services.titles.TitleContainment.tokens
 
@@ -169,7 +170,7 @@ private[identity] object BilledPiece {
    *  ([[Keeps.FactsOrCurrent]]). The families' best match for a billing is their best namesake of the
    *  piece it names, whichever stage takes it (UK "Song Sung Blue- The Music of Neil Diamond", a tribute concert, filled as
    *  the 2025 film from the families' leans). */
-  def ofFamilies(listings: Seq[Listing], film: Film, tmdbId: Option[Int], keeps: Keeps = Keeps.Facts): Option[Piece] = {
+  def ofFamilies(listings: Seq[Listing], film: Film, tmdbId: Option[TmdbId], keeps: Keeps = Keeps.Facts): Option[Piece] = {
     val read = listings.map { listing =>
       val evidence = Evidence.of(listing, None)
       val country  = EvidenceNode.countryOf(listing.cinema)

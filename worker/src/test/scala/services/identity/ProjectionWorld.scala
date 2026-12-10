@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{CacheKey, StringPool}
+import models.{CacheKey, StringPool, TmdbId}
 
 import services.identityprojection.{IdentityProjection, IdentityProjectionMetrics}
 
@@ -20,7 +20,7 @@ private[identity] final class ProjectionWorld(
   venues:            Seq[Cinema],
   clock:             Clock,
   resolve:           (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = ProjectionWorld.unmatched,
-  details:           (MovieRecord, Int) => Option[MovieRecord] = (_, _) => None,
+  details:           (MovieRecord, TmdbId) => Option[MovieRecord] = (_, _) => None,
   listingsRead:      () => Unit = () => (),
   announceFails:     Boolean = false,
   val archive:       InMemoryScrapeArchiveRepository = new InMemoryScrapeArchiveRepository,
@@ -136,6 +136,6 @@ private[identity] object ProjectionWorld {
   /** Every cluster matched to a film numbered from 500 by its place, on its own match. */
   val numbered: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => unmatched(read).map { r =>
     r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
-      services.identity.measures.ResolverDecision(d.members, Some(500 + i), 0.9, services.identity.measures.ResolverDecision.Basis.OwnMatch, Nil)() }))
+      services.identity.measures.ResolverDecision(d.members, Some(TmdbId(500 + i)), 0.9, services.identity.measures.ResolverDecision.Basis.OwnMatch, Nil)() }))
   }
 }

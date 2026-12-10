@@ -2,7 +2,7 @@ package services.tmdb
 
 import scala.jdk.CollectionConverters.*
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.bson.{BsonArray, BsonBoolean, BsonDocument, BsonDouble, BsonInt32, BsonInt64, BsonString, BsonValue}
 import services.identity.*
 import services.identity.measures.{Evidence, Listing, ResolverDecision}
@@ -44,7 +44,7 @@ object TakeHistory {
     reversalsHeld(history.since(Seq(HistoryEntry.Take), now - TakeReversals.Horizon.toMillis))
 
   private def reversalsHeld(entries: Seq[HistoryEntry]): Seq[(ListingKey, TakeReversals.Held)] = {
-    def tmdb(d: BsonDocument, field: String): Option[Int] = Option(d.get(field)).filter(_.isNumber).map(_.asNumber.intValue)
+    def tmdb(d: BsonDocument, field: String): Option[TmdbId] = Option(d.get(field)).filter(_.isNumber).map(id => TmdbId(id.asNumber.intValue))
     def text(d: BsonDocument, field: String): Option[String] = Option(d.get(field)).filter(_.isString).map(_.asString.getValue)
     val moved = entries.iterator.filter(_.kind == HistoryEntry.Take).flatMap(e => e.after.map(e -> _))
       .filter { case (_, d) => tmdb(d, "tmdb_before") != tmdb(d, "tmdb_after") }

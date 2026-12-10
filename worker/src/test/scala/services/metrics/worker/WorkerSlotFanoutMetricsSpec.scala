@@ -22,7 +22,7 @@ class WorkerSlotFanoutMetricsSpec extends AnyFlatSpec with Matchers {
 
   "The corpus census" should "count a film's cinema slots and not its metadata sources" in {
     // Two venues, three metadata sources. The blast radius is two.
-    widest("Wide Release" -> MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    widest("Wide Release" -> MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino   -> slot("Wide Release"),
       KinoMuranow -> slot("Wide Release"),
       Tmdb        -> slot("Wide Release"),
@@ -33,7 +33,7 @@ class WorkerSlotFanoutMetricsSpec extends AnyFlatSpec with Matchers {
   it should "report zero for a film that no cinema screens" in {
     // Resolved against TMDB, showing nowhere. It writes no `screenings` row, so it has no
     // blast radius — the case that made the old count structurally unable to reach zero.
-    widest("Metadata Only" -> MovieRecord(tmdbId = Some(2), data = Map[Source, SourceData](
+    widest("Metadata Only" -> MovieRecord(tmdbId = Some(TmdbId(2)), data = Map[Source, SourceData](
       Tmdb -> slot("Metadata Only"), Imdb -> slot("Metadata Only")))) shouldBe 0
   }
 

@@ -1,6 +1,6 @@
 package integration
 
-import models.CardId
+import models.{CardId, TmdbId}
 import models.FilmId
 
 import models.StoredMovieRecord
@@ -64,7 +64,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       projecting should not be empty
       try {
         // The film at ONE venue, projected — the state every one of the prod pairs was in.
-        repository.upsert(title, year, MovieRecord(tmdbId = Some(Tmdb), data = Map[Source, SourceData](
+        repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(Tmdb)), data = Map[Source, SourceData](
           KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(when, None))))))
         withClue("the film's first venue never reached the read model, so nothing below tests what it claims: ") {
           Eventually.poll()(venueRows(KinoMuranow).nonEmpty) shouldBe true
@@ -111,7 +111,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       val projecting = repository.watchUpserts(projector.onMovieUpsert)
       projecting should not be empty
       try {
-        repository.upsert(fixpointTitle, year, MovieRecord(tmdbId = Some(FixpointTmdb), data = Map[Source, SourceData](
+        repository.upsert(fixpointTitle, year, MovieRecord(tmdbId = Some(TmdbId(FixpointTmdb)), data = Map[Source, SourceData](
           KinoMuranow -> SourceData(title = Some(fixpointTitle), showtimes = Seq(Showtime(FarFuture, None))),
           KinoLuna    -> SourceData(title = Some(fixpointTitle), showtimes = Nil))))
         withClue("the film never reached the read model, so there is no second pass to measure: ") {
@@ -150,7 +150,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       repository.isWatchingChangeStream shouldBe false      // attached, but it opened nothing
       val cache = repository.watchChanges(_ => (), _ => ())  // the cache's watch opens the cursor
       try {
-        repository.upsert(bootTitle, year, MovieRecord(tmdbId = Some(BootTmdb), data = Map[Source, SourceData](
+        repository.upsert(bootTitle, year, MovieRecord(tmdbId = Some(TmdbId(BootTmdb)), data = Map[Source, SourceData](
           KinoMuranow -> SourceData(title = Some(bootTitle), showtimes = Seq(Showtime(when, None))))))
         withClue("a film the cache's cursor delivered after the projector's boot reads never reached the read model: ") {
           Eventually.poll()(readModel.findAllScreenings().exists(s => s.filmId == CardId(id) && s.cinema == KinoMuranow.displayName)) shouldBe true

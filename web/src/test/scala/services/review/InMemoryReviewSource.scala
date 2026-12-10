@@ -1,7 +1,7 @@
 package services.review
 
 import services.identity.measures.ResolverDecision
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 
 import java.time.Instant
 
@@ -12,16 +12,16 @@ final class InMemoryReviewSource(
   slotsHeld:     Map[ListingKey, SlotFacts] = Map.empty,
   pagesHeld:     Map[String, VenueFacts] = Map.empty,
   feedsHeld:     Map[(String, String), ListingFeed] = Map.empty,
-  filmsHeld:     Map[Int, FilmCard] = Map.empty,
+  filmsHeld:     Map[TmdbId, FilmCard] = Map.empty,
   linksHeld:     Seq[Set[FilmRef]] = Nil,
-  recordsHeld:   Map[Int, FilmCard] = Map.empty,
+  recordsHeld:   Map[TmdbId, FilmCard] = Map.empty,
   tracesHeld:    Seq[services.identity.ListingTrace] = Nil,
-  servedHeld:    Map[ListingKey, Option[Int]] = Map.empty,
+  servedHeld:    Map[ListingKey, Option[TmdbId]] = Map.empty,
 ) extends ReviewSource {
-  def served(): Map[String, Option[Int]] = servedHeld.map { case (k, film) => ListingKey.serialised(k) -> film }
+  def served(): Map[String, Option[TmdbId]] = servedHeld.map { case (k, film) => ListingKey.serialised(k) -> film }
   def traces(listingKeys: Seq[String]): Map[String, services.identity.ListingTrace] =
     tracesHeld.map(t => ListingKey.serialised(t.listing) -> t).toMap.filter(e => listingKeys.contains(e._1))
-  def filmRecords(tmdbIds: Seq[Int]): Map[Int, FilmCard] = recordsHeld.filter(e => tmdbIds.contains(e._1))
+  def filmRecords(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard] = recordsHeld.filter(e => tmdbIds.contains(e._1))
   def decisions(scope: services.review.DecisionScope): Seq[ResolverDecision] =
     if (scope == services.review.DecisionScope.UnmatchedFamilies) decisionsHeld.filter(_.film.isEmpty) else decisionsHeld
   def slots(listingKeys: Seq[String]): Map[String, SlotFacts] =
@@ -30,7 +30,7 @@ final class InMemoryReviewSource(
     slotsHeld.collect { case (k, s) if !s.updatedAt.isBefore(since) => ListingKey.serialised(k) -> s.updatedAt }
   def venuePages(urls: Seq[String]): Map[String, VenueFacts] = pagesHeld.filter(e => urls.contains(e._1))
   def feeds(listings: Seq[(String, String)]): Map[(String, String), ListingFeed] = feedsHeld.filter(e => listings.contains(e._1))
-  def films(tmdbIds: Seq[Int]): Map[Int, FilmCard] = filmsHeld.filter(e => tmdbIds.contains(e._1))
+  def films(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard] = filmsHeld.filter(e => tmdbIds.contains(e._1))
   def filmLinks(refs: Seq[FilmRef]): Seq[Set[FilmRef]] = linksHeld.filter(_.exists(refs.contains))
 }
 
@@ -47,11 +47,11 @@ object ReviewFixtures {
   val heldDecision = ResolverDecision(Seq(Held), None, 0.14, ResolverDecision.Basis.BelowThreshold, Seq(
     "Kino Opalenica \"FRANZ KAFKA\": own match 1157322 at 41.0% (title exact)",
     "best rejected candidate 1157322 at 86.4% (title exact, year none)",
-    "node N Kino Opalenica"), candidate = Some(ResolverDecision.Leaning(1157322, 22963134)))()
+    "node N Kino Opalenica"), candidate = Some(ResolverDecision.Leaning(TmdbId(1157322), 22963134)))()
   val vetoedDecision = ResolverDecision(Seq(Vetoed), None, 0.37, ResolverDecision.Basis.Vetoed, Seq(
     "best vetoed candidate 1703622 at 62.5%, denied: another house's season production, (title overlap)"))()
   val nothingDecision = ResolverDecision(Seq(Nothing), None, 1.0, ResolverDecision.Basis.NoCandidate, Seq("node N Kino Kosmos"))()
-  val matchedDecision = ResolverDecision(Seq(Matched), Some(913760), 0.62, ResolverDecision.Basis.OwnMatch, Seq(
+  val matchedDecision = ResolverDecision(Seq(Matched), Some(TmdbId(913760)), 0.62, ResolverDecision.Basis.OwnMatch, Seq(
     "Kino Bajka \"Klondike\": own match 913760 at 62.0% by favoured-calibrated (title exact)"))()
 
   /** Prod's "Odblask | UFF" at Kino Amondo: the resolver vetoed the festival-tag film "Uff" and stored 16878 as its candidate. */
@@ -59,16 +59,16 @@ object ReviewFixtures {
   val odblaskDecision = ResolverDecision(Seq(Odblask), None, 0.71, ResolverDecision.Basis.Vetoed, Seq(
     "best vetoed candidate 850957 at 28.9%, denied: its title names it only by a programme tag billed beside many titles, " +
       "(title=overlap(-3.95) search.rank=1(+3.48) rivals=0(+1.53))",
-    "node N Kino Amondo"), candidate = Some(ResolverDecision.Leaning(16878, 0)))()
-  val odblask = FilmCard(16878, None, Some("Odblask"), None, None, Nil, None, None, None)
-  val uff     = FilmCard(850957, None, Some("Uff"), None, Some(2021), Nil, None, None, None)
+    "node N Kino Amondo"), candidate = Some(ResolverDecision.Leaning(TmdbId(16878), 0)))()
+  val odblask = FilmCard(TmdbId(16878), None, Some("Odblask"), None, None, Nil, None, None, None)
+  val uff     = FilmCard(TmdbId(850957), None, Some("Uff"), None, Some(2021), Nil, None, None, None)
   def odblaskSource: InMemoryReviewSource =
     new InMemoryReviewSource(Seq(odblaskDecision), filmsHeld = Map(odblask.tmdb -> odblask, uff.tmdb -> uff))
 
-  val kafka = FilmCard(1157322, Some("tt22963134"), Some("Franz"), Some("Franz"), Some(2025), Seq("Agnieszka Holland"), Some(127),
+  val kafka = FilmCard(TmdbId(1157322), Some(ImdbId("tt22963134")), Some("Franz"), Some("Franz"), Some(2025), Seq("Agnieszka Holland"), Some(127),
     Some("https://image.tmdb.org/t/p/w185/kafka.jpg"), Some("Kafka's life."))
-  val macbeth = FilmCard(1703622, None, Some("Royal Ballet and Opera: Macbeth"), None, Some(2026), Seq("Phyllida Lloyd"), Some(180), None, None)
-  val klondike = FilmCard(913760, Some("tt15349040"), Some("Klondike"), None, Some(2022), Seq("Maryna Er Gorbach"), Some(100), None, None)
+  val macbeth = FilmCard(TmdbId(1703622), None, Some("Royal Ballet and Opera: Macbeth"), None, Some(2026), Seq("Phyllida Lloyd"), Some(180), None, None)
+  val klondike = FilmCard(TmdbId(913760), Some(ImdbId("tt15349040")), Some("Klondike"), None, Some(2022), Seq("Maryna Er Gorbach"), Some(100), None, None)
 
   def source(now: Instant): InMemoryReviewSource = new InMemoryReviewSource(
     Seq(heldDecision, vetoedDecision, nothingDecision, matchedDecision),

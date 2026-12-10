@@ -1,9 +1,10 @@
 package clients.enrichment
 
 import clients.tools.{FailingHttpFetch, FixtureFile}
+import models.{FilmwebId, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.enrichment.{WikidataClient, WikidataClient as WD, WikidataIds}
+import services.enrichment.{WikidataClient, WikidataClient as WD}
 
 /**
  * Fixture-driven tests for WikidataClient.
@@ -22,24 +23,6 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
   private def wikidataStub(responses: Map[String, String]): WikidataClient =
     new WikidataClient(new clients.tools.UrlFragmentHttpFetch(responses.toSeq))
 
-  // ── filmwebEntityId ────────────────────────────────────────────────────────
-
-  "filmwebEntityId" should "extract the numeric id from a canonical film URL" in {
-    WD.filmwebEntityId("https://www.filmweb.pl/film/Popi%C3%B3%C5%82+i+diament-1958-1118") shouldBe Some("1118")
-  }
-
-  it should "extract from a serial URL" in {
-    WD.filmwebEntityId("https://www.filmweb.pl/serial/Pucio-2026-10016294") shouldBe Some("10016294")
-  }
-
-  it should "return None for a search-redirect URL" in {
-    WD.filmwebEntityId("https://www.filmweb.pl/search?query=Fargo") shouldBe None
-  }
-
-  it should "return None for a URL with no trailing numeric segment" in {
-    WD.filmwebEntityId("https://www.filmweb.pl/film/SomeTitle") shouldBe None
-  }
-
   // ── itemsStating (SPARQL) ──────────────────────────────────────────────────
 
   "itemsStating" should "map a batch of Webedia ids to the items stating them, with their TMDB and IMDb ids (recorded)" in {
@@ -47,8 +30,8 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     // Ich" (1000032825, an item TMDB links no id on) and "Die Unbeugsamen" (144766, on no item).
     val client = wikidataStub(Map("query.wikidata.org/sparql" -> FixtureFile.resource("/fixtures/wikidata/sparql_webedia_items.json")))
     client.itemsStating(Seq("P1265", "P8531"), Seq("325279", "234", "1000032825", "144766")) shouldBe Map(
-      "234"        -> Seq(WD.StatingItem("Q2706930", "P1265", Some(77985), Some("tt0087682"))),
-      "325279"     -> Seq(WD.StatingItem("Q135441923", "P1265", Some(1318829), Some("tt36112899"))),
+      "234"        -> Seq(WD.StatingItem("Q2706930", "P1265", Some(TmdbId(77985)), Some(ImdbId("tt0087682")))),
+      "325279"     -> Seq(WD.StatingItem("Q135441923", "P1265", Some(TmdbId(1318829)), Some(ImdbId("tt36112899")))),
       "1000032825" -> Seq(WD.StatingItem("Q138644118", "P8531", None, None)))
   }
 
@@ -66,7 +49,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       "haswbstatement"  -> FixtureFile.resource("/fixtures/wikidata/search_filmwebid_1118.json"),
       "wbgetentities"   -> FixtureFile.resource("/fixtures/wikidata/entities_Q722281.json"),
     ))
-    client.findImdbIdByFilmwebId("1118") shouldBe Some("tt0052080")
+    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
   }
 
   it should "send the User-Agent it is configured with (WIKIDATA_USER_AGENT) on every request" in {
@@ -80,7 +63,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       override def get(url: String, headers: Map[String, String]): String = { sent += headers; routed.get(url, headers) }
     }
     val agent = settings.WikidataUserAgent("kinowo-test/1.0 (+https://example.test)")
-    new WikidataClient(recording, agent).findImdbIdByFilmwebId("1118") shouldBe Some("tt0052080")
+    new WikidataClient(recording, agent).findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
     sent.toSeq.distinct shouldBe Seq(Map("User-Agent" -> agent.value))
   }
 
@@ -88,7 +71,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     val client = wikidataStub(Map(
       "haswbstatement" -> FixtureFile.resource("/fixtures/wikidata/search_filmwebid_notfound.json"),
     ))
-    client.findImdbIdByFilmwebId("99999999") shouldBe None
+    client.findImdbIdByFilmwebId(FilmwebId(99999999)) shouldBe None
   }
 
   it should "return None when the matched Wikidata item has no P345 claim" in {
@@ -98,53 +81,27 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       "haswbstatement" -> """{"query":{"search":[{"title":"Q99"}]}}""",
       "wbgetentities"  -> noP345,
     ))
-    client.findImdbIdByFilmwebId("99") shouldBe None
+    client.findImdbIdByFilmwebId(FilmwebId(99)) shouldBe None
   }
 
   it should "THROW, not answer None, when the HTTP call fails" in {
     // It answered None, so the resolver ladders read a Wikidata outage as "no such film".
     val client = new WikidataClient(new FailingHttpFetch((_, _) => new java.io.IOException("network error")))
-    a[java.io.IOException] should be thrownBy client.findImdbIdByFilmwebId("1118")
+    a[java.io.IOException] should be thrownBy client.findImdbIdByFilmwebId(FilmwebId(1118))
   }
 
   it should "THROW on Wikimedia's 200 maxlag error document (recorded) rather than read it as no hits" in {
     val client = wikidataStub(Map("srsearch=" -> FixtureFile.resource("/fixtures/wikidata/search_maxlag_error.json")))
-    (the[tools.UnexpectedBodyException] thrownBy client.findImdbIdByFilmwebId("1118")).getMessage should include("no query.search")
+    (the[tools.UnexpectedBodyException] thrownBy client.findImdbIdByFilmwebId(FilmwebId(1118))).getMessage should include("no query.search")
   }
 
-  // ── findIdsByFilmwebId (full external-id harvest) ───────────────────────────
-
-  "findIdsByFilmwebId" should "harvest every film-database id from one claims call" in {
-    // Filmweb ID 33986 = "The Matrix" (1999) = Wikidata Q83495, carrying all five
-    // external-id claims (P345 IMDb, P4947 TMDB, P1258 RT, P1712 MC, P6127 LBXD).
+  it should "take the IMDb id of an item stating every film database's" in {
+    // Filmweb ID 33986 = "The Matrix" (1999) = Wikidata Q83495, which states TMDB, RT, Metacritic and Letterboxd ids too.
     val client = wikidataStub(Map(
       "haswbstatement" -> """{"query":{"search":[{"title":"Q83495"}]}}""",
       "wbgetentities"  -> FixtureFile.resource("/fixtures/wikidata/entities_Q83495_allids.json"),
     ))
-    client.findIdsByFilmwebId("33986") shouldBe Some(WikidataIds(
-      imdbId           = Some("tt0133093"),
-      tmdbId           = Some(603),
-      rottenTomatoesId = Some("m/the_matrix"),
-      metacriticId     = Some("movie/the-matrix"),
-      letterboxdId     = Some("the-matrix")
-    ))
-  }
-
-  it should "omit ids the item doesn't record (partial harvest)" in {
-    // A repertoire item that has only IMDb + RT, no TMDB/MC/Letterboxd.
-    val partial =
-      """{"entities":{"Q1":{"claims":{
-        |"P345": [{"mainsnak":{"datavalue":{"value":"tt0052080"}}}],
-        |"P1258":[{"mainsnak":{"datavalue":{"value":"m/ashes_and_diamonds"}}}]
-        |}}}}""".stripMargin
-    val client = wikidataStub(Map(
-      "haswbstatement" -> """{"query":{"search":[{"title":"Q1"}]}}""",
-      "wbgetentities"  -> partial,
-    ))
-    client.findIdsByFilmwebId("1118") shouldBe Some(WikidataIds(
-      imdbId = Some("tt0052080"), tmdbId = None,
-      rottenTomatoesId = Some("m/ashes_and_diamonds"), metacriticId = None, letterboxdId = None
-    ))
+    client.findImdbIdByFilmwebId(FilmwebId(33986)) shouldBe Some(ImdbId("tt0133093"))
   }
 
   // The search asks for up to three Q-IDs and the harvest fetches them in ONE call, so
@@ -162,7 +119,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
           |"Q2":{"claims":{"P345":[{"mainsnak":{"datavalue":{"value":"tt0052080"}}}]}}
           |}}""".stripMargin,
     ))
-    client.findImdbIdByFilmwebId("1118") shouldBe Some("tt0052080")
+    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
   }
 
   // ── direct-title lookup (the TMDB-less / no-Filmweb-page rung) ────────────────

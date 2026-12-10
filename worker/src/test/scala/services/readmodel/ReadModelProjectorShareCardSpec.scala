@@ -34,7 +34,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
   private def slot(screened: Boolean) = SourceData(title = Some("Foo"), releaseYear = Some(2024), filmUrl = Some("https://mk/foo"),
     showtimes = if (screened) Seq(Showtime(LocalDateTime.parse("2026-06-02T18:00"), None)) else Nil)
   private def record(rating: Double, screened: Boolean = true) =
-    MovieRecord(imdbRating = Some(rating), tmdbId = Some(1), data = Map[Source, SourceData](Multikino -> slot(screened)))
+    MovieRecord(imdbRating = Some(rating), tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Multikino -> slot(screened)))
 
   private class Setup(val repository: InMemoryMovieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer)) {
     val clock      = new tools.MutableClock(T0)

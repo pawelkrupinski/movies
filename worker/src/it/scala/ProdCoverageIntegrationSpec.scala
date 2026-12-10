@@ -1,6 +1,6 @@
 package integration
 
-import models.FilmId
+import models.{FilmId, TmdbId}
 
 import tools.{ProdFilm, SpecTimeouts}
 
@@ -70,12 +70,12 @@ class ProdCoverageIntegrationSpec extends AnyFlatSpec with Matchers with BeforeA
     val soon = LocalDateTime.ofInstant(Instant.now().plusSeconds(3600), ZoneOffset.UTC)
 
     // The migrated film: row carries no slots, they live in `movie_slots`.
-    movies.upsert("side", Some(2024), MovieRecord(tmdbId = Some(1), data = Map.empty))
+    movies.upsert("side", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map.empty))
     slots.upsertSlot(FilmId("side|2024"), sideKey.displayName, SourceData(title = Some("Ktoś całkiem obcy")), _root_.tools.SpecClock.PinnedInstant)
 
     // The un-migrated film: slots still embedded, nothing in `movie_slots`.
     movies.upsert("embedded", Some(1982), MovieRecord(
-      tmdbId = Some(2),
+      tmdbId = Some(TmdbId(2)),
       data   = Map[Source, SourceData](embeddedKey -> SourceData(title = Some("Rambo: Pierwsza krew")))))
 
     // Both are SCREENING — the baseline counts only films with a future showtime.

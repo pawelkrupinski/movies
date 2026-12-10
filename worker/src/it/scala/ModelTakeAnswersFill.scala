@@ -1,5 +1,6 @@
 package integration
 
+import models.{ImdbId, TmdbId}
 import services.agreementasks.{AgreementQuestions, FamilySource, FilmwebFamily, ImdbFamily, MetacriticFamily, PosterAnswerStore, RottenTomatoesFamily, WikiFamily}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.{FallbackIds, Listing, PosterEvidence, ResolverDecision}
@@ -153,7 +154,7 @@ object ModelTakeAnswersFill {
     if (Files.exists(findsFile)) Files.readAllLines(findsFile).asScala.map(_.split('\t')).foreach(a => finds.put(a(0), a.lift(1).getOrElse("")))
     val imdbs = verdicts.flatten.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(_.crossIds.get("imdb")).distinct.filterNot(finds.containsKey)
     tools.ConcurrentAsks.each(imdbs, atOnce = 8)(imdb =>
-      tmdb.flatMap(client => Try(client.findByImdbId(imdb).map(_.id)).toOption).foreach(found => finds.put(imdb, found.fold("")(_.toString))))
+      tmdb.flatMap(client => Try(client.findByImdbId(ImdbId(imdb)).map(_.id)).toOption).foreach(found => finds.put(imdb, found.fold("")(_.toString))))
     Files.writeString(findsFile, finds.asScala.toSeq.sorted.map { case (k, v) => s"$k\t$v" }.mkString("", "\n", "\n"))
 
     // every venue poster and every film a poster is compared with, as the dataset compares them
@@ -167,8 +168,7 @@ object ModelTakeAnswersFill {
           val showing = listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined)
           val scored  = listings.flatMap(x => nodeOf.get(x.key)).distinctBy(_.keys).flatMap(_.candidates)
             .filterNot(k => k.denied || FallbackIds.isFallback(k.tmdbId) || showing.exists(PosterEvidence.editionsApart(_, k.film))).map(_.tmdbId)
-          val named   = vs.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(r => r.crossIds.get("tmdb").flatMap(_.toIntOption)
-            .orElse(r.crossIds.get("imdb").flatMap(i => Option(finds.get(i))).flatMap(_.toIntOption)))
+          val named   = vs.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(r => r.tmdb.orElse(r.imdb.flatMap(i => Option(finds.get(i.value))).flatMap(_.toIntOption).map(TmdbId(_))))
           // a poster names another film against the take only where the evidence reaches two films or more
           val films = (scored ++ named).distinct
           if (films.size < 2) Nil

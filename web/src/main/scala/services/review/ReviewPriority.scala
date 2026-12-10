@@ -1,6 +1,6 @@
 package services.review
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.ResolverDecision
 
 /**
@@ -14,8 +14,8 @@ import services.identity.measures.ResolverDecision
  *                    least ½ where what prod serves a listing as disagrees with the model's decision ([[served]])
  * @param served      the films prod serves the listings as where that is not the cluster's decision (`None`: no film)
  */
-final case class ReviewPriority(listings: Int, judged: Int, uncertainty: Double, served: Seq[Option[Int]], basis: ResolverDecision.Basis,
-                                confidence: Double, film: Option[Int], best: Option[ReviewCandidate]) {
+final case class ReviewPriority(listings: Int, judged: Int, uncertainty: Double, served: Seq[Option[TmdbId]], basis: ResolverDecision.Basis,
+                                confidence: Double, film: Option[TmdbId], best: Option[ReviewCandidate]) {
   /** The listings an answer settles, weighted by how likely the resolver is wrong on them: the queue's order. */
   def score: Double = listings * uncertainty
   /** Prod serves a listing of the cluster as another film, or as none, than the model decided. */
@@ -24,7 +24,7 @@ final case class ReviewPriority(listings: Int, judged: Int, uncertainty: Double,
   /** Why the cluster is uncertain, in a line each, for the card. */
   def reasons: Seq[String] = {
     def pct(p: Double) = f"${p * 100}%.0f%%"
-    def film(f: Option[Int]) = f.fold("no film")(id => s"tmdb:$id")
+    def film(f: Option[TmdbId]) = f.fold("no film")(id => s"tmdb:$id")
     val margin = this.film match {
       case Some(_) => Some(s"$basis take at ${pct(confidence)}")
       case None    => best.flatMap(b => b.probability.map(p => if (b.vetoed) s"best candidate vetoed at ${pct(p)}" else s"best candidate held below the cut at ${pct(p)}"))
@@ -39,7 +39,7 @@ object ReviewPriority {
   /** Stage disagreement makes a cluster at least this uncertain: one of the two stages is wrong on it. */
   val Disagreeing = 0.5
 
-  def of(cluster: ReviewCluster, served: Map[String, Option[Int]], judged: JudgedListings): ReviewPriority = {
+  def of(cluster: ReviewCluster, served: Map[String, Option[TmdbId]], judged: JudgedListings): ReviewPriority = {
     val (done, open) = cluster.members.partition(judged(cluster, _))
     val otherwise    = cluster.memberKeys.flatMap(served.get).filterNot(_ == cluster.film).distinct
     val margin       = if (cluster.film.isDefined) 1 - cluster.confidence else cluster.bestProbability

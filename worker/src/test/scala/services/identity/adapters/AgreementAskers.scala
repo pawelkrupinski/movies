@@ -6,6 +6,7 @@ import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory}
 import services.identity.vocabulary.VoterFamily
 import services.sharecards.{PosterDownload, VipsPosterShrinker}
 import services.tasks.Task
+import models.{ImdbId, TmdbId}
 import services.tasktypes.TaskType
 
 import java.time.Clock
@@ -19,8 +20,8 @@ object AgreementAskers {
 
   def over(families: FamilyAnswerStore, clock: Clock)(
       sources: Map[VoterFamily, FamilySource] = Map.empty,
-      find: String => Unit = _ => unasked("TMDB find"),
-      reread: Int => Unit = _ => unasked("TMDB record"),
+      find: ImdbId => Unit = _ => unasked("TMDB find"),
+      reread: TmdbId => Unit = _ => unasked("TMDB record"),
       posters: PosterAnswerStore = new PosterAnswerStore(families, clock),
       hashing: PosterHashing = new PosterHashing(new PosterDownload { def fetch(url: String) = unasked("poster") },
         new VipsPosterShrinker(binary = None), _ => unasked("poster"), "pl"),

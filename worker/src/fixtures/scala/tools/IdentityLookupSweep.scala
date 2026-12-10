@@ -1,5 +1,6 @@
 package tools
 
+import models.TmdbId
 import services.identity.{AnswerSnapshot, AnswerSource, IdentityCalibration, IdentityLookups, IdentityResolver, ModelRead, ResolveInputs}
 import services.identity.measures.Listing
 import services.identity.measures.Film
@@ -77,14 +78,14 @@ object IdentityLookupSweep {
     val details = new java.util.concurrent.atomic.AtomicInteger()
     private def named[A](name: String)(answer: => Answer[A]): Answer[A] = { val a = answer; onLookup(name); a }
     override def hasDetail(l: Listing): Boolean = inner.hasDetail(l)
-    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], pages: Iterable[Listing]): Unit =
+    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], pages: Iterable[Listing]): Unit =
       inner.prefetch(queries, films, pages.toSeq.distinctBy(l => (l.venue, l.page)))
     override def prefetchAnswered(): Unit = inner.prefetchAnswered()
     override def detail(l: Listing): Answer[Option[DetailFacts]] = {
       details.incrementAndGet(); named(Named.detail(l))(inner.detail(l))
     }
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = named(Named.query(q))(inner.candidates(q))
-    override def film(id: Int): Answer[Option[Film]] = named(Named.film(id))(inner.film(id))
+    override def film(id: TmdbId): Answer[Option[Film]] = named(Named.film(id))(inner.film(id))
     override def fetch(questions: AnswerSource.Questions): AnswerSnapshot =
       IdentityLookups.fetched(questions, this, pool.fold(IdentityLookups.OneByOne)(IdentityLookups.sideBySide))(detail, candidates, film)
   }
@@ -94,6 +95,6 @@ object IdentityLookupSweep {
     private def line(name: String): String = name.replaceAll("[\r\n]", " ")
     def detail(l: Listing): String     = line(s"detail ${l.venue} ${l.page.getOrElse("")}")
     def query(q: CandidateQuery): String = line(s"query ${q.sortKey.replace('\u0000', ' ')}")
-    def film(id: Int): String          = line(s"film $id")
+    def film(id: TmdbId): String          = line(s"film $id")
   }
 }

@@ -1,5 +1,6 @@
 package scripts
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scripts.JudgeEvidence.{Side, suggest}
@@ -62,7 +63,7 @@ class JudgeEvidenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "a judge card" should "show why the suspect-take audit suspects its take, and the record beside the listing" in {
-    val take = tools.UnmatchedClusters.Take("de", "CineStar Augsburg", "Herr der Ringe - Rückkehr des Königs (ext.)", Some(1434460), None, "Filled",
+    val take = tools.UnmatchedClusters.Take("de", "CineStar Augsburg", "Herr der Ringe - Rückkehr des Königs (ext.)", Some(TmdbId(1434460)), None, "Filled",
       "Herr der Ringe (2025)", explanation = Seq("filled by venues.current: 'Herr der Ringe (2025)'"))
     val card = IdentityJudgeCards.Card("de", take.rawTitle, "tmdb:1434460", Seq(take), side(runtime = Some(263)),
       Some(Side("Herr der Ringe", None, Some(2025), Some(14), Nil)), None, Nil, Unjudged, everyVenue = true,

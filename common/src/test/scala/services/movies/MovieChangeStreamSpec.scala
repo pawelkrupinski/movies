@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import tools.ChangeStreamLiveness
 
-import models.{FilmId, StoredMovieRecord}
+import models.{FilmId, ImdbId, StoredMovieRecord}
 
 import tools.SpecTimeouts
 
@@ -157,7 +157,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   }
 
   private def recordOf(id: String, imdbId: Option[String] = None): StoredMovieRecord =
-    StoredMovieRecord(id, None, MovieRecord(imdbId = imdbId), id = FilmId(id))
+    StoredMovieRecord(id, None, MovieRecord(imdbId = imdbId.map(ImdbId(_))), id = FilmId(id))
 
   /** A `reread` that blocks on `gate` before answering — the warm-up/coalescing-window gate
    *  the burst tests below share — and counts calls for `forId` only, so a warm-up call on
@@ -359,7 +359,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val reread = mutable.Buffer.empty[String]
     val under  = stream(source, slots = Some(slots), reread = id => {
       reread += id
-      Some(StoredMovieRecord(id, None, MovieRecord(imdbId = Some("tt0000002")), id = FilmId(id)))
+      Some(StoredMovieRecord(id, None, MovieRecord(imdbId = Some(ImdbId("tt0000002"))), id = FilmId(id)))
     })
     val got       = mutable.Buffer.empty[StoredMovieRecord]
     val delivered = new CountDownLatch(1)
@@ -678,11 +678,11 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       source.emit(emptyEvent("insert", "other|2024"))
 
       latestByFilm.put("film|2024", "tt0000001")
-      source.emit(event("update", "film|2024", StoredMovieDto.fromDomain("film|2024", MovieRecord(imdbId = Some("tt0000001")), Instant.EPOCH)))
+      source.emit(event("update", "film|2024", StoredMovieDto.fromDomain("film|2024", MovieRecord(imdbId = Some(ImdbId("tt0000001"))), Instant.EPOCH)))
       // A second, independent movies-doc write for the SAME film, landing while the first is
       // still queued behind the warm-up.
       latestByFilm.put("film|2024", "tt0000002")
-      source.emit(event("update", "film|2024", StoredMovieDto.fromDomain("film|2024", MovieRecord(imdbId = Some("tt0000002")), Instant.EPOCH)))
+      source.emit(event("update", "film|2024", StoredMovieDto.fromDomain("film|2024", MovieRecord(imdbId = Some(ImdbId("tt0000002"))), Instant.EPOCH)))
       gate.countDown()
 
       drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true

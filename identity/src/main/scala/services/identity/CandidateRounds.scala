@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Evidence, EvidenceNode, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, TitleDecorations}
 
@@ -31,7 +32,7 @@ private[identity] final class CandidateRounds(source: AnswerSource, pins: PinCon
       .sortBy(_.id)
 
   /** Round 3's questions: the film every answered search names, each once, sorted. */
-  private def recordsAsked(queriesOf: Map[String, Seq[CandidateQuery]], answers: Map[CandidateQuery, Answer[Seq[Hit]]]): Seq[Int] =
+  private def recordsAsked(queriesOf: Map[String, Seq[CandidateQuery]], answers: Map[CandidateQuery, Answer[Seq[Hit]]]): Seq[TmdbId] =
     queriesOf.values.flatten.flatMap(query => answers(query).answered.getOrElse(Nil)).map(_.tmdbId).toSeq.distinct.sorted
 }
 

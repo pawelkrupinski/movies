@@ -46,9 +46,9 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     }
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
       ask(q.sortKey)
-      Answer.Known(Seq(Hit(math.abs(q.sortKey.hashCode % 50), q.sortKey.drop(2), None, Some(1995), 1.0)))
+      Answer.Known(Seq(Hit(TmdbId(math.abs(q.sortKey.hashCode % 50)), q.sortKey.drop(2), None, Some(1995), 1.0)))
     }
-    override def film(id: Int): Answer[Option[Film]] = {
+    override def film(id: TmdbId): Answer[Option[Film]] = {
       ask(s"film $id")
       Answer.Known(Some(Film(s"film $id", year = Some(1995))))
     }

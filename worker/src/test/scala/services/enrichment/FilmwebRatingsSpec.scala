@@ -3,7 +3,7 @@ package services.enrichment
 
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import clients.HttpTmdbClient
-import models.{Filmweb, MovieRecord, Multikino, Source, SourceData, Tmdb}
+import models.{Filmweb, ImdbId, MovieRecord, Multikino, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.matchers.should.Matchers
@@ -42,7 +42,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     filmwebRating: Option[Double] = None
   ): MovieRecord =
     MovieRecord(
-      imdbId        = Some(imdbId), tmdbId = Some(42),
+      imdbId        = Some(ImdbId(imdbId)), tmdbId = Some(TmdbId(42)),
       filmwebUrl    = filmwebUrl,
       filmwebRating = filmwebRating
     )
@@ -234,8 +234,8 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
 
     val repository = new InMemoryMovieRepository(Seq(
       ("Diuna: Część druga", Some(2024), MovieRecord(
-        imdbId        = Some("tt15239678"),
-        tmdbId        = Some(693134),
+        imdbId        = Some(ImdbId("tt15239678")),
+        tmdbId        = Some(TmdbId(693134)),
         data = Map[Source, SourceData](
           Multikino -> SourceData(
             title    = Some("Diuna: Część druga"),
@@ -275,7 +275,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
 
     val repository = new InMemoryMovieRepository(Seq(
       ("Belle", Some(2021), MovieRecord(
-        tmdbId = Some(682507),
+        tmdbId = Some(TmdbId(682507)),
         data   = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Belle")))
       ))
     ), normalizer = titleNormalizer)
@@ -567,7 +567,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   "refreshOneSync (url discovered, no imdbId)" should "fire the callback so Wikidata resolution is triggered" in {
     val repository = new InMemoryMovieRepository(Seq(
       ("Popiół i diament", Some(1958),
-        MovieRecord(tmdbId = Some(1), data = Map(Tmdb -> SourceData(originalTitle = Some("Ashes and Diamonds")))))
+        MovieRecord(tmdbId = Some(TmdbId(1)), data = Map(Tmdb -> SourceData(originalTitle = Some("Ashes and Diamonds")))))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
     val filmweb = new FilmwebClient(filmwebSite(Map(
@@ -587,7 +587,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   "refreshOneSync (url already set, no imdbId)" should "fire the callback on rating-only refresh to catch existing rows" in {
     val url        = "https://www.filmweb.pl/film/Popiół+i+diament-1958-1118"
     val repository = new InMemoryMovieRepository(Seq(
-      ("Popiół i diament", Some(1958), MovieRecord(tmdbId = Some(1), filmwebUrl = Some(url)))
+      ("Popiół i diament", Some(1958), MovieRecord(tmdbId = Some(TmdbId(1)), filmwebUrl = Some(url)))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
     val filmweb = new FilmwebClient(filmwebSite(Map(
@@ -606,7 +606,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val url        = "https://www.filmweb.pl/film/Popiół+i+diament-1958-1118"
     val repository = new InMemoryMovieRepository(Seq(
       ("Popiół i diament", Some(1958),
-        MovieRecord(imdbId = Some("tt0052080"), tmdbId = Some(1), filmwebUrl = Some(url)))
+        MovieRecord(imdbId = Some(ImdbId("tt0052080")), tmdbId = Some(TmdbId(1)), filmwebUrl = Some(url)))
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
     val filmweb = new FilmwebClient(filmwebSite(Map(

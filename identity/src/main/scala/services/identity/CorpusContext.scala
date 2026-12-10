@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNode, Film, IdentityMeasures, Listing, MeasuredListing, StageRelays}
 import services.identity.vocabulary.{CandidateQuery, ContentHash, TitleDecorations}
 
@@ -24,7 +25,7 @@ import services.identity.vocabulary.{CandidateQuery, ContentHash, TitleDecoratio
  */
 private[identity] trait CorpusContext {
   /** A record any node's answers named, with the titles venues publish for it. */
-  def candidate(id: Int): Option[Candidate]
+  def candidate(id: TmdbId): Option[Candidate]
   /** Which house each listing banner is. */
   def houses: BannerHouses
   /** Each banner's contending houses, as [[houses]] ranked them — for a report reading why a banner is, or is not, a house. */
@@ -48,9 +49,9 @@ private[identity] trait CorpusContext {
    *  "Nakarmić kruki | Złote gody" beside "Wszyscy ludzie prezydenta | Złote gody")? */
   final def repeatedSegment(sanitised: String): Boolean = !wholeTitle(sanitised) && segmentSpread(sanitised) >= CorpusContext.PieceSpread
   /** Every node carrying title key `key`, with the candidates its own evidence reached, in node order. */
-  def reachedBy(key: String): Seq[(String, Set[Int])]
+  def reachedBy(key: String): Seq[(String, Set[TmdbId])]
   /** The films `query`'s answer names, best first; `None` when the answer is not known. */
-  def ranked(query: CandidateQuery): Option[Seq[Int]]
+  def ranked(query: CandidateQuery): Option[Seq[TmdbId]]
   /** The evidence the context already holds for `listing` — one instance kept across resolves, so
    *  what it caches (its measured listing's title forms) is computed once — or `None`. */
   def evidenceOf(listing: Listing): Option[Evidence] = None
@@ -73,7 +74,7 @@ private[identity] trait CorpusContext {
 
   /** The candidates the other nodes of `node`'s IDENTICAL title reached by their own evidence that
    *  its own did not (`CandidateGeneration.sharedOf`). */
-  def sharedOf(node: EvidenceNode): Set[Int] = {
+  def sharedOf(node: EvidenceNode): Set[TmdbId] = {
     val sameTitled = reachedBy(CorpusContext.titleOf(node))
     if (sameTitled.sizeIs < 2) Set.empty
     else {
@@ -85,22 +86,22 @@ private[identity] trait CorpusContext {
 
 /** The context of one resolve's own listings, derived whole from them ([[CorpusContext.of]]). */
 private[identity] final class WholeCorpusContext(
-  answers:        CandidateQuery => Option[Seq[Int]],
-  candidates:     Map[Int, Candidate],
+  answers:        CandidateQuery => Option[Seq[TmdbId]],
+  candidates:     Map[TmdbId, Candidate],
   houseEvidence:  Seq[StageRelays.Billing],
   titleGroups:    Map[String, Seq[(String, MeasuredListing)]],
   wholeTitles:    Set[String],
-  reachedByTitle: Map[String, Seq[(String, Set[Int])]],
+  reachedByTitle: Map[String, Seq[(String, Set[TmdbId])]],
   segmentSpreads: Map[String, Int]
 ) extends CorpusContext {
   def segmentSpread(sanitised: String): Int = segmentSpreads.getOrElse(sanitised, 0)
-  def candidate(id: Int): Option[Candidate] = candidates.get(id)
+  def candidate(id: TmdbId): Option[Candidate] = candidates.get(id)
   lazy val houses: BannerHouses = BannerHouses.learn(houseEvidence)
   lazy val houseRanking: Map[String, Seq[BannerHouses.Contender]] = BannerHouses.ranking(houseEvidence)
   def titleGroup(key: String): Seq[(String, MeasuredListing)] = titleGroups.getOrElse(key, Nil)
   def wholeTitle(sanitised: String): Boolean = wholeTitles(sanitised)
-  def reachedBy(key: String): Seq[(String, Set[Int])] = reachedByTitle.getOrElse(key, Nil)
-  def ranked(query: CandidateQuery): Option[Seq[Int]] = answers(query)
+  def reachedBy(key: String): Seq[(String, Set[TmdbId])] = reachedByTitle.getOrElse(key, Nil)
+  def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = answers(query)
 }
 
 private[identity] object CorpusContext {
@@ -109,7 +110,7 @@ private[identity] object CorpusContext {
   /** The records a listing's own title searches found — TMDB's, and IMDb's FIRST suggestion for its title: IMDb
    *  matches a title's other-language spellings TMDB's search lacks ("Camino dla opornych" is Compostelle, which TMDB
    *  holds under no Polish title), and its first suggestion is the title's best match, not a filmography's film. */
-  def searchFound(listing: MeasuredListing, answers: CandidateQuery => Option[Seq[Int]]): Seq[Int] =
+  def searchFound(listing: MeasuredListing, answers: CandidateQuery => Option[Seq[TmdbId]]): Seq[TmdbId] =
     IdentityMeasures.searchQueries(listing).flatMap(query => answers(CandidateQuery.Title(query)).getOrElse(Nil)) ++
       Seq(listing.title.trim).filter(_.nonEmpty).flatMap(title => answers(CandidateQuery.Imdb(title)).getOrElse(Nil).take(1))
 
@@ -119,7 +120,7 @@ private[identity] object CorpusContext {
    *  "It (1990)" {Tommy Lee Wallace} not his 1991 "And the Sea Will Tell"), while a title search finds a
    *  record by any of its translations. The same inputs whether a whole resolve asks or the live corpus
    *  re-titles the key. */
-  def titlesByFacts(listings: Seq[MeasuredListing], found: Iterable[Int], records: Int => Option[Candidate]): Seq[(Int, String)] =
+  def titlesByFacts(listings: Seq[MeasuredListing], found: Iterable[TmdbId], records: TmdbId => Option[Candidate]): Seq[(TmdbId, String)] =
     IdentityMeasures.titlesByFacts(listings, found.toSeq.distinct.sorted.flatMap(id => records(id).map(id -> _.film)))
 
   /** A segment carried by this many distinct whole titles, and by none as its own whole title, is a
@@ -149,13 +150,13 @@ private[identity] object CorpusContext {
    *  unchanged is certain to decide as before: its nodes' title keys (`reachedByTitle`), their title
    *  groups (`titleGroups`, and their search forms' `searchGroupsAny`), their titles' sanitised shapes (`wholeTitles`), every banner a node bills
    *  a pool film's work under (`houses`), and every film its answers named or it decided. */
-  final case class Reads(titles: Set[String], groups: Set[String], segments: Set[String], banners: Set[String], films: Set[Int],
+  final case class Reads(titles: Set[String], groups: Set[String], segments: Set[String], banners: Set[String], films: Set[TmdbId],
                          queries: Set[CandidateQuery]) {
     /** The keys [[Changed.keys]] names them by — a title group is filed under its title key. */
     def keys: Set[String] = (titles ++ groups).map("t:" + _) ++ segments.map("s:" + _) ++ banners.map("b:" + _) ++ films.map("f:" + _)
   }
   object Reads {
-    def of(members: Seq[EvidenceNode], pool: Seq[Film], films: Set[Int], queries: Set[CandidateQuery],
+    def of(members: Seq[EvidenceNode], pool: Seq[Film], films: Set[TmdbId], queries: Set[CandidateQuery],
            sanitize: String => String): Reads = Reads(
       members.map(titleOf).toSet,
       members.flatMap(node => TitleRelation.groups(node.evidence.measured)).toSet,
@@ -167,18 +168,18 @@ private[identity] object CorpusContext {
   /** The keys an event moved facts under: title keys (their nodes' reached candidates and title
    *  groups), whole-title shapes, banners, and films whose candidate changed. A family whose
    *  [[Reads]] touch none of them reads exactly what it read before. */
-  final case class Changed(titles: Set[String], segments: Set[String], banners: Set[String], films: Set[Int]) {
+  final case class Changed(titles: Set[String], segments: Set[String], banners: Set[String], films: Set[TmdbId]) {
     def keys: Set[String] = titles.map("t:" + _) ++ segments.map("s:" + _) ++ banners.map("b:" + _) ++ films.map("f:" + _)
     def ++(other: Changed): Changed = Changed(titles ++ other.titles, segments ++ other.segments, banners ++ other.banners, films ++ other.films)
   }
   object Changed { val None: Changed = Changed(Set.empty, Set.empty, Set.empty, Set.empty) }
 
   /** The values a family read, as [[CorpusContext.slice]] cut them. */
-  final case class Slice(reached: Map[String, Seq[(String, Set[Int])]], groups: Map[String, Seq[(String, MeasuredListing)]],
+  final case class Slice(reached: Map[String, Seq[(String, Set[TmdbId])]], groups: Map[String, Seq[(String, MeasuredListing)]],
                          wholeTitles: Set[String], bannerSegments: Set[String], recurringSegments: Set[String],
                          repeatedSegments: Set[String], houses: Map[String, String],
-                         candidates: Map[Int, Candidate],
-                         answers: Map[CandidateQuery, Option[Seq[Int]]]) {
+                         candidates: Map[TmdbId, Candidate],
+                         answers: Map[CandidateQuery, Option[Seq[TmdbId]]]) {
     /** 64 bits of the slice's content — what a stored family keeps to tell, after a restart, whether
      *  it still reads what it read ([[ContentHash]]). */
     def digest: Long = ContentHash.of(this)
@@ -194,22 +195,22 @@ private[identity] object CorpusContext {
   }
 
   /** Every recorded season production, by the (work, season) pairs its titles name. */
-  def seasonProductions(films: Iterable[(Int, Film)]): Map[(String, Int), Set[Int]] =
+  def seasonProductions(films: Iterable[(TmdbId, Film)]): Map[(String, Int), Set[TmdbId]] =
     films.toSeq.flatMap { case (id, film) => StageRelays.seasonWorks(film).map(_ -> id) }.groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap
 
   /** The films a node's banner is billed against (`BannerHouses.evidence`): the ones it reached, then —
    *  a listing naming a season — every recorded production of its work that season, whoever searched
    *  it up. PL Kino 1410's "Cosi fan tutte | metropolitan opera: live in hd 2026/27" reached only
    *  Royal Ballet & Opera's; the Met's record, another venue's hit, is what names its banner's house. */
-  def billedFilms(reached: Seq[Int], listing: MeasuredListing, seasonFilms: ((String, Int)) => Iterable[Int]): Seq[Int] = {
+  def billedFilms(reached: Seq[TmdbId], listing: MeasuredListing, seasonFilms: ((String, Int)) => Iterable[TmdbId]): Seq[TmdbId] = {
     val own = reached.toSet
     reached ++ StageRelays.seasonWorks(listing).toSeq.flatMap(seasonFilms).distinct.sorted.filterNot(own)
   }
 
   /** The context of exactly `nodes`: what a whole resolve of them reads. `reached` is each node's
    *  own candidates (its searches' and walks'), `recorded` every record their answers named. */
-  def of(nodes: Seq[EvidenceNode], reached: EvidenceNode => Seq[Int], recorded: Map[Int, Candidate],
-         answers: CandidateQuery => Option[Seq[Int]], sanitize: String => String): CorpusContext = {
+  def of(nodes: Seq[EvidenceNode], reached: EvidenceNode => Seq[TmdbId], recorded: Map[TmdbId, Candidate],
+         answers: CandidateQuery => Option[Seq[TmdbId]], sanitize: String => String): CorpusContext = {
     // a fallback source's film is a candidate only a no-match's fallback scores, never a record the corpus's titles,
     // seasons or houses are read off ([[FallbackIds]])
     val corpusRecords = recorded.filter { case (_, candidate) => !candidate.isFallback }

@@ -1,6 +1,6 @@
 package tools
 
-import models.Country
+import models.{Country, TmdbId}
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -32,12 +32,12 @@ class ProdMirrorSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be the fill's film where the model took none" in {
-    ProdSide(panto, Some(unmatched), None, Some(verdict(fill = Some(StoredFill("venues.current", Some(1710881), None, "filled")))), None, Map.empty)
+    ProdSide(panto, Some(unmatched), None, Some(verdict(fill = Some(StoredFill("venues.current", Some(TmdbId(1710881)), None, "filled")))), None, Map.empty)
       .take shouldBe ("tmdb:1710881", "Filled venues.current")
   }
 
   it should "be the correction's film over the model's" in {
-    val corrected = verdict(correction = Some(StoredCorrection(Some(42), Some("imdb, wiki take tmdb 42"), waiting = false)))
+    val corrected = verdict(correction = Some(StoredCorrection(Some(TmdbId(42)), Some("imdb, wiki take tmdb 42"), waiting = false)))
     ProdSide(panto, Some(unmatched.copy(film = Some(550), basis = "OwnMatch")), None, None, Some(corrected), Map.empty).take shouldBe ("tmdb:42", "Corrected")
   }
 

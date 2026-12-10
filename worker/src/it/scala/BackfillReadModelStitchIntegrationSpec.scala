@@ -1,6 +1,6 @@
 package integration
 
-import models.CardId
+import models.{CardId, ImdbId}
 import models.FilmId
 
 import models.StoredMovieRecord
@@ -59,7 +59,7 @@ class BackfillReadModelStitchIntegrationSpec extends AnyFlatSpec with Matchers w
   override protected def afterAll(): Unit =
     try { readModel.close(); writer.close(); isolated.drop() } finally super.afterAll()
 
-  private val record = MovieRecord(imdbId = Some("tt0000904"), data = Map[Source, SourceData](
+  private val record = MovieRecord(imdbId = Some(ImdbId("tt0000904")), data = Map[Source, SourceData](
     Multikino -> SourceData(title = Some(Title), releaseYear = Year,
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 12, 20, 0), bookingUrl = Some("https://book"))))
   ))

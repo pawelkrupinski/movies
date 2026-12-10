@@ -1,7 +1,7 @@
 package scripts
 
 import _root_.integration.MongoMovieStores
-import models.FilmId
+import models.{FilmId, TmdbId}
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +24,7 @@ class AmbientMovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers wi
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "ambient-movie-repository") { db =>
       val worker = MongoMovies.repository(
         MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots = Some(MongoMovieStores.slots(db))))
-      worker.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
+      worker.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1064213)), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Anora"), filmUrl = Some("https://mk/anora"), showtimes = Seq(Showtime(when, None))))))
       val id: FilmId = worker.findAll().head.id
 

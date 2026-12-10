@@ -53,12 +53,12 @@ class IdentityHistoryReplaySpec extends AnyFlatSpec with Matchers {
         s"""{"id":$id,"title":"The Doll","popularity":5.0,"alternative_titles":{"titles":[]}}""")
       .foreach { case (url, body) => normalizer.filed("GET", url, outcome.fold[scala.util.Try[String]](Success(body))(Failure(_))) }
 
-    def take(key: ListingKey): Option[Int] = model.flatMap(_.decisions.find(_.members.contains(key))).flatMap(_.film)
+    def take(key: ListingKey): Option[Int] = model.flatMap(_.decisions.find(_.members.contains(key))).flatMap(_.film.map(_.value))
     /** The take at `at`, resolved again from the documents and listings as the history says they stood then. */
     def replayed(key: ListingKey, at: Long): Option[Int] = {
       val replay   = IdentityHistoryReplay.from(history, at)
       val lookups  = new StoredTmdbLookups(new TmdbStore(replay.documents(docs), clock), language, UnansweredTmdbLookups, ObservationReads.Untracked)
-      IdentityResolver.resolve(replay.listings(model.get.listings), lookups, titles, ResolveInputs.of(Nil)).decisions.find(_.members.contains(key)).flatMap(_.film)
+      IdentityResolver.resolve(replay.listings(model.get.listings), lookups, titles, ResolveInputs.of(Nil)).decisions.find(_.members.contains(key)).flatMap(_.film.map(_.value))
     }
     /** A drain a minute on, and the moment its takes stood at: what moves next moves after it. */
     def tick(): Long = {

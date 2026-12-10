@@ -6,7 +6,7 @@ import services.identity._
 import services.identity.measures.{Evidence, FallbackIds, Listing, PosterEvidence, ResolverDecision}
 
 import services.identity.vocabulary.VoterFamily
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
 import java.nio.charset.StandardCharsets
@@ -140,8 +140,8 @@ object IdentityUnifiedDataset {
     val posters = harness.identityPosterCache.map(cache => new CachedPosters(cache.value, live = None, c.country.language.getLanguage, offline = true))
     // the IMDb ids a family took, on TMDB: the capture's, and those `ModelTakeAnswersFill` found for the model's takes
     val seedFinds = harness.identityFamilySeed.map(_.value.resolve(s"finds-$code.tsv")).filter(Files.exists(_)).toSeq
-      .flatMap(f => Files.readAllLines(f).asScala.filter(_.nonEmpty).map(_.split('\t')).map(a => a(0) -> a.lift(1).flatMap(_.toIntOption)))
-    val finds   = seedFinds.toMap ++ capture.fold(Map.empty[String, Option[Int]])(_.finds)
+      .flatMap(f => Files.readAllLines(f).asScala.filter(_.nonEmpty).map(_.split('\t')).map(a => ImdbId(a(0)) -> a.lift(1).flatMap(_.toIntOption).map(TmdbId(_))))
+    val finds   = seedFinds.toMap ++ capture.fold(Map.empty[ImdbId, Option[TmdbId]])(_.finds)
     val thisYear = java.time.LocalDate.ofInstant(tools.SpecClock.Pinned.instant(), java.time.ZoneOffset.UTC).getYear
 
     // the fixture's clusters, as the agreement stage took them; the rest of the corpus as the model decided
@@ -180,7 +180,7 @@ object IdentityUnifiedDataset {
           imdb => finds.get(imdb).flatten, thisYear, stated, Some(x => Evidence.of(x, page(x)).measured)))
         val taken = today.film.map(id => s"tmdb:$id").orElse(today.fallback.filter(_.source == "imdb").map(f => s"imdb:${f.id}")).getOrElse("")
         val judged = contenders.map { k =>
-          val verdict = listings.map(x => UnmatchedClusters.verdict(UnmatchedClusters.Take(code, x.venue, x.rawTitle, k.tmdb, k.imdb, "", k.title, k.familyIds), labels))
+          val verdict = listings.map(x => UnmatchedClusters.verdict(UnmatchedClusters.Take(code, x.venue, x.rawTitle, k.tmdb, k.imdb.map(_.value), "", k.title, k.familyIds), labels))
           Judged(k.film, k.signals, verdict.count(_ == TakeJudgements.Verdict.Confirmed), verdict.count(_ == TakeJudgements.Verdict.Denied))
         }
         val (labelling, weakExcluded) = labelsOf(judged, taken, fromFixture)
@@ -202,7 +202,7 @@ object IdentityUnifiedDataset {
     /** Each venue poster's nearest distance to each TMDB film the cluster's evidence reaches, as the agreement stage reads
      *  them — from the answers filed, else the poster cache; none where no poster is held. */
     def posterDistances(listings: Seq[Listing], nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[services.identity.agreement.FamilyVerdict]):
-        Seq[Map[Int, Option[Int]]] = {
+        Seq[Map[TmdbId, Option[Int]]] = {
       val urls = PosterEvidence.urls(listings)
       if (urls.isEmpty) Nil
       else {
@@ -216,8 +216,7 @@ object IdentityUnifiedDataset {
           val showing = listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined)
           val scored  = nodes.flatMap(_.candidates).filterNot(k => k.denied || FallbackIds.isFallback(k.tmdbId) ||
             showing.exists(PosterEvidence.editionsApart(_, k.film))).map(_.tmdbId)
-          val named   = verdicts.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(r => r.crossIds.get("tmdb").flatMap(_.toIntOption)
-            .orElse(r.crossIds.get("imdb").flatMap(finds.get).flatten))
+          val named   = verdicts.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(r => r.tmdb.orElse(r.imdb.flatMap(finds.get).flatten))
           val films   = (scored ++ named).distinct.sorted
           val hashes  = films.map(film => film -> answered(posterStore.film(film), services.identity.vocabulary.PosterQuestion.Film(film)).getOrElse(Nil))
           shown.map(poster => hashes.map { case (film, held) => film -> PosterEvidence.nearest(Seq(poster), held) }.toMap)

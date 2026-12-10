@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.TmdbId
 import java.time.Instant
 
 import services.agreementasks.AgreementQuestions
@@ -13,7 +14,7 @@ import services.identity.vocabulary.{Answer, AnswersChanged, Question}
  *  ([[QuestionPolicies]]), the fill's with its pacing and rate: a round's budget it reads only for what its asks came to. `fileAbsent` files a TMDB film's
  *  record absent, as a 404 is (`TmdbNormalizer.recordAbsent`): one whose reads keep failing while its host answers
  *  others. */
-final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) extends Logging {
+final class LookupFillLedger(memory: QuestionMemory, fileAbsent: TmdbId => Unit) extends Logging {
   /** Of the questions the identity model found unanswered, and the records it lacks, the ones due to be asked at `now`
    *  (the round's one read of the clock, as in [[remember]] and [[roundEnded]]). */
   def due(gaps: AnswersChanged, now: Instant): AnswersChanged = memory.due(gaps, now)
@@ -81,7 +82,7 @@ object LookupFillLedger {
   /** The films whose record read keeps failing (`failures`: each question, its host and its failures in a row) while its
    *  host answers others (`hosts`: each host's answered, failed and deferred this round), with their failures: filed
    *  absent, as a 404 is, never pending for good. One host down says nothing of another's health. */
-  def givenUp(failures: Seq[(Question, Option[String], Int)], hosts: Map[String, (Int, Int, Int)]): Seq[(Int, Int)] = {
+  def givenUp(failures: Seq[(Question, Option[String], Int)], hosts: Map[String, (Int, Int, Int)]): Seq[(TmdbId, Int)] = {
     val answering = hosts.collect { case (host, (answered, _, _)) if answered > 0 => host }.toSet
     failures.collect {
       case (Question.FilmRecord(id), host, times)

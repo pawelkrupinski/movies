@@ -4,7 +4,7 @@ import services.tasktypes.TaskType
 
 import tools.SpecClock.given
 
-import models.{Country, MovieRecord}
+import models.{Country, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -27,7 +27,7 @@ class RatingSourcesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stay eligible for a resolved row (unchanged)" in {
-    filmwebEligible(MovieRecord(tmdbId = Some(603))) shouldBe true
+    filmwebEligible(MovieRecord(tmdbId = Some(TmdbId(603)))) shouldBe true
   }
 
   it should "NOT be eligible for a tmdbId-less row with no Filmweb URL" in {

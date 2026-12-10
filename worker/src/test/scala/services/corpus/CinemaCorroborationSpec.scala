@@ -4,7 +4,7 @@ package services.corpus
 
 import tools.SpecClock.given
 
-import models.{KinoApollo, MovieRecord, Source, SourceData, Tmdb}
+import models.{KinoApollo, MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.resolution.TmdbBasis
@@ -21,7 +21,7 @@ class CinemaCorroborationSpec extends AnyFlatSpec with Matchers {
 
   private def row(filmDirectors: Seq[String], cinemaDirectors: Seq[String],
                   filmRuntime: Option[Int] = Some(100), cinemaRuntime: Option[Int] = Some(100)): MovieRecord =
-    MovieRecord(tmdbId = Some(1), tmdbBasis = Some(TmdbBasis.DirectorWalk.toString),
+    MovieRecord(tmdbId = Some(TmdbId(1)), tmdbBasis = Some(TmdbBasis.DirectorWalk.toString),
       data = Map[Source, SourceData](
         Tmdb      -> SourceData(title = Some("F"), runtimeMinutes = filmRuntime, director = filmDirectors),
         KinoApollo -> SourceData(title = Some("F"), runtimeMinutes = cinemaRuntime, director = cinemaDirectors)))

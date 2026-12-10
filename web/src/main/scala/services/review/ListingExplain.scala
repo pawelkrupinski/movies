@@ -3,7 +3,7 @@ package services.review
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-import models.Country
+import models.{Country, TmdbId}
 import models.ListingKey
 import services.identity.ListingTrace
 import services.identity.measures.ResolverDecision
@@ -22,18 +22,18 @@ import services.identity.measures.ResolverDecision
  * @param served   what prod serves the listing as: `Some(None)` served with no TMDB film, `None` no screening row
  */
 final case class ListingExplain(country: Country, listing: ListingKey, decision: Option[(ResolverDecision, ReviewCluster)],
-                                trace: Option[ListingTrace], served: Option[Option[Int]], films: Map[Int, FilmCard],
+                                trace: Option[ListingTrace], served: Option[Option[TmdbId]], films: Map[TmdbId, FilmCard],
                                 judgements: Seq[LabelRow]) {
   def history: TakeHistory = TakeHistory(country, listing)
   /** The take: the decision's film and basis, else the stored trace's (a listing whose family the mirror holds no
    *  decision for still has the trace production wrote beside it). */
-  def film: Option[Int]   = decision.fold(trace.flatMap(_.film))(_._1.film)
+  def film: Option[TmdbId]   = decision.fold(trace.flatMap(_.film))(_._1.film)
   def basis: Option[String] = decision.map(_._1.basis.toString).orElse(trace.map(_.basis))
   /** The decision's film differs from the one production serves: the agreement stage or the projection took another. */
   def servedOtherwise: Boolean = served.exists(_ != film)
   /** The candidate the decision beat (a listing a rule took), or the best it did not take — first of the trace's. */
   def runnerUp: Option[String] = trace.flatMap(_.candidates.headOption)
-  def title(tmdb: Int): String = films.get(tmdb).flatMap(_.title).fold(s"tmdb:$tmdb")(t => s"$t (tmdb:$tmdb)")
+  def title(tmdb: TmdbId): String = films.get(tmdb).flatMap(_.title).fold(s"tmdb:$tmdb")(t => s"$t (tmdb:$tmdb)")
   /** The command that re-resolves this listing's cluster locally and explains it (`identity-slice --explain`). */
   def repro: String =
     s"scripts/identity-slice ${country.code} --explain --venue ${TakeHistory.quoted(listing.venue)} --title ${TakeHistory.quoted(listing.rawTitle)}"

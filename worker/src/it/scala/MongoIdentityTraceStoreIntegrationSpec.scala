@@ -8,7 +8,7 @@ import org.mongodb.scala.model.Filters
 import org.mongodb.scala.{MongoClient, ObservableFuture, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import scala.concurrent.Await
 import services.identity.measures.DecisionTrace
@@ -19,9 +19,9 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
 
   private def key(n: Int) = ListingKey.Published(s"Venue $n", s"Film $n", None, Nil)
   private def trace(n: Int, family: String, rules: Seq[String]) =
-    ListingTrace(key(n), family, Some(100 + n % 2), "OwnMatch", rules, None, Seq("director=same_person +4.22", "title=exact +1.50"), Some(100 + n % 2))
+    ListingTrace(key(n), family, Some(TmdbId(100 + n % 2)), "OwnMatch", rules, None, Seq("director=same_person +4.22", "title=exact +1.50"), Some(TmdbId(100 + n % 2)))
 
-  private val Refused = DecisionTrace.Refusal("favoured-calibrated", "below the rating cut", Some(49258), "26.6% < 40.0%")
+  private val Refused = DecisionTrace.Refusal("favoured-calibrated", "below the rating cut", Some(TmdbId(49258)), "26.6% < 40.0%")
 
   "the trace store" should "answer a rule's listings and a film's listings' rules through its indexes, and replace a family's traces" in {
     val client = MongoClient(mongoTarget.uri.value)

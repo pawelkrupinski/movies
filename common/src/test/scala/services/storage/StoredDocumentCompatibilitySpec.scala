@@ -1,6 +1,6 @@
 package services.storage
 
-import models.CardId
+import models.{CardId, ImdbId, TmdbId, WikidataId}
 
 import models.FilmId
 
@@ -85,9 +85,9 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   "a `movies` document" should "decode with any field absent" in {
     val dto = StoredMovieDto.fromDomain("film|2026",
       MovieRecord(
-        imdbId = Some("tt1"), imdbRating = Some(7.0), metascore = Some(70),
+        imdbId = Some(ImdbId("tt1")), imdbRating = Some(7.0), metascore = Some(70),
         filmwebUrl = Some("https://fw"), filmwebRating = Some(7.1), rottenTomatoes = Some(80),
-        tmdbId = Some(1), wikidataId = Some("Q1"), metacriticUrl = Some("https://mc"),
+        tmdbId = Some(TmdbId(1)), wikidataId = Some(WikidataId("Q1")), metacriticUrl = Some("https://mc"),
         rottenTomatoesUrl = Some("https://rt"), searchTitle = Some("film"),
         tmdbAttempt = Some(models.TmdbAttempt.Legacy),
         data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("Film"), showtimes = Seq(showtime))),

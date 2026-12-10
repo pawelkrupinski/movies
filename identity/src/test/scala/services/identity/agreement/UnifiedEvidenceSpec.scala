@@ -4,7 +4,7 @@ import services.identity.{Acceptance, FilmTable, IdentityCalibration, IdentityRe
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
 import services.identity.measures.{Film, Measure}
 import services.identity.vocabulary.{CatalogueId, CatalogueSources, VoterFamily}
-import models.KinoMuza
+import models.{KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -20,11 +20,11 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
 
   private val bare = Seq(listing(KinoMuza, "Klondike", year = Some(2022), director = Some("Maryna Er Gorbach")))
   private def candidate(id: Int, f: Film, p: Double, denied: Boolean = false) =
-    IdentityResolver.CandidateEvidence(id, f, p, Some(1), denied, titleNamesIt = true, seasonProduction = false, houseProduction = false)
+    IdentityResolver.CandidateEvidence(TmdbId(id), f, p, Some(1), denied, titleNamesIt = true, seasonProduction = false, houseProduction = false)
   private def node(candidates: IdentityResolver.CandidateEvidence*) = IdentityResolver.NodeEvidence(bare.map(_.key), candidates)
   private val noMatch = ResolverDecision(bare.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil,
-    leaning = Some(ResolverDecision.Leaning(913760, 16315948)), candidate = Some(ResolverDecision.Leaning(913760, 16315948)))()
-  private def evidence(nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[FamilyVerdict] = Nil, posters: Seq[Map[Int, Option[Int]]] = Nil,
+    leaning = Some(ResolverDecision.Leaning(TmdbId(913760), 16315948)), candidate = Some(ResolverDecision.Leaning(TmdbId(913760), 16315948)))()
+  private def evidence(nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[FamilyVerdict] = Nil, posters: Seq[Map[TmdbId, Option[Int]]] = Nil,
                        decision: ResolverDecision = noMatch) =
     ClusterEvidence(bare, decision, nodes, verdicts, posters, _ => None, thisYear = 2026)
   private def took(family: VoterFamily, record: SourceRecord) = FamilyTook(FamilyPick(family, "x", record))
@@ -102,7 +102,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read the venue posters: a match within the vote's bits, and another candidate's match against a film" in {
-    val posters = Seq(Map(913760 -> Some(3), 52000 -> Some(20)))
+    val posters = Seq(Map(TmdbId(913760) -> Some(3), TmdbId(52000) -> Some(20)))
     val found = contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30), candidate(52000, klondike1932, 0.10))), posters = posters))
       .map(c => c.film -> c.signals).toMap
     found("tmdb:913760").get("poster.match") shouldBe Some(1.0)
@@ -110,10 +110,10 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "credit the rule a node took the film by, and the pooled vote when no node did" in {
-    val trace = DecisionTrace(None, None, Map(bare.head.key -> DecisionTrace.Node(Some("directors-title"), Nil, Nil, candidate = Some(913760))))
-    val own = ResolverDecision(bare.map(_.key), Some(913760), 0.9, ResolverDecision.Basis.OwnMatch, Nil)(trace)
+    val trace = DecisionTrace(None, None, Map(bare.head.key -> DecisionTrace.Node(Some("directors-title"), Nil, Nil, candidate = Some(TmdbId(913760)))))
+    val own = ResolverDecision(bare.map(_.key), Some(TmdbId(913760)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)(trace)
     contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.9))), decision = own)).head.signals.get("rule.director") shouldBe Some(1.0)
-    val pooled = ResolverDecision(bare.map(_.key), Some(913760), 0.9, ResolverDecision.Basis.PooledMatch, Nil)()
+    val pooled = ResolverDecision(bare.map(_.key), Some(TmdbId(913760)), 0.9, ResolverDecision.Basis.PooledMatch, Nil)()
     contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.9))), decision = pooled)).head.signals.get("rule.pooled") shouldBe Some(1.0)
   }
 
@@ -142,7 +142,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
         imdbNumber = 0), Map("imdb" -> "tt1527788"))
       val verdicts = Seq(took(VoterFamily.Imdb, record), FamilyVerdict(VoterFamily.Filmweb, None, Seq(record), leaning = Some(record)),
         took(VoterFamily.Wiki, SourceRecord(film("Człowiek znikąd", 1961, "Eldar Ryazanov", 81), Map("imdb" -> "tt0054739", "wikidata" -> "Q4508581"))))
-      val lean     = Some(ResolverDecision.Leaning(51608, 1527788))
+      val lean     = Some(ResolverDecision.Leaning(TmdbId(51608), 1527788))
       val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil, leaning = lean, candidate = lean)()
       UnifiedRules.resolver.filled(contenders(ClusterEvidence(listings, decision,
         Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(51608, korean, 0.08)))), verdicts, Nil, _ => None, thisYear = 2026)))
@@ -156,7 +156,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
    *  candidate (its lean where `lean`), the families' verdicts. */
   private def filledBy(listings: Seq[Listing], tmdb: Int, f: Film, verdicts: Seq[FamilyVerdict],
                        lean: Boolean = false): Option[(String, String)] = {
-    val leaning  = Option.when(lean)(ResolverDecision.Leaning(tmdb, f.imdbNumber))
+    val leaning  = Option.when(lean)(ResolverDecision.Leaning(TmdbId(tmdb), f.imdbNumber))
     val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil, leaning = leaning, candidate = leaning)()
     UnifiedRules.resolver.filled(contenders(ClusterEvidence(listings, decision,
       Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(tmdb, f, 0.03)))), verdicts, Nil, _ => None, thisYear = 2026)))
@@ -230,7 +230,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       val listings = Seq(listing(KinoMuza, "NADZIEJA"))
       val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
       val kept     = candidate(277730, nadzieja, 0.03).copy(rank = Some(2))
-      val vetoed   = candidate(616561, later, 0.03, denied = true).copy(rank = Some(vetoedRank), releasedBeside = Some(277730))
+      val vetoed   = candidate(616561, later, 0.03, denied = true).copy(rank = Some(vetoedRank), releasedBeside = Some(TmdbId(277730)))
       UnifiedRules.resolver.filled(contenders(ClusterEvidence(listings, decision,
         Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(kept, vetoed))), Seq(took(VoterFamily.Filmweb, recordOf(nadzieja))), Nil,
         _ => None, thisYear = 2026))).map { case (contender, rule) => contender.film -> rule }

@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.measures.Listing
 import services.identity.vocabulary.{DetailFacts, ProseWords}
 
@@ -20,7 +21,7 @@ private[agreement] final class VenueText(evidence: AgreementEvidence, candidates
    *  cluster's candidates, another's over its own. None where no venue text or no description of `film` is known: the
    *  descriptions are read as the cast is, never waited on. The venue's words are those of its listings and their detail
    *  pages, none of a listing whose facts a feed catalogue states, as [[VenueText.names]] reads them. */
-  def synopsisAgainst(id: String, digest: Long, listings: Seq[Listing], film: Int): Option[String] =
+  def synopsisAgainst(id: String, digest: Long, listings: Seq[Listing], film: TmdbId): Option[String] =
     looked.flatMap { lookups =>
       val venue = venueStated(listings).foldLeft(ProseWords.None) { case (words, (listing, page)) =>
         words ++ listing.words ++ page.fold(ProseWords.None)(_.words)
@@ -35,18 +36,18 @@ private[agreement] final class VenueText(evidence: AgreementEvidence, candidates
         val titles = ProseWords.ofWords(listings.flatMap(listing => Seq(listing.rawTitle, listing.title, listing.cleanTitle)) ++
           (film +: namesakes.map(_._1)).flatMap(recordIn(lookups, _).toSeq.flatMap(_.titles)))
         SynopsisEvidence.veto(venue, own, people, namesakes, titles).map { case (other, shared) =>
-          def titled(of: Int) = recordIn(lookups, of).fold(s"tmdb $of")(_.titled)
+          def titled(of: TmdbId) = recordIn(lookups, of).fold(s"tmdb $of")(_.titled)
           s"no agreement on ${titled(film)}: the venue's synopsis names $shared words of ${titled(other)}'s TMDB description and none of its own"
         }
       }
     }
 
   /** TMDB's description of `film` as `lookups` read it, if known and not empty. */
-  private def descriptionIn(lookups: services.identity.IdentityLookups, film: Int): Option[ProseWords] =
+  private def descriptionIn(lookups: services.identity.IdentityLookups, film: TmdbId): Option[ProseWords] =
     lookups.overview(film).answered.flatten.filter(_.nonEmpty)
 
   /** TMDB's record of `film` as `lookups` read it, if known. */
-  private def recordIn(lookups: services.identity.IdentityLookups, film: Int): Option[services.identity.measures.Film] =
+  private def recordIn(lookups: services.identity.IdentityLookups, film: TmdbId): Option[services.identity.measures.Film] =
     lookups.film(film).answered.flatten
 }
 

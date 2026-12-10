@@ -10,7 +10,7 @@ import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory, 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tmdb.QuestionPolicies.{NonAnswer, Renewal, Sweep}
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId, TmdbPersonId}
 import services.tasktypes.TaskType
 
 import scala.concurrent.duration._
@@ -73,7 +73,7 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
       }
     // a failed agreement question held back the table's first failure wait; a poster given up on its retry
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
-    val (find, poster) = (Question.Find("tt1"), Question.Poster(PosterQuestion.Film(7)))
+    val (find, poster) = (Question.Find(ImdbId("tt1")), Question.Poster(PosterQuestion.Film(TmdbId(7))))
     memory.failed(Seq(find), clock.instant()); memory.unanswered(Seq(poster), clock.instant())
     val NonAnswer.EmptyFiled(firstFailure, _) = QuestionPolicies.of(QuestionKind.Find).nonAnswer: @unchecked
     val NonAnswer.GivenUp(_, _, _, retry)     = QuestionPolicies.of(QuestionKind.Poster).nonAnswer: @unchecked
@@ -109,9 +109,9 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
 
   it should "hand the agreement's open questions to the queue as the tasks a deployed worker reads: their types, keys and payloads" in {
     val open = Set[Question](Question.Family(VoterFamily.Imdb, "title|Lalka"), Question.Family(VoterFamily.Filmweb, "showing|kino-muranow"),
-      Question.Find("tt0063208"), Question.Record(7), Question.Poster(PosterQuestion.Film(7)),
+      Question.Find(ImdbId("tt0063208")), Question.Record(TmdbId(7)), Question.Poster(PosterQuestion.Film(TmdbId(7))),
       Question.Poster(PosterQuestion.Venue("https://example.org/p.jpg")), Question.Catalogue(CatalogueQuestion.Page("https://example.org/film")),
-      Question.Catalogue(CatalogueQuestion.Id(CatalogueId("letterboxd", "lalka"))), Question.FilmRecord(7))
+      Question.Catalogue(CatalogueQuestion.Id(CatalogueId("letterboxd", "lalka"))), Question.FilmRecord(TmdbId(7)))
     open.filter(_.kind.system == QuestionSystem.Agreement).size shouldBe 8
     val queue = new services.tasks.InMemoryTaskQueue
     val clock = tools.SpecClock.Pinned
@@ -130,22 +130,22 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
     val ids = Seq[(Question, String)](
       Question.Family(VoterFamily.Imdb, "title|Lalka | Doll") -> FamilyAnswerStore.questionId(VoterFamily.Imdb, "title|Lalka | Doll"),
       film -> FamilyAnswerStore.recordId(VoterFamily.RottenTomatoes, "m/klondike_2022"),
-      Question.Find("tt0063208") -> TmdbStore.findId("tt0063208"),
-      Question.Record(7) -> services.identity.agreement.AgreementStage.recordReadId(7),
-      Question.Poster(PosterQuestion.Film(7)) -> PosterAnswers.idOf(PosterQuestion.Film(7)),
+      Question.Find(ImdbId("tt0063208")) -> TmdbStore.findId(ImdbId("tt0063208")),
+      Question.Record(TmdbId(7)) -> services.identity.agreement.AgreementStage.recordReadId(TmdbId(7)),
+      Question.Poster(PosterQuestion.Film(TmdbId(7))) -> PosterAnswers.idOf(PosterQuestion.Film(TmdbId(7))),
       Question.Poster(PosterQuestion.Venue("https://example.org/p|1.jpg")) -> PosterAnswers.idOf(PosterQuestion.Venue("https://example.org/p|1.jpg")),
       Question.Catalogue(CatalogueQuestion.Id(CatalogueId("letterboxd", "lalka"))) -> CatalogueAnswerStore.idOf(CatalogueId("letterboxd", "lalka")),
       Question.Catalogue(CatalogueQuestion.Page("https://example.org/film")) -> CatalogueAnswerStore.pageId("https://example.org/film"))
     ids.map { case (question, _) => question.id } shouldBe ids.map { case (_, id) => Some(id) }
     ids.map { case (question, id) => Question.parse(id) shouldBe Some(question) }
-    (Question.FilmRecord(7).id, Question.Person(7).id, Question.parse("nobody|title|Lalka"), Question.parse("tmdb|record|x")) shouldBe
+    (Question.FilmRecord(TmdbId(7)).id, Question.Person(TmdbPersonId(7)).id, Question.parse("nobody|title|Lalka"), Question.parse("tmdb|record|x")) shouldBe
       ((None, None, None, None))
   }
 
   it should "name the model's gaps a change of answers names" in {
     val listing = ListingKey.Native("kino-muranow", "42", "Lalka")
-    val gaps    = Question.ofAnswersChanged(AnswersChanged(Set(CandidateQuery.Title("Lalka")), Set(7), Set(listing)))
-    gaps shouldBe Set(Question.Candidate(CandidateQuery.Title("Lalka")), Question.FilmRecord(7), Question.VenuePage(listing))
+    val gaps    = Question.ofAnswersChanged(AnswersChanged(Set(CandidateQuery.Title("Lalka")), Set(TmdbId(7)), Set(listing)))
+    gaps shouldBe Set(Question.Candidate(CandidateQuery.Title("Lalka")), Question.FilmRecord(TmdbId(7)), Question.VenuePage(listing))
     gaps.map(_.kind.system) shouldBe Set(QuestionSystem.Model)
   }
 }

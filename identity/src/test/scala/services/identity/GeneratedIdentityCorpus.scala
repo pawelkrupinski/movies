@@ -86,7 +86,7 @@ object GeneratedIdentityCorpus {
   class SyntheticLookups(universe: Seq[Film], normalizer: TitleNormalizer) extends IdentityLookups {
     private val known = universe.filter(_.tmdbId.isDefined)
     private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
-    private def hit(f: Film) = Hit(f.tmdbId.get, f.title, None, Some(f.year), f.popularity)
+    private def hit(f: Film) = Hit(TmdbId(f.tmdbId.get), f.title, None, Some(f.year), f.popularity)
     override def hasDetail(l: Listing): Boolean = false
     override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
@@ -107,8 +107,8 @@ object GeneratedIdentityCorpus {
       }
     // the films' order and which records never answer are the films' own -- by their index, never their TMDB id -- so a
     // corpus relabelled ([[generate]]'s `tmdbIdOf`) is the same data under other ids; filed under 1000 + index, as before
-    override def film(tmdbId: Int): Answer[Option[services.identity.measures.Film]] =
-      if (known.find(_.tmdbId.contains(tmdbId)).fold(tmdbId)(f => 1000 + f.id) % 7 == 0) Answer.Unknown
+    override def film(tmdbId: TmdbId): Answer[Option[services.identity.measures.Film]] =
+      if (known.find(_.tmdbId.contains(tmdbId)).fold(tmdbId.value)(f => 1000 + f.id) % 7 == 0) Answer.Unknown
       else Answer.Known(known.find(_.tmdbId.contains(tmdbId)).map(f =>
         services.identity.measures.Film(f.title, None, Nil, Some(f.year), Some(f.runtime), Some(Seq(f.director)), None, Some(f.popularity))))
   }

@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.{ImdbId, TmdbId}
 import scala.util.Try
 
 import clients.TmdbClient
@@ -86,14 +87,14 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders:
     answered(tmdb.findPersonCandidates(CandidateQuery.personName(name))
       .flatMap(tmdb.personFilmography).map(TmdbIdentityLookups.hitOf).distinctBy(_.tmdbId))
 
-  override def film(tmdbId: Int): Answer[Option[Film]] =
+  override def film(tmdbId: TmdbId): Answer[Option[Film]] =
     if (FallbackIds.isFallback(tmdbId)) FallbackIds.imdbId(tmdbId).fold[Answer[Option[Film]]](Answer.Known(None))(tt => answered(imdb.identityRecord(tt)))
     else answered(tmdb.identityRecord(tmdbId))
 
-  override def cast(tmdbId: Int): Answer[Option[Seq[String]]] =
+  override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =
     if (FallbackIds.isFallback(tmdbId)) Answer.Known(None) else answered(tmdb.identityCast(tmdbId))
 
-  override def overview(tmdbId: Int): Answer[Option[ProseWords]] =
+  override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
     if (FallbackIds.isFallback(tmdbId)) Answer.Known(None) else answered(tmdb.identityOverview(tmdbId))
 }
 
@@ -110,10 +111,10 @@ object TmdbIdentityLookups {
 
   /** The IMDb titles `ids` (those TMDB holds no record of) as fallback candidates, each as IMDb's suggestion names it —
    *  no popularity, since IMDb's suggestion order is no TMDB popularity. ONE reading for the live lookups and the store's. */
-  def fallbackHits(ids: Seq[String], movies: Seq[ImdbClient.Suggestion]): Seq[Hit] =
+  def fallbackHits(ids: Seq[ImdbId], movies: Seq[ImdbClient.Suggestion]): Seq[Hit] =
     ids.distinct.flatMap(tt => FallbackIds.ofImdbId(tt).map { id =>
       val named = movies.find(_.id == tt)
-      Hit(id, named.flatMap(_.title).getOrElse(tt), None, named.flatMap(_.year), 0.0)
+      Hit(id, named.flatMap(_.title).getOrElse(tt.value), None, named.flatMap(_.year), 0.0)
     })
 
   /** TMDB's (`tmdb`, reading through `fetch`) and IMDb's live lookups over one `fetch`, no venue pages, each title's

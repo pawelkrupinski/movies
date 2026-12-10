@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.ResolverDecision.Basis
 import services.identity.measures.ResolverDecision
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import tools.MutableClock
 
 import java.time.Instant
@@ -13,7 +13,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
 
   private def key(title: String): ListingKey = ListingKey.Published("Chichester Cinema at New Park", title, None, Nil)
   private def change(title: String, before: Option[Int], after: Option[Int], trigger: String = "scrape") =
-    TakeChange(key(title), Some(s"film-$title"), before, after, trigger = Some(trigger))
+    TakeChange(key(title), Some(s"film-$title"), before.map(TmdbId(_)), after.map(TmdbId(_)), trigger = Some(trigger))
   /** A decision of `basis` holding `members` (the listing alone by default), as the projection hands it over. */
   private def decided(basis: Basis, members: Seq[ListingKey] = Nil): ListingKey => Option[ResolverDecision] =
     k => Some(ResolverDecision(if (members.isEmpty) Seq(k) else members, None, 0.9, basis, Nil)())
@@ -99,7 +99,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
   it should "never read a new listing's first take, or a change keeping the film, as a reversal" in {
     val (clock, reversals) = fresh()
     reversals.note(Seq(change("Diuna", Some(2), None)), model, clock.millis())
-    reversals.note(Seq(TakeChange(key("Diuna"), None, None, Some(2))), model, clock.millis()) shouldBe empty
+    reversals.note(Seq(TakeChange(key("Diuna"), None, None, Some(TmdbId(2)))), model, clock.millis()) shouldBe empty
     reversals.note(Seq(change("Diuna", None, None)), model, clock.millis()) shouldBe empty
   }
 
@@ -112,7 +112,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
   it should "start from a seed of the latest changes within the horizon, at most its capacity, none an oscillation's" in {
     val clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
     val at    = clock.millis()
-    def held(seconds: Long) = TakeReversals.Held(Some(1), Some(2), Some("model"), deploy = false, Set.empty[ListingKey].hashCode, at - seconds * 1000, 0L)
+    def held(seconds: Long) = TakeReversals.Held(Some(TmdbId(1)), Some(TmdbId(2)), Some("model"), deploy = false, Set.empty[ListingKey].hashCode, at - seconds * 1000, 0L)
     val reversals = new TakeReversals(maxHeld = 2,
       seed = TakeReversals.Seed(Seq(key("Old") -> held(25 * 3600), key("A") -> held(300), key("B") -> held(200), key("C") -> held(100)), at))
     // the next projection, the boot's first: neither an oscillation (projections apart unknown), both flips

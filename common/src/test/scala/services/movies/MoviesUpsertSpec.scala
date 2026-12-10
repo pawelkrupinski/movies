@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{MovieRecord, Multikino, Showtime, Source, SourceData}
+import models.{MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -22,7 +22,7 @@ class MoviesUpsertSpec extends AnyFlatSpec with Matchers {
   private val earlier = now.minusSeconds(3600)
   private val showing = Showtime(LocalDateTime.of(2026, 9, 7, 18, 0), Some("https://book/18"))
   private val record  = MovieRecord(
-    tmdbId = Some(38757), imdbRating = Some(7.7),
+    tmdbId = Some(TmdbId(38757)), imdbRating = Some(7.7),
     data   = Map[Source, SourceData](Multikino -> SourceData(title = Some("Zaplatani"), showtimes = Seq(showing))))
 
   private val keepSlots: Map[Source, SourceData] => Map[Source, SourceData] = identity

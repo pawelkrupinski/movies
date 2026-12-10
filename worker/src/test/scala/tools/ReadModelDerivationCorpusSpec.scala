@@ -27,7 +27,7 @@ class ReadModelDerivationCorpusSpec extends AnyFlatSpec with Matchers {
   private val n = titleNormalizer
 
   private def record(title: String, tmdbId: Int, poster: String): MovieRecord =
-    MovieRecord(imdbRating = Some(7.0), tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+    MovieRecord(imdbRating = Some(7.0), tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some(title), releaseYear = Some(2024), filmUrl = Some(s"https://mk/$tmdbId"),
         posterUrl = Some(poster + s"?$tmdbId"),
         showtimes = Seq(Showtime(LocalDateTime.parse("2026-06-12T20:00"), bookingUrl = Some("https://book"))))))
@@ -66,7 +66,7 @@ class ReadModelDerivationCorpusSpec extends AnyFlatSpec with Matchers {
       val repository = new InMemoryMovieRepository(normalizer = n)
       val slot = (c: Source) => c -> SourceData(title = Some("Anora"), releaseYear = Some(2024), filmUrl = Some(s"https://x/${c.displayName}"),
         showtimes = Seq(Showtime(LocalDateTime.parse("2026-06-12T20:00"), bookingUrl = Some("https://book"))))
-      repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1), data = scala.collection.immutable.ListMap(order.map(slot)*)))
+      repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = scala.collection.immutable.ListMap(order.map(slot)*)))
       repository.findAll()
     }
     renderRows(film(cinemas)) shouldBe renderRows(film(cinemas.reverse))

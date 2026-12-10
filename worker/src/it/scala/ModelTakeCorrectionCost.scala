@@ -1,5 +1,6 @@
 package integration
 
+import models.{ImdbId, TmdbId}
 import services.agreementasks.{CatalogueAnswerStore, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.ResolverDecision
@@ -48,10 +49,10 @@ object ModelTakeCorrectionCost {
         val pinned = resolution.copy(decisions = resolution.decisions.map(d =>
           if (d.film.isDefined && (d.basis == ResolverDecision.Basis.OwnMatch || d.basis == ResolverDecision.Basis.PooledMatch))
             d.copy(basis = ResolverDecision.Basis.Pinned)(d.trace) else d))
-        val finds = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
+        val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
         val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
           language = l.c.country.language))
-        val tmdbOf: String => Answer[Option[Int]] = imdb => Answer.Known(finds.computeIfAbsent(imdb, id =>
+        val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Answer.Known(finds.computeIfAbsent(imdb, id =>
           tmdb.flatMap(client => scala.util.Try(client.findByImdbId(id).map(_.id)).toOption.flatten)))
         val byKey = l.listings.map(x => x.key -> x).toMap
         println(s"[$code] ${resolution.decisions.count(_.film.isDefined)} takes, ${docs.size(TmdbKind.Family)} answers")

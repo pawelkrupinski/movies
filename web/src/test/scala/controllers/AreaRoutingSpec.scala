@@ -1,6 +1,6 @@
 package controllers
 
-import models.{City, Cinema, Country, MovieRecord, Source, SourceData}
+import models.{Cinema, City, Country, ImdbId, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers._
@@ -35,7 +35,7 @@ class AreaRoutingSpec extends AnyFlatSpec with Matchers {
   private def filmIn(cinema: Cinema, title: String, imdb: String): MovieRecord = {
     val now = TestCityControllers.now
     MovieRecord(
-      imdbId = Some(imdb),
+      imdbId = Some(ImdbId(imdb)),
       data = Map[Source, SourceData](
         cinema -> SourceData(
           title       = Some(title),

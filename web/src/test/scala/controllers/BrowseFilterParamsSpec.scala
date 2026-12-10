@@ -1,6 +1,6 @@
 package controllers
 
-import models.{City, Helios, MovieRecord, Source, SourceData}
+import models.{City, Helios, ImdbId, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
@@ -80,7 +80,7 @@ class BrowseFilterParamsSpec extends AnyFlatSpec with Matchers {
     val now = TestCityControllers.now
     def record(title: String, data: SourceData) =
       (title, Some(2024), MovieRecord(
-        imdbId = Some("tt" + math.abs(title.hashCode).toString.take(7)),
+        imdbId = Some(ImdbId("tt" + math.abs(title.hashCode).toString.take(7))),
         data   = Map[Source, SourceData](Helios -> data.copy(
           title       = Some(title),
           releaseYear = Some(2024),

@@ -1,7 +1,7 @@
 package services.movies
 
 import _root_.integration.MongoMovieStores
-import models.{CacheKey, FilmId}
+import models.{CacheKey, FilmId, TmdbId}
 
 import modules.moviestore.MongoMovies
 import tools.SpecTimeouts
@@ -22,7 +22,7 @@ class UniqueTmdbIdIntegrationSpec extends AnyFlatSpec with Matchers with tools.I
 
 
   private def row(title: String): MovieRecord =
-    MovieRecord(tmdbId = Some(4242), data = Map[Source, SourceData](
+    MovieRecord(tmdbId = Some(TmdbId(4242)), data = Map[Source, SourceData](
       Tmdb      -> SourceData(title = Some(title), releaseYear = Some(2026)),
       Multikino -> SourceData(title = Some(title), releaseYear = Some(2026))))
 
@@ -66,8 +66,8 @@ class UniqueTmdbIdIntegrationSpec extends AnyFlatSpec with Matchers with tools.I
                               i.get("unique").exists(_.asBoolean().getValue)) shouldBe true
         }
         val key = CacheKey("__unique-key-probe__", Some(2026), titleNormalizer)
-        repository.upsert(FilmId("f-first"),  key, MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
-        repository.upsert(FilmId("f-second"), key, MovieRecord(tmdbId = Some(2), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
+        repository.upsert(FilmId("f-first"),  key, MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
+        repository.upsert(FilmId("f-second"), key, MovieRecord(tmdbId = Some(TmdbId(2)), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
 
         val stored = repository.findAll()
         withClue(s"stored: ${stored.map(r => (r.id, r.storedKey))}\n")(stored.map(_.id) shouldBe Seq(FilmId("f-first")))

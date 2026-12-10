@@ -54,7 +54,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   private val readersOf     = mutable.HashMap.empty[String, Set[Int]]
   // Which families asked each question and read each record: what an answer event re-resolves.
   private val askersOf      = mutable.HashMap.empty[CandidateQuery, Set[Int]]
-  private val filmReadersOf = mutable.LongMap.empty[Set[Int]]
+  private val filmReadersOf = LiveCorpus.FilmMap.empty[Set[Int]]
   private val familiesOfKey = mutable.HashMap.empty[String, Set[Int]]
   // Family ids number the LIVE families: a freed id is taken again, smallest first, so ids stay
   // below the family count and inside the worker's raised small-integer cache

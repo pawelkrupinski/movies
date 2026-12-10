@@ -4,7 +4,7 @@ import org.bson.{BsonArray, BsonDocument, BsonInt32, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.CatalogueId
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 /** Catalogue ids in every shape a document has carried them, and a feed catalogue's facts kept apart from the venue's. */
 class CatalogueProvenanceSpec extends AnyFlatSpec with Matchers {
@@ -27,7 +27,7 @@ class CatalogueProvenanceSpec extends AnyFlatSpec with Matchers {
     val own  = MemberView(key, slot, None, Some(ListingFeed(Seq(CatalogueId("flicks", "1")), 1, None, None)))
     fed.factsFromCatalogue shouldBe true
     own.factsFromCatalogue shouldBe false
-    val film = FilmFacts(FilmRef.tmdb(519465), Some("Queen of Hearts"), Some(1990), Seq("May el-Toukhy"))
+    val film = FilmFacts(FilmRef.tmdb(TmdbId(519465)), Some("Queen of Hearts"), Some(1990), Seq("May el-Toukhy"))
     FactCheck.warnings(Seq(fed.member), film) shouldBe empty
     FactCheck.warnings(Seq(own.member), film) should not be empty
     MemberView(ListingKey.Native("Kino", "https://www.kinoprogramm.com/kinofilm/x-1", "X"), slot, None, None).factsFromCatalogue shouldBe true

@@ -28,7 +28,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
   private val Films     = (1 to 12).map(n => s"Film $n")
 
   private def record(title: String, tmdbId: Int): MovieRecord =
-    MovieRecord(imdbRating = Some(7.0), tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+    MovieRecord(imdbRating = Some(7.0), tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some(title), releaseYear = Some(2024), filmUrl = Some(s"https://mk/$tmdbId"),
         posterUrl = Some(s"https://mk/poster-$tmdbId.jpg"),
         showtimes = Seq(Showtime(LocalDateTime.parse("2026-06-12T20:00"), bookingUrl = Some("https://book"))))))

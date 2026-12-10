@@ -14,6 +14,7 @@ object OlderRefs {
   import services.identity.measures.*
   // VoterFamily, in either package a ref keeps it: services.identity.agreement before 2026-11-20, services.identity since.
   import agreement.*
+  import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 
   /** IMDb as a voting family (`F`: its `FamilySource`, in whichever package the ref keeps it) over `fetch`: its client,
    *  and beside it -- since 2026-11-20 -- IMDb's own search (`services.enrichment.ImdbSearch`), which an older ref's
@@ -137,7 +138,7 @@ object OlderRefs {
    *  `attempted`: has a question been asked (none, or a ref whose stage takes no such function: the ref's own default).
    *  Optional, so an older ref's caller that passes none compiles against this one (the what-if's and the old-ref test's
    *  layout of a ref beside the head's tools). */
-  def agreementStage(families: AnyRef, venuePages: AnyRef, normalizer: AnyRef, calibration: AnyRef, tmdbOf: String => Answer[Option[Int]], stored: AnyRef,
+  def agreementStage(families: AnyRef, venuePages: AnyRef, normalizer: AnyRef, calibration: AnyRef, tmdbOf: RefImdbId => Answer[Option[RefTmdbId]], stored: AnyRef,
                      clock: AnyRef, posters: AnyRef, tmdb: AnyRef, identities: AnyRef, catalogue: AnyRef, listedOn: AnyRef,
                      correctionPostersAtOnce: Int, correctionsPerApply: Int, attempted: Option[Any => Boolean] = None): agreement.AgreementStage = {
     val passed = Map(0 -> families, 1 -> venuePages, 2 -> normalizer, 3 -> calibration, 4 -> tmdbOf, 5 -> stored, 8 -> clock,

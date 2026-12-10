@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.TmdbId
 import services.lookupfill.TmdbIdentityLookups
 import tools.SpecPool
 import tools.SpecTimeouts
@@ -21,7 +22,7 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
   private val lookups = new TmdbIdentityLookups(tmdb, new services.enrichment.ImdbClient(fetch), Nil)
 
   "a film's identity record" should "carry what the calibrated measures read: title, year, runtime, directors, countries" in {
-    val film = lookups.film(1018).answered.flatten.get
+    val film = lookups.film(TmdbId(1018)).answered.flatten.get
     film.title should not be empty
     film.year shouldBe defined
     film.runtime shouldBe defined
@@ -30,7 +31,7 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be Unknown when the recording holds no answer for it" in {
-    lookups.film(999999999) shouldBe Answer.Unknown
+    lookups.film(TmdbId(999999999)) shouldBe Answer.Unknown
   }
 
   "a title search" should "keep TMDB's own result order, the order the calibration fitted `search.rank` on" in {
@@ -41,7 +42,7 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
     val client = new HttpTmdbClient(tools.RoutingHttpFetch.getOnly(Seq("/search/movie" -> body)), apiKey = Some(settings.TmdbApiKey("replay")))
     val hits = new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(tools.RoutingHttpFetch.dead("imdb")), Nil).candidates(CandidateQuery.Title("anything")).answered.get
     hits.map(_.tmdbId) shouldBe recorded
-    hits.head.tmdbId shouldBe 946306
+    hits.head.tmdbId shouldBe TmdbId(946306)
   }
 
   "the films IMDb suggests for a title" should "be the TMDB records of IMDb's movie suggestions, by their IMDb ids, in IMDb's order" in {

@@ -87,11 +87,11 @@ ce	services.events	1
 ce	services.evidence	3
 ce	services.facebook	2
 ce	services.fallback	2
-ce	services.freshness	2
+ce	services.freshness	3
 ce	services.identity	11
 ce	services.identity.agreement	8
 ce	services.identity.measures	7
-ce	services.identity.staging	3
+ce	services.identity.staging	4
 ce	services.identity.vocabulary	6
 ce	services.identitymodel	8
 ce	services.identityprojection	10
@@ -221,7 +221,6 @@ databag	services.identity.ListingBson	10
 databag	services.identity.ListingExplanation	18
 databag	services.identity.NodeCandidates	21
 databag	services.identity.ProjectionDraft	16
-databag	services.identity.ProjectionGuard	10
 databag	services.identity.ProjectionIndexing	16
 databag	services.identity.StoredFilmSlots	15
 databag	services.identity.StoredIdentityConfidence	15

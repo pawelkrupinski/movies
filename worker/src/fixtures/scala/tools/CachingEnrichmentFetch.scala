@@ -1,5 +1,6 @@
 package tools
 
+import models.ImdbId
 import scala.util.control.NonFatal
 
 /**
@@ -115,7 +116,7 @@ class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
   /** A remembered FAILURE is thrown from here rather than returned, so the caller
    *  sees pass 2 fail exactly the way pass 1 did. */
   private def replay(key: String, request: CachedResponse.Failed => CachingEnrichmentFetch.Replayed): Option[CachedResponse] =
-    cache.lookup(key) match {
+    cache.lookup(ImdbId(key).value) match {
       // An open circuit's refusal that a recording made before refusals stopped being remembered
       // wrote down: no answer either, so a miss — the fetch below asks again and overwrites it.
       case Some(failed: CachedResponse.Failed) if CachingEnrichmentFetch.isRecordedRefusal(failed) => None

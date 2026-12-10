@@ -1,7 +1,7 @@
 package tools
 
 import java.util.concurrent.atomic.AtomicBoolean
-import models.{CinemaMovie, Helios, Movie, Showtime}
+import models.{CinemaMovie, Helios, Movie, Showtime, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity._
@@ -27,7 +27,7 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     def hasDetail(l: Listing) = true
     def detail(l: Listing)    = { read.merge(l.page.get, 1, Integer.sum); Answer.Known(None) }
     def candidates(q: CandidateQuery) = Answer.Known(Nil)
-    def film(id: Int)                 = Answer.Known(None)
+    def film(id: TmdbId)                 = Answer.Known(None)
   }
 
   "A memo's prefetch" should "read every announced detail page ahead, once, and serve the resolve's asks from it" in {
@@ -45,13 +45,13 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     // so no replay through it -- hermetic or live -- ever reached them
     val day   = java.time.LocalDate.of(1966, 3, 1)
     val inner = new CountingLookups {
-      override def cast(id: Int)       = Answer.Known(Some(Seq("Ulrich Schamoni")))
-      override def releaseDay(id: Int) = Answer.Known(Some(day))
+      override def cast(id: TmdbId)       = Answer.Known(Some(Seq("Ulrich Schamoni")))
+      override def releaseDay(id: TmdbId) = Answer.Known(Some(day))
       override def numbersFilmsByTmdbId = false
     }
     val memo = new MemoLookups(inner)
-    memo.cast(133035) shouldBe Answer.Known(Some(Seq("Ulrich Schamoni")))
-    memo.releaseDay(133035) shouldBe Answer.Known(Some(day))
+    memo.cast(TmdbId(133035)) shouldBe Answer.Known(Some(Seq("Ulrich Schamoni")))
+    memo.releaseDay(TmdbId(133035)) shouldBe Answer.Known(Some(day))
     // a lookup newer than the oldest ref a slice runs under, passed through by name where the slice wires the memo
     OlderRefs.passing(classOf[IdentityLookups], memo, inner, OlderRefs.NewerLookups).numbersFilmsByTmdbId shouldBe false
   }
@@ -66,7 +66,7 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     val entered    = new java.util.concurrent.CountDownLatch(1)
     val release    = new java.util.concurrent.CountDownLatch(1)
     val hold = new AtomicBoolean(false)
-    override def prefetch(qs: Iterable[CandidateQuery], ids: Iterable[Int], pages: Iterable[Listing]): Unit = {
+    override def prefetch(qs: Iterable[CandidateQuery], ids: Iterable[TmdbId], pages: Iterable[Listing]): Unit = {
       if (inFlight.incrementAndGet() > 1) overlapped.set(true)
       qs.foreach(asked.add)
       if (hold.get) { entered.countDown(); release.await() }

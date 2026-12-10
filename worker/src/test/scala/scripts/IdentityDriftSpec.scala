@@ -1,5 +1,6 @@
 package scripts
 
+import models.{ImdbId, TmdbId}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind, TmdbStore, TmdbStoreWrites}
 import clients.tools.ConstantHttpFetch
 import org.bson.{BsonArray, BsonDocument, BsonInt64}
@@ -70,8 +71,8 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       def families: Seq[VoterFamily]                         = Nil
       def sources: Map[VoterFamily, services.agreementasks.FamilySource] = Map.empty
       def fetch: tools.HttpFetch                             = gap
-      def posterImages(tmdbId: Int): Seq[clients.TmdbClient.PosterImage] = Nil
-      def find(imdb: String): services.identity.vocabulary.Answer[Option[Int]] = services.identity.vocabulary.Answer.Unknown
+      def posterImages(tmdbId: TmdbId): Seq[clients.TmdbClient.PosterImage] = Nil
+      def find(imdb: ImdbId): services.identity.vocabulary.Answer[Option[TmdbId]] = services.identity.vocabulary.Answer.Unknown
     }
     val clock    = new MutableClock(Instant.parse("2026-11-07T08:00:00Z"))
     val answers  = new StageAnswers(sources, new InMemoryTmdbDocuments, clock, _ => None)
@@ -111,16 +112,16 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   }
 
   "a fill" should "file each held question by its own draw, whatever else was asked" in {
-    def filedFilms(asked: Seq[Int]): Set[Int] = {
+    def filedFilms(asked: Seq[TmdbId]): Set[TmdbId] = {
       val gate = gateOf()
       asked.foreach(film => gate.film(film) shouldBe Answer.Unknown)
       gate.release(0.5).films
     }
-    val asked = (1 to 200).toSeq
+    val asked = (1 to 200).map(TmdbId(_))
     val alone = filedFilms(asked)
     alone.size should (be > 50 and be < 150)
     // one question more, asked first: every other question's fate is the one it had without it
-    filedFilms(0 +: asked) - 0 shouldBe alone
+    filedFilms(TmdbId(0) +: asked) - TmdbId(0) shouldBe alone
     filedFilms(asked.reverse) shouldBe alone
   }
 
@@ -129,7 +130,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   // one question more re-dealt every later draw (DE seed 8's Geister, drift 42003442640) -- unseen for two weeks.
   "the scenario guard" should "see the same draws for the questions both sides ask under keyed fills, and other ones under a harness that couples them again" in {
     /** One fill over `asked` (each a held record): the draws the scenario kept, as `scenario-<cc>.tsv` holds them. */
-    def drawsOf(asked: Seq[Int], draw: IdentityDrift.Share => IdentityDrift.FillDraw): Map[String, Boolean] = {
+    def drawsOf(asked: Seq[TmdbId], draw: IdentityDrift.Share => IdentityDrift.FillDraw): Map[String, Boolean] = {
       val gate = gateOf(draw)
       asked.foreach(gate.film)
       gate.release(0.5)
@@ -143,12 +144,12 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     /** What scripts/ci/drift_scenario.py compares: the draws both sides made, that differ (drift_scenario_test.py holds
      *  the comparison itself to a coupled harness's rows). */
     def differing(head: Map[String, Boolean], base: Map[String, Boolean]) = head.keySet.intersect(base.keySet).filter(k => head(k) != base(k))
-    val asked = (1 to 200).toSeq
+    val asked = (1 to 200).map(TmdbId(_))
     // the head asks film 0 first: one question more than its base
-    val (keyedHead, keyedBase) = (drawsOf(0 +: asked, identity), drawsOf(asked, identity))
+    val (keyedHead, keyedBase) = (drawsOf(TmdbId(0) +: asked, identity), drawsOf(asked, identity))
     keyedHead.keySet -- keyedBase.keySet shouldBe Set("1:f:0")
     differing(keyedHead, keyedBase) shouldBe empty
-    differing(drawsOf(0 +: asked, sharedStream), drawsOf(asked, sharedStream)) should not be empty
+    differing(drawsOf(TmdbId(0) +: asked, sharedStream), drawsOf(asked, sharedStream)) should not be empty
     gateOf().scenario.digest should startWith("arrangement ")
   }
 
@@ -183,7 +184,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     import services.identity.vocabulary.{Dependency, ObservationReads, Question}
     val swanLake = CandidateQuery.Title("Swan Lake")
     val store    = new FamilyAnswerStore(new InMemoryTmdbDocuments, new MutableClock(Instant.parse("2026-10-30T12:00:00Z")))
-    val keys     = IdentityDrift.filingKeys(AnswersChanged(Set(swanLake), Set(1702782)), "en")
+    val keys     = IdentityDrift.filingKeys(AnswersChanged(Set(swanLake), Set(TmdbId(1702782))), "en")
     keys.size shouldBe 2
     all(keys.map(TmdbStore.isKey)) shouldBe true
     // nothing read nor waited on: a take-up's thousands of filings move no version
@@ -195,11 +196,11 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     // replay's index is filed by its own id; the record waited on by its own
     val index = new services.identity.agreement.SearchFilings(new ObservationReads, _ => (), store.fileSearch)
     new IdentityDrift.SearchReads(swanLakeLookups(), index.reads, "en").candidates(swanLake)
-    store.follow(FamilyAnswerStore.Followed(_ == Question.Record(1702782), _ == Dependency.searchId(swanLake), index.searchesReading))
+    store.follow(FamilyAnswerStore.Followed(_ == Question.Record(TmdbId(1702782)), _ == Dependency.searchId(swanLake), index.searchesReading))
     keys.foreach(store.noteFiled)
     // the hit's film names its record and, a document below the search, the search again
     store.version shouldBe before + 3
-    store.changedSince(before) shouldBe Some(Set(Dependency.searchId(swanLake), Question.Record(1702782).id.get))
+    store.changedSince(before) shouldBe Some(Set(Dependency.searchId(swanLake), Question.Record(TmdbId(1702782)).id.get))
   }
 
   // the capture-replay case of the drift-harness rule (docs/design/identity-no-drift.md): the replay's index of what its
@@ -221,8 +222,8 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val feed   = new services.tmdb.FiledAnswerFeed
     val tmdb   = new TmdbStore(docs, clock, feed)
     val worker = new FamilyAnswerStore(docs, clock, feed)
-    TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"), Seq(Hit(1702782, "Swan Lake", None, Some(2025), 1.0)))
-    TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Giselle"), Seq(Hit(1702790, "Giselle", None, Some(2025), 1.0)))
+    TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"), Seq(Hit(TmdbId(1702782), "Swan Lake", None, Some(2025), 1.0)))
+    TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Giselle"), Seq(Hit(TmdbId(1702790), "Giselle", None, Some(2025), 1.0)))
     Seq(1702782, 1702790).foreach(TmdbStoreWrites.film(tmdb, _, 2025))
     wired(worker, reads => new services.lookupfill.StoredTmdbLookups(tmdb, "en", services.identity.UnansweredTmdbLookups, reads))
     // the replay: the recording's answers, each search asked through the harness's own reads
@@ -231,19 +232,19 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     def filed(store: FamilyAnswerStore)(file: => Unit): Option[Set[String]] = { val at = store.version; file; store.changedSince(at) }
     // its root filed again (a film more found), then the hit's film moved
     filed(worker)(TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"),
-      Seq(Hit(1702782, "Swan Lake", None, Some(2025), 1.0), Hit(1702783, "Swan Lake", None, Some(2026), 1.0)))) shouldBe
+      Seq(Hit(TmdbId(1702782), "Swan Lake", None, Some(2025), 1.0), Hit(TmdbId(1702783), "Swan Lake", None, Some(2026), 1.0)))) shouldBe
       filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set(swanLake), Set.empty), "en").foreach(replay.noteFiled))
     filed(worker)(TmdbStoreWrites.film(tmdb, 1702790, 2026)) shouldBe
-      filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(1702790)), "en").foreach(replay.noteFiled))
-    filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(1702790)), "en").foreach(replay.noteFiled)) shouldBe
+      filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(TmdbId(1702790))), "en").foreach(replay.noteFiled))
+    filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(TmdbId(1702790))), "en").foreach(replay.noteFiled)) shouldBe
       Some(Set(Dependency.searchId(giselle)))
   }
 
   /** The recording's TMDB answers for "Swan Lake" and "Giselle": one hit each. */
   private def swanLakeLookups(): IdentityLookups = new ForwardingIdentityLookups(services.identity.UnansweredTmdbLookups) {
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
-      case CandidateQuery.Title("Swan Lake") => Answer.Known(Seq(Hit(1702782, "Swan Lake", None, Some(2025), 1.0)))
-      case CandidateQuery.Title("Giselle")   => Answer.Known(Seq(Hit(1702790, "Giselle", None, Some(2025), 1.0)))
+      case CandidateQuery.Title("Swan Lake") => Answer.Known(Seq(Hit(TmdbId(1702782), "Swan Lake", None, Some(2025), 1.0)))
+      case CandidateQuery.Title("Giselle")   => Answer.Known(Seq(Hit(TmdbId(1702790), "Giselle", None, Some(2025), 1.0)))
       case _                                 => Answer.Unknown
     }
   }
@@ -368,7 +369,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     var held = Set.empty[String]
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
       if (held(s"q:${query.sortKey}")) Answer.Unknown else inner.candidates(query)
-    override def film(tmdbId: Int): Answer[Option[Film]] =
+    override def film(tmdbId: TmdbId): Answer[Option[Film]] =
       if (held(s"f:$tmdbId")) Answer.Unknown else inner.film(tmdbId)
   }
 
@@ -405,7 +406,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       check(step)
     }
     def held: Seq[services.identity.measures.Listing] = model.listings
-    def filed(step: String, queries: Set[CandidateQuery], films: Set[Int]): Unit = {
+    def filed(step: String, queries: Set[CandidateQuery], films: Set[TmdbId]): Unit = {
       lookups.held = lookups.held -- queries.map(query => s"q:${query.sortKey}") -- films.map(film => s"f:$film")
       model.batch(answered = AnswersChanged(queries, films))
       check(step)
@@ -436,7 +437,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     // the parade's hit decides as it stands, provisionally: Pending on its record
     replay.takes("Rose (2023)").values.toSet shouldBe Set("tmdb:1069112")
     IdentityDrift.pendingOf(replay.model.decisions).map(_.rawTitle) should contain ("Rose (2023)")
-    replay.filed("its record filed", Set.empty, Set(1069112))
+    replay.filed("its record filed", Set.empty, Set(TmdbId(1069112)))
     replay.flips.flips.map(_.line) shouldBe empty
     replay.takes("Rose (2023)").values.toSet shouldBe Set("tmdb:901251")
   }
@@ -450,7 +451,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.scraped("boot", _ == "Metropol-Kino-Center")
     // alone, the pooled vote ties the two films exactly (the next case): neither is taken, the rival's record pending or not
     replay.takes("Madoka Magica - Der Film: Rebellion") shouldBe Map("Metropol-Kino-Center" -> "none")
-    replay.filed("the rival's record filed", Set.empty, Set(42997))
+    replay.filed("the rival's record filed", Set.empty, Set(TmdbId(42997)))
     replay.scraped("Filmhaus's listing", _ => true)
     replay.flips.flips.map(_.line) shouldBe empty
     replay.takes("Madoka Magica - Der Film: Rebellion").values.toSet shouldBe Set("tmdb:212162")
@@ -466,7 +467,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.lookups.held = Set("f:1460982")
     replay.scraped("boot", _ => true)
     replay.takes("The Ties That Bind Us").values.toSet shouldBe Set("tmdb:1096642")
-    replay.filed("its record filed", Set.empty, Set(1460982))
+    replay.filed("its record filed", Set.empty, Set(TmdbId(1460982)))
     replay.flips.flips.map(_.line) shouldBe empty
     replay.takes("The Ties That Bind Us").values.toSet shouldBe Set("tmdb:1096642")
   }
@@ -514,7 +515,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.lookups.held = Set("f:-181874839")
     replay.scraped("boot", _ => true)
     IdentityDrift.pendingOf(replay.model.decisions).map(_.rawTitle) should contain (title)
-    replay.filed("the fallback's record filed", Set.empty, Set(-181874839))
+    replay.filed("the fallback's record filed", Set.empty, Set(TmdbId(-181874839)))
     replay.flips.flips.map(_.line) shouldBe empty
     replay.takes(title).values.toSet shouldBe Set("imdb:tt47657111")
   }
@@ -568,14 +569,14 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   "a drift replay's filed IMDb find" should "be read noted, so the slice cut by it keeps it" in {
     val country = models.Country.all.find(_.code == "uk").get
     val filed   = tools.FiledAnswers.of(country)
-    val withFind = filed.copy(capture = filed.capture.copy(finds = Map("tt0048561" -> Some(18148))))
+    val withFind = filed.copy(capture = filed.capture.copy(finds = Map(ImdbId("tt0048561") -> Some(TmdbId(18148)))))
     val replaying = new tools.SliceHttp.Replaying(Map.empty)
     val reads   = new IdentitySlice.Reads(country, replaying, replaying.gaps, Clock.fixed(Instant.parse("2026-10-20T13:36:30Z"), ZoneOffset.UTC),
       withFind, tools.ProdState.none)
     val clock   = new MutableClock(Instant.parse("2026-10-20T13:36:30Z"))
     val answers = new IdentityDrift.Answers(reads, new InMemoryTmdbDocuments, clock, _ => None)
-    answers.tmdbOf("tt0048561") shouldBe Answer.Known(Some(18148))
-    reads.findsRead.get("tt0048561") shouldBe Some(18148)
+    answers.tmdbOf(ImdbId("tt0048561")) shouldBe Answer.Known(Some(18148))
+    reads.findsRead.get(ImdbId("tt0048561")) shouldBe Some(18148)
   }
 
   /** DE "Geister" at Bali-Kino (drift seed 8): the slice's run on a clock at its recording, its core listings (the arriving ones) and the rest (the booted). */

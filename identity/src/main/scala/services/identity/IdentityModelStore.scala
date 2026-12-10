@@ -3,7 +3,7 @@ package services.identity
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.bson.codecs.configuration.CodecRegistries
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonInt32, BsonInt64, BsonString, BsonValue}
@@ -169,7 +169,7 @@ object MongoIdentityModelStore {
     else ListingKeyBson.encodeAll(keys)
 
   private def strings(values: Iterable[String]) = BsonArray.fromIterable(values.toSeq.sorted.map(BsonString(_)))
-  private def ints(values: Iterable[Int]) = BsonArray.fromIterable(values.toSeq.sorted.map(BsonInt32(_)))
+  private def films(ids: Iterable[TmdbId]) = BsonArray.fromIterable(ids.toSeq.sorted.map(id => BsonInt32(id.value)))
   private def queries(values: Iterable[CandidateQuery]) = strings(values.map(_.sortKey))
 
   private[identity] def encode(stored: StoredFamily): BsonDocument = {
@@ -181,10 +181,10 @@ object MongoIdentityModelStore {
       .append("decisions", BsonArray.fromIterable(family.decisions.map(ResolverDecisionBson.encodeWith(_, members))))
       .append("blockKeys", strings(family.blockKeys))
       .append("queries", queries(family.queries))
-      .append("films", ints(family.films))
+      .append("films", films(family.films))
       .append("reads", new BsonDocument()
         .append("titles", strings(reads.titles)).append("groups", strings(reads.groups)).append("segments", strings(reads.segments))
-        .append("banners", strings(reads.banners)).append("films", ints(reads.films)).append("queries", queries(reads.queries)))
+        .append("banners", strings(reads.banners)).append("films", films(reads.films)).append("queries", queries(reads.queries)))
       .append("nodes", bucketed(family.nodeKeys.toSeq.sortBy(_._1)(using ListingKey.ordering))(_._1, { case (listing, node) =>
         new BsonDocument().append("listing", ListingKeyBson.encode(listing)).append("node", BsonString(node)) }))
       .append("digest", BsonInt64(stored.digest))
@@ -211,7 +211,7 @@ object MongoIdentityModelStore {
     var decisions: Option[Seq[ResolverDecision]]    = None
     var blockKeys: Option[Set[String]]              = None
     var queries: Option[Set[CandidateQuery]]        = None
-    var films: Option[Set[Int]]                     = None
+    var films: Option[Set[TmdbId]]                     = None
     var reads: Option[CorpusContext.Reads]          = None
     var nodes: Option[Vector[(ListingKey, String)]] = None
     var digest: Option[Long]                        = None
@@ -222,7 +222,7 @@ object MongoIdentityModelStore {
       case "decisions" => decisions = Some { val all = Vector.newBuilder[ResolverDecision]; BsonFields.array(reader)(all += ResolverDecisionBson.read(reader)); all.result() }
       case "blockKeys" => blockKeys = Some(BsonFields.stringSet(reader))
       case "queries"   => queries = Some(readQueries(reader))
-      case "films"     => films = Some(BsonFields.intSet(reader))
+      case "films"     => films = Some(BsonFields.filmSet(reader))
       case "reads"     => reads = Some(readReads(reader))
       case "nodes"     => nodes = Some(readNodes(reader))
       case "digest"    => digest = Some(reader.readInt64())
@@ -282,14 +282,14 @@ object MongoIdentityModelStore {
 
   private def readReads(reader: org.bson.BsonReader): CorpusContext.Reads = {
     var titles, groups, segments, banners: Option[Set[String]] = None
-    var films: Option[Set[Int]]                                = None
+    var films: Option[Set[TmdbId]]                                = None
     var queries: Option[Set[CandidateQuery]]                   = None
     BsonFields.document(reader) {
       case "titles"   => titles = Some(BsonFields.stringSet(reader))
       case "groups"   => groups = Some(BsonFields.stringSet(reader))
       case "segments" => segments = Some(BsonFields.stringSet(reader))
       case "banners"  => banners = Some(BsonFields.stringSet(reader))
-      case "films"    => films = Some(BsonFields.intSet(reader))
+      case "films"    => films = Some(BsonFields.filmSet(reader))
       case "queries"  => queries = Some(readQueries(reader))
       case _          => reader.skipValue()
     }

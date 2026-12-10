@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.Await
 
 import org.mongodb.scala.ObservableFuture
-import models.{FilmId, Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.{FilmId, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import tools.SpecTimeouts
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +24,7 @@ class MovieRepositoryFindManyContractSpec extends AnyFlatSpec with Matchers with
   private val when = java.time.LocalDateTime.parse("2031-06-12T18:00")
 
   private def record(tmdbId: Int, url: String): MovieRecord =
-    MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+    MovieRecord(tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("T"), filmUrl = Some(url), showtimes = Seq(Showtime(when, None)))))
 
   /** The one contract, asserted of whichever store it is handed. */

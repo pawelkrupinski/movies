@@ -1,5 +1,6 @@
 package integration
 
+import models.{ImdbId, TmdbId}
 import services.lookupfill.TmdbIdentityLookups, services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 
@@ -87,7 +88,7 @@ object UnmatchedClustersFill {
     // the casts, original languages and genres a capture taken without them lacks, off the same tree
     def recordedOf(tree: TmdbIdentityLookups, asked: Iterable[Int]): Unit = {
       val before = capture
-      capture = UnmatchedClusters.withRecorded(capture, asked, id => tree.cast(id).answered.flatten, id => tree.film(id).answered.flatten)
+      capture = UnmatchedClusters.withRecorded(capture, asked.map(TmdbId(_)), id => tree.cast(id).answered.flatten, id => tree.film(id).answered.flatten)
       def held(c: UnmatchedClusters.Capture)(has: Film => Boolean) = c.films.count(_._2.exists(has))
       println(s"[${country.code}] fill: ${capture.casts.count(_._2.isDefined) - before.casts.count(_._2.isDefined)} cast(s), " +
         s"${held(capture)(_.originalLanguage.isDefined) - held(before)(_.originalLanguage.isDefined)} original language(s) and " +
@@ -103,10 +104,10 @@ object UnmatchedClustersFill {
     val sources  = LiveFamilySources.of(cache, country, families)
     val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
       language = country.language))
-    val finds = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]](capture.finds.asJava)
-    val tmdbOf: String => Answer[Option[Int]] = imdb => Option(finds.get(imdb)).map(Answer.Known(_)).getOrElse {
+    val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]](capture.finds.asJava)
+    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Option(finds.get(imdb)).map(Answer.Known(_)).getOrElse {
       tmdb.flatMap(client => Try(client.findByImdbId(imdb).map(_.id)).toOption)
-        .fold[Answer[Option[Int]]](Answer.Unknown) { found => finds.put(imdb, found); Answer.Known(found) }
+        .fold[Answer[Option[TmdbId]]](Answer.Unknown) { found => finds.put(imdb, found); Answer.Known(found) }
     }
     val posterStore = new PosterAnswerStore(store, clock)
     val posters     = CachedPosters.of(harness, country, posterCache)
@@ -146,7 +147,7 @@ object UnmatchedClustersFill {
           // names it ([[agreement.SynopsisEvidence]]), as the cast evidence reads it; a cast the tree holds none of is
           // filed unknown, asked again it would be no more known
           val asked = lookups.casts.asScala.toSeq ++ read.map(_._1)
-          recordedOf(tree, asked)
+          recordedOf(tree, asked.map(_.value))
           capture = capture.copy(casts = asked.filterNot(capture.casts.contains).map(_ -> Option.empty[Seq[String]]).toMap ++ capture.casts)
         }
       })

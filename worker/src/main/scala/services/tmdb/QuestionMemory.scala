@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.TmdbId
 import java.time.Instant
 
 import org.bson.{BsonDocument, BsonInt64, BsonString}
@@ -378,7 +379,7 @@ object QuestionMemory {
     case Failed(attempts: Int, nextRetryAt: Instant, host: Option[String])
   }
   // read as a model question's marker is: one kept in tmdb_queries before the move is still read
-  private val Health      = Question.FilmRecord(0)
+  private val Health      = Question.FilmRecord(TmdbId(0))
   private val OutageSince = "outageSinceMs"
   private val RecoveredAt = "recoveredAtMs"
 }

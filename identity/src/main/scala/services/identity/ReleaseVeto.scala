@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Scored, TmdbFilmRecord}
 import services.identity.vocabulary.Denial
 
@@ -22,10 +23,10 @@ private[identity] object ReleaseVeto {
   /** The namesakes among `scored` vetoed at a venue in `country` (ISO-3166-1), each with why; `namesake` says which
    *  candidates are namesakes, `backed` which of them something the listing or another venue published backs. Most
    *  pools have no namesake TMDB dates no release of there: they are told so without building anything. */
-  def of(country: String, scored: Seq[Scored], namesake: Scored => Boolean, backed: Scored => Boolean): Map[Int, Denial] = {
+  def of(country: String, scored: Seq[Scored], namesake: Scored => Boolean, backed: Scored => Boolean): Map[TmdbId, Denial] = {
     def released(s: Scored, in: Boolean) = s.candidate.film.knownReleasedIn(country, in)
     if (!scored.exists(s => released(s, in = false) && namesake(s))) Map.empty
-    else scored.find(s => released(s, in = true) && namesake(s)).fold(Map.empty[Int, Denial]) { shown =>
+    else scored.find(s => released(s, in = true) && namesake(s)).fold(Map.empty[TmdbId, Denial]) { shown =>
       scored.iterator.filter(s => released(s, in = false) && namesake(s) && !backed(s))
         .map(s => s.candidate.tmdbId -> why(country, shown.candidate.tmdbId)).toMap
     }
@@ -41,9 +42,9 @@ private[identity] object ReleaseVeto {
    *  2024 Peacock remake's year: TMDB dates Woo's 1989 film's German re-release on 2026-10-29, the week they screen it,
    *  and only a digital German release of the remake. */
   def ofCurrent(country: String, season: Option[Int], scored: Seq[Scored], namesake: Scored => Boolean,
-                ownBacked: Scored => Boolean): Map[Int, Denial] = season.fold(Map.empty[Int, Denial]) { season =>
+                ownBacked: Scored => Boolean): Map[TmdbId, Denial] = season.fold(Map.empty[TmdbId, Denial]) { season =>
     if (!scored.exists(s => namesake(s) && streamedOnly(s, country, season))) Map.empty
-    else scored.find(s => namesake(s) && cinemaReleases(s, country).exists(r => r.year == season || r.year == season + 1)).fold(Map.empty[Int, Denial]) { shown =>
+    else scored.find(s => namesake(s) && cinemaReleases(s, country).exists(r => r.year == season || r.year == season + 1)).fold(Map.empty[TmdbId, Denial]) { shown =>
       scored.iterator.filter(s => s.candidate.tmdbId != shown.candidate.tmdbId && namesake(s) && streamedOnly(s, country, season) && !ownBacked(s))
         .map(s => s.candidate.tmdbId -> why(country, shown.candidate.tmdbId)).toMap
     }
@@ -61,7 +62,7 @@ private[identity] object ReleaseVeto {
   val StreamingEraYears = 5
 
   /** The denial a vetoed namesake carries — the decision's explanation names the veto and the namesake it stands beside. */
-  def why(country: String, released: Int): Denial =
+  def why(country: String, released: TmdbId): Denial =
     Denial(s"vetoed: not released in $country, as namesake $released is", Denial.Kind.Vetoed(released))
 
 }

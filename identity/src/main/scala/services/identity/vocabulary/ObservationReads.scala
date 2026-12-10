@@ -1,5 +1,7 @@
 package services.identity.vocabulary
 
+import models.TmdbId
+
 /**
  * Which store observations each of a model's questions read — a candidate query, a film's record,
  * a listing's detail page — so that when new content is filed under a key (a TMDB document whose
@@ -53,7 +55,7 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
 
   /** [[reading]] of a search, or of a film's record: the questions a store names by what they ask. */
   def readingSearch(query: CandidateQuery, at: Long = ticks.incrementAndGet()): Reading = reading(Question.Candidate(query), at)
-  def readingRecord(tmdbId: Int, at: Long = ticks.incrementAndGet()): Reading            = reading(Question.FilmRecord(tmdbId), at)
+  def readingRecord(tmdbId: TmdbId, at: Long = ticks.incrementAndGet()): Reading            = reading(Question.FilmRecord(tmdbId), at)
 
   /** The store read `key` for `question`. Every store read of a model passes here, so it builds no closure or option of
    *  its own, and a key its question already read files nothing (`SearchFilingsSpec`'s heap budget): only a key new to

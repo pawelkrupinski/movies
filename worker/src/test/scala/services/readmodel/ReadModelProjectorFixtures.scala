@@ -25,7 +25,7 @@ trait ReadModelProjectorFixtures {
   // One tmdbId per FILM, as the repository's unique index holds it: a spec seeding a second
   // film passes its own.
   protected def record(rating: Option[Double], showtimes: Seq[Showtime], tmdbId: Int = 1): MovieRecord =
-    MovieRecord(imdbRating = rating, tmdbId = Some(tmdbId), data = Map[Source, SourceData](Multikino -> slot(showtimes)))
+    MovieRecord(imdbRating = rating, tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](Multikino -> slot(showtimes)))
 
   /** Foo, rated 8.0, showing at Multikino on the 12th. */
   protected def seedFoo(repository: InMemoryMovieRepository): Unit =
@@ -39,7 +39,7 @@ trait ReadModelProjectorFixtures {
 
   /** Foo (tmdbId 1) showing at Multikino on the 12th and listed at KinoMuranow, under `muranowTitle`, with `muranow` showtimes (none: a spent slot). */
   protected def fooAtMultikinoAnd(muranow: Seq[Showtime], muranowTitle: String = "Foo"): MovieRecord =
-    MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))),
       KinoMuranow -> SourceData(title = Some(muranowTitle), showtimes = muranow)))
 
@@ -47,7 +47,7 @@ trait ReadModelProjectorFixtures {
   protected def seedFooAndBarShowingAtMultikino(repository: InMemoryMovieRepository, spentVenue: Option[Source] = None): Unit =
     Seq("Foo" -> 1, "Bar" -> 2).foreach { case (title, tmdbId) =>
       val spent = spentVenue.map(_ -> SourceData(title = Some(title), showtimes = Nil))
-      repository.upsert(title, Some(2024), MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+      repository.upsert(title, Some(2024), MovieRecord(tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some(title), showtimes = Seq(at("2026-06-12T20:00")))) ++ spent))
     }
 
@@ -77,7 +77,7 @@ trait ReadModelProjectorFixtures {
 
   /** Foo (tmdbId 1) as each venue screens it, one showtime at the time given. */
   protected def fooAcross(venues: (Source, String)*): MovieRecord =
-    MovieRecord(tmdbId = Some(1), data = venues.map { case (cinema, showtime) =>
+    MovieRecord(tmdbId = Some(TmdbId(1)), data = venues.map { case (cinema, showtime) =>
       cinema -> SourceData(title = Some("Foo"), showtimes = Seq(at(showtime))) }.toMap)
 
   /** A clock at which the rolling content check's next sweeps start on the slice AFTER `row`'s.

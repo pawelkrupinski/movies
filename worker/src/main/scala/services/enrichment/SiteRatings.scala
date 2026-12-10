@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import scala.util.{Failure, Success, Try}
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import models.{MovieRecord, SourceData}
 import services.enrichment.SiteRatings.{Found, Page, PageRead}
 import services.movies.MovieCache
@@ -32,7 +32,7 @@ class SiteRatings[A](
   // What each row's refresh, walk step or audit reads the latest title year off: once, at its start (CLAUDE.md,
   // "Read once"), handed to every ask of the site it makes.
   clock: java.time.Clock,
-  recordBulkChange: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
+  recordBulkChange: (CacheKey, Option[TmdbId], Option[String]) => Unit = (_, _, _) => ()
 ) extends CacheRefresher(movieCache, recordBulkChange) {
 
   override protected def sourceName: String = site.name
@@ -193,7 +193,7 @@ class SiteRatings[A](
   }
 
   /** The walk's re-read score `fresh` written over `stored` when it moved, and the cadence told of it. */
-  private def rescored(key: CacheKey, tmdbId: Option[Int], url: String, stored: Option[A], fresh: Option[A],
+  private def rescored(key: CacheKey, tmdbId: Option[TmdbId], url: String, stored: Option[A], fresh: Option[A],
                        counts: SiteRatings.WalkCounts): Unit =
     if (fresh != stored) {
       logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${stored.getOrElse("—")} → ${fresh.getOrElse("—")}")

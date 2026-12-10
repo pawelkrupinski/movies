@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.IdentityLookups
@@ -25,14 +26,14 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def measured(listing: Listing): MeasuredListing = Evidence.of(listing, venues.detail(listing).answered.flatten).measured
   /** Is a record of the billed work dated by its year alone, its day still to be read before the broadcast join decides
    *  ([[waitsOn]])? What the stage's take and the fill's `broadcast.take` signal both wait on. */
-  private[agreement] def undatedOf(lookups: IdentityLookups): Int => Boolean =
+  private[agreement] def undatedOf(lookups: IdentityLookups): TmdbId => Boolean =
     film => lookups.releaseDay(film).isAwaited && waitsOn(film)
 
   /** The broadcast join ([[Broadcast.take]]) of the cluster's listings, as the model measures them ([[measured]]), over
    *  the `records` its evidence reaches — the house productions read for a production's credit ([[productionsOf]],
    *  gaps noted in `asked`) and a record dated by its year alone read again (`undated`) before the day decides. */
-  private[agreement] def broadcastOf(listings: Seq[Listing], records: Seq[(Int, services.identity.measures.Film)], asked: mutable.Set[Question],
-                                     undated: Int => Boolean): Either[Seq[Int], Option[Broadcast.Taken]] =
+  private[agreement] def broadcastOf(listings: Seq[Listing], records: Seq[(TmdbId, services.identity.measures.Film)], asked: mutable.Set[Question],
+                                     undated: TmdbId => Boolean): Either[Seq[TmdbId], Option[Broadcast.Taken]] =
     Broadcast.take(listings, measured, records, () => productionsOf(listings, asked, receipt = None))(undated)
 
   /** The candidates of a relay whose listings link a listings site's catalogue entry as their page, read as the venues
@@ -40,10 +41,10 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  broadcast's record before its day is read (UK "MetOpera: Samson et Dalila", 8 December 2026, linked to the
    *  2018–19 page). None for a cluster whose listings bill no stage work or link no such page, nor while a search the
    *  read asks has no answer. */
-  private[agreement] def uncatalogued(listings: Seq[Listing], lookups: IdentityLookups): Seq[Int] =
+  private[agreement] def uncatalogued(listings: Seq[Listing], lookups: IdentityLookups): Seq[TmdbId] =
     if (!AgreementCandidates.catalogueLinkedRelay(listings)) Nil
     // the catalogue-blind resolve's answers are read up front, in its rounds: a gap among them reads no film
-    else evidence.knownNodesOf(listings, new CatalogueBlind(lookups)).fold(Seq.empty[Int])(ClusterCandidates.filmsOf)
+    else evidence.knownNodesOf(listings, new CatalogueBlind(lookups)).fold(Seq.empty[TmdbId])(ClusterCandidates.filmsOf)
 
   /** The house productions the families hold of the works the listings bill, as their searches by the listings' own
    *  titles find them — each search's first [[FamilyLookups.Records]] hits whose title bills a house beside a work, their
@@ -62,7 +63,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  filed is marked as one), never whether this stage asked it (docs/design/identity-no-drift.md)? No clock: the settle
    *  rule's (docs/design/identity-questions.md, step 4). A record TMDB still dates by its year once read again is taken as
    *  dating none: one read, never a loop. */
-  private[agreement] def waitsOn(film: Int): Boolean = !evidence.attempted(Question.Record(film))
+  private[agreement] def waitsOn(film: TmdbId): Boolean = !evidence.attempted(Question.Record(film))
 
   /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]], [[AgreementEvidence.questionsOf]]):
    *  its families' over it alone, then its posters ([[TakePosters.postersOf]]). */
@@ -77,13 +78,13 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
 
   /** The TMDB films the cluster's own evidence reaches, none denied ([[ClusterCandidates.read]]), what they read noted in
    *  no receipt: as a take reads them. */
-  private[agreement] def candidatesOf(id: String, digest: Long, listings: Seq[Listing]): Seq[Int] = clusters.read(id, digest, listings).films
+  private[agreement] def candidatesOf(id: String, digest: Long, listings: Seq[Listing]): Seq[TmdbId] = clusters.read(id, digest, listings).films
 
   /** The films the listings' own titles pick — as published, as the venue's rules clean them, as they are searched — each
    *  title search's most popular hit, a tie picking none: TMDB's evidence of the title alone, which no feed's facts
    *  enter ([[Catalogue.take]]). An answer not held picks nothing. */
-  private[agreement] def titlePicks(listings: Seq[Listing]): Set[Int] =
-    looked.fold(Set.empty[Int]) { lookups =>
+  private[agreement] def titlePicks(listings: Seq[Listing]): Set[TmdbId] =
+    looked.fold(Set.empty[TmdbId]) { lookups =>
       listings.flatMap(listing => Seq(listing.title, listing.cleanTitle) ++ listing.searchTitle).map(_.trim).filter(_.nonEmpty).distinct.flatMap { text =>
         lookups.candidates(CandidateQuery.Title(text)).answered.flatMap { hits =>
           val named = hits.filterNot(hit => FallbackIds.isFallback(hit.tmdbId))
@@ -120,7 +121,7 @@ private[agreement] object AgreementCandidates {
     listings.flatMap(listing => services.identity.measures.IdentityMeasures.searchQueries(Evidence.of(listing, None).measured)).distinct
       .flatMap(text => Seq(CandidateQuery.Title(text), CandidateQuery.ImdbTitled(text)))
   /** The films titles' searches find ([[titledFilms]]), and whether a search had no answer (`blind`). */
-  final case class Titled(films: Seq[Int], blind: Boolean)
+  final case class Titled(films: Seq[TmdbId], blind: Boolean)
 
   /** The house productions the listings' search `queries` find among the `families`' answers, in their order
    *  ([[productionsOf]]), read first in two batched reads by `read`: every family's searches, then the records their

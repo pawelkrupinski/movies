@@ -3,10 +3,10 @@ package services.identity.agreement
 import services.identity.ModelResolution
 import HeldFamilyAnswers.silent
 import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
-import services.identity.measures.{Listing, ResolverDecision}
+import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.measures.{Film, IdentityMeasures}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Question, ScreeningDays, VoterFamily}
-import models.{KinoMuza, Multikino}
+import models.{KinoMuza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -36,9 +36,13 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
   private def screening(title: String, days: String*): Listing =
     FilmTable.listing(Multikino, title).copy(screenings = ScreeningDays.of(days.map(LocalDate.parse)))
 
+  /** The model's answer for `listing` alone: no film, below its threshold. */
+  private def undecided(listing: Listing): Resolution =
+    ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+
   private def decided(listing: Listing): ResolverDecision = decidedIn(table)(listing)
   private def decidedIn(table: FilmTable)(listing: Listing): ResolverDecision = {
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+    val resolution = undecided(listing)
     PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(table)).apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head
   }
 
@@ -61,7 +65,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     decidedIn(new FilmTable(Seq(rohCarmen, rboCarmen), normalizer))(screening("Royal Opera House: Carmen", "2026-11-10")).film shouldBe Some(rboCarmen.id)
     // …and so when the cluster's listings reach one record each, neither denied beside the other in any one's pool
     val listing = screening("Royal Opera House: Carmen", "2026-11-10")
-    def recordOf(f: FilmTable.F) = f.id -> new FilmTable(Seq(f), normalizer).film(f.id).answered.flatten.get
+    def recordOf(f: FilmTable.F) = TmdbId(f.id) -> new FilmTable(Seq(f), normalizer).film(TmdbId(f.id)).answered.flatten.get
     Broadcast.take(Seq(listing), services.identity.measures.Evidence.of(_, None).measured, Seq(recordOf(rohCarmen), recordOf(rboCarmen)))()
       .toOption.flatten.map(_.film) shouldBe Some(rboCarmen.id)
   }
@@ -163,7 +167,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
       def hasDetail(listing: Listing): Boolean                  = listing.page.isDefined
       def detail(listing: Listing): Answer[Option[DetailFacts]] = if (listing.page.isDefined && !pageRead) Answer.Unknown else Answer.Known(None)
       def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
-      def film(id: Int): Answer[Option[Film]]  = table.film(id)
+      def film(id: TmdbId): Answer[Option[Film]]  = table.film(id)
     }
     val stage = PinnedStage(families, unread, new InMemoryAgreementVerdicts, tmdb = Some(unread))
     def model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 1.0, ResolverDecision.Basis.Vetoed, Nil)())
@@ -198,10 +202,10 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     def hasDetail(listing: Listing): Boolean                  = listing.page.isDefined
     def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(listing.page.map(_ => page))
     def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
-    def film(id: Int): Answer[Option[Film]]  = table.film(id)
+    def film(id: TmdbId): Answer[Option[Film]]  = table.film(id)
   }
   private def decidedPaged(listing: Listing, page: DetailFacts): ResolverDecision = {
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+    val resolution = undecided(listing)
     val lookups = new Paged(page)
     PinnedStage(silent, lookups, new InMemoryAgreementVerdicts, tmdb = Some(lookups)).apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head
   }
@@ -231,7 +235,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
       }
     }
     val stage = PinnedStage(silent, lookups, new InMemoryAgreementVerdicts, tmdb = Some(lookups))
-    val model = ModelResolution.of(ResolverDecision(Seq(flicks.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+    val model = undecided(flicks)
     stage.apply(model, Map(flicks.key -> flicks).get, version = 1).decisions.head.film shouldBe None
     queried.set(true)
     stage.apply(model, Map(flicks.key -> flicks).get, version = 2).decisions.head.film shouldBe Some(metSamson.id)
@@ -239,7 +243,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
 
   /** The model's own take of `film` for `listing`, read by the stage. */
   private def corrected(listing: Listing, film: Int): ResolverDecision = {
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), Some(film), 0.99, ResolverDecision.Basis.OwnMatch, Seq(s"own match $film"))())
+    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), Some(TmdbId(film)), 0.99, ResolverDecision.Basis.OwnMatch, Seq(s"own match $film"))())
     PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(table)).apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head
   }
 
@@ -272,9 +276,9 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     def hasDetail(listing: Listing): Boolean                  = table.hasDetail(listing)
     def detail(listing: Listing): Answer[Option[DetailFacts]] = table.detail(listing)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
-    def film(id: Int): Answer[Option[Film]]  =
-      if (stale(id)) table.film(id) match { case Answer.Known(f) => Answer.Known(f.map(_.copy(released = None))); case other => other } else table.film(id)
-    override def releaseDay(id: Int): Answer[Option[LocalDate]] = if (stale(id)) Answer.Unknown else super.releaseDay(id)
+    def film(id: TmdbId): Answer[Option[Film]]  =
+      if (stale(id.value)) table.film(id) match { case Answer.Known(f) => Answer.Known(f.map(_.copy(released = None))); case other => other } else table.film(id)
+    override def releaseDay(id: TmdbId): Answer[Option[LocalDate]] = if (stale(id.value)) Answer.Unknown else super.releaseDay(id)
   }
 
   "a stored record of the billed work holding only its year" should "be read again before the day decides, and then taken" in {
@@ -283,10 +287,10 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val stored  = new YearOnlyRecords(table, Set(metSamson.id, metMacbeth.id))
     val asked   = scala.collection.mutable.Buffer.empty[Set[Question]]
     val stage   = PinnedStage(silent, stored, new InMemoryAgreementVerdicts, ask = asked += _, tmdb = Some(stored))
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+    val resolution = undecided(listing)
     // the Met's record states no day: no take yet — it is asked again, and only it (Macbeth bills another work)
     stage.apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None
-    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(metSamson.id)
+    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(TmdbId(metSamson.id))
     asked.flatMap(_.collect { case Question.Record(id) => id }) shouldBe Seq(metSamson.id)
     // read again, it states its day, and the screening day takes it
     stored.reread(metSamson.id)
@@ -304,7 +308,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val filed   = scala.collection.mutable.Set.empty[String]
     val asked   = scala.collection.mutable.Buffer.empty[Set[Question]]
     val stage   = PinnedStage(silent, stored, new InMemoryAgreementVerdicts, ask = asked += _, tmdb = Some(stored), changes = _ => Some(filed.toSet))
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), Some(film1949.id), 0.99, ResolverDecision.Basis.PooledMatch,
+    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), Some(TmdbId(film1949.id)), 0.99, ResolverDecision.Basis.PooledMatch,
       Seq(s"pooled ${film1949.id}"))())
     def apply(version: Long) = stage.apply(resolution, Map(listing.key -> listing).get, version).decisions.head
     // the Met's record states no day: no film while it is read again (R1: the model's take is no take the full data
@@ -312,11 +316,11 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val waiting = apply(1)
     waiting.film shouldBe None
     stage.waits.outcomeOf(waiting) shouldBe a[services.identity.measures.TakeOutcome.Pending]
-    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(metSamson.id)
+    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(TmdbId(metSamson.id))
     asked.flatMap(_.collect { case Question.Record(id) => id }) shouldBe Seq(metSamson.id)
     // read again, it states its day, and the screening day switches the take to it
     stored.reread(metSamson.id)
-    filed += AgreementStage.recordReadId(metSamson.id)
+    filed += AgreementStage.recordReadId(TmdbId(metSamson.id))
     val taken = apply(2)
     (taken.film, taken.basis) shouldBe ((Some(metSamson.id), ResolverDecision.Basis.Corrected))
     stage.wanted.collect { case Question.Record(id) => id } shouldBe empty
@@ -329,8 +333,8 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val listing = screening("Samson i Dalila", "2027-03-02")   // the RBO's broadcast day
     val stored  = new YearOnlyRecords(table, Set(metSamson.id))
     var reread  = false
-    def stageOver() = PinnedStage(silent, stored, new InMemoryAgreementVerdicts, tmdb = Some(stored), attempted = { case Question.Record(id) => reread && id == metSamson.id; case _ => false })
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+    def stageOver() = PinnedStage(silent, stored, new InMemoryAgreementVerdicts, tmdb = Some(stored), attempted = { case Question.Record(id) => reread && id == TmdbId(metSamson.id); case _ => false })
+    val resolution = undecided(listing)
     val running = stageOver()
     running.apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None   // the Met's day first
     reread = true
@@ -359,13 +363,13 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val stored  = new YearOnlyRecords(table, Set(metSamson.id))   // never gains its day
     var reread  = false
     val asked   = scala.collection.mutable.Buffer.empty[Set[Question]]
-    val stage   = PinnedStage(silent, stored, new InMemoryAgreementVerdicts, ask = asked += _, tmdb = Some(stored), attempted = { case Question.Record(id) => reread && id == metSamson.id; case _ => false })
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+    val stage   = PinnedStage(silent, stored, new InMemoryAgreementVerdicts, ask = asked += _, tmdb = Some(stored), attempted = { case Question.Record(id) => reread && id == TmdbId(metSamson.id); case _ => false })
+    val resolution = undecided(listing)
     def apply(version: Long) = stage.apply(resolution, Map(listing.key -> listing).get, version).decisions.head
     apply(1).film shouldBe None
     // other answers filed meanwhile: still waiting on the read, asked for again (the queue's memory spares a second ask)
     apply(2).film shouldBe None
-    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(metSamson.id)
+    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(TmdbId(metSamson.id))
     // the read answered (the asker marks it so), the record still year-only: waited on no more, and asked no more
     reread = true
     asked.clear()
@@ -384,13 +388,13 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val clock   = new _root_.tools.MutableClock(java.time.Instant.parse("2026-11-01T12:00:00Z"))
     val stage   = AgreementStageFixture(silent, stored, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
       new InMemoryAgreementVerdicts, clock = clock, tmdb = Some(stored), changes = _ => Some(Set.empty),
-      attempted = { case Question.Record(id) => failed && id == metSamson.id; case _ => false })
-    val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+      attempted = { case Question.Record(id) => failed && id == TmdbId(metSamson.id); case _ => false })
+    val resolution = undecided(listing)
     def apply() = stage.apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head
     apply().film shouldBe None
     clock.advanceSeconds(java.time.Duration.ofDays(2).toSeconds)
     apply()
-    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(metSamson.id)   // two days on: still waited on
+    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(TmdbId(metSamson.id))   // two days on: still waited on
     failed = true
     apply().film shouldBe None                                                         // its read failed: waited on no more
     stage.wanted.collect { case Question.Record(id) => id } shouldBe empty

@@ -1,5 +1,6 @@
 package tools
 
+import models.TmdbId
 import services.lookupfill.{NormalizingHttpFetch, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.HttpTmdbClient
 import services.lookupfill.TmdbIdentityReads.*
@@ -74,7 +75,7 @@ class SharedJsonBodiesSpec extends AnyFlatSpec with Matchers {
       val store    = new TmdbStore(docs, new MutableClock(TestWiring.FixedInstant))
       val observed = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), new TmdbNormalizer(store, bodies))
       val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")), bodies = bodies)
-      (client.identityRecord(film), docs.get(TmdbKind.Film, Seq(film.toString)))
+      (client.identityRecord(TmdbId(film)), docs.get(TmdbKind.Film, Seq(film.toString)))
     }
     val unshared = pass(new JsonBodies)
     unshared._1 shouldBe defined

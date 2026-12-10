@@ -3,7 +3,7 @@ package services.review
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.ResolverDecision
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import java.time.{Duration, Instant}
 import scala.concurrent.duration._
@@ -127,7 +127,7 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
 
   "what each listing is served as" should "be read whole once while fresh, and again behind the answer once stale" in {
     var reads = 0
-    var held  = Map[ListingKey, Option[Int]](Held -> Some(1))
+    var held  = Map[ListingKey, Option[TmdbId]](Held -> Some(TmdbId(1)))
     val underlying: ReviewSource = new ReviewSource {
       private val source = new InMemoryReviewSource(Seq(heldDecision), written)
       export source.{served as _, *}
@@ -157,15 +157,15 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
       def venuePages(urls: Seq[String])          = { reads += "pages"; source.venuePages(urls) }
       def feeds(listings: Seq[(String, String)]) = { reads += "feeds"
         listings.map(_ -> ListingFeed(Nil, feedScreenings, None, None)).toMap }
-      def films(tmdbIds: Seq[Int])               = { reads += "films"; source.films(tmdbIds) }
-      def filmRecords(tmdbIds: Seq[Int])         = { reads += "records"; source.filmRecords(tmdbIds) }
+      def films(tmdbIds: Seq[TmdbId])               = { reads += "films"; source.films(tmdbIds) }
+      def filmRecords(tmdbIds: Seq[TmdbId])         = { reads += "records"; source.filmRecords(tmdbIds) }
     }
     val clock  = new tools.MutableClock(now)
     val behind = new Behind
     val source = caching(underlying, clock, behind)
     val feed   = Seq("Kino Opalenica" -> "FRANZ KAFKA")
     def readAll() = { source.slots(Seq(ListingKey.serialised(Held))); source.venuePages(Seq("https://kino.example/franz"))
-      source.films(Seq(1157322)); source.filmRecords(Seq(1157322)); source.feeds(feed) }
+      source.films(Seq(TmdbId(1157322))); source.filmRecords(Seq(TmdbId(1157322))); source.feeds(feed) }
     readAll(); readAll()
     reads.sorted shouldBe Seq("feeds", "films", "pages", "records", "slots")
     source.feeds(Seq("Kino Opalenica" -> "MACBETH"))                                     // other rows: another read

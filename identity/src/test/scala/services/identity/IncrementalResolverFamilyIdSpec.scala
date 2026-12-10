@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{CinemaMovie, Helios, KinoMuza, Movie, Showtime}
+import models.{CinemaMovie, Helios, KinoMuza, Movie, Showtime, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -21,7 +21,7 @@ class IncrementalResolverFamilyIdSpec extends AnyFlatSpec with Matchers {
     def hasDetail(l: Listing) = false
     def detail(l: Listing)    = Answer.Known(None)
     def candidates(q: CandidateQuery) = Answer.Known(Nil)
-    def film(id: Int)                 = Answer.Known(None)
+    def film(id: TmdbId)                 = Answer.Known(None)
   }
   private def listing(cinema: models.Cinema, n: Int) = Listing.of(cinema, CinemaMovie(Movie(s"Film $n"), cinema, None,
     Some(s"https://example.org/${cinema.displayName}/$n"), None, Nil, Nil, Seq(show)), normalizer)

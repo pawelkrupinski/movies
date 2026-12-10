@@ -5,7 +5,7 @@ import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityLookups}
 import services.identity.measures.Listing
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, DetailFacts, Hit, Pin, PinClaim, PosterHash, ScreeningDays, VoterFamily}
-import models.{KinoMuza, KinoPalacowe, Multikino}
+import models.{ImdbId, KinoMuza, KinoPalacowe, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.IndependentCases
@@ -115,7 +115,7 @@ object LateInputEquivalenceSpec {
   private val klondikeTmdb  = unsearched(klondikeTable)
   private val klondikeListings = Seq(KinoMuza, Multikino).map(venue => FilmTable.listing(venue, "Klondike", year = Some(2022)))
   private def klondikeCase(name: String, kind: Kind) = Scenario(name, kind, klondikeListings, klondikeTmdb, klondikeFamilies,
-    finds = imdb => Answer.Known(Option.when(imdb == "tt16315948")(913760)), late = of(kind))
+    finds = imdb => Answer.Known(Option.when(imdb == ImdbId("tt16315948"))(TmdbId(913760))), late = of(kind))
 
   val familyAnswers: Seq[Scenario] = everyAbsence(klondikeCase("Klondike's families", Kind.FamilyAnswer))
   val finds: Seq[Scenario]         = everyAbsence(klondikeCase("Klondike's find", Kind.TmdbFind))
@@ -152,7 +152,7 @@ object LateInputEquivalenceSpec {
 
   /** A curator's pin: the bare Lalka is Has's. */
   val pins: Seq[Scenario] = Seq(Scenario("Lalka pinned", Kind.Pin, Seq(bareLalka), lalkas, silent,
-    pins = Seq(Pin(Seq(bareLalka.key), PinClaim.IsFilm(1002), "curator", "Has's", java.time.Instant.parse("2026-10-25T00:00:00Z")))))
+    pins = Seq(Pin(Seq(bareLalka.key), PinClaim.IsFilm(TmdbId(1002)), "curator", "Has's", java.time.Instant.parse("2026-10-25T00:00:00Z")))))
 
   /** UK "CBeebies Panto: Treasure Island" ×11: a record new in TMDB (1785679), billed widely — the pantomime's own, which
    *  the model's title rule takes and [[services.identity.BilledPiece]] decides apart as no film. A fresh stage filled it
@@ -195,7 +195,7 @@ object LateInputEquivalenceSpec {
     val fantasy = CatalogueId("webedia", "325279")
     val item    = SourceRecord(Film("Fantasy", None, Nil, Some(2025), None, Some(Seq("Kukla Kesting")), None),
       Map("wikidata" -> "Q135441923", "tmdb" -> "1318829", "imdb" -> "tt36112899"))
-    val hits    = Map(fantasy -> Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")))
+    val hits    = Map(fantasy -> Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
     val catalogue = new CatalogueAnswers {
       def linked(page: String): Answer[Seq[CatalogueId]]     = Answer.Known(Nil)
       def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(hits.getOrElse(id, Nil))
@@ -204,7 +204,7 @@ object LateInputEquivalenceSpec {
       Seq(FilmTable.listing(Multikino, "Fantasy").copy(catalogueIds = Seq(fantasy))),
       // two Fantasies the model cannot tell apart; the listing's feed id, corroborated by the title's most popular hit, can
       new FilmTable(Seq(FilmTable.F(1318829, "Fantasy", 2025, "Kukla Kesterović", 99, popularity = 20.0), FilmTable.F(9999, "Fantasy", 1999, "Someone Else", 90, popularity = 5.0)), normalizer),
-      holding(VoterFamily.Wiki -> Map("Q135441923" -> item)), finds = imdb => Answer.Known(Option.when(imdb == "tt36112899")(1318829)),
+      holding(VoterFamily.Wiki -> Map("Q135441923" -> item)), finds = imdb => Answer.Known(Option.when(imdb == ImdbId("tt36112899"))(TmdbId(1318829))),
       // no fill selected: Wikidata's lone pick would fill the cluster before the catalogue take reads it
       catalogue = catalogue, rules = UnifiedRules.resolver.copy(fill = Nil), late = of(Kind.Catalogue))
   }
@@ -245,7 +245,7 @@ object LateInputEquivalenceSpec {
       val listing = Seq(KinoMuza, Multikino, KinoPalacowe, models.Rialto, models.Helios, models.KinoApollo, models.CinemaCityKinepolis,
         models.KinoAmok, models.KinoKijow, models.KinoPowisle, models.KinoTon)
       Seq(Absence.Attempted, Absence.Missing).map(absence => Scenario(name, Kind.TmdbFind, listing.take(venues).map(FilmTable.listing(_, title)),
-        table, held, finds = found => Answer.Known(Option.when(found == imdb)(tmdb)), late = of(Kind.TmdbFind)).withAbsence(absence))
+        table, held, finds = found => Answer.Known(Option.when(found == ImdbId(imdb))(TmdbId(tmdb))), late = of(Kind.TmdbFind)).withAbsence(absence))
     }
     private val reviewers = Seq(VoterFamily.Filmweb, VoterFamily.Metacritic, VoterFamily.RottenTomatoes)
 

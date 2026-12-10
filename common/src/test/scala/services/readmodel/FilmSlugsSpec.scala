@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class FilmSlugsSpec extends AnyFlatSpec with Matchers {
 
-  private def movie(id: String, title: String, year: Option[Int]) = BareResolvedMovie.of(id), title, year)
+  private def movie(id: String, title: String, year: Option[Int]) = BareResolvedMovie.of(id, title, year)
 
   private val invite     = movie("zaproszenie|2026", "Zaproszenie", Some(2026))
   private val jakubowska = movie("zaproszenie|1986", "Zaproszenie", Some(1986))

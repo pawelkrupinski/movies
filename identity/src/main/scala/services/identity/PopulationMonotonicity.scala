@@ -3,7 +3,7 @@ package services.identity
 import scala.util.Random
 import scala.util.hashing.MurmurHash3
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNode, Listing, MeasuredListing, Resolution, ResolverDecision, TakeOutcome}
 import services.identity.vocabulary.CandidateQuery
 import services.titles.TitleForms
@@ -137,7 +137,7 @@ object PopulationMonotonicity {
    *  the families that flipped, how many listings' whole-family take differed from the corpus resolve's (A3: 0 expected),
    *  and the CONTESTED bare listings of the corpus resolve ([[Resolution.contested]]), each with its take there. */
   final case class Report(families: Int, walked: Int, tooLarge: Int, outOfTime: Int, seconds: Double, flipped: Seq[FamilyFlips],
-                          apart: Int, contested: Seq[(ListingKey, Option[String], Map[Int, Set[String]])]) {
+                          apart: Int, contested: Seq[(ListingKey, Option[String], Map[TmdbId, Set[String]])]) {
     def flips: Seq[(FamilyFlips, Flip)] = flipped.flatMap(f => f.flips.map(f -> _))
     def listingsFlipped: Int = flipped.map(_.flips.map(_.key).distinct.size).sum
     def bareFlipped: Int     = flipped.map(f => f.flips.map(_.key).distinct.count(f.bare)).sum
@@ -232,16 +232,16 @@ object PopulationMonotonicity {
     // a touched node's present name: its smallest present listing's sort key, none when every listing is absent
     private def renamed(id: String): Option[String] = touched.get(id).fold(Option(id))(node =>
       node.listings.filterNot(l => absent(l.key)).map(_.sortKey).minOption)
-    def candidate(id: Int): Option[Candidate] = context.candidate(id)
+    def candidate(id: TmdbId): Option[Candidate] = context.candidate(id)
     def houses: BannerHouses = context.houses
     def houseRanking: Map[String, Seq[BannerHouses.Contender]] = context.houseRanking
     def titleGroup(key: String): Seq[(String, MeasuredListing)] =
       if (!titles(key)) context.titleGroup(key) else index.groups.getOrElse(key, Nil).collect { case (k, entry) if !absent(k) => entry }
     def wholeTitle(sanitised: String): Boolean = context.wholeTitle(sanitised)
     def segmentSpread(sanitised: String): Int = context.segmentSpread(sanitised)
-    def reachedBy(key: String): Seq[(String, Set[Int])] =
+    def reachedBy(key: String): Seq[(String, Set[TmdbId])] =
       if (!titles(key)) context.reachedBy(key) else context.reachedBy(key).flatMap { case (id, reached) => renamed(id).map(_ -> reached) }
-    def ranked(query: CandidateQuery): Option[Seq[Int]] = context.ranked(query)
+    def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = context.ranked(query)
     override def evidenceOf(listing: Listing): Option[Evidence] = context.evidenceOf(listing)
   }
 }

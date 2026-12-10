@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.ImdbId
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +27,7 @@ class FilmRecordWritesSpec extends AnyFlatSpec with Matchers {
   "IMDb's record of a title" should "be filed in the one format and read back with every fact, none as null" in {
     val docs  = new InMemoryTmdbDocuments
     val store = new TmdbStore(docs, tools.SpecClock.Pinned)
-    val id    = TmdbStore.imdbRecordId("tt0047395")
+    val id    = TmdbStore.imdbRecordId(ImdbId("tt0047395"))
     store.imdbRecord(id, Some(roots))
     val record = docs.get(TmdbKind.Query, Seq(id)).get(id).map(_.get("record"))
     record shouldBe Some(IdentityAnswerBson.film(Some(roots)))

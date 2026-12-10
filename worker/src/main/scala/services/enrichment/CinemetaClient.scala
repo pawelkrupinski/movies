@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -32,12 +33,12 @@ class CinemetaClient(http: HttpFetch) {
 
   /** IMDb id for the first title spelling Cinemeta corroborates, or None. Pass the
    *  original/English title first — Cinemeta indexes primarily on that. */
-  def findImdbId(titles: Seq[String], year: Option[Int]): Option[String] =
+  def findImdbId(titles: Seq[String], year: Option[Int]): Option[ImdbId] =
     titles.map(_.trim).filter(_.nonEmpty).distinct.iterator
       .flatMap(t => resolveTitle(t, year).iterator)
       .nextOption()
 
-  private def resolveTitle(title: String, year: Option[Int]): Option[String] = {
+  private def resolveTitle(title: String, year: Option[Int]): Option[ImdbId] = {
     val url = searchUrl(title)
     HttpRead.jsonObject(http, url)(metasOf(url, _)).toOptionOrThrow.flatMap { metas =>
       metas.iterator.flatMap(m => candidate(m)).find(c => corroborated(c, title, year)).map(_.imdbId)
@@ -48,7 +49,7 @@ class CinemetaClient(http: HttpFetch) {
     for {
       id   <- (meta \ "id").asOpt[String].map(_.trim).filter(_.startsWith("tt"))
       name <- JsonScalars.text(meta \ "name")
-    } yield Candidate(id, name, (meta \ "releaseInfo").asOpt[String].flatMap(firstYear))
+    } yield Candidate(ImdbId(id), name, (meta \ "releaseInfo").asOpt[String].flatMap(firstYear))
 
   private def corroborated(c: Candidate, queryTitle: String, year: Option[Int]): Boolean = {
     val q = TextNormalization.alphanumericFold(queryTitle); val n = TextNormalization.alphanumericFold(c.name)
@@ -67,7 +68,7 @@ object CinemetaClient {
   private val Base = "https://v3-cinemeta.strem.io/catalog/movie/top"
   private val YearTolerance = 1
 
-  private final case class Candidate(imdbId: String, name: String, year: Option[Int])
+  private final case class Candidate(imdbId: ImdbId, name: String, year: Option[Int])
 
   /** The catalogue's `metas`: an empty array is Cinemeta's "no such film"; a document
    *  without one is not the catalogue answering. */

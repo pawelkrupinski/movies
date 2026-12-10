@@ -233,7 +233,7 @@ object MovieCodecs extends PersistedCodecs {
   val registry: CodecRegistry = {
     // Every macro codec, none shadowed — what the hand-written codecs write through.
     val macros = fromRegistries(
-      fromCodecs(JavaTimeCodecs.localDateTime, ShowtimeCodec),
+      fromCodecs(JavaTimeCodecs.localDateTime, ShowtimeCodec, PersistedCodecs.OpaqueInt),
       fromProviders((PersistedCodecs.omittingNone[OmittingNone] ::: PersistedCodecs.writingNone[WritingNone])*),
       DEFAULT_CODEC_REGISTRY)
     val showtimes  = ShowtimeCodec
@@ -247,6 +247,7 @@ object MovieCodecs extends PersistedCodecs {
       // SAME backward-compatible codec whether it is read from `movies` or from its own
       // `movie_slots` row, and every showtime through the one streaming decoder.
       fromCodecs(JavaTimeCodecs.localDateTime,
+        PersistedCodecs.OpaqueInt,
         sourceData,
         showtimes,
         StreamingScreeningsCodec,

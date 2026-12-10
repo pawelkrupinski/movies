@@ -36,7 +36,7 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
           showtimes = showtimes(rng))
       }
     }
-    MovieRecord(tmdbId = Some(1), imdbRating = Some(7.5), data = (slots :+ (Tmdb -> SourceData(title = Some("Foo")))).toMap[Source, SourceData])
+    MovieRecord(tmdbId = Some(TmdbId(1)), imdbRating = Some(7.5), data = (slots :+ (Tmdb -> SourceData(title = Some("Foo")))).toMap[Source, SourceData])
   }
 
   // `SourceData`'s equality is showtime-blind by design (and blind to its cache-only digests), so a

@@ -1,7 +1,7 @@
 package services.movies
 
 import _root_.integration.MongoMovieStores
-import models.StoredMovieRecord
+import models.{StoredMovieRecord, TmdbId}
 
 import modules.moviestore.MongoMovies
 import tools.SpecTimeouts
@@ -32,7 +32,7 @@ class MovieRepositoryUpdatedSinceIntegrationSpec extends AnyFlatSpec with Matche
   private val when  = java.time.LocalDateTime.of(2026, 9, 9, 18, 0)
 
   private def row(title: String, tmdbId: Int): MovieRecord =
-    MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
+    MovieRecord(tmdbId = Some(TmdbId(tmdbId)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some(title), releaseYear = Some(2026), showtimes = Seq(Showtime(when, None)))))
 
   "the movies collection" should "index updatedAt and scan the rows written after an instant, stitched" in

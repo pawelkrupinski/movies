@@ -4,7 +4,7 @@ import controllers.FilmSchedules
 import testsupport.TestMessages.given
 
 import controllers.{CinemaShowtimes, FilmSchedule}
-import models.{Helios, Movie, MovieRecord, Poznan, Showtime}
+import models.{Helios, ImdbId, Movie, MovieRecord, Poznan, Showtime}
 import services.readmodel.TestReadModel
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,7 +45,7 @@ class OutboundLinkRelSpec extends AnyFlatSpec with Matchers {
 
   "_ratingBadges" should "nofollow every rating-site link" in {
     val html = views.html._ratingBadges(Some(TestReadModel.ratings("Some Film", MovieRecord(
-      imdbId         = Some("tt1"),
+      imdbId         = Some(ImdbId("tt1")),
       imdbRating     = Some(7.0),
       metascore      = Some(78),
       rottenTomatoes = Some(86),

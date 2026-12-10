@@ -1,5 +1,6 @@
 package services.identitystaging
 
+import models.TmdbId
 import services.tmdb.QuestionMemory
 import services.identity.*
 import services.identity.measures.Film
@@ -19,7 +20,7 @@ final class StagingSnapshots(waitingOn: ResolverDecision => WaitingOn,
                              /** A TMDB film's record where the resolution holds none: a film only a later stage took
                               *  (an agreement), or the one a moved listing held, read from the TMDB store, on the
                               *  publisher's thread. */
-                             storedFilm: Int => Option[Film] = _ => None,
+                             storedFilm: TmdbId => Option[Film] = _ => None,
                              /** The listings the projection last read, for their facts: walked on the publisher's
                               *  thread ([[IdentityProjection.Projected.read]]). */
                              read: () => Iterator[Listing] = () => Iterator.empty,

@@ -1,5 +1,6 @@
 package services.identityprojection
 
+import models.TmdbId
 import services.identity.IdentityLookups
 import services.identity.measures.Film
 
@@ -8,7 +9,7 @@ import services.identity.measures.Film
 object PrefetchedRecords {
   /** The records `lookups` holds of the films asked for, read in ONE prefetch rather than a read per film, and let go
    *  once read: `lookups` must be the caller's own, as a prefetch drops whatever the last one held. */
-  def of(lookups: IdentityLookups): Seq[Int] => Map[Int, Film] = films => {
+  def of(lookups: IdentityLookups): Seq[TmdbId] => Map[TmdbId, Film] = films => {
     lookups.prefetch(Nil, films, Nil)
     try films.flatMap(id => lookups.film(id).answered.flatten.map(id -> _)).toMap
     finally lookups.prefetchAnswered()

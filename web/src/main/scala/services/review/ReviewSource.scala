@@ -1,5 +1,6 @@
 package services.review
 
+import models.{ImdbId, TmdbId}
 import java.time.Instant
 
 import scala.jdk.CollectionConverters.*
@@ -57,7 +58,7 @@ object ListingFeed {
 
 /** A film as the review card shows it: the resolver's stored TMDB record (`tmdb_films`) and the corpus's (`movies` + `web_movies`, else
  *  its TMDB slot), merged by [[ReviewCardFacts.withRecords]] — never a live TMDB call. `cast` its top-billed names in billing order. */
-final case class FilmCard(tmdb: Int, imdb: Option[String], title: Option[String], originalTitle: Option[String],
+final case class FilmCard(tmdb: TmdbId, imdb: Option[ImdbId], title: Option[String], originalTitle: Option[String],
                           year: Option[Int], directors: Seq[String], runtime: Option[Int], poster: Option[String],
                           overview: Option[String], cast: Seq[String] = Nil) {
   def facts: FilmFacts = FilmFacts(FilmRef.tmdb(tmdb), title, year, directors)
@@ -86,11 +87,11 @@ trait ReviewSource {
   /** Each `(venue, raw title)` as the venue's last scrape lists it. */
   def feeds(listings: Seq[(String, String)]): Map[(String, String), ListingFeed]
   /** The corpus's record of each of these TMDB films that it holds. */
-  def films(tmdbIds: Seq[Int]): Map[Int, FilmCard]
+  def films(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard]
   /** The resolver's own stored TMDB record of each of these films (`tmdb_films`) — its title, original title, year,
    *  directors, running time, IMDb id and top-billed cast, and the TMDB poster its poster evidence hashed (`identity_family_answers`); no
    *  overview — the films it weighed whether or not the corpus has them. */
-  def filmRecords(tmdbIds: Seq[Int]): Map[Int, FilmCard]
+  def filmRecords(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard]
   /** For each corpus record naming one of `refs` (by its TMDB, IMDb, Filmweb, RT or Metacritic id), every ref it names. */
   def filmLinks(refs: Seq[FilmRef]): Seq[Set[FilmRef]]
   /** The resolver's trace of each of these listings (`identity_traces`, by [[models.ListingKey.serialised]]). */
@@ -99,7 +100,7 @@ trait ReviewSource {
    *  film (`screenings.filmId` → `movies.tmdbId`), `None` for a listing served with no TMDB film. A listing with no
    *  screening row is absent. The model's decision passes through the agreement stage and the projection on its way
    *  here, so a listing served otherwise than its cluster was decided is one the two stages disagree on. Read whole. */
-  def served(): Map[String, Option[Int]]
+  def served(): Map[String, Option[TmdbId]]
 }
 
 object ReviewSource {
@@ -110,10 +111,10 @@ object ReviewSource {
     def updatedSince(since: Instant): Map[String, Instant] = Map.empty
     def venuePages(urls: Seq[String]): Map[String, VenueFacts] = Map.empty
     def feeds(listings: Seq[(String, String)]): Map[(String, String), ListingFeed] = Map.empty
-    def films(tmdbIds: Seq[Int]): Map[Int, FilmCard] = Map.empty
-    def filmRecords(tmdbIds: Seq[Int]): Map[Int, FilmCard] = Map.empty
+    def films(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard] = Map.empty
+    def filmRecords(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard] = Map.empty
     def filmLinks(refs: Seq[FilmRef]): Seq[Set[FilmRef]] = Nil
     def traces(listingKeys: Seq[String]): Map[String, services.identity.ListingTrace] = Map.empty
-    def served(): Map[String, Option[Int]] = Map.empty
+    def served(): Map[String, Option[TmdbId]] = Map.empty
   }
 }

@@ -1,7 +1,7 @@
 package services.enrichment
 
 import clients.tools.ScriptedByUrlHttpFetch
-import models.MovieRecord
+import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
@@ -56,7 +56,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "recover a missing imdbId by title and write no Rotten Tomatoes link" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(603)))
+    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
 
     val e = cache.get(keyOf(cache)).get
@@ -71,7 +71,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   // ── never override an existing identifier ─────────────────────────────────────
 
   it should "make no OMDb call for a row that already has its imdbId, whatever its RT link" in {
-    val cache = cacheWith(MovieRecord(imdbId = Some("tt7654321")))  // canonical id, no RT link
+    val cache = cacheWith(MovieRecord(imdbId = Some(ImdbId("tt7654321"))))  // canonical id, no RT link
     val backfill = ImdbSourcesOf.backfill(cache, new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("imdbId present — no call")),
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
@@ -84,7 +84,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "recover imdbId via title search when only the rottenTomatoesUrl is already set" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(603), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
+    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603)), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
 
     val e = cache.get(keyOf(cache)).get
@@ -93,7 +93,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "make NO write when OMDb cannot supply the imdbId" in {
-    val repository = new InMemoryMovieRepository(Seq(("Film", Some(2024), MovieRecord(tmdbId = Some(603)))), normalizer = titleNormalizer)
+    val repository = new InMemoryMovieRepository(Seq(("Film", Some(2024), MovieRecord(tmdbId = Some(TmdbId(603))))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     repository.upserts.clear()
     // ?t= returns no match → nothing to write.
@@ -108,7 +108,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   // ── eligibility / gating ─────────────────────────────────────────────────────
 
   it should "be a no-op (no HTTP) when the row already has both imdbId and rottenTomatoesUrl" in {
-    val cache = cacheWith(MovieRecord(imdbId = Some("tt0133093"), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
+    val cache = cacheWith(MovieRecord(imdbId = Some(ImdbId("tt0133093")), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
     val backfill = ImdbSourcesOf.backfill(cache, new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("nothing missing — no call")),
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
@@ -117,7 +117,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be a no-op when the OMDb key is unset (feature off — no HTTP call)" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(603)))
+    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val keyless = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("feature off — no call")),
       apiKey = None, clock = tools.SpecClock.Pinned
@@ -130,7 +130,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "record no miss when OMDb cannot be read, so the next sweep asks again" in {
-    val cache    = cacheWith(MovieRecord(tmdbId = Some(603)))
+    val cache    = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val attempts = new InMemoryOmdbAttemptStore
     val failing  = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)),
@@ -143,7 +143,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "propagate an OMDb failure to the task (its retry sees it) and leave the row untouched" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(603)))
+    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val failing = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(503, "GET", url, None)),
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
@@ -156,9 +156,9 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
   "refreshAll" should "recover the imdbId for every row missing one and leave every RT link alone" in {
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, MovieRecord(tmdbId = Some(603))),                                                          // imdbId missing
-      ("B", None, MovieRecord(imdbId = Some("tt0002"))),                                   // has its id → skip
-      ("C", None, MovieRecord(imdbId = Some("tt0003"), rottenTomatoesUrl = Some(RtUrl)))   // fully identified → skip
+      ("A", None, MovieRecord(tmdbId = Some(TmdbId(603)))),                                                          // imdbId missing
+      ("B", None, MovieRecord(imdbId = Some(ImdbId("tt0002")))),                                   // has its id → skip
+      ("C", None, MovieRecord(imdbId = Some(ImdbId("tt0003")), rottenTomatoesUrl = Some(RtUrl)))   // fully identified → skip
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshAll()
@@ -175,10 +175,10 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     // every row missing an id, corpus-wide, every sweep. It must now do ONE
     // batched `all()` read instead.
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, MovieRecord(tmdbId = Some(603))),                                  // imdbId missing
-      ("B", None, MovieRecord(tmdbId = Some(603))),                                  // imdbId missing
-      ("C", None, MovieRecord(tmdbId = Some(603))),                                  // imdbId missing
-      ("D", None, MovieRecord(imdbId = Some("tt9")))               // has its id
+      ("A", None, MovieRecord(tmdbId = Some(TmdbId(603)))),                                  // imdbId missing
+      ("B", None, MovieRecord(tmdbId = Some(TmdbId(603)))),                                  // imdbId missing
+      ("C", None, MovieRecord(tmdbId = Some(TmdbId(603)))),                                  // imdbId missing
+      ("D", None, MovieRecord(imdbId = Some(ImdbId("tt9"))))               // has its id
     ), normalizer = titleNormalizer)
     val cache    = HydratedMovieCache.over(repository)
     val attempts = new CountingOmdbAttemptStore
@@ -190,9 +190,9 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
   it should "read the clock once for the whole sweep, and record every miss at that one instant" in {
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, MovieRecord(tmdbId = Some(1))),
-      ("B", None, MovieRecord(tmdbId = Some(2))),
-      ("C", None, MovieRecord(tmdbId = Some(3)))
+      ("A", None, MovieRecord(tmdbId = Some(TmdbId(1)))),
+      ("B", None, MovieRecord(tmdbId = Some(TmdbId(2)))),
+      ("C", None, MovieRecord(tmdbId = Some(TmdbId(3))))
     ), normalizer = titleNormalizer)
     val cache    = HydratedMovieCache.over(repository)
     val attempts = new InMemoryOmdbAttemptStore
@@ -227,7 +227,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   "backoff" should "skip a film still within its backoff window — no HTTP call" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(603)))
+    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val attempts = new InMemoryOmdbAttemptStore
     attempts.record(filmKey(cache), 1, T0) // missed at T0, level 1 → 2-day window
     var httpCalls = 0
@@ -240,7 +240,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "record a miss (level 1) when OMDb resolves nothing" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(603)))
+    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val attempts = new InMemoryOmdbAttemptStore
     val omdb = new OMDbClient(new ScriptedByUrlHttpFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""), apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned)
 
@@ -249,7 +249,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "re-probe once the backoff window has elapsed" in {
-    val cache = cacheWith(MovieRecord(tmdbId = Some(603)))
+    val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val attempts = new InMemoryOmdbAttemptStore
     attempts.record(filmKey(cache), 1, T0) // 2-day window from T0
     val clock = Clock.fixed(T0.plusMillis(3.days.toMillis), ZoneOffset.UTC) // past the window
@@ -271,7 +271,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
   "a sweep the OMDb budget runs out on" should "stop asking, fail nothing, back nothing off, and leave the rest for later" in {
     val repository = new InMemoryMovieRepository(
-      (1 to 5).map(i => (s"F$i", None, MovieRecord(tmdbId = Some(600 + i)))), normalizer = titleNormalizer)
+      (1 to 5).map(i => (s"F$i", None, MovieRecord(tmdbId = Some(TmdbId(600 + i))))), normalizer = titleNormalizer)
     val cache    = HydratedMovieCache.over(repository)
     val attempts = new InMemoryOmdbAttemptStore
     val asked    = new java.util.concurrent.atomic.AtomicInteger(0)

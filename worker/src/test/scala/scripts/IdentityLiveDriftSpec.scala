@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.TakeChange
 import services.identity.measures.ResolverDecision
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import tools.ProdFilm
 
 /** The off-worker drift check joins each recorded listing to the film prod screened it as and names every one whose TMDB
@@ -14,7 +14,7 @@ import tools.ProdFilm
 class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   private def key(venue: String, title: String): ListingKey = ListingKey.Published(venue, title, None, Nil)
   private def decision(k: ListingKey, film: Option[Int], unanswered: Int = 0) =
-    ResolverDecision(Seq(k), film, 0.5, ResolverDecision.Basis.OwnMatch, Seq("why"), unanswered = unanswered)()
+    ResolverDecision(Seq(k), film.map(TmdbId(_)), 0.5, ResolverDecision.Basis.OwnMatch, Seq("why"), unanswered = unanswered)()
 
   private val muza   = key("Kino Muza", "Ojciec chrzestny")
   private val helios = key("Helios", "Rose")
@@ -62,7 +62,7 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
     val cadiz   = key("mk2 Bahía de Cádiz", "Pavarotti 90th – the Grand Tribute 26-27")
     val ingenio = key("mk2 El Ingenio", "Pavarotti 90th – the Grand Tribute 26-27")
     val resolved = services.identity.measures.Resolution(Seq(
-      ResolverDecision(Seq(cadiz, ingenio), Some(1767032), 0.99, ResolverDecision.Basis.OwnMatch, Seq("segment-top-hit"))(),
+      ResolverDecision(Seq(cadiz, ingenio), Some(TmdbId(1767032)), 0.99, ResolverDecision.Basis.OwnMatch, Seq("segment-top-hit"))(),
       decision(muza, Some(238))), 2, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
     val judged = new services.identity.TakeJudgements.Index(Seq(
       services.identity.TakeJudgements.Judgement("es", "*", "Pavarotti 90th – the Grand Tribute 26-27", "tmdb:1767032", right = false)))

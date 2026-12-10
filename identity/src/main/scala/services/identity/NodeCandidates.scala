@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{IdentityMeasures, Listing, ResolverDecision, StageRelays}
 import services.titles.TitleForms
 
@@ -10,13 +11,13 @@ final case class NodeCandidates(label: String, candidates: Seq[NodeCandidates.Ca
 object NodeCandidates {
 
   /** One candidate as a node's family scored it, for a report reading why a listing took what it took. */
-  final case class CandidateScore(tmdbId: Int, title: String, year: Option[Int], probability: Double, searchRank: Option[Int],
+  final case class CandidateScore(tmdbId: TmdbId, title: String, year: Option[Int], probability: Double, searchRank: Option[Int],
                                   denial: Option[String],
                                   /** Whose stage production the record names as the listing's: its `season`'s, its `house`'s. */
                                   productionOf: Seq[String], explanation: String,
                                   untaken: Option[String] = None,
                                   /** The namesake the release veto denied it beside ([[ReleaseVeto]]). */
-                                  releasedBeside: Option[Int] = None) {
+                                  releasedBeside: Option[TmdbId] = None) {
     def denied: Boolean = denial.isDefined
     def render: String =
       f"$tmdbId%8d ${ResolverDecision.percent(probability)}%6s rank ${searchRank.fold("-")(_.toString)}%2s" +

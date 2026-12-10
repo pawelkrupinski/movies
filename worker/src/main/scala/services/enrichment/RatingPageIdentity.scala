@@ -1,6 +1,6 @@
 package services.enrichment
 
-import models.MovieRecord
+import models.{MovieRecord, TmdbId}
 import services.evidence.CinemaSlotReadings.evidence
 import services.evidence.LatestTitleYear
 
@@ -22,19 +22,19 @@ object RatingPageIdentity {
 
   /** The directors to probe a rating site with: TMDB's full crew for the row's film, plus
    *  the row's own TMDB-slot credit when the crew lookup came back empty. */
-  def directorsOf(row: MovieRecord, tmdbDirectors: Int => Set[String]): Set[String] =
+  def directorsOf(row: MovieRecord, tmdbDirectors: TmdbId => Set[String]): Set[String] =
     row.tmdbId.map(tmdbDirectors).filter(_.nonEmpty).getOrElse(slotDirectors(row))
 
   /** Does a page crediting `pageDirectors` POSITIVELY agree with the row's film — its TMDB crew or the
    *  cinemas' credit? Then a year decades apart is a retrospective's screening year ("Przekleństwa
    *  niewinności" 2026 is Coppola's 1999 film), not another film's, as Filmweb's own pick reads it. */
-  def directorsAgree(row: MovieRecord, pageDirectors: Set[String], tmdbDirectors: Int => Set[String])(using LatestTitleYear): Boolean = {
+  def directorsAgree(row: MovieRecord, pageDirectors: Set[String], tmdbDirectors: TmdbId => Set[String])(using LatestTitleYear): Boolean = {
     val ours = directorsOf(row, tmdbDirectors) ++ services.evidence.TmdbLessEligibility.directorsOf(row)
     ours.nonEmpty && pageDirectors.nonEmpty && MetacriticClient.directorsCompatible(ours, pageDirectors)
   }
 
   /** Does a page crediting `pageDirectors` positively deny the row's film? */
-  def directorDenies(row: MovieRecord, pageDirectors: Set[String], tmdbDirectors: Int => Set[String]): Boolean = {
+  def directorDenies(row: MovieRecord, pageDirectors: Set[String], tmdbDirectors: TmdbId => Set[String]): Boolean = {
     val slot = slotDirectors(row)
     pageDirectors.nonEmpty && slot.nonEmpty &&
       !MetacriticClient.directorsCompatible(slot, pageDirectors) &&
@@ -46,12 +46,12 @@ object RatingPageIdentity {
    *  is a retrospective's screening year (see [[directorsAgree]]); an undated page is no evidence. Rotten Tomatoes reads
    *  the page's year, Filmweb its URL's. */
   def otherFilmsYear(rowYear: Option[Int], row: MovieRecord, pageYear: Option[Int], pageDirectors: Set[String],
-                     tmdbDirectors: Int => Set[String])(using LatestTitleYear): Boolean =
+                     tmdbDirectors: TmdbId => Set[String])(using LatestTitleYear): Boolean =
     !MetacriticClient.yearsCompatible(rowYear, pageYear) && !directorsAgree(row, pageDirectors, tmdbDirectors)
 
   /** Every director the film is credited with: TMDB's full crew and each cinema's reported director -- what a site
    *  searched one candidate at a time (Filmweb) disambiguates same-titled films across years by. */
-  def creditedDirectors(row: MovieRecord, tmdbDirectors: Int => Set[String])(using LatestTitleYear): Set[String] =
+  def creditedDirectors(row: MovieRecord, tmdbDirectors: TmdbId => Set[String])(using LatestTitleYear): Set[String] =
     row.tmdbId.map(tmdbDirectors).getOrElse(Set.empty) ++ row.evidence.directors.toSet
 
   /** TMDB's synopsis of the film, held or retained: a same-year, same-title tie a site's own plot can break (Filmweb's

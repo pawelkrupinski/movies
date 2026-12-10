@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.PosterEvidence
@@ -16,8 +17,8 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
    *  the posters question the take: one vetoes it, or one was given up on (its fetch kept failing) or attempted and not
    *  hashed — no evidence, so the take is read as one a poster questions, and corrected only where the rest decides it
    *  without the poster. */
-  def against(digested: AgreementEvidence.Cluster, model: Int, reads: mutable.Map[Dependency, Long],
-              asked: mutable.Set[Question]): (Option[(Int, Int)], Boolean) = {
+  def against(digested: AgreementEvidence.Cluster, model: TmdbId, reads: mutable.Map[Dependency, Long],
+              asked: mutable.Set[Question]): (Option[(TmdbId, Int)], Boolean) = {
     val hashes  = new PosterReading(records.held)
     val posters = correctionPosters(digested, model, reads, asked, hashes)
     val vetoed  = posters.answered.flatten
@@ -38,8 +39,8 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
    *  take's own posters: a venue poster within [[PosterEvidence.VetoBits]] of one of them vetoes nothing, so the other
    *  candidates' posters are hashed only for a take none of them comes near. `Unknown` while the take's own posters, or
    *  every venue poster, are not hashed — or a venue poster is not and those hashed veto nothing: a veto they make stands. */
-  private def correctionPosters(digested: AgreementEvidence.Cluster, model: Int, reads: mutable.Map[Dependency, Long],
-                                asked: mutable.Set[Question], hashes: PosterReading): Answer[Option[(Int, Int)]] = {
+  private def correctionPosters(digested: AgreementEvidence.Cluster, model: TmdbId, reads: mutable.Map[Dependency, Long],
+                                asked: mutable.Set[Question], hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
     val urls = PosterEvidence.urls(digested.listings)
     if (urls.isEmpty || records.tmdb.isEmpty) Answer.Known(None)
     else {
@@ -66,9 +67,9 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
 
   /** The candidate the venue posters none of the take's own (`held`) comes near match instead ([[PosterEvidence.veto]]) —
    *  `Unknown` while it names none and a venue poster is not hashed yet (`pending`). */
-  private def farVeto(digested: AgreementEvidence.Cluster, model: Int, venue: Seq[(String, Answer[Option[PosterHash]])], held: Seq[PosterHash],
+  private def farVeto(digested: AgreementEvidence.Cluster, model: TmdbId, venue: Seq[(String, Answer[Option[PosterHash]])], held: Seq[PosterHash],
                       pending: Boolean, reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question],
-                      hashes: PosterReading): Answer[Option[(Int, Int)]] = {
+                      hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
     // the venue posters none of the take's own comes near: only they can name another film against it
     val far  = venue.collect { case (url, Answer.Known(Some(poster))) if !PosterEvidence.nearest(Seq(poster), held).exists(_ <= PosterEvidence.VetoBits) => url }.toSet
     if (far.isEmpty) if (pending) Answer.Unknown else Answer.Known(None)

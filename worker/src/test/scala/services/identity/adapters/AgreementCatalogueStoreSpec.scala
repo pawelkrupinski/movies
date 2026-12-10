@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.{ImdbId, TmdbId}
 import services.agreementasks.{AgreementCatalogueQuestions, AgreementQuestions, CatalogueAnswerStore, CatalogueLinkReader, WikidataCatalogueMapping}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -74,12 +75,12 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   "a catalogue id" should "map to the item Wikidata states it on, by which property, a Letterboxd slug on none by its own page" in {
     mapping().map(Seq(CatalogueId("webedia", "325279"), CatalogueId("webedia", "1000032825"), CatalogueId("webedia", "144766"))) shouldBe Map(
-      CatalogueId("webedia", "325279")     -> Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")),
+      CatalogueId("webedia", "325279")     -> Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")),
       CatalogueId("webedia", "1000032825") -> Seq(CatalogueHit(Some("Q138644118"), None, None, "Wikidata P8531")))
     val lb = mapping(Seq("/film/kinowo-no-such-slug/" -> recorded("letterboxd/film_inception.html")))
       .map(Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("letterboxd", "kinowo-no-such-slug")))
     lb(CatalogueId("letterboxd", "empire-of-the-sun")).map(_.via) shouldBe Seq("Wikidata P6127")
-    lb(CatalogueId("letterboxd", "kinowo-no-such-slug")) shouldBe Seq(CatalogueHit(None, Some(27205), Some("tt1375666"), "Letterboxd"))
+    lb(CatalogueId("letterboxd", "kinowo-no-such-slug")) shouldBe Seq(CatalogueHit(None, Some(TmdbId(27205)), Some(ImdbId("tt1375666")), "Letterboxd"))
   }
 
   "the catalogue store" should "be a gap until filed, hold what was filed, and count among the families' answers" in {
@@ -87,9 +88,9 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     val s        = new CatalogueAnswerStore(families, clock, pages)
     val fantasy  = CatalogueId("webedia", "325279")
     s.mapped(fantasy) shouldBe Answer.Unknown
-    s.fileMapped(fantasy, Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")))
+    s.fileMapped(fantasy, Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
     s.filePage(empire, Seq(CatalogueId("letterboxd", "empire-of-the-sun")))
-    s.mapped(fantasy) shouldBe Answer.Known(Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")))
+    s.mapped(fantasy) shouldBe Answer.Known(Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
     s.linked(empire) shouldBe Answer.Known(Seq(CatalogueId("letterboxd", "empire-of-the-sun")))
     families.version shouldBe 2
   }
@@ -97,7 +98,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
   it should "ask an id no item states again after a month, a mapped one after a year" in {
     val s = store()
     val (mapped, unmapped) = (CatalogueId("webedia", "1"), CatalogueId("webedia", "2"))
-    s.fileMapped(mapped, Seq(CatalogueHit(Some("Q1"), Some(1), None, "Wikidata P1265")))
+    s.fileMapped(mapped, Seq(CatalogueHit(Some("Q1"), Some(TmdbId(1)), None, "Wikidata P1265")))
     s.fileMapped(unmapped, Nil)
     Seq(mapped, unmapped).map(id => s.wanted(CatalogueQuestion.Id(id))) shouldBe Seq(false, false)
     clock.advanceSeconds(QuestionPolicies.CatalogueUnmappedAge.toSeconds + 1)
@@ -134,10 +135,10 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   "the hits of a mapped id" should "come from the items Wikidata states, else a Letterboxd page that carries an id" in {
     WikidataCatalogueMapping.statedHits(Nil) shouldBe None
-    WikidataCatalogueMapping.statedHits(Seq(WikidataClient.StatingItem("Q1", "P6127", Some(42), None))) shouldBe
-      Some(Seq(CatalogueHit(Some("Q1"), Some(42), None, "Wikidata P6127")))
+    WikidataCatalogueMapping.statedHits(Seq(WikidataClient.StatingItem("Q1", "P6127", Some(TmdbId(42)), None))) shouldBe
+      Some(Seq(CatalogueHit(Some("Q1"), Some(TmdbId(42)), None, "Wikidata P6127")))
     WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, None)) shouldBe None
-    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, Some("tt1"))) shouldBe
-      Some(Seq(CatalogueHit(None, None, Some("tt1"), "Letterboxd")))
+    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, Some(ImdbId("tt1")))) shouldBe
+      Some(Seq(CatalogueHit(None, None, Some(ImdbId("tt1")), "Letterboxd")))
   }
 }

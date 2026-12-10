@@ -1,6 +1,6 @@
 package services.identity.agreement
 
-import models.KinoMuza
+import models.{KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{FamilyIndex, FilmTable, IdentityLookups, LookupLedger, ForwardingIdentityLookups, ReadEvent, RecordingLookups}
@@ -45,8 +45,8 @@ class RecordingWrappersEquivalenceSpec extends AnyFlatSpec with Matchers {
     def hasDetail(listing: Listing): Boolean = listing.year.exists(_ % 2 == 0)
     def detail(listing: Listing): Answer[Option[DetailFacts]] = if (known(listing.year.getOrElse(0))) Answer.Known(None) else Answer.Unknown
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if (known(query.toString.length)) Answer.Known(Nil) else Answer.Unknown
-    def film(tmdbId: Int): Answer[Option[Film]] = if (known(tmdbId)) Answer.Known(None) else Answer.Unknown
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]] = if (known(tmdbId)) Answer.Known(Some(Seq(s"Actor $tmdbId"))) else Answer.Unknown
+    def film(tmdbId: TmdbId): Answer[Option[Film]] = if (known(tmdbId.value)) Answer.Known(None) else Answer.Unknown
+    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = if (known(tmdbId.value)) Answer.Known(Some(Seq(s"Actor $tmdbId"))) else Answer.Unknown
   }
 
   // ---- the old wrappers, frozen -------------------------------------------------------------------------------------
@@ -87,10 +87,10 @@ class RecordingWrappersEquivalenceSpec extends AnyFlatSpec with Matchers {
     def hasDetail(listing: Listing): Boolean = { val has = underlying.hasDetail(listing); detailed.update(listing.key, has); has }
     protected def detailOf(listing: Listing) = underlying.detail(listing)
     protected def searchOf(query: CandidateQuery) = underlying.candidates(query)
-    protected def recordOf(tmdbId: Int) = underlying.film(tmdbId)
-    protected def releaseOf(tmdbId: Int) = underlying.releaseDay(tmdbId)
-    protected def castOf(tmdbId: Int) = underlying.cast(tmdbId)
-    protected def overviewOf(tmdbId: Int) = underlying.overview(tmdbId)
+    protected def recordOf(tmdbId: TmdbId) = underlying.film(tmdbId)
+    protected def releaseOf(tmdbId: TmdbId) = underlying.releaseDay(tmdbId)
+    protected def castOf(tmdbId: TmdbId) = underlying.cast(tmdbId)
+    protected def overviewOf(tmdbId: TmdbId) = underlying.overview(tmdbId)
   }
 
   // ---- what each side records over a script ---------------------------------------------------------------------------
@@ -102,10 +102,10 @@ class RecordingWrappersEquivalenceSpec extends AnyFlatSpec with Matchers {
     case Detail(i)   => lookups.detail(listingOf(i))
     case Has(i)      => lookups.hasDetail(listingOf(i))
     case Cand(i)     => lookups.candidates(CandidateQuery.Title(s"Film $i"))
-    case FilmOf(i)   => lookups.film(i)
-    case Release(i)  => lookups.releaseDay(i)
-    case Cast(i)     => lookups.cast(i)
-    case Overview(i) => lookups.overview(i)
+    case FilmOf(i)   => lookups.film(TmdbId(i))
+    case Release(i)  => lookups.releaseDay(TmdbId(i))
+    case Cast(i)     => lookups.cast(TmdbId(i))
+    case Overview(i) => lookups.overview(TmdbId(i))
   }
 
   private def lines(tape: Seq[String], asked: collection.Set[Question], receipt: collection.Map[Dependency, Long],

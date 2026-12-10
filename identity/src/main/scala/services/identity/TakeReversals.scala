@@ -2,7 +2,7 @@ package services.identity
 
 import scala.concurrent.duration.*
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.ResolverDecision
 
 /**
@@ -100,7 +100,7 @@ object TakeReversals {
   /** A listing's last film change: the film it left and the one it took, the stage that decided it ([[DecidedBy.stage]]),
    *  whether a deploy set it off, the listings its decision held (a hash of the set), when (epoch millis) and in which
    *  written projection. */
-  final case class Held(before: Option[Int], after: Option[Int], stage: Option[String], deploy: Boolean, members: Int,
+  final case class Held(before: Option[TmdbId], after: Option[TmdbId], stage: Option[String], deploy: Boolean, members: Int,
                         at: Long, projection: Long)
 
   /** `change`, decided at `stage`, undoing `undone`, `seconds` and `projections` written projections after it;

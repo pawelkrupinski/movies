@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.{ImdbId, TmdbId}
 import services.tasks.WorkerId
 
 import services.agreementasks.AgreementQuestions
@@ -18,13 +19,13 @@ import services.identity.vocabulary.Question
  *  leaves alone what was answered, durably unanswered or is still inside its wait. */
 class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
   private val (lost, answered, absent, failed) = (Question.Family(VoterFamily.Imdb, "title|Lalka"), Question.Family(VoterFamily.Wiki, "title|Lalka"),
-    Question.Family(VoterFamily.Filmweb, "title|Lalka"), Question.Find("tt0063208"))
+    Question.Family(VoterFamily.Filmweb, "title|Lalka"), Question.Find(ImdbId("tt0063208")))
 
   "the outstanding questions" should "be the open ones never attempted, and those failed past their retry, asked again" in {
     val clock  = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     memory.answered(Seq(answered), clock.instant()); memory.unanswered(Seq(absent), clock.instant()); memory.failed(Seq(failed), clock.instant())
-    var open  = Set[Question](lost, answered, absent, failed, Question.FilmRecord(7))   // a model question is not the reaper's
+    var open  = Set[Question](lost, answered, absent, failed, Question.FilmRecord(TmdbId(7)))   // a model question is not the reaper's
     val asked = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     val reaper = new OutstandingQuestions(() => open, memory, (q, _) => { asked += q; services.tasks.Enqueued(1, 0) }, clock)
     reaper.reask().outstanding shouldBe 1

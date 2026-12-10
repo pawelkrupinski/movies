@@ -2,7 +2,7 @@ package services.identity
 
 import java.time.Instant
 
-import models.{Cinema, Filmweb, FilmwebPages, Imdb, MovieRecord, Source, SourceData, TmdbAttempt}
+import models.{Cinema, Filmweb, FilmwebId, FilmwebPages, Imdb, ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, WikidataId}
 import services.identity.measures.ResolverDecision
 import services.titles.TitleNormalizer
 
@@ -112,13 +112,13 @@ private[identity] object FilmRecordDrafts {
    *  Wikidata item, which nothing but such a stand gives a film TMDB has no record of. Without a stand, its Filmweb page
    *  is Filmweb's own search's (`TmdbLessRatingLinks`), which keeps or drops it. */
   def heldLinks(cluster: Cluster, base: MovieRecord, anchor: String): MovieRecord = {
-    val imdb = cluster.fallback.filter(_.source == "imdb").map(_.id)
+    val imdb = cluster.fallback.filter(_.source == "imdb").map(fallback => ImdbId(fallback.id))
     val linked = (if (imdb == base.imdbId) base else base.copy(imdbId = imdb, imdbRating = None, data = base.data - Imdb))
-      .copy(wikidataId = cluster.fallback.collect { case ResolverDecision.Fallback("wikidata", id, _, _, _) => id })
+      .copy(wikidataId = cluster.fallback.collect { case ResolverDecision.Fallback("wikidata", id, _, _, _) => WikidataId(id) })
     cluster.fallback match {
       case Some(ResolverDecision.Fallback("filmweb", id, _, title, year))
           if !linked.filmwebUrl.flatMap(FilmwebPages.idOf).map(_.toString).contains(id) =>
-        linked.copy(filmwebUrl = id.toIntOption.map(FilmwebPages.url(_, "film", title.getOrElse(anchor), year)), filmwebRating = None,
+        linked.copy(filmwebUrl = id.toIntOption.map(film => FilmwebPages.url(FilmwebId(film), "film", title.getOrElse(anchor), year)), filmwebRating = None,
           data = linked.data - Filmweb)
       case _ => linked
     }

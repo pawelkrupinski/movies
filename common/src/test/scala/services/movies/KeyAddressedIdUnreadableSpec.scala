@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{CacheKey, FilmId, StoredMovieRecord}
+import models.{CacheKey, FilmId, StoredMovieRecord, TmdbId}
 
 import models.MovieRecord
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,7 +16,7 @@ class KeyAddressedIdUnreadableSpec extends AnyFlatSpec with Matchers {
     val repo = new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer) {
       override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
     }
-    repo.upsert("Kumotry", Some(2026), MovieRecord(tmdbId = Some(7))) shouldBe WriteOutcome.Declined("id-unreadable")
+    repo.upsert("Kumotry", Some(2026), MovieRecord(tmdbId = Some(TmdbId(7)))) shouldBe WriteOutcome.Declined("id-unreadable")
     repo.upserts shouldBe empty
   }
 

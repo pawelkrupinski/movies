@@ -1,6 +1,6 @@
 package controllers
 
-import models.{MovieRecord, Showtime, Source, SourceData, Tmdb}
+import models.{ImdbId, MovieRecord, Showtime, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
@@ -32,7 +32,7 @@ class ApiRepertoireUsWireSpec extends AnyFlatSpec with Matchers {
 
   private lazy val wired: TestCityControllers = {
     val record = MovieRecord(
-      imdbId            = Some("tt1234567"),
+      imdbId            = Some(ImdbId("tt1234567")),
       imdbRating        = Some(7.4),
       metascore         = Some(68),
       rottenTomatoes    = Some(91),

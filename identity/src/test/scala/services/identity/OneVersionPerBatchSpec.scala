@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
@@ -35,7 +36,7 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
       handedOut
     }
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = filed(Question.Candidate(query))(inner.candidates(query))
-    override def film(tmdbId: Int): Answer[Option[Film]]            = filed(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
+    override def film(tmdbId: TmdbId): Answer[Option[Film]]            = filed(Question.FilmRecord(tmdbId))(inner.film(tmdbId))
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = inner.detail(listing)
     /** The questions whose filing landed after their first read and that no batch was told of yet: the next batch's
      *  events. */

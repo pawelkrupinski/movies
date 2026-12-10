@@ -3,7 +3,7 @@ package views
 import tools.SpecClock.given
 
 import controllers.TestDebugController
-import models.MovieRecord
+import models.{MovieRecord, TmdbId}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +26,7 @@ class DebugReadModelFilterSpec extends AnyFlatSpec with Matchers with BeforeAndA
   // Two resolved movies with distinct, non-overlapping titles so a query can
   // isolate one and hide the other.
   private val records = Seq(
-    ("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(1))),
+    ("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)))),
     ("Unresolved Film", Some(2023), MovieRecord()),
   )
 

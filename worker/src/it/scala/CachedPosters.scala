@@ -1,5 +1,6 @@
 package integration
 
+import models.TmdbId
 import services.agreementasks.{HashedPoster, PosterAnswerStore, PosterHashing}
 import tools.TempDirectories
 import clients.{HttpTmdbClient, TmdbClient}
@@ -43,7 +44,7 @@ final class CachedPosters(dir: Path, live: Option[TmdbClient], language: String,
   }
 
   /** A film's TMDB posters in the languages production asks for (its country's, English, none), from the cache else live. */
-  def posters(tmdbId: Int): Seq[TmdbClient.PosterImage] = {
+  def posters(tmdbId: TmdbId): Seq[TmdbClient.PosterImage] = {
     val file = films.resolve(s"$tmdbId.json")
     val all = if (Files.exists(file))
       (Json.parse(Files.readString(file)) \ "posters").asOpt[JsArray].toSeq.flatMap(_.value).map { p =>

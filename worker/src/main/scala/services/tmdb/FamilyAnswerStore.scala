@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.{ImdbId, TmdbId}
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
@@ -103,7 +104,7 @@ object FamilyAnswerStore {
     val NoStage: Followed = Followed(_ => false, _ => false, _ => Set.empty)
   }
 
-  private val FindPrefix = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(""))
+  private val FindPrefix = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(ImdbId("")))
   private val FilmPrefix = TmdbStore.keyOf(TmdbKind.Film, "")
   private val QueryPrefix = TmdbStore.keyOf(TmdbKind.Query, "")
 
@@ -128,9 +129,9 @@ object FamilyAnswerStore {
    *  would move the stage's version for nothing. A search's documents are no question's: each search that read one is
    *  filed by its own id ([[searchFilingsOf]]). */
   def agreementKeyOf(key: String, awaited: Question => Boolean, read: String => Boolean = _ => false): Option[String] =
-    if (key.startsWith(FindPrefix)) Some(Question.Find(key.substring(FindPrefix.length))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
+    if (key.startsWith(FindPrefix)) Some(Question.Find(ImdbId(key.substring(FindPrefix.length)))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
     else if (key.startsWith(FilmPrefix))
-      key.substring(FilmPrefix.length).toIntOption.map(Question.Record(_)).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
+      key.substring(FilmPrefix.length).toIntOption.map(id => Question.Record(TmdbId(id))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
     else if (key.startsWith(QueryPrefix)) None
     else AnswerFeed.agreementKeys(key)
 

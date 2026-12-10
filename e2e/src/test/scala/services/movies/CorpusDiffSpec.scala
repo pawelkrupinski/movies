@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{FilmId, StoredMovieRecord}
+import models.{FilmId, StoredMovieRecord, TmdbId}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -69,7 +69,7 @@ class CorpusDiffSpec extends AnyFlatSpec with Matchers {
 
   private def film(title: String, venue: models.Cinema, raw: String, tmdb: Option[Int] = None) = {
     import models.{MovieRecord, Source, SourceData}
-    StoredMovieRecord(title, Some(2026), MovieRecord(tmdbId = tmdb,
+    StoredMovieRecord(title, Some(2026), MovieRecord(tmdbId = tmdb.map(TmdbId(_)),
       data = Map[Source, SourceData](venue -> SourceData(title = Some(title), rawTitle = Some(raw)))), FilmId(title))
   }
 
@@ -129,15 +129,15 @@ class CorpusDiffSpec extends AnyFlatSpec with Matchers {
   // first day's model already took that film (the corpus lagged the model) or did not (the model's own state lagged a
   // whole resolve). Each listing whose stored film is not the day-one model's is named, with what the model takes.
   "the day-one lag" should "name each listing whose stored film is not the model's, and nothing that agrees" in {
-    val stored = Seq(("BTS World Tour", "Olympia | BTS WORLD TOUR", None), ("Anora", "Kinoteka | ANORA", Some(1)))
-    val model  = Map("Olympia | BTS WORLD TOUR" -> (Some(1820088), "tmdb 1820088 (0.0%, OwnMatch)"),
-                     "Kinoteka | ANORA" -> (Some(1), "tmdb 1 (99.0%, OwnMatch)"))
+    val stored = Seq(("BTS World Tour", "Olympia | BTS WORLD TOUR", None), ("Anora", "Kinoteka | ANORA", Some(TmdbId(1))))
+    val model  = Map("Olympia | BTS WORLD TOUR" -> (Some(TmdbId(1820088)), "tmdb 1820088 (0.0%, OwnMatch)"),
+                     "Kinoteka | ANORA" -> (Some(TmdbId(1)), "tmdb 1 (99.0%, OwnMatch)"))
     CorpusDiff.modelAhead(stored, model) shouldBe
       Seq("'BTS World Tour' ← Olympia | BTS WORLD TOUR: stored no film, the day-one model takes tmdb 1820088 (0.0%, OwnMatch)")
   }
 
   it should "say when the model holds no decision for a stored listing, and cap its lines" in {
-    val stored = (1 to 3).map(i => (s"Film $i", s"Kino | F$i", Some(i)))
+    val stored = (1 to 3).map(i => (s"Film $i", s"Kino | F$i", Some(TmdbId(i))))
     CorpusDiff.modelAhead(stored, Map.empty, limit = 2) shouldBe Seq(
       "'Film 1' ← Kino | F1: stored tmdb 1, the day-one model takes no decision", "'Film 2' ← Kino | F2: stored tmdb 2, the day-one model takes no decision",
       "…and 1 more listing(s)")
@@ -148,7 +148,7 @@ class CorpusDiffSpec extends AnyFlatSpec with Matchers {
   "the denial crossings" should "name each listing taken on one day and vetoed on the other, and nothing else" in {
     import services.identity.measures.ResolverDecision
     import ResolverDecision.Basis
-    def decision(film: Option[Int], basis: Basis, why: String*) = ResolverDecision(Nil, film, 0.391, basis, why)()
+    def decision(film: Option[Int], basis: Basis, why: String*) = ResolverDecision(Nil, film.map(TmdbId(_)), 0.391, basis, why)()
     val kiwi = "Kino Wisła | 24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI"
     val dayOne = Map(
       kiwi                     -> decision(Some(10523), Basis.OwnMatch),

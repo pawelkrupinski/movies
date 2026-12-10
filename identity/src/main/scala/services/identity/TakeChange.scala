@@ -2,7 +2,7 @@ package services.identity
 
 import java.util.Locale
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
 
 /** A listing still published whose take a projection changed — THE change list every reader of what a projection changed
@@ -22,7 +22,7 @@ import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
  *  it was before its venue last re-published it with other facts ([[LiveProjectionIndex.formerly]]), for the staging
  *  screen to show every fact the decisions weighed and which of them moved; `trigger` what set the projection off; `cause`,
  *  for a move, whether its evidence moved or the code did ([[TakeCauses]]). */
-final case class TakeChange(listing: ListingKey, previousFilm: Option[String], before: Option[Int], after: Option[Int],
+final case class TakeChange(listing: ListingKey, previousFilm: Option[String], before: Option[TmdbId], after: Option[TmdbId],
                             basisBefore: Option[ResolverDecision.Basis] = None, basisAfter: Option[ResolverDecision.Basis] = None,
                             joined: Boolean = false, prior: Option[TakeChange.Prior] = None,
                             published: Option[Listing] = None, formerly: Option[Listing] = None, trigger: Option[String] = None,
@@ -67,13 +67,13 @@ object TakeChange {
    *  on, and nothing said so: a loss VictoriaLogs could not find (UK Cineworld's "The Rings of Power Season 3 Ep 7",
    *  2026-11-21, read so before its history showed otherwise).
    *  Its line names both sides, the listing and the film it left ([[TakeChangeLines.unplaced]]). */
-  final case class Unplaced(listing: ListingKey, film: String, before: Option[Int])
+  final case class Unplaced(listing: ListingKey, film: String, before: Option[TmdbId])
 
   /** The decision a listing's take came from before it moved: its basis, confidence and last reason, the rule that decided
    *  it ([[DecidedBy.of]]), the runner-up its node weighed beside it (its TMDB id) and that node whole — its measures,
    *  score and refusals against the film it held. */
   final case class Prior(basis: ResolverDecision.Basis, confidence: Double, reason: Option[String], decidedBy: Option[String] = None,
-                         runnerUp: Option[Int] = None, node: Option[DecisionTrace.Node] = None)
+                         runnerUp: Option[TmdbId] = None, node: Option[DecisionTrace.Node] = None)
 
   object Prior {
     /** The take `decision` gave listing `key`, as the take before a later decision's. */

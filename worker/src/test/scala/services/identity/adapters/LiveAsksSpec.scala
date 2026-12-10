@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.TmdbId
 import services.lookupfill.{LiveAsks, StoredFirstLookups}
 import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies, TmdbKind}
 import clients.tools.FailingHttpFetch
@@ -34,7 +35,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
         }
         answer
       }
-      def film(tmdbId: Int): Answer[Option[Film]] = Answer.Known(None)
+      def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Known(None)
     }
   }
 

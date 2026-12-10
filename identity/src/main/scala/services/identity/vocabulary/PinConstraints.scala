@@ -1,6 +1,6 @@
 package services.identity.vocabulary
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.evidence.ListingConstraints.{CannotLink, MustLink}
 import services.identity.vocabulary.FamilyClosure.Edge
 
@@ -29,12 +29,12 @@ final case class PinConstraints(pins: Seq[Pin]) {
   /** Listings pinned together (by a same-film pin, or pinned to one film), each group sorted,
    *  keyed by its smallest listing. */
   private val groupOf: Map[ListingKey, ListingKey] = {
-    val parent = scala.collection.mutable.HashMap.empty[Either[Int, ListingKey], Either[Int, ListingKey]]
-    def find(x: Either[Int, ListingKey]): Either[Int, ListingKey] = {
+    val parent = scala.collection.mutable.HashMap.empty[Either[TmdbId, ListingKey], Either[TmdbId, ListingKey]]
+    def find(x: Either[TmdbId, ListingKey]): Either[TmdbId, ListingKey] = {
       val p = parent.getOrElseUpdate(x, x)
       if (p == x) x else { val r = find(p); parent(x) = r; r }
     }
-    def union(a: Either[Int, ListingKey], b: Either[Int, ListingKey]): Unit = { val (ra, rb) = (find(a), find(b)); if (ra != rb) parent(ra) = rb }
+    def union(a: Either[TmdbId, ListingKey], b: Either[TmdbId, ListingKey]): Unit = { val (ra, rb) = (find(a), find(b)); if (ra != rb) parent(ra) = rb }
     pins.foreach { pin =>
       val keys = pin.listings.map(Right(_))
       keys.foreach(find)
@@ -56,24 +56,24 @@ final case class PinConstraints(pins: Seq[Pin]) {
 
   private def members(k: ListingKey): Seq[ListingKey] = groupOf.get(k).fold(Seq(k))(groups)
 
-  private val pinnedFilms: Map[ListingKey, Set[Int]] =
+  private val pinnedFilms: Map[ListingKey, Set[TmdbId]] =
     pins.flatMap(p => p.claim match {
       case PinClaim.IsFilm(id) => p.listings.map(groupOf(_) -> id)
       case _                   => Nil
     }).groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap
 
-  private val deniedByGroup: Map[ListingKey, Set[Int]] =
+  private val deniedByGroup: Map[ListingKey, Set[TmdbId]] =
     pins.flatMap(p => p.claim match {
       case PinClaim.NeverFilm(id) => p.listings.map(k => groupOf.getOrElse(k, k) -> id)
       case _                      => Nil
     }).groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap
 
   /** The film the pins say `k` is — when they name exactly one. */
-  def filmOf(k: ListingKey): Option[Int] =
+  def filmOf(k: ListingKey): Option[TmdbId] =
     groupOf.get(k).flatMap(pinnedFilms.get).flatMap(_.toSeq match { case Seq(only) => Some(only); case _ => None })
 
   /** The films the pins say `k` never is (its whole group's). */
-  def deniedFilms(k: ListingKey): Set[Int] = deniedByGroup.getOrElse(groupOf.getOrElse(k, k), Set.empty)
+  def deniedFilms(k: ListingKey): Set[TmdbId] = deniedByGroup.getOrElse(groupOf.getOrElse(k, k), Set.empty)
 
   /** Extra family block keys: the group's own key, and the pinned and denied films' TMDB keys
    *  (the same `id:` form [[Families]] gives a resolved listing). */
@@ -88,7 +88,7 @@ final case class PinConstraints(pins: Seq[Pin]) {
 
   /** Each listing a pin denies film X, cannot-linked from every one of `keys` whose film
    *  (`filmOf`, the resolver's per-listing answer, pins applied) is X. */
-  def cannotLinks(keys: Seq[ListingKey], filmOf: ListingKey => Option[Int]): Seq[Edge[ListingKey]] = {
+  def cannotLinks(keys: Seq[ListingKey], filmOf: ListingKey => Option[TmdbId]): Seq[Edge[ListingKey]] = {
     val sorted = keys.distinct.sorted
     for {
       k    <- sorted if deniedFilms(k).nonEmpty

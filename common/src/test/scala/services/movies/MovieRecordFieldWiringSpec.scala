@@ -2,7 +2,7 @@ package services.movies
 
 import tools.SpecClock.given
 
-import models.{Helios, MovieRecord, Source, SourceData, Tmdb}
+import models.{Helios, ImdbId, MovieRecord, Source, SourceData, Tmdb, TmdbId, WikidataId}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
 
@@ -49,16 +49,16 @@ class MovieRecordFieldWiringSpec extends AnyFlatSpec with Matchers {
   /** Every field carrying a value that is NOT its default, so a field left unwired
    *  anywhere downstream shows up as a difference rather than as two Nones agreeing. */
   private val everyFieldSet = MovieRecord(
-    imdbId            = Some("tt0000001"),
+    imdbId            = Some(ImdbId("tt0000001")),
     imdbRating        = Some(7.5),
     metascore         = Some(80),
     filmwebUrl        = Some("https://www.filmweb.pl/film/Test-1900-1"),
     filmwebRating     = Some(7.2),
     rottenTomatoes    = Some(91),
-    tmdbId            = Some(424242),
+    tmdbId            = Some(TmdbId(424242)),
     tmdbBasis         = Some("DirectorWalk"),
     tmdbProvisional   = true,
-    wikidataId        = Some("Q42"),
+    wikidataId        = Some(WikidataId("Q42")),
     metacriticUrl     = Some("https://www.metacritic.com/movie/test"),
     rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/test"),
     searchTitle       = Some("Test"),

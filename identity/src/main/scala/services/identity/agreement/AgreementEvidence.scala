@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import scala.collection.mutable
 
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import services.identity.measures.Film
 import services.identity.measures.Listing
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, Question, VoterFamily}
@@ -84,7 +84,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def answersAfresh(): Unit = answering(snapshot())
   /** The apply's answers, by role. */
   def posters: services.identity.vocabulary.PosterAnswers = answers.posters
-  def tmdbOf: String => Answer[Option[Int]]              = answers.tmdbOf
+  def tmdbOf: ImdbId => Answer[Option[TmdbId]]              = answers.tmdbOf
   /** `questions` were just asked inline: the apply reads them again ([[AgreementSnapshot.refetched]]). */
   def refetched(questions: Set[Question]): Unit = answers.refetched(questions)
 
@@ -113,12 +113,12 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** `inner`, each read of TMDB's records and searches tracked among what the apply read ([[TmdbReadTracking]]). */
   private final class Tracked(inner: IdentityLookups) extends services.identity.ForwardingIdentityLookups(inner) {
-    private def record[A](tmdbId: Int, answer: Answer[A]): Answer[A] = { tmdbReads.record(tmdbId); answer }
+    private def record[A](tmdbId: TmdbId, answer: Answer[A]): Answer[A] = { tmdbReads.record(tmdbId); answer }
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]]          = { tmdbReads.queried(query); inner.candidates(query) }
-    override def film(tmdbId: Int): Answer[Option[Film]]                      = record(tmdbId, inner.film(tmdbId))
-    override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] = record(tmdbId, inner.releaseDay(tmdbId))
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]]               = record(tmdbId, inner.cast(tmdbId))
-    override def overview(tmdbId: Int): Answer[Option[services.identity.vocabulary.ProseWords]] = record(tmdbId, inner.overview(tmdbId))
+    override def film(tmdbId: TmdbId): Answer[Option[Film]]                      = record(tmdbId, inner.film(tmdbId))
+    override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = record(tmdbId, inner.releaseDay(tmdbId))
+    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]]               = record(tmdbId, inner.cast(tmdbId))
+    override def overview(tmdbId: TmdbId): Answer[Option[services.identity.vocabulary.ProseWords]] = record(tmdbId, inner.overview(tmdbId))
   }
 
   /** The digest of what `read` reads now ([[reread]]), of the listings `listingOf` names: the one digest a receipt
@@ -233,8 +233,8 @@ private[agreement] object AgreementEvidence {
    *  decision's rounds hold it (`held`) -- `Unknown` while that find is not answered yet, the IMDb id then noted in
    *  `finding`; `Failed` once it was attempted ([[HeldAnswers.Attempted]]) and not answered ([[Agreement.tmdbFound]]),
    *  which a reader decides on as naming none ([[Answer.failedAs]]). */
-  def filmNamed(held: HeldAnswers)(tmdbId: Option[Int], imdb: Option[String], finding: mutable.Set[Question]): Answer[Option[Int]] =
-    tmdbId.fold(imdb.fold[Answer[Option[Int]]](Answer.Known(None))(
+  def filmNamed(held: HeldAnswers)(tmdbId: Option[TmdbId], imdb: Option[ImdbId], finding: mutable.Set[Question]): Answer[Option[TmdbId]] =
+    tmdbId.fold(imdb.fold[Answer[Option[TmdbId]]](Answer.Known(None))(
       Agreement.tmdbFound(found => held(HeldAnswers.Found(found)), _, finding, question => held(HeldAnswers.Attempted(question)))))(
       film => Answer.Known(Some(film)))
 
@@ -259,11 +259,11 @@ private[agreement] object AgreementEvidence {
   final class PagesOnly private (val inner: IdentityLookups) extends IdentityLookups {
     def hasDetail(listing: Listing): Boolean                       = inner.hasDetail(listing)
     def detail(listing: Listing): Answer[Option[DetailFacts]]      = inner.detail(listing)
-    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit =
+    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit =
       inner.prefetch(Nil, Nil, details)
     override def prefetchAnswered(): Unit                          = inner.prefetchAnswered()
     def candidates(query: CandidateQuery): Answer[Seq[Hit]]        = Answer.Unknown
-    def film(tmdbId: Int): Answer[Option[Film]]   = Answer.Unknown
+    def film(tmdbId: TmdbId): Answer[Option[Film]]   = Answer.Unknown
   }
   object PagesOnly {
     def apply(lookups: IdentityLookups): IdentityLookups = lookups match {

@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{Cinema, CinemaMovie, CinemaShowing, MovieRecord, Source, SourceData, ListingKey}
+import models.{Cinema, CinemaMovie, CinemaShowing, ListingKey, MovieRecord, Source, SourceData, TmdbId}
 import models.{FilmId, LeanRecords}
 import services.identity.measures.Listing
 import services.identity.vocabulary.ContentHash
@@ -40,7 +40,7 @@ final case class FilmDraft(counter: Long, inherited: Option[FilmId], members: Se
   /** The TMDB film whose details the record still lacks: a film new to it, or one whose details
    *  never arrived. The projection fetches them by id before it writes (`resolved by id`, never a
    *  search). */
-  def needsDetails: Option[Int] = record.tmdbDetailsOwed
+  def needsDetails: Option[TmdbId] = record.tmdbDetailsOwed
 
   /** This draft with its film's TMDB details read into `detailed`: what the projection derived — the title it searches
    *  by, the synopses it keeps — stays the projection's. Details can move any field and source of the record, so the

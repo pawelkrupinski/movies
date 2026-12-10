@@ -2,7 +2,7 @@ package services.identity
 package adapters
 
 import services.identityprojection.RuleFiringCount
-import models.{Helios, KinoMuza, Rialto, ListingKey}
+import models.{Helios, KinoMuza, ListingKey, Rialto, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -23,10 +23,10 @@ class RuleFiringCountSpec extends AnyFlatSpec with Matchers {
   private val obcy      = listing(Rialto, "Obcy")
   private val undecided = listing(Rialto, "Diuna")
 
-  private val accepted = ResolverDecision(Seq(programme.key, lalka.key), Some(1), 0.9, ResolverDecision.Basis.OwnMatch, Nil)(
+  private val accepted = ResolverDecision(Seq(programme.key, lalka.key), Some(TmdbId(1)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)(
     DecisionTrace(None, None, Map(programme.key -> DecisionTrace.Node(Some("sole-work"), Seq("same-title"), Nil),
       lalka.key -> DecisionTrace.Node(Some("sole-work"), Seq("same-title"), Nil))))
-  private val filled = ResolverDecision(Seq(obcy.key), Some(2), 0.3, ResolverDecision.Basis.Filled, Nil)(
+  private val filled = ResolverDecision(Seq(obcy.key), Some(TmdbId(2)), 0.3, ResolverDecision.Basis.Filled, Nil)(
     DecisionTrace(None, None, Map(obcy.key -> DecisionTrace.Node(None, Nil, Seq("Learned(year.delta >= 3)"),
       refusals = Seq(DecisionTrace.Refusal("sole-work", "below the cut")))), stage = Some("fill:venues.current")))
 

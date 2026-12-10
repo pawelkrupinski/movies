@@ -62,7 +62,7 @@ class ReadModelConvergenceSpec extends AnyFlatSpec with Matchers {
   private def decorated(showtime: String) =
     KinoMuranow -> SourceData(title = Some("Kino Kobiet: Foo"), showtimes = Seq(at(showtime)))
   private def film(slots: (Source, SourceData)*): MovieRecord =
-    MovieRecord(tmdbId = Some(1), imdbRating = Some(7.0), data = Map[Source, SourceData](slots*))
+    MovieRecord(tmdbId = Some(TmdbId(1)), imdbRating = Some(7.0), data = Map[Source, SourceData](slots*))
 
   "the read model" should "already hold the reconcile's answer after every incremental step, so the prune is a no-op" in {
     val stage = new Stage
@@ -79,7 +79,7 @@ class ReadModelConvergenceSpec extends AnyFlatSpec with Matchers {
     convergedAfter("the decorated listing comes back")
 
     // Its own tmdbId: two films cannot hold one, as the repository's unique index refuses it.
-    repository.upsert("Bar", Some(2024), film(KinoPalacowe -> SourceData(title = Some("Bar"), showtimes = Seq(at("2026-06-14T20:00")))).copy(tmdbId = Some(2)))
+    repository.upsert("Bar", Some(2024), film(KinoPalacowe -> SourceData(title = Some("Bar"), showtimes = Seq(at("2026-06-14T20:00")))).copy(tmdbId = Some(TmdbId(2))))
     val bar = row("Bar").id
     convergedAfter("a second film lands")
 

@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{BannerHouses, FactRelations, Film, IdentityMeasures, Measure, MeasuredListing, PinnedGateMeasures, RelayStage, SourceReliability, StageRelays}
 import services.identity.vocabulary.ListingDating
 
@@ -1630,10 +1631,10 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     val megalon = Film("Godzilla vs. Megalon", year = Some(1973))
     val remake  = Film("Godzilla vs. Megalon", year = Some(2031))
     val other   = Film("Godzilla vs. Mothra", year = Some(1964))
-    IdentityMeasures.exactTopHits(listing, Seq((1, megalon, Some(1)), (2, remake, Some(2)), (3, other, Some(1)))) shouldBe Seq(1)
+    IdentityMeasures.exactTopHits(listing, Seq((TmdbId(1), megalon, Some(1)), (TmdbId(2), remake, Some(2)), (TmdbId(3), other, Some(1)))) shouldBe Seq(1)
     // First only under a banner segment's search, or not first at all: no exact top hit.
-    IdentityMeasures.exactTopHits(MeasuredListing("Kino Nocne: Godzilla vs. Megalon"), Seq((1, megalon, Some(1)))) shouldBe Nil
-    IdentityMeasures.exactTopHits(listing, Seq((1, megalon, Some(2)), (3, other, Some(1)), (4, megalon, None))) shouldBe Nil
+    IdentityMeasures.exactTopHits(MeasuredListing("Kino Nocne: Godzilla vs. Megalon"), Seq((TmdbId(1), megalon, Some(1)))) shouldBe Nil
+    IdentityMeasures.exactTopHits(listing, Seq((TmdbId(1), megalon, Some(2)), (TmdbId(3), other, Some(1)), (TmdbId(4), megalon, None))) shouldBe Nil
   }
 
   "a sequel numeral" should "be compared by the NUMBER each title carries, however it is written" in {
@@ -1751,26 +1752,26 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
       MeasuredListing("André Rieu. Niech żyje Maastricht!"),
       // An original title repeating the listing's own title translates nothing.
       MeasuredListing("Nosferatu", originalTitle = Some("Nosferatu")))
-    IdentityMeasures.venueTitles(listings, Seq(1 -> concert, 2 -> Film("Nosferatu"))) shouldBe
-      Map(1 -> Seq("Andre Rieu. Niech żyje Maastricht!"))
+    IdentityMeasures.venueTitles(listings, Seq(TmdbId(1) -> concert, TmdbId(2) -> Film("Nosferatu"))) shouldBe
+      Map(TmdbId(1) -> Seq("Andre Rieu. Niech żyje Maastricht!"))
     IdentityMeasures.titleRelation(MeasuredListing("André Rieu. Niech żyje Maastricht!"),
       IdentityMeasures.withVenueTitles(concert, Seq("Andre Rieu. Niech żyje Maastricht!"))) shouldBe Category("alternative")
     // Two venues giving one title two originals name two films by it: it translates neither.
     val invitation = Seq(MeasuredListing("La invitación", originalTitle = Some("The Invitation")), MeasuredListing("La invitación", originalTitle = Some("The Invite")))
-    IdentityMeasures.venueTitles(invitation, Seq(1 -> Film("The Invitation"), 2 -> Film("The Invite"))) shouldBe Map.empty
+    IdentityMeasures.venueTitles(invitation, Seq(TmdbId(1) -> Film("The Invitation"), TmdbId(2) -> Film("The Invite"))) shouldBe Map.empty
     // A record already titled so gains nothing, nor one the title names already.
-    IdentityMeasures.venueTitles(Seq(MeasuredListing("Diuna", originalTitle = Some("Dune"))), Seq(1 -> Film("Diuna", Some("Dune")))) shouldBe Map.empty
-    IdentityMeasures.venueTitles(Seq(MeasuredListing("Coraline (2009)", originalTitle = Some("Coraline"))), Seq(1 -> Film("Coraline"))) shouldBe Map.empty
+    IdentityMeasures.venueTitles(Seq(MeasuredListing("Diuna", originalTitle = Some("Dune"))), Seq(TmdbId(1) -> Film("Diuna", Some("Dune")))) shouldBe Map.empty
+    IdentityMeasures.venueTitles(Seq(MeasuredListing("Coraline (2009)", originalTitle = Some("Coraline"))), Seq(TmdbId(1) -> Film("Coraline"))) shouldBe Map.empty
     // An original naming several records names none of them: the facts pick among namesakes.
     IdentityMeasures.venueTitles(Seq(MeasuredListing("Niebo nad Normandią", originalTitle = Some("Pressure"))),
-      Seq(1 -> Film("Pressure"), 2 -> Film("Pressure"))) shouldBe Map.empty
+      Seq(TmdbId(1) -> Film("Pressure"), TmdbId(2) -> Film("Pressure"))) shouldBe Map.empty
     IdentityMeasures.venueTitles(Seq(MeasuredListing("Diabły", originalTitle = Some("The Devils"))),
-      Seq(31767 -> Film("Diabły", Some("The Devils")), 1491681 -> Film("The Devils"))) shouldBe Map.empty
+      Seq(TmdbId(31767) -> Film("Diabły", Some("The Devils")), TmdbId(1491681) -> Film("The Devils"))) shouldBe Map.empty
     // DE UFA Palast, recorded 2026-10-15: an original title copied from last year's record numbers another instalment
     // than the billing — no translation of it.
     IdentityMeasures.venueTitles(Seq(MeasuredListing("League of Legends Worlds 26 - Finals in Cinema",
       originalTitle = Some("League of Legends Worlds25 - Finals in Cinema"))),
-      Seq(1552059 -> Film("League of Legends Worlds25 - Finals in Cinema"))) shouldBe Map.empty
+      Seq(TmdbId(1552059) -> Film("League of Legends Worlds25 - Finals in Cinema"))) shouldBe Map.empty
   }
   they should "also be a title whose listings' own director and year single out one record" in {
     // PL "Vincent. Legenda oceanu" [2025] {Reza Memari}: TMDB titles it "The Last Whale Singer" only, so its
@@ -1780,26 +1781,26 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
       // credits singling out two records here say nothing; credits singling out none say nothing either
       MeasuredListing("Vincent. Legenda oceanu", year = Some(2025), directors = Seq("Reza Memari", "Steven Majaury")),
       MeasuredListing("Vincent. Legenda oceanu", year = Some(2025), directors = Seq("Someone Else")))
-    IdentityMeasures.titlesByFacts(vincent, Seq(677558 -> whale, 9 -> Film("Other", year = Some(2025), directors = Some(Seq("Steven Majaury"))))) shouldBe
+    IdentityMeasures.titlesByFacts(vincent, Seq(TmdbId(677558) -> whale, TmdbId(9) -> Film("Other", year = Some(2025), directors = Some(Seq("Steven Majaury"))))) shouldBe
       Seq(677558 -> "Vincent. Legenda oceanu")
     // A title some record carries whole stays that record's: a 2026 "Obcy" by Ozon is not his "La Catastrophe".
     val ozon = Seq(MeasuredListing("Obcy", year = Some(2026), directors = Seq("François Ozon")))
-    IdentityMeasures.titlesByFacts(ozon, Seq(1 -> Film("Obcy", year = Some(2025), directors = Some(Seq("François Ozon"))),
-      2 -> Film("La Catastrophe", year = Some(2027), directors = Some(Seq("François Ozon"))))) shouldBe empty
+    IdentityMeasures.titlesByFacts(ozon, Seq(TmdbId(1) -> Film("Obcy", year = Some(2025), directors = Some(Seq("François Ozon"))),
+      TmdbId(2) -> Film("La Catastrophe", year = Some(2027), directors = Some(Seq("François Ozon"))))) shouldBe empty
     // A title pointing at another record its years do not rule out names that one, whoever its credit picks.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("BTS World Tour 'ARIRANG' In Buenos Aires: Live", year = Some(2026), directors = Seq("Jungjae Ha"))),
-      Seq(1 -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))),
-        2 -> Film("BTS World Tour 'Arirang' in Buenos Aires: Live Viewing", year = Some(2026)))) shouldBe empty
+      Seq(TmdbId(1) -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))),
+        TmdbId(2) -> Film("BTS World Tour 'Arirang' in Buenos Aires: Live Viewing", year = Some(2026)))) shouldBe empty
     // A piece of the record's own title names the work it belongs to, never the record.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("BTS World Tour 'ARIRANG'", year = Some(2026), directors = Seq("Jungjae Ha"))),
-      Seq(1 -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))))) shouldBe empty
+      Seq(TmdbId(1) -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))))) shouldBe empty
     // A double bill's facts may single out one of its films; its title is neither's.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("Słonik w lesie + Tańczący przyjaciel", year = Some(2025), directors = Seq("Jane Doe"))),
-      Seq(1 -> Film("Olifantje in het bos", year = Some(2025), directors = Some(Seq("Jane Doe"))))) shouldBe empty
+      Seq(TmdbId(1) -> Film("Olifantje in het bos", year = Some(2025), directors = Some(Seq("Jane Doe"))))) shouldBe empty
     // Two listings of one title singling out two different records: the title names neither.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("Nowy film", year = Some(2025), directors = Seq("Anna Nowak")),
       MeasuredListing("Nowy film", year = Some(2024), directors = Seq("Jan Kowalski"))),
-      Seq(1 -> Film("A", year = Some(2025), directors = Some(Seq("Anna Nowak"))), 2 -> Film("B", year = Some(2024), directors = Some(Seq("Jan Kowalski"))))) shouldBe empty
+      Seq(TmdbId(1) -> Film("A", year = Some(2025), directors = Some(Seq("Anna Nowak"))), TmdbId(2) -> Film("B", year = Some(2024), directors = Some(Seq("Jan Kowalski"))))) shouldBe empty
   }
 
   "a venue's one-letter typo in a long word" should "still name the film's title exactly" in {

@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.CacheKey
+import models.{CacheKey, ImdbId, TmdbId}
 
 import services.tasktypes.TaskType
 
@@ -30,7 +30,7 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     Iterator.continually(queue.claim(WorkerId("w"), 5.minutes, _root_.tools.SpecClock.Pinned.instant())).takeWhile(_.isDefined).flatten.toSeq
 
   private val filmKey    = CacheKey("Ojczyzna", Some(2026), titleNormalizer)
-  private val resolved = MovieRecord(tmdbId = Some(1437696), imdbId = Some("tt37304295"),
+  private val resolved = MovieRecord(tmdbId = Some(TmdbId(1437696)), imdbId = Some(ImdbId("tt37304295")),
     data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Fatherland"))))
 
   "QueueEnrichmentRetrigger" should "enqueue exactly the tasks for the given kinds — one per case" in {

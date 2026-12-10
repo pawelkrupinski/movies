@@ -32,8 +32,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
    *  observation store's readers name them — and whose answers a test can change, as the fill does. */
   private final class Keyed(reads: ObservationReads) extends IdentityLookups {
     var titles: Map[String, Seq[Hit]] = Map(
-      "lalka"   -> Seq(Hit(1, "Lalka", None, Some(1968), 10), Hit(2, "Lalka", None, Some(2025), 50)),
-      "matilda" -> Seq(Hit(3, "Matilda", None, Some(1996), 20)))
+      "lalka"   -> Seq(Hit(TmdbId(1), "Lalka", None, Some(1968), 10), Hit(TmdbId(2), "Lalka", None, Some(2025), 50)),
+      "matilda" -> Seq(Hit(TmdbId(3), "Matilda", None, Some(1996), 20)))
     def hasDetail(listing: Listing): Boolean = false
     def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
@@ -43,7 +43,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
         case _                          => Answer.Known(Nil)
       }
     }
-    def film(id: Int): Answer[Option[Film]] = {
+    def film(id: TmdbId): Answer[Option[Film]] = {
       reads.reading(Question.FilmRecord(id))(s"f:$id")
       Answer.Known(titles.values.flatten.find(_.tmdbId == id).map(hit => Film(hit.title, None, Nil, hit.year)))
     }
@@ -194,7 +194,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     def scrape(service: IdentityModelService, cinema: Cinema, films: Seq[CinemaMovie]): Unit = {
       scrapes += cinema -> films; service.venueScraped(cinema.displayName, ModelRead.corpus(Seq(cinema -> films), normalizer))
     }
-    def expected: Set[(Set[ListingKey], Option[Int])] =
+    def expected: Set[(Set[ListingKey], Option[TmdbId])] =
       decided(IdentityResolver.resolve(listingsOf(scrapes), lookups, normalizer, ResolveInputs.Unpinned.copy(calibration = calibration)).decisions)
   }
 
@@ -218,7 +218,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrape(service, Multikino, Seq(movie(Multikino, "Matilda")))
     world.scrape(service, Helios, Seq(movie(Helios, "Lalka")))
     service.drain()
-    world.lookups.titles += "matilda" -> Seq(Hit(4, "Matilda", None, Some(2022), 90))       // the fill filed a new answer
+    world.lookups.titles += "matilda" -> Seq(Hit(TmdbId(4), "Matilda", None, Some(2022), 90))       // the fill filed a new answer
     val matilda = world.reads.changedBy(Seq("q:" + CandidateQuery.Title("Matilda").sortKey))
     service.observed("q:" + CandidateQuery.Title("Matilda").sortKey)
     val batch = service.drain()

@@ -2,7 +2,7 @@ package services.identity
 
 import services.identity.measures.{Film, Listing}
 import integration.Reachable
-import models.{CinemaMovie, Helios, Movie, Showtime}
+import models.{CinemaMovie, Helios, Movie, Showtime, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -26,10 +26,10 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
     def hasDetail(listing: Listing) = false
     def detail(listing: Listing)    = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
-      case CandidateQuery.Title(text) => Answer.Known(idOf(text).toSeq.map(id => Hit(id, text, None, None, 5.0)))
+      case CandidateQuery.Title(text) => Answer.Known(idOf(text).toSeq.map(id => Hit(TmdbId(id), text, None, None, 5.0)))
       case _                          => Answer.Known(Nil)
     }
-    def film(id: Int) = Answer.Known(Some(Film(s"Film ${id - FirstId}")))
+    def film(id: TmdbId) = Answer.Known(Some(Film(s"Film ${id.value - FirstId}")))
     private def idOf(text: String) = "(\\d+)".r.findFirstIn(text).map(_.toInt + FirstId)
   }
 
@@ -38,7 +38,7 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
       Some(s"https://helios.pl/film/$n"), None, Nil, Nil, Seq(show)), normalizer))
     val live   = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
     live.seen(listings, Lookups)
-    (0 until Films).filterNot(n => live.candidate(FirstId + n).isDefined) shouldBe empty
+    (0 until Films).filterNot(n => live.candidate(TmdbId(FirstId + n)).isDefined) shouldBe empty
     // Counted from the corpus itself, not as a heap-wide delta: `itAll` runs suites in parallel in
     // one JVM, and their Integers landed in a heap-wide count (21,242 for this 12,000 once).
     val kept  = Reachable.count(live, outside = Seq(Lookups, normalizer))

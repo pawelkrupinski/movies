@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{TakeChange, TakeReversals}
 import services.identity.measures.ResolverDecision
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 /** The take changes by basis and change, and the take reversals per country and per billing: what the take alerts read. */
 class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
@@ -15,7 +15,7 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
   import ExpositionSamples.sample
 
   private def change(venue: String, title: String, before: Option[Int], after: Option[Int]) =
-    TakeChange(ListingKey.Published(venue, title, None, Nil), Some(s"film-$title"), before, after)
+    TakeChange(ListingKey.Published(venue, title, None, Nil), Some(s"film-$title"), before.map(TmdbId(_)), after.map(TmdbId(_)))
 
   /** The reversals each projection's changes make, 6 s apart, each listing held by a decision of the round's basis, as
    *  the projection hands them over ([[TakeReversals]]). */
@@ -70,8 +70,8 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
     val agreed   = Some(ResolverDecision.Basis.Agreed)
     metrics.takesChanged(Seq(change("Kino Muza", "Diuna", Some(1), None).copy(basisAfter = Some(ResolverDecision.Basis.Vetoed)),
       change("Rialto", "Diuna", Some(1), Some(2)).copy(basisAfter = agreed),
-      TakeChange(ListingKey.Published("Helios", "Diuna", None, Nil), None, None, Some(2), basisAfter = agreed),
-      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(2), basisAfter = agreed)))
+      TakeChange(ListingKey.Published("Helios", "Diuna", None, Nil), None, None, Some(TmdbId(2)), basisAfter = agreed),
+      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(TmdbId(2)), basisAfter = agreed)))
     val text = render(registry)
     sample(text, "kinowo_worker_identity_take_changes_total", """basis="Vetoed",country="pl",kind="lost"""") shouldBe Some(1.0)
     sample(text, "kinowo_worker_identity_take_changes_total", """basis="Agreed",country="pl",kind="changed"""") shouldBe Some(1.0)
@@ -86,7 +86,7 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
     metrics.takesChanged(Seq(change("Kino Muza", "Diuna", Some(1), None).copy(cause = Some(TakeChange.Cause.Evidence)),
       change("Rialto", "Diuna", Some(1), None).copy(cause = Some(TakeChange.Cause.Evidence)),
       change("Helios", "Lalka", Some(3), None).copy(cause = Some(TakeChange.Cause.Code)),
-      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(2))))
+      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(TmdbId(2)))))
     val text = render(registry)
     sample(text, "kinowo_worker_identity_take_causes_total", """cause="evidence",country="pl",kind="lost"""") shouldBe Some(2.0)
     sample(text, "kinowo_worker_identity_take_causes_total", """cause="code",country="pl",kind="lost"""") shouldBe Some(1.0)

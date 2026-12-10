@@ -342,6 +342,7 @@ models.HeliosTomaszow	data
 models.HeliosWolomin	data
 models.HeliosZory	data
 models.Imdb	data
+models.ImdbId$package	data
 models.InstalledBuildSlugs	collaborator
 models.JeleniaGora	data
 models.Kalisz	data
@@ -850,6 +851,8 @@ models.TimeZones	data
 models.TitleSearch	data
 models.Tmdb	data
 models.TmdbAttempt	data
+models.TmdbId$package	data
+models.TmdbPersonId$package	data
 models.Torun	data
 models.TownRanking	data
 models.TrailerEmbed	collaborator
@@ -874,6 +877,7 @@ models.VersionTokens	data
 models.Walbrzych	data
 models.Warszawa	data
 models.WebediaTheaterId$package	data
+models.WikidataId$package	data
 models.Wloclawek	data
 models.Wroclaw	data
 models.Zabrze	data
@@ -1628,7 +1632,6 @@ services.enrichment.RottenTomatoesRatings	collaborator
 services.enrichment.SiteRatings	collaborator
 services.enrichment.TmdbLessRatingLinks	data
 services.enrichment.WikidataClient	collaborator
-services.enrichment.WikidataIds	data
 services.enrichment.scraping.JsonLdAggregateRating	data
 services.enrichment.scraping.RottenTomatoesScorecard	data
 services.events.DomainEvent	data

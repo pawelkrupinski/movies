@@ -1,7 +1,7 @@
 package services.identity
 package adapters
 
-import models.CacheKey
+import models.{CacheKey, ImdbId, TmdbId}
 
 import services.identityprojection.{IdentityProjection, IdentityProjectionMetrics, ProjectionTick, ProjectionWrite}
 import tools.SpecTimeouts
@@ -82,7 +82,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     ProjectionWorld.decidedBy { (_, d) =>
       val title = d.members.head.rawTitle
       val film  = takes()(title)
-      ResolverDecision(d.members, film, if (film.isDefined) 0.9 else 0.4,
+      ResolverDecision(d.members, film.map(TmdbId(_)), if (film.isDefined) 0.9 else 0.4,
         if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, because(title))()
     }
 
@@ -539,8 +539,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
       val decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
         val lalka = d.members.exists(_.rawTitle == "Lalka")
-        ResolverDecision(d.members, Some(500 + i), 0.9, ResolverDecision.Basis.OwnMatch, Nil,
-          awaits = if (lalka && pending) Set(Question.FilmRecord(500 + i)) else Set.empty)() }
+        ResolverDecision(d.members, Some(TmdbId(500 + i)), 0.9, ResolverDecision.Basis.OwnMatch, Nil,
+          awaits = if (lalka && pending) Set(Question.FilmRecord(TmdbId(500 + i))) else Set.empty)() }
       r.copy(resolution = r.resolution.copy(decisions = decisions))
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
@@ -595,7 +595,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
         if (d.members.head.rawTitle == "Lalka" && vetoed)
           ResolverDecision(d.members, None, 1.0, ResolverDecision.Basis.Vetoed, Seq(s"vetoed by $runtimeVeto"))(
             DecisionTrace(None, Some(DecisionTrace.Veto(runtimeVeto, Some("Lalka"))), Map.empty))
-        else ResolverDecision(d.members, Some(500 + d.members.head.rawTitle.length), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match"))()
+        else ResolverDecision(d.members, Some(TmdbId(500 + d.members.head.rawTitle.length)), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match"))()
       }))
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, decide)
@@ -748,7 +748,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     var waiting = false
     val matched = ProjectionWorld.decidedBy { (_, d) =>
         val film = if (d.members.head.rawTitle == "Lalka") take else Some(d.members.head.rawTitle.length)
-        ResolverDecision(d.members, film, 0.9, ResolverDecision.Basis.OwnMatch, Seq("because"))()
+        ResolverDecision(d.members, film.map(TmdbId(_)), 0.9, ResolverDecision.Basis.OwnMatch, Seq("because"))()
     }
     val unsettled = (d: ResolverDecision) => waiting && d.members.head.rawTitle == "Lalka"
     val lalka = Seq(Multikino, Helios, KinoApollo).map(_.displayName).sorted
@@ -757,7 +757,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       venue -> w.repository.findAll().filter(_.record.data.keys.exists {
         case CinemaShowing(c, key) => c.displayName == venue && key.contains("lalka")
         case _                     => false
-      }).map(_.record.tmdbId)
+      }).map(_.record.tmdbId.map(_.value))
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched,
       unsettledSinceBoot = unsettled)
@@ -817,7 +817,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       val helios = read().exists(l => l.key.venue == Helios.displayName && l.key.rawTitle == "Lalka")
         val title = d.members.head.rawTitle
         val film  = if (title == "Lalka" && !helios) None else takes(title)
-        ResolverDecision(d.members, film, 0.9, if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
+        ResolverDecision(d.members, film.map(TmdbId(_)), 0.9, if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
     w.scrape(programme)
@@ -852,7 +852,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     var takes   = Map("Lalka" -> Option(501), "Obcy" -> Option(502), "Diuna" -> Option(503))
     var decline = false
     val matched = ProjectionWorld.decidedBy { (_, d) =>
-        ResolverDecision(d.members, takes(d.members.head.rawTitle), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
+        ResolverDecision(d.members, takes(d.members.head.rawTitle).map(TmdbId(_)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
     }
     val store = new InMemoryMovieRepository(normalizer = normalizer) {
       override def upsert(film: models.FilmId, key: CacheKey, e: models.MovieRecord): services.movies.WriteOutcome =
@@ -881,13 +881,13 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
   /** A country's first projection fetches the TMDB details of every film it matched (~2,250 on a US
    *  boot): one at a time, it waited on each in a row. */
   "A projection's TMDB details" should "be fetched side by side, each onto its own draft" in {
-    val drafts = (1 to 4).map(i => FilmDraft(i.toLong, None, Nil, models.MovieRecord(tmdbId = Some(100 + i)), s"Film $i")) :+
+    val drafts = (1 to 4).map(i => FilmDraft(i.toLong, None, Nil, models.MovieRecord(tmdbId = Some(TmdbId(100 + i))), s"Film $i")) :+
       FilmDraft(5L, None, Nil, models.MovieRecord(), "Unmatched")
     // Each fetch waits for another to be under way: fetched one at a time, the first never returns.
     val together = new java.util.concurrent.CyclicBarrier(2)
     val fetched  = services.identityprojection.ProjectionDrafter.detailed(drafts, (record, film) => {
-      if (film <= 102) together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
-      Some(record.copy(imdbId = Some(s"tt$film")))
+      if (film.value <= 102) together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      Some(record.copy(imdbId = Some(ImdbId(s"tt$film"))))
     })
     fetched.map(_.record.imdbId) shouldBe Seq(Some("tt101"), Some("tt102"), Some("tt103"), Some("tt104"), None)
     fetched.map(_.anchor) shouldBe drafts.map(_.anchor)

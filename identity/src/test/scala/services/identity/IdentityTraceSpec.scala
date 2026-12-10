@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{KinoApollo, Multikino, Rialto, ListingKey}
+import models.{KinoApollo, ListingKey, Multikino, Rialto, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -120,7 +120,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val bare = listing(Rialto, "Tatarak")
     val open = IdentityResolver.resolve(Seq(bare), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(bare.key)
     val both = open.trace.nodes(bare.key)
-    (both.candidate.toSet ++ both.runnerUp.map(_.film)) shouldBe Set(1, 2)
+    (both.candidate.toSet ++ both.runnerUp.map(_.film)) shouldBe Set(TmdbId(1), TmdbId(2))
   }
 
   "a listing whose own match a sibling's evidence withdrew" should "say so, naming the sibling and its denial" in {

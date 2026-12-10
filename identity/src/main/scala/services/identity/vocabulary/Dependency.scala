@@ -1,6 +1,6 @@
 package services.identity.vocabulary
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 /**
  * One thing a decision depends on, as its RECEIPT names it: every external read is a [[Question]], read in one of the
@@ -152,7 +152,7 @@ object Dependency {
     case "detail"     => ListingKey.parse(argument).fold(Unparsed(id))(key => Lookup(via, Aspect.Answer, Question.VenuePage(key)))
     case "candidates" => queryOf(argument).fold(Unparsed(id))(query => Lookup(via, Aspect.Answer, Question.Candidate(query)))
     case _            => (Kinds.get(kind), argument.toIntOption) match {
-      case (Some(aspect), Some(film)) => Lookup(via, aspect, Question.FilmRecord(film))
+      case (Some(aspect), Some(film)) => Lookup(via, aspect, Question.FilmRecord(TmdbId(film)))
       case _                          => Unparsed(id)
     }
   }

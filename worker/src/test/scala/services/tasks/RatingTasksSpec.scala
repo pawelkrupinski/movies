@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 
 import services.tasktypes.TaskType
 
@@ -162,10 +162,10 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val resolvedAt = Instant.parse("2026-06-21T10:00:00Z")
     val firstAt    = resolvedAt.plusSeconds(300) // a representative post-resolution delay
     val fresh      = new InMemoryFreshnessStore
-    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(1454157), FreshnessKind.TmdbResolve, resolvedAt)
+    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157)), FreshnessKind.TmdbResolve, resolvedAt)
 
     val (metrics, seen) = recordingMetrics()
-    val dedup = RatingTasks.dedupKey(FreshnessKind.ImdbRating, CacheKey("Kumotry", Some(2026), titleNormalizer), Some(1454157)) // imdb|tmdb:1454157
+    val dedup = RatingTasks.dedupKey(FreshnessKind.ImdbRating, CacheKey("Kumotry", Some(2026), titleNormalizer), Some(TmdbId(1454157))) // imdb|tmdb:1454157
     val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
       (_, _) => Some("7.5"), Clock.fixed(firstAt, ZoneOffset.UTC), metrics = metrics)
 
@@ -179,7 +179,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "not record a delay for a legacy title-keyed rating (no tmdbId to correlate)" in {
     val fresh = new InMemoryFreshnessStore
-    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(1454157), FreshnessKind.TmdbResolve, Instant.parse("2026-06-21T10:00:00Z"))
+    fresh.markFresh(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157)), FreshnessKind.TmdbResolve, Instant.parse("2026-06-21T10:00:00Z"))
     val (metrics, seen) = recordingMetrics()
     val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => Some("7.5"), earlier, metrics = metrics)
 

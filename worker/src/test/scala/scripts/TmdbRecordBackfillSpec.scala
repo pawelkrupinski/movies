@@ -1,5 +1,6 @@
 package scripts
 
+import models.TmdbId
 import services.lookupfill.{NormalizingHttpFetch, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.HttpTmdbClient
 import clients.tools.{FakeHttpFetch, FixtureFile}
@@ -19,7 +20,7 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
 
   private def clock = new MutableClock(TestWiring.FixedInstant)
   /** The film every fixture tree holds TMDB's localized record of: Mulholland Drive, cast and language in it. */
-  private val film = 1018
+  private val film = TmdbId(1018)
   private def recorded(name: String): String = {
     val text = FixtureFile.resource(s"fixtures/08-06-2026/api.themoviedb.org/3/movie/$name")
     text.substring(text.indexOf('{'))
@@ -31,20 +32,20 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
     val local   = (minimal - "original_language" - "genres") + ("credits" -> Json.obj("crew" -> (minimal \ "credits" \ "crew").get))
     val doc     = new BsonDocument(TmdbStore.Partial.Local.field, TmdbStore.bsonOf(local))
       .append(TmdbStore.Partial.English.field, TmdbStore.bsonOf(TmdbNormalizer.minimal(Json.parse(recorded(s"$film.85ac50d9")))))
-    docs.put(TmdbKind.Film, Seq(film.toString -> doc))
+    docs.put(TmdbKind.Film, Seq(film.value.toString -> doc))
   }
 
-  private def states(docs: InMemoryTmdbDocuments, ids: Int*): Seq[RecordState] =
-    docs.get(TmdbKind.Film, ids.map(_.toString)).toSeq.flatMap { case (id, d) => RecordState.of(id, d) }
+  private def states(docs: InMemoryTmdbDocuments, ids: TmdbId*): Seq[RecordState] =
+    docs.get(TmdbKind.Film, ids.map(_.value.toString)).toSeq.flatMap { case (id, d) => RecordState.of(id, d) }
 
   "a record filed before the store kept cast, language and genres" should "be read again, refiled with all three, and not chosen again" in {
     val docs   = new InMemoryTmdbDocuments
     val time   = clock
     filedBeforeCast(docs)
     docs.put(TmdbKind.Film, Seq("2" -> new BsonDocument("hit", new BsonDocument())))   // a film a search named alone: no record
-    states(docs, film, 2) shouldBe Seq(RecordState(film, hasCast = false, hasLanguage = false, hasGenres = false))
+    states(docs, film, TmdbId(2)) shouldBe Seq(RecordState(film, hasCast = false, hasLanguage = false, hasGenres = false))
 
-    val chosen = select(states(docs, film, 2), scope = None)
+    val chosen = select(states(docs, film, TmdbId(2)), scope = None)
     chosen.toRead shouldBe Seq(film)
     val fetch  = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), new TmdbNormalizer(new TmdbStore(docs, time)))
     val client = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k")))
@@ -55,7 +56,7 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   "the selection" should "read only records lacking a language or genres, within the current films unless all are asked" in {
-    def state(id: Int, cast: Boolean, language: Boolean, genres: Boolean) = RecordState(id, cast, language, genres)
+    def state(id: Int, cast: Boolean, language: Boolean, genres: Boolean) = RecordState(TmdbId(id), cast, language, genres)
     val records = Seq(state(1, cast = false, language = false, genres = false), state(2, cast = true, language = false, genres = false),
       state(3, cast = true, language = true, genres = true),
       // read by code keeping all three: TMDB credits no one on it, so it is not asked again
@@ -63,9 +64,9 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
       // filed between the languages and the genres being kept
       state(5, cast = true, language = true, genres = false))
     select(records, scope = None) shouldBe
-      Selection(records = 5, lackingCast = 2, lackingLanguage = 2, lackingGenres = 3, inScope = 5, toRead = Seq(1, 2, 5))
-    select(records, scope = Some(Set(2, 3, 5, 99))) shouldBe
-      Selection(records = 5, lackingCast = 2, lackingLanguage = 2, lackingGenres = 3, inScope = 3, toRead = Seq(2, 5))
+      Selection(records = 5, lackingCast = 2, lackingLanguage = 2, lackingGenres = 3, inScope = 5, toRead = Seq(1, 2, 5).map(TmdbId(_)))
+    select(records, scope = Some(Set(2, 3, 5, 99).map(TmdbId(_)))) shouldBe
+      Selection(records = 5, lackingCast = 2, lackingLanguage = 2, lackingGenres = 3, inScope = 3, toRead = Seq(2, 5).map(TmdbId(_)))
   }
 
   "the concurrency" should "halve on a refusal, once per back-off window, never below one" in {
@@ -89,10 +90,10 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
       case _ if id == 3           => refuse(id, 404)
       case _                      => ()
     }
-    val outcome = readAll(1 to 20, read, time, time.advanceMillis, workers = 4)
+    val outcome = readAll((1 to 20).map(TmdbId(_)), id => read(id.value), time, time.advanceMillis, workers = 4)
     outcome.read shouldBe 18
     outcome.refusals shouldBe 2 + MaxAttempts
-    outcome.failed.map(_._1) shouldBe Seq(2, 3)
+    outcome.failed.map(_._1) shouldBe Seq(2, 3).map(TmdbId(_))
     asked.get(1).get shouldBe 3
     asked.get(3).get shouldBe 1
     outcome.finalConcurrency should be < 4

@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import services.identitymodel.IdentityModelService
 import services.lookupfill.StoredTmdbLookups
 import services.tmdb.{AsyncIdentityHistory, HistoryEntry, HistoryTmdbDocuments, IdentityHistory, InMemoryIdentityHistory, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
-import models.{CinemaMovie, KinoMuza, Movie, Multikino, Showtime}
+import models.{CinemaMovie, KinoMuza, Movie, Multikino, Showtime, TmdbPersonId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.{ManualScheduler, MutableClock, TestWiring}
@@ -178,7 +178,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
       new ManualScheduler(clock), clock = clock, history = history, build = "b1")
     service.takeUp()
     (1 to 50).foreach { i =>
-      tmdb.people(s"q$i", Seq(i))
+      tmdb.people(s"q$i", Seq(TmdbPersonId(i)))
       service.venueScraped(KinoMuza.displayName, ModelRead.corpus(Seq(KinoMuza -> (1 to i).map(n => row(KinoMuza, s"Film $n"))), titles))
       clock.advance(java.time.Duration.ofMinutes(1))
       service.drain()

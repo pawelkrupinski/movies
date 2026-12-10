@@ -2,7 +2,7 @@ package integration
 
 import java.time.Instant
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -45,7 +45,7 @@ class PinStoreContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
 
     it should "keep every claim apart" in {
       val store = fresh()
-      val pins  = Seq(PinClaim.IsFilm(1), PinClaim.NeverFilm(2), PinClaim.SameFilm).zip(Seq(Seq(first), Seq(second), Seq(first, second).sorted))
+      val pins  = Seq(PinClaim.IsFilm(TmdbId(1)), PinClaim.NeverFilm(TmdbId(2)), PinClaim.SameFilm).zip(Seq(Seq(first), Seq(second), Seq(first, second).sorted))
         .map { case (claim, listings) => Pin(listings, claim, "admin@example.com", "why", At) }
       pins.foreach(store.insert)
       store.all().toSet shouldBe pins.toSet

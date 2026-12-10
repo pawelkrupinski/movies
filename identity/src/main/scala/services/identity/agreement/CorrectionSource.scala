@@ -1,6 +1,6 @@
 package services.identity.agreement
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.{Dependency, Question}
 
@@ -15,7 +15,7 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, can
   private lazy val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
 
   /** The take's film and cluster, as its reading reads them ([[CorrectionReading.correctionOf]]). */
-  def model: Int                         = decision.film.getOrElse(throw new IllegalStateException("a correction is read of a take that names a film"))
+  def model: TmdbId                      = decision.film.getOrElse(throw new IllegalStateException("a correction is read of a take that names a film"))
   lazy val cluster: AgreementEvidence.Cluster = AgreementEvidence.Cluster(key, listings, digest)
 
   /** A TMDB lookup's filing read again and compared, as a verdict's is: when every TMDB search was filed under one id,

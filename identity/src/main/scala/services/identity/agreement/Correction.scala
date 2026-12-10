@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.measures.{FactRelations, Film}
 
 /** Whether two films' credited directors share one: the same person (`Shared`), other people (`Apart`), or a record credits none. */
@@ -32,10 +33,10 @@ object Correction {
 
   /** One kind of evidence against the model's take: the TMDB film it names instead (none: a film TMDB holds no record
    *  of, or one it only contradicts), and what it says, for the explanation. */
-  final case class Against(evidence: String, film: Option[Int], says: String)
+  final case class Against(evidence: String, film: Option[TmdbId], says: String)
 
   /** The correction: the film switched to (`None`: withdrawn), and the line that explains it. */
-  final case class Outcome(film: Option[Int], line: String)
+  final case class Outcome(film: Option[TmdbId], line: String)
 
   /** The correction as one rule id: `correction:` (switched to another film) or `withdrawal:` (left with none), then the
    *  evidence it rests on, read off its line — the kinds it names (`families+poster`), `relay` for a relay superseded by a
@@ -58,9 +59,9 @@ object Correction {
 
   /** The take corrected, if the evidence says so. `sharesDirector(film)`: do `film` and the model's share a director —
    *  [[DirectorOverlap.Unknown]] where either record credits none, which never lets a correction stand on the guard. */
-  def decide(model: String, against: Seq[Against], sharesDirector: Int => DirectorOverlap): Option[Outcome] = {
+  def decide(model: String, against: Seq[Against], sharesDirector: TmdbId => DirectorOverlap): Option[Outcome] = {
     def says = against.map(a => s"${a.evidence}: ${a.says}").mkString("; ")
-    val apart = (film: Int) => sharesDirector(film) == DirectorOverlap.Apart
+    val apart = (film: TmdbId) => sharesDirector(film) == DirectorOverlap.Apart
     // a film two kinds of evidence or more name, sharing no director with the model's: the take switches to it
     val named = against.flatMap(a => a.film.map(_ -> a.evidence)).distinct.groupMap(_._1)(_._2).filter { case (film, kinds) => kinds.size >= 2 && apart(film) }
     named.toSeq match {
