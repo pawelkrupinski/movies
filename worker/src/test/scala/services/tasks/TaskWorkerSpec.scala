@@ -37,16 +37,44 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     override def handle(task: Task): HandlerOutcome = { seen ::= task; outcome }
   }
 
+  /** A queue counting the claims that found nothing: how a spec knows its workers are parked. */
+  private class EmptyClaimCountingQueue extends InMemoryTaskQueue {
+    val emptyClaims = new AtomicInteger(0)
+    override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
+      val claimed = super.claim(workerId, lease, now)
+      if (claimed.isEmpty) emptyClaims.incrementAndGet()
+      claimed
+    }
+  }
+
+  /** A worker runs the queue's scrape task to Done: the handler saw it, and the completed task is removed outright. */
+  private def scrapeCompletesAndLeavesNothing(q: TaskQueue): Unit = {
+    val h = new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)
+    worker(q, Seq(h)).claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    h.seen.map(_.dedupKey) shouldBe List("scrape|x")
+    q.countByState() shouldBe empty
+  }
+
+  /** The released task "imdb|x" is not claimable at the worker's clock (it can't hot-loop), but is once the backoff window has passed. */
+  private def imdbHeldBackThenClaimableAfter10s(q: TaskQueue): Unit = {
+    q.claim(WorkerId("w1"), 1.minute, specClock.instant()) shouldBe None
+    q.claim(WorkerId("w1"), 1.minute, specClock.instant().plusSeconds(10)).map(_.dedupKey) shouldBe Some("imdb|x")
+  }
+
+  /** Starts `w`, waits for its handler to be in flight (`running`), and stops it. */
+  private def stoppedWhileRunning(w: TaskWorker, running: java.util.concurrent.CountDownLatch): Unit = {
+    w.start()
+    running.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    w.stop()
+  }
+
   private def worker(q: TaskQueue, hs: Seq[TaskHandler]) =
     TaskWorkers(q, hs, processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes), poolSize = settings.WorkerPoolSize(4), clock = specClock)
 
   "claimAndRun" should "claim a waiting task, run its handler, and remove it on Done" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ScrapeCinema, "scrape|x", Map("cinema" -> "x"), submittedAt = t0)
-    val h = new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)
-    worker(q, Seq(h)).claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-    h.seen.map(_.dedupKey) shouldBe List("scrape|x")
-    q.countByState() shouldBe empty // completed → removed outright
+    scrapeCompletesAndLeavesNothing(q)
   }
 
   it should "remove the task on Skipped just like Done" in {
@@ -81,9 +109,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
     // The worker released it with a backoff window (~5s for the first failure),
     // so an immediate re-claim at "now" finds nothing eligible…
-    q.claim(WorkerId("w1"), 1.minute, specClock.instant()) shouldBe None
-    // …but it's still a Waiting task, claimable once the window has passed.
-    q.claim(WorkerId("w1"), 1.minute, specClock.instant().plusSeconds(10)).map(_.dedupKey) shouldBe Some("imdb|x")
+    imdbHeldBackThenClaimableAfter10s(q)
   }
 
   it should "NOT charge an attempt for a Deferred task — it never ran" in {
@@ -154,8 +180,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val w = worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Deferred(Some("circuit open"), None))))
     w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-    q.claim(WorkerId("w1"), 1.minute, specClock.instant()) shouldBe None                                              // an unhinted defer still can't hot-loop
-    q.claim(WorkerId("w1"), 1.minute, specClock.instant().plusSeconds(10)).map(_.dedupKey) shouldBe Some("imdb|x")
+    imdbHeldBackThenClaimableAfter10s(q)
   }
 
   // Prod PL 2026-10-04: a pod replaced at 22:08 left three tasks worked-on until their 5-minute lease ran out.
@@ -172,9 +197,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       }
     }
     val w = TaskWorkers(q, Seq(fetching), poolSize = settings.WorkerPoolSize(1), clock = specClock)
-    w.start()
-    running.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-    w.stop()
+    stoppedWhileRunning(w, running)
     q.countByState() shouldBe Map(TaskState.Waiting -> 1L)
     q.claim(WorkerId("next-pod"), 5.minutes, specClock.instant()).map(t => (t.dedupKey, t.attempts)) shouldBe Some(("rating|x", 1))
   }
@@ -194,9 +217,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       }
     }
     val w = TaskWorkers(q, Seq(stubborn), poolSize = settings.WorkerPoolSize(1), stopGrace = 50.millis, clock = specClock)
-    w.start()
-    running.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-    w.stop()
+    stoppedWhileRunning(w, running)
     q.countByState() shouldBe Map(TaskState.Waiting -> 1L)            // handed back by the stop itself
     finish.countDown()                                                // the handler finishes late…
     eventually(timeout(Span(SpecTimeouts.Io.toMillis, Millis))) {
@@ -461,10 +482,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.reapExpiredLeases(now = t0.plusSeconds(59)) shouldBe 0 // still leased
 
     q.reapExpiredLeases(now = t0.plusSeconds(61)) shouldBe 1 // reaped back to waiting (the shared reaper's job)
-    val h = new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)
-    worker(q, Seq(h)).claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-    h.seen.map(_.dedupKey) shouldBe List("scrape|x")
-    q.countByState() shouldBe empty // completed → removed
+    scrapeCompletesAndLeavesNothing(q)
   }
 
   "InMemoryTaskQueue.watchWaiting" should "ring on a fresh enqueue, not on a duplicate, and stop after close" in {
@@ -534,14 +552,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   }
 
   "a running pool" should "pick up a task pushed after start via the doorbell, without waiting out the idle backstop" in {
-    val emptyClaims = new AtomicInteger(0)
-    val q = new InMemoryTaskQueue {
-      override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
-        val claimed = super.claim(workerId, lease, now)
-        if (claimed.isEmpty) emptyClaims.incrementAndGet()
-        claimed
-      }
-    }
+    val q = new EmptyClaimCountingQueue
+    import q.emptyClaims
     val h = new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)
     // idleBackstop a full minute: the ONLY way this task runs inside the
     // assertion window is the watchWaiting doorbell ringing the parked worker.
@@ -565,14 +577,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   // never ended, ate the root's whole stop grace, and left every pool closed after it no time at all (Main #3199,
   // WorkerWiringLifecycleSpec: five pools unterminated).
   it should "end its loops when the root shuts their pool before stopping the worker" in {
-    val emptyClaims = new AtomicInteger(0)
-    val q = new InMemoryTaskQueue {
-      override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
-        val claimed = super.claim(workerId, lease, now)
-        if (claimed.isEmpty) emptyClaims.incrementAndGet()
-        claimed
-      }
-    }
+    val q = new EmptyClaimCountingQueue
+    import q.emptyClaims
     val resources = new tools.ManagedResources(tools.SpecStopwatch.Frozen)
     val w = TaskWorkers(q, Seq.empty, idleBackstop = services.tasks.TaskWorker.IdleBackstop(1.minute),
       poolSize = settings.WorkerPoolSize(2), clock = specClock, threadPools = tools.ThreadPools.managedBy(resources),
@@ -597,14 +603,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       override def getZone: java.time.ZoneId                   = java.time.ZoneOffset.UTC
       override def withZone(zone: java.time.ZoneId): java.time.Clock = this
     }
-    val emptyClaims = new AtomicInteger(0)
-    val q = new InMemoryTaskQueue {
-      override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
-        val claimed = super.claim(workerId, lease, now)
-        if (claimed.isEmpty) emptyClaims.incrementAndGet()
-        claimed
-      }
-    }
+    val q = new EmptyClaimCountingQueue
+    import q.emptyClaims
     val claimedAt = new java.util.concurrent.atomic.AtomicReference[Instant]()
     val h = new RecordingHandler(ScrapeCinema, HandlerOutcome.Done) {
       override def handle(task: Task): HandlerOutcome = { claimedAt.set(clock.instant()); super.handle(task) }
