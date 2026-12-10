@@ -578,19 +578,34 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     reads.findsRead.get("tt0048561") shouldBe Some(18148)
   }
 
+  /** DE "Geister" at Bali-Kino (drift seed 8): the slice's run on a clock at its recording, its core listings (the arriving ones) and the rest (the booted). */
+  private final case class Geister(run: IdentityDrift.SliceRun, clock: MutableClock, core: Set[models.ListingKey],
+                                   arriving: Seq[services.identity.measures.Listing], booted: Seq[services.identity.measures.Listing])
+  private def geisterSlice(): Geister = {
+    val run   = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
+    val clock = new MutableClock(run.slice.recordedAt)
+    val core  = run.slice.core.map(_.key).toSet
+    val (arriving, booted) = run.listings.partition(l => core(l.key))
+    Geister(run, clock, core, arriving, booted)
+  }
+
+  /** A replay worker behind the full gate, booted on `booted` and projected, then handed `arriving` in one scrape. */
+  private def gatedWorkerWithArrivalsHeld(run: IdentityDrift.SliceRun, clock: MutableClock, booted: Seq[services.identity.measures.Listing],
+                                          arriving: Seq[services.identity.measures.Listing]): IdentityDrift.Worker = {
+    val gated = new IdentityDrift.Worker(run.readsAt(clock), seed = 8, gatePercent = 100, clock,
+      gating = families => services.identity.ListingReadiness.all(families))
+    gated.boot(booted); gated.project()
+    gated.scraped(arriving)
+    gated
+  }
+
   // Fix 1's input gate, as the drift replay models it (docs/design/identity-structural-fixes.md, fix 3): the replay's worker
   // holds a listing through the worker's own gate (ModelInputGate), its readiness the live stage's questions of the listing
   // against the replay's answers -- the late-answer class of DE "Geister" (Bali-Kino, drift seed 8), whose own family title
   // asks the model took the listing in before.
   "the drift replay's worker" should "hold a new listing out of its model until the gate's asks are answered, then take it in" in {
-    val run   = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
-    val clock = new MutableClock(run.slice.recordedAt)
-    val core  = run.slice.core.map(_.key).toSet
-    val (arriving, booted) = run.listings.partition(l => core(l.key))
-    val gated = new IdentityDrift.Worker(run.readsAt(clock), seed = 8, gatePercent = 100, clock,
-      gating = families => services.identity.ListingReadiness.all(families))
-    gated.boot(booted); gated.project()
-    gated.scraped(arriving)
+    val Geister(run, clock, core, arriving, booted) = geisterSlice()
+    val gated = gatedWorkerWithArrivalsHeld(run, clock, booted, arriving)
     arriving.foreach(l => withClue(l.key)(gated.model.held(l.key) shouldBe None))
     gated.inputGate.heldNew.map(_.newest.key).toSet shouldBe core
     gated.project()
@@ -602,10 +617,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   it should "take in a scrape's newer version over the held one its answers made ready in the same step" in {
     // the held version promoted ahead of the scrape and the scrape's own newer version of that key, both handed the model:
     // the first kept, the model took the stale one -- the worker's drain promotes it a drain earlier, then takes the newer
-    val run   = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
-    val clock = new MutableClock(run.slice.recordedAt)
-    val core  = run.slice.core.map(_.key).toSet
-    val (arriving, booted) = run.listings.partition(l => core(l.key))
+    val Geister(run, clock, core, arriving, booted) = geisterSlice()
     var answered = false
     val readiness = new services.identity.ListingReadiness {
       def awaiting(listing: services.identity.measures.Listing): Set[services.identity.vocabulary.Question] =
@@ -641,24 +653,15 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   }
 
   it should "be read ahead for every listing the replay worker's gate reads in a scrape's pass" in {
-    val run   = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
-    val clock = new MutableClock(run.slice.recordedAt)
-    val core  = run.slice.core.map(_.key).toSet
-    val (arriving, booted) = run.listings.partition(l => core(l.key))
-    val gated = new IdentityDrift.Worker(run.readsAt(clock), seed = 8, gatePercent = 100, clock,
-      gating = families => services.identity.ListingReadiness.all(families))
-    gated.boot(booted); gated.project()
-    gated.scraped(arriving)
+    val Geister(run, clock, core, arriving, booted) = geisterSlice()
+    val gated = gatedWorkerWithArrivalsHeld(run, clock, booted, arriving)
     gated.inputGate.heldNew.map(_.newest.key).toSet shouldBe core
     gated.gateQuestions.readAheadCount.get should be >= arriving.size.toLong
     gated.gateQuestions.askedInPass.get shouldBe 0L
   }
 
   it should "take every version in at once with the gate off (WorkerWiring.modelReadiness returning Always)" in {
-    val run   = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
-    val clock = new MutableClock(run.slice.recordedAt)
-    val core  = run.slice.core.map(_.key).toSet
-    val (arriving, booted) = run.listings.partition(l => core(l.key))
+    val Geister(run, clock, core, arriving, booted) = geisterSlice()
     val worker = new IdentityDrift.Worker(run.readsAt(clock), seed = 8, gatePercent = 100, clock,
       gating = _ => services.identity.ListingReadiness.Always)
     worker.boot(booted); worker.project()
