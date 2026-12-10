@@ -47,8 +47,12 @@ def named(text, globs_count):
     """PURE: (plain references, wildcard references, exclusion wildcards) a file's text names, comment lines aside."""
     lines = [l for l in text.splitlines() if not l.strip().startswith("#")]
     refs = [r for line in lines for r in REFERENCE.findall(line)]
-    wild = [r for r in refs if globs_count and "*" in r and "**" not in r]
+    wild = [r for r in refs if globs_count and is_wildcard(r)]
     return [r for r in refs if r not in wild], wild, [r for line in lines for r in EXCLUSION.findall(line)]
+
+
+def is_wildcard(ref):
+    return "*" in ref and "**" not in ref
 
 
 def candidates(ref):
