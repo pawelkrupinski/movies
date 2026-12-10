@@ -44,7 +44,8 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   /** What happened, as the projection and the stage tell it: the events the publisher drains. */
   private val feed = new ChangeFeed[StagingEvent](100)
   private def moved(listing: ListingKey, before: Option[Int], after: Option[Int]) = TakeChange(listing, Some(FilmId("film")), before.map(TmdbId(_)), after.map(TmdbId(_)))
-  private def decidedOn(listing: ListingKey, film: Option[Int], joined: Boolean = false) = TakeChange(listing, None, None, film.map(TmdbId(_)), joined = joined)
+  private def decidedOn(listing: ListingKey, film: Option[Int], joined: Boolean = false) = TakeChange(listing, None, None, film.map(TmdbId(_)),
+    placing = if (joined) TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster)
   private var projections = 0L
   /** One written projection's change list, told to the feed. */
   private def projected(changes: TakeChange*): Unit = {
@@ -78,7 +79,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
   "The staging publisher" should "stage each cluster still waiting, with its questions, their outcomes and how many were attempted" in {
     val docs = new InMemoryStagingDocuments
-    waits    = Map(Set(dune, dune2) -> WaitingOn(1, Set(search, record, find), onTmdb = false))
+    waits    = Map(Set(dune, dune2) -> WaitingOn(1, Set(search, record, find), WaitingOn.TmdbWait.NotWaiting))
     outcomes = Map(search -> QuestionMemory.Outcome.Answered,
       record -> QuestionMemory.Outcome.Failed(2, Instant.parse("2026-10-24T12:10:00Z"), Some("www.wikidata.org")))
     taken    = Some(resolution(decision(Seq(dune, dune2), unanswered = 1), decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
@@ -101,7 +102,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   it should "resolve a cluster that waits on nothing now, with the take it got, how long it waited, and its questions' last outcomes" in {
     val docs = new InMemoryStagingDocuments
     val live = publisher(docs)
-    waits    = Map(Set(dune) -> WaitingOn(0, Set(search, find), onTmdb = false))
+    waits    = Map(Set(dune) -> WaitingOn(0, Set(search, find), WaitingOn.TmdbWait.NotWaiting))
     outcomes = Map.empty
     taken    = Some(resolution(decision(Seq(dune))))
     live.publish()
@@ -164,7 +165,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val docs = new CountingDocuments
     val live = publisher(docs)
     // Rialto's listing alone, then joined by Kino Muza's: a cluster whose smallest listing, its id, is another
-    waits = Map(Set(dune2) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(dune2) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune2))))
     live.publish()
 
@@ -272,7 +273,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val docs = new InMemoryStagingDocuments
     var read = Seq(published(dune, 2021, "Denis Villeneuve"))
     val live = publisher(docs, read = () => read.iterator)
-    waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune))))
     live.publish()
     def listed = shown(docs).find(_.staging).get.listings.head.facts.map(f => f.name -> f.value).toMap
@@ -317,7 +318,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
   it should "stage a cluster since its wait began, not since a publish first saw it" in {
     val docs = new InMemoryStagingDocuments
-    waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune))))
     val began = clock.millis()
     feed.offer(Seq(StagingEvent.Waiting(StoredFamily.idOf(Seq(dune)).value, began, Set(search))))
@@ -332,13 +333,13 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val docs  = new InMemoryStagingDocuments
     val keyOf = Map[Set[ListingKey], String](Set(dune) -> "7", Set(dune2) -> "3", Set(dune, dune2) -> "3")
     val live  = publisher(docs, clusterKey = d => keyOf(d.members.toSet))
-    waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune)), decision(Seq(dune2), Some(438631), ResolverDecision.Basis.OwnMatch)))
     val began = clock.millis()
     feed.offer(Seq(StagingEvent.Waiting("7", began, Set(search))))
     live.publish()
     clock.advanceSeconds(60)
-    waits = Map(Set(dune, dune2) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(dune, dune2) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune, dune2))))
     feed.offer(Seq(StagingEvent.Waiting("3", clock.millis(), Set(search)), StagingEvent.Merged("3", "7", clock.millis())))
     live.publish()
@@ -351,7 +352,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val docs = new InMemoryStagingDocuments
     val live = publisher(docs, storedFilm = Map(17281 -> Film("Gigi")).get)
     val gigi = key("ZOO PALAST Berlin", "Gigi")
-    waits = Map(Set(gigi) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(gigi) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(gigi), None, ResolverDecision.Basis.Vetoed)))
     live.publish()
     val began = shown(docs).head.since
@@ -404,11 +405,11 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   it should "list the longest waiting up to its cap" in {
     val docs = new InMemoryStagingDocuments
     val live = publisher(docs, stagingCap = 1)
-    waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune)), decision(Seq(belle))))
     live.publish()
     clock.advanceSeconds(20)
-    waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false), Set(belle) -> WaitingOn(1, Set.empty, onTmdb = false))
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting), Set(belle) -> WaitingOn(1, Set.empty, WaitingOn.TmdbWait.NotWaiting))
     live.publish()
     shown(docs).map(_.listings.head.rawTitle) shouldBe Seq("Diuna")   // the one waiting longest
     new IdentityStaging(docs).read(Map.empty).head.beat.map(b => (b.staging, b.shown)) shouldBe Some((2, 1))
@@ -422,7 +423,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val docs = new CountingDocuments
     val live = publisher(docs)
     outcomes = Map.empty
-    waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false), Set(belle) -> WaitingOn(0, Set(find), onTmdb = false))
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting), Set(belle) -> WaitingOn(0, Set(find), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune)), decision(Seq(belle))))
     live.publish()
     docs.written.size shouldBe 3
@@ -439,7 +440,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
   it should "resume from what it published before a restart: a cluster waiting since then keeps its start" in {
     val docs = new InMemoryStagingDocuments
-    waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false))
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(dune))))
     publisher(docs).publish()
     val since = shown(docs).head.since
@@ -544,7 +545,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
         val clusters  = groups.map(ls => ls -> Option.when(rng.nextInt(3) != 0)(1 + rng.nextInt(3)))
         taken = Some(resolution(clusters.map { case (ls, film) => decision(ls, film, ResolverDecision.Basis.OwnMatch) }*))
         // some clusters wait, and settle later — changing their film or not
-        waits = clusters.collect { case (ls, _) if rng.nextInt(4) == 0 => ls.toSet[ListingKey] -> WaitingOn(0, Set(search), onTmdb = false) }.toMap
+        waits = clusters.collect { case (ls, _) if rng.nextInt(4) == 0 => ls.toSet[ListingKey] -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting) }.toMap
         val changes = clusters.flatMap { case (ls, film) =>
           ls.flatMap { l =>
             stored.get(l) match {

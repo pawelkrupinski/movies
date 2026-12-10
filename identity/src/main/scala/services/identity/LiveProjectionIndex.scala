@@ -368,7 +368,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
             val joined = entries.get(k).flatMap(e => Option(e.cluster)).exists { id =>
               clusterPlaced.getOrElseUpdate(id, clusters.get(id).exists(_.members.exists(wasPlaced)))
             }
-            Some(TakeChange(k, None, None, now.tmdbId, joined = joined))
+            Some(TakeChange(k, None, None, now.tmdbId, placing = if (joined) TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster))
         }
       }
     }.toSeq.sortBy(_.listing)

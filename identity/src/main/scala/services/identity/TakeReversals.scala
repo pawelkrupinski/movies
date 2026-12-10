@@ -64,7 +64,8 @@ final class TakeReversals(horizon: FiniteDuration = TakeReversals.Horizon, maxHe
       held.put(change.listing, Held(change.before, change.after, stage, deployed(change), together, now, projection))
       if (held.size > maxHeld) forget(now)
       last.filter(h => h.before == change.after && h.after == change.before)
-        .map(h => Reversal(change, stage, h, (now - h.at) / 1000.0, projection - h.projection, together != h.members))
+        .map(h => Reversal(change, stage, h, (now - h.at) / 1000.0, projection - h.projection,
+          if (together != h.members) Reversal.Holding.Regrouped else Reversal.Holding.Same))
     }
   }
 
@@ -104,9 +105,10 @@ object TakeReversals {
                         at: Long, projection: Long)
 
   /** `change`, decided at `stage`, undoing `undone`, `seconds` and `projections` written projections after it;
-   *  `regrouped`: the decision now holding the listing holds other listings than the one that took it off. */
+   *  `holding`: whether the decision now holding the listing holds other listings than the one that took it off. */
   final case class Reversal(change: TakeChange, stage: Option[String], undone: Held, seconds: Double, projections: Long,
-                            regrouped: Boolean) {
+                            holding: Reversal.Holding) {
+    def regrouped: Boolean   = holding == Reversal.Holding.Regrouped
     def oscillation: Boolean = projections <= OscillationWindow
     def flip: Boolean        = !undone.deploy && !deployed(change)
     /** Why it reversed, by `scripts/flip-timeline`'s classes and in its order, first match wins, as far as the worker can
@@ -139,5 +141,9 @@ object TakeReversals {
   private def reportedTrigger(change: TakeChange): Option[String] =
     if (change.basisAfter.contains(ResolverDecision.Basis.Pinned) || change.basisBefore.contains(ResolverDecision.Basis.Pinned)) Some("review")
     else change.trigger
+  object Reversal {
+    enum Holding { case Same, Regrouped }
+  }
+
   private def deployed(change: TakeChange): Boolean = reportedTrigger(change).contains("deploy")
 }

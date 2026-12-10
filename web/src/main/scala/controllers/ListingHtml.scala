@@ -10,8 +10,8 @@ import play.api.mvc.RequestHeader
  *  JSON-LD. Renders for nobody: nothing here can ask who made the request ([[MovieController]]). */
 final class ListingHtml(
   oauthProviders: Set[String],
-  // The navbar's Debug tab: on outside production (`DevMode.enabled`).
-  devMode: Boolean,
+  // The navbar's Debug tab is on outside production (`DevMode.enabled`).
+  environment: play.api.Mode,
   // Rewrites every page's inline `<script>`/`<style>`
   // blocks — the composition root's choice for this mode
   // (`Minifier.forMode`), so its memo caches live and die
@@ -46,7 +46,7 @@ final class ListingHtml(
       schedules,
       listed.cinemaDisplayNames,
       listed.cinemaPillMap,
-      devMode, minifier, oauthProviders, renderedAt = now,
+      DevMode.enabled(environment), minifier, oauthProviders, renderedAt = now,
       isLargeCity     = isLargeCity,
       pageTitle       = meta.title,
       pageDescription = meta.description,

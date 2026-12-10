@@ -134,21 +134,25 @@ object TmdbFilmRecord {
     datedByCountry(block).filter(_._1.length == 2).flatMap { case (country, dates) =>
       dates.filter(release => (release \ "type").asOpt[Int].exists(CinemaReleaseTypes))
         .flatMap(release => (release \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption).map { year =>
-          Release(country, year, (release \ "note").asOpt[String].exists(note => DecorationWords.billsAnEdition(Seq(note), Nil)))
+          Release(country, year, (if ((release \ "note").asOpt[String].exists(note => DecorationWords.billsAnEdition(Seq(note), Nil))) Release.Kind.Edition else Release.Kind.Screening))
         })
-    }.distinct.sortBy(r => (r.country, r.year, r.edition)).map(_.code).mkString
+    }.distinct.sortBy(r => (r.country, r.year, r.kind.ordinal)).map(_.code).mkString
 
   /** TMDB's release types a cinema screens: 1 premiere, 2 limited theatrical, 3 theatrical. */
   private val CinemaReleaseTypes = Set(1, 2, 3)
 
   /** One dated cinema release of a film: its country (ISO-3166-1), its year, and whether its note names an edition. */
-  final case class Release(country: String, year: Int, edition: Boolean) {
-    def code: String = s"$country$year${if (edition) 'E' else '-'}"
+  final case class Release(country: String, year: Int, kind: Release.Kind) {
+    def edition: Boolean = kind == Release.Kind.Edition
+    def code: String     = s"$country$year${if (edition) 'E' else '-'}"
   }
   object Release {
+    /** What a release's note says it is: an ordinary screening, or an edition (a cut, a restoration). */
+    enum Kind { case Screening, Edition }
+
     /** The releases [[releases]] ran together. */
     def all(codes: String): Seq[Release] = codes.grouped(7).filter(_.length == 7).flatMap(code =>
-      code.substring(2, 6).toIntOption.map(Release(code.take(2), _, code(6) == 'E'))).toSeq
+      code.substring(2, 6).toIntOption.map(Release(code.take(2), _, (if (code(6) == 'E') Release.Kind.Edition else Release.Kind.Screening)))).toSeq
   }
 
   /** The crew jobs a film's record reads as its directors — and so the jobs the normalized store's

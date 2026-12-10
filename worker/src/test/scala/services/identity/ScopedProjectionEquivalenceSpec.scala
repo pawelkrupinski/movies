@@ -205,7 +205,8 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       val kind = before.get(listing) match {
         case Some(was) if was == now => None
         case Some(was) => Some(TakeChange(listing, Some(FilmId("film")), was, now).kind)
-        case None      => Some(TakeChange(listing, None, None, now, joined = clusterOf.getOrElse(listing, Set.empty).exists(before.contains)).kind)
+        case None      => Some(TakeChange(listing, None, None, now,
+          placing = if (clusterOf.getOrElse(listing, Set.empty).exists(before.contains)) TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster).kind)
       }
       kind.map(k => s"${k.label} ${ListingKey.serialised(listing)} ${before.get(listing).flatten} -> $now")
     }.sorted

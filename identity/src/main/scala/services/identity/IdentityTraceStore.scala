@@ -199,9 +199,13 @@ private[identity] object CoalescedTraceWrites {
   /** How long [[CoalescedTraceWrites.close]] waits for an interrupted write to end. */
   val CloseWithin: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(10, "seconds")
 
-  /** The removals and each family's latest hand-over, in hand-over order; `closed`: nothing is kept any more. */
+  /** Whether the writer still keeps what is handed over: once shut, a drain racing the stop keeps nothing. */
+  enum Intake { case Open, Shut }
+
+  /** The removals and each family's latest hand-over, in hand-over order; `intake` shut: nothing is kept any more. */
   final case class Waiting(removed: Set[StoredFamilyId], pending: scala.collection.immutable.VectorMap[StoredFamilyId, () => IterableOnce[ListingTrace]],
-                           closed: Boolean) {
+                           intake: Intake) {
+    def closed: Boolean = intake == Intake.Shut
     def isEmpty: Boolean = removed.isEmpty && pending.isEmpty
     /** `gone` removed (a pending hand-over of one dropped), then `added` handed over, each replacing its family's. */
     def handed(gone: Set[StoredFamilyId], added: Seq[FamilyTraces]): Waiting = {
@@ -215,8 +219,8 @@ private[identity] object CoalescedTraceWrites {
     def taken: Waiting = copy(removed = Set.empty, pending = scala.collection.immutable.VectorMap.empty)
   }
   object Waiting {
-    val Empty: Waiting  = Waiting(Set.empty, scala.collection.immutable.VectorMap.empty, closed = false)
-    val Closed: Waiting = Empty.copy(closed = true)
+    val Empty: Waiting  = Waiting(Set.empty, scala.collection.immutable.VectorMap.empty, Intake.Open)
+    val Closed: Waiting = Empty.copy(intake = Intake.Shut)
   }
 }
 

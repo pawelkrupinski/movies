@@ -82,8 +82,8 @@ class TmdbFilmRecordSpec extends AnyFlatSpec with Matchers {
 
   "A film's record" should "keep the cinema releases TMDB dates, each with whether its note names an edition" in {
     val gb = TmdbFilmRecord.Release.all(apocalypseNow.releases.get).filter(_.country == "GB")
-    gb shouldBe Seq(TmdbFilmRecord.Release("GB", 1979, edition = false), TmdbFilmRecord.Release("GB", 1995, edition = true),
-      TmdbFilmRecord.Release("GB", 2001, edition = true), TmdbFilmRecord.Release("GB", 2011, edition = true), TmdbFilmRecord.Release("GB", 2019, edition = true))
+    gb shouldBe Seq(TmdbFilmRecord.Release("GB", 1979, TmdbFilmRecord.Release.Kind.Screening), TmdbFilmRecord.Release("GB", 1995, TmdbFilmRecord.Release.Kind.Edition),
+      TmdbFilmRecord.Release("GB", 2001, TmdbFilmRecord.Release.Kind.Edition), TmdbFilmRecord.Release("GB", 2011, TmdbFilmRecord.Release.Kind.Edition), TmdbFilmRecord.Release("GB", 2019, TmdbFilmRecord.Release.Kind.Edition))
   }
 
   "A listing's year" should "be read against the closest of the film's cinema releases in the venue's country" in {

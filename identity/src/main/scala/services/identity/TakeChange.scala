@@ -12,7 +12,7 @@ import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
  *
  *  A listing on a stored film (`previousFilm`, which held TMDB film `before`) whose cluster now takes another TMDB film
  *  (`after`) MOVED: `lost`, `gained` or `changed`. A listing on no stored film yet that a cluster now holds was DECIDED
- *  (`previousFilm` and `before` none, `after` the film it took or none) — `joined` when its cluster holds a listing on a
+ *  (`previousFilm` and `before` none, `after` the film it took or none) — `joined` ([[TakeChange.Placing]]) when its cluster holds a listing on a
  *  stored film already (a re-scraped venue's "NAZA" joining the NAZA match), else a new cluster's. A listing that left
  *  the schedule has no cluster,
  *  and a re-key or merge that keeps the TMDB film changes no take: neither is one. `basisBefore` is the decision the
@@ -24,9 +24,11 @@ import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
  *  for a move, whether its evidence moved or the code did ([[TakeCauses]]). */
 final case class TakeChange(listing: ListingKey, previousFilm: Option[FilmId], before: Option[TmdbId], after: Option[TmdbId],
                             basisBefore: Option[ResolverDecision.Basis] = None, basisAfter: Option[ResolverDecision.Basis] = None,
-                            joined: Boolean = false, prior: Option[TakeChange.Prior] = None,
+                            placing: TakeChange.Placing = TakeChange.Placing.NewCluster, prior: Option[TakeChange.Prior] = None,
                             published: Option[Listing] = None, formerly: Option[Listing] = None, trigger: Option[String] = None,
                             cause: Option[TakeChange.Cause] = None) {
+  def joined: Boolean = placing == TakeChange.Placing.JoinedPlaced
+
   def kind: TakeChange.Kind = (previousFilm, before, after) match {
     case (None, _, _) if joined => TakeChange.Kind.Joined
     case (None, _, _)           => TakeChange.Kind.Decided
@@ -41,6 +43,9 @@ final case class TakeChange(listing: ListingKey, previousFilm: Option[FilmId], b
 }
 
 object TakeChange {
+  /** Where a newly decided listing's cluster stood: a cluster of its own, or one that already holds a listing on a stored film. */
+  enum Placing { case NewCluster, JoinedPlaced }
+
   enum Kind {
     case Decided, Joined, Lost, Changed, Gained
     def label: String = toString.toLowerCase(Locale.ROOT)

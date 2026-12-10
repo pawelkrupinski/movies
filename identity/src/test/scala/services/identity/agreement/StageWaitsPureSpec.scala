@@ -21,7 +21,7 @@ class StageWaitsPureSpec extends AnyFlatSpec with Matchers {
   "A decision waited on" should "wait on every kept wait, minus the questions attempted, and on TMDB where its fill is blind" in {
     val got = waitingOf(decision, Some(ClusterWait(1L, Set(record, other), blindAt = Some(5L))), Some(ClusterWait(1L, Set(other))),
       Some(StandingTakes.Hold(Set(held), decision.members)), _ == other)
-    got shouldBe WaitingOn(2, Set(record, held), onTmdb = true)
+    got shouldBe WaitingOn(2, Set(record, held), WaitingOn.TmdbWait.Waiting)
   }
 
   "A dependency" should "name the question of an answer, an attempt or a lookup, and none for a question asked, the year or an unparsed id" in {

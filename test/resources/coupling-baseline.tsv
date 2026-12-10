@@ -183,7 +183,7 @@ databag	controllers.UptimeTriage	10
 databag	models.CityPickerGroups	10
 databag	models.SpanishRoster	12
 databag	models.UsRoster	12
-databag	modules.webwiring.MovieControllerWiring	11
+databag	modules.webwiring.MovieControllerWiring	10
 databag	services.agreementasks.AgreementQuestions	29
 databag	services.cinemas.pl.HeliosVenues	54
 databag	services.cinemas.pl.MsiScraper	10

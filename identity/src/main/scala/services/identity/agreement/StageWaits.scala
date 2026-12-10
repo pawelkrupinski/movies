@@ -130,7 +130,7 @@ object StageWaits {
         decision.unanswered,
         (cluster.fold(Set.empty[Question])(_.gaps) ++ correction.fold(Set.empty[Question])(_.gaps) ++
           hold.fold(Set.empty[Question])(_.waits)).filterNot(tried),
-        onTmdb = cluster.exists(_.blindAt.isDefined))
+        tmdb = if (cluster.exists(_.blindAt.isDefined)) WaitingOn.TmdbWait.Waiting else WaitingOn.TmdbWait.NotWaiting)
 
   /** `decision`'s outcome with the questions the stage holds it pending on: as it stands when none, else Pending on them
    *  (a model's own awaited ones beside, for a take the model did not make). Pure: [[StageWaits.outcomeOf]] reads, this decides. */

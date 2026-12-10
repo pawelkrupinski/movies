@@ -22,7 +22,7 @@ private[services] final class StagedResolutions(changes: StagedChanges) {
       StagedClusters.resolvedOf(was, sorted.settled.get(key), reading, digest.endedOf.getOrElse(key, now), known)
     } ++ sorted.between.map { case (key, decision, w) =>
       // never seen waiting: its take, and the questions it waited on as the memory tells them now
-      StagedClusters.stagedOf(key, decision, reading, WaitingOn(0, w.questions, onTmdb = false), w.at, known)
+      StagedClusters.stagedOf(key, decision, reading, WaitingOn(0, w.questions, WaitingOn.TmdbWait.NotWaiting), w.at, known)
         .copy(resolvedAt = Some(digest.endedOf.getOrElse(key, now)), resolution = Some(StagedCluster.Settled))
     }
     val (waitedThenChanged, settledAlone) = waited.toSeq.partition(c => c.resolution.contains(StagedCluster.Settled) && changedClusters.contains(c.key))
