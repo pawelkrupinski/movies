@@ -3,7 +3,7 @@ package controllers
 import java.time.Instant
 
 import play.api.mvc.{Result, Results}
-import services.review.{ReviewAnswers, ReviewCard, ReviewCluster, ReviewPage}
+import services.review.{ReviewAnswers, ReviewCluster, ReviewPage}
 
 /**
  * A review page of cards (`review.scala.html`): the clusters selected, the answered ones hidden unless asked for,
@@ -18,7 +18,9 @@ final class ReviewCardsPage(answers: ReviewAnswers, reads: ReviewReads, notices:
     val (labels, labelsError) = labelsRead
     val choice         = ReviewCardsPage.choose(clusters, index.answerFor(_).isDefined, showAnswered, limit)
     val cards          = reads.cards(choice.shown, labels, index).map(dress)
-    val view           = ReviewCardsPage.view(page, country, choice, cards, showAnswered, limit, controls, errors ++ labelsError ++ notices)
+    val order          = choice.shown.map(_._1.id).zipWithIndex.toMap // the cards in the order chosen
+    val view           = ReviewView(page, country.getOrElse("all"), cards.sortBy(card => order(card.cluster.id)), total = choice.open,
+      answeredHidden = choice.answeredHidden, choice.answered, showAnswered, limit, controls, errors ++ labelsError ++ notices)
     Results.Ok(views.html.review(view)).withHeaders("Content-Security-Policy" -> controllers.CspFilter.WithGoogleFonts)
   }
 }
@@ -34,13 +36,5 @@ object ReviewCardsPage {
     val (done, notDone) = selected.partition { case (cluster, _) => isAnswered(cluster) }
     val open            = if (showAnswered == AnsweredCards.Shown) selected else notDone
     Choice(open.take(limit), open.size, selected.size - open.size, done.size)
-  }
-
-  /** The page's view: the cards in the order chosen, "all" for no country. */
-  def view(page: ReviewPage, country: Option[String], choice: Choice, cards: Seq[ReviewCard], showAnswered: AnsweredCards, limit: Int,
-           controls: ReviewView.Controls, notices: Seq[String]): ReviewView = {
-    val order = choice.shown.map(_._1.id).zipWithIndex.toMap
-    ReviewView(page, country.getOrElse("all"), cards.sortBy(card => order(card.cluster.id)), total = choice.open,
-      answeredHidden = choice.answeredHidden, choice.answered, showAnswered, limit, controls, notices)
   }
 }

@@ -28,7 +28,7 @@ import models.*
  */
 private[controllers] object TuneSamples {
 
-  import TuneSampleMovies.resolved
+  import TuneSampleMovies.{rated, resolved}
 
   private val base = LocalDate.of(2026, 6, 4)
 
@@ -53,7 +53,7 @@ private[controllers] object TuneSamples {
     )
 
   private def rich = schedule(
-    resolved("Incepcja", Seq("Sci-Fi", "Akcja"), Some(148), Some(2010), imdb = Some(8.8), metascore = Some(74), rt = Some(87), filmweb = Some(7.6)),
+    resolved("Incepcja", Seq("Sci-Fi", "Akcja"), Some(148), Some(2010), rated(imdb = Some(8.8), metascore = Some(74), rt = Some(87), filmweb = Some(7.6))),
     Seq(
       base -> Seq(
         CinemaShowtimes(Multikino, Seq(slot(base, 17, 30, List("2D", "NAP")), slot(base, 20, 15, List("2D")))),
@@ -69,7 +69,7 @@ private[controllers] object TuneSamples {
   // none is stripped as "common" — the badges wrap to several rows and the
   // wide tokens (4DX, VOSE, ATMOS) stress the pill's max width.
   private def manyTimes = schedule(
-    resolved("Spider-Man: Poprzez multiwersum (wersja rozszerzona)", Seq("Animacja", "Akcja", "Przygodowy"), Some(140), Some(2023), imdb = Some(8.6), metascore = Some(86), rt = Some(95), filmweb = Some(7.9)),
+    resolved("Spider-Man: Poprzez multiwersum (wersja rozszerzona)", Seq("Animacja", "Akcja", "Przygodowy"), Some(140), Some(2023), rated(imdb = Some(8.6), metascore = Some(86), rt = Some(95), filmweb = Some(7.9))),
     Seq(base -> Seq(CinemaShowtimes(CinemaCityKinepolis, Seq(
       slot(base, 10, 0,  List("2D", "DUB")),
       slot(base, 12, 30, List("3D", "DUB")),
@@ -83,32 +83,32 @@ private[controllers] object TuneSamples {
   )
 
   private def rotten = schedule(
-    resolved("Morbius", Seq("Akcja", "Horror"), Some(104), Some(2022), imdb = Some(4.3), metascore = Some(35), rt = Some(15), filmweb = Some(4.1)),
+    resolved("Morbius", Seq("Akcja", "Horror"), Some(104), Some(2022), rated(imdb = Some(4.3), metascore = Some(35), rt = Some(15), filmweb = Some(4.1))),
     oneShowing(Helios, slot(base, 19, 0, List("2D", "NAP")))
   )
 
   private def extremes = schedule(
-    resolved("Ojciec chrzestny", Seq("Dramat", "Kryminał"), Some(175), Some(1972), imdb = Some(10.0), metascore = Some(100), rt = Some(100), filmweb = Some(10.0)),
+    resolved("Ojciec chrzestny", Seq("Dramat", "Kryminał"), Some(175), Some(1972), rated(imdb = Some(10.0), metascore = Some(100), rt = Some(100), filmweb = Some(10.0))),
     oneShowing(KinoPalacowe, slot(base, 16, 45, List("2D", "NAP")))
   )
 
   private def metaOnly = schedule(
-    resolved("Aftersun", Seq("Dramat"), Some(102), Some(2022), metascore = Some(95)),
+    resolved("Aftersun", Seq("Dramat"), Some(102), Some(2022), rated(metascore = Some(95))),
     oneShowing(KinoMuza, slot(base, 20, 30, List("NAP")))
   )
 
   private def noRatings = schedule(
-    resolved("Pokaz przedpremierowy: Niezatytułowany film", Seq("Dramat"), None, Some(2026)),
+    resolved("Pokaz przedpremierowy: Niezatytułowany film", Seq("Dramat"), None, Some(2026), rated()),
     oneShowing(Rialto, slot(base, 18, 15, List("NAP")))
   )
 
   private def seniorClub = schedule(
-    resolved("Kino Seniora: Niebo nad Berlinem", Seq("Dramat", "Fantasy"), Some(128), Some(1987), imdb = Some(8.0), filmweb = Some(7.8)),
+    resolved("Kino Seniora: Niebo nad Berlinem", Seq("Dramat", "Fantasy"), Some(128), Some(1987), rated(imdb = Some(8.0), filmweb = Some(7.8))),
     oneShowing(KinoApollo, slot(base, 12, 0, List("NAP"), booking = false))
   )
 
   private def sparse = schedule(
-    resolved("Cicha noc", Seq("Dramat"), Some(98), Some(2017), filmweb = Some(7.1)),
+    resolved("Cicha noc", Seq("Dramat"), Some(98), Some(2017), rated(filmweb = Some(7.1))),
     oneShowing(KinoMuza, slot(base, 21, 0, List("2D")))
   )
 

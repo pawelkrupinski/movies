@@ -98,9 +98,10 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
       writeCard(next, OgCardRenderer.withBadges(base, slot(next), next.badges), next.version(Some(url)), mode, commit)
     }
 
-  /** A posterless card, drawn whole. */
+  /** A posterless card, drawn whole: its base with the badges in their slot. */
   private def drawWhole(next: ShareCardInputs, mode: RenderMode, commit: Commit): String = {
-    val image = OgCardRenderer.renderImage(next.title, next.subtitle, next.badges, None, next.host, next.director, next.synopsis)
+    val image = OgCardRenderer.withBadges(OgCardRenderer.renderBase(next.title, next.subtitle, None, next.host, next.director, next.synopsis),
+      OgCardRenderer.badgeSlot(next.title, next.subtitle, OgCardRenderer.CardLayout.WithoutPoster), next.badges)
     metrics.renderPath(ShareCardMetrics.Path.Full)
     writeCard(next, image, next.version(None), mode, commit)
   }

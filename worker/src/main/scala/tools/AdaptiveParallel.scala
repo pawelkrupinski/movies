@@ -12,7 +12,7 @@ import scala.util.{Failure, Try}
  * HALVED on each 429/503, and throughput reported at the end.
  *
  * A call `f` answers with a throttle signal (`isThrottle`) halves the pool
- * (never below one worker), sleeps that worker for `backoff` × the attempt, and
+ * (never below one worker), sleeps that worker for [[Backoff]] × the attempt, and
  * goes back on the queue; after `maxAttempts` throttles the item keeps its last
  * failure. Any other failure is the item's result at once. Workers above the
  * current size finish the item in hand and stop. A FATAL error (which `Try` does
@@ -29,18 +29,20 @@ object AdaptiveParallel {
     }
   }
 
-  def map[A, B](items: Seq[A], workers: Int, backoff: FiniteDuration = 2.seconds, maxAttempts: Int = 4,
-                sleep: FiniteDuration => Unit)
+  /** How long a throttled worker waits before its first retry; the attempt multiplies it. */
+  val Backoff: FiniteDuration = 2.seconds
+
+  def map[A, B](items: Seq[A], workers: Int, maxAttempts: Int = 4, sleep: FiniteDuration => Unit)
                (isThrottle: Throwable => Boolean)(f: A => B): (Seq[(A, Try[B])], Stats) = {
     val started = Stopwatch.start()
-    val run     = new Run(items, math.max(1, workers), backoff, maxAttempts, sleep, isThrottle, f)
+    val run     = new Run(items, math.max(1, workers), maxAttempts, sleep, isThrottle, f)
     val out     = run.complete()
     (out, Stats(items.size, run.calls, started.elapsed, math.max(1, workers), run.allowedAtEnd))
   }
 
   /** One [[map]]: its queue of (item index, attempts so far), its results, and the pool of `workers` threads that
    *  drain it, shrinking on each throttle. */
-  private final class Run[A, B](items: Seq[A], workers: Int, backoff: FiniteDuration, maxAttempts: Int,
+  private final class Run[A, B](items: Seq[A], workers: Int, maxAttempts: Int,
                                 sleep: FiniteDuration => Unit, isThrottle: Throwable => Boolean, f: A => B) {
     private val queue     = new java.util.concurrent.LinkedBlockingQueue[(Int, Int)]()
     items.indices.foreach(i => queue.add(i -> 0))
@@ -90,7 +92,7 @@ object AdaptiveParallel {
       Try(f(items(index))) match {
         case Failure(e) if isThrottle(e) && attempts + 1 < maxAttempts =>
           allowed.updateAndGet(n => math.max(1, n / 2))
-          sleep(backoff * (attempts + 1).toLong)
+          sleep(Backoff * (attempts + 1).toLong)
           queue.add(index -> (attempts + 1))
         case outcome =>
           results.set(index, outcome)

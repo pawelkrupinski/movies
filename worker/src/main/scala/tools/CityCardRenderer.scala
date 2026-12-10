@@ -100,7 +100,7 @@ object CityCardRenderer {
     val headingLines = OgCardRenderer.wrap(g, heading, TextWidth - 20, maxLines = 3)
     val headingLineH = headingFm.getAscent + headingFm.getDescent + 6
     val pills        = samplePills(Option.when(brand.filmweb)(SampleFilmwebRating))
-    val pillsHeight  = OgCardRenderer.drawBadges(g, pills, TextLeft, 0, TextLeft + PillsWidth, paint = false, scale = PillScale)
+    val pillsHeight  = OgCardRenderer.badgesHeight(g, pills, PillsWidth, scale = PillScale)
     val blockHeight  = brandFm.getAscent + brandFm.getDescent + 18 + headingLines.size * headingLineH +
       30 + pillsHeight + 28 + hostFm.getAscent + hostFm.getDescent
     var y = (Height - blockHeight) / 2
@@ -119,7 +119,7 @@ object CityCardRenderer {
     }
 
     y += 30
-    y = OgCardRenderer.drawBadges(g, pills, TextLeft, y, TextLeft + PillsWidth, scale = PillScale)
+    y = OgCardRenderer.drawBadges(g, pills, TextLeft, y, PillsWidth, scale = PillScale)
 
     y += 28 + hostFm.getAscent
     g.setFont(hostFont)

@@ -334,8 +334,8 @@ object SlotKeyed {
   def deleteRows[T](c: MongoCollection[T], ids: Set[SideRowId], collection: String,
                     metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
     if (ids.isEmpty) 0L
-    else RepositoryWrite.guarded(collection, "deleteRows", s"$collection.deleteRows(${sample(ids, "row")})", metrics, logger)(
-      Await.result(c.deleteMany(Filters.in("_id", ids.toSeq.map(_.value)*)).toFuture(), 60.seconds).getDeletedCount)(_ => 0L)
+    else RepositoryWrite.tried(collection, "deleteRows", s"$collection.deleteRows(${sample(ids, "row")})", metrics, logger)(
+      Await.result(c.deleteMany(Filters.in("_id", ids.toSeq.map(_.value)*)).toFuture(), 60.seconds).getDeletedCount).getOrElse(0L)
 
   /** [[SlotKeyedRows.deleteFilms]] for a Mongo side collection: one `filmId $in` delete.
    *  Best-effort like every other side-collection write — a failure is logged and counted
@@ -343,8 +343,8 @@ object SlotKeyed {
   def deleteFilms[T](c: MongoCollection[T], filmIds: Set[FilmId], collection: String,
                      metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
     if (filmIds.isEmpty) 0L
-    else RepositoryWrite.guarded(collection, "deleteFilms", s"$collection.deleteFilms(${sample(filmIds, "film")})", metrics, logger)(
-      Await.result(c.deleteMany(Filters.in("filmId", filmIds.toSeq*)).toFuture(), 60.seconds).getDeletedCount)(_ => 0L)
+    else RepositoryWrite.tried(collection, "deleteFilms", s"$collection.deleteFilms(${sample(filmIds, "film")})", metrics, logger)(
+      Await.result(c.deleteMany(Filters.in("filmId", filmIds.toSeq*)).toFuture(), 60.seconds).getDeletedCount).getOrElse(0L)
 }
 
 /** Whether a per-film read of a side collection's rows saw the film: what a write comparing against them may trust. */

@@ -58,7 +58,7 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   private val FwOrange = new Color(0xff, 0x6c, 0x00)
 
   "OgCardRenderer" should "encode the 1200×630 card as a JPEG, not a lossless PNG" in {
-    val bytes = OgCardRenderer.render("Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net")
+    val bytes = OgCards.render("Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net")
     // The JPEG SOI marker. Asserted on the BYTES rather than on what ImageIO
     // makes of them: ImageIO.read decodes either format happily, so a card that
     // silently went back to PNG would pass every other test in this file while
@@ -79,9 +79,9 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
     // montage: PNG stores it losslessly at ~4x the bytes, and every card sits on
     // the share-card disk budget, so this ratio is roughly 4x the cards per GiB.
     val badges = OgCardRenderer.ratingBadges(Some(8.8), Some(88), Some(91), Some(7.9))
-    val image  = OgCardRenderer.renderImage("Incepcja", "2010 · Sci-Fi", badges, Some(noisyPoster()), "kinowo.net",
+    val image  = OgCards.renderImage("Incepcja", "2010 · Sci-Fi", badges, Some(noisyPoster()), "kinowo.net",
                                             directorLine = Some("Reżyseria: Christopher Nolan"), synopsis = Some("A thief who steals corporate secrets."))
-    val jpeg = OgCardRenderer.render("Incepcja", "2010 · Sci-Fi", badges, Some(noisyPoster()), "kinowo.net",
+    val jpeg = OgCards.render("Incepcja", "2010 · Sci-Fi", badges, Some(noisyPoster()), "kinowo.net",
                                      directorLine = Some("Reżyseria: Christopher Nolan"), synopsis = Some("A thief who steals corporate secrets."))
     val png = {
       val baos = new java.io.ByteArrayOutputStream()
@@ -92,7 +92,7 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "composite the poster into the left slot and keep a dark background on the right" in {
-    val img = (OgCardRenderer.renderImage("Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net"))
+    val img = (OgCards.renderImage("Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net"))
 
     // Centre of the poster slot (slot is ~56..401 wide, full height) — must be
     // dominated by the poster's red, proving the poster was actually drawn.
@@ -109,7 +109,7 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "draw light title text against the dark panel (some bright pixels in the title band)" in {
-    val img = (OgCardRenderer.renderImage("Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net"))
+    val img = (OgCards.renderImage("Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net"))
     // Scan the title band (right of the poster, near the top) for near-white
     // anti-aliased glyph pixels.
     var bright = 0
@@ -123,25 +123,25 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
     // sampling inside the slot still hits poster colour, not background.
     val banner = new BufferedImage(1200, 400, BufferedImage.TYPE_INT_RGB)
     val g = banner.createGraphics(); g.setColor(Color.GREEN); g.fillRect(0, 0, 1200, 400); g.dispose()
-    val img = (OgCardRenderer.renderImage("Film", "", Nil, Some(banner), "kinowo.net"))
+    val img = (OgCards.renderImage("Film", "", Nil, Some(banner), "kinowo.net"))
     val mid = new Color(img.getRGB(220, 315))
     mid.getGreen should be > 150
   }
 
   it should "render a text-only card (no exception, correct size) when there is no poster" in {
-    val img = (OgCardRenderer.renderImage("Film bez plakatu", "2026 · Dramat", OgCardRenderer.ratingBadges(None, None, None, Some(7.1)), None, "kinowo.net"))
+    val img = (OgCards.renderImage("Film bez plakatu", "2026 · Dramat", OgCardRenderer.ratingBadges(None, None, None, Some(7.1)), None, "kinowo.net"))
     img.getWidth  shouldBe 1200
     img.getHeight shouldBe 630
   }
 
   it should "render Polish diacritics without throwing (bundled font has the glyphs)" in {
     noException should be thrownBy
-      OgCardRenderer.render("Zażółć gęślą jaźń: Śćmaśń", "2026 · Dramat, Kryminał", OgCardRenderer.ratingBadges(Some(7.4), None, None, Some(7.8)), Some(solidPoster(Color.BLUE)), "kinowo.net")
+      OgCards.render("Zażółć gęślą jaźń: Śćmaśń", "2026 · Dramat, Kryminał", OgCardRenderer.ratingBadges(Some(7.4), None, None, Some(7.8)), Some(solidPoster(Color.BLUE)), "kinowo.net")
   }
 
   it should "ellipsise an absurdly long title instead of overflowing" in {
     val longTitle = (1 to 60).map(_ => "Multiwersum").mkString(" ")
-    val img = (OgCardRenderer.renderImage(longTitle, "", OgCardRenderer.ratingBadges(Some(8.6), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net"))
+    val img = (OgCards.renderImage(longTitle, "", OgCardRenderer.ratingBadges(Some(8.6), None, None, None), Some(solidPoster(Color.RED)), "kinowo.net"))
     img.getWidth shouldBe 1200 // renders; the wrap/ellipsis logic kept it bounded
   }
 
@@ -156,10 +156,10 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
 
   it should "render the synopsis (and director) text in the space below the ratings" in {
     val synopsis = (1 to 40).map(_ => "Bohaterka").mkString(" ")
-    val withBody = (OgCardRenderer.renderImage(
+    val withBody = (OgCards.renderImage(
       "Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None),
       Some(solidPoster(Color.RED)), "kinowo.net", directorLine = Some("Reżyseria: Christopher Nolan"), synopsis = Some(synopsis)))
-    val without  = (OgCardRenderer.renderImage(
+    val without  = (OgCards.renderImage(
       "Incepcja", "2010 · Sci-Fi", OgCardRenderer.ratingBadges(Some(8.8), None, None, None),
       Some(solidPoster(Color.RED)), "kinowo.net"))
     // The body band is essentially empty without the new copy, and full of glyph
@@ -172,7 +172,7 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
     // An absurdly long synopsis must be capped/ellipsised, never spilling onto
     // the kinowo.net footer at the very bottom.
     val flood = (1 to 400).map(_ => "Tekst").mkString(" ")
-    val img = (OgCardRenderer.renderImage(
+    val img = (OgCards.renderImage(
       "Film", "2026 · Dramat", OgCardRenderer.ratingBadges(Some(7.1), None, None, None),
       None, "kinowo.net", synopsis = Some(flood)))
     // Band just above the footer baseline (Height-Margin = 574) must stay dark:
@@ -191,7 +191,7 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
     // baseline at Height - Margin: no host paints none, and a longer host paints
     // more than a shorter one.
     def footerPixels(host: String): Int = {
-      val img = (OgCardRenderer.renderImage("Film", "2026", Nil, None, host))
+      val img = (OgCards.renderImage("Film", "2026", Nil, None, host))
       var n = 0
       for (x <- 600 until OgCardRenderer.Width; y <- 548 until 578) {
         val c = new Color(img.getRGB(x, y))
@@ -209,18 +209,18 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   // ── Rating badge brand colours mirror the web `_ratingStyles` exactly ──────
 
   it should "paint the IMDb badge label in its brand gold (#f5c518)" in {
-    val img = (OgCardRenderer.renderImage("Film", "2026", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), None, "kinowo.net"))
+    val img = (OgCards.renderImage("Film", "2026", OgCardRenderer.ratingBadges(Some(8.8), None, None, None), None, "kinowo.net"))
     hasColourNear(img, ImdbGold) shouldBe true
   }
 
   it should "render Metacritic as a solid green pill (#66cc66)" in {
-    val img = (OgCardRenderer.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, Some(77), None, None), None, "kinowo.net"))
+    val img = (OgCards.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, Some(77), None, None), None, "kinowo.net"))
     hasColourNear(img, MetaGreen) shouldBe true
   }
 
   it should "use a red RT label when fresh (≥60%) and a green one when rotten" in {
-    val fresh  = (OgCardRenderer.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, None, Some(90), None), None, "kinowo.net"))
-    val rotten = (OgCardRenderer.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, None, Some(30), None), None, "kinowo.net"))
+    val fresh  = (OgCards.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, None, Some(90), None), None, "kinowo.net"))
+    val rotten = (OgCards.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, None, Some(30), None), None, "kinowo.net"))
     hasColourNear(fresh,  RtRed)   shouldBe true
     hasColourNear(fresh,  RtGreen) shouldBe false
     hasColourNear(rotten, RtGreen) shouldBe true
@@ -228,7 +228,7 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "paint the Filmweb badge label in its brand orange (#ff6c00)" in {
-    val img = (OgCardRenderer.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, None, None, Some(7.2)), None, "kinowo.net"))
+    val img = (OgCards.renderImage("Film", "2026", OgCardRenderer.ratingBadges(None, None, None, Some(7.2)), None, "kinowo.net"))
     hasColourNear(img, FwOrange) shouldBe true
   }
 }

@@ -61,7 +61,8 @@ private[movies] final class WholeRecordUpsert(
       val slotsWrite  = writeSlots(film, restitch, at)
       // What to write, and whether the stored document already equals it — the decision is
       // `MoviesUpsert`'s, so it is unit-tested apart from the three reads that feed it.
-      val plan        = MoviesUpsert.plan(id, key, e, restitch.data, slotsWrite, slotsForStorage, stored, stamps.nextAt(at))
+      val plan        = MoviesUpsert.plan(id, key, e.copy(data = MoviesUpsert.embeddedSlots(restitch.data, slotsWrite, slotsForStorage)),
+        stored, stamps.nextAt(at))
       val moviesWrite = RepositoryWrite.attempt(MovieRepository.Collection, "upsert", label, writeMetrics, logger) {
         // The attempt's own failure is rethrown: `RepositoryWrite.attempt` records it as a failed write.
         replaceMovies(id, plan).fold(failure => throw failure, identity).fold(

@@ -74,7 +74,7 @@ class OgCardBaseLayerSpec extends AnyFlatSpec with Matchers {
   }
 
   "A cached base plus the badges" should "be the same picture as the whole card drawn at once" in {
-    val whole    = OgCardRenderer.renderImage("Diuna: Część pierwsza", "2021 · Sci-Fi, Przygodowy", allFour, Some(poster()),
+    val whole    = OgCards.renderImage("Diuna: Część pierwsza", "2021 · Sci-Fi, Przygodowy", allFour, Some(poster()),
       "kinowo.net", Some("Reżyseria: Denis Villeneuve"), Some(synopsis))
     val composed = OgCardRenderer.withBadges(roundTrip(base()), slot(), allFour)
     val s = slot()
@@ -83,7 +83,7 @@ class OgCardBaseLayerSpec extends AnyFlatSpec with Matchers {
   }
 
   "The badge area" should "not move the rest of the card: a base is the same with or without ratings" in {
-    val without = OgCardRenderer.renderImage("Diuna: Część pierwsza", "2021 · Sci-Fi, Przygodowy", Nil, Some(poster()),
+    val without = OgCards.renderImage("Diuna: Część pierwsza", "2021 · Sci-Fi, Przygodowy", Nil, Some(poster()),
       "kinowo.net", Some("Reżyseria: Denis Villeneuve"), Some(synopsis))
     val s = slot()
     val rated = OgCardRenderer.withBadges(base(), s, allFour)

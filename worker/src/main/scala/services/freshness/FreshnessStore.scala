@@ -294,7 +294,7 @@ object MongoFreshnessStore {
    *  (`loadRest`) off the critical path.
    *
    *  A failed/timed-out scrape read is RETRIED up to `maxScrapeAttempts` (sleeping
-   *  `retryDelay` between) before readiness is signalled. This is the boot-storm
+   *  [[ScrapeRetryDelay]] between) before readiness is signalled. This is the boot-storm
    *  fix: previously a single attempt signalled ready even when it timed out,
    *  handing the reaper an EMPTY mirror — it then saw every cinema as stale and
    *  re-scraped all ~300, which throttled the shared CPU and Mongo so the NEXT
@@ -313,6 +313,9 @@ object MongoFreshnessStore {
   private def scrapeLoaded(loadScrape: () => Boolean, attempt: Int): Boolean =
     tools.WarnedRead.option(logger, s"Freshness scrape hydrate (attempt $attempt)")(loadScrape()).getOrElse(false)
 
+  /** The wait between two scrape-stamp loads. */
+  private val ScrapeRetryDelay: FiniteDuration = 5.seconds
+
   def hydrateInPhases(
     loadScrape:        () => Boolean,
     scrapeReady:       Promise[Unit],
@@ -322,14 +325,13 @@ object MongoFreshnessStore {
     // tests that don't care about it stay terse; production always wires it.
     restReady:         Promise[Unit] = Promise[Unit](),
     maxScrapeAttempts: Int = 5,
-    retryDelay:        FiniteDuration = 5.seconds,
     sleep:             FiniteDuration => Unit
   ): Unit =
     try {
       var attempt = 1
       var loaded  = scrapeLoaded(loadScrape, attempt)
       while (!loaded && attempt < maxScrapeAttempts) {
-        sleep(retryDelay)
+        sleep(ScrapeRetryDelay)
         attempt += 1
         loaded = scrapeLoaded(loadScrape, attempt)
       }

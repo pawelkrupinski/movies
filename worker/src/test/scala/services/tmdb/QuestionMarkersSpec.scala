@@ -11,6 +11,8 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
   private def doc(fields: (String, Long)*) = fields.foldLeft(new BsonDocument())((d, f) => d.append(f._1, BsonInt64(f._2)))
   private val Tmdb = QuestionMemory.TmdbHost
   private val film = Question.FilmRecord(TmdbId(1))
+  /** A question waiting 10 ms after its first failure, at most 35. */
+  private val ask  = QuestionMemory.FailureAsk(film, "marker", 10L, 35L)
 
   "A round's health marker" should "begin an outage when every read failed and enough were tried" in {
     val marker = QuestionMemory.roundMarker(answered = 0, failed = 2, deferred = 1, inOutage = false, now = 50L)
@@ -29,14 +31,14 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
 
   "A failure marker" should "start at the first wait and double from the previous, up to the longest" in {
     def wait(previous: Option[BsonDocument]) =
-      QuestionMemory.failureMarker(previous, 10L, 35L, 1, None, None, 100L).get("failureWaitMs").asInt64.getValue
+      QuestionMemory.failureMarker(previous, ask, 1, None, None, 100L).get("failureWaitMs").asInt64.getValue
     wait(None) shouldBe 10L
     wait(Some(doc("failureWaitMs" -> 10L))) shouldBe 20L
     wait(Some(doc("failureWaitMs" -> 20L))) shouldBe 35L
   }
 
   it should "carry the count, the turn-away start and the host" in {
-    val marker = QuestionMemory.failureMarker(None, 10L, 35L, 3, Some(7L), Some("imdb"), 100L)
+    val marker = QuestionMemory.failureMarker(None, ask, 3, Some(7L), Some("imdb"), 100L)
     marker.get("failures").asInt64.getValue shouldBe 3L
     marker.get("turnedAwaySinceMs").asInt64.getValue shouldBe 7L
     marker.get("host") shouldBe BsonString("imdb")

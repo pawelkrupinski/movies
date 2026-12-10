@@ -56,9 +56,9 @@ final class StagingSnapshots(waitingOn: ResolverDecision => WaitingOn,
     val nowStaging = sorted.waiting.map { case (key, decision, waits) =>
       val since = (wasStaging.get(key).map(_.since).orElse(digest.startedOf.get(key).map(_.at)) ++
         digest.absorbedBy.getOrElse(key, Nil).flatMap(wasStaging.get).map(_.since)).minOption.getOrElse(now)
-      key -> StagedClusters.stagedOf(key, decision, reading, waits, since, known, wasStaging.get(key))
+      key -> StagedClusters.withEarlierFacts(StagedClusters.stagedOf(key, decision, reading, waits, since, known), wasStaging.get(key))
     }.toMap
-    val resolvedNow  = resolutions(wasStaging, nowStaging, sorted, digest, reading, known, now)
+    val resolvedNow  = resolutions(wasStaging, sorted, digest, reading, known, now)
     val shownStaging = nowStaging.values.toSeq.sortBy(c => (c.since, c.key)).take(stagingCap)
     val open         = nowStaging.values.toSeq.flatMap(_.questions)
     val beat         = StagingBeat(at = now, staging = nowStaging.size, shown = shownStaging.size, resolved = resolvedNow.size,
