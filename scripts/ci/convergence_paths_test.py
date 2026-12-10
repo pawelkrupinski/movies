@@ -52,6 +52,17 @@ class Generate(unittest.TestCase):
         self.assertNotIn("scripts/ci/after.py", block)
         self.assertTrue(self.read().startswith("# hand\nworker/src/main/**\n"))
 
+    def test_a_wildcard_in_a_workflow_names_every_file_it_matches_less_its_exclusions(self):
+        self.write(".github/workflows/country-convergence-leg.yml",
+                   "patterns: |\n  scripts/tool_*.py\n  !scripts/tool_*_test.py\n  .github/actions/whole/**\n")
+        for f in ("scripts/tool_a.py", "scripts/tool_b.py", "scripts/tool_a_test.py"):
+            self.write(f, "")
+        cp.main(["--root", self.root, "--write"])
+        block = cp.split(self.read())[1]
+        self.assertIn("scripts/tool_a.py", block)
+        self.assertIn("scripts/tool_b.py", block, "a new member of the family is listed with no edit")
+        self.assertNotIn("scripts/tool_a_test.py", block)
+
     def test_a_stale_block_fails_the_check(self):
         cp.main(["--root", self.root, "--write"])
         self.write(".github/actions/setup/action.yml", "runs:\n  steps:\n    - run: scripts/ci/commented.sh\n")

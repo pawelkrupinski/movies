@@ -135,6 +135,15 @@ class ImagePathGateSpec extends AnyFlatSpec with Matchers {
     filter.matches("Dockerfile") shouldBe true
     filter.matches("workers/x") shouldBe false
   }
+
+  it should "read a `*` as a wildcard, as matches.sh does" in {
+    val filter = ChangedPathsFilter(Seq("scripts/a_*.py", "!scripts/a_*_test.py"))
+    filter.matches("scripts/a_new.py") shouldBe true
+    filter.matches("scripts/a_.py") shouldBe true
+    filter.matches("scripts/a_new_test.py") shouldBe false
+    filter.matches("scripts/b_new.py") shouldBe false
+    filter.matches("scripts/a_new.pyc") shouldBe false
+  }
 }
 
 object ImagePathGateSpec {
@@ -172,8 +181,8 @@ object ImagePathGateSpec {
 }
 
 /** A `changed-paths` filter set, read as `.github/actions/changed-paths/matches.sh` reads it: lines trimmed, a leading
- *  `- ` and surrounding quotes dropped, blank and `#` lines ignored; a pattern ending `/` and two stars matches anything under that directory, anything
- *  else exactly that path; a path matches when an include does and no `!` exclude does. */
+ *  `- ` and surrounding quotes dropped, blank and `#` lines ignored; a pattern ending `/` and two stars matches anything under that directory, a pattern
+ *  with a `*` elsewhere is a wildcard (`*` any run of characters), anything else exactly that path; a path matches when an include does and no `!` exclude does. */
 final case class ChangedPathsFilter(patterns: Seq[String]) {
 
   private val normalised = patterns.map(_.trim.replaceFirst("^-\\s*", "").replaceAll("^['\"]|['\"]$", ""))
@@ -184,7 +193,9 @@ final case class ChangedPathsFilter(patterns: Seq[String]) {
   }
 
   private def under(path: String, pattern: String): Boolean =
-    if (pattern.endsWith("/**")) path.startsWith(pattern.stripSuffix("**")) else path == pattern
+    if (pattern.endsWith("/**")) path.startsWith(pattern.stripSuffix("**"))
+    else if (pattern.contains("*")) path.matches(pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*"))
+    else path == pattern
 
   def matches(path: String): Boolean = includes.exists(under(path, _)) && !excludes.exists(under(path, _))
 }

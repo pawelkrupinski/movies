@@ -9,11 +9,13 @@
 # lists out of `.github/workflows/main.yml` and asserts that a web-only change does not match the
 # worker's set.
 #
-# TWO PATTERN SHAPES ONLY, because that is all the tier filters use and a real glob engine would be
+# THREE PATTERN SHAPES ONLY, because that is all the filters use and a real glob engine would be
 # a lot of surface for no gain:
 #
-#   `dir/**`  — anything under `dir/`
-#   `path`    — that exact file
+#   `dir/**`      — anything under `dir/`
+#   `path`        — that exact file
+#   `dir/a*b.py`  — a shell wildcard (`*` matches any run of characters), so a family of files named alike is one
+#                   pattern and a new member needs no edit (main.yml's `scripts/identity_slice_cli*.py`)
 #
 # Either may be prefixed `!` to EXCLUDE what it names: a path counts when some plain pattern takes it
 # in and no `!` pattern takes it out, whatever the order. The worker's set uses it to leave out its
@@ -45,6 +47,9 @@ under() {
             # `web/**` → prefix `web/`. A file named `webhook.md` must not match `web/**`,
             # which is why the trailing slash stays in the prefix.
             [ "${1#"${2%\*\*}"}" != "$1" ] ;;
+        *'*'*)
+            # shellcheck disable=SC2254 # the pattern IS the glob
+            case "$1" in $2) true ;; *) false ;; esac ;;
         *)
             [ "$1" = "$2" ] ;;
     esac

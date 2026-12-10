@@ -164,6 +164,13 @@ class K8sTierPathGatingIntegrationSpec extends AnyFlatSpec with Matchers with Sc
     matches(Seq("!a/b/**"), Seq("x.txt")) shouldBe false
   }
 
+  it should "read a `*` in an exact pattern as a wildcard, a family of files named alike being one pattern" in {
+    val family = Seq("s/m_*.py", "!s/m_*_test.py")
+    matches(family, Seq("s/m_new.py")) shouldBe true
+    matches(family, Seq("s/m_new_test.py")) shouldBe false
+    matches(family, Seq("s/other.py")) shouldBe false
+  }
+
   /** ImagePathGateSpec reads each tier's filter with a Scala [[ChangedPathsFilter]], since a unit spec spawns no
    *  process; here the action's own matcher must answer the same, one path at a time (`matches.sh` answers for a whole
    *  push, any path matching), over the image inputs: one per directory (a pattern names a directory or an exact file),
