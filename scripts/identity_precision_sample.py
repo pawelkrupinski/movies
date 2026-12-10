@@ -220,7 +220,11 @@ def export(cc, now, mirror: "str | None" = None):
     mirror = mirror or mongo_local.local_mongo_server(machine.environment())
     out = subprocess.run(["mongosh", "--quiet", f"{mirror}/{mongo_local.mirror_database(cc)}", EXPORT], check=True, capture_output=True,
                          text=True, env=dict(machine.environment(), NOW=now)).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    return parse_export(out)
+
+
+def parse_export(text: str) -> List[Take]:
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def cell(value):
@@ -259,17 +263,23 @@ def sample_row(i, cc, take, inclusion, certain, verdict):
             "synopsis": billing.get("synopsis"), "url": billing.get("url")}
 
 
-def write_sample(path, rows):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\t".join(SAMPLE_COLUMNS) + "\n")
-        for r in rows:
-            f.write("\t".join(cell(r[c]) for c in SAMPLE_COLUMNS) + "\n")
+def write_sample(files: Files, path: str, rows: List[Row]) -> None:
+    files.write_text(path, sample_text(rows))
 
 
-def read_sample(path):
-    with open(path, encoding="utf-8", newline="") as f:
-        header = f.readline().rstrip("\n").split("\t")
-        rows: List[Dict[str, Any]] = [dict(zip(header, line.split("\t"))) for line in f.read().split("\n") if line.strip()]
+def sample_text(rows: List[Row]) -> str:
+    lines = ["\t".join(SAMPLE_COLUMNS)] + ["\t".join(cell(r[c]) for c in SAMPLE_COLUMNS) for r in rows]
+    return "\n".join(lines) + "\n"
+
+
+def read_sample(files: Files, path: str) -> List[Row]:
+    return parse_sample(files.read_text(path))
+
+
+def parse_sample(text: str) -> List[Row]:
+    lines = text.split("\n")
+    header = lines[0].split("\t")
+    rows: List[Dict[str, Any]] = [dict(zip(header, line.split("\t"))) for line in lines[1:] if line.strip()]
     for r in rows:
         r["showtimes"], r["inclusion"], r["certain"] = int(r["showtimes"]), float(r["inclusion"]), r["certain"] == "True"
     return rows
@@ -301,20 +311,20 @@ def cmd_sample(a, files: Files):
     labels = labels_by_country(read(files, a.judgements))
     meta = {"seed": a.seed, "n": a.n, "now": a.now, "unit": a.unit, "countries": {}}
     for cc in a.countries:
-        meta["countries"][cc] = sample_country(a, cc, labels)
+        meta["countries"][cc] = sample_country(a, cc, labels, files)
     with open(os.path.join(a.out, "sample.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=1)
     print(f"wrote {a.out}")
 
 
-def sample_country(a: argparse.Namespace, cc: str, labels: Dict[str, Any]) -> Dict[str, int]:
+def sample_country(a: argparse.Namespace, cc: str, labels: Dict[str, Any], files: Files) -> Dict[str, int]:
     """Draw, judge and write one country's sample (and its population), saying what it drew; the country's counts."""
     takes = export(cc, a.now)
     takes.sort(key=lambda t: (t["venue"], t["rawTitle"], t["film"]))  # the seed alone decides the draw
     with open(os.path.join(a.out, f"population-{cc}.jsonl"), "w", encoding="utf-8") as f:
         f.writelines(json.dumps(t, ensure_ascii=False) + "\n" for t in takes)
     rows, counts = drawn_sample(takes, a, cc, labels)
-    write_sample(os.path.join(a.out, f"sample-{cc}.tsv"), rows)
+    write_sample(files, os.path.join(a.out, f"sample-{cc}.tsv"), rows)
     print(f"{cc}: {len(takes)} served takes, {counts['showtimes']} upcoming showtimes; drew {counts['drawn']}"
           f" ({counts['certain']} certain, {counts['billings']} billings), {already_judged(rows)} already judged")
     return counts
@@ -334,19 +344,22 @@ def already_judged(rows: List[Row]) -> int:
     return sum(1 for r in rows if r["verdict"])
 
 
-def report(files: Files, out, judgements, countries):
-    with open(os.path.join(out, "sample.json"), encoding="utf-8") as f:
-        meta = json.load(f)
+def report(files: Files, out: str, judgements: str, countries: List[str]) -> str:
+    meta = json.loads(files.read_text(os.path.join(out, "sample.json")))
     labels = labels_by_country(read(files, judgements))
-    per, totals, lines = {}, {}, []
+    sampled = [cc for cc in countries if cc in meta["countries"]]
+    return report_text(meta, {cc: judge(read_sample(files, os.path.join(out, f"sample-{cc}.tsv")), labels) for cc in sampled})
+
+
+def report_text(meta: Dict[str, Any], samples: Dict[str, List[Row]]) -> str:
+    """The estimates table of each country's judged sample rows (in order), and the pool when there are several."""
+    per: Dict[str, Row] = {}
+    totals: Dict[str, int] = {}
     by_billing = meta.get("unit") == "billing"
-    lines.append(f"seed {meta['seed']}, n {meta['n']}, served at {meta['now']}, unit {meta.get('unit', 'showtimes')}")
-    lines.append(f"country  {'billings-wrong' if by_billing else 'showtimes-wrong'}  95% CI            per-take  judged  "
-                 "wrong  unjudged")
-    for cc in countries:
-        if cc not in meta["countries"]:
-            continue
-        rows = judge(read_sample(os.path.join(out, f"sample-{cc}.tsv")), labels)
+    lines = [f"seed {meta['seed']}, n {meta['n']}, served at {meta['now']}, unit {meta.get('unit', 'showtimes')}",
+             f"country  {'billings-wrong' if by_billing else 'showtimes-wrong'}  95% CI            per-take  judged  "
+             "wrong  unjudged"]
+    for cc, rows in samples.items():
         totals[cc] = meta["countries"][cc]["billings" if by_billing else "showtimes"]
         e = per[cc] = (estimate_billings if by_billing else estimate)(rows, totals[cc])
         lines.append(f"{cc:<8} {e['share']:>14.2%}  [{e['low']:.2%}, {e['high']:.2%}]  {e['takeRate']:>8.2%}  "

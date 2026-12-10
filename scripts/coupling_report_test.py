@@ -22,7 +22,7 @@ from harness import cli_harness  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # the tool's own files, copied into the scratch checkout (whichever exist: the shell tool, or its Python rewrite)
-OWN = ("coupling-report", "coupling_report.py", "own-checkout")
+OWN = ("coupling-report", "coupling_report.py", "coupling_report_values.py", "own-checkout")
 # sbt-warm: notes its command; each file the task names gets a line (`# <task>` for the markdown) unless $SBT_SILENT;
 # fails on $SBT_FAILS
 SBT_WARM = '''

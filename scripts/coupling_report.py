@@ -61,6 +61,7 @@ from typing import Dict, List, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from coupling_report_values import markdown_task, split_check_args  # noqa: E402
 
 TOOL = "coupling-report"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -164,12 +165,7 @@ class CouplingReport:
 
     def task_markdown(self) -> int:
         """A simulation or the exemption slack: its own task over the same graph, its markdown to stdout."""
-        if self.o.simulate:
-            md = os.path.join(self.out, "simulation.md")
-            task = f"couplingSimulate {self.o.simulate} {md}"
-        else:
-            md = os.path.join(self.out, "slack.md")
-            task = f"couplingExemptionSlack {md}"
+        md, task = markdown_task(self.o.simulate, self.out)
         if not self.sbt(task, md):
             return 2
         with open(md, errors="replace") as f:
@@ -178,17 +174,17 @@ class CouplingReport:
 
     def report(self) -> int:
         files = [os.path.join(self.out, name) for name in REPORT_FILES]
-        rows, report, edges, fanouts = files[0], files[1], files[2], files[3]
-        if not self.sbt("couplingReport " + " ".join(files), rows):
+        if not self.sbt("couplingReport " + " ".join(files), files[0]):
             return 2
-        if self.o.split:
-            into = [word for piece in self.o.pieces for word in ("--into", piece)]
-            base = ["--base", self.o.base] if self.o.base else []
-            return self.ratchet("split-check", "--current", rows, "--fanouts", fanouts, "--split", self.o.split,
-                                *into, *base)
+        return (self.check_split if self.o.split else self.check)(files)
+
+    def check_split(self, files: List[str]) -> int:
+        return self.ratchet(*split_check_args(files[0], files[3], self.o.split, self.o.pieces, self.o.base))
+
+    def check(self, files: List[str]) -> int:
+        rows, report, edges, fanouts, collaborators = files[0], files[1], files[2], files[3], files[4]
         with open(report, errors="replace") as f:
             sys.stdout.write(f.read() + "\n")
-        collaborators = files[4]
         code = self.ratchet("check", "--current", rows, "--edges", edges, "--fanouts", fanouts, "--collaborators", collaborators)
         return self.update(rows, fanouts, collaborators) if self.o.update else code
 

@@ -327,7 +327,7 @@ effect	scripts/identity_measure_cli_run.py:files	1
 effect	scripts/identity_measure_local.py	1
 effect	scripts/identity_measure_local.py:files	23
 effect	scripts/identity_precision_sample.py	2
-effect	scripts/identity_precision_sample.py:files	6
+effect	scripts/identity_precision_sample.py:files	3
 effect	scripts/identity_ratchet_report.py:files	4
 effect	scripts/identity_refit.py:files	3
 effect	scripts/identity_refit_checks.py:files	4
@@ -391,7 +391,7 @@ effect	scripts/lib/identity_tooling/base/identity_tree_seeds.py:files	3
 effect	scripts/lib/identity_tooling/cache/identity_captures.py:files	9
 effect	scripts/lib/identity_tooling/cache/identity_classpath.py:files	7
 effect	scripts/lib/identity_tooling/cache/identity_recordings.py:files	2
-effect	scripts/lib/identity_tooling/cache/identity_trees.py:files	18
+effect	scripts/lib/identity_tooling/cache/identity_trees.py:files	13
 effect	scripts/lib/identity_tooling/ci/identity_dispatch.py:files	3
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:files	9
@@ -425,7 +425,7 @@ effect	scripts/lib/vcs/tool_github.py:files	5
 effect	scripts/linux-tree-slots.py	2
 effect	scripts/linux-tree-slots.py:files	1
 effect	scripts/linux-tree-sync.py	2
-effect	scripts/linux-tree-sync.py:files	20
+effect	scripts/linux-tree-sync.py:files	16
 effect	scripts/listing_history.py	2
 effect	scripts/local-mirror/mirror.py	2
 effect	scripts/local-mirror/mirror.py:files	4
@@ -837,9 +837,7 @@ mixed	scripts/claude-hooks/root-checkout-guard:nearest_dir	5
 mixed	scripts/claude-hooks/root-checkout-guard:state_file	4
 mixed	scripts/claude-hooks/unbounded-poll-guard:Reader.script_text	7
 mixed	scripts/coupling_report.py:CouplingReport.main	3
-mixed	scripts/coupling_report.py:CouplingReport.report	8
 mixed	scripts/coupling_report.py:CouplingReport.sbt	4
-mixed	scripts/coupling_report.py:CouplingReport.task_markdown	3
 mixed	scripts/coupling_report.py:CouplingReport.update	3
 mixed	scripts/coupling_report.py:read_simulate	3
 mixed	scripts/coverage_touched.py:kept_reports	3
@@ -910,10 +908,6 @@ mixed	scripts/identity_measure_cli_recordings.py:Recordings.fan_out	10
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.one	6
 mixed	scripts/identity_measure_cli_run.py:CollectRun.store_result	7
 mixed	scripts/identity_precision_sample.py:cmd_sample	3
-mixed	scripts/identity_precision_sample.py:export	4
-mixed	scripts/identity_precision_sample.py:read_sample	4
-mixed	scripts/identity_precision_sample.py:report	7
-mixed	scripts/identity_precision_sample.py:write_sample	3
 mixed	scripts/identity_ratchet_report.py:Sources.download	3
 mixed	scripts/identity_refit.py:Refit.classpath	9
 mixed	scripts/identity_refit.py:Refit.cpu	6
@@ -1035,11 +1029,9 @@ mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.key	4
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.recorded	3
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.run_named	3
 mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.archive_into	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.copy_builds	5
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.drop_tools	5
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.keep_classpath	5
+mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.copy_builds	4
 mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.sources	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.touch_recompiled	4
+mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.touch_recompiled	3
 mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.tree_judgements	3
 mixed	scripts/lib/identity_tooling/cache/identity_trees.py:tools_hash	3
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.main_ci_over	5
@@ -1095,10 +1087,7 @@ mixed	scripts/lib/vcs/tool_github.py:GitHub.call	3
 mixed	scripts/lib/vcs/tool_github.py:GitHub.download	3
 mixed	scripts/lib/vcs/tool_github.py:GitHub.fetch_gzipped	3
 mixed	scripts/linux-tree-sync.py:checkout_paths	7
-mixed	scripts/linux-tree-sync.py:copy_one	6
-mixed	scripts/linux-tree-sync.py:ensure_parent	6
 mixed	scripts/linux-tree-sync.py:prune	7
-mixed	scripts/linux-tree-sync.py:remove	4
 mixed	scripts/listing_history.py:report	8
 mixed	scripts/listing_history.py:run_command	3
 mixed	scripts/local-mirror/mirror.py:Parent.databases	3

@@ -19,7 +19,7 @@ import hashlib
 import os
 import shutil
 import subprocess
-from typing import Sequence
+from typing import Callable, Dict, Sequence
 
 from identity_tooling.base import identity_older_refs
 from processes import machine
@@ -27,6 +27,7 @@ from identity_tooling.base.identity_context import JUDGEMENTS, Context, Failed
 from identity_tooling.base.identity_lock import Locks
 from identity_tooling.base.identity_tree_seeds import Seeds
 from identity_tooling.cache.identity_tree_eviction import LAST_USED, TreeEviction
+from identity_tooling.cache.identity_trees_values import Drop, build_targets, classpath_kept, drop_of, needs_touch
 
 MARK = ".identity-tree-whole"
 TOOLS_DIR = os.path.join("target", "identity-tools")
@@ -49,6 +50,8 @@ def tools_hash(repo: str, files: Sequence[str]) -> str:
 class Trees:
     def __init__(self, ctx: Context, locks: Locks, seeds: Seeds, eviction: TreeEviction) -> None:
         self.ctx, self.locks, self.seeds, self.eviction = ctx, locks, seeds, eviction
+        self.drops: Dict[Drop, Callable[[str, str], None]] = {
+            Drop.MISSING: self.say_missing, Drop.UNCHANGED: lambda _source, _target: None, Drop.COPY: self.copy_whole}
 
     @staticmethod
     def whole(directory: str) -> bool:
@@ -95,14 +98,14 @@ class Trees:
         identity_older_refs.older_models(self.ctx.files, directory)
         for name in files:  # copied only when it changed: an unchanged copy keeps its time, and the ref is not compiled again
             source, target = os.path.join(self.ctx.repo, name), os.path.join(directory, name)
-            if not os.path.isfile(source):
-                self.ctx.say(f"cp: {source}: No such file or directory")  # the shell's cp said so, and went on
-                continue
-            self.ctx.files.make_directories(os.path.dirname(target))
-            if not (os.path.isfile(target) and filecmp.cmp(source, target, shallow=False)):
-                shutil.copyfile(source, target + ".part")
-                os.replace(target + ".part", target)
+            self.drops[drop_of(os.path.isfile(source), same_file(target, source))](source, target)
         self.touch_recompiled(directory, files)
+
+    def say_missing(self, source: str, _target: str) -> None:
+        self.ctx.say(f"cp: {source}: No such file or directory")  # the shell's cp said so, and went on
+
+    def copy_whole(self, source: str, target: str) -> None:
+        self.ctx.files.replace_text(target, self.ctx.files.read_text(source))  # whole or not at all, its directories made
 
     def touch_recompiled(self, directory: str, files: Sequence[str]) -> None:
         """A classpath kept from a seed (layout) holds the classes of the SEED's tool files: one differing from those now
@@ -113,7 +116,7 @@ class Trees:
             return
         for name in files:
             target = os.path.join(directory, name)
-            if os.path.isfile(target) and not same_file(os.path.join(seed, name), target):
+            if needs_touch(os.path.isfile(target), same_file(os.path.join(seed, name), target)):
                 os.utime(target, None)
         self.ctx.files.remove(marker)
 
@@ -187,8 +190,7 @@ class Trees:
 
     def copy_builds(self, seed: str, part: str) -> None:
         """Every module the ref has (each */src), as sbt-warm's seed reads them: a fixed list missed the scrapers and geodata."""
-        modules = [os.path.basename(os.path.dirname(m)) + "/target" for m in sorted(self.sources(part))]
-        for target in ["project/target", *modules, "target"]:
+        for target in build_targets(self.sources(part)):
             if os.path.isdir(os.path.join(seed, target)):
                 self.ctx.files.make_directories(os.path.join(part, os.path.dirname(target)))
                 clone = ["cp", "-cR", os.path.join(seed, target), os.path.join(part, target)]
@@ -203,13 +205,11 @@ class Trees:
         """The very sources of a compiled ref (a commit changing no source: a judgement, a doc): its classes ARE this
         ref's, so its classpath is kept, pointed here -- no sbt start to find nothing to compile (~15 s). The tool files
         dropped in afterwards (tree) are newer than it when they differ, and recompile as ever."""
-        kept = os.path.join(seed, TOOLS_DIR, "classpath")
-        if apart != 0 or seed == self.ctx.repo or not (os.path.isfile(kept) and os.path.getsize(kept) > 0):
+        text = self.ctx.files.read_text_or(os.path.join(seed, TOOLS_DIR, "classpath"), "")
+        if not classpath_kept(apart, seed == self.ctx.repo, text):
             return
         self.ctx.files.make_directories(os.path.join(part, TOOLS_DIR))
-        with open(kept, encoding="utf-8") as source:
-            text = source.read().replace(f"{seed}/", f"{directory}/")
-        self.ctx.files.write_text(os.path.join(part, TOOLS_DIR, "classpath"), text)
+        self.ctx.files.write_text(os.path.join(part, TOOLS_DIR, "classpath"), text.replace(f"{seed}/", f"{directory}/"))
         self.ctx.files.write_text(os.path.join(part, TOOLS_DIR, "seed"), seed + "\n")
 
 

@@ -20,7 +20,10 @@ import shutil
 import stat
 import subprocess
 import sys
-from typing import List, Set
+from typing import Callable, Dict, List, Set
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from linux_tree_sync_values import Copy, Parent, Removal, copy_of, parent_of, removal_of  # noqa: E402
 
 
 def checkout_paths(root):
@@ -31,55 +34,65 @@ def checkout_paths(root):
     return {p for p in listed.stdout.decode().split("\0") if p and os.path.lexists(os.path.join(root, p))}
 
 
-def remove(path):
-    if os.path.isdir(path) and not os.path.islink(path):
-        shutil.rmtree(path)
-    elif os.path.lexists(path):
-        os.unlink(path)
+def remove(path: str) -> None:
+    REMOVALS[removal_of(is_real_dir(path), os.path.lexists(path))](path)
 
 
-def same(source, target):
+def same(source_path: str, source: os.stat_result, target: str) -> bool:
     try:
         t = os.lstat(target)
     except FileNotFoundError:
         return False
     if stat.S_ISLNK(source.st_mode):
-        return stat.S_ISLNK(t.st_mode)  # its target compared by the caller
+        return stat.S_ISLNK(t.st_mode) and os.readlink(target) == os.readlink(source_path)
     return (stat.S_ISREG(t.st_mode) and t.st_size == source.st_size and t.st_mtime_ns == source.st_mtime_ns
             and stat.S_IMODE(t.st_mode) == stat.S_IMODE(source.st_mode))
 
 
-def ensure_parent(dest, relative):
+def ensure_parent(dest: str, relative: str) -> None:
     """The directories above DEST/relative, any file standing where one belongs removed."""
     parent = dest
     for part in relative.split("/")[:-1]:
         parent = os.path.join(parent, part)
-        if os.path.lexists(parent) and not (os.path.isdir(parent) and not os.path.islink(parent)):
-            os.unlink(parent)
-        if not os.path.lexists(parent):
-            os.mkdir(parent)
+        PARENTS[parent_of(os.path.lexists(parent), is_real_dir(parent))](parent)
 
 
-def copy_one(root, dest, relative):
-    source_path, target = os.path.join(root, relative), os.path.join(dest, relative)
-    source = os.lstat(source_path)
-    if stat.S_ISLNK(source.st_mode):
-        link = os.readlink(source_path)
-        if same(source, target) and os.readlink(target) == link:
-            return False
-        ensure_parent(dest, relative)
-        remove(target)
-        os.symlink(link, target)
-        return True
-    if same(source, target):
-        return False
+def make_parent(parent: str) -> None:
+    os.mkdir(parent)
+
+
+def replace_parent(parent: str) -> None:
+    os.unlink(parent)
+    os.mkdir(parent)
+
+
+def copy_link(source_path: str, target: str, dest: str, relative: str) -> bool:
     ensure_parent(dest, relative)
-    if os.path.isdir(target) and not os.path.islink(target):
+    remove(target)
+    os.symlink(os.readlink(source_path), target)
+    return True
+
+
+def copy_file(source_path: str, target: str, dest: str, relative: str) -> bool:
+    ensure_parent(dest, relative)
+    if is_real_dir(target):
         shutil.rmtree(target)
     temporary = os.path.join(os.path.dirname(target), f".{os.path.basename(target)}.linux-tree-sync")
     shutil.copy2(source_path, temporary, follow_symlinks=False)
     os.replace(temporary, target)
     return True
+
+
+def copy_one(root: str, dest: str, relative: str) -> bool:
+    source_path, target = os.path.join(root, relative), os.path.join(dest, relative)
+    source = os.lstat(source_path)
+    action = copy_of(stat.S_ISLNK(source.st_mode), same(source_path, source, target))
+    return COPIERS[action](source_path, target, dest, relative)
+
+
+COPIERS: Dict[Copy, Callable[[str, str, str, str], bool]] = {Copy.SKIP: lambda _source, _target, _dest, _relative: False, Copy.LINK: copy_link, Copy.FILE: copy_file}
+PARENTS: Dict[Parent, Callable[[str], None]] = {Parent.KEEP: lambda _parent: None, Parent.REPLACE: replace_parent, Parent.MAKE: make_parent}
+REMOVALS: Dict[Removal, Callable[[str], None]] = {Removal.TREE: shutil.rmtree, Removal.ENTRY: os.unlink, Removal.NONE: lambda _path: None}
 
 
 def prune(dest, keep):

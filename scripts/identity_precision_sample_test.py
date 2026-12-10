@@ -134,8 +134,8 @@ class Files(unittest.TestCase):
                 "record": {"title": "Lalka", "year": 2026}}
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "s.tsv")
-            ps.write_sample(path, [ps.sample_row(1, "pl", take, 0.25, False, "right")])
-            back = ps.read_sample(path)
+            ps.write_sample(DiskFiles.here(), path, [ps.sample_row(1, "pl", take, 0.25, False, "right")])
+            back = ps.read_sample(DiskFiles.here(), path)
         self.assertEqual(len(back), 1)
         self.assertEqual((back[0]["synopsis"], back[0]["billedDirectors"], back[0]["showtimes"]), ("a b c d e", "X; Y", 7))
         self.assertEqual((back[0]["inclusion"], back[0]["certain"]), (0.25, False))
@@ -168,7 +168,7 @@ class Files(unittest.TestCase):
     def test_the_report_reads_the_samples_back_with_the_judgements_of_now(self):
         with tempfile.TemporaryDirectory() as d:
             take = {"venue": "Kino", "rawTitle": "Lalka", "film": "tmdb:1", "showtimes": 7}
-            ps.write_sample(os.path.join(d, "sample-pl.tsv"), [ps.sample_row(1, "pl", take, 0.5, False, None)])
+            ps.write_sample(DiskFiles.here(), os.path.join(d, "sample-pl.tsv"), [ps.sample_row(1, "pl", take, 0.5, False, None)])
             with open(os.path.join(d, "sample.json"), "w") as f:
                 f.write('{"seed": "s", "n": 1, "now": "t", "countries": {"pl": {"showtimes": 14}}}')
             path = os.path.join(d, "j.tsv")
@@ -181,7 +181,7 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             rows = [ps.sample_row(i, "pl", {"venue": "Kino", "rawTitle": t, "film": "tmdb:1", "showtimes": s}, 0.5, False,
                                   None) for i, (t, s) in enumerate([("Lalka", 99), ("Faraon", 1)], 1)]
-            ps.write_sample(os.path.join(d, "sample-pl.tsv"), rows)
+            ps.write_sample(DiskFiles.here(), os.path.join(d, "sample-pl.tsv"), rows)
             with open(os.path.join(d, "sample.json"), "w") as f:
                 f.write('{"seed": "s", "n": 2, "now": "t", "unit": "billing", '
                         '"countries": {"pl": {"showtimes": 100, "billings": 4}}}')
