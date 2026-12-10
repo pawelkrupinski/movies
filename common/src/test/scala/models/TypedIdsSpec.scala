@@ -26,4 +26,12 @@ class TypedIdsSpec extends AnyFlatSpec with Matchers {
     WorkerId("pod-a-3").toString shouldBe "pod-a-3"
     WorkerId("pod-a").thread(3) shouldBe WorkerId("pod-a-3")
   }
+
+  "a settings value" should "be its raw value at run time and survive an unwrapping lambda (a value class threw there)" in {
+    settings.TmdbApiKey("k").toString shouldBe "k"
+    settings.WorkerPoolSize(4).toString shouldBe "4"
+    val length: String => Int = _.length
+    val ofKey: settings.TmdbApiKey => Int = key => length(key.value)
+    ofKey(settings.TmdbApiKey("abc")) shouldBe 3
+  }
 }
