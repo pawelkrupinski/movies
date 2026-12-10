@@ -68,6 +68,17 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     (repository, slots)
   }
 
+  /** One sweep of the unscreened films out of `cache` and `repository`, on a scheduler of its own. */
+  private def removeUnscreenedFrom(cache: services.movies.MovieCache, repository: services.movies.MovieRepository) =
+    new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
+
+  /** A cache over `repository`, and a cleanup of them whose scheduler holds what it is handed until the spec runs it. */
+  private def cleanupHeldOver(repository: services.movies.MovieRepository & services.movies.MovieChangeFeed) = {
+    val cache     = HydratedMovieCache.over(repository)
+    val scheduler = new HeldScheduler
+    (cache, scheduler, new UnscreenedCleanup(cache, repository, scheduler, tools.SpecClock.Pinned))
+  }
+
   "removeUnscreened" should "delete rows whose cinemaShowings map is empty" in {
     val withCinema    = mkRecord("tt1", Map(Helios -> cinemaSlot("With")))
     val withoutCinema = mkRecord("tt2", Map.empty)
@@ -77,7 +88,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     ))
     val cache = HydratedMovieCache.over(repository)
 
-    val removed = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
+    val removed = removeUnscreenedFrom(cache, repository)
 
     removed                                              shouldBe 1
     cache.get(cache.keyOf("With",    Some(2026)))        should not be empty
@@ -112,7 +123,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     ProjectedRows.write(cache, cache.keyOf("Husk", Some(2025)), husk)
 
-    new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened() shouldBe 1
+    removeUnscreenedFrom(cache, repository) shouldBe 1
     cache.get(cache.keyOf("Husk", Some(2025))) shouldBe empty
   }
 
@@ -125,14 +136,14 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     ProjectedRows.write(cache, cache.keyOf("Showing", Some(2025)), showing)
 
-    new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened() shouldBe 0
+    removeUnscreenedFrom(cache, repository) shouldBe 0
     cache.get(cache.keyOf("Showing", Some(2025))) should not be empty
   }
 
   it should "count rows correctly when called on an empty cache" in {
     val (repository, _) = splitRepository()
     val cache = HydratedMovieCache.over(repository)
-    new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened() shouldBe 0
+    removeUnscreenedFrom(cache, repository) shouldBe 0
   }
 
   it should "KEEP a MIGRATED row whose cinemas the durable store still holds in movie_slots" in {
@@ -144,7 +155,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     slots.upsertSlot(FilmId(filmId("Filipinana", Some(2026))), Helios.displayName, cinemaSlot("Filipinana"), _root_.tools.SpecClock.PinnedInstant)
 
-    val removed = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
+    val removed = removeUnscreenedFrom(cache, repository)
 
     removed                                                    shouldBe 0
     cache.get(cache.keyOf("Filipinana", Some(2026)))     should not be empty
@@ -161,7 +172,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     repository.putEmbeddedOutOfBand("Clarissa", Some(2026), mkRecord("tt8", Map(Helios -> cinemaSlot("Clarissa"))))
 
-    val removed = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
+    val removed = removeUnscreenedFrom(cache, repository)
 
     removed                                                  shouldBe 0
     cache.get(cache.keyOf("Clarissa", Some(2026)))     should not be empty
@@ -176,7 +187,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val repository = new UnreadableByIdMovieRepository(Seq(("Blogoslawieni", Some(2026), mkRecord("tt7", Map.empty))), titleNormalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
 
-    val removed = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
+    val removed = removeUnscreenedFrom(cache, repository)
 
     removed                                                      shouldBe 0
     cache.get(cache.keyOf("Blogoslawieni", Some(2026)))    should not be empty
@@ -188,7 +199,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val (repository, _) = splitRepository(Seq(("Dkfzakopeta", Some(2026), mkRecord("tt6", Map.empty))))
     val cache = HydratedMovieCache.over(repository)
 
-    val removed = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
+    val removed = removeUnscreenedFrom(cache, repository)
 
     removed                                                     shouldBe 1
     cache.get(cache.keyOf("Dkfzakopeta", Some(2026)))     shouldBe None
@@ -210,7 +221,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     }
     val key = cache.keyOf("Racing", Some(2026))
 
-    new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened() shouldBe 0
+    removeUnscreenedFrom(cache, repository) shouldBe 0
     cache.get(key).map(_.cinemaData.keySet) shouldBe Some(Set(Helios))
     repository.deletes shouldBe empty
   }
@@ -223,7 +234,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     }
     val cache = HydratedMovieCache.over(repository)
 
-    new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened() shouldBe 0
+    removeUnscreenedFrom(cache, repository) shouldBe 0
     cache.get(cache.keyOf("Refused", Some(2026))) should not be empty
   }
 
@@ -246,9 +257,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val (repository, _) = splitRepository(Seq(
       ("Ending",  Some(2026), mkRecord("tt1", Map(Helios -> cinemaSlot("Ending")))),
       ("Running", Some(2026), mkRecord("tt2", Map(Helios -> cinemaSlot("Running"))))))
-    val cache     = HydratedMovieCache.over(repository)
-    val scheduler = new HeldScheduler
-    val cleanup   = new UnscreenedCleanup(cache, repository, scheduler, tools.SpecClock.Pinned)
+    val (cache, scheduler, cleanup) = cleanupHeldOver(repository)
     try {
       cleanup.start()
       val key = cache.keyOf("Ending", Some(2026))
@@ -270,9 +279,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val (repository, _) = splitRepository(Seq(
       ("Stranded", Some(2026), mkRecord("tt5", Map.empty)),
       ("Running",  Some(2026), mkRecord("tt2", Map(Helios -> cinemaSlot("Running"))))))
-    val cache     = HydratedMovieCache.over(repository)
-    val scheduler = new HeldScheduler
-    val cleanup   = new UnscreenedCleanup(cache, repository, scheduler, tools.SpecClock.Pinned)
+    val (cache, scheduler, cleanup) = cleanupHeldOver(repository)
     try {
       cleanup.start()
       scheduler.executed should have size 1
@@ -286,9 +293,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
 
   it should "nominate nothing on a write that keeps a cinema, and spare a row a write gave a cinema back" in {
     val (repository, _) = splitRepository(Seq(("Back", Some(2026), mkRecord("tt3", Map(Helios -> cinemaSlot("Back"))))))
-    val cache     = HydratedMovieCache.over(repository)
-    val scheduler = new HeldScheduler
-    val cleanup   = new UnscreenedCleanup(cache, repository, scheduler, tools.SpecClock.Pinned)
+    val (cache, scheduler, cleanup) = cleanupHeldOver(repository)
     try {
       cleanup.start()
       val key = cache.keyOf("Back", Some(2026))
@@ -309,9 +314,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
   it should "KEEP a nominated row when the durable read failed" in {
     val repository = new UnreadableByIdMovieRepository(Seq(("Unread", Some(2026), mkRecord("tt4", Map(Helios -> cinemaSlot("Unread"))))),
       titleNormalizer = titleNormalizer)
-    val cache     = HydratedMovieCache.over(repository)
-    val scheduler = new HeldScheduler
-    val cleanup   = new UnscreenedCleanup(cache, repository, scheduler, tools.SpecClock.Pinned)
+    val (cache, scheduler, cleanup) = cleanupHeldOver(repository)
     try {
       cleanup.start()
       val key = cache.keyOf("Unread", Some(2026))
