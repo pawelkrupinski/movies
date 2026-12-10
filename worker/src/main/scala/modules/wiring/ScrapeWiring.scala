@@ -283,9 +283,11 @@ trait ScrapeWiring { self: WorkerWiring =>
    *  [[GoneVenueAlertingArchive]] pages its gone page, so the sweep does not page that again. */
   lazy val closureCandidates: Seq[services.closure.ClosureCandidate] =
     countryScrapers.map { s =>
-      val hasFallback = fallbackFor(s.cinema, FallbackEligibility.eligible(s)).isDefined
-      services.closure.ClosureCandidate(s.cinema, hasFallback, s.sourceUrl,
-        pagedWhenGone = !hasFallback && !filmwebOnlyCinemas(s.cinema.displayName))
+      val candidate =
+        if (fallbackFor(s.cinema, FallbackEligibility.eligible(s)).isDefined) services.closure.ClosureCandidate.withFallback
+        else if (filmwebOnlyCinemas(s.cinema.displayName)) services.closure.ClosureCandidate.filmwebOnly
+        else services.closure.ClosureCandidate.primaryAlone
+      candidate(s.cinema, s.sourceUrl)
     }
 
   /** Rolling per-host and per-venue scrape-duration stats backing the adaptive scrape timeout.

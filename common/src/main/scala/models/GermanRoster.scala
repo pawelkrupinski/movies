@@ -24,7 +24,7 @@ object GermanRoster {
     GeneratedRoster.Pages(GermanRosterData.pages.map { case (slug, qualified, name, bundesland, lat, lon, multiTown, towns, cinemas) =>
       // Qualified with the venue's own TOWN, so a re-cluster never changes a wire key.
       val venues = cinemas.map { case (disp, pill, tid, kinoprogramm, town) =>
-        val opening = Opening.generated(GermanRosterData.seasonal(disp), SeasonWindow.Germany)
+        val opening = Opening.generated(Option.when(GermanRosterData.seasonal(disp))(SeasonWindow.Germany))
         (new GermanCinema(GeneratedRoster.wireName(claimedElsewhere, disp, s"$disp $town"), pill, opening),
          tid, kinoprogramm)
       }

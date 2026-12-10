@@ -177,9 +177,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "meteredBrowserHtml",
       "case NonFatal(e) =>") ->
       "no token: the failure is metered here, and Odeon then throws for want of a token, which falls back to flicks",
-    ("worker/src/main/scala/services/schedule/ScheduledRunStore.scala", "claim",
-      "case exception =>") ->
-      "fail-closed on purpose: an unclaimable occurrence is skipped rather than risk a double run; the next occurrence claims afresh",
     ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "deletePath",
       "catch { case _: NoSuchFileException => false; case _: IOException => false }") ->
       "a file that could not be deleted is reported as not deleted, which is what happened",

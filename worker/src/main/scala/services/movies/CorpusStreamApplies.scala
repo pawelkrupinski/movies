@@ -33,7 +33,7 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
     corpusIndex.keyOf(r.id).filter(_ != key).foreach(evict)
     val held   = get(key)
     val cached = held.fold(residentShape.of(r.record))(residentShape.keeping(_, r.record))
-    val change = CorpusStreamApplies.upsertChange(held, cached, corpusIndex.idOf(key).contains(r.id))
+    val change = CorpusStreamApplies.upsertChange(held, cached, corpusIndex.idOf(key), r.id)
     if (change.store) store(key, cached, r.id)
     if (change.announce) changed(r.id)
   }
@@ -97,9 +97,10 @@ private[movies] object CorpusStreamApplies {
    *  slot by slot and that lives, until the film's next write, long enough to be promoted (worker-us). */
   final case class UpsertChange(store: Boolean, announce: Boolean)
 
-  def upsertChange(held: Option[MovieRecord], cached: MovieRecord, idHeldUnderKey: Boolean): UpsertChange =
+  /** `indexedId`: the id the corpus index holds under the key, `id` the film read. */
+  def upsertChange(held: Option[MovieRecord], cached: MovieRecord, indexedId: Option[FilmId], id: FilmId): UpsertChange =
     UpsertChange(
-      store    = !(held.exists(_ eq cached) && idHeldUnderKey),
+      store    = !(held.exists(_ eq cached) && indexedId.contains(id)),
       announce = !held.exists(LeanRecords.equal(_, cached)))
 
   /** What a venue-slots change does to the `resident` row (its key and row, when the film is resident). */

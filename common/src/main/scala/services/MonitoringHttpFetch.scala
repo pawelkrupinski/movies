@@ -63,7 +63,7 @@ class MonitoringHttpFetch(
   def isFailure(e: Throwable): Boolean = e match {
     case _: IOException         => true
     case e: HttpStatusException => e.code >= 500 || e.code == 403 || e.code == 429
-    case e: RuntimeException    => e.getMessage != null && e.getMessage.matches("HTTP (5\\d\\d|403|429) .*")
+    case e: RuntimeException    => Option(e.getMessage).exists(_.matches("HTTP (5\\d\\d|403|429) .*"))
     case _                      => false
   }
 
@@ -103,7 +103,7 @@ class MonitoringHttpFetch(
   }
 
   private def unwrap(exception: Throwable): Throwable = exception match {
-    case ce: java.util.concurrent.CompletionException if ce.getCause != null => ce.getCause
+    case ce: java.util.concurrent.CompletionException => Option(ce.getCause).getOrElse(ce)
     case other => other
   }
 }

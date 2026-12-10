@@ -50,11 +50,12 @@ object AlwaysClaimScheduledRunStore extends ScheduledRunStore {
  */
 abstract class KeyedScheduledRunStore(claims: tools.StoreOnce[String, Instant], clock: java.time.Clock) extends ScheduledRunStore with Logging {
   override def claim(occurrenceId: OccurrenceId): Boolean =
-    Try(claims.insert(occurrenceId.value, clock.instant())).recover {
-      case exception =>
+    Try(claims.insert(occurrenceId.value, clock.instant())).fold(
+      exception => {
         logger.warn(s"ScheduledRunStore.claim($occurrenceId) failed: ${exception.getMessage}")
         false
-    }.get
+      },
+      identity)
 }
 
 object KeyedScheduledRunStore {

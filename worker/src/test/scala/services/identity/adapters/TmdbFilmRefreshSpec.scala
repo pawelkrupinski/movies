@@ -66,7 +66,7 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
     // "Oczy Ghany" bills the record's new Polish title; "Zar" leans to Heat; the banner's billing searches the title;
     // "Lalka" is reached by none
     w.tmdb.searched.toSet shouldBe Set("Oczy Ghany", "Zar", "AfryKamera: Oczy Ghany", "OCZY GHANY")
-    r shouldBe TmdbFilmRefresh.Refreshed(films = 2, records = 2, modelUp = true, families = 3, questions = 4, answered = 4)
+    r shouldBe TmdbFilmRefresh.Refreshed(films = 2, records = 2, reached = Some(TmdbFilmRefresh.Reached(families = 3, questions = 4, answered = 4)))
   }
 
   it should "file what moved, so the model re-resolves the families that read it" in {
@@ -81,7 +81,7 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
     val w = new World(modelUp = false)
     val r = w.refresh.refreshFilms(Seq(ghana))
     w.tmdb.searched shouldBe Nil
-    r.modelUp shouldBe false
+    r.reached shouldBe None
     r.records shouldBe 1
     r.message should include("no model taken up")
   }

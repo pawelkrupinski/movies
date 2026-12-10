@@ -4,6 +4,7 @@ import java.time.{Clock, Instant}
 
 import scala.concurrent.Await
 import scala.concurrent.duration.*
+import scala.jdk.OptionConverters.*
 
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.model.{Filters, UpdateOptions, Updates}
@@ -27,7 +28,7 @@ object AppUsage {
 
   /** The usage a Graph API response reports, error responses included. */
   def of(headers: java.net.http.HttpHeaders): Option[AppUsage] =
-    Option(headers.firstValue(Header).orElse(null)).flatMap(parse)
+    headers.firstValue(Header).toScala.flatMap(parse)
 }
 
 /** The fleet's Facebook re-scrape slots, as far as stopping them goes: one schedule every

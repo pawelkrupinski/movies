@@ -142,7 +142,7 @@ final class MovieChangeApply(
     // always lands before the entry is taken, so its ack is drained); every effect — the liveness open — follows it.
     val fresh = new Pending(now, cursor, demand, holdOf(cursor))
     val entry = pending.compute(filmId, (_, existing) => {
-      val target = if (existing == null) fresh else existing
+      val target = Option(existing).getOrElse(fresh)
       target.rideWith(ack, venue, debounce.filter(_ => debounced), now)
       target
     })
@@ -202,7 +202,7 @@ final class MovieChangeApply(
   }
 
   private def drain(entry: Pending): Seq[() => Unit] =
-    Iterator.continually(entry.acks.poll()).takeWhile(_ != null).toSeq
+    Iterator.continually(Option(entry.acks.poll())).takeWhile(_.isDefined).flatten.toSeq
 
   /** The films whose re-read one cursor failed, and the acknowledgements of the events waiting on
    *  them: those events are not applied, so their cursor's position cannot move past them

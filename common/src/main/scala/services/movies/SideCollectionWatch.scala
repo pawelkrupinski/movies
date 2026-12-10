@@ -72,7 +72,7 @@ final class SideCollectionWatch[Dto: ClassTag](
     // The events this cursor has delivered and not yet had applied: the position moves only past
     // a contiguous run of applied ones — see [[ChangeStreamResumeToken.acknowledgements]].
     private val acknowledge = resumeToken.acknowledgements()
-    private val subRef = new AtomicReference[Subscription]()
+    private val subRef = new AtomicReference[Option[Subscription]](None)
     // A terminal error is the END of a cursor — the driver never brings it back, and unlike
     // the movies stream there is not even a later registration to re-open this one. Without
     // this driver a single blip left every change on the collection unseen until the process
@@ -95,7 +95,7 @@ final class SideCollectionWatch[Dto: ClassTag](
         case ChangeStreamResumeToken.Position.At(resumeFrom) =>
           resumeFrom.fold(base)(t => base.resumeAfter(Document(t)))
             .subscribe(new Observer[ChangeStreamDocument[BsonDocument]] {
-              override def onSubscribe(s: Subscription): Unit = { subRef.set(s); demand.opened(s) }
+              override def onSubscribe(s: Subscription): Unit = { subRef.set(Some(s)); demand.opened(s) }
               override def onNext(change: ChangeStreamDocument[BsonDocument]): Unit = deliver(change)
               override def onError(e: Throwable): Unit = { resumeToken.onCursorError(name, e, logger); ended() }
               override def onComplete(): Unit = ended()
@@ -109,10 +109,10 @@ final class SideCollectionWatch[Dto: ClassTag](
       reopen.close()
       resumeToken.save(ResumeTokenSave.Now) // final position synchronously so the next process resumes here
       demand.closed()
-      Option(subRef.get()).foreach(_.unsubscribe())
+      subRef.get().foreach(_.unsubscribe())
     }
 
-    private def ended(): Unit = { subRef.set(null); demand.closed(); reopen.failed() }
+    private def ended(): Unit = { subRef.set(None); demand.closed(); reopen.failed() }
 
     /** One delivered event, handed to the caller by the row it names. */
     private def deliver(change: ChangeStreamDocument[BsonDocument]): Unit = {

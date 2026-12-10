@@ -159,9 +159,9 @@ object SlotKeyed {
    *  is code-point order, so no continuation of the prefix (an astral character's included, which
    *  a `prefix + '\uffff'` bound left out) sorts past it. `prefix` ends in an ordinary BMP character. */
   private def prefixRange(field: String, prefix: String): Bson = {
-    val last = prefix.last
-    require(last != Char.MaxValue && !last.isSurrogate, s"a prefix range needs a BMP last character: $prefix")
-    Filters.and(Filters.gte(field, prefix), Filters.lt(field, s"${prefix.init}${(last + 1).toChar}"))
+    val last = prefix.lastOption.filter(c => c != Char.MaxValue && !c.isSurrogate)
+      .getOrElse(throw new IllegalArgumentException(s"a prefix range needs a BMP last character: $prefix"))
+    Filters.and(Filters.gte(field, prefix), Filters.lt(field, s"${prefix.dropRight(1)}${(last + 1).toChar}"))
   }
 
   /** Whether `slotKey` is a slot at one of `cinemas` — [[atCinemasFilter]] for rows already in hand. */

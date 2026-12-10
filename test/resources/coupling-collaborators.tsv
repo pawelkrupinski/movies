@@ -2392,6 +2392,7 @@ services.scrapes.ContentStampDto	data
 services.scrapes.ForwardingScrapeArchive	collaborator
 services.scrapes.GoneUpstream	collaborator
 services.scrapes.InMemoryScrapeArchiveRepository	collaborator
+services.scrapes.ListingCover	data
 services.scrapes.MongoScrapeArchiveRepository	collaborator
 services.scrapes.MongoScrapeGuardLedger	collaborator
 services.scrapes.NoScheduleFlagDto	data

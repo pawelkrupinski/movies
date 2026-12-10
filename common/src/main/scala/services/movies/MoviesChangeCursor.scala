@@ -31,7 +31,7 @@ final class MoviesChangeCursor(
   postImages:          ChangeEventDecoder[StoredMovieDto]
 ) extends Logging {
 
-  private val changeSub    = new AtomicReference[Subscription]()
+  private val changeSub    = new AtomicReference[Option[Subscription]](None)
   // The demand window of this cursor (each side cursor has its own, since each is a separate
   // subscription). All drain into the apply thread, so its queue is capped at the sum of the windows.
   private val moviesDemand = new ChangeStreamDemand(changeDemandWindow)
@@ -44,7 +44,7 @@ final class MoviesChangeCursor(
   def open(resumeFrom: Option[BsonDocument]): Unit = {
     subscribe(resumeFrom, new Observer[ChangeStreamDocument[BsonDocument]] {
       override def onSubscribe(s: Subscription): Unit = {
-        changeSub.set(s); moviesDemand.opened(s); liveness.watching(ChangeStreamLiveness.Movies)
+        changeSub.set(Some(s)); moviesDemand.opened(s); liveness.watching(ChangeStreamLiveness.Movies)
       }
       override def onNext(change: ChangeStreamDocument[BsonDocument]): Unit = onMoviesChange(change)
       override def onError(e: Throwable): Unit = { resumeToken.onCursorError("MovieRepository", e, logger); moviesCursorEnded() }
@@ -56,7 +56,7 @@ final class MoviesChangeCursor(
 
   /** The `movies` cursor is gone — an error or its end: reopened on the backoff. */
   private def moviesCursorEnded(): Unit = {
-    changeSub.set(null)
+    changeSub.set(None)
     moviesDemand.closed()
     reopen.failed()
   }
@@ -135,12 +135,12 @@ final class MoviesChangeCursor(
 
   /** Stop the cursor: unsubscribed, its demand window closed. */
   def unsubscribe(): Unit = {
-    Option(changeSub.getAndSet(null)).foreach(_.unsubscribe())
+    changeSub.getAndSet(None).foreach(_.unsubscribe())
     moviesDemand.closed()
   }
 
   /** Whether the cursor is currently running. */
-  def isWatching: Boolean = changeSub.get() != null
+  def isWatching: Boolean = changeSub.get().isDefined
 
   /** Count each change event by op, and each UPDATE by which field kind changed,
    *  onto the injected sink (noop unless the worker wired the Prometheus one). Best

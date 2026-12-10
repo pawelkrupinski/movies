@@ -63,7 +63,8 @@ private[movies] final class WholeRecordUpsert(
       // `MoviesUpsert`'s, so it is unit-tested apart from the three reads that feed it.
       val plan        = MoviesUpsert.plan(id, key, e, restitch.data, slotsWrite, slotsForStorage, stored, stamps.nextAt(at))
       val moviesWrite = RepositoryWrite.attempt(MovieRepository.Collection, "upsert", label, writeMetrics, logger) {
-        replaceMovies(id, plan).get.fold(
+        // The attempt's own failure is rethrown: `RepositoryWrite.attempt` records it as a failed write.
+        replaceMovies(id, plan).fold(failure => throw failure, identity).fold(
           // The pre-check catches every collision its read could see; this remains as defence for the residual
           // race it cannot. Slots have already landed in that narrow window, the accepted "one delayed row"
           // trade `writeSlots` makes on this path.

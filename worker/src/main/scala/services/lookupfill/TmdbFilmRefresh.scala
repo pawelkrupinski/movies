@@ -41,8 +41,8 @@ final class TmdbFilmRefresh(fetch: HttpFetch, lookupsOver: HttpFetch => Identity
     val held     = families()
     val reach    = Reach.decide(distinct, records, held, fold)
     val asked    = reach.queries.map(lookups.candidates)
-    val result   = Refreshed(distinct.size, records.count(_.isAnswered), held.isDefined, reach.families, reach.queries.size,
-      asked.count(_.isAnswered))
+    val result   = Refreshed(distinct.size, records.count(_.isAnswered),
+      held.map(_ => Reached(reach.families, reach.queries.size, asked.count(_.isAnswered))))
     logger.info(s"identity: TMDB films ${distinct.mkString(",")} refreshed — ${result.message}")
     result
   }
@@ -87,13 +87,15 @@ object TmdbFilmRefresh {
     }
   }
 
-  /** What a refresh did: films asked and answered, whether the model was up, families reached, questions asked and
-   *  answered. */
-  final case class Refreshed(films: Int, records: Int, modelUp: Boolean, families: Int, questions: Int, answered: Int) {
+  /** What a refresh of a model that was up reached: families, questions asked and answered. */
+  final case class Reached(families: Int, questions: Int, answered: Int)
+
+  /** What a refresh did: films asked and answered, and what it reached (none: the model was not up). */
+  final case class Refreshed(films: Int, records: Int, reached: Option[Reached]) {
     def message: String =
       s"$records of $films records fetched; " +
-        (if (modelUp) s"$families families reached, $answered of $questions questions answered"
-         else "no model taken up, so no family reached")
+        reached.fold("no model taken up, so no family reached")(r =>
+          s"${r.families} families reached, ${r.answered} of ${r.questions} questions answered")
     def result: BulkRefreshResult = BulkRefreshResult.message(message)
   }
 }

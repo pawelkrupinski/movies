@@ -112,11 +112,16 @@ class CaffeineMovieCache(
 
   private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = writes.writeProjected(id, key, e)
 
+  /** Showtimes held apart from slots (the production storage split): a store holding them inline compares slots
+   *  showtime-blind, so a patch would not see a slot whose showtimes alone moved. */
   private[services] def holdsSlotsLean: Boolean = repository.hasScreenings && repository.hasSlots
+
+  /** A patch only over the storage split, and never a film changing TMDB id ([[CacheWrites.patchable]]). */
+  private def patchable(before: MovieRecord, after: MovieRecord): Boolean = holdsSlotsLean && CacheWrites.patchable(before, after)
 
   private[services] def patchProjected(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord,
                                        only: Option[Set[Source]]): WriteOutcome = {
-    val patched = CacheWrites.patchable(repository.hasScreenings, repository.hasSlots, before, after) &&
+    val patched = patchable(before, after) &&
       withTitleLock(key.cleanTitle)(writes.patch(id, key, before, after, only))
     Option.when(patched)(WriteOutcome.Written).getOrElse(writeProjected(id, key, after))
   }

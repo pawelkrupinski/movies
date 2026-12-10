@@ -33,7 +33,7 @@ object UsRoster {
     GeneratedRoster.Pages(UsRosterData.pages.map { case (slug, qualified, name, state, lat, lon, zone, multiTown, towns, cinemas) =>
       // Qualified with the venue's own STATE, so a re-cluster never moves a wire key.
       val venues = cinemas.map { case (disp, pill, flicksSlug, venueState, town) =>
-        val opening = Opening.generated(UsRosterData.seasonal(disp), SeasonWindow.UnitedStates)
+        val opening = Opening.generated(Option.when(UsRosterData.seasonal(disp))(SeasonWindow.UnitedStates))
         Venue(new UsCinema(GeneratedRoster.wireName(claimedElsewhere, disp, s"$disp ($venueState)"), pill, opening),
               flicksSlug, venueState, town, ownZones.get(disp))
       }

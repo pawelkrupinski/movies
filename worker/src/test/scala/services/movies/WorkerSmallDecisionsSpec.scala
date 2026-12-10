@@ -25,6 +25,7 @@ class WorkerSmallDecisionsSpec extends AnyFlatSpec with Matchers {
     CorpusHydrate.bootEnd(0) shouldBe BootReadEnd.GaveUp
   }
 
+  private val film = FilmId("1")
   private val record = MovieRecord(data = Map(CinemaShowing(KinoEtiuda, "a") -> SourceData(title = Some("A"))))
   private def stored(id: String) = StoredMovieRecord("A", Some(2025), record, FilmId(id))
 
@@ -48,22 +49,22 @@ class WorkerSmallDecisionsSpec extends AnyFlatSpec with Matchers {
   "CorpusStreamApplies.upsertChange" should "store a copy and announce it when the resident row differs" in {
     val held   = MovieRecord()
     val cached = record
-    CorpusStreamApplies.upsertChange(Some(held), cached, idHeldUnderKey = true) shouldBe
+    CorpusStreamApplies.upsertChange(Some(held), cached, Some(film), film) shouldBe
       CorpusStreamApplies.UpsertChange(store = true, announce = true)
   }
 
   it should "store and announce a film the cache does not hold" in {
-    CorpusStreamApplies.upsertChange(None, record, idHeldUnderKey = false) shouldBe
+    CorpusStreamApplies.upsertChange(None, record, None, film) shouldBe
       CorpusStreamApplies.UpsertChange(store = true, announce = true)
   }
 
   it should "leave the echo of the cache's own write as the very object, and announce nothing" in {
-    CorpusStreamApplies.upsertChange(Some(record), record, idHeldUnderKey = true) shouldBe
+    CorpusStreamApplies.upsertChange(Some(record), record, Some(film), film) shouldBe
       CorpusStreamApplies.UpsertChange(store = false, announce = false)
   }
 
   it should "still store the very object when the index does not hold its id under the key" in {
-    CorpusStreamApplies.upsertChange(Some(record), record, idHeldUnderKey = false) shouldBe
+    CorpusStreamApplies.upsertChange(Some(record), record, None, film) shouldBe
       CorpusStreamApplies.UpsertChange(store = true, announce = false)
   }
 
