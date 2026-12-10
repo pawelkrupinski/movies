@@ -20,6 +20,7 @@ USES = re.compile(r"^\s*(\.|source)\s|shellcheck\s+source=|^\s*(import|from)\s+[
 IMPORT = re.compile(r"^\s*(?:import|from)\s+([A-Za-z_][A-Za-z0-9_.]*)(?:\s+import\s+\(?([A-Za-z0-9_, ]*))?")
 SOURCED = re.compile(r"[A-Za-z0-9_.-]+\.sh")
 PATHLIKE = re.compile(r"[A-Za-z0-9_./-]+")
+COMPUTED = re.compile(r"""(?:\$[A-Za-z_][A-Za-z0-9_]*|[})])"?/([A-Za-z0-9_-]+)(?![A-Za-z0-9_./-])""")
 WORD = re.compile(r"[A-Za-z0-9_.-]+")
 
 
@@ -125,7 +126,14 @@ def named_in_code(index: Index, user: str, line: str) -> List[str]:
         named += [p for part in parts if part.endswith((".sh", ".py")) for p in index.resolve(user, part)]
         named += [p for a, b in zip(parts, parts[1:]) if b and "." not in b for p in index.bare.get(f"{a}/{b}", [])
                   if p != user]
-    return named
+    return named + named_beside(index, user, line)
+
+
+def named_beside(index: Index, user: str, line: str) -> List[str]:
+    """The extensionless tools beside `user` a line names through a directory it computes (`"$here/python-venv"`,
+    `"$(dirname "$0")/amend-guard"`): the directory's name is not in the line, so only `user`'s own is read."""
+    beside = [f"{dir_of(user)}/{name}" for name in COMPUTED.findall(line)]
+    return [p for p in beside if p in index.paths and p != user]
 
 
 def run_users(root: str, index: Index) -> Dict[str, Set[str]]:
