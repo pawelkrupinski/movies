@@ -4,7 +4,7 @@ import models.{KinematografLodz, KinoCharlie}
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch, VenueListingBehaviours}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinematografLodzClient
 
@@ -32,7 +32,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  *      "https://muzeumkinematografii.pl/kino/repertuar-kina/"
  *      > test/resources/fixtures/kinematograf-lodz/muzeumkinematografii.pl/kino/repertuar-kina
  */
-class KinematografLodzClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class KinematografLodzClientSpec extends AnyFlatSpec with Matchers with OptionValues with VenueListingBehaviours {
 
   // Minimal two-item HTML matching the live page structure.
   // "Znaki Pana Śliwki" is a future event; the second is a past event that
@@ -79,17 +79,7 @@ class KinematografLodzClientSpec extends AnyFlatSpec with Matchers with OptionVa
   // Every case only reads the parsed result, so the fixture is replayed once per suite.
   private lazy val fetched = client.fetch()
 
-  "KinematografLodzClient" should "return a non-empty film list" in {
-    fetched should not be empty
-  }
-
-  it should "tag every film with the cinema passed in" in {
-    fetched.map(_.cinema).toSet shouldBe Set(testCinema)
-  }
-
-  it should "give every film at least one showtime" in {
-    all(fetched.map(_.showtimes)) should not be empty
-  }
+  "KinematografLodzClient" should behave like listingTaggedWith(testCinema, fetched)
 
   it should "pin a concrete screening: Znaki Pana Śliwki on 2026-06-07 at 14:00" in {
     val movies = fetched

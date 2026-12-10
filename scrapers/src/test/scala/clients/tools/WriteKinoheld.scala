@@ -3,9 +3,7 @@ package clients.tools
 import models.GermanCinema
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{KinoheldCinemaId, KinoheldClient, KinoheldVenue}
-import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
 
-import java.time.{Clock, LocalDate}
 import scala.concurrent.duration._
 
 /** Record a handful of venues' kinoheld.de programmes — every `programShows` page the
@@ -36,9 +34,8 @@ object WriteKinoheld {
     "Filmwerk Gütersloh"             -> KinoheldVenue(KinoheldCinemaId("369"), "/kino/guetersloh/cinestar"))
 
   def main(args: Array[String]): Unit = {
-    val today = LocalDate.parse(args.headOption.getOrElse(sys.error("usage: WriteKinoheld <yyyy-MM-dd>")))
-    val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(500.millis), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis))
-    val fetch = new RecordMissingFetch("kinoheld", Set("kinoheld.de"), live)
+    val today = RecordingRun.dayOf(args, "WriteKinoheld")
+    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "kinoheld", Set("kinoheld.de"), 500.millis)
     Venues.foreach { case (name, venue) =>
       val movies = new KinoheldClient(fetch, venue, new GermanCinema(name, name), today = today).fetch()
       println(s"$name: ${movies.size} films, ${movies.flatMap(_.showtimes).size} showtimes, " +

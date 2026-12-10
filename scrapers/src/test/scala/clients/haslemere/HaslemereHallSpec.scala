@@ -1,5 +1,6 @@
 package clients.haslemere
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.AskedHttpFetch
@@ -75,6 +76,6 @@ class HaslemereHallSpec extends AnyFlatSpec with Matchers with OptionValues with
   it should "leave out the screenings before the day it is asked on and the films left with none" in {
     val later = client("2026-12-18T10:00:00Z").fetch()
     later.map(_.movie.title).sorted shouldBe Seq("A TALENT FOR MURDER", "EBENEZER", "MERRY CHRISTMAS AUBREY FLINT", "THE CAT IN THE HAT")
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 18)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 18)
   }
 }

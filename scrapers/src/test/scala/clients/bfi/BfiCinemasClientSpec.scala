@@ -1,5 +1,6 @@
 package clients.bfi
 
+import clients.tools.ListedFilms.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
@@ -75,7 +76,7 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues w
   }
 
   it should "drop performances before today" in {
-    scrape(LocalDate.of(2026, 10, 24)).flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 24)
+    scrape(LocalDate.of(2026, 10, 24)).firstDay shouldBe LocalDate.of(2026, 10, 24)
   }
 
   it should "read the film pages eight at a time, so the whole programme lands inside the 45s scrape ceiling" in {

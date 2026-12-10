@@ -1,5 +1,6 @@
 package clients
 
+import clients.tools.ListedFilms.*
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{ListingFeed, SiteFilmId}
 import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch, WebediaVenues}
@@ -190,7 +191,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     it should s"route ${cinema.displayName} through its biletyna place page, not Filmweb" in {
       val movies = catalog(biletyna = "biletyna-filmweb-desynced").all.find(_.cinema == cinema).value.fetch()
       movies.map(_.cinema).toSet shouldBe Set(cinema)
-      val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains(title)).value
+      val film = movies.titledLike(title)
       film.showtimes.find(_.dateTime == when).value.bookingUrl.value shouldBe booking
     }
 
@@ -222,7 +223,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val fixtures = new FakeHttpFetch("msi-kino-slonce")
     val movies = catalog(direct = fixtures, today = LocalDate.of(2026, 10, 30)).all.find(_.cinema == KinoSlonce).value.fetch()
     movies.map(_.cinema).toSet shouldBe Set(KinoSlonce)
-    movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("baranek shaun")).value
+    movies.titledLike("baranek shaun")
       .showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 11, 6, 16, 0))
   }
 

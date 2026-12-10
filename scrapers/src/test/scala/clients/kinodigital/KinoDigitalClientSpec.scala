@@ -1,9 +1,9 @@
 package clients.kinodigital
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,26 +23,21 @@ class KinoDigitalClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   private val at = Instant.parse("2026-12-04T10:00:00Z")
 
   private def read(town: String, cinema: String): (Seq[CinemaMovie], Seq[String]) = {
-    val asked = new ConcurrentLinkedQueue[String]
-    val http = new FakeHttpFetch("kino-digital") {
-      override def get(url: String): String = { asked.add(url); super.get(url) }
-    }
-    (new KinoDigitalClient(http, s"https://www.kinodigital.co.uk/$town", UkRoster(cinema), () => at).fetch(), asked.asScala.toSeq)
+    val http = new AskedHttpFetch("kino-digital")
+    (new KinoDigitalClient(http, s"https://www.kinodigital.co.uk/$town", UkRoster(cinema), () => at).fetch(), http.asked.asScala.toSeq)
   }
 
   private val (rye, ryeAsked)   = read("rye", "KinoRye")
   private val (hawkhurst, _)    = read("hawkhurst", "KinoHawkhurst")
-
-  private def days(films: Seq[CinemaMovie]): Seq[LocalDate] = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
 
   "a Kino Digital venue" should "be three requests whatever the horizon: its films, its sessions and the CMS config for the checkout token" in {
     ryeAsked.map(_.stripPrefix("https://www.kinodigital.co.uk/api/")) shouldBe Seq("kino/rye/films", "kino/rye/sessions", "cms/config")
   }
 
   it should "cover every day of the published programme, to the last open session" in {
-    days(rye).head shouldBe LocalDate.of(2026, 12, 4)
-    days(rye).last shouldBe LocalDate.of(2027, 1, 14)    // NT Live: Hay Fever; the sessions after it are still 'Planned', off sale
-    days(hawkhurst).last shouldBe LocalDate.of(2027, 1, 14)
+    rye.days.head shouldBe LocalDate.of(2026, 12, 4)
+    rye.days.last shouldBe LocalDate.of(2027, 1, 14)    // NT Live: Hay Fever; the sessions after it are still 'Planned', off sale
+    hawkhurst.days.last shouldBe LocalDate.of(2027, 1, 14)
     rye.flatMap(_.showtimes) should have size 122
     hawkhurst.flatMap(_.showtimes) should have size 57
   }

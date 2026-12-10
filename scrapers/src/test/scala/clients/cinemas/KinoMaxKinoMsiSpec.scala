@@ -1,5 +1,6 @@
 package clients.cinemas
 
+import clients.tools.ListedFilms.*
 import models._
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
@@ -42,7 +43,7 @@ class KinoMaxKinoMsiSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "pin a concrete Backrooms screening (badge-purple anchor in repo-event-dates)" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("backrooms")).value
+    val film = movies.titledLike("backrooms")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 21, 18, 20))
   }
 

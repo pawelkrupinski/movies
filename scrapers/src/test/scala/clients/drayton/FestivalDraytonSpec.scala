@@ -1,5 +1,6 @@
 package clients.drayton
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.AskedHttpFetch
@@ -59,13 +60,12 @@ class FestivalDraytonSpec extends AnyFlatSpec with Matchers with OptionValues wi
   }
 
   it should "carry no production year: the pages print none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   it should "leave out a film whose last day is before the day it is asked on" in {
     val later = client("2026-12-22T10:00:00Z").fetch()
     later.map(_.movie.title) should not contain "Arthur Christmas"
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 23)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 23)
   }
 }

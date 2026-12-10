@@ -1,5 +1,6 @@
 package clients.kingslynn
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.AskedHttpFetch
@@ -74,7 +75,7 @@ class KingsLynnCornExchangeSpec extends AnyFlatSpec with Matchers with OptionVal
 
   it should "leave out the screenings before the day it is asked on and the events left with none" in {
     val later = client("2026-12-10T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 10)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 10)
     later.map(_.movie.title) should contain ("Hexed")
     later.map(_.movie.title) should not contain "Andre Rieu’s 2026 Christmas Concert: Let it Snow"
   }

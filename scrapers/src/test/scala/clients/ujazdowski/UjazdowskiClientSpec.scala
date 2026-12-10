@@ -91,18 +91,23 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
     s"""<a class="event-list-day-box" href="/kino/repertuar/jakis-film">
        |<span class="title"><em>Jakiś film</em></span><span class="hours">$hour:00</span></a>""".stripMargin
 
+  private val warsaw = java.time.ZoneId.of("Europe/Warsaw")
+
+  /** What the repertoire answers at `url`: a nav listing only `today` -- the shortfall the walk exists to cover --, or the day a
+   *  `week.ajax` url asks for, as `dayPage` renders it. */
+  private def repertoirePage(url: String, today: LocalDate)(dayPage: LocalDate => String): String =
+    if (!url.contains("week.ajax")) s"""<a href="?ut=${today.atStartOfDay(warsaw).toEpochSecond}">dziś</a>"""
+    else {
+      val ut = """ut=(\d+)""".r.findFirstMatchIn(url).map(_.group(1).toLong).getOrElse(0L)
+      dayPage(java.time.Instant.ofEpochSecond(ut).atZone(warsaw).toLocalDate)
+    }
+
   /** Serves a programme running `days` days out from `start`, and nothing after. */
   private def stubRunning(days: Int, asked: scala.collection.mutable.ArrayBuffer[String]) =
     new tools.GetOnlyHttpFetch {
       def get(url: String): String = {
         asked += url
-        // The nav lists only today, which is the shortfall the walk exists to cover.
-        if (!url.contains("week.ajax")) s"""<a href="?ut=${start.atStartOfDay(java.time.ZoneId.of("Europe/Warsaw")).toEpochSecond}">dziś</a>"""
-        else {
-          val ut  = """ut=(\d+)""".r.findFirstMatchIn(url).map(_.group(1).toLong).getOrElse(0L)
-          val day = java.time.Instant.ofEpochSecond(ut).atZone(java.time.ZoneId.of("Europe/Warsaw")).toLocalDate
-          if (day.isAfter(start.plusDays(days.toLong))) "<html></html>" else dayHtml(18)
-        }
+        repertoirePage(url, today = start)(day => if (day.isAfter(start.plusDays(days.toLong))) "<html></html>" else dayHtml(18))
       }
     }
 
@@ -132,16 +137,10 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
 
   private val programmeDay = LocalDate.of(2026, 9, 29)
   private def programmeFixture(name: String) = FixtureFile.read(s"test/resources/fixtures/ujazdowski-programme/$name")
-  private val warsaw = java.time.ZoneId.of("Europe/Warsaw")
   private val programmeHttp = new tools.GetOnlyHttpFetch {
     def get(url: String): String =
       if (url.endsWith("/pokaz-shortow")) programmeFixture("pokaz-shortow.html")
-      else if (!url.contains("week.ajax")) s"""<a href="?ut=${programmeDay.atStartOfDay(warsaw).toEpochSecond}">dziś</a>"""
-      else {
-        val ut  = """ut=(\d+)""".r.findFirstMatchIn(url).map(_.group(1).toLong).getOrElse(0L)
-        val day = java.time.Instant.ofEpochSecond(ut).atZone(warsaw).toLocalDate
-        if (day == programmeDay) programmeFixture("week.ajax-2026-09-29.html") else "<html></html>"
-      }
+      else repertoirePage(url, today = programmeDay)(day => if (day == programmeDay) programmeFixture("week.ajax-2026-09-29.html") else "<html></html>")
   }
 
   "A block of shorts" should "keep its name on the card and carry its programme subtitle in the raw title" in {

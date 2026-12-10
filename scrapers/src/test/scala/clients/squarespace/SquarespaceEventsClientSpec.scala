@@ -1,5 +1,6 @@
 package clients.squarespace
 
+import clients.tools.ListedFilms.*
 import clients.tools.FakeHttpFetch
 import models.{TimeZones, UsRoster}
 import org.scalatest.OptionValues
@@ -73,7 +74,7 @@ class SquarespaceEventsClientSpec extends AnyFlatSpec with Matchers with OptionV
 
   it should "drop screenings before today" in {
     val later = scrape(LocalDate.of(2026, 10, 18))
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 18)
+    later.firstDay shouldBe LocalDate.of(2026, 10, 18)
     later.map(_.movie.title) should not contain "2026 LHFF Vincent Price: What Keeps Us Alive"
   }
 

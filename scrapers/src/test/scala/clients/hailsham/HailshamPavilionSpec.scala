@@ -1,5 +1,6 @@
 package clients.hailsham
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.{AskedHttpFetch, FakeHttpFetch}
@@ -102,7 +103,7 @@ class HailshamPavilionSpec extends AnyFlatSpec with Matchers with OptionValues w
 
   it should "leave out days before the day it is asked on" in {
     val later = client(Instant.parse("2026-12-14T10:00:00Z")).fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 14)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 14)
     later.map(_.movie.title) should not contain "Die Hard"
   }
 

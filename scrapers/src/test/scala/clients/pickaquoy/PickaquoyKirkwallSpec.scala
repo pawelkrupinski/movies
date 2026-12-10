@@ -1,5 +1,6 @@
 package clients.pickaquoy
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.{AskedHttpFetch, FakeHttpFetch}
@@ -64,7 +65,7 @@ class PickaquoyKirkwallSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   it should "leave out days before the day it is asked on" in {
     val later = client("2026-12-14T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 14)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 14)
   }
 
   it should "fail the scrape on a page with no film blocks" in {

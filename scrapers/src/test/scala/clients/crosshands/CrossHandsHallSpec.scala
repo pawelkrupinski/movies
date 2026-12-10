@@ -1,5 +1,6 @@
 package clients.crosshands
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.{AskedHttpFetch, FakeHttpFetch}
@@ -54,14 +55,13 @@ class CrossHandsHallSpec extends AnyFlatSpec with Matchers with OptionValues wit
   }
 
   it should "keep no year of its own: its films print none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   it should "leave out the days before the day it is asked on and the films left with none" in {
     val later = client("2026-12-12T10:00:00Z").fetch()
     later.map(_.movie.title) should not contain "I Play Rocky"
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 12)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 12)
   }
 
   it should "fail the scrape on an answer that is no store collection, and on a collection with a next page" in {

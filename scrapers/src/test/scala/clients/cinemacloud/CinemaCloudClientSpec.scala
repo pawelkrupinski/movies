@@ -1,5 +1,6 @@
 package clients.cinemacloud
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -76,7 +77,7 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   it should "leave out days before the day it is asked on" in {
     val later = client(barnes, "OlympicCinemaBarnes", Instant.parse("2026-12-20T10:00:00Z")).fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 20)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 20)
   }
 
   "The same template on the other two sites" should "read each venue's own page" in {

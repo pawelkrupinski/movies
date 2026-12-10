@@ -1,5 +1,6 @@
 package clients.hawick
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.AskedHttpFetch
@@ -64,7 +65,7 @@ class TowerMillHawickSpec extends AnyFlatSpec with Matchers with OptionValues wi
 
   it should "leave out the days before the day it is asked on and the films left with none" in {
     val later = client("2026-12-18T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 18)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 18)
     later.map(_.movie.title) should not contain "Onwards and Sideways"
     later.map(_.movie.title) should contain ("Festive Fivers: Die Hard")
   }

@@ -24,7 +24,7 @@ class BiletynaClientSpec
     extends AnyFlatSpec
     with Matchers
     with OptionValues
-    with TableDrivenPropertyChecks {
+    with TableDrivenPropertyChecks with clients.tools.VenueListingBehaviours {
 
   // (label, fixtureDirectory, pageUrl, cinema, pinned title, pinned showtime, exact booking URL)
   private val venues = Table(
@@ -72,11 +72,7 @@ class BiletynaClientSpec
   forAll(venues) { (label, directory, pageUrl, cinema, title, when, booking) =>
     lazy val movies = new BiletynaClient(new FakeHttpFetch(directory), BiletynaPlacePage(pageUrl), cinema).fetch()
 
-    it should s"return a non-empty, single-cinema film list — $label" in {
-      movies should not be empty
-      movies.map(_.cinema).toSet shouldBe Set(cinema)
-      all(movies.map(_.showtimes)) should not be empty
-    }
+    singleCinemaListing(label, movies, cinema)
 
     it should s"pin a concrete screening with its booking link — $label" in {
       val film = movies.find(_.movie.title == title).value

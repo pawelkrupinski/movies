@@ -1,5 +1,6 @@
 package clients.avenue
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.{AskedHttpFetch, FakeHttpFetch}
@@ -60,8 +61,7 @@ class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues with
   }
 
   it should "carry no production year: the page prints none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   "The Avenue's film page" should "add the director and genres, read once a film by the detail enrichment" in {
@@ -73,7 +73,7 @@ class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues with
 
   "The Avenue's scrape" should "leave out days before the day it is asked on" in {
     val later = client("2026-12-14T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 14)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 14)
   }
 
   it should "fail the scrape on a page with no film listings" in {

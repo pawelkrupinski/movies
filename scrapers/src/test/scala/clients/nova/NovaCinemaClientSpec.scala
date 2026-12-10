@@ -1,5 +1,6 @@
 package clients.nova
 
+import clients.tools.ListedFilms.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
@@ -57,7 +58,7 @@ class NovaCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues w
   }
 
   it should "drop screenings before today" in {
-    scrape(LocalDate.of(2026, 10, 14)).flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 14)
+    scrape(LocalDate.of(2026, 10, 14)).firstDay shouldBe LocalDate.of(2026, 10, 14)
   }
 
   "NovaCinemaClient.parse" should "refuse a page without the films list rather than call it an empty programme" in {

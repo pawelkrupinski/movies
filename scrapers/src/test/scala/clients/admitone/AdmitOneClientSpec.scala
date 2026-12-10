@@ -1,5 +1,6 @@
 package clients.admitone
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -69,7 +70,7 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "the Orion panels (Dereham, Burgess Hill)" should "read the day tabs' labels as days, to the last published day, with the venue's accented titles" in {
-    dereham.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe today.plusDays(1)   // the 4th
+    dereham.firstDay shouldBe today.plusDays(1)   // the 4th
     lastDay(dereham) shouldBe LocalDate.of(2026, 12, 24)
     lastDay(burgess) shouldBe LocalDate.of(2027, 2, 18)
     dereham.map(_.movie.title) should contain("EBENEZER")
@@ -190,7 +191,7 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   "the full-schedule layout (Merlin)" should "read a venue whose booking host is the admit-one.eu variant" in {
     torquay.map(_.movie.title) should not be empty
     torquay.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://merlintorquay.admit-one.eu/?p=tickets&perfCode=")
-    torquay.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe today.plusDays(1)
+    torquay.firstDay shouldBe today.plusDays(1)
   }
 
   "the full-schedule layout (Merlin Prestatyn)" should "read each film's rows from the full frame, not the per-day frames' repeat" in {
@@ -220,7 +221,7 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   "every layout" should "drop the days before today, and a page past the horizon" in {
     val tomorrow = new AdmitOneClient(fixtures, "https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, UkRoster("ArcCinemaRotherham"),
       () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
-    tomorrow.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 4)
+    tomorrow.firstDay shouldBe LocalDate.of(2026, 12, 4)
     val faraway = new AdmitOneClient(fixtures, "https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, UkRoster("ArcCinemaRotherham"),
       () => Instant.parse("2029-01-01T10:00:00Z")).fetch()
     faraway shouldBe empty

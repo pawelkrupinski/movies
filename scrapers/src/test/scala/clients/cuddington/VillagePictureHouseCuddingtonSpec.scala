@@ -1,5 +1,6 @@
 package clients.cuddington
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.{AskedHttpFetch, FakeHttpFetch}
@@ -77,7 +78,7 @@ class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with O
   it should "leave out a day before the day it is asked on" in {
     val later = client("2026-12-14T10:00:00Z").fetch()
     later.map(_.movie.title) should not contain "Midwinter Break"
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 17)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 17)
   }
 
   it should "fail the scrape on a page with no film articles" in {

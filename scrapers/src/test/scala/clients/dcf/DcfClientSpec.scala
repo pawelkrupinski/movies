@@ -5,20 +5,14 @@ import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{DolnoslaskieCentrumFilmowe, Showtime}
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.FilmDetail
 import services.cinemas.pl.DcfClient
 
 import java.time.LocalDateTime
 
-class DcfClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
+class DcfClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[DcfClient] {
 
-  private val client  = new DcfClient(new FakeHttpFetch("dcf"))
+  protected val client  = new DcfClient(new FakeHttpFetch("dcf"))
   protected val results  = client.fetch()
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(
-      byTitle.getOrElse(title, fail(s"no movie for '$title'")).filmUrl.getOrElse(fail(s"no filmUrl for '$title'"))
-    ).getOrElse(fail(s"fetchFilmDetail returned None for '$title'"))
 
   "DcfClient.fetch" should "return 32 films grouped by cleaned title" in {
     results.size shouldBe 32

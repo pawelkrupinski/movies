@@ -1,5 +1,6 @@
 package clients.redcarpet
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 
 import clients.tools.AskedHttpFetch
@@ -69,7 +70,7 @@ class RedCarpetBartonSpec extends AnyFlatSpec with Matchers with OptionValues wi
 
   it should "leave out days before the day it is asked on" in {
     val later = client("2026-12-20T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 20)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 20)
     later.size should be < films.size
   }
 }
