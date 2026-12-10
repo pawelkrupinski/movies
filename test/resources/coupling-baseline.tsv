@@ -20,7 +20,8 @@
 #                (test/resources/coupling-exemptions.tsv, with `Coupling: <why>`) lets a new class past the limit
 #   distance     <package>, its D in hundredths past the limit: frozen the same way
 #   datafanout   <class>, the DATA types a collaborator class uses (distinct types no fan-out counts) past the limit: frozen
-#                like fanout -- it may only fall, a new class past it fails
+#                like fanout -- it may only fall, a new class past it fails; an opaque alias of a String, Int or Long (a
+#                typed id) is a primitive, counted neither here nor in a databag
 #   databag      <type>, the other types (any kind) a DATA type references past the limit: frozen the same way; a data type
 #                with more logic than a data type may hold is a collaborator instead (Coupling.Collaborators.withLogic)
 #   distance-cap <package>, its frozen distance row's CEILING (hundredths): its value on 2026-11-19 + 2; a split's
@@ -214,14 +215,14 @@ databag	services.identity.Authority	12
 databag	services.identity.BilledPiece	25
 databag	services.identity.Corroboration	17
 databag	services.identity.FamilyAnatomy	14
-databag	services.identity.FilmKeys	16
+databag	services.identity.FilmKeys	15
 databag	services.identity.IdentityResolver	27
 databag	services.identity.ListingBson	10
 databag	services.identity.ListingExplanation	18
 databag	services.identity.NodeCandidates	21
-databag	services.identity.ProjectionDraft	17
+databag	services.identity.ProjectionDraft	16
 databag	services.identity.ProjectionGuard	10
-databag	services.identity.ProjectionIndexing	17
+databag	services.identity.ProjectionIndexing	16
 databag	services.identity.StoredFilmSlots	15
 databag	services.identity.StoredIdentityConfidence	15
 databag	services.identity.TitleRelation	12
@@ -245,5 +246,5 @@ databag	services.identity.vocabulary.ListingIntake	10
 databag	services.identitystaging.StagedClusters	13
 databag	services.identitystaging.StagedEvidence	12
 databag	services.movies.ScrapeListing	15
-databag	services.readmodel.ReadModelContentAudit	13
-databag	services.readmodel.ReadModelProjection	22
+databag	services.readmodel.ReadModelContentAudit	12
+databag	services.readmodel.ReadModelProjection	21

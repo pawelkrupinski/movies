@@ -1,6 +1,6 @@
 package tools
 
-import kinowo.build.{ClassReferences, Coupling}
+import kinowo.build.{ClassReferences, Coupling, CouplingSimulation}
 import kinowo.build.Coupling.{Graph, Type}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -598,6 +598,32 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     // datauses.tsv (scripts/ratchet-explain): the data types each collaborator class's count is made of
     Coupling.dataUseRows(g) should contain(s"services.a.User\t16\t${shapes.map(_.name).sorted.mkString(",")}")
     Coupling.dataUseRows(g).map(_.takeWhile(_ != '\t')) should not contain "models.Shape1"
+  }
+
+  "a typed id" should "be an opaque alias of a String, Int or Long, and nothing else" in {
+    def primitives(source: String): Set[String] = Coupling.primitiveAliases(source, Set("models.TmdbId$package", "models.Film"))
+    val wrapper = Set("models.TmdbId$package")
+    val companion = "\nobject TmdbId {\n  def apply(value: Int): TmdbId = value\n  given Ordering[TmdbId] = Ordering.Int\n}\n"
+    Seq("String", "Int", "Long").foreach(p => withClue(p)(primitives(s"package models\n\nopaque type TmdbId = $p\n$companion") shouldBe wrapper))
+    primitives(s"private[models] opaque type TmdbId <: Int = Int // an id\nopaque type ImdbId = String\n$companion") shouldBe wrapper
+    primitives(s"opaque type ListingLedger = Throwable => Unit\n$companion") shouldBe empty
+    primitives("opaque type Ids = Set[String]\n") shouldBe empty
+    primitives("type Alias = String\n") shouldBe empty // a plain alias is no id
+    primitives("opaque type TmdbId = Int\ndef next(id: TmdbId): TmdbId = id\n") shouldBe empty // the wrapper holds a function too
+    primitives("final case class Film(title: String)\n") shouldBe empty
+    Coupling.primitiveAliases(s"opaque type TmdbId = Int\n$companion", Set("models.Film")) shouldBe empty
+  }
+
+  it should "count like the primitive it replaces: no data use and no part of a bag, where a case class or another alias is one" in {
+    val (id, ledger, film) = ("models.TmdbId$package", "models.Ledger$package", "models.Film")
+    val types = Seq(t("services.a.User"), t("models.Bag"), t(id), t(ledger), t(film))
+    val g = Graph(types, (for (from <- Seq("services.a.User", "models.Bag"); to <- Seq(id, ledger, film)) yield from -> to).toSet,
+      data = Set("models.Bag", id, ledger, film), primitives = Set(id))
+    Coupling.dataUses(g)("services.a.User") shouldBe Set(ledger, film)
+    Coupling.dataBags(g)("models.Bag") shouldBe 2
+    val counted = g.copy(primitives = Set.empty)
+    (Coupling.dataFanOut(counted)("services.a.User"), Coupling.dataBags(counted)("models.Bag")) shouldBe ((3, 3))
+    CouplingSimulation.moved(g, CouplingSimulation.Moves(Map(id -> "ids.TmdbId$package"), Set.empty, Nil)).primitives shouldBe Set("ids.TmdbId$package")
   }
 
   "a use of a nested type" should "be judged by that type: a nested data type no coupling, a call of its object's own function one" in {

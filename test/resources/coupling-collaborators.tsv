@@ -198,6 +198,7 @@ models.BookingUrlScreening	data
 models.Bydgoszcz	data
 models.Bytom	data
 models.CacheKey	data
+models.CardId$package	data
 models.Catalog	collaborator
 models.CharlieMonroe	data
 models.Cinema	collaborator

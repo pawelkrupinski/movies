@@ -34,11 +34,12 @@ object Coupling {
 
   /** The graph: every type, the dependencies between them (`from` uses `to`; both types' names), the types that are
    *  DATA ([[Collaborators]]: no coupling to depend on), why each other type is a collaborator, and each type's
-   *  supertypes among the types ([[supertypeClosure]]), and each named type's `logic` ([[Collaborators.logic]]). */
+   *  supertypes among the types ([[supertypeClosure]]), and each named type's `logic` ([[Collaborators.logic]]), and the
+   *  `primitives`, the types that only alias a String, Int or Long ([[primitiveAliases]]). */
   final case class Graph(types: Seq[Type], edges: Set[(String, String)], data: Set[String] = Set.empty,
                          collaboratorWhy: Map[String, String] = Map.empty, coupledEdges: Option[Set[(String, String)]] = None,
                          supertypes: Map[String, Set[String]] = Map.empty, units: Set[String] = Set.empty,
-                         logic: Map[String, Collaborators.Logic] = Map.empty) {
+                         logic: Map[String, Collaborators.Logic] = Map.empty, primitives: Set[String] = Set.empty) {
     val byName: Map[String, Type] = types.map(t => t.name -> t).toMap
     /** A class's package as this graph measures it ([[Coupling.packageOf]] over `units`, the deeper packages measured
      *  on their own: [[Layers.units]]). */
@@ -51,6 +52,21 @@ object Coupling {
      *  make its package harder to change (a field renamed breaks them). Abstractness is the one package measure that
      *  counts collaborators only (2026-11-26), so data types do not dilute it. */
     val coupled: Set[(String, String)] = coupledEdges.fold(known.filterNot { case (_, to) => data(to) })(known.intersect)
+  }
+
+  private val WrappedDefinition =
+    """(?m)^(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:private(?:\[\w+\])?|protected(?:\[\w+\])?|inline|transparent|final|implicit|lazy|infix)\s+)*(?:(opaque\s+)?type|def|val|var|given|extension|export)\b.*$""".r
+  private val PrimitiveAlias = """\btype\s+\w+(?:\s*<:[^=]*)?\s*=\s*(?:String|Int|Long)\s*(?://.*)?$""".r
+
+  /** THE TYPED IDS (the owner, 2026-12-10: "count ids as primitives"): a source's wrapper of top-level definitions
+   *  (`<file>$package`, the class holding `opaque type TmdbId = Int` and its companion) when every definition it wraps is an
+   *  opaque alias of a String, Int or Long. Such a type stands for a primitive, which no data measure ever counted, so it
+   *  adds nothing to a data fan-out or a data bag ([[dataUses]], [[dataBags]]). `tops`: the source's top-level classes.
+   *  Empty: no such wrapper, or one holding anything else (an alias of another type, a function, a plain type alias). */
+  def primitiveAliases(source: String, tops: Set[String]): Set[String] = {
+    val wrapped = WrappedDefinition.findAllMatchIn(source).toSeq
+    val onlyPrimitives = wrapped.nonEmpty && wrapped.forall(m => m.group(1) != null && PrimitiveAlias.findFirstIn(m.matched).isDefined)
+    if (onlyPrimitives) tops.filter(_.endsWith("$package")) else Set.empty
   }
 
   /** A class's full package: its name less the last segment (`<root>` for none). */
@@ -584,9 +600,10 @@ object Coupling {
    *  own references are bounded by [[dataBags]]. */
   def dataFanOut(g: Graph): Map[String, Int] = dataUses(g).map { case (c, ts) => c -> ts.size }
 
-  /** Per collaborator class: the DATA types [[dataFanOut]] counts (the types it references that no coupling counts). */
+  /** Per collaborator class: the DATA types [[dataFanOut]] counts (the types it references that no coupling counts, an
+   *  alias of a primitive aside: [[primitiveAliases]]). */
   def dataUses(g: Graph): Map[String, Set[String]] = {
-    val dataOnly = g.known.diff(g.coupled).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
+    val dataOnly = g.known.diff(g.coupled).filterNot(e => g.primitives(e._2)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
     g.types.filterNot(t => g.data(t.name)).map(t => t.name -> dataOnly.getOrElse(t.name, Set.empty[String])).toMap
   }
 
@@ -597,9 +614,9 @@ object Coupling {
 
   /** Per DATA type: the other types it references, of any kind (a field, a parameter, a result, a body's use). A data
    *  type is a shape, and one referencing more than [[DefaultDataBagLimit]] types holds a domain's worth of it:
-   *  a bag, which would hide the coupling a class holding those types one by one would count. */
+   *  a bag, which would hide the coupling a class holding those types one by one would count. An alias of a primitive ([[primitiveAliases]]) is no such type. */
   def dataBags(g: Graph): Map[String, Int] = {
-    val refs = g.known.groupBy(_._1).map { case (k, v) => k -> v.map(_._2).size }
+    val refs = g.known.filterNot(e => g.primitives(e._2)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2).size }
     g.types.filter(t => g.data(t.name)).map(t => t.name -> refs.getOrElse(t.name, 0)).toMap
   }
 
@@ -771,7 +788,8 @@ object Coupling {
     "#                (test/resources/coupling-exemptions.tsv, with `Coupling: <why>`) lets a new class past the limit",
     "#   distance     <package>, its D in hundredths past the limit: frozen the same way",
     "#   datafanout   <class>, the DATA types a collaborator class uses (distinct types no fan-out counts) past the limit: frozen",
-    "#                like fanout -- it may only fall, a new class past it fails",
+    "#                like fanout -- it may only fall, a new class past it fails; an opaque alias of a String, Int or Long (a",
+    "#                typed id) is a primitive, counted neither here nor in a databag",
     "#   databag      <type>, the other types (any kind) a DATA type references past the limit: frozen the same way; a data type",
     "#                with more logic than a data type may hold is a collaborator instead (Coupling.Collaborators.withLogic)",
     "#   distance-cap <package>, its frozen distance row's CEILING (hundredths): its value on 2026-11-19 + 2; a split's",
