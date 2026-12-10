@@ -403,7 +403,7 @@ effect	scripts/lib/identity_tooling/identity_measure_refs.py:files	2
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
 effect	scripts/lib/identity_tooling/identity_what_if_record.py:files	5
 effect	scripts/lib/mobile/store_screenshots_common.py	2
-effect	scripts/lib/mobile/store_screenshots_common.py:files	16
+effect	scripts/lib/mobile/store_screenshots_common.py:files	13
 effect	scripts/lib/mobile/store_screenshots_common.py:network	1
 effect	scripts/lib/mobile/store_screenshots_fixture.py:files	4
 effect	scripts/lib/mongo/prod_tunnel.py	3
@@ -1117,15 +1117,6 @@ mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	6
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:laid_over	5
 mixed	scripts/lib/identity_tooling/identity_what_if_record.py:TakesDownloads.download	4
 mixed	scripts/lib/identity_tooling/identity_what_if_record.py:record_verdict	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:Lock.acquire	6
-mixed	scripts/lib/mobile/store_screenshots_common.py:Output.die	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:Store.destination	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:exit_code	3
-mixed	scripts/lib/mobile/store_screenshots_common.py:get	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:next_shot_number	5
-mixed	scripts/lib/mobile/store_screenshots_common.py:open_preview	3
-mixed	scripts/lib/mobile/store_screenshots_common.py:preview_all	5
-mixed	scripts/lib/mobile/store_screenshots_common.py:run_worker	6
 mixed	scripts/lib/mobile/store_screenshots_fixture.py:copy_layout	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	6
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.open	4

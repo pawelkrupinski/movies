@@ -23,7 +23,7 @@ import unicodedata
 import urllib.request
 from dataclasses import dataclass, field
 from types import FrameType
-from typing import Callable, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, TextIO, Tuple
 
 # ── countries ─────────────────────────────────────────────────────────────────
 # Every country the apps carry: the one place a new country is added. A country is one deployment + one store locale
@@ -106,10 +106,24 @@ class Output:
 
     def die(self, text: str) -> Died:
         self._write(self.err, f"\033[31m✗\033[0m {text}\n")
-        if self.noise and os.path.exists(self.noise) and os.path.getsize(self.noise) > 0:
-            with open(self.noise, errors="replace") as f:
-                self._write(self.err, "".join(f.readlines()[-5:]))
+        tail = noise_tail(self.noise)
+        if tail:
+            self._write(self.err, tail)
         return Died(text)
+
+
+def noise_tail(path: str) -> str:
+    """The last five lines of the noise file; nothing when there is none, it is empty or unreadable."""
+    try:
+        with open(path, errors="replace") as f:
+            return "".join(f.readlines()[-5:])
+    except OSError:
+        return ""
+
+
+def make_directory(path: str) -> str:
+    os.makedirs(path, exist_ok=True)
+    return path
 
 
 def naps(env: Mapping[str, str], seconds: float) -> None:
@@ -136,18 +150,24 @@ class Lock:
 
     def acquire(self) -> None:
         if not self._made():
-            holder = self._holder()
-            if holder and _alive(holder):
-                raise self.output.die(f"another store-screenshots run (pid {holder}) is already driving the "
-                                      f"{self.resource} devices.\n   Two runs sabotage each other — wait for it, or "
-                                      f"stop it first:  kill {holder}")
-            self.output.warn(f"clearing a stale {self.resource} lock left by pid {holder or 'unknown'}")
-            shutil.rmtree(self.dir, ignore_errors=True)
-            if not self._made():
-                raise self.output.die(f"could not take the {self.resource} lock at {self.dir}")
+            self._take_over()
         self.held = True
         with open(os.path.join(self.dir, "pid"), "w") as f:
             f.write(f"{os.getpid()}\n")
+
+    def _take_over(self) -> None:
+        """The lock was taken: refused while its holder lives, cleared and retaken when it is a killed run's."""
+        holder = self._holder()
+        refused = refusal(holder, _alive(holder), self.resource)
+        if refused:
+            raise self.output.die(refused)
+        self.output.warn(f"clearing a stale {self.resource} lock left by pid {holder or 'unknown'}")
+        self._retake()
+
+    def _retake(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+        if not self._made():
+            raise self.output.die(f"could not take the {self.resource} lock at {self.dir}")
 
     def _made(self) -> bool:
         try:
@@ -167,6 +187,14 @@ class Lock:
         if self.held:
             shutil.rmtree(self.dir, ignore_errors=True)
             self.held = False
+
+
+def refusal(holder: str, alive: bool, resource: str) -> str:
+    """What dies when another run's pid holds the lock and lives; nothing when there is no live holder."""
+    if not (holder and alive):
+        return ""
+    return (f"another store-screenshots run (pid {holder}) is already driving the {resource} devices.\n   Two runs "
+            f"sabotage each other — wait for it, or stop it first:  kill {holder}")
 
 
 def _alive(pid: str) -> bool:
@@ -204,8 +232,7 @@ class Store:
         country = LOCALE_COUNTRY.get(locale)
         if not country:
             raise self.output.die(f"unknown locale '{locale}' (use en-GB | pl-PL | de-DE)")
-        dest = outdir or self.candidates_dir(locale)
-        os.makedirs(dest, exist_ok=True)
+        dest = make_directory(outdir or self.candidates_dir(locale))
         return country, dest, first or next_shot_number(dest)
 
     def baselines(self) -> Dict[str, int]:
@@ -219,6 +246,11 @@ def next_shot_number(directory: str) -> int:
         names = os.listdir(directory)
     except OSError:
         return 1
+    return after_highest(names)
+
+
+def after_highest(names: Sequence[str]) -> int:
+    """One past the highest N.png among `names`, or 1."""
     numbers = [int(n[:-4]) for n in names if n.endswith(".png") and re.fullmatch(r"[0-9]+", n[:-4])]
     return max(numbers, default=0) + 1
 
@@ -236,11 +268,15 @@ def effective_k(requested: str, most: int) -> int:
 
 
 # ── the backend ───────────────────────────────────────────────────────────────
+def fetch_json(url: str, timeout: float) -> object:
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        return json.loads(response.read())
+
+
 def get(env: Mapping[str, str], url: str, timeout: float = 30, tries: int = 1) -> object:
     for attempt in range(tries):
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as response:
-                return json.loads(response.read())
+            return fetch_json(url, timeout)
         except Exception:
             if attempt == tries - 1:
                 raise
@@ -338,11 +374,13 @@ def preview_all(store: Store, before: Mapping[str, int], open_preview: Callable[
     for country in store.countries:
         locale = COUNTRY[country].locale
         dest = store.candidates_dir(locale)
-        for number in range(before.get(locale, 1), next_shot_number(dest)):
-            if os.path.isfile(f"{dest}/{number:03d}.png"):
-                shots.append(f"{dest}/{number:03d}.png")
+        shots += existing(f"{dest}/{number:03d}.png" for number in range(before.get(locale, 1), next_shot_number(dest)))
     if shots:
         open_preview(shots)
+
+
+def existing(paths: Iterable[str]) -> List[str]:
+    return list(filter(os.path.isfile, paths))
 
 
 def country_top(store: Store, args: Sequence[str], all_top: Callable[[Sequence[str]], None]) -> None:
@@ -372,7 +410,7 @@ def run_worker(store: Store, w: int, k: int, n: int, offset: int, capture: Calla
         locale = COUNTRY[country].locale
         dest = store.candidates_dir(locale)
         names = [name for _, _, name in ranked(store, country, n, offset) if name]
-        os.makedirs(dest, exist_ok=True)
+        make_directory(dest)
         failed: List[str] = []
         for name in names:
             try:
@@ -413,10 +451,17 @@ def capture_args(args: Sequence[str]) -> Tuple[str, str, str, int]:
 
 def open_preview(env: Mapping[str, str], noise: str, shots: Sequence[str]) -> None:
     """The shots opened in Preview (macOS), when there is an `open` to do it."""
-    if shots and shutil.which("open", path=env.get("PATH")):
-        with open(noise, "ab") as out:
-            subprocess.call(["open", "-a", "Preview", *shots], stdout=out, stderr=out, stdin=subprocess.DEVNULL,
-                            env=dict(env))
+    if shots and has_opener(env):
+        run_opener(env, noise, shots)
+
+
+def has_opener(env: Mapping[str, str]) -> bool:
+    return shutil.which("open", path=env.get("PATH")) is not None
+
+
+def run_opener(env: Mapping[str, str], noise: str, shots: Sequence[str]) -> None:
+    with open(noise, "ab") as out:
+        subprocess.call(["open", "-a", "Preview", *shots], stdout=out, stderr=out, stdin=subprocess.DEVNULL, env=dict(env))
 
 
 def _ended_by(signum: int, _frame: Optional[FrameType]) -> None:
@@ -439,6 +484,10 @@ def exit_code(run: Callable[[], None], noise: str, *cleanups: Callable[[], None]
     except Died:
         return 1
     finally:
-        for cleanup in cleanups:
-            cleanup()
-        os.remove(noise)
+        cleaned(cleanups, noise)
+
+
+def cleaned(cleanups: Sequence[Callable[[], None]], noise: str) -> None:
+    for cleanup in cleanups:
+        cleanup()
+    os.remove(noise)
