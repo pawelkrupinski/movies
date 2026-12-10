@@ -190,22 +190,24 @@ object IdentityDrift {
     def covers(d: Divergence): Boolean = country == d.country && (venue == "*" || venue == d.key.venue) && rawTitle == d.key.rawTitle &&
       (checkpoint == "*" || checkpoint == d.kind)
   }
-  def allowList(path: Path): Seq[Allowed] = if (!Files.exists(path)) Nil else
-    Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.filter(l => l.nonEmpty && !l.startsWith("#")).drop(1).map(_.split("\t", -1)).map {
-      case Array(cc, venue, title, checkpoint, reason, _*) if reason.trim.nonEmpty => Allowed(cc, venue, title, checkpoint, reason)
-      case row => sys.error(s"identity-drift-allow: every row names cc, venue, raw title, checkpoint and a REASON: ${row.mkString("|")}")
-    }
+  def allowList(path: Path): Seq[Allowed] = reviewed(path, "identity-drift-allow: every row names cc, venue, raw title, checkpoint and a REASON") {
+    case Array(cc, venue, title, checkpoint, reason, _*) if reason.trim.nonEmpty => Allowed(cc, venue, title, checkpoint, reason)
+  }
+
+  /** A reviewed list's rows, its comments and header line passed over: `read` of each, a row it does not read refused with
+   *  `refusal`; none where the list is absent. */
+  private def reviewed[A](path: Path, refusal: String)(read: PartialFunction[Array[String], A]): Seq[A] = if (!Files.exists(path)) Nil else
+    Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.filter(l => l.nonEmpty && !l.startsWith("#")).drop(1).map(_.split("\t", -1))
+      .map(row => read.applyOrElse(row, (unread: Array[String]) => sys.error(s"$refusal: ${unread.mkString("|")}")))
 
   /** A flip in the reviewed list: one production's design keeps on purpose, with why. */
   final case class FlipAllowed(country: String, venue: String, rawTitle: String, reason: String) {
     def covers(country: String, f: TakeFlips.Flip): Boolean =
       this.country == country && (venue == "*" || venue == f.key.venue) && rawTitle == f.key.rawTitle
   }
-  def flipAllowList(path: Path): Seq[FlipAllowed] = if (!Files.exists(path)) Nil else
-    Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.filter(l => l.nonEmpty && !l.startsWith("#")).drop(1).map(_.split("\t", -1)).map {
-      case Array(cc, venue, title, reason, _*) if reason.trim.nonEmpty => FlipAllowed(cc, venue, title, reason)
-      case row => sys.error(s"identity-flips-allow: every row names cc, venue, raw title and a REASON: ${row.mkString("|")}")
-    }
+  def flipAllowList(path: Path): Seq[FlipAllowed] = reviewed(path, "identity-flips-allow: every row names cc, venue, raw title and a REASON") {
+    case Array(cc, venue, title, reason, _*) if reason.trim.nonEmpty => FlipAllowed(cc, venue, title, reason)
+  }
   val FlipHeader = "country\tseed\tvenue\trawTitle\tfilms\treasons\ttakes\tcause"
 
   /** Why a flip's take moved, step by step ([[Worker.probed]]; the flip-unification design's stage 1): `answer` when a whole
@@ -252,12 +254,10 @@ object IdentityDrift {
     def covers(country: String, f: TakeFlips.Flip): Boolean = covers(country, f.key.venue, f.key.rawTitle)
   }
   private val StruckDecision = """^OWNER-APPROVED \d{4}-\d{2}-\d{2}: \S.*""".r
-  def struck(path: Path): Seq[Struck] = if (!Files.exists(path)) Nil else
-    Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.filter(l => l.nonEmpty && !l.startsWith("#")).drop(1).map(_.split("\t", -1)).map {
+  def struck(path: Path): Seq[Struck] =
+    reviewed(path, "identity-flips-struck: every row names cc, venue, raw title and the owner's decision, `OWNER-APPROVED <YYYY-MM-DD>: <why>`") {
       case Array(cc, venue, title, decision) if Seq(cc, venue, title).forall(_.trim.nonEmpty) && StruckDecision.matches(decision.trim) =>
         Struck(cc, venue, title, decision.trim)
-      case row => sys.error("identity-flips-struck: every row names cc, venue, raw title and the owner's decision, " +
-                            s"`OWNER-APPROVED <YYYY-MM-DD>: <why>`: ${row.mkString("|")}")
     }
 
   /** A KNOWN WRONG TAKE (a `wrong` row of the backlog; the owner, 2026-12-07, DE "Spione unter uns", Main #3429): a
@@ -734,11 +734,7 @@ object IdentityDrift {
       r
     }
     def boot(listings: Seq[Listing]): Unit = { event("boot"); held = listings.map(l => l.key -> l).toMap; model.restore(listings) }
-    /** The listings held as kept for their facts ([[ListingRetention]]): a cache of [[ListingRetention.retained]] of
-     *  `departed` and the listings billed, recomputed whole at every arrival and leave, as the worker's drain has it. */
-    val retained = scala.collection.mutable.Set.empty[ListingKey]
-    /** Every listing that left, with its facts as last billed: the input the kept listings are read from (R1). */
-    private val departed = scala.collection.mutable.Map.empty[ListingKey, Listing]
+    val retained = new KeptListings(reads.normalizer)
     /** The titles whose listings arrived, came back or left since the last projection. */
     private var movedTitles = Set.empty[String]
     /** Each listing's stage verdict's receipt at the last projection ([[receiptOf]]). */
@@ -750,14 +746,10 @@ object IdentityDrift {
       // the listings present as the model holds them (a held one's ready version, none for one new to it), and `seen`
       val seenNow = seen.iterator.map(l => l.key -> l).toMap
       val present = held.values.iterator.filterNot(l => retained(l.key)).flatMap(l => seenNow.get(l.key).orElse(model.held(l.key))).toSeq
-      val kept    = ListingRetention.retained(departed.values.toSeq.sortBy(l => ListingKey.serialised(l.key)), present, reads.normalizer)
-      val keys    = kept.iterator.map(_.key).toSet
-      val newly   = kept.filterNot(l => retained(l.key))
-      val dropped = (gone.iterator ++ retained.iterator).filterNot(keys).toSeq.distinct
-      moved(newly ++ dropped.flatMap(held.get))
-      held --= dropped; held ++= newly.map(l => l.key -> l)
-      retained.clear(); retained ++= keys
-      model.batch(seen = seen ++ newly, gone = dropped, answered = answered)
+      val changes = retained.recomputed(present, gone)
+      moved(changes.newly ++ changes.dropped.flatMap(held.get))
+      held --= changes.dropped; held ++= changes.newly.map(l => l.key -> l)
+      model.batch(seen = seen ++ changes.newly, gone = changes.dropped, answered = answered)
     }
     /** The versions promoted ahead of a step (`ready`) and those its gate pass took in (`taken`), one per key: the step's own
      *  where both hold one -- the worker's drain took the promoted one a drain earlier, and the newer over it. */
@@ -769,7 +761,7 @@ object IdentityDrift {
     def scraped(listings: Seq[Listing]): Unit = {
       event("scrape"); moved(listings)
       val ready = promoted()
-      departed --= listings.map(_.key); retained --= listings.map(_.key); held ++= listings.map(l => l.key -> l)
+      retained.back(listings.map(_.key)); held ++= listings.map(l => l.key -> l)
       val keys  = listings.iterator.map(_.key).toSet
       // the gate takes in the scraped listings ready, or billed as the model holds them, and promotes the held ones answered
       val taken = gated(listings.map(_.venue)).filter(l => keys(l.key) || !model.held(l.key).contains(l))
@@ -783,8 +775,8 @@ object IdentityDrift {
       val leaving = keys.flatMap(held.get)
       moved(leaving)
       // what departs is the version the model holds: a listing the gate held new to it never was in it
-      departed ++= leaving.filterNot(l => retained(l.key)).flatMap(l => model.held(l.key)).map(l => l.key -> l)
-      held --= keys; retained --= keys
+      retained.left(leaving.filterNot(l => retained(l.key)).flatMap(l => model.held(l.key)))
+      held --= keys; retained.forget(keys)
       val taken = gated(leaving.map(_.venue)).filterNot(l => model.held(l.key).contains(l))
       retaining(newestOf(ready, taken), keys)
     }

@@ -89,8 +89,9 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
   }
 
   "parse" should "tell --families none apart from no --families at all" in {
-    IdentityLiveDrift.parse(List("de", "--families", "none")).families shouldBe Some(None)
-    IdentityLiveDrift.parse(List("de")).families shouldBe None
+    def asked(args: String*) = IdentityLiveDrift.commandLine.parse(args).map(IdentityLiveDrift.familiesAsked)
+    asked("de", "--families", "none") shouldBe Right(Some(None))
+    asked("de") shouldBe Right(None)
   }
 
   "Differences" should "name in the TSV's header what prod's inputs were and every input the whole side reads otherwise" in {

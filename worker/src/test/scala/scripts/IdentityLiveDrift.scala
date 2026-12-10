@@ -7,7 +7,7 @@ import services.identity.measures.{Resolution, ResolverDecision, WaitingOn}
 import services.movies.ScrapeListing
 import services.titles.TitleNormalizer
 import services.tmdb.TmdbStore
-import tools.{MutableClock, ProdFilm, ProdFilms, ProdIdentityInputs, ProdListings, ProdLookupInputs, ProdRetained}
+import tools.{CommandLine, MutableClock, ProdFilm, ProdFilms, ProdIdentityInputs, ProdListings, ProdLookupInputs, ProdRetained}
 
 import java.nio.file.{Files, Path}
 
@@ -54,25 +54,16 @@ import java.nio.file.{Files, Path}
 object IdentityLiveDrift {
   import IdentitySlice.Recording
 
-  final case class Options(country: String = "", recording: Option[Path] = None,
-                           /** `--families`: Some(None) is `none`, said outright; None is not said, refused. */
-                           families: Option[Option[Path]] = None, inputs: Option[Path] = None,
-                           out: Path = Path.of("target/identity-live-drift"))
+  val commandLine: CommandLine = CommandLine("IdentityLiveDrift", "Compares prod's live takes with a whole resolve of what a recording holds of one moment in prod.",
+    CommandLine.Value("recording", "dir", "a recording's test/resources/fixtures (required)"),
+    CommandLine.Value("families", "capture|none", "the capture whose answers prod's do not hold, or none, said outright (required)"),
+    CommandLine.Value("inputs", "dir", "where prod's inputs were captured (default: the recording)"),
+    CommandLine.Value("out", "dir", "where live-drift-<cc>.tsv and .json are written", default = Some("target/identity-live-drift")))
+    .withPositionals(CommandLine.Positional("cc", "the country's code"))
 
-  def parse(args: List[String], o: Options = Options()): Options = args match {
-    case Nil                        => o
-    case "--recording" :: v :: rest => parse(rest, o.copy(recording = Some(Path.of(v))))
-    case "--families" :: v :: rest  => parse(rest, o.copy(families = Some(Option.when(v != "none")(Path.of(v)))))
-    case "--inputs" :: v :: rest    => parse(rest, o.copy(inputs = Some(Path.of(v))))
-    case "--out" :: v :: rest       => parse(rest, o.copy(out = Path.of(v)))
-    case cc :: rest if !cc.startsWith("--") && o.country.isEmpty => parse(rest, o.copy(country = cc.toLowerCase(java.util.Locale.ROOT)))
-    case other :: _                 => usage(s"unknown argument $other")
-  }
-
-  private def usage(why: String): Nothing = {
-    System.err.println(s"IdentityLiveDrift: $why\n  IdentityLiveDrift <cc> --recording DIR --families CAPTURE|none [--inputs DIR] [--out DIR]")
-    sys.exit(2)
-  }
+  /** The `--families` asked for: Some(None) is `none`, said outright; None is not said, refused. */
+  def familiesAsked(arguments: CommandLine.Arguments): Option[Option[Path]] =
+    arguments.get("families").map(capture => Option.when(capture != "none")(Path.of(capture)))
 
   /** Each screening slot's film in prod — its TMDB id, or none — kept only where one film names the slot. */
   def liveBySlot(films: Seq[ProdFilm]): Map[String, Option[Int]] =
@@ -155,15 +146,17 @@ object IdentityLiveDrift {
   }
 
   def main(args: Array[String]): Unit = {
-    val o         = parse(args.toList)
-    val country   = Country.all.find(_.code == o.country).getOrElse(usage(s"no country '${o.country}'"))
-    val recording = Recording(o.recording.getOrElse(usage("--recording DIR (a recording's test/resources/fixtures)")), country)
+    val arguments = commandLine.parseOrExit(args)
+    def usage(why: String): Nothing = arguments.fail(why)
+    val country   = arguments.country("cc").getOrElse(usage("<cc> is required"))
+    val recording = Recording(arguments.requiredPath("recording"), country)
+    val out       = arguments.requiredPath("out")
     val prodFilms = recording.root.resolve("corpus").resolve(s"prod-films-${country.code}.json.gz")
     if (!Files.exists(prodFilms)) usage(s"no $prodFilms: the recording holds no prod films to compare with")
     val started   = tools.Stopwatch.start()
-    val capture   = filedOf(o.families.getOrElse(usage("--families CAPTURE|none: the capture whose answers prod's do not hold")), country)
+    val capture   = filedOf(familiesAsked(arguments).getOrElse(usage("--families CAPTURE|none: the capture whose answers prod's do not hold")), country)
       .fold(usage, identity)
-    val inputsDir = o.inputs.getOrElse(recording.root)
+    val inputsDir = arguments.path("inputs").getOrElse(recording.root)
     val prod      = ProdIdentityInputs.readFrom(inputsDir, country.code).getOrElse(usage(
       s"no ${ProdIdentityInputs.pinsPath(inputsDir, country.code)} and ${ProdIdentityInputs.familiesPath(inputsDir, country.code)}: " +
         "the recording holds no capture of prod's pins and family answers (recorded before 2026-10-25, or the recorder could not read them)"))
@@ -198,10 +191,10 @@ object IdentityLiveDrift {
     val whole     = asServed(IdentityDrift.whole(reads, listings, clock, answering), judged)
     val compared  = compare(slots, liveBySlot(ProdFilms.readFrom(prodFilms)), whole)
     val report    = compared.copy(drifted = compared.drifted.map(d => d.copy(filedOnly = filedOnly.get(d.listing))))
-    Files.createDirectories(o.out)
-    Files.writeString(o.out.resolve(s"live-drift-${country.code}.tsv"),
+    Files.createDirectories(out)
+    Files.writeString(out.resolve(s"live-drift-${country.code}.tsv"),
       ((differences.header :+ Header) ++ report.drifted.map(_.tsv(country.code))).mkString("", "\n", "\n"))
-    Files.writeString(o.out.resolve(s"live-drift-${country.code}.json"), Json.stringify(Json.obj(
+    Files.writeString(out.resolve(s"live-drift-${country.code}.json"), Json.stringify(Json.obj(
       "country" -> country.code, "recordedAt" -> recording.recordedAt.toString, "listings" -> report.listings, "compared" -> report.compared,
       "unsettled" -> report.unsettled, "drifted" -> Json.toJson(Seq("lost", "gained", "changed").map(k => k -> report.byKind.getOrElse(k, 0)).toMap),
       "waitsOnAsks" -> report.drifted.count(_.waitsOnAsks),
