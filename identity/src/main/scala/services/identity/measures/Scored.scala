@@ -6,10 +6,10 @@ import services.identity.vocabulary.Denial
  *  1-based). `seasonProduction`: the film's record names the listing's season production
  *  (`StageRelays.namesSeasonProduction`). `houseProduction`: the film's record bills the
  *  listing's work under the listing's own house (`StageRelays.billsUnderItsHouse`).
- *  `deniedByPin`: a pin, not the listing's evidence, is (part of) why it is `denied`. */
+ *  `deniedBy`: whether a pin, not the listing's evidence, is (part of) why it is `denied`. */
 private[identity] final case class Scored(candidate: Candidate, probability: Double, measures: Map[String, Measure], denial: Option[Denial],
                                           listing: MeasuredListing, rank: Option[Int],
-                                          seasonProduction: Boolean = false, deniedByPin: Boolean = false,
+                                          seasonProduction: Boolean = false, deniedBy: Scored.DeniedBy = Scored.DeniedBy.Evidence,
                                           houseProduction: Boolean = false, imdb: Option[Scored.ImdbPlace] = None,
                                           suggestedOnly: Boolean = false, soleResult: Boolean = false, imdbTitled: Set[String] = Set.empty,
                                           vetoedRivals: Int = 0, untaken: Option[String] = None,
@@ -24,6 +24,8 @@ private[identity] final case class Scored(candidate: Candidate, probability: Dou
 
   /** Is the film ruled out for this listing — `denial` says why. */
   def denied: Boolean = denial.isDefined
+  /** Is a pin (part of) why it is denied? */
+  def deniedByPin: Boolean = deniedBy == Scored.DeniedBy.Pin
   /** May a rule take it? Not a denied film, nor an UNTAKEN one — `untaken` says why: a film no rule takes that stays in
    *  the pool as a rival, so that leaving it out lifts no other candidate (a short beside the feature its title names,
    *  [[ShortFilms]]). */
@@ -61,6 +63,10 @@ private[identity] object Scored {
   val EventNamed = "named only by the event its billing joins"
   /** Where IMDb's suggestions for the listing's own title put the film: its 1-based place, among `of` films. */
   final case class ImdbPlace(place: Int, of: Int)
+  /** What a [[Scored.denial]] comes of: the listing's own evidence (or none at all), or a pin on the film. */
+  enum DeniedBy {
+    case Evidence, Pin
+  }
   /** A scored candidate the resolver takes, with the confidence it is taken at. */
   type Accepted = (Scored, Double)
 }

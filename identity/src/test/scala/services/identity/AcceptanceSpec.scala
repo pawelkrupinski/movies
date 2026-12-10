@@ -827,6 +827,14 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
       Measure.Number(1)
   }
 
+  "a probability cut" should "be the weakest denial only when no pin is behind it" in {
+    val cut    = Scored(Candidate(TmdbId(1), Film("Diabły", year = Some(1971))), 0.1, Map.empty, denial = Some(Denial("cut", Denial.Kind.ProbabilityCut)),
+      MeasuredListing("Diabły"), Some(1))
+    cut.deniedByCutOnly shouldBe true
+    cut.copy(deniedBy = Scored.DeniedBy.Pin).deniedByCutOnly shouldBe false
+    cut.copy(deniedBy = Scored.DeniedBy.Pin).deniedByPin shouldBe true
+  }
+
   "a denial" should "be told apart by its kind, never by its text" in {
     // denials were compared by text (`startsWith`, `contains`): a reason worded like the veto or the cut was read as one
     val listing = MeasuredListing("Diabły")
