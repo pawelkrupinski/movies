@@ -47,7 +47,7 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    `red-repos.json` (a conflict, or a clean merge both sides changed, is regenerated over the combined tree, never merged and never a
    hold), and `land-before-queue`'s second step (`scripts/regenerate_tool_catalogue.py`) regenerates it after land's rebase and commits
    it as "docs/tools.md regenerated after rebase" only when it changed. A lane need not hand-commit it to land; it regenerates
-   it only to run the `catalogue` check on its own tree, and two lanes never conflict on it.
+   it only to run the `catalogue` check on its own tree, and two lanes never conflict on it. Its self-test over this tree checks the tools' purpose lines only (`tool_catalogue.purpose_problems`), so a lane's `run-script-tests` never fails on a page land regenerates; the page's currency is the hook's `catalogue` check, on a hand push and on land's own dry run after the regeneration.
    **The stamps are kept by themselves** either way (step 4 or 5): `agentctl land` runs `scripts/land-before-queue`
    after its rebase, whose `scripts/identity-stamp-carry auto` commits the carry rows into the same push (each pure
    move, or the change by its whole five-country what-if). The deploy then re-resolves no stored family on boot; the
