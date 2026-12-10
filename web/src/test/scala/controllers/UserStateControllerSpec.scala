@@ -39,6 +39,20 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     (new UserStateController(Helpers.stubControllerComponents(), stateRepository, userRepository, specClock), stateRepository, userRepository)
   }
 
+  /** `GET /api/me/state` as the signed-in u1. */
+  private def getState(ctl: UserStateController) = ctl.get()(FakeRequest("GET", "/api/me/state").withSession("userId" -> "u1"))
+
+  /** `PUT /api/me/state` as the signed-in u1, with `body`. */
+  private def putState(ctl: UserStateController, body: play.api.libs.json.JsObject) =
+    ctl.put()(FakeRequest("PUT", "/api/me/state").withSession("userId" -> "u1").withBody(body))
+
+  /** Hidden films in two country buckets, the second sharing a title with the first. */
+  private val hiddenInPlAndUs = Map("pl" -> Set("Madagaskar", "Sing"), "us" -> Set("Sing"))
+
+  /** u1's hidden titles in `country`, as storage holds them now. */
+  private def hiddenAfter(repository: InMemoryUserStateRepository, country: String): Set[String] =
+    repository.find(UserId("u1")).value.hiddenFilmsByCountry(country)
+
   /** `DELETE /api/me` over the same stores. */
   private def accountController(states: InMemoryUserStateRepository, users: InMemoryUserRepository): AccountController =
     new AccountController(Helpers.stubControllerComponents(), new AccountDeletion(users, states), users)
@@ -130,8 +144,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
       updatedAt       = Instant.parse("2026-05-19T12:00:00Z")
     )
     val (ctl, _, _) = fixture(Some(stored))
-    val request  = FakeRequest("GET", "/api/me/state").withSession("userId" -> "u1")
-    val result   = ctl.get()(request)
+    val result   = getState(ctl)
 
     status(result) shouldBe OK
     val js = contentAsJson(result)
@@ -141,8 +154,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   it should "return a stored language pick" in {
     val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
     val (ctl, _, _) = fixture(Some(stored))
-    val request  = FakeRequest("GET", "/api/me/state").withSession("userId" -> "u1")
-    val result   = ctl.get()(request)
+    val result   = getState(ctl)
 
     status(result) shouldBe OK
     (contentAsJson(result) \ "language").as[String] shouldBe "de"
@@ -455,9 +467,8 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
 
     status(result) shouldBe OK
     (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe Seq("Madagaskar")
-    val stateAfter = repository.find(UserId("u1")).value
-    stateAfter.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
-    stateAfter.hiddenFilmsByCountry("us") shouldBe Set("Sing") // untouched
+    hiddenAfter(repository, "pl") shouldBe Set("Madagaskar")
+    hiddenAfter(repository, "us") shouldBe Set("Sing") // untouched
   }
 
   it should "be idempotent — hiding an already-hidden title changes nothing" in {
@@ -487,15 +498,14 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "remove the title from that country's bucket, leaving other countries untouched" in {
-    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), Map("pl" -> Set("Madagaskar", "Sing"), "us" -> Set("Sing")))
+    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), hiddenInPlAndUs)
     val (ctl, repository, _) = fixture(Some(stored))
     val result = ctl.unhideFilm("pl", "Sing")(FakeRequest("DELETE", "/api/me/pl/hidden-films/Sing").withSession("userId" -> "u1"))
 
     status(result) shouldBe OK
     (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe Seq("Madagaskar")
-    val stateAfter = repository.find(UserId("u1")).value
-    stateAfter.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
-    stateAfter.hiddenFilmsByCountry("us") shouldBe Set("Sing") // untouched
+    hiddenAfter(repository, "pl") shouldBe Set("Madagaskar")
+    hiddenAfter(repository, "us") shouldBe Set("Sing") // untouched
   }
 
   it should "be idempotent — unhiding a title that isn't hidden changes nothing" in {
@@ -518,7 +528,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "empty only THAT country's bucket, leaving other countries untouched" in {
-    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), Map("pl" -> Set("Madagaskar", "Sing"), "us" -> Set("Sing")))
+    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), hiddenInPlAndUs)
     val (ctl, repository, _) = fixture(Some(stored))
     val result = ctl.clearHiddenFilms("pl")(FakeRequest("DELETE", "/api/me/pl/hidden-films").withSession("userId" -> "u1"))
 
@@ -590,30 +600,21 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
 
   it should "set a language pick" in {
     val (ctl, repository, _) = fixture()
-    val request = FakeRequest("PUT", "/api/me/state")
-      .withSession("userId" -> "u1")
-      .withBody(Json.obj("language" -> "es"))
-    status(ctl.put()(request)) shouldBe OK
+    status(putState(ctl, Json.obj("language" -> "es"))) shouldBe OK
     repository.find(UserId("u1")).value.language shouldBe Some("es")
   }
 
   it should "preserve a stored language the body omits" in {
     val initial = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
     val (ctl, repository, _) = fixture(Some(initial))
-    val request = FakeRequest("PUT", "/api/me/state")
-      .withSession("userId" -> "u1")
-      .withBody(Json.obj("hiddenFilms" -> Json.arr("X")))
-    status(ctl.put()(request)) shouldBe OK
+    status(putState(ctl, Json.obj("hiddenFilms" -> Json.arr("X")))) shouldBe OK
     repository.find(UserId("u1")).value.language shouldBe Some("de")
   }
 
   it should "clear a stored language when the body sends it as explicit null" in {
     val initial = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
     val (ctl, repository, _) = fixture(Some(initial))
-    val request = FakeRequest("PUT", "/api/me/state")
-      .withSession("userId" -> "u1")
-      .withBody(Json.obj("language" -> JsNull))
-    status(ctl.put()(request)) shouldBe OK
+    status(putState(ctl, Json.obj("language" -> JsNull))) shouldBe OK
     repository.find(UserId("u1")).value.language shouldBe None
   }
 
