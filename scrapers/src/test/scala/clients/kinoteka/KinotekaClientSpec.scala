@@ -5,21 +5,15 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.{Kinoteka, Showtime}
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.FilmDetail
 import services.cinemas.pl.KinotekaClient
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
 
-class KinotekaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
+class KinotekaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[KinotekaClient] {
 
-  private val client  = new KinotekaClient(new FakeHttpFetch("kinoteka"), titles = titleNormalizer)
+  protected val client  = new KinotekaClient(new FakeHttpFetch("kinoteka"), titles = titleNormalizer)
   protected val results = client.fetch()
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(
-      byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title"))
-    ).getOrElse(fail(s"no detail for $title"))
 
   "KinotekaClient.fetch" should "walk the date nav and return 82 films / 268 showtimes" in {
     results.size shouldBe 82

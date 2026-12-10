@@ -5,20 +5,14 @@ import clients.tools.{FakeHttpFetch, FixtureFile}
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{KinoMuranow, Showtime}
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.FilmDetail
 import services.cinemas.pl.MuranowClient
 
 import java.time.LocalDateTime
 
-class MuranowClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
+class MuranowClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[MuranowClient] {
 
-  private val client  = new MuranowClient(new FakeHttpFetch("kino-muranow"), today = _root_.tools.SpecClock.PinnedDay)
+  protected val client  = new MuranowClient(new FakeHttpFetch("kino-muranow"), today = _root_.tools.SpecClock.PinnedDay)
   protected val results = client.fetch()
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(
-      byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title"))
-    ).getOrElse(fail(s"no detail for $title"))
 
   "MuranowClient.fetch" should "return 92 films from the month calendar" in {
     results.size shouldBe 92

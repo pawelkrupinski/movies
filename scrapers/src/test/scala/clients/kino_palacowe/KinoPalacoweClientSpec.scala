@@ -6,20 +6,15 @@ import models.{KinoPalacowe, Showtime}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.FilmDetail
 import services.cinemas.pl.KinoPalacoweClient
 
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
+class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[KinoPalacoweClient] {
 
-  private val client  = new KinoPalacoweClient(new FakeHttpFetch("kino-palacowe"), titles = titleNormalizer)
+  protected val client  = new KinoPalacoweClient(new FakeHttpFetch("kino-palacowe"), titles = titleNormalizer)
   protected val results = client.fetch()
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title")))
-      .getOrElse(fail(s"no detail for $title"))
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

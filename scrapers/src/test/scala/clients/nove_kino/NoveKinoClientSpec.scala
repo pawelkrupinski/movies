@@ -5,20 +5,14 @@ import models.{KinoAtlantic, Showtime}
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.FilmDetail
 import services.cinemas.pl.NoveKinoClient
 
 import java.time.LocalDateTime
 
-class NoveKinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
+class NoveKinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[NoveKinoClient] {
 
-  private val client  = new NoveKinoClient(new FakeHttpFetch("kino-atlantic"), "atlantic", KinoAtlantic)
+  protected val client  = new NoveKinoClient(new FakeHttpFetch("kino-atlantic"), "atlantic", KinoAtlantic)
   protected val results = client.fetch()
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(
-      byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title"))
-    ).getOrElse(fail(s"no detail for $title"))
 
   "NoveKinoClient.fetch" should "walk the per-day pages and return 29 films / 142 showtimes" in {
     results.size shouldBe 29
