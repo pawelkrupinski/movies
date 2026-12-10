@@ -7,8 +7,6 @@ limit	shell-decisions	10
 limit	shell-function-lines	50
 limit	shell-nesting	4
 limit	run-lines	15
-shell-decisions	infra/nix/files/heap-dumps.sh:<top>	27
 shell-decisions	scripts/ci/bounded-step.sh:<top>	11
 shell-decisions	scripts/ci/bounded-step.sh:bounded_step_reap	29
 shell-function-lines	scripts/ci/bounded-step.sh:bounded_step_reap	54
-shell-nesting	infra/nix/files/heap-dumps.sh:<top>	6

@@ -3,4 +3,3 @@
 # migration queue. A keep of a script now within every limit is stale, and refused until struck.
 # keep	path	added	why   (the one exception model, scripts/design-rules/exemptions.py: a presence-only table, no limit)
 keep	scripts/ci/bounded-step.sh	2026-11-28	sourced step wrapper: workflow steps source it (`. scripts/ci/bounded-step.sh`) into their own shell to re-run their script as a process group
-keep	infra/nix/files/heap-dumps.sh	2026-11-28	heap-dump pruner: runs inside every kinowo pod's JVM image and on the node's systemd timer, where no Python is installed (a writePython3Bin derivation would come first)
