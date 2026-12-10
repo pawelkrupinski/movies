@@ -38,7 +38,7 @@ sleep-use	worker/src/fixtures/scala/tools/FixpointPass.scala	2026-12-02	fixpoint
 sleep-use	worker/src/fixtures/scala/tools/HostPacing.scala	2026-12-02	recording host pacer: backs off a live host between a recording run's retries, the default of a sleep parameter its specs replace	1
 sleep-use	worker/src/it/scala/BootCorpusReadOnceIntegrationSpec.scala	2026-12-02	boot corpus integration spec: widens a real race window on purpose; the assertion then waits on a happens-before, never on the sleep	1
 sleep-use	worker/src/it/scala/LiveUpstream.scala	2026-12-02	live upstream probe: the default pause between a live-network probe's attempts within its budget, a parameter its own spec replaces	1
-sleep-use	worker/src/it/scala/MovieRepositoryIntegrationSpec.scala	2026-12-02	Mongo repository integration spec: sleep backlog; the repository stamps rows with the system clock, so rows need real milliseconds between them	7
+sleep-use	worker/src/it/scala/MovieRepositoryIntegrationSpec.scala	2026-12-02	Mongo repository integration spec: sleep backlog; the repository stamps rows with the system clock, so rows need real milliseconds between them	6
 sleep-use	worker/src/it/scala/RetryWithBackoff.scala	2026-12-02	integration retry helper: the default pause between a live-network probe's budgeted attempts, a parameter its own spec replaces	1
 sleep-use	worker/src/test/scala/diagnostics/FilmwebDiffParallelFetchSpec.scala	2026-12-02	parallel fetch spec: a fake scraper's slow work, so concurrent fetches overlap; the assertion is on peak in-flight, not on time	1
 sleep-use	worker/src/test/scala/modules/WorkerWiringSpec.scala	2026-12-02	wiring spec: a fake's slow work, so concurrent callers overlap; the assertion is on what overlapped, waiting on futures, never on time	1
