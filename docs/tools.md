@@ -339,7 +339,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
 | `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 9 tools | wait_for_test.py | KEEP |
 
-## Identity (277)
+## Identity (278)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -531,7 +531,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_measure_cli_path_values.py` | THE VALUES of scripts/identity_measure_cli_paths.py: which convergence patterns a ref keeps, what matches.sh's answer | `imported` | 1 tool | identity_measure_cli_path_values_test.py | Python |
 | `scripts/identity_measure_cli_paths.py` | THE PATHS THAT CAN MOVE A TAKE, and what identity-measure (scripts/identity_measure_cli.py) reads off them: REUSE (an | `imported` | 4 tools | - | Python |
 | `scripts/identity_measure_cli_recordings.py` | THE RECORDINGS of identity-measure (scripts/identity_measure_cli.py, its header): which countries a recording holds | `imported` | 1 tool | - | Python |
-| `scripts/identity_measure_cli_results.py` | THE RESULT CACHE of identity-measure (scripts/identity_measure_cli.py, its header): every verdict a measurement prints | `imported` | 5 tools | - | Python |
+| `scripts/identity_measure_cli_results.py` | THE RESULT CACHE of identity-measure (scripts/identity_measure_cli.py, its header): every verdict a measurement prints | `imported` | 6 tools | - | Python |
+| `scripts/identity_measure_cli_results_values.py` | The pure decisions of identity_measure_cli_results.py (the result cache): which files key the tooling hash and how their | `imported` | 1 tool | identity_measure_cli_results_values_test.py | Python |
 | `scripts/identity_measure_cli_run.py` | `identity-measure --run <id>` (scripts/identity_measure_cli.py): an existing run collected -- waited for while it runs | `imported` | 1 tool | - | Python |
 | `scripts/identity_measure_cli_wait.py` | WAITING for a measure run (scripts/identity_measure_cli.py): THE TAKES ROWS, NOT THE RUN (2026-10-22) -- the verdict is | `imported` | 2 tools | - | Python |
 | `scripts/identity_measure_local.py` | THE IDENTITY MEASURE, LOCALLY: scripts/identity-measure's whole-corpus base-vs-head verdict with no GitHub -- the | `python3 scripts/identity_measure_local.py` | 2 tools | identity_measure_local_test.py | Python |
