@@ -1,0 +1,98 @@
+# UK cinemas on OpenStreetMap that discover.py finds beyond data/uk/venues.json, each judged once. A cinema with no row
+# here is NEW and raises the weekly issue. Strike a `to-wire` or `unchecked` row once its venue is in venues.json.
+# to-wire: open, with public listings, waiting for a scraper. unchecked: nobody has looked yet. wired: ours, mapped
+# where our own coordinates do not reach it. closed: no longer a cinema. not-a-venue: a ride, a private or base cinema.
+# osm	name	status	why
+node/6374552907	Eatflix	to-wire	own site lists December 2026 showings (2026-12-10)
+way/409126372	Newcastle Community Cinema	to-wire	own site lists December 2026 showings (2026-12-10)
+node/13978794338	Northern Light Cinema Stretford	to-wire	own site lists December 2026 showings (2026-12-10); a second venue of the Northern Light, Sale
+node/1938587065	Omniplex	to-wire	own site lists December 2026 showings (2026-12-10); omniplex client
+way/1418746809	REEL Cinema	to-wire	own site lists December 2026 showings (2026-12-10); reelJacro client
+node/14433253201	Regal Cinema	to-wire	own site lists December 2026 showings (2026-12-10)
+way/1455418595	Savoy Gainsborough	to-wire	own site lists December 2026 showings (2026-12-10); savoy client
+node/13652571395	The Plaza Cinema	to-wire	own site lists December 2026 showings (2026-12-10)
+way/175406725	20th Century Flicks Video Shop	unchecked	baseline of 2026-12-10; mapped site https://www.20thcenturyflicks.co.uk
+node/4840976402	@BillericayCine	unchecked	baseline of 2026-12-10; mapped site http://www.BillericayCine.com
+way/134387737	Abbeydale Picture House	unchecked	baseline of 2026-12-10; no website mapped
+way/978564773	Alderney Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/602194741	Apollo Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/10255674577	Backyard Cinema	unchecked	baseline of 2026-12-10; mapped site https://www.backyardcinema.co.uk/
+node/12735462441	Blaenafon Workmen's Hall Cinema	unchecked	baseline of 2026-12-10; mapped site https://www.blaenavonworkmenshall.uk/contact-us
+node/8390702753	Capitol Cinemas	unchecked	baseline of 2026-12-10; no website mapped
+node/13592806701	Cosy Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/6067209991	Easton Community Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/492092072	Excelsior Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/1359822948	Fellinis Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/13689708270	Film Unit	unchecked	baseline of 2026-12-10; no website mapped
+node/2637206192	Fleapit Cinema Club (at Westerham Hall)	unchecked	baseline of 2026-12-10; mapped site https://www.fleapit.info/
+node/1657024155	Goldsmiths Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/1233162393	Grand Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/4862191341	Headcorn Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/1716046769	Imperial Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/1249434121	Institute Of Light	unchecked	baseline of 2026-12-10; no website mapped
+way/749649195	La Charrelle	unchecked	baseline of 2026-12-10; no website mapped
+node/14101505501	Lucem House Community Cinema Plus+	unchecked	baseline of 2026-12-10; mapped site https://www.lucemhouse.co.uk/
+node/209108050	Metro Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/3823120377	Odeon	unchecked	baseline of 2026-12-10; mapped site https://www.odeon.co.uk/cinemas/bracknell/
+node/6498830788	Odeon	unchecked	baseline of 2026-12-10; mapped site https://www.odeon.co.uk/cinemas/bristol-cabot-circus/
+node/9462717726	Outdoor Cinema Hereford	unchecked	baseline of 2026-12-10; mapped site https://www.cinemaoutdoor.co.uk/
+way/692396472	Pentland's Picture House, Gilford	unchecked	baseline of 2026-12-10; no website mapped
+node/1243175103	Reading Film Theatre	unchecked	baseline of 2026-12-10; mapped site https://www.readingfilmtheatre.co.uk/
+node/2434796930	Regent Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/9733052917	Rooftop Film Club	unchecked	baseline of 2026-12-10; no website mapped
+way/331106015	Route 66	unchecked	baseline of 2026-12-10; no website mapped
+node/2875762814	Royston Picture Palace	unchecked	baseline of 2026-12-10; no website mapped
+node/9063114729	Sanford Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/1262556964	Selsey Pavilion	unchecked	baseline of 2026-12-10; mapped site https://www.selseypavilion.org
+node/8452574923	Snowcat Cinema	unchecked	baseline of 2026-12-10; mapped site https://www.snowcatcinema.co.uk/
+node/4464112117	Student Cinema	unchecked	baseline of 2026-12-10; mapped site https://warwick.film
+node/10315319311	Studio 74	unchecked	baseline of 2026-12-10; no website mapped
+way/895571343	Tain Picture House	unchecked	baseline of 2026-12-10; no website mapped
+way/426131300	The Cart House	unchecked	baseline of 2026-12-10; no website mapped
+way/103195744	The Electric Cinema	unchecked	baseline of 2026-12-10; no website mapped
+node/7756557948	The Fellowship Cinema	unchecked	baseline of 2026-12-10; mapped site https://fellowshipinn.co.uk/the-cinema/
+node/4347726689	The Film Place	unchecked	baseline of 2026-12-10; mapped site https://www.thefilmplace.org.uk/
+node/7699167624	The Great Hall	unchecked	baseline of 2026-12-10; no website mapped
+node/11049139152	The Harbour Screen	unchecked	baseline of 2026-12-10; no website mapped
+node/12961701254	The Light	unchecked	baseline of 2026-12-10; no website mapped
+node/307745711	The Palace	unchecked	baseline of 2026-12-10; no website mapped
+way/1191197960	The Phoenix	unchecked	baseline of 2026-12-10; no website mapped
+node/249610093	The Picture House	unchecked	baseline of 2026-12-10; no website mapped
+node/11499974667	The Playhouse	unchecked	baseline of 2026-12-10; no website mapped
+way/691691999	The Regal Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/440654331	The Regent Centre	unchecked	baseline of 2026-12-10; no website mapped
+way/1124769757	The Regent Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/263335187	The Venue	unchecked	baseline of 2026-12-10; mapped site http://www.thevenuelincoln.co.uk
+way/1044486311	Theatr Botanica	unchecked	baseline of 2026-12-10; no website mapped
+node/2979071171	Tudor Cinema	unchecked	baseline of 2026-12-10; no website mapped
+way/171757597	Union Films	unchecked	baseline of 2026-12-10; no website mapped
+node/705228239	Whirled Cinema	unchecked	baseline of 2026-12-10; mapped site https://www.whirledcinema.com/
+way/254831625	Woodside Drive-In	unchecked	baseline of 2026-12-10; mapped site https://woodsidedrivein.co.uk/
+node/12641887145	York Student Cinema	unchecked	baseline of 2026-12-10; mapped site https://www.yorkstudentcinema.org/
+way/241913797	Alexandra Cinema	wired	Alexandra Newton Abbot is ours: the coordinates in data/uk/venues.json are 1.9 km off
+node/778242941	Odeon	wired	Odeon Cinema Rochdale is ours: the coordinates in data/uk/venues.json are 17 km off
+way/91030820	Odeon	wired	Odeon Cinema Richmond is ours: the coordinates in data/uk/venues.json are 1.6 km off
+way/56017834	Odeon Preston	wired	Odeon Cinema Preston is ours: the coordinates in data/uk/venues.json are 8 km off
+node/423375292	Pickaquoy Leisure Centre & Cinema	wired	Phoenix Kirkwall, in the Pickaquoy Centre
+node/3176629719	Premier Leisure Cinema	wired	Cinema Saltcoats (Premier Leisure) is ours: the coordinates in data/uk/venues.json are 20 km off
+way/56419133	Showcase Cinemas	wired	Showcase de Lux Reading is ours: the coordinates in data/uk/venues.json are 2.5 km off
+way/456576365	Armagh Omniplex	closed	permanently closed 25 Jan 2026 (lease not renewed)
+way/188382650	Odeon	closed	permanently closed 31 Aug 2026 (dropped from Odeon's own Vista estate)
+way/162119956	Palace Cinema	closed	closed since Jul 2021 for renovation, no reopening date (cinematreasures; own site 2026-10-12)
+node/1097177019	Watermans Arts Centre	closed	permanently closed 11 Apr 2024, seeking a new site (watermans.org.uk)
+way/75525596	4D Chocolate Adventure Cinema	not-a-venue	an attraction at Cadbury World
+way/198929651	4D Theatre	not-a-venue	a 4D ride
+node/5437729310	4D cinema	not-a-venue	a 4D ride
+way/103195734	Adult World Cinema	not-a-venue	an adult cinema
+way/220555006	DITG Theatre	not-a-venue	on a military base (forcescinemas.com)
+way/914244345	Flight of the Sky Lion	not-a-venue	a Legoland Windsor ride
+node/9333538050	Laser Quest & VR Centre Bromley	not-a-venue	a laser-tag and VR centre
+way/749678837	Lifford Cinema	not-a-venue	in Lifford, County Donegal: Ireland, not the UK
+way/220441692	Lion Cove 3D Cinema	not-a-venue	a 3D show in an animal park
+node/8348478722	London Dock - Residents Cinema	not-a-venue	a residents' cinema in a housing block
+way/1303666257	RAF Lakenheath Pineview Theater	not-a-venue	on a military base
+way/1317850814	RAF Valley Jetflicks cinema	not-a-venue	on a military base
+way/1273164806	Reel Time Movie Theater	not-a-venue	on a military base
+way/219492468	Snowdon Mountain Railway Cinema	not-a-venue	a visitor film at the Snowdon Mountain Railway
+way/60047958	Sunset Cinema	not-a-venue	a Thorpe Park attraction (its own page)
+node/4968774676	Wookey Hole 4D Cinema	not-a-venue	a Wookey Hole attraction

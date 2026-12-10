@@ -150,8 +150,8 @@ Many agents work this repository at once (mechanics and tools: `agent-ops` skill
   the links and, with the volume unmounted, falls back to the sibling `../movies-<name>`); older sibling and
   `.claude/worktrees/` ones finish where they are. Enforced by `scripts/claude-hooks/root-checkout-guard` and `scripts/hooks/pre-commit`.
 - **No PRs, and never push a feature branch** — the only ref that reaches origin is `main`. The sole exceptions
-  are eight bot PRs: decoration-discovery, identity-refit, identity-capture (a PR only when its ratchet is
-  clean), discover-cinemas, retire-venues, Renovate's Android Gradle bumps (weekly, `renovate.yml`), nix-update
+  are seven bot PRs: decoration-discovery, identity-refit, identity-capture (a PR only when its ratchet is
+  clean), retire-venues, Renovate's Android Gradle bumps (weekly, `renovate.yml`), nix-update
   (weekly, one PR on `nix-update/all`) and, from the same workflow, movies-gitops' image-pin bumps (weekly, one PR
   there on `image-pins/all`); an agent may push judged verdicts to that bot's `chore/identity-capture`
   branch (`identity-investigation` skill); and `scripts/mobile-ship.sh` pushes only the release commit it cut in its

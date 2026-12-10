@@ -284,8 +284,6 @@ effect	scripts/design-rules/extractors.py:files	4
 effect	scripts/design-rules/fanout_lint.py	1
 effect	scripts/design-rules/fanout_lint.py:files	3
 effect	scripts/design-rules/scala_names.py:files	1
-effect	scripts/discover-cinemas/discover.py	1
-effect	scripts/discover-cinemas/discover.py:files	2
 effect	scripts/fail_before.py	1
 effect	scripts/fail_before.py:files	16
 effect	scripts/fleet_db_finish.py	1

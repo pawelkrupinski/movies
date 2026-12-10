@@ -46,7 +46,7 @@ its name; where another UK page has that name it is qualified with its county
 
 Inputs, all committed:
 
-  venues.json   every UK venue: its postal town off Flicks (`harvest_towns.py`),
+  venues.json   every UK venue: its postal town (`postal_towns.py`),
                 coordinates, and the `case object` the roster declares it as.
   towns.json    the town each venue is in and that town's GeoNames centre,
                 population, county and landmass (`geocode_towns.py`). A venue

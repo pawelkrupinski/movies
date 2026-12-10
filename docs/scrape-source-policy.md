@@ -41,13 +41,14 @@ production) from 2026-12-02 and was asked 29,520 times in three days before it w
 - What the listing shows: the stored showtimes until they pass, then nothing new until the venue has a scraper of its
   own. Own-site scrapers for the affected venues are queued as new clients (rule 2), each keeping every detail and
   every day its source offers (CLAUDE.md, "Cinema scrapers: every day, every detail").
-- A job that only reads the source asks it nothing either: UK cinema discovery (`scripts/discover-cinemas/discover.py`,
-  read off Flicks' sitemap) reports the retirement and stops while `FLICKS_RETIRED` names it (Discover UK cinemas #28).
+- A job that only reads the source asks it nothing either, and moves to another: UK cinema discovery
+  (`scripts/discover-cinemas/`) read Flicks' sitemap and now reads OpenStreetMap; the UK towns come from the addresses
+  already held (`data/uk/scripts/postal_towns.py`).
 - The retirement is a normal change: `DecoratorTransparencySpec` holds `awaitingSource` through every decorator; the
   reason string names the source, the date and who decided.
 
 ## How a source comes back
 
 When the source answers again (a check by hand, or its own-site successor landing), remove the `RetiredSourceScraper`
-wrapper (and set a reading job's retirement, such as discovery's `FLICKS_RETIRED`, back to `None`), restore the client's wiring and let the next sweep prove it: `CinemaScrapeOldestAgeHigh` and
+wrapper, restore the client's wiring and let the next sweep prove it: `CinemaScrapeOldestAgeHigh` and
 `CinemaScrapeFailureShareHigh` stay quiet. If it blocks again for 24 hours, the rule applies again.

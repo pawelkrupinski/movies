@@ -17,8 +17,7 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
     ".github/workflows/identity-refit.yml",
     ".github/workflows/identity-decorations.yml",
     ".github/workflows/ci.yml",
-    ".github/workflows/nightly-stress.yml",
-    ".github/workflows/discover-cinemas.yml"
+    ".github/workflows/nightly-stress.yml"
   )
 
   "the sbt workflows" should "set up their sbt build through the shared action, not the trio" in {
@@ -94,7 +93,6 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
     val stress = RepoFile.read(".github/workflows/nightly-stress.yml")
     stress should include("target-cache-restore-only: 'true'")
     stress should not include "target-cache-key"
-    RepoFile.read(".github/workflows/discover-cinemas.yml") should not include "target-cache-key"
   }
 
   "the decorations relearn" should "restore no build cache, as before the trio was shared" in {

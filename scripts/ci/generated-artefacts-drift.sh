@@ -27,8 +27,8 @@
 # reads the stale output, and ships a roster that disagrees with itself. (The catalog seeds
 # the apps boot from are the next link; CatalogSeedSpec guards those in the unit run.)
 #
-# Only the offline steps run here. The UK's venues.json is harvested live from Flicks
-# (harvest_towns.py) and is an input, not an output. GeoNames' Polish gazetteer is fetched
+# Only the offline steps run here. The UK's venues.json is entered by hand
+# (data/uk/scripts/postal_towns.py keeps it in step with the roster) and is an input, not an output. GeoNames' Polish gazetteer is fetched
 # because build_venue_towns.py validates town names and build_pages.py reads coordinates
 # from it; it is deleted again afterwards and never committed.
 #

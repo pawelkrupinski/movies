@@ -105,7 +105,6 @@ repochecks:deploy.CoursierLauncherSpec	.github/actions/coursier-launcher/action.
 repochecks:deploy.DebugMirrorListSpec	common/src/main/resources/debug-mirror-collections.json
 repochecks:deploy.DeployImageReuseSpec	.github/actions/mark-grafana-deploy/mark.sh .github/workflows/ci.yml .github/workflows/main.yml Dockerfile
 repochecks:deploy.DevServerHeapCanarySpec	.jvmopts scripts/dev-server.sh scripts/review-server tools/devpanel/*
-repochecks:deploy.DiscoveryPullRequestArtefactsSpec	.github/workflows/discover-cinemas.yml android/app/src/main/* data/uk/* geodata/src/main/resources/generated/* ios/Kinowo/*
 repochecks:deploy.E2eShardCoverageSpec	e2e/src/test/scala/services/movies/* .github/workflows/ci.yml build.sbt
 repochecks:deploy.FixtureServerBootOverlapSpec	-	boots a fixture server: not a file lint
 repochecks:deploy.FleetDatabaseConfigSpec	@gitops @code
