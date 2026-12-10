@@ -65,17 +65,24 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
       EnrichDetailsTasks.payload(enricher, key, "http://ref"), attempts = 1)
   }
 
+  /** What a case over the seeded "Dune" row drives: the cache, the freshness store, the uptime monitor, the handler over them and
+   *  the task enriching Dune through `enricher`. */
+  private final case class DuneRun(cache: CaffeineMovieCache, fresh: InMemoryFreshnessStore, uptime: UptimeMonitor,
+                                   handler: EnrichDetailsHandler, task: Task)
+  private def duneRun(enricher: DetailEnricher): DuneRun = {
+    val cache  = seededCache("Dune")
+    val fresh  = new InMemoryFreshnessStore
+    val uptime = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
+    DuneRun(cache, fresh, uptime, handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime), taskFor("kino-apollo", cache, "Dune", enricher))
+  }
+
   private val EnrichmentService = EnrichmentUptimeService.forCinema(KinoApollo.displayName)
   private def successes(m: UptimeMonitor, service: String) = m.history(service).map(_.successes).sum
   private def failures(m: UptimeMonitor, service: String)  = m.history(service).map(_.failures).sum
 
   "EnrichDetailsHandler" should "merge fetched detail into the cinema slot, preserving showtimes, and mark fresh" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(synopsis = Some("A great film"), cast = Seq("Zendaya"))))
-    val h        = handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     // Per-(cinema,title) slot: read via `cinemaData` (the listing slot the detail
@@ -274,12 +281,8 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "skip without fetching when the detail is already fresh, recording no uptime" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(synopsis = Some("x"))))
-    val h        = handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
     fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant())
 
     h.handle(task) shouldBe Skipped
@@ -295,12 +298,8 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "record a failure and stay stale when the fetch yields nothing (so the next scrape retries)" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", None) // fetch failed/absent
-    val h        = handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
@@ -314,13 +313,9 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // once a minute, forever, each pass burning an /uptime failure. Two such films
   // held prod's "Cinema City Enrichment" row at ~90% failures.
   it should "stamp a DURABLY gone detail page, so the film stops being retried every tick" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
-    val h        = handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
@@ -335,14 +330,10 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave a TRANSIENTLY failed detail stale, so the next tick still retries it" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     // 503 describes the moment, not the url — the every-tick retry is correct here.
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       failure = Some(new HttpStatusException(503, "GET", "http://ref", None)))
-    val h        = handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
     fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
@@ -354,13 +345,9 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // 2026-10-27: with the residential proxy down, ~100 Cineworld film pages failed on every ask and were asked again
   // every minute — ~9k 403s every 3h from one IP. A page that keeps failing waits its window after a few asks.
   it should "stamp a detail page that keeps failing past its retry budget, so an outage is not asked every minute" in {
-    val cache    = seededCache("Dune")
-    val fresh    = new InMemoryFreshnessStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       failure = Some(new HttpStatusException(403, "GET", "http://ref", None)))
-    val h        = handlerOf(Map("kino-apollo" -> enricher), cache, fresh, uptime)
-    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     (1 to EnrichDetailsHandler.ImmediateRetries).foreach { _ =>
       h.handle(task) shouldBe Done
