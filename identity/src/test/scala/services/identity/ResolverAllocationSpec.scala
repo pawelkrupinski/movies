@@ -213,7 +213,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
   // list, a 24-byte cell each per projection, ~2.4 MB held for the projection's length and promoted (heap dump
   // 2026-10-05: IdentityProjection.Resolved.modelled was a top holder of dead list cells in the old generation).
   "the model's listings" should "be handed over as an array, the same listings" in {
-    val corpus  = GeneratedIdentityCorpus.generate(3L, services.movies.SingleCountryNormalizer.titleNormalizer, films = 12, listings = 48)
+    val corpus  = GeneratedIdentityCorpus.standard(3L, services.movies.SingleCountryNormalizer.titleNormalizer)
     val model   = new IncrementalResolver(corpus.lookups, services.movies.SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver)
     model.batch(seen = corpus.listings)
     val listings = model.listings

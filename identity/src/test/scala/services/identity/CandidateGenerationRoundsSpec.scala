@@ -38,7 +38,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
 
   "a whole resolve's generation" should "ask every question while it is built, and none while it is decided over" in {
     (1L to 6L).foreach { seed =>
-      val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
       val lookups = new Counting(corpus.lookups)
       val built   = generation(corpus.listings, lookups)
       val asked   = lookups.asked.size
@@ -51,7 +51,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
 
   "a region's generation" should "read each of its hits' records once, the one its denials and its scores both read" in {
     (1L to 6L).foreach { seed =>
-      val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
       // A context that has heard of none of them: every hit is filed since it last heard.
       val unheard = IdentityResolver.contextOf(Nil, corpus.lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
       val lookups = new Counting(corpus.lookups)

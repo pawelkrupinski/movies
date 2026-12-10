@@ -1,6 +1,6 @@
 package tools
 
-import com.mongodb.event.{CommandListener, CommandStartedEvent}
+import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import com.mongodb.{ConnectionString, MongoClientSettings}
 import org.bson.codecs.{BsonDocumentCodec, EncoderContext}
 import org.bson.io.BasicOutputBuffer
@@ -30,6 +30,22 @@ object ListeningMongo {
   /** A listener told of each command as it starts. */
   def onStarted(started: CommandStartedEvent => Unit): CommandListener = new CommandListener {
     override def commandStarted(event: CommandStartedEvent): Unit = started(event)
+  }
+
+  /** A listener told of every `find` and `getMore` reply, with the collection it read: a subclass says what to do with one. */
+  abstract class CollectionReplies extends CommandListener {
+    private val collectionOf = new java.util.concurrent.ConcurrentHashMap[Int, String]()
+
+    protected def onReply(collection: String, response: BsonDocument): Unit
+
+    override def commandStarted(event: CommandStartedEvent): Unit = event.getCommandName match {
+      case "find"    => collectionOf.put(event.getRequestId, event.getCommand.getString("find").getValue); ()
+      case "getMore" => collectionOf.put(event.getRequestId, event.getCommand.getString("collection").getValue); ()
+      case _         => ()
+    }
+
+    override def commandSucceeded(event: CommandSucceededEvent): Unit =
+      Option(collectionOf.remove(event.getRequestId)).foreach(onReply(_, event.getResponse))
   }
 
   /** The size of `document` encoded as BSON: a server reply's size on the wire. */

@@ -48,7 +48,7 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
   }
 
   private def twoVersions(seed: Long): Option[String] = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+    val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
     val lookups = new FiledMidBatch(corpus.lookups)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
     model.batch(seen = corpus.listings)
@@ -57,7 +57,7 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
   }
 
   private def notWoken(seed: Long): Option[String] = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+    val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
     val lookups = new FiledMidBatch(corpus.lookups)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
     model.batch(seen = corpus.listings)

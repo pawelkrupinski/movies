@@ -22,6 +22,16 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
   private def breaker(delegate: HttpFetch, clock: java.time.Clock = new MutableClock(Instant.parse("2026-06-23T00:00:00Z"))) =
     new HostCircuitBreakerHttpFetch(delegate, failureThreshold = 4, openDuration = 60.seconds, clock = clock)
 
+  /** A breaker opening after 4 timeouts for 60 s whose reports `said` collects, over a delegate that times out, on a clock to move. */
+  private def reportingBreaker() = {
+    val said     = scala.collection.mutable.ListBuffer.empty[String]
+    val delegate = new RequestLoggingHttpFetch(timeout)
+    val clock    = new MutableClock(Instant.parse("2026-06-23T00:00:00Z"))
+    val cb = new HostCircuitBreakerHttpFetch(delegate, failureThreshold = 4, openDuration = 60.seconds,
+      clock = clock, report = Some(message => { said += message; () }))
+    (said, delegate, clock, cb)
+  }
+
   /** A breaker (four failures to open, a minute's cooldown) over a logging delegate, on a hand-moved clock, opened by four timeouts at `urlA`. */
   private def breakerOpenedBy4Timeouts() = {
     val delegate = new RequestLoggingHttpFetch(timeout)
@@ -325,11 +335,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     // A block that outlives one cooldown used to log ONE "Circuit OPEN" line and
     // then nothing: `onFailure` re-armed the window silently whenever the breaker
     // was already open. Filmstarts' ~5min 429 blocks therefore read as 60s ones.
-    val said     = scala.collection.mutable.ListBuffer.empty[String]
-    val delegate = new RequestLoggingHttpFetch(timeout)
-    val clock    = new MutableClock(Instant.parse("2026-06-23T00:00:00Z"))
-    val cb = new HostCircuitBreakerHttpFetch(delegate, failureThreshold = 4, openDuration = 60.seconds,
-      clock = clock, report = Some(message => { said += message; () }))
+    val (said, _, clock, cb) = reportingBreaker()
 
     (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
     clock.advanceSeconds(61)
@@ -369,11 +375,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
   }
 
   it should "announce the recovery too, so a blackout has an end in the log" in {
-    val said     = scala.collection.mutable.ListBuffer.empty[String]
-    val delegate = new RequestLoggingHttpFetch(timeout)
-    val clock    = new MutableClock(Instant.parse("2026-06-23T00:00:00Z"))
-    val cb = new HostCircuitBreakerHttpFetch(delegate, failureThreshold = 4, openDuration = 60.seconds,
-      clock = clock, report = Some(message => { said += message; () }))
+    val (said, delegate, clock, cb) = reportingBreaker()
 
     (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
     clock.advanceSeconds(61)

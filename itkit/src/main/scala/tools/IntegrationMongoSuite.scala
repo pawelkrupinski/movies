@@ -1,7 +1,7 @@
 package tools
 
 import org.scalatest.Assertions
-import org.mongodb.scala.SingleObservableFuture
+import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 
 /**
  * A suite that writes to a real Mongo: the target it resolved from its configuration, checked
@@ -19,6 +19,12 @@ trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
     assume(target.isDefined, "MONGODB_URI not set")
     target.get.requireThrowaway()
     target.get
+  }
+
+  /** `collection`'s indexes, which `matching` must accept at least one of; a miss prints them all. */
+  protected final def shouldHaveIndex(db: org.mongodb.scala.MongoDatabase, collection: String)(matching: org.mongodb.scala.Document => Boolean): Unit = {
+    val indexes = scala.concurrent.Await.result(db.getCollection[org.mongodb.scala.Document](collection).listIndexes().toFuture(), SpecTimeouts.Io)
+    withClue(s"indexes: ${indexes.map(_.toJson())}\n")(assert(indexes.exists(matching)))
   }
 
   /** A throwaway database named `label`, its client recording every `find` command it sends (for `body` to clear and read), dropped

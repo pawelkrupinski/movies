@@ -6,10 +6,7 @@ import models.ListingKey
 
 /** A4: the projection's film ids are [[StableNames]]' (whose spec carries the rules), over its clusters as sets: each
  *  cluster named once, empty ones dropped, the assignment in id order. */
-class IdAssignerSpec extends AnyFlatSpec with Matchers {
-
-  private def l(i: Int): ListingKey = ListingKey.Native("Kino", s"page-$i", s"title $i")
-  private def set(is: Int*): Set[ListingKey] = is.map(l).toSet
+class IdAssignerSpec extends AnyFlatSpec with Matchers with NumberedListings {
 
   "IdAssigner" should "give the same clusters the same ids, in id order" in {
     val first = IdAssigner.assign(Seq.empty, Seq(set(1, 2), set(3)), 1L)

@@ -106,6 +106,8 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     F(555004, "La Bayadère (Royal Ballet)", 2018, "", 128, 1.2))
   private def resolve(listings: Seq[Listing]) = IdentityResolver.resolve(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
 
+  private def rendered(r: services.identity.measures.Resolution, listings: Seq[Listing]): String = listings.map(l => s"${l.title}: ${r.decisionOf(l.key).render}").mkString("\n")
+
   "The resolver" should "join one relay's spellings into one film, and keep another house's relay of the work apart" in {
     val paris = Seq(KinoMuza -> "Opéra De Paris Ballet - La Bayadère", Helios -> "La Bayadère (Opéra de Paris)",
       KinoPalacowe -> "Opéra de Paris: La Bayadère", Kinoteka -> "The Opéra National de Paris: La Bayadère")
@@ -113,7 +115,7 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     val royal = on(listing(Multikino, "Royal Ballet: La Bayadère", runtime = Some(170)), RoyalDay)
     val other = on(listing(KinoApollo, "Royal Ballet: La Bayadère", runtime = Some(170)), RoyalDay)
     val r = resolve(paris :+ royal :+ other)
-    withClue((paris :+ royal).map(l => s"${l.title}: ${r.decisionOf(l.key).render}").mkString("\n")) {
+    withClue(rendered(r, paris :+ royal)) {
       paris.map(l => r.decisionOf(l.key)).distinct should have size 1
       (r.decisionOf(royal.key) eq r.decisionOf(paris.head.key)) shouldBe false
       paris.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
@@ -134,7 +136,7 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     val bare = Seq(on(listing(KinoApollo, "Notre-Dame De Paris", runtime = Some(105)), day),
       on(listing(models.KinoBulgarska, "Notre-Dame De Paris (Cert. TBC)", runtime = Some(125)), day))
     val r = IdentityResolver.resolve(paris ++ bare, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    withClue((paris ++ bare).map(l => s"${l.title}: ${r.decisionOf(l.key).render}").mkString("\n")) {
+    withClue(rendered(r, paris ++ bare)) {
       paris.map(l => r.decisionOf(l.key)).distinct should have size 1
       paris.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
     }

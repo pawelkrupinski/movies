@@ -69,10 +69,9 @@ class GrafanaServedSwingScopeSpec extends AnyFlatSpec with Matchers {
   private val DropDeviation =
     s"avg_over_time($Gauge{scope=\"all\"}[1h]) - $Gauge{scope=\"all\"}"
 
-  private lazy val swingRule: String =
-    AlertRule.withUid(SwingUid).getOrElse(fail(s"no rule with uid `$SwingUid` in ${AlertRule.File}"))
+  private lazy val swingRule: String = AlertRule.blockOf(SwingUid)
 
-  private lazy val swingQueries: Seq[String] = AlertRule.expressionsIn(swingRule).map(AlertRule.withRecordingsExpanded)
+  private lazy val swingQueries: Seq[String] = AlertRule.expandedQueries(swingRule)
 
   /** Every selector the rule's PromQL puts on the gauge, as the label matcher it
    *  carries (`""` when the gauge is named bare, which selects every scope). */

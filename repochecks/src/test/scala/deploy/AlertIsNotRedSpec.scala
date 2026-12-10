@@ -27,9 +27,7 @@ class AlertIsNotRedSpec extends AnyFlatSpec with Matchers {
 
   "every third-party and backlog check" should "turn its third-party exits into an alert the report job files" in {
     val problems = ThirdPartyChecks.toSeq.sortBy(_._1).flatMap { case (file, (job, step, command, codes)) =>
-      val jobs   = RepoFile.jobs(code(file))
-      val judge  = jobs.getOrElse(job, "")
-      val report = jobs.getOrElse("report", "")
+      val (judge, report) = RepoFile.judgeAndReport(code(file), job)
       Seq(
         Option.when(!judge.contains(s"id: $step"))(s"$file: job $job has no step `$step`"),
         Option.when(!judge.contains(s"scripts/ci/alert-step.sh $codes -- $command"))(s"$file: $command not through alert-step.sh $codes"),

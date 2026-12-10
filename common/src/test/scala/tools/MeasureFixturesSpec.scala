@@ -21,11 +21,14 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   /** A repository path, from the module's directory or the repository's (where the test runs). */
   private def repository(relative: String): Path = Seq(Paths.get(relative), Paths.get("..", relative)).find(Files.exists(_)).get
 
-  private lazy val sites: Seq[String] = {
+  /** The fixture package's one source, with every class compiled from it. */
+  private lazy val compiled: MixedEffects.Source = {
     val dir = Paths.get(getClass.getResource("/" + fixture.replace('.', '/')).toURI)
     val classes = Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p)))
-    MixedEffects.sites(Seq(MixedEffects.Source(path, classes)), Nil).map(_.row).sorted
+    MixedEffects.Source(path, classes)
   }
+
+  private lazy val sites: Seq[String] = MixedEffects.sites(Seq(compiled), Nil).map(_.row).sorted
 
   "the fixture's effect sites" should "be the sites file quality's measures read" in {
     val expected = Files.readAllLines(repository(golden)).asScala.toSeq.filterNot(l => l.isEmpty || l.startsWith("#"))
@@ -44,9 +47,7 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   private val ClassMarker = "^final class (\\w+).*// must (not )?count: construction-io$".r
 
   "the construction pair" should "count exactly as its class markers say, a shape and its twin" in {
-    val dir = Paths.get(getClass.getResource("/" + fixture.replace('.', '/')).toURI)
-    val classes = Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p)))
-    val built = MixedEffects.constructionSites(Seq(MixedEffects.Source(path, classes)), Nil).map(_.typeName.stripPrefix(fixture + ".")).toSet
+    val built = MixedEffects.constructionSites(Seq(compiled), Nil).map(_.typeName.stripPrefix(fixture + ".")).toSet
     val markers = Files.readAllLines(repository(path)).asScala.toSeq.flatMap(l => ClassMarker.findFirstMatchIn(l).map(m => m.group(1) -> (m.group(2) == null)))
     markers.map(_._2).toSet shouldBe Set(true, false)
     markers.filter { case (name, must) => built(name) != must } shouldBe empty

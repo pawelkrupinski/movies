@@ -14,6 +14,14 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   private def st(h: Int) = Showtime(LocalDateTime.of(2026, 6, 8, h, 0), Some(s"https://book/$h"))
   private def row(showtimes: Showtime*) = ListedShowtimes(showtimes, None)
 
+  /** One film's screenings in slots A and B. */
+  private def filmInTwoSlots(): InMemoryScreeningsRepository = {
+    val repo = new InMemoryScreeningsRepository()
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
+    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
+    repo
+  }
+
   "upsertSlot" should "add a slot's showtimes, grouped per film and slot key" in {
     val repo = new InMemoryScreeningsRepository()
     repo.upsertSlot(FilmId("wonka|2026"), "Kino Muranów␟wonka", row(st(18), st(20)), _root_.tools.SpecClock.PinnedInstant)
@@ -75,9 +83,7 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   }
 
   "replaceFilm" should "set a film's screenings to exactly the given slots (deleting the rest)" in {
-    val repo = new InMemoryScreeningsRepository()
-    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
-    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
+    val repo = filmInTwoSlots()
     repo.replaceFilm(FilmId("f|2026"), Map("B␟f" -> row(st(12))), _root_.tools.SpecClock.PinnedInstant) // A dropped, B updated
     repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(12)))
     repo.replaceFilm(FilmId("f|2026"), Map.empty, _root_.tools.SpecClock.PinnedInstant)                // empties → film gone
@@ -86,9 +92,7 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   }
 
   "deleteSlot / deleteFilm" should "remove one slot or the whole film" in {
-    val repo = new InMemoryScreeningsRepository()
-    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
-    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
+    val repo = filmInTwoSlots()
     repo.deleteSlot(FilmId("f|2026"), "A␟f")
     repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(11)))
     repo.deleteFilm(FilmId("f|2026"))

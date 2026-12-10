@@ -8,9 +8,17 @@ import org.scalatest.matchers.should.Matchers
 
 class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   /** Another process's write of one of `service`'s buckets, as the poller reads it: no durations. */
-  private def external(monitor: UptimeMonitor, service: String, at: Long, successes: Int, failures: Int, zeroes: Int, errors: Seq[String]): Unit =
-    monitor.sync.applyExternalUpdate(StoredBucket(service, at, successes, failures, zeroes, 0L, 0, errors))
+  private def external(monitor: UptimeMonitor, service: String, at: Long, successes: Int, failures: Int = 0, zeroes: Int = 0, errors: Seq[String] = Seq.empty,
+                       fallback: Boolean = false, thin: Boolean = false): Unit =
+    monitor.sync.applyExternalUpdate(StoredBucket(service, at, successes, failures, zeroes, 0L, 0, errors, fallback = fallback, thin = thin))
 
+  /** A monitor with a listener counting what it is told, and the bucket another process writes now. */
+  private final class Heard {
+    val monitor       = new UptimeMonitor(clock = specClock, sleep = _ => ())
+    val timestamp     = UptimeMonitor.bucketTimestamp(specClock.millis())
+    var notifications = 0
+    monitor.addListener((_, _) => notifications += 1)
+  }
 
   // Every monitor here buckets at one fixed instant, so a bucket a test writes is the one it reads.
   private val specClock = java.time.Clock.fixed(java.time.Instant.parse("2026-06-01T10:00:00Z"), java.time.ZoneOffset.UTC)
@@ -250,8 +258,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   it should "replace (not add to) the bucket's counts when applied repeatedly" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
-    monitor.sync.applyExternalUpdate(StoredBucket("IMDb", timestamp, successes = 3, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty))
-    monitor.sync.applyExternalUpdate(StoredBucket("IMDb", timestamp, successes = 5, failures = 1, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq("boom")))
+    external(monitor, "IMDb", timestamp, successes = 3)
+    external(monitor, "IMDb", timestamp, successes = 5, failures = 1, errors = Seq("boom"))
 
     monitor.history("IMDb").head.successes shouldBe 5
     monitor.history("IMDb").head.failures shouldBe 1
@@ -263,21 +271,18 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // must NOT fire listeners — otherwise every poll would spam the /uptime SSE
   // with ~one event per bucket regardless of activity.
   it should "fire listeners only when the applied snapshot actually changed" in {
-    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    var notifications = 0
-    monitor.addListener((_, _) => notifications += 1)
-    val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
+    val heard = new Heard; import heard.*
 
-    monitor.sync.applyExternalUpdate(StoredBucket("RT", timestamp, successes = 4, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty))
+    external(monitor, "RT", timestamp, successes = 4)
     notifications shouldBe 1
     // Same snapshot again (next poll, no new worker activity) → no listener fire.
-    monitor.sync.applyExternalUpdate(StoredBucket("RT", timestamp, successes = 4, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty))
+    external(monitor, "RT", timestamp, successes = 4)
     notifications shouldBe 1
     // A real change (worker recorded more) → fires.
-    monitor.sync.applyExternalUpdate(StoredBucket("RT", timestamp, successes = 5, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty))
+    external(monitor, "RT", timestamp, successes = 5)
     notifications shouldBe 2
     // A change confined to the zeroes dimension also counts as a change → fires.
-    monitor.sync.applyExternalUpdate(StoredBucket("RT", timestamp, successes = 5, failures = 0, zeroes = 1, durationSumMs = 0L, durationCount = 0, errors = Seq.empty))
+    external(monitor, "RT", timestamp, successes = 5, zeroes = 1)
     notifications shouldBe 3
   }
 
@@ -508,15 +513,10 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   }
 
   "an external bucket update" should "propagate the thin flag and fire listeners when it flips" in {
-    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    var notifications = 0
-    monitor.addListener((_, _) => notifications += 1)
-    val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
-    monitor.sync.applyExternalUpdate(StoredBucket("Kino Polonez", timestamp,
-      successes = 1, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, thin = true))
+    val heard = new Heard; import heard.*
+    external(monitor, "Kino Polonez", timestamp, successes = 1, thin = true)
     monitor.history("Kino Polonez").head.thin shouldBe true
-    monitor.sync.applyExternalUpdate(StoredBucket("Kino Polonez", timestamp,
-      successes = 1, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, thin = false))
+    external(monitor, "Kino Polonez", timestamp, successes = 1)
     monitor.history("Kino Polonez").head.thin shouldBe false
     notifications shouldBe 2
   }
@@ -525,20 +525,15 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // bucket write it polls — so the flag must survive applyExternalUpdate, and a
   // flip in the flag must be treated as a change so the /uptime SSE updates.
   "an external bucket update" should "propagate the fallback flag and fire listeners when it flips" in {
-    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    var notifications = 0
-    monitor.addListener((_, _) => notifications += 1)
-    val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
+    val heard = new Heard; import heard.*
 
-    monitor.sync.applyExternalUpdate(StoredBucket("Kino Praha", timestamp,
-      successes = 2, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, fallback = true))
+    external(monitor, "Kino Praha", timestamp, successes = 2, fallback = true)
     monitor.history("Kino Praha").head.fallback shouldBe true
     notifications shouldBe 1
 
     // Same counts, fallback flipped off (primary recovered) — the flag change
     // alone must register as a change and fire.
-    monitor.sync.applyExternalUpdate(StoredBucket("Kino Praha", timestamp,
-      successes = 2, failures = 0, zeroes = 0, durationSumMs = 0L, durationCount = 0, errors = Seq.empty, fallback = false))
+    external(monitor, "Kino Praha", timestamp, successes = 2)
     monitor.history("Kino Praha").head.fallback shouldBe false
     notifications shouldBe 2
   }

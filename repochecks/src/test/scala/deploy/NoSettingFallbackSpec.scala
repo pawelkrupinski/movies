@@ -3,8 +3,6 @@ package deploy
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters.*
 
 /**
  * A MISSING SETTING FAILS; IT NEVER FALLS BACK (simplification-2026-10-31 item 6). Main #2030: the image registry came
@@ -28,13 +26,6 @@ class NoSettingFallbackSpec extends AnyFlatSpec with Matchers {
       "a credential setting with a default"
   )
 
-  private def files(root: String): Seq[Path] =
-    if (!Files.isDirectory(Paths.get(root))) Nil
-    else {
-      val stream = Files.walk(Paths.get(root))
-      try stream.iterator.asScala.filter(Files.isRegularFile(_)).toSeq finally stream.close()
-    }
-
   private def scanned(path: String): Boolean =
     !path.contains("/node_modules/") && !path.endsWith("-test.sh") && !path.endsWith("_test.py") &&
       (path.endsWith(".yml") || path.endsWith(".yaml") || path.endsWith(".sh") || path.endsWith(".py") ||
@@ -51,7 +42,7 @@ class NoSettingFallbackSpec extends AnyFlatSpec with Matchers {
   }
 
   "CI and tool scripts" should "never default a setting that may be unset" in {
-    val found = Roots.flatMap(files).map(_.toString).filter(scanned).sorted.flatMap { path =>
+    val found = Roots.flatMap(RepoFile.filesUnder).filter(scanned).sorted.flatMap { path =>
       offenders(RepoFile.read(path)).map { case (n, what) => s"$path:$n  $what" }
     }
     withClue(s"Require the setting, write a constant inline, or say why with '# $Allowed …':\n  ${found.mkString("\n  ")}\n") {

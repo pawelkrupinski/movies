@@ -11,6 +11,8 @@ import models.{FilmId, ListingKey}
  * numbered after every counter ever handed out, largest film first.
  */
 class FilmIdCountersSpec extends AnyFlatSpec with Matchers {
+  import org.bson.{BsonDocument, BsonInt64, BsonString}
+  private def doc(id: org.bson.BsonValue, counter: org.bson.BsonValue) = new BsonDocument("_id", id).append("counter", counter)
 
   private def film(id: String, listings: Int) =
     Film(FilmId(id), (1 to listings).map(i => ListingKey.Native(s"venue$i", s"https://venue$i/$id", id): ListingKey).toSet)
@@ -49,8 +51,6 @@ class FilmIdCountersSpec extends AnyFlatSpec with Matchers {
   }
 
   "MongoFilmIdCounterStore.decode" should "skip an undecodable entry, keeping the others and the counter it holds" in {
-    import org.bson.{BsonDocument, BsonInt64, BsonString}
-    def doc(id: org.bson.BsonValue, counter: org.bson.BsonValue) = new BsonDocument("_id", id).append("counter", counter)
     val decoded = MongoFilmIdCounterStore.decode(Seq(
       doc(new BsonString("belle|2013"), new BsonInt64(1)),
       doc(new BsonString("dune|2021"), new BsonString("two")),     // no counter to keep
@@ -62,8 +62,6 @@ class FilmIdCountersSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "skip, not reserve, a counter below 1, which no map can hold" in {
-    import org.bson.{BsonDocument, BsonInt64, BsonString}
-    def doc(id: org.bson.BsonValue, counter: org.bson.BsonValue) = new BsonDocument("_id", id).append("counter", counter)
     val decoded = MongoFilmIdCounterStore.decode(Seq(
       doc(new BsonString("belle|2013"), new BsonInt64(1)),
       doc(new BsonInt64(7), new BsonInt64(0)),                      // undecodable id, invalid counter

@@ -20,6 +20,10 @@ class MixedFilmDetectorSpec extends AnyFlatSpec with Matchers {
   private def slot(director: Seq[String], original: Option[String], runtime: Option[Int] = None) =
     SourceData(title = Some("x"), director = director, originalTitle = original, runtimeMinutes = runtime)
 
+  /** A listing titled as its film's original, which a US venue's is. */
+  private def us(title: String, runtime: Int, director: String) =
+    SourceData(title = Some(title), originalTitle = Some(title), runtimeMinutes = Some(runtime), director = Seq(director))
+
   /** Do the cinemas of row `a` and those of row `b` describe different films? */
   private def different(a: (Source, SourceData)*)(b: (Source, SourceData)*): Boolean =
     MixedFilmDetector.describeDifferentFilms(MovieRecord(data = a.toMap), MovieRecord(data = b.toMap), titleNormalizer)
@@ -42,8 +46,6 @@ class MixedFilmDetectorSpec extends AnyFlatSpec with Matchers {
   // one screening the 2008 film. `titleWords` drops anything under four characters,
   // so the "4" that is the entire difference is read apart from the words.
   "a film beside its own numbered sequel" should "describe different films" in {
-    def us(title: String, runtime: Int, director: String) =
-      SourceData(title = Some(title), originalTitle = Some(title), runtimeMinutes = Some(runtime), director = Seq(director))
     different(Multikino -> us("Kung Fu Panda 4", 94, "Joel Crawford"))(Helios -> us("Kung Fu Panda", 82, "Mark Osborne")) shouldBe true
   }
 
@@ -74,8 +76,6 @@ class MixedFilmDetectorSpec extends AnyFlatSpec with Matchers {
   // the other's is NOT enough on its own. "Ocean's 8" beside "Ocean's Eight" is one
   // film, and the agreeing runtime is what says so.
   "a number on one title only" should "describe one film when the runtimes agree" in {
-    def us(title: String, runtime: Int, director: String) =
-      SourceData(title = Some(title), originalTitle = Some(title), runtimeMinutes = Some(runtime), director = Seq(director))
     different(Multikino -> us("Ocean's 8", 110, "Gary Ross"))(Helios -> us("Ocean's Eight", 110, "Gary Ross")) shouldBe false
   }
 

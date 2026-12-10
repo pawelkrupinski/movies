@@ -3,8 +3,6 @@ package deploy
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters.*
 
 /**
  * A `gh`, `curl` or `wget` read, or a git network read (`git fetch`, `clone`, `ls-remote`, `pull`), in CI and fleet
@@ -26,13 +24,6 @@ class NoSilencedGhCurlSpec extends AnyFlatSpec with Matchers {
   private val Helper = "scripts/ci/gh-optional.sh"
   private val Tool     = """(?:^|[\s;|&($`])(?:gh|curl|wget|git(?:\s+-\S+(?:\s+\S+)?)*\s+(?:fetch|clone|ls-remote|pull))\s""".r
   private val Allowed  = "allow-silenced:"
-
-  private def files(root: String): Seq[Path] =
-    if (!Files.isDirectory(Paths.get(root))) Nil
-    else {
-      val stream = Files.walk(Paths.get(root))
-      try stream.iterator.asScala.filter(Files.isRegularFile(_)).toSeq finally stream.close()
-    }
 
   private def scanned(path: String): Boolean =
     (path.endsWith(".sh") || path.endsWith(".yml") || path.endsWith(".yaml")) &&
@@ -73,7 +64,7 @@ class NoSilencedGhCurlSpec extends AnyFlatSpec with Matchers {
   }
 
   "CI and fleet scripts" should "not silence a gh or curl read into 'nothing there'" in {
-    val found = Roots.flatMap(files).map(_.toString).filter(scanned).sorted.flatMap { path =>
+    val found = Roots.flatMap(RepoFile.filesUnder).filter(scanned).sorted.flatMap { path =>
       offenders(RepoFile.read(path)).map { case (line, code) => s"$path:$line  $code" }
     }
     withClue(s"Use $Helper for a download that may be absent, let any other read fail, or say why with " +

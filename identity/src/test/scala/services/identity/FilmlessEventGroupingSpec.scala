@@ -53,11 +53,15 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
     assertOneFilmlessDecision(r, event)
   }
 
+  /** One panto as three venues spell it, each its own way. */
+  private val pantoSpeltOtherwise: Seq[Listing] = Seq(
+    on(listing(Helios, "Cbeebies Panto: Treasure Island", runtime = Some(75))),
+    on(listing(KinoPalacowe, "The CBeebies Panto 2026: Treasure Island", runtime = Some(75))),
+    on(listing(Kinoteka, "Cbeebies Panto : Treasure Island", runtime = None)))
+
   "One panto's billings spelt otherwise beside its name" should "be one film-less film, a sensory-friendly screening apart" in {
     // UK, recording 43331601375: no title form joins them, and the learned cut kept them apart besides
-    val event = Seq[(models.Cinema, (String, Option[Int]))](KinoMuza -> ("CBeebies Panto 2026: Treasure Island", Some(60)), Helios -> ("Cbeebies Panto: Treasure Island", Some(75)),
-      KinoPalacowe -> ("The CBeebies Panto 2026: Treasure Island", Some(75)), Kinoteka -> ("Cbeebies Panto : Treasure Island", None))
-      .map { case (venue, (title, runtime)) => on(listing(venue, title, runtime = runtime)) }
+    val event = on(listing(KinoMuza, "CBeebies Panto 2026: Treasure Island", runtime = Some(60))) +: pantoSpeltOtherwise
     val sensory = on(listing(KinoApollo, "CBeebies Panto Treasure Island – Sensory Friendly Screening", runtime = Some(60)))
     val r = resolve(event :+ sensory)
     withClue(rendered(r, event :+ sensory)) {
@@ -74,9 +78,7 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
     // spellings by the same-event must-link (the 313 venues' "CBeebies Panto 2026: …" hold none by the cast veto, which
     // this table's listings carry no cast for: the spelling stating the edition is left out)
     val own   = F(1785679, "Cbeebies Panto: Treasure Island", 2026, "", 75, 0.4, original = Some("Cbeebies Panto: Treasure Island"))
-    val event = Seq[(models.Cinema, (String, Option[Int]))](Helios -> ("Cbeebies Panto: Treasure Island", Some(75)),
-      KinoPalacowe -> ("The CBeebies Panto 2026: Treasure Island", Some(75)), Kinoteka -> ("Cbeebies Panto : Treasure Island", None))
-      .map { case (venue, (title, runtime)) => on(listing(venue, title, runtime = runtime)) }
+    val event = pantoSpeltOtherwise
     val r = IdentityResolver.resolve(event, new FilmTable(films :+ own, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(rendered(r, event)) {
       event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)

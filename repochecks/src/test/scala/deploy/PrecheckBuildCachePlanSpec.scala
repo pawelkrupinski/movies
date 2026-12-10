@@ -18,13 +18,7 @@ class PrecheckBuildCachePlanSpec extends AnyFlatSpec with Matchers {
   private val Matcher  = ".github/actions/changed-paths/matches.sh"
   private val Workflow = RepoFile.read(".github/workflows/precheck-build-cache.yml")
 
-  private lazy val filter: Vector[String] = {
-    val lines = Workflow.linesIterator.toVector
-    val start = lines.indexWhere(_.trim == "PATTERNS: |")
-    withClue("the plan job hands no `PATTERNS: |` block to the matcher: ")(start should be >= 0)
-    val indent = lines(start).takeWhile(_ == ' ').length
-    lines.drop(start + 1).takeWhile(l => l.trim.isEmpty || l.takeWhile(_ == ' ').length > indent).map(_.trim).filter(_.nonEmpty)
-  }
+  private lazy val filter: Vector[String] = RepoFile.literalBlockLines(Workflow, "PATTERNS: |")
 
   private def runs(changed: Seq[String]): Boolean = {
     val patterns = Files.createTempFile("precheck-patterns", ".txt")

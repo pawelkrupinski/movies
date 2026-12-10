@@ -39,6 +39,15 @@ object GeneratedIdentityCorpus {
     "Andrzej Żuławski", "F.W. Murnau", "Danny DeVito", "Wong Kar Wai", "Justin Baldoni", "Alexander Ullom", "George Cukor")
   private val Years = Seq(1926, 1954, 1976, 1990, 2013, 2018, 2021, 2025, 2026)
 
+  /** The model specs' usual corpus: 12 films, 48 listings of `seed`. */
+  def standard(seed: Long, normalizer: TitleNormalizer): GeneratedIdentityCorpus = generate(seed, normalizer, films = 12, listings = 48)
+
+  /** [[standard]] and its lookups, the fill answering from the same seed. */
+  def filled(seed: Long, normalizer: TitleNormalizer): (GeneratedIdentityCorpus, FillingLookups) = {
+    val corpus = standard(seed, normalizer)
+    (corpus, FillingLookups.seeded(corpus.lookups, seed))
+  }
+
   /** `tmdbIdOf`: the TMDB id the `i`th film is filed under -- another bijection relabels the corpus, nothing else moving
    *  (the relabelling property: no decision may turn on an id). */
   def generate(seed: Long, normalizer: TitleNormalizer, films: Int = 10, listings: Int = 40, tmdbShare: Double = 0.85,

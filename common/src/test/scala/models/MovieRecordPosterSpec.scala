@@ -36,15 +36,19 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     record.fallbackPosterUrls shouldBe Seq(cinemaCity, tmdb)
   }
 
+  private val TmdbPoster = "https://image.tmdb.org/t/p/w500/x.jpg"
+
+  /** A film with Multikino's `placeholder` for a poster beside TMDB's own. */
+  private def besideTmdb(placeholder: String): MovieRecord = MovieRecord(data = Map[Source, SourceData](
+    Multikino -> SourceData(posterUrl = Some(placeholder)),
+    Tmdb      -> SourceData(posterUrl = Some(TmdbPoster))))
+
   it should "treat a vector image as no poster at all, so the next candidate is the primary" in {
     // bilety24's WordPress venues list their site-default "PAN-BILET" SVG as the poster of every
     // film (six venues, 2026-09-24), and it 404s on every one of them.
     val placeholder = "https://kinoluna.bilety24.pl/wp-content/uploads/2023/12/PAN-BILET_warsztaty_svg.svg"
-    val tmdb        = "https://image.tmdb.org/t/p/w500/x.jpg"
-    val record = MovieRecord(data = Map[Source, SourceData](
-      Multikino -> SourceData(posterUrl = Some(placeholder)),
-      Tmdb      -> SourceData(posterUrl = Some(tmdb))))
-    record.posterUrl          shouldBe Some(tmdb)
+    val record = besideTmdb(placeholder)
+    record.posterUrl          shouldBe Some(TmdbPoster)
     record.fallbackPosterUrls shouldBe empty
     MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(posterUrl = Some(placeholder.toUpperCase(java.util.Locale.ROOT) + "?v=2"))))
       .posterUrl shouldBe None
@@ -54,10 +58,7 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     // bilety24 names `image.bilety24.pl/not-found` as the image of an event that has none: 786
     // pl films carried it (2026-09-24), and for one it was the only candidate. It 404s.
     val placeholder = "https://image.bilety24.pl/not-found"
-    val tmdb        = "https://image.tmdb.org/t/p/w500/x.jpg"
-    MovieRecord(data = Map[Source, SourceData](
-      Multikino -> SourceData(posterUrl = Some(placeholder)),
-      Tmdb      -> SourceData(posterUrl = Some(tmdb)))).fallbackPosterUrls shouldBe empty
+    besideTmdb(placeholder).fallbackPosterUrls shouldBe empty
     MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(posterUrl = Some(placeholder + "/"))))
       .posterUrl shouldBe None
     withClue("a poster merely NAMED like it stays: ")(
@@ -148,16 +149,10 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
 
   it should "skip a Multikino 'wkrotce' placeholder in favour of TMDB cover art" in {
     val placeholder = "https://www.multikino.pl/-/media/multikino/images/film-and-events/wkrotce_1_plakat.jpg"
-    val tmdb        = "https://image.tmdb.org/t/p/w500/x.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino -> SourceData(posterUrl = Some(placeholder)),
-        Tmdb      -> SourceData(posterUrl = Some(tmdb))
-      )
-    )
+    val record = besideTmdb(placeholder)
     // TMDB wins the primary even though Multikino has higher source priority;
     // the placeholder drops to the tail of the fallback chain.
-    record.posterUrl          shouldBe Some(tmdb)
+    record.posterUrl          shouldBe Some(TmdbPoster)
     record.fallbackPosterUrls shouldBe Seq(placeholder)
   }
 

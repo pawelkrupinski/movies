@@ -48,6 +48,11 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
       archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
       archive.store(Helios, clock.instant(), film(Helios, "Diuna", 2))
     }
+    /** `project` once Helios's archived Diuna shows at hour 4 too, a minute on. */
+    def projectAfterHeliosMoves(): (Seq[ProjectedListing], Int) = {
+      archive.store(Helios, clock.instant().plusSeconds(60), film(Helios, "Diuna", 2, 4))
+      project()
+    }
     /** Multikino's Lalka archived and read once (`project`). */
     def projectedLalka(): Unit = {
       archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
@@ -99,8 +104,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     w.archive.store(KinoApollo, clock.instant(), film(KinoApollo, "Obcy", 3))
     w.project() shouldBe ((w.whole, 3))                        // the first read is whole
     w.project() shouldBe ((w.whole, 0))                        // nothing moved: no row read
-    w.archive.store(Helios, clock.instant().plusSeconds(60), film(Helios, "Diuna", 2, 4))
-    w.project() shouldBe ((w.whole, 1))                        // Helios, and Helios alone
+    w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
   }
 
   // A boot's take-up reads every venue's listing (`identities`) seconds before the first projection reads them whole:
@@ -111,8 +115,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     w.accepted.store(KinoApollo, clock.instant(), film(KinoApollo, "Obcy", 3))
     w.intake.identities(live).map(_._1).toSet shouldBe Set(Multikino, Helios, KinoApollo)
     w.project() shouldBe ((w.whole, 0))                        // nothing moved since the take-up: no row read
-    w.archive.store(Helios, clock.instant().plusSeconds(60), film(Helios, "Diuna", 2, 4))
-    w.project() shouldBe ((w.whole, 1))                        // Helios, and Helios alone
+    w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
   }
 
   it should "keep its own read when the model is taken up again later" in {

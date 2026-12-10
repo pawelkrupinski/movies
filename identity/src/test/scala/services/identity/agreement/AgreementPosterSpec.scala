@@ -31,6 +31,14 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   private def stage(posters: PosterAnswers, families: Map[VoterFamily, FamilyAnswers] = silent, ask: Set[Question] => Unit = _ => ()) =
     PinnedStage(families, table, new InMemoryAgreementVerdicts, ask = ask, posters = posters, tmdb = Some(table))
 
+  /** The film the stage takes for Lalka once its venue re-cut the poster, told by `republished` which listings that was; before it, none. */
+  private def filmReadAfterRecut(republished: Listing => Option[Seq[models.ListingKey]]): Option[models.TmdbId] = {
+    val (was, now, voting) = lalkaRecutByItsVenue()
+    val model = resolutionOf(was)
+    voting.apply(model, Map(was.key -> was).get, version = 1).decisions.head.film shouldBe None
+    voting.apply(model, Map(now.key -> now).get, version = 1, republished = republished(now)).decisions.head.film
+  }
+
   /** The Lalka listing a venue billed with a poster the posters of film 1001 do not match; `now` is it re-cut to a poster that does; and a stage over those posters. */
   private def lalkaRecutByItsVenue() = {
     val recut = "https://kino.example/lalka-recut.jpg"
@@ -109,17 +117,12 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read a poster the venue re-cut, though the model hands over the same decision" in {
-    val (was, now, voting) = lalkaRecutByItsVenue()
-    val model  = resolutionOf(was)   // one decision object: the listings are equal, the poster outside their equality
-    voting.apply(model, Map(was.key -> was).get, version = 1).decisions.head.film shouldBe None
-    voting.apply(model, Map(now.key -> now).get, version = 1, republished = Some(Seq(now.key))).decisions.head.film shouldBe Some(1001)
+    // one decision object: the listings are equal, the poster outside their equality
+    filmReadAfterRecut(republished = now => Some(Seq(now.key))) shouldBe Some(1001)
   }
 
   it should "read every cluster's listings again when the caller cannot tell what was re-published" in {
-    val (was, now, voting) = lalkaRecutByItsVenue()
-    val model  = resolutionOf(was)
-    voting.apply(model, Map(was.key -> was).get, version = 1).decisions.head.film shouldBe None
-    voting.apply(model, Map(now.key -> now).get, version = 1, republished = None).decisions.head.film shouldBe Some(1001)
+    filmReadAfterRecut(republished = _ => None) shouldBe Some(1001)
   }
 
   it should "ask a search TMDB had no answer to again only once something was filed, not on every pass" in {

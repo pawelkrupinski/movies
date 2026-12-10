@@ -38,7 +38,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   }
 
   private def divergence(seed: Long): Option[String] = {
-    val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+    val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
     divergence(s"seed $seed", corpus.listings, corpus.lookups, seed)
   }
 
@@ -64,8 +64,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   /** What the corpus holds beside its node evidence, after every event of `seed`'s sequence, and the films it holds a
    *  candidate of: its records, their candidates and its indexes. */
   private def heldBesideEvidence(seed: Long): (org.openjdk.jol.info.GraphLayout, LiveCorpus, FillingLookups, Set[Int]) = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val live    = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     random.events.foreach(take(live, _, lookups))
@@ -96,7 +95,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
         { prefetched.add((queries.size, films.size, details.size)); () }
     }
     IndependentCases.flatMap(Seeds) { seed =>
-      val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
       divergence(s"seed $seed", corpus.listings, corpus.lookups, seed, slices, counting)
     } shouldBe empty
     prefetched.asScala.map(_._2).max should (be > 0 and be <= slices.records)
@@ -151,7 +150,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     import services.identity.measures.Film
     import services.identity.vocabulary.{Answer, Hit}
     IndependentCases.flatMap(1L to 6L) { seed =>
-      val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
       val live   = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
       live.seen(corpus.listings, new StoredRecords(corpus.lookups))
       val records = heldField[LiveCorpus.FilmMap[Answer[Option[Film]]]](live, "records")

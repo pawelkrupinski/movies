@@ -16,6 +16,14 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
   private def resolve(listings: Seq[Listing], films: Seq[F] = lynch, off: Set[String] = Set.empty) =
     IdentityResolver.resolve(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned, off)
 
+  /** The credited Mulholland Drive listing, and the one acceptance rule that takes it. */
+  private def creditedAndAccepted() = {
+    val credited = listing(Rialto, "Mulholland Drive", Some(2001), Some("David Lynch"), Some(146))
+    val accepted = resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key).filter(_.value.startsWith("accept:"))
+    accepted should have size 1
+    (credited, accepted)
+  }
+
   "a rule name" should "switch off that rule alone, or a family of them by a trailing *" in {
     val ablation = RuleAblation(Set("veto:a-b", "accept:c*"))
     ablation.disables(RuleId("veto:a-b")) shouldBe true
@@ -27,9 +35,7 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
   // The switches are the resolve's value, not its thread's: a resolve of regions side by side on a pool's threads
   // (`Regions.inOrder`) reads them on every one, and a resolve beside it on the same thread reads none of them.
   "an ablated resolve" should "switch its rules off on every region thread, and leave a resolve beside it alone" in {
-    val credited = listing(Rialto, "Mulholland Drive", Some(2001), Some("David Lynch"), Some(146))
-    val accepted = resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key).filter(_.value.startsWith("accept:"))
-    accepted should have size 1
+    val (credited, accepted) = creditedAndAccepted()
     val lookups = new FilmTable(lynch, normalizer)
     val ablated = Regions.inOrder(Seq(credited, credited), threads = 2)(listing =>
       IdentityResolver.resolve(Seq(listing), lookups, normalizer, ResolveInputs.Unpinned, accepted.toSet.map(_.value)))
@@ -46,9 +52,7 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
   }
 
   "an acceptance rule switched off" should "leave the listing to the next rule" in {
-    val credited = listing(Rialto, "Mulholland Drive", Some(2001), Some("David Lynch"), Some(146))
-    val accepted = resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key).filter(_.value.startsWith("accept:"))
-    accepted should have size 1
+    val (credited, accepted) = creditedAndAccepted()
     val ablated = resolve(Seq(credited), off = accepted.toSet.map(_.value)).decisionOf(credited.key)
     withClue(ablated.render)(ablated.trace.rulesOf(credited.key) should not contain accepted.head)
   }

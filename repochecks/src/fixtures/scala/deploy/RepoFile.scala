@@ -1,6 +1,7 @@
 package deploy
 
 import scala.io.{Codec, Source}
+import scala.jdk.CollectionConverters._
 
 /**
  * Reads a repo-root file as text, for the config-lock specs in this package
@@ -17,6 +18,14 @@ object RepoFile {
 
   /** Whether a repo-root file exists — for a rule that a retired file stays retired. */
   def exists(path: String): Boolean = new java.io.File(path).exists()
+
+  /** Every regular file under a repo-root directory, as repo-relative paths; none when the directory is absent. */
+  def filesUnder(root: String): Seq[String] =
+    if (!java.nio.file.Files.isDirectory(java.nio.file.Paths.get(root))) Nil
+    else {
+      val stream = java.nio.file.Files.walk(java.nio.file.Paths.get(root))
+      try stream.iterator.asScala.filter(java.nio.file.Files.isRegularFile(_)).map(_.toString).toVector finally stream.close()
+    }
 
   /** Every repo-relative file read so far, by path. The repository does not change under a
    *  test run — no spec writes into it; the ones that write, write under a temp directory —
@@ -293,6 +302,31 @@ object RepoFile {
     scala.util.Try(read(s"$GitOpsRoot/worker/overlays/$cc/patch.yaml"))
       .toOption
       .flatMap(freshnessMinutesIn)
+  }
+
+  /** The block of the job a scheduled workflow's check runs in (its `judge`) and of its `report` job, empty when a workflow has none. */
+  def judgeAndReport(yml: String, job: String): (String, String) = {
+    val all = jobs(yml)
+    (all.getOrElse(job, ""), all.getOrElse("report", ""))
+  }
+
+  /** Each deployed country's alert threshold (seconds) over its deployed freshness window (minutes): one value for every
+   *  country when none was tuned quietly. */
+  def thresholdMultipliers(thresholds: Map[String, Long]): Seq[Double] =
+    workerOverlayCountries().flatMap { cc =>
+      for {
+        window    <- deployedFreshnessMinutes(cc)
+        threshold <- thresholds.get(cc)
+      } yield threshold.toDouble / (window * 60)
+    }
+
+  /** The lines of the `<header>` literal block (`PATTERNS: |`) of a file: those indented deeper than the header, trimmed, blanks dropped. */
+  def literalBlockLines(text: String, header: String): Vector[String] = {
+    val lines = text.linesIterator.toVector
+    val start = lines.indexWhere(_.trim == header)
+    require(start >= 0, s"no `$header` block in the file")
+    val indent = lines(start).takeWhile(_ == ' ').length
+    lines.drop(start + 1).takeWhile(l => l.trim.isEmpty || l.takeWhile(_ == ' ').length > indent).map(_.trim).filter(_.nonEmpty)
   }
 
   /** Every workflow file under `.github/workflows/`, sorted by name — the set a
