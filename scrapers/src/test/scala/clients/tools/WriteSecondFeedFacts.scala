@@ -31,7 +31,7 @@ object WriteSecondFeedFacts {
 
   def main(args: Array[String]): Unit = {
     val today = RecordingRun.dayOf(args, "WriteSecondFeedFacts")
-    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), Dir, Set("cineamo.com", "kinoheld.de"), 500.millis)
+    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), Dir, Set("cineamo.com", "kinoheld.de"), 500.millis, java.time.Clock.systemUTC())
     Venues.foreach { case (name, cineamo, kinoheld) =>
       val cinema = new GermanCinema(name, name)
       val primary = new CineamoClient(fetch, cineamo, cinema, today = today).fetch()

@@ -2288,7 +2288,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val title  = "__integration-test-unreadable-screenings__"
     val year   = Some(1912)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-    val when   = _root_.integration.UpcomingShowing.in(days = 1)
+    val when   = _root_.integration.UpcomingShowing.in(java.time.Clock.systemUTC(), days = 1)
     try {
       // A live film showing at two cinemas, written through the real repository.
       val healthy = MongoMovies.watched(

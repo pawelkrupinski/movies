@@ -68,7 +68,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
   private val title   = "__repository-write-failure-sentinel__"
   private val listing = CinemaMovie(movie = Movie(title, releaseYear = Some(2026)), cinema = Multikino,
     posterUrl = None, filmUrl = None, synopsis = None, cast = Nil, director = Nil,
-    showtimes = Seq(Showtime(_root_.integration.UpcomingShowing.in(days = 1), None)))
+    showtimes = Seq(Showtime(_root_.integration.UpcomingShowing.in(java.time.Clock.systemUTC(), days = 1), None)))
 
   /** The film as the projection writes it: the venue's slot, its showtime on it. */
   private val landed = models.MovieRecord(data = Map[models.Source, models.SourceData](

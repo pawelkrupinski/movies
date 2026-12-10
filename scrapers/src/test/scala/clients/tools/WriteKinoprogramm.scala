@@ -23,7 +23,7 @@ object WriteKinoprogramm {
 
   def main(args: Array[String]): Unit = {
     val today = RecordingRun.dayOf(args, "WriteKinoprogramm")
-    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "kinoprogramm", Set("kinoprogramm.com"), 1.second)
+    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "kinoprogramm", Set("kinoprogramm.com"), 1.second, java.time.Clock.systemUTC())
     Venues.foreach { case (theaterId, path) =>
       val cinema = WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId(theaterId))
       val movies = new KinoprogrammClient(fetch, path, cinema, today = today, filmPages = fetch).fetch()

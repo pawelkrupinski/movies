@@ -27,7 +27,7 @@ import tools.SpecClock.given
  */
 class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
-  private val when = _root_.integration.UpcomingShowing.in(days = 2, hour = 18)
+  private val when = _root_.integration.UpcomingShowing.in(java.time.Clock.systemUTC(), days = 2, hour = 18)
 
   /** The sentinels, as (title, year) — the pair both `upsert` and `delete` are addressed
    *  by, so the teardown cannot drift from what the setup wrote. */

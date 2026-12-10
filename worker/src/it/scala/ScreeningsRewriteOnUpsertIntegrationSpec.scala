@@ -45,7 +45,6 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
   private val CorpusSuite = "screenings-rewrite"
   private val title  = "__screenings-rewrite-sentinel__"
   private val year   = Some(2026)
-  private val when   = _root_.integration.UpcomingShowing.in(days = 3)
 
   private def recordShowing(at: java.time.LocalDateTime): MovieRecord = TwoVenueFilm.showing(title, at)
 
@@ -55,7 +54,7 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
     val repository = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(counting), slots = Some(MongoMovieStores.slots(db))))
     val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-    val record     = recordShowing(when)
+    val record     = recordShowing(TwoVenueFilm.When)
     try {
       // The rows do not exist yet, so this one has to write them.
       repository.upsert(title, year, record)
@@ -76,13 +75,13 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
       // …and the guard must not over-skip. A showtime that genuinely moved still writes,
       // and the stored rows follow it — otherwise "skip when unchanged" would be
       // indistinguishable from "never write again".
-      val moved = recordShowing(when.plusDays(1))
+      val moved = recordShowing(TwoVenueFilm.When.plusDays(1))
       repository.upsert(title, year, moved)
       withClue("a real showtime change must still be written: ") {
         counting.replaceFilmCalls.get() shouldBe 2
       }
       counting.findForFilm(FilmId(id)).values.flatten.map(_.dateTime).toSet shouldBe
-        Set(when.plusDays(1), when.plusDays(1).plusHours(2))
+        Set(TwoVenueFilm.When.plusDays(1), TwoVenueFilm.When.plusDays(1).plusHours(2))
     } finally repository.close()
   }
 
@@ -105,7 +104,7 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
     val projector  = services.readmodel.ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
     val sweeper    = services.readmodel.ReadModelSweeper(projector.projection)
     try {
-      repository.upsert(title, year, recordShowing(when))
+      repository.upsert(title, year, recordShowing(TwoVenueFilm.When))
       counting.reset(); countSlots.reset()
 
       sweeper.pruneOrphans()

@@ -13,10 +13,10 @@ object RecordingRun {
   def dayOf(args: Array[String], tool: String): LocalDate =
     LocalDate.parse(args.headOption.getOrElse(sys.error(s"usage: $tool <yyyy-MM-dd>")))
 
-  /** Fixtures from `directory` served as they are; a missing one of `hosts` fetched from `live`, `pace` apart, and written. */
-  def gapFillingFetch(live: HttpFetch, directory: String, hosts: Set[String], pace: FiniteDuration): HttpFetch =
+  /** Fixtures from `directory` served as they are; a missing one of `hosts` fetched from `live`, `pace` apart by `clock`, and written. */
+  def gapFillingFetch(live: HttpFetch, directory: String, hosts: Set[String], pace: FiniteDuration, clock: Clock): HttpFetch =
     new RecordMissingFetch(directory, hosts,
-      PacedHttpFetch.perProcess(live, _ => Some(pace), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis)))
+      PacedHttpFetch.perProcess(live, _ => Some(pace), clock, HostWait.parked(Sleep.BlockingMillis)))
 
   /** One line of what `films` came to: how many, their showtimes and the last day listed. */
   def report(venue: String, films: Seq[models.CinemaMovie]): Unit = {

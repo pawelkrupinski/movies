@@ -38,7 +38,7 @@ class UnreadyRoundTripProjectionIntegrationSpec extends AnyFlatSpec with Matcher
     ProjectedMongoCorpus.withCorpus(mongoTarget, "unready_round_trip") { corpus =>
       import corpus._
       val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-      val when       = _root_.integration.UpcomingShowing.in(days = 3)
+      val when       = _root_.integration.UpcomingShowing.in(_root_.tools.SpecClock.Pinned, days = 3)
 
       def concluded(at: Instant) = MovieRecord(
         tmdbAttempt = Some(TmdbAttempt("fingerprint", at)),

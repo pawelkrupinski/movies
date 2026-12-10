@@ -62,7 +62,6 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
 
   private val title = "__movies-write-skip-sentinel__"
   private val year  = Some(2026)
-  private val when  = _root_.integration.UpcomingShowing.in(days = 3)
 
   private def recordShowing(at: java.time.LocalDateTime): MovieRecord =
     TwoVenueFilm.showing(title, at).copy(tmdbId = Some(TmdbId(4242)))
@@ -119,7 +118,7 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
 
   "an upsert that changes nothing" should "not rewrite the film's movies document" in {
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-    val record = recordShowing(when)
+    val record = recordShowing(TwoVenueFilm.When)
     try {
       // The film does not exist yet, so this one has to write it.
       withClue("the first write must actually create the film document: ") {
@@ -140,12 +139,12 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
       // Asserted rather than assumed, because it is the reason nearly every `movies` write
       // the scrape path made was redundant: the collection holds none of what a scrape
       // usually changes.
-      val moved = recordShowing(when.plusDays(1))
+      val moved = recordShowing(TwoVenueFilm.When.plusDays(1))
       withClue("a showtimes-only change belongs to `screenings`, not `movies`: ") {
         moviesWritesDuring(repository.upsert(title, year, moved)) shouldBe 0
       }
       repository.findByIdChecked(FilmId(id)).answered.map(_.record.data.values.flatMap(_.showtimes).map(_.dateTime).toSet)
-        .getOrElse(Set.empty) shouldBe Set(when.plusDays(1), when.plusDays(1).plusHours(2))
+        .getOrElse(Set.empty) shouldBe Set(TwoVenueFilm.When.plusDays(1), TwoVenueFilm.When.plusDays(1).plusHours(2))
 
       // …and the guard must not over-skip. A change to a field `movies` DOES own still
       // writes, and is stored — otherwise "skip when unchanged" would be indistinguishable

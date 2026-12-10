@@ -35,7 +35,7 @@ object WriteKinoheld {
 
   def main(args: Array[String]): Unit = {
     val today = RecordingRun.dayOf(args, "WriteKinoheld")
-    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "kinoheld", Set("kinoheld.de"), 500.millis)
+    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "kinoheld", Set("kinoheld.de"), 500.millis, java.time.Clock.systemUTC())
     Venues.foreach { case (name, venue) =>
       RecordingRun.report(name, new KinoheldClient(fetch, venue, new GermanCinema(name, name), today = today).fetch())
     }
