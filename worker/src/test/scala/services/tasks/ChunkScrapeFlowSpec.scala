@@ -3,7 +3,7 @@ package services.tasks
 import services.cinemas.UnreadLedger.unreadLedger
 import services.tasktypes.TaskType
 
-import services.cinemas.common.{EmptyListing, ListingLedger, ListingStructure}
+import services.cinemas.common.{ListingLedger, ListingStructure}
 import models.{CinemaMovie, KinoApollo, Movie, Multikino, Showtime}
 import services.events.TaskFinished
 import org.scalatest.matchers.should.Matchers
@@ -15,6 +15,7 @@ import FakeChunkedScraper.CircuitBlockMs
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.collection.mutable
 import scala.concurrent.duration._
+import models.EmptyListing
 
 /**
  * End-to-end of the chunked-scrape mechanism over the real `InMemoryTaskQueue`,

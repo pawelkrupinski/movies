@@ -4,6 +4,7 @@ import java.net.URI
 import java.util.Locale
 
 import models.{Cinema, CinemaMovie}
+import models.EmptyListing
 
 /**
  * Single contract every cinema-source obeys: a name (`cinema`), a thunk

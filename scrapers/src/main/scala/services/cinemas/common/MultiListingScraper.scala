@@ -1,6 +1,7 @@
 package services.cinemas.common
 
 import models.{Cinema, CinemaMovie}
+import models.EmptyListing
 
 /**
  * One venue that its source lists more than once — Końskie's culture centre has

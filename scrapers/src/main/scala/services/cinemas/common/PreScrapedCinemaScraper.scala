@@ -1,6 +1,7 @@
 package services.cinemas.common
 
 import models.{Cinema, CinemaMovie}
+import models.EmptyListing
 
 /**
  * A `CinemaScraper` whose `fetch()` returns (or throws) a precomputed result,

@@ -1,4 +1,4 @@
-package services.cinemas.common
+package models
 
 /** What an EMPTY listing means (a cinema scraper's `emptyListing`). */
 enum EmptyListing {

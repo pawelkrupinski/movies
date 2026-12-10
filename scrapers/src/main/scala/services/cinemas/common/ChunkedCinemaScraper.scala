@@ -1,6 +1,7 @@
 package services.cinemas.common
 
 import models.{CinemaMovie, Showtime}
+import models.EmptyListing
 
 /** One chunked scrape's plan: the chunk keys, and — only when there are none — whether the
  *  source said so itself. Built through [[ChunkPlan.of]] or [[ChunkPlan.NoScheduleListed]], so

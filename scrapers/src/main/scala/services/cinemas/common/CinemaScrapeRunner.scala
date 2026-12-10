@@ -6,6 +6,7 @@ import models.{Cinema, CinemaMovie, ScrapeAttempt}
 import play.api.Logging
 import services.movies.ScrapeSink
 import services.scrapes.ScrapeArchiveRepository
+import models.EmptyListing
 
 /**
  * The per-cinema scrape core: fetch a cinema's current listings and hand them to the identity intake,

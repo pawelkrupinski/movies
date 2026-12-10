@@ -7,6 +7,7 @@ import services.cinemas.StubCinemaScraper
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.LocalDateTime
+import models.EmptyListing
 
 /**
  * `CinemaScrapeRunner` is the one place both scrape paths converge — a

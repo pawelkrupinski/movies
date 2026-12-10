@@ -1,6 +1,7 @@
 package services.cinemas.common
 
 import models.Cinema
+import models.EmptyListing
 
 /**
  * Base for every scrape DECORATOR — the wrappers that add retry, an adaptive timeout,

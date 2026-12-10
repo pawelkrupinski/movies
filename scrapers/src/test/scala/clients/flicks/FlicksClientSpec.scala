@@ -1,7 +1,7 @@
 package clients.flicks
 
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.{EmptyListing, SiteFilmId}
+import services.cinemas.common.SiteFilmId
 import models.{FlicksCinemaSlug, UkRoster}
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
@@ -10,6 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.common.{FlicksClient, FlicksDayPage, FlicksMarket}
 
 import java.time.{LocalDate, LocalDateTime}
+import models.EmptyListing
 
 /** Replays a recorded Flicks sessions fragment (Odeon Cinema Norwich, date
  *  2026-07-11) through the pure `parseDay`. Pins that the AJAX

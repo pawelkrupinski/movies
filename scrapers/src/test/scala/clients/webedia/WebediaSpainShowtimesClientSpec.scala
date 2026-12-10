@@ -1,7 +1,6 @@
 package clients.webedia
 
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.EmptyListing
 import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import models.{SpanishCinema, WebediaTheaterId}
 import org.scalatest.OptionValues
@@ -10,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{WebediaMarket, WebediaShowtimesClient, WebediaShowtimesPage}
 
 import java.time.{LocalDate, LocalDateTime}
+import models.EmptyListing
 
 /**
  * Replays a recorded SensaCine capture (Spain, theater E0291 — Yelmo Cines

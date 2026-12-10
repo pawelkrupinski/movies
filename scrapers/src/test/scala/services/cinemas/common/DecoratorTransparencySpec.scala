@@ -9,6 +9,7 @@ import tools.{HostScrapeStats, TraitDecorators}
 
 import java.lang.reflect.Method
 import java.util.concurrent.Executors
+import models.EmptyListing
 
 /**
  * Every scrape DECORATOR must answer for its delegate on everything except the listing.
