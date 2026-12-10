@@ -21,6 +21,7 @@ def load() -> ModuleType:
     spec = importlib.util.spec_from_loader("registry_prune", importlib.machinery.SourceFileLoader("registry_prune", TOOL))
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules["registry_prune"] = module  # a dataclass looks its module up by name
     spec.loader.exec_module(module)
     return module
 

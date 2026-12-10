@@ -17,7 +17,6 @@ from typing import Mapping, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from processes import machine  # noqa: E402
-from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 REFUSAL = """pre-commit: refusing to commit in the ROOT checkout ({top}).
 Commit in a worktree of your own instead:
@@ -66,8 +65,7 @@ def read_facts() -> Facts:
 
 def wanted(top: str, script: str, listed: str) -> bool:
     """Whether the checkout has both the script and the list it writes (an older tree has neither)."""
-    files = Files(LocalDisk(), top)
-    return files.is_file(script) and files.is_file(listed)
+    return machine.is_file(os.path.join(top, script)) and machine.is_file(os.path.join(top, listed))
 
 
 def ran(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:

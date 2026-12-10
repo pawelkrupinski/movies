@@ -98,6 +98,14 @@ class LoggedCommandTest(unittest.TestCase):
         self.assertTrue(machine.is_executable(tool))
         self.assertFalse(machine.is_executable(self.directory.name))
 
+    def test_a_file_is_a_regular_file_and_nothing_else(self) -> None:
+        tool = os.path.join(self.directory.name, "plain")
+        self.assertFalse(machine.is_file(tool))
+        with open(tool, "w"):
+            pass
+        self.assertTrue(machine.is_file(tool))
+        self.assertFalse(machine.is_file(self.directory.name))
+
     def test_the_parent_pid_is_the_parents(self) -> None:
         self.assertEqual(os.getppid(), machine.parent_pid())
 

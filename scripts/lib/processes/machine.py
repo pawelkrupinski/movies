@@ -156,6 +156,10 @@ def appended_to(argv: Sequence[str], log: str, timeout: Optional[float] = None, 
         return status(argv, cwd=cwd, env=env, out=sink, err=subprocess.STDOUT, timeout=timeout)
 
 
+def is_file(path: str) -> bool:
+    return os.path.isfile(path)
+
+
 def is_executable(path: str) -> bool:
     return os.access(path, os.X_OK) and os.path.isfile(path)
 
