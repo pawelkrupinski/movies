@@ -1,5 +1,7 @@
 package pl.kinowo.net
 
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -12,6 +14,7 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The cookie jar keeps every concurrent save, drops expired cookies, and survives a restart. */
 @RunWith(RobolectricTestRunner::class)
@@ -40,6 +43,34 @@ class PersistentCookieJarTest {
 
         assertEquals((0 until threads).map { "c$it" }.toSet(), jar.loadForRequest(url).map { it.name }.toSet())
         assertEquals(threads, jar().loadForRequest(url).size) // reloaded from disk
+    }
+
+    /** The race above, made certain: a second save lands between the first one's snapshot and its write. */
+    @Test
+    fun a_save_landing_while_an_older_one_is_written_is_still_on_disk() {
+        jar().clear()
+        lateinit var jar: PersistentCookieJar
+        jar = PersistentCookieJar(BeforeFirstEdit { jar.saveFromResponse(url, listOf(cookie("newer"))) })
+
+        jar.saveFromResponse(url, listOf(cookie("older")))
+
+        assertEquals(setOf("older", "newer"), jar().loadForRequest(url).map { it.name }.toSet())
+    }
+
+    /** A context whose preferences run [interleaved] once, when the first write is about to start. */
+    private class BeforeFirstEdit(private val interleaved: () -> Unit) :
+        ContextWrapper(ApplicationProvider.getApplicationContext()) {
+        private val pending = AtomicBoolean(true)
+
+        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+            val real = super.getSharedPreferences(name, mode)
+            return object : SharedPreferences by real {
+                override fun edit(): SharedPreferences.Editor {
+                    if (pending.compareAndSet(true, false)) interleaved()
+                    return real.edit()
+                }
+            }
+        }
     }
 
     @Test
