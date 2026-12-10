@@ -57,6 +57,23 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     onceUpon
   }
 
+  /** The store's own search answer for each title: films 100 + i (a 2020 release), and 200 + i (a 1990 one) when `ids` names it. */
+  private def fileSearches(w: World, titles: Seq[String])(ids: Int => Seq[Int]): Unit =
+    titles.zipWithIndex.foreach { case (text, i) =>
+      val hits = ids(i).map { id =>
+        val (year, popularity) = if (id < 200) ("2020", "5.0") else ("1990", "1.0")
+        s"""{"id":$id,"title":"$text","original_title":"$text","release_date":"$year-01-01","popularity":$popularity}"""
+      }
+      w.normalizer.filed("GET", searchUrl(text), Success(s"""{"results":[${hits.mkString(",")}]}"""))
+    }
+
+  /** Files Lalka's search answer and returns its two films' records, which a case files itself when it wants them read. */
+  private def fileLalkasSearch(w: World): Seq[(String, String)] = {
+    val (search, records) = lalka(popularity = 12.4).partition(_._1.contains("/search/"))
+    search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }
+    records
+  }
+
   private final class World {
     val clock   = new MutableClock(TestWiring.FixedInstant)
     val docs    = new InMemoryTmdbDocuments
@@ -242,8 +259,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w        = new World
     val reads    = new ObservationReads
     val listings = lalkaAtMultikino
-    val (search, records) = lalka(popularity = 12.4).partition(_._1.contains("/search/"))
-    search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }   // the search answered, no record yet
+    val records = fileLalkasSearch(w)   // the search answered, no record yet
     val (service, model) = modelOver(w, reads, listings, new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads))
     service.takeUp()
     model().gaps.films shouldBe Set(1, 2)
@@ -266,8 +282,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w        = new World
     val reads    = new ObservationReads
     val listings = lalkaAtMultikino
-    val (search, records) = lalka(popularity = 12.4).partition(_._1.contains("/search/"))
-    search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }    // the search answered before the outage
+    val records = fileLalkasSearch(w)    // the search answered before the outage
     val down = new java.util.concurrent.atomic.AtomicBoolean(true)
     val tmdb = new LiveTmdb(w, popularity = 12.4) {
       override def film(tmdbId: Int): Answer[Option[Film]] =
@@ -556,11 +571,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w     = new World
     val (gets, store) = w.countingStore()
     val titles = (1 to 30).map(i => s"Film $i")
-    titles.zipWithIndex.foreach { case (text, i) =>
-      w.normalizer.filed("GET", searchUrl(text),
-        Success(s"""{"results":[{"id":${100 + i},"title":"$text","original_title":"$text","release_date":"2020-01-01","popularity":5.0},
-                   |{"id":${200 + i},"title":"$text","original_title":"$text","release_date":"1990-01-01","popularity":1.0}]}""".stripMargin))
-    }
+    fileSearches(w, titles)(i => Seq(100 + i, 200 + i))
     val reads   = new ObservationReads
     val lookups = new TrackedLookups(new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads), reads)
     val queries = titles.map(CandidateQuery.Title(_))
@@ -585,10 +596,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   it should "drop the documents it fetched once the round's own asks are answered" in {
     val w       = new World
     val titles  = (1 to 5).map(i => s"Film $i")
-    titles.zipWithIndex.foreach { case (text, i) =>
-      w.normalizer.filed("GET", searchUrl(text),
-        Success(s"""{"results":[{"id":${100 + i},"title":"$text","original_title":"$text","release_date":"2020-01-01","popularity":5.0}]}"""))
-    }
+    fileSearches(w, titles)(i => Seq(100 + i))
     val (gets, store) = w.countingStore()
     val reads   = new ObservationReads
     val stored  = new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads)

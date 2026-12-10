@@ -86,6 +86,19 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
         if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, because(title))()
     }
 
+  /** The next tick is scoped to the scrape handed `w` and builds Kino Muza's slot alone: Helios is kept as last drafted, not even looked up. */
+  private def scopedTickBuildingKinoMuzaOnly(w: ProjectionWorld, scrape: Map[Cinema, Seq[CinemaMovie]]): ProjectionTick = {
+    w.scrape(scrape)
+    val tick = w.projection.tick()
+    tick.scoped shouldBe true
+    (tick.slotsBuilt, tick.slotsReused) shouldBe ((1, 0))
+    tick
+  }
+
+  /** The venue and the take before and after, of each of the world's recorded Lalka take changes, by venue. */
+  private def lalkaTakeMovesOf(w: ProjectionWorld) =
+    w.takes.filter(_.listing.rawTitle == "Lalka").map(t => (t.listing.venue, t.before, t.after)).sortBy(_._1)
+
   private val allShowtimes: Set[(String, LocalDateTime)] =
     programme.values.flatten.flatMap(cm => cm.showtimes.map(s => cm.cinema.displayName -> s.dateTime)).toSet
 
@@ -384,10 +397,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     // prior slots all moved with that projection's writes).
     w.scrape(Map(Helios -> Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6))))
     w.projection.tick().written shouldBe 1
-    w.scrape(Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
-    val tick = w.projection.tick()
-    tick.scoped shouldBe true
-    (tick.slotsBuilt, tick.slotsReused) shouldBe ((1, 0))   // Kino Muza built; Helios kept as last drafted, not even looked up
+    val tick = scopedTickBuildingKinoMuzaOnly(w, Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
     tick.written shouldBe 1
     w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))
   }
@@ -403,11 +413,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.projection.tick()
     w.scrape(Map(Helios -> Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6))))
     w.projection.tick().written shouldBe 1
-    w.scrape(Map(Helios -> Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6)),
+    val tick = scopedTickBuildingKinoMuzaOnly(w, Map(Helios -> Seq(film(Helios, "Lalka", Some(2026), 2), film(Helios, "Diuna", Some(2021), 5, 6)),
       KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
-    val tick = w.projection.tick()
-    tick.scoped shouldBe true
-    (tick.slotsBuilt, tick.slotsReused) shouldBe ((1, 0))   // Kino Muza built; Helios kept as last drafted, not even looked up
     tick.changed.flatMap(_.touched).flatten.flatMap(models.Source.cinemaOf).toSet shouldBe Set(KinoMuza)
     w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))
   }
@@ -784,8 +791,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     again.projection.tick()
     again.projection.tick()
     shown(again) shouldBe lalka.map(_ -> Seq(Some(601)))
-    again.takes.filter(_.listing.rawTitle == "Lalka").map(t => (t.listing.venue, t.before, t.after)).sortBy(_._1) shouldBe
-      lalka.map((_, Some(501), Some(601)))
+    lalkaTakeMovesOf(again) shouldBe lalka.map((_, Some(501), Some(601)))
 
     // and one more settles it on no film at all: a real withdrawal, written once the cluster settled
     val last = again.restarted
@@ -797,8 +803,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     last.projection.tick()
     last.projection.tick()
     shown(last).flatMap(_._2).flatten shouldBe empty
-    last.takes.filter(_.listing.rawTitle == "Lalka").map(t => (t.listing.venue, t.before, t.after)).sortBy(_._1) shouldBe
-      lalka.map((_, Some(601), None))
+    lalkaTakeMovesOf(last) shouldBe lalka.map((_, Some(601), None))
   }
 
   /** Why a take moved, for the build alert to page only on the code's: PL "Kupiłem motocykl, który jest wampirem"
