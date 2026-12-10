@@ -37,6 +37,18 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     (delegate, throttle, slept)
   }
 
+  /** A single-attempt throttle over a scripted fetch on a hand-moved clock, its five-minute summaries collected in `reports`. */
+  private final case class ReportingThrottle(delegate: ScriptedFetch, reports: mutable.ListBuffer[String], clock: MutableClock, throttle: ThrottledHttpFetch)
+  private def reportingThrottle(): ReportingThrottle = {
+    val delegate = new ScriptedFetch
+    val reports  = mutable.ListBuffer.empty[String]
+    val clock    = new MutableClock(Instant.EPOCH)
+    ReportingThrottle(delegate, reports, clock, new ThrottledHttpFetch(
+      delegate, maxAttempts = 1, jitterMillis = () => 0,
+      clock = clock, hostWait = HostWait.parked(_ => ()),
+      summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () })))
+  }
+
   "ThrottledHttpFetch" should "retry a 429 and pace the retry by Retry-After" in {
     val (delegate, throttle, slept) = fixture()
     delegate.queue(Tmdb, http429(Some(2.seconds)), () => "ok")
@@ -229,13 +241,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     // noise depending on the total, and the per-429 warning never carried one.
     // Tuning the pace empirically needs the denominator, so the summary reports
     // requests, throttles and the clean-rate together.
-    val delegate = new ScriptedFetch
-    val reports  = mutable.ListBuffer.empty[String]
-    val clock    = new MutableClock(Instant.EPOCH)
-    val throttle = new ThrottledHttpFetch(
-      delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, hostWait = HostWait.parked(_ => ()),
-      summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
+    val ReportingThrottle(delegate, reports, clock, throttle) = reportingThrottle()
 
     // Three clean calls, then one 429 — 4 requests, 1 throttled = 75% clean.
     throttle.get(Tmdb) shouldBe "default"
@@ -259,13 +265,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     // The report is what a pace gets tuned from. Counting only 429 made Odeon's
     // 64%-failing host read "100.0% clean", which is the reading that hid the
     // problem for as long as it did.
-    val delegate = new ScriptedFetch
-    val reports  = mutable.ListBuffer.empty[String]
-    val clock    = new MutableClock(Instant.EPOCH)
-    val throttle = new ThrottledHttpFetch(
-      delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, hostWait = HostWait.parked(_ => ()),
-      summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
+    val ReportingThrottle(delegate, reports, clock, throttle) = reportingThrottle()
 
     delegate.queue(Tmdb, () => throw new HttpStatusException(503, "GET", Tmdb, None))
     a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
@@ -279,13 +279,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   // Only successes and throttles were counted: a host failing with 500s, resets or a breaker's fast-fail
   // reported a handful of requests "100.0% clean" — the blind spot this report was built to close.
   it should "count every other failure in its denominator and against the clean-rate" in {
-    val delegate = new ScriptedFetch
-    val reports  = mutable.ListBuffer.empty[String]
-    val clock    = new MutableClock(Instant.EPOCH)
-    val throttle = new ThrottledHttpFetch(
-      delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, hostWait = HostWait.parked(_ => ()),
-      summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
+    val ReportingThrottle(delegate, reports, clock, throttle) = reportingThrottle()
 
     delegate.queue(Tmdb, () => throw new HttpStatusException(500, "GET", Tmdb, None),
       () => throw new java.io.IOException("connection reset"), () => "ok")
@@ -301,13 +295,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "reset its tally each interval so a recovered host stops reporting failures" in {
     // Otherwise a burst of 429s during tuning would drag the clean-rate down
     // forever and the next pace could never be seen to have worked.
-    val delegate = new ScriptedFetch
-    val reports  = mutable.ListBuffer.empty[String]
-    val clock    = new MutableClock(Instant.EPOCH)
-    val throttle = new ThrottledHttpFetch(
-      delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, hostWait = HostWait.parked(_ => ()),
-      summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
+    val ReportingThrottle(delegate, reports, clock, throttle) = reportingThrottle()
 
     delegate.queue(Tmdb, http429(None))
     a [HttpStatusException] should be thrownBy throttle.get(Tmdb)

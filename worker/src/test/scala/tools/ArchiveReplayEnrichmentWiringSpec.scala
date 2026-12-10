@@ -126,6 +126,15 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   // ever came round, so the k-th request to a paced host waited k slots. The first recording to fetch
   // Flicks' film pages sat in that wait at 0% CPU until its 120- and 315-minute ceilings (run 37562532213),
   // pinned nothing, and every hermetic leg kept replaying a pair recorded before those pages were asked.
+  /** The poster download of `wiring`'s egress routes, its direct leg counting what it is asked and answering `Left("direct")`. */
+  private def posterDownloadVia(wiring: ProxiedAndZyteKeyedWiring): (services.sharecards.PosterDownload, java.util.concurrent.atomic.AtomicInteger) = {
+    val directPosters = new java.util.concurrent.atomic.AtomicInteger
+    (services.sharecards.PosterDownload.routed(
+      new services.sharecards.PosterDownload {
+        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
+      }, wiring.posterEgressRoutes), directPosters)
+  }
+
   "a recording's paced host" should "be paced one slot per request, not one more slot per request asked before" in {
     val leaf  = new CountingLeaf
     // The wall, stood in for: it moves only by the waits the pacers ask for.
@@ -666,11 +675,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "ck105's posters" should "go through the venue's Zyte route, as its scrapes do" in {
     val direct = new CountingLeaf
     val wiring = new ProxiedAndZyteKeyedWiring(direct)
-    val directPosters = new java.util.concurrent.atomic.AtomicInteger
-    val download = services.sharecards.PosterDownload.routed(
-      new services.sharecards.PosterDownload {
-        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
-      }, wiring.posterEgressRoutes)
+    val (download, directPosters) = posterDownloadVia(wiring)
 
     download.fetch(s"${services.cinemas.pl.venues.ZachodniopomorskieVenues.KoszalinVenues.KinoKryteriumUrl}/MSI/ImageData.ashx?id=2721&mode=thumb")
 
@@ -684,11 +689,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "biletyna's posters" should "go through the residential proxy its scrapes use, as every host the catalog routes" in {
     val proxied = new java.util.concurrent.ConcurrentLinkedQueue[String]
     val wiring  = new ProxiedAndZyteKeyedWiring(new CountingLeaf, proxied)
-    val directPosters = new java.util.concurrent.atomic.AtomicInteger
-    val download = services.sharecards.PosterDownload.routed(
-      new services.sharecards.PosterDownload {
-        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
-      }, wiring.posterEgressRoutes)
+    val (download, directPosters) = posterDownloadVia(wiring)
 
     download.fetch("https://biletyna.pl/file/get/id/394113")
 
@@ -702,11 +703,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "Odeon's posters" should "go through the residential proxy its scrapes use" in {
     val proxied = new java.util.concurrent.ConcurrentLinkedQueue[String]
     val wiring  = new ProxiedAndZyteKeyedWiring(new CountingLeaf, proxied)
-    val directPosters = new java.util.concurrent.atomic.AtomicInteger
-    val download = services.sharecards.PosterDownload.routed(
-      new services.sharecards.PosterDownload {
-        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
-      }, wiring.posterEgressRoutes)
+    val (download, directPosters) = posterDownloadVia(wiring)
     val poster = services.cinemas.uk.OdeonParser.posterUrl("HO00008216")
 
     download.fetch(poster)

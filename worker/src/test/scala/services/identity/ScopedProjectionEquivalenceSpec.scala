@@ -151,16 +151,29 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       s"sources=${record.data.keys.map(_.toString).toSeq.sorted.mkString(",")} slots=${slots.map { case (k, ts) => s"$k:${ts.size}" }.mkString(",")}"
   }
 
+  /** A scenario seeded `seed` whose every venue lists two films, scraped into a world projecting whole every `scopedBetweenWhole` ticks. */
+  private def scrapedTwoEach(seed: Int, scopedBetweenWhole: Int) = {
+    val s = new Scenario(new Random(seed))
+    val w = world(s, scopedBetweenWhole)
+    venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
+    w.scrape(s.programme.toMap)
+    (s, w)
+  }
+
+  /** The index built afresh from the listings the intake holds, the decisions the scenario resolves them to and the cache's films. */
+  private def indexBuiltAfresh(w: ProjectionWorld, s: Scenario, counters: FilmIdCounters) = {
+    val listings = w.intake.projectedByVenue(venues).flatMap(_._2)
+    val resolved = s.resolve(() => listings.map(_.listing)).get
+    val held     = resolved.listings.toSet
+    ProjectionIndexing.index(listings.filter(l => held(l.listing.key)), resolved.resolution, w.cache.snapshot(), counters, normalizer)
+  }
+
   /** The index the projection kept, moved where its inputs moved, against the index built afresh from the corpus as it
    *  now stands — the store with this tick's writes, the listings, the decisions: entry for entry. */
   private def indexAsBuilt(w: ProjectionWorld, s: Scenario): Unit = {
     val counters = FilmIdCounters.of(w.filmIds.allChecked().required).toOption.get
     val kept     = w.projection.keptIndex(counters)
-    val listings = w.intake.projectedByVenue(venues).flatMap(_._2)
-    val resolved = s.resolve(() => listings.map(_.listing)).get
-    val held     = resolved.listings.toSet
-    val built    = ProjectionIndexing.index(listings.filter(l => held(l.listing.key)), resolved.resolution,
-      w.cache.snapshot(), counters, normalizer)
+    val built    = indexBuiltAfresh(w, s, counters)
     withClue("the kept index's listings: ")(kept.byKey shouldBe built.byKey)
     withClue("the kept index's stored films: ")(kept.storedById.keySet shouldBe built.storedById.keySet)
     kept.storedById.foreach { case (id, r) =>
@@ -179,11 +192,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
    *  and each listing's cluster's listings. */
   private def placed(w: ProjectionWorld, s: Scenario): (Map[ListingKey, Option[Int]], Map[ListingKey, Set[ListingKey]]) = {
     val counters = FilmIdCounters.of(w.filmIds.allChecked().required).toOption.get
-    val listings = w.intake.projectedByVenue(venues).flatMap(_._2)
-    val resolved = s.resolve(() => listings.map(_.listing)).get
-    val held     = resolved.listings.toSet
-    val built    = ProjectionIndexing.index(listings.filter(l => held(l.listing.key)), resolved.resolution, w.cache.snapshot(), counters,
-      normalizer)
+    val built    = indexBuiltAfresh(w, s, counters)
     (built.previousOf.map { case (k, ref) => k -> ref.tmdbId }, built.clusterOf.map { case (k, id) => k -> built.clusters(id).members })
   }
 
@@ -500,10 +509,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "project the whole corpus again after every ScopedBetweenWhole scoped projections" in {
-    val s = new Scenario(new Random(3))
-    val w = world(s, 2)
-    venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
-    w.scrape(s.programme.toMap)
+    val (_, w) = scrapedTwoEach(3, 2)
     (1 to 7).map(_ => w.projection.tick().scoped) shouldBe Seq(false, true, true, false, true, true, false)
     w.drifts shouldBe Seq(0, 0)
     w.reconciles shouldBe Seq(true, true)   // the first, with nothing before it, is the boot's, not a reconcile
@@ -512,10 +518,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
   it should "project on scrapes once the boot's projection ran, and count that one as no reconcile" in {
     // The boot path (IdentityProjectionWiring.bootProjectionTick) is projectQuietly: through tick(), which lets every projection
     // the model's scrapes ask for run — any other way in, and each would wait for the first forever (9b8d0aacc's outage).
-    val s = new Scenario(new Random(9))
-    val w = world(s, IdentityProjection.ScopedBetweenWhole)
-    venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
-    w.scrape(s.programme.toMap)
+    val (_, w) = scrapedTwoEach(9, IdentityProjection.ScopedBetweenWhole)
     w.projection.tickChanged() shouldBe empty        // nothing before the boot's
     w.projection.projectQuietly() shouldBe true
     w.projection.tickChanged() shouldBe defined
@@ -525,10 +528,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
   it should "count an hourly reconcile with no projection before it as unmeasured, and measure the next one's drift" in {
     // Prod 2026-10-04: every worker restarted within the hour, and its only whole projection was the boot's first —
     // no projection before it, so no scope to check: drift was never measured, and no series said so.
-    val s = new Scenario(new Random(5))
-    val w = world(s, IdentityProjection.ScopedBetweenWhole)
-    venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
-    w.scrape(s.programme.toMap)
+    val (_, w) = scrapedTwoEach(5, IdentityProjection.ScopedBetweenWhole)
     w.projection.tickWhole()
     (w.reconciles.toSeq, w.drifts.toSeq) shouldBe ((Seq(false), Nil))
     w.projection.tickWhole()
@@ -539,10 +539,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     // A worker's first projection is of the whole corpus, on the period after boot; one run on scrapes waits for it. Run
     // on scrapes, a projection reads only the venues the intake took (no stamps), records no slot fingerprints, and leaves
     // the hour between two whole projections to be counted by the periodic ones.
-    val s = new Scenario(new Random(3))
-    val w = world(s, 2)
-    venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
-    w.scrape(s.programme.toMap)
+    val (s, w) = scrapedTwoEach(3, 2)
     w.projection.tickChanged() shouldBe None
     w.projection.tick().scoped shouldBe false
     val recorded = w.fingerprints.all()
