@@ -2,7 +2,7 @@ package services.tasks
 
 import services.tasktypes.TaskType
 
-import models.{Cinema, CinemaMovie, Multikino}
+import models.{Cinema, CinemaMovie, Movie, Multikino, Showtime}
 import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingLedger}
 import services.events.TaskFinished
 import services.freshness.InMemoryFreshnessStore
@@ -134,4 +134,11 @@ class ChunkScrapeHarness private (
     }
     n
   }
+}
+
+/** A one-showtime listing of `title` at `cinema` on the `day`th of June 2026 at 18:00: `day` doubles as the chunk key, one date per chunk, as the real clients chunk. */
+object ChunkedFilm {
+  def of(cinema: Cinema, title: String, day: Int): CinemaMovie =
+    CinemaMovie(Movie(title), cinema, None, Some(s"https://f/$title"), None, Nil, Nil,
+      Seq(Showtime(java.time.LocalDateTime.of(2026, 6, day, 18, 0), None)), Map.empty, None)
 }

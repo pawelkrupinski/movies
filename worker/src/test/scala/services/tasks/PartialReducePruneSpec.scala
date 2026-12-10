@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.{CinemaMovie, Movie, Multikino, Showtime}
+import models.{CinemaMovie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.CinemaScrapeRunner
@@ -8,7 +8,7 @@ import services.identity.IdentityListingIntake
 import services.movies.{InMemoryScrapeGuardLedger, ListingIntakeMetrics}
 import services.scrapes.InMemoryScrapeArchiveRepository
 
-import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
+import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -41,9 +41,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   private val stale      = 15.minutes
 
   /** `day` doubles as the chunk key: one date per chunk, exactly like the real clients. */
-  private def film(title: String, day: Int): CinemaMovie =
-    CinemaMovie(Movie(title), cinema, None, Some(s"https://f/$title"), None, Nil, Nil,
-      Seq(Showtime(LocalDateTime.of(2026, 6, day, 18, 0), None)), Map.empty, None)
+  private def film(title: String, day: Int): CinemaMovie = ChunkedFilm.of(cinema, title, day)
 
   // The daily film is in every chunk; the advance-booking film sits alone in chunk "b".
   private val daily   = film("Daily Blockbuster", 25)

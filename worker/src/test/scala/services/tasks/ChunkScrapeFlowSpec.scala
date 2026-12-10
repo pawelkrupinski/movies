@@ -30,9 +30,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   private val now    = Instant.parse("2026-06-25T00:00:00Z")
   private val stale  = 15.minutes
 
-  private def film(title: String, day: Int): CinemaMovie =
-    CinemaMovie(Movie(title), cinema, None, Some(s"https://f/$title"), None, Nil, Nil,
-      Seq(Showtime(LocalDateTime.of(2026, 6, day, 18, 0), None)), Map.empty, None)
+  private def film(title: String, day: Int): CinemaMovie = ChunkedFilm.of(cinema, title, day)
 
   /** The chunked-scrape stack publishing into `published`. As production's recording
    *  wrapper does, a failed scrape re-raises — unless the venue's fallback served it
