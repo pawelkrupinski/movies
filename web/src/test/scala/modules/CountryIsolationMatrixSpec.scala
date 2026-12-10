@@ -162,16 +162,20 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
       withClue(s"$code wiring reaches another country:\n${strays.mkString("\n")}\n")(strays shouldBe empty)
     }
 
+    /** The city's listing page, and the slug of the first film page it links. */
+    def listingAndAFilm(wiring: DeploymentWiring): (String, String) = {
+      val listing = body(country, s"/${city.slug}/", wiring.movieController.index(city.slug.value))
+      (listing, s"""/${city.slug}/movie/([a-z0-9-]+)""".r.findFirstMatchIn(listing).map(_.group(1))
+        .getOrElse(fail(s"$code listing links no film page")))
+    }
+
     it should "render no other country's words, letters, hosts or cinemas on any page" in asDeployment(country) { wiring =>
-      val mc      = wiring.movieController
-      val listing = body(country, s"/${city.slug}/", mc.index(city.slug.value))
-      val slug    = s"""/${city.slug}/movie/([a-z0-9-]+)""".r.findFirstMatchIn(listing).map(_.group(1))
-        .getOrElse(fail(s"$code listing links no film page"))
+      val (listing, slug) = listingAndAFilm(wiring)
       val pages = Seq(
         "landing"      -> body(country, "/", wiring.landingController.index()),
         "listing"      -> listing,
         "film"         -> body(country, s"/${city.slug}/movie/$slug", wiring.filmPageController.filmBySlug(city.slug.value, slug)),
-        "browse"       -> body(country, s"/${city.slug}/movies", mc.browse(city.slug.value, None, None, None, None, None, None, None, None)),
+        "browse"       -> body(country, s"/${city.slug}/movies", wiring.movieController.browse(city.slug.value, None, None, None, None, None, None, None, None)),
         "support"      -> body(country, "/support", wiring.supportController.support(None)),
         "robots.txt"   -> body(country, "/robots.txt", wiring.crawlerController.robotsTxt),
         "sitemap.xml"  -> body(country, "/sitemap.xml", wiring.crawlerController.sitemap),
@@ -184,9 +188,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
     }
 
     it should "point its Open Graph and share metadata at its own host" in asDeployment(country) { wiring =>
-      val mc      = wiring.movieController
-      val listing = body(country, s"/${city.slug}/", mc.index(city.slug.value))
-      val slug    = s"""/${city.slug}/movie/([a-z0-9-]+)""".r.findFirstMatchIn(listing).get.group(1)
+      val (_, slug) = listingAndAFilm(wiring)
       val film    = body(country, s"/${city.slug}/movie/$slug", wiring.filmPageController.filmBySlug(city.slug.value, slug))
       val og      = """<meta property="og:(url|image|locale|site_name)"\s+content="([^"]*)"""".r
         .findAllMatchIn(film).map(m => m.group(1) -> m.group(2)).toMap

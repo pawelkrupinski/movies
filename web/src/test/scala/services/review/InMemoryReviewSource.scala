@@ -70,6 +70,10 @@ object ReviewFixtures {
   val macbeth = FilmCard(TmdbId(1703622), None, Some("Royal Ballet and Opera: Macbeth"), None, Some(2026), Seq("Phyllida Lloyd"), Some(180), None, None)
   val klondike = FilmCard(TmdbId(913760), Some(ImdbId("tt15349040")), Some("Klondike"), None, Some(2022), Seq("Maryna Er Gorbach"), Some(100), None, None)
 
+  /** `listing` in its venue's Webedia feed, linked to one catalogue entry. */
+  def webediaFeedOf(listing: ListingKey): Map[(String, String), ListingFeed] =
+    Map((listing.venue, listing.rawTitle) -> ListingFeed(Seq(services.identity.vocabulary.CatalogueId("webedia", "1")), 1, None, None))
+
   def source(now: Instant): InMemoryReviewSource = new InMemoryReviewSource(
     Seq(heldDecision, vetoedDecision, nothingDecision, matchedDecision),
     slotsHeld = Map(

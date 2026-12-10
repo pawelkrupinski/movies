@@ -23,11 +23,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     fixtureFor(models.Country.Poland)
 
   /** A deployment serving `country`, over a user store and a code store of its own. */
-  private def fixtureFor(country: models.Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = {
-    val repository = new InMemoryUserRepository
-    val codes      = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(fixedClk), fixedClk)
-    (new SsoController(Helpers.stubControllerComponents(), repository, codes, country, fixedClk), repository, codes)
-  }
+  private def fixtureFor(country: models.Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = SsoDeployment.of(country, fixedClk)
 
   // ── /auth/sso/start + /auth/sso/finish ───────────────────────────────────
   //

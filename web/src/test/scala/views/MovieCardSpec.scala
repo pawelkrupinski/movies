@@ -3,7 +3,7 @@ package views
 import testsupport.TestMessages.given
 
 import controllers.FilmHref
-import models.{CinemaCityKinepolis, Imdb, Movie, MovieRecord, Multikino, Source, SourceData, Tmdb, TmdbId}
+import models.{CinemaCityKinepolis, Imdb, Movie, MovieRecord, Multikino, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.twirl.api.Html
@@ -69,14 +69,7 @@ class MovieCardSpec extends AnyFlatSpec with Matchers {
     val cinemaCity = "https://www.cinema-city.pl/.../8194S2R.jpg"
     val tmdb       = "https://image.tmdb.org/t/p/w500/x.jpg"
     val imdb       = "https://m.media-amazon.com/.../poster.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino           -> SourceData(posterUrl = Some(multikino)),
-        CinemaCityKinepolis -> SourceData(posterUrl = Some(cinemaCity)),
-        Tmdb                -> SourceData(posterUrl = Some(tmdb)),
-        Imdb                -> SourceData(posterUrl = Some(imdb))
-      )
-    )
+    val record = models.PosteredFilm.of(Multikino -> multikino, CinemaCityKinepolis -> cinemaCity, Tmdb -> tmdb, Imdb -> imdb)
     val rendered = card(Some(multikino), TestReadModel.resolved("Karuppu", None, record))
     rendered should include ("data-fallbacks=\"")
     // Three fallbacks, joined by a literal pipe. Each individually goes
@@ -95,11 +88,7 @@ class MovieCardSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "omit data-fallbacks when no alternative poster exists" in {
-    val onlyMultikino = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino -> SourceData(posterUrl = Some("https://www.multikino.pl/x.jpg"))
-      )
-    )
+    val onlyMultikino = models.PosteredFilm.of(Multikino -> "https://www.multikino.pl/x.jpg")
     val rendered = card(Some("https://www.multikino.pl/x.jpg"), TestReadModel.resolved("Karuppu", None, onlyMultikino))
     rendered should not include "data-fallbacks="
     // The walking-onerror handler is still wired up — it just no-ops

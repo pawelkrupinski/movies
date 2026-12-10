@@ -63,10 +63,12 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
     (deNow \ "keys").as[Seq[String]].sorted shouldBe Seq("b3", "b4")
   }
 
+  /** What the page's data says of the UK. */
+  private def ukNow: JsValue = (data(None) \ "countries").as[Seq[JsValue]].find(c => (c \ "code").as[String] == "uk").get
+
   it should "carry each take's explanation for the page to show why it was decided" in {
     uk.publish("uk", Seq(cluster("c1", "Groundswell").copy(take = StagedTake(Some(TmdbId(7)), Some("Groundswell"), "OwnMatch", 0.96,
       explanation = Seq("best tmdb 7 at 96.0%")))), Nil, beat(1))
-    val ukNow = (data(None) \ "countries").as[Seq[JsValue]].find(c => (c \ "code").as[String] == "uk").get
     (ukNow \ "changed" \ 0 \ "take" \ "explanation").as[Seq[String]] shouldBe Seq("best tmdb 7 at 96.0%")
   }
 
@@ -81,7 +83,6 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
     val titles = IdentityStagingJson.searchTitlesOf(leviathan)
     titles shouldBe Seq("Левиафан", "Le Léviathan", "Le Leviathan")   // the title itself is matched as the title
     uk.publish("uk", Seq(leviathan), Nil, beat(1))
-    val ukNow = (data(None) \ "countries").as[Seq[JsValue]].find(c => (c \ "code").as[String] == "uk").get
     (ukNow \ "changed").as[Seq[JsValue]].find(c => (c \ "key").as[String] == "s1").map(c => (c \ "searchTitles").as[Seq[String]]) shouldBe Some(titles)
   }
 

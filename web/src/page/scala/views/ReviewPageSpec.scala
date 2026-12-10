@@ -71,7 +71,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite with
       slotsHeld = Map(
         ReviewFixtures.Held -> SlotFacts(VenueFacts(year = Some(2025), cast = (1 to 7).map(i => s"Venue Actorwithaverylongname $i") :+ "<i>x</i>"), now),
         fed -> SlotFacts(VenueFacts(year = Some(2025), cast = Seq("Catalogue Actor")), now)),
-      feedsHeld = Map((fed.venue, fed.rawTitle) -> ListingFeed(Seq(services.identity.vocabulary.CatalogueId("webedia", "1")), 1, None, None)),
+      feedsHeld = ReviewFixtures.webediaFeedOf(fed),
       recordsHeld = Map(ReviewFixtures.kafka.tmdb -> ReviewFixtures.kafka.copy(cast = (1 to 6).map(i => s"TMDB Actor $i"))))),
       new ReviewAnswers(new InMemoryReviewAnswerStore), labels, Clock.fixed(now, ZoneOffset.UTC))
   }

@@ -285,11 +285,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   /** As [[podWith]], for the deployment's `/auth/sso` legs. */
-  private def ssoPodWith(country: Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = {
-    val repository = new InMemoryUserRepository
-    val codes      = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(fixedClk), fixedClk)
-    (new SsoController(Helpers.stubControllerComponents(), repository, codes, country, fixedClk), repository, codes)
-  }
+  private def ssoPodWith(country: Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = SsoDeployment.of(country, fixedClk)
 
   "A finished sign-in" should "route home through the other domain, so both end up signed in" in {
     val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)

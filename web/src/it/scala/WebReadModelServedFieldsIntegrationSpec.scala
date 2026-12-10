@@ -3,15 +3,14 @@ package integration
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{CardId, CityScreening, CitySlug, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
 import org.bson.{BsonArray, BsonDocument}
-import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.MongoDatabase
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.{MongoReadModelRepository, TestReadModel}
-import tools.{Eventually, SpecTimeouts}
+import tools.Eventually
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import scala.concurrent.Await
 
 /**
  * A web pod reads `web_screenings` without the fields only the worker reads. `listingKeys` (the
@@ -53,11 +52,8 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
   }
 
   private def withDatabase(body: (MongoDatabase, ScreeningRows) => Unit): Unit = {
-    val rows   = new ScreeningRows
-    val client = tools.ListeningMongo.client(mongoTarget, rows)
-    val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "web_served_fields"))
-    try body(db, rows)
-    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
+    val rows = new ScreeningRows
+    withListener("web_served_fields", rows)(body(_, rows))
   }
 
   private val ratings = ResolvedRatings(None, None, None, "", None, "", None, "")

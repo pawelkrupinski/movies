@@ -243,7 +243,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val html = contentAsString(new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> new InMemoryReviewSource(
       Seq(heldDecision.copy(members = Seq(Held, fed))(heldDecision.trace)),
       slotsHeld = Map(Held -> SlotFacts(VenueFacts(cast = venue), now), fed -> SlotFacts(VenueFacts(year = Some(2025), cast = catalog), now)),
-      feedsHeld = Map((fed.venue, fed.rawTitle) -> ListingFeed(Seq(services.identity.vocabulary.CatalogueId("webedia", "1")), 1, None, None)),
+      feedsHeld = ReviewFixtures.webediaFeedOf(fed),
       recordsHeld = Map(kafka.tmdb -> kafka.copy(cast = tmdb)))), new ReviewAnswers(new InMemoryReviewAnswerStore),
       tempFile("labels", ".tsv"), clock).queue(Some("pl"), 60, false)(FakeRequest()))
     // the venue's: its first five, the other three behind "+3 more", every name escaped
@@ -355,10 +355,15 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     html should include("FRANZ KAFKA")
   }
 
+  /** `parties` reads, each held until every other has started. */
+  private final class SideBySide(parties: Int) {
+    private val barrier = new java.util.concurrent.CyclicBarrier(parties)
+    def meet[A](read: => A): A = { barrier.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); read }
+  }
+
   "the recently matched page" should "read the slot times while it reads the decisions" in {
     // Each read waits until the other has started: read in turn, the first would wait out the barrier.
-    val barrier = new java.util.concurrent.CyclicBarrier(2)
-    def meet[A](read: => A): A = { barrier.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); read }
+    val reads = new SideBySide(2); import reads.meet
     val meeting: ReviewSource = new ReviewSource {
       private val source = ReviewFixtures.source(now)
       export source.{decisions as _, updatedSince as _, *}
@@ -373,8 +378,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
 
   "a card" should "read its listings, pages, feeds and films side by side, not one after another" in {
     // Each of the five reads waits until the others have started: read in turn, the first would wait out the barrier.
-    val barrier = new java.util.concurrent.CyclicBarrier(5)
-    def meet[A](read: => A): A = { barrier.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); read }
+    val reads = new SideBySide(5); import reads.meet
     val meeting: ReviewSource = new ReviewSource {
       private val source = ReviewFixtures.source(now)
       export source.{slots as _, venuePages as _, feeds as _, films as _, filmRecords as _, *}

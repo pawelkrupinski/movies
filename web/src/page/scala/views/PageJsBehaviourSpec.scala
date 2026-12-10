@@ -1553,14 +1553,19 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     }
   }
 
+  /** The visitor located in Munich while every country's pane loads but Germany's, the locate status then offering to try again. */
+  private def locateInMunichWithGermanyFailing(page: CdpPage): Unit = {
+    holdingPanes(page, failing = Set("de"))
+    page.waitFor(s"__panes.requests.length === ${otherCountries.size}")
+    // Munich: no Polish place within reach, so only Germany's failed pane can answer.
+    page.eval("__panes.locateAt(48.137, 11.575)")
+    otherCountries.filterNot(_ == "de").foreach { code => releasePane(page, code); waitForPane(page, code) }
+    page.waitFor("document.getElementById('picker-locate-status').textContent.indexOf('spróbować ponownie') >= 0")
+  }
+
   it should "ask for a failed pane again when the locate status's load error is tapped" in {
     onLanding { page =>
-      holdingPanes(page, failing = Set("de"))
-      page.waitFor(s"__panes.requests.length === ${otherCountries.size}")
-      // Munich: no Polish place within reach, so only Germany's failed pane can answer.
-      page.eval("__panes.locateAt(48.137, 11.575)")
-      otherCountries.filterNot(_ == "de").foreach { code => releasePane(page, code); waitForPane(page, code) }
-      page.waitFor("document.getElementById('picker-locate-status').textContent.indexOf('spróbować ponownie') >= 0")
+      locateInMunichWithGermanyFailing(page)
       page.evalBool("__panes.picked === undefined") shouldBe true
       val asked = paneRequests(page, "de")
 
@@ -1576,11 +1581,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
 
   it should "retry a failed pane from the keyboard too, its \"try again\" a focusable control Enter presses" in {
     onLanding { page =>
-      holdingPanes(page, failing = Set("de"))
-      page.waitFor(s"__panes.requests.length === ${otherCountries.size}")
-      page.eval("__panes.locateAt(48.137, 11.575)")
-      otherCountries.filterNot(_ == "de").foreach { code => releasePane(page, code); waitForPane(page, code) }
-      page.waitFor("document.getElementById('picker-locate-status').textContent.indexOf('spróbować ponownie') >= 0")
+      locateInMunichWithGermanyFailing(page)
       val asked = paneRequests(page, "de")
       page.eval("__panes.fail('de', false)")
 
@@ -2919,25 +2920,27 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     "showtimes" -> ".badge-time",
   )
 
+  /** Every element of the page has a box at the width set, `at` naming it; the width is then reset. */
+  private def everyFilmElementShouldShow(page: CdpPage, at: String): Unit = {
+    val failures = filmVisibleElements.collect { case (label, sel) if !page.evalBool(s"__dom.hasBox('$sel')") => label }
+    page.send("Emulation.clearDeviceMetricsOverride", play.api.libs.json.Json.obj())
+    withClue(s"Not visible at $at: ${failures.mkString(", ")}\n") {
+      failures shouldBe empty
+    }
+    ()
+  }
+
   "the /movie page elements" should "all be visible at desktop width" in {
     onPath(filmTarget) { page =>
       page.setDesktopViewport(1280, 900)
-      val failures = filmVisibleElements.collect { case (label, sel) if !page.evalBool(s"__dom.hasBox('$sel')") => label }
-      page.send("Emulation.clearDeviceMetricsOverride", play.api.libs.json.Json.obj())
-      withClue(s"Not visible at 1280px desktop: ${failures.mkString(", ")}\n") {
-        failures shouldBe empty
-      }
+      everyFilmElementShouldShow(page, "1280px desktop")
     }
   }
 
   it should "all be visible at mobile width (375px)" in {
     onPath(filmTarget) { page =>
       page.setViewport(375, 800)
-      val failures = filmVisibleElements.collect { case (label, sel) if !page.evalBool(s"__dom.hasBox('$sel')") => label }
-      page.send("Emulation.clearDeviceMetricsOverride", play.api.libs.json.Json.obj())
-      withClue(s"Not visible at 375px mobile: ${failures.mkString(", ")}\n") {
-        failures shouldBe empty
-      }
+      everyFilmElementShouldShow(page, "375px mobile")
     }
   }
 
@@ -4275,6 +4278,26 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     }
   }
 
+  /** The order a held drag previews the neighbouring day in is the order that day commits in. */
+  private def previewOrderShouldSurviveTheCommit(page: CdpPage): Unit = {
+    dragLeftAndHold(page)
+    val neighbourOrder = neighbourColumnTitles(page)
+    val neighbourDay   = neighbourDayValue(page)
+    releaseBelowThreshold(page)
+
+    // The committed order for that SAME day: select it and read `#film-grid`.
+    page.eval(
+      s"document.getElementById('date-filter').value = ${jsString(neighbourDay)}; applyFilters()"
+    )
+    val committedOrder = visibleTitleOrder(page)
+
+    // Both must be non-empty and identical — the preview can't reorder on
+    // release.
+    committedOrder.nonEmpty shouldBe true
+    neighbourOrder shouldBe committedOrder
+    ()
+  }
+
   // The same property on a COLD BOOT. `?date=` is applied by `applyFiltersFromURL`
   // inside `bootView` before the grid is uncloaked, so the first paint already
   // belongs to that day — including its order. Nothing asserted that: the
@@ -4313,21 +4336,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       // A left drag from 'anytime' reveals the NEXT day in the ring, which wraps
       // to 'today'. Capture which day the mounted neighbour is for so we commit
       // to the SAME day (otherwise the counts/order wouldn't be comparable).
-      dragLeftAndHold(page)
-      val neighbourOrder = neighbourColumnTitles(page)
-      val neighbourDay   = neighbourDayValue(page)
-      releaseBelowThreshold(page)
-
-      // The committed order for that SAME day: select it and read `#film-grid`.
-      page.eval(
-        s"document.getElementById('date-filter').value = ${jsString(neighbourDay)}; applyFilters()"
-      )
-      val committedOrder = visibleTitleOrder(page)
-
-      // Both must be non-empty and identical — the preview can't reorder on
-      // release.
-      committedOrder.nonEmpty shouldBe true
-      neighbourOrder shouldBe committedOrder
+      previewOrderShouldSurviveTheCommit(page)
     }
   }
 
@@ -4350,18 +4359,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       page.eval("document.getElementById('search-input').value = 'a'; applyFilters()")
       visibleCardCount(page) should be > 1
 
-      dragLeftAndHold(page)
-      val neighbourOrder = neighbourColumnTitles(page)
-      val neighbourDay   = neighbourDayValue(page)
-      releaseBelowThreshold(page)
-
-      page.eval(
-        s"document.getElementById('date-filter').value = ${jsString(neighbourDay)}; applyFilters()"
-      )
-      val committedOrder = visibleTitleOrder(page)
-
-      committedOrder.nonEmpty shouldBe true
-      neighbourOrder shouldBe committedOrder
+      previewOrderShouldSurviveTheCommit(page)
     }
   }
 
@@ -4490,11 +4488,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // posters against mid-slide.
   it should "skip the slide on a FINE pointer under prefers-reduced-motion" in {
     onPath("/") { page =>
-      page.send("Emulation.setEmulatedMedia", play.api.libs.json.Json.obj(
-        "features" -> play.api.libs.json.Json.arr(
-          play.api.libs.json.Json.obj("name" -> "prefers-reduced-motion", "value" -> "reduce")
-        )
-      ))
+      emulateReducedMotion(page, "reduce")
       page.eval("document.getElementById('date-filter').value = 'today'; onDateChange()")
       page.eval("pickDay('anytime')")
       page.evalBool("document.getElementById('day-track').classList.contains('day-track--armed')") shouldBe false
@@ -5231,16 +5225,20 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     }
   }
 
+  /** The listing reloaded, at any date, with this city's first cinema deselected alongside the stale foreign entry. */
+  private def reloadWithFirstAndForeignCinemaDeselected(page: CdpPage): Unit = {
+    val here = page.evalString("ALL_CINEMAS[0]")
+    page.eval(
+      s"localStorage.setItem('disabledCinemas', JSON.stringify([${jsString(foreignCinema)}, ${jsString(here)}]))"
+    )
+    page.reload()
+    pinDateFilterAnytime(page)
+  }
+
   it should "still flip count + master state when a cinema of THIS city is the one deselected" in {
     onPath("/") { page =>
       clearLocalStorage(page)
-      val here = page.evalString("ALL_CINEMAS[0]")
-      // A real in-city deselection alongside the stale foreign entry.
-      page.eval(
-        s"localStorage.setItem('disabledCinemas', JSON.stringify([${jsString(foreignCinema)}, ${jsString(here)}]))"
-      )
-      page.reload()
-      pinDateFilterAnytime(page)
+      reloadWithFirstAndForeignCinemaDeselected(page)
 
       // First checkbox (ALL_CINEMAS[0] order) off, the rest on.
       page.evalBool("__filtry.onlyFirstCinemaOff()") shouldBe true
@@ -5257,12 +5255,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   "Wszystkie kina → select-all" should "drop only this city's cinemas, preserving deselections made elsewhere" in {
     onPath("/") { page =>
       clearLocalStorage(page)
-      val here = page.evalString("ALL_CINEMAS[0]")
-      page.eval(
-        s"localStorage.setItem('disabledCinemas', JSON.stringify([${jsString(foreignCinema)}, ${jsString(here)}]))"
-      )
-      page.reload()
-      pinDateFilterAnytime(page)
+      reloadWithFirstAndForeignCinemaDeselected(page)
 
       // Boot state is indeterminate (one in-city cinema off); clicking flips
       // it to checked → toggleAllCinemas(true).
@@ -6135,10 +6128,13 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
    *  animated slide path (not the reduced-motion instant-commit shortcut)
    *  regardless of the runner's OS/headless defaults — the slide-in-flight
    *  assertions need the transition to actually run. */
-  private def enableSlideAnimation(page: CdpPage): Unit =
+  private def enableSlideAnimation(page: CdpPage): Unit = emulateReducedMotion(page, "no-preference")
+
+  /** The browser answering `prefers-reduced-motion` with `preference`. */
+  private def emulateReducedMotion(page: CdpPage, preference: String): Unit =
     page.send("Emulation.setEmulatedMedia", play.api.libs.json.Json.obj(
       "features" -> play.api.libs.json.Json.arr(
-        play.api.libs.json.Json.obj("name" -> "prefers-reduced-motion", "value" -> "no-preference")
+        play.api.libs.json.Json.obj("name" -> "prefers-reduced-motion", "value" -> preference)
       )
     ))
 
