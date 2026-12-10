@@ -31,6 +31,13 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   private def stage(posters: PosterAnswers, families: Map[VoterFamily, FamilyAnswers] = silent, ask: Set[Question] => Unit = _ => ()) =
     PinnedStage(families, table, new InMemoryAgreementVerdicts, ask = ask, posters = posters, tmdb = Some(table))
 
+  /** The Lalka listing a venue billed with a poster the posters of film 1001 do not match; `now` is it re-cut to a poster that does; and a stage over those posters. */
+  private def lalkaRecutByItsVenue() = {
+    val recut = "https://kino.example/lalka-recut.jpg"
+    (lalka(), lalka().copy(poster = Some(recut)), stage(new HeldPosters(Map(venuePoster -> Some(PosterHash(-1L)), recut -> Some(shown)),
+      Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(0L))))))
+  }
+
   "an unmatched cluster's venue poster" should "take the one candidate it matches, no other as near" in {
     val listing = lalka()
     val decided = stage(new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(PosterHash(0L), near(3)), 1002 -> Seq(PosterHash(-1L)))))
@@ -102,20 +109,14 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read a poster the venue re-cut, though the model hands over the same decision" in {
-    val recut  = "https://kino.example/lalka-recut.jpg"
-    val (was, now) = (lalka(), lalka().copy(poster = Some(recut)))
-    val voting = stage(new HeldPosters(Map(venuePoster -> Some(PosterHash(-1L)), recut -> Some(shown)),
-      Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(0L)))))
+    val (was, now, voting) = lalkaRecutByItsVenue()
     val model  = resolutionOf(was)   // one decision object: the listings are equal, the poster outside their equality
     voting.apply(model, Map(was.key -> was).get, version = 1).decisions.head.film shouldBe None
     voting.apply(model, Map(now.key -> now).get, version = 1, republished = Some(Seq(now.key))).decisions.head.film shouldBe Some(1001)
   }
 
   it should "read every cluster's listings again when the caller cannot tell what was re-published" in {
-    val recut  = "https://kino.example/lalka-recut.jpg"
-    val (was, now) = (lalka(), lalka().copy(poster = Some(recut)))
-    val voting = stage(new HeldPosters(Map(venuePoster -> Some(PosterHash(-1L)), recut -> Some(shown)),
-      Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(0L)))))
+    val (was, now, voting) = lalkaRecutByItsVenue()
     val model  = resolutionOf(was)
     voting.apply(model, Map(was.key -> was).get, version = 1).decisions.head.film shouldBe None
     voting.apply(model, Map(now.key -> now).get, version = 1, republished = None).decisions.head.film shouldBe Some(1001)
