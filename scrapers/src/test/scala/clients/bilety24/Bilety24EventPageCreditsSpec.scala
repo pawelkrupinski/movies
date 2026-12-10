@@ -5,7 +5,7 @@ import models._
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.FilmDetail
+import services.cinemas.common.{FilmDetail, SiteEventId}
 import services.cinemas.pl.{Bilety24Client, Bilety24OrganizerClient}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -113,7 +113,7 @@ class Bilety24EventPageCreditsSpec extends AnyFlatSpec with Matchers with Option
 
   private def subdomainEvent(file: String, cinema: Cinema, baseUrl: String): CinemaMovie = {
     val html = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file)), "UTF-8")
-    Bilety24Client.parseEvent(html, cinema, baseUrl, "1", titleNormalizer).value
+    Bilety24Client.parseEvent(html, cinema, baseUrl, SiteEventId("1"), titleNormalizer).value
   }
 
   "A bilety24 subdomain event page" should "carry its labelled credits onto the listing — Kinoteatr Rialto" in {

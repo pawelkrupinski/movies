@@ -6,7 +6,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.{CurzonClient, CurzonSharedOcapi, VistaBearer, VistaChain, VistaOcapi}
+import services.cinemas.uk.{CurzonClient, CurzonSharedOcapi, VistaBearer, VistaChain, VistaOcapi, VistaSiteId}
 
 import java.time.{Instant, LocalDate}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
@@ -39,10 +39,10 @@ class CurzonSharedOcapiSpec extends AnyFlatSpec with Matchers with OptionValues 
   private def source(calls: AtomicInteger) = new VistaOcapi(VistaChain.Curzon, new ScriptedByUrlHttpFetch(ocapi(calls)), VistaBearer.fixed(Some("t")))
 
   private def shared(calls: AtomicInteger, now: () => Instant = () => Instant.EPOCH) =
-    new CurzonSharedOcapi(source(calls), estate, now)
+    new CurzonSharedOcapi(source(calls), estate.map(VistaSiteId(_)), now)
 
   private def clients(src: services.cinemas.uk.VistaSource) =
-    estate.map(id => new CurzonClient(src, id, UkRoster("CurzonSoho"), today))
+    estate.map(id => new CurzonClient(src, VistaSiteId(id), UkRoster("CurzonSoho"), today))
 
   "the estate's shared answer" should "give every venue the same days and the same films and showtimes as its own call" in {
     val sharedCalls, ownCalls = new AtomicInteger(0)
@@ -78,24 +78,24 @@ class CurzonSharedOcapiSpec extends AnyFlatSpec with Matchers with OptionValues 
     val calls = new AtomicInteger(0)
     val now   = new AtomicReference(Instant.parse("2026-12-05T10:00:00Z"))
     val src   = shared(calls, () => now.get())
-    src.showtimes("SOH1", day); src.showtimes("BLO1", day)
+    src.showtimes(VistaSiteId("SOH1"), day); src.showtimes(VistaSiteId("BLO1"), day)
     calls.get shouldBe 1
-    now.set(now.get().plusSeconds(CurzonSharedOcapi.Ttl.toSeconds - 1)); src.showtimes("CAM1", day)
+    now.set(now.get().plusSeconds(CurzonSharedOcapi.Ttl.toSeconds - 1)); src.showtimes(VistaSiteId("CAM1"), day)
     calls.get shouldBe 1
-    now.set(now.get().plusSeconds(60)); src.showtimes("CAM1", day)
+    now.set(now.get().plusSeconds(60)); src.showtimes(VistaSiteId("CAM1"), day)
     calls.get shouldBe 2
   }
 
   it should "throw for a venue whose fetch fails, so it keeps its last listing" in {
     val failing = new CurzonSharedOcapi(new VistaOcapi(VistaChain.Curzon, new ScriptedByUrlHttpFetch(_ => throw new java.io.IOException("403")),
-      VistaBearer.fixed(Some("t"))), estate, () => Instant.EPOCH)
-    an[java.io.IOException] should be thrownBy failing.screeningDates("SOH1")
+      VistaBearer.fixed(Some("t"))), estate.map(VistaSiteId(_)), () => Instant.EPOCH)
+    an[java.io.IOException] should be thrownBy failing.screeningDates(VistaSiteId("SOH1"))
   }
 
   "the estate's URLs" should "repeat siteIds, as Curzon's ocapi answers (a comma list or none is a 400)" in {
     val asked = new AtomicReference(Seq.empty[String])
     val spy   = new ScriptedByUrlHttpFetch(url => { asked.updateAndGet(_ :+ url); recorded("film-screening-dates-", "SOH1-BLO1-CAM1") })
-    new CurzonSharedOcapi(new VistaOcapi(VistaChain.Curzon, spy, VistaBearer.fixed(Some("t"))), estate, () => Instant.EPOCH).screeningDates("SOH1")
+    new CurzonSharedOcapi(new VistaOcapi(VistaChain.Curzon, spy, VistaBearer.fixed(Some("t"))), estate.map(VistaSiteId(_)), () => Instant.EPOCH).screeningDates(VistaSiteId("SOH1"))
     asked.get shouldBe Seq("https://digital-api.curzon.com/ocapi/v1/film-screening-dates?siteIds=SOH1&siteIds=BLO1&siteIds=CAM1")
   }
 }

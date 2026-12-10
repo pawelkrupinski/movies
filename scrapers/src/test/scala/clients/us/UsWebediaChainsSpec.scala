@@ -1,7 +1,7 @@
 package clients.us
 
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.ListingFeed
+import services.cinemas.common.{BoxOfficeTheaterId, ListingFeed}
 import clients.tools.FakeHttpFetch
 import models.{Cinema, CinemaMovie, UsRoster}
 import org.scalatest.OptionValues
@@ -47,8 +47,8 @@ class UsWebediaChainsSpec extends AnyFlatSpec with Matchers with OptionValues {
   private def client(
     fixtures: HttpFetch, baseUrl: String, theaterId: String, cinema: Cinema,
     timeZone: String, venuePath: Option[String] = None, today: LocalDate = Today
-  ) = new GatsbyBoxOfficeClient(fixtures, baseUrl, theaterId, cinema,
-    timeZone = timeZone, venuePath = venuePath, today = today)
+  ) = new GatsbyBoxOfficeClient(fixtures, baseUrl, BoxOfficeTheaterId(theaterId), cinema,
+    timeZone = java.time.ZoneId.of(timeZone), venuePath = venuePath, today = today)
 
   private def showcase(today: LocalDate = Today) =
     client(new FakeHttpFetch("showcase-us"), GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, "X0C11",
@@ -165,7 +165,7 @@ class UsWebediaChainsSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   "the whole horizon" should "be spanned by a single schedule request per venue" in {
     GatsbyBoxOfficeClient.scheduleUrl(
-      GatsbyBoxOfficeClient.LandmarkBaseUrl, "X00CW", "America/Los_Angeles",
+      GatsbyBoxOfficeClient.LandmarkBaseUrl, BoxOfficeTheaterId("X00CW"), java.time.ZoneId.of("America/Los_Angeles"),
       Today, Today.plusDays(GatsbyBoxOfficeClient.MaxHorizonDays.toLong)
     ) shouldBe
       "https://www.landmarktheatres.com/api/gatsby-source-boxofficeapi/schedule" +

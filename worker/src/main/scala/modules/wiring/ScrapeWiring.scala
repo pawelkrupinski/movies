@@ -4,12 +4,12 @@ import java.util.concurrent.ExecutorService
 
 import scala.concurrent.duration.DurationLong
 
-import models.Cinema
+import models.{Cinema, WebediaTheaterId}
 import services.MongoCachingDetailFetch
 import services.alerts.{FallbackAlert, GoneVenueAlertingArchive}
 import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, FallbackAfter, FallbackEligibility, FirstAnsweringScraper, FlicksClient, ListingFeed, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
 import services.cinemas.de.GermanFeed
-import services.cinemas.pl.{FilmwebCinemaIdResolver, FilmwebShowtimesClient}
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebShowtimesClient}
 import services.cinemas.{ChainFlicksFallback, CinemaScraperCatalog}
 import services.fallback.{FallbackEvent, FallbackState, FallbackStore, MongoFallbackStore}
 import services.schedule.AlwaysClaimScheduledRunStore
@@ -94,11 +94,11 @@ trait ScrapeWiring { self: WorkerWiring =>
   // resolves or fetches Filmweb live (see TestWiring). A country whose Filmweb path
   // is off gets no Filmweb wrapper at all (`recordingScraper`), not merely an empty map. The agreement stage reads the
   // same ids for each venue's Filmweb programme (`AgreementWiring.filmwebProgrammes`).
-  def filmwebFallbackIds: Map[Cinema, Int] = filmwebIdLookup.current
+  def filmwebFallbackIds: Map[Cinema, FilmwebCinemaId] = filmwebIdLookup.current
 
   // A failed resolve (Filmweb's town list unread, a network failure) is logged and tried again after a while,
   // never kept: it once left every Filmweb fallback off for the process's life, with nothing said.
-  private lazy val filmwebIdLookup: tools.RetriedLookup[Map[Cinema, Int]] =
+  private lazy val filmwebIdLookup: tools.RetriedLookup[Map[Cinema, FilmwebCinemaId]] =
     new tools.RetriedLookup("Filmweb cinema id resolve",
       () => if (!filmwebEnabled) Map.empty
             else new FilmwebCinemaIdResolver(httpFetch).resolveAllOrThrow()
@@ -202,7 +202,7 @@ trait ScrapeWiring { self: WorkerWiring =>
 
   /** Cinema → the SensaCine theaterId its fallback reads, for Spanish venues whose primary
    *  is taquilla.com or Artesiete's own page. */
-  protected def spanishSensacineFallback: Map[Cinema, String] =
+  protected def spanishSensacineFallback: Map[Cinema, WebediaTheaterId] =
     cinemaScraperCatalog.spanishSensacineFallback
 
   /** A venue's fallback: the feed that serves it once its own scrape keeps failing. */
@@ -233,7 +233,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     flicksFallbackSlugs.get(cinema).map { case ChainFlicksFallback.FlicksFallback(market, slug) =>
       // The market comes from the map, not a constant: a US chain venue's fallback
       // lives on flicks.us, and looking it up on flicks.co.uk would just 404.
-      FallbackPlan("Flicks", () => Some(slug), () => Some(FlicksClient.forVenue(flicksFetch, cinemaScraperCatalog.flicksFilmPages, slug, cinema, market, venueClock)), sixHours)
+      FallbackPlan("Flicks", () => Some(slug.value), () => Some(FlicksClient.forVenue(flicksFetch, cinemaScraperCatalog.flicksFilmPages, slug, cinema, market, venueClock)), sixHours)
     }.orElse(germanFallbackFeeds.get(cinema).map { feeds =>
       // Named after its links ("Filmstarts → Kinoprogramm"), so a lone kinoprogramm.com
       // fallback keeps the "Kinoprogramm" its stored state carries.
@@ -244,7 +244,7 @@ trait ScrapeWiring { self: WorkerWiring =>
         }),
         FallbackAfter.FailedRuns(GermanFailedRuns), primaryIsPeerListing = germanAggregatorPrimaries(cinema))
     }).orElse(spanishSensacineFallback.get(cinema).map { theaterId =>
-      FallbackPlan("SensaCine", () => Some(theaterId),
+      FallbackPlan("SensaCine", () => Some(theaterId.value),
         () => Some(cinemaScraperCatalog.sensacineScraper(theaterId, cinema)), FallbackAfter.FailedRuns(SpanishFailedRuns))
     }).orElse(Option.when(eligible && filmwebEnabled)(
       FallbackPlan("Filmweb", () => filmwebFallbackIds.get(cinema).map(_.toString), () => filmwebFallbackFor(cinema), sixHours)))

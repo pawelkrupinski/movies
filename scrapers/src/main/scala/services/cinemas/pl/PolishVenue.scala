@@ -22,9 +22,9 @@ object PolishVenue {
   sealed trait Platform extends PolishVenue
 
   /** A Cinema City venue, by the chain's cinema id. */
-  final case class CinemaCity(cinemaId: String, cinema: Cinema) extends Chain
+  final case class CinemaCity(cinemaId: CinemaCityId, cinema: Cinema) extends Chain
   /** A Multikino venue, by the chain's cinema id. */
-  final case class Multikino(cinemaId: String, cinema: Cinema) extends Chain
+  final case class Multikino(cinemaId: MultikinoCinemaId, cinema: Cinema) extends Chain
   /** A Helios venue ([[HeliosNuxt]] names each one). */
   final case class Helios(config: HeliosCinema) extends Chain
   /** An organiser listing on bilety24.pl itself. */
@@ -36,7 +36,7 @@ object PolishVenue {
   /** A NoveKino venue, by its slug. */
   final case class NoveKino(slug: String, cinema: Cinema) extends Platform
   /** Filmweb's seances, by Filmweb's internal cinema id. */
-  final case class Filmweb(filmwebCinemaId: Int, cinema: Cinema) extends Platform
+  final case class Filmweb(filmwebCinemaId: FilmwebCinemaId, cinema: Cinema) extends Platform
   /** An MSI / VisualTicket portal: `mvcPath` / `titlePrefix` / `titleSuffix` / `filmLabel` / `otherVenueLocations` / `monthOrder` are
    *  the per-install quirks [[MsiClient]] documents; `route` the egress its host needs ([[Route]]). */
   final case class Msi(cinema: Cinema, baseUrl: String, mvcPath: String, titlePrefix: Option[String],
@@ -96,15 +96,15 @@ trait PolishVenueRegistry {
   /** The nearby towns' venues the 2026-09 sweeps added. */
   def nearbyTowns: Seq[PolishVenue] = Nil
 
-  protected final def cinemaCity(cinemaId: String, cinema: Cinema): PolishVenue = PolishVenue.CinemaCity(cinemaId, cinema)
-  protected final def multikino(cinemaId: String, cinema: Cinema): PolishVenue  = PolishVenue.Multikino(cinemaId, cinema)
+  protected final def cinemaCity(cinemaId: CinemaCityId, cinema: Cinema): PolishVenue = PolishVenue.CinemaCity(cinemaId, cinema)
+  protected final def multikino(cinemaId: MultikinoCinemaId, cinema: Cinema): PolishVenue  = PolishVenue.Multikino(cinemaId, cinema)
   protected final def helios(config: HeliosCinema): PolishVenue                  = PolishVenue.Helios(config)
   protected final def bilety24(organizerUrl: String, cinema: Cinema): PolishVenue =
     PolishVenue.Bilety24Organizer(organizerUrl, cinema)
   protected final def bilety24Subdomain(cinema: Cinema, url: String): PolishVenue = PolishVenue.Bilety24Subdomain(cinema, url)
   protected final def ekobilet(slug: String, cinema: Cinema): PolishVenue = PolishVenue.Ekobilet(slug, cinema)
   protected final def noveKino(slug: String, cinema: Cinema): PolishVenue = PolishVenue.NoveKino(slug, cinema)
-  protected final def filmweb(filmwebCinemaId: Int, cinema: Cinema): PolishVenue = PolishVenue.Filmweb(filmwebCinemaId, cinema)
+  protected final def filmweb(filmwebCinemaId: FilmwebCinemaId, cinema: Cinema): PolishVenue = PolishVenue.Filmweb(filmwebCinemaId, cinema)
   protected final def msi(cinema:              Cinema,
                           baseUrl:             String,
                           mvcPath:             String         = MsiClient.DefaultMvcPath,

@@ -4,7 +4,7 @@ import clients.tools.FixtureFile
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.GatsbyBoxOfficeParser
+import services.cinemas.common.{GatsbyBoxOfficeParser, SiteFilmId}
 
 /**
  * Everyman's live `allMovie` catalogue (`GET https://www.everymancinema.com/page-data/sq/d/3836549025.json`,
@@ -19,7 +19,7 @@ class EverymanCatalogueTitleSpec extends AnyFlatSpec with Matchers with OptionVa
     FixtureFile.read("test/resources/fixtures/everyman/catalogue-unclosed-anniversary-paren.json"))
 
   "parseCatalogue" should "close a parenthetical the upstream title left open" in {
-    val casinoRoyale = catalogue.get("1000051611").value
+    val casinoRoyale = catalogue.get(SiteFilmId("1000051611")).value
     casinoRoyale.title shouldBe "Throwback: Casino Royale (20th Anniversary)"
     // Now the same string as `originalTitle`, so no duplicate hint rides along.
     casinoRoyale.originalTitle shouldBe None

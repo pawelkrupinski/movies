@@ -13,7 +13,7 @@ object ZachodniopomorskieVenues {
 
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Koszalin),
-      multikino("0015", MultikinoKoszalin),
+      multikino(MultikinoCinemaId("0015"), MultikinoKoszalin),
       msi(KinoKryterium, KinoKryteriumUrl, route = PolishVenue.Route.Zyte),
     )
 
@@ -46,7 +46,7 @@ object ZachodniopomorskieVenues {
   object SzczecinVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Szczecin),
-      multikino("0007", MultikinoSzczecin),
+      multikino(MultikinoCinemaId("0007"), MultikinoSzczecin),
       own(kit => new PionierClient(kit.http, KinoPionier)),
       helios(HeliosVenues.SzczecinOutletPark),
       own(kit => new KinoZamekClient(kit.http, KinoZamekSzczecin, kit.today)),

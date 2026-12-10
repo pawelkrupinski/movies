@@ -15,7 +15,7 @@ object WriteArsenalBerlin {
   def main(args: Array[String]): Unit = {
     val titles = if (args.isEmpty) DefaultTitles else args.toSeq
     val http   = new RecordingHttpFetch("arsenal-berlin", new RealHttpFetch())
-    val arsenal: Cinema = GermanRoster.theaterIdByCinema.collectFirst { case (c, "A0050") => c }.get
+    val arsenal: Cinema = WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId("A0050"))
     val client = new ArsenalBerlinClient(http, arsenal, VenueClock.system.today(TimeZones.Germany))
     val movies = client.fetch()
     movies.foreach { m =>

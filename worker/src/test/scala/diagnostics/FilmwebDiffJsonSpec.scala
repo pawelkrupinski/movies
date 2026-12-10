@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import play.api.libs.json._
 
 import java.time.LocalDateTime
+import services.cinemas.pl.FilmwebCinemaId
 
 /** Pins the deterministic JSON `FilmwebDiff` writes as its third output: cinemas
  *  sorted by (city, cinema), per-film discrepancies sorted by title with SORTED
@@ -22,7 +23,7 @@ class FilmwebDiffJsonSpec extends AnyFlatSpec with Matchers {
 
   // Krakow cinema: one film differs (ours-only + fw-only), one film matches exactly.
   private val kazimierz = CinemaResult(
-    city = "krakow", cinema = "Cinema City Kazimierz", filmwebId = Some(564),
+    city = "krakow", cinema = "Cinema City Kazimierz", filmwebId = Some(FilmwebCinemaId(564)),
     resolvedVia = "fuzzy", verdict = "BOTH_DIFFER",
     oursByFilm = Map(
       "diabel ubiera sie u prady 2" -> Seq(dt("2026-06-06T21:50"), dt("2026-06-07T21:50"), dt("2026-06-06T14:00")),
@@ -37,7 +38,7 @@ class FilmwebDiffJsonSpec extends AnyFlatSpec with Matchers {
   // Warszawa cinema, all identical → no discrepancies, verdict SAME. Listed
   // BEFORE kazimierz here to prove the renderer re-sorts by (city, cinema).
   private val luna = CinemaResult(
-    city = "warszawa", cinema = "Kino Luna", filmwebId = Some(900),
+    city = "warszawa", cinema = "Kino Luna", filmwebId = Some(FilmwebCinemaId(900)),
     resolvedVia = "override", verdict = "SAME",
     oursByFilm = Map("dune" -> Seq(dt("2026-06-06T20:00"))),
     fwByFilm   = Map("dune" -> Seq(dt("2026-06-06T20:00")))

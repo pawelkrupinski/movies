@@ -40,7 +40,8 @@ object GermanRoster {
    *  list — the feed that found it ("cineamo:997"), which its sources are filed under. */
   val venueKeyByCinema: Map[Cinema, String] = built.venues.map { case (c, key, _) => c -> key }.toMap
   /** Each Filmstarts-listed venue's `theaterId`. */
-  val theaterIdByCinema: Map[Cinema, String] = venueKeyByCinema.filterNot(_._2.contains(':'))
+  val theaterIdByCinema: Map[Cinema, WebediaTheaterId] =
+    venueKeyByCinema.filterNot(_._2.contains(':')).map((cinema, key) => cinema -> WebediaTheaterId(key))
   /** Each venue's kinoprogramm.com page path, its showtime fallback behind Filmstarts;
    *  absent for a venue `harvest_kinoprogramm.py` could not match with confidence. */
   val kinoprogrammPathByCinema: Map[Cinema, String] =

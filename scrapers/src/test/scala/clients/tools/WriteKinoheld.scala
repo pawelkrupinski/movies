@@ -2,7 +2,7 @@ package clients.tools
 
 import models.GermanCinema
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.{KinoheldClient, KinoheldVenue}
+import services.cinemas.common.{KinoheldCinemaId, KinoheldClient, KinoheldVenue}
 import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
 
 import java.time.{Clock, LocalDate}
@@ -27,13 +27,13 @@ import scala.concurrent.duration._
  *  Pass the recording day, which the spec pins. */
 object WriteKinoheld {
   val Venues: Seq[(String, KinoheldVenue)] = Seq(
-    "Capitol Kino Bochum"            -> KinoheldVenue("88", "/kino/bochum/capitol"),
-    "UCI Kinowelt Ruhr Park"         -> KinoheldVenue("1237", "/kino/bochum/uci-kinowelt-ruhr-park"),
-    "Casablanca Filmtheater Bochum"  -> KinoheldVenue("149", "/kino/bochum/casablanca-filmtheater"),
-    "Das Lumen Filmtheater Solingen" -> KinoheldVenue("224", "/kino/solingen/das-lumen-filmtheater-solingen"),
-    "nestkino Hamburg"               -> KinoheldVenue("1853", "/kino/hamburg/schanzenkino-73"),
-    "Arthaus-Kino Bonn"              -> KinoheldVenue("1461", "/kino/bonn/arthaus-kino-im-rheinischen-landesmuseum"),
-    "Filmwerk Gütersloh"             -> KinoheldVenue("369", "/kino/guetersloh/cinestar"))
+    "Capitol Kino Bochum"            -> KinoheldVenue(KinoheldCinemaId("88"), "/kino/bochum/capitol"),
+    "UCI Kinowelt Ruhr Park"         -> KinoheldVenue(KinoheldCinemaId("1237"), "/kino/bochum/uci-kinowelt-ruhr-park"),
+    "Casablanca Filmtheater Bochum"  -> KinoheldVenue(KinoheldCinemaId("149"), "/kino/bochum/casablanca-filmtheater"),
+    "Das Lumen Filmtheater Solingen" -> KinoheldVenue(KinoheldCinemaId("224"), "/kino/solingen/das-lumen-filmtheater-solingen"),
+    "nestkino Hamburg"               -> KinoheldVenue(KinoheldCinemaId("1853"), "/kino/hamburg/schanzenkino-73"),
+    "Arthaus-Kino Bonn"              -> KinoheldVenue(KinoheldCinemaId("1461"), "/kino/bonn/arthaus-kino-im-rheinischen-landesmuseum"),
+    "Filmwerk Gütersloh"             -> KinoheldVenue(KinoheldCinemaId("369"), "/kino/guetersloh/cinestar"))
 
   def main(args: Array[String]): Unit = {
     val today = LocalDate.parse(args.headOption.getOrElse(sys.error("usage: WriteKinoheld <yyyy-MM-dd>")))

@@ -26,14 +26,14 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   // URL as filmUrl); the per-venue CinemaCityScraper enqueues an EnrichDetails
   // task that calls `fetchFilmDetail` for countries/genres/synopsis/cast/
   // director/trailer.
-  def fetch(cinemaId: String, cinema: Cinema): Seq[CinemaMovie] =
+  def fetch(cinemaId: CinemaCityId, cinema: Cinema): Seq[CinemaMovie] =
     mergeDays(dates(cinemaId).flatMap(d => fetchDay(cinemaId, cinema, d)))
 
   /** The cinema's available screening dates = the chunk keys. A well-formed
    *  empty `dates` list is a venue with nothing scheduled (an empty plan); a
    *  failed fetch or an unparseable body THROWS, so the planner publishes the
    *  scrape as failed (red, with its cause) instead of as empty. */
-  def dates(cinemaId: String): Seq[LocalDate] = {
+  def dates(cinemaId: CinemaCityId): Seq[LocalDate] = {
     val datesUrl = s"$BaseApiUrl/dates/in-cinema/$cinemaId/until/$FarFuture?attr=&lang=pl_PL"
     (Json.parse(HttpRead.page(http, datesUrl)) \ "body" \ "dates").as[Seq[String]]
       .flatMap(d => TimeValue.of(LocalDate.parse(d)))
@@ -41,7 +41,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
 
   /** One day's film-events response → that day's films (bare, with that day's
    *  showtimes). A throw reschedules just this day's chunk task. */
-  def fetchDay(cinemaId: String, cinema: Cinema, date: LocalDate): Seq[CinemaMovie] =
+  def fetchDay(cinemaId: CinemaCityId, cinema: Cinema, date: LocalDate): Seq[CinemaMovie] =
     parseDay(HttpRead.page(http, s"$BaseApiUrl/film-events/in-cinema/$cinemaId/at-date/$date?attr=&lang=pl_PL"), cinema)
 
   /** Merge per-day films by Cinema City film id (externalIds "cc"), concatenating

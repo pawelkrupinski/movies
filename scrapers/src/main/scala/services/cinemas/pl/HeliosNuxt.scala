@@ -4,7 +4,7 @@ import java.time.LocalDateTime
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
-import services.cinemas.common.SlotsToMovies
+import services.cinemas.common.{SiteEventId, SlotsToMovies}
 import services.titles.TitleNormalizer
 import tools.JsonText
 
@@ -12,7 +12,7 @@ import tools.JsonText
  *  URL slug (`<citySlug>/<cinemaSlug>`) whose `/repertuar` carries the NUXT
  *  blob, and the REST `cinemaId` UUID. `baseUrl` is shared by the film /
  *  event page links and the NUXT parse; the booking host is chain-global. */
-final case class HeliosCinema(cinema: Cinema, citySlug: String, cinemaSlug: String, sourceId: String) {
+final case class HeliosCinema(cinema: Cinema, citySlug: HeliosCitySlug, cinemaSlug: HeliosCinemaSlug, sourceId: HeliosSourceId) {
   val baseUrl: String = s"https://helios.pl/$citySlug/$cinemaSlug"
   val pageUrl: String = s"$baseUrl/repertuar"
 }
@@ -270,12 +270,12 @@ object HeliosNuxt {
                      .map(_.group(1)).filter(_.startsWith("e")).toSet
     eventIds.flatMap { eventId =>
       val numericId = eventId.stripPrefix("e")
-      findEventMetaInMovieBody(eventId, context)
+      findEventMetaInMovieBody(SiteEventId(eventId), context)
         .map(movie => eventId -> movie.copy(filmUrl = Some(s"${context.baseUrl}/wydarzenie/${movie.slug}-$numericId")))
     }.toMap
   }
 
-  private def findEventMetaInMovieBody(eventId: String, context: NuxtContext): Option[NuxtMovie] =
+  private def findEventMetaInMovieBody(eventId: SiteEventId, context: NuxtContext): Option[NuxtMovie] =
     s"""_id:"$eventId"""".r.findFirstMatchIn(context.movieBody).flatMap { m =>
       val before = context.movieBody.substring(math.max(0, m.start - 1000), m.start)
       EventEntryAnchor.findAllMatchIn(before).toSeq.lastOption.flatMap { nm =>

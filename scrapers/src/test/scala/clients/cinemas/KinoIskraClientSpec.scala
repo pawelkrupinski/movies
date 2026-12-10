@@ -10,6 +10,7 @@ import services.cinemas.pl.KinoIskraClient
 import tools.HttpStatusException
 
 import java.time.{LocalDate, LocalDateTime}
+import services.cinemas.common.SiteFilmId
 
 /** Replays the 27-09-2026 capture of Kino Iskra Augustów's own site: the
  *  `/repertuar/` full-repertoire page (24 film/event blocks, yearless
@@ -85,7 +86,7 @@ class KinoIskraClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // to load used to fail the whole scrape, turning the venue red over one film's genres.
   it should "list a film whose record failed to load, just without its metadata" in {
     val replay = new FakeHttpFetch("kino-iskra")
-    val marsupilamiRecord = KinoIskraClient.movieUrl(film("Marsupilami").filmUrl.value.dropWhile(_ != '#').drop(1))
+    val marsupilamiRecord = KinoIskraClient.movieUrl(SiteFilmId(film("Marsupilami").filmUrl.value.dropWhile(_ != '#').drop(1)))
     val oneDown = new PatchedHttpFetch(replay)({ case url if url == marsupilamiRecord => throw new HttpStatusException(503, "GET", url, None) })
     val partial = new KinoIskraClient(oneDown, KinoIskra, today).fetch()
     partial should have size 16
@@ -99,7 +100,7 @@ class KinoIskraClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // a complete listing lets the cache prune the film until the next good scrape.
   it should "leave the listing incomplete when a failed record drops a film whose title reads as an event" in {
     val replay  = new FakeHttpFetch("kino-iskra")
-    val record  = KinoIskraClient.movieUrl(film("Odyseja").filmUrl.value.dropWhile(_ != '#').drop(1))
+    val record  = KinoIskraClient.movieUrl(SiteFilmId(film("Odyseja").filmUrl.value.dropWhile(_ != '#').drop(1)))
     // the same film, billed under a title the classifier reads as a stage show
     def billedAsEvent(down: Boolean) = new PatchedHttpFetch(replay)({
       case url if url == KinoIskraClient.RepertoireUrl => replay.get(url).replace(">Odyseja<", ">Stand-up: Odyseja<")
@@ -114,7 +115,7 @@ class KinoIskraClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "not count a failed record against the listing when it only leaves a film bare" in {
     val replay  = new FakeHttpFetch("kino-iskra")
-    val record  = KinoIskraClient.movieUrl(film("Marsupilami").filmUrl.value.dropWhile(_ != '#').drop(1))
+    val record  = KinoIskraClient.movieUrl(SiteFilmId(film("Marsupilami").filmUrl.value.dropWhile(_ != '#').drop(1)))
     val oneDown = new PatchedHttpFetch(replay)({ case url if url == record => throw new HttpStatusException(503, "GET", url, None) })
     services.cinemas.common.ListingReads.during(new KinoIskraClient(oneDown, KinoIskra, today).fetch())._2.complete shouldBe true
   }
@@ -131,7 +132,7 @@ class KinoIskraClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // year, the film is kept and the listing is complete — the failed record could not have changed anything.
   it should "not count a failed version's record when the film's other version proves it a film" in {
     val replay   = new FakeHttpFetch("kino-iskra")
-    val failing  = KinoIskraClient.movieUrl("2326") // the capture's dubbed version; 2325 is the subtitled one
+    val failing  = KinoIskraClient.movieUrl(SiteFilmId("2326")) // the capture's dubbed version; 2325 is the subtitled one
     def billedAsEvent = new PatchedHttpFetch(replay)({
       case url if url == KinoIskraClient.RepertoireUrl =>
         replay.get(url).replace("Avengers: Koniec gry - wersja rozszerzona", "Stand-up: Avengers")

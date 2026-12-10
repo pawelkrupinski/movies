@@ -3,7 +3,7 @@ package services.cinemas.es
 import java.time.{LocalDate, ZoneId}
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingFeed, ListingLedger, ScrapeHorizon}
+import services.cinemas.common.{ChainVenueId, ChunkedCinemaScraper, CinemaScraper, ListingFeed, ListingLedger, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -46,7 +46,7 @@ class TaquillaClient(
 
   override def sourceUrl: Option[String] = Some(s"$BaseUrl${venue.path}")
 
-  override def chainVenueId: Option[String] = Some(venue.id)
+  override def chainVenueId: Option[ChainVenueId] = Some(ChainVenueId(venue.id.value))
 
   /** The days the venue sells, up to the far-date sanity bound. A fetch failure
    *  or a body that is not a calendar fails the scrape; an empty calendar is a
@@ -65,7 +65,7 @@ class TaquillaClient(
 }
 
 /** A venue on taquilla.com: its numeric id (`t10venue`) and its page path. */
-final case class TaquillaVenue(id: String, path: String)
+final case class TaquillaVenue(id: TaquillaVenueId, path: String)
 
 object TaquillaClient {
   val BaseUrl = "https://www.taquilla.com"
@@ -74,9 +74,9 @@ object TaquillaClient {
   val Zone: ZoneId = models.TimeZones.Spain
 
   /** `t10type=15` is cinema; `t10num=-1` asks for every row, unpaged. */
-  def calendarUrl(venueId: String): String =
+  def calendarUrl(venueId: TaquillaVenueId): String =
     s"$BaseUrl/json2/search/calendar?lang=es&t10venue=$venueId&t10type=15&t10num=-1"
 
-  def dayUrl(venueId: String, day: String): String =
+  def dayUrl(venueId: TaquillaVenueId, day: String): String =
     s"$BaseUrl/json2/search/events?lang=es&t10venue=$venueId&t10d=$day&t10type=15&t10ptype=2&t10num=-1"
 }

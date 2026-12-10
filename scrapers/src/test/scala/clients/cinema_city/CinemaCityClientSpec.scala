@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, Showtime}
 import services.cinemas.common.{DetailFetchOutcome, FilmDetail}
-import services.cinemas.pl.{CinemaCityClient, CinemaCityScraper}
+import services.cinemas.pl.{CinemaCityClient, CinemaCityId, CinemaCityScraper}
 import tools.HttpStatusException
 
 import java.time.LocalDateTime
@@ -15,7 +15,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
 
   private val kinepolisClient = new CinemaCityClient(new FakeHttpFetch("cinema-city-kinepolis"), titles = titleNormalizer)
-  private val kinepolis   = kinepolisClient.fetch("1081", CinemaCityKinepolis)
+  private val kinepolis   = kinepolisClient.fetch(CinemaCityId("1081"), CinemaCityKinepolis)
   private val byKinepolis = kinepolis.map(cm => cm.movie.title -> cm).toMap
 
   /** The per-film detail (countries/cast/director/synopsis/genres/trailer) is
@@ -25,7 +25,7 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
   private def detailFor(title: String): Option[FilmDetail] =
     byKinepolis(title).filmUrl.flatMap(kinepolisClient.fetchFilmDetail)
 
-  private val plaza   = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch("1078", CinemaCityPoznanPlaza)
+  private val plaza   = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch(CinemaCityId("1078"), CinemaCityPoznanPlaza)
   private val byPlaza = plaza.map(cm => cm.movie.title -> cm).toMap
 
   // ─── Kinepolis: totals ────────────────────────────────────────────────────
@@ -243,14 +243,14 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
     val thrown = intercept[HttpStatusException](client.fetchFilmDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r"))
     thrown.code shouldBe 404
     // What the enrichment handler actually sees, via the DetailEnricher seam.
-    new CinemaCityScraper(client, "1081", CinemaCityKinepolis)
+    new CinemaCityScraper(client, CinemaCityId("1081"), CinemaCityKinepolis)
       .fetchDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r") shouldBe DetailFetchOutcome.Gone(404)
   }
 
   it should "still swallow a TRANSIENT failure, so the detail is retried next tick" in {
     val client = failingClient(503)
     client.fetchFilmDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r") shouldBe None
-    new CinemaCityScraper(client, "1081", CinemaCityKinepolis)
+    new CinemaCityScraper(client, CinemaCityId("1081"), CinemaCityKinepolis)
       .fetchDetail("https://www.cinema-city.pl/filmy/tafiti/7541d2r") shouldBe DetailFetchOutcome.Failed
   }
 

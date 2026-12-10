@@ -1,5 +1,10 @@
 package services.cinemas.us
 
+import java.time.ZoneId
+
+import models.TimeZones
+import services.cinemas.common.BoxOfficeTheaterId
+
 /**
  * The US chain venues whose OWN site is the scrape primary, keyed by the roster
  * display name (`Cinema.displayName`) — the wire key every stored slot uses, and
@@ -70,57 +75,57 @@ object UsChainVenues {
   /** One Alamo venue: the slug its schedule endpoint is keyed by, and the venue's
    *  own zone (only used to resolve "today" for the far-date sanity bound — the US
    *  spans six, so a worker in Europe must not decide it). */
-  final case class AlamoVenue(slug: String, zoneId: String)
+  final case class AlamoVenue(slug: AlamoVenueSlug, zoneId: ZoneId)
 
   /** One Webedia Gatsby venue: the platform's theater id, the venue's zone — which
    *  the schedule query takes VERBATIM and returns every session time in, so it is
    *  load-bearing rather than cosmetic — and the venue's own public page path,
    *  which is not derivable from the id (`/theaters/x0c11` alone 404s). */
-  final case class WebediaVenue(theaterId: String, zoneId: String, venuePath: String)
+  final case class WebediaVenue(theaterId: BoxOfficeTheaterId, zoneId: ZoneId, venuePath: String)
 
   /** Alamo Drafthouse: display name -> its Alamo venue slug + the venue's own zone.
    *  40 venues, a bijection with the chain's own roster (captured 2026-08-30).
    *  See `docs/venue-maps/ALAMO-DRAFTHOUSE-VENUE-MAP.tsv`. */
   val alamoDrafthouse: Map[String, AlamoVenue] = Map(
-    "Alamo Drafthouse Brooklyn" -> AlamoVenue("downtown-brooklyn", "America/New_York"),
-    "Alamo Drafthouse Cedars Dallas" -> AlamoVenue("cedars", "America/Chicago"),
-    "Alamo Drafthouse Charlottesville" -> AlamoVenue("charlottesville", "America/New_York"),
-    "Alamo Drafthouse City Foundry" -> AlamoVenue("city-foundry", "America/Chicago"),
-    "Alamo Drafthouse Corpus Christi" -> AlamoVenue("corpus-christi", "America/Chicago"),
-    "Alamo Drafthouse Crystal City" -> AlamoVenue("crystal-city", "America/New_York"),
-    "Alamo Drafthouse DC Bryant Street" -> AlamoVenue("dc-bryant-street", "America/New_York"),
-    "Alamo Drafthouse Denton" -> AlamoVenue("denton", "America/Chicago"),
-    "Alamo Drafthouse Downtown LA" -> AlamoVenue("downtown", "America/Los_Angeles"),
-    "Alamo Drafthouse Indianapolis" -> AlamoVenue("indianapolis", "America/New_York"),
-    "Alamo Drafthouse La Vista" -> AlamoVenue("la-vista", "America/Chicago"),
-    "Alamo Drafthouse Lake Highlands" -> AlamoVenue("lake-highlands", "America/Chicago"),
-    "Alamo Drafthouse Lakeline" -> AlamoVenue("lakeline", "America/Chicago"),
-    "Alamo Drafthouse Laredo" -> AlamoVenue("laredo", "America/Chicago"),
-    "Alamo Drafthouse Las Colinas" -> AlamoVenue("las-colinas", "America/Chicago"),
-    "Alamo Drafthouse Littleton" -> AlamoVenue("littleton", "America/Denver"),
-    "Alamo Drafthouse Lower Manhattan" -> AlamoVenue("lower-manhattan", "America/New_York"),
-    "Alamo Drafthouse Mountain View" -> AlamoVenue("mountain-view", "America/Los_Angeles"),
-    "Alamo Drafthouse Mueller" -> AlamoVenue("mueller", "America/Chicago"),
-    "Alamo Drafthouse New Mission" -> AlamoVenue("new-mission", "America/Los_Angeles"),
-    "Alamo Drafthouse One Loudoun" -> AlamoVenue("one-loudoun", "America/New_York"),
-    "Alamo Drafthouse Park North" -> AlamoVenue("park-north", "America/Chicago"),
-    "Alamo Drafthouse Raleigh" -> AlamoVenue("raleigh", "America/New_York"),
-    "Alamo Drafthouse Richardson" -> AlamoVenue("richardson", "America/Chicago"),
-    "Alamo Drafthouse Seaport Boston" -> AlamoVenue("seaport", "America/New_York"),
-    "Alamo Drafthouse Slaughter Lane" -> AlamoVenue("slaughter-lane", "America/Chicago"),
-    "Alamo Drafthouse Sloans Lake" -> AlamoVenue("sloans-lake", "America/Denver"),
-    "Alamo Drafthouse South Lamar" -> AlamoVenue("south-lamar", "America/Chicago"),
-    "Alamo Drafthouse Springfield" -> AlamoVenue("springfield", "America/Chicago"),
-    "Alamo Drafthouse Staten Island" -> AlamoVenue("staten-island", "America/New_York"),
-    "Alamo Drafthouse Stone Oak" -> AlamoVenue("stone-oak", "America/Chicago"),
-    "Alamo Drafthouse Valley Fair" -> AlamoVenue("valley-fair", "America/Los_Angeles"),
-    "Alamo Drafthouse Village Austin" -> AlamoVenue("village", "America/Chicago"),
-    "Alamo Drafthouse Westminster" -> AlamoVenue("westminster", "America/Denver"),
-    "Alamo Drafthouse Winchester" -> AlamoVenue("winchester", "America/New_York"),
-    "Alamo Drafthouse Woodbridge" -> AlamoVenue("woodbridge", "America/New_York"),
-    "Alamo Drafthouse Woodbury" -> AlamoVenue("woodbury", "America/Chicago"),
-    "Alamo Drafthouse Wrigleyville" -> AlamoVenue("wrigleyville", "America/Chicago"),
-    "Alamo Drafthouse Yonkers" -> AlamoVenue("yonkers", "America/New_York"),
+    "Alamo Drafthouse Brooklyn" -> AlamoVenue(AlamoVenueSlug("downtown-brooklyn"), TimeZones.UsEastern),
+    "Alamo Drafthouse Cedars Dallas" -> AlamoVenue(AlamoVenueSlug("cedars"), TimeZones.UsCentral),
+    "Alamo Drafthouse Charlottesville" -> AlamoVenue(AlamoVenueSlug("charlottesville"), TimeZones.UsEastern),
+    "Alamo Drafthouse City Foundry" -> AlamoVenue(AlamoVenueSlug("city-foundry"), TimeZones.UsCentral),
+    "Alamo Drafthouse Corpus Christi" -> AlamoVenue(AlamoVenueSlug("corpus-christi"), TimeZones.UsCentral),
+    "Alamo Drafthouse Crystal City" -> AlamoVenue(AlamoVenueSlug("crystal-city"), TimeZones.UsEastern),
+    "Alamo Drafthouse DC Bryant Street" -> AlamoVenue(AlamoVenueSlug("dc-bryant-street"), TimeZones.UsEastern),
+    "Alamo Drafthouse Denton" -> AlamoVenue(AlamoVenueSlug("denton"), TimeZones.UsCentral),
+    "Alamo Drafthouse Downtown LA" -> AlamoVenue(AlamoVenueSlug("downtown"), TimeZones.named("America/Los_Angeles")),
+    "Alamo Drafthouse Indianapolis" -> AlamoVenue(AlamoVenueSlug("indianapolis"), TimeZones.UsEastern),
+    "Alamo Drafthouse La Vista" -> AlamoVenue(AlamoVenueSlug("la-vista"), TimeZones.UsCentral),
+    "Alamo Drafthouse Lake Highlands" -> AlamoVenue(AlamoVenueSlug("lake-highlands"), TimeZones.UsCentral),
+    "Alamo Drafthouse Lakeline" -> AlamoVenue(AlamoVenueSlug("lakeline"), TimeZones.UsCentral),
+    "Alamo Drafthouse Laredo" -> AlamoVenue(AlamoVenueSlug("laredo"), TimeZones.UsCentral),
+    "Alamo Drafthouse Las Colinas" -> AlamoVenue(AlamoVenueSlug("las-colinas"), TimeZones.UsCentral),
+    "Alamo Drafthouse Littleton" -> AlamoVenue(AlamoVenueSlug("littleton"), TimeZones.named("America/Denver")),
+    "Alamo Drafthouse Lower Manhattan" -> AlamoVenue(AlamoVenueSlug("lower-manhattan"), TimeZones.UsEastern),
+    "Alamo Drafthouse Mountain View" -> AlamoVenue(AlamoVenueSlug("mountain-view"), TimeZones.named("America/Los_Angeles")),
+    "Alamo Drafthouse Mueller" -> AlamoVenue(AlamoVenueSlug("mueller"), TimeZones.UsCentral),
+    "Alamo Drafthouse New Mission" -> AlamoVenue(AlamoVenueSlug("new-mission"), TimeZones.named("America/Los_Angeles")),
+    "Alamo Drafthouse One Loudoun" -> AlamoVenue(AlamoVenueSlug("one-loudoun"), TimeZones.UsEastern),
+    "Alamo Drafthouse Park North" -> AlamoVenue(AlamoVenueSlug("park-north"), TimeZones.UsCentral),
+    "Alamo Drafthouse Raleigh" -> AlamoVenue(AlamoVenueSlug("raleigh"), TimeZones.UsEastern),
+    "Alamo Drafthouse Richardson" -> AlamoVenue(AlamoVenueSlug("richardson"), TimeZones.UsCentral),
+    "Alamo Drafthouse Seaport Boston" -> AlamoVenue(AlamoVenueSlug("seaport"), TimeZones.UsEastern),
+    "Alamo Drafthouse Slaughter Lane" -> AlamoVenue(AlamoVenueSlug("slaughter-lane"), TimeZones.UsCentral),
+    "Alamo Drafthouse Sloans Lake" -> AlamoVenue(AlamoVenueSlug("sloans-lake"), TimeZones.named("America/Denver")),
+    "Alamo Drafthouse South Lamar" -> AlamoVenue(AlamoVenueSlug("south-lamar"), TimeZones.UsCentral),
+    "Alamo Drafthouse Springfield" -> AlamoVenue(AlamoVenueSlug("springfield"), TimeZones.UsCentral),
+    "Alamo Drafthouse Staten Island" -> AlamoVenue(AlamoVenueSlug("staten-island"), TimeZones.UsEastern),
+    "Alamo Drafthouse Stone Oak" -> AlamoVenue(AlamoVenueSlug("stone-oak"), TimeZones.UsCentral),
+    "Alamo Drafthouse Valley Fair" -> AlamoVenue(AlamoVenueSlug("valley-fair"), TimeZones.named("America/Los_Angeles")),
+    "Alamo Drafthouse Village Austin" -> AlamoVenue(AlamoVenueSlug("village"), TimeZones.UsCentral),
+    "Alamo Drafthouse Westminster" -> AlamoVenue(AlamoVenueSlug("westminster"), TimeZones.named("America/Denver")),
+    "Alamo Drafthouse Winchester" -> AlamoVenue(AlamoVenueSlug("winchester"), TimeZones.UsEastern),
+    "Alamo Drafthouse Woodbridge" -> AlamoVenue(AlamoVenueSlug("woodbridge"), TimeZones.UsEastern),
+    "Alamo Drafthouse Woodbury" -> AlamoVenue(AlamoVenueSlug("woodbury"), TimeZones.UsCentral),
+    "Alamo Drafthouse Wrigleyville" -> AlamoVenue(AlamoVenueSlug("wrigleyville"), TimeZones.UsCentral),
+    "Alamo Drafthouse Yonkers" -> AlamoVenue(AlamoVenueSlug("yonkers"), TimeZones.UsEastern),
   )
 
   /** Showcase Cinemas US: display name -> its Webedia theater id, zone and venue
@@ -134,19 +139,19 @@ object UsChainVenues {
    *  `Showcase Randolph` is deliberately absent — it is in our roster but not in
    *  the chain's, so it keeps flicks.us as its primary. */
   val showcaseUs: Map[String, WebediaVenue] = Map(
-    "Blackstone Valley 14 Millbury" -> WebediaVenue("X06PR", "America/New_York", "/theaters/x06pr-blackstone-valley-14-cinema-de-lux"),
-    "Island 16 Holtsville" -> WebediaVenue("X06DU", "America/New_York", "/theaters/x06du-island-16-cinema-de-lux"),
-    "Showcase Chestnut Hill" -> WebediaVenue("X0PTT", "America/New_York", "/theaters/x0ptt-showcase-superlux-chestnut-hill"),
-    "Showcase Cross County" -> WebediaVenue("X000P", "America/New_York", "/theaters/x000p-showcase-cinema-de-lux-cross-county"),
-    "Showcase Farmingdale" -> WebediaVenue("X00UF", "America/New_York", "/theaters/x00uf-showcase-cinema-de-lux-farmingdale"),
-    "Showcase Hanover Crossing" -> WebediaVenue("G019K", "America/New_York", "/theaters/g019k-showcase-cinema-de-lux-hanover-crossing"),
-    "Showcase Legacy Place Dedham" -> WebediaVenue("X0C11", "America/New_York", "/theaters/x0c11-showcase-cinema-de-lux-legacy-place"),
-    "Showcase Lowell" -> WebediaVenue("X02XX", "America/New_York", "/theaters/x02xx-showcase-cinema-de-lux-lowell"),
-    "Showcase North Attleboro" -> WebediaVenue("X02RA", "America/New_York", "/theaters/x02ra-showcase-cinema-de-lux-north-attleboro"),
-    "Showcase Ridge Hill Yonkers" -> WebediaVenue("X0L42", "America/New_York", "/theaters/x0l42-showcase-cinema-de-lux-ridge-hill"),
-    "Showcase Springdale" -> WebediaVenue("X0343", "America/New_York", "/theaters/x0343-showcase-cinema-de-lux-springdale"),
-    "Showcase Warwick" -> WebediaVenue("X02NZ", "America/New_York", "/theaters/x02nz-showcase-cinemas-warwick-quaker-lane"),
-    "Showcase Woburn" -> WebediaVenue("X01AF", "America/New_York", "/theaters/x01af-showcase-cinema-de-lux-woburn"),
+    "Blackstone Valley 14 Millbury" -> WebediaVenue(BoxOfficeTheaterId("X06PR"), TimeZones.UsEastern, "/theaters/x06pr-blackstone-valley-14-cinema-de-lux"),
+    "Island 16 Holtsville" -> WebediaVenue(BoxOfficeTheaterId("X06DU"), TimeZones.UsEastern, "/theaters/x06du-island-16-cinema-de-lux"),
+    "Showcase Chestnut Hill" -> WebediaVenue(BoxOfficeTheaterId("X0PTT"), TimeZones.UsEastern, "/theaters/x0ptt-showcase-superlux-chestnut-hill"),
+    "Showcase Cross County" -> WebediaVenue(BoxOfficeTheaterId("X000P"), TimeZones.UsEastern, "/theaters/x000p-showcase-cinema-de-lux-cross-county"),
+    "Showcase Farmingdale" -> WebediaVenue(BoxOfficeTheaterId("X00UF"), TimeZones.UsEastern, "/theaters/x00uf-showcase-cinema-de-lux-farmingdale"),
+    "Showcase Hanover Crossing" -> WebediaVenue(BoxOfficeTheaterId("G019K"), TimeZones.UsEastern, "/theaters/g019k-showcase-cinema-de-lux-hanover-crossing"),
+    "Showcase Legacy Place Dedham" -> WebediaVenue(BoxOfficeTheaterId("X0C11"), TimeZones.UsEastern, "/theaters/x0c11-showcase-cinema-de-lux-legacy-place"),
+    "Showcase Lowell" -> WebediaVenue(BoxOfficeTheaterId("X02XX"), TimeZones.UsEastern, "/theaters/x02xx-showcase-cinema-de-lux-lowell"),
+    "Showcase North Attleboro" -> WebediaVenue(BoxOfficeTheaterId("X02RA"), TimeZones.UsEastern, "/theaters/x02ra-showcase-cinema-de-lux-north-attleboro"),
+    "Showcase Ridge Hill Yonkers" -> WebediaVenue(BoxOfficeTheaterId("X0L42"), TimeZones.UsEastern, "/theaters/x0l42-showcase-cinema-de-lux-ridge-hill"),
+    "Showcase Springdale" -> WebediaVenue(BoxOfficeTheaterId("X0343"), TimeZones.UsEastern, "/theaters/x0343-showcase-cinema-de-lux-springdale"),
+    "Showcase Warwick" -> WebediaVenue(BoxOfficeTheaterId("X02NZ"), TimeZones.UsEastern, "/theaters/x02nz-showcase-cinemas-warwick-quaker-lane"),
+    "Showcase Woburn" -> WebediaVenue(BoxOfficeTheaterId("X01AF"), TimeZones.UsEastern, "/theaters/x01af-showcase-cinema-de-lux-woburn"),
   )
 
   /** Landmark Theatres: display name -> its Webedia theater id, zone and venue
@@ -159,32 +164,32 @@ object UsChainVenues {
    *  deliberately absent — in our roster, not in the chain's, so both keep
    *  flicks.us as their primary. */
   val landmark: Map[String, WebediaVenue] = Map(
-    "Landmark Aquarius" -> WebediaVenue("X00TM", "America/Los_Angeles", "/theaters/x00tm-landmark-aquarius-theatre-palo-alto"),
-    "Landmark Atlantic Plumbing Cinema" -> WebediaVenue("X0WLT", "America/New_York", "/theaters/x0wlt-landmark-atlantic-plumbing-cinema"),
-    "Landmark Bethesda Row Cinema" -> WebediaVenue("X06C1", "America/New_York", "/theaters/x06c1-landmark-bethesda-row-cinema"),
-    "Landmark Century Centre Chicago" -> WebediaVenue("X05IO", "America/Chicago", "/theaters/x05io-landmark-century-centre-cinema-chicago"),
-    "Landmark Closter Plaza" -> WebediaVenue("G01AA", "America/New_York", "/theaters/g01aa-landmark-closter-plaza"),
-    "Landmark Crest Cinema Center" -> WebediaVenue("X00MT", "America/Los_Angeles", "/theaters/x00mt-landmark-crest-cinema-center-shoreline"),
-    "Landmark Del Mar Theatre" -> WebediaVenue("X00QV", "America/Los_Angeles", "/theaters/x00qv-landmark-del-mar-theatre-santa-cruz"),
-    "Landmark Glendale 12" -> WebediaVenue("X0KAO", "America/Indiana/Indianapolis", "/theaters/x0kao-landmark-glendale-12-indianapolis"),
-    "Landmark Greenwood Village" -> WebediaVenue("X0873", "America/Denver", "/theaters/x0873-the-landmark-greenwood-village"),
-    "Landmark Inwood Theatre" -> WebediaVenue("X02KC", "America/Chicago", "/theaters/x02kc-landmark-inwood-theatre-dallas"),
-    "Landmark Kendall Square" -> WebediaVenue("X019B", "America/New_York", "/theaters/x019b-landmark-kendall-square-cinema-cambridge"),
-    "Landmark Keystone Art Cinema" -> WebediaVenue("X07M6", "America/Indiana/Indianapolis", "/theaters/x07m6-landmark-keystone-art-cinema-indianapolis"),
-    "Landmark Lagoon Cinema" -> WebediaVenue("X01QW", "America/Chicago", "/theaters/x01qw-landmark-lagoon-cinema-minneapolis"),
-    "Landmark Mayan Theatre Denver" -> WebediaVenue("X02AK", "America/Denver", "/theaters/x02ak-landmark-mayan-theatre-denver"),
-    "Landmark Midtown Art Atlanta" -> WebediaVenue("X00QM", "America/New_York", "/theaters/x00qm-landmark-midtown-art-cinema-atlanta"),
-    "Landmark Nuart Theatre" -> WebediaVenue("X00CW", "America/Los_Angeles", "/theaters/x00cw-landmark-nuart-theatre-west-los-angeles"),
-    "Landmark Opera Plaza Cinema" -> WebediaVenue("X00U8", "America/Los_Angeles", "/theaters/x00u8-landmark-opera-plaza-cinema-san-francisco"),
-    "Landmark Pasadena (formerly Laemmle)" -> WebediaVenue("G01CH", "America/Los_Angeles", "/theaters/g01ch-landmark-theatres-pasadena"),
-    "Landmark Piedmont" -> WebediaVenue("X00Y7", "America/Los_Angeles", "/theaters/x00y7-landmark-piedmont-theatre-oakland"),
-    "Landmark Ritz Five" -> WebediaVenue("X081D", "America/New_York", "/theaters/x081d-landmark-ritz-five-philadelphia"),
-    "Landmark Scottsdale Quarter Theatre" -> WebediaVenue("X03C1", "America/Phoenix", "/theaters/x03c1-landmark-scottsdale-quarter-theatre"),
-    "Landmark Theaters Sunset" -> WebediaVenue("G01SI", "America/Los_Angeles", "/theaters/g01si-landmark-theatres-sunset"),
-    "Landmark at Annapolis Harbour" -> WebediaVenue("G019L", "America/New_York", "/theaters/g019l-landmark-at-annapolis-harbour-center"),
-    "Landmark at The Glen" -> WebediaVenue("X0JYT", "America/Chicago", "/theaters/x0jyt-landmark-at-the-glen-glenview"),
-    "The Landmark Westwood" -> WebediaVenue("X00D9", "America/Los_Angeles", "/theaters/x00d9-landmark-westwood-los-angeles"),
-    "The Landmark at Merrick Park" -> WebediaVenue("X0XDF", "America/New_York", "/theaters/x0xdf-the-landmark-at-merrick-park-coral-gables"),
+    "Landmark Aquarius" -> WebediaVenue(BoxOfficeTheaterId("X00TM"), TimeZones.named("America/Los_Angeles"), "/theaters/x00tm-landmark-aquarius-theatre-palo-alto"),
+    "Landmark Atlantic Plumbing Cinema" -> WebediaVenue(BoxOfficeTheaterId("X0WLT"), TimeZones.UsEastern, "/theaters/x0wlt-landmark-atlantic-plumbing-cinema"),
+    "Landmark Bethesda Row Cinema" -> WebediaVenue(BoxOfficeTheaterId("X06C1"), TimeZones.UsEastern, "/theaters/x06c1-landmark-bethesda-row-cinema"),
+    "Landmark Century Centre Chicago" -> WebediaVenue(BoxOfficeTheaterId("X05IO"), TimeZones.UsCentral, "/theaters/x05io-landmark-century-centre-cinema-chicago"),
+    "Landmark Closter Plaza" -> WebediaVenue(BoxOfficeTheaterId("G01AA"), TimeZones.UsEastern, "/theaters/g01aa-landmark-closter-plaza"),
+    "Landmark Crest Cinema Center" -> WebediaVenue(BoxOfficeTheaterId("X00MT"), TimeZones.named("America/Los_Angeles"), "/theaters/x00mt-landmark-crest-cinema-center-shoreline"),
+    "Landmark Del Mar Theatre" -> WebediaVenue(BoxOfficeTheaterId("X00QV"), TimeZones.named("America/Los_Angeles"), "/theaters/x00qv-landmark-del-mar-theatre-santa-cruz"),
+    "Landmark Glendale 12" -> WebediaVenue(BoxOfficeTheaterId("X0KAO"), TimeZones.named("America/Indiana/Indianapolis"), "/theaters/x0kao-landmark-glendale-12-indianapolis"),
+    "Landmark Greenwood Village" -> WebediaVenue(BoxOfficeTheaterId("X0873"), TimeZones.named("America/Denver"), "/theaters/x0873-the-landmark-greenwood-village"),
+    "Landmark Inwood Theatre" -> WebediaVenue(BoxOfficeTheaterId("X02KC"), TimeZones.UsCentral, "/theaters/x02kc-landmark-inwood-theatre-dallas"),
+    "Landmark Kendall Square" -> WebediaVenue(BoxOfficeTheaterId("X019B"), TimeZones.UsEastern, "/theaters/x019b-landmark-kendall-square-cinema-cambridge"),
+    "Landmark Keystone Art Cinema" -> WebediaVenue(BoxOfficeTheaterId("X07M6"), TimeZones.named("America/Indiana/Indianapolis"), "/theaters/x07m6-landmark-keystone-art-cinema-indianapolis"),
+    "Landmark Lagoon Cinema" -> WebediaVenue(BoxOfficeTheaterId("X01QW"), TimeZones.UsCentral, "/theaters/x01qw-landmark-lagoon-cinema-minneapolis"),
+    "Landmark Mayan Theatre Denver" -> WebediaVenue(BoxOfficeTheaterId("X02AK"), TimeZones.named("America/Denver"), "/theaters/x02ak-landmark-mayan-theatre-denver"),
+    "Landmark Midtown Art Atlanta" -> WebediaVenue(BoxOfficeTheaterId("X00QM"), TimeZones.UsEastern, "/theaters/x00qm-landmark-midtown-art-cinema-atlanta"),
+    "Landmark Nuart Theatre" -> WebediaVenue(BoxOfficeTheaterId("X00CW"), TimeZones.named("America/Los_Angeles"), "/theaters/x00cw-landmark-nuart-theatre-west-los-angeles"),
+    "Landmark Opera Plaza Cinema" -> WebediaVenue(BoxOfficeTheaterId("X00U8"), TimeZones.named("America/Los_Angeles"), "/theaters/x00u8-landmark-opera-plaza-cinema-san-francisco"),
+    "Landmark Pasadena (formerly Laemmle)" -> WebediaVenue(BoxOfficeTheaterId("G01CH"), TimeZones.named("America/Los_Angeles"), "/theaters/g01ch-landmark-theatres-pasadena"),
+    "Landmark Piedmont" -> WebediaVenue(BoxOfficeTheaterId("X00Y7"), TimeZones.named("America/Los_Angeles"), "/theaters/x00y7-landmark-piedmont-theatre-oakland"),
+    "Landmark Ritz Five" -> WebediaVenue(BoxOfficeTheaterId("X081D"), TimeZones.UsEastern, "/theaters/x081d-landmark-ritz-five-philadelphia"),
+    "Landmark Scottsdale Quarter Theatre" -> WebediaVenue(BoxOfficeTheaterId("X03C1"), TimeZones.named("America/Phoenix"), "/theaters/x03c1-landmark-scottsdale-quarter-theatre"),
+    "Landmark Theaters Sunset" -> WebediaVenue(BoxOfficeTheaterId("G01SI"), TimeZones.named("America/Los_Angeles"), "/theaters/g01si-landmark-theatres-sunset"),
+    "Landmark at Annapolis Harbour" -> WebediaVenue(BoxOfficeTheaterId("G019L"), TimeZones.UsEastern, "/theaters/g019l-landmark-at-annapolis-harbour-center"),
+    "Landmark at The Glen" -> WebediaVenue(BoxOfficeTheaterId("X0JYT"), TimeZones.UsCentral, "/theaters/x0jyt-landmark-at-the-glen-glenview"),
+    "The Landmark Westwood" -> WebediaVenue(BoxOfficeTheaterId("X00D9"), TimeZones.named("America/Los_Angeles"), "/theaters/x00d9-landmark-westwood-los-angeles"),
+    "The Landmark at Merrick Park" -> WebediaVenue(BoxOfficeTheaterId("X0XDF"), TimeZones.UsEastern, "/theaters/x0xdf-the-landmark-at-merrick-park-coral-gables"),
   )
 
   /** Every display name served by a US chain primary — what the catalog swaps out

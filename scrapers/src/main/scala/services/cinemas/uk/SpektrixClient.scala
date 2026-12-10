@@ -97,8 +97,8 @@ class SpektrixClient(
 
   /** The building of each plan (a room's seating) a venue-filtered client cannot place by an attribute ([[planIdsToPlace]]): the
    *  client's `venues` list and one small `plans/<id>` answer each. Nothing is asked of a client that names its buildings itself. */
-  private def planVenues(events: JsArray, instances: JsArray): Map[String, String] =
-    Some(planIdsToPlace(events, instances, programme)).filter(_.nonEmpty).filter(_ => venue.isDefined).fold(Map.empty[String, String]) { plans =>
+  private def planVenues(events: JsArray, instances: JsArray): Map[SpektrixPlanId, String] =
+    Some(planIdsToPlace(events, instances, programme)).filter(_.nonEmpty).filter(_ => venue.isDefined).fold(Map.empty[SpektrixPlanId, String]) { plans =>
       val names = array(venuesUrl(client)).value.collect { case o: JsObject => o }
         .flatMap(o => jsonText(o \ "id").zip(jsonText(o \ "name"))).toMap
       plans.flatMap { id =>
@@ -129,7 +129,7 @@ object SpektrixClient {
   def venuesUrl(client: String): String = s"$BaseUrl/$client/api/v3/venues"
 
   /** One plan (a room's seating): small, unlike the client's whole `plans` list (56 MB at On Fife). */
-  def planUrl(client: String, planId: String): String = s"$BaseUrl/$client/api/v3/plans/$planId"
+  def planUrl(client: String, planId: SpektrixPlanId): String = s"$BaseUrl/$client/api/v3/plans/$planId"
 
   /** The industry's film number a cinema's box office reports admissions under (`attribute_EDIFilmNumber`, Newbury Corn Exchange):
    *  an event whose number is all digits is a screening (an arts centre's stage shows say "N/A"), whatever it files itself under ("Alternative Content" for the relays). */
@@ -190,7 +190,7 @@ object SpektrixClient {
   private case class Slot(event: JsObject, title: String, showtime: Showtime)
 
   def parse(events: JsArray, instances: JsArray, cinema: Cinema, today: LocalDate,
-            venue: Option[String] = None, programme: Programme = Programme.FilmsAmongOthers, planVenues: Map[String, String] = Map.empty): Seq[CinemaMovie] = {
+            venue: Option[String] = None, programme: Programme = Programme.FilmsAmongOthers, planVenues: Map[SpektrixPlanId, String] = Map.empty): Seq[CinemaMovie] = {
     val byId = filmEventsById(events, programme)
 
     val slots = for {
@@ -252,20 +252,22 @@ object SpektrixClient {
 
   /** Whether the performance is in `venue`: the building its own attribute names, else its event's, else (a client that files
    *  none, On Fife) the building of the plan it is booked in. */
-  private def isIn(venue: String, instance: JsObject, event: JsObject, planVenues: Map[String, String]): Boolean =
+  private def isIn(venue: String, instance: JsObject, event: JsObject, planVenues: Map[SpektrixPlanId, String]): Boolean =
     Some(venuesNamed(instance)).filter(_.nonEmpty).orElse(Some(venuesNamed(event)).filter(_.nonEmpty))
-      .getOrElse((instance \ "planId").asOpt[String].flatMap(planVenues.get).toSeq).exists(_.equalsIgnoreCase(venue))
+      .getOrElse(planOf(instance).flatMap(planVenues.get).toSeq).exists(_.equalsIgnoreCase(venue))
 
   /** The plans of the film performances that name no building by an attribute: the ones whose building is read off the plan. */
-  def planIdsToPlace(events: JsArray, instances: JsArray, programme: Programme): Seq[String] = {
+  def planIdsToPlace(events: JsArray, instances: JsArray, programme: Programme): Seq[SpektrixPlanId] = {
     val byId = filmEventsById(events, programme)
     (for {
       instance <- instances.value.toSeq.collect { case o: JsObject => o }
       event    <- (instance \ "event" \ "id").asOpt[String].flatMap(byId.get)
       if venuesNamed(instance).isEmpty && venuesNamed(event).isEmpty
-      plan     <- (instance \ "planId").asOpt[String]
+      plan     <- planOf(instance)
     } yield plan).distinct
   }
+
+  private def planOf(instance: JsObject): Option[SpektrixPlanId] = (instance \ "planId").asOpt[String].map(SpektrixPlanId(_))
 
   private def venuesNamed(o: JsObject): Seq[String] = o.fields.collect {
     case (VenueAttribute(_), JsString(value)) if value.trim.nonEmpty => value.trim

@@ -19,7 +19,7 @@ import services.cinemas.uk.{SingleVenueClient, CrossHandsHallClient, MonadBoxOff
  * scraped, its stored listing and its films' details kept, until it gets an own-site client. No own-site venue
  * falls back to Flicks.
  */
-final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flicks: (String, Cinema) => FlicksClient,
+final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flicks: (FlicksCinemaSlug, Cinema) => FlicksClient,
                             picturehouseFilmPages: HttpFetch, glitterfishFilmPages: HttpFetch, scottFilmPages: HttpFetch,
                             cinemaCloudFilmPages: HttpFetch) {
   /** The venue clock as the function every client takes: bound once, so each dispatch arm is straight. */

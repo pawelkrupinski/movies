@@ -1,6 +1,6 @@
 package services.closure
 
-import models.{ArchivedScrape, Cinema, GermanRoster, ScrapeAttempt, UsRoster}
+import models.{ArchivedScrape, Cinema, GermanRoster, ScrapeAttempt, UsRoster, WebediaTheaterId}
 import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +26,7 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
   // Two real German venues, so each maps to its Filmstarts id in data/germany.
   private val (hochland, griesbraeu) = {
     val byId = GermanRoster.theaterIdByCinema.map(_.swap)
-    (byId("A0609"), byId("A0593"))
+    (byId(WebediaTheaterId("A0609")), byId(WebediaTheaterId("A0593")))
   }
   private val NotFound = "HttpStatusException: HTTP 404 for GET https://www.filmstarts.de/kinoprogramm/kino/A0609/"
   private val hochlandSite = "https://www.kino-hochland.example/"

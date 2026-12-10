@@ -5,7 +5,7 @@ import clients.tools.{FailingHttpFetch, FakeHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.pl.Cinema1Client
+import services.cinemas.pl.{Cinema1Client, Cinema1Id}
 import tools.HttpStatusException
 
 import java.time.LocalDate
@@ -22,7 +22,7 @@ class Cinema1ClientSpec extends AnyFlatSpec with Matchers {
 
   private val CinemaId = "8d3b10d9-f892-4f57-bf74-9f86905ce3ea"
   private val client   = new Cinema1Client(new FakeHttpFetch("cinema1-gdansk"), Cinema1Gdansk,
-    cinemaId = CinemaId, today = LocalDate.of(2026, 9, 13))
+    cinemaId = Cinema1Id(CinemaId), today = LocalDate.of(2026, 9, 13))
   private val results  = client.fetch()
   private val byTitle  = results.map(cm => cm.movie.title -> cm).toMap
 
@@ -76,7 +76,7 @@ class Cinema1ClientSpec extends AnyFlatSpec with Matchers {
   // as a successful "0 showtimes" scrape (white, indistinguishable from a dormant
   // venue — and the exact symptom the SPA migration itself produced).
   it should "propagate a failed screenings fetch instead of swallowing it into an empty (white) scrape" in {
-    val failing = new Cinema1Client(new FailingHttpFetch(503), Cinema1Gdansk, cinemaId = CinemaId, today = LocalDate.of(2026, 9, 13))
+    val failing = new Cinema1Client(new FailingHttpFetch(503), Cinema1Gdansk, cinemaId = Cinema1Id(CinemaId), today = LocalDate.of(2026, 9, 13))
     a[HttpStatusException] should be thrownBy failing.fetch()
   }
 }

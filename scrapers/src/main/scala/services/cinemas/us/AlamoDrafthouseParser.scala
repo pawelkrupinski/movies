@@ -62,7 +62,7 @@ object AlamoDrafthouseParser {
    *  payload is whatever the venue advertises and we keep all of it, this only
    *  stops a garbage far-future date landing in the read model.
    */
-  def parse(json: String, venueSlug: String, cinema: Cinema, notAfter: LocalDate): Seq[CinemaMovie] = {
+  def parse(json: String, venueSlug: AlamoVenueSlug, cinema: Cinema, notAfter: LocalDate): Seq[CinemaMovie] = {
     // A body that is not JSON throws: it is no programme, and as JsNull it landed an empty one.
     val data          = (Json.parse(json) \ "data")
     val presentations = parsePresentations(data)
@@ -198,7 +198,7 @@ object AlamoDrafthouseParser {
    *  doesn't name it — then no filter is applied, because the endpoint is
    *  already venue-scoped and dropping every session would turn a shape change
    *  into a silently empty venue. */
-  private def cinemaIdFor(data: JsLookupResult, venueSlug: String): Option[String] =
+  private def cinemaIdFor(data: JsLookupResult, venueSlug: AlamoVenueSlug): Option[String] =
     (data \ "market").asOpt[Seq[JsValue]].getOrElse(Nil)
       .flatMap(m => (m \ "cinemas").asOpt[Seq[JsValue]].getOrElse(Nil))
       .find(c => (c \ "slug").asOpt[String].contains(venueSlug))

@@ -1,6 +1,6 @@
 package clients.es
 
-import clients.tools.{FakeHttpFetch, RecordArtesiete}
+import clients.tools.{FakeHttpFetch, RecordArtesiete, WebediaVenues}
 import models.{Cinema, CinemaMovie, SpanishRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -19,7 +19,7 @@ import java.time.{LocalDate, LocalDateTime}
 class ArtesieteClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val LaTorre: Cinema =
-    SpanishRoster.theaterIdByCinema.collectFirst { case (c, RecordArtesiete.TheaterId) => c }.value
+    WebediaVenues.at(SpanishRoster.theaterIdByCinema, RecordArtesiete.TheaterId)
 
   protected val films: Seq[CinemaMovie] =
     new ArtesieteClient(new FakeHttpFetch("artesiete", strict = true), RecordArtesiete.Page, LaTorre).fetch()

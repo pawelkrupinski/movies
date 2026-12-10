@@ -3,7 +3,7 @@ package services.cinemas.es
 import java.time.{LocalDate, ZoneId}
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ChunkedCinemaScraper, ListingFeed, ListingLedger, ListingReads, ScrapeHorizon, SingleSiteScraper}
+import services.cinemas.common.{ChainVenueId, ChunkedCinemaScraper, ListingFeed, ListingLedger, ListingReads, ScrapeHorizon, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead, ReadFailure, ReadOutcome, UnexpectedBodyException}
 
 /**
@@ -55,7 +55,7 @@ class OcineClient(
   /** The venue's cartelera as the public sees it — the same app the API serves. */
   protected def siteUrl: String = s"$baseUrl/"
 
-  override def chainVenueId: Option[String] = Some(ticketingServer)
+  override def chainVenueId: Option[ChainVenueId] = Some(ChainVenueId(ticketingServer))
 
   /** The venue's film ids, off its cartelera. A fetch failure propagates (the
    *  scrape is recorded as failed and the venue keeps its last-known listing);
@@ -69,9 +69,9 @@ class OcineClient(
    *  the film -- an HTML page where the JSON belongs (the server answered a web app's shell for every detail in morning
    *  bursts on 11-26, 12-03 and 12-05: 1,644 chunks thrown as "Unexpected character '<'") -- is recorded on the
    *  ledger instead, so the run reduces as incomplete and the venue keeps its listing. */
-  def fetchChunk(filmId: String)(using ListingLedger): Seq[CinemaMovie] = {
+  def fetchChunk(film: String)(using ListingLedger): Seq[CinemaMovie] = {
     val notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)
-    val read     = HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es")(OcineClient.filmOf(_, baseUrl, cinema, notAfter))
+    val read     = HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$film?lang=es")(OcineClient.filmOf(_, baseUrl, cinema, notAfter))
     OcineClient.DetailRead.of(read) match {
       case OcineClient.DetailRead.Film(rows)             => rows
       case OcineClient.DetailRead.NotTheFilm(notTheFilm) => ListingReads.pageFailed(notTheFilm); Nil

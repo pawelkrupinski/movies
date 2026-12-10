@@ -6,7 +6,7 @@ import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.pl.FilmwebShowtimesClient
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebShowtimesClient}
 
 import java.time.LocalDate
 
@@ -146,7 +146,7 @@ class FilmwebCatchmentSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   venues.foreach { case (id, cinema, date) =>
     s"${cinema.displayName} (Filmweb id $id)" should "resolve to its own non-empty programme" in {
-      val client = new FilmwebShowtimesClient(http, id, cinema)
+      val client = new FilmwebShowtimesClient(http, FilmwebCinemaId(id), cinema)
       val movies = client.fetch()
 
       withClue(s"${cinema.displayName} returned no films for $date — wrong id or empty venue: ") {

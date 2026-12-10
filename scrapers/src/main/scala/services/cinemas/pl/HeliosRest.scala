@@ -5,7 +5,7 @@ import java.time.{LocalDateTime, ZonedDateTime}
 
 
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse
+import services.cinemas.common.{ScraperParse, SiteFilmId, SiteScreenId}
 import services.cinemas.common.ScraperParse.jsonText
 import tools.{JsonText, TimeValue}
 
@@ -14,11 +14,11 @@ import tools.{JsonText, TimeValue}
  *  repertoire page. */
 object HeliosRest {
 
-  /** One REST screening; `event` when `/event` listed it, `movieId` then the one film the event names (or empty). */
+  /** One REST screening; `event` when `/event` listed it, `movieId` then the one film the event names, if it names one. */
   final case class ApiScreening(
     id:       String,
-    movieId:  String,
-    screenId: String,
+    movieId:  Option[SiteFilmId],
+    screenId: SiteScreenId,
     release:  String,
     dateTime: Option[LocalDateTime],
     event:    Boolean = false
@@ -47,8 +47,8 @@ object HeliosRest {
    *  screen's name by its id. */
   final case class RestData(
     screeningsById: Map[String, ApiScreening],
-    movieDetails:   Map[String, ApiMovieInfo],
-    screenNames:    Map[String, String]
+    movieDetails:   Map[SiteFilmId, ApiMovieInfo],
+    screenNames:    Map[SiteScreenId, String]
   )
 
   private val OffsetDtf = DateTimeFormatter.ISO_OFFSET_DATE_TIME
@@ -59,7 +59,7 @@ object HeliosRest {
         id       <- (s \ "id").asOpt[String]
         movieId  <- (s \ "movieId").asOpt[String]
         screenId <- (s \ "screenId").asOpt[String]
-      } yield id -> ApiScreening(id, movieId, screenId, release(s), warsawTime(s, "screeningTimeFrom"))
+      } yield id -> ApiScreening(id, Some(SiteFilmId(movieId)), SiteScreenId(screenId), release(s), warsawTime(s, "screeningTimeFrom"))
     }
 
   // The `/event` endpoint returns one entry per event screening (a flat array),
@@ -67,7 +67,7 @@ object HeliosRest {
   // into the same ApiScreening shape used for room/format enrichment. Each entry also
   // names the film(s) it screens (`items[].movieId`): an event of ONE film takes that
   // film's REST body — the director, cast and year the repertoire page never states for
-  // an event; a pack of several (a marathon) names none of them, `movieId` empty.
+  // an event; a pack of several (a marathon) names none of them, no `movieId`.
   def parseEventScreenings(body: String): Map[String, ApiScreening] =
     jsonEntries(body) { e =>
       for {
@@ -75,7 +75,7 @@ object HeliosRest {
         screenId <- (e \ "screenId").asOpt[String]
       } yield {
         val films = (e \ "items").asOpt[JsArray].map(_.value.toSeq).getOrElse(Nil).flatMap(i => (i \ "movieId").asOpt[String]).distinct
-        id -> ApiScreening(id, movieId = films match { case Seq(only) => only; case _ => "" }, screenId, release(e),
+        id -> ApiScreening(id, movieId = films match { case Seq(only) => Some(SiteFilmId(only)); case _ => None }, SiteScreenId(screenId), release(e),
           warsawTime(e, "timeFrom"), event = true)
       }
     }

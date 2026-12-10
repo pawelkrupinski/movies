@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ListingPages
-import services.cinemas.pl.FilmwebShowtimesClient
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebShowtimesClient}
 
 import scala.util.{Failure, Success}
 
@@ -30,7 +30,7 @@ class ListingOutageSpec extends AnyFlatSpec with Matchers {
     val release = new java.util.concurrent.CountDownLatch(1)
     val hanging = new clients.tools.AnyMethodByUrlHttpFetch(_ =>
       { release.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); "[]" })
-    val client = new FilmwebShowtimesClient(hanging, 2352, KinoDiana,
+    val client = new FilmwebShowtimesClient(hanging, FilmwebCinemaId(2352), KinoDiana,
       pageTimeout = scala.concurrent.duration.DurationInt(50).millis)
     try a[java.util.concurrent.TimeoutException] should be thrownBy client.fetch()
     finally release.countDown()

@@ -274,8 +274,10 @@ models.EnrichmentUptimeService	data
 models.FilmId$package	data
 models.FilmRuntime	data
 models.Filmweb	data
+models.FilmwebId$package	data
 models.FilmwebPages	data
 models.FilmwebPath	data
+models.FlicksCinemaSlug$package	data
 models.GdynskieCentrumFilmowe	data
 models.GeneratedRoster	data
 models.GeneratedTable	data
@@ -871,6 +873,7 @@ models.VenueTowns	data
 models.VersionTokens	data
 models.Walbrzych	data
 models.Warszawa	data
+models.WebediaTheaterId$package	data
 models.Wloclawek	data
 models.Wroclaw	data
 models.Zabrze	data
@@ -1037,6 +1040,8 @@ services.cinemas.common.AgeRating	data
 services.cinemas.common.AggregatorUrls	data
 services.cinemas.common.BookedScreening	collaborator
 services.cinemas.common.BookedSlot	data
+services.cinemas.common.BoxOfficeTheaterId$package	data
+services.cinemas.common.ChainVenueId$package	data
 services.cinemas.common.ChunkPlan	data
 services.cinemas.common.ChunkedCinemaScraper	collaborator
 services.cinemas.common.CineamoClient	collaborator
@@ -1065,6 +1070,7 @@ services.cinemas.common.FlicksMarket	data
 services.cinemas.common.GatsbyBoxOfficeClient	collaborator
 services.cinemas.common.GatsbyBoxOfficeParser	collaborator
 services.cinemas.common.IndependentGatsbyBoxOfficeClient	collaborator
+services.cinemas.common.KinoheldCinemaId$package	data
 services.cinemas.common.KinoheldClient	collaborator
 services.cinemas.common.KinoheldVenue	data
 services.cinemas.common.KinoprogrammClient	collaborator
@@ -1101,6 +1107,7 @@ services.cinemas.common.ScrapedSlot	data
 services.cinemas.common.ScraperParse	collaborator
 services.cinemas.common.SecondFeedFacts	collaborator
 services.cinemas.common.SingleSiteScraper	collaborator
+services.cinemas.common.SiteIds$package	data
 services.cinemas.common.SlimmedPage	collaborator
 services.cinemas.common.SlotsToMovies	collaborator
 services.cinemas.common.SluggedScreening	data
@@ -1114,6 +1121,7 @@ services.cinemas.common.TitleMergedChunks	collaborator
 services.cinemas.common.UptimeRecordingScraper	collaborator
 services.cinemas.common.VenueCategory	collaborator
 services.cinemas.common.VenueCredits	collaborator
+services.cinemas.common.VueCinemaId$package	data
 services.cinemas.common.VueCinemasPlatformClient	collaborator
 services.cinemas.common.VueCinemasPlatformParser	collaborator
 services.cinemas.common.WebediaBoxOffice	collaborator
@@ -1140,6 +1148,7 @@ services.cinemas.es.SpanishOwnSourcesData	data
 services.cinemas.es.TaquillaClient	collaborator
 services.cinemas.es.TaquillaParser	collaborator
 services.cinemas.es.TaquillaVenue	data
+services.cinemas.es.TaquillaVenueId$package	data
 services.cinemas.pl.AlternatywyClient	collaborator
 services.cinemas.pl.AmondoClient	collaborator
 services.cinemas.pl.ArtKinoKrosnoClient	collaborator
@@ -1152,7 +1161,9 @@ services.cinemas.pl.BiletynaPlacePage	data
 services.cinemas.pl.BokClient	collaborator
 services.cinemas.pl.CharlieMonroeClient	collaborator
 services.cinemas.pl.Cinema1Client	collaborator
+services.cinemas.pl.Cinema1Id$package	data
 services.cinemas.pl.CinemaCityClient	collaborator
+services.cinemas.pl.CinemaCityId$package	data
 services.cinemas.pl.CinemaCityScraper	collaborator
 services.cinemas.pl.CyfroweKinoClient	collaborator
 services.cinemas.pl.CytadelaClient	collaborator
@@ -1162,6 +1173,7 @@ services.cinemas.pl.EkobiletClient	collaborator
 services.cinemas.pl.EventCategory	data
 services.cinemas.pl.FalenicaClient	collaborator
 services.cinemas.pl.FilmwebCinemaIdResolver	collaborator
+services.cinemas.pl.FilmwebIds$package	data
 services.cinemas.pl.FilmwebPinnedVenues	data
 services.cinemas.pl.FilmwebProgrammes	collaborator
 services.cinemas.pl.FilmwebShowtimesClient	collaborator
@@ -1169,6 +1181,7 @@ services.cinemas.pl.GdynskieCentrumFilmoweClient	collaborator
 services.cinemas.pl.HallId	data
 services.cinemas.pl.HeliosCinema	data
 services.cinemas.pl.HeliosClient	collaborator
+services.cinemas.pl.HeliosIds$package	data
 services.cinemas.pl.HeliosNuxt	collaborator
 services.cinemas.pl.HeliosRest	data
 services.cinemas.pl.HeliosRestFeed	collaborator
@@ -1263,6 +1276,7 @@ services.cinemas.pl.ModernEventsCalendarClient	collaborator
 services.cinemas.pl.ModernEventsCalendarPage	data
 services.cinemas.pl.MsiClient	collaborator
 services.cinemas.pl.MsiScraper	collaborator
+services.cinemas.pl.MultikinoCinemaId$package	data
 services.cinemas.pl.MultikinoClient	collaborator
 services.cinemas.pl.MultikinoParser	collaborator
 services.cinemas.pl.MuranowClient	collaborator
@@ -1286,6 +1300,7 @@ services.cinemas.pl.TicketManagerFeed	data
 services.cinemas.pl.UjazdowskiClient	collaborator
 services.cinemas.pl.VisualSoftPortal	data
 services.cinemas.pl.VisualTicketClient	collaborator
+services.cinemas.pl.VisualTicketLocationId$package	data
 services.cinemas.pl.WpTheatreEvents	data
 services.cinemas.pl.venues.DolnoslaskieVenues	collaborator
 services.cinemas.pl.venues.KujawskoPomorskieVenues	collaborator
@@ -1360,6 +1375,7 @@ services.cinemas.uk.DiaryProgrammeParser	collaborator
 services.cinemas.uk.DigiticketsCinemaClient	collaborator
 services.cinemas.uk.DigiticketsCinemaParser	collaborator
 services.cinemas.uk.ElectricCinemaClient	collaborator
+services.cinemas.uk.ElectricCinemaId$package	data
 services.cinemas.uk.ElectricCinemaParser	collaborator
 services.cinemas.uk.EventsCalendarCinemaClient	collaborator
 services.cinemas.uk.EventsCalendarCinemaParser	collaborator
@@ -1385,6 +1401,8 @@ services.cinemas.uk.ImcCinemasClient	collaborator
 services.cinemas.uk.ImcCinemasParser	collaborator
 services.cinemas.uk.IndyClient	collaborator
 services.cinemas.uk.IndyShowingsParser	collaborator
+services.cinemas.uk.IndySiteId$package	data
+services.cinemas.uk.JacroCinemaId$package	data
 services.cinemas.uk.JacroFilmPage	collaborator
 services.cinemas.uk.JacroSiteClient	collaborator
 services.cinemas.uk.JacroSiteParser	data
@@ -1402,6 +1420,7 @@ services.cinemas.uk.MarketHallBrynmawrClient	collaborator
 services.cinemas.uk.MarketHallBrynmawrParser	collaborator
 services.cinemas.uk.MonadBoxOfficeClient	collaborator
 services.cinemas.uk.MonadBoxOfficeParser	collaborator
+services.cinemas.uk.MonadFolderId$package	data
 services.cinemas.uk.NickelLondonClient	collaborator
 services.cinemas.uk.NickelLondonParser	collaborator
 services.cinemas.uk.NorthamptonFilmhouseClient	collaborator
@@ -1420,6 +1439,7 @@ services.cinemas.uk.PeckhamplexFilmPage	data
 services.cinemas.uk.PeckhamplexParser	collaborator
 services.cinemas.uk.PickaquoyKirkwallClient	collaborator
 services.cinemas.uk.PickaquoyKirkwallParser	collaborator
+services.cinemas.uk.PicturehouseCinemaId$package	data
 services.cinemas.uk.PicturehouseClient	collaborator
 services.cinemas.uk.PicturehouseFilmPage	data
 services.cinemas.uk.PicturehouseFilmPages	collaborator
@@ -1449,6 +1469,7 @@ services.cinemas.uk.SingleVenueClient	data
 services.cinemas.uk.SjtScarboroughClient	collaborator
 services.cinemas.uk.SjtScarboroughParser	collaborator
 services.cinemas.uk.SpektrixClient	collaborator
+services.cinemas.uk.SpektrixPlanId$package	data
 services.cinemas.uk.SquarespaceCinemaClient	collaborator
 services.cinemas.uk.SquarespaceCinemaParser	collaborator
 services.cinemas.uk.StamfordArtsClient	collaborator
@@ -1481,6 +1502,8 @@ services.cinemas.uk.VistaChain	data
 services.cinemas.uk.VistaClient	collaborator
 services.cinemas.uk.VistaOcapi	collaborator
 services.cinemas.uk.VistaParser	collaborator
+services.cinemas.uk.VistaPersonId$package	data
+services.cinemas.uk.VistaSiteId$package	data
 services.cinemas.uk.VistaSource	collaborator
 services.cinemas.uk.WhitbyPavilionClient	collaborator
 services.cinemas.uk.WhitbyPavilionParser	collaborator
@@ -1492,6 +1515,7 @@ services.cinemas.uk.WtwCinemasClient	collaborator
 services.cinemas.uk.WtwCinemasParser	collaborator
 services.cinemas.us.AlamoDrafthouseClient	collaborator
 services.cinemas.us.AlamoDrafthouseParser	collaborator
+services.cinemas.us.AlamoVenueSlug$package	data
 services.cinemas.us.AmcClient	collaborator
 services.cinemas.us.AmcParser	collaborator
 services.cinemas.us.AmcVenueMap	data

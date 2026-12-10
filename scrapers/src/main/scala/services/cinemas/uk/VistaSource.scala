@@ -8,19 +8,19 @@ import tools.{HttpFetch, HttpRead, HttpStatusException}
  * [[CurzonSharedOcapi]]); [[VistaParser]] keeps the asked venue's rows.
  */
 trait VistaSource {
-  def screeningDates(siteId: String): String
-  def showtimes(siteId: String, dateKey: String): String
+  def screeningDates(siteId: VistaSiteId): String
+  def showtimes(siteId: VistaSiteId, dateKey: String): String
 }
 
 object VistaSource {
-  private def sites(siteIds: Seq[String]): String = siteIds.map(id => s"siteIds=$id").mkString("&")
+  private def sites(siteIds: Seq[VistaSiteId]): String = siteIds.map(id => s"siteIds=$id").mkString("&")
 
   /** `film-screening-dates` for these venues (`siteIds` repeated: a comma list, or none, is a 400). */
-  def datesUrl(chain: VistaChain, siteIds: Seq[String]): String =
+  def datesUrl(chain: VistaChain, siteIds: Seq[VistaSiteId]): String =
     s"${chain.apiBase}/ocapi/v1/film-screening-dates?${sites(siteIds)}"
 
   /** One business date's `showtimes/by-business-date` for these venues. */
-  def showtimesUrl(chain: VistaChain, dateKey: String, siteIds: Seq[String]): String =
+  def showtimesUrl(chain: VistaChain, dateKey: String, siteIds: Seq[VistaSiteId]): String =
     s"${chain.apiBase}/ocapi/v1/showtimes/by-business-date/$dateKey?${sites(siteIds)}"
 }
 
@@ -32,9 +32,9 @@ object VistaSource {
  */
 final class VistaOcapi(chain: VistaChain, http: HttpFetch, bearer: VistaBearer) extends VistaSource {
 
-  def screeningDates(siteId: String): String = authorisedPage(VistaSource.datesUrl(chain, Seq(siteId)))
+  def screeningDates(siteId: VistaSiteId): String = authorisedPage(VistaSource.datesUrl(chain, Seq(siteId)))
 
-  def showtimes(siteId: String, dateKey: String): String = authorisedPage(VistaSource.showtimesUrl(chain, dateKey, Seq(siteId)))
+  def showtimes(siteId: VistaSiteId, dateKey: String): String = authorisedPage(VistaSource.showtimesUrl(chain, dateKey, Seq(siteId)))
 
   /** The page under the current bearer; on a 401, once more under the fresh one the refusal makes the bearer hand
    *  out — never more, and not at all when it hands out the refused token again (the 401 then stands). */

@@ -8,8 +8,8 @@ object KujawskoPomorskieVenues {
   /** The Polish venues wired near Bydgoszcz: see [[PolishVenueRegistry]]. */
   object BydgoszczVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1086", CinemaCityBydgoszcz),
-      multikino("0006", MultikinoBydgoszcz),
+      cinemaCity(CinemaCityId("1086"), CinemaCityBydgoszcz),
+      multikino(MultikinoCinemaId("0006"), MultikinoBydgoszcz),
       helios(HeliosVenues.Bydgoszcz),
       own(kit => new KinoOrzelClient(kit.http, KinoOrzel)),
     )
@@ -32,8 +32,8 @@ object KujawskoPomorskieVenues {
   /** The Polish venues wired near Torun: see [[PolishVenueRegistry]]. */
   object TorunVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1077", CinemaCityTorunCzerwonaDroga),
-      cinemaCity("1093", CinemaCityTorunPlaza),
+      cinemaCity(CinemaCityId("1077"), CinemaCityTorunCzerwonaDroga),
+      cinemaCity(CinemaCityId("1093"), CinemaCityTorunPlaza),
       own(kit => new KinoCentrumCswClient(kit.http, KinoCentrumCsw)),
       // Kino 1410's own site (kino1410.pl) links kht.systembiletowy.pl for booking —
       // an existing platform, so it reuses SystemBiletowyClient rather than a new
@@ -57,7 +57,7 @@ object KujawskoPomorskieVenues {
   /** The Polish venues wired near Wloclawek: see [[PolishVenueRegistry]]. */
   object WloclawekVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0008", MultikinoWloclawek),
+      multikino(MultikinoCinemaId("0008"), MultikinoWloclawek),
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(

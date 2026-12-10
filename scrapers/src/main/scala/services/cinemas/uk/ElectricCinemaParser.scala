@@ -29,7 +29,7 @@ object ElectricCinemaParser {
   }
 
   /** The venue's (`cinemaId`'s) films with their screenings within the horizon of `today`. */
-  def films(data: String, cinemaId: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+  def films(data: String, cinemaId: ElectricCinemaId, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val root      = Json.parse(data)
     val catalogue = (root \ "films").asOpt[JsObject].map(_.value.toMap).getOrElse(Map.empty)
     val types     = (root \ "screeningTypes").asOpt[JsObject].map(_.value.toMap).getOrElse(Map.empty)

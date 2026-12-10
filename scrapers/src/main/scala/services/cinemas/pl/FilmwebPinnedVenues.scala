@@ -29,14 +29,14 @@ object FilmwebPinnedVenues {
    *     a blip there would otherwise leave the venue with no fallback id and a
    *     red /uptime bar while its own site stays dead.
    */
-  val overrides: Map[models.Cinema, Option[Int]] = Map(
-    models.MultikinoReduta   -> Some(2119),
-    models.MultikinoWolaPark -> Some(1380),
-    models.KinoAmondo        -> Some(2077),
-    models.HeliosRiviera     -> Some(1775),
-    models.KinoMuzeumGdansk  -> Some(2042),
-    models.MultikinoRumia    -> Some(1464),
-    models.Kinoteka          -> Some(55),
+  val overrides: Map[models.Cinema, Option[FilmwebCinemaId]] = Map(
+    models.MultikinoReduta   -> Some(FilmwebCinemaId(2119)),
+    models.MultikinoWolaPark -> Some(FilmwebCinemaId(1380)),
+    models.KinoAmondo        -> Some(FilmwebCinemaId(2077)),
+    models.HeliosRiviera     -> Some(FilmwebCinemaId(1775)),
+    models.KinoMuzeumGdansk  -> Some(FilmwebCinemaId(2042)),
+    models.MultikinoRumia    -> Some(FilmwebCinemaId(1464)),
+    models.Kinoteka          -> Some(FilmwebCinemaId(55)),
     models.KinoApollo        -> None,
   )
 }

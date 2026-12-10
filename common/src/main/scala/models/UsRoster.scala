@@ -19,7 +19,7 @@ object UsRoster {
 
   /** One venue of the generated roster, with everything the places and the
    *  scrape catalog read off it. */
-  private final case class Venue(cinema: UsCinema, flicksSlug: String, state: String, town: String,
+  private final case class Venue(cinema: UsCinema, flicksSlug: FlicksCinemaSlug, state: String, town: String,
                                 zone: Option[ZoneId])
 
   /** The venues whose own clock is not their page's, by roster name (see `generate_roster.py`). */
@@ -35,7 +35,7 @@ object UsRoster {
       val venues = cinemas.map { case (disp, pill, flicksSlug, venueState, town) =>
         val opening = Opening.generated(Option.when(UsRosterData.seasonal(disp))(SeasonWindow.UnitedStates))
         Venue(new UsCinema(GeneratedRoster.wireName(claimedElsewhere, disp, s"$disp ($venueState)"), pill, opening),
-              flicksSlug, venueState, town, ownZones.get(disp))
+              FlicksCinemaSlug(flicksSlug), venueState, town, ownZones.get(disp))
       }
       // Its towns, then the towns its venues give as their own — New York's boroughs, Los Angeles' Hollywood.
       val places = (name +: (towns ++ TownRanking.ranked(venues.map(_.town)))).distinct
@@ -58,7 +58,7 @@ object UsRoster {
   /** Each US venue's Flicks `/cinema/<slug>/` id — what the scrape catalog binds
    *  to a `FlicksClient` on the `FlicksMarket.UnitedStates` market, and what a
    *  chain-primary venue keeps as its FALLBACK slug. */
-  val flicksSlugByCinema: Map[Cinema, String] = venues.map(v => (v.cinema: Cinema) -> v.flicksSlug).toMap
+  val flicksSlugByCinema: Map[Cinema, FlicksCinemaSlug] = venues.map(v => (v.cinema: Cinema) -> v.flicksSlug).toMap
 
   /** US venues by display name. The display name is the wire key every stored slot
    *  uses and the only stable handle these venues have — they are built at runtime

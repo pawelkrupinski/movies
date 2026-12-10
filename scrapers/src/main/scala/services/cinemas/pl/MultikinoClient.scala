@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import models.{Cinema, CinemaMovie, Multikino}
-import services.cinemas.common.{CinemaScraper, ListingFeed, ListingLedger}
+import services.cinemas.common.{ChainVenueId, CinemaScraper, ListingFeed, ListingLedger}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -27,7 +27,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class MultikinoClient(
   http:              HttpFetch,
-  cinemaId:          String = MultikinoClient.PoznanStaryBrowarId,
+  cinemaId:          MultikinoCinemaId = MultikinoClient.PoznanStaryBrowarId,
   override val cinema: Cinema = Multikino,
   // The country's title rules. An ordinary dependency, not a context param:
   // every scraper is built by `CinemaScraperCatalog`, which has exactly one.
@@ -41,7 +41,7 @@ class MultikinoClient(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
   override def sourceKey: Option[String] = Some(s"${CinemaScraper.urlKey(BaseUrl)}/cinemas/$cinemaId")
   override def listingFeed: ListingFeed = ListingFeed.Chain
-  override def chainVenueId: Option[String] = Some(cinemaId)
+  override def chainVenueId: Option[ChainVenueId] = Some(ChainVenueId(cinemaId.value))
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = MultikinoParser.parse(getApiWithRetry(), cinema, titles)
 
@@ -55,9 +55,9 @@ object MultikinoClient {
 
   /** Multikino's microservice cinema ids are 4-digit zero-padded numbers.
    *  Poznań Stary Browar is `0011`; the other cities pass their own id. */
-  val PoznanStaryBrowarId = "0011"
+  val PoznanStaryBrowarId: MultikinoCinemaId = MultikinoCinemaId("0011")
 
-  def apiUrl(cinemaId: String): String =
+  def apiUrl(cinemaId: MultikinoCinemaId): String =
     s"$BaseUrl/api/microservice/showings/cinemas/$cinemaId/films?minEmbargoLevel=2&includesSession=true&includeSessionAttributes=true"
 
   /** Poznań's API URL — kept as a named constant because the session-handling

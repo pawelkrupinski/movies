@@ -19,10 +19,10 @@ import tools.{HttpFetch, HttpRead, TimeValue}
  * `cinemaOf` is the venue's Filmweb cinema id ([[FilmwebCinemaIdResolver]], resolved at boot), `townsOf` the towns it
  * sits in (`City.townsOf`); Filmweb's town ids are read once, on the first venue a town answers.
  */
-final class FilmwebProgrammes(http: HttpFetch, cinemaOf: String => Option[Int], townsOf: String => Seq[String], today: () => LocalDate) {
+final class FilmwebProgrammes(http: HttpFetch, cinemaOf: String => Option[FilmwebCinemaId], townsOf: String => Seq[String], today: () => LocalDate) {
   import FilmwebProgrammes._
 
-  private lazy val townIds: Map[String, Seq[Int]] =
+  private lazy val townIds: Map[String, Seq[FilmwebTownId]] =
     FilmwebCinemaIdResolver.parseTowns(HttpRead.page(http, FilmwebCinemaIdResolver.TownsUrl)).groupMap(_.name)(_.id)
 
   /** The venue's programme, else its towns'. A failed read throws: the question is asked again. */
@@ -46,16 +46,16 @@ object FilmwebProgrammes {
    *  ([[FilmwebCinemaIdResolver]]) — for a harness with no worker's boot-time resolution to read; dated by `today`,
    *  the day the harness reads Filmweb's programmes on. */
   def resolving(http: HttpFetch, today: () => LocalDate): FilmwebProgrammes = {
-    lazy val ids: Map[String, Int] = resolvedIds(new FilmwebCinemaIdResolver(http).resolveAll())
+    lazy val ids: Map[String, FilmwebCinemaId] = resolvedIds(new FilmwebCinemaIdResolver(http).resolveAll())
     new FilmwebProgrammes(http, venue => ids.get(venue), townsOf, today)
   }
 
   /** Each resolved venue's Filmweb id, by display name. */
-  private def resolvedIds(resolutions: Seq[FilmwebCinemaIdResolver.Resolution]): Map[String, Int] =
+  private def resolvedIds(resolutions: Seq[FilmwebCinemaIdResolver.Resolution]): Map[String, FilmwebCinemaId] =
     resolutions.flatMap(resolution => resolution.filmwebId.map(resolution.cinema.displayName -> _)).toMap
 
-  def cinemaUrl(cinemaId: Int, date: LocalDate): String = s"$Showtimes/cinema/$cinemaId?date=$date"
-  def townUrl(townId: Int, date: LocalDate): String     = s"$Showtimes/city/$townId?date=$date"
+  def cinemaUrl(cinemaId: FilmwebCinemaId, date: LocalDate): String = s"$Showtimes/cinema/$cinemaId?date=$date"
+  def townUrl(townId: FilmwebTownId, date: LocalDate): String     = s"$Showtimes/city/$townId?date=$date"
 
   /** `{"filmDates":{"10085635":["2026-10-07"],…}, …}` as each film's days, sorted by film id. A body that is not JSON throws. */
   def parseProgramme(json: String): Seq[Showing] =

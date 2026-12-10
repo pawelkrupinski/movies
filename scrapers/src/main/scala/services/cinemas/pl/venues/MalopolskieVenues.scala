@@ -8,10 +8,10 @@ object MalopolskieVenues {
   /** The Polish venues wired near Krakow: see [[PolishVenueRegistry]]. */
   object KrakowVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1090", CinemaCityBonarka),
-      cinemaCity("1076", CinemaCityKazimierz),
-      cinemaCity("1064", CinemaCityZakopianka),
-      multikino("0005", MultikinoKrakow),
+      cinemaCity(CinemaCityId("1090"), CinemaCityBonarka),
+      cinemaCity(CinemaCityId("1076"), CinemaCityKazimierz),
+      cinemaCity(CinemaCityId("1064"), CinemaCityZakopianka),
+      multikino(MultikinoCinemaId("0005"), MultikinoKrakow),
       // the two Mikro screens share one instance
       systemBiletowy(KinoMikro, "https://bilety.kinomikro.pl", institution = Some(Institution("Kino Mikro"))),
       systemBiletowy(MikroBronowice, "https://bilety.kinomikro.pl", institution = Some(Institution("Mikro Bronowice"))),
@@ -53,7 +53,7 @@ object MalopolskieVenues {
   /** The Polish venues wired near Tarnow: see [[PolishVenueRegistry]]. */
   object TarnowVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0050", MultikinoTarnow),
+      multikino(MultikinoCinemaId("0050"), MultikinoTarnow),
       msi(KinoMillenium, "https://bilety.csm.tarnow.pl", mvcPath = "/Kino/mvc/pl"),   // LiteSpeed reCAPTCHA-gates a browser UA from our Hetzner IP (since 2026-09-30), not a Decodo IP
       own(kit => new KinoMarzenieClient(kit.biletynaFetch, KinoMarzenie, kit.today)),
     )
@@ -69,10 +69,10 @@ object MalopolskieVenues {
     )
 
     override val nearbyTowns: Seq[PolishVenue] = Seq(
-      filmweb(2408, KinoMCKRadlow),   // Radłów
+      filmweb(FilmwebCinemaId(2408), KinoMCKRadlow),   // Radłów
       bilety24("https://www.bilety24.pl/kino/organizator/gminne-centrum-kultury-i-czytelnictwa-w-lisiej-gorze-1658", KinoCentrumLisiaGora),   // Lisia Góra
       systemBiletowy(KinoJDK, "https://jdk.systembiletowy.pl"),   // Jasło
-      multikino("0051", MultikinoMielec),   // Mielec
+      multikino(MultikinoCinemaId("0051"), MultikinoMielec),   // Mielec
     )
   }
 

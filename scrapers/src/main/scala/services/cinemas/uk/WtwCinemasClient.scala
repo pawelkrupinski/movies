@@ -41,5 +41,5 @@ class WtwCinemasClient(
 
 object WtwCinemasClient {
   /** The plugin's request for a venue's full schedule: every film on sale, every day. */
-  def fullSchedule(cinemaId: String): String = s"action=jacro_filter_result&film_date=moredates&film_type=Now%20Showing&cinema_id=$cinemaId"
+  def fullSchedule(cinemaId: JacroCinemaId): String = s"action=jacro_filter_result&film_date=moredates&film_type=Now%20Showing&cinema_id=$cinemaId"
 }

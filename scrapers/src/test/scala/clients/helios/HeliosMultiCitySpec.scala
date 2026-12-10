@@ -33,7 +33,7 @@ class HeliosMultiCitySpec extends AnyFlatSpec with Matchers {
     movies should not be empty
     movies.map(_.cinema).toSet shouldBe Set(HeliosBlueCity)
     movies.flatMap(_.showtimes).flatMap(_.bookingUrl).foreach { url =>
-      url should include (HeliosVenues.BlueCity.sourceId)
+      url should include (HeliosVenues.BlueCity.sourceId.value)
     }
     movies.flatMap(_.filmUrl).foreach { url =>
       url should startWith (HeliosVenues.BlueCity.baseUrl)

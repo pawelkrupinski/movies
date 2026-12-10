@@ -37,8 +37,8 @@ object SpanishRoster {
 
   /** Each SensaCine-listed venue's `theaterId`. The Ocine venues SensaCine does
    *  not list (`data/spain/ocine.json`'s `unlisted`) have none, and are absent. */
-  val theaterIdByCinema: Map[Cinema, String] =
-    built.venues.collect { case (c, Some(theaterId), _) => (c: Cinema) -> theaterId }.toMap
+  val theaterIdByCinema: Map[Cinema, WebediaTheaterId] =
+    built.venues.collect { case (c, Some(theaterId), _) => (c: Cinema) -> WebediaTheaterId(theaterId) }.toMap
 
   /** Each Ocine venue's ticketing-server slug (`tickets.ocine<slug>.es`), the
    *  scrape primary for every venue named here — SensaCine carries no programme

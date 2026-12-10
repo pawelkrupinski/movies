@@ -19,7 +19,7 @@ object WebediaShowtimesPage {
 
   /** The fields this client needs off one `results[]` element. */
   case class RawWebediaFilm(
-    internalId:     Long,
+    internalId:     SiteFilmId,
     title:          String,
     originalTitle:  Option[String],
     year:           Option[Int],
@@ -48,7 +48,7 @@ object WebediaShowtimesPage {
   private def parseResult(js: JsValue, market: WebediaMarket): Option[RawWebediaFilm] = {
     val movie = js \ "movie"
     for {
-      id    <- (movie \ "internalId").asOpt[Long]
+      id    <- (movie \ "internalId").asOpt[Long].map(id => SiteFilmId(id.toString))
       title <- jsonText(movie \ "title")
     } yield RawWebediaFilm(
       internalId     = id,

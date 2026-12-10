@@ -9,7 +9,7 @@ import models.*
 import models.CountryNames
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.SynopsisProse
+import services.cinemas.common.{SiteFilmId, SynopsisProse}
 import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
@@ -105,12 +105,12 @@ object KinoIskraClient {
   val RepertoireUrl = s"$BaseUrl/repertuar/"
   val TicketingUrl  = "https://bilety.kino-iskra.pl/MSI/mvc/pl"
 
-  def movieUrl(movieId: String): String = s"$BaseUrl/ajax/user/get_movie.php?movie=$movieId"
+  def movieUrl(movieId: SiteFilmId): String = s"$BaseUrl/ajax/user/get_movie.php?movie=$movieId"
 
   /** The MSI portal's page for one day's screenings. */
   def ticketingDayUrl(date: LocalDate): String = s"$TicketingUrl?sort=Name&date=$date"
 
-  private[pl] case class Slot(movieId: String, title: String, showtime: Showtime)
+  private[pl] case class Slot(movieId: SiteFilmId, title: String, showtime: Showtime)
 
   /** What a film's `get_movie.php` record states. */
   private[pl] case class Record(
@@ -155,7 +155,7 @@ object KinoIskraClient {
           dayMonth <- spans.headOption.flatMap(ScrapeDates.parseDayMonth)
           date     <- ScrapeDates.upcomingDate(dayMonth, today)
           time     <- spans.lift(1).flatMap(ScrapeClock.parseHHmm)
-        } yield Slot(heading.attr("data-movie"), title,
+        } yield Slot(SiteFilmId(heading.attr("data-movie")), title,
           Showtime(LocalDateTime.of(date, time), Some(ticketingDayUrl(date)), format = format))
       }
     }

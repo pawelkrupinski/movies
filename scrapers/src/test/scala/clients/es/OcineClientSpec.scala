@@ -1,9 +1,9 @@
 package clients.es
 
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.ListingFeed
-import clients.tools.FakeHttpFetch
-import models.{Cinema, CinemaMovie, SpanishRoster}
+import services.cinemas.common.{ChainVenueId, ListingFeed}
+import clients.tools.{FakeHttpFetch, WebediaVenues}
+import models.{Cinema, CinemaMovie, SpanishRoster, WebediaTheaterId}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,7 +24,7 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues with _
 
   private val Today = LocalDate.of(2026, 9, 25)
   private val Girona: Cinema =
-    SpanishRoster.theaterIdByCinema.collectFirst { case (c, "E0362") => c }.value
+    WebediaVenues.at(SpanishRoster.theaterIdByCinema, WebediaTheaterId("E0362"))
 
   private def clientOn(fixtures: HttpFetch) = new OcineClient(fixtures, "tickets.ocinegirona.es", Girona, today = Today)
 
@@ -164,7 +164,7 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues with _
     val client = clientOn(new FakeHttpFetch("ocine"))
     client.scrapeHosts shouldBe Set("tickets.ocinegirona.es")
     client.sourceUrl.value shouldBe "https://tickets.ocinegirona.es/"
-    client.chainVenueId.value shouldBe "tickets.ocinegirona.es"
+    client.chainVenueId.value shouldBe ChainVenueId("tickets.ocinegirona.es")
     client.listingFeed shouldBe ListingFeed.Chain
   }
 

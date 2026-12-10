@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, SiteFilmId}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.HttpFetch
 
@@ -55,7 +55,7 @@ object KinoOrzelClient {
   // separating dash — backtracking lands the split on the real date boundary.
   private val TitlePat     = raw"""^Film:\s*(.+?)\s*-\s*(\d{4}-\d{2}-\d{2})\s+(${ScrapeClock.IsoClockText})\s*-\s*.+$$""".r
 
-  private case class RawSlot(filmId: String, title: String, dateTime: LocalDateTime, booking: String, poster: Option[String])
+  private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, booking: String, poster: Option[String])
 
   /** Parse the organiser listing into the cinema's grouped films. Public for
     * the spec's fixture replay. */
@@ -75,7 +75,7 @@ object KinoOrzelClient {
               val slug    = href.stripPrefix(s"/kino/$OrganizerId-").takeWhile(_ != '?')
               val booking = s"$BaseUrl/kup-bilet-na-$OrganizerId-$slug?id=$sessionId"
               val poster  = Option(a.selectFirst(".image")).flatMap(e => ScrapeImages.cssUrl(e.attr("style")))
-              RawSlot(filmId, title, dt, booking, poster)
+              RawSlot(SiteFilmId(filmId), title, dt, booking, poster)
             }
         case _ => None
       }

@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ScrapeHorizon
-import services.cinemas.uk.{CurzonClient, CurzonParser, VistaAuthHarvester, VistaBearer, VistaChain, VistaOcapi}
+import services.cinemas.uk.{CurzonClient, CurzonParser, VistaAuthHarvester, VistaBearer, VistaChain, VistaOcapi, VistaSiteId}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -33,7 +33,7 @@ class CurzonClientSpec extends AnyFlatSpec with Matchers with OptionValues with 
   }
 
   "parseScreeningDates" should "read the venue's business dates, deduped + sorted, out to the advance bookings" in {
-    val dates = CurzonParser.parseScreeningDates(FixtureFile.read(s"$fixtureBase/film-screening-dates.json"), siteId)
+    val dates = CurzonParser.parseScreeningDates(FixtureFile.read(s"$fixtureBase/film-screening-dates.json"), VistaSiteId(siteId))
     dates.size shouldBe 37
     dates.head shouldBe LocalDate.of(2026, 12, 4)
     dates.last shouldBe LocalDate.of(2027, 3, 5)
@@ -41,7 +41,7 @@ class CurzonClientSpec extends AnyFlatSpec with Matchers with OptionValues with 
   }
 
   private val movies =
-    CurzonParser.parseShowtimes(FixtureFile.read(s"$fixtureBase/showtimes/by-business-date/2026-12-05.json"), cinema, siteId)
+    CurzonParser.parseShowtimes(FixtureFile.read(s"$fixtureBase/showtimes/by-business-date/2026-12-05.json"), cinema, VistaSiteId(siteId))
 
   "parseShowtimes" should "produce one row per film on the day, with Curzon's film facts" in {
     movies.map(_.movie.title) should contain theSameElementsAs
@@ -83,7 +83,7 @@ class CurzonClientSpec extends AnyFlatSpec with Matchers with OptionValues with 
   private val fake = new FakeHttpFetch("curzon")
 
   private def client(today: LocalDate = date, bearer: VistaBearer = VistaBearer.fixed(Some("test-bearer"))) =
-    new CurzonClient(new VistaOcapi(VistaChain.Curzon, fake, bearer), siteId, cinema, today = today)
+    new CurzonClient(new VistaOcapi(VistaChain.Curzon, fake, bearer), VistaSiteId(siteId), cinema, today = today)
 
   "planChunks" should "plan exactly the days Curzon's own date list names, none invented" in {
     val days = client().planChunks()

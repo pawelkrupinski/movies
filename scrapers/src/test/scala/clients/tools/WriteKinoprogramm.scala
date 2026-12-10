@@ -1,6 +1,6 @@
 package clients.tools
 
-import models.GermanRoster
+import models.{GermanRoster, WebediaTheaterId}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.KinoprogrammClient
 import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
@@ -28,7 +28,7 @@ object WriteKinoprogramm {
     val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(1.second), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis))
     val fetch = new RecordMissingFetch("kinoprogramm", Set("kinoprogramm.com"), live)
     Venues.foreach { case (theaterId, path) =>
-      val cinema = GermanRoster.theaterIdByCinema.collectFirst { case (c, id) if id == theaterId => c }.get
+      val cinema = WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId(theaterId))
       val movies = new KinoprogrammClient(fetch, path, cinema, today = today, filmPages = fetch).fetch()
       println(s"${cinema.displayName}: ${movies.size} films, ${movies.flatMap(_.showtimes).size} showtimes, " +
         s"${movies.count(_.synopsis.isDefined)} with a synopsis, " +

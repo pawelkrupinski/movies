@@ -46,10 +46,10 @@ object GatsbyBoxOfficeParser {
    *  list of theatres and keys the reply by id, even though we only ever ask for one). `baseUrl` turns the catalogue's
    *  site-relative `path` into the absolute film-page URL. `ageRatings` are the certificates the brand's rating system
    *  speaks: BBFC for the UK brands, MPA for the US. */
-  final case class Venue(theaterId: String, cinema: Cinema, baseUrl: String, ageRatings: Set[String] = BbfcCertificates)
+  final case class Venue(theaterId: BoxOfficeTheaterId, cinema: Cinema, baseUrl: String, ageRatings: Set[String] = BbfcCertificates)
 
   /** Join the venue's schedule against the chain's film catalogue. */
-  def parse(scheduleJson: String, catalogueJson: String, venue: Venue, details: Map[String, FilmDetails] = Map.empty): Seq[CinemaMovie] = {
+  def parse(scheduleJson: String, catalogueJson: String, venue: Venue, details: Map[SiteFilmId, FilmDetails] = Map.empty): Seq[CinemaMovie] = {
     val catalogue = parseCatalogue(catalogueJson)
     scheduleOf(scheduleJson, venue.theaterId).flatMap { case (movieId, byDate) =>
       val showtimes = parseShowtimes(byDate)
@@ -60,12 +60,12 @@ object GatsbyBoxOfficeParser {
   }
 
   // A body that is not JSON throws: a failed read, never an empty programme.
-  private def scheduleOf(scheduleJson: String, theaterId: String): Seq[(String, JsValue)] =
-    (Json.parse(scheduleJson) \ theaterId \ "schedule")
-      .asOpt[JsObject].map(_.fields.toSeq).getOrElse(Seq.empty)
+  private def scheduleOf(scheduleJson: String, theaterId: BoxOfficeTheaterId): Seq[(SiteFilmId, JsValue)] =
+    (Json.parse(scheduleJson) \ theaterId.value \ "schedule")
+      .asOpt[JsObject].map(_.fields.toSeq.map { case (id, byDate) => SiteFilmId(id) -> byDate }).getOrElse(Seq.empty)
 
   /** The film ids a venue's schedule lists: what the details request asks about. */
-  def scheduledMovieIds(scheduleJson: String, theaterId: String): Seq[String] = scheduleOf(scheduleJson, theaterId).map(_._1)
+  def scheduledMovieIds(scheduleJson: String, theaterId: BoxOfficeTheaterId): Seq[SiteFilmId] = scheduleOf(scheduleJson, theaterId).map(_._1)
 
   /** What the platform's `movies?ids=` endpoint knows of a film and its static catalogue query does
    *  not select: the credits and running time the site renders client-side. `release` is the brand's
@@ -83,9 +83,9 @@ object GatsbyBoxOfficeParser {
 
   /** `movies?ids=…`: a JSON array of films keyed by the catalogue's id. Directors and co-directors are
    *  both credited as directors; `runtime` is in seconds. */
-  def parseDetails(json: String): Map[String, FilmDetails] =
+  def parseDetails(json: String): Map[SiteFilmId, FilmDetails] =
     ScraperParse.json(json).flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>
-      jsonText(n \ "id").map(_ -> detailsOf(n))
+      jsonText(n \ "id").map(id => SiteFilmId(id) -> detailsOf(n))
     }.toMap
 
   /** One film node of a `movies?ids=` response: `direction` and `coDirection` are separate arrays
@@ -104,7 +104,7 @@ object GatsbyBoxOfficeParser {
   /** `data.allMovie.nodes[]` keyed by the same numeric id the schedule uses.
    *  Pure + public so a spec can assert the catalogue independently of any
    *  schedule. */
-  def parseCatalogue(json: String): Map[String, CatalogueFilm] =
+  def parseCatalogue(json: String): Map[SiteFilmId, CatalogueFilm] =
     // Not JSON, or JSON without the node list (a GraphQL error answer), throws: with
     // no catalogue every scheduled film would drop and the venue read empty.
     (Json.parse(json) \ "data" \ "allMovie" \ "nodes").asOpt[Seq[JsValue]]
@@ -113,7 +113,7 @@ object GatsbyBoxOfficeParser {
         for {
           id    <- jsonText(n \ "id")
           title <- jsonText(n \ "title").map(closeDanglingParenthesis)
-        } yield id -> CatalogueFilm(
+        } yield SiteFilmId(id) -> CatalogueFilm(
           title = title,
           // Both brands echo the same string here for English-language films;
           // carry it only when it genuinely differs, matching the Webedia
@@ -159,7 +159,7 @@ object GatsbyBoxOfficeParser {
    *  screening can repeat across the tag-suffixed session ids, and time-ordered
    *  so the row is stable between scrapes. */
   private def parseShowtimes(byDate: JsValue): Seq[Showtime] =
-    byDate.asOpt[JsObject].map(_.fields.toSeq).getOrElse(Seq.empty)
+    byDate.asOpt[JsObject].map(_.fields.toSeq.map { case (id, byDate) => SiteFilmId(id) -> byDate }).getOrElse(Seq.empty)
       .sortBy(_._1)
       .flatMap { case (_, sessions) =>
         sessions.asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(parseSession)
@@ -231,7 +231,7 @@ object GatsbyBoxOfficeParser {
   }
 
   private def toCinemaMovie(
-    movieId:   String,
+    movieId:   SiteFilmId,
     film:      CatalogueFilm,
     showtimes: Seq[Showtime],
     venue:     Venue,
@@ -256,7 +256,7 @@ object GatsbyBoxOfficeParser {
       showtimes   = showtimes,
       // The platform's own film id — stable across venues within a brand, so a
       // merge can recognise the same film at two Showcase venues.
-      externalIds = Map("boxoffice" -> movieId),
+      externalIds = Map("boxoffice" -> movieId.value),
       trailerUrl  = film.trailerUrl
     )
   }

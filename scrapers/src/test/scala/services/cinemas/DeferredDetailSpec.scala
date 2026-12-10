@@ -38,7 +38,7 @@ class DeferredDetailSpec extends AnyFlatSpec with Matchers {
     ("Ujazdowski",     new UjazdowskiClient(new FakeHttpFetch("ujazdowski"), today = java.time.LocalDate.of(2026, 6, 13))),
     ("Ekobilet",       new EkobiletClient(new FakeHttpFetch("kino-meduza"), "opolskielamy", models.KinoMeduza, LocalDate.of(2026, 6, 8))),
     ("Kino Wars",      new KinoWarsClient(new FakeHttpFetch("kino-wars"))),
-    ("Cinema City",    new CinemaCityScraper(new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer), "1078", models.CinemaCityPoznanPlaza))
+    ("Cinema City",    new CinemaCityScraper(new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer), CinemaCityId("1078"), models.CinemaCityPoznanPlaza))
   )
 
   clients.foreach { case (name, client) =>

@@ -8,7 +8,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{DetailFetchOutcome, ScrapeHorizon}
-import services.cinemas.us.{AlamoDrafthouseClient, AlamoDrafthouseParser}
+import services.cinemas.us.{AlamoDrafthouseClient, AlamoDrafthouseParser, AlamoVenueSlug}
 import tools.{HttpFetch, RoutingHttpFetch}
 
 import java.time.{LocalDate, LocalDateTime}
@@ -28,7 +28,7 @@ class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionVal
   private val Lakeline = UsRoster.byDisplayName("Alamo Drafthouse Lakeline")
 
   private def clientOn(fixtures: HttpFetch, venueSlug: String = "lakeline") =
-    new AlamoDrafthouseClient(fixtures, fixtures, venueSlug, Lakeline, today = Today)
+    new AlamoDrafthouseClient(fixtures, fixtures, AlamoVenueSlug(venueSlug), Lakeline, today = Today)
 
   protected val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("alamo-drafthouse")).fetch()
 
@@ -134,7 +134,7 @@ class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionVal
   // ── the horizon: ONE request, and the whole advertised programme ──────────
 
   "the venue's whole programme" should "arrive in a single request" in {
-    AlamoDrafthouseClient.scheduleUrl("lakeline") shouldBe
+    AlamoDrafthouseClient.scheduleUrl(AlamoVenueSlug("lakeline")) shouldBe
       "https://drafthouse.com/s/mother/v2/schedule/venue/lakeline"
   }
 

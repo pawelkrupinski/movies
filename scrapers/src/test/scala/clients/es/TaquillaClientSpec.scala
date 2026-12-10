@@ -1,6 +1,6 @@
 package clients.es
 
-import clients.tools.{FakeHttpFetch, RecordTaquilla}
+import clients.tools.{FakeHttpFetch, RecordTaquilla, WebediaVenues}
 import models.{Cinema, CinemaMovie, SpanishRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -21,7 +21,7 @@ class TaquillaClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
 
   private val Today = LocalDate.of(2026, 10, 12)
   private val Ingenio: Cinema =
-    SpanishRoster.theaterIdByCinema.collectFirst { case (c, RecordTaquilla.TheaterId) => c }.value
+    WebediaVenues.at(SpanishRoster.theaterIdByCinema, RecordTaquilla.TheaterId)
 
   private def client(today: LocalDate = Today) =
     new TaquillaClient(new FakeHttpFetch("taquilla", strict = true), RecordTaquilla.Venue, Ingenio, today = today)

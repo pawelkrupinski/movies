@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse, SiteEventId, SiteFilmId}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, SingleSiteScraper, DayChunks, PageDetails, FilmDetail, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
@@ -44,7 +44,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
   private val DayFmt      = DateTimeFormatter.ofPattern("dd-MM-yyyy")
   private val FilmIdPat   = """op\.s\?id=(\d+)""".r
 
-  private case class RawSlot(filmId: String, title: String, eventId: String,
+  private case class RawSlot(filmId: SiteFilmId, title: String, eventId: SiteEventId,
                              dateTime: LocalDateTime, bookingUrl: String)
 
   private def dayUrl(date: LocalDate): String =
@@ -126,7 +126,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
       href     = slot.attr("href")
       eventId <- NoweHoryzontyClient.EventIdPat.findFirstMatchIn(href).map(_.group(1))
       time    <- ScrapeClock.parseHHmm(slot.text.trim)
-    } yield RawSlot(filmId, title, eventId, date.atTime(time), if (href.startsWith("http")) href else s"$BaseUrl/$href")
+    } yield RawSlot(SiteFilmId(filmId), title, SiteEventId(eventId), date.atTime(time), if (href.startsWith("http")) href else s"$BaseUrl/$href")
 }
 
 object NoweHoryzontyClient {

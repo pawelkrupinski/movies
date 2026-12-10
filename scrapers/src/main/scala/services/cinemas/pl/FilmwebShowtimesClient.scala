@@ -53,7 +53,7 @@ import tools.{HttpFetch, HttpRead, JsonText, ParallelDetailFetch, TimeValue}
  */
 class FilmwebShowtimesClient(
   http:     HttpFetch,
-  cinemaId: Int,
+  cinemaId: FilmwebCinemaId,
   override val cinema: Cinema,
   // How long the seances page may take before it counts as failed.
   pageTimeout: FiniteDuration = 1.minute
@@ -111,7 +111,7 @@ class FilmwebShowtimesClient(
   // One /title/{id}/info per unique film, in parallel. A film whose info failed is still listed
   // under its seance's own title; only one with no such title is dropped, and only its page leaves
   // the listing incomplete.
-  private def readInfos(seances: Seq[RawSeance])(using ListingLedger): Map[Long, Option[FilmInfo]] = {
+  private def readInfos(seances: Seq[RawSeance])(using ListingLedger): Map[FilmwebId, Option[FilmInfo]] = {
     val infoReads = ListingPages.readEnrichment("filmweb-title-info", seances.map(_.filmId).distinct, id => titleInfoUrl(id),
       timeout = 1.minute) { url => parseFilmInfo(HttpRead.page(http, url)) }
     val titled = seances.filter(_.fallbackTitle.nonEmpty).map(_.filmId).toSet
@@ -119,7 +119,7 @@ class FilmwebShowtimesClient(
     infoReads.flatMap { case (id, attempt) => attempt.toOption.map(id -> _) }.toMap
   }
 
-  private def movieOf(filmId: Long, info: Option[FilmInfo], group: Seq[RawSeance], showtimes: Seq[Showtime]): Option[CinemaMovie] =
+  private def movieOf(filmId: FilmwebId, info: Option[FilmInfo], group: Seq[RawSeance], showtimes: Seq[Showtime]): Option[CinemaMovie] =
     info.flatMap(_.title).map(_.trim).filter(_.nonEmpty).orElse(group.flatMap(_.fallbackTitle).headOption).map { t =>
       CinemaMovie(
         movie       = Movie(
@@ -146,7 +146,7 @@ class FilmwebShowtimesClient(
   def parseSeances(json: String): Seq[RawSeance] =
     Json.parse(json).asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty).flatMap { js =>
       for {
-        filmId <- (js \ "film").asOpt[Long]
+        filmId <- (js \ "film").asOpt[Int].map(FilmwebId(_))
         date   <- (js \ "date").asOpt[String].flatMap(d => TimeValue.of(LocalDate.parse(d)))
       } yield {
         val format        = formatTokens(js)
@@ -179,7 +179,7 @@ object FilmwebShowtimesClient {
   private val ApiBase     = "https://www.filmweb.pl/api/v1"
   private val PosterBase  = "https://fwcdn.pl/fpo"
 
-  def cinemaInfoUrl(cinemaId: Int): String = s"$ApiBase/cinema/$cinemaId/info"
+  def cinemaInfoUrl(cinemaId: FilmwebCinemaId): String = s"$ApiBase/cinema/$cinemaId/info"
 
   /** What `/cinema/<id>/info` says of a venue: `{"name":"Kino nad Wartą",
    *  "city":"Koło","street":"Słowackiego 5",…,"lat":52.19659,"lon":18.64015}`.
@@ -198,7 +198,7 @@ object FilmwebShowtimesClient {
    *  percent-encoded UTF-8 with spaces as `+`, which `URLEncoder.encode`
    *  reproduces exactly (verified against the live redirect target across many
    *  venues, incl. Polish-character cities and multi-word names). */
-  def canonicalSourceUrl(name: String, city: String, cinemaId: Int): String = {
+  def canonicalSourceUrl(name: String, city: String, cinemaId: FilmwebCinemaId): String = {
     def enc(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8)
     s"https://www.filmweb.pl/showtimes/${enc(city)}/${enc(name)}-$cinemaId"
   }
@@ -214,11 +214,11 @@ object FilmwebShowtimesClient {
     "lektor"    -> "LEK"
   )
 
-  def seancesUrl(cinemaId: Int): String = s"$ApiBase/cinema/$cinemaId/seances"
+  def seancesUrl(cinemaId: FilmwebCinemaId): String = s"$ApiBase/cinema/$cinemaId/seances"
 
-  def titleInfoUrl(filmId: Long): String = s"$ApiBase/title/$filmId/info"
+  def titleInfoUrl(filmId: FilmwebId): String = s"$ApiBase/title/$filmId/info"
 
-  def filmPageUrl(filmId: Long): String = s"https://www.filmweb.pl/film/$filmId"
+  def filmPageUrl(filmId: FilmwebId): String = s"https://www.filmweb.pl/film/$filmId"
 
   /** Poster URL: prepend the film-poster bucket and swap the `$` size placeholder for `3`
    *  (500×720; `2` is a 140×200 thumbnail). The `ppo` bucket this was once built on answers 403
@@ -236,7 +236,7 @@ object FilmwebShowtimesClient {
   /** One screening row from the seances endpoint: the film id, the parsed
    *  showtimes (date + hour + booking link + format), and Filmweb's optional
    *  inline `title` (a fallback when /title/info doesn't resolve a title). */
-  case class RawSeance(filmId: Long, showtimes: Seq[Showtime], fallbackTitle: Option[String])
+  case class RawSeance(filmId: FilmwebId, showtimes: Seq[Showtime], fallbackTitle: Option[String])
 
   /** Distilled /title/{id}/info — the fields this client needs. */
   case class FilmInfo(

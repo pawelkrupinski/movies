@@ -12,6 +12,7 @@ import services.cinemas.roster.SourceReading._
 import tools.{FetchedPage, HttpStatusException}
 
 import java.time.LocalDate
+import services.cinemas.common.ChainVenueId
 
 /** The chains' own venue lists, recorded 2026-09-23, read by the online roster
  *  audit — and the whole Polish roster's chain venues checked against them. */
@@ -31,12 +32,12 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
   }
 
   "Helios's list" should "publish each venue's town, street without the postcode Helios appends, and coordinates" in {
-    Helios.parse(page(HeliosCinemas)).get("34b23726-7c53-483b-a0e5-13dfca6075ba") shouldBe
+    Helios.parse(page(HeliosCinemas)).get(ChainVenueId("34b23726-7c53-483b-a0e5-13dfca6075ba")) shouldBe
       Some(PublishedVenue("Legnica", Some("ul. Najświętszej Marii Panny 9"), Some(GeoPoint(51.210865, 16.163681))))
   }
 
   "Cinema City's list" should "publish each venue's town, street and coordinates" in {
-    CinemaCity.parse(page(CinemaCityCinemas)).get("1100") shouldBe
+    CinemaCity.parse(page(CinemaCityCinemas)).get(ChainVenueId("1100")) shouldBe
       Some(PublishedVenue("Biała Podlaska", Some("ul. Brzeska 27"), Some(GeoPoint(52.03441, 23.12303))))
   }
 
@@ -44,20 +45,20 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
   // endpoint, before the list could be read: each is the town it was meant as.
   "Multikino's list" should "name the town of each venue, the six regional-hub ids among them" in {
     val listed = Multikino.parse(page(MultikinoCinemas))
-    Seq("0039", "0038", "0051", "0048", "0044", "0031").map(id => listed.get(id).map(_.town)) shouldBe
+    Seq("0039", "0038", "0051", "0048", "0044", "0031").map(id => listed.get(ChainVenueId(id)).map(_.town)) shouldBe
       Seq("Pruszków", "Jaworzno", "Mielec", "Głogów", "Leszno", "Zgorzelec").map(Some(_))
-    listed.get("0052").map(_.town) shouldBe Some("Warszawa G City Reduta")
+    listed.get(ChainVenueId("0052")).map(_.town) shouldBe Some("Warszawa G City Reduta")
   }
 
   "readDirectory" should "report a venue whose id the chain no longer lists as gone" in {
     val venue = AuditedVenue("leszno", "Multikino Leszno", "https://www.multikino.pl", Seq("Leszno"))
-    val Right(readings) = RosterSourceReader.readDirectory(recorded, Today)(Multikino, Seq("0099" -> venue)): @unchecked
+    val Right(readings) = RosterSourceReader.readDirectory(recorded, Today)(Multikino, Seq(ChainVenueId("0099") -> venue)): @unchecked
     readings.map(_._2) should matchPattern { case Seq(Gone(_)) => }
   }
 
   it should "note a list it could not read, once for all its venues, without failing the run" in {
     val blocked: String => FetchedPage = url => throw new HttpStatusException(403, "GET", url, None)
-    val venues = Seq("0044", "0031").map(id => id -> AuditedVenue("leszno", s"M$id", "https://www.multikino.pl", Seq("Leszno")))
+    val venues = Seq("0044", "0031").map(id => ChainVenueId(id) -> AuditedVenue("leszno", s"M$id", "https://www.multikino.pl", Seq("Leszno")))
     RosterSourceReader.readDirectory(blocked, Today)(Multikino, venues) should matchPattern {
       case Left(DirectoryNotRead("Multikino", 2, _, false)) =>
     }
@@ -68,7 +69,7 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
   // an empty list and be reported as the chain listing no venues at all.
   it should "name why an unparseable list was not read, not report it as listing nothing" in {
     val maintenance: String => FetchedPage = url => FetchedPage(url, "<html>Przerwa techniczna</html>")
-    val venues = Seq("0044" -> AuditedVenue("leszno", "M0044", "https://www.multikino.pl", Seq("Leszno")))
+    val venues = Seq(ChainVenueId("0044") -> AuditedVenue("leszno", "M0044", "https://www.multikino.pl", Seq("Leszno")))
     val Left(notRead) = RosterSourceReader.readDirectory(maintenance, Today)(Multikino, venues): @unchecked
     notRead.detail should not include ("no venues in the answer")
     notRead.detail should include ("Exception")

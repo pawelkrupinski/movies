@@ -1,12 +1,13 @@
 package services.cinemas.uk
 
 import clients.tools.FakeHttpFetch
-import models.UkRoster
+import models.{FlicksCinemaSlug, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.charset.StandardCharsets
 import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.BoxOfficeTheaterId
 
 /** Every UK venue's sources, read from `generated/uk-sources/sources.tsv` (`data/uk/scripts/generate_roster.py`)
  *  through [[UkFeed.parse]] into [[UkSourcesData]]. */
@@ -39,7 +40,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     primary("CurzonCinemaSeaContainersMondrian") shouldBe Some(UkFeed.VeeziSessions(veezi, "2nCgk/HqU0+U8Yyr8O2GXA=="))
     primary("MalvernTheatres") shouldBe Some(UkFeed.EventsCalendarCinema("https://www.visitthemalverns.org", Some("cinema")))
     primary("AdamSmithTheatreKirkcaldy") shouldBe Some(UkFeed.Spektrix("onfife", Some("Adam Smith Theatre")))
-    primary("WaterfrontGreenock") shouldBe Some(UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", "X077J"))
+    primary("WaterfrontGreenock") shouldBe Some(UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", BoxOfficeTheaterId("X077J")))
     primary("LeatherheadTheatreCinemaLeatherhead") shouldBe Some(UkFeed.EventsCalendarCinema("https://theleatherheadtheatre.com", Some("cinema")))
     primary("TivoliTheatreWimborne") shouldBe Some(UkFeed.TivoliWimborne("https://www.tivoliwimborne.co.uk"))
     primary("PavilionCinemaWhitby") shouldBe Some(UkFeed.WhitbyPavilion("https://whitbypavilion.co.uk"))
@@ -70,7 +71,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
   }
 
   "UkFeed.parse" should "build each kind from its arguments, a Spektrix building optional" in {
-    UkFeed.parse("flicks", Seq("ilkley-cinema")) shouldBe UkFeed.Flicks("ilkley-cinema")
+    UkFeed.parse("flicks", Seq("ilkley-cinema")) shouldBe UkFeed.Flicks(FlicksCinemaSlug("ilkley-cinema"))
     UkFeed.parse("savoyBoxOffice", Seq("https://x/X.dll/")) shouldBe UkFeed.SavoyBoxOffice("https://x/X.dll/")
     UkFeed.parse("spektrix", Seq("leeds", "Hyde Park Picture House")) shouldBe
       UkFeed.Spektrix("leeds", Some("Hyde Park Picture House"))
@@ -96,14 +97,14 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("gulbenkian", Seq("https://x.example")) shouldBe UkFeed.Gulbenkian("https://x.example")
     UkFeed.parse("eventsCalendarCinema", Seq("https://totnescinema.co.uk/03")) shouldBe UkFeed.EventsCalendarCinema("https://totnescinema.co.uk/03")
     UkFeed.parse("eventsCalendarCinema", Seq("https://www.visitthemalverns.org", "cinema")) shouldBe UkFeed.EventsCalendarCinema("https://www.visitthemalverns.org", Some("cinema"))
-    UkFeed.parse("gatsbyBoxOffice", Seq("https://www.waterfrontcinema.co.uk", "X077J")) shouldBe UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", "X077J")
+    UkFeed.parse("gatsbyBoxOffice", Seq("https://www.waterfrontcinema.co.uk", "X077J")) shouldBe UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", BoxOfficeTheaterId("X077J"))
     UkFeed.parse("qftBelfast", Seq("https://queensfilmtheatre.com")) shouldBe UkFeed.QftBelfast("https://queensfilmtheatre.com")
     UkFeed.parse("admitOneDetails", Seq("https://brunswickmoviebowl.admit-one.eu")) shouldBe UkFeed.AdmitOneDetails("https://brunswickmoviebowl.admit-one.eu")
     UkFeed.parse("spektrixCinema", Seq("tynesidecinema")) shouldBe UkFeed.Spektrix("tynesidecinema", None, SpektrixClient.Programme.EveryEventAFilm)
     UkFeed.parse("ticketsolveLayout", Seq("davidleancinema", "David Lean Cinema")) shouldBe
       UkFeed.Ticketsolve("davidleancinema", TicketsolveClient.Programme.InLayout("David Lean Cinema"))
-    UkFeed.parse("curzon", Seq("SOH1")) shouldBe UkFeed.Curzon("SOH1")
-    UkFeed.parse("indy", Seq("10", "https://www.jamjarcinema.com")) shouldBe UkFeed.Indy("10", "https://www.jamjarcinema.com")
+    UkFeed.parse("curzon", Seq("SOH1")) shouldBe UkFeed.Curzon(VistaSiteId("SOH1"))
+    UkFeed.parse("indy", Seq("10", "https://www.jamjarcinema.com")) shouldBe UkFeed.Indy(IndySiteId("10"), "https://www.jamjarcinema.com")
     UkFeed.parse("admitOneLatinPanels", Seq("https://x.example/whatson")) shouldBe UkFeed.AdmitOneLatinPanels("https://x.example/whatson")
     UkFeed.parse("admitOneTimes", Seq("https://x.example/whatson/all")) shouldBe UkFeed.AdmitOneTimes("https://x.example/whatson/all")
     UkFeed.parse("kinoDigital", Seq("https://www.kinodigital.co.uk/x")) shouldBe UkFeed.KinoDigital("https://www.kinodigital.co.uk/x")
@@ -111,7 +112,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("capitolHorsham", Seq("https://www.thecapitolhorsham.com")) shouldBe UkFeed.CapitolHorsham("https://www.thecapitolhorsham.com")
     UkFeed.parse("saffronScreen", Seq("https://saffronscreen.com")) shouldBe UkFeed.SaffronScreen("https://saffronscreen.com")
     UkFeed.parse("castleCinema", Seq("https://castlesidcup.com")) shouldBe UkFeed.CastleCinema("https://castlesidcup.com")
-    UkFeed.parse("electricCinema", Seq("603", "https://www.electriccinema.co.uk")) shouldBe UkFeed.ElectricCinema("603", "https://www.electriccinema.co.uk")
+    UkFeed.parse("electricCinema", Seq("603", "https://www.electriccinema.co.uk")) shouldBe UkFeed.ElectricCinema(ElectricCinemaId("603"), "https://www.electriccinema.co.uk")
     UkFeed.parse("sjtScarborough", Seq("https://sjt.uk.com")) shouldBe UkFeed.SjtScarborough("https://sjt.uk.com")
     UkFeed.parse("diaryProgramme", Seq("https://starandshadow.org.uk")) shouldBe UkFeed.DiaryProgramme("https://starandshadow.org.uk")
     UkFeed.parse("wixEventsCinema", Seq("https://www.empiresandwich.co.uk")) shouldBe UkFeed.WixEventsCinema("https://www.empiresandwich.co.uk")

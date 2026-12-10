@@ -8,18 +8,18 @@ object MazowieckieVenues {
   /** The Polish venues wired near Warszawa: see [[PolishVenueRegistry]]. */
   object WarszawaVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1074", CinemaCityArkadia),
-      cinemaCity("1061", CinemaCityBemowo),
-      cinemaCity("1096", CinemaCityGaleriaPolnocna),
-      cinemaCity("1069", CinemaCityJanki),
-      cinemaCity("1070", CinemaCityMokotow),
-      cinemaCity("1068", CinemaCityPromenada),
-      cinemaCity("1060", CinemaCitySadyba),
-      multikino("0013", MultikinoZloteTarasy),
-      multikino("0040", MultikinoMlociny),
-      multikino("0052", MultikinoReduta),
-      multikino("0024", MultikinoTargowek),
-      multikino("0025", MultikinoWolaPark),
+      cinemaCity(CinemaCityId("1074"), CinemaCityArkadia),
+      cinemaCity(CinemaCityId("1061"), CinemaCityBemowo),
+      cinemaCity(CinemaCityId("1096"), CinemaCityGaleriaPolnocna),
+      cinemaCity(CinemaCityId("1069"), CinemaCityJanki),
+      cinemaCity(CinemaCityId("1070"), CinemaCityMokotow),
+      cinemaCity(CinemaCityId("1068"), CinemaCityPromenada),
+      cinemaCity(CinemaCityId("1060"), CinemaCitySadyba),
+      multikino(MultikinoCinemaId("0013"), MultikinoZloteTarasy),
+      multikino(MultikinoCinemaId("0040"), MultikinoMlociny),
+      multikino(MultikinoCinemaId("0052"), MultikinoReduta),
+      multikino(MultikinoCinemaId("0024"), MultikinoTargowek),
+      multikino(MultikinoCinemaId("0025"), MultikinoWolaPark),
       helios(HeliosVenues.BlueCity),
       own(kit => new MuranowClient(kit.http, kit.today)),
       bilety24Subdomain(KinoLuna, "https://kinoluna.bilety24.pl"),
@@ -64,8 +64,8 @@ object MazowieckieVenues {
       biletyna(KinoUciecha, "https://biletyna.pl/Gora-Kalwaria/Kino-Uciecha"),   // Góra Kalwaria
       helios(HeliosVenues.Wolomin),   // Wołomin
       biletyna(KinoKulturaWolomin, "https://biletyna.pl/Wolomin/Kino-Kultura"),   // Wołomin
-      filmweb(2079, KinoTeatrKurtyna),   // Sulejówek
-      multikino("0039", MultikinoPruszkow),   // Pruszków
+      filmweb(FilmwebCinemaId(2079), KinoTeatrKurtyna),   // Sulejówek
+      multikino(MultikinoCinemaId("0039"), MultikinoPruszkow),   // Pruszków
       // Filmweb (3137 / 1532) had gone empty for both by 2026-09-27 while each kept
       // selling its film nights on biletyna. CKiS Pruszków screens in the Centrum
       // Dziedzictwa Kulturowego hall; Grajewo's "Dom Kultury" is the Grajewskie
@@ -81,13 +81,13 @@ object MazowieckieVenues {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Siedlce),   // Siedlce
       noveKino("siedlce", NoveKinoSiedlce),   // Siedlce
-      filmweb(2073, KinoSokolSokolowPodlaski),   // Sokołów Podlaski
+      filmweb(FilmwebCinemaId(2073), KinoSokolSokolowPodlaski),   // Sokołów Podlaski
       // One screen Filmweb split across two ids (1658 "Kino Sława", 1850 "Kino za
       // Rogiem", the room's older name), sharing slots; biletyna sells all of it.
       biletyna(KinoSlawa, "https://biletyna.pl/Miedzyrzec-Podlaski/Kino-Slawa"),   // Międzyrzec Podlaski
       biletyna(KinoKongres, "https://biletyna.pl/Wegrow/Wegrowski-Osrodek-Kultury"),   // Węgrów
       own(kit => new KinoLukowClient(kit.http, KinoLukow)),   // Łuków
-      cinemaCity("1100", CinemaCityBialaPodlaska),   // Biała Podlaska
+      cinemaCity(CinemaCityId("1100"), CinemaCityBialaPodlaska),   // Biała Podlaska
       systemBiletowy(KinoWilga, "https://grl.systembiletowy.pl"),   // Garwolin
     )
   }
@@ -108,7 +108,7 @@ object MazowieckieVenues {
   object RadomVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Radom),
-      multikino("0026", MultikinoRadom),
+      multikino(MultikinoCinemaId("0026"), MultikinoRadom),
       own(kit => new McswElektrowniaCinemaClient(kit.http, McswElektrowniaCinema, kit.today)),
     )
 

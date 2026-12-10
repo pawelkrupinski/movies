@@ -4,7 +4,7 @@ import java.time.{LocalDate, LocalDateTime}
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.ScrapeHorizon
+import services.cinemas.common.{ScrapeHorizon, SiteFilmId, SiteScreeningId}
 import tools.TimeValue
 
 /**
@@ -17,7 +17,7 @@ object PicturehouseParser {
 
   /** One film of the schedule, its sessions at every cinema showing it. */
   final case class ScheduledFilm(
-    id:         String,
+    id:         SiteFilmId,
     title:      String,
     posterUrl:  Option[String],
     trailerUrl: Option[String],
@@ -25,7 +25,7 @@ object PicturehouseParser {
   )
 
   /** One screening, at the cinema `cinemaId`. */
-  final case class Session(cinemaId: String, id: String, dateTime: LocalDateTime, room: Option[String], format: List[String])
+  final case class Session(cinemaId: PicturehouseCinemaId, id: SiteScreeningId, dateTime: LocalDateTime, room: Option[String], format: List[String])
 
   /** Where a session is booked: the site's own checkout, by cinema and session. */
   def bookingUrl(session: Session): String =
@@ -41,7 +41,7 @@ object PicturehouseParser {
 
   /** The films `cinemaId` shows from `today` on, as the cinema's own listing: its sessions only, a film left with
    *  none dropped, sessions time-ordered. A cinema the schedule does not name has an empty listing. */
-  def moviesAt(films: Seq[ScheduledFilm], cinemaId: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+  def moviesAt(films: Seq[ScheduledFilm], cinemaId: PicturehouseCinemaId, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
     films.flatMap { film =>
       val showtimes = film.sessions.filter(s => s.cinemaId == cinemaId && ScrapeHorizon.includes(today)(s.dateTime.toLocalDate))
         .sortBy(_.dateTime).map(showtime)
@@ -51,7 +51,7 @@ object PicturehouseParser {
         cinema      = cinema,
         posterUrl   = film.posterUrl,
         showtimes   = showtimes,
-        externalIds = Map("picturehouse" -> film.id),
+        externalIds = Map("picturehouse" -> film.id.value),
         trailerUrl  = film.trailerUrl,
         filmUrl     = Some(PicturehouseClient.filmUrl(film.id))
       ))
@@ -65,7 +65,7 @@ object PicturehouseParser {
       id    <- (json \ "ScheduledFilmId").asOpt[String]
       title <- (json \ "Title").asOpt[String].map(_.trim).filter(_.nonEmpty)
     } yield ScheduledFilm(
-      id         = id,
+      id         = SiteFilmId(id),
       title      = title,
       posterUrl  = nonEmpty(json \ "image_url"),
       trailerUrl = nonEmpty(json \ "TrailerUrl"),
@@ -77,7 +77,7 @@ object PicturehouseParser {
       cinemaId <- (json \ "CinemaId").asOpt[String]
       id       <- (json \ "SessionId").asOpt[String]
       when     <- (json \ "Showtime").asOpt[String].flatMap(s => TimeValue.of(LocalDateTime.parse(s)))
-    } yield Session(cinemaId, id, when, nonEmpty(json \ "ScreenName"), formatOf((json \ "SessionAttributesNames").asOpt[Seq[String]].getOrElse(Seq.empty)))
+    } yield Session(PicturehouseCinemaId(cinemaId), SiteScreeningId(id), when, nonEmpty(json \ "ScreenName"), formatOf((json \ "SessionAttributesNames").asOpt[Seq[String]].getOrElse(Seq.empty)))
 
   private def nonEmpty(path: JsLookupResult): Option[String] = path.asOpt[String].map(_.trim).filter(_.nonEmpty)
 

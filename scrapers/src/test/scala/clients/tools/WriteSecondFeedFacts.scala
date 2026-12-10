@@ -2,7 +2,7 @@ package clients.tools
 
 import models.GermanCinema
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.{CineamoClient, KinoheldClient, KinoheldVenue}
+import services.cinemas.common.{CineamoClient, KinoheldCinemaId, KinoheldClient, KinoheldVenue}
 import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
 
 import java.time.{Clock, LocalDate}
@@ -26,10 +26,10 @@ object WriteSecondFeedFacts {
   val Dir = "second-feed-facts"
 
   val Venues: Seq[(String, CineamoClient.CinemaId, KinoheldVenue)] = Seq(
-    ("Cinema Borken",            CineamoClient.CinemaId("337"), KinoheldVenue("3873", "/kino/ahaus/cinema-in-ahaus")),
-    ("Babylon (Mitte)",          CineamoClient.CinemaId("997"), KinoheldVenue("670", "/kino/berlin/babylon-berlin")),
-    ("Universum-City Karlsruhe", CineamoClient.CinemaId("104"), KinoheldVenue("1261", "/kino/karlsruhe-baden/universum-city")),
-    ("Neues Arena",              CineamoClient.CinemaId("718"), KinoheldVenue("29", "/kino/muenchen/arena-filmtheater")))
+    ("Cinema Borken",            CineamoClient.CinemaId("337"), KinoheldVenue(KinoheldCinemaId("3873"), "/kino/ahaus/cinema-in-ahaus")),
+    ("Babylon (Mitte)",          CineamoClient.CinemaId("997"), KinoheldVenue(KinoheldCinemaId("670"), "/kino/berlin/babylon-berlin")),
+    ("Universum-City Karlsruhe", CineamoClient.CinemaId("104"), KinoheldVenue(KinoheldCinemaId("1261"), "/kino/karlsruhe-baden/universum-city")),
+    ("Neues Arena",              CineamoClient.CinemaId("718"), KinoheldVenue(KinoheldCinemaId("29"), "/kino/muenchen/arena-filmtheater")))
 
   def main(args: Array[String]): Unit = {
     val today = LocalDate.parse(args.headOption.getOrElse(sys.error("usage: WriteSecondFeedFacts <yyyy-MM-dd>")))

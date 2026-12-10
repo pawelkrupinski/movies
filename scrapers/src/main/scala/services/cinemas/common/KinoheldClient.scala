@@ -14,7 +14,7 @@ import tools.{HttpFetch, HttpRead, TextNormalization, TimeValue}
 /** A venue as kinoheld.de knows it: the id its GraphQL API filters shows by, and the
  *  path of its public programme page (`/kino/<city>/<venue>`), which the API never
  *  asks for but a visitor and /uptime link to. */
-final case class KinoheldVenue(cinemaId: String, path: String)
+final case class KinoheldVenue(cinemaId: KinoheldCinemaId, path: String)
 
 /**
  * One German venue's programme from kinoheld.de — the ticketing aggregator nearly
@@ -117,8 +117,8 @@ object KinoheldClient {
 
   /** The POST body for one page of a venue's programme. Deterministic — the recorded
    *  fixtures are keyed by its hash. */
-  def requestBody(cinemaId: String, page: Int): String =
-    Json.obj("query" -> Query, "variables" -> Json.obj("cinema" -> cinemaId, "page" -> page)).toString
+  def requestBody(cinemaId: KinoheldCinemaId, page: Int): String =
+    Json.obj("query" -> Query, "variables" -> Json.obj("cinema" -> cinemaId.value, "page" -> page)).toString
 
   /** One page of a programme: its shows and whether another page follows. */
   final case class Page(shows: Seq[Show], hasMorePages: Boolean)

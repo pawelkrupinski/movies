@@ -8,9 +8,9 @@ object LubelskieVenues {
   /** The Polish venues wired near Lublin: see [[PolishVenueRegistry]]. */
   object LublinVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1094", CinemaCityLublinFelicity),
-      cinemaCity("1084", CinemaCityLublinPlaza),
-      multikino("0034", MultikinoLublin),
+      cinemaCity(CinemaCityId("1094"), CinemaCityLublinFelicity),
+      cinemaCity(CinemaCityId("1084"), CinemaCityLublinPlaza),
+      multikino(MultikinoCinemaId("0034"), MultikinoLublin),
       own(kit => new KinoBajkaClient(kit.http, KinoBajka, titles = kit.titles)),
       bilety24Subdomain(KinoCkLublin, "https://ck-lublin.bilety24.pl"),
       own(kit => new KinoChatkaZakaClient(kit.http, KinoChatkaZaka)),
@@ -61,7 +61,7 @@ object LubelskieVenues {
   /** The Polish venues wired near Wlodawa: see [[PolishVenueRegistry]]. */
   object WlodawaVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      filmweb(2312, KinoWDK),
+      filmweb(FilmwebCinemaId(2312), KinoWDK),
     )
 
     override val nearbyTowns: Seq[PolishVenue] = Seq(

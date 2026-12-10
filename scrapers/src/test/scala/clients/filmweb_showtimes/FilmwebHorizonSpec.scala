@@ -6,7 +6,7 @@ import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.pl.FilmwebShowtimesClient
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebShowtimesClient}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -22,7 +22,7 @@ class FilmwebHorizonSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val http  = new FakeHttpFetch("filmweb-horizon")
 
   "FilmwebShowtimesClient" should "read every published screening, not only the next seven days" in {
-    val movies = new FilmwebShowtimesClient(http, 1378, MultikinoTargowek).fetch()
+    val movies = new FilmwebShowtimesClient(http, FilmwebCinemaId(1378), MultikinoTargowek).fetch()
     val showtimes = movies.flatMap(_.showtimes)
     showtimes should have size 523
     showtimes.map(_.dateTime.toLocalDate).max shouldBe LocalDate.of(2026, 12, 20)
@@ -31,7 +31,7 @@ class FilmwebHorizonSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "list a venue whose only screening is more than a week out" in {
-    val movies = new FilmwebShowtimesClient(http, 1683, KinoGrojeckiOsrodekKultury).fetch()
+    val movies = new FilmwebShowtimesClient(http, FilmwebCinemaId(1683), KinoGrojeckiOsrodekKultury).fetch()
     movies.flatMap(_.showtimes).map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 11, 7, 16, 0))
   }
 }

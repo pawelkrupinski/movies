@@ -3,6 +3,7 @@ package services.cinemas.roster
 import java.time.LocalDate
 
 import models.GeoPoint
+import services.cinemas.common.ChainVenueId
 import tools.Slugify
 
 /** One venue the online audit checks: where we file it, and the source page
@@ -190,7 +191,7 @@ object RosterSourceReader {
     } yield AuditedVenue(city.slug, scraper.cinema.displayName, url, city.townsOf(scraper.cinema), Some(city.centre))
 
   /** Every venue of these cities a [[ChainDirectory]] lists, with its id there. */
-  def chainVenuesOf(cities: Seq[models.City], scrapersOf: models.City => Seq[services.cinemas.common.CinemaScraper], today: LocalDate): Seq[(ChainDirectory, String, AuditedVenue)] =
+  def chainVenuesOf(cities: Seq[models.City], scrapersOf: models.City => Seq[services.cinemas.common.CinemaScraper], today: LocalDate): Seq[(ChainDirectory, ChainVenueId, AuditedVenue)] =
     for {
       city          <- cities
       scraper       <- scrapersOf(city)
@@ -201,7 +202,7 @@ object RosterSourceReader {
 
   /** Read a chain's venue list once and look each of its venues up in it — or,
    *  when the list cannot be read, why not. */
-  def readDirectory(fetch: String => tools.FetchedPage, today: LocalDate)(directory: ChainDirectory, venues: Seq[(String, AuditedVenue)])
+  def readDirectory(fetch: String => tools.FetchedPage, today: LocalDate)(directory: ChainDirectory, venues: Seq[(ChainVenueId, AuditedVenue)])
       : Either[DirectoryNotRead, Seq[(AuditedVenue, SourceReading)]] =
     try {
       val url    = directory.listUrl(today)

@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, SiteEventId}
 import services.cinemas.common.{SlotsToMovies, SynopsisProse}
 
 /**
@@ -143,7 +143,7 @@ private[cinemas] object MsiScraper {
    *  `event_id`), the key its event-labels feed is read by. */
   private[cinemas] case class RawSlot(title: String, rawTitle: String, dateTime: LocalDateTime,
                                       booking: Option[String], format: List[String],
-                                      meta: FilmMeta = FilmMeta(), eventId: Option[Long] = None)
+                                      meta: FilmMeta = FilmMeta(), eventId: Option[SiteEventId] = None)
 
   private val EventIdPat = """[?&]event_id=(\d+)""".r
 
@@ -336,7 +336,7 @@ private[cinemas] object MsiScraper {
         val booking = if (href.nonEmpty) Some(href) else None
         parseEventTime(skin.eventTextOf(movieDiv, a).trim, yearMonth).map { dt =>
           RawSlot(title, rawTitle, dt, booking, format, meta,
-            EventIdPat.findFirstMatchIn(href).map(_.group(1).toLong))
+            EventIdPat.findFirstMatchIn(href).map(id => SiteEventId(id.group(1).toLong.toString)))
         }
       }
     }

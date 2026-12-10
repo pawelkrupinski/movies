@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, Json}
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.SpektrixClient
+import services.cinemas.uk.{SpektrixClient, SpektrixPlanId}
 
 import scala.jdk.CollectionConverters.*
 
@@ -78,6 +78,6 @@ class OnFifeSpektrixSpec extends AnyFlatSpec with Matchers with OptionValues {
     val events    = Json.parse("""[{"id":"e1","name":"A (12A)","attribute_Film":true},{"id":"e2","name":"B","attribute_Gig":true}]""").as[JsArray]
     val instances = Json.parse("""[{"event":{"id":"e1"},"planId":"p1"},{"event":{"id":"e1"},"planId":"p1"},{"event":{"id":"e2"},"planId":"p2"},
       {"event":{"id":"e1"},"planId":"p3","attribute_Venue":"Hall"}]""").as[JsArray]
-    SpektrixClient.planIdsToPlace(events, instances, SpektrixClient.Programme.FilmsAmongOthers) shouldBe Seq("p1")
+    SpektrixClient.planIdsToPlace(events, instances, SpektrixClient.Programme.FilmsAmongOthers) shouldBe Seq(SpektrixPlanId("p1"))
   }
 }

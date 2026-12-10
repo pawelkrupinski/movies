@@ -33,8 +33,8 @@ object WtwCinemasParser {
   private val Formats    = Map("2D" -> "2D", "3D" -> "3D", "Laser Projection" -> "Laser", "Subtitles" -> "Subtitled", "Audio Description Headsets Available" -> "AD")
 
   /** The venue's Jacro cinema id, from its what's-on page. */
-  def cinemaId(html: String): String =
-    Option(Jsoup.parse(html).selectFirst(CinemaId)).map(_.attr("value")).filter(_.nonEmpty)
+  def cinemaId(html: String): JacroCinemaId =
+    Option(Jsoup.parse(html).selectFirst(CinemaId)).map(_.attr("value")).filter(_.nonEmpty).map(JacroCinemaId(_))
       .getOrElse(throw new IllegalStateException("no 'cinema_id' on the WTW what's-on page — the template changed"))
 
   /** The films with every screening on sale from `today` on, from the full schedule's JSON answer. */

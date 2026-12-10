@@ -2,7 +2,7 @@ package services.cinemas.common
 
 import java.time.ZoneId
 
-import models.TimeZones
+import models.{TimeZones, WebediaTheaterId}
 
 /**
  * One national deployment of the Webedia (AlloCiné) listings platform.
@@ -46,7 +46,7 @@ sealed abstract class WebediaMarket(
    *  that is localized per market (the JSON endpoint is uniform). Its
    *  `data-showtimes-dates` attribute is what tells the client which days to
    *  fetch. */
-  def venuePageUrl(theaterId: String): String = s"https://$host$venuePath$theaterId/"
+  def venuePageUrl(theaterId: WebediaTheaterId): String = s"https://$host$venuePath$theaterId/"
 
   protected def venuePath: String
 

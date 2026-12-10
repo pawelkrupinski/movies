@@ -16,6 +16,7 @@ import services.tasktypes.TaskType
 
 import scala.concurrent.Await
 import scala.concurrent.duration._
+import services.cinemas.pl.FilmwebCinemaId
 
 /** Test seam over the worker's [[WorkerWiring]] composition root: pins a
  *  disabled Mongo, a stub TMDB key, and the full city catalogue so fixture
@@ -124,7 +125,7 @@ trait TestWiring extends WorkerWiring {
   // are still wrapped in SourceFallbackScraper, but with no id the fallback
   // short-circuits to the primary's real outcome — identical to pre-fallback
   // behaviour, so fixture snapshots are unaffected.
-  override def filmwebFallbackIds: Map[Cinema, Int] = Map.empty
+  override def filmwebFallbackIds: Map[Cinema, FilmwebCinemaId] = Map.empty
   // Nor Filmweb's venue programmes, for the same reason: the agreement stage reads none (what corrects a model
   // take by them, `agreement.Correction`, is the whole-corpus dump's to measure).
   override lazy val filmwebProgrammes: Option[services.cinemas.pl.FilmwebProgrammes] = None

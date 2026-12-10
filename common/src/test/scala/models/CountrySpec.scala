@@ -450,9 +450,9 @@ class CountrySpec extends AnyFlatSpec with Matchers {
 
   "Every data-driven roster" should "carry none of the venues its country retired" in {
     val retired = Seq(
-      "germany" -> GermanRoster.theaterIdByCinema.values.toSet,
-      "spain"   -> SpanishRoster.theaterIdByCinema.values.toSet,
-      "us"      -> UsRoster.flicksSlugByCinema.values.toSet)
+      "germany" -> GermanRoster.theaterIdByCinema.values.map(_.value).toSet,
+      "spain"   -> SpanishRoster.theaterIdByCinema.values.map(_.value).toSet,
+      "us"      -> UsRoster.flicksSlugByCinema.values.map(_.value).toSet)
     forAll(retired) { case (country, rostered) =>
       val listed = retiredIds(country)
       listed should not be empty

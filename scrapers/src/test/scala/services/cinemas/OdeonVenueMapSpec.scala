@@ -4,7 +4,7 @@ import clients.tools.FakeHttpFetch
 import models.Cinema
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.uk.OdeonClient
+import services.cinemas.uk.{OdeonClient, VistaSiteId}
 
 import java.time.LocalDate
 import scala.io.{Codec, Source}
@@ -27,17 +27,17 @@ class OdeonVenueMapSpec extends AnyFlatSpec with Matchers {
   // Constructing the catalogue does no network I/O — fetch() is never called here.
   private val catalog = new CinemaScraperCatalog(new FakeHttpFetch("multikino"), models.VenueClock.fixedOn(LocalDate.of(2026, 6, 8)), tools.SpecClock.Pinned)
 
-  private val wired: Map[String, Cinema] =
+  private val wired: Map[VistaSiteId, Cinema] =
     catalog.byCity.values.flatten.collect { case o: OdeonClient => o.siteId -> o.cinema }.toMap
 
   /** `siteId → case-object name`, skipping comments and the Republic-of-Ireland
    *  rows we deliberately don't model (marked UNMATCHED, no case object). */
-  private val roster: Map[String, String] =
+  private val roster: Map[VistaSiteId, String] =
     Using.resource(Source.fromFile(OdeonVenueMapSpec.VenueMapPath)(using Codec.UTF8)) { source =>
       source.getLines()
         .filterNot(line => line.startsWith("#") || line.trim.isEmpty)
         .map(_.split("\t", -1))
-        .collect { case Array(siteId, _, caseObject, _*) if caseObject != "UNMATCHED" => siteId -> caseObject }
+        .collect { case Array(siteId, _, caseObject, _*) if caseObject != "UNMATCHED" => VistaSiteId(siteId) -> caseObject }
         .toMap
     }
 

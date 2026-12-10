@@ -1,8 +1,8 @@
 package clients
 
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.ListingFeed
-import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch}
+import services.cinemas.common.{ListingFeed, SiteFilmId}
+import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch, WebediaVenues}
 import models._
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -788,14 +788,14 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     // a flicks primary with a flicks fallback would just re-fetch the same URL on
     // failure. See the US chain test below for why it is not own-site.
     val northHollywood = UsRoster.flicksSlugByCinema
-      .collectFirst { case (cinema, "regal-north-hollywood") => cinema }.value
+      .collectFirst { case (cinema, id) if id == FlicksCinemaSlug("regal-north-hollywood") => cinema }.value
     c.all.find(_.cinema == northHollywood).value shouldBe a [FlicksClient]
     c.flicksFallbackSlugs.get(northHollywood) shouldBe None
 
     // A Regal location Regal's own roster no longer lists is on flicks.us for a
     // second, independent reason, and carries no fallback entry either.
     val niles = UsRoster.flicksSlugByCinema
-      .collectFirst { case (cinema, "regal-boulevard-centre-niles") => cinema }.value
+      .collectFirst { case (cinema, id) if id == FlicksCinemaSlug("regal-boulevard-centre-niles") => cinema }.value
     c.all.find(_.cinema == niles).value shouldBe a [FlicksClient]
     c.flicksFallbackSlugs.get(niles) shouldBe None
     c.flicksFallbackSlugs.keys.foreach { cin =>
@@ -973,9 +973,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ("madrid",                     "Ocine Urban Caleido",            "https://tickets.ocineurbancaleido.es/"),
   )
 
-  private def spanishVenue(theaterId: String): Cinema =
-    models.SpanishRoster.theaterIdByCinema.collectFirst { case (c, id) if id == theaterId => c }
-      .getOrElse(fail(s"no Spanish roster venue has SensaCine id $theaterId"))
+  private def spanishVenue(theaterId: String): Cinema = WebediaVenues.at(models.SpanishRoster.theaterIdByCinema, WebediaTheaterId(theaterId))
 
   "Spain's Ocine venues" should "each read the chain's own ticketing server, not SensaCine" in {
     val c = catalog()
@@ -1014,7 +1012,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     scrapers.head.sourceUrl shouldBe Some("https://www.taquilla.com/velez-malaga/mk2-cines-el-ingenio-velez-malaga")
     scrapers.head.scrapeHosts shouldBe Set("www.taquilla.com")
     c.spanishSensacineFallback.get(ingenio) shouldBe Some("E0433")
-    c.sensacineScraper("E0433", ingenio).scrapeHosts shouldBe Set("www.sensacine.com")
+    c.sensacineScraper(WebediaTheaterId("E0433"), ingenio).scrapeHosts shouldBe Set("www.sensacine.com")
     c.spanishSensacineFallback.size shouldBe 70   // 60 Taquilla venues, 10 Artesiete
     // A pair the name rule left for review, decided by the page's address: the
     // Campanar page is the row SensaCine serves, not its idle duplicate.
@@ -1061,11 +1059,11 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // Filmstarts and kinoprogramm.com still behind them.
   "Germany's own-site venues" should "read the venue's own page first" in {
     val c = catalog()
-    def venue(tid: String) = models.GermanRoster.theaterIdByCinema.collectFirst { case (v, `tid`) => v }.value
+    def venue(tid: String) = WebediaVenues.at(models.GermanRoster.theaterIdByCinema, WebediaTheaterId(tid))
     Seq("A2231" -> "https://www.steinhaus-bautzen.de/kino", "A1072" -> "https://rex-schifferstadt.de/").foreach {
       case (tid, page) =>
         withClue(s"$tid: ")(c.all.filter(_.cinema == venue(tid)).map(_.sourceUrl) shouldBe Seq(Some(page)))
-        c.germanFallbackFeeds.get(venue(tid)).value.head shouldBe GermanFeed.Filmstarts(tid)
+        c.germanFallbackFeeds.get(venue(tid)).value.head shouldBe GermanFeed.Filmstarts(WebediaTheaterId(tid))
     }
   }
 
@@ -1073,7 +1071,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     // The pages were 35 km regions until 2026-10: the Main-Taunus Kinopolis was on
     // /frankfurt-am-main/; Sulzbach (Taunus) clusters with Hofheim now.
     val c        = catalog()
-    val venue    = models.GermanRoster.theaterIdByCinema.collectFirst { case (v, "A0831") => v }.value
+    val venue    = WebediaVenues.at(models.GermanRoster.theaterIdByCinema, WebediaTheaterId("A0831"))
     val scrapers = c.byCity(de("hofheim-am-taunus")).filter(_.cinema == venue)
     scrapers should have size 1
     // its measured primary (venue-sources.json), Cineamo, with kinoheld's facts for the showings it bills bare
@@ -1136,7 +1134,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "keep Filmstarts, then kinoprogramm.com, for a venue the measurement has no row for" in {
-    GermanSources.of("A9999", Some("/kino/x/y-1")) shouldBe Seq(GermanFeed.Filmstarts("A9999"), GermanFeed.Kinoprogramm("/kino/x/y-1"))
+    GermanSources.of("A9999", Some("/kino/x/y-1")) shouldBe Seq(GermanFeed.Filmstarts(WebediaTheaterId("A9999")), GermanFeed.Kinoprogramm("/kino/x/y-1"))
   }
 
   // kinoheld's "Filmwelt Grünstadt" (695) served Luxor Heidelberg's programme under Grünstadt's name, every show
@@ -1151,7 +1149,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       val (venue, source, handle) = ((copy \ "venue").as[String], (copy \ "source").as[String], (copy \ "handle").as[String])
       if (!retired(venue)) withClue(s"$venue ${(copy \ "name").as[String]} still served by $source $handle: ") {
         GermanSources.of(venue, None).collect {
-          case GermanFeed.Kinoheld(v) if source == "kinoheld" && v.cinemaId == handle => v.cinemaId
+          case GermanFeed.Kinoheld(v) if source == "kinoheld" && v.cinemaId.value == handle => v.cinemaId.value
           case GermanFeed.Cineamo(id) if source == "cineamo" && id.value == handle   => id.value
         } shouldBe empty
       }
@@ -1447,7 +1445,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     flicks.fetchFilmDetail(ukPage) shouldBe None // not stored: no detail, and no request
     egressReads shouldBe empty
     readers.market("https://www.flicks.us/movie/minions-3/").map(_.detailGroup) shouldBe Some(FlicksClient.detailGroupOf(FlicksMarket.UnitedStates))
-    readers.market(services.cinemas.uk.PicturehouseClient.filmUrl("12345")).map(_.detailGroup) shouldBe Some(services.cinemas.uk.PicturehouseClient.DetailGroup)
+    readers.market(services.cinemas.uk.PicturehouseClient.filmUrl(SiteFilmId("12345"))).map(_.detailGroup) shouldBe Some(services.cinemas.uk.PicturehouseClient.DetailGroup)
     readers.market("https://www.grosvenorpicturetheatre.co.uk/film/rose") shouldBe None
   }
 

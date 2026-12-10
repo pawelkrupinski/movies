@@ -1,7 +1,7 @@
 package clients.own_sites_de
 
-import clients.tools.FakeHttpFetch
-import models.{Cinema, GermanRoster, TimeZones}
+import clients.tools.{FakeHttpFetch, WebediaVenues}
+import models.{Cinema, GermanRoster, TimeZones, WebediaTheaterId}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,7 +15,7 @@ import java.time.{LocalDate, LocalDateTime}
  *  Bischofswerda club's "Herbstkino" evenings the same list holds. */
 class WixEventsClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val Page      = "https://www.steinhaus-bautzen.de/kino"
-  private val steinhaus: Cinema = GermanRoster.theaterIdByCinema.collectFirst { case (c, "A2231") => c }.value
+  private val steinhaus: Cinema = WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId("A2231"))
 
   private def fetch(today: LocalDate) =
     new WixEventsClient(new FakeHttpFetch("steinhaus-bautzen", strict = true), Page, "02625", TimeZones.Germany, steinhaus, today).fetch()

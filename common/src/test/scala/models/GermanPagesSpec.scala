@@ -146,7 +146,7 @@ class GermanPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
   "a venue Filmstarts does not list" should "be keyed by the feed that found it, and have no theaterId" in {
     GermanRoster.venueKeyByCinema(venue("Raststätte")) shouldBe "kinoheld:2417"
     GermanRoster.theaterIdByCinema.get(venue("Raststätte")) shouldBe None
-    GermanRoster.theaterIdByCinema(venue("UCI Bochum")) shouldBe "A1216"   // the id sweep's: Filmstarts lists it
+    GermanRoster.theaterIdByCinema(venue("UCI Bochum")) shouldBe WebediaTheaterId("A1216")   // the id sweep's: Filmstarts lists it
   }
 
   // Filmstarts still lists the Central at its old Maxstrasse address beside its present

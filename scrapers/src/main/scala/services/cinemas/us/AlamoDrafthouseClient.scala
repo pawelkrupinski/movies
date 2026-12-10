@@ -70,7 +70,7 @@ class AlamoDrafthouseClient(
   // cache — not the task scheduler — is what makes it one request per show per TTL
   // fleet-wide rather than one per venue.
   detailHttp: HttpFetch,
-  venueSlug: String,
+  venueSlug: AlamoVenueSlug,
   override val cinema: Cinema,
   // The VENUE's calendar day, asked per scrape, for the far-date sanity bound. The US
   // spans six zones, so the catalog asks it in the venue's own rather than letting a
@@ -123,7 +123,7 @@ object AlamoDrafthouseClient {
    *  view; the sibling `v2/schedule/market/<slug>` returns the same shape for a
    *  whole market and is what `RecordAlamoDrafthouseVenues` reads to build the
    *  venue map. */
-  def scheduleUrl(venueSlug: String): String = s"$BaseUrl/s/mother/v2/schedule/venue/$venueSlug"
+  def scheduleUrl(venueSlug: AlamoVenueSlug): String = s"$BaseUrl/s/mother/v2/schedule/venue/$venueSlug"
 
   /** One show's detail — what `drafthouse.com/show/<slug>` displays once its
    *  JavaScript loads (the page itself is a 4.5 KB shell). The site also asks it

@@ -43,7 +43,7 @@ import tools.{HttpFetch, HttpRead, TimeValue}
 class WebediaShowtimesClient(
   http:      HttpFetch,
   market:    WebediaMarket,
-  theaterId: String,              // e.g. "A0263" — the letter prefix is per-country
+  theaterId: WebediaTheaterId,              // e.g. "A0263" — the letter prefix is per-country
   override val cinema: Cinema,
   /** The VENUE's calendar day the horizon is measured from, asked per plan —
    *  built through [[WebediaShowtimesClient.forVenue]], which reads the venue's
@@ -151,7 +151,7 @@ class WebediaShowtimesClient(
       synopsis    = raw.synopsis,
       director    = raw.director,
       showtimes   = showtimes,
-      externalIds = Map("webedia" -> raw.internalId.toString)
+      externalIds = Map("webedia" -> raw.internalId.value)
     )
 }
 
@@ -169,7 +169,7 @@ object WebediaShowtimesClient {
   /** A venue's client, planning from the venue's OWN calendar day (its city's zone) per
    *  scrape. Spain has two zones: on the peninsula's "today" a Canary venue (an hour
    *  behind) lost its still-running evening's day for the last hour before its midnight. */
-  def forVenue(http: HttpFetch, market: WebediaMarket, theaterId: String, cinema: Cinema,
+  def forVenue(http: HttpFetch, market: WebediaMarket, theaterId: WebediaTheaterId, cinema: Cinema,
                venueClock: VenueClock): WebediaShowtimesClient =
     new WebediaShowtimesClient(http, market, theaterId, cinema, today = venueClock.todayAt(cinema, market.zoneId))
 
@@ -194,7 +194,7 @@ object WebediaShowtimesClient {
    *  insurance. */
   val MaxHorizonDays = ScrapeHorizon.MaxDays
 
-  def showtimesUrl(host: String, theaterId: String, date: LocalDate, page: Int): String =
+  def showtimesUrl(host: String, theaterId: WebediaTheaterId, date: LocalDate, page: Int): String =
     s"https://$host/_/showtimes/theater-$theaterId/d-$date/p-$page/"
 
   private val ShowtimesDatesAttr = """data-showtimes-dates="([^"]*)"""".r

@@ -14,7 +14,7 @@ import play.api.libs.json.Json
 import services.cinemas.CinemaScraperCatalog
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingReads}
 import services.cinemas.pl.FilmwebCinemaIdResolver.{Fuzzy, Override, OverrideSuppressed, Resolution, Source, Unmatched}
-import services.cinemas.pl.{FilmwebCinemaIdResolver, FilmwebShowtimesClient}
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebShowtimesClient}
 import tools.DaemonExecutors
 import tools.HttpFetch
 import tools.IssuerCertificateFetching
@@ -85,7 +85,7 @@ object FilmwebDiff {
    *  needs, so text, CSV, and JSON all agree. */
   private case class CinemaDiff(
     cinema:     Cinema,
-    filmwebId:  Option[Int],
+    filmwebId:  Option[FilmwebCinemaId],
     source:     Source,
     oursCount:  Int,
     fwCount:    Int,
@@ -208,7 +208,7 @@ object FilmwebDiff {
   private def compared(run: Run, resolutions: Seq[Resolution]): Seq[CinemaDiff] = {
     import run.emit
     val resolutionByCinema: Map[Cinema, Resolution] = resolutions.map(r => r.cinema -> r).toMap
-    val fwIdByCinema: Map[Cinema, Int] = resolutions.collect { case Resolution(c, Some(id), _) => c -> id }.toMap
+    val fwIdByCinema: Map[Cinema, FilmwebCinemaId] = resolutions.collect { case Resolution(c, Some(id), _) => c -> id }.toMap
     val ourScrapers: Seq[CinemaScraper] = run.catalog.all.filter(s => fwIdByCinema.contains(s.cinema))
     emit(s"Cinemas compared: ${ourScrapers.size}")
     emit("")
@@ -343,7 +343,7 @@ object FilmwebDiff {
         case Fuzzy(name, score)     => f"fuzzy  ($score%.2f ← “$name”)"
         case _                      => ""
       }
-      sb.append(f"  ${r.cinema.displayName.padTo(nameW, ' ')}  -> $filmwebId%5d  $how%n")
+      sb.append(f"  ${r.cinema.displayName.padTo(nameW, ' ')}  -> ${filmwebId.value}%5d  $how%n")
     }
     if (unresolved.nonEmpty) {
       sb.append(s"\n  NO_FILMWEB_ID (${unresolved.size}) — no Filmweb listing / data, excluded from diff:\n")

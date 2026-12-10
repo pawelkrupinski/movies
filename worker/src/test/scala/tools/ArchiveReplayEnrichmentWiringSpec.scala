@@ -10,6 +10,7 @@ import models.Country
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.common.SiteFilmId
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 /**
@@ -704,7 +705,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val proxied = new java.util.concurrent.ConcurrentLinkedQueue[String]
     val wiring  = new ProxiedAndZyteKeyedWiring(new CountingLeaf, proxied)
     val (download, directPosters) = posterDownloadVia(wiring)
-    val poster = services.cinemas.uk.OdeonParser.posterUrl("HO00008216")
+    val poster = services.cinemas.uk.OdeonParser.posterUrl(SiteFilmId("HO00008216"))
 
     download.fetch(poster)
 
@@ -732,7 +733,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val download = services.sharecards.PosterDownload.routed(
       new services.sharecards.PosterDownload { def fetch(url: String): Either[String, java.nio.file.Path] = Left("direct") },
       wiring.posterEgressRoutes)
-    (1 to 6).foreach(i => download.fetch(services.cinemas.uk.OdeonParser.posterUrl(s"HO0000000$i")))
+    (1 to 6).foreach(i => download.fetch(services.cinemas.uk.OdeonParser.posterUrl(SiteFilmId(s"HO0000000$i"))))
     proxied.clear()
 
     val showtimes = "https://vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1/showtimes/by-business-date/2026-11-12?siteIds=843"

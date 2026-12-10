@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue}
-import services.cinemas.common.ScraperParse
+import services.cinemas.common.{ScraperParse, SiteEventId}
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeHorizon, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
@@ -214,7 +214,7 @@ object MsiClient {
         .filter(filter => (filter \ "filterName").asOpt[String].exists(filterNames.contains))
         .flatMap(filter => array(filter \ "filterItems"))
         .flatMap(item => (item \ "name").asOpt[String])
-    val events = array(feed \ "filtersForEvent").flatMap(event => (event \ "eventId").asOpt[Long].map(_ -> event))
+    val events = array(feed \ "filtersForEvent").flatMap(event => (event \ "eventId").asOpt[Long].map(id => SiteEventId(id.toString) -> event))
     EventLabels(
       kinds     = events.map { case (id, event) => id -> labelsOf(event, KindFilters) }.toMap,
       locations = events.map { case (id, event) => id -> labelsOf(event, Set(LocationFilter)).filter(_.nonEmpty) }.toMap)
@@ -223,7 +223,7 @@ object MsiClient {
   /** What the event-labels feed says of each event, by event id: its `kinds`
    *  (category and sub-category, read by [[isStagedEvent]]) and its `locations`
    *  (the portal's "Lokalizacja" — empty for a single-venue portal). */
-  private[cinemas] case class EventLabels(kinds: Map[Long, Seq[String]], locations: Map[Long, Seq[String]])
+  private[cinemas] case class EventLabels(kinds: Map[SiteEventId, Seq[String]], locations: Map[SiteEventId, Seq[String]])
   private[cinemas] object EventLabels { val Empty: EventLabels = EventLabels(Map.empty, Map.empty) }
 
   /** Whether the portal's screenings `found` need its event labels: only a portal with screenings is asked, so a
@@ -269,7 +269,7 @@ object MsiClient {
   /** [[isStagedEvent]] for one screening — unless its Description states a
    *  film's record (a director AND a year), the veto the title filter grants
    *  too: a concert FILM filed as "Koncert" is still a film. */
-  private def isStagedSlot(slot: MsiScraper.RawSlot, labels: Map[Long, Seq[String]]): Boolean =
+  private def isStagedSlot(slot: MsiScraper.RawSlot, labels: Map[SiteEventId, Seq[String]]): Boolean =
     slot.eventId.flatMap(labels.get).exists(isStagedEvent(_, slot.rawTitle)) &&
       !(slot.meta.director.nonEmpty && slot.meta.releaseYear.isDefined)
 

@@ -68,7 +68,7 @@ object CineamoClient {
   final case class Showing(
     title:          String,
     originalTitle:  Option[String],
-    catalogueId:    Option[String],
+    catalogueId:    Option[SiteFilmId],
     runtimeMinutes: Option[Int],
     /** The film's GERMAN premiere (`premiereDate`), not its year: Rope (1948) premiered in Germany in 1963. */
     premiere:       Option[LocalDate],
@@ -99,7 +99,7 @@ object CineamoClient {
       Showing(
         title          = title,
         originalTitle  = jsonText(content \ "name").filter(_ != title),
-        catalogueId    = jsonText(js \ "cineamoMovieId"),
+        catalogueId    = jsonText(js \ "cineamoMovieId").map(SiteFilmId(_)),
         runtimeMinutes = (content \ "duration").asOpt[Int].filter(_ > 0),
         premiere       = jsonText(content \ "premiereDate").flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
         trailerUrl     = jsonText(content \ "trailerUrl"),
@@ -149,7 +149,7 @@ object CineamoClient {
                               releaseYearUpperBound = premiere.filter(_ => year.isEmpty).map(_.getYear)),
           cinema      = cinema,
           showtimes   = showtimes,
-          externalIds = same.flatMap(_.catalogueId).headOption.map(CatalogueSource -> _).toMap,
+          externalIds = same.flatMap(_.catalogueId).headOption.map(CatalogueSource -> _.value).toMap,
           trailerUrl  = same.first.trailerUrl
         )
     }

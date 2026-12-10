@@ -1,5 +1,6 @@
 package services.cinemas.common
 
+import models.FlicksCinemaSlug
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -22,7 +23,7 @@ class FlicksPageParserVersionSpec extends AnyFlatSpec with Matchers {
       def get(url: String): String = fail(s"unexpected request $url")
       def post(url: String, body: String, contentType: String): String = fail(s"unexpected request $url")
     }
-    val client = new FlicksClient(noNetwork, "pinned", models.UkRoster("OdeonNorwich"), FlicksMarket.UnitedKingdom, detailHttp = noNetwork, today = _root_.tools.SpecClock.PinnedDay)
+    val client = new FlicksClient(noNetwork, FlicksCinemaSlug("pinned"), models.UkRoster("OdeonNorwich"), FlicksMarket.UnitedKingdom, detailHttp = noNetwork, today = _root_.tools.SpecClock.PinnedDay)
     val parses = days.map { path =>
       val date = path.split('/').last.stripSuffix(".html")
       s"$path\n${CinemaMovieJson.encode(client.parseChunkPage(date, clients.tools.FixtureFile.read(path)))}"

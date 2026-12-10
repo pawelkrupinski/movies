@@ -3,7 +3,7 @@ package clients.webedia
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.EmptyListing
 import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
-import models.SpanishCinema
+import models.{SpanishCinema, WebediaTheaterId}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -317,7 +317,7 @@ class WebediaSpainShowtimesClientSpec extends AnyFlatSpec with Matchers with Opt
   }
 
   it should "vouch for nothing when the page advertises days, only none inside the horizon" in {
-    val farOut = new WebediaShowtimesClient(new ScriptedByUrlHttpFetch(_ => venuePage), WebediaMarket.Spain, "E0291", venue,
+    val farOut = new WebediaShowtimesClient(new ScriptedByUrlHttpFetch(_ => venuePage), WebediaMarket.Spain, WebediaTheaterId("E0291"), venue,
       today = LocalDate.of(2027, 1, 1)).planSchedule()
     farOut.keys shouldBe empty
     farOut.emptyListing shouldBe EmptyListing.Unvouched
@@ -336,7 +336,7 @@ class WebediaSpainShowtimesClientSpec extends AnyFlatSpec with Matchers with Opt
 
   private def fakeClient() =
     new WebediaShowtimesClient(
-      new FakeHttpFetch("webedia-es"), WebediaMarket.Spain, "E0291", venue,
+      new FakeHttpFetch("webedia-es"), WebediaMarket.Spain, WebediaTheaterId("E0291"), venue,
       today = LocalDate.of(2026, 9, 2))
 
   "fetchChunk" should "parse one day's page into that day's films" in {
@@ -349,6 +349,6 @@ class WebediaSpainShowtimesClientSpec extends AnyFlatSpec with Matchers with Opt
   }
 
   private def clientOver(http: tools.HttpFetch) =
-    new WebediaShowtimesClient(http, WebediaMarket.Spain, "E0291", venue,
+    new WebediaShowtimesClient(http, WebediaMarket.Spain, WebediaTheaterId("E0291"), venue,
       today = LocalDate.of(2026, 9, 1))
 }

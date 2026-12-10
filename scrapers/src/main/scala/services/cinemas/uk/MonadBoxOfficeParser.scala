@@ -30,11 +30,11 @@ import services.cinemas.uk.UkText.plain
 object MonadBoxOfficeParser {
 
   /** The id of the Film category's folder, from its page. */
-  def filmFolderId(categoryHtml: String): String =
-    (embedded(categoryHtml, "_Folder") \ "FolderId").asOpt[String].getOrElse(throw new IllegalArgumentException("the Film category page embeds no folder id — the box office changed"))
+  def filmFolderId(categoryHtml: String): MonadFolderId =
+    MonadFolderId((embedded(categoryHtml, "_Folder") \ "FolderId").asOpt[String].getOrElse(throw new IllegalArgumentException("the Film category page embeds no folder id — the box office changed")))
 
   /** The body of the list call that asks for the films under a folder. */
-  def listRequest(folderId: String): String =
+  def listRequest(folderId: MonadFolderId): String =
     s"""{"folderId":"$folderId","folderAndProductFilter":null,"page":1,"pageSize":100}"""
 
   /** The paths of the film pages named by a list answer, under the film `category`'s own path; every folder the list counts must be in it, or the list was paged. */

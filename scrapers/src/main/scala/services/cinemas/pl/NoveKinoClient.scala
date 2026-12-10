@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SiteFilmId}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{PageDetails, FilmDetail, ListingPages}
@@ -35,7 +35,7 @@ class NoveKinoClient(protected val http: HttpFetch, slug: String, override val c
   private val DatePat    = """data=(\d{4}-\d{2}-\d{2})""".r
   private val FilmIdPat  = """film\.php\?id=(\d+)""".r
 
-  private case class RawSlot(filmId: String, title: String, dateTime: LocalDateTime, booking: Option[String],
+  private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, booking: Option[String],
                              poster: Option[String], countries: Seq[String], genres: Seq[String], format: List[String])
 
   protected def siteUrl: String = CinemaUrl
@@ -89,7 +89,7 @@ class NoveKinoClient(protected val http: HttpFetch, slug: String, override val c
           row.select("a.repertoire-movie-time[data-day][data-hour]").asScala.toSeq.flatMap { a =>
             val booking = Option(a.attr("data-buy-link")).filter(_.nonEmpty)
             NoveKinoClient.parseDateTime(a.attr("data-day"), a.attr("data-hour"))
-              .map(dt => RawSlot(filmId, t, dt, booking, poster, countries, genres, fmt))
+              .map(dt => RawSlot(SiteFilmId(filmId), t, dt, booking, poster, countries, genres, fmt))
           }
         case _ => Seq.empty
       }

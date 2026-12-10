@@ -4,7 +4,7 @@ import services.tasks.WorkerId
 
 import services.movies.ProjectedRows
 
-import models.CacheKey
+import models.{CacheKey, FilmwebId}
 
 import services.tasks.{ClaimedEnqueueReaper, DueWindow, Enqueued, FailingEnqueueTaskQueue, HandlerOutcome, InMemoryTaskQueue, TaskProducer, TaskState}
 import models.{CinemaMovie, CinemaShowing, KinoApollo, Movie, MovieRecord, Showtime, SourceData}
@@ -218,7 +218,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "skip a Filmweb-fallback row whose filmUrl is a filmweb.pl page the native enricher can't fetch" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    reaper(cacheWith(Some(FilmwebShowtimesClient.filmPageUrl(1089))), queue, fresh).tick().added shouldBe 0
+    reaper(cacheWith(Some(FilmwebShowtimesClient.filmPageUrl(FilmwebId(1089)))), queue, fresh).tick().added shouldBe 0
   }
 
   it should "skip a film whose detail is already fresh" in {

@@ -55,7 +55,7 @@ import tools.{HttpFetch, HttpRead, TimeValue}
  */
 class FlicksClient(
   http:       HttpFetch,
-  cinemaSlug: String,
+  cinemaSlug: FlicksCinemaSlug,
   override val cinema: Cinema,
   market:     FlicksMarket,
   // The film pages' fetch: the catalogue's shared detail cache, so a film's page is fetched once
@@ -167,7 +167,7 @@ class FlicksClient(
           cast        = head.cast,
           director    = head.directors,
           showtimes   = showtimes,
-          externalIds = head.contentId.map("flicks" -> _).toMap,
+          externalIds = head.contentId.map("flicks" -> _.value).toMap,
           trailerUrl  = head.trailerUrl,
           ageRating   = head.ageRating
         )
@@ -179,7 +179,7 @@ object FlicksClient {
   /** A venue's client, planning from the venue's OWN calendar day (its city's zone) per
    *  scrape — the catalogue's primary and a chain venue's fallback both build it here, so
    *  neither can fall back to the market-wide zone a multi-zone country gets wrong. */
-  def forVenue(http: HttpFetch, detailHttp: HttpFetch, cinemaSlug: String, cinema: Cinema, market: FlicksMarket,
+  def forVenue(http: HttpFetch, detailHttp: HttpFetch, cinemaSlug: FlicksCinemaSlug, cinema: Cinema, market: FlicksMarket,
                venueClock: VenueClock): FlicksClient =
     new FlicksClient(http, cinemaSlug, cinema, market, detailHttp, today = venueClock.todayAt(cinema, market.zoneId))
 
@@ -209,7 +209,7 @@ object FlicksClient {
 
   /** The programme page's plan ([[FlicksClient.planSchedule]]) on `day`: its day tabs within the horizon. A page with
    *  none in it and no timetable block either is not a programme page, and fails. */
-  def schedulePlan(html: String, day: LocalDate, cinemaSlug: String): ChunkPlan = {
+  def schedulePlan(html: String, day: LocalDate, cinemaSlug: FlicksCinemaSlug): ChunkPlan = {
     val all   = parseProgrammeDates(html)
     val dates = all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong)))
     if (dates.isEmpty && !hasTimetable(html))
@@ -248,6 +248,6 @@ object FlicksClient {
   // browser User-Agent, so this is the one extra header the endpoint needs.
   private val AjaxHeaders = Map("is-ajax-call" -> "yes")
 
-  def sessionsUrl(market: FlicksMarket, cinemaSlug: String, date: LocalDate): String =
+  def sessionsUrl(market: FlicksMarket, cinemaSlug: FlicksCinemaSlug, date: LocalDate): String =
     s"${market.baseUrl}/cinema/sessions/$cinemaSlug/$date/"
 }

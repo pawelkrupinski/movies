@@ -1,6 +1,6 @@
 package clients.tools
 
-import models.SpanishRoster
+import models.{SpanishRoster, WebediaTheaterId}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.es.OcineClient
 import tools.RealHttpFetch
@@ -28,8 +28,7 @@ import scala.jdk.CollectionConverters._
  */
 object RecordOcine {
   def main(args: Array[String]): Unit = {
-    val venue = SpanishRoster.theaterIdByCinema.collectFirst { case (c, "E0362") => c }
-      .getOrElse(sys.error("no Spanish roster venue with SensaCine id E0362 (Ocine Girona)"))
+    val venue = WebediaVenues.at(SpanishRoster.theaterIdByCinema, WebediaTheaterId("E0362"))
     val client = new OcineClient(new RecordingHttpFetch("ocine", new RealHttpFetch()), "tickets.ocinegirona.es", venue,
       today = models.VenueClock.system.today(OcineClient.Zone))
     val films     = client.fetch()

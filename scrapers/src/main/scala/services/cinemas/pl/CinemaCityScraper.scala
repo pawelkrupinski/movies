@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import models.*
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, DetailEnricher, FilmDetail, ListingFeed, ListingLedger}
+import services.cinemas.common.{ChainVenueId, ChunkedCinemaScraper, CinemaScraper, DayChunks, DetailEnricher, FilmDetail, ListingFeed, ListingLedger}
 
 /**
  * Adapter for `CinemaCityClient`, whose `fetch(cinemaId, cinema)` serves
@@ -20,7 +20,7 @@ import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, 
  */
 class CinemaCityScraper(
   client:   CinemaCityClient,
-  cinemaId: String,
+  cinemaId: CinemaCityId,
   val cinema: Cinema
 ) extends ChunkedCinemaScraper with DetailEnricher {
   // Chunked per-WEEK. The quickbook API has no range/multi-cinema endpoint (only
@@ -50,5 +50,5 @@ class CinemaCityScraper(
   override def enrichmentServiceOverride: Option[String] = Some("Cinema City Enrichment")
   override def fetchFilmDetail(ref: String): Option[FilmDetail] = client.fetchFilmDetail(ref)
   override def listingFeed: ListingFeed = ListingFeed.Chain
-  override def chainVenueId: Option[String] = Some(cinemaId)
+  override def chainVenueId: Option[ChainVenueId] = Some(ChainVenueId(cinemaId.value))
 }

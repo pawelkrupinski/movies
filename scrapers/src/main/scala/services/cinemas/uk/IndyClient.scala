@@ -25,7 +25,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class IndyClient(
   source:   HttpFetch,
-  siteId:   String,
+  siteId:   IndySiteId,
   origin:   String,
   venue:    Cinema,
   clock:    () => Instant
@@ -48,5 +48,5 @@ object IndyClient {
   val Api: String = "https://api-uk.indy.systems/graphql"
 
   /** What names the venue and the client on a request. */
-  def headers(siteId: String): Map[String, String] = Map("site-id" -> siteId, "client-type" -> "consumer")
+  def headers(siteId: IndySiteId): Map[String, String] = Map("site-id" -> siteId.value, "client-type" -> "consumer")
 }

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas._
-import services.cinemas.pl.{CinemaCityClient, HeliosClient, HeliosVenues, MultikinoClient}
+import services.cinemas.pl.{CinemaCityClient, CinemaCityId, HeliosClient, HeliosVenues, MultikinoCinemaId, MultikinoClient}
 
 import java.time.LocalDate
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -49,7 +49,7 @@ class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
     "1077" -> CinemaCityTorunCzerwonaDroga, "1093" -> CinemaCityTorunPlaza,
     "1085" -> CinemaCityGliwice,
   ).foreach { case (id, c) =>
-    check(s"CinemaCityClient (${c.displayName})", c)(cc.fetch(id, c))
+    check(s"CinemaCityClient (${c.displayName})", c)(cc.fetch(CinemaCityId(id), c))
   }
 
   // ── Multikino venues ────────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
     "0026" -> MultikinoRadom, "0029" -> MultikinoKielce,
     "0028" -> MultikinoRzeszow, "0003" -> MultikinoZabrze,
   ).foreach { case (id, c) =>
-    check(s"MultikinoClient (${c.displayName})", c)(new MultikinoClient(http, id, c, titles = titleNormalizer).fetch())
+    check(s"MultikinoClient (${c.displayName})", c)(new MultikinoClient(http, MultikinoCinemaId(id), c, titles = titleNormalizer).fetch())
   }
 
   // ── Helios venues (today pinned to each venue's fixture capture date) ─────────

@@ -5,10 +5,11 @@ import models.{CinemaCityPoznanPlaza, KinoDiana, KinoFarys, KinoJOK, KinoLen}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.pl.{BiletynaClient, BiletynaPlacePage, Cinema1Client, CinemaCityClient, FilmwebShowtimesClient, Institution, KinoCentrumCswClient, KinoJOKClient, SystemBiletowyClient, VisualSoftPortal}
+import services.cinemas.pl.{BiletynaClient, BiletynaPlacePage, Cinema1Client, CinemaCityClient, CinemaCityId, FilmwebCinemaId, FilmwebShowtimesClient, Institution, KinoCentrumCswClient, KinoJOKClient, SystemBiletowyClient, VisualSoftPortal}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDate
+import services.cinemas.us.AlamoVenueSlug
 
 /**
  * A listing body that doesn't parse at all (a maintenance page, a WordPress
@@ -38,19 +39,19 @@ class ListingParseFailureSpec extends AnyFlatSpec with Matchers {
     titles = titleNormalizer)
 
   "CinemaCityClient.fetchDay" should "throw on an unparseable day body so that day's chunk is retried" in {
-    an[Exception] should be thrownBy cinemaCity("", ErrorPage).fetchDay("1078", CinemaCityPoznanPlaza, day)
+    an[Exception] should be thrownBy cinemaCity("", ErrorPage).fetchDay(CinemaCityId("1078"), CinemaCityPoznanPlaza, day)
   }
 
   it should "read a well-formed day with no films as empty" in {
-    cinemaCity("", """{"body":{"films":[],"events":[]}}""").fetchDay("1078", CinemaCityPoznanPlaza, day) shouldBe empty
+    cinemaCity("", """{"body":{"films":[],"events":[]}}""").fetchDay(CinemaCityId("1078"), CinemaCityPoznanPlaza, day) shouldBe empty
   }
 
   "CinemaCityClient.dates" should "throw on an unparseable dates body so the plan fails red" in {
-    an[Exception] should be thrownBy cinemaCity(ErrorPage, "").dates("1078")
+    an[Exception] should be thrownBy cinemaCity(ErrorPage, "").dates(CinemaCityId("1078"))
   }
 
   it should "read a well-formed body with no dates as an empty plan" in {
-    cinemaCity("""{"body":{"dates":[]}}""", "").dates("1078") shouldBe empty
+    cinemaCity("""{"body":{"dates":[]}}""", "").dates(CinemaCityId("1078")) shouldBe empty
   }
 
   "KinoJOKClient.parse" should "throw on an unparseable body but read an empty event list as no screenings" in {
@@ -63,7 +64,7 @@ class ListingParseFailureSpec extends AnyFlatSpec with Matchers {
   "FilmwebShowtimesClient" should "fail the scrape when its programme page is unparseable" in {
     val errorPages = new ConstantHttpFetch(ErrorPage)
     an[Exception] should be thrownBy
-      new FilmwebShowtimesClient(errorPages, 2352, KinoDiana).fetch()
+      new FilmwebShowtimesClient(errorPages, FilmwebCinemaId(2352), KinoDiana).fetch()
   }
 
   // A VisualSoft instance answers a feed it can't serve with {"error": …}. The
@@ -118,7 +119,7 @@ class ListingParseFailureSpec extends AnyFlatSpec with Matchers {
   // These parsed in Try(Json.parse(...)).getOrElse(JsNull) and read an error page as a venue
   // (or day) with nothing on.
   "AlamoDrafthouseParser.parse" should "throw on a body that is not JSON" in {
-    an[Exception] should be thrownBy services.cinemas.us.AlamoDrafthouseParser.parse(ErrorPage, "x", models.KinoDiana, day)
+    an[Exception] should be thrownBy services.cinemas.us.AlamoDrafthouseParser.parse(ErrorPage, AlamoVenueSlug("x"), models.KinoDiana, day)
   }
 
   "KinoAurumClient.parse" should "throw on a body that is not JSON but read no documents as no screenings" in {
@@ -137,6 +138,6 @@ class ListingParseFailureSpec extends AnyFlatSpec with Matchers {
   }
 
   "FilmwebShowtimesClient.parseFilmInfo" should "throw on a body that is not JSON" in {
-    an[Exception] should be thrownBy new FilmwebShowtimesClient(new UrlFragmentHttpFetch(Nil), 1, KinoDiana).parseFilmInfo(ErrorPage)
+    an[Exception] should be thrownBy new FilmwebShowtimesClient(new UrlFragmentHttpFetch(Nil), FilmwebCinemaId(1), KinoDiana).parseFilmInfo(ErrorPage)
   }
 }
