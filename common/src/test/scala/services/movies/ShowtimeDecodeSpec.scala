@@ -100,16 +100,8 @@ class ShowtimeDecodeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read its booking URLs split at the row's prefix, before or after its showtimes" in {
-    SplitBookingUrlShapes.rows.foreach { case (fields, showtimes) =>
-      val json = s"""{ "_id": "a", "filmId": "a", "slotKey": "Helios", $fields, "updatedAt": $updated }"""
-      withClue(json) {
-        val row = MovieCodecs.registry.get(classOf[StoredScreeningsDto])
-          .decode(new BsonDocumentReader(BsonDocument.parse(json)), DecoderContext.builder().build())
-        row.showtimes shouldBe showtimes
-        row.showtimes.map(_.bookingUrl) shouldBe showtimes.map(_.bookingUrl)
-        row.showtimes.exists(_.awaitsRowPrefix) shouldBe false
-      }
-    }
+    SplitBookingUrlShapes.shouldReadWhole(MovieCodecs.registry.get(classOf[StoredScreeningsDto]))(fields =>
+      s"""{ "_id": "a", "filmId": "a", "slotKey": "Helios", $fields, "updatedAt": $updated }""")(_.showtimes)
   }
 
   private def written[A](codec: Codec[A], value: A): String = {

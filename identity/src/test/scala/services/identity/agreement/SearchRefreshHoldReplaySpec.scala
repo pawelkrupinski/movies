@@ -1,7 +1,6 @@
 package services.identity.agreement
 
-import services.identity.ModelResolution
-import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
+import services.identity.{FilmTable, IdentityCalibration, IdentityLookups, ModelResolution, NoFilmLookups}
 import services.identity.measures.{Listing, Resolution, ResolverDecision, TakeOutcome}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, Dependency, PosterAnswers, PosterHash, VoterFamily}
@@ -104,7 +103,7 @@ object SearchRefreshHoldReplaySpec {
       VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt39000001" -> SourceRecord(record, Map("imdb" -> "tt39000001"))))) ++
       HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val listings: Seq[Listing] = Seq(KinoMuza, Multikino, KinoPalacowe).map(venue => FilmTable.listing(venue, "Game").copy(poster = Some(venuePoster)))
-    private def fresh(): AgreementStage = AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver,
+    private def fresh(): AgreementStage = AgreementStageFixture(families, NoFilmLookups, normalizer, IdentityCalibration.resolver,
       tmdbOf = _ => Answer.Known(Some(TmdbId(Game))), new InMemoryAgreementVerdicts, clock = clock, posters = posters, tmdb = Some(lookups),
       changes = _ => Some(filed.toSet), rules = UnifiedRules("t", UnifiedEvidence.Guards, Seq("venues.current")))
     val stage: AgreementStage = fresh()

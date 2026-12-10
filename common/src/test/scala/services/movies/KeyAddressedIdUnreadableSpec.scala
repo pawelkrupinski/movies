@@ -12,18 +12,19 @@ import tools.SpecClock.given
  *  used to count as "no", so the write could replace the film holding that id. */
 class KeyAddressedIdUnreadableSpec extends AnyFlatSpec with Matchers {
 
+  /** An empty store whose every read by id fails. */
+  private def idsUnreadable(): StoredRowsRepository = new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer) {
+    override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
+  }
+
   "A title-addressed upsert" should "decline, not write, when it cannot read whether its id is taken" in {
-    val repo = new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer) {
-      override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
-    }
+    val repo = idsUnreadable()
     repo.upsert("Kumotry", Some(2026), MovieRecord(tmdbId = Some(TmdbId(7)))) shouldBe WriteOutcome.Declined("id-unreadable")
     repo.upserts shouldBe empty
   }
 
   "MovieRepository.holdsId" should "throw on an unreadable row, never answer 'free'" in {
-    val repo = new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer) {
-      override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
-    }
+    val repo = idsUnreadable()
     an[IllegalStateException] should be thrownBy repo.holdsId(FilmId("f1"))
     new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer).holdsId(FilmId("f1")) shouldBe false
   }

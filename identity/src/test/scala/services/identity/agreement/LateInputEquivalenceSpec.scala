@@ -80,7 +80,7 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   }
 }
 
-object LateInputEquivalenceSpec {
+object LateInputEquivalenceSpec extends LalkaPoster {
   import LateInputs.{Absence, Input, Kind, Scenario}
   private val normalizer = LateInputs.normalizer
 
@@ -128,12 +128,8 @@ object LateInputEquivalenceSpec {
 
   // ── two Lalkas: posters, venue pages, pins, searches ──────────────────────────────────────────────────────────
 
-  private val venuePoster = "https://kino.example/lalka.jpg"
-  private val shown       = PosterHash(0x5a5a5a5a5a5aL)
-  private def near(bits: Int) = PosterHash(shown.bits ^ ((1L << bits) - 1))
-  private val lalkas = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 120), FilmTable.F(1002, "Lalka", 1968, "Wojciech Has", 159)), normalizer)
   private val bareLalka = FilmTable.listing(Multikino, "Lalka").copy(poster = Some(venuePoster))
-  private val lalkaPosters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(PosterHash(0L), near(3)), 1002 -> Seq(PosterHash(-1L))))
+  private val lalkaPosters = postersNaming1001(PosterHash(0L))
 
   /** The venue's poster votes for the 2026 Lalka (AgreementPosterSpec); and vetoes the 1968 one IMDb, Wikidata and RT agree on. */
   val posters: Seq[Scenario] = everyAbsence(Scenario("Lalka's poster vote", Kind.Poster, Seq(bareLalka), lalkas, silent, posters = lalkaPosters,
@@ -192,13 +188,10 @@ object LateInputEquivalenceSpec {
   // ── a listing's catalogue id: Fantasy (AgreementCatalogueSpec) ────────────────────────────────────────────────
 
   val catalogueIds: Seq[Scenario] = everyAbsence {
-    val fantasy = CatalogueId("webedia", "325279")
-    val item    = SourceRecord(Film("Fantasy", None, Nil, Some(2025), None, Some(Seq("Kukla Kesting")), None),
-      Map("wikidata" -> "Q135441923", "tmdb" -> "1318829", "imdb" -> "tt36112899"))
-    val hits    = Map(fantasy -> Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
+    import FantasyCatalogue.{hit, item, id as fantasy}
     val catalogue = new CatalogueAnswers {
       def linked(page: String): Answer[Seq[CatalogueId]]     = Answer.Known(Nil)
-      def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(hits.getOrElse(id, Nil))
+      def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(if (id == fantasy) Seq(hit) else Nil)
     }
     Scenario("Fantasy's catalogue id", Kind.Catalogue,
       Seq(FilmTable.listing(Multikino, "Fantasy").copy(catalogueIds = Seq(fantasy))),

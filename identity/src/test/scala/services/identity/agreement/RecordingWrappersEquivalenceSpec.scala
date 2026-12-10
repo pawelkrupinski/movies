@@ -114,8 +114,15 @@ class RecordingWrappersEquivalenceSpec extends AnyFlatSpec with Matchers {
       indexReads.toSeq.map { case (d, h) => s"index ${Dependency.encode(d)} $h" }.sorted ++ detailed.toSeq.map { case (k, h) => s"detailed $k $h" }.sorted ++
       indexAnswers.toSeq.map { case (d, a) => s"answer ${Dependency.encode(d)} $a" }.sorted
 
+  /** What one reading of a script leaves behind. */
+  private final class Written {
+    val tape    = mutable.ArrayBuffer.empty[String]
+    val asked   = mutable.Set.empty[Question]
+    val receipt = mutable.Map.empty[Dependency, Long]
+  }
+
   private def frozenReading(script: Seq[Op]): Seq[String] = {
-    val (tape, asked, receipt) = (mutable.ArrayBuffer.empty[String], mutable.Set.empty[Question], mutable.Map.empty[Dependency, Long])
+    val written = new Written; import written.*
     val answers = new FrozenRecording(new FrozenTaping(new Answers, tape), asked, receipt)
     val venues  = new FrozenTapingVenues(new Lookups, tape)
     val index   = new FrozenRecordingLookups(new Lookups)
@@ -124,7 +131,7 @@ class RecordingWrappersEquivalenceSpec extends AnyFlatSpec with Matchers {
   }
 
   private def currentReading(script: Seq[Op]): Seq[String] = {
-    val (tape, asked, receipt) = (mutable.ArrayBuffer.empty[String], mutable.Set.empty[Question], mutable.Map.empty[Dependency, Long])
+    val written = new Written; import written.*
     val taping: ReadEvent => Unit = {
       case ReadEvent.FamilyAnswered(q, a)    => tape += s"family|$q|${Dependency.digest(a)}|${a == Answer.Unknown}"
       case ReadEvent.DetailPresence(l, has)  => tape += s"has|${l.key}|$has"

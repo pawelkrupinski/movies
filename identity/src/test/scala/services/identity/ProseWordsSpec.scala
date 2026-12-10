@@ -43,12 +43,8 @@ class ProseWordsSpec extends AnyFlatSpec with Matchers {
     listing shouldBe Listing.of(models.KinoMuza, cm.copy(synopsis = None), normalizer)
     Listing.movedOutsideEquality(Listing.of(models.KinoMuza, cm.copy(synopsis = None), normalizer), listing) shouldBe true
     Listing.of(models.KinoMuza, cm.copy(externalIds = Map("webedia" -> "1")), normalizer).words shouldBe ProseWords.None
-    def perListing(row: models.CinemaMovie) = {
-      Listing.of(models.KinoMuza, row, normalizer)
-      tools.ThreadAllocation.of { var i = 0; while (i < 200) { Listing.of(models.KinoMuza, row, normalizer); i += 1 } }._2 / 200
-    }
-    val without = perListing(cm.copy(synopsis = None))
-    val withText = perListing(cm)
+    val without = ListingCost.bytes(cm.copy(synopsis = None), normalizer)
+    val withText = ListingCost.bytes(cm, normalizer)
     info(s"Listing.of: $without bytes without its synopsis, $withText with (+${withText - without}, names and words); " +
       s"words held: ${16 + 4 * listing.words.size + 16} bytes")
   }

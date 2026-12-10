@@ -269,18 +269,19 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
   private def chainSlot(genre: String, title: String) =
     SourceData(title = Some(title), genres = Seq(genre))
 
-  private def foldedGenres(first: SourceData, second: SourceData): Seq[String] =
+  /** The slot two rows of one film fold to, each holding its own under the chain. */
+  private def foldedSlot(first: SourceData, second: SourceData): SourceData =
     MovieRecordMerge.unionAll(Seq(
       MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> first)),
       MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> second))
-    )).data(CinemaCityChain).genres
+    )).data(CinemaCityChain)
 
   private val horror   = chainSlot("Horror", "Backrooms. Bez wyjścia")
   private val thriller = chainSlot("Thriller", "Backrooms. Bez wyjścia - wersja rozszerzona")
 
   "two rows owning a slot under the same source" should
     "fold to the same slot whichever row the merge starts from" in {
-    foldedGenres(horror, thriller) shouldBe foldedGenres(thriller, horror)
+    foldedSlot(horror, thriller).genres shouldBe foldedSlot(thriller, horror).genres
   }
 
   it should "keep every field either side published, not just the starting row's" in {
@@ -293,11 +294,6 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  private def foldedSlot(first: SourceData, second: SourceData): SourceData =
-    MovieRecordMerge.unionAll(Seq(
-      MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> first)),
-      MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> second))
-    )).data(CinemaCityChain)
   // Found by the e2e re-scrape idempotency guard after the slots were settled across
   // all rows at once: a source held by ONE row was rebuilt through the slot merge,
   // whose showtime dedup re-sorts, so an identical re-scrape read as a changed slot

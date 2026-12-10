@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import services.identity.NoFilmLookups
 import models.{ImdbId, TmdbId}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Dependency, PosterQuestion, Question, VoterFamily}
@@ -101,17 +102,12 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
   // key ("a\u0000Pat Garrett & Billy the Kid") was no field name Mongo writes — a NUL ends a BSON cstring
   it should "write to Mongo with a receipt naming TMDB's searches, and read them again" in {
     val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
-    val tour     = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
-    val families = Map[VoterFamily, FamilyAnswers](VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
-    val listings = Seq(models.KinoMuza, models.Multikino, models.KinoPalacowe).map(services.identity.FilmTable.listing(_, "SEVENTEEN World Tour 'NEW_'"))
-    val model = services.identity.measures.Resolution(Seq(services.identity.measures.ResolverDecision(listings.map(_.key), None, 0.2,
-      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size, listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val tour = new SeventeenTour; import tour.{byKey, families, model}
     val stored = new InMemoryAgreementVerdicts
-    AgreementStageFixture(families, NoVenueDetails, normalizer, services.identity.IdentityCalibration.resolver, tmdbOf = _ => services.identity.vocabulary.Answer.Known(None),
-      stored, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoVenueDetails),
+    AgreementStageFixture(families, NoFilmLookups, normalizer, services.identity.IdentityCalibration.resolver, tmdbOf = _ => services.identity.vocabulary.Answer.Known(None),
+      stored, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoFilmLookups),
       rules = services.identity.agreement.UnifiedRules("t", services.identity.agreement.UnifiedEvidence.Guards, Seq("venues.current")))
-      .apply(model, listings.map(l => l.key -> l).toMap.get, version = 1)
+      .apply(model, byKey.get, version = 1)
     val verdict = stored.all().loneElement
     verdict.reads.keys.exists { case Dependency.Lookup(Dependency.Via.Tmdb, _, Question.Candidate(_)) => true; case _ => false } shouldBe true
     // as the driver writes it: every field name a BSON cstring

@@ -8,11 +8,9 @@ import org.scalatest.matchers.should.Matchers
  *  lists only its own venues, and every venue outside one is on a town page or
  *  a cluster of nearby small towns — see `data/spain/scripts/build_pages.py`
  *  and [[SpanishRoster]]. The Spanish counterpart of [[PolishPagesSpec]]. */
-class SpanishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SpanishPagesSpec extends AnyFlatSpec with Matchers with OptionValues with CountryPages {
 
-  private def page(slug: String): City = Country.Spain.bySlug.get(CitySlug(slug)).value
-  private def venue(name: String): Cinema = Cinema.byDisplayName.get(name).value
-  private def pageOf(name: String): String = City.forCinema(venue(name)).value.slug.value
+  protected def country: Country = Country.Spain
 
   "a major city" should "list only the venues inside it" in {
     page("barcelona").cinemas should contain (venue("Arenas Multicines 3D"))

@@ -762,17 +762,22 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     } finally { handle.close(); under.close() }
   }
 
+  /** A resume token whose saved position is read as `read` answers. */
+  private def tokenReading(read: => tools.ReadOutcome[BsonDocument]): ChangeStreamResumeToken =
+    new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)) {
+      override def load(): tools.ReadOutcome[BsonDocument] = read
+    }
+
+  private def slow: tools.ReadOutcome[BsonDocument] =
+    tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
+
   // A saved position that could not be READ (Mongo slow or briefly gone) opened the cursor at
   // "now", past every change since the last save — recovered only by the 6-hour backstop. A
   // failed read is retried on the reopen backoff instead, and the cursor opens from the position.
   it should "retry an open whose saved position could not be read, rather than open past it at now" in {
     val saved  = new BsonDocument("_data", new BsonString("saved-position"))
     val reads  = new AtomicInteger(0)
-    val token  = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)) {
-      override def load(): tools.ReadOutcome[BsonDocument] =
-        if (reads.incrementAndGet() == 1) tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
-        else tools.ReadOutcome.Answered(saved)
-    }
+    val token  = tokenReading(if (reads.incrementAndGet() == 1) slow else tools.ReadOutcome.Answered(saved))
     val source = new HandFedSource
     val under  = stream(source, resumeToken = token)
     val handle = under.watch(_ => (), _ => ())
@@ -789,11 +794,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // ~6 s of a blip instead of ~20 s.
   it should "leave a deferred open to its scheduled reopen when another consumer registers meanwhile" in {
     val reads  = new AtomicInteger(0)
-    val token  = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)) {
-      override def load(): tools.ReadOutcome[BsonDocument] = {
-        reads.incrementAndGet(); tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
-      }
-    }
+    val token  = tokenReading { reads.incrementAndGet(); slow }
     val source = new HandFedSource
     val under  = stream(source, resumeToken = token)
     val first  = under.watch(_ => (), _ => ())

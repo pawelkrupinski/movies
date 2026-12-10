@@ -17,6 +17,15 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
   private val credited = listing(Rialto, "Mulholland Drive", Some(2001), Some("David Lynch"), Some(146))
   private val bare     = listing(KinoApollo, "Mulholland Drive")
 
+  private val tatarak = Seq(F(1, "Tatarak", 2009, "Andrzej Wajda", 85), F(2, "Tatarak", 1965, "Someone Else", 90))
+
+  /** A listing of Wajda's "Tatarak", and the take of his film over its namesake. */
+  private def wajdasTatarak(): (Listing, ResolverDecision) = {
+    val wajdas  = listing(Rialto, "Tatarak", Some(2009), Some("Andrzej Wajda"), Some(85))
+    val taken   = IdentityResolver.resolve(Seq(wajdas), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(wajdas.key)
+    (wajdas, taken)
+  }
+
   "a decision" should "name the rule each member was accepted by and what joined it" in {
     val r = IdentityResolver.resolve(Seq(credited, bare), new FilmTable(lynch, normalizer), normalizer, ResolveInputs.Unpinned)
     val decision = r.decisionOf(credited.key)
@@ -97,18 +106,14 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
       .decisionOf(wrongDirector.key)
     withClue(vetoed.render)(vetoed.trace.nodes(wrongDirector.key).blocker.getOrElse("") should startWith ("veto:"))
     // and a listing a rule took names no blocker, only the runner-up it beat
-    val tatarak  = Seq(F(1, "Tatarak", 2009, "Andrzej Wajda", 85), F(2, "Tatarak", 1965, "Someone Else", 90))
-    val wajdas   = listing(Rialto, "Tatarak", Some(2009), Some("Andrzej Wajda"), Some(85))
-    val taken = IdentityResolver.resolve(Seq(wajdas), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(wajdas.key)
+    val (wajdas, taken) = wajdasTatarak()
     taken.film shouldBe Some(1)
     taken.trace.nodes(wajdas.key).blocker shouldBe None
     taken.trace.nodes(wajdas.key).candidates.map(_.takeWhile(_ != ' ')) shouldBe Seq("2")
   }
 
   "a listing's node" should "keep its own score of the film it weighed and the runner-up's, as numbers a take-change line names" in {
-    val tatarak = Seq(F(1, "Tatarak", 2009, "Andrzej Wajda", 85), F(2, "Tatarak", 1965, "Someone Else", 90))
-    val wajdas  = listing(Rialto, "Tatarak", Some(2009), Some("Andrzej Wajda"), Some(85))
-    val taken   = IdentityResolver.resolve(Seq(wajdas), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(wajdas.key)
+    val (wajdas, taken) = wajdasTatarak()
     val node    = taken.trace.nodes(wajdas.key)
     node.candidate shouldBe Some(1)
     node.runnerUp.map(_.film) shouldBe Some(2)

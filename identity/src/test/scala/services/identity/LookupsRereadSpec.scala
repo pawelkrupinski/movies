@@ -3,18 +3,15 @@ package services.identity
 import models.{KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, Question}
+import services.identity.measures.Listing
+import services.identity.vocabulary.{Answer, Dependency, Question}
 
 /** [[IdentityLookups.reread]]: a receipt's lookup read again names the accessor of its question and aspect, once, for the stage's and the family index's re-reads. */
 class LookupsRereadSpec extends AnyFlatSpec with Matchers {
   private val listing = FilmTable.listing(KinoMuza, "Klondike")
-  private val lookups = new IdentityLookups {
-    def hasDetail(l: Listing): Boolean                         = true
-    def detail(l: Listing): Answer[Option[DetailFacts]]        = Answer.Known(None)
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]]    = Answer.Known(Nil)
-    def film(tmdbId: TmdbId): Answer[Option[Film]]                = Answer.Known(None)
-    override def releaseDay(tmdbId: TmdbId)                       = Answer.Unknown
+  private val lookups = new ForwardingIdentityLookups(NoFilmLookups) {
+    override def hasDetail(l: Listing): Boolean = true
+    override def releaseDay(tmdbId: TmdbId)     = Answer.Unknown
   }
   private val listingOf = (key: models.ListingKey) => Some(listing).filter(_.key == key)
 

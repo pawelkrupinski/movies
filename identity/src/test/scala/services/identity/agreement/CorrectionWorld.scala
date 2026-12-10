@@ -1,7 +1,6 @@
 package services.identity.agreement
 
-import services.identity.ModelResolution
-import services.identity.FilmTable
+import services.identity.{FilmTable, ModelResolution, NoFilmLookups}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CatalogueAnswers, PosterAnswers, PosterHash, PosterQuestion, Question, ScreeningDays, VoterFamily}
@@ -54,7 +53,7 @@ final class CorrectionWorld {
   /** Kept across a deploy, as the worker's stores keep them. */
   private val verdicts = new InMemoryAgreementVerdicts
   private val keys     = new InMemoryAgreementKeys
-  private val sources  = AgreementStageComposition.Sources(families, NoVenueDetails, table, _ => Answer.Known(None), verdicts,
+  private val sources  = AgreementStageComposition.Sources(families, NoFilmLookups, table, _ => Answer.Known(None), verdicts,
     _root_.tools.SpecClock.Pinned, normalizer, identities = Seq(VoterFamily.Wiki), listedOn = None,
     changes = since => Some(filings.iterator.collect { case (at, id) if at > since => id }.toSet), posters = posters,
     catalogue = CatalogueAnswers.Silent, attempted = tried, givenUp = _ => true, attemptsMarked = None, keys = keys)

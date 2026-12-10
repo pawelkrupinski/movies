@@ -38,25 +38,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     raw
   }
 
-  private def roundTrip(dto: StoredMovieDto): StoredMovieDto = {
-    val out = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(out), dto, EncoderContext.builder().build())
-    codec.decode(new BsonDocumentReader(out), DecoderContext.builder().build())
-  }
+  private def roundTrip(dto: StoredMovieDto): StoredMovieDto = tools.BsonRoundTrip.throughCodec(codec)(dto)
 
   "MovieCodecs" should "round-trip every top-level MovieRecord field" in {
-    val record = MovieRecord(
-      imdbId            = Some(ImdbId("tt0000001")),
-      imdbRating        = Some(7.5),
-      metascore         = Some(80),
-      filmwebUrl        = Some("https://www.filmweb.pl/film/Test-1900-1"),
-      filmwebRating     = Some(7.2),
-      rottenTomatoes    = Some(91),
-      tmdbId            = Some(TmdbId(424242)),
-      tmdbBasis         = Some(TmdbBasis.DirectorWalk.toString),
-      metacriticUrl     = Some("https://www.metacritic.com/movie/test"),
-      rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/test")
-    )
+    val record = EnrichedFilm.record
     val dto = StoredMovieDto.fromDomain("test|1900", record, Instant.parse("2026-05-17T10:00:00Z"))
 
     val decoded = roundTrip(dto)
@@ -157,18 +142,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
   it should "round-trip a Map[Source, SourceData] with mixed Source variants" in {
     val tmdbSlot = SourceData(originalTitle = Some("Test Original"))
     val imdbSlot = SourceData(synopsis = Some("imdb synopsis"))
-    val cinemaSlot = SourceData(
-      title          = Some("Test PL"),
-      rawTitle       = Some("Kino bez barier: Test PL (AD)"),
-      synopsis       = Some("cinema synopsis"),
-      cast           = Seq("cast list"),
-      director       = Seq("dir"),
-      runtimeMinutes = Some(123),
-      releaseYear    = Some(2025),
-      countries      = Seq("Polska", "Francja"),
-      posterUrl      = Some("https://example/poster.jpg"),
-      filmUrl        = Some("https://example/film")
-    )
+    val cinemaSlot = EnrichedFilm.slot("Test PL").copy(rawTitle = Some("Kino bez barier: Test PL (AD)"))
     val record = MovieRecord(
       imdbId = Some(ImdbId("tt0000003")),
       data   = Map[Source, SourceData](Tmdb -> tmdbSlot, Imdb -> imdbSlot, Helios -> cinemaSlot)

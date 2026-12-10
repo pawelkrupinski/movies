@@ -10,7 +10,7 @@ import tools.IndependentCases
 
 import scala.collection.mutable
 import scala.util.Random
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, TitleDecorations, VenueNames}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, TitleDecorations, VenueNames}
 
 /**
  * The incremental resolver against the reference: after EVERY event of a random sequence —
@@ -44,12 +44,8 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None,
       regionBatch = regionBatch, mutation = mutation)
-    val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
-    random.events.zipWithIndex.flatMap { case (event, step) =>
-      event.applyTo(model)
-      val expected = IdentityResolver.resolveWith(random.held.values, lookups, normalizer, calibration, IdentityResolver.Mutation.None)
-      Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(expected))(s"seed $seed, step $step (${event.label})")
-    }.nextOption()
+    new RandomIdentityEvents(corpus.listings, lookups, seed).firstDivergence(model)(
+      IdentityResolver.resolveWith(_, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
   }
 
   "the incremental resolver" should "equal a resolve of what it holds after every event of a random sequence" in {
@@ -325,11 +321,8 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val saada      = billed(venues(6), None, Seq("Aurélie Saada"), page = Some("https://www.kinoheld.de/film/rose-69f2dcdbbbd26"))
     val table      = new FilmTable(films, germany)
     var unanswered = films.map(_.id).toSet
-    val lookups = new IdentityLookups {
-      def hasDetail(l: Listing): Boolean = false
-      def detail(l: Listing): Answer[Option[DetailFacts]] = table.detail(l)
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-      def film(id: TmdbId): Answer[Option[Film]] = if (unanswered(id.value)) Answer.Unknown else table.film(id)
+    val lookups = new ForwardingIdentityLookups(table) {
+      override def film(id: TmdbId): Answer[Option[Film]] = if (unanswered(id.value)) Answer.Unknown else table.film(id)
     }
     val model = new IncrementalResolver(lookups, germany, IdentityCalibration.resolver, decorations = TitleDecorations.None)
     def filmOf(l: Listing) = model.decisions.find(_.listings(l.key)).flatMap(_.film)

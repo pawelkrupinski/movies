@@ -275,15 +275,19 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** "Obcy" stored with what its title searches guessed: another film's IMDb id and rating, and the Filmweb page at `filmwebUrl`. */
+  private def obcyGuessed(filmwebUrl: String): StoredMovieRecord =
+    StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some(ImdbId("tt0064570")), imdbRating = Some(6.9),
+      filmwebUrl = Some(filmwebUrl), filmwebRating = Some(7.1), searchTitle = Some("Obcy"),
+      data = Map(Imdb -> SourceData(title = Some("Lalka")), Filmweb -> SourceData(title = Some("Obcy")), slotOf(obcy.head))),
+      FilmId("obcy|1979"), Some("obcy|1979"))
+
   /** A film TMDB has no record of carries the IMDb id of the fallback film the resolver took for it, or none: the
    *  title-search guess it held — PL "Lalka" (2026) the 1968 film's id and its 6.9 — goes, with IMDb's rating and slot,
    *  while what other sources' own corroborated searches gave it (Filmweb's page, `TmdbLessRatingLinks`) stays. A
    *  no-match reached before every question was answered is linked by what it names alike. */
   "A stored film no TMDB film was taken for" should "carry the fallback film's IMDb id, or none, answered or not" in {
-    val guessed = StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some(ImdbId("tt0064570")), imdbRating = Some(6.9),
-      filmwebUrl = Some("https://www.filmweb.pl/film/x"), filmwebRating = Some(7.1), searchTitle = Some("Obcy"),
-      data = Map(Imdb -> SourceData(title = Some("Lalka")), Filmweb -> SourceData(title = Some("Obcy")), slotOf(obcy.head))),
-      FilmId("obcy|1979"), Some("obcy|1979"))
+    val guessed = obcyGuessed(filmwebUrl = "https://www.filmweb.pl/film/x")
     def drafted(d: ResolverDecision) =
       draftWhole(obcy, resolution(d), Seq(guessed), FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
     val none = drafted(decision(None, obcy*))
@@ -301,10 +305,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
    *  the agreement on Filmweb's or Wikidata's own id. The card links that record — its Filmweb page replacing the one a
    *  title search guessed, with that page's rating and slot — and drops the guessed IMDb id, as an IMDb fallback does. */
   it should "link the Filmweb page or Wikidata item a film standing on their id is, and no guessed IMDb id" in {
-    val guessed = StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some(ImdbId("tt0064570")), imdbRating = Some(6.9),
-      filmwebUrl = Some("https://www.filmweb.pl/film/Obcy-1979-1"), filmwebRating = Some(7.1), searchTitle = Some("Obcy"),
-      data = Map(Imdb -> SourceData(title = Some("Lalka")), Filmweb -> SourceData(title = Some("Obcy")), slotOf(obcy.head))),
-      FilmId("obcy|1979"), Some("obcy|1979"))
+    val guessed = obcyGuessed(filmwebUrl = "https://www.filmweb.pl/film/Obcy-1979-1")
     def drafted(fallback: ResolverDecision.Fallback) = draftWhole(obcy, resolution(decision(None, obcy*).copy(fallback = Some(fallback))(
       DecisionTrace.Empty)), Seq(guessed), FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
     val filmweb = drafted(ResolverDecision.Fallback("filmweb", "10105049", 1.0, Some("Płazy. Pionierzy życia na lądzie"), Some(2023)))

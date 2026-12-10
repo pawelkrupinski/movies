@@ -106,12 +106,8 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     // its cast FIELD is inside it: the model reads it ([[CastEvidence.mismatch]])
     listing should not be Listing.of(models.KinoMuza, cm.copy(cast = Nil), normalizer)
     Listing.of(models.KinoMuza, cm.copy(externalIds = Map("webedia" -> "1")), normalizer).names shouldBe VenueNames.None
-    def perListing(row: models.CinemaMovie) = {
-      Listing.of(models.KinoMuza, row, normalizer)
-      tools.ThreadAllocation.of { var i = 0; while (i < 200) { Listing.of(models.KinoMuza, row, normalizer); i += 1 } }._2 / 200
-    }
-    val without = perListing(cm.copy(synopsis = None, cast = Nil))
-    val withText = perListing(cm)
+    val without = ListingCost.bytes(cm.copy(synopsis = None, cast = Nil), normalizer)
+    val withText = ListingCost.bytes(cm, normalizer)
     info(s"Listing.of: $without bytes without its text, $withText with (+${withText - without}); held: ${16 + 4 * listing.names.size + 16} bytes")
     (withText - without) should be < 2_000L
   }

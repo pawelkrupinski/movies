@@ -32,12 +32,8 @@ class MongoReadModelRepositoryDecodeSpec extends AnyFlatSpec with Matchers {
   private val skipped = scala.collection.mutable.ListBuffer.empty[String]
   private val repo  = new MongoReadModelRepository(None, decodeFailures = collection => { skipped += collection; () }, stopwatch = new _root_.tools.Stopwatch(() => 0L))
 
-  private def movie(id: String): ResolvedMovie = ResolvedMovie(
-    _id = CardId(id), title = "T", originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
-    runtimeMinutes = None, releaseYear = None, genres = Seq.empty, countries = Seq.empty,
-    directors = Seq.empty, cast = Seq.empty, synopsis = None, trailerUrls = Seq.empty,
-    ratings = ResolvedRatings(None, None, None, "https://mc", None, "https://rt", None, "https://fw"),
-    weightedRating = 0.0)
+  private def movie(id: String): ResolvedMovie = BareResolvedMovie.of(id, "T").copy(
+    ratings = ResolvedRatings(None, None, None, "https://mc", None, "https://rt", None, "https://fw"))
 
   private def encode(m: ResolvedMovie): BsonDocument = {
     val out = new BsonDocument()

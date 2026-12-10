@@ -14,17 +14,18 @@ import services.movies.SingleCountryNormalizer
 /** The venue posters on the agreement's way to the projection: a cluster nothing took takes the one candidate its poster
  *  matches, a film the families agree on is not taken when the poster matches another candidate, and a poster not
  *  hashed yet holds the cluster as the model left it and is asked for. */
-class AgreementPosterSpec extends AnyFlatSpec with Matchers {
+class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
 
-  private val venuePoster = "https://kino.example/lalka.jpg"
-  private val shown       = PosterHash(0x5a5a5a5a5a5aL)
-  private def near(bits: Int) = PosterHash(shown.bits ^ ((1L << bits) - 1))
 
   /** TMDB's two "Lalka"s, and the venue's poster of the 2026 one. */
-  private val table = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 120), FilmTable.F(1002, "Lalka", 1968, "Wojciech Has", 159)), normalizer)
+  private val table = lalkas
   private def lalka(title: String = "Lalka", poster: Option[String] = Some(venuePoster)): Listing =
     FilmTable.listing(Multikino, title).copy(poster = poster)
+
+  /** A stage reading TMDB through `tmdb`, the venue's poster one of film 1001's. */
+  private def stageSearching(tmdb: services.identity.IdentityLookups): AgreementStage =
+    PinnedStage(silent, tmdb, new InMemoryAgreementVerdicts, tmdb = Some(tmdb), posters = postersNaming1001())
 
   private def resolutionOf(listing: Listing) = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
 
@@ -48,7 +49,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
 
   "an unmatched cluster's venue poster" should "take the one candidate it matches, no other as near" in {
     val listing = lalka()
-    val decided = stage(new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(PosterHash(0L), near(3)), 1002 -> Seq(PosterHash(-1L)))))
+    val decided = stage(postersNaming1001(PosterHash(0L)))
       .apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head
     (decided.film, decided.basis) shouldBe ((Some(1001), ResolverDecision.Basis.Poster))
     decided.explanation.last should include ("matches 'Lalka' (2026) (3 bits)")
@@ -68,7 +69,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
       def candidates(q: services.identity.vocabulary.CandidateQuery) = { asked += q; now.candidates(q) }
       def film(id: TmdbId) = now.film(id)
     }
-    val posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))))
+    val posters = postersNaming1001()
     def stageOver() = PinnedStage(silent, lookups, new InMemoryAgreementVerdicts, posters = posters, tmdb = Some(lookups), changes = _ => Some(filed.toSet))
     val listing = lalka()
     val running = stageOver()
@@ -103,14 +104,12 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
 
   it should "compare the poster against the cluster's candidates once TMDB answers the search it had not, never against none" in {
     var answered = false
-    val searching = new services.identity.IdentityLookups {
-      def hasDetail(listing: Listing): Boolean = false
-      def detail(listing: Listing) = Answer.Known(None)
+    val searching = new services.identity.PagelessLookups {
       def candidates(query: services.identity.vocabulary.CandidateQuery) = if (answered) table.candidates(query) else Answer.Unknown
       def film(tmdbId: TmdbId) = table.film(tmdbId)
     }
     val listing = lalka()
-    val voting = PinnedStage(silent, searching, new InMemoryAgreementVerdicts, tmdb = Some(searching), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
+    val voting = stageSearching(searching)
     voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None
     answered = true
     voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 2).decisions.head.film shouldBe Some(1001)
@@ -128,14 +127,12 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   it should "ask a search TMDB had no answer to again only once something was filed, not on every pass" in {
     // the stage's TMDB lookups fall back to live TMDB: a blind read kept nowhere was a live search per pass per cluster
     var searches = 0
-    val blind = new services.identity.IdentityLookups {
-      def hasDetail(listing: Listing): Boolean = false
-      def detail(listing: Listing) = Answer.Known(None)
+    val blind = new services.identity.PagelessLookups {
       def candidates(query: services.identity.vocabulary.CandidateQuery) = { searches += 1; Answer.Unknown }
       def film(tmdbId: TmdbId) = table.film(tmdbId)
     }
     val listing = lalka()
-    val voting = PinnedStage(silent, blind, new InMemoryAgreementVerdicts, tmdb = Some(blind), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
+    val voting = stageSearching(blind)
     voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1)
     val once = searches
     once should be > 0
@@ -244,7 +241,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   "an apply" should "read each poster of the store once, however many clusters compare it" in {
     val (muza, multikino) = (FilmTable.listing(KinoMuza, "Lalka").copy(poster = Some(venuePoster)), lalka())
     val reads = scala.collection.mutable.ListBuffer.empty[String]
-    val held  = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))))
+    val held  = postersNaming1001()
     val counting = new PosterAnswers {
       def venue(url: String) = { reads += s"venue $url"; held.venue(url) }
       def film(tmdbId: TmdbId)  = { reads += s"film $tmdbId"; held.film(tmdbId) }

@@ -281,6 +281,13 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     override def releaseDay(id: TmdbId): Answer[Option[LocalDate]] = if (stale(id.value)) Answer.Unknown else super.releaseDay(id)
   }
 
+  /** The one record the stage waits on, and has asked for once, is the Met's. */
+  private def shouldAskForMetSamsonAlone(stage: AgreementStage, asked: Seq[Set[Question]]): Unit = {
+    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(TmdbId(metSamson.id))
+    asked.flatMap(_.collect { case Question.Record(id) => id }) shouldBe Seq(metSamson.id)
+    ()
+  }
+
   "a stored record of the billed work holding only its year" should "be read again before the day decides, and then taken" in {
     // prod 2026-10-05: 88% of the season relays' stored records predate the whole day (PL "Samson i Dalila" never fired)
     val listing = screening("Samson i Dalila", "2026-12-05")
@@ -290,8 +297,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val resolution = undecided(listing)
     // the Met's record states no day: no take yet — it is asked again, and only it (Macbeth bills another work)
     stage.apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None
-    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(TmdbId(metSamson.id))
-    asked.flatMap(_.collect { case Question.Record(id) => id }) shouldBe Seq(metSamson.id)
+    shouldAskForMetSamsonAlone(stage, asked.toSeq)
     // read again, it states its day, and the screening day takes it
     stored.reread(metSamson.id)
     val taken = stage.apply(resolution, Map(listing.key -> listing).get, version = 2).decisions.head
@@ -316,8 +322,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val waiting = apply(1)
     waiting.film shouldBe None
     stage.waits.outcomeOf(waiting) shouldBe a[services.identity.measures.TakeOutcome.Pending]
-    stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(TmdbId(metSamson.id))
-    asked.flatMap(_.collect { case Question.Record(id) => id }) shouldBe Seq(metSamson.id)
+    shouldAskForMetSamsonAlone(stage, asked.toSeq)
     // read again, it states its day, and the screening day switches the take to it
     stored.reread(metSamson.id)
     filed += AgreementStage.recordReadId(TmdbId(metSamson.id))

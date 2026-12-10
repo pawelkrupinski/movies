@@ -13,12 +13,10 @@ import java.nio.file.Files
  *  page or a cluster of nearby small towns, and no venue is more than 40 km from
  *  the town its page is named after — see `data/uk/scripts/build_pages.py` and
  *  [[UkPages]]. The UK counterpart of [[SpanishPagesSpec]]. */
-class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
+class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues with CountryPages {
   import UkPagesSpec._
 
-  private def page(slug: String): City = Country.UnitedKingdom.bySlug.get(CitySlug(slug)).value
-  private def venue(name: String): Cinema = Cinema.byDisplayName.get(name).value
-  private def pageOf(name: String): String = City.forCinema(venue(name)).value.slug.value
+  protected def country: Country = Country.UnitedKingdom
 
   /** Every UK venue's coordinates, by the display name it is stored under. */
   private val fixes: Map[String, GeoPoint] = {

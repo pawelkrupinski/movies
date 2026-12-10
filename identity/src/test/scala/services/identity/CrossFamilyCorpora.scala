@@ -13,6 +13,12 @@ object CrossFamilyCorpora {
   /** `decides`: the other families' facts change what this corpus's families DECIDE, not only the context. */
   final case class Corpus(label: String, listings: Seq[Listing], lookups: IdentityLookups, decides: Boolean)
 
+  /** TMDB's Royal Ballet & Opera and Metropolitan Opera 2026/27 season records. */
+  val SeasonRecords: Seq[F] = Seq(F(1702782, "Royal Ballet & Opera 2026/27: Swan Lake", 2027, "", 0, 3),
+    F(1702778, "Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", 2027, "", 0, 3),
+    F(1703631, "The Metropolitan Opera 2026/27: Manon", 2027, "", 0, 5),
+    F(1703622, "The Metropolitan Opera 2026/27: Macbeth", 2026, "", 0, 5))
+
   private def translated(venue: models.Cinema, title: String, original: String): Listing =
     Listing(venue, ListingKey.Published(venue.displayName, title, None, Nil), title, title, title, None, Nil, None, None, Some(original))
 
@@ -26,10 +32,7 @@ object CrossFamilyCorpora {
       def met(work: String) = Seq(Multikino, Rialto).map(listing(_, s"Met Opera 2026-27: $work"))
       Corpus("a banner's house learned from its other works (RBO's Manon)",
         rbo("Swan Lake") ++ rbo("Alice's Adventures in Wonderland") ++ rbo("Manon") ++ met("Manon") ++ met("Macbeth"),
-        new FilmTable(Seq(F(1702782, "Royal Ballet & Opera 2026/27: Swan Lake", 2027, "", 0, 3),
-          F(1702778, "Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", 2027, "", 0, 3),
-          F(1703631, "The Metropolitan Opera 2026/27: Manon", 2027, "", 0, 5),
-          F(1703622, "The Metropolitan Opera 2026/27: Macbeth", 2026, "", 0, 5)), normalizer), decides = true)
+        new FilmTable(SeasonRecords, normalizer), decides = true)
     },
     // A venue title holds while its original names ONE record: "Niebo nad Normandią", originally
     // "Pressure", is a title of the one "Pressure" — until another family's listing (a director's

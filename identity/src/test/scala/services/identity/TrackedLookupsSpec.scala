@@ -2,13 +2,13 @@ package services.identity
 
 import models.TmdbId
 import java.util.concurrent.atomic.AtomicReference
-import services.identity.measures.{Film, Listing}
+import services.identity.measures.Film
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters._
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Question}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
 
 /** The model's lookups counted and timed: a round is the source's own, whole (its batching and its filing: the batch
  *  adapter's, StoredFirstLookups / StoredTmdbLookups, TmdbStoreSpec and LiveAsksSpec), nothing is held for the asks
@@ -18,11 +18,9 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
 
   /** A store: every question reads the key `q:<sortKey>`, named as its own as the batch adapter's store names it, and
    *  answers what `answers` says now. */
-  private class Store(reads: ObservationReads) extends IdentityLookups {
+  private class Store(reads: ObservationReads) extends PagelessLookups {
     val answers = new AtomicReference[Map[CandidateQuery, Seq[Hit]]](Map.empty)
     val asked   = new ConcurrentLinkedQueue[CandidateQuery]()
-    def hasDetail(listing: Listing): Boolean = false
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
       asked.add(query)
       reads.reading(Question.Candidate(query))("q:" + query.sortKey)

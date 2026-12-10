@@ -54,14 +54,8 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
 
   it should "round-trip a sparse ResolvedMovie (None optionals omitted)" in {
     val codec = ReadModelCodecs.registry.get(classOf[ResolvedMovie])
-    val movie = ResolvedMovie(
-      _id = CardId("x|"), title = "X", originalTitle = None, posterUrl = None,
-      fallbackPosterUrls = Seq.empty, runtimeMinutes = None, releaseYear = None,
-      genres = Seq.empty, countries = Seq.empty, directors = Seq.empty, cast = Seq.empty,
-      synopsis = None, trailerUrls = Seq.empty,
-      ratings = ResolvedRatings(None, None, None, "https://mc/search", None, "https://rt/search", None, "https://fw/search"),
-      weightedRating = 0.0
-    )
+    val movie = BareResolvedMovie.of("x|", "X").copy(
+      ratings = ResolvedRatings(None, None, None, "https://mc/search", None, "https://rt/search", None, "https://fw/search"))
     roundTrip(codec, movie) shouldBe movie
   }
 
@@ -117,16 +111,8 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read its booking URLs split at the row's prefix, before or after its showtimes" in {
-    services.movies.SplitBookingUrlShapes.rows.foreach { case (fields, showtimes) =>
-      val json = s"""{ "_id": "a", "filmId": "a", "city": "poznan", "cinema": "Helios", $fields }"""
-      withClue(json) {
-        val row = ReadModelCodecs.registry.get(classOf[CityScreening])
-          .decode(new BsonDocumentReader(BsonDocument.parse(json)), DecoderContext.builder().build())
-        row.showtimes shouldBe showtimes
-        row.showtimes.map(_.bookingUrl) shouldBe showtimes.map(_.bookingUrl)
-        row.showtimes.exists(_.awaitsRowPrefix) shouldBe false
-      }
-    }
+    services.movies.SplitBookingUrlShapes.shouldReadWhole(ReadModelCodecs.registry.get(classOf[CityScreening]))(fields =>
+      s"""{ "_id": "a", "filmId": "a", "city": "poznan", "cinema": "Helios", $fields }""")(_.showtimes)
   }
 
   private def written(codec: Codec[CityScreening], value: CityScreening): String = {

@@ -1,7 +1,7 @@
 package services.identity
 
 import models.TmdbId
-import services.identity.measures.{Film, Listing}
+import services.identity.measures.{Film, Listing, Resolution}
 import scala.collection.mutable
 import scala.util.Random
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit}
@@ -73,8 +73,7 @@ final class RandomIdentityEvents(listings: Seq[Listing], lookups: FillingLookups
   def events: Iterator[IdentityEvent] = Iterator.range(0, steps).map { _ =>
     rnd.nextInt(10) match {
       case 0 | 1 | 2 | 3 if pending.nonEmpty =>
-        val batch = Seq.fill(1 + rnd.nextInt(6))(()).flatMap(_ => Option.when(pending.nonEmpty)(pending.dequeue()))
-        batch.foreach(listing => held(listing.key) = listing)
+        val batch = ArrivingListings.upToSix(pending, held, rnd)
         IdentityEvent.Seen(batch)
       case 4 | 5 if held.nonEmpty =>
         val gone = rnd.shuffle(held.keys.toSeq).take(1 + rnd.nextInt(3))
@@ -82,5 +81,21 @@ final class RandomIdentityEvents(listings: Seq[Listing], lookups: FillingLookups
         IdentityEvent.Gone(gone)
       case _ => IdentityEvent.Answered(lookups.answer())
     }
+  }
+
+  /** The first event after which `model`, told every one, decides otherwise than `whole` does of the listings held then. */
+  def firstDivergence(model: IncrementalResolver)(whole: Iterable[Listing] => Resolution): Option[String] =
+    events.zipWithIndex.flatMap { case (event, step) =>
+      event.applyTo(model)
+      Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(whole(held.values)))(s"seed $seed, step $step (${event.label})")
+    }.nextOption()
+}
+
+/** A scrape's batch in a random history: one to six of the listings still `pending`, from then on `held`. */
+object ArrivingListings {
+  def upToSix(pending: mutable.Queue[Listing], held: mutable.Map[models.ListingKey, Listing], rnd: Random): Seq[Listing] = {
+    val batch = Seq.fill(1 + rnd.nextInt(6))(()).flatMap(_ => Option.when(pending.nonEmpty)(pending.dequeue()))
+    batch.foreach(listing => held(listing.key) = listing)
+    batch
   }
 }

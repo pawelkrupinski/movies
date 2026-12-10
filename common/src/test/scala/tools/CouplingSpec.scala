@@ -388,16 +388,12 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
   // ── the same-file uses (ClassReferences: the fixture's class files, compiled into this test configuration) ──
 
   private val fixture = "tools.couplingfixture"
-  private def compiled(pkg: String): Seq[ClassReferences.Compiled] = {
-    val dir = java.nio.file.Paths.get(getClass.getResource("/" + pkg.replace('.', '/')).toURI)
-    Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p)))
-  }
   /** One source's binary names (a class and its object) -> its top-level classes. */
   private def tops(pkg: String, names: String*): Map[String, String] =
     names.flatMap(n => Seq(s"$pkg.$n" -> s"$pkg.$n", s"$pkg.$n$$" -> s"$pkg.$n")).toMap
   private val together = s"$fixture.together"
   private val togetherTops = tops(together, "Schedule", "Showtimes", "Listing", "Venue", "Alone", "Event", "Started", "Stopped")
-  private lazy val sameFile = Coupling.sameFileEdges(compiled(together), togetherTops)
+  private lazy val sameFile = Coupling.sameFileEdges(CompiledFixture.of(together), togetherTops)
 
   "a class's uses of the top-level classes of its own file" should "count, through a field, a lambda and an anonymous class" in {
     sameFile.filter(_._1 == s"$together.Schedule") shouldBe
@@ -424,7 +420,7 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
       Graph(Seq("Schedule", "Showtimes", "Listing", "Venue").map(n => t(s"$pkg.$n")), zinc ++ sameFileEdges)
     // split: Zinc records each use across files, and the one-class file adds none
     val zinc = Set("Showtimes", "Listing", "Venue").map(n => s"$split.Schedule" -> s"$split.$n")
-    val apart = graph(split, zinc, Coupling.sameFileEdges(compiled(split), tops(split, "Schedule")))
+    val apart = graph(split, zinc, Coupling.sameFileEdges(CompiledFixture.of(split), tops(split, "Schedule")))
     // together: Zinc records none of them, the class files all
     val joined = graph(together, Set.empty, sameFile)
     Coupling.fans(apart)(s"$split.Schedule")._2 shouldBe 3
@@ -456,7 +452,7 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     // Zinc's record of Charged.scala: each import's real use, and both imports charged to Tally, the last class -- with
     // a tree-only use of Tally's that its class file does not show and no other class of the file accounts for
     val zinc = Set(booking -> venue, ledger -> listing, tally -> venue, tally -> listing, tally -> showtimes)
-    val uses = Coupling.classFileUses(compiled(imports), importTops, splitTops)
+    val uses = Coupling.classFileUses(CompiledFixture.of(imports), importTops, splitTops)
     uses shouldBe Map(booking -> Set(venue), ledger -> Set(listing), tally -> Set(listing))
     val corrected = Coupling.withoutImportCharge(zinc, tally, uses(tally), importTops.values.toSet)
     corrected shouldBe Set(booking -> venue, ledger -> listing, tally -> listing, tally -> showtimes)
@@ -470,7 +466,7 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     "Booking", "Title", "Stamp", "Counter", "Memo", "Env", "Draft", "YearCap", "Normalizer", "Store", "MapStore", "Port", "Rule",
     "EmptyRule", "Wiring", "Tickets", "Source", "Fixed", "Live", "Node", "Numbering", "HeavyRecord", "LightRecord", "Branchy", "PureHelper")
   private lazy val kindReasons: Map[String, String] =
-    Coupling.Collaborators.classify(compiled(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*))).map { case (k, v) => k.stripPrefix(s"$kinds.") -> v }
+    Coupling.Collaborators.classify(CompiledFixture.of(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*))).map { case (k, v) => k.stripPrefix(s"$kinds.") -> v }
 
   "a data type" should "be a case class or object, an enum, a sealed data hierarchy, a value class, an exception, a record-like class or an object of pure functions" in {
     Seq("Point", "Origin", "Colour", "Figure", "Circle", "Blank", "Slug", "Units", "Score", "Celsius", "NotFound", "Node")
@@ -516,7 +512,7 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
   private val infra = s"$fixture.infra"
   private val shared = s"$infra.shared" // the declared infrastructure package: Gate, Busy
   private def infraReasons(infrastructure: Set[String]): Map[String, String] = {
-    val classes = compiled(infra) ++ compiled(shared)
+    val classes = CompiledFixture.of(infra) ++ CompiledFixture.of(shared)
     val unitOf = Coupling.foldBinary(_: String, tops(infra, "Ledger", "Gated", "Booked") ++ tops(shared, "Gate", "Busy"))
     Coupling.Collaborators.withLogic(Coupling.Collaborators.classify(classes, unitOf, infrastructure),
       Coupling.Collaborators.logic(classes, unitOf), infrastructure)
@@ -546,10 +542,10 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
   // ── data that holds logic is a collaborator (Coupling.Collaborators.withLogic) ──
 
   private lazy val kindLogic: Map[String, Coupling.Collaborators.Logic] =
-    Coupling.Collaborators.logic(compiled(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*))).map { case (k, v) => k.stripPrefix(s"$kinds.") -> v }
+    Coupling.Collaborators.logic(CompiledFixture.of(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*))).map { case (k, v) => k.stripPrefix(s"$kinds.") -> v }
   private lazy val logicReasons: Map[String, String] = Coupling.Collaborators.withLogic(
-    Coupling.Collaborators.classify(compiled(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*))), Coupling.Collaborators.logic(
-      compiled(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*)))).map { case (k, v) => k.stripPrefix(s"$kinds.") -> v }
+    Coupling.Collaborators.classify(CompiledFixture.of(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*))), Coupling.Collaborators.logic(
+      CompiledFixture.of(kinds), Coupling.foldBinary(_, tops(kinds, kindNames*)))).map { case (k, v) => k.stripPrefix(s"$kinds.") -> v }
 
   "a data type holding logic" should "count its non-trivial methods and decisions, not its accessors or the compiler's methods" in {
     kindLogic("HeavyRecord") shouldBe Coupling.Collaborators.Logic(5, 5)
@@ -634,7 +630,7 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     unitOfBinary(s"$nested.Measures$$Film$$") shouldBe s"$nested.Measures.Film$$"
     val topOf = (u: String) => if (u.contains(".Measures")) s"$nested.Measures" else u.stripSuffix("$")
     val topOfBinary = unitOfBinary.map { case (b, u) => b -> topOf(u) }
-    val classes = compiled(nested)
+    val classes = CompiledFixture.of(nested)
     val reasons = Coupling.Collaborators.classify(classes, Coupling.foldBinary(_, unitOfBinary))
     reasons(s"$nested.Measures$$") should startWith("state:")
     reasons.keySet.filter(_.contains("Film")) shouldBe empty // a lazily computed reading of its own fields is no state

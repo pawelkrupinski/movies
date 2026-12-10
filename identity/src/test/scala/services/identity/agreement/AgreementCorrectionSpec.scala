@@ -44,6 +44,25 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]  = { onRead(); hasPoster.film(tmdbId) }
   }
 
+  /** The model's take, standing while the correction asks for the 1968 film's poster alone. */
+  private def waitingOnFilmPoster(s: AgreementStage): ResolverDecision = {
+    val first = decided(s)
+    first.basis shouldBe ResolverDecision.Basis.OwnMatch
+    s.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(TmdbId(1002)))
+    first
+  }
+
+  /** The model's take stands while TMDB, read through `lookups`, lacks an answer, and is corrected once it has it and the model
+   *  re-resolves the family: a new decision object, the same take, nothing filed. */
+  private def assertCorrectedOnceAnswered(lookups: (() => Boolean) => IdentityLookups): Unit = {
+    var answered = false
+    val tmdb = lookups(() => answered)
+    val s = stageOf(takingHas, tmdb, new InMemoryAgreementVerdicts, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(tmdb))
+    decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
+    answered = true
+    assertCorrectedAfterReResolve(s)
+  }
+
   /** The model re-resolves the family the record was filed for: a new decision object, the same take, nothing filed; the stage corrects it to 1002. */
   private def assertCorrectedAfterReResolve(stage: AgreementStage): Unit = {
     val again = model.copy(decisions = model.decisions.map(d => d.copy()(d.trace)))
@@ -153,9 +172,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val posters = new FilingPosters(shown, Map(1001 -> Seq(far)))
     var filed = Set.empty[String]
     val s = stage(takingHas, posters, changes = _ => Some(filed))
-    val first = decided(s)
-    first.basis shouldBe ResolverDecision.Basis.OwnMatch
-    s.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(TmdbId(1002)))
+    waitingOnFilmPoster(s)
     // a filing it never read decides nothing again
     posters.filed(1002, Seq(near(3)))
     filed = Set("imdb|title|Something else")
@@ -170,28 +187,17 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "decide again once TMDB answers the take's record it could not read, though no family answer was filed" in {
     // UK Chichester's "The Ties That Bind Us" (identity-slice --drift, recording 573): read while the model's own record was
     // a gap, the correction found nothing, was kept as final and stood after the record was filed — until a deploy
-    var answered = false
-    val lookups = new ForwardingIdentityLookups(table()) {
-      override def film(id: TmdbId): Answer[Option[Film]] = if (id == TmdbId(1001) && !answered) Answer.Unknown else super.film(id)
-    }
-    val s = stageOf(takingHas, lookups, new InMemoryAgreementVerdicts, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(lookups))
-    decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
-    answered = true
-    // the model re-resolves the family the record was filed for: a new decision object, the same take, nothing filed
-    assertCorrectedAfterReResolve(s)
+    assertCorrectedOnceAnswered(answered => new ForwardingIdentityLookups(table()) {
+      override def film(id: TmdbId): Answer[Option[Film]] = if (id == TmdbId(1001) && !answered()) Answer.Unknown else super.film(id)
+    })
   }
 
   it should "decide again once TMDB answers the title searches whose films a venue poster is read against" in {
     // the same, the record answered but the searches not: no candidate to read the venue poster against, so no veto —
     // the take stood as the model's, kept as final (the 2026-10-22 seed-2 replay of "The Ties That Bind Us")
-    var answered = false
-    val lookups = new ForwardingIdentityLookups(table()) {
-      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if (!answered) Answer.Unknown else super.candidates(query)
-    }
-    val s = stageOf(takingHas, lookups, new InMemoryAgreementVerdicts, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(lookups))
-    decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
-    answered = true
-    assertCorrectedAfterReResolve(s)
+    assertCorrectedOnceAnswered(answered => new ForwardingIdentityLookups(table()) {
+      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if (!answered()) Answer.Unknown else super.candidates(query)
+    })
   }
 
   it should "be trusted as stored after a restart, reading no answer, and read at its first apply whatever the budget" in {
@@ -216,9 +222,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "after a restart, read again at its first apply a stored correction whose search was filed since the boot" in {
     import services.identity.vocabulary.{Dependency, ObservationReads}
     val verdicts = new InMemoryAgreementVerdicts
-    decided(stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
-    val searched = verdicts.all().flatMap(_.reads.keys).collect { case read @ Dependency.Lookup(_, _, Question.Candidate(_)) => read }.toSet
-    searched should not be empty
+    val searched = searchesOfCorrection(verdicts)
     val films  = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", 1969, "Wojciech Has", 159)), normalizer)
     val now    = new DocumentReads(() => films, new ObservationReads)
     // the boot: version 0; a search filed (its answer moved), then the first apply at the version holding it
@@ -256,13 +260,19 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     }
   }
   private def moved(year: Int) = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", year, "Wojciech Has", 159)), normalizer)
-  /** A correction kept, and the searches its receipt read. */
-  private def correctionKept(verdicts: InMemoryAgreementVerdicts): Set[CandidateQuery] = {
+  /** A correction kept in `verdicts`, and the searches its receipt read. */
+  private def searchesOfCorrection(verdicts: InMemoryAgreementVerdicts): Set[services.identity.vocabulary.Dependency.Lookup] = {
     import services.identity.vocabulary.Dependency
     decided(stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
-    val searched = verdicts.all().flatMap(_.reads.keys).collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }.toSet
+    val searched = verdicts.all().flatMap(_.reads.keys).collect { case read @ Dependency.Lookup(_, _, Question.Candidate(_)) => read }.toSet
     searched should not be empty
     searched
+  }
+
+  /** The queries of [[searchesOfCorrection]]. */
+  private def correctionKept(verdicts: InMemoryAgreementVerdicts): Set[CandidateQuery] = {
+    import services.identity.vocabulary.Dependency
+    searchesOfCorrection(verdicts).collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }
   }
 
   // docs/design/search-filing-ids.md 2.4: a restart's stored receipts are trusted unread, so the index of what each
@@ -391,8 +401,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val posters = new FilingPosters(shown, Map(1001 -> Seq(far)))
     var filed = Set.empty[String]
     val s = stageOf(takingHas, table(), new InMemoryAgreementVerdicts, changes = _ => Some(filed), posters = posters, tmdb = Some(table()), correctionsPerApply = 0)
-    decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
-    s.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(TmdbId(1002)))
+    waitingOnFilmPoster(s)
     posters.filed(1002, Seq(near(3)))
     filed = Set("poster|film|1002")
     val taken = decided(s, version = 2)
@@ -606,14 +615,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   // decided on what it has, the family left out as no verdict and asked still — and read again once it answers.
   it should "settle a correction waiting on a family once its question was attempted, and read it again once the family answers" in {
     var (rtAnswered, rtFailed) = (false, false)
-    val rt = new FamilyAnswers {
-      val family: VoterFamily = VoterFamily.RottenTomatoes
-      private def held = new HeldFamilyAnswers(family, Map("x" -> has), unanswered = !rtAnswered)
-      def titled(text: String)     = held.titled(text)
-      def directedBy(name: String) = held.directedBy(name)
-      def record(id: String)       = held.record(id)
-      override def fresh(question: String) = held.fresh(question)
-    }
+    val rt = new LateFamilyAnswers(VoterFamily.RottenTomatoes, Map("x" -> has), answering = rtAnswered)
     var filed = Set.empty[String]
     val s = AgreementStageFixture(takingHas + (VoterFamily.RottenTomatoes -> rt), table(), normalizer, IdentityCalibration.resolver,
       tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(filed),

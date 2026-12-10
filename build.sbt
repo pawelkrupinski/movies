@@ -401,13 +401,13 @@ lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/Manual
   "tools/SpecTimeouts", "tools/Answered", "tools/DedicatedThreads", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
   "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
-  "testsupport/SourceTrees", "tools/Equivalence").map { name =>
+  "testsupport/SourceTrees", "tools/Equivalence", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"
 })
 
 // The identity stores' in-memory fakes and the specs' agreement-stage builder, in testkit beside the rest, compiled into identity's own test config as the
 // time doubles are.
-lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "InMemoryPinStore", "agreement/AgreementStageFixture").map { name =>
+lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "InMemoryPinStore", "StubIdentityLookups", "ModelResolution", "KeptListings", "measures/RootsFilm", "agreement/AgreementStageFixture").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "services" / "identity" / s"$name.scala"
 })
 

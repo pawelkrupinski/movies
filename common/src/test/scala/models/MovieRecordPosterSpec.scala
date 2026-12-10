@@ -25,13 +25,7 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     val multikino   = "https://www.multikino.pl/.../werdykt.jpg"
     val cinemaCity  = "https://www.cinema-city.pl/.../8194S2R.jpg"
     val tmdb        = "https://image.tmdb.org/t/p/w500/x.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino           -> SourceData(posterUrl = Some(multikino)),
-        CinemaCityKinepolis -> SourceData(posterUrl = Some(cinemaCity)),
-        Tmdb                -> SourceData(posterUrl = Some(tmdb))
-      )
-    )
+    val record = PosteredFilm.of(Multikino -> multikino, CinemaCityKinepolis -> cinemaCity, Tmdb -> tmdb)
     record.posterUrl          shouldBe Some(multikino)
     record.fallbackPosterUrls shouldBe Seq(cinemaCity, tmdb)
   }
@@ -39,9 +33,7 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
   private val TmdbPoster = "https://image.tmdb.org/t/p/w500/x.jpg"
 
   /** A film with Multikino's `placeholder` for a poster beside TMDB's own. */
-  private def besideTmdb(placeholder: String): MovieRecord = MovieRecord(data = Map[Source, SourceData](
-    Multikino -> SourceData(posterUrl = Some(placeholder)),
-    Tmdb      -> SourceData(posterUrl = Some(TmdbPoster))))
+  private def besideTmdb(placeholder: String): MovieRecord = PosteredFilm.of(Multikino -> placeholder, Tmdb -> TmdbPoster)
 
   it should "treat a vector image as no poster at all, so the next candidate is the primary" in {
     // bilety24's WordPress venues list their site-default "PAN-BILET" SVG as the poster of every
@@ -50,7 +42,7 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     val record = besideTmdb(placeholder)
     record.posterUrl          shouldBe Some(TmdbPoster)
     record.fallbackPosterUrls shouldBe empty
-    MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(posterUrl = Some(placeholder.toUpperCase(java.util.Locale.ROOT) + "?v=2"))))
+    PosteredFilm.of(Multikino -> (placeholder.toUpperCase(java.util.Locale.ROOT) + "?v=2"))
       .posterUrl shouldBe None
   }
 
@@ -59,7 +51,7 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     // pl films carried it (2026-09-24), and for one it was the only candidate. It 404s.
     val placeholder = "https://image.bilety24.pl/not-found"
     besideTmdb(placeholder).fallbackPosterUrls shouldBe empty
-    MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(posterUrl = Some(placeholder + "/"))))
+    PosteredFilm.of(Multikino -> (placeholder + "/"))
       .posterUrl shouldBe None
     withClue("a poster merely NAMED like it stays: ")(
       PlaceholderPoster.isAbsent("https://cdn.example/posters/not-found-in-translation.jpg") shouldBe false)
@@ -70,14 +62,7 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     val cinemaCity = "https://www.cinema-city.pl/y.jpg"
     val tmdb       = "https://image.tmdb.org/t/p/w500/z.jpg"
     val imdb       = "https://m.media-amazon.com/.../poster.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino           -> SourceData(posterUrl = Some(multikino)),
-        CinemaCityKinepolis -> SourceData(posterUrl = Some(cinemaCity)),
-        Tmdb                -> SourceData(posterUrl = Some(tmdb)),
-        Imdb                -> SourceData(posterUrl = Some(imdb))
-      )
-    )
+    val record = PosteredFilm.of(Multikino -> multikino, CinemaCityKinepolis -> cinemaCity, Tmdb -> tmdb, Imdb -> imdb)
     // Source.priority is cinemas (Multikino first) → Tmdb → Imdb, so once
     // Multikino is the primary the chain is CinemaCity, Tmdb, Imdb.
     record.fallbackPosterUrls shouldBe Seq(cinemaCity, tmdb, imdb)
@@ -103,12 +88,7 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
 
   it should "drop the primary even when other sources duplicate it" in {
     val url = "https://image.tmdb.org/t/p/w500/x.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino -> SourceData(posterUrl = Some(url)),
-        Tmdb      -> SourceData(posterUrl = Some(url))
-      )
-    )
+    val record = PosteredFilm.of(Multikino -> url, Tmdb -> url)
     record.posterUrl          shouldBe Some(url)
     record.fallbackPosterUrls shouldBe empty
   }
@@ -116,22 +96,12 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
   it should "deduplicate when two non-primary sources share a URL" in {
     val multikino = "https://www.multikino.pl/m.jpg"
     val shared    = "https://image.tmdb.org/t/p/w500/x.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino           -> SourceData(posterUrl = Some(multikino)),
-        CinemaCityKinepolis -> SourceData(posterUrl = Some(shared)),
-        Tmdb                -> SourceData(posterUrl = Some(shared))
-      )
-    )
+    val record = PosteredFilm.of(Multikino -> multikino, CinemaCityKinepolis -> shared, Tmdb -> shared)
     record.fallbackPosterUrls shouldBe Seq(shared)
   }
 
   it should "be empty when only the primary source has a poster" in {
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Helios -> SourceData(posterUrl = Some("https://img.helios.pl/x.jpg"))
-      )
-    )
+    val record = PosteredFilm.of(Helios -> "https://img.helios.pl/x.jpg")
     record.fallbackPosterUrls shouldBe empty
   }
 
@@ -160,24 +130,14 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     val placeholder = "https://www.multikino.pl/-/media/.../wkrotce_2_plakat.jpg"
     val cinemaCity  = "https://www.cinema-city.pl/y.jpg"
     val tmdb        = "https://image.tmdb.org/t/p/w500/z.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino           -> SourceData(posterUrl = Some(placeholder)),
-        CinemaCityKinepolis -> SourceData(posterUrl = Some(cinemaCity)),
-        Tmdb                -> SourceData(posterUrl = Some(tmdb))
-      )
-    )
+    val record = PosteredFilm.of(Multikino -> placeholder, CinemaCityKinepolis -> cinemaCity, Tmdb -> tmdb)
     record.posterUrl          shouldBe Some(cinemaCity)
     record.fallbackPosterUrls shouldBe Seq(tmdb, placeholder)
   }
 
   it should "fall back to the placeholder when it's the only poster available" in {
     val placeholder = "https://www.multikino.pl/-/media/.../wkrotce_1_plakat.jpg"
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        Multikino -> SourceData(posterUrl = Some(placeholder))
-      )
-    )
+    val record = PosteredFilm.of(Multikino -> placeholder)
     record.posterUrl          shouldBe Some(placeholder)
     record.fallbackPosterUrls shouldBe empty
   }
@@ -187,13 +147,11 @@ class MovieRecordPosterSpec extends AnyFlatSpec with Matchers {
     // card it is a blur, while TMDB holds the same film at w500.
     val thumbnail = "https://www.kinomalta.pl/wp-content/uploads/2026/05/Zawiescie_czerwone_laternie_poster-200x288.jpg"
     val tmdb      = "https://image.tmdb.org/t/p/w500/x.jpg"
-    val record = MovieRecord(data = Map[Source, SourceData](
-      CharlieMonroe -> SourceData(posterUrl = Some(thumbnail)),
-      Tmdb                   -> SourceData(posterUrl = Some(tmdb))))
+    val record = PosteredFilm.of(CharlieMonroe -> thumbnail, Tmdb -> tmdb)
     record.posterUrl          shouldBe Some(tmdb)
     record.fallbackPosterUrls shouldBe Seq(thumbnail)
     withClue("still shown when it is the only poster: ")(
-      MovieRecord(data = Map[Source, SourceData](CharlieMonroe -> SourceData(posterUrl = Some(thumbnail)))).posterUrl shouldBe Some(thumbnail))
+      PosteredFilm.of(CharlieMonroe -> thumbnail).posterUrl shouldBe Some(thumbnail))
   }
 
   "ResizedPoster.isSmall" should "read a resized copy's size from its name, never an aspect ratio or a large copy" in {

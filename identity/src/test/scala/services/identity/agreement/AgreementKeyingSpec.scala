@@ -1,7 +1,6 @@
 package services.identity.agreement
 
-import services.identity.ModelResolution
-import services.identity.{FilmTable, IdentityCalibration, StoredFamily}
+import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups, StoredFamily}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Answer, Question, VoterFamily}
 import models.{KinoMuza, KinoPalacowe, ListingKey, Multikino, TmdbId}
@@ -44,7 +43,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
                             metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent) {
     var tried = true
     val told  = scala.collection.mutable.ArrayBuffer.empty[StagingEvent]
-    val stage = AgreementStageFixture(families(counted), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(TmdbId(913760))),
+    val stage = AgreementStageFixture(families(counted), NoFilmLookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(TmdbId(913760))),
       // nothing filed since the boot: a restart's stored verdicts stand unread
       verdicts, metrics = metrics, clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), askNow = askNow, staging = Some(told ++= _), clusterKeys = new ClusterKeys(keys),
       attempted = { case Question.Family(VoterFamily.RottenTomatoes, _) => tried; case _ => false })

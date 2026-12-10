@@ -1,7 +1,7 @@
 package services.identity
 
 import services.titles.rules.TitleRuleKey
-import services.identity.measures.{Evidence, EvidenceNode, FallbackIds, Film, IdentityMeasures, Listing, ListingShape, Measure, MeasuredListing, MultiFilmBill, Resolution, ResolverDecision, TmdbFilmRecord}
+import services.identity.measures.{Measure, Evidence, EvidenceNode, FallbackIds, Film, IdentityMeasures, Listing, ListingShape, MeasuredListing, MultiFilmBill, Resolution, ResolverDecision, TmdbFilmRecord}
 import services.titles.billing.BillingParse
 
 import models.{CharlieMonroe, Cinema, CinemaCityKinepolis, CinemaCityKorona, CinemaCityPoznanPlaza, CinemaCityWroclavia, Helios, HeliosAlejaBielany, HeliosMagnolia, KinoApollo, KinoBulgarska, KinoCytadela, KinoDKFRumcajs, KinoMikro, KinoMuza, KinoOaza, KinoPalacowe, Kinoteka, ListingKey, Multikino, MultikinoPasazGrunwaldzki, Rialto, StacjaFalenica, TmdbId, UkRoster}
@@ -35,10 +35,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   private val obcyReleasedInPoland = F(923171, "Obcy w domu", 1986, "", 0, 3, releaseCountries = Some("PL"))
   private val obcyNamesake    = F(56669, "Obcy w domu", 1989, "", 0, 1, releaseCountries = Some("CAUS"))
   /** TMDB's Royal Ballet & Opera and Metropolitan Opera 2026/27 season records. */
-  private val seasonRecords   = Seq(F(1702782, "Royal Ballet & Opera 2026/27: Swan Lake", 2027, "", 0, 3),
-    F(1702778, "Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", 2027, "", 0, 3),
-    F(1703631, "The Metropolitan Opera 2026/27: Manon", 2027, "", 0, 5),
-    F(1703622, "The Metropolitan Opera 2026/27: Macbeth", 2026, "", 0, 5))
+  private val seasonRecords   = CrossFamilyCorpora.SeasonRecords
   private def unitedStatesCinema = models.Cinema.all.find(c => models.City.forCinema(c).exists(_.country == models.Country.UnitedStates)).get
   /** The Met's Carmen records: the 2010 Live in HD one (`director2010` its stage director), the 2019 revival and the 2024 one. */
   private def metCarmenRecords(director2010: String) = Seq(
@@ -1160,11 +1157,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   it should "fall back to no film whose IMDb record is not answered yet" in {
     val kuzma = F(9900001, "Kuźma", 2025, "Anna Nowak", 88, imdbOnly = true)
     val table = new FilmTable(Seq(kuzma), normalizer)
-    val unanswered = new IdentityLookups {
-      def hasDetail(l: Listing): Boolean                  = table.hasDetail(l)
-      def detail(l: Listing): Answer[Option[DetailFacts]] = table.detail(l)
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-      def film(id: TmdbId): Answer[Option[Film]] = if (FallbackIds.isFallback(id)) Answer.Unknown else table.film(id)
+    val unanswered = new ForwardingIdentityLookups(table) {
+      override def film(id: TmdbId): Answer[Option[Film]] = if (FallbackIds.isFallback(id)) Answer.Unknown else table.film(id)
     }
     val bare = listing(KinoMuza, "Kuźma", year = Some(2025))
     val d = IdentityResolver.resolve(Seq(bare), unanswered, normalizer, ResolveInputs.Unpinned.copy(calibration = weights)).decisionOf(bare.key)
@@ -2883,14 +2877,18 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     anatomy.withoutKey.toMap.get(glue) shouldBe Some(2) // the film's id key still holds them together
   }
 
+  /** The resolve of Leona's listings, each taking her film. */
+  private def leonasTaken(): Resolution = {
+    val r = shipped(leonasListings, Seq(leonasInstinto))
+    leonasListings.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1651192))
+    r
+  }
+
   // Scoring a listing against its family's pool is the resolve's dominant cost (PL's 127-node
   // "Lalka" family): a family a round of `Families.grow` left unchanged keeps its scores, and a
   // cluster voting and the decisions both pool is pooled once.
   "A resolve" should "score each node once when the next round leaves its family as it was" in {
-    val films = Seq(leonasInstinto)
-    val ls    = leonasListings
-    val r     = shipped(ls, films)
-    ls.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1651192))
+    val r = leonasTaken()
     r.scorings shouldBe r.nodes + r.decisions.size
   }
 
@@ -2905,10 +2903,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   // A title relation reads only the listing's titles, so the venues billing one title — and a cluster read
   // under its lead's titles — share each pool film's relation instead of reading it per node.
   it should "relate a title the family's venues share to each pool film once" in {
-    val films = Seq(leonasInstinto)
-    val ls    = leonasListings
-    val r     = shipped(ls, films)
-    ls.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1651192))
+    val r = leonasTaken()
     r.scorings should be > 1
     r.titleRelations shouldBe 1
   }
@@ -3007,11 +3002,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   // year copied); Zazie's and kinoheld's entries credit Meures and date it 2026, overruling the link. Caligari's kinoheld
   // listing of Freyne's film [2025] {David Freyne} left its board and is KEPT (ListingRetention) while "Eternity" is billed:
   // kept facts keep a film's details alive, never pull a present listing onto the film its overruled link names.
-  private val eternityFilms = Seq(F(1259102, "Eternity", 2025, "David Freyne", 114, 20.0), F(1769681, "Eternity", 2026, "Susanne Regina Meures", 90, 0.4))
+  private val (eternityFilms, meuresEternity) = (Eternities.films, Eternities.ofMeures)
   private val cineamoEternity = Seq(KinoMikro, KinoOaza, KinoPalacowe, Kinoteka).map(v => fed(listing(v, "Eternity", Some(2025)), "cineamo", "1259102m"))
-  private val meuresEternity = Seq(
-    listing(KinoApollo, "Eternity", Some(2026), Some("Susanne Regina Meures"), Some(90)).copy(page = Some("https://www.kinoheld.de/film/eternity-2026")),
-    fed(listing(KinoMuza, "Eternity", Some(2026), Some("Susanne Regina Meures"), Some(90)), "webedia", "1000052001"))
   private val keptFreyne = ListingRetention.kept(
     listing(KinoBulgarska, "Eternity", Some(2025), Some("David Freyne"), Some(114)).copy(page = Some("https://www.kinoheld.de/film/eternity")))
 

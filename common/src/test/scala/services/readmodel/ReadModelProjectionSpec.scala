@@ -158,16 +158,18 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     // resolved values above).
   }
 
+  /** A film TMDB describes as "Opis z TMDB.", showing at each of `blurbs`' cinemas under the cinema's own blurb, or none. */
+  private def describedBy(blurbs: (Cinema, Option[String])*): MovieRecord =
+    MovieRecord(tmdbId = Some(TmdbId(1)), data = blurbs.map { case (cinema, blurb) =>
+      (cinema: Source) -> SourceData(title = Some("X"), synopsis = blurb, showtimes = Seq(at("2026-06-12T18:00")))
+    }.toMap + (Tmdb -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))))
+
   it should "scope synopsis per city, with the TMDB blurb as the city-independent fallback" in {
     // Both cinemas carry their own (paragraphed) blurb; TMDB carries a different
     // one. Each city must show its own cinema's text, the fallback stays TMDB's.
-    val rec = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
-      Multikino      -> SourceData(title = Some("X"),
-        synopsis = Some("Poznański opis kina.\n\nAkapit drugi."), showtimes = Seq(at("2026-06-12T18:00"))),
-      HeliosMagnolia -> SourceData(title = Some("X"),
-        synopsis = Some("Wrocławski opis kina.\n\nAkapit drugi."), showtimes = Seq(at("2026-06-12T19:00"))),
-      Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
-    ))
+    val rec = describedBy(
+      Multikino      -> Some("Poznański opis kina.\n\nAkapit drugi."),
+      HeliosMagnolia -> Some("Wrocławski opis kina.\n\nAkapit drugi."))
     val m = projectedCard(rec)
     m.synopsis shouldBe Some("Opis z TMDB.")                              // city-independent fallback (no cinema)
     m.synopsisByCity.keySet shouldBe Set("poznan", "wroclaw")
@@ -201,12 +203,9 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   it should "omit a city from synopsisByCity when its pick ties the fallback" in {
     // Only Wrocław has a cinema blurb; Poznań's best ties the TMDB fallback, so
     // it isn't stored — `synopsisFor(Poznań)` resolves via the fallback instead.
-    val rec = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
-      Multikino      -> SourceData(title = Some("X"), showtimes = Seq(at("2026-06-12T18:00"))),
-      HeliosMagnolia -> SourceData(title = Some("X"),
-        synopsis = Some("Wrocławski opis kina, wyraźnie dłuższy niż TMDB."), showtimes = Seq(at("2026-06-12T19:00"))),
-      Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
-    ))
+    val rec = describedBy(
+      Multikino      -> None,
+      HeliosMagnolia -> Some("Wrocławski opis kina, wyraźnie dłuższy niż TMDB."))
     val m = projectedCard(rec)
     m.synopsisByCity.keySet shouldBe Set("wroclaw")
     m.synopsisFor(Poznan)  shouldBe Some("Opis z TMDB.")
@@ -220,15 +219,10 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     // that every city's candidate pool contains. A memo that cross-contaminated cities —
     // or keyed the processed result to the wrong raw string — would leak one city's text
     // into another; each city must still show only its own.
-    val rec = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
-      Multikino      -> SourceData(title = Some("X"),
-        synopsis = Some("Poznański opis kina, wyraźnie dłuższy niż blurb z TMDB."), showtimes = Seq(at("2026-06-12T18:00"))),
-      HeliosMagnolia -> SourceData(title = Some("X"),
-        synopsis = Some("Wrocławski opis kina, wyraźnie dłuższy niż blurb z TMDB."), showtimes = Seq(at("2026-06-12T19:00"))),
-      KinoMuranow    -> SourceData(title = Some("X"),
-        synopsis = Some("Warszawski opis kina, wyraźnie dłuższy niż blurb z TMDB."), showtimes = Seq(at("2026-06-12T20:00"))),
-      Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
-    ))
+    val rec = describedBy(
+      Multikino      -> Some("Poznański opis kina, wyraźnie dłuższy niż blurb z TMDB."),
+      HeliosMagnolia -> Some("Wrocławski opis kina, wyraźnie dłuższy niż blurb z TMDB."),
+      KinoMuranow    -> Some("Warszawski opis kina, wyraźnie dłuższy niż blurb z TMDB."))
     val m = projectedCard(rec)
     m.synopsis shouldBe Some("Opis z TMDB.")                              // shared, memoised, fallback
     m.synopsisByCity.keySet shouldBe Set("poznan", "wroclaw", "warszawa")

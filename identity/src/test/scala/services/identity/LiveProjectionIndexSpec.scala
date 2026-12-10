@@ -130,18 +130,24 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** An index told one venue's two listings, then the same two read again into new objects, `stored` what the store holds of the
+   *  first read: the index, both reads and the second update's changes. */
+  private def readTwice(stored: Seq[ProjectedListing] => Seq[StoredMovieRecord]) = {
+    val live    = new LiveProjectionIndex(normalizer)
+    val rows    = Seq(row(new Random(1), Multikino), row(new Random(2), Multikino))
+    val first   = projected(rows)
+    val again   = projected(rows)
+    val decided = ownMatches(first)
+    val films   = stored(first)
+    live.update(Seq(Multikino.displayName -> first), first.map(_.listing.key), decided, films, SpecYear)
+    (live, first, again, live.update(Seq(Multikino.displayName -> again), again.map(_.listing.key), decided, films, SpecYear))
+  }
+
   it should "hold a venue's listings as last read, not the read they replaced" in {
     // A scrape reads every venue again into new objects, moved or not. An unmoved listing is no change — but indexed as
     // first read, every venue read since kept a second copy of its listings, showtimes and all, for as long as it ran.
-    val live    = new LiveProjectionIndex(normalizer)
-    val rows    = Seq(row(new Random(1), Multikino), row(new Random(2), Multikino))
-    def read()  = projected(rows)
-    val first   = read()
-    val decided = ownMatches(first)
-    live.update(Seq(Multikino.displayName -> first), first.map(_.listing.key), decided, Nil, SpecYear)
-    val again   = read()
+    val (live, first, again, changes) = readTwice(stored = _ => Nil)
     again shouldBe first
-    val changes = live.update(Seq(Multikino.displayName -> again), again.map(_.listing.key), decided, Nil, SpecYear)
     changes.listings shouldBe empty
     val byKey   = live.index(FilmIdCounters.empty).byKey
     again.foreach(l => withClue(l.listing.rawTitle)(byKey(l.listing.key) should be theSameInstanceAs l))
@@ -268,15 +274,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
   it should "hold a listing read again under the new read's key object, in every map, not the first read's" in {
     // A venue read again — or a listing taken as the identity model's object — is an equal listing with another key
     // object. Each map kept the key it was first given: worker-us grew to ~2.6 key objects per listing.
-    val live  = new LiveProjectionIndex(normalizer)
-    val rows  = Seq(row(new Random(1), Multikino), row(new Random(2), Multikino))
-    def read() = projected(rows)
-    val first = read()
-    val decided = ownMatches(first)
-    val stored  = Seq(film(new Random(3), "f1", first))
-    live.update(Seq(Multikino.displayName -> first), first.map(_.listing.key), decided, stored, SpecYear)
-    val again = read()
-    live.update(Seq(Multikino.displayName -> again), again.map(_.listing.key), decided, stored, SpecYear)
+    val (live, _, again, _) = readTwice(stored = first => Seq(film(new Random(3), "f1", first)))
     val index = live.index(FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f1"), 1L))).toOption.get)
     val own   = again.map(l => l.listing.key -> l.listing.key).toMap
     (index.byKey.keysIterator ++ keyObjectsOf(index)).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))

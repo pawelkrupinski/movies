@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import models.{Cinema, City, Country, ImdbId, KinoMuza, TmdbId}
 import services.identity.measures.{Film, Listing, ResolverDecision}
 import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, PosterHash, ScreeningDays, VoterFamily}
-import services.identity.{FilmTable, IdentityCalibration, IdentityLookups, ModelResolution}
+import services.identity.{FilmTable, IdentityCalibration, IdentityLookups, ModelResolution, NoFilmLookups}
 import services.movies.SingleCountryNormalizer
 import tools.costs.{AllocationMeter, PerformanceBudget, PerformanceBudgets}
 
@@ -20,7 +20,7 @@ import HeldFamilyAnswers.silent
  *  allocation of the applying thread held to its [[PerformanceBudgets]] row -- and each row is proved by the same work done
  *  twice, which must fail it. `RoundKeyBudgetCoverageSpec` (worker) requires every key shape of the agreement package to be
  *  named in [[RoundAllocationBudgetsSpec.Covers]], so a new round shape has a budget before it has a caller. */
-class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
+class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPoster {
   import RoundAllocationBudgetsSpec.*
 
   private val normalizer = SingleCountryNormalizer.titleNormalizer
@@ -40,7 +40,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   import KlondikeFamilies.agreeing
   private val klondikeFind: ImdbId => Answer[Option[TmdbId]] = imdb => Answer.Known(Option.when(imdb == ImdbId("tt16315948"))(TmdbId(tmdbFilm)))
 
-  private def stage(families: Map[VoterFamily, FamilyAnswers], lookups: IdentityLookups = NoVenueDetails, tmdbOf: ImdbId => Answer[Option[TmdbId]] = _ => Answer.Known(None),
+  private def stage(families: Map[VoterFamily, FamilyAnswers], lookups: IdentityLookups = NoFilmLookups, tmdbOf: ImdbId => Answer[Option[TmdbId]] = _ => Answer.Known(None),
                     tmdb: Option[IdentityLookups] = None, posters: services.identity.vocabulary.PosterAnswers = services.identity.vocabulary.PosterAnswers.Silent,
                     catalogue: CatalogueAnswers = CatalogueAnswers.Silent, rules: services.identity.agreement.UnifiedRules = services.identity.agreement.UnifiedRules.resolver,
                     askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never, changes: AnswerChanges = AnswerChanges.Unknown) =
@@ -61,19 +61,12 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   /** The fill: 33 clusters of three venues' billing of one title only IMDb holds, the selected fill rule taking it
    *  (US "SEVENTEEN World Tour" x391's shape), each read through TMDB's records and the venues' pages as keys. */
   private def fill() = {
-    val tour    = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
-    val imdb    = Map[VoterFamily, FamilyAnswers](VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> (new HeldFamilyAnswers(family, Map.empty): FamilyAnswers))
     val rules   = services.identity.agreement.UnifiedRules("t", services.identity.agreement.UnifiedEvidence.Guards, Seq("venues.current"))
     val groups  = venues.take(Clusters / 3 * 3).grouped(3).map(wide => wide.map(FilmTable.listing(_, "SEVENTEEN World Tour 'NEW_'")) -> Option.empty[Int]).toSeq
-    val s       = stage(imdb, tmdb = Some(NoVenueDetails), rules = rules)
+    val s       = stage(new SeventeenTour().families, tmdb = Some(NoFilmLookups), rules = rules)
     () => decide(s, groups)
   }
 
-  private val venuePoster = "https://kino.example/lalka.jpg"
-  private val shown       = PosterHash(0x5a5a5a5a5a5aL)
-  private def near(bits: Int) = PosterHash(shown.bits ^ ((1L << bits) - 1))
-  private val lalkas = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", 1968, "Wojciech Has", 159)), normalizer)
   private val day    = java.time.LocalDate.parse("2026-10-06")
 
   /** The venues' posters: 100 unmatched clusters whose poster matches one of two candidates, read as posters, TMDB's
@@ -81,7 +74,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   private def posters() = {
     val groups = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, "Lalka").copy(poster = Some(venuePoster))) -> Option.empty[Int])
     val s      = stage(silent, lalkas, tmdb = Some(lalkas),
-      posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(PosterHash(0L), near(3)), 1002 -> Seq(PosterHash(-1L)))))
+      posters = postersNaming1001(PosterHash(0L)))
     () => decide(s, groups)
   }
 
@@ -103,15 +96,12 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   /** The catalogue: 100 unmatched clusters naming their film by a venue's catalogue id, mapped through Wikidata. */
   private def catalogue() = {
     val table  = new FilmTable(Seq(FilmTable.F(1318829, "Fantasy", 2025, "Kukla Kesterovic", 99)), normalizer)
-    val id     = CatalogueId("webedia", "325279")
-    val item   = SourceRecord(Film("Fantasy", None, Nil, Some(2025), None, Some(Seq("Kukla Kesting")), None),
-      Map("wikidata" -> "Q135441923", "tmdb" -> "1318829", "imdb" -> "tt36112899"))
     val answers = new CatalogueAnswers {
       def linked(page: String): Answer[Seq[CatalogueId]]    = Answer.Unknown
-      def mapped(of: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
+      def mapped(of: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(Seq(FantasyCatalogue.hit))
     }
-    val families = VoterFamily.values.map(family => family -> (new HeldFamilyAnswers(family, if (family == VoterFamily.Wiki) Map("Q135441923" -> item) else Map.empty): FamilyAnswers)).toMap
-    val groups = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, "Fantasy", Some(2025)).copy(catalogueIds = Seq(id))) -> Option.empty[Int])
+    val families = VoterFamily.values.map(family => family -> (new HeldFamilyAnswers(family, if (family == VoterFamily.Wiki) Map("Q135441923" -> FantasyCatalogue.item) else Map.empty): FamilyAnswers)).toMap
+    val groups = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, "Fantasy", Some(2025)).copy(catalogueIds = Seq(FantasyCatalogue.id))) -> Option.empty[Int])
     val s      = stage(families, table, tmdbOf = Map(ImdbId("tt36112899") -> TmdbId(1318829)).get.andThen(Answer.Known(_)), tmdb = Some(table), catalogue = answers)
     () => decide(s, groups)
   }

@@ -3,8 +3,8 @@ package services.identity
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Question}
+import services.identity.measures.Film
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
 
 import java.util.concurrent.{ConcurrentLinkedQueue, Executors}
 import java.util.concurrent.atomic.AtomicInteger
@@ -14,10 +14,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class BatchAnswersSpec extends AnyFlatSpec with Matchers {
 
   /** A store answering each search with a hit numbered by how many times it was asked: two asks, two versions. */
-  private class Filing(reads: ObservationReads = ObservationReads.Untracked) extends IdentityLookups {
+  private class Filing(reads: ObservationReads = ObservationReads.Untracked) extends PagelessLookups {
     val asks = new ConcurrentLinkedQueue[CandidateQuery]()
-    def hasDetail(listing: Listing): Boolean = false
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = answered(query, reads.reading(Question.Candidate(query)))
     /** `query` asked, its key read through `reading`. */
     protected def answered(query: CandidateQuery, reading: ObservationReads.Reading): Answer[Seq[Hit]] = {

@@ -1,10 +1,8 @@
 package services.identity.agreement
 
 import models.TmdbId
-import services.identity.IdentityLookups
-import services.identity.measures.Listing
-import services.identity.measures.{Film, IdentityMeasures}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, PosterAnswers, PosterHash, PosterQuestion, VoterFamily}
+import services.identity.measures.IdentityMeasures
+import services.identity.vocabulary.{Answer, PosterAnswers, PosterHash, PosterQuestion, VoterFamily}
 
 /** A family answering from what it holds: every title search (by any of a record's titles) and record known, no person
  *  search, and the venues' `programmes` (a venue it holds none of not answered yet) — or, `unanswered`, nothing known yet. */
@@ -56,10 +54,11 @@ final class FilingPosters(shown: PosterHash, initial: Map[Int, Seq[PosterHash]])
   def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = HeldPosters.held(films, tmdbId.value)
 }
 
-/** No venue detail page anywhere: the families' answers are all a resolve reads. */
-object NoVenueDetails extends IdentityLookups {
-  def hasDetail(listing: Listing): Boolean                     = false
-  def detail(listing: Listing): Answer[Option[DetailFacts]]    = Answer.Known(None)
-  def candidates(query: CandidateQuery): Answer[Seq[Hit]]      = Answer.Known(Nil)
-  def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Known(None)
+/** A family holding `records`, none of its questions answered until `answering`. */
+final class LateFamilyAnswers(val family: VoterFamily, records: Map[String, SourceRecord], answering: => Boolean) extends FamilyAnswers {
+  private def held = new HeldFamilyAnswers(family, records, unanswered = !answering)
+  def titled(text: String): Answer[Seq[SourceHit]]     = held.titled(text)
+  def directedBy(name: String): Answer[Seq[SourceHit]] = held.directedBy(name)
+  def record(id: String): Answer[Option[SourceRecord]] = held.record(id)
+  override def fresh(question: String): Boolean        = held.fresh(question)
 }

@@ -5,7 +5,7 @@ import scala.collection.mutable
 import models.{KinoMuza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.{FilmTable, IdentityCalibration, ModelResolution}
+import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups}
 import services.identity.measures.{Film, ResolverDecision}
 import services.identity.vocabulary.{Answer, VoterFamily}
 import services.movies.SingleCountryNormalizer
@@ -43,7 +43,7 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
                                                        new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty)),
       VoterFamily.Wiki    -> new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q1" -> record)),
       VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880000" -> SourceRecord(klondike))))
-    val stage = AgreementStageFixture(families, NoVenueDetails, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,
+    val stage = AgreementStageFixture(families, NoFilmLookups, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,
       tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned)
     val model = ModelResolution.of(
       ResolverDecision(Seq(atMuza.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)(),

@@ -50,13 +50,8 @@ class IncrementalWholeDivergenceSpec extends AnyFlatSpec with Matchers {
   private def decoratedDivergence(seed: Long): Option[String] = {
     val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.resolver)
-    val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
-    random.events.zipWithIndex.flatMap { case (event, step) =>
-      event.applyTo(model)
-      val expected = IdentityResolver.resolveWith(random.held.values, lookups, normalizer, calibration,
-        IdentityResolver.Mutation.None, decorations = TitleDecorations.resolver)
-      Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(expected))(s"seed $seed, step $step (${event.label})")
-    }.nextOption()
+    new RandomIdentityEvents(corpus.listings, lookups, seed).firstDivergence(model)(
+      IdentityResolver.resolveWith(_, lookups, normalizer, calibration, IdentityResolver.Mutation.None, decorations = TitleDecorations.resolver))
   }
 
   it should "equal a whole resolve after every event with the production's learned title decorations, not only with none" in {

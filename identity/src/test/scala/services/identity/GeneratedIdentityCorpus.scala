@@ -92,12 +92,10 @@ object GeneratedIdentityCorpus {
    *  words, most popular first), filmographies, the films IMDb lists under a title (its own) and
    *  records.
    *  One query in eleven and one record in seven are GAPS. */
-  class SyntheticLookups(universe: Seq[Film], normalizer: TitleNormalizer) extends IdentityLookups {
+  class SyntheticLookups(universe: Seq[Film], normalizer: TitleNormalizer) extends PagelessLookups {
     private val known = universe.filter(_.tmdbId.isDefined)
     private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
     private def hit(f: Film) = Hit(TmdbId(f.tmdbId.get), f.title, None, Some(f.year), f.popularity)
-    override def hasDetail(l: Listing): Boolean = false
-    override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
       if (math.abs(q.sortKey.hashCode) % 11 == 0) Answer.Unknown
       else q match {

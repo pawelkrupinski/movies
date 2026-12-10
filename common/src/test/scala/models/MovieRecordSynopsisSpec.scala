@@ -192,17 +192,20 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
     record.synopsisNonCinema  shouldBe Some("Opis z TMDB.")                                     // cinema excluded
   }
 
+  /** A film Cinema City describes chain-wide and screens in Poznań alone, TMDB's blurb shorter than the chain's. */
+  private val chainBlurbInPoznan = MovieRecord(
+    data = Map[Source, SourceData](
+      CinemaCityChain       -> SourceData(synopsis = Some("Opis z sieci Cinema City.")),
+      CinemaCityPoznanPlaza -> SourceData(), // the Poznań venue screening this film
+      Tmdb                  -> SourceData(synopsis = Some("Krótki TMDB."))
+    )
+  )
+
   // Cinema City fetches a film's detail ONCE chain-wide into the synthetic
   // `CinemaCityChain` slot (which belongs to no city); a per-city merge admits
   // it only where a Cinema City venue is actually screening the film.
   it should "admit the Cinema City chain blurb only in cities its venues screen in" in {
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        CinemaCityChain       -> SourceData(synopsis = Some("Opis z sieci Cinema City.")),
-        CinemaCityPoznanPlaza -> SourceData(), // the Poznań venue screening this film
-        Tmdb                  -> SourceData(synopsis = Some("Krótki TMDB."))
-      )
-    )
+    val record = chainBlurbInPoznan
     record.synopsisForCity(Poznan)  shouldBe Some("Opis z sieci Cinema City.") // CC venue here → chain applies
     record.synopsisForCity(Wroclaw) shouldBe Some("Krótki TMDB.")              // no CC venue here → chain excluded
   }
@@ -408,13 +411,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
   it should "still admit the Cinema City blurb when it's short/ambiguous enough not to read as a confident language guess" in {
     // Below TextLanguage's MinHits threshold either way — no confident mismatch,
     // so length still decides, exactly as before this check existed.
-    val record = MovieRecord(
-      data = Map[Source, SourceData](
-        CinemaCityChain       -> SourceData(synopsis = Some("Opis z sieci Cinema City.")),
-        CinemaCityPoznanPlaza -> SourceData(),
-        Tmdb                  -> SourceData(synopsis = Some("Krótki TMDB."))
-      )
-    )
+    val record = chainBlurbInPoznan
     record.synopsisForCity(Poznan) shouldBe Some("Opis z sieci Cinema City.")
   }
 

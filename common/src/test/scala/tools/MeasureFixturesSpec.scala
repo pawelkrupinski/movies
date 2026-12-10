@@ -4,7 +4,7 @@ import java.nio.file.{Files, Path, Paths}
 
 import scala.jdk.CollectionConverters.*
 
-import kinowo.build.{ClassReferences, MixedEffects}
+import kinowo.build.MixedEffects
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -22,11 +22,7 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   private def repository(relative: String): Path = Seq(Paths.get(relative), Paths.get("..", relative)).find(Files.exists(_)).get
 
   /** The fixture package's one source, with every class compiled from it. */
-  private lazy val compiled: MixedEffects.Source = {
-    val dir = Paths.get(getClass.getResource("/" + fixture.replace('.', '/')).toURI)
-    val classes = Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p)))
-    MixedEffects.Source(path, classes)
-  }
+  private lazy val compiled: MixedEffects.Source = MixedEffects.Source(path, CompiledFixture.of(fixture))
 
   private lazy val sites: Seq[String] = MixedEffects.sites(Seq(compiled), Nil).map(_.row).sorted
 
