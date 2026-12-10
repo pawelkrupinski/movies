@@ -26,7 +26,10 @@ is cached leaves a `.<jar>.error` that coursier answers from without asking agai
 repeat the failure from disk. A failure naming only a local path, or any other failure, is not retried.
 A 429 (Maven Central rate-limiting the runner's address: the landing check's oldrefs, run 44807195909, 2026-11-20) waits
 at least the Retry-After the server gives the URL it refused, asked with one HEAD request, bounded by
-SBT_GUARD_RETRY_AFTER_MAX (seconds, default 300): a rate limit outlasts a 30 s backoff. What a check should not
+SBT_GUARD_RETRY_AFTER_MAX (seconds, default 300): a rate limit outlasts a 30 s backoff. It can outlast them all (Main
+#3556: 12 minutes of 429s to one runner, the old refs' cache entry evicted), so every attempt after a 429 asks Google's
+mirror of Maven Central first (sbt-mirror-repositories, for the launcher and the build alike) and Central only for what
+the mirror lacks; what it served is then filed as Central's (coursier-mirror-as-central.sh). What a check should not
 download at all is cached instead (.github/actions/old-ref-deps: the old refs' sbt launcher and dependencies).
 
 Stdlib only, and nothing from scripts/lib: every CI job puts the guard on its PATH, sparse checkouts included."""
@@ -45,6 +48,8 @@ import ci_machine  # noqa: E402
 HERE = os.path.dirname(os.path.realpath(__file__))
 GUARD_DIR = os.path.join(HERE, "sbt-guard")
 FORGET_ERRORS = os.path.join(HERE, "coursier-forget-errors.sh")
+MIRROR_AS_CENTRAL = os.path.join(HERE, "coursier-mirror-as-central.sh")
+MIRROR_REPOSITORIES = os.path.join(HERE, "sbt-mirror-repositories")
 STALE_READ = re.compile(r"due to error in reading TASTy|is not a member of [\w.]+\$package\.")  # the plugin's Signature
 PLUGIN_RETRIED = "[stale TASTy] running the batch again"
 REMOTE_FAILURE = re.compile(r"(not found|forbidden|download error)[^:]*: .*https?://")
@@ -146,13 +151,31 @@ def wait_before_retry(log: str, step: int, env: Mapping[str, str]) -> None:
     subprocess.run([*shlex.split(env.get("SBT_GUARD_SLEEP") or "sleep"), str(step)], check=False)
 
 
+def mirrored(args: List[str]) -> List[str]:
+    """The run with Maven Central's mirror asked first; a `--client` run keeps the repositories its server loaded."""
+    if "--client" in args:
+        return args
+    return [f"-Dsbt.repository.config={MIRROR_REPOSITORIES}", "-Dsbt.override.build.repos=true", *args]
+
+
+def run_mirrored(real: str, args: List[str]) -> "tuple[int, str]":
+    """A run asking the mirror, its downloads filed as Central's whatever its status."""
+    result = run(real, mirrored(args))
+    subprocess.run([MIRROR_AS_CENTRAL], stdout=sys.stderr, check=False)
+    return result
+
+
 def retried_after_download_failures(real: str, args: List[str], env: Mapping[str, str]) -> "tuple[int, str]":
-    status, log = run(real, args)
+    attempt = run
+    status, log = attempt(real, args)
     for step in env.get("SBT_GUARD_DOWNLOAD_BACKOFF", "30 60 120").split():
         if status == 0 or not download_failed(log):
             break
         wait_before_retry(log, int(step), env)
-        status, log = run(real, args)
+        if attempt is run and rate_limited_url(log):
+            say("sbt-guard: asking Maven Central's mirror first from here on")
+            attempt = run_mirrored
+        status, log = attempt(real, args)
     return status, log
 
 

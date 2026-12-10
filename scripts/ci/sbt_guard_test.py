@@ -143,6 +143,34 @@ class SbtGuardTest(cli_harness.ToolCase):
         self.assertEqual([POM], sorted({c[-1] for c in self.fakes.calls("curl")}))
         self.assertEqual(2, done.stderr.count("sbt-guard: repo1.maven.org rate-limited the download (HTTP 429, Retry-After: 45"))
 
+    def test_after_a_429_every_further_attempt_asks_the_mirror_first(self) -> None:
+        """Main #3556: Central refused one runner for the whole 12 minutes of retries, and each retry asked it again."""
+        plain = "-batch set x := 1 compile"
+        mirrored = f"-Dsbt.repository.config={sbt_guard.MIRROR_REPOSITORIES} -Dsbt.override.build.repos=true {plain}"
+        done = self.guard("dl429", "dl404", "ok")
+        self.assertEqual((0, [plain, mirrored, mirrored]), (done.code, self.sbt_args()))
+        self.assertEqual(1, done.stderr.count("sbt-guard: asking Maven Central's mirror"))
+
+    def test_a_404_alone_keeps_asking_central(self) -> None:
+        self.guard("dl404", "ok")
+        self.assertEqual(["-batch set x := 1 compile"] * 2, self.sbt_args())
+
+    def test_a_client_run_keeps_its_servers_repositories(self) -> None:
+        self.guard("dl429", "ok", args=["--client", "compile"])
+        self.assertEqual(["--client compile"] * 2, self.sbt_args())
+
+    def test_the_mirrors_downloads_are_filed_as_centrals_so_a_later_plain_or_offline_run_finds_them(self) -> None:
+        https = "coursier/v1/https"
+        self.write(f"{https}/maven-central.storage-download.googleapis.com/maven2/org/a/a-1.0.jar", "a")
+        self.write(f"{https}/repo1.maven.org/maven2/org/b/b-1.0.jar", "b")
+        self.guard("dl429", "ok")
+        self.assertEqual(["a", "b"], sorted(os.listdir(self.path(f"{https}/repo1.maven.org/maven2/org"))))
+
+    def test_the_repositories_file_names_the_mirror_before_central(self) -> None:
+        with open(sbt_guard.MIRROR_REPOSITORIES, encoding="utf-8") as file:
+            names = [line.strip().split(":")[0] for line in file if line.startswith("  ")]
+        self.assertLess(names.index("maven-central-google-mirror"), names.index("maven-central"))
+
     def test_a_retry_after_past_the_bound_waits_the_bound_not_an_hour(self) -> None:
         self.write("headers", "HTTP/2 429\r\nretry-after: 3600\r\n\r\n")
         self.guard("dl429", "ok", backoff="30", retry_after_max="300")
