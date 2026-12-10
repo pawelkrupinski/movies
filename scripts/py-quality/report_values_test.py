@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""scripts/py-quality/report.py's pure decisions: which first lines make a Python tool, which files pyright is asked about,
+the rows its counts become, a --paths file's entries."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import report  # noqa: E402
+import py_quality_ratchet  # noqa: E402
+
+DEBT, OTHER = py_quality_ratchet.DEBT, py_quality_ratchet.OTHER
+
+
+class ReportValuesTest(unittest.TestCase):
+    def test_a_shebang_naming_python_makes_a_python_tool(self) -> None:
+        self.assertTrue(report.python_shebang(b"#!/usr/bin/env python3\n"))
+        self.assertFalse(report.python_shebang(b"#!/bin/bash\n"))
+        self.assertFalse(report.python_shebang(b"import python\n"))
+        self.assertFalse(report.python_shebang(b""))
+
+    def test_a_file_that_cannot_be_read_has_no_first_line(self) -> None:
+        self.assertEqual(b"", report.first_line("/nonexistent", "tool"))
+
+    def test_the_pushs_own_files_among_the_known_ones_are_asked(self) -> None:
+        files = ["a.py", "b.py", "c.py"]
+        self.assertEqual(files, report.asked_files(files, None))
+        self.assertEqual(["b.py"], report.asked_files(files, ["b.py", "gone.py"]))
+
+    def test_counts_become_rows_and_a_push_carries_the_debt_of_the_files_it_did_not_measure(self) -> None:
+        counts = {DEBT: {"a.py": 2}, OTHER: {}}
+        baseline = {(DEBT, "a.py"): 5.0, (DEBT, "b.py"): 3.0, (OTHER, "b.py"): 1.0}
+        self.assertEqual([(DEBT, "a.py", 2)], report.pyright_row_set(counts, None, baseline))
+        self.assertEqual([(DEBT, "a.py", 2), (DEBT, "b.py", 3.0)], report.pyright_row_set(counts, ["a.py"], baseline))
+
+    def test_a_paths_file_lists_each_nonblank_line_stripped(self) -> None:
+        self.assertEqual(["a.py", "b/c.py"], report.paths_in(" a.py \n\n b/c.py\n  \n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

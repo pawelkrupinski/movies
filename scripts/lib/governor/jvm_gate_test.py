@@ -15,7 +15,8 @@ from typing import Dict, List, Optional, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness import cli_harness  # noqa: E402
 from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa: E402
-from governor.jvm_gate import SLOT_FD, FileLock, Governor, Host, JvmGate, gov_job, lock_busy, slot_directory, whole  # noqa: E402
+from governor.jvm_gate import (SLOT_FD, FileLock, Governor, Host, JvmGate, admit_argv, gov_job, governed_width,  # noqa: E402
+                               granted_cores, lock_busy, open_descriptors, slot_directory, stdio_for, whole)
 from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 
@@ -376,6 +377,42 @@ class SlotDirectoryTest(unittest.TestCase):
         self.assertEqual("/given/jvm-slots", slot_directory(env, "/home", "/given"))
         self.assertEqual("/env-cache/jvm-slots", slot_directory(env, "/home"))
         self.assertEqual("/home/.cache/kinowo-identity/jvm-slots", slot_directory({}, "/home"))
+
+
+class GateValuesTest(unittest.TestCase):
+    def test_the_admit_command_carries_the_ticket_the_charge_and_try_only_when_asked(self) -> None:
+        argv = admit_argv("/bin/agentctl", "/t/1.lock", "agent", "5", "lbl", 42, "/cwd", ["--job", "j"], False)
+        self.assertEqual(["/bin/agentctl", "gov", "admit", "--fd", "7", "--ticket", "/t/1.lock", "--class", "agent", "--mem",
+                          "5", "--label", "lbl", "--pid", "42", "--cwd", "/cwd", "--job", "j"], argv)
+        self.assertEqual(["--try"], admit_argv("g", "t", "c", "1", "l", 1, "/", [], True)[-1:])
+
+    def test_the_width_is_the_granted_whole_cores_else_the_charged_ones_and_none_without_a_charge(self) -> None:
+        self.assertIsNone(governed_width("2.5", None))
+        self.assertIsNone(governed_width("2.5", ""))
+        self.assertEqual("2", governed_width("2.5", "6"))
+        self.assertEqual("6", governed_width(None, "6"))
+        self.assertEqual("1", governed_width(None, "0.5"))
+
+    def test_a_ticket_record_grants_the_cores_it_names_when_numeric(self) -> None:
+        self.assertEqual("3", granted_cores({"cores": 3}))
+        self.assertEqual("1.5", granted_cores({"cores": 1.5}))
+        self.assertIsNone(granted_cores({"cores": "3"}))
+        self.assertIsNone(granted_cores({}))
+        self.assertIsNone(granted_cores([3]))
+
+    def test_a_quiet_command_has_no_output_and_otherwise_stdout_may_go_to_stderr(self) -> None:
+        self.assertEqual((subprocess.DEVNULL, subprocess.DEVNULL), stdio_for(True, True))
+        self.assertEqual((2, None), stdio_for(False, True))
+        self.assertEqual((None, None), stdio_for(False, False))
+
+    def test_only_descriptors_that_are_open_are_kept(self) -> None:
+        read, write = os.pipe()
+        try:
+            self.assertEqual((read, write), open_descriptors((read, 9999, write)))
+        finally:
+            os.close(read)
+            os.close(write)
+        self.assertEqual((), open_descriptors((read,)))
 
 
 class MeterTest(unittest.TestCase):

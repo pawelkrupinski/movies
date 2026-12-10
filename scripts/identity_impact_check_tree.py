@@ -24,6 +24,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Set, Tuple
 import identity_impact  # (scripts/ci and scripts/lib: on the path identity_impact_check.py sets)
 import tool_git
 import tool_process
+from seams.tool_files import Files
 
 Classes = Dict[str, Set[str]]
 # identity_impact.py, untyped (scripts/ci is another lane's): the four names this tool reads, typed here
@@ -87,7 +88,7 @@ class Checkout:
     def set_lines(self) -> List[str]:
         """The identity set's sbt lines, as the clone's local-tests.txt defines them."""
         with open(os.path.join(self.repo, "scripts", "hooks", "local-tests.txt")) as fh:
-            return [m.group(1) for m in (SET_LINE.match(line.rstrip("\n")) for line in fh) if m]
+            return set_lines_in(fh.read().splitlines())
 
     def select(self, base: str, head: Optional[str], out: str) -> Selection:
         changed = self.git("diff", "--name-only", "--no-renames", base, *([head] if head else [])).split()
@@ -130,16 +131,31 @@ class Checkout:
         return failed
 
 
+def set_lines_in(lines: List[str]) -> List[str]:
+    """The sbt lines of local-tests.txt's `identity sbt ...` rows."""
+    return [m.group(1) for m in (SET_LINE.match(line) for line in lines) if m]
+
+
 def failed_reports(reports: str) -> Set[str]:
-    failed: Set[str] = set()
-    for f in glob.glob(os.path.join(reports, "TEST-*.xml")):
-        try:
-            root = ET.parse(f).getroot()
-        except ET.ParseError:
-            continue
-        if int(root.get("failures", "0")) + int(root.get("errors", "0")) > 0:
-            failed.add(root.get("name", ""))
-    return failed
+    return {name for name in (failed_class(read_bytes(f)) for f in report_files(reports)) if name is not None}
+
+
+def report_files(reports: str) -> List[str]:
+    return glob.glob(os.path.join(reports, "TEST-*.xml"))
+
+
+def read_bytes(path: str) -> bytes:
+    return Files.here().read_bytes(path)
+
+
+def failed_class(report: bytes) -> Optional[str]:
+    """The test class a JUnit report says failed or errored; None when none did, or it does not parse."""
+    try:
+        root = ET.fromstring(report)
+    except ET.ParseError:
+        return None
+    failing = int(root.get("failures", "0")) + int(root.get("errors", "0")) > 0
+    return root.get("name", "") if failing else None
 
 
 def plan_classes(lines: List[str]) -> Classes:

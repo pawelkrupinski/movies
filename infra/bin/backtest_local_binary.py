@@ -12,9 +12,12 @@ import subprocess
 import tarfile
 import tempfile
 import urllib.request
-from typing import Optional
+from typing import Dict, Optional
+
+from backtest_local_binary_values import built_binary, checksum_matches, checksums, first_present, flake_verdict, release_name
 
 INFRA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NIX_FLAGS = ("--extra-experimental-features", "nix-command flakes")
 NIX_CANDIDATES = ("nix", "/nix/var/nix/profiles/default/bin/nix", os.path.expanduser("~/.nix-profile/bin/nix"))
 
 
@@ -23,11 +26,7 @@ class SyncError(Exception):
 
 
 def find_nix() -> Optional[str]:
-    for candidate in NIX_CANDIDATES:
-        found = shutil.which(candidate)
-        if found:
-            return found
-    return None
+    return first_present([shutil.which(candidate) for candidate in NIX_CANDIDATES])
 
 
 def nix_prometheus(version: str) -> Optional[str]:
@@ -35,27 +34,30 @@ def nix_prometheus(version: str) -> Optional[str]:
     nix = find_nix()
     if not nix:
         return None
-    common = [nix, "--extra-experimental-features", "nix-command flakes"]
-    flake_version = subprocess.run(common + ["eval", "--raw", "--inputs-from", INFRA, "nixpkgs#prometheus.version"],
+    return flake_build(nix) if flake_has(nix, version) else None
+
+
+def flake_has(nix: str, version: str) -> bool:
+    """Whether the flake's nixpkgs prometheus is `version` (saying so when it is another)."""
+    flake_version = subprocess.run([nix, *NIX_FLAGS, "eval", "--raw", "--inputs-from", INFRA, "nixpkgs#prometheus.version"],
                                    capture_output=True, text=True)
-    if flake_version.returncode != 0 or flake_version.stdout.strip() != version:
-        if flake_version.returncode == 0:
-            print("prometheus: the flake's nixpkgs has %s, production ran %s: using the upstream release"
-                  % (flake_version.stdout.strip(), version))
-        return None
-    built = subprocess.run(common + ["build", "--no-link", "--print-out-paths", "--inputs-from", INFRA,
-                                     "nixpkgs#prometheus"], capture_output=True, text=True)
-    if built.returncode != 0:
-        return None
-    binary = os.path.join(built.stdout.strip().splitlines()[-1], "bin", "prometheus")
+    matches, said = flake_verdict(flake_version.returncode, flake_version.stdout, version)
+    if said:
+        print(said)
+    return matches
+
+
+def flake_build(nix: str) -> Optional[str]:
+    """The flake's prometheus built, its binary when it is executable."""
+    built = subprocess.run([nix, *NIX_FLAGS, "build", "--no-link", "--print-out-paths", "--inputs-from", INFRA,
+                            "nixpkgs#prometheus"], capture_output=True, text=True)
+    binary = built_binary(built.returncode, built.stdout)
     return binary if os.access(binary, os.X_OK) else None
 
 
 def release_prometheus(version: str, cache_root: str) -> str:
     """The upstream release of `version` for this machine, checksum-verified, kept under the cache."""
-    system = platform.system().lower()
-    arch = {"x86_64": "amd64", "amd64": "amd64", "arm64": "arm64", "aarch64": "arm64"}[platform.machine().lower()]
-    name = "prometheus-%s.%s-%s" % (version, system, arch)
+    name = release_name(platform.system(), platform.machine(), version)
     target = os.path.join(cache_root, "prometheus", name, "prometheus")
     if os.access(target, os.X_OK):
         return target
@@ -66,10 +68,7 @@ def release_prometheus(version: str, cache_root: str) -> str:
         urllib.request.urlretrieve(base + name + ".tar.gz", archive)
         with urllib.request.urlopen(base + "sha256sums.txt") as response:
             listing: str = response.read().decode()
-        sums = {fields[1]: fields[0] for fields in (line.split() for line in listing.splitlines()) if fields}
-        with open(archive, "rb") as handle:
-            if hashlib.sha256(handle.read()).hexdigest() != sums.get(name + ".tar.gz"):
-                raise SyncError("the downloaded %s.tar.gz does not match the release's sha256sums.txt" % name)
+        verify(archive, checksums(listing), name)
         with tarfile.open(archive) as tar:
             tar.extractall(scratch, filter="data")
         os.makedirs(os.path.dirname(os.path.dirname(target)), exist_ok=True)
@@ -77,6 +76,14 @@ def release_prometheus(version: str, cache_root: str) -> str:
         return target
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def verify(archive: str, sums: Dict[str, str], name: str) -> None:
+    """Raise SyncError unless the archive's sha256 is the release's listed one."""
+    with open(archive, "rb") as handle:
+        digest = hashlib.sha256(handle.read()).hexdigest()
+    if not checksum_matches(digest, sums, name + ".tar.gz"):
+        raise SyncError("the downloaded %s.tar.gz does not match the release's sha256sums.txt" % name)
 
 
 def prometheus_for(version: str, cache_root: str) -> str:

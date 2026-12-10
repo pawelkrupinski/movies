@@ -457,7 +457,7 @@ effect	scripts/py-quality/migrated.py:files	2
 effect	scripts/py-quality/pyright.py	1
 effect	scripts/py-quality/pyright.py:files	8
 effect	scripts/py-quality/report.py	1
-effect	scripts/py-quality/report.py:files	10
+effect	scripts/py-quality/report.py:files	8
 effect	scripts/ratchet_diff_cli.py	1
 effect	scripts/ratchet_diff_cli.py:files	5
 effect	scripts/recording_diff.py:files	3
@@ -545,10 +545,7 @@ mixed	infra/bin/backtest-alerts-replay:local_verdicts	10
 mixed	infra/bin/backtest-alerts-replay:replay	10
 mixed	infra/bin/backtest-alerts-replay:scope_for	5
 mixed	infra/bin/backtest-alerts-replay:verdict	6
-mixed	infra/bin/backtest_local_binary.py:find_nix	3
-mixed	infra/bin/backtest_local_binary.py:nix_prometheus	7
 mixed	infra/bin/backtest_local_binary.py:prometheus_for	3
-mixed	infra/bin/backtest_local_binary.py:release_prometheus	5
 mixed	infra/bin/check_steps.py:dashboard	3
 mixed	infra/bin/check_steps.py:dependencies	3
 mixed	infra/bin/check_steps.py:plist_syntax	3
@@ -887,8 +884,6 @@ mixed	scripts/identity_impact_check_mutations.py:judgement_pl	8
 mixed	scripts/identity_impact_check_tree.py:Checkout.lay_tooling	3
 mixed	scripts/identity_impact_check_tree.py:Checkout.run_classes	5
 mixed	scripts/identity_impact_check_tree.py:Checkout.select	3
-mixed	scripts/identity_impact_check_tree.py:Checkout.set_lines	4
-mixed	scripts/identity_impact_check_tree.py:failed_reports	4
 mixed	scripts/identity_judge_cards.py:Options.word	7
 mixed	scripts/identity_judge_cards.py:cards	7
 mixed	scripts/identity_judge_cards.py:with_vault_key	4
@@ -919,8 +914,6 @@ mixed	scripts/identity_slice_cli.py:guarded	5
 mixed	scripts/identity_slice_cli_context.py:Context.need_ref	3
 mixed	scripts/identity_slice_cli_drift.py:Drift.emit	8
 mixed	scripts/identity_slice_cli_drift.py:Drift.whole	5
-mixed	scripts/identity_slice_cli_drift.py:mentions	4
-mixed	scripts/identity_slice_cli_drift.py:verdict_of	4
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase._lay_out	5
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase._stubs	3
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase.kill	3
@@ -999,12 +992,8 @@ mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree._overlay	3
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.close	6
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.open	6
 mixed	scripts/lib/code_tools/touched_tree.py:_lines	3
-mixed	scripts/lib/governor/jvm_gate.py:JvmGate.gov_take	8
-mixed	scripts/lib/governor/jvm_gate.py:JvmGate.keeper_start	3
 mixed	scripts/lib/governor/jvm_gate.py:JvmGate.release	3
 mixed	scripts/lib/governor/jvm_gate.py:JvmGate.slot_try	4
-mixed	scripts/lib/governor/jvm_gate.py:SubprocessCommands.status	4
-mixed	scripts/lib/governor/jvm_gate.py:granted	4
 mixed	scripts/lib/governor/jvm_memory.py:holders	4
 mixed	scripts/lib/identity_tooling/base/identity_context.py:Context.__init__	10
 mixed	scripts/lib/identity_tooling/base/identity_lock.py:Locks.wait_for	5
@@ -1129,11 +1118,6 @@ mixed	scripts/py-quality/pyright.py:install	4
 mixed	scripts/py-quality/pyright.py:python_directory	4
 mixed	scripts/py-quality/pyright.py:run	4
 mixed	scripts/py-quality/pyright.py:run_staged	5
-mixed	scripts/py-quality/report.py:is_python	4
-mixed	scripts/py-quality/report.py:measure	4
-mixed	scripts/py-quality/report.py:pyright_rows	7
-mixed	scripts/py-quality/report.py:python_files	5
-mixed	scripts/py-quality/report.py:read_paths	4
 mixed	scripts/py-quality/report.py:run	5
 mixed	scripts/ratchet_diff_cli.py:guard_checkout	4
 mixed	scripts/ratchet_diff_cli.py:measured_rows	5

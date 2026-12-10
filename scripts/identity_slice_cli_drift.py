@@ -12,6 +12,7 @@ import sys
 from typing import List, Tuple
 
 from identity_slice_cli_context import Context, Exit, cat, say
+from identity_slice_cli_drift_values import last_verdict, mentioned_in
 from processes import tool_python  # (scripts/lib, on the path the context put it on)
 
 DRIFT = "scripts.IdentityDrift"
@@ -21,19 +22,20 @@ WALK = "services.identity.PopulationMonotonicitySpec"
 def verdict_of(path: str) -> str:
     """The replay's last `## DRIFT VERDICT: ` line's verdict."""
     with open(path, errors="replace") as f:
-        found = [line[len("## DRIFT VERDICT: "):].rstrip("\n") for line in f if line.startswith("## DRIFT VERDICT: ")]
-    return found[-1] if found else ""
+        return last_verdict(f.read())
 
 
 def mentions(text: str, *paths: str) -> bool:
-    for path in paths:
-        try:
-            with open(path, errors="replace") as f:
-                if text in f.read():
-                    return True
-        except OSError:
-            pass
-    return False
+    return mentioned_in(text, [text_of(path) for path in paths])
+
+
+def text_of(path: str) -> str:
+    """The file's text; none when it cannot be read."""
+    try:
+        with open(path, errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
 
 
 class Drift:

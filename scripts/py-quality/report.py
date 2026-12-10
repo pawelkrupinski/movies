@@ -43,6 +43,7 @@ import pyright  # noqa: E402
 import baseline_ratchet  # noqa: E402
 import py_quality_ratchet  # noqa: E402
 import rules_table  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ROOTS = ("scripts", ".github/scripts", "infra/bin", "infra/nix/bin", "infra/nix/files", "android/scripts", "ios/scripts")
 # the limits are the design rules table's (test/resources/design-rules.tsv: one table for every language)
@@ -56,22 +57,37 @@ Row = Tuple[str, str, float]
 def is_python(root: str, path: str) -> bool:
     if path.endswith(".py"):
         return True
-    if "." in os.path.basename(path):
-        return False
-    try:
-        with open(os.path.join(root, path), "rb") as f:
-            first = f.readline(200)
-    except OSError:
-        return False
+    return "." not in os.path.basename(path) and python_shebang(first_line(root, path))
+
+
+def python_shebang(first: bytes) -> bool:
+    """Whether a file's first line is a `#!` line naming python."""
     return first.startswith(b"#!") and b"python" in first
 
 
+def first_line(root: str, path: str) -> bytes:
+    """The file's first (at most 200) bytes up to the newline; none when it cannot be read."""
+    try:
+        with open(os.path.join(root, path), "rb") as f:
+            return f.readline(200)
+    except OSError:
+        return b""
+
+
+def tracked(root: str) -> List[str]:
+    """The files git tracks under the roots, like the js / mobile / config measures: an untracked file is a transient one
+    (a script test's temp output mid-run) and made this measure fail while the script tests ran beside it."""
+    return subprocess.run(["git", "-C", root, "ls-files", "--", *ROOTS],
+                          check=True, capture_output=True, text=True).stdout.split("\n")
+
+
+def is_file(root: str, path: str) -> bool:
+    """Whether the path is a file in the checkout (a tracked file deleted in the tree is none)."""
+    return os.path.isfile(os.path.join(root, path))
+
+
 def python_files(root: str) -> List[str]:
-    # tracked files only, like the js / mobile / config measures: an untracked file is a transient one (a script test's
-    # temp output mid-run) and made this measure fail while the script tests ran beside it
-    listed = subprocess.run(["git", "-C", root, "ls-files", "--", *ROOTS],
-                            check=True, capture_output=True, text=True).stdout.split("\n")
-    return sorted(p for p in set(listed) if p and os.path.isfile(os.path.join(root, p)) and is_python(root, p))
+    return sorted(p for p in set(tracked(root)) if is_file(root, p) and is_python(root, p))
 
 
 def read_sources(root: str, paths: Sequence[str]) -> Dict[str, str]:
@@ -118,9 +134,18 @@ def file_rows(sources: Dict[str, str], trees: Dict[str, ast.AST]) -> List[Row]:
 def pyright_rows(root: str, files: List[str], typed: Optional[List[str]], baseline: baseline_ratchet.Rows) -> List[Row]:
     """Every file's strict errors -- or, with `typed` (the push's own files), those files' and the baseline's rows for
     the rest, which nothing in the push can have moved."""
-    asked = files if typed is None else [p for p in typed if p in files]
-    counts = pyright.errors(root, asked, machine.environment(), (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER),
-                            py_quality_ratchet.kind_of)
+    counts = pyright.errors(root, asked_files(files, typed), machine.environment(),
+                            (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER), py_quality_ratchet.kind_of)
+    return pyright_row_set(counts, typed, baseline)
+
+
+def asked_files(files: List[str], typed: Optional[List[str]]) -> List[str]:
+    """The files pyright is asked about: all of them, or the push's own among them."""
+    return files if typed is None else [p for p in typed if p in files]
+
+
+def pyright_row_set(counts: Dict[str, Dict[str, int]], typed: Optional[List[str]], baseline: baseline_ratchet.Rows) -> List[Row]:
+    """The measured errors as rows, and, for a push's own files, the baseline's debt rows of the rest."""
     rows: List[Row] = [(kind, p, n) for kind, of_kind in counts.items() for p, n in sorted(of_kind.items())]
     return rows + (carried_debt(baseline, counts[py_quality_ratchet.DEBT]) if typed is not None else [])
 
@@ -140,11 +165,7 @@ def measure(root: str, typed: Optional[List[str]], checking: bool) -> Tuple[List
     files = python_files(root)
     sources = read_sources(root, files)
     trees = parse_all(sources)
-    baseline_path = os.path.join(root, py_quality_ratchet.BASELINE)
-    baseline: baseline_ratchet.Rows = {}
-    if typed is not None and os.path.isfile(baseline_path):
-        with open(baseline_path) as f:
-            baseline = baseline_ratchet.parse(f.read())
+    baseline = baseline_ratchet.parse(Files.here().read_text_or(os.path.join(root, py_quality_ratchet.BASELINE), ""))
     migrated_files: Set[str] = migrated.files(root, sources, imports.graph(trees)) if checking else set()
     return function_rows(trees) + file_rows(sources, trees) + pyright_rows(root, files, typed, baseline), migrated_files
 
@@ -158,7 +179,12 @@ def read_paths(path: Optional[str]) -> Optional[List[str]]:
     if path is None:
         return None
     with open(path) as f:
-        return [line.strip() for line in f if line.strip()]
+        return paths_in(f.read())
+
+
+def paths_in(text: str) -> List[str]:
+    """The paths of a --paths file: one a line, blank lines left out."""
+    return [line.strip() for line in text.splitlines() if line.strip()]
 
 
 def run(args: argparse.Namespace) -> int:

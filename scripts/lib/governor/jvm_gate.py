@@ -36,6 +36,11 @@ SLOT_FD = 7
 LOCAL_FILES = Files(LocalDisk(), os.sep)  # the real disk, absolute paths: JvmGate's unless a test injects one
 
 
+def open_descriptors(fds: Sequence[int]) -> Tuple[int, ...]:
+    """Those of the descriptors this process holds open."""
+    return tuple(fd for fd in fds if descriptor_open(fd))
+
+
 def descriptor_open(fd: int) -> bool:
     try:
         os.fstat(fd)
@@ -56,9 +61,8 @@ class SubprocessCommands:
 
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
                out_to_err: bool = False, timeout: Optional[float] = None) -> int:
-        out = subprocess.DEVNULL if quiet else (2 if out_to_err else None)
-        return machine.status(argv, out=out, err=subprocess.DEVNULL if quiet else None, pass_fds=pass_fds,
-                              timeout=timeout)
+        out, err = stdio_for(quiet, out_to_err)
+        return machine.status(argv, out=out, err=err, pass_fds=pass_fds, timeout=timeout)
 
     def output(self, argv: Sequence[str]) -> Optional[str]:
         code, out = machine.output(argv)
@@ -152,11 +156,37 @@ def granted(ticket: str) -> Optional[str]:
     """The cores the governor granted a ticket (its record, <ticket less .lock>.json), None when it says none."""
     try:
         with open(ticket[: -len(".lock")] + ".json") as f:
-            record = json.load(f)
+            return granted_cores(json.load(f))
     except (OSError, ValueError):
         return None
+
+
+def granted_cores(record: object) -> Optional[str]:
+    """The `cores` a governor's ticket record names, None when it names none (not a number, or no object)."""
     cores: object = cast(Dict[str, object], record).get("cores") if isinstance(record, dict) else None
     return str(cores) if isinstance(cores, (int, float)) else None
+
+
+def admit_argv(governor: str, ticket: str, klass: str, mem: str, label: str, pid: int, cwd: str, cores: Sequence[str],
+               try_once: bool) -> List[str]:
+    """`agentctl gov admit` for a ticket held on descriptor 7."""
+    return [governor, "gov", "admit", "--fd", str(SLOT_FD), "--ticket", ticket, "--class", klass, "--mem", mem, "--label",
+            label, "--pid", str(pid), "--cwd", cwd, *cores, *(["--try"] if try_once else [])]
+
+
+def governed_width(granted_cores_text: Optional[str], charged: Optional[str]) -> Optional[str]:
+    """AGENTCTL_GOV_WIDTH for the children of a ticket charged `charged` cores (none charged: none exported): the whole
+    cores it was granted, else the whole cores it was charged."""
+    if not charged:
+        return None
+    return str(whole(granted_cores_text or charged))
+
+
+def stdio_for(quiet: bool, out_to_err: bool) -> Tuple[Optional[int], Optional[int]]:
+    """Where a command's stdout and stderr go: both nowhere (`quiet`), stdout to stderr, or this process's own."""
+    if quiet:
+        return subprocess.DEVNULL, subprocess.DEVNULL
+    return (2 if out_to_err else None), None
 
 
 def whole(cores: str) -> int:
@@ -216,25 +246,31 @@ class JvmGate:
     def gov_take(self, label: str, try_once: bool = False) -> bool:
         """A governor ticket on descriptor 7: whether it was admitted."""
         g = self.governor.bin()
-        if g is None:
-            return False
+        return g is not None and self.admit_ticket(g, label, try_once)
+
+    def admit_ticket(self, g: str, label: str, try_once: bool) -> bool:
+        """A ticket file taken onto descriptor 7 and put to the governor `g`: whether it admitted it."""
         cores = self.charge(label)
         fd, path = self.open_ticket()
         lock = FileLock(path, SLOT_FD)
         os.dup2(fd, SLOT_FD)
         os.close(fd)
         lock.fd = SLOT_FD
-        argv = [g, "gov", "admit", "--fd", str(SLOT_FD), "--ticket", lock.path, "--class", self.gov_class(label),
-                "--mem", self.env.get("KINOWO_GOV_MEM_GB", "5"), "--label", label, "--pid", str(self.host.pid),
-                "--cwd", self.env.get("PWD") or os.getcwd(), *cores, *(["--try"] if try_once else [])]
+        argv = admit_argv(g, lock.path, self.gov_class(label), self.env.get("KINOWO_GOV_MEM_GB", "5"), label, self.host.pid,
+                          self.env.get("PWD") or os.getcwd(), cores, try_once)
         if self.governor.admit(argv, label):
-            self._held(lock)
-            self.granted = granted(lock.path) if "--min-cores" in cores else None
-            if self.env.get("KINOWO_GOV_CORES"):
-                self.env["AGENTCTL_GOV_WIDTH"] = str(whole(self.granted or self.env["KINOWO_GOV_CORES"]))
+            self._admitted(lock, cores)
             return True
         self.discard(lock)
         return False
+
+    def _admitted(self, lock: FileLock, cores: Sequence[str]) -> None:
+        """The ticket held, the cores it was granted noted, and the fan-out width exported when cores were charged."""
+        self._held(lock)
+        self.granted = granted(lock.path) if "--min-cores" in cores else None
+        width = governed_width(self.granted, self.env.get("KINOWO_GOV_CORES"))
+        if width is not None:
+            self.env["AGENTCTL_GOV_WIDTH"] = width
 
     def _ticket(self, label: str, job: str, mem: str, cores: str = "", min_cores: str = "") -> bool:
         keys = ("KINOWO_GOV_JOB", "KINOWO_GOV_MEM_GB", "KINOWO_GOV_CORES", "KINOWO_GOV_MIN_CORES")
@@ -404,7 +440,7 @@ class JvmGate:
         """The KEEPER of a long-lived JVM: `argv` started in `directory`, detached (a process group of its own, nohup,
         stdin closed, output appended to `log`), with descriptor 7 and `held` open, and this process's slot handed off
         to it. Its pid."""
-        keep = tuple(fd for fd in (*held, SLOT_FD) if descriptor_open(fd))
+        keep = open_descriptors((*held, SLOT_FD))
         with open(log, "a") as out:
             proc = machine.spawn(["nohup", *argv], machine.Ran(directory, None, out, subprocess.STDOUT, keep),
                                  own_group=True)
