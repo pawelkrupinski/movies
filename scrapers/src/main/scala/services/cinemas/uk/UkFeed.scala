@@ -327,6 +327,5 @@ object UkFeed {
 }
 
 /** One UK venue's sources: its primary, and — for an own-site primary Flicks also lists — its flicks.co.uk
- *  slug, which nothing scrapes since flicks.co.uk was retired (2026-12-03); roster.json keeps it as the venue's
- *  address source (`harvest_towns.py`). */
+ *  slug, which nothing scrapes since flicks.co.uk was retired (2026-12-03). */
 final case class UkVenueSources(cinema: Cinema, primary: UkFeed, flicksFallback: Option[String])
