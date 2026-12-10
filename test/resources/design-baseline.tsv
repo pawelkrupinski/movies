@@ -1325,7 +1325,7 @@ mixed	scripts/title_trace.py:tool_files	4
 mixed	scripts/title_trace.py:traces	4
 mixed	scripts/tool_catalogue.py:agentctl_sources	6
 mixed	scripts/tool_catalogue.py:git_files	4
-mixed	scripts/tool_catalogue.py:problems	5
+mixed	scripts/tool_catalogue.py:problems	3
 mixed	scripts/tool_catalogue.py:read_lines	5
 mixed	scripts/touched_methods.py:changed_paths	3
 mixed	scripts/touched_methods.py:mutation_rows	6
