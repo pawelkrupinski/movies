@@ -41,6 +41,14 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
   private def httpStub(pages: Map[String, String]): HttpFetch = new ScriptedByUrlHttpFetch(url =>
       pages.getOrElse(url, UpstreamNotFound(url)))
 
+  /** One stored film holding `url` as its RT page and `storedScore`, and the RT ratings over it, the page `page` answering at `url`. */
+  private final case class Stored(repository: InMemoryMovieRepository, cache: CaffeineMovieCache, ratings: SiteRatings[Int])
+  private def storedRowRatedBy(title: String, year: Option[Int], url: String, storedScore: Int, page: String): Stored = {
+    val repository = new InMemoryMovieRepository(Seq((title, year, mkEnrichment(Some(url), score = Some(storedScore)))), normalizer = titleNormalizer)
+    val cache      = HydratedMovieCache.over(repository)
+    Stored(repository, cache, SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, rtClient(Map(url -> page))))
+  }
+
   private def rtClient(pages: Map[String, String]): RottenTomatoesClient =
     new RottenTomatoesClient(http = httpStub(pages))
 
@@ -63,10 +71,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
   // one moment we can tell the URL is not this film's.
   "a stored URL whose page names a different film's year" should "be dropped rather than scored" in {
     val url = "https://www.rottentomatoes.com/m/the_invite"
-    val repository = new InMemoryMovieRepository(Seq(("Zaproszenie", Some(1986), mkEnrichment(Some(url), score = Some(96)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb,
-      rtClient(Map(url -> pageWithScoreAndYear(96, 2026))))
+    val Stored(repository, cache, ratings) = storedRowRatedBy("Zaproszenie", Some(1986), url, storedScore = 96, pageWithScoreAndYear(96, 2026))
 
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(1986)))
 
@@ -77,10 +82,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "be kept when the page's year agrees with the film's" in {
     val url = "https://www.rottentomatoes.com/m/the_invite"
-    val repository = new InMemoryMovieRepository(Seq(("Zaproszenie", Some(2026), mkEnrichment(Some(url), score = Some(50)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb,
-      rtClient(Map(url -> pageWithScoreAndYear(96, 2026))))
+    val Stored(repository, cache, ratings) = storedRowRatedBy("Zaproszenie", Some(2026), url, storedScore = 50, pageWithScoreAndYear(96, 2026))
 
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(2026)))
 
@@ -91,10 +93,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "be kept when the page names no year at all — silence is not a contradiction" in {
     val url = "https://www.rottentomatoes.com/m/lalka_1969"
-    val repository = new InMemoryMovieRepository(Seq(("Lalka", Some(1968), mkEnrichment(Some(url), score = Some(50)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb,
-      rtClient(Map(url -> pageWithScore(83))))
+    val Stored(repository, cache, ratings) = storedRowRatedBy("Lalka", Some(1968), url, storedScore = 50, pageWithScore(83))
 
     ratings.refreshOneSync(cache.keyOf("Lalka", Some(1968)))
 
@@ -103,9 +102,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
   "refreshOneSync" should "fetch the score and write it back when it differs from the cached value" in {
     val url = "https://www.rottentomatoes.com/m/the_dark_knight"
-    val repository  = new InMemoryMovieRepository(Seq(("Dark Knight", Some(2008), mkEnrichment(Some(url), score = Some(50)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, rtClient(Map(url -> pageWithScore(94))))
+    val Stored(repository, cache, ratings) = storedRowRatedBy("Dark Knight", Some(2008), url, storedScore = 50, pageWithScore(94))
 
     ratings.refreshOneSync(cache.keyOf("Dark Knight", Some(2008)))
 
@@ -114,10 +111,8 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "not write back when the fetched score equals the cached value (idempotent)" in {
     val url = "https://www.rottentomatoes.com/m/the_dark_knight"
-    val repository  = new InMemoryMovieRepository(Seq(("Dark Knight", Some(2008), mkEnrichment(Some(url), score = Some(94)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
+    val Stored(repository, cache, ratings) = storedRowRatedBy("Dark Knight", Some(2008), url, storedScore = 94, pageWithScore(94))
     repository.upserts.clear()
-    val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, rtClient(Map(url -> pageWithScore(94))))
 
     ratings.refreshOneSync(cache.keyOf("Dark Knight", Some(2008)))
 
@@ -168,10 +163,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
   // a score at all. This is the regression that fix.
   "refreshOneSync" should "persist a changed Tomatometer on the very first fetch (no confirmation gate)" in {
     val url        = "https://www.rottentomatoes.com/m/x"
-    val repository = new InMemoryMovieRepository(Seq(("X", Some(2026), mkEnrichment(Some(url), score = Some(67)))), normalizer = titleNormalizer)
-    val cache      = HydratedMovieCache.over(repository)
-    val ratings    = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb,
-      rtClient(Map(url -> pageWithScore(66))))
+    val Stored(repository, cache, ratings) = storedRowRatedBy("X", Some(2026), url, storedScore = 67, pageWithScore(66))
     val key = cache.keyOf("X", Some(2026))
 
     val reported = ratings.refreshOneSync(key)                  // one fetch — 66
@@ -232,10 +224,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     // never the year beside it — so the per-row guard's "Zaproszenie" (1986)
     // carrying Olivia Wilde's 2026 "The Invite" was re-scored by every bulk run.
     val url = "https://www.rottentomatoes.com/m/the_invite"
-    val repository = new InMemoryMovieRepository(Seq(("Zaproszenie", Some(1986), mkEnrichment(Some(url), score = Some(50)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb,
-      rtClient(Map(url -> pageWithScoreAndYear(96, 2026))))
+    val Stored(repository, cache, ratings) = storedRowRatedBy("Zaproszenie", Some(1986), url, storedScore = 50, pageWithScoreAndYear(96, 2026))
 
     ratings.refreshAll()
 
@@ -248,10 +237,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     // The drop is the one write a namesake's page earns. The walk used to read the rejected
     // page as a score that moved to "none" and write that too, counting it as changed.
     val url = "https://www.rottentomatoes.com/m/the_invite"
-    val repository = new InMemoryMovieRepository(Seq(("Zaproszenie", Some(1986), mkEnrichment(Some(url), score = Some(50)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb,
-      rtClient(Map(url -> pageWithScoreAndYear(96, 2026))))
+    val Stored(repository, cache, ratings) = storedRowRatedBy("Zaproszenie", Some(1986), url, storedScore = 50, pageWithScoreAndYear(96, 2026))
     repository.upserts.clear()
 
     val result = ratings.refreshAll()
