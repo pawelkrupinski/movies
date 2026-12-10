@@ -274,6 +274,7 @@ scripts/identity_slice_cli_drift.py
 scripts/identity_slice_cli_flow.py
 scripts/identity_slice_cli_keys.py
 scripts/identity_slice_cli_modes.py
+scripts/identity_slice_cli_modes_values.py
 scripts/identity_slice_cli_options.py
 scripts/identity_slice_cli_run.py
 scripts/identity_slice_diff.py
