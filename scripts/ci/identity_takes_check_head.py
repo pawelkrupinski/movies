@@ -22,6 +22,13 @@ TOOK = re.compile(r"^\[success\] Total time: ([0-9]*) s")
 POPULATION = re.compile(r"^kind=identity\.population_flips ")
 
 
+def session_readings(log: str) -> "tuple[List[str], List[str]]":
+    """What the head session's `log` says: the seconds each sbt command took (in the order they ran), and the population
+    lines (report only)."""
+    plain = [ANSI.sub("", line) for line in log.splitlines()]
+    return [m.group(1) for m in map(TOOK.match, plain) if m], list(filter(POPULATION.match, plain))
+
+
 class Head:
     def __init__(self, ctx: Context, state: sides.State, base: sides.Base) -> None:
         self.ctx = ctx
@@ -117,11 +124,10 @@ class Head:
             self.ctx.sbt(f"-J-Xmx{self.session_heap()}", *commands),
             self.ctx.with_env({"KINOWO_IDENTITY_CORPUS_DIR": runs.corpus(self.ctx)}), log=log, cwd=self.ctx.here))
         runs.show(self.ctx, log, SESSION_SHOWN)
-        plain = [ANSI.sub("", line) for line in ctx_module.read(log).splitlines()]
-        self.took = [m.group(1) for m in map(TOOK.match, plain) if m]
+        self.took, population = session_readings(ctx_module.read(log))
         self.ctx.say(f"{self.ctx.label}: the head's session ran {' '.join(self.names)} in {self.ctx.elapsed()}s "
                      f"(sbt exit {self.session})")
-        for line in filter(POPULATION.match, plain):  # report only: families whose take returns to a value it left
+        for line in population:  # report only: families whose take returns to a value it left
             self.ctx.verdict(line)
 
     def clear_here(self) -> None:

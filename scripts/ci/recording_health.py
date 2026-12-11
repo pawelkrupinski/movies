@@ -196,9 +196,14 @@ def manifest(tree: str, since: float) -> Manifest:
     """Per-origin counts for the recording that started at `since` (epoch seconds) over `tree`."""
     origins: dict[str, OriginCounts] = {}
     _count_responses(tree, since, origins)
-    entries = [os.path.join(d, name) for d, files in _walk(os.path.join(tree, CACHE_DIRECTORY)) for name in files if name.endswith(".entry")]
-    add_failures(origins, [f for f in (_read_failure(path, since) for path in entries) if f])
+    entries = entry_paths(_walk(os.path.join(tree, CACHE_DIRECTORY)))
+    add_failures(origins, list(filter(None, (_read_failure(path, since) for path in entries))))
     return {"since": since, "origins": origins}
+
+
+def entry_paths(walked: list[tuple[str, list[str]]]) -> list[str]:
+    """The `.entry` files of a walk's (directory, names) pairs, as paths."""
+    return [os.path.join(d, name) for d, names in walked for name in names if name.endswith(".entry")]
 
 
 def add_failures(origins: dict[str, OriginCounts], failures: list[tuple[str, str, str]]) -> None:

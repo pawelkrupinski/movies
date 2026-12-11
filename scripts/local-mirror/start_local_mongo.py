@@ -128,7 +128,11 @@ def installed_formula() -> str:
     empty when brew has none (mongod from elsewhere)."""
     if machine.environment().get("LOCAL_MONGO_FORMULA"):
         return machine.environment()["LOCAL_MONGO_FORMULA"]
-    listed = (output(["brew", "list", "--formula", "-1"]) or "").splitlines()
+    return newest_formula((output(["brew", "list", "--formula", "-1"]) or "").splitlines())
+
+
+def newest_formula(listed: List[str]) -> str:
+    """The newest `mongodb-community[@X.Y]` of brew's formula names `listed`; empty when it lists none."""
     formulas = sorted((f for f in listed if FORMULA.fullmatch(f)), key=version_key)
     return formulas[-1] if formulas else ""
 

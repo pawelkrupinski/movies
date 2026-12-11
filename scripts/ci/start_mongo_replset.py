@@ -80,6 +80,15 @@ def pinned_image(env: Mapping[str, str], *args: str) -> Optional[str]:
     return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
 
+def fatal_reason(log_tail: str) -> str:
+    """The `msg` of the first fatal ("s":"F") line of mongod's log tail, else its last line; "no log" for none."""
+    lines = log_tail.rstrip("\n").split("\n")
+    fatal = next((line for line in lines if '"s":"F"' in line), None)
+    message = re.search(r'"msg":"[^"]*"', fatal) if fatal is not None else None
+    reason = message.group(0) if message else lines[-1]
+    return (reason or "no log")[:300]
+
+
 class Starter:
     def __init__(self, env: Mapping[str, str], clock: Callable[[], float], sleep: Callable[[float], None]) -> None:
         self.clock = clock
@@ -124,11 +133,7 @@ class Starter:
 
     def fatal_line(self) -> str:
         """mongod's first fatal ("s":"F") log line's message, else its last line: the reason a start failed."""
-        lines = self.log_tail().rstrip("\n").split("\n")
-        fatal = next((line for line in lines if '"s":"F"' in line), None)
-        message = re.search(r'"msg":"[^"]*"', fatal) if fatal is not None else None
-        reason = message.group(0) if message else lines[-1]
-        return (reason or "no log")[:300]
+        return fatal_reason(self.log_tail())
 
     def container_exited(self, what: str) -> bool:
         """A container that has exited never becomes reachable: say so at once, with mongod's own fatal line, instead

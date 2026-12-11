@@ -696,7 +696,6 @@ mixed	scripts/ci/allow_list_rules.py:baseline_refusals	8
 mixed	scripts/ci/allow_list_rules.py:drift_list_refusals	5
 mixed	scripts/ci/allow_list_rules.py:list_refusals	5
 mixed	scripts/ci/allow_list_rules.py:listed_rows	5
-mixed	scripts/ci/allow_list_rules.py:registered	5
 mixed	scripts/ci/allow_list_rules.py:slice_listings	7
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	4
 mixed	scripts/ci/archive_recording.py:Archiver.recording	9
@@ -734,7 +733,7 @@ mixed	scripts/ci/check-security-headers.py:fetch	5
 mixed	scripts/ci/check-security-headers.py:redact	4
 mixed	scripts/ci/ci_http_calls.py:otlp_payload	3
 mixed	scripts/ci/ci_row_scope.py:Outputs.newest_green	4
-mixed	scripts/ci/ci_row_scope.py:Outputs.verdicts	5
+mixed	scripts/ci/ci_row_scope.py:Outputs.verdicts	4
 mixed	scripts/ci/ci_row_scope.py:Scripts.consumers_text	5
 mixed	scripts/ci/ci_row_scope.py:Scripts.named_from	8
 mixed	scripts/ci/ci_row_scope.py:files_under	6
@@ -889,7 +888,7 @@ mixed	scripts/ci/identity_takes_check_context.py:Context.verdict	3
 mixed	scripts/ci/identity_takes_check_context.py:live	4
 mixed	scripts/ci/identity_takes_check_head.py:Head.clear_here	3
 mixed	scripts/ci/identity_takes_check_head.py:Head.final_start	4
-mixed	scripts/ci/identity_takes_check_head.py:Head.run_session	8
+mixed	scripts/ci/identity_takes_check_head.py:Head.run_session	5
 mixed	scripts/ci/identity_takes_check_head.py:Head.stored	6
 mixed	scripts/ci/identity_takes_check_runs.py:checkout	5
 mixed	scripts/ci/identity_takes_check_runs.py:copy_captures	3
@@ -931,7 +930,6 @@ mixed	scripts/ci/mirror_pinned_images.py:Skopeo.call	4
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.served	3
 mixed	scripts/ci/no_network.py:exec_command	3
 mixed	scripts/ci/no_network.py:exec_proxied	3
-mixed	scripts/ci/no_network.py:mode	9
 mixed	scripts/ci/no_network.py:netns_allowed	5
 mixed	scripts/ci/no_network.py:run	3
 mixed	scripts/ci/order_compare.py:Legs.control_run	4
@@ -949,7 +947,7 @@ mixed	scripts/ci/order_compare_verdicts.py:leg_line	4
 mixed	scripts/ci/order_compare_verdicts.py:recorded	4
 mixed	scripts/ci/order_compare_verdicts.py:summary	3
 mixed	scripts/ci/order_preflight.py:Preflight.android_instrumented	3
-mixed	scripts/ci/order_preflight.py:Preflight.device	7
+mixed	scripts/ci/order_preflight.py:Preflight.device	4
 mixed	scripts/ci/order_preflight.py:Preflight.gnu	4
 mixed	scripts/ci/order_preflight.py:Preflight.ios	3
 mixed	scripts/ci/order_preflight.py:Preflight.java_is	6
@@ -984,7 +982,6 @@ mixed	scripts/ci/ratchet_diff.py:_measured_rows	3
 mixed	scripts/ci/ratchet_diff.py:collect	8
 mixed	scripts/ci/ratchet_diff.py:renames	5
 mixed	scripts/ci/recording_health.py:_count_responses	3
-mixed	scripts/ci/recording_health.py:manifest	7
 mixed	scripts/ci/recording_preflight.py:Preflight.tmdb	3
 mixed	scripts/ci/recording_preflight.py:probe	4
 mixed	scripts/ci/retype_rules.py:defines	3
@@ -1006,7 +1003,7 @@ mixed	scripts/ci/sbt_guard.py:real_sbt	6
 mixed	scripts/ci/sbt_guard.py:retried_after_download_failures	6
 mixed	scripts/ci/sbt_guard.py:retry_after_seconds	5
 mixed	scripts/ci/sbt_guard.py:run	4
-mixed	scripts/ci/sbt_guard.py:wait_before_retry	6
+mixed	scripts/ci/sbt_guard.py:wait_before_retry	4
 mixed	scripts/ci/scheduled_failure_issue.py:Report.alert	3
 mixed	scripts/ci/scheduled_failure_issue.py:Report.open_issue_titled	5
 mixed	scripts/ci/scheduled_failure_issue.py:gh	4
@@ -1014,7 +1011,6 @@ mixed	scripts/ci/shard_tests.py:read_weights	4
 mixed	scripts/ci/start_mongo_replset.py:Starter.__init__	10
 mixed	scripts/ci/start_mongo_replset.py:Starter.container_exited	5
 mixed	scripts/ci/start_mongo_replset.py:Starter.data_directory	7
-mixed	scripts/ci/start_mongo_replset.py:Starter.fatal_line	6
 mixed	scripts/ci/start_mongo_replset.py:Starter.replica_set	4
 mixed	scripts/ci/start_mongo_replset.py:Starter.start	3
 mixed	scripts/ci/start_mongo_replset.py:Starter.start_container	5
@@ -1576,7 +1572,7 @@ mixed	scripts/local-mirror/service.py:under_the_vault	3
 mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.answers_ping	3
 mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.primary	3
 mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.started	5
-mixed	scripts/local-mirror/start_local_mongo.py:installed_formula	6
+mixed	scripts/local-mirror/start_local_mongo.py:installed_formula	3
 mixed	scripts/local-mirror/start_local_mongo.py:output	4
 mixed	scripts/mongo_grants.py:Mongo.held_roles	4
 mixed	scripts/mutation_check.py:measure	4

@@ -35,6 +35,13 @@ JAVA_VERSION = re.compile(r'[^ ]+ version "([0-9]+)[."+]')
 NETWORKED = ("scala", "android", "android-instrumented")
 
 
+def device_problems(state: str, booted: str) -> list[str]:
+    """What `adb get-state` and the device's `sys.boot_completed` say is wrong with the emulator; none when it is booted."""
+    return [why for why, held in (
+        (f"adb sees no device (state: {state or 'none'})", state == "device"),
+        (f"the emulator has not finished booting (sys.boot_completed={booted or 'unset'})", booted == "1")) if not held]
+
+
 def captured(argv: Sequence[str], merged: bool = False) -> str:
     """`argv`'s stdout (with its stderr when `merged`, else stderr dropped), as `$( )` gives it; "" if it cannot run."""
     try:
@@ -151,12 +158,10 @@ class Preflight:
     def device(self) -> Optional[int]:
         if not self.have("adb"):
             return 1
-        state = captured(["adb", "get-state"])
-        if state != "device":
-            self.fail(f"adb sees no device (state: {state or 'none'})")
-        booted = captured(["adb", "shell", "getprop", "sys.boot_completed"]).replace("\r", "")
-        if booted != "1":
-            self.fail(f"the emulator has not finished booting (sys.boot_completed={booted or 'unset'})")
+        problems = device_problems(captured(["adb", "get-state"]),
+                                   captured(["adb", "shell", "getprop", "sys.boot_completed"]).replace("\r", ""))
+        for why in problems:
+            self.fail(why)
         if not self.bad:
             self.ok("the emulator is booted")
         return None

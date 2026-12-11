@@ -21,7 +21,7 @@ import os
 import platform
 import subprocess
 import sys
-from typing import List, NoReturn, Optional
+from typing import Callable, List, NoReturn, Optional
 import ci_machine  # noqa: E402
 
 SANDBOX_PROFILE = ('(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'
@@ -74,16 +74,21 @@ def sandbox_works() -> bool:
 
 
 def mode() -> str:
-    forced = ci_machine.environment().get("NO_NETWORK_MODE", "")
-    if forced == "netns" and not netns_allowed():
+    return mode_for(ci_machine.environment().get("NO_NETWORK_MODE", ""), netns_allowed, sandbox_works)
+
+
+def mode_for(forced: str, netns_ok: Callable[[], bool], sandbox_ok: Callable[[], bool]) -> str:
+    """The mode `forced` (NO_NETWORK_MODE) names or, unforced, the first the runner allows; each probe runs only when
+    its answer is needed, in this order."""
+    if forced == "netns" and not netns_ok():
         raise ModeError("no-network: NO_NETWORK_MODE=netns, but this runner allows no network namespace", 1)
-    if forced == "sandbox" and not sandbox_works():
+    if forced == "sandbox" and not sandbox_ok():
         raise ModeError("no-network: NO_NETWORK_MODE=sandbox, but this is no macOS with sandbox-exec", 1)
     if forced in ("netns", "sandbox", "proxy"):
         return forced
     if forced:
         raise ModeError(f"no-network: unknown NO_NETWORK_MODE {forced}", 64)
-    return "netns" if netns_allowed() else "sandbox" if sandbox_works() else "proxy"
+    return "netns" if netns_ok() else "sandbox" if sandbox_ok() else "proxy"
 
 
 def exec_proxied(command: List[str]) -> NoReturn:

@@ -140,6 +140,13 @@ def moves(kind: str, paths: Iterable[str], root: str) -> bool:
     return any(not inert(p, kind, scripts) for p in (line.strip() for line in paths) if p)
 
 
+def not_a_push_reason(pull_request: str, before: str) -> str:
+    """Why a run is no push's (a pull request, or a dispatch with no `before` commit); "" for a push."""
+    if pull_request:
+        return "a pull request"
+    return "not a push (a dispatch)" if before in ("", ZERO) else ""
+
+
 class EveryRow(Exception):
     """Something the scope cannot judge: every row runs, saying why."""
 
@@ -177,10 +184,9 @@ class Outputs:
         return green
 
     def verdicts(self) -> None:
-        if self.env.get("PULL_REQUEST"):
-            raise EveryRow("a pull request")
-        if self.env.get("BEFORE", "") in ("", ZERO):
-            raise EveryRow("not a push (a dispatch)")
+        not_a_push = not_a_push_reason(self.env.get("PULL_REQUEST", ""), self.env.get("BEFORE", ""))
+        if not_a_push:
+            raise EveryRow(not_a_push)
         head = self.env["GITHUB_SHA"]
         green = self.newest_green()
         since_green = self.changed(green, head)

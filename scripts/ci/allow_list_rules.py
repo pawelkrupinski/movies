@@ -38,9 +38,14 @@ def rows(text: str) -> list[str]:
 def registered(registry: str) -> list[str]:
     try:
         with open(registry) as f:
-            return [line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")]
+            return registry_paths(f.read())
     except OSError:
         return []
+
+
+def registry_paths(text: str) -> list[str]:
+    """The paths a registry file lists: one a line, no blank line and no comment."""
+    return [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
 
 
 def check_paths(rev: str) -> set[str]:

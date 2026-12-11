@@ -138,18 +138,23 @@ def seconds_of(value: str) -> Optional[int]:
 def wait_before_retry(log: str, step: int, env: Mapping[str, str]) -> None:
     """Say why and wait: the backoff step, or a 429's Retry-After when longer (bounded)."""
     url = rate_limited_url(log)
-    if url:
-        asked = retry_after_seconds(url)
-        limit = env.get("SBT_GUARD_RETRY_AFTER_MAX") or "300"
-        if asked is not None:
-            step = max(step, min(asked, int(limit)))
-        host = url.split("://", 1)[1].split("/", 1)[0]
-        say(f"sbt-guard: {host} rate-limited the download (HTTP 429, Retry-After: "
-            f"{'none' if asked is None else asked}, at most {limit}s honoured): running it again in {step}s")
-    else:
-        say(f"sbt-guard: the run failed downloading a dependency from a remote repository: running it again in {step}s")
+    limit = env.get("SBT_GUARD_RETRY_AFTER_MAX") or "300"
+    step, line = retry_plan(url, retry_after_seconds(url) if url else None, int(limit), step)
+    say(line)
     subprocess.run([FORGET_ERRORS], stdout=sys.stderr, check=False)
     subprocess.run([*shlex.split(env.get("SBT_GUARD_SLEEP") or "sleep"), str(step)], check=False)
+
+
+def retry_plan(url: Optional[str], asked: Optional[int], limit: int, step: int) -> "tuple[int, str]":
+    """The seconds to wait (the backoff `step`, or a 429's `asked` Retry-After when longer, at most `limit`) and the line
+    saying why; `url` is the rate-limited one, None when the failure was an ordinary download."""
+    if not url:
+        return step, f"sbt-guard: the run failed downloading a dependency from a remote repository: running it again in {step}s"
+    if asked is not None:
+        step = max(step, min(asked, limit))
+    host = url.split("://", 1)[1].split("/", 1)[0]
+    return step, (f"sbt-guard: {host} rate-limited the download (HTTP 429, Retry-After: "
+                  f"{'none' if asked is None else asked}, at most {limit}s honoured): running it again in {step}s")
 
 
 def mirrored(args: List[str]) -> List[str]:
