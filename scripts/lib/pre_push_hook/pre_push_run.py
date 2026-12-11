@@ -362,19 +362,14 @@ class Run:
 
     def verdict(self, loop: running.Loop, key: Optional[str]) -> int:
         self.failed_checks = list(loop.failed)
+        seconds = self.seconds()
         if loop.failed:
-            if self.baseline_note:
-                self.say.warn(self.baseline_note)
-            self.say.warn(f"blocked by:{''.join(' ' + c for c in loop.failed)} ({self.seconds()}s). Fix, or bypass "
-                          f"with PREPUSH_SKIP=\"{' '.join(loop.failed)}\" / --no-verify.")
+            for note in blocked_notes(loop.failed, seconds, self.baseline_note):
+                self.say.warn(note)
             self.keep_tmp = True
             return 75 if loop.stalled else 1
         self.store(key)
-        if loop.known:
-            self.say.log(f"all clear but main's own known red:{''.join(' ' + c for c in loop.known)} "
-                         f"({self.seconds()}s)")
-        else:
-            self.say.log(f"all clear ({self.seconds()}s)")
+        self.say.log(clear_note(loop.known, seconds))
         self.long_run_warning()
         return 0
 
@@ -417,6 +412,20 @@ class Run:
 
     def temporary_left(self) -> bool:
         return bool(self.tmp) and not self.keep_tmp
+
+
+def blocked_notes(failed: Sequence[str], seconds: int, baseline_note: str) -> List[str]:
+    """What to warn of a blocked push: the baseline's note when there is one, then the failed checks and how to bypass."""
+    blocked = (f"blocked by:{''.join(' ' + c for c in failed)} ({seconds}s). Fix, or bypass "
+               f"with PREPUSH_SKIP=\"{' '.join(failed)}\" / --no-verify.")
+    return [baseline_note, blocked] if baseline_note else [blocked]
+
+
+def clear_note(known: Sequence[str], seconds: int) -> str:
+    """The pass's line: all clear, naming main's own known red checks when some failed only there."""
+    if known:
+        return f"all clear but main's own known red:{''.join(' ' + c for c in known)} ({seconds}s)"
+    return f"all clear ({seconds}s)"
 
 
 def long_run_note(args: Sequence[str], took: int, limit: int) -> str:

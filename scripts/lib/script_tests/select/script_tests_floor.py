@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from typing import Iterable, List, Pattern, Protocol, Sequence, Tuple
+from typing import Callable, Iterable, List, Pattern, Protocol, Sequence, Tuple
 
 from script_tests.select.script_tests_changed import Git
 from script_tests.select.script_tests_found import header
@@ -49,19 +49,17 @@ def construct_rows(text: str) -> List[Construct]:
 
 def bash_sources(root: str, paths: Iterable[str]) -> List[str]:
     """Those of `paths` that are bash: a .sh, or an extensionless file with a bash shebang."""
-    out: List[str] = []
-    for path in paths:
-        full = os.path.join(root, path)
-        name = path.rsplit("/", 1)[-1]
-        if not os.path.isfile(full):
-            continue
-        if name.endswith(".sh"):
-            out.append(path)
-        elif "." not in name:
-            first = header(full, 1)
-            if first and BASH_SHEBANG.match(first[0]):
-                out.append(path)
-    return out
+    return [path for path in paths if os.path.isfile(os.path.join(root, path))
+            and is_bash_named(path.rsplit("/", 1)[-1], lambda: header(os.path.join(root, path), 1))]
+
+
+def is_bash_named(name: str, head: Callable[[], Sequence[str]]) -> bool:
+    """Whether a file called `name` is bash: a .sh; an extensionless one when its first line (`head`, read only then)
+    is a bash shebang; never a name with another extension."""
+    if name.endswith(".sh"):
+        return True
+    first = head() if "." not in name else []
+    return bool(first and BASH_SHEBANG.match(first[0]))
 
 
 def added(diff: str) -> List[Tuple[str, int, str]]:

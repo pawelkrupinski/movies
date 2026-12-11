@@ -89,6 +89,19 @@ def manifest_problem(gotk_sync: str, automation: str) -> Optional[str]:
     return None
 
 
+def keyscan_lines(scanned: str, scanner: str) -> List[str]:
+    """The host-key lines ssh-keyscan printed (its # comments dropped); a Stop when none is for github.com."""
+    lines = [line for line in scanned.splitlines() if not line.startswith("#")]
+    if not any(line.startswith("github.com ") for line in lines):
+        raise Stop(f"ssh-keyscan from {scanner} returned no host keys for github.com")
+    return lines
+
+
+def second_word(shown: Sequence[str]) -> str:
+    """The fingerprint column of an `ssh-keygen -lf` line's words ("" for a line too short to have one)."""
+    return shown[1] if len(shown) > 1 else ""
+
+
 class Rotation:
     def __init__(self, env: Mapping[str, str], apply: bool, work: str) -> None:
         self.apply, self.work = apply, work
@@ -144,13 +157,11 @@ class Rotation:
             return
         scanned = run(["ssh", "-o", "BatchMode=yes", self.scanner, "ssh-keyscan -t ed25519,ecdsa,rsa github.com 2>/dev/null"],
                       quiet=True)
-        lines = [line for line in scanned.splitlines() if not line.startswith("#")]
-        if not any(line.startswith("github.com ") for line in lines):
-            raise Stop(f"ssh-keyscan from {self.scanner} returned no host keys for github.com")
+        lines = keyscan_lines(scanned, self.scanner)
         published = run(["gh", "api", "meta", "--jq", ".ssh_key_fingerprints | .[]"]).split()
         for line in lines:
             shown = run(["ssh-keygen", "-lf", "-"], stdin=line + "\n").split()
-            fingerprint = shown[1].removeprefix("SHA256:") if len(shown) > 1 else ""
+            fingerprint = second_word(shown).removeprefix("SHA256:")
             if fingerprint not in published:
                 raise Stop(f"github.com host key {fingerprint} (from {self.scanner}) is not one GitHub publishes")
             say(f"  {line.split()[1]} SHA256:{fingerprint} (matches api.github.com/meta)")
@@ -162,7 +173,7 @@ class Rotation:
             run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"flux-git-{kind}@kinowo-k3s", "-f",
                  os.path.join(self.work, kind)])
             shown = run(["ssh-keygen", "-lf", os.path.join(self.work, kind + ".pub")]).split()
-            say(f"  {kind}: {shown[1] if len(shown) > 1 else ''}")
+            say(f"  {kind}: {second_word(shown)}")
 
     def register(self, stamp: str) -> None:
         say(f"== 3. register deploy keys on {SLUG}")

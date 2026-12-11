@@ -29,7 +29,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CI_RUNNER_IP = "162.55.0.154"
@@ -80,9 +80,7 @@ def apply(dry: bool) -> None:
     run(["secrets", "unlock", "movies"], capture=True)
     mint_key(dry)
     run([os.path.join(HERE, "push-gh-secrets"), *(["--dry-run"] if dry else []), "EDGE_CHECK_KEY"])
-    keys, env = ["CLOUDFLARE_API_TOKEN", "EDGE_CHECK_KEY"], dict(os.environ, DRY_RUN="1" if dry else "0")
-    if not vault_has_key():  # --dry-run before the first apply
-        keys, env["EDGE_CHECK_KEY"] = ["CLOUDFLARE_API_TOKEN"], "dry-run-placeholder"
+    keys, env = zones_run_env(dry, vault_has_key(), os.environ)
     sys.stdout.flush()
     done = subprocess.run(["secrets", "run", "movies", *keys, "--", sys.executable, "-I", os.path.realpath(__file__),
                            ZONES_STEP], env=env)
@@ -92,6 +90,15 @@ def apply(dry: bool) -> None:
         return
     print("verify from ci-runner (expect 403 without the key, not a challenge; 401 with it):", flush=True)
     run(["ssh", "ci-runner", VERIFY], stdin=run(["secrets", "get", "movies", "EDGE_CHECK_KEY"], capture=True))
+
+
+def zones_run_env(dry: bool, key_in_vault: bool, environ: Mapping[str, str]) -> Tuple[List[str], Dict[str, str]]:
+    """(the vault keys the zones step runs under, its environment): without the edge key in the vault, which a
+    --dry-run before the first apply meets, the step runs on the API token alone and a placeholder key."""
+    env = dict(environ, DRY_RUN="1" if dry else "0")
+    if key_in_vault:
+        return ["CLOUDFLARE_API_TOKEN", "EDGE_CHECK_KEY"], env
+    return ["CLOUDFLARE_API_TOKEN"], dict(env, EDGE_CHECK_KEY="dry-run-placeholder")
 
 
 def custom_rule_change(zone_name: str, zone_id: str, entry: Optional[Dict[str, Any]],

@@ -9,7 +9,7 @@ from __future__ import annotations
 import socket
 import struct
 import sys
-from typing import List
+from typing import List, Optional, Tuple
 
 MARKER = b"\0EXIT "
 CHUNK = 65536
@@ -25,23 +25,25 @@ def call(path: str, args: List[str]) -> int:
     payload = "\0".join(args).encode()
     conn.sendall(struct.pack(">i", len(payload)) + payload)
     held, out = b"", sys.stdout.buffer
-    while True:
-        chunk = conn.recv(CHUNK)
-        if not chunk:
-            break
-        held += chunk
-        at = held.find(MARKER)
-        if at >= 0:
-            out.write(held[:at])
-            out.flush()
-            return int(held[at + len(MARKER):].split(b"\n")[0] or b"1")
-        keep = len(MARKER) - 1
-        out.write(held[:-keep])
+    while chunk := conn.recv(CHUNK):
+        shown, held, status = streamed(held + chunk)
+        out.write(shown)
         out.flush()
-        held = held[-keep:]
+        if status is not None:
+            return status
     out.write(held)
     out.flush()
     return WENT_AWAY
+
+
+def streamed(held: bytes) -> Tuple[bytes, bytes, Optional[int]]:
+    """(what to show now, what to keep for the next chunk, the exit code once the marker came): the marker may straddle
+    two chunks, so the last len(MARKER) - 1 bytes are kept back until more arrives."""
+    at = held.find(MARKER)
+    if at >= 0:
+        return held[:at], b"", int(held[at + len(MARKER):].split(b"\n")[0] or b"1")
+    keep = len(MARKER) - 1
+    return held[:-keep], held[-keep:], None
 
 
 def main(argv: List[str]) -> int:
