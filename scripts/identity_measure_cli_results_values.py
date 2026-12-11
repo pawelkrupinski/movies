@@ -8,11 +8,11 @@ import os
 from typing import Any, List, Mapping, Sequence, Tuple
 
 
-def tooling_files(present: Sequence[str], closure: Sequence[str], globbed: Sequence[str], root: str) -> List[str]:
-    """The files the tooling hash covers: the listed ones that exist, the entry points' import closure, then what the
-    globs found (their tests and fixtures aside), as paths under `root`."""
-    kept = sorted(os.path.relpath(p, root) for p in globbed if not p.endswith(("_test.py", "_fixture.py")))
-    return [*present, *closure, *kept]
+def tooling_files(closure: Sequence[str], globbed: Sequence[str], root: str) -> List[str]:
+    """The files the tooling hash covers: the import closure of the entry points and listed files, and what the globs
+    found (their tests and fixtures aside), as sorted paths under `root`, each once."""
+    kept = (os.path.relpath(p, root) for p in globbed if not p.endswith(("_test.py", "_fixture.py")))
+    return sorted({*closure, *kept})
 
 
 def listing_digest(blobs: Sequence[Tuple[str, str]]) -> str:

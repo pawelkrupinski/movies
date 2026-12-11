@@ -12,10 +12,10 @@ import identity_measure_cli_results_values as v  # noqa: E402
 
 
 class ResultsValuesTest(unittest.TestCase):
-    def test_the_tooling_files_are_the_present_ones_the_closure_and_the_sorted_globbed_without_tests(self) -> None:
+    def test_the_tooling_files_are_the_closure_and_the_globbed_without_tests_sorted_each_once(self) -> None:
         globbed = ["/r/scripts/ci/b.py", "/r/scripts/ci/a.py", "/r/scripts/ci/a_test.py", "/r/scripts/ci/a_fixture.py"]
-        self.assertEqual(["scripts/x", "scripts/y.py", "scripts/ci/a.py", "scripts/ci/b.py"],
-                         v.tooling_files(["scripts/x"], ["scripts/y.py"], globbed, "/r"))
+        self.assertEqual(["scripts/ci/a.py", "scripts/ci/b.py", "scripts/x", "scripts/y.py"],
+                         v.tooling_files(["scripts/y.py", "scripts/x", "scripts/ci/b.py"], globbed, "/r"))
 
     def test_the_digest_is_the_first_sixteen_digits_of_the_sha256_of_the_listing(self) -> None:
         expected = hashlib.sha256(b"a 1\nb 2\n").hexdigest()[:16]

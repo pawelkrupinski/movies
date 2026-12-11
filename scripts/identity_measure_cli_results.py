@@ -18,15 +18,14 @@ from identity_measure_cli_results_values import (cached_notice, caching, listing
 from seams import tool_files
 
 ROOT = os.path.dirname(HERE)
-# the measure's own modules come from its entry points' imports (harness/tooling_closure.py), so a module split out of it
-# is covered without an edit here; what no import reaches (the shell entry and library) and the shared lib, ci and
-# workflow files it keys on are listed
+# the measure's tooling comes from its entry points' imports (harness/tooling_closure.py), the scripts/lib and scripts/ci
+# modules they import included, so a module split out of it or a new import is covered without an edit here; what no
+# import reaches is listed -- the shell entries, the scripts it runs as processes (their imports followed too) and the
+# workflow files it keys on
 ENTRIES = ["scripts/identity_measure_cli.py", "scripts/identity_measure.py"]
 TOOLING = ["scripts/identity-measure", "scripts/identity-tools", "scripts/identity_tools_cli.py",
-           "scripts/tool-conventions", "scripts/tool_conventions_cli.py", "scripts/ci/identity_takes.py", "scripts/ci/identity_takes_diff.py",
-           "scripts/lib/tool_process.py", "scripts/lib/vcs/tool_github.py", "scripts/lib/tool_git.py",
-           "scripts/lib/vcs/tool_dispatch.py", "scripts/lib/identity_tooling/ci/identity_dispatch.py",
-           "scripts/lib/processes/tool_shell.py", "scripts/ci/dispatch-takes.sh", ".github/workflows/identity-takes.yml",
+           "scripts/tool-conventions", "scripts/tool_conventions_cli.py", "scripts/ci/identity_takes_diff.py",
+           "scripts/ci/identity_impact.py", "scripts/ci/dispatch-takes.sh", ".github/workflows/identity-takes.yml",
            ".github/workflows/identity-model-convergence.yml", ".github/workflows/country-convergence-leg.yml"]
 TOOLING_GLOBS = ["scripts/ci/identity_takes_check*.py"]
 
@@ -38,23 +37,18 @@ def blob(path: str) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-def present_tooling() -> List[str]:
-    """The listed tooling files this checkout has."""
-    return [f for f in TOOLING if is_file(f)]
-
-
-def is_file(relative: str) -> bool:
-    return os.path.isfile(os.path.join(ROOT, relative))
-
-
 def globbed_tooling() -> List[str]:
     """What the tooling globs match in this checkout."""
     return list(itertools.chain.from_iterable(glob.glob(os.path.join(ROOT, g)) for g in TOOLING_GLOBS))
 
 
+def tooling_paths() -> List[str]:
+    """The files the tooling hash covers in this checkout."""
+    return tooling_files(tooling_closure.own_files(tool_files.Files.here(), ROOT, ENTRIES, TOOLING), globbed_tooling(), ROOT)
+
+
 def tooling_hash() -> str:
-    found = tooling_files(present_tooling(), tooling_closure.own_files(tool_files.Files.here(), ROOT, ENTRIES),
-                          globbed_tooling(), ROOT)
+    found = tooling_paths()
     return listing_digest([(f, blob(os.path.join(ROOT, f))) for f in found])
 
 

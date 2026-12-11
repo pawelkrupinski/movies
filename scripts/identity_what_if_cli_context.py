@@ -35,10 +35,12 @@ TOOL_FILES = (
     "identity/src/main/scala/services/identity/TakeFlips.scala",
     "worker/src/fixtures/scala/services/identityadapters/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/tmdb/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/agreementasks/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identitystaging/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/lookupfill/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identityvenuepages/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identityprojection/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identitymodel/OlderRefsPackage.scala")
 # the what-if's own code: with the tool files, the tooling hash a published verdict is keyed by. The modules come from the
-# entry points' imports (harness/tooling_closure.py), so a module split out of the tool is covered without a list edit;
-# what no import reaches (the shell entry, the shell library, the publisher the tool runs) is listed
+# entry points' imports (harness/tooling_closure.py), the scripts/lib and scripts/ci ones included, so a module split out
+# of the tool or a new import is covered without a list edit; what no import reaches (the shell entry, the shell library,
+# the publisher the tool runs) is listed, and its imports are followed too
 OWN_ENTRIES = ("scripts/identity_what_if_cli.py", "scripts/identity_what_if.py")
-OWN_EXTRA = ("scripts/identity-what-if", "scripts/identity-tools", "scripts/identity_tools_cli.py")
+OWN_EXTRA = ("scripts/identity-what-if", "scripts/identity-tools", "scripts/identity_tools_cli.py",
+             "scripts/identity_stamp_carry.py")
 
 
 def own_files(repo: str) -> List[str]:
