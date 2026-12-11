@@ -7,7 +7,8 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
+for sub in ("lib", "ci", ""):
+    sys.path.insert(0, os.path.join(HERE, sub))
 import identity_impact_check_modes as modes  # noqa: E402
 
 
