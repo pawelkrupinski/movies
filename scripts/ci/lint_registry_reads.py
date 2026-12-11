@@ -172,7 +172,17 @@ def misses(registry: str, only: Set[str], repo: Repo, ignored_of: Callable[[List
            selected_specs: Callable[[str], Set[str]]) -> List[str]:
     """The `<spec>TAB<literal>` lines of the registry rows that miss a path their spec reads."""
     wanted = _wanted(registry, only, repo, ignored_of)
-    selection = _selections(sorted({p for per in wanted.values() for found in per.values() for p in found}), selected_specs)
+    return unselected(wanted, _selections(probes_of(wanted), selected_specs))
+
+
+def probes_of(wanted: Dict[str, Dict[str, List[str]]]) -> List[str]:
+    """Every probe any spec's literal (`wanted`: spec -> literal -> probes) found, sorted."""
+    return sorted({p for per in wanted.values() for found in per.values() for p in found})
+
+
+def unselected(wanted: Dict[str, Dict[str, List[str]]], selection: Dict[str, Set[str]]) -> List[str]:
+    """`<spec>TAB<literal>` of each literal a spec reads (`wanted`: spec -> literal -> its probes) that no probe's
+    selecting specs (`selection`: path -> specs) give to that spec."""
     return [f"{spec}\t{literal}" for spec, per in wanted.items() for literal, found in per.items()
             if not any(spec in selection[p] for p in found)]
 

@@ -25,6 +25,20 @@ class Decisions(unittest.TestCase):
         self.assertEqual("/", cs.df_target({}))
         self.assertEqual("/w", cs.df_target({"GITHUB_WORKSPACE": "/w"}))
 
+    def test_the_memory_lines_name_each_file_and_survive_unreadable_ones(self) -> None:
+        stat = {"anon": "2000000000", "shmem": "0", "file": "5"}
+        lines = cs.memory_lines("max\n", "3000000000\n", "anon 1000000000\n", "low 0\nhigh 0\n", stat)
+        self.assertEqual(["[cgroup] memory.max max (unlimited)", "[cgroup] memory.peak 3000000000 (3.00 GB) -- page cache included",
+                          "[cgroup] max anon 1000000000 (1.00 GB)", "[cgroup] memory.events: low 0 high 0 ",
+                          "[cgroup] now: anon 2.00 GB, shmem 0.00 GB, file 0.00 GB"], lines)
+        self.assertEqual("[cgroup] memory.peak ? (0.00 GB) -- page cache included",
+                         cs.memory_lines("1000000000", None, None, None, stat)[1])
+
+    def test_io_lines_give_each_devices_written_bytes_or_zero(self) -> None:
+        self.assertEqual(["[cgroup] io.stat 8:0 wbytes 2000000000 (2.00 GB)", "[cgroup] io.stat 8:16 wbytes 0 (0.00 GB)"],
+                         cs.io_lines("8:0 rbytes=1 wbytes=2000000000 rios=3\n8:16 rbytes=1\n"))
+        self.assertEqual([], cs.io_lines(None))
+
     def test_a_series_row_follows_the_header_order_and_leaves_gaps_empty(self) -> None:
         cells = cs.series_text({"t": "5", "load1": "0.5"}).rstrip("\n").split("\t")
         self.assertEqual(len(cs.SERIES_HEADER), len(cells))

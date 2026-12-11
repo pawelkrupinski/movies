@@ -33,6 +33,8 @@ import io
 import os
 import random
 import sys
+from itertools import chain
+from typing import Iterable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drift_seeds  # noqa: E402
@@ -90,14 +92,19 @@ def _flip_rows(path: str) -> list[list[str]]:
         return flip_rows(path, f.read())
 
 
-def new_flips(backlog: str, date: str, ref: str, paths: list[str]) -> list[list[str]]:
-    have, out = known(backlog), {}
-    for cols in (cols for path in paths for cols in _flip_rows(path)):
+def lowest_seed_rows(have: set[tuple[str, str, str]], flips: Iterable[list[str]], date: str, ref: str) -> list[list[str]]:
+    """The asset rows of the flips (flips-TSV columns) whose listing `have` does not name, one per listing, its lowest seed."""
+    out: dict[tuple[str, str, str], list[str]] = {}
+    for cols in flips:
         cc, seed, venue, title = cols[0], int(cols[1]), clean(cols[2]), clean(cols[3])
         key = (cc, venue, title)
         if key not in have and (key not in out or seed < int(out[key][3])):
             out[key] = [venue, title, cc, str(seed), date, ref, clean(cols[6]) if len(cols) > 6 else ""]
     return [out[k] for k in sorted(out)]
+
+
+def new_flips(backlog: str, date: str, ref: str, paths: list[str]) -> list[list[str]]:
+    return lowest_seed_rows(known(backlog), chain.from_iterable(map(_flip_rows, paths)), date, ref)
 
 
 def _explore_key(r: dict[str, str]) -> tuple[str, str, str]:

@@ -272,8 +272,14 @@ def judge_walk(lines: Iterable[str], today: str, cwd: str = ".") -> Tuple[List[s
     rows alone -- what main's spec does with them: a flip no `population` row names (a struck listing's aside), a known
     row whose listing no longer flips, a rule contract breach and a walk that failed each refuse."""
     _, known_rows = _rows_at("HEAD", cwd)
-    struck = struck_listings(cwd)
-    walked, failed, breaches = _parse_walk(lines)
+    return judged_walk(_parse_walk(lines), known_rows, struck_listings(cwd), today)
+
+
+def judged_walk(walk: Tuple[Dict[str, Flips], List[str], List[str]], known_rows: Dict[str, List[Key]],
+                struck: Set[Tuple[str, ...]], today: str) -> Tuple[List[str], List[str]]:
+    """`judge_walk` over what it read: the parsed walk (flips by slice, failures, breaches), the working tree's known rows
+    per slice and its struck listings."""
+    walked, failed, breaches = walk
     refusals = failed + breaches
     notes: List[str] = []
     for name, head in sorted(walked.items()):

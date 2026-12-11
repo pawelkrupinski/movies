@@ -104,6 +104,11 @@ class LintReadsTraceTest(ScratchRepositoryCase):
         T.atime_moves(self.repo)
         self.assertEqual(sorted(os.listdir(self.repo)), sorted({".git", "worker", ".github", "docs", "scripts"}))
 
+    def test_unselected_names_each_file_no_selecting_row_gives_its_spec(self):
+        observed = {"a": ["d/", "x", "y"], "b": ["x"]}
+        self.assertEqual(["a\ty"], T.unselected(observed, {"x": {"a", "b"}, "y": {"b"}}))
+        self.assertEqual(["x", "y"], T.files_read(observed))
+
     def test_a_read_the_row_does_not_select_is_a_miss(self):
         hook = os.path.join(self.dir.name, "hook")
         with open(hook, "w") as f:

@@ -318,23 +318,40 @@ class Sampler:
             print(gc_summary(log))
 
     def report_memory(self) -> None:
-        limit = (read(os.path.join(self.cg, "memory.max")) or "").strip()
-        peak = (read(os.path.join(self.cg, "memory.peak")) or "").strip()
-        print(f"[cgroup] memory.max {limit} ({'unlimited' if limit == 'max' else gb(limit)})")
-        print(f"[cgroup] memory.peak {peak or '?'} ({gb(peak or '0')}) -- page cache included")
-        for line in (read(self.out) or "").splitlines():
-            key, _, value = line.strip().partition(" ")
-            print(f"[cgroup] max {key} {value.strip()} ({gb(value.strip())})")
-        events = (read(os.path.join(self.cg, "memory.events")) or "").replace("\n", " ")
-        print(f"[cgroup] memory.events: {events}")
-        print(f"[cgroup] now: anon {gb(self.stat_of('anon'))}, shmem {gb(self.stat_of('shmem'))}, "
-              f"file {gb(self.stat_of('file'))}")
+        stat = dict(anon=self.stat_of("anon"), shmem=self.stat_of("shmem"), file=self.stat_of("file"))
+        for line in memory_lines(read(os.path.join(self.cg, "memory.max")), read(os.path.join(self.cg, "memory.peak")),
+                                 read(self.out), read(os.path.join(self.cg, "memory.events")), stat):
+            print(line)
 
     def report_io(self) -> None:
-        for line in (read(os.path.join(self.cg, "io.stat")) or "").splitlines():
-            device, *rest = line.split() or [""]
-            written = next((field[len("wbytes="):] for field in rest if field.startswith("wbytes=")), "") or "0"
-            print(f"[cgroup] io.stat {device} wbytes {written} ({gb(written)})")
+        for line in io_lines(read(os.path.join(self.cg, "io.stat"))):
+            print(line)
+
+
+def memory_lines(limit_text: Optional[str], peak_text: Optional[str], maxima_text: Optional[str],
+                 events_text: Optional[str], stat: Mapping[str, str]) -> List[str]:
+    """The report's memory lines over the cgroup's files as read (None: unreadable): the limit, the peak, each kept
+    maximum, the events and the current anon, shmem and file."""
+    limit, peak = (limit_text or "").strip(), (peak_text or "").strip()
+    lines = [f"[cgroup] memory.max {limit} ({'unlimited' if limit == 'max' else gb(limit)})",
+             f"[cgroup] memory.peak {peak or '?'} ({gb(peak or '0')}) -- page cache included"]
+    for line in (maxima_text or "").splitlines():
+        key, _, value = line.strip().partition(" ")
+        lines.append(f"[cgroup] max {key} {value.strip()} ({gb(value.strip())})")
+    events = (events_text or "").replace("\n", " ")
+    lines.append(f"[cgroup] memory.events: {events}")
+    lines.append(f"[cgroup] now: anon {gb(stat['anon'])}, shmem {gb(stat['shmem'])}, file {gb(stat['file'])}")
+    return lines
+
+
+def io_lines(text: Optional[str]) -> List[str]:
+    """One line per device of io.stat: its written bytes."""
+    lines: List[str] = []
+    for line in (text or "").splitlines():
+        device, *rest = line.split() or [""]
+        written = next((field[len("wbytes="):] for field in rest if field.startswith("wbytes=")), "") or "0"
+        lines.append(f"[cgroup] io.stat {device} wbytes {written} ({gb(written)})")
+    return lines
 
 
 def gc_logs(env: Mapping[str, str]) -> List[str]:

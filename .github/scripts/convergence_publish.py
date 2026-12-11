@@ -170,15 +170,7 @@ class Publish(convergence_release.Step):
             self.say(f"::warning::could not read {code}'s hermetic or prod-latest marker -- pruning nothing this time"
                      " (the next pin prunes)")
             return
-        for stale in self.stale_pairs(code):  # as `| sort -r | tail -n +6 | cut -f2` took them
-            if stale.split("-")[2].split(".")[0] not in protected:
-                self.release("delete-asset", self.tag(), stale, "-y")
-        names = self.asset_names() or []
-        kept = tree_runs(code, names)
-        listed = rf"^(fill|refetch|refused)-{code}-[0-9]+-[0-9]+(-[0-9]+)?(-[a-z][a-z-]*)?\.(tar\.zst|tsv)$"
-        for asset in names:
-            if re.match(listed, asset) and asset.split("-")[2] not in kept:
-                self.release("delete-asset", self.tag(), asset, "-y")
+        self.delete_assets(pair_assets_to_prune(code, self.stale_pairs(code), protected, self.asset_names()))
 
     def stale_pairs(self, code: str) -> List[str]:
         done = self.github.captured(["gh", "release", "view", self.tag(), "--json", "assets", "--jq",
@@ -187,21 +179,35 @@ class Publish(convergence_release.Step):
         pairs = sorted((r for r in rows if re.match(rf"^enrichment-{code}-[0-9]+\.tar\.(gz|zst)$", r[1])), reverse=True)
         return [r[1] for r in pairs[5:]]
 
+    def delete_assets(self, assets: List[str]) -> None:
+        for asset in assets:
+            self.release("delete-asset", self.tag(), asset, "-y")
+
     def dead(self, code: str) -> int:
         names = self.asset_names(quiet=True)
-        if names is None:
-            return 0  # pruning is housekeeping: a listing that fails prunes nothing now, the next leg's does
-        trees = tree_runs(code, names)
-        for overlay in names:
-            if re.match(rf"^identity-overlay-{code}-[0-9]+\.tar\.(gz|zst)$", overlay) and \
-                    re.findall("[0-9]+", overlay)[0] not in trees:
-                self.release("delete-asset", self.tag(), overlay, "-y")
-        if self.tag() == self.env.get("TAKES_RELEASE_TAG", ""):
-            return 0
-        for takes in names:
-            if re.match(rf"^takes-[a-z]+-{code}[-.]", takes):
-                self.release("delete-asset", self.tag(), takes, "-y")
+        if names is not None:  # pruning is housekeeping: a listing that fails prunes nothing now, the next leg's does
+            self.delete_assets(dead_assets(code, names, self.tag() == self.env.get("TAKES_RELEASE_TAG", "")))
         return 0
+
+
+def pair_assets_to_prune(code: str, stale: List[str], protected: List[str], names: Optional[List[str]]) -> List[str]:
+    """The assets a prune deletes: the stale pairs (past the newest five, as `| sort -r | tail -n +6 | cut -f2` took them)
+    of runs not `protected`, then every fill, refetch and refused list of a run with no pinned tree left once those pairs
+    are gone (`names`: the release's assets, None when not listed)."""
+    pairs = [s for s in stale if s.split("-")[2].split(".")[0] not in protected]
+    left = [n for n in names or [] if n not in pairs]
+    kept = tree_runs(code, left)
+    listed = rf"^(fill|refetch|refused)-{code}-[0-9]+-[0-9]+(-[0-9]+)?(-[a-z][a-z-]*)?\.(tar\.zst|tsv)$"
+    return pairs + [a for a in left if re.match(listed, a) and a.split("-")[2] not in kept]
+
+
+def dead_assets(code: str, names: List[str], takes_release: bool) -> List[str]:
+    """The assets of `code` nothing restores: identity overlays of a run with no pinned tree and, unless this is the takes
+    release itself (`takes_release`), the takes assets."""
+    trees = tree_runs(code, names)
+    overlays = [o for o in names if re.match(rf"^identity-overlay-{code}-[0-9]+\.tar\.(gz|zst)$", o)
+                and re.findall("[0-9]+", o)[0] not in trees]
+    return overlays if takes_release else overlays + [t for t in names if re.match(rf"^takes-[a-z]+-{code}[-.]", t)]
 
 
 def tree_runs(code: str, names: List[str]) -> Set[str]:

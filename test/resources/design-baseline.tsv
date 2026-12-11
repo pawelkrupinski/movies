@@ -173,7 +173,7 @@ effect	scripts/ci/gating_checks.py	2
 effect	scripts/ci/gating_checks.py:files	6
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/grafana_otlp.py:network	2
-effect	scripts/ci/harness_aa.py:files	4
+effect	scripts/ci/harness_aa.py:files	3
 effect	scripts/ci/header_tsv.py:files	3
 effect	scripts/ci/hotspots.py	1
 effect	scripts/ci/hotspots.py:files	1
@@ -506,9 +506,7 @@ mixed	.github/scripts/convergence_fill_folds.py:gaps	3
 mixed	.github/scripts/convergence_fill_folds.py:publish_fold	6
 mixed	.github/scripts/convergence_fill_folds.py:skip_refused	4
 mixed	.github/scripts/convergence_publish.py:Publish.boot_completed	3
-mixed	.github/scripts/convergence_publish.py:Publish.dead	8
 mixed	.github/scripts/convergence_publish.py:Publish.kept_runs	5
-mixed	.github/scripts/convergence_publish.py:Publish.prune_pairs	8
 mixed	.github/scripts/convergence_publish.py:Publish.tree	8
 mixed	.github/scripts/convergence_publish_pin.py:Pin.archive_corpus	6
 mixed	.github/scripts/convergence_publish_pin.py:Pin.archived	5
@@ -734,8 +732,6 @@ mixed	scripts/ci/cgroup_sampler.py:Machine.memory	3
 mixed	scripts/ci/cgroup_sampler.py:Machine.network	9
 mixed	scripts/ci/cgroup_sampler.py:Machine.pressure	6
 mixed	scripts/ci/cgroup_sampler.py:Sampler.keep_jvms	4
-mixed	scripts/ci/cgroup_sampler.py:Sampler.report_io	7
-mixed	scripts/ci/cgroup_sampler.py:Sampler.report_memory	9
 mixed	scripts/ci/cgroup_sampler.py:Sampler.stat_of	5
 mixed	scripts/ci/cgroup_sampler.py:gc_summary	4
 mixed	scripts/ci/check-security-headers.py:DirectThenProxy.open	5
@@ -761,7 +757,6 @@ mixed	scripts/ci/ci_timings.py:handle	7
 mixed	scripts/ci/ci_trends.py:repo_of	4
 mixed	scripts/ci/close_mongo_tunnel.py:close	4
 mixed	scripts/ci/commit_facts.py:Commit.read	4
-mixed	scripts/ci/commit_rules.py:check	10
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.base	6
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.check	9
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.finish	4
@@ -825,7 +820,6 @@ mixed	scripts/ci/drift_diff.py:backlog	6
 mixed	scripts/ci/drift_diff.py:struck	5
 mixed	scripts/ci/drift_explorer.py:_run	9
 mixed	scripts/ci/drift_explorer.py:file	6
-mixed	scripts/ci/drift_explorer.py:new_flips	9
 mixed	scripts/ci/drift_guard_rules.py:gauges_before_behaviour	9
 mixed	scripts/ci/drift_guard_rules.py:shipped_gauge_problem	6
 mixed	scripts/ci/drift_guard_rules.py:unmet_gauge_claims	6
@@ -849,7 +843,6 @@ mixed	scripts/ci/gh_bounded.py:gh	6
 mixed	scripts/ci/grafana_otlp.py:sent	3
 mixed	scripts/ci/harness_aa.py:_run	5
 mixed	scripts/ci/harness_aa.py:decide	6
-mixed	scripts/ci/harness_aa.py:judge	7
 mixed	scripts/ci/harness_aa.py:moved	4
 mixed	scripts/ci/harness_aa.py:prefixes	4
 mixed	scripts/ci/harness_aa.py:takes	5
@@ -941,13 +934,11 @@ mixed	scripts/ci/lint_reads_trace.py:_trace_spec	4
 mixed	scripts/ci/lint_reads_trace.py:_usable	5
 mixed	scripts/ci/lint_reads_trace.py:atime_moves	3
 mixed	scripts/ci/lint_reads_trace.py:classpaths	4
-mixed	scripts/ci/lint_reads_trace.py:misses	8
 mixed	scripts/ci/lint_reads_trace.py:observe	9
 mixed	scripts/ci/lint_reads_trace.py:read_observed	3
 mixed	scripts/ci/lint_reads_trace.py:registry_specs	4
 mixed	scripts/ci/lint_reads_trace.py:resource_copies	7
 mixed	scripts/ci/lint_reads_trace.py:tracked	6
-mixed	scripts/ci/lint_registry_reads.py:misses	8
 mixed	scripts/ci/lint_registry_reads.py:report	9
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.call	4
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.served	3
@@ -990,7 +981,6 @@ mixed	scripts/ci/population_walk_diff.py:_judge_command	4
 mixed	scripts/ci/population_walk_diff.py:_judge_files	6
 mixed	scripts/ci/population_walk_diff.py:_judge_walk_command	3
 mixed	scripts/ci/population_walk_diff.py:_rows_command	6
-mixed	scripts/ci/population_walk_diff.py:judge_walk	7
 mixed	scripts/ci/population_walk_diff.py:read_candidates	5
 mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6
 mixed	scripts/ci/pull_pinned_image.py:Docker.call	4

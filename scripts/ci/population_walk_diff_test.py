@@ -293,6 +293,14 @@ class Brought(unittest.TestCase):
         rc, out = self.walk_judge("# drift-slices/de/clean-1: 0 flip(s) in 1s\n")
         self.assertEqual(rc, 0, out)
 
+    def test_judged_walk_judges_a_parsed_walk_on_the_known_and_struck_rows_it_is_given(self):
+        g = "drift-slices/de/grinch-05c3cfc6"
+        walk = ({g: {("A", "T"): "x", ("S", "T"): "y", ("New", "T"): "z"}}, [], [])
+        refusals, notes = t.judged_walk(walk, {g: [("A", "T")]}, {("de", "S", "T")}, "2026-12-11")
+        self.assertEqual(1, sum("New" in r for r in refusals), refusals)
+        self.assertEqual(1, len(notes))
+        self.assertIn("2 flip(s), 1 known row(s)", notes[0])
+
     def test_differential(self):
         self.assertEqual(t.differential([1, 2, 3], [3, 4]), ([1, 2], [4], [3]))
 

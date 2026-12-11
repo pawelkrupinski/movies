@@ -46,6 +46,11 @@ class DriftExplorerTest(unittest.TestCase):
         self.assertEqual(2, len(explorer.pick("de", "auto", "x", self.seeds)))
         self.assertEqual(12, len(explorer.pick("es", "auto", "x", self.seeds)))
 
+    def test_lowest_seed_rows_name_each_unknown_listing_once_at_its_lowest_seed(self):
+        flips = [["de", "9", "V", "T", "f", "r", "x"], ["de", "4", "V", "T", "f", "r"], ["de", "3", "K", "T", "f", "r"]]
+        rows = explorer.lowest_seed_rows({("de", "K", "T")}, flips, "2026-12-11", "ref")
+        self.assertEqual([["V", "T", "de", "4", "2026-12-11", "ref", ""]], rows)
+
     def test_new_flips_leave_out_the_backlogs_listings_one_row_per_listing_its_lowest_seed(self):
         flips = self.write("flips-de.tsv", FLIPS
                            + "de\t311\tCinemaxX Dammtor\tTitans\t\t\ta -> b -> a\n"

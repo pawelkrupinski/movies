@@ -38,6 +38,12 @@ class ReadsTest(unittest.TestCase):
             "Dockerfile": "", "infra/nix/files/host.json": "{}", "data/rosters/a.tsv": "", "data/rosters/b.tsv": "",
             "data/rosters/c.json": "", "worker/src/test/resources/routes": ""})
 
+    def test_unselected_names_each_literal_none_of_whose_probes_select_its_spec(self):
+        wanted = {SPEC: {"Dockerfile": ["Dockerfile"], "data/": ["data/a", "data/b"], "docs": ["docs/x"]}}
+        selection = {"Dockerfile": {SPEC}, "data/a": set(), "data/b": {SPEC}, "docs/x": {"other"}}
+        self.assertEqual([f"{SPEC}\tdocs"], lrr.unselected(wanted, selection))
+        self.assertEqual(["Dockerfile", "data/a", "data/b", "docs/x"], lrr.probes_of(wanted))
+
     def test_it_names_literal_paths_root_files_directories_by_one_file_a_kind_and_resources(self) -> None:
         got = lrr.reads(SOURCE, self.repo, nothing_ignored)
         self.assertEqual({"Dockerfile": ["Dockerfile"], "infra/nix/files/host.json": ["infra/nix/files/host.json"],

@@ -42,6 +42,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import pathlib
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
@@ -90,24 +91,26 @@ def since(run_id: int, runs: list[dict]) -> str:
 
 def judge(cc: str, code: int, verdict_file: str) -> int:
     try:
-        with open(verdict_file) as f:
-            verdict = f.read().strip()
+        verdict = pathlib.Path(verdict_file).read_text().strip()
     except OSError:
         verdict = ""
+    line, rc = judgement(cc, code, verdict)
+    print(line)
+    return rc
+
+
+def judgement(cc: str, code: int, verdict: str) -> tuple[str, int]:
+    """The A/A row's line and exit for the drift check's exit `code` and the verdict text it left ("" for none)."""
     title = f"harness A/A ({cc})"
     if code == 0:
-        print(f"{title}: PASS -- two replays of the head against itself wrote the same drift and flips TSVs")
-        return 0
+        return f"{title}: PASS -- two replays of the head against itself wrote the same drift and flips TSVs", 0
     if code == 1 and verdict.startswith("not deterministic"):
-        print(f"::error title={title}::HARNESS FAULT, not the resolver's: {verdict} -- the head replayed twice against "
-              "itself (base = head) must be identical; fix the harness (docs/design/identity-no-drift.md, \"The A/A self-test\")")
-        return 1
+        return (f"::error title={title}::HARNESS FAULT, not the resolver's: {verdict} -- the head replayed twice against "
+                "itself (base = head) must be identical; fix the harness (docs/design/identity-no-drift.md, \"The A/A self-test\")"), 1
     if code == 1:
-        print(f"::notice title={title}::the A/A replays agree; the head's own verdict ({verdict or 'see the log'}) is "
-              "takes-drift's to judge, not this row's")
-        return 0
-    print(f"::error title={title}::the drift check could not run (exit {code}): nothing was judged")
-    return 2
+        return (f"::notice title={title}::the A/A replays agree; the head's own verdict ({verdict or 'see the log'}) is "
+                "takes-drift's to judge, not this row's"), 0
+    return f"::error title={title}::the drift check could not run (exit {code}): nothing was judged", 2
 
 
 def takes_of(side: str, cc: str) -> tuple[dict, dict]:

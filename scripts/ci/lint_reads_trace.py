@@ -228,10 +228,16 @@ def selections(paths, hook=HOOK):
 
 def misses(observed, hook=HOOK):
     """`<spec>TAB<file>` for every file a spec opened that its row does not select (directories: --suggest's)."""
-    files = sorted({p for reads in observed.values() for p in reads if not p.endswith("/")})
-    selection = selections(files, hook)
-    return [f"{spec}\t{p}" for spec, reads in observed.items() for p in reads
-            if not p.endswith("/") and spec not in selection[p]]
+    return unselected(observed, selections(files_read(observed), hook))
+
+
+def files_read(observed: Dict[str, List[str]]) -> List[str]:
+    return sorted({p for reads in observed.values() for p in reads if not p.endswith("/")})
+
+
+def unselected(observed: Dict[str, List[str]], selection: Dict[str, Set[str]]) -> List[str]:
+    """`<spec>TAB<file>` of each read of `observed` whose file `selection` (file -> its specs) gives not to that spec."""
+    return [f"{spec}\t{p}" for spec, reads in observed.items() for p in reads if not p.endswith("/") and spec not in selection[p]]
 
 
 def rows_of(lines: List[str]) -> List[List[str]]:

@@ -84,19 +84,30 @@ RULE_SETS: dict[str, list[Rule]] = {
 }
 
 
+def range_options(opts: Opts, pushed: set[str], commits: list[Commit]) -> Opts:
+    """`opts` with what the whole push changes (a drift fix's slice may come in a later commit of it), its commits, and
+    a published commit's `Drift-Slice:` given by a later commit of the range, by its sha: main is never amended."""
+    declared = [(m.group(1).lower(), m.group(2)) for c in commits for v in c.trailers.get("drift-slice-for", [])
+                if (m := SLICE_FOR.match(v))]
+    return {**opts, "pushed": pushed, "in_push": {c.sha for c in commits}, "declared": declared}
+
+
+def range_refusals(rule_set: str, commits: list[Commit], opts: Opts) -> list[str]:
+    return [f"{c.label()}: {why}" for c in commits for rule in RULE_SETS[rule_set] for why in rule(c, opts)]
+
+
+def read_range(rng: str) -> tuple[set[str], list[Commit]]:
+    """The paths the range changes and its commits, oldest first."""
+    git = tool_git.Git.here()
+    pushed = set(git.text("diff", "--name-only", "--no-renames", rng.replace("..", "...", 1)).split("\n")) - {""}
+    return pushed, [Commit.read(sha) for sha in git.text("rev-list", "--reverse", rng).split()]
+
+
 def check(rule_set: str, ranges: list[str], opts: Opts) -> list[str]:
-    refused = []
+    refused: list[str] = []
     for rng in ranges:
-        # what the whole push changes: a drift fix's slice may come in a later commit of it
-        opts = {**opts, "pushed": set(tool_git.Git.here().text("diff", "--name-only", "--no-renames", rng.replace("..", "...", 1)).split("\n")) - {""}}
-        commits = [Commit.read(sha) for sha in tool_git.Git.here().text("rev-list", "--reverse", rng).split()]
-        opts["in_push"] = {c.sha for c in commits}
-        # a published commit's `Drift-Slice:` given by a later commit of the range, by its sha: main is never amended
-        opts["declared"] = [(m.group(1).lower(), m.group(2)) for c in commits for v in c.trailers.get("drift-slice-for", [])
-                            if (m := SLICE_FOR.match(v))]
-        for c in commits:
-            for rule in RULE_SETS[rule_set]:
-                refused += [f"{c.label()}: {why}" for why in rule(c, opts)]
+        pushed, commits = read_range(rng)
+        refused += range_refusals(rule_set, commits, range_options(opts, pushed, commits))
     return refused
 
 
