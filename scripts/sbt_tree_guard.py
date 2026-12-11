@@ -12,19 +12,15 @@ RecorderCharsetCaptureSpec wrote captures into test/resources/fixtures/ for week
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
-from typing import List, Sequence, Tuple
+from typing import Callable, List, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
 from script_tests.select.script_tests_tree import tree_state  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
+from tool_git import Git  # noqa: E402
 
 NEW_KINDS = ("?? ", "!! ")
-
-
-def git_here(args: Sequence[str]) -> Tuple[int, str]:
-    done = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
-    return done.returncode, done.stdout
 
 
 def new_paths(before: Sequence[str], after: Sequence[str]) -> List[str]:
@@ -33,27 +29,33 @@ def new_paths(before: Sequence[str], after: Sequence[str]) -> List[str]:
     return [line[3:] for line in after if line not in old and line[:3] in NEW_KINDS]
 
 
-def main(argv: Sequence[str]) -> int:
+def main(argv: Sequence[str], git: Callable[[Sequence[str]], Tuple[int, str]], files: Files,
+         err: Callable[[str], None]) -> int:
     if len(argv) != 2 or argv[0] not in ("snapshot", "check"):
-        print(__doc__, file=sys.stderr)
+        err(__doc__ or "")
         return 64
     mode, snapshot = argv
-    state = tree_state(git_here)
+    state = tree_state(git)
     if mode == "snapshot":
-        with open(snapshot, "w", encoding="utf-8") as f:
-            f.write("\n".join(state) + "\n")
+        files.write_text(snapshot, "\n".join(state) + "\n")
         return 0
-    with open(snapshot, encoding="utf-8") as f:
-        before = f.read().splitlines()
-    left = new_paths(before, state)
-    if not left:
-        return 0
-    print(f"sbt-tree-guard: the test run left {len(left)} path(s) in the source tree (a test writes to a temp directory, "
-          "never the checkout):", file=sys.stderr)
-    for path in left:
-        print(f"    {path}", file=sys.stderr)
-    return 1
+    left = new_paths(files.read_text(snapshot).splitlines(), state)
+    if left:
+        err(f"sbt-tree-guard: the test run left {len(left)} path(s) in the source tree (a test writes to a temp "
+            "directory, never the checkout):\n" + "".join(f"    {path}\n" for path in left))
+    return 1 if left else 0
+
+
+def checkout_git(git: Git) -> Callable[[Sequence[str]], Tuple[int, str]]:
+    def run(args: Sequence[str]) -> Tuple[int, str]:
+        done = git.call(*args, quiet=True)
+        return done.code, done.stdout
+    return run
+
+
+def entry() -> int:
+    return main(sys.argv[1:], checkout_git(Git.here()), Files(LocalDisk(), os.getcwd()), sys.stderr.write)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(entry())
