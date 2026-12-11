@@ -147,16 +147,23 @@ def doomed_directories(checkout: pathlib.Path) -> "list[tuple[pathlib.Path, list
     return doomed
 
 
+def prune_plan(doomed: "list[tuple[pathlib.Path, list[str]]]", checkout: pathlib.Path,
+               dry_run: bool) -> "tuple[list[list[str]], list[str]]":
+    """What pruning does: the file lists to remove (none on a dry run) and a line said per classes directory with strays."""
+    stray = [(classes, gone) for classes, gone in doomed if gone]
+    verb = "would remove" if dry_run else "removed"
+    notes = [f"zinc-orphans: {verb} {len(gone)} class file(s) no build of {os.path.relpath(classes, checkout)} produced"
+             for classes, gone in stray]
+    return ([] if dry_run else [gone for _, gone in stray]), notes
+
+
 def prune(checkout: pathlib.Path, dry_run: bool) -> int:
-    removed = 0
-    for classes, gone in doomed_directories(checkout):
-        if gone:
-            if not dry_run:
-                remove_files(gone)
-            print(f"zinc-orphans: {'would remove' if dry_run else 'removed'} {len(gone)} class file(s) "
-                  f"no build of {os.path.relpath(classes, checkout)} produced", file=sys.stderr)
-            removed += len(gone)
-    return removed
+    doomed = doomed_directories(checkout)
+    removals, notes = prune_plan(doomed, checkout, dry_run)
+    for gone in removals:
+        remove_files(gone)
+    print("".join(f"{note}\n" for note in notes), end="", file=sys.stderr)
+    return sum(len(gone) for _, gone in doomed)
 
 
 def main(argv) -> int:

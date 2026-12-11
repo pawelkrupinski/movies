@@ -23,8 +23,9 @@ from typing import List, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
 from processes import machine  # noqa: E402
-from mobile.seeded_order import seeded_order  # noqa: E402
+from mobile.seeded_order import seeded_order, shuffle_report  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 NAME = "swift-test-shuffled"
@@ -80,17 +81,6 @@ class Shuffled:
         return False
 
 
-def report(seed: str, count: int, failed: Sequence[str], env: Mapping[str, str]) -> int:
-    if not failed:
-        print(f"{NAME}: all {count} cases pass alone under seed {seed}")
-        return 0
-    print(f"{NAME}: {len(failed)} of {count} cases fail alone under seed {seed}:")
-    print("".join(f"  {test}\n" for test in failed), end="")
-    if env.get("ORDER_FAILED_FILE"):
-        with open(env["ORDER_FAILED_FILE"], "w") as f:
-            f.write("".join(f"{test}\n" for test in failed))
-    return 1
-
 
 def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, scratch: str) -> int:
     if not argv or not argv[0]:
@@ -108,7 +98,7 @@ def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, scratch: st
     print(f"{NAME}: seed {seed} — {len(ordered)} cases, each alone — reproduce with ios/scripts/{NAME}.sh {seed}",
           flush=True)
     failed = [test for test in ordered if not shuffled.passes_alone(test)]
-    return report(seed, len(ordered), failed, env)
+    return shuffle_report(NAME, "cases", seed, len(ordered), failed, env, Files.here())
 
 
 def main() -> int:

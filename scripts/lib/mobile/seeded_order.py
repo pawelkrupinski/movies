@@ -9,7 +9,9 @@ checksum `cksum` prints (the standard fixes it), and lines of equal key fall bac
 order scripts/seeded-order.sh gave, so a seed printed before the move replays the same order after it."""
 from __future__ import annotations
 
-from typing import Iterable, List
+from typing import Iterable, List, Mapping, Optional, Sequence, Tuple
+
+from seams.tool_files import Files
 
 _POLYNOMIAL = 0x04C11DB7
 
@@ -45,3 +47,24 @@ def seeded_order(seed: str, lines: Iterable[str]) -> List[str]:
     """`lines` (blank ones dropped) in the order `seed` names."""
     kept = [line for line in lines if line]
     return sorted(kept, key=lambda line: (posix_cksum(f"{seed}\n{line}".encode()), line.encode()))
+
+
+def shuffle_outcome(name: str, noun: str, seed: str, count: int, failed: Sequence[str],
+                    env: Mapping[str, str]) -> Tuple[str, Optional[Tuple[str, str]], int]:
+    """What a shuffled leg says of its run (`noun`: the unit it ran alone), the (path, content) of the failing-units file
+    ORDER_FAILED_FILE asks for when any failed, and its exit code."""
+    if not failed:
+        return f"{name}: all {count} {noun} pass alone under seed {seed}\n", None, 0
+    said = f"{name}: {len(failed)} of {count} {noun} fail alone under seed {seed}:\n" + "".join(f"  {unit}\n" for unit in failed)
+    path = env.get("ORDER_FAILED_FILE")
+    return said, ((path, "".join(f"{unit}\n" for unit in failed)) if path else None), 1
+
+
+def shuffle_report(name: str, noun: str, seed: str, count: int, failed: Sequence[str], env: Mapping[str, str],
+                   files: Files) -> int:
+    """`shuffle_outcome` said and its failing-units file written through `files`: the leg's exit code."""
+    text, failed_file, code = shuffle_outcome(name, noun, seed, count, failed, env)
+    print(text, end="")
+    if failed_file:
+        files.write_text(*failed_file)
+    return code

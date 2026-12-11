@@ -188,11 +188,16 @@ def traces_of(lines: Sequence[str]) -> Dict[str, List[str]]:
 def moved_billings(a_path: str, b_path: str, ref_a: str, ref_b: str) -> None:
     """Two refs over a batch: the billings that moved, each with its two traces' diff, and their count."""
     a, b = traces(a_path), traces(b_path)
-    moved = [k for k in a if a[k] != b.get(k)] + [k for k in b if k not in a]
+    moved = moved_keys(a, b)
     for k in moved:
         print(f"### {k}")
         sys.stdout.writelines(list(difflib.unified_diff(a.get(k, []), b.get(k, []), n=0))[2:])
     print(f"=== {ref_a} → {ref_b}: {len(moved)} of {len(a)} billings moved")
+
+
+def moved_keys(a: "dict[str, list[str]]", b: "dict[str, list[str]]") -> "list[str]":
+    """The billings whose trace differs between the two refs, or that only the second has: a's order, then b's new ones."""
+    return [k for k in a if a[k] != b.get(k)] + [k for k in b if k not in a]
 
 
 def parsed(argv: List[str]) -> Optional[Tuple[Options, List[str]]]:

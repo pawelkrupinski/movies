@@ -128,8 +128,13 @@ class Reading:
 
 
 def failures(log: str) -> List[str]:
+    return failures_in(lines_of(log))
+
+
+def failures_in(lines: Sequence[str]) -> List[str]:
+    """The failures of an sbt log's lines, as `failures` words them."""
     reading = Reading()
-    for line in lines_of(log):
+    for line in lines:
         reading.read(line)
     claimed = attribute(reading.failures, reading.failed, reading.order)
     found = [f"{f.who}\t{f.test}\t{f.detail}" for f in reading.failures]

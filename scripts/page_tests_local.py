@@ -91,6 +91,15 @@ def engines(which: str) -> List[str]:
     return ["chromium", "webkit"] if which == "all" else [which]
 
 
+def prepare_plan(env: Mapping[str, str], which: str, modules_installed: bool) -> Tuple[str, List[List[str]]]:
+    """What `prepare` does over the environment and whether node's modules are there: the workers each row gets, and the
+    commands to run in order (npm ci when the modules are missing; on CI the browsers installed, then warmed)."""
+    npm = [[env.get("PAGE_TESTS_NPM") or "npm", "ci", "--no-audit", "--no-fund", "--silent"]]
+    on_ci = [[env.get("PAGE_TESTS_INSTALL") or "../scripts/ci/install-playwright.sh", *engines(which)],
+             [env.get("PAGE_TESTS_NODE") or "node", "warm-browsers.mjs", *engines(which)]]
+    return env.get("PW_WORKERS") or CI_WORKERS, ([] if modules_installed else npm) + (on_ci if env.get("CI") else [])
+
+
 class PageTests:
     """One run: the fixture server up, the rows `which` selects against it, the server down however it ends."""
 
@@ -126,14 +135,11 @@ class PageTests:
 
     def prepare(self, which: str) -> None:
         """Node's modules once per worktree; on CI the rows' browsers installed and warmed (ON CI, above)."""
-        if not os.access(os.path.join(PLAYWRIGHT, "node_modules", ".bin", "playwright"), os.X_OK):
-            self.must([self.env.get("PAGE_TESTS_NPM") or "npm", "ci", "--no-audit", "--no-fund", "--silent"],
-                      PLAYWRIGHT)
-        self.env["PW_WORKERS"] = self.env.get("PW_WORKERS") or CI_WORKERS
-        if self.env.get("CI"):
-            install = self.env.get("PAGE_TESTS_INSTALL") or "../scripts/ci/install-playwright.sh"
-            self.must([install, *engines(which)], PLAYWRIGHT)
-            self.must([self.env.get("PAGE_TESTS_NODE") or "node", "warm-browsers.mjs", *engines(which)], PLAYWRIGHT)
+        installed = os.access(os.path.join(PLAYWRIGHT, "node_modules", ".bin", "playwright"), os.X_OK)
+        workers, steps = prepare_plan(self.env, which, installed)
+        self.env["PW_WORKERS"] = workers
+        for argv in steps:
+            self.must(argv, PLAYWRIGHT)
 
     def rows(self, which: str) -> int:
         selected = [row for row in ROWS if which == "all" or row.engine == which]

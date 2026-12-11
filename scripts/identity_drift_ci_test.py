@@ -290,5 +290,23 @@ class OpenFindingsTest(unittest.TestCase):
                     f.write(line + "\n")
                 self.assertEqual(found, open_findings(verdict))
 
+class RequestedRowsTest(unittest.TestCase):
+    def rows(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from identity_drift_ci_runs import Row
+        return [Row("takes-drift (a)", "completed", "success"), Row("takes-drift (b)", "completed", "skipped"),
+                Row("takes-drift (c)", "completed", "failure"), Row("", "completed", "success")]
+
+    def test_with_none_expected_every_named_row_but_a_skipped_one_is_judged(self) -> None:
+        import identity_drift_ci_verdict as verdict
+        self.assertEqual(["takes-drift (a)", "takes-drift (c)"], [r.name for r in verdict.requested_rows(self.rows(), [])])
+
+    def test_expected_rows_are_judged_even_when_skipped_and_the_absent_ones_are_missing(self) -> None:
+        import identity_drift_ci_verdict as verdict
+        expected = ["takes-drift (b)", "takes-drift (z)"]
+        self.assertEqual(["takes-drift (b)"], [r.name for r in verdict.requested_rows(self.rows(), expected)])
+        self.assertEqual((["takes-drift (z)"], 3), verdict.missing_and_judged(self.rows(), expected))
+
+
 if __name__ == "__main__":
     unittest.main()

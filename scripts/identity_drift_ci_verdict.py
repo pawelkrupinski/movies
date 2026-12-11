@@ -77,21 +77,13 @@ class Verdict:
                                                                                     "verdict.txt"))
 
     def judge(self, rows: List[Row]) -> int:
-        for row in rows:
-            if row.name and self._requested(row):
-                self._row(row)
-        names = {row.name for row in rows}
-        missing = sorted(set(self.r.expected) - names) if self.r.expected else []
+        for row in requested_rows(rows, self.r.expected):
+            self._row(row)
+        missing, judged = missing_and_judged(rows, self.r.expected)
         print(f"run {self.r.run}, {self.r.wall} min from dispatch; artifacts in {self.r.out}")
-        judged = len([row for row in rows if row.conclusion in ("success", "failure")])
         line, code = conclude(self.tally, missing, self.r, judged)
         print(line)
         return code
-
-    def _requested(self, row: Row) -> bool:
-        if self.r.expected:
-            return row.name in self.r.expected
-        return row.conclusion != "skipped"  # --run: a country a drift-only dispatch left out judges nothing
 
     def _row(self, row: Row) -> None:
         artifact = f"identity-drift-{tool_countries.code(row.country)}-{drift_seeds.ROW_PHASE}"
@@ -129,6 +121,18 @@ class Verdict:
             return
         bucket = {-1: self.tally.better, 0: self.tally.same, 1: self.tally.worse}[(int(now) > int(was)) - (int(now) < int(was))]
         bucket.append(f"{name}: {was} -> {now} open")
+
+
+def requested_rows(rows: List[Row], expected: List[str]) -> List[Row]:
+    """The named rows to judge: the expected ones, or with none expected (--run) every row the run has but a skipped one,
+    which a drift-only dispatch left out and judges nothing."""
+    return [row for row in rows if row.name and (row.name in expected if expected else row.conclusion != "skipped")]
+
+
+def missing_and_judged(rows: List[Row], expected: List[str]) -> Tuple[List[str], int]:
+    """The expected rows the run lacks (sorted), and how many of its rows decided (success or failure)."""
+    missing = sorted(set(expected) - {row.name for row in rows})
+    return missing, len([row for row in rows if row.conclusion in ("success", "failure")])
 
 
 def conclude(t: Tally, missing: List[str], r: Request, judged: int) -> Tuple[str, int]:

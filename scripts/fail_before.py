@@ -209,11 +209,18 @@ def last_lines(path: str, count: int = 15) -> str:
 
 
 def verdict(before_rc: int, after_rc: int, before_log: str, after_log: str) -> int:
+    text, code = verdict_report(before_rc, after_rc, last_lines(before_log), last_lines(after_log))
+    print(text, end="", flush=True)
+    return code
+
+
+def verdict_report(before_rc: int, after_rc: int, before_tail: str, after_tail: str) -> "tuple[str, int]":
+    """The verdict said over the two runs' exits and last lines, and the exit code: 0 only when BEFORE failed and AFTER passed."""
     fail_before, pass_after = before_rc != 0, after_rc == 0
-    print(f"\n--- BEFORE (exit {before_rc}), last lines ---\n{last_lines(before_log)}", end="")
-    print(f"\n--- AFTER (exit {after_rc}), last lines ---\n{last_lines(after_log)}", end="")
-    print(f"\nFAIL-BEFORE: {'yes' if fail_before else 'no'}\nPASS-AFTER: {'yes' if pass_after else 'no'}", flush=True)
-    return 0 if fail_before and pass_after else 1
+    text = (f"\n--- BEFORE (exit {before_rc}), last lines ---\n{before_tail}"
+            f"\n--- AFTER (exit {after_rc}), last lines ---\n{after_tail}"
+            f"\nFAIL-BEFORE: {'yes' if fail_before else 'no'}\nPASS-AFTER: {'yes' if pass_after else 'no'}\n")
+    return text, 0 if fail_before and pass_after else 1
 
 
 def index_entry(listed: str, path: str) -> str:

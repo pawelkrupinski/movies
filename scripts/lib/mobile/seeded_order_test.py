@@ -4,12 +4,15 @@ contract seeded-order-test.sh held the shell function to (asserted on the Linux 
 printed by either version replays the same order; posix_cksum is held to `cksum`'s own answers."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from mobile.seeded_order import posix_cksum, seeded_order  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from mobile.seeded_order import posix_cksum, seeded_order, shuffle_outcome, shuffle_report  # noqa: E402
 
 LINES = ["a", "b", "c", "d", "e", "f"]
 
@@ -36,6 +39,33 @@ class SeededOrderTest(unittest.TestCase):
         self.assertEqual(4294967295, posix_cksum(b""))
         self.assertEqual(1220704766, posix_cksum(b"a"))
         self.assertEqual(930766865, posix_cksum(b"123456789"))
+
+
+class ShuffleOutcomeTest(unittest.TestCase):
+    def test_all_passing_says_so_and_writes_no_file(self) -> None:
+        self.assertEqual(("leg: all 3 cases pass alone under seed 7\n", None, 0),
+                         shuffle_outcome("leg", "cases", "7", 3, [], {"ORDER_FAILED_FILE": "/x"}))
+
+    def test_failures_are_listed_and_go_to_the_failed_file_only_when_asked(self) -> None:
+        text, written, code = shuffle_outcome("leg", "classes", "7", 3, ["a.One", "a.Two"], {"ORDER_FAILED_FILE": "/x"})
+        self.assertEqual("leg: 2 of 3 classes fail alone under seed 7:\n  a.One\n  a.Two\n", text)
+        self.assertEqual((("/x", "a.One\na.Two\n"), 1), (written, code))
+        self.assertEqual((None, 1), shuffle_outcome("leg", "classes", "7", 3, ["a.One"], {})[1:])
+
+
+class ShuffleReportTest(unittest.TestCase):
+    def test_failing_units_are_written_through_the_files_seam_and_the_exit_is_1(self) -> None:
+        files = Files.in_memory()
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = shuffle_report("leg", "cases", "7", 3, ["A.a"], {"ORDER_FAILED_FILE": "/out/failed"}, files)
+        self.assertEqual((1, "A.a\n"), (code, files.read_text("/out/failed")))
+
+    def test_a_passing_run_writes_nothing_and_exits_0(self) -> None:
+        files = Files.in_memory()
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = shuffle_report("leg", "cases", "7", 3, [], {"ORDER_FAILED_FILE": "/out/failed"}, files)
+        self.assertEqual(0, code)
+        self.assertEqual("", files.read_text_or("/out/failed", ""))
 
 
 if __name__ == "__main__":

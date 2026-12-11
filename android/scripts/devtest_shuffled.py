@@ -19,8 +19,9 @@ from typing import List, Mapping, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
 from processes import machine  # noqa: E402
-from mobile.seeded_order import seeded_order  # noqa: E402
+from mobile.seeded_order import seeded_order, shuffle_report  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 NAME = "devtest-shuffled"
@@ -71,17 +72,6 @@ class Shuffled:
             os.makedirs(os.path.join(self.kept, test_class), exist_ok=True)
 
 
-def report(seed: str, count: int, failed: Sequence[str], env: Mapping[str, str]) -> int:
-    if not failed:
-        print(f"{NAME}: all {count} classes pass alone under seed {seed}")
-        return 0
-    print(f"{NAME}: {len(failed)} of {count} classes fail alone under seed {seed}:")
-    print("".join(f"  {test_class}\n" for test_class in failed), end="")
-    if env.get("ORDER_FAILED_FILE"):
-        with open(env["ORDER_FAILED_FILE"], "w") as f:
-            f.write("".join(f"{test_class}\n" for test_class in failed))
-    return 1
-
 
 def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner) -> int:
     if not argv or not argv[0]:
@@ -99,7 +89,7 @@ def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner) -> int:
     shuffled = Shuffled(runner, env, android, args)
     shutil.rmtree(shuffled.kept, ignore_errors=True)
     failed = [test_class for test_class in ordered if not shuffled.passes_alone(test_class)]
-    return report(seed, len(ordered), failed, env)
+    return shuffle_report(NAME, "classes", seed, len(ordered), failed, env, Files.here())
 
 
 def main() -> int:

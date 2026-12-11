@@ -13,6 +13,7 @@ from contextlib import redirect_stdout
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import identity_what_if as w  # noqa: E402
+import identity_what_if_takes as takes  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 
@@ -328,6 +329,17 @@ class FinalStageTest(unittest.TestCase):
             self.assertIn("right-lost 1", text)
             with open(os.path.join(root, "final-diff-de.tsv"), encoding="utf-8") as f:
                 self.assertIn("A\tHen\ttmdb:1\tnone\ttmdb:1\tright-lost", f.read())
+
+    def test_a_sides_summary_reads_no_files(self):
+        rows = [{"key": "k1", "venue": "A", "rawTitle": "Hen", "take": "none"}]
+        self.assertEqual(takes.side_summary(rows, {"k1": "tmdb:1"}, "A|Hen"), "model none, final tmdb:1")
+        self.assertEqual(takes.side_summary(rows, {}, "A|Hen"), "model none, final -")
+        self.assertTrue(takes.side_summary(rows, {}, None).endswith("final - (1 takes)"))
+
+    def test_final_takes_join_the_model_rows_and_drop_unknown_keys(self):
+        base = [{"key": "k1", "venue": "A", "rawTitle": "Hen", "take": "none"}]
+        joined = takes.final_takes(base, [{"key": "k1", "final": "tmdb:1", "basis": "r"}, {"key": "gone", "final": "x"}])
+        self.assertEqual([(r["key"], r["take"], r["rules"]) for r in joined], [("k1", "tmdb:1", "r")])
 
     def test_a_sides_take_for_bisect(self):
         with tempfile.TemporaryDirectory() as root:

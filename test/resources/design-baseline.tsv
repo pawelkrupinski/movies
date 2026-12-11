@@ -54,7 +54,7 @@ effect	.github/scripts/convergence_setup_unpack.py:files	10
 effect	.github/scripts/record_country_fixture.py:files	3
 effect	.github/scripts/restore_enrichment_tree.py	1
 effect	.github/scripts/restore_enrichment_tree.py:files	6
-effect	android/scripts/devtest_shuffled.py:files	7
+effect	android/scripts/devtest_shuffled.py:files	6
 effect	android/scripts/store_graphics.py	2
 effect	android/scripts/store_graphics.py:files	18
 effect	android/scripts/store_screenshots.py:files	7
@@ -117,7 +117,7 @@ effect	infra/nix/files/synthetic_probe_targets.py	3
 effect	infra/nix/files/synthetic_probe_targets.py:files	9
 effect	ios/scripts/store_screenshots.py	1
 effect	ios/scripts/store_screenshots.py:files	6
-effect	ios/scripts/swift_test_shuffled.py:files	3
+effect	ios/scripts/swift_test_shuffled.py:files	2
 effect	scripts/adopt_ci_budgets.py:files	7
 effect	scripts/agent-procs	2
 effect	scripts/agent-procs:files	1
@@ -539,7 +539,6 @@ mixed	.github/scripts/record_country_fixture.py:Recording.zipped	3
 mixed	.github/scripts/restore_enrichment_tree.py:Restore.fetched	6
 mixed	.github/scripts/restore_enrichment_tree.py:Restore.unpacked	4
 mixed	android/scripts/devtest_shuffled.py:Shuffled.keep_report	3
-mixed	android/scripts/devtest_shuffled.py:report	5
 mixed	android/scripts/devtest_shuffled.py:run	5
 mixed	android/scripts/devtest_shuffled.py:test_classes	5
 mixed	android/scripts/firebase_test_lab.py:Lab.check_gcloud	3
@@ -669,7 +668,6 @@ mixed	ios/scripts/store_screenshots.py:Simulators.shoot	6
 mixed	ios/scripts/store_screenshots.py:Simulators.stale	9
 mixed	ios/scripts/swift_test_shuffled.py:Shuffled.listed	3
 mixed	ios/scripts/swift_test_shuffled.py:Shuffled.passes_alone	5
-mixed	ios/scripts/swift_test_shuffled.py:report	5
 mixed	ios/scripts/swift_test_shuffled.py:run	6
 mixed	scripts/adopt_ci_budgets.py:read_figures	4
 mixed	scripts/agent-procs:kill_target	7
@@ -1132,7 +1130,6 @@ mixed	scripts/fail_before.py:Proof.copy_test_file	3
 mixed	scripts/fail_before.py:Proof.prove	4
 mixed	scripts/fail_before.py:Proof.route	6
 mixed	scripts/fail_before.py:prove	6
-mixed	scripts/fail_before.py:verdict	5
 mixed	scripts/fleet_db_finish.py:Finish.run	4
 mixed	scripts/flip_timeline.py:_print_all	5
 mixed	scripts/flip_timeline.py:_read_raw	5
@@ -1162,7 +1159,6 @@ mixed	scripts/identity_drift_ci_runs.py:open_findings	4
 mixed	scripts/identity_drift_ci_verdict.py:Verdict._row	6
 mixed	scripts/identity_drift_ci_verdict.py:Verdict._said	6
 mixed	scripts/identity_drift_ci_verdict.py:Verdict.collect	5
-mixed	scripts/identity_drift_ci_verdict.py:Verdict.judge	8
 mixed	scripts/identity_fetch_recording.py:Fetch.corpus	4
 mixed	scripts/identity_fetch_recording.py:Fetch.corpus_archive	4
 mixed	scripts/identity_fetch_recording.py:Fetch.fill	3
@@ -1189,7 +1185,6 @@ mixed	scripts/identity_landing_check.py:check	8
 mixed	scripts/identity_landing_check.py:drift_wanted	4
 mixed	scripts/identity_landing_check.py:groups_of	3
 mixed	scripts/identity_landing_check.py:resolve	9
-mixed	scripts/identity_landing_check_sbt.py:failures	7
 mixed	scripts/identity_landing_check_sbt.py:lines_of	3
 mixed	scripts/identity_landing_check_sbt.py:verdict	5
 mixed	scripts/identity_landing_check_verdict.py:Verdict.drift	4
@@ -1327,9 +1322,8 @@ mixed	scripts/identity_what_if_cli_verdict.py:pure_move	7
 mixed	scripts/identity_what_if_cli_verdict.py:pure_moved	5
 mixed	scripts/identity_what_if_takes.py:_final_diff	4
 mixed	scripts/identity_what_if_takes.py:_write_moves	4
-mixed	scripts/identity_what_if_takes.py:final_rows	5
 mixed	scripts/identity_what_if_takes.py:run_diff	10
-mixed	scripts/identity_what_if_takes.py:side_take	7
+mixed	scripts/identity_what_if_takes.py:side_take	3
 mixed	scripts/identity_what_if_takes.py:write_rows	3
 mixed	scripts/ios-simulators:booted	6
 mixed	scripts/ios-simulators:claim_fresh	7
@@ -1591,7 +1585,6 @@ mixed	scripts/mutation_check.py:newest_report	4
 mixed	scripts/ops/dumpheap.py:attach	6
 mixed	scripts/own_mongod.py:run	3
 mixed	scripts/page_tests_local.py:PageTests.must	3
-mixed	scripts/page_tests_local.py:PageTests.prepare	7
 mixed	scripts/page_tests_local.py:PageTests.row	4
 mixed	scripts/page_tests_local.py:PageTests.rows	7
 mixed	scripts/poster_eval.py:_parse	4
@@ -1673,7 +1666,6 @@ mixed	scripts/title_trace.py:Options.word	6
 mixed	scripts/title_trace.py:Tracer.at_refs	7
 mixed	scripts/title_trace.py:Tracer.compiles	3
 mixed	scripts/title_trace.py:absolute_path	3
-mixed	scripts/title_trace.py:moved_billings	6
 mixed	scripts/tool_catalogue.py:CallerIndex.__init__	5
 mixed	scripts/tool_catalogue.py:agentctl_callers	5
 mixed	scripts/tool_catalogue.py:agentctl_sources	6
@@ -1704,7 +1696,7 @@ mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8
 mixed	scripts/wait_for.py:first_match	3
 mixed	scripts/zinc_orphans.py:doomed_directories	6
-mixed	scripts/zinc_orphans.py:prune	5
+mixed	scripts/zinc_orphans.py:prune	4
 fanout	scripts/design-rules/design_check.py	10
 distance	scripts/ci	0.43
 dircycle	scripts|scripts/ci	2

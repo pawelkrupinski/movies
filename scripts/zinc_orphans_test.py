@@ -90,5 +90,25 @@ class ZincOrphansTest(unittest.TestCase):
             self.assertIn("removed 3 class file(s) no build of repochecks/target/scala-3.x/classes produced", result.stderr)
 
 
+class PrunePlanTest(unittest.TestCase):
+    """The decision of prune, over directories already read: what to remove and what to say."""
+
+    def plan(self, dry_run: bool):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import zinc_orphans
+        doomed = [(pathlib.Path("/c/a/classes"), ["x.class", "y.class"]), (pathlib.Path("/c/b/classes"), [])]
+        return zinc_orphans.prune_plan(doomed, pathlib.Path("/c"), dry_run)
+
+    def test_a_real_run_removes_the_strays_and_names_each_directory_that_had_any(self):
+        removals, notes = self.plan(False)
+        self.assertEqual(removals, [["x.class", "y.class"]])
+        self.assertEqual(notes, ["zinc-orphans: removed 2 class file(s) no build of a/classes produced"])
+
+    def test_a_dry_run_removes_nothing_and_says_would(self):
+        removals, notes = self.plan(True)
+        self.assertEqual(removals, [])
+        self.assertEqual(notes, ["zinc-orphans: would remove 2 class file(s) no build of a/classes produced"])
+
+
 if __name__ == "__main__":
     unittest.main()

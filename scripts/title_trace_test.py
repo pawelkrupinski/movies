@@ -100,5 +100,13 @@ class TitleTraceTest(cli_harness.ToolCase):
         self.assertIn(f"no directory {self.path('nope')}", done.stderr)
 
 
+class MovedKeysTest(unittest.TestCase):
+    def test_a_billing_moves_when_its_trace_differs_or_only_the_second_ref_has_it(self) -> None:
+        import title_trace
+        first = {"a": ["1"], "b": ["2"], "gone": ["3"]}
+        second = {"a": ["1"], "b": ["2 changed"], "new": ["4"]}
+        self.assertEqual(["b", "gone", "new"], title_trace.moved_keys(first, second))
+
+
 if __name__ == "__main__":
     unittest.main()

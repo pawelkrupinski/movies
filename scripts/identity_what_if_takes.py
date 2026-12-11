@@ -151,10 +151,13 @@ def render(report: Report, stage: str = "model") -> str:
 def final_rows(base_rows: List[Take], path: str) -> Optional[List[Take]]:
     """`final.tsv`'s rows as take rows (the final take in `take`), each with its listing's venue, title and family from
     the base's model rows; None when the side wrote none."""
-    if not os.path.exists(path):
-        return None
+    return final_takes(base_rows, header_tsv.read(path)) if os.path.exists(path) else None
+
+
+def final_takes(base_rows: List[Take], final_rows_read: List[Take]) -> List[Take]:
+    """The side's `final.tsv` rows as take rows, each beside its listing's model row; rows of unknown keys dropped."""
     by = {r["key"]: r for r in base_rows}
-    return [dict(by[r["key"]], take=r["final"], rules=r.get("basis", "")) for r in header_tsv.read(path) if r["key"] in by]
+    return [dict(by[r["key"]], take=r["final"], rules=r.get("basis", "")) for r in final_rows_read if r["key"] in by]
 
 
 def write_rows(path: str, rows: Sequence[Take]) -> None:
@@ -255,6 +258,11 @@ def side_take(side: str, listing: Optional[str] = None) -> str:
     rows = header_tsv.read(os.path.join(side, "takes.tsv"))
     final_path = os.path.join(side, "final.tsv")
     finals = {r["key"]: r["final"] for r in header_tsv.read(final_path)} if os.path.exists(final_path) else {}
+    return side_summary(rows, finals, listing)
+
+
+def side_summary(rows: List[Take], finals: Dict[str, str], listing: Optional[str]) -> str:
+    """`side_take`'s answer over a side's model rows and final takes by key: the listing's, or a digest of every take."""
     if listing is not None:
         return _listing_take(rows, finals, listing)
     final = _digest(k + chr(9) + v for k, v in finals.items()) if finals else "-"

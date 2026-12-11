@@ -237,5 +237,25 @@ class PageTestsLocalTest(cli_harness.ToolCase):
         self.assertEqual(([], ["http://127.0.0.1:4321 5 -"] * 3), (self.calls("agentctl"), self.npx_runs()))
 
 
+class PreparePlanTest(unittest.TestCase):
+    """prepare's decision over the environment and whether node's modules are there."""
+
+    def plan(self, env: Dict[str, str], which: str = "all", installed: bool = True):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import page_tests_local
+        return page_tests_local.prepare_plan(env, which, installed)
+
+    def test_installed_modules_off_ci_need_no_step_and_workers_default(self) -> None:
+        self.assertEqual(("5", []), self.plan({}))
+        self.assertEqual("3", self.plan({"PW_WORKERS": "3"})[0])
+
+    def test_missing_modules_run_npm_ci_first(self) -> None:
+        self.assertEqual([["npm", "ci", "--no-audit", "--no-fund", "--silent"]], self.plan({}, installed=False)[1])
+
+    def test_on_ci_the_selected_browsers_are_installed_then_warmed(self) -> None:
+        steps = self.plan({"CI": "1", "PAGE_TESTS_NODE": "n"}, "webkit")[1]
+        self.assertEqual([["../scripts/ci/install-playwright.sh", "webkit"], ["n", "warm-browsers.mjs", "webkit"]], steps)
+
+
 if __name__ == "__main__":
     unittest.main()

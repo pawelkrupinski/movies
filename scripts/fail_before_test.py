@@ -333,5 +333,17 @@ class DecisionsTest(unittest.TestCase):
         self.assertEqual("", fail_before.seed_of("", "/top", True, False))
 
 
+class VerdictReportTest(unittest.TestCase):
+    def test_only_a_failing_before_and_a_passing_after_is_a_proof(self) -> None:
+        text, code = fail_before.verdict_report(1, 0, "red\n", "green\n")
+        self.assertEqual(0, code)
+        self.assertIn("--- BEFORE (exit 1), last lines ---\nred\n", text)
+        self.assertTrue(text.endswith("FAIL-BEFORE: yes\nPASS-AFTER: yes\n"))
+        text, code = fail_before.verdict_report(0, 0, "", "")
+        self.assertEqual(1, code)
+        self.assertTrue(text.endswith("FAIL-BEFORE: no\nPASS-AFTER: yes\n"))
+        self.assertEqual(1, fail_before.verdict_report(1, 1, "", "")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
