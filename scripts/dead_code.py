@@ -64,17 +64,25 @@ def size(row, text):
     return 0
 
 
+def source_text(path):
+    """The source's text, "" when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
 def ranked(rows, root):
-    texts = {}
+    texts = {row["source"]: source_text(os.path.join(root, row["source"])) for row in rows}
+    return ranked_by_size(rows, texts)
+
+
+def ranked_by_size(rows, texts):
+    """The rows sized from their sources' texts (by `source`) and ordered: unreferenced first, classes before methods,
+    the largest first."""
     for row in rows:
-        path = os.path.join(root, row["source"])
-        if path not in texts:
-            try:
-                with open(path, encoding="utf-8") as f:
-                    texts[path] = f.read()
-            except OSError:
-                texts[path] = ""
-        row["lines"] = size(row, texts[path])
+        row["lines"] = size(row, texts[row["source"]])
     return sorted(rows, key=lambda r: (r["verdict"] != "unreferenced", r["kind"] != "class", -r["lines"], r["name"]))
 
 

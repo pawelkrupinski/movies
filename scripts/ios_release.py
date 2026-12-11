@@ -112,10 +112,17 @@ def credentials() -> Tuple[str, str, str]:
     shell's die) on a locked vault."""
     done = subprocess.run(["bash", "-c", LOAD_CREDENTIALS, "credentials", REPO_ROOT], stdout=subprocess.PIPE,
                           text=True)
-    values = done.stdout.split("\n")
-    if done.returncode != 0 or len(values) < 3:
-        raise SystemExit(done.returncode or 1)
+    values = credential_lines(done.returncode, done.stdout)
     return values[0], values[1], values[2]
+
+
+def credential_lines(code: int, stdout: str) -> List[str]:
+    """The loader's three lines (key id, issuer id, keys directory); exit with its status (1 for a short answer) when it
+    failed or said fewer."""
+    values = stdout.split("\n")
+    if code != 0 or len(values) < 3:
+        raise SystemExit(code or 1)
+    return values
 
 
 def require_clean_tree(version: str) -> None:

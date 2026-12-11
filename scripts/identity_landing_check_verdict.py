@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import List, Optional, cast
+from typing import Callable, List, NamedTuple, Optional, cast
 
 import identity_landing_check_sbt as sbt
 
@@ -72,6 +72,34 @@ def measure_reasons(text: List[str]) -> str:
     return ";".join(re.sub(r"^ *- ", "", line, count=1) for line in text[start + 1:start + 4])
 
 
+class Report(NamedTuple):
+    """What one check adds to the verdict: its line, the `blocked` rows it owes and the names it could not check."""
+    line: str
+    blocked: List[str]
+    unknown: List[str]
+
+
+def group_report(name: str, outcome: str, folder: str, found: List[str], why: Callable[[str], str]) -> Report:
+    """A spec group's line and what it owes; `why` reads a log's last word, asked (of the group's ci-run log) only when
+    it could not run."""
+    if outcome == "passed":
+        return Report(f"  {name:<11} passed", [], [])
+    if outcome == "could-not-run":
+        return Report(f"  {name:<11} could not run{why(os.path.join(folder, 'ci-run.log'))} ({folder}/)", [], [name])
+    rows = [f"{spec}\t{test}\t{sbt.hint(spec, test, detail)}" for spec, test, detail
+            in (read_fields(line, 3) for line in found or [f"{name}\t(sbt failed, no test named)"])]
+    return Report(f"  {name:<11} FAILED ({os.path.join(folder, 'sbt.log')})", rows, [])
+
+
+def drift_report(rc: int, said: str, out: str, why: Callable[[str], str]) -> Report:
+    """The drift check's line and what it owes; `why` reads a log's last word, asked (of the check's log) only when it
+    could not check."""
+    if rc in (0, 1):
+        return Report(f"  drift       {said}", [f"drift\t{said}\t" + DRIFT_HINT.format(out=out)] if rc == 1 else [], [])
+    log = os.path.join(out, "drift.log")
+    return Report(f"  drift       could not check{why(log)} ({log})", [], ["drift"])
+
+
 class Verdict:
     def __init__(self, commit: str, base: str, out: str) -> None:
         self.commit, self.base, self.out = commit, base, out
@@ -114,14 +142,7 @@ class Verdict:
 
     def drift(self, rc: int) -> None:
         said = last_line(os.path.join(self.out, "drift.txt"))
-        if rc in (0, 1):
-            print(f"  drift       {said}")
-        if rc == 1:
-            self.blocked.append(f"drift\t{said}\t" + DRIFT_HINT.format(out=self.out))
-        elif rc != 0:
-            log = os.path.join(self.out, "drift.log")
-            print(f"  drift       could not check{why_not(log, 'identity-drift-ci')} ({log})")
-            self.unknown.append("drift")
+        self.add(drift_report(rc, said, self.out, lambda log: why_not(log, "identity-drift-ci")))
 
     def group(self, name: str) -> None:
         folder = os.path.join(self.out, name)
@@ -129,18 +150,12 @@ class Verdict:
         rc = "\n".join(lines(exit_file)).rstrip("\n") if os.path.isfile(exit_file) else "2"  # `$(cat exit || echo 2)`
         log = os.path.join(folder, "sbt.log")
         found = sbt.failures(log) if os.path.isfile(log) else []
-        outcome = group_outcome(rc, found)
-        if outcome == "passed":
-            print(f"  {name:<11} passed")
-        elif outcome == "could-not-run":
-            print(f"  {name:<11} could not run{why_not(os.path.join(folder, 'ci-run.log'), 'identity-ci-run')} "
-                  f"({folder}/)")
-            self.unknown.append(name)
-        else:
-            print(f"  {name:<11} FAILED ({log})")
-            for line in found or [f"{name}\t(sbt failed, no test named)"]:
-                spec, test, detail = read_fields(line, 3)
-                self.blocked.append(f"{spec}\t{test}\t{sbt.hint(spec, test, detail)}")
+        self.add(group_report(name, group_outcome(rc, found), folder, found, lambda log: why_not(log, "identity-ci-run")))
+
+    def add(self, report: Report) -> None:
+        print(report.line)
+        self.blocked += report.blocked
+        self.unknown += report.unknown
 
     def final(self) -> int:
         if self.blocked:

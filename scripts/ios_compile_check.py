@@ -126,11 +126,16 @@ def built(what: str, ok: str, errors: str, argv: Sequence[str], stdin: Optional[
     return outcome.passed
 
 
+def matched_values(text: str, pattern: str, value: Callable[["re.Match[str]"], str]) -> List[str]:
+    """What `pattern` reads from each line of `text` that it matches."""
+    return [value(m) for m in map(re.compile(pattern).match, text.splitlines()) if m]
+
+
 def matches(path: str, pattern: str, value: Callable[["re.Match[str]"], str]) -> List[str]:
     """What `pattern` reads from each line of the file at `path` that it matches; none when the file is missing."""
     try:
         with open(path, errors="replace") as f:
-            return [value(m) for m in map(re.compile(pattern).match, f.read().splitlines()) if m]
+            return matched_values(f.read(), pattern, value)
     except OSError:
         return []
 

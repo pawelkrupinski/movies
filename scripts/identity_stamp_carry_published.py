@@ -189,6 +189,11 @@ def what_if_verdicts(head: str, base: str, at: str | None = None) -> dict[str, l
     so the hook proves a row alike on the laptop and on ci-runner, where no what-if ever ran). The committed record of a
     row is named by the range the row cites, whatever the queue's picks made of its shas."""
     text = cached_verdict(head, base) if at is None else git("show", f"{at}:{verdict_path(head, base)}", ok=(0, 128))
+    return newest_by_country(text)
+
+
+def newest_by_country(text: str) -> dict[str, list[str]]:
+    """Each country's newest line of the verdict record `text` (its first field the country; later lines win)."""
     newest: dict[str, list[str]] = {}
     for line in text.splitlines():
         fields = line.split("\t")

@@ -65,14 +65,19 @@ def range_lines(repo, base, head):
     return {p: ls for p, ls in changed_lines(tool_git.Git.here(repo).text("diff", "-U0", "-M", base, head, "--", *paths)).items() if is_production(p)}
 
 
-def read_spans(path):
+def spans_of(rows):
+    """The (path, key, first line, last line) spans of the tsv's rows; a blank row is none."""
     spans = []
-    with open(path, encoding="utf-8") as f:
-        for row in f:
-            if row.strip():
-                source, key, first, last = row.rstrip("\n").split("\t")
-                spans.append((source, key, int(first), int(last)))
+    for row in rows:
+        if row.strip():
+            source, key, first, last = row.rstrip("\n").split("\t")
+            spans.append((source, key, int(first), int(last)))
     return spans
+
+
+def read_spans(path):
+    with open(path, encoding="utf-8") as f:
+        return spans_of(f)
 
 
 def touched(spans, lines):

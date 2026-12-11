@@ -89,6 +89,12 @@ def said(result: tool_process.Captured) -> str:
     return result.stderr.strip() or result.stdout.strip()
 
 
+def roles_in(out: str) -> Optional[List[Role]]:
+    """The roles of the user record mongosh printed (its last line, JSON); None when it printed none (no such user)."""
+    record = json.loads(out.splitlines()[-1]) if out else None
+    return None if record is None else [{"role": r["role"], "db": r["db"]} for r in record.get("roles", [])]
+
+
 class Mongo:
     """The prod mongo as root, through mongosh-at.sh: its roles read and granted."""
 
@@ -106,8 +112,7 @@ class Mongo:
     def held_roles(self, user: str, auth_db: str) -> Optional[List[Role]]:
         out = self.mongosh("print(JSON.stringify(db.getSiblingDB(process.env.G_DB).getUser(process.env.G_USER)))",
                            user=user, db=auth_db)
-        record = json.loads(out.splitlines()[-1]) if out else None
-        return None if record is None else [{"role": r["role"], "db": r["db"]} for r in record.get("roles", [])]
+        return roles_in(out)
 
     def grant(self, user: str, auth_db: str, roles: Sequence[Role]) -> None:
         self.mongosh("db.getSiblingDB(process.env.G_DB).grantRolesToUser(process.env.G_USER, JSON.parse(process.env.G_ROLES))",

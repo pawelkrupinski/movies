@@ -21,7 +21,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -52,17 +52,20 @@ def options(argv: List[str]) -> Optional[Options]:
     return o
 
 
+def check_report(files: List[str], seconds: int) -> Tuple[List[str], int]:
+    """The lines `--check` prints for the files scalafix changed, and its exit: 1 when any."""
+    if not files:
+        return [f"{TOOL}: every source's imports are in order ({seconds} s)"], 0
+    return ["\n".join(files), f"{TOOL}: {len(files)} source(s) would change ({seconds} s)"], 1
+
+
 def check(tree: scalafix_tree.ScalafixTree, started: int) -> int:
     """What scalafix changed in the tree, listed and dropped: 1 when anything."""
     status = tree.git_tree.out("status", "--porcelain") or ""
-    files = [line[3:] for line in status.splitlines()]
     tree.discard()
-    if not files:
-        print(f"{TOOL}: every source's imports are in order ({int(machine.wall()) - started} s)")
-        return 0
-    print("\n".join(files))
-    print(f"{TOOL}: {len(files)} source(s) would change ({int(machine.wall()) - started} s)")
-    return 1
+    lines, code = check_report([line[3:] for line in status.splitlines()], int(machine.wall()) - started)
+    print("\n".join(lines))
+    return code
 
 
 def organize(o: Options, tree: scalafix_tree.ScalafixTree) -> int:
