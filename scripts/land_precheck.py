@@ -115,6 +115,9 @@ def tree_verdict(before: Optional[TreeState], after: Optional[TreeState]) -> str
     return "PASS" if before == after else "FAIL"
 
 
+REPLAYED_REF = "refs/precheck/rebased"  # only named to git replay, which prints the update and writes nothing
+
+
 class Died(Exception):
     """A failure of the tool itself (`die`: exit 1) or a command line it does not take (`usage_error`: exit 2)."""
 
@@ -158,6 +161,15 @@ def lint_command(plan: str) -> str:
     return "; ".join(parts)
 
 
+def replayed_head(output: str) -> Optional[str]:
+    """The rebased commit `git replay --ref-action=print` names for REPLAYED_REF: its `update <ref> <new> <old>` line."""
+    for line in output.splitlines():
+        words = line.split()
+        if len(words) == 4 and words[:2] == ["update", REPLAYED_REF]:
+            return words[2]
+    return None
+
+
 def sbt_never_ran(log: str) -> bool:
     return not REAL_FAILURE.search(log) and bool(SBT_NEVER_RAN.search(log))
 
@@ -193,14 +205,20 @@ class Precheck:
         with open(path, errors="replace") as f:
             return code, f.read()
 
-    def rebase(self, base_sha: str, head_sha: str, merge_base: str) -> None:
-        """The change replayed onto the base in memory, never in the worktree."""
+    def rebase(self, base_sha: str, head_sha: str, merge_base: str) -> str:
+        """The change replayed onto the base in memory, never in the worktree: the commit `agentctl land` would push, which
+        every later step judges (else main's newer ratchet-table rows read as reversed by a branch cut before them,
+        2026-12-11). The head itself when nothing moved; "" when the replay refused."""
         since = machine.monotonic()
         if merge_base == base_sha:
-            return self.report("rebase", "PASS", since)
-        replay = self.git.call("replay", "--ref-action=print", "--onto", base_sha, f"{merge_base}..{head_sha}", quiet=True)
-        if replay.code == 0:
-            return self.report("rebase", "PASS", since)
+            self.report("rebase", "PASS", since)
+            return head_sha
+        replay = self.git.call("replay", "--ref-action=print", "--onto", base_sha, f"--ref={REPLAYED_REF}",
+                               f"{merge_base}..{head_sha}", quiet=True)
+        rebased = replayed_head(replay.stdout) if replay.code == 0 else None
+        if rebased is not None:
+            self.report("rebase", "PASS", since)
+            return rebased
         # merge-tree exits 1 on a conflict, and says the files then
         merged = self.git.call("merge-tree", "--write-tree", "--name-only", "--no-messages", base_sha, head_sha, quiet=True)
         conflicts = sorted(set(merged.stdout.splitlines()[1:]))
@@ -210,6 +228,7 @@ class Precheck:
         else:
             why = replay.stderr
         self.report("rebase", "FAIL", since, why)
+        return ""
 
     def hook_checks(self, step: str, checks: str, extra: Mapping[str, str], bound: str, base_sha: str, head_sha: str) -> None:
         """The hook's own `checks` alone over the range (PREPUSH_ONLY, --checks-only), the step's verdict from its exit."""
@@ -370,7 +389,7 @@ class Precheck:
     def steps(self, base_sha: str, head_sha: str, merge_base: str) -> None:
         if self.options.gates_only:
             return self.gates(base_sha, head_sha)
-        self.rebase(base_sha, head_sha, merge_base)
+        head_sha = self.rebase(base_sha, head_sha, merge_base) or head_sha  # a refused rebase ends the checks below
         self.rules(base_sha, head_sha)
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.

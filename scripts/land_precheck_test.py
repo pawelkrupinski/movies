@@ -434,6 +434,25 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.git(self.checkout, "fetch", "-q", "origin")
         return self.git(self.checkout, "rev-parse", "HEAD")
 
+    def test_every_step_judges_the_rebased_head_when_main_moved_a_file_the_change_never_touched(self) -> None:
+        self.git(self.checkout, "checkout", "-q", "-b", "other", "origin/main")
+        self.write("repo/notes.md", "two\n")
+        self.git(self.checkout, "commit", "-qam", "main moved a ratchet table")
+        self.git(self.checkout, "push", "-q", "origin", "HEAD:main")
+        self.git(self.checkout, "checkout", "-q", "change")
+        self.git(self.checkout, "fetch", "-q", "origin")
+        branch_head = self.git(self.checkout, "rev-parse", "HEAD")
+        main = self.git(self.checkout, "rev-parse", "origin/main")
+        done = self.precheck()
+        self.assertEqual(0, done.code, done.output)
+        ranges = re.findall(r"hook --checks-only (\w+)\.\.(\w+) ", self.logged())
+        self.assertTrue(ranges)
+        for base, head in ranges:
+            self.assertEqual(main, base)
+            self.assertNotEqual(branch_head, head, "the range ends at the branch as it is, not as rebased")
+            self.assertEqual(main, self.git(self.checkout, "rev-parse", f"{head}^"))
+            self.assertEqual("two", self.git(self.checkout, "show", f"{head}:notes.md").strip())
+
     def test_a_conflict_with_origin_main_is_exit_1_the_file_named(self) -> None:
         before = self.conflicting_change()
         done = self.precheck()
