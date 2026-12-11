@@ -33,7 +33,7 @@ import re
 import signal
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
@@ -120,17 +120,27 @@ def describe(ask):
     return "\n".join(lines)
 
 
-def prompt(hook):
-    session = str(hook.get("session_id") or "unknown")
-    state, now, shown = load_state(session), machine.wall(), []
-    for ask in pending_decisions(now):
+def unseen_asks(asks: "List[Dict[str, Any]]", state: "Dict[str, Any]", now: float) -> "Tuple[Dict[str, Any], List[Dict[str, Any]]]":
+    """(the session's shown-state after this prompt, the asks to put to the owner now): an ask shown with this very
+    question and answer line less than REMIND_SECONDS ago is left out; every other is shown and stamped `now`."""
+    after = dict(state)
+    shown: "List[Dict[str, Any]]" = []
+    for ask in asks:
         key = str(ask.get("block") or ask.get("keys"))
         digest = hashlib.sha1(json.dumps([ask.get("q"), ask.get("how"), ask.get("keys")]).encode()).hexdigest()[:16]
-        seen = state.get(key)
+        seen = after.get(key)
         if seen and seen.get("digest") == digest and now - seen.get("at", 0) < REMIND_SECONDS:
             continue
-        state[key] = {"at": now, "digest": digest}
-        shown.append(describe(ask))
+        after[key] = {"at": now, "digest": digest}
+        shown.append(ask)
+    return after, shown
+
+
+def prompt(hook):
+    session = str(hook.get("session_id") or "unknown")
+    now = machine.wall()
+    state, asks = unseen_asks(pending_decisions(now), load_state(session), now)
+    shown = [describe(ask) for ask in asks]
     if not shown:
         return
     save_state(session, state)

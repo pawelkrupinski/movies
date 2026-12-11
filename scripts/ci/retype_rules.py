@@ -22,9 +22,14 @@ ALIAS_OPAQUE = re.compile(r"\bopaque\b")
 
 def code_lines(c: Commit, path: str) -> tuple[list[str], list[str]]:
     """The (removed, added) lines of `c` in `path`, blank and comment lines dropped, stripped, in diff order."""
+    return diff_code_lines(tool_git.Git.here().text("diff", "-U0", "--no-color", c.parent, c.sha, "--", path))
+
+
+def diff_code_lines(diff: str) -> tuple[list[str], list[str]]:
+    """The (removed, added) code lines of a -U0 `diff`: blank and comment lines dropped, stripped, in diff order."""
     removed: list[str] = []
     added: list[str] = []
-    for line in tool_git.Git.here().text("diff", "-U0", "--no-color", c.parent, c.sha, "--", path).splitlines():
+    for line in diff.splitlines():
         if line.startswith(("---", "+++")) or not line[:1] in "+-":
             continue
         body = line[1:].strip()

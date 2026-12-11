@@ -61,19 +61,24 @@ CALL = re.compile(r"^\s+uses:\s*\./\.github/workflows/(\S+\.ya?ml)\s*$", re.M)
 
 
 
-def load(path: str) -> list[Row]:
+def parse_rows(text: str, path: str) -> list[Row]:
+    """The registry's rows (kind, workflow, name, proven[, note], and the line they sit on) of its `text`; a row of
+    fewer than four columns is an error naming `path` and the line."""
     rows = []
-    with open(path) as f:
-        for n, line in enumerate(f, 1):
-            line = line.rstrip("\n")
-            if not line.strip() or line.startswith("#") or line == HEADER:
-                continue
-            cols = line.split("\t")
-            if len(cols) < 4:
-                raise ValueError(f"{path}:{n}: {len(cols)} column(s), want kind, workflow, name, proven[, note]")
-            rows.append({"kind": cols[0], "workflow": cols[1], "name": cols[2], "proven": cols[3],
-                         "note": cols[4] if len(cols) > 4 else "", "line": n})
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#") or line == HEADER:
+            continue
+        cols = line.split("\t")
+        if len(cols) < 4:
+            raise ValueError(f"{path}:{n}: {len(cols)} column(s), want kind, workflow, name, proven[, note]")
+        rows.append({"kind": cols[0], "workflow": cols[1], "name": cols[2], "proven": cols[3],
+                     "note": cols[4] if len(cols) > 4 else "", "line": n})
     return rows
+
+
+def load(path: str) -> list[Row]:
+    with open(path) as f:
+        return parse_rows(f.read(), path)
 
 
 def save(path: str, rows: list[Row]) -> None:

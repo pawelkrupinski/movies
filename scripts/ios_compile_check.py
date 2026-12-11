@@ -139,17 +139,23 @@ def deployment_target() -> bool:
     """The one iOS floor the project's build configurations and the package manifest agree on, or a failure naming
     both."""
     directory = os.environ.get("IOS_DIR") or "ios"
-    project = "".join(f"{v} " for v in sorted(set(matches(
-        os.path.join(directory, "Kinowo.xcodeproj", "project.pbxproj"),
-        r".*IPHONEOS_DEPLOYMENT_TARGET = ([0-9.]+);", lambda m: m.group(1)))))
-    manifest = "\n".join(matches(os.path.join(directory, "Package.swift"), r".*\.iOS\(\.v([0-9]+)\)",
-                                 lambda m: f"{m.group(1)}.0"))
-    if not manifest or project != f"{manifest} ":
-        warn(f"iOS deployment targets disagree: project.pbxproj says {project or 'nothing'}, Package.swift "
-             f"{manifest or 'nothing'} — raise both together")
-        return False
-    log(f"iOS deployment target {manifest} in the project and the package")
-    return True
+    agree, message = target_verdict(
+        matches(os.path.join(directory, "Kinowo.xcodeproj", "project.pbxproj"),
+                r".*IPHONEOS_DEPLOYMENT_TARGET = ([0-9.]+);", lambda m: m.group(1)),
+        matches(os.path.join(directory, "Package.swift"), r".*\.iOS\(\.v([0-9]+)\)", lambda m: f"{m.group(1)}.0"))
+    (log if agree else warn)(message)
+    return agree
+
+
+def target_verdict(project: List[str], manifest: List[str]) -> Tuple[bool, str]:
+    """Whether the project's build configurations (`project`: every target they set) and the package manifest (`manifest`)
+    name one and the same iOS floor, with the line saying so or naming both."""
+    project_floors = "".join(f"{v} " for v in sorted(set(project)))
+    manifest_floors = "\n".join(manifest)
+    if not manifest_floors or project_floors != f"{manifest_floors} ":
+        return False, (f"iOS deployment targets disagree: project.pbxproj says {project_floors or 'nothing'}, Package.swift "
+                       f"{manifest_floors or 'nothing'} — raise both together")
+    return True, f"iOS deployment target {manifest_floors} in the project and the package"
 
 
 def app_build() -> bool:

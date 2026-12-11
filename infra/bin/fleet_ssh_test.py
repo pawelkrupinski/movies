@@ -59,5 +59,17 @@ class InstallSshConfig(unittest.TestCase):
         self.assertTrue(text.endswith("Host zed\n"))
 
 
+class WithBlock(unittest.TestCase):
+    BLOCK = fleet_ssh.SSH_CONFIG_BEGIN + "\nHost a\n" + fleet_ssh.SSH_CONFIG_END + "\n"
+
+    def test_a_config_without_the_block_gets_it_appended_on_a_line_of_its_own(self) -> None:
+        self.assertEqual("Host x" + "\n" + self.BLOCK, fleet_ssh.with_block("Host x", self.BLOCK))
+        self.assertEqual(self.BLOCK, fleet_ssh.with_block("", self.BLOCK))
+
+    def test_the_block_a_past_run_wrote_is_replaced_and_nothing_else_moves(self) -> None:
+        old = fleet_ssh.SSH_CONFIG_BEGIN + "\nHost old\n" + fleet_ssh.SSH_CONFIG_END + "\n"
+        self.assertEqual("Host x\n" + self.BLOCK + "Host z\n", fleet_ssh.with_block("Host x\n" + old + "Host z\n", self.BLOCK))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -137,7 +137,7 @@ class MutationTest(unittest.TestCase):
             path = self.report(d, [(5, "StringLiteral", '""', "Killed"), (5, "MethodExpression", "_.trim", "Survived"),
                                    (8, "MethodExpression", "toUpperCase", "NoCoverage"), (9, "X", "y", "Timeout"),
                                    (9, "X", "z", "CompileError"), (12, "StringLiteral", '""', "Survived")])
-            by_method, outside = touched_methods.mutation_rows(SPANS, [path], ["/repo"])
+            by_method, outside = touched_methods.mutation_rows(SPANS, touched_methods.read_reports([path]), ["/repo"])
             self.assertEqual(outside, 1)
             parse, label = by_method[GENRES + ":Genres.parse"], by_method[GENRES + ":Genres.label"]
             self.assertEqual((parse["Killed"], parse["Survived"], parse["NoCoverage"]), (1, 1, 0))
@@ -151,8 +151,19 @@ class MutationTest(unittest.TestCase):
     def test_a_run_with_every_mutant_killed_says_so(self):
         with tempfile.TemporaryDirectory() as d:
             path = self.report(d, [(5, "StringLiteral", '""', "Killed")])
-            report = touched_methods.mutation_report(SPANS, *touched_methods.mutation_rows(SPANS, [path], ["/repo"]))
+            report = touched_methods.mutation_report(SPANS, *touched_methods.mutation_rows(SPANS, touched_methods.read_reports([path]), ["/repo"]))
             self.assertIn("## no surviving mutant", report)
+
+
+class MutationRowsInMemoryTest(unittest.TestCase):
+    def test_a_parsed_report_is_tallied_per_touched_method_with_no_file_read(self):
+        report = {"projectRoot": "/repo/scrapers", "files": {"src/main/scala/services/cinemas/Genres.scala": {"mutants": [
+            {"mutatorName": "M", "replacement": "r", "status": "Survived", "location": {"start": {"line": 5}}},
+            {"mutatorName": "M", "replacement": "r", "status": "Killed", "location": {"start": {"line": 5}}},
+            {"mutatorName": "M", "replacement": "r", "status": "Killed", "location": {"start": {"line": 12}}}]}}}
+        by_method, outside = touched_methods.mutation_rows(SPANS, [report], ["/repo"])
+        parse = by_method[GENRES + ":Genres.parse"]
+        self.assertEqual((1, 1, 1), (parse["Killed"], parse["Survived"], outside))
 
 
 if __name__ == "__main__":

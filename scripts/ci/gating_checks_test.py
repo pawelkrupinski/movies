@@ -291,5 +291,16 @@ class Prove(unittest.TestCase):
             self.assertEqual(next(r for r in rows if r["name"] == "commit rules")["proven"], "2800")
 
 
+class ParseRows(unittest.TestCase):
+    def test_rows_carry_their_line_and_comments_blanks_and_the_header_are_skipped(self) -> None:
+        rows = g.parse_rows("# c\n" + g.HEADER + "\n\njob\tmain.yml\tbuild\t12\tnote\nworkflow\tci.yml\tci\tunproven\n", "t.tsv")
+        self.assertEqual([("job", "main.yml", "build", "12", "note", 4), ("workflow", "ci.yml", "ci", "unproven", "", 5)],
+                         [(r["kind"], r["workflow"], r["name"], r["proven"], r["note"], r["line"]) for r in rows])
+
+    def test_a_row_of_three_columns_is_refused_naming_its_file_and_line(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"t\.tsv:2: 3 column\(s\)"):
+            g.parse_rows("job\ta\tb\tc\njob\ta\tb\n", "t.tsv")
+
+
 if __name__ == "__main__":
     unittest.main()

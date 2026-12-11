@@ -29,7 +29,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from typing import List, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
@@ -207,8 +207,18 @@ def guard_bash_post(event, repo):
     if not root:
         return 0
     branch, status = root_state(root)
+    lines = what_changed(before, branch, status, root)
+    if not lines:
+        return 0
+    sys.stderr.write("That command " + "\n".join(lines) + "\n" + ADVICE + "\n")
+    return 2
+
+
+def what_changed(before: Dict[str, Any], branch: str, status: Set[str], root: str) -> List[str]:
+    """The lines saying how the root checkout (`root`) now differs from its state before the command (`before`: its
+    branch and porcelain status): a switched branch, newly dirty paths; none when it does not."""
     new = sorted(status - set(before["status"]))
-    lines = []
+    lines: List[str] = []
     if branch != before["branch"]:
         lines.append("switched the ROOT checkout's branch from %s to %s -- switch it back" % (before["branch"], branch))
     if new:
@@ -216,10 +226,7 @@ def guard_bash_post(event, repo):
         lines += ["  " + s for s in new[:20]] + (["  ... and %d more" % (len(new) - 20)] if len(new) > 20 else [])
         lines.append("Move the change into your worktree and restore these in the root (only the ones you made: "
                      "another agent's WIP stays where it is).")
-    if not lines:
-        return 0
-    sys.stderr.write("That command " + "\n".join(lines) + "\n" + ADVICE + "\n")
-    return 2
+    return lines
 
 
 def main(argv):

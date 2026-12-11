@@ -34,7 +34,7 @@ import random
 import re
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional, Pattern, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Pattern, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'lib'))
@@ -69,7 +69,12 @@ def read_rows(path: str) -> List[List[str]]:
     if not path or not os.path.exists(path):
         return []
     with open(path, encoding='utf-8', newline='') as handle:
-        return [row for row in csv.reader(handle, delimiter='\t') if row and row[0].strip() and not row[0].startswith('#')]
+        return data_rows(csv.reader(handle, delimiter='\t'))
+
+
+def data_rows(rows: Iterable[List[str]]) -> List[List[str]]:
+    """The tab-separated `rows` that carry data: not empty, not blank in the first column, not a `#` comment."""
+    return [row for row in rows if row and row[0].strip() and not row[0].startswith('#')]
 
 
 def read_patterns(path: str) -> List[Pattern[str]]:
@@ -220,15 +225,22 @@ def weighted_sample(unjudged: List[Json], size: int, seed: int) -> List[Json]:
     return keyed[:size]
 
 
+def cluster_table(country_clusters: List[Tuple[str, Json]]) -> List[List[Any]]:
+    """The census's cluster table: a header row, then a row for each (country, cluster) with its trace's year, candidates
+    and refusals and its first three titles."""
+    header = ['country', 'filmId', 'title', 'listings', 'basis', 'year', 'candidates', 'refusals', 'titles']
+    rows = []
+    for country, cluster in country_clusters:
+        trace = cluster['trace'] or {}
+        rows.append([country, cluster['filmId'], cluster['title'], cluster['listings'], cluster['basis'],
+                     trace.get('year') or '', ' ; '.join(trace.get('candidates') or []),
+                     ' | '.join(trace.get('refusals') or []), ' || '.join(list(cluster['titles'])[:3])])
+    return [header] + rows
+
+
 def write_clusters(path: str, country_clusters: List[Tuple[str, Json]]) -> None:
     with open(path, 'w', encoding='utf-8', newline='') as handle:
-        writer = csv.writer(handle, delimiter='\t', lineterminator='\n')
-        writer.writerow(['country', 'filmId', 'title', 'listings', 'basis', 'year', 'candidates', 'refusals', 'titles'])
-        for country, cluster in country_clusters:
-            trace = cluster['trace'] or {}
-            writer.writerow([country, cluster['filmId'], cluster['title'], cluster['listings'], cluster['basis'],
-                             trace.get('year') or '', ' ; '.join(trace.get('candidates') or []),
-                             ' | '.join(trace.get('refusals') or []), ' || '.join(list(cluster['titles'])[:3])])
+        csv.writer(handle, delimiter='\t', lineterminator='\n').writerows(cluster_table(country_clusters))
 
 
 def basis_lines(results: Dict[str, Json]) -> List[str]:

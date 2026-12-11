@@ -67,5 +67,13 @@ class ParseCallTest(unittest.TestCase):
         self.assertEqual(((2, None), "no\nusage\n"), self.call(refuse))
 
 
+class UsageOfTest(unittest.TestCase):
+    def test_the_header_after_the_shebang_loses_its_markers_and_a_leading_blank_line(self) -> None:
+        self.assertEqual("Purpose: x\n\nmore\n", tool_cli.usage_of("#!/bin/sh\n#\n# Purpose: x\n#\n# more\nset -e\n# not header\n"))
+
+    def test_a_tool_with_no_header_has_an_empty_usage(self) -> None:
+        self.assertEqual("\n", tool_cli.usage_of("#!/bin/sh\nset -e\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,12 @@ T = TypeVar("T")
 
 def header_usage(path: str) -> str:
     with open(path) as f:
-        lines = f.read().splitlines()[1:]
+        return usage_of(f.read())
+
+
+def usage_of(source: str) -> str:
+    """The tool's header comment (the `#` lines after its shebang) as its usage text, the comment marker dropped."""
+    lines = source.splitlines()[1:]
     header = lines[: next((i for i, line in enumerate(lines) if not line.startswith("#")), len(lines))]
     text = [line[2:] if line.startswith("# ") else line[1:] for line in header]
     return "\n".join(text[1:] if text and text[0] == "" else text) + "\n"

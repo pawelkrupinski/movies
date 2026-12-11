@@ -550,7 +550,7 @@ mixed	infra/bin/check_steps.py:run_script	6
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.api	5
 mixed	infra/bin/cloudflare_ci_edge_allow.py:apply	6
 mixed	infra/bin/cloudflare_ci_edge_allow.py:run	4
-mixed	infra/bin/fleet-ssh:install_ssh_config	7
+mixed	infra/bin/fleet-ssh:install_ssh_config	4
 mixed	infra/bin/fleet-ssh:write_ssh_config	7
 mixed	infra/bin/fleet_hosts.py:Flake._run	5
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.preflight	8
@@ -643,7 +643,6 @@ mixed	scripts/ci/coupling_renames.py:name_status_pairs	5
 mixed	scripts/ci/coupling_renames.py:source_of	5
 mixed	scripts/ci/coupling_rows.py:read_fanouts	6
 mixed	scripts/ci/coupling_rows.py:sides_of	5
-mixed	scripts/ci/coupling_splits.py:split_claims	8
 mixed	scripts/ci/coupling_verdicts.py:check_verdicts	8
 mixed	scripts/ci/coupling_verdicts.py:update_all	4
 mixed	scripts/ci/cross_country.py:jsonl	3
@@ -661,7 +660,6 @@ mixed	scripts/ci/family_flips_report.py:joined	3
 mixed	scripts/ci/family_flips_report.py:read_rows	3
 mixed	scripts/ci/family_shards.py:costs	5
 mixed	scripts/ci/gating_checks.py:hook_gate_files	3
-mixed	scripts/ci/gating_checks.py:load	7
 mixed	scripts/ci/gating_checks.py:save	4
 mixed	scripts/ci/gating_checks.py:workflow_globs	4
 mixed	scripts/ci/gh_bounded.py:gh	6
@@ -764,7 +762,6 @@ mixed	scripts/ci/quality_metrics.py:send	3
 mixed	scripts/ci/ratchet_diff.py:Untouched.__init__	5
 mixed	scripts/ci/ratchet_diff.py:renames	5
 mixed	scripts/ci/recording_preflight.py:probe	4
-mixed	scripts/ci/retype_rules.py:code_lines	7
 mixed	scripts/ci/retype_rules.py:defines	3
 mixed	scripts/ci/run_metrics.py:metrics_record	3
 mixed	scripts/ci/runner_cache.py:_remove_restored	3
@@ -810,11 +807,11 @@ mixed	scripts/ci_wait.py:wait_for_run	5
 mixed	scripts/class_cycles.py:read_options	7
 mixed	scripts/class_cycles.py:report	6
 mixed	scripts/claude-hooks/owner-decisions:in_root_checkout.rev	3
-mixed	scripts/claude-hooks/owner-decisions:prompt	8
+mixed	scripts/claude-hooks/owner-decisions:prompt	4
 mixed	scripts/claude-hooks/owner-decisions:save_state	4
 mixed	scripts/claude-hooks/owner-decisions:session_start	7
 mixed	scripts/claude-hooks/owner-decisions:snapshot_path	3
-mixed	scripts/claude-hooks/root-checkout-guard:guard_bash_post	9
+mixed	scripts/claude-hooks/root-checkout-guard:guard_bash_post	4
 mixed	scripts/claude-hooks/root-checkout-guard:guard_bash_pre	4
 mixed	scripts/claude-hooks/root-checkout-guard:nearest_dir	5
 mixed	scripts/claude-hooks/root-checkout-guard:state_file	4
@@ -956,7 +953,7 @@ mixed	scripts/identity_what_if_takes.py:write_rows	3
 mixed	scripts/ios-simulators:descendants	6
 mixed	scripts/ios-simulators:run	5
 mixed	scripts/ios-simulators:sweep	6
-mixed	scripts/ios_compile_check.py:deployment_target	7
+mixed	scripts/ios_compile_check.py:deployment_target	3
 mixed	scripts/ios_compile_check.py:linux_build	4
 mixed	scripts/ios_compile_check.py:matches	4
 mixed	scripts/ios_release.py:build_number	3
@@ -967,7 +964,6 @@ mixed	scripts/js_quality_report.py:ensure_tools	5
 mixed	scripts/js_quality_report.py:report	3
 mixed	scripts/js_quality_report.py:run	5
 mixed	scripts/land_precheck.py:Precheck.rebase	5
-mixed	scripts/lib/cli/tool_cli.py:header_usage	7
 mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
 mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	5
 mixed	scripts/lib/code_tools/scalafix_tree.py:ScalafixTree.moved_or_made	5
@@ -1148,14 +1144,12 @@ mixed	scripts/tool_catalogue.py:git_files	4
 mixed	scripts/tool_catalogue.py:problems	3
 mixed	scripts/tool_catalogue.py:read_lines	5
 mixed	scripts/touched_methods.py:changed_paths	3
-mixed	scripts/touched_methods.py:mutation_rows	6
 mixed	scripts/touched_methods.py:range_lines	4
 mixed	scripts/touched_methods.py:read_spans	3
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.assert_signal_cleans_up	4
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.tools_copy	4
 mixed	scripts/unmatched_census.py:read_patterns	5
-mixed	scripts/unmatched_census.py:read_rows	7
-mixed	scripts/unmatched_census.py:write_clusters	6
+mixed	scripts/unmatched_census.py:read_rows	3
 mixed	scripts/venue_replay.py:Options.word	8
 mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8

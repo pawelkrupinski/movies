@@ -33,5 +33,20 @@ class BuildOutcomeTest(unittest.TestCase):
         self.assertTrue(sink.getvalue().startswith(b"/no/such/command: "))
 
 
+class TargetVerdictTest(unittest.TestCase):
+    def test_one_floor_in_every_configuration_and_the_manifest_agrees(self) -> None:
+        self.assertEqual((True, "iOS deployment target 17.0 in the project and the package"),
+                         check.target_verdict(["17.0", "17.0"], ["17.0"]))
+
+    def test_two_floors_in_the_project_disagree_with_the_manifest_and_both_are_named(self) -> None:
+        agree, message = check.target_verdict(["17.0", "18.0"], ["17.0"])
+        self.assertFalse(agree)
+        self.assertIn("project.pbxproj says 17.0 18.0 , Package.swift 17.0 —", message)
+
+    def test_a_missing_manifest_floor_says_nothing_rather_than_agreeing_with_nothing(self) -> None:
+        self.assertEqual((False, "iOS deployment targets disagree: project.pbxproj says nothing, Package.swift nothing"
+                                 " — raise both together"), check.target_verdict([], []))
+
+
 if __name__ == "__main__":
     unittest.main()

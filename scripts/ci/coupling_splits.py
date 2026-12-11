@@ -43,7 +43,11 @@ class SplitExplanation:
 
 def split_claims(rng: str) -> Claims:
     """The `Coupling: split of <X> [into <A>, <B>]` trailers of the commits of `rng`: (X, the pieces named)."""
-    log = tool_git.Git.here().text("log", "--format=%x00%(trailers:key=Coupling,valueonly,unfold,separator=%x1e)", rng)
+    return claims_of(tool_git.Git.here().text("log", "--format=%x00%(trailers:key=Coupling,valueonly,unfold,separator=%x1e)", rng))
+
+
+def claims_of(log: str) -> Claims:
+    """The split claims in `log`, git's trailer log of a range (a NUL before each commit, an RS between its values)."""
     claims: Claims = []
     for value in (v.strip() for entry in log.split("\x00") for v in entry.split("\x1e")):
         m = SPLIT_TRAILER.match(value)

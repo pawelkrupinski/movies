@@ -181,13 +181,21 @@ def file_mutants(report: Dict[str, Any], roots: Sequence[str]) -> Iterator[Tuple
             yield path, mutant
 
 
+def read_reports(paths: Sequence[str]) -> List[Dict[str, Any]]:
+    """The Stryker JSON reports at `paths`."""
+    reports: List[Dict[str, Any]] = []
+    for path in paths:
+        with open(path, encoding="utf-8") as f:
+            reports.append(json.load(f))
+    return reports
+
+
 def mutation_rows(spans, reports, roots):
-    """Each touched method's mutants, and the mutants of touched files outside every touched method (a count)."""
+    """Each touched method's mutants, and the mutants of touched files outside every touched method (a count), over the
+    parsed Stryker `reports`."""
     by_method: Dict[str, Dict[str, Any]] = {s[1]: {"Killed": 0, "Survived": 0, "NoCoverage": 0, "Other": 0, "survivors": []} for s in spans}
     outside = 0
-    for report_path in reports:
-        with open(report_path, encoding="utf-8") as f:
-            report = json.load(f)
+    for report in reports:
         for path, mutant in file_mutants(report, roots):
             line = mutant["location"]["start"]["line"]
             span = method_of(spans, path, line)
@@ -265,7 +273,7 @@ def main(argv):
         print("\n".join(coverage_report(spans, coverage_rows(spans, args.xml, args.root), args.below)))
     elif args.command == "mutation":
         spans = read_spans(args.touched)
-        print("\n".join(mutation_report(spans, *mutation_rows(spans, args.report, args.root))))
+        print("\n".join(mutation_report(spans, *mutation_rows(spans, read_reports(args.report), args.root))))
     return 0
 
 

@@ -162,5 +162,19 @@ class CommandLineTest(unittest.TestCase):
         self.assertTrue(unmatched_census.read_verdicts(os.path.join(unmatched_census.DATA, 'verdicts.tsv')))
 
 
+class TableTest(unittest.TestCase):
+    def test_data_rows_drop_empty_blank_and_comment_rows(self):
+        self.assertEqual([['a', 'x'], ['b']], unmatched_census.data_rows([[], [' ', 'x'], ['#c'], ['a', 'x'], ['b']]))
+
+    def test_the_cluster_table_has_its_header_then_a_row_a_cluster_with_the_trace_joined(self):
+        cluster = {'filmId': 'f1', 'title': 'T', 'listings': 2, 'basis': 'NoCandidate', 'titles': ['a', 'b', 'c', 'd'],
+                   'trace': {'year': 1999, 'candidates': ['x', 'y'], 'refusals': ['r1', 'r2']}}
+        bare = dict(cluster, trace=None, titles=['a'])
+        table = unmatched_census.cluster_table([('PL', cluster), ('UK', bare)])
+        self.assertEqual(['country', 'filmId', 'title', 'listings', 'basis', 'year', 'candidates', 'refusals', 'titles'], table[0])
+        self.assertEqual(['PL', 'f1', 'T', 2, 'NoCandidate', 1999, 'x ; y', 'r1 | r2', 'a || b || c'], table[1])
+        self.assertEqual(['UK', 'f1', 'T', 2, 'NoCandidate', '', '', '', 'a'], table[2])
+
+
 if __name__ == '__main__':
     unittest.main()
