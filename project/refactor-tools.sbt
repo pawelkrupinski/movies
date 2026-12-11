@@ -6,5 +6,5 @@
 //   sbt-stryker4s  scripts/mutation-check       (`stryker` only when run)
 //   sbt-scalafix   scripts/scalafix-organize, scripts/scalafix-move (SemanticDB only when a tool sets it)
 addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.4.5")
-addSbtPlugin("io.stryker-mutator" % "sbt-stryker4s" % "1.1.1")
+addSbtPlugin("io.stryker-mutator" % "sbt-stryker4s" % "1.1.2")
 addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.10")
