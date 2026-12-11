@@ -1311,7 +1311,7 @@ jobs:
                   complete: ${{ inputs.mode == 'record' && steps.suite.outcome != 'cancelled' }}
                   # A hermetic row's fetchable gaps, for the next leg's pre-suite fill (MissingFixtures.writeRefetches).
                   # Its own fill went up before its suite ("publish-fill").
-                  refetch-list: ${{ inputs.mode == 'hermetic' && format('test/resources/fixtures/enrichment-{0}.refetch.tsv', inputs.code) || '' }}
+                  refetch-list: ${{ inputs.mode == 'hermetic' && format('target/enrichment-{0}.refetch.tsv', inputs.code) || '' }}
 
             # A red HERMETIC leg on main asks `convergence-bisect.yml` which commit did it — with
             # the sample alias, which the bisect first checks reproduces the failure.

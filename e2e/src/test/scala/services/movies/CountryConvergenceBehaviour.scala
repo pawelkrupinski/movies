@@ -157,8 +157,8 @@ abstract class CountryConvergenceBehaviour(
     // Replays still running — their test timed out, or never ran — still name gaps and write their databases: waited
     // for, bounded, before the list is written and the databases closed under them.
     OrderReplays.settle(orderReplays.get, replayGuard + 5.minutes)
-    // What the next leg's `fill` row fetches (country-convergence-leg.yml), beside the tree.
-    missingFixtures.foreach(_.writeRefetches(MissingFixtures.refetchListBeside(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))))
+    // What the next leg's `fill` row fetches (country-convergence-leg.yml).
+    missingFixtures.foreach(_.writeRefetches(MissingFixtures.refetchListOf(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))))
     missingFixtures.filterNot(_.isEmpty).foreach { m =>
       val report = s"${country.displayName} (identity model): enrichment the pipeline's tree does not hold, " +
         s"so these films went unrated here —\n${m.report(fixtureDirectory)}"

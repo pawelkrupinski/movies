@@ -142,10 +142,11 @@ object MissingFixtures {
     }
   }
 
-  /** Where a hermetic leg leaves its [[writeRefetches]] list: beside the tree it replayed, never in it
-   *  (`enrichment-us` → `enrichment-us.refetch.tsv`), so no pack of the tree can carry it. */
-  def refetchListBeside(tree: java.nio.file.Path): java.nio.file.Path =
-    tree.resolveSibling(s"${tree.getFileName}.refetch.tsv")
+  /** Where a hermetic leg leaves its [[writeRefetches]] list: `target/`, named after the tree it replayed
+   *  (`enrichment-us` → `target/enrichment-us.refetch.tsv`) -- a run's output, so never in the source tree, which
+   *  `scripts/sbt-tree-guard` holds a test run to leaving as it found it. */
+  def refetchListOf(tree: java.nio.file.Path): java.nio.file.Path =
+    java.nio.file.Paths.get("target", s"${tree.getFileName}.refetch.tsv")
 }
 
 /**

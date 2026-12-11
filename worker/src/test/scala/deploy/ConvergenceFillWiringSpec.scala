@@ -30,10 +30,10 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
 
   "a hermetic convergence row" should "publish the gaps its tree could not answer, for the next leg's rows" in {
     rows should include(
-      "refetch-list: ${{ inputs.mode == 'hermetic' && format('test/resources/fixtures/enrichment-{0}.refetch.tsv', inputs.code) || '' }}")
+      "refetch-list: ${{ inputs.mode == 'hermetic' && format('target/enrichment-{0}.refetch.tsv', inputs.code) || '' }}")
     // ...the file the suite writes it to.
-    tools.MissingFixtures.refetchListBeside(java.nio.file.Paths.get("test/resources/fixtures/enrichment-us")).toString shouldBe
-      "test/resources/fixtures/enrichment-us.refetch.tsv"
+    tools.MissingFixtures.refetchListOf(java.nio.file.Paths.get("test/resources/fixtures/enrichment-us")).toString shouldBe
+      "target/enrichment-us.refetch.tsv"
   }
 
   // The fill before the suite: what the previous run listed is replayed by this run's suite, not the run after next.

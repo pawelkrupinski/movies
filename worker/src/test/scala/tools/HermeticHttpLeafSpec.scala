@@ -154,9 +154,9 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     seen.toArray(Array.empty[CachingEnrichmentFetch.Replayed]).map(_.withHeaders).toSeq shouldBe Seq(true, false)
   }
 
-  "the refetch list" should "be written beside the tree, never inside it" in {
-    MissingFixtures.refetchListBeside(Paths.get("test/resources/fixtures/enrichment-us")) shouldBe
-      Paths.get("test/resources/fixtures/enrichment-us.refetch.tsv")
+  "the refetch list" should "be written under target/, never in the source tree" in {
+    MissingFixtures.refetchListOf(Paths.get("test/resources/fixtures/enrichment-us")) shouldBe
+      Paths.get("target/enrichment-us.refetch.tsv")
   }
 
   "the missing-fixture report" should "count every gap, list them in a stable order, and never print a credential" in {

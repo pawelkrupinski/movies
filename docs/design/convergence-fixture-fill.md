@@ -13,7 +13,7 @@ recording — and what that does to a verdict.
    37597662228). At the end of the suite the leg writes every gap the fill could ask as it was
    asked (`MissingFixtures.listedAs`: GETs and byte reads, POSTs whole, header GETs whose URL carries
    the key the fill re-signs) — its URL with any credential masked (`RedactedUrl`) — to
-   `enrichment-<code>.refetch.tsv` beside the tree, and its convergence row publishes it as
+   `target/enrichment-<code>.refetch.tsv`, and its convergence row publishes it as
    `refetch-<code>-<corpus run>-<run id>-<run attempt>.tsv` (main only). Gaps are reported, never
    fatal: the run's report says how many, by host.
 2. **The next run's convergence row fetches them before its suite.** Every hermetic row restores the
