@@ -627,7 +627,6 @@ mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.secrets	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.sources_are_on_github	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:run	4
 mixed	infra/bin/image_pins.py:Registry._open	6
-mixed	infra/bin/image_pins.py:Registry.image_env	9
 mixed	infra/bin/image_pins.py:Registry.tags	4
 mixed	infra/bin/nix_path.py:find_nix	9
 mixed	infra/bin/nix_path.py:put_nix_on_path	4
@@ -1266,7 +1265,6 @@ mixed	scripts/identity_repro.py:Repro.main	4
 mixed	scripts/identity_repro.py:Repro.sliced	6
 mixed	scripts/identity_rule_ablation.py:baseline_fired	3
 mixed	scripts/identity_rule_ablation.py:end_group	3
-mixed	scripts/identity_rule_ablation.py:first_round	9
 mixed	scripts/identity_rule_ablation.py:outcomes	5
 mixed	scripts/identity_rule_ablation.py:resolve_rounds	7
 mixed	scripts/identity_rule_ablation.py:run_plan	7
@@ -1415,7 +1413,6 @@ mixed	scripts/lib/governor/jvm_memory.py:MemoryGate.wait	4
 mixed	scripts/lib/governor/jvm_memory.py:SlotWait.busy_word	3
 mixed	scripts/lib/governor/jvm_memory.py:SlotWait.past_limit	4
 mixed	scripts/lib/governor/jvm_memory.py:SlotWait.wait	7
-mixed	scripts/lib/governor/jvm_memory.py:holder_what	9
 mixed	scripts/lib/governor/jvm_memory.py:holders	4
 mixed	scripts/lib/governor/jvm_memory.py:machine_paged_gb	4
 mixed	scripts/lib/governor/jvm_memory.py:top_holders	5
@@ -1639,7 +1636,6 @@ mixed	scripts/pure_move_git.py:Blobs.text	3
 mixed	scripts/py-quality/migrated.py:files	4
 mixed	scripts/py-quality/migrated.py:reached	9
 mixed	scripts/py-quality/pyright.py:ensure	3
-mixed	scripts/py-quality/pyright.py:errors	8
 mixed	scripts/py-quality/pyright.py:install	4
 mixed	scripts/py-quality/pyright.py:python_directory	4
 mixed	scripts/py-quality/pyright.py:run	4
@@ -1666,7 +1662,6 @@ mixed	scripts/restore_country_corpus.py:Restorer.pinned	3
 mixed	scripts/restore_country_corpus.py:count_files	5
 mixed	scripts/restore_country_corpus.py:replace_tree	4
 mixed	scripts/rule_firing_prod.py:ask	3
-mixed	scripts/run-script-tests:checked	10
 mixed	scripts/run-script-tests:floor_scope	4
 mixed	scripts/run-script-tests:linked_bash	3
 mixed	scripts/run-script-tests:parse	4
@@ -1726,7 +1721,6 @@ mixed	scripts/touched_methods.py:read_spans	3
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.assert_signal_cleans_up	4
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.tools_copy	4
 mixed	scripts/unit_changed.py:Checkout.top	3
-mixed	scripts/unmatched_census.py:emit_clusters	9
 mixed	scripts/unmatched_census.py:read_patterns	5
 mixed	scripts/unmatched_census.py:read_rows	3
 mixed	scripts/unmatched_census.py:read_verdicts	6

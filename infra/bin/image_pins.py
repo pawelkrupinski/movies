@@ -227,13 +227,23 @@ class Registry:
         """The env the image at `digest` was built with: a manifest list's linux/amd64 image, its config's Env."""
         manifest = self._json(repository, f"manifests/{digest}", MANIFEST_TYPES)
         if "manifests" in manifest:
-            image = next((m for m in manifest["manifests"] if m.get("platform", {}).get("architecture") == "amd64"
-                          and m.get("platform", {}).get("os", "linux") == "linux"), None)
-            if image is None:
-                raise ValueError(f"{repository}@{digest} lists no linux/amd64 image")
+            image = amd64_image(manifest, f"{repository}@{digest}")
             manifest = self._json(repository, f"manifests/{image['digest']}", MANIFEST_TYPES)
-        config = self._json(repository, f"blobs/{manifest['config']['digest']}")
-        return dict(e.split("=", 1) for e in (config.get("config") or {}).get("Env") or [])
+        return env_of(self._json(repository, f"blobs/{manifest['config']['digest']}"))
+
+
+def amd64_image(manifest_list: Dict[str, Any], name: str) -> Dict[str, Any]:
+    """The linux/amd64 entry of a manifest list."""
+    image = next((m for m in manifest_list["manifests"] if m.get("platform", {}).get("architecture") == "amd64"
+                  and m.get("platform", {}).get("os", "linux") == "linux"), None)
+    if image is None:
+        raise ValueError(f"{name} lists no linux/amd64 image")
+    return image
+
+
+def env_of(config: Dict[str, Any]) -> Dict[str, str]:
+    """{name: value} of an image config's Env."""
+    return dict(e.split("=", 1) for e in (config.get("config") or {}).get("Env") or [])
 
 
 # ---- one pass ------------------------------------------------------------------------------------

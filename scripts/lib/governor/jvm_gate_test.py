@@ -17,7 +17,7 @@ from harness import cli_harness  # noqa: E402
 from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa: E402
 from governor.jvm_gate import (SLOT_FD, FileLock, Governor, Host, JvmGate, admit_argv, gov_job, governed_width,  # noqa: E402
                                granted_cores, lock_busy, open_descriptors, slot_directory, stdio_for, whole)
-from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
+from governor.jvm_memory import Clock, MemoryGate, SlotWait, holder_label  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -413,6 +413,15 @@ class GateValuesTest(unittest.TestCase):
             os.close(read)
             os.close(write)
         self.assertEqual((), open_descriptors((read,)))
+
+
+class HolderLabelTest(unittest.TestCase):
+    def test_a_holder_is_named_by_its_scripts_tool_first_argument_and_checkout(self) -> None:
+        self.assertEqual("sbt-warm --keep, movies-wt/x", holder_label("/bin/bash /Users/p/projects/movies-wt/x/scripts/sbt-warm --keep a b"))
+
+    def test_no_args_is_gone_and_a_foreign_process_is_cut_to_sixty_characters(self) -> None:
+        self.assertEqual("gone", holder_label(""))
+        self.assertEqual("x" * 60, holder_label("x" * 90))
 
 
 class MeterTest(unittest.TestCase):

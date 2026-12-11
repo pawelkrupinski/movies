@@ -160,7 +160,11 @@ def holders(slot_dir: str, slots: int) -> List[str]:
 
 def holder_what(pid: str) -> str:
     """What a slot's holder is, as the JVM gate jvm_slot_holders says it ("sbt-warm --keep, movies-wt/x"), or gone."""
-    args = command_out(["ps", "-o", "args=", "-p", pid]).strip()
+    return holder_label(command_out(["ps", "-o", "args=", "-p", pid]).strip())
+
+
+def holder_label(args: str) -> str:
+    """A holder's `ps` args as the gate names it: the scripts/ tool, its first argument and its checkout; "gone" for none."""
     if not args:
         return "gone"
     words = args.split()

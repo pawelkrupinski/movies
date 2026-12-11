@@ -25,7 +25,7 @@ pyright	infra/bin/backtest-alerts-local	59
 pyright	infra/bin/backtest-alerts-replay	41
 pyright	infra/bin/fleet-ssh	13
 pyright	infra/bin/fleet_hosts.py	13
-pyright	infra/bin/image_pins.py	123
+pyright	infra/bin/image_pins.py	122
 pyright	infra/bin/nix_path.py	12
 pyright	infra/bin/stage-nixos-closures	14
 pyright	infra/nix/files/identity-regressions.py	86

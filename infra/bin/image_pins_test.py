@@ -261,6 +261,18 @@ class Protocol(unittest.TestCase):
         self.assertNotIn("k3s.rules", files["body.md"])
 
 
+class Manifests(unittest.TestCase):
+    def test_the_linux_amd64_entry_is_picked_and_none_is_refused(self):
+        arm, amd = {"digest": "a", "platform": {"architecture": "arm64", "os": "linux"}}, {"digest": "b", "platform": {"architecture": "amd64"}}
+        self.assertEqual(image_pins.amd64_image({"manifests": [arm, amd]}, "x@y"), amd)
+        with self.assertRaisesRegex(ValueError, "x@y lists no linux/amd64 image"):
+            image_pins.amd64_image({"manifests": [arm]}, "x@y")
+
+    def test_an_images_env_is_its_configs_name_value_pairs(self):
+        self.assertEqual(image_pins.env_of({"config": {"Env": ["A=1", "B=x=y"]}}), {"A": "1", "B": "x=y"})
+        self.assertEqual(image_pins.env_of({"config": None}), {})
+
+
 class RealPins(unittest.TestCase):
     """The checked-in files keep the shape the weekly run reads."""
 

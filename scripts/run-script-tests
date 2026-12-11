@@ -235,6 +235,12 @@ def checked(o: Options) -> Options:
     if not os.path.isdir(o.root):
         raise Usage(f"--root {o.root} is no directory")
     o.root = os.path.abspath(o.root)
+    return settled(o)
+
+
+def settled(o: Options) -> Options:
+    """The options once --paths names its own --changed and --linux with nothing named takes the pre-push hook's tests;
+    a combination REFUSALS names is a Usage."""
     if o.paths:
         o.changed = f"(the paths in {o.paths})"
     refused = next((why for broken, why in REFUSALS if broken(o)), None)

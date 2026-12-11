@@ -381,15 +381,22 @@ def first_round(a: argparse.Namespace, repo: str, recordings: Dict[str, str], st
     if noisy:
         raise SystemExit(f"[ablation] the baseline moved on a second resolve in {noisy}: the replay is not deterministic")
     fired, title_countries = baseline_fired(a, r0, recordings)
-    rules = dict(title_countries) if "title" in a.kinds.split(",") else {}
-    idfired = identity_rules(fired)
-    rules.update({r: None for r in idfired if r.split(":", 1)[0] in a.kinds.split(",")})
-    if a.only:
-        rules = {r: rules.get(r) for r in a.only.split(",")}
-    state["fired"] = {r: fired.get(r, 0) or idfired.get(r, 0) for r in rules}
-    state["pending"] = shard_of(batches(rules, lambda r: rules[r], state["fired"], a.hot, a.cold), a.shard)
+    state["fired"], state["pending"] = first_batches(a, fired, title_countries)
     state["round"] = 1
     save()
+
+
+def first_batches(a: argparse.Namespace, fired: Dict[str, int], title_countries: Dict[str, Any]) -> Tuple[Dict[str, int], Any]:
+    """The round-0 outcome's state: each rule ablated -> the listings its baseline fires (a title rule's own count, else its
+    identity rule's), and this shard's pending batches. --kinds picks the rule kinds, --only the named rules."""
+    kinds = a.kinds.split(",")
+    rules = dict(title_countries) if "title" in kinds else {}
+    idfired = identity_rules(fired)
+    rules.update({r: None for r in idfired if r.split(":", 1)[0] in kinds})
+    if a.only:
+        rules = {r: rules.get(r) for r in a.only.split(",")}
+    fired_rules = {r: fired.get(r, 0) or idfired.get(r, 0) for r in rules}
+    return fired_rules, shard_of(batches(rules, lambda r: rules[r], fired_rules, a.hot, a.cold), a.shard)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

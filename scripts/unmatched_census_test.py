@@ -3,6 +3,7 @@
 
     python3 scripts/unmatched_census_test.py
 """
+import argparse
 import io
 import json
 import os
@@ -160,6 +161,25 @@ class CommandLineTest(unittest.TestCase):
     def test_checked_in_data_files_parse(self):
         unmatched_census.read_patterns(os.path.join(unmatched_census.DATA, 'event-patterns.txt'))
         self.assertTrue(unmatched_census.read_verdicts(os.path.join(unmatched_census.DATA, 'verdicts.tsv')))
+
+
+class ClusterFilesTest(unittest.TestCase):
+    RESULTS = {'PL': {'unjudged': [{'listings': 1, 'title': 'a'}, {'listings': 5, 'title': 'b'}]}}
+
+    def ask(self, **over):
+        return unmatched_census.cluster_files(argparse.Namespace(**{'emit_unjudged': '', 'emit_sample': 0, 'sample_out': '', 'seed': 1, **over}),
+                                              self.RESULTS)
+
+    def test_the_unjudged_clusters_go_to_their_file_heaviest_first_and_the_run_goes_on(self):
+        files, ends_run = self.ask(emit_unjudged='u.tsv')
+        self.assertEqual([('u.tsv', [('PL', self.RESULTS['PL']['unjudged'][1]), ('PL', self.RESULTS['PL']['unjudged'][0])])], files)
+        self.assertFalse(ends_run)
+
+    def test_a_sample_without_a_file_goes_to_stdout_and_ends_the_run(self):
+        files, ends_run = self.ask(emit_sample=1)
+        self.assertEqual(['/dev/stdout'], [path for path, _ in files])
+        self.assertTrue(ends_run)
+        self.assertEqual((['s.tsv'], False), (lambda r: ([p for p, _ in r[0]], r[1]))(self.ask(emit_sample=1, sample_out='s.tsv')))
 
 
 class TableTest(unittest.TestCase):

@@ -4,6 +4,7 @@ settle rules, split movers and name interactions.
 
     python3 scripts/identity_rule_ablation_test.py
 """
+import argparse
 import json
 import os
 import sys
@@ -45,6 +46,25 @@ class BatchesTest(unittest.TestCase):
         self.assertEqual([(c["rules"], c["countries"]) for c in out],
                          [(["title:d"], None), (["title:c"], ["pl"]), (["title:a"], ["pl"]), (["title:b"], ["pl"]), (["veto:x"], None)])
         self.assertEqual(len({c["id"] for c in out}), len(out))
+
+
+class FirstBatchesTest(unittest.TestCase):
+    def options(self, **over):
+        o = {"kinds": "title,veto", "only": "", "hot": 1, "cold": 10, "shard": ""}
+        return argparse.Namespace(**{**o, **over})
+
+    def test_the_baseline_s_title_and_identity_rules_are_counted_and_batched_by_what_they_fire(self):
+        titles = {"title:a": {"pl"}, "title:b": None}
+        fired, pending = ablation.first_batches(self.options(), {"veto:x": 3, "learned-veto:y": 9}, titles)
+        self.assertEqual({"title:a": 0, "title:b": 0, "veto:x": 3}, fired)
+        self.assertEqual({"title:a", "title:b", "veto:x"}, {r for c in pending for r in c["rules"]})
+
+    def test_kinds_and_only_narrow_the_rules(self):
+        titles = {"title:a": {"pl"}}
+        fired, _ = ablation.first_batches(self.options(kinds="veto"), {"veto:x": 3}, titles)
+        self.assertEqual({"veto:x": 3}, fired)
+        fired, _ = ablation.first_batches(self.options(only="title:a,veto:x"), {"veto:x": 3}, titles)
+        self.assertEqual({"title:a": 0, "veto:x": 3}, fired)
 
 
 class NextRoundTest(unittest.TestCase):

@@ -67,12 +67,22 @@ def errors(root: str, files: Sequence[str], env: Mapping[str, str], kinds: Seque
     """kind (each of `kinds`, as `kind_of` names the kind of an error's rule) -> file (relative to `root`) -> its strict pyright errors of that kind, for each of `files` (none
     asked: none run). A file with no .py extension is copied beside itself as `<file>.extensionless.py` for the run (its
     imports resolve as the tool's do) and removed after; its errors count under its own name."""
-    counts: Dict[str, Dict[str, int]] = {kind: {f: 0 for f in files} for kind in kinds}
     if not files:
-        return counts
-    pyright = ensure(env)
-    staged = {f + STAGED: f for f in files if not f.endswith(".py")}
-    report = run_staged(root, pyright, files, staged, env)
+        return error_counts({}, root, files, kinds, {}, kind_of)
+    staged = staged_copies(files)
+    return error_counts(run_staged(root, ensure(env), files, staged, env), root, files, kinds, staged, kind_of)
+
+
+def staged_copies(files: Sequence[str]) -> Dict[str, str]:
+    """copy -> original for each of `files` with no .py extension."""
+    return {f + STAGED: f for f in files if not f.endswith(".py")}
+
+
+def error_counts(report: Mapping[str, Any], root: str, files: Sequence[str], kinds: Sequence[str],
+                 staged: Mapping[str, str], kind_of: Callable[[Optional[str]], str]) -> Dict[str, Dict[str, int]]:
+    """`errors`' kind -> file -> count from pyright's report: each of `files` at 0 under every kind, each error of severity
+    "error" under its rule's kind and its file (a staged copy's under its original's name)."""
+    counts: Dict[str, Dict[str, int]] = {kind: {f: 0 for f in files} for kind in kinds}
     for diagnostic in report.get("generalDiagnostics", []):
         if diagnostic.get("severity") == "error":
             path = os.path.relpath(diagnostic["file"], root)

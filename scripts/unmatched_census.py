@@ -341,16 +341,25 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def cluster_files(arguments: argparse.Namespace, results: Dict[str, Json]) -> Tuple[List[Tuple[str, List[Tuple[str, Json]]]], bool]:
+    """((path, rows) to write, whether the run ends at stdout's sample): the unjudged clusters (--emit-unjudged) and the
+    weighted sample (--emit-sample, to --sample-out or stdout)."""
+    files = []
+    if arguments.emit_unjudged:
+        files.append((arguments.emit_unjudged, [(country, cluster) for country, result in results.items()
+                                                for cluster in sorted(result['unjudged'], key=lambda c: -c['listings'])]))
+    if arguments.emit_sample:
+        files.append((arguments.sample_out or '/dev/stdout', [(country, cluster) for country, result in results.items()
+                                                              for cluster in weighted_sample(result['unjudged'], arguments.emit_sample, arguments.seed)]))
+    return files, bool(arguments.emit_sample and not arguments.sample_out)
+
+
 def emit_clusters(arguments: argparse.Namespace, results: Dict[str, Json]) -> bool:
     """The unjudged clusters and the sample asked for, as TSV; whether the sample went to stdout, ending the run."""
-    if arguments.emit_unjudged:
-        write_clusters(arguments.emit_unjudged, [(country, cluster) for country, result in results.items()
-                                                 for cluster in sorted(result['unjudged'], key=lambda c: -c['listings'])])
-    if arguments.emit_sample:
-        write_clusters(arguments.sample_out or '/dev/stdout',
-                       [(country, cluster) for country, result in results.items()
-                        for cluster in weighted_sample(result['unjudged'], arguments.emit_sample, arguments.seed)])
-    return bool(arguments.emit_sample and not arguments.sample_out)
+    files, ends_run = cluster_files(arguments, results)
+    for path, rows in files:
+        write_clusters(path, rows)
+    return ends_run
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
