@@ -63,6 +63,26 @@ class Generate(unittest.TestCase):
         self.assertIn("scripts/tool_b.py", block, "a new member of the family is listed with no edit")
         self.assertNotIn("scripts/tool_a_test.py", block)
 
+    def test_a_module_a_run_script_imports_is_listed_transitively_though_no_workflow_names_it(self):
+        """2026-12-12: the block followed only the paths the files NAME, so the 23 scripts/ and scripts/ci modules the
+        legs' tools import (identity_impact, trailers, header_tsv...) were missing -- a change to one dispatched no
+        convergence run, bisected past it and reused a stale verdict."""
+        self.write(".github/actions/setup/action.yml", "runs:\n  steps:\n    - run: python3 scripts/ci/helper.py\n")
+        self.write("scripts/ci/helper.py", "import helper_values\nfrom harness import closure_thing\n")
+        self.write("scripts/ci/helper_values.py", '"""Prose naming scripts/ci/prose.sh."""\nimport deeper\n')
+        self.write("scripts/ci/deeper.py", "")
+        self.write("scripts/ci/prose.sh", "")
+        self.write("scripts/lib/harness/closure_thing.py", "")
+        self.write("scripts/ci/after.py", "import after_only\n")
+        self.write("scripts/ci/after_only.py", "")
+        cp.main(["--root", self.root, "--write"])
+        block = cp.split(self.read())[1]
+        for imported in ("scripts/ci/helper_values.py", "scripts/ci/deeper.py", "scripts/lib/harness/closure_thing.py"):
+            self.assertIn(imported, block)
+        self.assertNotIn("scripts/ci/prose.sh", block, "an imported module's prose names nothing: only its imports run")
+        self.assertNotIn("scripts/ci/after_only.py", block, "what only an after-the-verdict file imports stays out")
+        self.assertEqual(cp.main(["--root", self.root, "--check"]), 0)
+
     def test_a_stale_block_fails_the_check(self):
         cp.main(["--root", self.root, "--write"])
         self.write(".github/actions/setup/action.yml", "runs:\n  steps:\n    - run: scripts/ci/commented.sh\n")

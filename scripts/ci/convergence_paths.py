@@ -5,8 +5,10 @@
 only for them, convergence-bisect.sh bisects only over them, convergence_reuse.py keys a reuse by them). Its hand-written
 part lists the sources, the data the legs read and the directories of whole actions. Its GENERATED block lists every
 other repository file the convergence workflows run -- each `uses: ./...` and every `.github/...` or `scripts/...` path
-they name, transitively -- so a new helper a leg runs is listed the moment it is referenced, not after a red Main
-(#2877, run 4452: one omission; the list was edited in 8 commits in a week by hand).
+they name, transitively, and every repository module a Python file among them IMPORTS, transitively
+(harness/sandbox_closure.py's import graph; an imported module's own prose names nothing) -- so a new helper a leg runs
+is listed the moment it is referenced or imported, not after a red Main (#2877, run 4452: one omission; the list was
+edited in 8 commits in a week by hand; 2026-12-12: 23 imported modules missing, a change to one dispatched nothing).
 
     scripts/ci/convergence_paths.py --write    rewrite the block (scripts/hooks/pre-commit runs it)
     scripts/ci/convergence_paths.py --check    exit 1, naming the difference, when the block is stale
@@ -19,7 +21,10 @@ import glob
 import os
 import re
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+from harness import sandbox_closure  # noqa: E402
 
 PATHS = ".github/convergence-paths.txt"
 ROOTS = (".github/workflows/identity-model-convergence.yml", ".github/workflows/identity-takes.yml",
@@ -99,7 +104,16 @@ def run_by_workflows(root: str) -> set[str]:
             nxt |= referenced_by(root, f)
         frontier = nxt - seen
         seen |= frontier
-    return seen - AFTER_THE_VERDICT
+    ran = seen - AFTER_THE_VERDICT
+    return ran | imported_by(lambda p: read(root, p), lambda p: is_file(root, p), ran)
+
+
+def imported_by(read_text: Callable[[str], str], exists: Callable[[str], bool], paths: Iterable[str]) -> set[str]:
+    """PURE over its readers: every repository module the Python files among `paths` import, transitively (a file is
+    Python by its name or shebang: sandbox_closure); it runs with them, though no workflow names it. A test a file
+    names in prose is no root: no leg runs it."""
+    roots = sorted(p for p in paths if exists(p) and not p.endswith("_test.py"))
+    return set(sandbox_closure.closure(read_text, exists, roots))
 
 
 def split(text: str) -> tuple[list[str], list[str]]:
