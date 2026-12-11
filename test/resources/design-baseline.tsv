@@ -533,7 +533,7 @@ mixed	.github/scripts/convergence_setup_unpack.py:unpack	6
 mixed	.github/scripts/kick_convergence.py:Kick.dispatch	4
 mixed	.github/scripts/kick_convergence.py:Kick.reuse_hint	6
 mixed	.github/scripts/kick_convergence.py:Kick.suite	6
-mixed	.github/scripts/record_country_fixture.py:Recording.run	10
+mixed	.github/scripts/record_country_fixture.py:Recording.run	4
 mixed	.github/scripts/record_country_fixture.py:Recording.verified	4
 mixed	.github/scripts/record_country_fixture.py:Recording.zipped	3
 mixed	.github/scripts/restore_enrichment_tree.py:Restore.fetched	6
@@ -688,7 +688,7 @@ mixed	scripts/ci/allow_list_rules.py:slice_listings	7
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	4
 mixed	scripts/ci/archive_recording.py:Archiver.recording	9
 mixed	scripts/ci/archive_recording.py:Archiver.run	7
-mixed	scripts/ci/archive_recording.py:Archiver.tree	8
+mixed	scripts/ci/archive_recording.py:Archiver.tree	3
 mixed	scripts/ci/archive_recording.py:Archiver.upload	3
 mixed	scripts/ci/baseline_ratchet.py:Renames.trace	7
 mixed	scripts/ci/baseline_ratchet.py:check	4
@@ -894,7 +894,7 @@ mixed	scripts/ci/identity_takes_check_store.py:Store.upload	3
 mixed	scripts/ci/identity_takes_check_verdict.py:Gate.ask	6
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.judge	5
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.python	3
-mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.shadow	8
+mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.shadow	4
 mixed	scripts/ci/identity_takes_check_verdict.py:refresh_marker	3
 mixed	scripts/ci/job_metrics.py:_report_paths	3
 mixed	scripts/ci/js_quality_ratchet.py:production_paths	6
@@ -947,7 +947,7 @@ mixed	scripts/ci/order_preflight.py:captured	3
 mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
 mixed	scripts/ci/population_walk_base.py:BaseWalk.cached	6
 mixed	scripts/ci/population_walk_base.py:BaseWalk.keep	5
-mixed	scripts/ci/population_walk_base.py:BaseWalk.walk	8
+mixed	scripts/ci/population_walk_base.py:BaseWalk.walk	5
 mixed	scripts/ci/population_walk_diff.py:_judge_command	4
 mixed	scripts/ci/population_walk_diff.py:_judge_files	6
 mixed	scripts/ci/population_walk_diff.py:_judge_walk_command	3
@@ -978,7 +978,7 @@ mixed	scripts/ci/retype_rules.py:retypes_only	4
 mixed	scripts/ci/retype_rules.py:same_type	3
 mixed	scripts/ci/run_alert_backtest.py:backtest	6
 mixed	scripts/ci/run_convergence_bisect.py:bisect	7
-mixed	scripts/ci/run_drift_row.py:drift_row	8
+mixed	scripts/ci/run_drift_row.py:drift_row	5
 mixed	scripts/ci/run_fill_gaps.py:fill	6
 mixed	scripts/ci/run_metrics.py:metrics_record	3
 mixed	scripts/ci/runner_cache.py:_remove_restored	3
@@ -1026,8 +1026,7 @@ mixed	scripts/ci/trend_github.py:GitHub._get_once	5
 mixed	scripts/ci/trend_github.py:GitHub.api	5
 mixed	scripts/ci/trend_github.py:GitHub.jobs	3
 mixed	scripts/ci/trend_github.py:GitHub.jobs.fetch	4
-mixed	scripts/ci/trend_github.py:GitHub.metrics	3
-mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	7
+mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	3
 mixed	scripts/ci/trend_records.py:parse_when	5
 mixed	scripts/ci/trend_source.py:Source._by_commits	4
 mixed	scripts/ci/trend_source.py:Source.select	9
@@ -1060,7 +1059,7 @@ mixed	scripts/claude-hooks/owner-decisions:in_root_checkout.rev	3
 mixed	scripts/claude-hooks/owner-decisions:pending_decisions	4
 mixed	scripts/claude-hooks/owner-decisions:prompt	4
 mixed	scripts/claude-hooks/owner-decisions:save_state	4
-mixed	scripts/claude-hooks/owner-decisions:session_start	7
+mixed	scripts/claude-hooks/owner-decisions:session_start	6
 mixed	scripts/claude-hooks/owner-decisions:snapshot_path	3
 mixed	scripts/claude-hooks/root-checkout-guard:guard_bash_post	5
 mixed	scripts/claude-hooks/root-checkout-guard:guard_bash_pre	4

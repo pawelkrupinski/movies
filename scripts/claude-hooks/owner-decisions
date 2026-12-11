@@ -33,7 +33,7 @@ import re
 import signal
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
@@ -159,7 +159,7 @@ def in_root_checkout(cwd):
     return git_dir is not None and git_dir == rev("--git-common-dir")
 
 
-def session_reaction(source, in_root):
+def session_reaction(source: Optional[str], in_root: Callable[[], bool]) -> Tuple[bool, bool]:
     """(forget the session's shown items, announce the notifier) of a SessionStart `source`: both after a compaction or
     /clear; only the announcement on startup/resume, and then only in the root checkout (`in_root`, asked only then)."""
     if source in ("compact", "clear"):
