@@ -62,7 +62,7 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     RepoFile.block(preflight, "permissions") should include("actions: write")
     RepoFile.positionOf(preflight, "Dispatch this run's Identity takes run") should be <
       RepoFile.positionOf(preflight, "What every leg is handed")
-    RepoFile.read("scripts/ci/dispatch-takes.sh") should include("""exec python3 "$(dirname "$0")/dispatch_takes.py" "$@"""")
+    RepoFile.read("scripts/ci/dispatch-takes.sh") should include("""exec python3 -B "$(dirname "$0")/dispatch_takes.py" "$@"""")
     val dispatch = RepoFile.read("scripts/ci/dispatch_takes.py")
     dispatch should include(""".dispatch("identity-takes.yml", ref, args)""")
     dispatch should include("""f"parent-run={parent}"""")

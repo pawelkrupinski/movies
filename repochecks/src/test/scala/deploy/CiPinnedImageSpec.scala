@@ -75,7 +75,7 @@ class CiPinnedImageSpec extends AnyFlatSpec with Matchers {
     val action = RepoFile.read(".github/actions/pull-pinned-image/action.yml")
     action should include("scripts/ci/pull-pinned-image.sh")
     action should include("default: ${{ github.token }}")
-    RepoFile.read("scripts/ci/pull-pinned-image.sh") should include("exec python3 \"$(dirname \"$0\")/pull_pinned_image.py\"")
+    RepoFile.read("scripts/ci/pull-pinned-image.sh") should include("exec python3 -B \"$(dirname \"$0\")/pull_pinned_image.py\"")
     val script = RepoFile.read("scripts/ci/pull_pinned_image.py")
     // GHCR first, then mirror.gcr.io, then Docker Hub (after only a daemon's own Docker Hub mirror): the order the
     // sources are tried in, each pulling its own ref by the pin's digest
