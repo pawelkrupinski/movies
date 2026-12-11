@@ -760,7 +760,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/deploy_decide.py` | What `bin/deploy` DECIDES from what it measured (infra/bin/deploy; unit-tested in infra/test/test_deploy.py): how to | `imported` | 2 tools | - | Python |
 | `infra/bin/deploy_parse.py` | What the host's scripts print, read back (infra/bin/deploy, deploy_scripts.py; unit-tested in | `imported` | 2 tools | - | Python |
 | `infra/bin/deploy_scripts.py` | The shell scripts `bin/deploy` runs on the host, each over one ssh session (`remote` appends nothing: every reply | `imported` | 2 tools | - | Python |
-| `infra/bin/fetch-gitops` | Put the GitOps manifests where the deploy specs expect them | `infra/bin/fetch-gitops` | wf nix-update; hook pre-push; agentctl; skill CLAUDE.md; 10 tools | fetch-gitops-test.sh | KEEP |
+| `infra/bin/fetch-gitops` | Put the GitOps manifests where the deploy specs expect them | `infra/bin/fetch-gitops` | wf nix-update; hook pre-push; agentctl; skill CLAUDE.md; 11 tools | fetch-gitops-test.sh | KEEP |
 | `infra/bin/fleet-ssh` | Reach any host this flake declares, at the address `fleet_hosts.py` gives it -- as YOURSELF, | `infra/bin/fleet-ssh` | wf nix-stage-closures; 4 tools | fleet_ssh_test.py | Python |
 | `infra/bin/fleet_hosts.py` | WHERE A HOST IS, answered from the flake and from nowhere else. | `imported` | wf nix-stage-closures; 3 tools | - | Python |
 | `infra/bin/flux-rotate-deploy-keys` | rotate the kinowo cluster Flux's GitHub deploy keys (read and write) for movies-gitops, keys first, old keys last. | `infra/bin/flux-rotate-deploy-keys` | 1 tool | flux_rotate_deploy_keys_test.py | KEEP |
