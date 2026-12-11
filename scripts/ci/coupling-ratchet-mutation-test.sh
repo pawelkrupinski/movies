@@ -78,7 +78,7 @@ mutants=(
   'a raised ceiling passes @@ if key in was and cap > was[key]: @@ if False:'
   'a row without a ceiling has none @@ caps.get(pkg, d + DISTANCE_SPLIT_TOLERANCE) @@ caps.get(pkg, 10**6)'
   'update forgets the ceiling @@ min([c[pkg] for c in caps if pkg in c] + @@ min(['
-  'update reads no side of a conflict @@ for stage in (1, 2, 3): @@ for stage in ():'
+  'update reads no side of a conflict @@ for stage in (1, 2, 3)]) @@ for stage in ()])'
   'a split may raise distance without bound @@ value - was <= DISTANCE_SPLIT_TOLERANCE @@ True'
   'the distance tolerance is 3 @@ DISTANCE_SPLIT_TOLERANCE = 2 @@ DISTANCE_SPLIT_TOLERANCE = 3'
   'a refused split raises distance @@ return {package_of(c, units) for c in internal} | {package_of(t, units) for t in union} @@ return set()'
