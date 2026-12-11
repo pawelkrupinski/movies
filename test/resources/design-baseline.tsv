@@ -780,7 +780,7 @@ mixed	scripts/ci/convergence_forge.py:takes_child	7
 mixed	scripts/ci/convergence_paths.py:generated	6
 mixed	scripts/ci/convergence_paths.py:referenced_by	9
 mixed	scripts/ci/convergence_paths.py:run_by_workflows	3
-mixed	scripts/ci/convergence_preflight.py:Preflight.check	10
+mixed	scripts/ci/convergence_preflight.py:Preflight.check	5
 mixed	scripts/ci/convergence_preflight.py:Preflight.pinned	4
 mixed	scripts/ci/convergence_reuse.py:_announce_reuse	3
 mixed	scripts/ci/convergence_reuse.py:_cmd_judge	4
@@ -812,7 +812,7 @@ mixed	scripts/ci/coupling_renames.py:RenameEvidence.split_away	7
 mixed	scripts/ci/coupling_renames.py:name_status_pairs	5
 mixed	scripts/ci/coupling_renames.py:source_of	5
 mixed	scripts/ci/coupling_rows.py:sides_of	5
-mixed	scripts/ci/coupling_splits.py:split_credit	10
+mixed	scripts/ci/coupling_splits.py:split_credit	9
 mixed	scripts/ci/coupling_verdicts.py:check_verdicts	7
 mixed	scripts/ci/coupling_verdicts.py:update_all	4
 mixed	scripts/ci/cross_country.py:jsonl	3
@@ -840,14 +840,10 @@ mixed	scripts/ci/drift_seeds.py:slices	4
 mixed	scripts/ci/family_flips_report.py:joined	3
 mixed	scripts/ci/family_flips_report.py:read_rows	3
 mixed	scripts/ci/family_shards.py:costs	5
-mixed	scripts/ci/gating_checks.py:_gate_workflow_problems	7
-mixed	scripts/ci/gating_checks.py:_job_problems	10
 mixed	scripts/ci/gating_checks.py:_lint_command	3
 mixed	scripts/ci/gating_checks.py:_prove_command	4
 mixed	scripts/ci/gating_checks.py:_sync_command	3
-mixed	scripts/ci/gating_checks.py:hook_gate_files	3
 mixed	scripts/ci/gating_checks.py:lint	3
-mixed	scripts/ci/gating_checks.py:save	4
 mixed	scripts/ci/gating_checks.py:sync	6
 mixed	scripts/ci/gating_checks.py:workflow_globs	4
 mixed	scripts/ci/gh_bounded.py:gh	6
@@ -1004,7 +1000,6 @@ mixed	scripts/ci/pull_pinned_image.py:Puller.from_ghcr	10
 mixed	scripts/ci/pull_pinned_image.py:Puller.pull	3
 mixed	scripts/ci/pull_pinned_image.py:Puller.through_daemon_mirror	3
 mixed	scripts/ci/pull_pinned_image.py:pull_and_run	3
-mixed	scripts/ci/pull_pinned_image.py:read_pin	5
 mixed	scripts/ci/python_floor_lint.py:_is_python_file	3
 mixed	scripts/ci/python_floor_lint.py:floor_interpreter	5
 mixed	scripts/ci/python_floor_lint.py:floor_syntax	3
@@ -1572,7 +1567,7 @@ mixed	scripts/lib/script_tests/select/script_tests_found.py:under	7
 mixed	scripts/lib/script_tests/select/script_tests_select.py:direct_changes	4
 mixed	scripts/lib/script_tests/select/script_tests_select.py:select	9
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.attribute	4
-mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.claim	10
+mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.claim	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.move_aside	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.restore	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.run_alone	7

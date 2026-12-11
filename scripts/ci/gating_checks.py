@@ -81,13 +81,18 @@ def load(path: str) -> list[Row]:
         return parse_rows(f.read(), path)
 
 
+def rendered(text: str, rows: list[Row]) -> str:
+    """The registry file of `rows`, under the `#` comment lines of the file `text` it replaces."""
+    head = [l for l in text.splitlines() if l.startswith("#")]
+    body = ["\t".join([r["kind"], r["workflow"], r["name"], r["proven"], r.get("note", "")]).rstrip("\t") for r in rows]
+    return "\n".join(head + [HEADER] + body) + "\n"
+
+
 def save(path: str, rows: list[Row]) -> None:
     with open(path) as f:
-        head = [l for l in f.read().splitlines() if l.startswith("#")]
+        text = rendered(f.read(), rows)
     with open(path, "w") as f:
-        f.write("\n".join(head + [HEADER]) + "\n")
-        for r in rows:
-            f.write("\t".join([r["kind"], r["workflow"], r["name"], r["proven"], r.get("note", "")]).rstrip("\t") + "\n")
+        f.write(text)
 
 
 def is_proven(row: Row) -> bool:
@@ -150,13 +155,18 @@ def workflow_globs(root: str, file: str, seen: frozenset[str] = frozenset()) -> 
     return globs
 
 
+def gate_files_in(text: str) -> list[str]:
+    """The workflow files of the hook's `GATING_WORKFLOW_FILES = (...)` line in `text` ([] without one)."""
+    m = re.search(r"^GATING_WORKFLOW_FILES\b[^=\n]*=\s*\(([^)]*)\)", text, re.M)
+    return re.findall(r'"([^"]+)"', m.group(1)) if m else []
+
+
 def hook_gate_files(root: str) -> list[str]:
     try:
         text = open(os.path.join(root, GATE)).read()
     except OSError:
         return list(GATE_WORKFLOWS)
-    m = re.search(r"^GATING_WORKFLOW_FILES\b[^=\n]*=\s*\(([^)]*)\)", text, re.M)
-    return re.findall(r'"([^"]+)"', m.group(1)) if m else []
+    return gate_files_in(text)
 
 
 def _matches_any(name: str, globs: list[str]) -> bool:
@@ -182,23 +192,26 @@ def _row_problems(rows: list[Row]) -> list[str]:
     return problems + [f"twice: {k}" for k in sorted({k for k in keys if keys.count(k) > 1})]
 
 
-def _gate_workflow_problems(root: str, rows: list[Row]) -> list[str]:
-    """A gate workflow lands with its row `unproven` (owner and why) and reports until its first green run proves it. A
-    hook whose list cannot be read is a problem, never "no gate workflow" (that passed every registry)."""
-    if not hook_gate_files(root):
+def _gate_workflow_problems(files: list[str], rows: list[Row]) -> list[str]:
+    """A gate workflow (of the hook's `files`) lands with its row `unproven` (owner and why) and reports until its first
+    green run proves it. A hook whose list cannot be read is a problem, never "no gate workflow" (that passed every registry)."""
+    if not files:
         return [f"{GATE}: no GATING_WORKFLOW_FILES = (\"...\", ...) line to read the gate workflows from"]
     return [f"{file} gates pushes (the hook's GATING_WORKFLOW_FILES, scripts/lib/pre_push_hook/pre_push_gate.py) but "
             "has no `workflow` row (proven, or `unproven` with its owner until its first green run)"
-            for file in hook_gate_files(root)
+            for file in files
             if not any(r["kind"] == "workflow" and r["workflow"] == file and r["proven"] != "aggregate" for r in rows)]
 
 
 def _job_problems(root: str, rows: list[Row], file: str) -> list[str]:
-    """The jobs `file` runs against the registry's job rows of it: each has a row, each row a job."""
     try:
-        globs = workflow_globs(root, file)
+        return job_row_problems(file, workflow_globs(root, file), rows)
     except OSError as e:
         return [f"{file}: cannot read it ({e.strerror})"]
+
+
+def job_row_problems(file: str, globs: list[str], rows: list[Row]) -> list[str]:
+    """The jobs `file` runs (their name `globs`) against the registry's job rows of it: each has a row, each row a job."""
     named = [r["name"] for r in rows if r["kind"] == "job" and r["workflow"] == file]
     missing = [f"{file}: job {g!r} has no row: add it as `unproven` (with its owner) until a green run proves it"
                for g in globs if not any(fnmatch.fnmatchcase(n, g) for n in named)]
@@ -211,7 +224,7 @@ def lint(root: str) -> list[str]:
         rows = load(os.path.join(root, REGISTRY))
     except (OSError, ValueError) as e:
         return [str(e)]
-    problems = _row_problems(rows) + _gate_workflow_problems(root, rows)
+    problems = _row_problems(rows) + _gate_workflow_problems(hook_gate_files(root), rows)
     for file in GATE_WORKFLOWS:
         problems += _job_problems(root, rows, file)
     return problems

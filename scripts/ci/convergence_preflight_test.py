@@ -12,6 +12,9 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import convergence_preflight as preflight  # noqa: E402
+
 TOOL = cli_harness.tool_path("scripts/ci/convergence_preflight.py", "scripts/ci/convergence-preflight.sh")
 GH = r"""
 case "$1 $2" in
@@ -140,6 +143,21 @@ class ConvergencePreflightTest(cli_harness.ToolCase):
         self.assertNotEqual(0, self.preflight())
         self.assertIn("usage: convergence-preflight.sh <codes> [recording run]", self.out)
         self.assertEqual([], self.fakes.calls("gh"))
+
+
+class PureDecisionsTest(unittest.TestCase):
+    def test_a_pin_line_names_its_corpus_and_tree_or_is_malformed(self) -> None:
+        self.assertEqual(("11", "tree.tar.zst"), preflight.pair_of("11 x tree.tar.zst extra"))
+        self.assertIsNone(preflight.pair_of("11 x"))
+
+    def test_a_recording_checks_every_code_and_a_pin_only_where_pins_were_read(self) -> None:
+        self.assertEqual(["de", "uk"], preflight.countries_to_check("de,,uk", "5", False))
+        self.assertEqual([], preflight.countries_to_check("de,uk", "", False))
+        self.assertEqual(["de"], preflight.countries_to_check("de", "", True))
+
+    def test_the_closing_line_and_status_follow_the_problem_count(self) -> None:
+        self.assertEqual(("2 problem(s): no leg would replay its pair, so none starts", 1), preflight.verdict(2, "", "de"))
+        self.assertEqual(("every leg's pair is there (recording 5, countries de)", 0), preflight.verdict(0, "5", "de"))
 
 
 if __name__ == "__main__":

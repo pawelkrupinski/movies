@@ -12,6 +12,9 @@ from typing import List, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pull_pinned_image as puller  # noqa: E402
+
 TOOL = cli_harness.tool_path("scripts/ci/pull_pinned_image.py", "scripts/ci/pull-pinned-image.sh")
 DIGEST = "sha256:" + "a" * 64
 GHCR = f"ghcr.io/owner/mongo@{DIGEST}"
@@ -190,6 +193,16 @@ class PullPinnedImageTest(cli_harness.ToolCase):
 
     def test_the_commands_exit_status_is_the_tools(self) -> None:
         self.assertEqual("3", self.pull("--", "sh", "-c", "exit 3"))
+
+
+class PinInTest(unittest.TestCase):
+    def test_the_named_rows_image_and_mirror_cells_are_its_pin(self) -> None:
+        pin = puller.pin_in("a\tx:1@sha256:d\tghcr.io/o/x\nb\ty:2\n", "b", "pins.tsv")
+        self.assertEqual(("y:2", ""), (pin.image, pin.mirror))
+
+    def test_a_name_no_row_carries_is_refused_naming_the_file(self) -> None:
+        with self.assertRaisesRegex(puller.Refused, "pins.tsv pins no image named z"):
+            puller.pin_in("a\tx\n", "z", "pins.tsv")
 
 
 if __name__ == "__main__":

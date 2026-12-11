@@ -291,6 +291,26 @@ class Prove(unittest.TestCase):
             self.assertEqual(next(r for r in rows if r["name"] == "commit rules")["proven"], "2800")
 
 
+class PureDecisions(unittest.TestCase):
+    def test_a_job_with_no_row_and_a_row_with_no_job_are_each_a_problem(self) -> None:
+        rows = [{"kind": "job", "workflow": "main.yml", "name": "gone", "proven": "1", "note": "", "line": 1}]
+        self.assertEqual(["main.yml: job 'ci' has no row: add it as `unproven` (with its owner) until a green run proves it",
+                          "main.yml: row 'gone' names no job the workflow runs: remove it"],
+                         g.job_row_problems("main.yml", ["ci"], rows))
+
+    def test_the_gate_files_are_read_from_the_hooks_tuple_line(self) -> None:
+        self.assertEqual(["a.yml", "b.yml"], g.gate_files_in('GATING_WORKFLOW_FILES: tuple = ("a.yml", "b.yml")\n'))
+        self.assertEqual([], g.gate_files_in("nothing here"))
+
+    def test_a_gate_file_with_no_workflow_row_is_a_problem_and_no_file_is_one_too(self) -> None:
+        self.assertEqual(1, len(g._gate_workflow_problems(["main.yml"], [])))
+        self.assertIn("no GATING_WORKFLOW_FILES", g._gate_workflow_problems([], [])[0])
+
+    def test_the_registry_renders_under_the_comments_of_the_old_file(self) -> None:
+        rows = [{"kind": "job", "workflow": "m.yml", "name": "ci", "proven": "7"}]
+        self.assertEqual("# c\n" + g.HEADER + "\njob\tm.yml\tci\t7\n", g.rendered("# c\nold\n", rows))
+
+
 class ParseRows(unittest.TestCase):
     def test_rows_carry_their_line_and_comments_blanks_and_the_header_are_skipped(self) -> None:
         rows = g.parse_rows("# c\n" + g.HEADER + "\n\njob\tmain.yml\tbuild\t12\tnote\nworkflow\tci.yml\tci\tunproven\n", "t.tsv")

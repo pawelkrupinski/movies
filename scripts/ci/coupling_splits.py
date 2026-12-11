@@ -165,6 +165,15 @@ def claim_refusal(ctx: SplitContext, name: str, named: List[str], claims: Claims
     return original, ""
 
 
+def judged_line(original: str, verdict: SplitExplanation) -> Tuple[bool, str]:
+    """(honest?, the line saying so): the note of an admitted split, or the summary and every reason of a refused one."""
+    shown = ", ".join(f"{p} {v}" for p, v in verdict.values.items())
+    summary = f"split of {original} ({verdict.frozen}) into {shown}"
+    if verdict.why:
+        return False, f"{summary}: " + "; ".join(verdict.why)
+    return True, f"{summary}: their references ({len(verdict.union)}) within {original}'s {verdict.frozen}"
+
+
 def split_credit(rng: str, before: Rows, after: Rows, fanouts: Optional[Fanouts],
                  claims: Optional[Claims] = None,
                  explain: Optional[List[SplitExplanation]] = None) -> Tuple[Set[str], Set[str], List[str], List[str]]:
@@ -188,14 +197,13 @@ def split_credit(rng: str, before: Rows, after: Rows, fanouts: Optional[Fanouts]
         verdict = ctx.judge(original, pieces)
         if explain is not None:
             explain.append(verdict)
-        shown = ", ".join(f"{p} {v}" for p, v in verdict.values.items())
-        summary = f"split of {original} ({verdict.frozen}) into {shown}"
-        if verdict.why:
-            refused.append(f"{summary}: " + "; ".join(verdict.why))
+        honest, line = judged_line(original, verdict)
+        if not honest:
+            refused.append(line)
             continue
         admitted |= set(pieces)
         packages |= reached_packages(ctx.head, pieces, original, verdict.union)
-        notes.append(f"{summary}: their references ({len(verdict.union)}) within {original}'s {verdict.frozen}")
+        notes.append(line)
     return admitted, packages, notes, refused
 
 

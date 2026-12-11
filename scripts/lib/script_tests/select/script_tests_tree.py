@@ -73,6 +73,23 @@ class Leftovers:
     def claimed(self) -> Set[str]:
         return {line[3:] for lines in self.polluted.values() for line in lines}
 
+    def paths(self) -> List[str]:
+        return [line[3:] for line in self.new]
+
+    def movable(self) -> Set[str]:
+        """The new paths that are untracked or ignored: the ones that can be moved aside (a changed tracked file cannot)."""
+        return {line[3:] for line in self.new if line[:3] in ("?? ", "!! ")}
+
+    def unclaimed_among(self, candidates: Dict[str, List[int]]) -> List[Tuple[str, List[int]]]:
+        """(status line, candidate tests) of each new path no test was found to make."""
+        claimed = self.claimed()
+        return [(self.line_of(p), candidates[p]) for p in self.paths() if p not in claimed]
+
+
+def run_order(candidates: Dict[str, List[int]], windows: Dict[int, Window]) -> List[int]:
+    """The candidate tests, each once, the quickest first (ties by index)."""
+    return sorted({i for c in candidates.values() for i in c}, key=lambda i: (windows[i].seconds, i))
+
 
 @dataclass(frozen=True)
 class Window:
@@ -127,18 +144,16 @@ class Attribution:
         return self.claim(left, windows) if left.new else left
 
     def claim(self, left: Leftovers, windows: Dict[int, Window]) -> Leftovers:
-        paths = [line[3:] for line in left.new]
-        movable = {line[3:] for line in left.new if line[:3] in ("?? ", "!! ")}
+        paths, movable = left.paths(), left.movable()
         candidates = self.candidates(paths, windows)
-        order = sorted({i for c in candidates.values() for i in c}, key=lambda i: (windows[i].seconds, i))
+        order = run_order(candidates, windows)
         print(f"\nrun-script-tests: {len(left.new)} path(s) left in the checkout; running each of the {len(order)} "
               "test(s) running when they were made again, alone", flush=True)
         self.moved = self.move_aside([p for p in paths if p in movable], self.aside)
         slowest = self.run_alone(order, paths, movable, left)
         self.control_window(slowest, movable, left)
         self.restore()
-        claimed = left.claimed()
-        left.unclaimed = [(left.line_of(p), candidates[p]) for p in paths if p not in claimed]
+        left.unclaimed = left.unclaimed_among(candidates)
         return left
 
     def run_alone(self, order: Sequence[int], paths: Sequence[str], movable: Set[str], left: Leftovers) -> int:

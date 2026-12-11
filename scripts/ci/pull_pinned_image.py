@@ -84,13 +84,18 @@ class Pin:
         return str(getattr(self, name))
 
 
+def pin_in(text: str, name: str, pins: str) -> Pin:
+    """The pin of `name` in the pins file `text` (read from `pins`): its image and mirror cells, or Refused."""
+    for line in text.split("\n"):
+        cells = line.split("\t")
+        if cells[0] == name:
+            return Pin(cells[1] if len(cells) > 1 else "", cells[2] if len(cells) > 2 else "")
+    raise Refused(f"::error::{pins} pins no image named {name}")
+
+
 def read_pin(pins: str, name: str) -> Pin:
     with open(pins) as f:
-        for line in f.read().split("\n"):
-            cells = line.split("\t")
-            if cells[0] == name:
-                return Pin(cells[1] if len(cells) > 1 else "", cells[2] if len(cells) > 2 else "")
-    raise Refused(f"::error::{pins} pins no image named {name}")
+        return pin_in(f.read(), name, pins)
 
 
 def say(line: str) -> None:

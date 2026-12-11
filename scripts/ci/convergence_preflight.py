@@ -40,6 +40,24 @@ def said(stderr: str) -> str:
     return stderr[:200].rstrip("\n")
 
 
+def pair_of(first: str) -> Optional[tuple[str, str]]:
+    """(corpus run, tree asset) of a pin file's first line (`<corpus> <_> <tree>`), None when it has fewer than 3 fields."""
+    fields = first.split()
+    return (fields[0], fields[2]) if len(fields) >= 3 else None
+
+
+def countries_to_check(codes: str, recording: str, pins_known: bool) -> List[str]:
+    """The country codes whose pair is checked: all of a recording's; a pin's only where the pins could be read."""
+    return [c for c in codes.split(",") if c] if recording or pins_known else []
+
+
+def verdict(problems: int, recording: str, codes: str) -> tuple[str, int]:
+    """(the closing line, the exit status) of a run that found `problems`."""
+    if problems:
+        return f"{problems} problem(s): no leg would replay its pair, so none starts", 1
+    return f"every leg's pair is there ({f'recording {recording}, ' if recording else ''}countries {codes})", 0
+
+
 class Preflight:
     def __init__(self, gh: tool_github.GitHub, env: Mapping[str, str], work: str) -> None:
         self.gh = gh
@@ -145,11 +163,11 @@ class Preflight:
                 first = f.read().split("\n")[0]
         except OSError:
             first = ""
-        fields = first.split()
-        if len(fields) < 3:
+        pair = pair_of(first)
+        if pair is None:
             self.error(f"hermetic-{code}.txt is malformed: '{first}'")
             return
-        corpus, tree = fields[0], fields[2]
+        corpus, tree = pair
         if not self.has_asset(tree):
             self.error(f"{code}: the pinned tree {tree} is not in release {self.tag} (it keeps the newest five) -- a "
                        "hermetic leg replays nothing else")
@@ -159,16 +177,14 @@ class Preflight:
         self.read_releases()
         if not recording and self.assets_known:
             self.download_pins()
-        for code in (c for c in codes.split(",") if c):
+        for code in countries_to_check(codes, recording, self.assets_known):
             if recording:
                 self.recorded(code, recording)
-            elif self.assets_known:
+            else:
                 self.pinned(code)
-        if self.problems:
-            print(f"{self.problems} problem(s): no leg would replay its pair, so none starts")
-            return 1
-        print(f"every leg's pair is there ({f'recording {recording}, ' if recording else ''}countries {codes})")
-        return 0
+        line, status = verdict(self.problems, recording, codes)
+        print(line)
+        return status
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
