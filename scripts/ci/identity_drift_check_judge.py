@@ -9,7 +9,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass, field
-from typing import List, Mapping, Tuple
+from typing import List, Mapping, Optional, Tuple
 
 from cli import tool_actions
 import tool_process
@@ -27,6 +27,48 @@ class Differential:
     removed: int = 0
     red: List[str] = field(default_factory=lambda: [])
     calm: List[str] = field(default_factory=lambda: [])
+
+
+    def add(self, seed: str, new: int, pre: int, removed: int) -> None:
+        self.new, self.pre, self.removed = self.new + new, self.pre + pre, self.removed + removed
+        (self.red if new > 0 else self.calm).append(seed)
+
+    def seed_lines(self) -> str:
+        return "".join(s + "\n" for s in self.red + self.calm if s)
+
+    def backlog_notice(self, seed_said: str) -> Optional[str]:
+        if self.pre <= 0:
+            return None
+        return (f"{self.pre} pre-existing (backlog) flip(s) on seed(s) {seed_said} -- in the base too, "
+                "not failed (identity-flip-backlog.tsv; the explorer files new ones)")
+
+
+def scenario_lines(text: str) -> str:
+    """The `scenario: ` lines of the comparer's report, as printed."""
+    return "".join(line + "\n" for line in text.split("\n") if line.startswith("scenario: "))
+
+
+def diff_side(how: str, base: str, base_flips: str) -> Tuple[List[str], str]:
+    """drift_diff.py's base argument and the line saying what the base is."""
+    if how == "same-code":
+        return ["--same-code"], f"base {base[:12]} (the same identity code: nothing replayed twice)"
+    return ["--base", base_flips], f"base {base[:12]} ({how})"
+
+
+def diff_counts(summary: str) -> Tuple[int, int, int]:
+    """(new, pre-existing, removed) of drift_diff.py's last line."""
+    n, p, r = (int(re.sub(rf".*{k}=([0-9]+).*", r"\1", summary)) for k in ("new", "pre-existing", "removed"))
+    return n, p, r
+
+
+def reproduction(cc: str, root: str, seeds: str, slices_stdout: str) -> str:
+    """The one-line reproducer: the seeds, then each red slice (a line of drift_seeds.py slices) relative to the checkout."""
+    slice_paths = [line for line in slices_stdout.split("\n") if line]
+    repro = f"IdentityDrift {cc} --seed {seeds}"
+    for slice_path in slice_paths:
+        relative = slice_path[len(root) + 1:] if slice_path.startswith(root + "/") else slice_path
+        repro += f"; slice: IdentityDrift {cc} --slice {relative} --seed {seeds}"
+    return repro
 
 
 class Judge:
@@ -79,7 +121,7 @@ class Judge:
                 sys.stdout.write(read(report))
                 return self.no_verdict(f"identity drift ({self.cc}): the scenarios of seed {s} could not be read")
         text = read(report)
-        sys.stdout.write("".join(line + "\n" for line in text.split("\n") if line.startswith("scenario: ")))
+        sys.stdout.write(scenario_lines(text))
         return self.harness_error(harness, text) if harness else 0
 
     def harness_error(self, seeds: List[str], report: str) -> int:
@@ -96,11 +138,7 @@ class Judge:
 
     def seed_diff(self, seed: str, result: Differential) -> int:
         base = read(self.path("base", f"base-{seed}.txt")).strip()
-        how = self.how(seed)
-        if how == "same-code":
-            side, said = ["--same-code"], f"base {base[:12]} (the same identity code: nothing replayed twice)"
-        else:
-            side, said = ["--base", self.path("base", f"flips-{seed}.tsv")], f"base {base[:12]} ({how})"
+        side, said = diff_side(self.how(seed), base, self.path("base", f"flips-{seed}.tsv"))
         log = self.path(f"diff-{seed}.txt")
         code = self.diff_run(seed, side, said, log)
         if code > 1:
@@ -109,9 +147,7 @@ class Judge:
         lines = read(log).rstrip("\n").split("\n")
         with open(self.path("diff.txt"), "a") as out:
             out.write("".join(line + "\n" for line in lines[:-1]))
-        n, p, r = (int(re.sub(rf".*{k}=([0-9]+).*", r"\1", lines[-1])) for k in ("new", "pre-existing", "removed"))
-        result.new, result.pre, result.removed = result.new + n, result.pre + p, result.removed + r
-        (result.red if n > 0 else result.calm).append(seed)
+        result.add(seed, *diff_counts(lines[-1]))
         return 0
 
     def diff_run(self, seed: str, side: List[str], said: str, log: str) -> int:
@@ -134,11 +170,10 @@ class Judge:
                 return 2, result
         sys.stdout.write(read(self.path("diff.txt")))
         with open(self.path("seed"), "w") as f:
-            f.write("".join(s + "\n" for s in result.red + result.calm if s))
-        if result.pre > 0:
-            self.actions.annotate("notice", f"identity drift ({self.cc})",
-                                  f"{result.pre} pre-existing (backlog) flip(s) on seed(s) {seed_said} -- in the base too, "
-                                  "not failed (identity-flip-backlog.tsv; the explorer files new ones)")
+            f.write(result.seed_lines())
+        notice = result.backlog_notice(seed_said)
+        if notice is not None:
+            self.actions.annotate("notice", f"identity drift ({self.cc})", notice)
         return 0, result
 
     # ── the verdict, the reproducer, the summary ────────────────────────────────────────────
@@ -166,8 +201,4 @@ class Judge:
         done = self.runner.capture(tool_process.Command(
             ["python3", os.path.join(self.root, "scripts/ci/drift_seeds.py"), "slices", self.cc, self.fixtures,
              self.path(f"drift-{self.cc}.tsv"), *new], self.env))
-        repro = f"IdentityDrift {self.cc} --seed {seeds}"
-        for slice_path in (line for line in done.stdout.split("\n") if line):
-            relative = slice_path[len(self.root) + 1:] if slice_path.startswith(self.root + "/") else slice_path
-            repro += f"; slice: IdentityDrift {self.cc} --slice {relative} --seed {seeds}"
-        return repro
+        return reproduction(self.cc, self.root, seeds, done.stdout)

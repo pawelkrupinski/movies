@@ -45,6 +45,11 @@ def history(since: str) -> List[Dict[str, int]]:
     log = subprocess.run(["git", "log", f"--since={since}", "--no-merges", "--no-renames", "--format=%x00", "--numstat",
                           "--", *[f"{m}/src/main" for m in PRODUCTION_MODULES]],
                          check=True, capture_output=True, text=True).stdout
+    return commits_of(log)
+
+
+def commits_of(log: str) -> List[Dict[str, int]]:
+    """`git log --format=%x00 --numstat`'s commits (NUL-separated): each one's production sources and their lines added + deleted."""
     commits = []
     for entry in log.split("\x00"):
         changed: Dict[str, int] = {}

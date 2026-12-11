@@ -141,7 +141,12 @@ def hook_plan(c: Checkout, prefix: str) -> Tuple[Optional[str], List[str]]:
     if not os.path.exists(plan_file):
         return None, []
     with open(plan_file, encoding="utf-8") as fh:
-        lines = [line.rstrip("\n") for line in fh if line.strip()]
+        return parse_plan(fh.read())
+
+
+def parse_plan(text: str) -> Tuple[Optional[str], List[str]]:
+    """(summary, sbt lines) of a hook plan: the first `# ` line is the summary, the other non-comment lines the sbt lines."""
+    lines = [line for line in text.split("\n") if line.strip()]
     return next((line[2:] for line in lines if line.startswith("# ")), ""), [l for l in lines if not l.startswith("#")]
 
 

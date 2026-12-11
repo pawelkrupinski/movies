@@ -19,6 +19,15 @@ DRIFT_HINT = ("the incremental state ends elsewhere than a whole resolve, or a t
               "at its check's birth: scripts/ci/commit_rules.py)")
 
 
+def group_outcome(rc: str, found: List[str]) -> str:
+    """A spec group's outcome from its exit text and its failing specs: `passed`, `could-not-run` or `failed`."""
+    if rc == "0" and not found:
+        return "passed"
+    if rc == "2" and not found:
+        return "could-not-run"
+    return "failed"
+
+
 def lines(path: str) -> List[str]:
     """The file's lines as sed and grep read them ([] when it is missing)."""
     try:
@@ -120,9 +129,10 @@ class Verdict:
         rc = "\n".join(lines(exit_file)).rstrip("\n") if os.path.isfile(exit_file) else "2"  # `$(cat exit || echo 2)`
         log = os.path.join(folder, "sbt.log")
         found = sbt.failures(log) if os.path.isfile(log) else []
-        if rc == "0" and not found:
+        outcome = group_outcome(rc, found)
+        if outcome == "passed":
             print(f"  {name:<11} passed")
-        elif rc == "2" and not found:
+        elif outcome == "could-not-run":
             print(f"  {name:<11} could not run{why_not(os.path.join(folder, 'ci-run.log'), 'identity-ci-run')} "
                   f"({folder}/)")
             self.unknown.append(name)

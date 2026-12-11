@@ -2,6 +2,7 @@
 each-alone scripts' $ORDER_FAILED_FILE -- and the default-order command its control pass runs for them, per leg."""
 from __future__ import annotations
 
+import glob
 import os
 import re
 from typing import Iterable, List, Mapping, Sequence
@@ -44,13 +45,12 @@ def failed_suites(log: str) -> List[str]:
 
 def failed_junit(directory: str) -> List[str]:
     """The class of each <testcase> holding a <failure or <error, in every *.xml under <directory>."""
-    if not os.path.isdir(directory):
-        return []
-    text = ""
-    for top, _, files in os.walk(directory):
-        for name in files:
-            if name.endswith(".xml"):
-                text += read_text(os.path.join(top, name))
+    xml = sorted(glob.glob(os.path.join(directory, "**", "*.xml"), recursive=True))
+    return failed_classes("".join(read_text(path) for path in xml))
+
+
+def failed_classes(text: str) -> List[str]:
+    """The class of each <testcase> holding a <failure or <error, in JUnit XML text."""
     cases = ["<testcase " + piece for piece in text.replace("\n", " ").split("<testcase ")[1:]]
     return unique(m.group(1) for c in cases if FAILED_CASE.match(c) for m in [CLASSNAME.match(c)] if m)
 

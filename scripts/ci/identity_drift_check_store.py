@@ -68,21 +68,38 @@ class Keys:
         return lines_key(*kept)
 
     def recording_key(self, fixtures: str) -> str:
-        parts = "".join(f"{v}\n" for v in (self.cc, *(self.env.get(f"KINOWO_CONVERGENCE_{k}", "") for k in
-                                                       ("PIN_CORPUS_RUN", "TREE_ASSET", "FILL_ASSETS"))))
-        data = parts.encode()
         cc = self.cc
-        for path in (f"{fixtures}/corpus/cinema-scrapes-{cc}.json.gz", f"{fixtures}/identity-unmatched/{cc}.json.gz",
-                     f"{fixtures}/identity-unmatched/{cc}.inputs"):
-            if os.path.isfile(path):
-                with open(path, "rb") as f:
-                    data += f.read()
-        data += "".join(f"{line}\n" for line in enrichment_listing(fixtures, self.cc)).encode()
-        self.recording = hashlib.sha256(data).hexdigest()[:24]
+        env_values = [self.env.get(f"KINOWO_CONVERGENCE_{k}", "") for k in ("PIN_CORPUS_RUN", "TREE_ASSET", "FILL_ASSETS")]
+        paths = (f"{fixtures}/corpus/cinema-scrapes-{cc}.json.gz", f"{fixtures}/identity-unmatched/{cc}.json.gz",
+                 f"{fixtures}/identity-unmatched/{cc}.inputs")
+        self.recording = recording_digest(cc, env_values, [read_bytes(p) for p in paths if os.path.isfile(p)],
+                                          enrichment_listing(fixtures, cc))
         return self.recording
 
     def asset(self, kind: str, code: str, seed: str) -> str:
         return f"drift-{kind}-{self.cc}-{seed}-{lines_key(code, self.recording, seed)}.tsv.gz"
+
+
+def read_bytes(path: str) -> bytes:
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def recording_digest(cc: str, env_values: List[str], blobs: List[bytes], listing: List[str]) -> str:
+    """The recording's key: the country, the pinned inputs' names, the recording's files and the enrichment listing."""
+    data = "".join(f"{v}\n" for v in (cc, *env_values)).encode() + b"".join(blobs)
+    data += "".join(f"{line}\n" for line in listing).encode()
+    return hashlib.sha256(data).hexdigest()[:24]
+
+
+def worth_keeping(release: str, exists: bool, size: int, already: bool) -> bool:
+    """A result is stored when there is a store, a non-empty result and no copy of it there yet."""
+    return bool(release) and exists and size > 0 and not already
+
+
+def asset_kind(asset: str) -> str:
+    """`drift-<kind>-<cc>-...`: the kind."""
+    return asset[len("drift-"):].split("-", 1)[0]
 
 
 def enrichment_listing(fixtures: str, cc: str) -> List[str]:
@@ -131,13 +148,14 @@ class Store:
 
     def keep(self, path: str, asset: str) -> None:
         """Store a result -- room made first (release-store-prune.sh: GitHub's 1000-asset cap) -- never failing."""
-        if not self.release or not os.path.isfile(path) or os.path.getsize(path) == 0 or self.stored(asset):
+        exists = os.path.isfile(path)
+        if not worth_keeping(self.release, exists, os.path.getsize(path) if exists else 0, self.stored(asset)):
             return
         if not self.github.succeeds(["release", "view", self.release], 120):
             self.script("gh-release.sh", "create", self.release, "--prerelease", "--title", "Identity drift store (rolling)",
                         "--notes", "The drift gate's flips per seed, keyed by identity code, recording and seed "
                         "(scripts/ci/identity-drift-check.sh). A cache, not a version of anything.")
-        kind = asset[len("drift-"):].split("-", 1)[0]
+        kind = asset_kind(asset)
         self.runner.run(tool_process.Command([os.path.join(self.root, "scripts/ci/release-store-prune.sh"), self.release,
                                               f"drift-{kind}-{self.cc}-", "48",
                                               self.env.get("DRIFT_STORE_ASSETS") or "900"], self.env))

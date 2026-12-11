@@ -55,20 +55,28 @@ def prefixes(path: str) -> list[str]:
         return [line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")]
 
 
+def range_base(head: str, since: str, since_is_ancestor: bool) -> str:
+    """The range's base: `since` when it is an ancestor of the head, else the head's parent."""
+    return since if since and since_is_ancestor else f"{head}^"
+
+
+def watched_hits(diff_stdout: str, watched: list[str]) -> list[str]:
+    """The changed paths under a watched prefix, sorted."""
+    return sorted(p for p in diff_stdout.split("\n") if p and any(p.startswith(w) for w in watched))
+
+
 def decide(head: str, since: str, paths_file: str) -> int:
-    base = f"{head}^"
-    if since:
-        if tool_git.Git.here().ok("merge-base", "--is-ancestor", since, head, quiet=True):
-            base = since
-        else:
-            print(f"harness-aa: {since[:12]} is unknown here or no ancestor of {head[:12]}: judging the parent alone",
-                  file=sys.stderr)
+    ancestor = bool(since) and tool_git.Git.here().ok("merge-base", "--is-ancestor", since, head, quiet=True)
+    base = range_base(head, since, ancestor)
+    if since and not ancestor:
+        print(f"harness-aa: {since[:12]} is unknown here or no ancestor of {head[:12]}: judging the parent alone",
+              file=sys.stderr)
     diff = tool_git.Git.here().call("diff", "--name-only", "--no-renames", base, head, quiet=True)
     if diff.code != 0:
         print(f"harness-aa: could not diff {base}..{head}: {diff.stderr.strip()}", file=sys.stderr)
         return 2
     watched = prefixes(paths_file)
-    hit = sorted(p for p in diff.stdout.split("\n") if p and any(p.startswith(w) for w in watched))
+    hit = watched_hits(diff.stdout, watched)
     print(f"harness-aa={'true' if hit else 'false'}")
     print(f"harness-aa-paths={' '.join(hit)}")
     return 0

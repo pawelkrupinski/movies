@@ -83,7 +83,7 @@ class Replayer:
                                      guard_env, self.root, None)
         self.code = sbt.wait()
         stop_guard(guard, reason)
-        if os.path.isfile(reason) and os.path.getsize(reason) > 0:
+        if has_reason(reason):
             sys.stderr.write(tail(log))
             with open(reason) as f:
                 said = (f"identity drift ({self.cc}): the replay was ended before the runner ran out of memory, so nothing"
@@ -114,10 +114,19 @@ class Replayer:
                   f"kept:{kept} in {to}", file=sys.stderr, flush=True)
 
 
+def has_reason(reason: str) -> bool:
+    return os.path.isfile(reason) and os.path.getsize(reason) > 0
+
+
+def guard_idle(reason_written: bool, still_running: bool) -> bool:
+    """An idle guard (no reason written, still running) is stopped; one that wrote its reason finishes its KILL pass."""
+    return not reason_written and still_running
+
+
 def stop_guard(guard: Handle, reason: str) -> None:
     """An idle guard is stopped now; one ending the tree (its reason written)
     finishes its KILL pass. Either way this succeeds."""
-    if not (os.path.isfile(reason) and os.path.getsize(reason) > 0) and guard.poll() is None:
+    if guard_idle(has_reason(reason), guard.poll() is None):
         try:
             guard.send_signal(signal.SIGTERM)
         except OSError:
