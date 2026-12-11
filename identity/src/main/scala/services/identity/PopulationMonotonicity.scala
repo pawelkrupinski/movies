@@ -151,24 +151,32 @@ object PopulationMonotonicity {
         f" a3_apart=$apart contested_bare=${contested.size} contested_bare_taking=$contestedTaking seconds=$seconds%.0f"
   }
 
-  /** Every family of `whole` (the corpus resolve of `listings`) holding two listings or more, one of them `focus`ed, at most `maxFamily`, walked
-   *  along `count` arrival chains of at most `steps` steps, smallest family id first, until `budgetSeconds` is spent on
+  /** How far a report walks: `count` arrival chains a family, until `budgetSeconds` is spent, on `threads` threads. */
+  final case class WalkBounds(count: Int = 4, budgetSeconds: Double = 900, threads: Int = 1)
+
+  /** The most steps an arrival chain is cut into. */
+  private val Steps = 6
+  /** The largest family a report walks; a bigger one is counted as too large. */
+  private val MaxFamily = 300
+
+  /** Every family of `whole` (the corpus resolve of `listings`) holding two listings or more, at most `MaxFamily`, walked
+   *  along `count` arrival chains of at most `Steps` steps, smallest family id first, until `budgetSeconds` is spent on
    *  `stopwatch` (the caller's: a tool's composition root hands down its own). On `threads` threads: each family's walk
    *  reads the corpus's context and answers and writes nothing they hold (its resolves build their own generation and
    *  scope), so families walk side by side and their findings are gathered in family order -- the same report as one
    *  thread's while the budget is not spent (a family starts, on any thread, only while it is not). */
   def report(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs, whole: Resolution,
-             stopwatch: tools.Stopwatch, count: Int = 4, steps: Int = 6, budgetSeconds: Double = 900, maxFamily: Int = 300,
-             focus: ListingKey => Boolean = _ => true, threads: Int = 1): Report = {
+             stopwatch: tools.Stopwatch, bounds: WalkBounds = WalkBounds()): Report = {
+    import bounds.*
     val started    = stopwatch.start()
     val all        = listings.sorted.distinctBy(_.key)
     val subsets    = Subsets.of(all, lookups, normalizer, inputs)
     val nodeOf     = subsets.generation.nodeOfListing
-    val families   = multiListingFamilies(all, whole.familyOf, focus)
-    val (fits, large) = families.partition(_._2.sizeIs <= maxFamily)
+    val families   = multiListingFamilies(all, whole.familyOf, _ => true)
+    val (fits, large) = families.partition(_._2.sizeIs <= MaxFamily)
     // a family is walked only when it starts inside the budget; none when it does not
     def walkedInTime(members: Seq[Listing]): Option[(Option[FamilyFlips], Int)] =
-      Option.when(started.seconds < budgetSeconds)(new FamilyWalk(members, subsets, whole).walked(nodeOf, count, steps))
+      Option.when(started.seconds < budgetSeconds)(new FamilyWalk(members, subsets, whole).walked(nodeOf, count, Steps))
     val walks     = Regions.inOrder(fits, threads) { case (_, members) => walkedInTime(members) }
     val walked    = walks.count(_.isDefined)
     val apart     = walks.flatten.map(_._2).sum

@@ -62,16 +62,14 @@ object ListingIntake {
     val offer = scraped.copy(films = scraped.films.filter(_.showtimes.nonEmpty))
     if (offer.films.isEmpty) Verdict(known, guard, Outcome.Kept)
     else if (offer.viaFallback) Verdict(union(cinema, known, offer.films), guard, Outcome.Added)
-    else {
-      val landed = ScrapeGuardState(sourceKey = offer.sourceKey.orElse(guard.sourceKey))
-      if (known.nonEmpty && ScrapeHealth.isRewire(guard.sourceKey, offer.sourceKey)) Verdict(offer.films, landed, Outcome.Replaced)
-      else judgedByGuards(cinema, known, offer, guard, landed, now, maxRejections, normalizer)
-    }
+    else if (known.nonEmpty && ScrapeHealth.isRewire(guard.sourceKey, offer.sourceKey)) Verdict(offer.films, landedGuard(offer, guard), Outcome.Replaced)
+    else judgedByGuards(cinema, known, offer, guard, now, maxRejections, normalizer)
   }
 
   /** A scrape of the venue's own source, as the depth guard and then the breadth guard judge it. */
-  private def judgedByGuards(cinema: Cinema, known: Seq[CinemaMovie], offer: Offer, guard: ScrapeGuardState, landed: ScrapeGuardState,
-                      now: LocalDateTime, maxRejections: Int, normalizer: TitleNormalizer): Verdict =
+  private def judgedByGuards(cinema: Cinema, known: Seq[CinemaMovie], offer: Offer, guard: ScrapeGuardState,
+                      now: LocalDateTime, maxRejections: Int, normalizer: TitleNormalizer): Verdict = {
+    val landed = landedGuard(offer, guard)
     ScrapeHealth.depth(upcomingShowtimes(known, now), upcomingShowtimes(offer.films, now), guard.depthRejections, maxRejections) match {
       case ScrapeHealth.Depth.Reject(consecutive) =>
         Verdict(known, guard.copy(depthRejections = consecutive), Outcome.Kept, Seq(Guarded.DepthReject))
@@ -87,6 +85,11 @@ object ListingIntake {
           case ScrapeHealth.Breadth.Healthy           => Verdict(offer.films, landed, Outcome.Replaced, deep)
         }
     }
+  }
+
+  /** The guards' state a scrape that replaces or is added in full leaves: its rejection counts reset, its source remembered. */
+  private def landedGuard(offer: Offer, guard: ScrapeGuardState): ScrapeGuardState =
+    ScrapeGuardState(sourceKey = offer.sourceKey.orElse(guard.sourceKey))
 
   /** The showtimes `films` hold after `now`. */
   private def upcomingShowtimes(films: Seq[CinemaMovie], now: LocalDateTime): Int = films.iterator.map(_.showtimes.count(_.dateTime.isAfter(now))).sum

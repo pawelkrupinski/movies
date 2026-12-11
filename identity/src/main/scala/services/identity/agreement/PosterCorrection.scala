@@ -51,9 +51,8 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
       // names a nearer film — the correction is read again once it is in (the poster asked: [[StoredCorrection.waiting]])
       // — else a listing joining a corrected take, its poster not hashed yet, took the whole cluster back to the model's
       // film until it was (PL "Ktoś całkiem obcy", 2026-10-25)
-      val pending = venue.exists(_._2 == Answer.Unknown)
       if (own == Answer.Unknown || venue.forall(_._2 == Answer.Unknown)) Answer.Unknown
-      else farVeto(digested, model, venue, own.answered.getOrElse(Nil), pending, reads, asked, hashes)
+      else farVeto(digested, model, venue, own.answered.getOrElse(Nil), reads, asked, hashes)
     }
   }
 
@@ -66,10 +65,11 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
   }
 
   /** The candidate the venue posters none of the take's own (`held`) comes near match instead ([[PosterEvidence.veto]]) —
-   *  `Unknown` while it names none and a venue poster is not hashed yet (`pending`). */
+   *  `Unknown` while it names none and a venue poster of `venue` is not hashed yet. */
   private def farVeto(digested: AgreementEvidence.Cluster, model: TmdbId, venue: Seq[(String, Answer[Option[PosterHash]])], held: Seq[PosterHash],
-                      pending: Boolean, reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question],
+                      reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question],
                       hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
+    val pending = venue.exists(_._2 == Answer.Unknown)
     // the venue posters none of the take's own comes near: only they can name another film against it
     val far  = venue.collect { case (url, Answer.Known(Some(poster))) if !PosterEvidence.nearest(Seq(poster), held).exists(_ <= PosterEvidence.VetoBits) => url }.toSet
     if (far.isEmpty) if (pending) Answer.Unknown else Answer.Known(None)
