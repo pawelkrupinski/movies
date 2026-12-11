@@ -43,6 +43,11 @@ class Gate:
         self.skipped = False
         self.asked = self.mode in ("shadow", "enforce") and state.takes_moves
 
+    @property
+    def shadowed(self) -> bool:
+        """Whether THE SHADOW holds this gate's answer against the takes: it was asked and did not skip them."""
+        return self.asked and not self.skipped
+
     def ask(self) -> None:
         if not self.asked:
             return
@@ -96,6 +101,22 @@ class Gate:
             return None
         made = datetime.datetime.fromisoformat(first.replace("Z", "+00:00"))
         return int(self.ctx.clock() - made.timestamp())
+
+
+def moved_actual(code: int, stdout: str, results: "tuple[int, int]") -> str:
+    """What the takes did, from the `harness_aa.py moved` answer: "unknown" when it failed or a takes diff could not run (2)."""
+    return stdout.strip() if code == 0 and 2 not in results else "unknown"
+
+
+def gate_agrees(answer: str, actual: str) -> bool:
+    """A SKIP agrees only with takes that did not move; any other answer agrees with anything."""
+    return not (answer == "SKIP" and actual != "unmoved")
+
+
+def unsound_error(cc: str, agree: bool, actual: str, reasons: str) -> "list[str]":
+    """The annotation of a gate that said SKIP where the takes moved: none when it agreed."""
+    return [] if agree else [f"::error title=takes skip gate ({cc})::the gate said SKIP but the takes were {actual} -- the "
+                             f"gate is unsound; see {reasons}"]
 
 
 class Verdict:
@@ -173,23 +194,19 @@ class Verdict:
 
     def shadow(self) -> int:
         """THE SHADOW: the gate's answer held against the takes it was asked about; a SKIP where one moved fails (1)."""
-        if not self.gate.asked or self.gate.skipped:
+        if not self.gate.shadowed:
             return 0
         done = self.ctx.runner.capture(tool_process.Command(
             ["python3", os.path.join(self.ctx.here, "scripts/ci/harness_aa.py"), "moved", "--cc", self.ctx.cc, "--a",
              self.ctx.path("base"), "--b", self.ctx.path("head")], self.ctx.env))
-        actual = done.stdout.strip() if done.code == 0 else "unknown"
-        if 2 in (self.s.model, self.s.final):
-            actual = "unknown"
-        agree = not (self.gate.answer == "SKIP" and actual != "unmoved")
+        actual = moved_actual(done.code, done.stdout, (self.s.model, self.s.final))
+        agree = gate_agrees(self.gate.answer, actual)
         self.ctx.verdict(f"takes-skip-shadow ({self.ctx.cc}): mode={self.gate.mode} gate={self.gate.answer} actual={actual} "
                          f"agree={'yes' if agree else 'no'} base={self.s.base[:9]} head={self.ctx.head[:9]}", summary=True)
         self.post(actual, agree)
-        if agree:
-            return 0
-        self.ctx.verdict(f"::error title=takes skip gate ({self.ctx.cc})::the gate said SKIP but the takes were {actual} -- "
-                         f"the gate is unsound; see {self.ctx.path('gate', 'reasons.txt')}")
-        return 1
+        for error in unsound_error(self.ctx.cc, agree, actual, self.ctx.path("gate", "reasons.txt")):
+            self.ctx.verdict(error)
+        return int(not agree)
 
     def post(self, actual: str, agree: bool) -> None:
         repository, sha = self.ctx.env.get("GITHUB_REPOSITORY", ""), self.ctx.env.get("GITHUB_SHA", "")

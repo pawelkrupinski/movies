@@ -48,6 +48,17 @@ COUNTRIES = ("pl", "de", "uk", "us", "es")
 RECORDER = "worker/Test/runMain clients.tools.RecordAllDataToFixture"
 
 
+def start_refusal(env: Mapping[str, str]) -> str:
+    """Why a recording cannot start ("" when it can): a key missing, or a country outside COUNTRIES."""
+    missing = [key for key in REQUIRED if not env.get(key)]
+    if missing:
+        return (f"Missing required key(s): {' '.join(missing)} — set them in the environment (or the Touch ID vault, "
+                "namespace movies) before recording.")
+    if (env.get("KINOWO_COUNTRY") or "pl") not in COUNTRIES:
+        return f"KINOWO_COUNTRY='{env.get('KINOWO_COUNTRY')}' is not one of pl|de|uk|us|es."
+    return ""
+
+
 class Recording:
     def __init__(self, root: str, env: Mapping[str, str], runner: tool_process.Runner, out: TextIO,
                  err: TextIO) -> None:
@@ -65,24 +76,20 @@ class Recording:
         self.out.write(line + "\n")
         self.out.flush()
 
-    def country(self) -> Optional[str]:
-        """WHICH country. `Country.fromEnv` reads the singular KINOWO_COUNTRY while the worker wiring reads the plural
-        KINOWO_COUNTRIES, and anything that consults only one falls back to Poland -- so both are set."""
+    def country(self) -> str:
+        """WHICH country (a valid one: `start_refusal`). `Country.fromEnv` reads the singular KINOWO_COUNTRY while the
+        worker wiring reads the plural KINOWO_COUNTRIES, and anything that consults only one falls back to Poland -- so
+        both are set."""
         country = self.env.get("KINOWO_COUNTRY") or "pl"
-        if country not in COUNTRIES:
-            return None
         directory = self.env.get("KINOWO_FIXTURE_DIR") or ("today" if country == "pl" else f"today-{country}")
         self.env.update(KINOWO_COUNTRY=country, KINOWO_COUNTRIES=country, KINOWO_FIXTURE_DIR=directory)
         return country
 
     def run(self, zip_target: str) -> int:
-        missing = [key for key in REQUIRED if not self.env.get(key)]
-        if missing:
-            return self.error(f"Missing required key(s): {' '.join(missing)} — set them in the environment (or the Touch"
-                              " ID vault, namespace movies) before recording.")
+        refusal = start_refusal(self.env)
+        if refusal:
+            return self.error(refusal)
         country = self.country()
-        if country is None:
-            return self.error(f"KINOWO_COUNTRY='{self.env.get('KINOWO_COUNTRY')}' is not one of pl|de|uk|us|es.")
         name = self.env["KINOWO_FIXTURE_DIR"]
         relative = f"test/resources/fixtures/{name}"
         self.say(f"Recording the {country} fixture corpus into {relative} …")
@@ -92,7 +99,7 @@ class Recording:
         count = self.verified(relative)
         if count is None:
             return 1
-        return self.zipped(zip_target, name, count) if zip_target and count else (0 if count else 1)
+        return self.zipped(zip_target, name, count) if zip_target else 0
 
     def verified(self, relative: str) -> Optional[int]:
         """How many files the capture holds, said; None (failed) when it holds none or there is no capture at all."""

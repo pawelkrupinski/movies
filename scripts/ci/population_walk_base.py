@@ -19,7 +19,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -109,8 +109,8 @@ class BaseWalk:
             return
         with open(out, errors="replace") as f:
             walked = lines_of(f.read())
-        for name in todo:
-            self.keep(name, [ln for ln in walked if ln.startswith(f"# {name}: ") or ln.split("\t")[0] == name])
+        for name, part in walked_parts(walked, todo):
+            self.keep(name, part)
 
     def keep(self, name: str, part: List[str]) -> None:
         if not part:
@@ -124,6 +124,11 @@ class BaseWalk:
             with open(kept + ".part", "w") as f:
                 f.write(text)
             os.replace(kept + ".part", kept)
+
+
+def walked_parts(walked: List[str], todo: List[str]) -> List[Tuple[str, List[str]]]:
+    """Each slice of `todo` with the lines of the walk that are its own: its `# name: ` notes and its rows."""
+    return [(name, [ln for ln in walked if ln.startswith(f"# {name}: ") or ln.split("\t")[0] == name]) for name in todo]
 
 
 def captured_slices(directory: str) -> List[str]:

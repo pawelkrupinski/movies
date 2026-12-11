@@ -34,6 +34,23 @@ class Failed(Exception):
     """A copy that failed: said, and the run goes on."""
 
 
+def tree_plan(cc: str, run: str, releases: Tuple[str, str], source_assets: Mapping[str, str],
+              archived: Mapping[str, str]) -> Tuple[str, str, bool]:
+    """(what to say, the tree asset to copy -- "" when none, whether the country's tree is held) of a run's tree, from
+    the (source, archive) releases' assets (name -> size)."""
+    source, archive = releases
+    pattern = re.compile(rf"enrichment-{cc}-{run}\.tar\.(zst|gz)$")
+    tree = next((n for n in source_assets if pattern.match(n)), "")
+    if not tree and any(pattern.match(n) for n in archived):
+        return f"  enrichment-{cc}-{run}: only in {archive} already", "", True
+    if not tree:
+        return (f"  {cc}: {source} holds no enrichment-{cc}-{run} -- not a recording of {cc} (or already pruned): "
+                "skipped"), "", False
+    if archived.get(tree) == source_assets[tree]:
+        return f"  {tree}: archived already", "", True
+    return "", tree, True
+
+
 class Archiver:
     def __init__(self, gh: tool_github.GitHub, runner: tool_process.Runner, env: Mapping[str, str], work: str) -> None:
         self.gh = gh
@@ -70,25 +87,20 @@ class Archiver:
 
     def tree(self, cc: str, run: str) -> bool:
         """The country's tree archived (or already there): True; the recording holds none: False."""
-        pattern = re.compile(rf"enrichment-{cc}-{run}\.tar\.(zst|gz)$")
-        tree = next((n for n in self.source_assets if pattern.match(n)), "")
-        if not tree and any(pattern.match(n) for n in self.archived):
-            print(f"  enrichment-{cc}-{run}: only in {self.archive} already", flush=True)
-            return True
-        if not tree:
-            print(f"  {cc}: {self.source} holds no enrichment-{cc}-{run} -- not a recording of {cc} (or already "
-                  "pruned): skipped", flush=True)
-            return False
-        if self.archived.get(tree) == self.source_assets[tree]:
-            print(f"  {tree}: archived already", flush=True)
-            return True
+        said, tree, held = tree_plan(cc, run, (self.source, self.archive), self.source_assets, self.archived)
+        if said:
+            print(said, flush=True)
+        if tree:
+            self.copy(tree)
+        return held
+
+    def copy(self, tree: str) -> None:
         downloads = tempfile.mkdtemp(dir=self.work)
         if not self.gh.succeeds(["release", "download", self.source, "--pattern", tree, "--dir", downloads,
                                  "--clobber"], timeout=1800, quiet=False):
             raise Failed(f"could not download {tree} from {self.source}")
         self.upload(os.path.join(downloads, tree), tree)
         shutil.rmtree(downloads)
-        return True
 
     def corpus(self, cc: str, run: str) -> None:
         if any(re.match(rf"scrapes-{cc}-{run}\.tar\.(zst|gz)$", n) for n in self.archived):

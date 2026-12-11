@@ -60,5 +60,25 @@ class WhatChangedTest(unittest.TestCase):
         self.assertIn("  ... and 5 more", lines)
 
 
+class SessionReactionTest(unittest.TestCase):
+    def test_a_compaction_or_clear_forgets_and_announces_without_asking_where(self) -> None:
+        def never() -> bool:
+            raise AssertionError("asked")
+
+        for source in ("compact", "clear"):
+            self.assertEqual((True, True), decisions.session_reaction(source, never))
+
+    def test_startup_and_resume_announce_only_in_the_root_checkout(self) -> None:
+        for source in ("startup", "resume"):
+            self.assertEqual((False, True), decisions.session_reaction(source, lambda: True))
+            self.assertEqual((False, False), decisions.session_reaction(source, lambda: False))
+
+    def test_any_other_source_says_nothing_and_never_asks(self) -> None:
+        def never() -> bool:
+            raise AssertionError("asked")
+
+        self.assertEqual((False, False), decisions.session_reaction("other", never))
+
+
 if __name__ == "__main__":
     unittest.main()

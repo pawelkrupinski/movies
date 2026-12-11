@@ -205,16 +205,24 @@ class GitHub:
         def fetch() -> Dict[str, List[Record]]:
             found: Dict[str, List[Record]] = {}
             pages = self.api("actions/runs/%s/artifacts?per_page=100" % run["id"], pages=3)
-            for artifact in [a for page in pages for a in page.get("artifacts", [])]:
-                if artifact.get("expired") or not artifact["name"].startswith(METRICS_ARTIFACT_PREFIX):
-                    continue
+            for artifact in metrics_artifacts(pages):
                 lines = self._artifact_lines(artifact)
                 if lines:
                     found[artifact["name"]] = lines
             return found
-        if run.get("status") == "completed":
-            return self.cached("metrics2-%s-%s.json" % (run["id"], run.get("run_attempt") or 1), fetch)
-        return fetch()
+        cache_name = metrics_cache_name(run)
+        return self.cached(cache_name, fetch) if cache_name else fetch()
+
+
+def metrics_artifacts(pages: Iterable[Record]) -> List[Record]:
+    """The run's unexpired `ci-metrics-*` artifacts out of the API's pages of its artifacts."""
+    return [a for page in pages for a in page.get("artifacts", [])
+            if not a.get("expired") and a["name"].startswith(METRICS_ARTIFACT_PREFIX)]
+
+
+def metrics_cache_name(run: Record) -> str:
+    """The cache file of a completed run's metrics; "" for a run still going (its artifacts may yet grow)."""
+    return "metrics2-%s-%s.json" % (run["id"], run.get("run_attempt") or 1) if run.get("status") == "completed" else ""
 
 
 def keep_quietly(path: str, value: Any) -> None:

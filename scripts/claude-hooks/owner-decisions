@@ -159,14 +159,23 @@ def in_root_checkout(cwd):
     return git_dir is not None and git_dir == rev("--git-common-dir")
 
 
+def session_reaction(source, in_root):
+    """(forget the session's shown items, announce the notifier) of a SessionStart `source`: both after a compaction or
+    /clear; only the announcement on startup/resume, and then only in the root checkout (`in_root`, asked only then)."""
+    if source in ("compact", "clear"):
+        return True, True
+    return False, source in ("startup", "resume") and in_root()
+
+
 def session_start(hook):
     source, cwd = hook.get("source"), hook.get("cwd") or os.getcwd()
-    if source in ("compact", "clear"):
+    forget, announce = session_reaction(source, lambda: in_root_checkout(cwd))
+    if forget:
         try:
             os.remove(state_path(str(hook.get("session_id") or "unknown")))
         except OSError:
             pass
-    elif not (source in ("startup", "resume") and in_root_checkout(cwd)):
+    if not announce:
         return
     emit("SessionStart",
          "Start the owner inbox notifier now unless one is running: run `%s` with Bash run_in_background=true, not "
