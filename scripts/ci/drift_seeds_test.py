@@ -73,6 +73,13 @@ class FixedSetTest(unittest.TestCase):
             self.assertTrue(ds.add("de", seed, "Kino | X", "2026-11-07", self.path))
         self.assertEqual(sorted(len(ds.fixed("de", g, self.path)) for g in (1, 2)), [2, 3])
 
+    def test_the_row_to_append_is_decided_over_the_text_alone(self):
+        text = "country\tseed\tgroup\tdate\twhy\nde\t8\t1\t\t\nde\t64\t2\t\t\n"
+        self.assertIsNone(ds.row_to_append(text, "de", 8, "again", "2026-12-11"))
+        self.assertEqual("de\t9\t1\t2026-12-11\ta b\n", ds.row_to_append(text, "de", 9, " a   b ", "2026-12-11"))
+        self.assertEqual("\nes\t3\t1\td\tw\n", ds.row_to_append(text.rstrip("\n"), "es", 3, "w", "d"))
+        self.assertEqual([8, 9], ds.fixed_in(ds.seed_rows_in(text + "de\t9\t1\t\t\nde\t8\t1\t\t\n"), "de", 1))
+
     def test_malformed_row(self):
         for bad in ("de\tx\t1\t\t\n", f"de\t5\t{ds.GROUPS + 1}\t\t\n", "de\t5\t0\t\t\n"):
             with open(self.path, "a") as f:

@@ -27,6 +27,11 @@ class CiHttpCallsTest(unittest.TestCase):
         self.assertEqual(calls.read(d), {("tmdb", "enrich", "success"): 8, ("tmdb", "enrich", "http_429"): 2,
                                          ("omdb", "enrich", "success"): 1})
 
+    def test_rows_missing_their_outcome_count_as_unknown_and_a_float_count_is_whole(self):
+        rows = [{"phase": "scrape", "count": "2.0"}, {"service": "tmdb", "phase": "enrich", "outcome": "success", "count": "1"},
+                {"phase": "scrape", "count": "3"}]
+        self.assertEqual(calls.totals_of(rows), {("scrape", "scrape", "unknown"): 5, ("tmdb", "enrich", "success"): 1})
+
     def test_the_phase_stands_in_for_a_counter_without_a_service_label(self):
         d = tree({"1.tsv": "country\toutcome\tphase\tcount\nde\tsuccess\tscrape\t4\n"})
         self.assertEqual(calls.read(d), {("scrape", "scrape", "success"): 4})

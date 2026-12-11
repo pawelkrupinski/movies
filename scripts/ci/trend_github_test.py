@@ -29,6 +29,14 @@ class TrendGithubPureTest(unittest.TestCase):
         self.assertEqual((b'{"a":1}', ' <u>; rel="next"'), tg.split_response(b'HTTP/2 200\r\nLink: <u>; rel="next"\r\n\r\n{"a":1}'))
         self.assertEqual((b"body", ""), tg.split_response(b"HTTP/2 200\n\nbody"))
 
+    def test_a_runs_listing_names_its_filters_and_the_runs_are_cut_to_the_limit(self) -> None:
+        self.assertEqual("actions/runs?per_page=100&status=completed", tg.runs_path(None, None, None, "completed"))
+        self.assertEqual("actions/workflows/ci.yml/runs?per_page=100&status=queued&branch=main&created=%3E%3D2026-11-01",
+                         tg.runs_path("ci.yml", "main", ">=2026-11-01", "queued"))
+        pages = [{"workflow_runs": [1, 2]}, {"workflow_runs": [3]}]
+        self.assertEqual([1, 2, 3], tg.runs_in(pages, None))
+        self.assertEqual([1, 2], tg.runs_in(pages, 2))
+
 
 if __name__ == "__main__":
     unittest.main()

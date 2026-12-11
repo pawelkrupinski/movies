@@ -22,6 +22,7 @@ import glob
 import json
 import os
 import sys
+from typing import Dict, Iterable, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -43,19 +44,29 @@ def plan(requested):
     return {"include": include}, ",".join(f"{c}={SHARDS[c]}" for c in codes), " ".join(codes)
 
 
+def read_walk(path: str) -> Tuple[str, List[Dict[str, str]]]:
+    """(country code, rows) of one family-walks-<cc>.tsv."""
+    return os.path.basename(path)[len("family-walks-"):][:2], header_tsv.read(path)
+
+
+def cost_files(walks: Iterable[Tuple[str, List[Dict[str, str]]]]) -> Dict[str, str]:
+    """{country code: the text of its family-costs file}: each family's last row over the walks, families sorted."""
+    rows: Dict[str, Dict[str, List[str]]] = {}
+    for code, walked in walks:
+        for row in walked:
+            rows.setdefault(code, {})[row["family"]] = [row["family"], row["tier"], row["subsets"], row["seconds"]]
+    return {code: "family\ttier\tsubsets\tseconds\n" + "".join("\t".join(families[f]) + "\n" for f in sorted(families))
+            for code, families in rows.items()}
+
+
 def costs(source, out):
     """The cost files: family, tier, subsets and seconds of every walked family of a country, from its shards' walks."""
-    rows = {}
-    for path in glob.glob(os.path.join(source, "**", "family-walks-??.tsv"), recursive=True):
-        code = os.path.basename(path)[len("family-walks-"):][:2]
-        for row in header_tsv.read(path):
-            rows.setdefault(code, {})[row["family"]] = [row["family"], row["tier"], row["subsets"], row["seconds"]]
-    for code, families in sorted(rows.items()):
+    paths = glob.glob(os.path.join(source, "**", "family-walks-??.tsv"), recursive=True)
+    texts = cost_files(map(read_walk, paths))
+    for code, text in sorted(texts.items()):
         with open(os.path.join(out, f"family-costs-{code}.tsv"), "w", encoding="utf-8") as f:
-            f.write("family\ttier\tsubsets\tseconds\n")
-            for family in sorted(families):
-                f.write("\t".join(families[family]) + "\n")
-    return sorted(rows)
+            f.write(text)
+    return sorted(texts)
 
 
 def _dated(argv: list[str]) -> tuple[datetime.date, list[str]]:

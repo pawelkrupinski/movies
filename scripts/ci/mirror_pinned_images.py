@@ -68,15 +68,16 @@ class Skopeo:
             say(f"::warning::could not log in to {registry} as {user}")
 
 
-def rows(pins: str) -> List[Tuple[str, str, str]]:
+def pin_rows(text: str) -> List[Tuple[str, str, str]]:
     """Each pin row's name, image and mirror (comments and blank names left out), as `read -r name image mirror`."""
-    out: List[Tuple[str, str, str]] = []
+    cells = [line.split("\t", 2) + ["", ""] for line in text.split("\n")[:-1]]
+    return [(c[0], c[1], c[2]) for c in cells if c[0] and not c[0].startswith("#")]
+
+
+def rows(pins: str) -> List[Tuple[str, str, str]]:
+    """The pin rows of the file `pins`."""
     with open(pins) as f:
-        for line in f.read().split("\n")[:-1]:
-            cells = line.split("\t", 2) + ["", ""]
-            if cells[0] and not cells[0].startswith("#"):
-                out.append((cells[0], cells[1], cells[2]))
-    return out
+        return pin_rows(f.read())
 
 
 class Mirror:

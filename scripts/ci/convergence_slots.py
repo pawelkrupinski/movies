@@ -139,15 +139,16 @@ def ends_at(shares: Shares) -> float:
 # ── the measured costs ────────────────────────────────────────────────────────────────────────────────────────────────
 
 
+def parse_costs(text: str) -> Costs:
+    """{(code, phase): minutes} of the cost file's text; comments, the header and blank lines left out."""
+    rows = [line.rstrip("\n").split("\t")[:3] for line in text.splitlines(keepends=True)
+            if not (line.startswith("#") or line.startswith("code\t") or not line.strip())]
+    return {(code, phase): float(minutes) for code, phase, minutes in rows}
+
+
 def read_costs(path: str = COSTS_FILE) -> Costs:
-    out: Costs = {}
     with open(path, encoding="utf-8") as f:
-        for line in f:
-            if line.startswith("#") or line.startswith("code\t") or not line.strip():
-                continue
-            code, phase, minutes = line.rstrip("\n").split("\t")[:3]
-            out[(code, phase)] = float(minutes)
-    return out
+        return parse_costs(f.read())
 
 
 def write_costs(path: str, costs: Mapping[Tuple[str, str], Tuple[float, int]], runs: List[str]) -> None:

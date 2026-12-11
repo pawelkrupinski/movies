@@ -520,7 +520,7 @@ mixed	.github/scripts/convergence_release.py:GitHub.green_recordings	3
 mixed	.github/scripts/convergence_release.py:GitHub.optional	4
 mixed	.github/scripts/convergence_release.py:regular_files	6
 mixed	.github/scripts/convergence_setup.py:Setup.hermetic_pair	4
-mixed	.github/scripts/convergence_setup.py:Setup.pair	10
+mixed	.github/scripts/convergence_setup.py:Setup.pair	8
 mixed	.github/scripts/convergence_setup.py:Setup.pair_alone	4
 mixed	.github/scripts/convergence_setup.py:Setup.pins	3
 mixed	.github/scripts/convergence_setup.py:Setup.read_pin	4
@@ -738,7 +738,6 @@ mixed	scripts/ci/check-security-headers.py:check_host	4
 mixed	scripts/ci/check-security-headers.py:fetch	5
 mixed	scripts/ci/check-security-headers.py:redact	4
 mixed	scripts/ci/ci_http_calls.py:otlp_payload	3
-mixed	scripts/ci/ci_http_calls.py:read	6
 mixed	scripts/ci/ci_row_scope.py:Outputs.newest_green	4
 mixed	scripts/ci/ci_row_scope.py:Outputs.verdicts	5
 mixed	scripts/ci/ci_row_scope.py:Scripts.consumers_text	5
@@ -785,7 +784,6 @@ mixed	scripts/ci/convergence_reuse.py:cmd_verify	6
 mixed	scripts/ci/convergence_reuse.py:suite_of	5
 mixed	scripts/ci/convergence_rows.py:cmd_costs	4
 mixed	scripts/ci/convergence_rows.py:cmd_plan	6
-mixed	scripts/ci/convergence_slots.py:read_costs	5
 mixed	scripts/ci/corpus_shape_diff.py:findings_of	4
 mixed	scripts/ci/countries_disagree.py:export	3
 mixed	scripts/ci/coupling_exemption_history.py:coupling_trailers	3
@@ -820,16 +818,13 @@ mixed	scripts/ci/drift_explorer.py:file	6
 mixed	scripts/ci/drift_guard_rules.py:gauges_before_behaviour	9
 mixed	scripts/ci/drift_guard_rules.py:shipped_gauge_problem	6
 mixed	scripts/ci/drift_guard_rules.py:unmet_gauge_claims	6
-mixed	scripts/ci/drift_seeds.py:add	6
+mixed	scripts/ci/drift_seeds.py:add	3
 mixed	scripts/ci/drift_seeds.py:add_seed	4
-mixed	scripts/ci/drift_seeds.py:fixed	6
-mixed	scripts/ci/drift_seeds.py:read_set	5
 mixed	scripts/ci/drift_seeds.py:seeds_of	4
 mixed	scripts/ci/drift_seeds.py:seeds_text	4
 mixed	scripts/ci/drift_seeds.py:slices	4
 mixed	scripts/ci/family_flips_report.py:joined	3
 mixed	scripts/ci/family_flips_report.py:read_rows	3
-mixed	scripts/ci/family_shards.py:costs	5
 mixed	scripts/ci/gating_checks.py:_lint_command	3
 mixed	scripts/ci/gating_checks.py:_prove_command	4
 mixed	scripts/ci/gating_checks.py:_sync_command	3
@@ -939,7 +934,6 @@ mixed	scripts/ci/lint_reads_trace.py:tracked	6
 mixed	scripts/ci/lint_registry_reads.py:report	9
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.call	4
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.served	3
-mixed	scripts/ci/mirror_pinned_images.py:rows	4
 mixed	scripts/ci/no_network.py:exec_command	3
 mixed	scripts/ci/no_network.py:exec_proxied	3
 mixed	scripts/ci/no_network.py:mode	9
@@ -958,7 +952,6 @@ mixed	scripts/ci/order_compare_verdicts.py:ScalaLegs.findings	9
 mixed	scripts/ci/order_compare_verdicts.py:ScalaLegs.one_order	4
 mixed	scripts/ci/order_compare_verdicts.py:leg_line	4
 mixed	scripts/ci/order_compare_verdicts.py:recorded	4
-mixed	scripts/ci/order_compare_verdicts.py:run_verdict	7
 mixed	scripts/ci/order_compare_verdicts.py:summary	3
 mixed	scripts/ci/order_preflight.py:Preflight.android_instrumented	3
 mixed	scripts/ci/order_preflight.py:Preflight.device	7
@@ -1002,7 +995,7 @@ mixed	scripts/ci/recording_preflight.py:probe	4
 mixed	scripts/ci/retype_rules.py:defines	3
 mixed	scripts/ci/retype_rules.py:names_provable	4
 mixed	scripts/ci/retype_rules.py:retypes_only	4
-mixed	scripts/ci/retype_rules.py:same_type	7
+mixed	scripts/ci/retype_rules.py:same_type	3
 mixed	scripts/ci/run_alert_backtest.py:backtest	6
 mixed	scripts/ci/run_convergence_bisect.py:bisect	7
 mixed	scripts/ci/run_drift_row.py:drift_row	8
@@ -1056,7 +1049,6 @@ mixed	scripts/ci/trend_github.py:GitHub.jobs	3
 mixed	scripts/ci/trend_github.py:GitHub.jobs.fetch	4
 mixed	scripts/ci/trend_github.py:GitHub.metrics	3
 mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	7
-mixed	scripts/ci/trend_github.py:GitHub.runs	8
 mixed	scripts/ci/trend_records.py:parse_when	5
 mixed	scripts/ci/trend_source.py:Source._by_commits	4
 mixed	scripts/ci/trend_source.py:Source.select	9

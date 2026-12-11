@@ -87,16 +87,28 @@ def defines(rev: str, name: str) -> list[str]:
     return [line for line in done.stdout.splitlines() if definition.search(line)]
 
 
-def same_type(c: Commit, old: str, new: str) -> bool:
-    """`new` provably names the type `old` named: an alias of it at `c` (`type New = Old` or `type Old = New`, never an
-    opaque type), or the type renamed by `c` (defined as `old` and not `new` before, as `new` and not `old` after)."""
-    for line in defines(c.sha, new) + defines(c.sha, old):
+def aliases_type(definitions: list[str], old: str, new: str) -> bool:
+    """Some of the `definitions` lines is `type New = Old` or `type Old = New`, never an opaque type."""
+    for line in definitions:
         if ALIAS_OPAQUE.search(line):
             continue
         if re.search(rf"\btype\s+({re.escape(new)}\s*=\s*{re.escape(old)}|{re.escape(old)}\s*=\s*{re.escape(new)})\s*$", line):
             return True
-    return bool(defines(c.parent, old)) and not defines(c.parent, new) and bool(defines(c.sha, new)) \
-        and not defines(c.sha, old)
+    return False
+
+
+def only_defined(present: list[str], absent: list[str]) -> bool:
+    """The type of the `present` definitions exists, and the type of the `absent` ones does not."""
+    return bool(present) and not absent
+
+
+def same_type(c: Commit, old: str, new: str) -> bool:
+    """`new` provably names the type `old` named: an alias of it at `c` (`type New = Old` or `type Old = New`, never an
+    opaque type), or the type renamed by `c` (defined as `old` and not `new` before, as `new` and not `old` after)."""
+    at_new, at_old = defines(c.sha, new), defines(c.sha, old)
+    if aliases_type(at_new + at_old, old, new):
+        return True
+    return only_defined(at_new, at_old) and only_defined(defines(c.parent, old), defines(c.parent, new))
 
 
 def split_imports(lines: list[str]) -> tuple[list[str], list[str]]:

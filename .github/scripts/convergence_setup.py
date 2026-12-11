@@ -47,6 +47,19 @@ TOOL = "convergence-setup.sh"
 FILL = os.path.join(HERE, "convergence-fill.sh")
 
 
+def pair_parts(pair: str) -> "tuple[str, str, str, str] | None":
+    """(corpus run, recorded at, tree asset, fills) of a pair line `corpus recorded tree [fills]`; None when it names no tree."""
+    words = pair.split(None, 3)
+    return (words[0], words[1], words[2], words[3] if len(words) > 3 else "") if len(words) >= 3 else None
+
+
+def leg_exports(corpus: str, tree: str, fills: str, named: bool) -> "list[tuple[str, str]]":
+    """The environment a hermetic leg replays from: its corpus run, tree and fills, and the recording's name when asked for."""
+    return [("KINOWO_CONVERGENCE_PIN_CORPUS_RUN", corpus), ("KINOWO_CONVERGENCE_TREE_ASSET", tree),
+            ("KINOWO_CONVERGENCE_FILL_ASSETS", fills),
+            *([("KINOWO_CONVERGENCE_NAMED_RECORDING", corpus)] if named else [])]
+
+
 class Setup(convergence_release.Step):
     def require_release_tag(self) -> str:
         """The release the pin and its fills live on, from the calling workflow's env. Unset, every read would fail
@@ -105,23 +118,20 @@ class Setup(convergence_release.Step):
         if mode == "record":
             return self.recording_pair(code, corpus_run)
         pair, named = self.hermetic_pair(code, given, corpus_run)
-        words = pair.split(None, 3)
-        if len(words) < 3:
+        parts = pair_parts(pair)
+        if parts is None:
             self.say(f"::error::No recorded pair pinned for {code} (release asset hermetic-{code}.txt) — a hermetic leg"
                      " replays nothing else. Record one: gh workflow run \"Record scrape fixtures\" --ref main")
             raise convergence_release.Exit(1)
-        corpus, recorded, tree = words[:3]
-        fills = words[3] if len(words) > 3 else ""
+        corpus, recorded, tree, fills = parts
         # The FILLS published over this tree (convergence-fill.sh), named here once: every one is laid over, or the
         # restore fails (restore-enrichment-tree.sh): the pair never names a fill the leg replayed without.
         if not given and not named:
             fills = self.github.captured([FILL, "fills", code, corpus]).stdout.rstrip("\n")
             pair = f"{corpus} {recorded} {tree}" + (f" {fills}" if fills else "")
         self.say(f"hermetic leg: corpus from recording run {corpus} ({recorded}), tree {tree}, fills: {fills or 'none'}")
-        for name, value in (("PIN_CORPUS_RUN", corpus), ("TREE_ASSET", tree), ("FILL_ASSETS", fills)):
-            self.actions.export(f"KINOWO_CONVERGENCE_{name}", value)
-        if named:
-            self.actions.export("KINOWO_CONVERGENCE_NAMED_RECORDING", corpus)
+        for name, value in leg_exports(corpus, tree, fills, named):
+            self.actions.export(name, value)
         self.actions.output("pair", pair)
         return 0
 

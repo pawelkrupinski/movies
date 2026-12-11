@@ -103,6 +103,20 @@ def token_in(env: Mapping[str, str], given: Optional[str]) -> Optional[str]:
     return given if given is not None else env.get("GH_TOKEN") or env.get("GITHUB_TOKEN")
 
 
+def runs_path(workflow: Optional[str], branch: Optional[str], created: Optional[str], status: str) -> str:
+    """The API path listing a workflow's (or the repository's) runs, filtered; 100 a page."""
+    query = {"per_page": "100", "status": status, **({"branch": branch} if branch else {}),
+             **({"created": created} if created else {})}
+    base = ("actions/workflows/%s/runs" % workflow) if workflow else "actions/runs"
+    return base + "?" + urllib.parse.urlencode(query)
+
+
+def runs_in(pages: List[Any], limit: Optional[int]) -> List[Record]:
+    """The runs of the fetched pages, cut to `limit` when one is given."""
+    found = [run for page in pages for run in page["workflow_runs"]]
+    return found[:limit] if limit else found
+
+
 class GitHub:
     """The API, with a disk cache for what cannot change any more: a completed run's jobs and metrics artifacts."""
 
@@ -159,18 +173,8 @@ class GitHub:
     def runs(self, workflow: Optional[str] = None, branch: Optional[str] = None, created: Optional[str] = None,
              limit: Optional[int] = None, status: str = "completed") -> List[Record]:
         """Runs newest first; `created` is GitHub's search syntax (`>=2026-11-01`, `a..b`)."""
-        query = {"per_page": "100", "status": status}
-        if branch:
-            query["branch"] = branch
-        if created:
-            query["created"] = created
-        base = ("actions/workflows/%s/runs" % workflow) if workflow else "actions/runs"
-        found: List[Record] = []
-        for page in self.api(base + "?" + urllib.parse.urlencode(query), pages=10):
-            found += page["workflow_runs"]
-            if limit and len(found) >= limit:
-                break
-        return found[:limit] if limit else found
+        pages = self.api(runs_path(workflow, branch, created, status), pages=10)
+        return runs_in(pages, limit)
 
     def run(self, run_id: Any) -> Record:
         return self.api("actions/runs/%s" % run_id)

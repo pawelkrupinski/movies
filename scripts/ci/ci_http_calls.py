@@ -25,6 +25,7 @@ import csv
 import glob
 import os
 import sys
+from typing import Dict, Iterable, Mapping, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -35,17 +36,24 @@ METRIC = "kinowo_ci_http_calls"
 DIRECTORY = os.path.join("target", "ci-http-calls")
 
 
-def read(directory):
-    """{(service, phase, outcome): count} over every process's TSV. `service` is the counter's own label;
+def totals_of(rows: Iterable[Mapping[str, str]]) -> Dict[Tuple[str, str, str], int]:
+    """{(service, phase, outcome): count} over the TSV rows. `service` is the counter's own label;
     before it had one, the call phase stands in for it."""
-    totals = {}
+    totals: Dict[Tuple[str, str, str], int] = {}
+    for row in rows:
+        phase = row.get("phase", "")
+        key = (row.get("service") or phase or "unknown", phase, row.get("outcome") or "unknown")
+        totals[key] = totals.get(key, 0) + int(float(row["count"]))
+    return totals
+
+
+def read(directory):
+    """{(service, phase, outcome): count} over every process's TSV."""
+    rows = []
     for path in sorted(glob.glob(os.path.join(directory, "*.tsv"))):
         with open(path, encoding="utf-8") as handle:
-            for row in csv.DictReader(handle, delimiter="\t"):
-                phase = row.get("phase", "")
-                key = (row.get("service") or phase or "unknown", phase, row.get("outcome") or "unknown")
-                totals[key] = totals.get(key, 0) + int(float(row["count"]))
-    return totals
+            rows += csv.DictReader(handle, delimiter="\t")
+    return totals_of(rows)
 
 
 def summary_markdown(totals, title):

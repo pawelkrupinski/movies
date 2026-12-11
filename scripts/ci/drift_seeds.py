@@ -128,19 +128,38 @@ def seed_row(row: Mapping[str, Any]) -> dict[str, str]:
     return {**{k: (row.get(k) or "").strip() for k in COLUMNS}, "group": group}
 
 
+def seed_rows_in(text: str) -> list[dict[str, str]]:
+    """The rows of drift-gate-seeds.tsv's text (`#` lines and the header aside), each checked."""
+    lines = [line for line in text.splitlines(keepends=True) if line.strip() and not line.startswith("#")]
+    return [seed_row(row) for row in csv.DictReader(lines, delimiter="\t")]
+
+
 def read_set(path: str | None = None) -> list[dict[str, str]]:
     """The committed fixed seeds: one dict a row of drift-gate-seeds.tsv (`#` lines and the header aside)."""
-    lines = [line for line in seeds_text(path).splitlines(keepends=True) if line.strip() and not line.startswith("#")]
-    return [seed_row(row) for row in csv.DictReader(lines, delimiter="\t")]
+    return seed_rows_in(seeds_text(path))
+
+
+def fixed_in(rows: list[dict[str, str]], cc: str, group: int | None = None) -> list[int]:
+    """CC's fixed seeds among `rows` (one group's, or every group's), in file order, each once."""
+    seeds = [int(r["seed"]) for r in rows if r["country"] == cc and (group is None or int(r["group"]) == group)]
+    return list(dict.fromkeys(seeds))
 
 
 def fixed(cc: str, group: int | None = None, path: str | None = None) -> list[int]:
     """CC's fixed seeds (one group's, or every group's), in file order, each once."""
-    out = []
-    for r in read_set(path):
-        if r["country"] == cc and (group is None or int(r["group"]) == group) and int(r["seed"]) not in out:
-            out.append(int(r["seed"]))
-    return out
+    return fixed_in(read_set(path), cc, group)
+
+
+def row_to_append(text: str, cc: str, seed: int, why: str, date: str) -> str | None:
+    """The text `add` appends to the seed file `text` (a missing final newline mended first): `seed` in the group of
+    CC's holding fewest of its seeds (the lowest on a tie); None when CC has it already."""
+    rows = seed_rows_in(text)
+    if seed in fixed_in(rows, cc):
+        return None
+    counts = {g: len(fixed_in(rows, cc, g)) for g in range(1, GROUPS + 1)}
+    group = min(counts, key=lambda g: (counts[g], g))
+    line = "\t".join([cc, str(seed), str(group), date, " ".join(why.split())]) + "\n"
+    return line if not text or text.endswith("\n") else "\n" + line
 
 
 def group_number(group: str | None) -> int | None:
@@ -202,16 +221,13 @@ def add(cc: str, seed: int, why: str, date: str, path: str | None = None) -> boo
     """Append `seed` to CC's fixed set, in the group of CC's holding fewest of its seeds (the lowest on a tie); False when
     there."""
     path = path or SEEDS_FILE
-    if seed in fixed(cc, None, path):
-        return False
-    counts = {g: len(fixed(cc, g, path)) for g in range(1, GROUPS + 1)}
-    group = min(counts, key=lambda g: (counts[g], g))
-    with open(path) as f:
+    with open(path, newline="") as f:
         text = f.read()
+    appended = row_to_append(text, cc, seed, why, date)
+    if appended is None:
+        return False
     with open(path, "a") as f:
-        if text and not text.endswith("\n"):
-            f.write("\n")
-        f.write("\t".join([cc, str(seed), str(group), date, " ".join(why.split())]) + "\n")
+        f.write(appended)
     return True
 
 

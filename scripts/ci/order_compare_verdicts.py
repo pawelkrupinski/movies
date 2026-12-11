@@ -135,14 +135,22 @@ def next_word(verdict: str, word: str) -> str:
     return word or "pass"
 
 
-def run_verdict(directory: str) -> str:
+def verdict_json(readings: List[Tuple[str, str, List[str], List[str]]]) -> Tuple[str, str]:
+    """(the run's word, order-verdict.json's text) of each leg's (name, verdict, failing tests, failing tests in default order)."""
     word = ""
     legs: List[str] = []
-    for leg, verdict in recorded(directory):
+    for leg, verdict, failing, default_order in readings:
         word = next_word(verdict, word)
-        failed = ",".join(f'"{t}"' for t in lines_of(os.path.join(directory, f"{leg}.txt")) if t)
-        control = ",".join(f'"{t}"' for t in lines_of(os.path.join(directory, f"{leg}.control.txt")) if t)
+        failed = ",".join(f'"{t}"' for t in failing if t)
+        control = ",".join(f'"{t}"' for t in default_order if t)
         legs.append(f'"{leg}":{{"verdict":"{verdict}","failed":[{failed}],"default_order_failed":[{control}]}}')
     word = word or "none"  # no leg recorded anything: no verdict
-    write(os.path.join(directory, "order-verdict.json"), f'{{"verdict":"{word}","legs":{{{",".join(legs)}}}}}\n')
+    return word, f'{{"verdict":"{word}","legs":{{{",".join(legs)}}}}}\n'
+
+
+def run_verdict(directory: str) -> str:
+    readings = [(leg, verdict, lines_of(os.path.join(directory, f"{leg}.txt")),
+                 lines_of(os.path.join(directory, f"{leg}.control.txt"))) for leg, verdict in recorded(directory)]
+    word, text = verdict_json(readings)
+    write(os.path.join(directory, "order-verdict.json"), text)
     return word

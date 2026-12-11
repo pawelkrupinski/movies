@@ -41,6 +41,12 @@ class WeekTest(unittest.TestCase):
 
 
 class CostsTest(unittest.TestCase):
+    def test_a_cost_file_keeps_each_familys_last_walk_sorted_by_family(self):
+        walks = [("de", [{"family": "b", "tier": "s", "subsets": "2", "seconds": "9"}]),
+                 ("de", [{"family": "a", "tier": "t", "subsets": "1", "seconds": "4"},
+                         {"family": "b", "tier": "s", "subsets": "3", "seconds": "7"}])]
+        self.assertEqual({"de": "family\ttier\tsubsets\tseconds\na\tt\t1\t4\nb\ts\t3\t7\n"}, family_shards.cost_files(walks))
+
     def test_costs_are_the_walks_family_tier_subsets_and_seconds(self):
         with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as out:
             os.makedirs(os.path.join(src, "identity-family-de-1of2"))

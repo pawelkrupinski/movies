@@ -196,6 +196,10 @@ class CostsTest(unittest.TestCase):
         slots.write_costs(path, {("pl", "takes"): (6.0, 3)}, ["1", "2"])
         self.assertEqual(slots.read_costs(path), {("pl", "takes"): 6.0})
 
+    def test_a_costs_text_leaves_out_comments_the_header_and_blank_lines(self):
+        text = "# measured\ncode\tphase\tminutes\n\npl\ttakes\t6.5\textra\nde\tconvergence\t12\n"
+        self.assertEqual(slots.parse_costs(text), {("pl", "takes"): 6.5, ("de", "convergence"): 12.0})
+
 
 class BoundedGhTest(unittest.TestCase):
     def test_a_jobs_listing_gh_never_answers_fails_instead_of_hanging(self):

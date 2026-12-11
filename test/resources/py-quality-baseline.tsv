@@ -32,7 +32,7 @@ pyright	infra/nix/files/identity-regressions.py	86
 pyright	scripts/adopt_ci_budgets.py	2
 pyright	scripts/aot-class-list.py	4
 pyright	scripts/ci/check-security-headers.py	104
-pyright	scripts/ci/ci_http_calls.py	30
+pyright	scripts/ci/ci_http_calls.py	29
 pyright	scripts/ci/convergence_slots.py	14
 pyright	scripts/ci/corpus_shape_diff.py	29
 pyright	scripts/ci/countries_disagree.py	42
@@ -41,7 +41,7 @@ pyright	scripts/ci/drift_diff.py	9
 pyright	scripts/ci/drift_seeds.py	7
 pyright	scripts/ci/family_flips_report.py	31
 pyright	scripts/ci/family_reach.py	15
-pyright	scripts/ci/family_shards.py	9
+pyright	scripts/ci/family_shards.py	8
 pyright	scripts/ci/harness_aa.py	14
 pyright	scripts/ci/hotspots.py	19
 pyright	scripts/ci/identity_findings_report.py	94
