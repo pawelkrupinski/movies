@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: The gate for infra/: everything this tree can be verified for without touching a live machine
 # THE GATE FOR infra/ -- the name its callers run: infra/bin/check.py is the tool, its header says what each step checks.
-exec python3 "$(dirname "$0")/check.py" "$@"
+exec python3 -B "$(dirname "$0")/check.py" "$@"

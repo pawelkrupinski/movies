@@ -62,7 +62,7 @@ run() {
   : > "$tmp/curl.log"
   (trap '' PIPE
     PATH="$tmp/bin:${RUN_TOOLS:-$PATH}" STUB_PAGES="$tmp/pages" STUB_LOG="$tmp/curl.log" PROBE_TEXTFILE="$tmp/probes.prom" \
-      exec python3 "$script" "$@" 2>"$tmp/stderr")
+      exec python3 -B "$script" "$@" 2>"$tmp/stderr")
 }
 field() { jq -r "$1" "$tmp/targets.json"; }
 

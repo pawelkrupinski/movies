@@ -32,4 +32,4 @@ if [ ! -f "${TOOL}" ]; then
     echo "rolling-reboot: ${TOOL} is missing -- run \`npm ci\` in infra/version-dashboard; NOTHING was rebooted" >&2
     exit 2
 fi
-exec python3 "${TOOL}" --profile movies --repo "${INFRA}" "$@"
+exec python3 -B "${TOOL}" --profile movies --repo "${INFRA}" "$@"

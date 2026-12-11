@@ -563,7 +563,7 @@ grafana_check "200 ANNOTATION" POST /api/annotations "...with a forged sign-in h
 echo "==> grafana.kinowo.net waits out a Grafana restart instead of answering 502"
 # Grafana comes up 3 s AFTER the request is sent: a proxy that waits answers 200, one that does
 # not answers 502 at once.
-( sleep 3; exec python3 -c '
+( sleep 3; exec python3 -B -c '
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
     def answer(self):

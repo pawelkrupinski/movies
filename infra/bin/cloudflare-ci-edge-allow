@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Let ci-runner's security-headers check past Cloudflare's Bot Fight Mode on kinowo.net and showtimes.cc
 # The name its callers run: infra/bin/cloudflare_ci_edge_allow.py is the tool (its header says what it does, and why).
-exec python3 "$(dirname "$0")/cloudflare_ci_edge_allow.py" "$@"
+exec python3 -B "$(dirname "$0")/cloudflare_ci_edge_allow.py" "$@"

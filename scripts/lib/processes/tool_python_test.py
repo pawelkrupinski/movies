@@ -29,9 +29,21 @@ LIST_FLAG = re.compile(r"\"-I\"")
 LIST_FLAG_WITH_B = re.compile(r"\"-I\",\s*\"-B\"")
 
 
+# Every tree of launchers the py-quality ratchet covers beside scripts/ (the repository root is SCRIPTS' parent)
+OTHER_LAUNCHER_TREES = (".github/scripts", "android/scripts", "ios/scripts", "infra")
+
+
 def sources() -> Iterator[Tuple[str, List[str]]]:
-    for top, directories, files in os.walk(SCRIPTS):
-        directories[:] = sorted(d for d in directories if d not in SKIPPED_DIRECTORIES and not d.startswith("."))
+    root = os.path.dirname(SCRIPTS)
+    for tree in (SCRIPTS, *(os.path.join(root, t) for t in OTHER_LAUNCHER_TREES)):
+        yield from ((path, lines) for path, lines in tree_sources(tree)
+                    if tree == SCRIPTS or not path.endswith(".py"))  # beside scripts/, only the shell launchers
+
+
+def tree_sources(tree: str) -> Iterator[Tuple[str, List[str]]]:
+    for top, directories, files in os.walk(tree):
+        directories[:] = sorted(d for d in directories
+                                if d not in SKIPPED_DIRECTORIES and (not d.startswith(".") or tree.endswith(".github/scripts")))
         for name in sorted(files):
             path = os.path.join(top, name)
             try:

@@ -1,4 +1,4 @@
 #!/bin/sh
 # Purpose: Turn a bot's patch into one pull request on a fixed branch, opened or updated in place
 # The name its callers run: infra/bin/propose_pr.py is the tool (its header says what it does, and why).
-exec python3 "$(dirname "$0")/propose_pr.py" "$@"
+exec python3 -B "$(dirname "$0")/propose_pr.py" "$@"
