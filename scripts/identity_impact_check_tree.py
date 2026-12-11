@@ -28,8 +28,8 @@ from seams.tool_files import Files
 
 Classes = Dict[str, Set[str]]
 # identity_impact.py, untyped (scripts/ci is another lane's): the four names this tool reads, typed here
-READ_IMPACT: Callable[[str], Tuple[List[str], Classes]] = getattr(identity_impact, "read_impact")
-COUNTRIES_OF: Callable[[str, Optional[str], List[str], str, tool_git.GitRepo], List[str]] = getattr(identity_impact, "countries")
+READ_IMPACT: Callable[[Files, str], Tuple[List[str], Classes]] = getattr(identity_impact, "read_impact")
+COUNTRIES_OF: Callable[[str, Optional[str], List[str], str, tool_git.GitRepo, Files], List[str]] = getattr(identity_impact, "countries")
 PLAN: Callable[..., List[str]] = getattr(identity_impact, "plan")
 COUNTRIES: List[str] = getattr(identity_impact, "COUNTRIES")
 TOOLING = ["identity-impact.sbt", "project/TestImpact.scala", "project/SameFileEdges.scala",
@@ -96,8 +96,8 @@ class Checkout:
             fh.write("\n".join(changed) + "\n")
         if self.sbt(out + ".impact.log", f"identityImpact {out}.changed {out}.impact") != 0:
             raise RuntimeError(f"identityImpact failed: {out}.impact.log")
-        why, chosen = READ_IMPACT(out + ".impact")
-        _, every = READ_IMPACT(out + ".impact.tests")
+        why, chosen = READ_IMPACT(Files.here(), out + ".impact")
+        _, every = READ_IMPACT(Files.here(), out + ".impact.tests")
         return Selection(why, chosen, every, self.countries(base, head, changed))
 
     def countries(self, base: str, head: Optional[str], changed: List[str]) -> List[str]:
@@ -105,7 +105,7 @@ class Checkout:
         try:
             os.chdir(self.tree)  # identity_impact reads the working tree's files (a head of None) relative to it
             repo = tool_git.SubprocessGitRepo(tool_git.Git(self.runner, self.env, self.tree))
-            return COUNTRIES_OF(base, head, changed, self.tree, repo)
+            return COUNTRIES_OF(base, head, changed, self.tree, repo, Files.here())
         finally:
             os.chdir(cwd)
 

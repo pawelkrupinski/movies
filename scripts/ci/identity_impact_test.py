@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]  # the tool beside it, and scripts/lib's tool_git
 import identity_impact as ii  # noqa: E402
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 RULES = "common/src/main/resources/title-rules.tsv"
 HEADER = "# id\tkind\tcinema\tcountries\tflags\teffect\tseason\tpattern\treplacement\tnote\texamples\n"
@@ -65,15 +66,14 @@ class Repo:
         self.repo = tool_git.InMemoryGitRepo()
         self.base = self.repo.commit(base, "base")
         self.head = self.repo.commit(head, "head")
-        self.dir = tempfile.TemporaryDirectory()
-        write_tree(self.dir.name, {**base, **head})
+        self.files = Files.in_memory()
+        for name, text in {**base, **head}.items():
+            if text is not None:
+                self.files.write_text(os.path.join("/checkout", name), text)
 
     def countries(self):
-        try:
-            changed = self.repo.changed(self.base, self.head)
-            return ii.countries(self.base, self.head, changed, self.dir.name, self.repo)
-        finally:
-            self.dir.cleanup()
+        changed = self.repo.changed(self.base, self.head)
+        return ii.countries(self.base, self.head, changed, "/checkout", self.repo, self.files)
 
 
 ROSTERS = {
@@ -263,8 +263,9 @@ class PlanTest(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".impact", delete=False) as fh:
             fh.write("scrapers services.cinemas.A\nworker tools.NoDefaultZoneSpec\nREADS worker tools.NoDefaultZoneSpec\n")
         try:
-            self.assertEqual(ii.read_impact(fh.name), ([], {"scrapers": {"services.cinemas.A"}, "worker": {"tools.NoDefaultZoneSpec"}}))
-            self.assertEqual(ii.read_reads(fh.name), {"worker": {"tools.NoDefaultZoneSpec"}})
+            files = Files.here()
+            self.assertEqual(ii.read_impact(files, fh.name), ([], {"scrapers": {"services.cinemas.A"}, "worker": {"tools.NoDefaultZoneSpec"}}))
+            self.assertEqual(ii.read_reads(files, fh.name), {"worker": {"tools.NoDefaultZoneSpec"}})
         finally:
             os.unlink(fh.name)
 
@@ -330,8 +331,8 @@ class LocalTestsTest(unittest.TestCase):
 
 class RosterReadingTest(unittest.TestCase):
     def test_every_json_file_of_a_walked_country_directory(self):
-        walks = [("de", [("d", ["a.json", "b.txt"]), ("d/x", ["c.json"])]), ("uk", [])]
-        self.assertEqual(ii.roster_json_paths(walks), [("de", os.path.join("d", "a.json")), ("de", os.path.join("d/x", "c.json"))])
+        walks = [("de", ["d/a.json", "d/b.txt", "d/x/c.json"]), ("uk", [])]
+        self.assertEqual(ii.roster_json_paths(walks), [("de", "d/a.json"), ("de", "d/x/c.json")])
 
     def test_a_case_object_extending_cinema_names_its_display_and_its_key(self):
         lines = ['case object KinoMuza extends Cinema("Kino Muza", "Poznań")\n', "val x = 1\n",

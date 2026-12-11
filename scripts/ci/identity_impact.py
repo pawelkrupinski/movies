@@ -44,6 +44,7 @@ InMemoryGitRepo.
 import argparse
 import fnmatch
 import functools
+import io
 import json
 import os
 import re
@@ -54,6 +55,7 @@ from typing import AbstractSet, Callable, Dict, Iterable, List, Optional, Sequen
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 Classes = Dict[str, Set[str]]   # module -> test classes
 COUNTRIES = ["pl", "uk", "de", "us", "es"]
@@ -72,18 +74,17 @@ CHAIN_PREFIXES = {"cinema-city": "Cinema City", "helios": "Helios", "multikino":
 CC = "(pl|uk|de|us|es)"
 
 
-def working_file(path: str) -> "str | None":
+def working_file(files: Files, path: str) -> "str | None":
     """The working tree's file, or None where it is absent or no text."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            return fh.read()
+        return files.read_text(path)
     except (OSError, UnicodeDecodeError):
         return None
 
 
-def show(rev: "str | None", path: str, repo: tool_git.GitRepo) -> "str | None":
+def show(rev: "str | None", path: str, repo: tool_git.GitRepo, files: Files) -> "str | None":
     """The file at a revision (None: the working tree), or None where it is absent."""
-    return working_file(path) if rev is None else repo.show(rev, path)
+    return working_file(files, path) if rev is None else repo.show(rev, path)
 
 
 # ── the venue keys (TitleRuleKey) ────────────────────────────────────────────────────────────────────────────────────
@@ -118,22 +119,22 @@ def _json_strings(doc: object) -> List[str]:
     return out
 
 
-def _load_json(path: str) -> object:
+def _load_json(files: Files, path: str) -> object:
     """The JSON document at `path`, None where it cannot be read or parsed."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
+        return json.loads(files.read_text(path))
     except (OSError, ValueError):
         return None
 
 
-def _walk(top: str) -> List[Tuple[str, List[str]]]:
-    return [(root, files) for root, _, files in os.walk(top)]
+def _under(files: Files, top: str) -> List[str]:
+    """Every file below `top`, none where it is no directory."""
+    return files.under(top) if files.is_dir(top) else []
 
 
-def roster_json_paths(walks: List[Tuple[str, List[Tuple[str, List[str]]]]]) -> List[Tuple[str, str]]:
-    """(country, path) of every `.json` file of each country's walked data directory ((directory, file names) each)."""
-    return [(cc, os.path.join(root, f)) for cc, walk in walks for root, files in walk for f in files if f.endswith(".json")]
+def roster_json_paths(walks: List[Tuple[str, List[str]]]) -> List[Tuple[str, str]]:
+    """(country, path) of every `.json` file of each country's walked data directory (its files' paths)."""
+    return [(cc, path) for cc, paths in walks for path in paths if path.endswith(".json")]
 
 
 def model_roster_names(lines: List[str]) -> List[Tuple[str, str]]:
@@ -143,30 +144,30 @@ def model_roster_names(lines: List[str]) -> List[Tuple[str, str]]:
     return [("pl", n) for name, display in found for n in (display, re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", name))]
 
 
-def _sorted_names(directory: str) -> List[str]:
-    return sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+def _sorted_names(files: Files, directory: str) -> List[str]:
+    return files.list(directory) if files.is_dir(directory) else []
 
 
-def _lines(path: str) -> List[str]:
-    with open(path, encoding="utf-8") as fh:
-        return list(fh)
+def _lines(files: Files, path: str) -> List[str]:
+    """The file's lines as `open(path)` iterated them: line ends kept, universal newlines."""
+    return list(io.StringIO(files.read_text(path), newline=None))
 
 
-def roster_names(tree: str) -> List[Tuple[str, str]]:
+def roster_names(files: Files, tree: str) -> List[Tuple[str, str]]:
     """(country, name) for every venue name the rosters hold: every string of data/<country>/**.json that reads as
     JSON, and the Cinema(...) names and case objects of models/*.scala (Poland's `*Cinemas.scala`, the networks')."""
-    data = roster_json_paths([(cc, _walk(os.path.join(tree, "data", directory))) for directory, cc in DATA_DIRS.items()])
+    data = roster_json_paths([(cc, _under(files, os.path.join(tree, "data", directory))) for directory, cc in DATA_DIRS.items()])
     models = os.path.join(tree, MODELS_SCALA)
-    scala = [line for f in _sorted_names(models) if f.endswith(".scala") for line in _lines(os.path.join(models, f))]
-    return [(cc, v) for cc, path in data for v in _json_strings(_load_json(path))] + model_roster_names(scala)
+    scala = [line for f in _sorted_names(files, models) if f.endswith(".scala") for line in _lines(files, os.path.join(models, f))]
+    return [(cc, v) for cc, path in data for v in _json_strings(_load_json(files, path))] + model_roster_names(scala)
 
 
 class Rosters:
     """Every roster name by its skeletons (`roster_names`), indexed once: which countries hold a venue keyed `key`."""
 
-    def __init__(self, tree: str) -> None:
+    def __init__(self, files: Files, tree: str) -> None:
         self.by_skeleton: Dict[str, Set[str]] = {}
-        for cc, name in roster_names(tree):
+        for cc, name in roster_names(files, tree):
             for sk in skeletons(name):
                 self.by_skeleton.setdefault(sk, set()).add(cc)
         self.cache: Dict[str, Optional[Set[str]]] = {}
@@ -213,7 +214,7 @@ def _loads(rows: Iterable[str], changed: AbstractSet[str], venues_of: Callable[[
     return per
 
 
-def title_rules_reach(base_text: Optional[str], head_text: Optional[str], tree: str) -> Set[str]:
+def title_rules_reach(base_text: Optional[str], head_text: Optional[str], files: Files, tree: str) -> Set[str]:
     """The countries whose loaded title rules differ between the two tables (the module docstring). A row on both sides
     alike is read as loaded everywhere, its venue never looked up: a row both lists hold, added to both, hides no
     difference between them (taking it out of both again gives the lists back), so only the changed rows' venues are."""
@@ -222,7 +223,7 @@ def title_rules_reach(base_text: Optional[str], head_text: Optional[str], tree: 
 
     @functools.lru_cache(maxsize=None)
     def rosters() -> Rosters:
-        return Rosters(tree)
+        return Rosters(files, tree)
 
     def venues_of(cinema: str) -> Optional[Set[str]]:
         return rosters().venue_countries(cinema)
@@ -273,25 +274,25 @@ def _fixture_country(path: str) -> Optional[str]:
     return DATA_DIRS.get(m.group(1)) if m else None
 
 
-def path_reach(path: str, base: str, head: "str | None", tree: str, repo: tool_git.GitRepo) -> "set[str]":
+def path_reach(path: str, base: str, head: "str | None", tree: str, repo: tool_git.GitRepo, files: Files) -> "set[str]":
     """The countries a change to `path` can reach (the module docstring)."""
     if path.endswith(".md") or path.startswith(("docs/", ".claude/", "http/")):
         return set()
     if path == TITLE_RULES:
-        return title_rules_reach(show(base, path, repo), show(head, path, repo), tree)
+        return title_rules_reach(show(base, path, repo, files), show(head, path, repo, files), files, tree)
     if path == TITLE_WORDS:
-        return set(COUNTRIES) if changed_rows(show(base, path, repo), show(head, path, repo)) else set()
+        return set(COUNTRIES) if changed_rows(show(base, path, repo, files), show(head, path, repo, files)) else set()
     if path in ROW_FILES:
-        return row_file_reach(show(base, path, repo), show(head, path, repo))
+        return row_file_reach(show(base, path, repo, files), show(head, path, repo, files))
     country = _fixture_country(path)
     return {country} if country else set(COUNTRIES)
 
 
-def countries(base: str, head: "str | None", paths: "list[str]", tree: str, repo: tool_git.GitRepo) -> "list[str]":
+def countries(base: str, head: "str | None", paths: "list[str]", tree: str, repo: tool_git.GitRepo, files: Files) -> "list[str]":
     """The countries the changed `paths` reach, base to head (None: the working tree), read through `repo`."""
     reach: "set[str]" = set()
     for path in paths:
-        reach |= path_reach(path, base, head, tree, repo)
+        reach |= path_reach(path, base, head, tree, repo, files)
         if len(reach) == len(COUNTRIES):
             break
     return [cc for cc in COUNTRIES if cc in reach]
@@ -299,13 +300,12 @@ def countries(base: str, head: "str | None", paths: "list[str]", tree: str, repo
 
 # ── the plan ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def read_impact(path: str) -> Tuple[List[str], Classes]:
+def read_impact(files: Files, path: str) -> Tuple[List[str], Classes]:
     """(reasons for ALL, {module: set of test classes}); no file -- identityImpact gave no answer -- exits 1, saying so
     in one line (the hook then runs every identity test)."""
-    if not os.path.isfile(path):
+    if not files.is_file(path):
         raise SystemExit(f"identity_impact.py: no answer from identityImpact: {path} was not written")
-    with open(path, encoding="utf-8") as fh:
-        return parse_impact(fh.read())
+    return parse_impact(files.read_text(path))
 
 
 def parse_impact(text: str) -> Tuple[List[str], Classes]:
@@ -324,22 +324,20 @@ def parse_impact(text: str) -> Tuple[List[str], Classes]:
     return why, tests
 
 
-def read_reads(path: str) -> Classes:
+def read_reads(files: Files, path: str) -> Classes:
     """{module: set of test classes} of the `READS` lines: what a test-side reader of a changed file reaches, in any
     module (TestImpact.select)."""
     reads: Classes = {}
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            words = line.split()
-            if len(words) == 3 and words[0] == "READS":
-                reads.setdefault(words[1], set()).add(words[2])
+    for line in _lines(files, path):
+        words = line.split()
+        if len(words) == 3 and words[0] == "READS":
+            reads.setdefault(words[1], set()).add(words[2])
     return reads
 
 
-def read_excluded(path: str) -> Set[Tuple[str, ...]]:
+def read_excluded(files: Files, path: str) -> Set[Tuple[str, ...]]:
     """{(module, class)} of `<module>:<class>` lines (pre-push's lint plan): classes another line of the run runs."""
-    with open(path, encoding="utf-8") as fh:
-        return {tuple(l.strip().split(":", 1)) for l in fh if ":" in l}
+    return {tuple(l.strip().split(":", 1)) for l in _lines(files, path) if ":" in l}
 
 
 def universe(line: str, modules: List[str]) -> Optional[List[Tuple[str, List[str]]]]:
@@ -462,10 +460,10 @@ def _parse(argv: List[str]) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def _countries_command(a: argparse.Namespace) -> int:
+def _countries_command(a: argparse.Namespace, files: Files) -> int:
     repo = tool_git.SubprocessGitRepo.here()
     paths = changed_paths(a.base, a.head, piped_paths(sys.stdin), repo)
-    print(",".join(countries(a.base, a.head, paths, a.tree, repo)))
+    print(",".join(countries(a.base, a.head, paths, a.tree, repo, files)))
     return 0
 
 
@@ -478,22 +476,22 @@ def _scope(csv: Optional[str]) -> Optional[List[str]]:
     return None if csv is None else [cc for cc in csv.split(",") if cc]
 
 
-def _plan_command(a: argparse.Namespace) -> int:
-    why, tests = read_impact(a.impact)
-    every_test = read_impact(a.every_test)[1] if why and a.every_test else None
+def _plan_command(a: argparse.Namespace, files: Files) -> int:
+    why, tests = read_impact(files, a.impact)
+    every_test = read_impact(files, a.every_test)[1] if why and a.every_test else None
     scope = _scope(a.countries)
-    reads_lines = non_blank(_lines(a.reads)) if a.reads else []
-    excluded = read_excluded(a.excluded) if a.excluded else frozenset()
+    reads_lines = non_blank(_lines(files, a.reads)) if a.reads else []
+    excluded = read_excluded(files, a.excluded) if a.excluded else frozenset()
     for line in plan([line.rstrip("\n") for line in sys.stdin if line.strip()], why, tests, scope,
-                     reads=read_reads(a.impact), reads_lines=reads_lines, excluded=excluded, every_test=every_test):
+                     reads=read_reads(files, a.impact), reads_lines=reads_lines, excluded=excluded, every_test=every_test):
         print(line)
     return 0
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     a = _parse(argv)
-    return _countries_command(a) if a.cmd == "countries" else _plan_command(a)
+    return _countries_command(a, files) if a.cmd == "countries" else _plan_command(a, files)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

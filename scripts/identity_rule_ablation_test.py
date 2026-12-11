@@ -13,6 +13,11 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity_rule_ablation as ablation  # noqa: E402
 import identity_rule_ablation_values as v  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+
+
+def run(files, *argv):
+    return ablation.main(list(argv), files)
 
 
 def outcome(moved=0, **buckets):
@@ -96,9 +101,10 @@ class GateTest(unittest.TestCase):
             runner, lock = os.path.join(d, "heavy-run"), os.path.join(d, "heavy.lock")
             open(runner, "w").close()
             os.chmod(runner, 0o755)
-            self.assertEqual(ablation.gate(runner), [runner])
-            self.assertEqual(ablation.gate(lock), ["lockf", "-t", "7200", lock])
-            self.assertEqual(ablation.gate(""), [])
+            files = Files.here()  # the executable bit is the disk's own
+            self.assertEqual(ablation.gate(files, runner), [runner])
+            self.assertEqual(ablation.gate(files, lock), ["lockf", "-t", "7200", lock])
+            self.assertEqual(ablation.gate(files, ""), [])
 
 
 class RelayTest(unittest.TestCase):
@@ -149,20 +155,19 @@ class RelayTest(unittest.TestCase):
         import contextlib
         import io
         import json
-        import tempfile
         from unittest import mock
-        with tempfile.TemporaryDirectory() as d:
-            pending = [{"id": "b001", "rules": ["title:x"], "countries": None}]
-            with open(os.path.join(d, "state.json"), "w") as f:
-                json.dump({"round": 1, "settled": {}, "interactions": [], "pending": pending, "fired": {}}, f)
-            with mock.patch.object(ablation, "run_recordings", side_effect=ablation.Deadline()), \
-                    mock.patch.object(ablation, "read_judgements", return_value=[]), \
-                    contextlib.redirect_stdout(io.StringIO()) as shown:
-                status = ablation.main(["--out", d, "--recordings", "573", "--deadline-minutes", "28"])
-            self.assertEqual(status, 0)
-            self.assertEqual(json.load(open(os.path.join(d, "state.json")))["pending"], pending)
-            self.assertIn("stopped at the 28-minute deadline in round 1", shown.getvalue())
-            self.assertTrue(os.path.exists(os.path.join(d, "report.md")))
+        files, d = Files.in_memory(), "/out"
+        pending = [{"id": "b001", "rules": ["title:x"], "countries": None}]
+        files.write_text(os.path.join(d, "state.json"),
+                         json.dumps({"round": 1, "settled": {}, "interactions": [], "pending": pending, "fired": {}}))
+        with mock.patch.object(ablation, "run_recordings", side_effect=ablation.Deadline()), \
+                mock.patch.object(ablation, "read_judgements", return_value=[]), \
+                contextlib.redirect_stdout(io.StringIO()) as shown:
+            status = run(files, "--out", d, "--recordings", "573", "--deadline-minutes", "28")
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(files.read_text(os.path.join(d, "state.json")))["pending"], pending)
+        self.assertIn("stopped at the 28-minute deadline in round 1", shown.getvalue())
+        self.assertTrue(files.exists(os.path.join(d, "report.md")))
 
 
 class ShardAndMergeTest(unittest.TestCase):
@@ -181,15 +186,13 @@ class ShardAndMergeTest(unittest.TestCase):
         import contextlib
         import io
         import json
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            os.makedirs(os.path.join(d, "shards"))
-            with open(os.path.join(d, "shards", "state.json"), "w") as f:
-                json.dump({"round": 2, "settled": {"r0": outcome()}, "interactions": [], "fired": {},
-                           "pending": [{"id": "b001a", "rules": ["r1"]}]}, f)
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(ablation.main(["--out", os.path.join(d, "merged"), "--merge", os.path.join(d, "shards")]), 0)
-            self.assertTrue(os.path.exists(os.path.join(d, "merged", "report.md")))
+        files = Files.in_memory()
+        files.write_text("/shards/state.json",
+                         json.dumps({"round": 2, "settled": {"r0": outcome()}, "interactions": [], "fired": {},
+                                     "pending": [{"id": "b001a", "rules": ["r1"]}]}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(run(files, "--out", "/merged", "--merge", "/shards"), 0)
+        self.assertTrue(files.exists("/merged/report.md"))
 
     def test_the_merge_finds_each_shard_s_state_however_the_download_laid_the_shards_out(self):
         # run 42377038878's collect: download-artifact@v6 extracts a pattern matching ONE artifact straight into its
@@ -197,7 +200,6 @@ class ShardAndMergeTest(unittest.TestCase):
         import contextlib
         import io
         import json
-        import tempfile
 
         def state(rule):
             return {"round": 1, "settled": {rule: outcome()}, "interactions": [], "fired": {}, "pending": []}
@@ -205,27 +207,23 @@ class ShardAndMergeTest(unittest.TestCase):
         layouts = {"one artifact": {"ablation/state.json": state("r0")},
                    "two artifacts": {"identity-rule-ablation-shard-0/ablation/state.json": state("r0"),
                                      "identity-rule-ablation-shard-1/ablation/state.json": state("r1")}}
-        for layout, files in layouts.items():
-            with self.subTest(layout), tempfile.TemporaryDirectory() as d:
-                shards = os.path.join(d, "shards")
-                for path, content in files.items():
-                    os.makedirs(os.path.dirname(os.path.join(shards, path)), exist_ok=True)
-                    with open(os.path.join(shards, path), "w") as f:
-                        json.dump(content, f)
+        for layout, laid in layouts.items():
+            with self.subTest(layout):
+                files = Files.in_memory()
+                for path, content in laid.items():
+                    files.write_text(os.path.join("/shards", path), json.dumps(content))
                 with contextlib.redirect_stdout(io.StringIO()):
-                    self.assertEqual(ablation.main(["--out", os.path.join(d, "merged"), "--merge", shards]), 0)
-                with open(os.path.join(d, "merged", "state.json")) as f:
-                    self.assertEqual(sorted(json.load(f)["settled"]), sorted(r for s in files.values() for r in s["settled"]))
+                    self.assertEqual(run(files, "--out", "/merged", "--merge", "/shards"), 0)
+                self.assertEqual(sorted(json.loads(files.read_text("/merged/state.json"))["settled"]),
+                                 sorted(r for s in laid.values() for r in s["settled"]))
 
     def test_a_merge_that_finds_no_shard_state_fails_saying_where_it_looked(self):
         import contextlib
         import io
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            err = io.StringIO()
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-                self.assertEqual(ablation.main(["--out", os.path.join(d, "merged"), "--merge", d]), 1)
-            self.assertIn("no shard state.json under", err.getvalue())
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            self.assertEqual(run(Files.in_memory(), "--out", "/merged", "--merge", "/empty"), 1)
+        self.assertIn("no shard state.json under", err.getvalue())
 
     def test_sbt_runs_against_ci_s_mongodb_when_one_is_named(self):
         old = os.environ.pop("MONGODB_URI", None)

@@ -185,7 +185,6 @@ effect	scripts/ci/identity_drift_check_replay.py:files	2
 effect	scripts/ci/identity_family_nightly.py:files	4
 effect	scripts/ci/identity_findings_report.py	1
 effect	scripts/ci/identity_findings_report.py:files	3
-effect	scripts/ci/identity_impact.py:files	10
 effect	scripts/ci/identity_live_drift.py	1
 effect	scripts/ci/identity_live_drift.py:files	2
 effect	scripts/ci/identity_takes_check.py:files	6
@@ -325,7 +324,7 @@ effect	scripts/identity_refit.py:files	3
 effect	scripts/identity_refit_checks.py:files	4
 effect	scripts/identity_repro.py:files	4
 effect	scripts/identity_rule_ablation.py	2
-effect	scripts/identity_rule_ablation.py:files	18
+effect	scripts/identity_rule_ablation.py:files	1
 effect	scripts/identity_slice_cli_context.py:files	1
 effect	scripts/identity_slice_cli_drift.py	1
 effect	scripts/identity_slice_cli_drift.py:files	6
@@ -826,13 +825,6 @@ mixed	scripts/ci/identity_family_nightly.py:Cache.fetch	3
 mixed	scripts/ci/identity_family_nightly.py:Cache.keep	3
 mixed	scripts/ci/identity_family_nightly.py:Walk.reach_argument	5
 mixed	scripts/ci/identity_findings_report.py:download	3
-mixed	scripts/ci/identity_impact.py:Rosters.__init__	3
-mixed	scripts/ci/identity_impact.py:_plan_command	8
-mixed	scripts/ci/identity_impact.py:countries	5
-mixed	scripts/ci/identity_impact.py:path_reach	8
-mixed	scripts/ci/identity_impact.py:read_excluded	3
-mixed	scripts/ci/identity_impact.py:read_reads	4
-mixed	scripts/ci/identity_impact.py:roster_names	7
 mixed	scripts/ci/identity_judgements_lint.py:slice_replay.replay	7
 mixed	scripts/ci/identity_takes_check.py:check	10
 mixed	scripts/ci/identity_takes_check.py:state_of	3
@@ -1167,9 +1159,7 @@ mixed	scripts/identity_repro.py:Mirror.scrapes	5
 mixed	scripts/identity_repro.py:Repro.listing	8
 mixed	scripts/identity_repro.py:Repro.main	4
 mixed	scripts/identity_repro.py:Repro.sliced	6
-mixed	scripts/identity_rule_ablation.py:baseline_fired	3
 mixed	scripts/identity_rule_ablation.py:end_group	3
-mixed	scripts/identity_rule_ablation.py:outcomes	5
 mixed	scripts/identity_rule_ablation.py:resolve_rounds	7
 mixed	scripts/identity_rule_ablation.py:run_plan	4
 mixed	scripts/identity_slice_cli.py:guarded	5

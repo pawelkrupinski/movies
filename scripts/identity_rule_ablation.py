@@ -19,7 +19,7 @@ exits 0 (a CI row stops inside its step's bound, and the next dispatch's resume-
 """
 
 import argparse
-import functools
+import io
 import json
 import os
 import re
@@ -38,7 +38,6 @@ sys.path.insert(0, os.path.join(HERE, "ci"))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from tool_process import group_alive  # noqa: E402
-import atomic  # noqa: E402
 import identity_measure as measure  # noqa: E402
 from identity_judgements import read as read_judgements  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -72,17 +71,20 @@ def identity_rules(fired):
     return dict(out)
 
 
-def read_title_rules(path):
+def lines_of(text: str) -> io.StringIO:
+    """The text as `open(path)` iterated it: lines, universal newlines."""
+    return io.StringIO(text, newline=None)
+
+
+def read_title_rules(files: Files, path: str):
     """{"title:<id>": set of country codes, or None for every country} from title-rules.tsv."""
-    with open(path, encoding="utf-8") as f:
-        return parse_title_rules(f)
+    return parse_title_rules(lines_of(files.read_text(path)))
 
 
-def read_fired(path):
-    if not os.path.exists(path):
+def read_fired(files: Files, path: str):
+    if not files.exists(path):
         return {}
-    with open(path, encoding="utf-8") as f:
-        return parse_fired(f)
+    return parse_fired(lines_of(files.read_text(path)))
 
 
 # ── batches and bisection ────────────────────────────────────────────────────────────────────────────────────────────
@@ -153,36 +155,35 @@ def add(outcome, cc_label, buckets):
                 outcome["examples"].append(f"{cc_label} {b}: {m['venue']} | {m['rawTitle']}: {m['before']} -> {m['after']}")
 
 
-def judge_moves(path, cc, rows):
+def judge_moves(files: Files, path: str, cc: str, rows):
     """identity_measure's buckets for one moves-<cc>.jsonl: each move's baseline and head take, judged."""
-    with open(path, encoding="utf-8") as f:
-        base, head = parse_moves(f)
+    base, head = parse_moves(lines_of(files.read_text(path)))
     return measure.classify(cc, base, head, rows)
 
 
 # ── running ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def recording_countries(pair):
-    return countries_in(os.listdir(pair))
+def recording_countries(files: Files, pair: str) -> List[str]:
+    return countries_in(files.list(pair))
 
 
 class Deadline(Exception):
     """The run's --deadline-minutes passed: stop where it stands; every configuration resolved so far is kept."""
 
 
-def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadline=lambda: False):
+def run_plan(files, repo, recording, pair, configs, out, lock, chunk, log, past_deadline=lambda: False):
     """Resolve `configs` over one recording, `chunk` configurations per sbt run (each run takes the lock anew)."""
-    ccs = recording_countries(pair)
-    chunks = _chunks(configs, ccs, chunk, lambda c, cc: _exists(os.path.join(out, c["id"], f"done-{cc}")),
-                     _exists(os.path.join(out, "base")))
+    ccs = recording_countries(files, pair)
+    chunks = _chunks(configs, ccs, chunk, lambda c, cc: files.exists(os.path.join(out, c["id"], f"done-{cc}")),
+                     files.exists(os.path.join(out, "base")))
     for i, part in enumerate(chunks):
         if past_deadline():
             raise Deadline()
         wanted = wanted_countries(part, ccs)
-        plan = _write_plan(out, i, part)
+        plan = _write_plan(files, out, i, part)
         command = (f"worker/IntegrationTest/runMain integration.IdentityRuleAblation --plan {plan} --out {out} "
                    f"--full {','.join(wanted)} --corpus-dir {pair}/corpus --fixtures {pair}")
-        argv = gate(lock) + sbt_argv(repo, command)
+        argv = gate(files, lock) + sbt_argv(repo, command)
         print(f"[ablation] {recording}: chunk {i + 1}/{len(chunks)}, {len(part)} configurations, countries {','.join(wanted)}", flush=True)
         status = relay(argv, repo, log, past_deadline=past_deadline)
         if status != 0:
@@ -192,10 +193,6 @@ def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadlin
 def wanted_countries(part: List[Dict[str, Any]], ccs: List[str]) -> List[str]:
     """The countries a chunk's configurations reach, sorted; every country when they reach none."""
     return sorted({cc for c in part for cc in reach(c, ccs)}) or ccs
-
-
-def _exists(path: str) -> bool:
-    return os.path.exists(path)
 
 
 def _chunks(configs: List[Dict[str, Any]], ccs: List[str], chunk: int, done: Callable[[Dict[str, Any], str], bool],
@@ -211,11 +208,9 @@ def _plan_json(part: List[Dict[str, Any]]) -> Dict[str, Any]:
                         for c in part]}
 
 
-def _write_plan(out: str, i: int, part: List[Dict[str, Any]]) -> str:
-    os.makedirs(out, exist_ok=True)
+def _write_plan(files: Files, out: str, i: int, part: List[Dict[str, Any]]) -> str:
     plan = os.path.join(out, f"plan-{i}.json")
-    with open(plan, "w", encoding="utf-8") as f:
-        json.dump(_plan_json(part), f)
+    files.write_text(plan, json.dumps(_plan_json(part)))
     return plan
 
 
@@ -286,43 +281,43 @@ def sbt_argv(repo, command):
     return ["nice", "-n", "10", os.path.join(repo, "scripts", "it-local.sh"), command]
 
 
-def run_recordings(repo, recordings, configs, round_dir, lock, chunk, out, past_deadline=lambda: False):
+def run_recordings(files, repo, recordings, configs, round_dir, lock, chunk, out, past_deadline=lambda: False):
     """run_plan over every recording, ONE AFTER ANOTHER: two sbt runs in one checkout collide on its server socket
     ("ServerAlreadyBootingException: Address already in use") and its compile output."""
     for rec, pair in recordings.items():
-        run_plan(repo, rec, pair, configs, os.path.join(round_dir, rec), lock, chunk, os.path.join(out, f"sbt-{rec}.log"), past_deadline)
+        run_plan(files, repo, rec, pair, configs, os.path.join(round_dir, rec), lock, chunk, os.path.join(out, f"sbt-{rec}.log"), past_deadline)
 
 
-def gate(lock):
+def gate(files: Files, lock: str) -> List[str]:
     """What an sbt run is wrapped in (`gate_argv`): the --lock path, an executable file or not, is read here."""
-    return gate_argv(lock, os.path.isfile(lock) and os.access(lock, os.X_OK))
+    return gate_argv(lock, files.is_file(lock) and os.access(lock, os.X_OK))
 
 
-def outcomes(configs, round_dir, recordings, rows):
+def outcomes(files, configs, round_dir, recordings, rows):
     """{config id: outcome} summed over every recording and the countries each configuration reaches."""
     out = {c["id"]: empty_outcome() for c in configs}
-    countries = {rec: recording_countries(pair) for rec, pair in recordings.items()}
+    countries = {rec: recording_countries(files, pair) for rec, pair in recordings.items()}
     expected = moves_paths(configs, round_dir, countries)
-    require_present([path for _config, _label, _cc, path in expected])
+    require_present(files, [path for _config, _label, _cc, path in expected])
     for config_id, label, cc, path in expected:
-        add(out[config_id], label, judge_moves(path, cc, rows))
+        add(out[config_id], label, judge_moves(files, path, cc, rows))
     return out
 
 
-def require_present(paths):
-    missing = next(filterfalse(os.path.exists, paths), None)
+def require_present(files: Files, paths: List[str]) -> None:
+    missing = next(filterfalse(files.exists, paths), None)
     if missing:
         raise SystemExit(f"[ablation] {missing} missing: the run did not finish")
 
 
-def determinism(round_dir, recordings):
+def determinism(files, round_dir, recordings):
     """Moves of the second baseline: any is noise the whole ablation would read as moves."""
-    countries = {rec: recording_countries(pair) for rec, pair in recordings.items()}
-    return noisy_labels(round_dir, countries, nonempty)
+    countries = {rec: recording_countries(files, pair) for rec, pair in recordings.items()}
+    return noisy_labels(round_dir, countries, lambda path: nonempty(files, path))
 
 
-def nonempty(path):
-    return os.path.exists(path) and os.path.getsize(path) > 0
+def nonempty(files: Files, path: str) -> bool:
+    return files.exists(path) and files.size(path) > 0
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -346,46 +341,44 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def write_merged(out: str, paths: List[str]) -> Dict[str, Any]:
+def write_merged(files: Files, out: str, paths: List[str]) -> Dict[str, Any]:
     """The shards' states merged into one, written with its report to `out`."""
-    state: Dict[str, Any] = merge([json.load(open(path, encoding="utf-8")) for path in paths])
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "state.json"), "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=1)
-    write_report(state, os.path.join(out, "report.md"))
+    state: Dict[str, Any] = merge([json.loads(files.read_text(path)) for path in paths])
+    files.write_text(os.path.join(out, "state.json"), json.dumps(state, indent=1))
+    write_report(files, state, os.path.join(out, "report.md"))
     return state
 
 
-def merge_shards(a: argparse.Namespace) -> int:
+def merge_shards(files: Files, a: argparse.Namespace) -> int:
     """--merge: every shard's state.json under DIR in one state and report; nothing is run."""
-    states = shard_states(Files.here(), a.merge)
+    states = shard_states(files, a.merge)
     if not states:
         print(f"[ablation] no shard state.json under {a.merge}: no row uploaded its state", file=sys.stderr)
         return 1
-    state = write_merged(a.out, states)
+    state = write_merged(files, a.out, states)
     print(f"[ablation] merged {len(states)} shards: {len(state['settled'])} rules settled, {len(state['pending'])} unsettled")
     return 0  # configurations left are a sweep's next dispatch (resume-run), not a failure: every `rounds`-bounded row leaves some
 
 
-def baseline_fired(a: argparse.Namespace, r0: str, recordings: Dict[str, str]) -> Tuple[Counter[str], Dict[str, Any]]:
+def baseline_fired(files: Files, a: argparse.Namespace, r0: str, recordings: Dict[str, str]) -> Tuple[Counter[str], Dict[str, Any]]:
     """The rules the baselines fire, over every recording and country, and the title rules read last."""
     fired: Counter[str] = Counter()
     title_countries: Dict[str, Any] = {}
     for rec in recordings:
-        title_countries = read_title_rules(os.path.join(r0, rec, "title-rules.tsv"))
-        for cc in recording_countries(recordings[rec]):
-            fired.update(read_fired(os.path.join(r0, rec, "base", f"fired-{cc}.tsv")))
+        title_countries = read_title_rules(files, os.path.join(r0, rec, "title-rules.tsv"))
+        for cc in recording_countries(files, recordings[rec]):
+            fired.update(read_fired(files, os.path.join(r0, rec, "base", f"fired-{cc}.tsv")))
     return fired, title_countries
 
 
-def first_round(a: argparse.Namespace, repo: str, recordings: Dict[str, str], state: Dict[str, Any], save: Callable[[], None]) -> None:
+def first_round(files: Files, a: argparse.Namespace, repo: str, recordings: Dict[str, str], state: Dict[str, Any], save: Callable[[], None]) -> None:
     """Round 0: the baselines alone (their fired rules choose the batches; base-again proves the replay deterministic)."""
     r0 = os.path.join(a.out, "round-0")
-    run_recordings(repo, recordings, [], r0, a.lock, a.chunk, a.out)
-    noisy = determinism(r0, recordings)
+    run_recordings(files, repo, recordings, [], r0, a.lock, a.chunk, a.out)
+    noisy = determinism(files, r0, recordings)
     if noisy:
         raise SystemExit(f"[ablation] the baseline moved on a second resolve in {noisy}: the replay is not deterministic")
-    fired, title_countries = baseline_fired(a, r0, recordings)
+    fired, title_countries = baseline_fired(files, a, r0, recordings)
     state["fired"], state["pending"] = first_batches(a, fired, title_countries)
     state["round"] = 1
     save()
@@ -404,39 +397,41 @@ def first_batches(a: argparse.Namespace, fired: Dict[str, int], title_countries:
     return fired_rules, shard_of(batches(rules, lambda r: rules[r], fired_rules, a.hot, a.cold), a.shard)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Optional[Sequence[str]], files: Files) -> int:
     a = parse_arguments(argv)
     started = machine.monotonic()
     if a.merge is not None:
-        return merge_shards(a)
+        return merge_shards(files, a)
     repo = os.path.dirname(HERE)
     cache = machine.environment().get("KINOWO_IDENTITY_CACHE", os.path.expanduser("~/.cache/kinowo-identity"))
     recordings = {r: os.path.join(cache, "recordings", r, "pair", "test", "resources", "fixtures") for r in a.recordings.split(",")}
-    rows = read_judgements(Files.here(), a.judgements or os.path.join(repo, "test", "resources", "fixtures", "identity-judgements.tsv"))
-    os.makedirs(a.out, exist_ok=True)
+    rows = read_judgements(files, a.judgements or os.path.join(repo, "test", "resources", "fixtures", "identity-judgements.tsv"))
     state_path = os.path.join(a.out, "state.json")
-    state: Dict[str, Any] = json.load(open(state_path)) if os.path.exists(state_path) else {"round": 0, "settled": {}, "interactions": [], "pending": None}
-    save = functools.partial(atomic.write_json, state_path, state, indent=1)
+    state: Dict[str, Any] = json.loads(files.read_text(state_path)) if files.exists(state_path) else {"round": 0, "settled": {}, "interactions": [], "pending": None}
+
+    def save() -> None:
+        files.replace_text(state_path, json.dumps(state, indent=1))
+
     if state["pending"] is None:  # a resumed state has chosen its batches already, and every later round resolves its own baseline
-        first_round(a, repo, recordings, state, save)
+        first_round(files, a, repo, recordings, state, save)
     # read from round 1 only: a round-0 cut would leave baselines (fired-<cc>.tsv) a resumed run does not carry
     past_deadline = (lambda: machine.monotonic() - started > a.deadline_minutes * 60) if a.deadline_minutes else (lambda: False)
     try:
-        resolve_rounds(a, repo, recordings, rows, state, save, past_deadline)
+        resolve_rounds(files, a, repo, recordings, rows, state, save, past_deadline)
     except Deadline:
         save()
-        write_report(state, os.path.join(a.out, "report.md"))
+        write_report(files, state, os.path.join(a.out, "report.md"))
         print(f"::notice::[ablation] stopped at the {a.deadline_minutes:g}-minute deadline in round {state['round']} "
               f"({len(state['pending'] or [])} configurations); a run with resume-run naming this one carries on from its last "
               f"resolved configuration", flush=True)
         return 0
-    write_report(state, os.path.join(a.out, "report.md"))
+    write_report(files, state, os.path.join(a.out, "report.md"))
     left = f", {len(state['pending'])} configurations left for a resumed run" if state["pending"] else ""
     print(f"[ablation] done: {len(state['settled'])} rules settled{left}, report {os.path.join(a.out, 'report.md')}")
     return 0
 
 
-def resolve_rounds(a: argparse.Namespace, repo: str, recordings: Dict[str, str], rows: List[Any], state: Dict[str, Any],
+def resolve_rounds(files: Files, a: argparse.Namespace, repo: str, recordings: Dict[str, str], rows: List[Any], state: Dict[str, Any],
                    save: Callable[[], None], past_deadline: Callable[[], bool]) -> None:
     """Resolve the pending rounds, up to --max-rounds, saving the state after each."""
     rounds = 0
@@ -445,11 +440,11 @@ def resolve_rounds(a: argparse.Namespace, repo: str, recordings: Dict[str, str],
         configs = state["pending"]
         rd = os.path.join(a.out, f"round-{state['round']}")
         print(f"[ablation] round {state['round']}: {len(configs)} configurations, {sum(len(c['rules']) for c in configs)} rules", flush=True)
-        run_recordings(repo, recordings, configs, rd, a.lock, a.chunk, a.out, past_deadline)
-        noisy = determinism(rd, recordings)
+        run_recordings(files, repo, recordings, configs, rd, a.lock, a.chunk, a.out, past_deadline)
+        noisy = determinism(files, rd, recordings)
         if noisy:
             raise SystemExit(f"[ablation] round {state['round']}: the baseline moved on a second resolve in {noisy}")
-        results = outcomes(configs, rd, recordings, rows)
+        results = outcomes(files, configs, rd, recordings, rows)
         nxt, settled, interactions = next_round(results, configs)
         state["settled"].update(settled)
         state["interactions"] += [{"rules": rs, "outcome": o} for rs, o in interactions]
@@ -458,10 +453,9 @@ def resolve_rounds(a: argparse.Namespace, repo: str, recordings: Dict[str, str],
         save()
 
 
-def write_report(state: Dict[str, Any], path: str) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(report_text(state))
+def write_report(files: Files, state: Dict[str, Any], path: str) -> None:
+    files.write_text(path, report_text(state))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(None, Files.here()))
