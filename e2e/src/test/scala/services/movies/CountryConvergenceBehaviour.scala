@@ -159,6 +159,8 @@ abstract class CountryConvergenceBehaviour(
     OrderReplays.settle(orderReplays.get, replayGuard + 5.minutes)
     // What the next leg's `fill` row fetches (country-convergence-leg.yml).
     missingFixtures.foreach(_.writeRefetches(MissingFixtures.refetchListOf(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))))
+    // A recording's expired answers no failed refetch took back: nothing asks for them after the run.
+    if (!replaysRecording) EnrichmentFreshness.discardShelf(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))
     missingFixtures.filterNot(_.isEmpty).foreach { m =>
       val report = s"${country.displayName} (identity model): enrichment the pipeline's tree does not hold, " +
         s"so these films went unrated here —\n${m.report(fixtureDirectory)}"

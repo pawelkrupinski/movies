@@ -147,4 +147,13 @@ class ExpiredFixtureFallbackSpec extends AnyFlatSpec with Matchers with ScratchD
       Files.exists(leftover) shouldBe false
     }
   }
+
+  it should "be gone once the recording ends, so the run leaves nothing beside the tree" in {
+    withRecordedTree(ageInDays = 9) { (tree, _) =>
+      EnrichmentFreshness.prune(tree) shouldBe 1
+      EnrichmentFreshness.discardShelf(tree)
+      Files.exists(EnrichmentFreshness.shelfOf(tree)) shouldBe false
+      Files.exists(tree) shouldBe true
+    }
+  }
 }

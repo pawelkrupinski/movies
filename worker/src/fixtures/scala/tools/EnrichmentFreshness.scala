@@ -44,7 +44,7 @@ object EnrichmentFreshness extends Logging {
    * refetches them, and when the site fails that refetch [[ExpiredFixtureFallback]] puts the
    * shelved answer back (Record scrape fixtures #186: Kino Muza answered 503 to everything,
    * and its expired pages, deleted here, left the published tree without them). A shelved
-   * answer nothing asks again is gone with the next run's shelf, as it went before.
+   * answer nothing asks again goes with the shelf when the run ends ([[discardShelf]]).
    *
    * The `.enrichment-cache` directory is left alone: those entries carry their own
    * `fetchedAt` inside the file and are expired on read by
@@ -81,12 +81,20 @@ object EnrichmentFreshness extends Logging {
     Try(Files.getLastModifiedTime(path).toMillis).getOrElse(Long.MaxValue) <
       now - lifetimeOf(root.toAbsolutePath.relativize(path.toAbsolutePath), ttl).toMillis
 
+  /** Empty and remove the [[shelfOf]] a tree: before [[prune]] fills it, and when the recording ends, which leaves the
+   *  source tree as it found it (`scripts/sbt-tree-guard`). */
+  def discardShelf(root: Path): Unit = {
+    val shelf = shelfOf(root)
+    if (Files.exists(shelf)) {
+      val _ = Using(Files.walk(shelf))(_.iterator().asScala.toList.reverse.foreach(path => Try(Files.deleteIfExists(path))))
+    }
+  }
+
   def prune(root: Path, ttl: FiniteDuration = Ttl): Int =
     if (!Files.isDirectory(root)) 0
     else {
       val shelf = shelfOf(root)
-      if (Files.exists(shelf))
-        Using(Files.walk(shelf))(_.iterator().asScala.toList.reverse.foreach(path => Try(Files.deleteIfExists(path))))
+      discardShelf(root)
       val now   = System.currentTimeMillis()   // file mtimes are wall-clock stamps, so they are aged against the wall
       val stale = Using(Files.walk(root)) { walk =>
         walk.iterator().asScala
