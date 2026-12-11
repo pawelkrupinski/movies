@@ -26,6 +26,7 @@ JS = "test/resources/js-quality-baseline.tsv"
 JS_LIMITS = "limit\tcognitive\t10\nlimit\tcopies\t0\n"
 SWIFT = "test/resources/swift-quality-baseline.tsv"
 SHELL = "test/resources/shell-baseline.tsv"
+DESIGN = "test/resources/design-baseline.tsv"
 OLD_SRC = "web/src/main/scala/services/Old.scala"
 NEW_SRC = "web/src/main/scala/services/moved/Old.scala"
 UNTOUCHED_SRC = "web/src/main/scala/services/Untouched.scala"
@@ -45,12 +46,13 @@ BASE_FILES = {
                            "cyclomatic\tweb/src/main/scala/A.scala:A.gone\t14"),
     LENGTH: "limit\tmethod-lines\t50\nlimit\tfile-lines\t800\nmethod-lines\tweb/src/main/scala/A.scala:A.fall\t60\n",
     DUPLICATION: "limit\tcopies\t0\n",
-    COUPLING: coupling("fanout\tservices.web.Hub\t20", "fanout\tservices.web.Shrunk\t15", "distance\tservices.web\t30"),
+    COUPLING: coupling("ce\tservices.tasktypes\t4", "fanout\tservices.web.Hub\t20", "fanout\tservices.web.Shrunk\t15", "distance\tservices.web\t30"),
     OLD_SRC: "package services\n\nobject Old {\n" + SOURCE + "}\n",
     UNTOUCHED_SRC: "package services\n\nobject Untouched {\n  val table: Seq[Int] = Seq(1)\n}\n",
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t15\ncopies\tweb/src/main/assets/js/a.js\t2\n",
     SWIFT: JS_LIMITS + "cognitive\tios/Kinowo/A.swift:body\t14\n",
     SHELL: "limit\tshell-lines\t150\nshell-lines\tscripts/old.sh\t200\n",
+    DESIGN: "limit\tsuffix\t0\nsuffix\tweb/A.scala:AHandler\t1\nabbreviation\tweb/A.scala:cfg\t1\nimport-io\tscripts/x.py\t1\n",
 }
 HEAD_FILES = {
     COMPLEXITY: complexity(f"cognitive\t{NEW_SRC}:Old.run\t30", "cognitive\tweb/src/main/scala/A.scala:A.fall\t18",
@@ -63,6 +65,7 @@ HEAD_FILES = {
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t12\ncopies\tweb/src/main/assets/js/a.js\t3\n",
     SWIFT: JS_LIMITS + "cognitive\tios/Kinowo/A.swift:body\t11\n",
     SHELL: "limit\tshell-lines\t150\n",
+    DESIGN: "limit\tsuffix\t0\n",
 }
 
 
@@ -102,6 +105,10 @@ class RatchetDiffTest(unittest.TestCase):
         self.assertEqual(["20", "20", "moved"], rows[("fanout", "services.web.Hub => services.movies.Hub")])
         self.assertEqual(["15", "12", "fell"], rows[("fanout", "services.web.Shrunk")])
         self.assertEqual(["30", "31", "rose"], rows[("distance", "services.web")])
+        self.assertEqual(["4", "-", "removed (within the limit)"], rows[("ce", "services.tasktypes")])
+        self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design suffix", "web/A.scala:AHandler")])
+        self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design abbreviation", "web/A.scala:cfg")])
+        self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design import-io", "scripts/x.py")])
         self.assertEqual(["-", "2", "new"], rows[("cycle-edge", "services.a->services.b")])
         self.assertNotIn(("method-lines", "web/src/main/scala/A.scala:A.fall"), rows, "an unchanged row is not listed")
         self.assertEqual(["15", "12", "fell"], rows[("js cognitive", "web/src/main/assets/js/a.js:render")])

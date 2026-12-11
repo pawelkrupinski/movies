@@ -24,7 +24,10 @@ import quality_ratchet
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
 DESIGN_BASELINE = "test/resources/design-baseline.tsv"
-DESIGN_KINDS = ("optional-boolean",)  # the general rule core's rows the diff shows (scripts/design-rules/optional_booleans.py)
+# every row kind the design baseline holds (its header lists them; `limit` rows are limits, never a metric): a kind left out
+# shows a fall of its rows as "No ratchet row changed"
+DESIGN_KINDS = ("suffix", "abbreviation", "optional-boolean", "thread-local", "effect", "state", "import-io", "mixed",
+                "unplaced", "dircycle", "layer")  # not fanout / databag / datafanout / distance: totals key by kind, the coupling family's own
 CLONE = "clone-tokens"  # a limit row, not a frozen row: never a metric of the diff
 
 
@@ -56,7 +59,7 @@ def build() -> List[Family]:
     coupling = coupling_ratchet.BASELINE_PATH
     return [
         *_quality(),
-        Family("coupling", coupling, ("fanout", "distance", "cycle-edge"), prefixed=False, path_keyed=False, scala=True,
+        Family("coupling", coupling, ("fanout", "distance", "cycle-edge", "ce", "databag", "datafanout", "module-edge"), prefixed=False, path_keyed=False, scala=True,
                zero_limit=("cycle-edge",)),
         Family("js", js_quality_ratchet.BASELINE, _frozen(js_quality_ratchet.KINDS), path_keyed=False),
         *[Family(language, mobile_quality_ratchet.BASELINES[language], _frozen(mobile_quality_ratchet.KINDS),
