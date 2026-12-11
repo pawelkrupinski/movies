@@ -19,6 +19,9 @@ Decodo probe went red 21 times in a row for an outage only the owner could act o
 once, its body is REFRESHED (no comment, no new notification) while the condition lasts, and the next clean run closes
 it -- the probe that raised it clears it.
 
+A RECOVERED run whose issue GitHub will not let it find or close (its API down past every try) stays green with a
+warning: it has nothing to report, and the next pass closes the issue.
+
 The issue is found by its EXACT title: `gh issue list --search` is fuzzy, so an issue that merely mentions the title is
 not this one.
 
@@ -157,7 +160,18 @@ def main(argv: Sequence[str]) -> int:
             return 2
         action(report)
     except Failed as failure:
-        return failure.code
+        return outcome_of(argv[0], failure.code)
+    return 0
+
+
+def outcome_of(verdict: str, code: int) -> int:
+    """What a gh call failing with `code` makes of the report of `verdict`: a recovered run reports nothing, and the next
+    pass closes its issue all the same, so GitHub not answering (Identity CI staleness #114: GraphQL 504s for over a
+    minute, past every try) leaves it green with a warning; a failure, an overdue or an alert must reach the owner, so it
+    fails."""
+    if verdict != "recovered":
+        return code
+    print("::warning::could not close this workflow's issue: GitHub did not answer; the next passing run closes it")
     return 0
 
 

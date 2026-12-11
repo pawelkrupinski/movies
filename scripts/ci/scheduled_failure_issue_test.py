@@ -128,6 +128,15 @@ class ScheduledFailureIssueTest(cli_harness.ToolCase):
         self.assertEqual(0, done.code, done.output)
         self.assertEqual([["issue", "list"]] * 3 + [["issue", "close"]], [call[:2] for call in self.fakes.calls("gh")])
 
+    def test_a_passing_run_github_will_not_answer_stays_green_and_leaves_the_issue_to_the_next_pass(self) -> None:
+        # Identity CI staleness #114 (2026-12-11): a green run, its report red on GraphQL 504s for over a minute, past the
+        # three tries: a recovered run has nothing to report, and the next pass closes the issue all the same
+        done = self.run_tool("recovered", "OG cards", "https://run/6",
+                             env={"STUB_LIST_FAILS": "99", "STUB_OPEN_ISSUE": "7", "GH_REPO": "o/r", **NO_WAIT})
+        self.assertEqual(0, done.code, done.output)
+        self.assertIn("::warning::", done.stdout)
+        self.assertEqual([["issue", "list"]] * 3, [call[:2] for call in self.fakes.calls("gh")])
+
 
 if __name__ == "__main__":
     unittest.main()
