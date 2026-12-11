@@ -7,7 +7,7 @@ conflict or old-ref ones, and a rejected change waited a median 233 min instead 
   scripts/land-precheck [--base <ref>] [--head <ref>] [--gates-only]
 
 Eight steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
-  rebase  the change replayed onto <base> (default origin/main) with `git replay`, touching no ref and no file; a
+  rebase  the change replayed onto <base> (default origin/main) with `git replay` (a branch of its own, gone after), no file; a
           conflict names its files (docs and CLAUDE.md collide most)
   rules   the pre-push hook's own commit-rule and linter checks over <base>..<head>, alone (PREPUSH_ONLY): allowlists,
           driftguards (Fixes-Red / Drift-Slice / Drift-Harness-Refactor / Identity-Design), newchecks, judgements,
@@ -115,7 +115,7 @@ def tree_verdict(before: Optional[TreeState], after: Optional[TreeState]) -> str
     return "PASS" if before == after else "FAIL"
 
 
-REPLAYED_REF = "refs/precheck/rebased"  # only named to git replay, which prints the update and writes nothing
+REPLAYED_REF = "refs/heads/precheck-rebased"  # + this run's pid: a local branch naming the head to git replay, deleted after
 
 
 class Died(Exception):
@@ -180,11 +180,11 @@ def refusal_why(base: str, conflict_lines: Sequence[str], stderr: str) -> str:
             f"-- rebase onto {base} and resolve them before landing")
 
 
-def replayed_head(output: str) -> Optional[str]:
-    """The rebased commit `git replay --ref-action=print` names for REPLAYED_REF: its `update <ref> <new> <old>` line."""
+def replayed_head(output: str, ref: str) -> Optional[str]:
+    """The rebased commit `git replay --ref-action=print` names for `ref`: its `update <ref> <new> <old>` line."""
     for line in output.splitlines():
         words = line.split()
-        if len(words) == 4 and words[:2] == ["update", REPLAYED_REF]:
+        if len(words) == 4 and words[:2] == ["update", ref]:
             return words[2]
     return None
 
@@ -247,9 +247,15 @@ class Precheck:
 
     def replayed(self, base_sha: str, head_sha: str, merge_base: str) -> Replayed:
         """The change replayed onto the base: its rebased commit, or why git refused (a conflict names its files)."""
-        replay = self.git.call("replay", "--ref-action=print", "--onto", base_sha, f"--ref={REPLAYED_REF}",
-                               f"{merge_base}..{head_sha}", quiet=True)
-        sha = replayed_head(replay.stdout) if replay.code == 0 else None
+        # git replay prints an update only for a range ending at a branch (git 2.53, CI's ubuntu, has no --ref=), so the
+        # head is named by a branch of this run's own for the replay alone; --ref-action=print moves no ref itself
+        ref = f"{REPLAYED_REF}-{os.getpid()}"
+        self.git.call("update-ref", ref, head_sha, quiet=True)
+        try:
+            replay = self.git.call("replay", "--ref-action=print", "--onto", base_sha, f"{merge_base}..{ref}", quiet=True)
+        finally:
+            self.git.call("update-ref", "-d", ref, quiet=True)
+        sha = replayed_head(replay.stdout, ref) if replay.code == 0 else None
         if sha is not None:
             return Replayed(sha)
         # merge-tree exits 1 on a conflict, and says the files then
