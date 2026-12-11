@@ -677,7 +677,7 @@ lazy val worker = (project in file("worker"))
   .settings(UnitClasspathGuard.settings)
   .settings(itReportSettings, itRowSettings, liveSitesSettings)
   // Fails the it run when a repository write failed and was swallowed into a WARN.
-  .settings(WriteFailureTripwire.settings(IntegrationTest))
+  .settings(WriteFailureTripwire.settings(IntegrationTest), TreeGuard.settings(IntegrationTest))
   .settings(noApiDocs, heapDumpScript)
   .settings(launcherOptions("worker.options"))
   .settings(ImageInputs.deployableSettings)
@@ -707,6 +707,7 @@ lazy val web = (project in file("web"))
     // rendering never steals focus; production's en_US number format) — project/ForkedTests.scala.
     Test / javaOptions ++= ForkedTests.options(Test, heap = "1g").value,
     ForkedTests.deathWatch(Test),
+    TreeGuard.settings(Test),
     // Suites in parallel inside that fork, as every other module's run (ForkedTests.settings): sbt's default for a forked
     // run is one suite at a time, which made web's 198 suites a serial 3.7 min of the `worker` row (CI, 2026-10-27).
     // BOTH keys: sbt's forked run reads `parallelExecution` too, which PlayScala sets false, so with only
@@ -795,7 +796,7 @@ lazy val web = (project in file("web"))
   // them, which NoRealDependenciesInUnitSpecsSpec checks.
   .settings(UnitClasspathGuard.allowing(UnitClasspathGuard.BrowserOrganizations))
   .settings(itReportSettings, itRowSettings, liveSitesSettings)
-  .settings(WriteFailureTripwire.settings(IntegrationTest))
+  .settings(WriteFailureTripwire.settings(IntegrationTest), TreeGuard.settings(IntegrationTest))
   .settings(noApiDocs, heapDumpScript)
   .settings(launcherOptions("web.options"))
   .settings(ImageInputs.deployableSettings)
@@ -820,7 +821,7 @@ lazy val e2e = (project in file("e2e"))
   )
   .settings(noApiDocs)
   .settings(unitReportSettings, testOrderSettings)
-  .settings(WriteFailureTripwire.settings(Test))
+  .settings(WriteFailureTripwire.settings(Test), TreeGuard.settings(Test))
 
 // ── Root aggregator (no sources) ─────────────────────────────────────────────
 

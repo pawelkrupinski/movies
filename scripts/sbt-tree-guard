@@ -1,0 +1,4 @@
+#!/bin/sh
+# Purpose: Fails an sbt test run that left new files in the source tree: snapshots the checkout before it, diffs after (project/TreeGuard.scala runs it)
+# The name project/TreeGuard.scala runs; scripts/sbt_tree_guard.py is the tool (its docstring says what it does).
+exec python3 -B "$(dirname "$0")/sbt_tree_guard.py" "$@"

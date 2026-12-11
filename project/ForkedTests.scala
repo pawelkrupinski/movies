@@ -85,7 +85,7 @@ object ForkedTests {
     config / testForkedParallel := (config / parallelExecution).value,
     config / forkOptions := (config / forkOptions).value.withWorkingDirectory((LocalRootProject / baseDirectory).value),
     config / javaOptions ++= options(config, heap).value,
-  ) ++ deathWatch(config)
+  ) ++ deathWatch(config) ++ TreeGuard.settings(config)
 
   /** Fails a run whose forked JVM died without finishing (an OOM) within about a minute: [[ForkDeathWatchdog]]. Web's
    *  Play-forked Test JVM takes it beside [[options]]. */
