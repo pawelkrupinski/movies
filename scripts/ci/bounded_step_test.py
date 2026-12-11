@@ -230,7 +230,11 @@ class ReapCommandTest(StepCase):
         self.assertEqual("usage: . scripts/ci/bounded-step.sh (first line of a step) | scripts/ci/bounded-step.sh --reap\n", done.stderr)
 
     def test_with_no_runner_temp_the_records_go_under_tmpdir(self):
-        done = self.run_step(self.step('echo "$RUNNER_TEMP:$TMPDIR"; ls "$TMPDIR/bounded-steps" | wc -l'), extra={"RUNNER_TEMP": None, "TMPDIR": self.path("tmp")})
+        # the record is written once the step runs (it holds the step's pid), so the step waits for it before it looks: an
+        # `ls` as its first command lost that race on a loaded runner (Tool self-tests #1035)
+        waits = 'n=0; while [ -z "$(ls "$TMPDIR/bounded-steps" 2>/dev/null)" ] && [ $n -lt 200 ]; do n=$((n + 1)); sleep 0.05; done; '
+        done = self.run_step(self.step(waits + 'echo "$RUNNER_TEMP:$TMPDIR"; ls "$TMPDIR/bounded-steps" | wc -l'),
+                             extra={"RUNNER_TEMP": None, "TMPDIR": self.path("tmp")})
         self.assertEqual(0, done.code, done.output)
         self.assertTrue(re.fullmatch(r":" + re.escape(self.path("tmp")) + r"\n\s*1\n", done.stdout), done.stdout)
 
