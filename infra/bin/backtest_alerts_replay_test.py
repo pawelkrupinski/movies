@@ -21,15 +21,29 @@ LOG = "  - IdentityFilmListingsLost should not fire\n  - MemoryAvailableLow (fir
 
 class ScopedTest(unittest.TestCase):
     def test_a_scope_without_from_log_is_left_as_it_is(self) -> None:
-        self.assertEqual(["--alert", "A"], replay.scoped(["--alert", "A"], True, "red-run.log", LOG))
+        self.assertEqual(["--alert", "A"], replay.scoped(["--alert", "A"], True, "red-run.log", lambda: LOG))
 
     def test_a_tool_that_reads_from_log_gets_it_pointing_at_the_log(self) -> None:
         self.assertEqual(["--group", "g", "--from-log", "red-run.log"],
-                         replay.scoped(["--from-log", "x", "--group", "g"], True, "red-run.log", LOG))
+                         replay.scoped(["--from-log", "x", "--group", "g"], True, "red-run.log", lambda: LOG))
 
     def test_a_tool_that_predates_from_log_gets_the_logs_alerts_by_name(self) -> None:
         self.assertEqual(["--group", "g", "--alert", "IdentityFilmListingsLost", "--alert", "MemoryAvailableLow"],
-                         replay.scoped(["--from-log", "x", "--group", "g"], False, "red-run.log", LOG))
+                         replay.scoped(["--from-log", "x", "--group", "g"], False, "red-run.log", lambda: LOG))
+
+
+class LogReadTest(unittest.TestCase):
+    def test_the_log_is_read_only_when_the_alerts_are_taken_from_it(self) -> None:
+        reads: list = []
+
+        def read() -> str:
+            reads.append(1)
+            return LOG
+
+        replay.scoped(["--from-log", "x"], True, "red-run.log", read)
+        self.assertEqual(0, len(reads))
+        replay.scoped(["--from-log", "x"], False, "red-run.log", read)
+        self.assertEqual(1, len(reads))
 
 
 class VerdictTest(unittest.TestCase):

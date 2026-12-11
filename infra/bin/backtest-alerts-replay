@@ -41,7 +41,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
 TIMESTAMP = re.compile(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -104,16 +104,16 @@ def invoked(argv):
     return " ".join(["infra/bin/backtest-alerts-replay"] + [shlex.quote(w) for w in kept])
 
 
-def scoped(scope: List[str], reads_from_log: bool, from_log_value: str, log_text: str) -> List[str]:
+def scoped(scope: List[str], reads_from_log: bool, from_log_value: str, read_log: Callable[[], str]) -> List[str]:
     """The scope flags as a revision's tool takes them: --from-log pointing at `from_log_value` when the tool reads
-    it, else the log's alerts as --alert names."""
+    it, else the log's alerts as --alert names (`read_log` is asked only then)."""
     if "--from-log" not in scope:
         return scope
     at = scope.index("--from-log")
     rest = scope[:at] + scope[at + 2:]
     if reads_from_log:
         return rest + ["--from-log", from_log_value]
-    return rest + [x for name in alerts_named(log_text) for x in ("--alert", name)]
+    return rest + [x for name in alerts_named(read_log()) for x in ("--alert", name)]
 
 
 def scope_for(host, remote_dir, scope, log_path):
@@ -121,7 +121,12 @@ def scope_for(host, remote_dir, scope, log_path):
     if "--from-log" not in scope:
         return scope
     probe = run(["ssh", host, "grep -q -e --from-log %s/infra/bin/backtest-alerts" % remote_dir])
-    return scoped(scope, probe.returncode == 0, "red-run.log", Path(log_path).read_text(encoding="utf-8"))
+    return scoped(scope, probe.returncode == 0, "red-run.log", log_reader(log_path))
+
+
+def log_reader(log_path: str) -> Callable[[], str]:
+    """The red run's log, read when asked."""
+    return lambda: Path(log_path).read_text(encoding="utf-8")
 
 
 def verdict_of(returncode: int) -> str:
@@ -179,7 +184,7 @@ def local_scope(tool, scope, log_path):
     if "--from-log" not in scope:
         return scope
     reads = "--from-log" in Path(tool).read_text(encoding="utf-8")
-    return scoped(scope, reads, log_path, Path(log_path).read_text(encoding="utf-8"))
+    return scoped(scope, reads, log_path, log_reader(log_path))
 
 
 def local_verdicts(args, revisions, log_path, scope, scratch):
