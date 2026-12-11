@@ -16,7 +16,7 @@ import org.mongodb.scala.model.{Accumulators, Aggregates, Filters, FindOneAndUpd
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture, documentToUntypedDocument}
 import play.api.Logging
 import services.movies.ChangeStreamReopen
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Mongo-backed `TaskQueue`, collection `tasks`. Document shape:

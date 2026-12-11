@@ -7,7 +7,7 @@ import services.MongoConnection
 import services.readmodel.ShareCardLedger
 import services.sharecards.*
 import services.tasks.{ClaimedEnqueueReaper, Enqueued, TaskHandler}
-import services.tasktypes.TaskType
+import models.TaskType
 import settings.MongoTuning
 import settings.{ShareCardBackfillMaxBacklog, ShareCardMinimumFree, ShareCardStorageBudget}
 

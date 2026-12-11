@@ -6,7 +6,7 @@ import scala.concurrent.ExecutionContextExecutorService
 import scala.util.{Failure, Success, Try}
 
 import play.api.Logging
-import services.Drainable
+import tools.Drainable
 import services.events.{DomainEvent, ImdbIdMissing}
 
 /** Whether a failed IMDb-id lookup is asked again later ([[FailedLookups.Retried]]) or left unconcluded ([[FailedLookups.Abandoned]]). */

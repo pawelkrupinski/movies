@@ -7,7 +7,7 @@ import play.api.Logging
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome}
 import services.evidence.LatestTitleYear
 import services.tasks.{HandlerOutcome, Task, TaskHandler}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** Builds the dedup key, freshness key, and payload for an `EnrichDetails` task.
  *  The dedup key encodes `(detailGroup, film)` so "enrich film F for group G"

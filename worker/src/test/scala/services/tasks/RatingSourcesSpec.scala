@@ -1,6 +1,6 @@
 package services.tasks
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 import tools.SpecClock.given
 

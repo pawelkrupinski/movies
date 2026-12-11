@@ -2,7 +2,7 @@ package scripts
 
 import services.tasks.RefreshableSources
 import services.tasks.{EnqueueResult, MongoTaskQueue}
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.CommandLine
 
 /**

@@ -3,7 +3,7 @@ package controllers
 import play.api.libs.json.Json
 import play.api.mvc.*
 import services.tasks.{EnqueueResult, EnrichTaskKeys, TaskProducer}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** `POST /tasks/run/:job`: the `/tasks` page's run buttons, each enqueueing a corpus-wide run. It only
  *  ever enqueues ([[TaskProducer]]); the page's reads are [[TasksController]]'s. */

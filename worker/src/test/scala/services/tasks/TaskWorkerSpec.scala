@@ -2,7 +2,7 @@ package services.tasks
 
 import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicLong
-import services.tasktypes.TaskType
+import models.TaskType
 
 import tools.SpecTimeouts
 

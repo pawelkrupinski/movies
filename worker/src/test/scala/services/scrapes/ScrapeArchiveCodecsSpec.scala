@@ -7,7 +7,7 @@ import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.PersistedCodecs
+import tools.PersistedCodecs
 import services.movies.{JavaTimeCodecs, ShowtimeCodec}
 
 import scala.util.Try

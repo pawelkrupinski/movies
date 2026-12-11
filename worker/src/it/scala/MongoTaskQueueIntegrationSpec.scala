@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.MovieCodecs
 import services.tasks.{EnqueueResult, MongoTaskQueue, WorkerId}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import java.time.Instant
 import scala.concurrent.Await

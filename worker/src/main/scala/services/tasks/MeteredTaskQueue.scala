@@ -5,7 +5,7 @@ import java.time.Instant
 
 import scala.concurrent.duration.FiniteDuration
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * A [[TaskQueue]] decorator that meters every enqueue onto a

@@ -5,7 +5,7 @@ import scala.concurrent.duration.DurationLong
 import services.config.{EnvConfigService, MongoEnvOverrideStore, MongoEnvRegistryStore}
 import services.enrichment.ResolveImdbIdHandler
 import services.tasks.{BulkRefreshHandler, BulkRefreshResult, BulkTaskResultStore, MongoBulkTaskResultStore, TaskHandler}
-import services.tasktypes.TaskType
+import models.TaskType
 import settings.ConfigRefreshInterval
 
 /** What an operator drives from the web app: the live-config registry behind

@@ -3,7 +3,7 @@ package services.tasks
 import models.{Country, MovieRecord}
 import services.evidence.LatestTitleYear
 import services.freshness.FreshnessKind
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * The four rating sources and the single thing that decides whether a row can be

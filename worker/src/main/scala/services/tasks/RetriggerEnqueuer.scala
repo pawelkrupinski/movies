@@ -4,7 +4,7 @@ import java.time.Instant
 
 import models.{CacheKey, TmdbId}
 import services.freshness.FreshnessStore
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Puts one retriggered task on the queue. A rating task's dedup and freshness are keyed on the stable tmdbId, so the

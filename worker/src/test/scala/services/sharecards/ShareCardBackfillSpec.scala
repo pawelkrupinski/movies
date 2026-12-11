@@ -6,7 +6,7 @@ import _root_.tools.DedicatedThreads
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.events.TaskFinished
-import services.tasktypes.TaskType
+import models.TaskType
 import ShareCardTestKit.*
 
 class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {

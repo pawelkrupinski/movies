@@ -7,7 +7,7 @@ import services.identity.vocabulary.VoterFamily
 import services.sharecards.{PosterDownload, VipsPosterShrinker}
 import services.tasks.Task
 import models.{ImdbId, TmdbId}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import java.time.Clock
 import services.identity.vocabulary.Question

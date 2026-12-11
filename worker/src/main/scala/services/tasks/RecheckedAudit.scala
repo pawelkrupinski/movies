@@ -10,7 +10,7 @@ import scala.util.Random
 import io.prometheus.metrics.core.metrics.Counter
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import play.api.Logging
-import services.tasktypes.TaskType
+import models.TaskType
 import settings.AuditSample
 
 /**

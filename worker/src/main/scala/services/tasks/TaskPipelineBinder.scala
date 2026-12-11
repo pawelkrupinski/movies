@@ -1,6 +1,6 @@
 package services.tasks
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** One country's task-pipeline metrics -- enqueue, claim and outcome, the first-rating delay and the chunk-page memo --
  *  each record bound to `countryCode` on the shared [[TaskPipelineSeries]]. Wiring: [[MeteredTaskQueue]] feeds

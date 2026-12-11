@@ -6,7 +6,7 @@ import org.mongodb.scala.{Document, SingleObservableFuture}
 import org.mongodb.scala.model.{Filters, Projections, Updates}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.MongoGuard
+import tools.MongoGuard
 
 import scala.concurrent.duration._
 

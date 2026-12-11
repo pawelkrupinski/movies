@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.concurrent.duration.FiniteDuration
 
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.contracts.FailsOnPurpose
 
 /** A [[TaskQueue]] whose enqueues, while [[failing]], come back [[EnqueueResult.Failed]] — the answer `MongoTaskQueue`

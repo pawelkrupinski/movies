@@ -4,7 +4,7 @@ import java.time.Instant
 
 import services.freshness.{FreshnessKind, FreshnessStore}
 import services.tasks.{DueWindow, Enqueued, TaskProducer}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * When a venue detail page is due: the ONE schedule the periodic [[DetailReaper]] enqueues on and the

@@ -11,7 +11,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tmdb.QuestionPolicies.{NonAnswer, Renewal, Sweep}
 import models.{ImdbId, ListingKey, TmdbId, TmdbPersonId}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import scala.concurrent.duration._
 import services.identity.vocabulary.{Question, QuestionKind}

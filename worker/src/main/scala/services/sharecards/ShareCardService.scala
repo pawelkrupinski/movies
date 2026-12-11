@@ -9,7 +9,7 @@ import models.{CardId, Country, ResolvedMovie}
 import play.api.Logging
 import services.readmodel.ShareCardLedger
 import services.tasks.{EnqueueResult, TaskProducer}
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.Digest
 
 /**

@@ -2,7 +2,7 @@ package services.tasks
 
 import scala.util.Try
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Runs a claimed task through the handler registered for its type — its outbound requests asked for on

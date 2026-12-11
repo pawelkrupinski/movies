@@ -11,7 +11,7 @@ import tools.persistence.PersistedRoundTrip
  * Every case class the worker's registries write, FULLY populated — every `Option` set,
  * every collection non-empty — written to a real Mongo through the real codec and read
  * back unchanged. The lists come from the registries themselves
- * ([[services.PersistedCodecs]]): a new persisted type, or a new field on one, is covered
+ * ([[tools.PersistedCodecs]]): a new persisted type, or a new field on one, is covered
  * with no edit here. `PersistedCodecsLintSpec` fails a registry this spec does not name.
  *
  * THE BUG THIS PINS. 1dd8fb3d3 gave `SourceData` a cache-only `showtimeStartMinutes:

@@ -2,7 +2,7 @@ package services.tasks
 
 import java.time.Instant
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Summary a full-corpus `refreshAll` walk produces — the counts each `*Ratings`

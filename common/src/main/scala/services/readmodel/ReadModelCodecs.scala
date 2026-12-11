@@ -4,7 +4,7 @@ import models.{CardId, CityScreening, ResolvedMovie, ResolvedRatings}
 import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders, fromRegistries}
 import org.bson.codecs.configuration.CodecRegistry
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
-import services.PersistedCodecs
+import tools.PersistedCodecs
 import services.movies.JavaTimeCodecs
 
 /**

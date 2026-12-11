@@ -13,7 +13,7 @@ import scala.util.matching.Regex
  * UPDATE. Staging rows re-stamped over a resolve, a searched IMDb id over TMDB's, a blank scrape's
  * marker over a listing that had just landed: each was fixed by hand, each with its own
  * compare-and-set. The shape is now `tools.GuardedWrite` (read → decide → write only over what was
- * read, re-deciding on a mismatch) with `services.MongoGuard` building the Mongo guard.
+ * read, re-deciding on a mismatch) with `tools.MongoGuard` building the Mongo guard.
  *
  * This flags, in main sources, a method that both reads (`find`, `first`, `headOption`) and writes
  * (`replaceOne`, `updateOne`, their bulk models, `findOneAndReplace`) a collection without going
@@ -62,7 +62,7 @@ class NoUnguardedReadModifyWriteSpec extends AnyFlatSpec with Matchers {
   "A repository method that reads and then writes a row" should "guard the write on what it read, or say why not" in {
     val offenders = (found -- Allowlist.keySet).toSeq.sorted
     withClue(s"${offenders.size} method(s) write over a row they read without a guard — route them through " +
-      "tools.GuardedWrite + services.MongoGuard, or allowlist them with WHY:\n  " + offenders.mkString("\n  ") + "\n") {
+      "tools.GuardedWrite + tools.MongoGuard, or allowlist them with WHY:\n  " + offenders.mkString("\n  ") + "\n") {
       offenders shouldBe empty
     }
   }

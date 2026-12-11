@@ -2,7 +2,7 @@ package services.tasks
 
 import play.api.Logging
 import services.cinemas.common.{ChunkedCinemaScraper, ListingStructure}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Handles a `ScrapeChunkReduce` task (the REDUCE): load every stored chunk slice

@@ -7,7 +7,7 @@ import scala.util.Try
 import org.mongodb.scala.bson.{BsonBoolean, BsonDateTime, BsonInt32, BsonString}
 import org.mongodb.scala.{Document, MongoDatabase, documentToUntypedDocument}
 import play.api.Logging
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.{DocCodec, KeyedStore, MongoStoreDocuments, StoreDocuments, StoreReader, StoreWriter}
 
 /**

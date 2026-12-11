@@ -7,7 +7,7 @@ import services.identity.*
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.{CatalogueQuestion, PosterAnswers, Question, QuestionSystem}
 import services.tasks.{Enqueued, Task, TaskQueue}
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.{CircuitOpenException, HttpStatusException, UnexpectedBodyException}
 
 /**

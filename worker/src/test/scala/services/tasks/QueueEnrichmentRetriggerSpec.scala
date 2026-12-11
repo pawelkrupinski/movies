@@ -2,7 +2,7 @@ package services.tasks
 
 import models.{CacheKey, ImdbId, TmdbId}
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 

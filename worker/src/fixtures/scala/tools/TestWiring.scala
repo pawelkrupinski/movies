@@ -7,12 +7,12 @@ import services.venuepages.EnrichDetailsHandler
 import clients.{HttpTmdbClient, TmdbClient}
 import models.{Cinema, City, CitySlug}
 import modules.wiring.WorkerWiring
-import services.{Drainable, MongoConnection}
+import services.MongoConnection
 import services.events.{DomainEvent, EventBus}
 import services.freshness.{FreshnessStore, InMemoryFreshnessStore}
 import services.resolution.{ResolutionCache, UnresolvedPolicy}
 import services.tasks.{ChunkScrapeStore, InMemoryChunkScrapeStore, InMemoryTaskQueue, TaskQueue, TaskWorker}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import scala.concurrent.Await
 import scala.concurrent.duration._

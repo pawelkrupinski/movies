@@ -4,7 +4,7 @@ import java.time.Clock
 
 import play.api.Logging
 import services.cinemas.common.ChunkedCinemaScraper
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Handles a `ScrapeChunk` task (the MAP): fetch + parse one chunk of a chunked

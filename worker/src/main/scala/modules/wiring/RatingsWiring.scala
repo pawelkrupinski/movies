@@ -8,7 +8,7 @@ import services.enrichment.{FilmwebRatings, ImdbRatings, ImdbRowUpdates, Metasco
 import services.events.ImdbIdMissing
 import services.freshness.FreshnessKind
 import services.tasks.{BulkCadenceRecorder, ClaimedEnqueueReaper, EnrichTaskKeys, EnrichmentReaper, OmdbBackfillReaper, RatingEnqueuer, RatingGiveUps, RatingHandler, TaskHandler}
-import services.tasktypes.TaskType
+import models.TaskType
 import settings.{EnrichmentMaxEnqueuePerTick, EnrichmentTickInterval, OmdbBackfillInterval}
 
 

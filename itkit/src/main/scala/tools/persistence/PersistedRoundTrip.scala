@@ -14,7 +14,7 @@ import tools.SpecTimeouts
 import tools.{IntegrationMongoTarget, IsolatedMongoDatabase}
 
 /**
- * Writes a [[FullyPopulated]] value of every type in a [[services.PersistedCodecs]] list
+ * Writes a [[FullyPopulated]] value of every type in a [[tools.PersistedCodecs]] list
  * to a real Mongo through the real codec, reads it back, and reports every way the
  * value that came back differs from the one written.
  *
@@ -24,7 +24,7 @@ import tools.{IntegrationMongoTarget, IsolatedMongoDatabase}
  */
 object PersistedRoundTrip {
 
-  /** Round-trip BOTH of a registry's lists ([[services.PersistedCodecs.OmittingNone]] and
+  /** Round-trip BOTH of a registry's lists ([[tools.PersistedCodecs.OmittingNone]] and
    *  `WritingNone`) in a throwaway database of their own, dropped afterwards. Returns the
    *  types covered and the findings. */
   inline def registry[OmittingNone <: Tuple, WritingNone <: Tuple](target: IntegrationMongoTarget, registry: CodecRegistry, dropped: Set[String]): (List[String], Seq[String]) =

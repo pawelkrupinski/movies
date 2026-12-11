@@ -14,7 +14,7 @@ import scala.concurrent.{ExecutionContextExecutorService, Future}
  * `awaitTermination` waits, and then permanently rejects everything after. Both
  * services that own an inline enrichment pool wanted the first half and had only
  * the second, so both spelt the same `shutdown(); while (!isTerminated) …` and both
- * inherited its one-way-door behaviour — see [[services.Drainable]] for what that
+ * inherited its one-way-door behaviour — see [[tools.Drainable]] for what that
  * cost the replay harness.
  *
  * The counter is incremented on the SUBMITTING thread, before the task can start, so

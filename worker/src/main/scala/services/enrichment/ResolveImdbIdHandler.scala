@@ -1,7 +1,7 @@
 package services.enrichment
 
 import services.tasks.{EnrichTaskKeys, HandlerOutcome, Task, TaskHandler}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Worker task for recovering a resolved movies row's missing IMDb id (movies

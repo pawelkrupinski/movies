@@ -35,10 +35,10 @@ private[movies] final class WholeRecordUpsert(
 ) {
 
   /** Replace the stored row `id` with `merged` when it is still the document `asRead`, never inserting: false when it
-   *  changed since (or is gone) — [[services.MongoGuard.replaceIfUnchanged]] over this upsert's `movies` and stamps. */
+   *  changed since (or is gone) — [[tools.MongoGuard.replaceIfUnchanged]] over this upsert's `movies` and stamps. */
   def replaceIfUnchanged(id: String, key: String, merged: MovieRecord, asRead: org.bson.BsonDocument, at: java.time.Instant): Boolean =
-    services.MongoGuard.replaceIfUnchanged(movies, services.MongoGuard.wholeUnchanged(org.mongodb.scala.bson.BsonString(id), asRead),
-      StoredMovieDto.fromDomain(id, key, merged, stamps.nextAt(at)), MovieRepository.WriteTimeout, absent = services.MongoGuard.AbsentRow.StayDeleted)
+    tools.MongoGuard.replaceIfUnchanged(movies, tools.MongoGuard.wholeUnchanged(org.mongodb.scala.bson.BsonString(id), asRead),
+      StoredMovieDto.fromDomain(id, key, merged, stamps.nextAt(at)), MovieRepository.WriteTimeout, absent = tools.MongoGuard.AbsentRow.StayDeleted)
 
   /** Write the film `film` as `e` into `movies` and its side collections — see [[MovieRepository.upsert]]. */
   def upsert(film: FilmId, cacheKey: CacheKey, e: MovieRecord): WriteOutcome = {

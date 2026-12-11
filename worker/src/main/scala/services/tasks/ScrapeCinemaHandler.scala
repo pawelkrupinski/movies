@@ -5,7 +5,7 @@ import java.time.Clock
 import models.Cinema
 import play.api.Logging
 import services.cinemas.common.CinemaScraper
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Handles a `ScrapeCinema` task: scrape one cinema, unless it is no longer due

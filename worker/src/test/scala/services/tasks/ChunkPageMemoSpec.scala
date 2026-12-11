@@ -1,6 +1,6 @@
 package services.tasks
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 import models.{Cinema, CinemaMovie, Movie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec

@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 
 import play.api.Logging
 import services.cinemas.common.ChunkedCinemaScraper
-import services.tasktypes.TaskType
+import models.TaskType
 import settings.ScrapeChunkSpread
 
 /**

@@ -2,7 +2,7 @@ package services.tasks
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.tasktypes.TaskType
+import models.TaskType
 
 import java.time.Instant
 import scala.concurrent.duration.FiniteDuration

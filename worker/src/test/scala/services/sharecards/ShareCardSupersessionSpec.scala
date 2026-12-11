@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.events.TaskFinished
 import services.tasks.HandlerOutcome
-import services.tasktypes.TaskType
+import models.TaskType
 import ShareCardTestKit.*
 
 /**

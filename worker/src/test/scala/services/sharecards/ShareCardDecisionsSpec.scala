@@ -12,7 +12,7 @@ import ShareCardDrawing.Step
 import services.events.TaskFinished
 import services.readmodel.ShareCardRef
 import services.tasks.HandlerOutcome
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** The pure decisions of the share-card package, each away from the effects it used to be mixed with. */
 class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues {

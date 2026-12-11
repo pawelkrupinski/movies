@@ -8,7 +8,7 @@ import scala.collection.immutable.VectorMap
 import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * In-memory `TaskQueue` for tests and Mongo-less dev. Mirrors

@@ -1,7 +1,7 @@
 package services.tasks
 
 import services.cinemas.UnreadLedger.unreadLedger
-import services.tasktypes.TaskType
+import models.TaskType
 
 import services.cinemas.common.{ListingLedger, ListingStructure}
 import models.{CinemaMovie, KinoApollo, Movie, Multikino, Showtime}

@@ -2,7 +2,7 @@ package services.tasks
 
 import play.api.Logging
 import services.events.{DomainEvent, TaskFinished}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * The fan-IN of a chunked scrape: subscribes to `TaskFinished(ScrapeChunk)` (an

@@ -10,7 +10,7 @@ import scala.util.Try
 import scala.util.control.NonFatal
 
 import play.api.Logging
-import services.tasktypes.TaskType
+import models.TaskType
 import settings.WorkerPoolSize
 import tools.Stoppable
 

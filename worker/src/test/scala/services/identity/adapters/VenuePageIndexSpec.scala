@@ -17,7 +17,7 @@ import services.freshness.InMemoryFreshnessStore
 import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.tasks.{DueWindow, Task}
-import services.tasktypes.TaskType
+import models.TaskType
 import services.venuepages.{InMemoryVenuePageStore, VenuePage, VenuePageKey}
 import tools.HttpStatusException
 

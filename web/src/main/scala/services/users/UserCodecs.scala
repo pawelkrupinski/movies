@@ -4,7 +4,7 @@ import models.{User, UserState}
 import org.bson.codecs.configuration.CodecRegistries.{fromProviders, fromRegistries}
 import org.bson.codecs.configuration.CodecRegistry
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
-import services.PersistedCodecs
+import tools.PersistedCodecs
 
 /**
  * BSON codec wiring for the user-related collections. The shapes are

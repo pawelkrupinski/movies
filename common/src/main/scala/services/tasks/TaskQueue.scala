@@ -4,7 +4,7 @@ import java.time.Instant
 
 import scala.concurrent.duration.{Duration, FiniteDuration}
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** A claimed unit of work handed to a handler. The queue's bookkeeping
  *  (state, lease, worker) is deliberately not exposed — the handler only needs

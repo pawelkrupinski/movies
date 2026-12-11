@@ -10,7 +10,7 @@ import services.movies.{CaffeineMovieCache, HydratedMovieCache, InMemoryMovieRep
 import services.titles.TitleNormalizer
 import services.resolution.ResolutionCache
 import services.tasks.{BulkRefreshResult, HandlerOutcome, InMemoryBulkTaskResultStore, RefreshableSource, RefreshableSources, Task}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import scala.collection.mutable
 

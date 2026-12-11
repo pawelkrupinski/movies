@@ -1,6 +1,6 @@
 package services.tasks
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 import models.{Cinema, CinemaMovie, Movie, Multikino, Showtime}
 import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingLedger}

@@ -13,7 +13,7 @@ import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp,
 import org.bson.codecs.EncoderContext
 import org.bson.conversions.Bson
 import org.bson.{BsonDocument, BsonDocumentWriter, BsonString}
-import services.MongoGuard
+import tools.MongoGuard
 import tools.{Versioned, VersionedWrite}
 import org.mongodb.scala.model.{Filters, Projections, Updates}
 import org.mongodb.scala.{FindObservable, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}

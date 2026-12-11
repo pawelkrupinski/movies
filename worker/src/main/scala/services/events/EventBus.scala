@@ -5,7 +5,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import scala.util.control.NonFatal
 
 import play.api.Logging
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Domain-level events published by core services. Listeners subscribe by

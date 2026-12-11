@@ -10,7 +10,7 @@ import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.{CatalogueQuestion, Question}
 import services.tasks.HandlerOutcome.{Done, Skipped}
 import services.tasks.{HandlerOutcome, Task, TaskHandler}
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.CircuitOpenException
 
 /**

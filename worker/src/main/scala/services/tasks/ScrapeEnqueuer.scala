@@ -5,7 +5,7 @@ import java.time.Clock
 import scala.util.Try
 
 import play.api.Logging
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** The queue side of a [[ScrapeReaper]] tick: how much scrape work is already waiting, and the
  *  enqueue of the venues admitted. */

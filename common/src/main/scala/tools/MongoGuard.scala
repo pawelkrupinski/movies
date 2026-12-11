@@ -1,4 +1,4 @@
-package services
+package tools
 
 import scala.concurrent.Await
 import scala.concurrent.duration.FiniteDuration
@@ -8,7 +8,6 @@ import org.bson.conversions.Bson
 import org.bson.{BsonDocument, BsonValue}
 import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{MongoCollection, SingleObservableFuture}
-import tools.{MongoErrors, MongoExpressions, MongoWriteErrors}
 
 /**
  * The Mongo half of a [[tools.GuardedWrite]]: a filter that matches a row only while the fields a

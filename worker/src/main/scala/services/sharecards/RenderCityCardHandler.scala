@@ -2,7 +2,7 @@ package services.sharecards
 
 import models.CitySlug
 import services.tasks.{HandlerOutcome, Task, TaskHandler}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** `RenderCityCard`: render the city's card when it is due. A failure is retried, then given up —
  *  the city keeps its old card, or the country's home card while it has none. */

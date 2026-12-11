@@ -1,4 +1,4 @@
-package services.tasktypes
+package models
 
 /** The kinds of deferred work the queue carries. Extensible — add a case and a
  *  handler. The `name` is the on-disk discriminator, so keep it stable. A type may be

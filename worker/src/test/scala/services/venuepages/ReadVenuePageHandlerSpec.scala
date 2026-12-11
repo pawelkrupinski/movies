@@ -9,7 +9,7 @@ import services.cinemas.common.FilmDetail
 import services.events.{RecordingEventBus, VenueDetailRead}
 import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
 import services.tasks.{HandlerOutcome, Task}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import scala.concurrent.duration.DurationInt
 

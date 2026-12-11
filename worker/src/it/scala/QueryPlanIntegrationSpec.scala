@@ -22,7 +22,7 @@ import modules.moviestore.MongoMovies
 import services.readmodel.MongoReadModelRepository
 import services.sharecards.{MongoFacebookRescrapeStore, RescrapeEntry, RescrapeKind, RescrapeTarget}
 import services.tasks.{MongoChunkScrapeStore, MongoTaskQueue}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import java.time.LocalDateTime
 import scala.concurrent.Await

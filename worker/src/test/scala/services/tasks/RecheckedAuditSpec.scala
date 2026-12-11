@@ -2,7 +2,7 @@ package services.tasks
 
 import models.CardId
 
-import services.tasktypes.TaskType
+import models.TaskType
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec

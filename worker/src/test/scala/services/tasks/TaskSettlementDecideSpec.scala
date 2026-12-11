@@ -7,7 +7,7 @@ import scala.util.{Failure, Success}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tasks.HandlerOutcome.{Deferred, Done, Reschedule, Skipped}
-import services.tasktypes.TaskType
+import models.TaskType
 import services.tasks.TaskSettlement.Settled
 import services.tasks.WorkerTaskMetrics.Outcome
 

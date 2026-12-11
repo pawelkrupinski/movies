@@ -6,7 +6,7 @@ import play.api.libs.json.{JsObject, Json}
 import play.api.test.{FakeRequest, Helpers}
 import play.api.test.Helpers._
 import services.tasks.InMemoryTaskQueue
-import services.tasktypes.TaskType
+import models.TaskType
 
 import java.time.Instant
 

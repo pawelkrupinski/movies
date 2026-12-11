@@ -7,7 +7,7 @@ import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
 
 import play.api.Logging
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Handles an operator-triggered, corpus-wide refresh task (the `/tasks` page

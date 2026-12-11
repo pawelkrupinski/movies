@@ -15,7 +15,7 @@ import scala.annotation.tailrec
  *
  *  1. `read` the stored state (throwing when it cannot be read — an unread row is not an absent one);
  *  2. `decide` what to write over it, or nothing;
- *  3. `writeOver` it, guarded on the state as read (see `services.MongoGuard` for Mongo), answering
+ *  3. `writeOver` it, guarded on the state as read (see `tools.MongoGuard` for Mongo), answering
  *     whether the guard still matched;
  *  4. on a mismatch, read and decide again — the decision is re-made on the new state, never
  *     replayed — up to `attempts` times, then answer [[GuardedWrite.ChangedUnderYou]].

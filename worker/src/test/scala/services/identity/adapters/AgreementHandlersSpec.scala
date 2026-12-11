@@ -12,7 +12,7 @@ import services.identity.agreement.{SourceHit, SourceRecord}
 import services.identity.measures.Film
 import services.identity.vocabulary.VoterFamily
 import services.tasks.{HandlerOutcome, InMemoryTaskQueue, Task}
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.{CircuitOpenException, HttpStatusException, MutableClock}
 
 import java.time.Instant

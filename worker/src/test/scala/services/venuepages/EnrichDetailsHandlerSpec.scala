@@ -3,7 +3,7 @@ package services.venuepages
 import services.movies.ProjectedRows
 
 import services.tasks.{DueWindow, EnqueueResult, HandlerOutcome, InMemoryTaskQueue, Task}
-import services.tasktypes.TaskType
+import models.TaskType
 
 import tools.SpecClock.given
 

@@ -2,7 +2,7 @@ package services.tasks
 
 import services.freshness.FreshnessKind
 import services.movies.RetriggerKind
-import services.tasktypes.TaskType
+import models.TaskType
 
 /** What a retrigger kind enqueues: the IMDb-id resolve, or a rating task with the freshness stamp its handler writes on
  *  each ask. Its own two cases, so a new kind cannot fall into the resolve branch by answering "no rating". */

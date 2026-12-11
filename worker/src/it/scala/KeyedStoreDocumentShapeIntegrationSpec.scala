@@ -9,7 +9,7 @@ import models.{AttemptOutcome, EnrichmentAttempt}
 import services.closure.{LedgerEntry, LedgerKind, MongoClosureLedger}
 import services.enrichment.MongoOmdbAttemptStore
 import services.tasks.{BulkTaskResult, ChunkPageMemo, MongoBulkTaskResultStore, MongoChunkPageMemo}
-import services.tasktypes.TaskType
+import models.TaskType
 import tools.Eventually.eventually
 import tools.SpecTimeouts
 

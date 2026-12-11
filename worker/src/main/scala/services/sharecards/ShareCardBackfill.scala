@@ -8,7 +8,7 @@ import tools.concurrent.AtomicState
 import services.events.{DomainEvent, TaskFinished}
 import services.readmodel.ReadModelReader
 import services.tasks.{EnqueueResult, TaskProducer}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * Renders the cards no input change asked for — every film on screen at boot (the first rollout, a

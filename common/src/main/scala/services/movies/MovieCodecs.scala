@@ -8,7 +8,7 @@ import org.bson.codecs.configuration.{CodecProvider, CodecRegistry}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
-import services.PersistedCodecs
+import tools.PersistedCodecs
 
 private[movies] final class BackwardCompatibleSourceDataCodec(
     macroCodec: Codec[SourceData], showtimeCodec: Codec[Showtime], titleSearchCodec: Codec[TitleSearch]) extends Codec[SourceData] {

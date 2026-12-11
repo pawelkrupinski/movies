@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 
 import models.{City, CitySlug}
 import services.tasks.{DueWindow, Enqueued, TaskProducer}
-import services.tasktypes.TaskType
+import models.TaskType
 
 /**
  * The country's CITY share cards: one per city in the catalog, `city-<slug>.jpg` in the share-card
