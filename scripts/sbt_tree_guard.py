@@ -12,6 +12,7 @@ RecorderCharsetCaptureSpec wrote captures into test/resources/fixtures/ for week
 from __future__ import annotations
 
 import os
+import re
 import sys
 from typing import Callable, List, Sequence, Tuple
 
@@ -22,12 +23,22 @@ from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_git import Git  # noqa: E402
 
 NEW_KINDS = ("?? ", "!! ")
+# WHERE A TEST JVM WRITES, and nobody else does. The guard cannot tell which process made a path (precheck runs script
+# tests, fetch-gitops and the python tools in the same checkout beside sbt: their scripts/**/__pycache__ and
+# infra/kubernetes/ are no test's), so it judges only the places no other known writer touches: the forks' working
+# directory, the checkout's ROOT (a stray log, a crash dump, a `logs/`), and the source roots of test code and fixtures
+# (RecorderChainCaptureSpec wrote test/resources/fixtures/).
+TEST_ROOTS = re.compile(r"^(test/|(testkit|itkit)/|([^/]+/)?src/(test|it|page)/|[^/]+/src/(test|it|page)/)")
+
+
+def test_owned(path: str) -> bool:
+    return "/" not in path.rstrip("/") or TEST_ROOTS.match(path) is not None
 
 
 def new_paths(before: Sequence[str], after: Sequence[str]) -> List[str]:
-    """The untracked or ignored paths of `after` that `before` did not have."""
+    """The untracked or ignored paths of `after`, in a place only a test JVM writes, that `before` did not have."""
     old = set(before)
-    return [line[3:] for line in after if line not in old and line[:3] in NEW_KINDS]
+    return [line[3:] for line in after if line not in old and line[:3] in NEW_KINDS and test_owned(line[3:])]
 
 
 def main(argv: Sequence[str], git: GitRun, files: Files,
