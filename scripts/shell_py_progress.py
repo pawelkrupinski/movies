@@ -23,7 +23,7 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Collection, Dict, List, Mapping, Optional, Sequence, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
@@ -62,10 +62,20 @@ class Tree:
         return path in self._present
 
     def texts(self, paths: Sequence[str]) -> Dict[str, str]:
-        wanted = [p for p in paths if p not in self._texts and p in self._present]
+        wanted = unread_paths(paths, self._texts, self._present)
         if wanted:
             self._texts.update(zip(wanted, cat_files(self._repo, self.rev, wanted)))
-        return {p: self._texts[p] for p in paths if p in self._texts}
+        return texts_of(paths, self._texts)
+
+
+def unread_paths(paths: Sequence[str], read: Mapping[str, str], present: Collection[str]) -> List[str]:
+    """The paths of the revision not read yet."""
+    return [p for p in paths if p not in read and p in present]
+
+
+def texts_of(paths: Sequence[str], read: Mapping[str, str]) -> Dict[str, str]:
+    """The texts read of `paths`."""
+    return {p: read[p] for p in paths if p in read}
 
 
 def cat_files(repo: str, rev: str, paths: Sequence[str]) -> List[str]:

@@ -346,7 +346,7 @@ effect	scripts/identity_slice_cli_modes.py:files	6
 effect	scripts/identity_slice_cli_options.py:files	1
 effect	scripts/identity_slice_cli_run.py:files	1
 effect	scripts/identity_slice_coverage.py:files	5
-effect	scripts/identity_slice_refresh.py:files	9
+effect	scripts/identity_slice_refresh.py:files	8
 effect	scripts/identity_stamp_carry_proof.py	1
 effect	scripts/identity_stamp_carry_published.py:files	9
 effect	scripts/identity_stamp_carry_ranges.py:files	2
@@ -549,7 +549,7 @@ mixed	android/scripts/store_graphics.py:Generator.phone_shot	3
 mixed	android/scripts/store_graphics.py:Generator.render	3
 mixed	android/scripts/store_graphics.py:Generator.wait_for_png	8
 mixed	android/scripts/store_graphics.py:feature_html	3
-mixed	android/scripts/store_graphics.py:run	8
+mixed	android/scripts/store_graphics.py:run	3
 mixed	android/scripts/store_screenshots.py:Driver.capture	4
 mixed	android/scripts/store_screenshots.py:Pool.run	4
 mixed	android/scripts/store_screenshots_device.py:Device.ensure_app	4
@@ -678,8 +678,8 @@ mixed	scripts/agent_procs_watchers.py:orphaned_watchers	4
 mixed	scripts/agent_procs_watchers.py:script_is_watching	4
 mixed	scripts/agent_procs_watchers.py:session_environments	5
 mixed	scripts/agent_procs_watchers.py:watching	7
-mixed	scripts/agent_time.py:default_tasks_dir	8
-mixed	scripts/agent_time.py:load	10
+mixed	scripts/agent_time.py:default_tasks_dir	6
+mixed	scripts/agent_time.py:load	7
 mixed	scripts/agent_time.py:read_events	3
 mixed	scripts/aot-class-list.py:kept_names	4
 mixed	scripts/ci/allow_list_rules.py:allow_lists	4
@@ -1225,13 +1225,13 @@ mixed	scripts/identity_rule_ablation.py:baseline_fired	3
 mixed	scripts/identity_rule_ablation.py:end_group	3
 mixed	scripts/identity_rule_ablation.py:outcomes	5
 mixed	scripts/identity_rule_ablation.py:resolve_rounds	7
-mixed	scripts/identity_rule_ablation.py:run_plan	7
+mixed	scripts/identity_rule_ablation.py:run_plan	4
 mixed	scripts/identity_slice_cli.py:guarded	5
 mixed	scripts/identity_slice_cli_context.py:Context.need_ref	3
 mixed	scripts/identity_slice_cli_context.py:Context.tree_of	4
 mixed	scripts/identity_slice_cli_drift.py:Drift.cause	4
 mixed	scripts/identity_slice_cli_drift.py:Drift.closed	4
-mixed	scripts/identity_slice_cli_drift.py:Drift.emit	8
+mixed	scripts/identity_slice_cli_drift.py:Drift.emit	5
 mixed	scripts/identity_slice_cli_drift.py:Drift.whole	5
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase._lay_out	5
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase._stubs	3
@@ -1263,7 +1263,6 @@ mixed	scripts/identity_slice_coverage.py:Coverage.repin	5
 mixed	scripts/identity_slice_coverage.py:Coverage.run	3
 mixed	scripts/identity_slice_refresh.py:Refresh.emit	4
 mixed	scripts/identity_slice_refresh.py:Refresh.repin	5
-mixed	scripts/identity_slice_refresh.py:pinned_directory	10
 mixed	scripts/identity_stamp_carry_proof.py:covered	9
 mixed	scripts/identity_stamp_carry_published.py:fetch_asset	4
 mixed	scripts/identity_stamp_carry_published.py:publish	7
@@ -1333,7 +1332,6 @@ mixed	scripts/js_quality_report.py:run	5
 mixed	scripts/land_precheck.py:Precheck.finish	3
 mixed	scripts/land_precheck.py:Precheck.judged	4
 mixed	scripts/land_precheck.py:Precheck.rebase	3
-mixed	scripts/land_precheck.py:Precheck.report	6
 mixed	scripts/land_precheck.py:Precheck.steps	5
 mixed	scripts/land_precheck.py:Precheck.with_gitops	5
 mixed	scripts/lane_handback_check.py:Evidence.carries	9
@@ -1536,7 +1534,7 @@ mixed	scripts/lib/vcs/tool_github.py:GitHub.json	3
 mixed	scripts/lib/vcs/tool_github.py:InMemoryGh.answer	8
 mixed	scripts/linux-tree-sync.py:checkout_paths	7
 mixed	scripts/linux-tree-sync.py:prune	7
-mixed	scripts/listing_history.py:report	8
+mixed	scripts/listing_history.py:report	3
 mixed	scripts/listing_history.py:run_command	3
 mixed	scripts/local-mirror/freshness.py:run	5
 mixed	scripts/local-mirror/mirror.py:Parent.databases	3
@@ -1565,7 +1563,7 @@ mixed	scripts/local-mirror/start_local_mongo.py:installed_formula	3
 mixed	scripts/local-mirror/start_local_mongo.py:output	4
 mixed	scripts/mongo_grants.py:Mongo.held_roles	4
 mixed	scripts/mutation_check.py:measure	4
-mixed	scripts/mutation_check.py:mutated	9
+mixed	scripts/mutation_check.py:mutated	4
 mixed	scripts/mutation_check.py:newest_report	4
 mixed	scripts/ops/dumpheap.py:attach	6
 mixed	scripts/own_mongod.py:run	3
@@ -1638,7 +1636,6 @@ mixed	scripts/scalafix_organize.py:organize	6
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.sbt_calls	3
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.work_left	3
 mixed	scripts/shell_py_progress.py:Tree.__init__	3
-mixed	scripts/shell_py_progress.py:Tree.texts	7
 mixed	scripts/shell_py_progress.py:cat_files	3
 mixed	scripts/shell_py_progress.py:read_tools	4
 mixed	scripts/stall_watch.py:declare_stalled	3
@@ -1673,7 +1670,6 @@ mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.tools_copy	4
 mixed	scripts/unit_changed.py:Checkout.top	3
 mixed	scripts/unmatched_census.py:read_patterns	5
 mixed	scripts/unmatched_census.py:read_rows	3
-mixed	scripts/unmatched_census.py:read_verdicts	6
 mixed	scripts/unmatched_census.py:watched_rows	4
 mixed	scripts/vault_env.py:ensure_vault_env	3
 mixed	scripts/venue_replay.py:Options.word	8

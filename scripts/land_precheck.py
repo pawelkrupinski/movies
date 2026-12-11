@@ -193,6 +193,18 @@ def sbt_never_ran(log: str) -> bool:
     return not REAL_FAILURE.search(log) and bool(SBT_NEVER_RAN.search(log))
 
 
+def shown_detail(status: str, detail: str) -> str:
+    """The last lines of a step's detail, indented, for a step that did not pass ("" for a pass or a blank detail)."""
+    if not detail.strip() or status == "PASS":
+        return ""
+    return "".join(f"    {line}\n" for line in detail.splitlines()[-DETAIL_LINES:])
+
+
+def marked(status: str, wanted: str, step: str) -> str:
+    """` <step>` for the list of the steps ended as `wanted`, "" for any other status."""
+    return f" {step}" if status == wanted else ""
+
+
 class Precheck:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], options: Options, tmp: str) -> None:
         self.runner, self.env, self.options, self.tmp = runner, dict(env), options, tmp
@@ -206,12 +218,9 @@ class Precheck:
 
     def report(self, step: str, status: str, since: float, detail: str = "") -> None:
         print(f"precheck {step} {status} ({self.seconds(since)} s)")
-        if detail.strip() and status != "PASS":
-            print("".join(f"    {line}\n" for line in detail.splitlines()[-DETAIL_LINES:]), end="")
-        if status == "FAIL":
-            self.failed += f" {step}"
-        elif status == "UNCHECKED":
-            self.unchecked += f" {step}"
+        print(shown_detail(status, detail), end="")
+        self.failed += marked(status, "FAIL", step)
+        self.unchecked += marked(status, "UNCHECKED", step)
         sys.stdout.flush()
 
     def bound(self, variable: str, default: str) -> float:

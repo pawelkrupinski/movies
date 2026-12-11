@@ -12,7 +12,7 @@ import sys
 from typing import List, Tuple
 
 from identity_slice_cli_context import Context, Exit, cat, say
-from identity_slice_cli_drift_values import last_verdict, mentioned_in
+from identity_slice_cli_drift_values import emitted_slices, last_verdict, mentioned_in
 from processes import tool_python  # (scripts/lib, on the path the context put it on)
 
 DRIFT = "scripts.IdentityDrift"
@@ -59,7 +59,7 @@ class Drift:
     def emit(self) -> int:
         """Each slice the first stage emitted (its `--emit-slice: <dir>` lines), closed, replayed and walked."""
         o, ctx = self.ctx.o, self.ctx
-        if not (len(o.refs) == 1 and o.refs[0] == "."):
+        if o.refs != ["."]:
             say("--emit-drift-slice cuts with this checkout's code: no --ref")
             return 2
         cat(ctx.path("0.txt"))
@@ -67,7 +67,7 @@ class Drift:
         if cp is None:
             return 1
         with open(ctx.path("0.txt"), errors="replace") as f:
-            dirs = [line[len("--emit-slice: "):].rstrip("\n") for line in f if line.startswith("--emit-slice: ")]
+            dirs = emitted_slices(f.read())
         for slice_dir in dirs:
             self.closed(cp, slice_dir)
             self.walked(cp, slice_dir)

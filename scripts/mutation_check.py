@@ -33,7 +33,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
-from typing import List, Optional, Sequence
+from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
@@ -64,16 +64,12 @@ def measure(tree: TouchedTree, line: CommandLine) -> int:
 def mutated(tree: TouchedTree, line: CommandLine, module: str, notes: List[str]) -> Optional[str]:
     """Stryker over `module`'s touched sources and reaching specs: its kept report.json; None (a note said why) when
     no spec of the module reaches them."""
-    files = sorted({row[0] for row in tree.touched_rows() if row[0].startswith(f"{module}/")})
-    specs = [spec for m, spec in tree.reaching_specs() if m == module]
-    if not specs:
-        notes.append(f"{module}: no spec of {module} reaches the touched methods -- none can kill a mutant there; "
-                     "write the pinning tests first")
+    plan = mutation_plan(module, tree.touched_rows(), tree.reaching_specs(), int(line.flags["--max-specs"]),
+                         tree.at("specs.txt"))
+    if plan.note:
+        notes.append(plan.note)
         return None
-    most = int(line.flags["--max-specs"])
-    if len(specs) > most:
-        raise Failed(f"{module}: {len(specs)} specs reach the touched methods, over --max-specs {most} "
-                     f"(list: {tree.at('specs.txt')})")
+    files, specs = plan.files, plan.specs
     print(f"{TOOL}: {module} -- {len(files)} source(s) mutated, {len(specs)} spec(s) run", flush=True)
     log = tree.at(f"stryker-{module}.log")
     reports = os.path.join(tree.tree, "target", "stryker4s-report")
@@ -85,6 +81,27 @@ def mutated(tree: TouchedTree, line: CommandLine, module: str, notes: List[str])
     kept = tree.at(f"report-{module}.json")
     shutil.copy(report, kept)
     return kept
+
+
+class MutationPlan(NamedTuple):
+    files: List[str]
+    specs: List[str]
+    note: str  # why nothing is mutated ("" when something is)
+
+
+def mutation_plan(module: str, touched: Iterable[Sequence[str]], reaching: Iterable[Tuple[str, str]], most: int,
+                  spec_list: str) -> MutationPlan:
+    """`module`'s touched sources and the specs reaching them; a note when none does. Failed when more than `most`
+    do (`spec_list` is where they are listed)."""
+    files = sorted({row[0] for row in touched if row[0].startswith(f"{module}/")})
+    specs = [spec for m, spec in reaching if m == module]
+    if not specs:
+        return MutationPlan(files, specs, f"{module}: no spec of {module} reaches the touched methods -- none can kill a "
+                                          "mutant there; write the pinning tests first")
+    if len(specs) > most:
+        raise Failed(f"{module}: {len(specs)} specs reach the touched methods, over --max-specs {most} "
+                     f"(list: {spec_list})")
+    return MutationPlan(files, specs, "")
 
 
 def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrency: str) -> List[str]:

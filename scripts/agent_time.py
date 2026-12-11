@@ -22,7 +22,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple, Union
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple, Union
 
 IDLE_GAP_SECONDS = 180
 POLL = re.compile(r"\bsleep\s+\d|(?<!-)\buntil\b(?!-)|\bwhile\b|for \w+ in \$\(seq|\bgh run watch\b|\bci-wait\b"
@@ -385,7 +385,11 @@ def load(tasks_dir: str, since: Optional[datetime.datetime] = None) -> List[Agen
     for session in sessions:
         if os.path.isfile(session):
             background_launches(read_events(session), launches)
-    agents = [Agent(agent_id, events, launches, since) for agent_id, events in transcripts.items()]
+    return timed_since([Agent(agent_id, events, launches, since) for agent_id, events in transcripts.items()], since)
+
+
+def timed_since(agents: List[Agent], since: Optional[datetime.datetime]) -> List[Agent]:
+    """The agents, those with no time after `since` left out when one is given."""
     return [a for a in agents if sum(a.buckets.values()) > 0] if since is not None else agents
 
 
@@ -426,17 +430,27 @@ def timeline(agent: Agent, top: int = 20) -> str:
     return "\n".join(lines)
 
 
+def project_slug(git_common_dir: str, cwd: Callable[[], str]) -> str:
+    """The Claude Code project directory's name: the main checkout's path (the common git dir's parent; the working
+    directory, asked only then, when git said none) with every non-alphanumeric character a dash."""
+    project = os.path.dirname(git_common_dir) if git_common_dir.endswith("/.git") else cwd()
+    return re.sub(r"[^A-Za-z0-9]", "-", project)
+
+
+def session_roots(forced: Optional[str], uid: int) -> List[str]:
+    """Where sessions' directories live: the forced root, else the two temp roots of the user."""
+    return [forced] if forced else [f"/private/tmp/claude-{uid}", f"/tmp/claude-{uid}"]
+
+
 def default_tasks_dir() -> str | None:
     """The newest session's tasks directory of this checkout's Claude Code project (its main checkout's path)."""
     try:
         common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
                                 capture_output=True, text=True, check=True).stdout.strip()
-        project = os.path.dirname(common) if common.endswith("/.git") else os.getcwd()
     except (OSError, subprocess.CalledProcessError):
-        project = os.getcwd()
-    slug = re.sub(r"[^A-Za-z0-9]", "-", project)
-    roots = [os.environ["AGENT_TIME_ROOT"]] if os.environ.get("AGENT_TIME_ROOT") else \
-        [f"/private/tmp/claude-{os.getuid()}", f"/tmp/claude-{os.getuid()}"]
+        common = ""
+    slug = project_slug(common, os.getcwd)
+    roots = session_roots(os.environ.get("AGENT_TIME_ROOT"), os.getuid())
     found = [d for root in roots for d in glob.glob(os.path.join(root, slug, "*", "tasks")) if os.path.isdir(d)]
     return max(found, key=os.path.getmtime) if found else None
 

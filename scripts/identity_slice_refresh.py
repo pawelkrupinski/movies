@@ -22,7 +22,7 @@ import re
 import shutil
 import sys
 import tempfile
-from typing import List, Mapping, Optional, Tuple
+from typing import Callable, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -116,19 +116,29 @@ class Refresh:
 
 def pinned_directory(out: str) -> str:
     """The one directory identity-slice says it pinned; LeftAsItWas when it refused, pinned none or several."""
+    pinned, refusal, note = reading_of_pins(out, os.path.isdir)
+    sys.stderr.write(note)
+    if refusal:
+        raise LeftAsItWas(refusal)
+    return pinned
+
+
+def reading_of_pins(out: str, is_dir: Callable[[str], bool]) -> Tuple[str, str, str]:
+    """(the pinned directory, why it is none, what to say on stderr) from identity-slice's output: the first when
+    exactly one directory was pinned and exists, else the second; `is_dir` is asked only of that one."""
     pinned = [p for p in PINNED.findall(out) if p]
     # emitCase refuses a slice none of whose listings the judgements judge, and pins nothing
     if not pinned and "--emit-case REFUSED" in out:
-        sys.stderr.write(tail("".join(line for line in out.splitlines(keepends=True) if "--emit-case" in line), 5))
-        raise LeftAsItWas("identity-slice refused to pin it (the judgements judge none of its listings), left as it was")
+        refused = tail("".join(line for line in out.splitlines(keepends=True) if "--emit-case" in line), 5)
+        return "", ("identity-slice refused to pin it (the judgements judge none of its listings), left as it was"), refused
     if not pinned:
-        raise LeftAsItWas("identity-slice pinned nothing, left as it was")
+        return "", "identity-slice pinned nothing, left as it was", ""
     if len(pinned) != 1:
-        raise LeftAsItWas(f"its listings were pinned as {len(pinned)} slices (they fall in several clusters), "
-                          "left as it was")
-    if not os.path.isdir(pinned[0]):
-        raise LeftAsItWas("identity-slice named no pinned directory, left as it was")
-    return pinned[0]
+        return "", (f"its listings were pinned as {len(pinned)} slices (they fall in several clusters), "
+                    "left as it was"), ""
+    if not is_dir(pinned[0]):
+        return "", "identity-slice named no pinned directory, left as it was", ""
+    return pinned[0], "", ""
 
 
 def read(path: str) -> str:

@@ -283,16 +283,26 @@ def report(args: argparse.Namespace, run: Run = run_command, now: "Optional[floa
     known, said = _known_deploys(args, run, now)
     out += said
     unplaced = _place_changes(changes, known, run)
-    out += _takes_lines(changes, known) if changes else [f"no take change logged for it in the last {args.since} (lines before 2026-10-14 are text; both are searched)"]
+    out += _takes_section(changes, known, args.since)
     out += _deploy_lines(known, unplaced)
     prod, state = _mirror_state(args, run)
-    # the labels of every spelling the listing went by: the logged ones and the one prod bills now
-    titles = {c.listing for c in changes} | {t["listing"]["rawTitle"] for t in (state or {}).get("traces", []) if t.get("listing")}
-    out += _label_lines(args, run, titles)
+    out += _label_lines(args, run, _spellings(changes, state))
     out += ["", f"PROD NOW (local mirror {mongo_local.mirror_database(args.cc)}, read-only):", *prod]
     if args.replay:
         out += ["", *replay(args, known, run, state)]
     return "\n".join(out) + "\n"
+
+
+def _takes_section(changes: "List[Change]", known: "List[Deploy]", since: str) -> "List[str]":
+    """The takes the changes went through, or that none was logged in the window."""
+    if changes:
+        return _takes_lines(changes, known)
+    return [f"no take change logged for it in the last {since} (lines before 2026-10-14 are text; both are searched)"]
+
+
+def _spellings(changes: "List[Change]", state: "Optional[State]") -> "Set[str]":
+    """Every spelling the listing went by: the logged ones and the one prod bills now (the labels are read of each)."""
+    return {c.listing for c in changes} | {t["listing"]["rawTitle"] for t in (state or {}).get("traces", []) if t.get("listing")}
 
 
 def _change_lines(changes):

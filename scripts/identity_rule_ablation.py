@@ -178,7 +178,7 @@ def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadlin
     for i, part in enumerate(chunks):
         if past_deadline():
             raise Deadline()
-        wanted = sorted({cc for c in part for cc in reach(c, ccs)}) or ccs
+        wanted = wanted_countries(part, ccs)
         plan = _write_plan(out, i, part)
         command = (f"worker/IntegrationTest/runMain integration.IdentityRuleAblation --plan {plan} --out {out} "
                    f"--full {','.join(wanted)} --corpus-dir {pair}/corpus --fixtures {pair}")
@@ -187,6 +187,11 @@ def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadlin
         status = relay(argv, repo, log, past_deadline=past_deadline)
         if status != 0:
             raise SystemExit(f"[ablation] {recording}: sbt run failed (exit {status}), log {log}")
+
+
+def wanted_countries(part: List[Dict[str, Any]], ccs: List[str]) -> List[str]:
+    """The countries a chunk's configurations reach, sorted; every country when they reach none."""
+    return sorted({cc for c in part for cc in reach(c, ccs)}) or ccs
 
 
 def _exists(path: str) -> bool:

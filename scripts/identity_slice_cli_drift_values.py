@@ -15,3 +15,11 @@ def last_verdict(text: str) -> str:
 def mentioned_in(needle: str, texts: Sequence[str]) -> bool:
     """Whether any of the texts holds the needle."""
     return any(needle in text for text in texts)
+
+
+EMITTED = "--emit-slice: "
+
+
+def emitted_slices(text: str) -> list[str]:
+    """The directories of the first stage's `--emit-slice: <dir>` lines."""
+    return [line[len(EMITTED):] for line in text.split("\n") if line.startswith(EMITTED)]

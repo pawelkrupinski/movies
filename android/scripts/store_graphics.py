@@ -33,7 +33,7 @@ import sys
 import tempfile
 import time
 from string import Template
-from typing import List, Mapping, Optional, Sequence
+from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -252,15 +252,35 @@ def nonempty(path: str) -> bool:
 
 
 def run(generator: Generator, output: Output, locales: Sequence[str]) -> None:
-    if not os.path.isfile(SHARED_ICON):
-        raise output.die(f"no shared icon at {SHARED_ICON}")
-    if not (os.path.isfile(generator.chrome) and os.access(generator.chrome, os.X_OK)):
-        raise output.die(f"no Chrome at {generator.chrome} — set CHROME=<path>")
-    if not locales:
-        output.say("feature graphics + icon for every locale")
-    # Every locale the apps carry, in the store screenshots' order (store_screenshots_common.COUNTRY).
-    for locale in locales or [country.locale for country in COUNTRY.values()]:
+    refusal = startup_refusal(os.path.isfile(SHARED_ICON), generator.chrome, is_executable_file)
+    if refusal:
+        raise output.die(refusal)
+    rendered, said = render_plan(locales)
+    if said:
+        output.say(said)
+    for locale in rendered:
         generator.generate(locale)
+
+
+def is_executable_file(path: str) -> bool:
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def startup_refusal(icon_found: bool, chrome: str, runs: Callable[[str], bool]) -> str:
+    """Why nothing can render ("" when something can): no shared icon, or no Chrome `runs` at its path."""
+    if not icon_found:
+        return f"no shared icon at {SHARED_ICON}"
+    if not runs(chrome):
+        return f"no Chrome at {chrome} — set CHROME=<path>"
+    return ""
+
+
+def render_plan(locales: Sequence[str]) -> Tuple[List[str], str]:
+    """The locales to render and what to say first: with none asked for, every locale the apps carry, in the store
+    screenshots' order (store_screenshots_common.COUNTRY)."""
+    if locales:
+        return list(locales), ""
+    return [country.locale for country in COUNTRY.values()], "feature graphics + icon for every locale"
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:

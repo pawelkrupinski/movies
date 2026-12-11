@@ -85,8 +85,14 @@ def read_patterns(path: str) -> List[Pattern[str]]:
 
 
 def read_verdicts(path: str) -> List[Json]:
+    return judged_verdicts(read_rows(path), path)
+
+
+def judged_verdicts(rows: Iterable[List[str]], path: str) -> List[Json]:
+    """The verdict rows (the header skipped) of the file at `path`, each checked: a known verdict, and a cause for a
+    real film; the process ends on one that is not."""
     verdicts = []
-    for row in read_rows(path):
+    for row in rows:
         verdict = dict(zip(VERDICT_COLUMNS, row + [''] * (len(VERDICT_COLUMNS) - len(row))))
         if verdict['country'] == 'country':
             continue
