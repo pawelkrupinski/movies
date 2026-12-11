@@ -161,6 +161,25 @@ def lint_command(plan: str) -> str:
     return "; ".join(parts)
 
 
+@dataclass(frozen=True)
+class Replayed:
+    """A replay's outcome: the rebased commit, or (sha empty) why git refused."""
+    sha: str
+    why: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return bool(self.sha)
+
+
+def refusal_why(base: str, conflict_lines: Sequence[str], stderr: str) -> str:
+    conflicts = sorted(set(conflict_lines))
+    if not conflicts:
+        return stderr
+    return (f"conflicts with {base} in: {''.join(c + ' ' for c in conflicts)}"
+            f"-- rebase onto {base} and resolve them before landing")
+
+
 def replayed_head(output: str) -> Optional[str]:
     """The rebased commit `git replay --ref-action=print` names for REPLAYED_REF: its `update <ref> <new> <old>` line."""
     for line in output.splitlines():
@@ -210,25 +229,23 @@ class Precheck:
         every later step judges (else main's newer ratchet-table rows read as reversed by a branch cut before them,
         2026-12-11). The head itself when nothing moved; "" when the replay refused."""
         since = machine.monotonic()
-        if merge_base == base_sha:
+        rebased = Replayed(head_sha) if merge_base == base_sha else self.replayed(base_sha, head_sha, merge_base)
+        if rebased.ok:
             self.report("rebase", "PASS", since)
-            return head_sha
+            return rebased.sha
+        self.report("rebase", "FAIL", since, rebased.why)
+        return ""
+
+    def replayed(self, base_sha: str, head_sha: str, merge_base: str) -> Replayed:
+        """The change replayed onto the base: its rebased commit, or why git refused (a conflict names its files)."""
         replay = self.git.call("replay", "--ref-action=print", "--onto", base_sha, f"--ref={REPLAYED_REF}",
                                f"{merge_base}..{head_sha}", quiet=True)
-        rebased = replayed_head(replay.stdout) if replay.code == 0 else None
-        if rebased is not None:
-            self.report("rebase", "PASS", since)
-            return rebased
+        sha = replayed_head(replay.stdout) if replay.code == 0 else None
+        if sha is not None:
+            return Replayed(sha)
         # merge-tree exits 1 on a conflict, and says the files then
         merged = self.git.call("merge-tree", "--write-tree", "--name-only", "--no-messages", base_sha, head_sha, quiet=True)
-        conflicts = sorted(set(merged.stdout.splitlines()[1:]))
-        if conflicts:
-            why = (f"conflicts with {self.options.base} in: {''.join(c + ' ' for c in conflicts)}"
-                   f"-- rebase onto {self.options.base} and resolve them before landing")
-        else:
-            why = replay.stderr
-        self.report("rebase", "FAIL", since, why)
-        return ""
+        return Replayed("", refusal_why(self.options.base, merged.stdout.splitlines()[1:], replay.stderr))
 
     def hook_checks(self, step: str, checks: str, extra: Mapping[str, str], bound: str, base_sha: str, head_sha: str) -> None:
         """The hook's own `checks` alone over the range (PREPUSH_ONLY, --checks-only), the step's verdict from its exit."""
