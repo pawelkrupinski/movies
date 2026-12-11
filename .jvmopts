@@ -23,6 +23,9 @@
 # only the first is ever written. `target/` is sbt-created and gitignored.
 -XX:+HeapDumpOnOutOfMemoryError
 -XX:HeapDumpPath=target/oom-%p.hprof
+# A JVM crash (SIGSEGV, 2026-12-11: the kept sbt server) writes its hs_err file to the working directory, the checkout's
+# root, by default; under target/ (sbt-owned, gitignored) it leaves the source tree as found (scripts/sbt-tree-guard).
+-XX:ErrorFile=target/hs_err_pid%p.log
 # Keep AWT headless. The share-card and poster specs render with AWT, and on macOS
 # a JVM that touches AWT without this registers as a foreground app and steals
 # focus — yanking the user onto another Space mid-run. The forked web Test JVM

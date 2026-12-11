@@ -57,6 +57,12 @@ class DevServerHeapCanarySpec extends AnyFlatSpec with Matchers {
     jvmopts should include("%p")
   }
 
+  it should "write a JVM crash's hs_err file under target/, not into the checkout's root" in {
+    jvmopts should include("-XX:ErrorFile=target/hs_err_pid%p.log")
+    // the forked test JVMs, beside their heap dumps (scripts/sbt-tree-guard fails a run that leaves it in the tree)
+    RepoFile.read("project/ForkedTests.scala") should include("-XX:ErrorFile=target/hs_err-")
+  }
+
   "scripts/dev-server.sh" should "narrow the heap for the dev server only" in {
     // `-J` is appended after `.jvmopts` and the JVM honours the last `-Xmx`, so
     // this must be a `-J` flag; editing `.jvmopts` instead would hit testUnit.

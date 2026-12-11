@@ -85,6 +85,8 @@ object ForkedTests {
     config / testForkedParallel := (config / parallelExecution).value,
     config / forkOptions := (config / forkOptions).value.withWorkingDirectory((LocalRootProject / baseDirectory).value),
     config / javaOptions ++= options(config, heap).value,
+    // A spec's python child (a tool it runs) writes no __pycache__ into the checkout (the launchers' -B, for a child that is no launcher).
+    config / envVars += ("PYTHONDONTWRITEBYTECODE" -> "1"),
   ) ++ deathWatch(config)
 
   /** Fails a run whose forked JVM died without finishing (an OOM) within about a minute: [[ForkDeathWatchdog]]. Web's
@@ -104,6 +106,8 @@ object ForkedTests {
       "-XX:+ExitOnOutOfMemoryError",
       "-XX:+HeapDumpOnOutOfMemoryError",
       s"-XX:HeapDumpPath=target/oom-${thisProject.value.id}-${config.name}-%p.hprof",
+      // A crash's hs_err file goes beside the dumps, not into the checkout's root (scripts/sbt-tree-guard).
+      s"-XX:ErrorFile=target/hs_err-${thisProject.value.id}-${config.name}-%p.log",
     )
   }
 }
