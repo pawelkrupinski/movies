@@ -16,6 +16,7 @@ import sys
 from typing import Callable, List, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from script_tests.select.script_tests_changed import Git as GitRun  # noqa: E402
 from script_tests.select.script_tests_tree import tree_state  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_git import Git  # noqa: E402
@@ -29,7 +30,7 @@ def new_paths(before: Sequence[str], after: Sequence[str]) -> List[str]:
     return [line[3:] for line in after if line not in old and line[:3] in NEW_KINDS]
 
 
-def main(argv: Sequence[str], git: Callable[[Sequence[str]], Tuple[int, str]], files: Files,
+def main(argv: Sequence[str], git: GitRun, files: Files,
          err: Callable[[str], None]) -> int:
     if len(argv) != 2 or argv[0] not in ("snapshot", "check"):
         err(__doc__ or "")
@@ -46,7 +47,7 @@ def main(argv: Sequence[str], git: Callable[[Sequence[str]], Tuple[int, str]], f
     return 1 if left else 0
 
 
-def checkout_git(git: Git) -> Callable[[Sequence[str]], Tuple[int, str]]:
+def checkout_git(git: Git) -> GitRun:
     def run(args: Sequence[str]) -> Tuple[int, str]:
         done = git.call(*args, quiet=True)
         return done.code, done.stdout
@@ -54,7 +55,10 @@ def checkout_git(git: Git) -> Callable[[Sequence[str]], Tuple[int, str]]:
 
 
 def entry() -> int:
-    return main(sys.argv[1:], checkout_git(Git.here()), Files(LocalDisk(), os.getcwd()), sys.stderr.write)
+    def err(text: str) -> None:
+        sys.stderr.write(text)
+
+    return main(sys.argv[1:], checkout_git(Git.here()), Files(LocalDisk(), os.getcwd()), err)
 
 
 if __name__ == "__main__":
