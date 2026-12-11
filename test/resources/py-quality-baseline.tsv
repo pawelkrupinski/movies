@@ -83,7 +83,7 @@ pyright	scripts/identity_slice_diff.py	11
 pyright	scripts/identity_what_if.py	8
 pyright	scripts/ios-simulators	12
 pyright	scripts/linux-tree-sync.py	8
-pyright	scripts/listing_history.py	33
+pyright	scripts/listing_history.py	31
 pyright	scripts/ml-identity/cross_country_experiment.py	18
 pyright	scripts/ops/dumpheap.py	13
 pyright	scripts/poster_hash.py	13

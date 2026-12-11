@@ -8,6 +8,7 @@ from typing import cast
 
 import listing_history as _history
 from listing_history_changes import timestamp_of  # annotated at its source
+from processes import machine  # lib is on the path via listing_history
 
 REPO = _history.REPO
 LOGS = cast(str, _history.LOGS)
@@ -23,6 +24,7 @@ seconds = cast(Callable[[str], int], getattr(_history, "seconds"))
 re2_escape = cast(Callable[[str], str], getattr(_history, "re2_escape"))
 remote_curl = cast(Callable[[str, list[tuple[str, object]]], list[str]], getattr(_history, "_remote_curl"))
 run_command: Run = cast(Run, getattr(_history, "run_command"))
+wall: Callable[[], float] = machine.wall  # the clock flip_timeline's main reads once
 local_mongo_port = cast(Callable[[Mapping[str, str]], str], _history.mongo_local.local_mongo_port)
 mirror_database = cast(Callable[[str], str], _history.mongo_local.mirror_database)
 

@@ -41,7 +41,10 @@ import re
 import subprocess
 import sys
 import tempfile
-from typing import IO, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import IO, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from processes import machine  # noqa: E402
 
 USAGE = "usage: scripts/ios-compile-check.sh [--app-only | --spm-only | --linux-only]"
 SWIFT_IMAGE = "swift:6.2"
@@ -105,18 +108,19 @@ def started(sink: IO[bytes], argv: Sequence[str], stdin: Optional[IO[bytes]]) ->
         return 127
 
 
-def captured(what: str, argv: Sequence[str], stdin: Optional[IO[bytes]]) -> Tuple[str, str, int]:
+def captured(env: Mapping[str, str], what: str, argv: Sequence[str], stdin: Optional[IO[bytes]]) -> Tuple[str, str, int]:
     """The command run with its output kept in a new file: the file's path, its text and the exit code."""
-    handle, out = tempfile.mkstemp(prefix=f"ios-compile-check-{what}.", dir=os.environ.get("TMPDIR") or "/tmp")
+    handle, out = tempfile.mkstemp(prefix=f"ios-compile-check-{what}.", dir=env.get("TMPDIR") or "/tmp")
     with os.fdopen(handle, "wb") as sink:
         code = started(sink, argv, stdin)
     return out, pathlib.Path(out).read_text(errors="replace"), code
 
 
-def built(what: str, ok: str, errors: str, argv: Sequence[str], stdin: Optional[IO[bytes]] = None) -> bool:
+def built(env: Mapping[str, str], what: str, ok: str, errors: str, argv: Sequence[str],
+          stdin: Optional[IO[bytes]] = None) -> bool:
     """The command, its output kept aside: removed once it compiles with no concurrency diagnostic, kept (its path
     said) and its matching lines shown when it does not."""
-    out, text, code = captured(what, argv, stdin)
+    out, text, code = captured(env, what, argv, stdin)
     outcome = build_outcome(code, text, errors, out)
     sys.stderr.write(outcome.shown)
     list(map(warn, outcome.warnings))
@@ -140,10 +144,10 @@ def matches(path: str, pattern: str, value: Callable[["re.Match[str]"], str]) ->
         return []
 
 
-def deployment_target() -> bool:
+def deployment_target(env: Mapping[str, str]) -> bool:
     """The one iOS floor the project's build configurations and the package manifest agree on, or a failure naming
     both."""
-    directory = os.environ.get("IOS_DIR") or "ios"
+    directory = env.get("IOS_DIR") or "ios"
     agree, message = target_verdict(
         matches(os.path.join(directory, "Kinowo.xcodeproj", "project.pbxproj"),
                 r".*IPHONEOS_DEPLOYMENT_TARGET = ([0-9.]+);", lambda m: m.group(1)),
@@ -163,27 +167,27 @@ def target_verdict(project: List[str], manifest: List[str]) -> Tuple[bool, str]:
     return True, f"iOS deployment target {manifest_floors} in the project and the package"
 
 
-def app_build() -> bool:
+def app_build(env: Mapping[str, str]) -> bool:
     if not answers(["xcodebuild", "-version"]):
         warn("xcodebuild unavailable (no full Xcode selected) — SKIPPED the app-target build.")
         return True
     log("xcodebuild build-for-testing: the Kinowo app target, SwiftUI included, and its XCUITests")
-    return built("app", "app target compiles", "error:|BUILD FAILED", [
+    return built(env, "app", "app target compiles", "error:|BUILD FAILED", [
         "xcodebuild", "build-for-testing", "-project", "ios/Kinowo.xcodeproj", "-scheme", "Kinowo", "-destination",
         "generic/platform=iOS Simulator", "-derivedDataPath", "ios/.build/compile-check-derived-data",
         "CODE_SIGNING_ALLOWED=NO"])
 
 
-def spm_build() -> bool:
+def spm_build(env: Mapping[str, str]) -> bool:
     if not answers(["swift", "--version"]):
         warn("no swift toolchain — SKIPPED the Mac SwiftPM build.")
         return True
     log("swift build --build-tests: the SwiftPM package on this Mac, test targets included")
-    return built("spm", "the package compiles on the Mac", "error:",
+    return built(env, "spm", "the package compiles on the Mac", "error:",
                  ["swift", "build", "--build-tests", "--package-path", "ios"])
 
 
-def linux_build() -> bool:
+def linux_build(env: Mapping[str, str]) -> bool:
     """The sources (tracked and untracked, never ignored: no Mac ios/.build) come in on stdin and are unpacked at
     /src, not mounted: Rancher Desktop's VM keeps a host descriptor for every file and directory a container saw
     through the shared home, the worktree deleted or not (run-script-tests' linux_tree_slot says what that cost). The
@@ -196,21 +200,21 @@ def linux_build() -> bool:
         files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "ios"],
                                stdout=subprocess.PIPE)
         tar = subprocess.run(["tar", "--no-xattrs", "--null", "-T", "-", "-cf", "-"], input=files.stdout,
-                             stdout=sources, env={**os.environ, "COPYFILE_DISABLE": "1"})
+                             stdout=sources, env={**env, "COPYFILE_DISABLE": "1"})
         if files.returncode != 0 or tar.returncode != 0:
             return False
         sources.seek(0)
-        return built("linux", "the package compiles on Linux", "error:", [
+        return built(env, "linux", "the package compiles on Linux", "error:", [
             "docker", "run", "--rm", "-i", "-v", "kinowo-ios-linux6-build:/scratch", SWIFT_IMAGE, "sh", "-c",
             LINUX_BUILD], stdin=sources)
 
 
-MODES: Dict[str, List[Callable[[], bool]]] = {
+MODES: Dict[str, List[Callable[[Mapping[str, str]], bool]]] = {
     "--app-only": [app_build], "--spm-only": [spm_build], "--linux-only": [linux_build],
     "all": [app_build, spm_build, linux_build]}
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], env: Mapping[str, str]) -> int:
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE, text=True)
     if top.returncode != 0:
         return 1
@@ -219,9 +223,9 @@ def main(argv: List[str]) -> int:
     if mode not in MODES:
         print(USAGE, file=sys.stderr)
         return 2
-    results = [deployment_target()] + [build() for build in MODES[mode]]
+    results = [deployment_target(env)] + [build(env) for build in MODES[mode]]
     return 0 if all(results) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], machine.environment()))

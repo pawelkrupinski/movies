@@ -244,6 +244,12 @@ class Sync(unittest.TestCase):
         row = [r for r in g.load(os.path.join(self.root, ".github/gating-checks.tsv")) if r["name"] == "newjob"][0]
         self.assertEqual((row["proven"], row["note"]), ("unproven", "added by gating_checks.py sync; owner: pat"))
 
+    def test_the_sync_command_names_the_owner_it_is_given(self):
+        with open(os.path.join(self.root, ".github/workflows/main.yml"), "a") as f:
+            f.write("    newjob:\n        runs-on: x\n")
+        self.assertEqual(g.main(["sync", "--root", self.root, "--owner", "pat"], {}), 0)
+        self.assertIn("owner: pat", open(os.path.join(self.root, ".github/gating-checks.tsv")).read())
+
     def test_an_up_to_date_registry_is_left_alone(self):
         before = open(os.path.join(self.root, ".github/gating-checks.tsv")).read()
         self.assertEqual(g.sync(self.root, "pat"), [])
@@ -284,7 +290,7 @@ class Prove(unittest.TestCase):
             jobs = os.path.join(d, "jobs.json")
             json.dump({"jobs": [{"name": "commit rules", "conclusion": "success"}]}, open(jobs, "w"))
             rc = g.main(["prove", "--root", d, "--workflow-file", ".github/workflows/main.yml", "--jobs-json", jobs,
-                         "--number", "2800"])
+                         "--number", "2800"], {})
             self.assertEqual(rc, 0)
             rows = g.load(reg)
             self.assertEqual([r["workflow"] for r in rows if r["name"] == "commit rules"], ["main.yml"])

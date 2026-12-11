@@ -275,8 +275,7 @@ def _label_lines(args: argparse.Namespace, run: Run, titles: "Set[str]") -> "Lis
     return lines
 
 
-def report(args: argparse.Namespace, run: Run = run_command, now: "Optional[float]" = None) -> str:
-    now = now or datetime.datetime.now(datetime.timezone.utc).timestamp()
+def report(args: argparse.Namespace, run: Run, now: float) -> str:
     out = [f"== {args.cc.upper()} «{args.venue}» | «{args.title}», last {args.since}"]
     changes, said = _logged_changes(args, run)
     out += said
@@ -439,10 +438,10 @@ def replay(args: argparse.Namespace, known: "List[Deploy]", run: Run, state: "Op
     return lines + ([f"REPLAY: {skipped} later deploy(s) not replayed (--replay-limit)"] if skipped > 0 else [])
 
 
-def main(argv):
-    sys.stdout.write(report(parse_args(argv)))
+def main(argv: "List[str]", now: float) -> int:
+    sys.stdout.write(report(parse_args(argv), run_command, now))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], machine.wall()))

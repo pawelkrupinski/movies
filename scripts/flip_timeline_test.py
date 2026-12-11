@@ -346,7 +346,7 @@ class EveryReversalTest(unittest.TestCase):
                 timeline.main(["de", "--all", "--summary", "--dump", dump], run=mirror, now=DAY / 1000 + 86400)
             self.assertIn("2 reversal(s) among 453 take change(s)", printed.getvalue())
             with contextlib.redirect_stdout(io.StringIO()) as again:
-                timeline.main(["de", "--all", "--summary", "--from", dump], run=None)
+                timeline.main(["de", "--all", "--summary", "--from", dump], run=None, now=0.0)
             self.assertEqual(again.getvalue(), printed.getvalue())
         self.assertEqual(len(mirror.scripts("takes")), 2)
         self.assertEqual(len(mirror.scripts("all-asks")), 1)
@@ -374,7 +374,7 @@ class GatherTest(unittest.TestCase):
                 timeline.main(["de", "--venue", "Lichtblick", "--title", "Buddies", "--dump", dump], run=mirror, now=DAY / 1000 + 86400)
             self.assertEqual(verdicts(printed.getvalue()), ["SIBLING/POPULATION", "SIBLING/POPULATION"])
             with contextlib.redirect_stdout(io.StringIO()) as again:
-                timeline.main(["de", "--title", "x", "--from", dump], run=None)
+                timeline.main(["de", "--title", "x", "--from", dump], run=None, now=0.0)
             self.assertEqual(again.getvalue(), printed.getvalue())
         self.assertTrue(calls[0][0].endswith("local-mirror/freshness") and "identity_history" in calls[0])
         self.assertIn("kinowo_de_prod_mirror", calls[1][2])

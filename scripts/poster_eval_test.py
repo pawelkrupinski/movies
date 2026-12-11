@@ -213,6 +213,12 @@ class PureHelpersTest(unittest.TestCase):
             images.api_key(None, 3)
         self.assertIn("3 films' TMDB poster lists", str(stopped.exception))
 
+    def test_the_cache_directory_comes_from_the_env_it_is_given(self):
+        args, _ = pe._parse([], {"POSTER_EVAL_CACHE": "/somewhere/posters"})
+        self.assertEqual("/somewhere/posters", args.cache)
+        args, _ = pe._parse([], {})
+        self.assertTrue(args.cache.endswith(".cache/movies-posters"))
+
 
 if __name__ == "__main__":
     result = unittest.main(exit=False, verbosity=1).result

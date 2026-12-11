@@ -85,10 +85,26 @@ class DeployWatchTest(unittest.TestCase):
 
         original, deploy_watch.subprocess.run = deploy_watch.subprocess.run, run
         try:
-            deploy_watch.prometheus_query("up")
+            deploy_watch.prometheus_query({}, "up")
         finally:
             deploy_watch.subprocess.run = original
         self.assertIn("BatchMode=yes", seen[0])
+
+    def test_the_query_command_and_prometheus_url_come_from_the_env_it_is_given(self):
+        seen = []
+
+        def run(cmd, **_kwargs):
+            seen.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"status":"success","data":{"result":[]}}', stderr="")
+
+        original, deploy_watch.subprocess.run = deploy_watch.subprocess.run, run
+        try:
+            deploy_watch.prometheus_query({"DEPLOY_WATCH_QUERY": "stub --flag"}, "up")
+            deploy_watch.prometheus_query({"DEPLOY_WATCH_PROMETHEUS": "http://elsewhere:1"}, "up")
+        finally:
+            deploy_watch.subprocess.run = original
+        self.assertEqual(["stub", "--flag", "up"], seen[0])
+        self.assertIn("http://elsewhere:1/api/v1/query", seen[1][-1])
 
     def test_waits_for_every_worker_on_the_image_then_passes_a_clean_window(self):
         half = pods({**{cc: NEW for cc in ALL[:3]}, **{cc: OLD for cc in ALL[3:]}})

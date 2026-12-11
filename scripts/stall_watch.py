@@ -44,10 +44,10 @@ import sys
 import time
 from dataclasses import dataclass
 from types import FrameType
-from typing import Callable, List, Optional, Sequence, Set, Tuple
+from typing import Callable, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from processes.machine import any_runnable, children_flag, cpu_centis, pid_list, ps, send, tree_pids  # noqa: E402
+from processes.machine import any_runnable, children_flag, cpu_centis, environment, pid_list, ps, send, tree_pids  # noqa: E402
 
 USAGE = ("usage: stall-watch.sh watch <root pid> <seconds> <label> <stalled file> [<progress file>] [<dir>]")
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stall-report.sh")
@@ -96,6 +96,7 @@ class Watch:
     poll: float
     need: int
     groups: bool
+    tmpdir: str  # where the watcher keeps its progress mark, read once by main
 
 
 def other_groups(root: int, pids: Sequence[int]) -> Tuple[List[int], List[int]]:
@@ -212,7 +213,7 @@ def watch_loop(w: Watch, mark: str) -> None:
 def watch(w: Watch) -> int:
     for signum in ENDING_SIGNALS:
         signal.signal(signum, stop)
-    mark = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"stall-mark.{os.getpid()}")
+    mark = os.path.join(w.tmpdir, f"stall-mark.{os.getpid()}")
     try:
         with open(mark, "w"):
             pass
@@ -227,7 +228,7 @@ def watch(w: Watch) -> int:
     return 0
 
 
-def main(argv: Sequence[str]) -> int:
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if list(argv[:1]) != ["watch"]:
         print((__doc__ or "").rstrip("\n"))
         return 2
@@ -236,11 +237,10 @@ def main(argv: Sequence[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     args += [""] * (6 - len(args))
-    env = os.environ
     return watch(Watch(int(args[0]), float(args[1]), args[2], args[3], args[4], args[5],
                        float(env.get("KINOWO_STALL_POLL_SECONDS", "30")), int(env.get("KINOWO_STALL_CPU_CENTIS", "100")),
-                       env.get("KINOWO_STALL_GROUPS", "") == "1"))
+                       env.get("KINOWO_STALL_GROUPS", "") == "1", env.get("TMPDIR", "/tmp")))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], environment()))

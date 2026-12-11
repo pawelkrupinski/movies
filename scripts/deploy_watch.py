@@ -12,12 +12,16 @@ import re
 import shlex
 import subprocess
 import sys
-import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Callable
+from functools import partial
+from typing import Callable, Mapping
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from processes import machine  # noqa: E402
+from seams.tool_clock import SystemClock  # noqa: E402
+
 CHECKS_DIR = os.path.join(HERE, "deploy-watch-checks")
 COUNTRIES = ["pl", "de", "uk", "us", "es"]
 PROMETHEUS = "http://10.20.0.11:9090"
@@ -82,14 +86,14 @@ def duration(text: str) -> float:
     return int(m.group(1)) * {"s": 1, "": 60, "m": 60, "h": 3600}[m.group(2)]
 
 
-def prometheus_query(promql: str) -> list[dict]:
+def prometheus_query(env: Mapping[str, str], promql: str) -> list[dict]:
     """One instant query, through DEPLOY_WATCH_QUERY (a command given the query, printing Prometheus' JSON) or by
     default `ssh monitoring-1 curl` against the fleet's Prometheus (reachable only from the monitoring host)."""
-    override = os.environ.get("DEPLOY_WATCH_QUERY")
+    override = env.get("DEPLOY_WATCH_QUERY")
     if override:
         cmd = [*shlex.split(override), promql]
     else:
-        url = os.environ.get("DEPLOY_WATCH_PROMETHEUS", PROMETHEUS)
+        url = env.get("DEPLOY_WATCH_PROMETHEUS", PROMETHEUS)
         cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "monitoring-1",
                f"curl -sS --max-time 60 --data-urlencode query={shlex.quote(promql)} {url}/api/v1/query"]
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
@@ -269,8 +273,7 @@ def verdict_lines(checks: list[Check], countries: list[str], failed: dict[str, l
     return lines
 
 
-def main(argv: list[str], query: Query = prometheus_query, clock: Callable[[], float] = time.time,
-         sleep: Sleep = time.sleep) -> int:
+def main(argv: list[str], query: Query, clock: Callable[[], float], sleep: Sleep) -> int:
     parsed = parse(argv)
     if parsed is None:
         return 2
@@ -296,4 +299,5 @@ def print_verdict(checks: list[Check], countries: list[str], tag: str, failed: d
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    system = SystemClock()
+    sys.exit(main(sys.argv[1:], partial(prometheus_query, machine.environment()), system.wall, system.sleep))

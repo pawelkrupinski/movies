@@ -8,10 +8,13 @@ shown — every outside call answered by a fake runner.
 import json
 import os
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import listing_history as history  # noqa: E402
+
+NOW = time.time()  # the unit of work's one read; the tests do not pin it
 
 GAINED = {
     "_time": "2026-10-14T06:51:29.723Z", "_msg": "identity take change: gained Casablanca-Programmkino | Der mit dem Wolf "
@@ -79,7 +82,7 @@ class Runner:
 
 def run(runner, *extra):
     args = history.parse_args(["de", "--venue", "casablanca-programm", "--title", "wolf tanzt", *extra])
-    return history.report(args, runner)
+    return history.report(args, runner, NOW)
 
 
 class ParseTest(unittest.TestCase):
@@ -237,7 +240,7 @@ class ReportTest(unittest.TestCase):
                 for i in range(5)]
         runner = Runner(logs=many)
         args = history.parse_args(["de", "--title", "wolf tanzt", "--replay", "--recording", "1"])
-        out = history.report(args, runner)
+        out = history.report(args, runner, NOW)
         self.assertIn("TAKES 5 venues (Cineworld 0, Cineworld 1, Cineworld 2, …) | Der mit dem Wolf tanzt (OmU): none → tmdb 581", out)
         self.assertIn("gained  Der mit dem Wolf tanzt (OmU) at 5 venues (Cineworld 0, …): none → tmdb 581", out)
         self.assertEqual(len([a for a in runner.calls if a[0].endswith("identity-slice") and "56cd8fc" in a[a.index("--ref") + 1]]), 3)

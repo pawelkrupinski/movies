@@ -116,12 +116,11 @@ def _announce(run: Optional[str], message: str, as_is: bool) -> int:
     return 0
 
 
-def main(argv=None, now=None, listing=None):
+def main(argv, now, listing=None):
     args = _parse_args(argv)
     if args.trigger and not args.trigger.isdigit():
         print("::error::the upstream run is a run id, not %r" % args.trigger, file=sys.stderr)
         return 1
-    now = now or datetime.datetime.now(datetime.timezone.utc)
     as_is = taken_as_is(args.trigger, args.conclusion, args.branch)
     needs_listing = not as_is and not (args.trigger and args.on_fallback == "skip")
     runs = (listing or (lambda: successful_runs(args.workflow, args.repo)))() if needs_listing else []
@@ -131,4 +130,4 @@ def main(argv=None, now=None, listing=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(None, datetime.datetime.fromtimestamp(ci_machine.wall(), datetime.timezone.utc)))

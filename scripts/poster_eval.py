@@ -27,8 +27,7 @@ from __future__ import annotations
 
 import argparse
 import os
-import time
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from poster_eval_common import Arrays, Baseline, Countries, Meta, Root, Variant, log
 from poster_eval_dataset import build, dataset, load, save  # noqa: F401  (build, load, save: the names the tests import)
@@ -36,6 +35,7 @@ from poster_eval_images import Images, TmdbLists, chosen  # noqa: F401  (chosen:
 from poster_eval_report import coverage, labels, report
 from poster_eval_vote import Result, run_variant
 from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import SubprocessRunner  # noqa: E402
 from identity_judgements import COLUMNS as Columns, read as read_judgements  # noqa: E402,F401  (the names the tests import)
@@ -44,7 +44,7 @@ __all__ = ["Baseline", "Columns", "Images", "TmdbLists", "build", "chosen", "cov
            "report", "run_variant", "save"]
 
 
-def _parse(argv: Optional[Sequence[str]]) -> Tuple[argparse.Namespace, List[str]]:
+def _parse(argv: Optional[Sequence[str]], env: Mapping[str, str]) -> Tuple[argparse.Namespace, List[str]]:
     parser = argparse.ArgumentParser(prog="poster-eval", add_help=True)
     parser.add_argument("command", nargs="?", default="eval", choices=("eval", "coverage"))
     parser.add_argument("--posters", type=int, default=Baseline["posters"])
@@ -53,7 +53,7 @@ def _parse(argv: Optional[Sequence[str]]) -> Tuple[argparse.Namespace, List[str]
     parser.add_argument("--veto", type=int, default=Baseline["veto"])
     parser.add_argument("--countries", default=",".join(Countries))
     parser.add_argument("--refresh", action="store_true", help="re-extract the dataset from the mirror now")
-    parser.add_argument("--cache", default=os.environ.get("POSTER_EVAL_CACHE", os.path.expanduser("~/.cache/movies-posters")))
+    parser.add_argument("--cache", default=env.get("POSTER_EVAL_CACHE", os.path.expanduser("~/.cache/movies-posters")))
     parser.add_argument("--judgements", default=os.path.join(Root, "test/resources/fixtures/identity-judgements.tsv"))
     args = parser.parse_args(argv)
     countries = [c.strip() for c in args.countries.split(",") if c.strip()]
@@ -74,19 +74,19 @@ def _evaluate(args: argparse.Namespace, countries: List[str], meta: Meta, arrays
            {k: (v[0][keep], v[1][keep], v[2][keep]) for k, v in results.items()}, variant)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> None:
-    args, countries = _parse(argv)
+def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock) -> None:
+    args, countries = _parse(argv, env)
     os.makedirs(args.cache, exist_ok=True)
-    started = time.time()
-    meta, arrays = dataset(args.cache, countries, args.refresh)
+    started = clock.wall()
+    meta, arrays = dataset(args.cache, countries, args.refresh, env, clock)
     rows = read_judgements(Files.here(), args.judgements)
     if args.command == "coverage":
         coverage(meta, rows)
     else:
         _evaluate(args, countries, meta, arrays, rows,
-                  Images(args.cache, SubprocessRunner(), Files.here(), machine.environment()), TmdbLists(args.cache))
-    log(f"poster-eval: {time.time() - started:.1f}s")
+                  Images(args.cache, SubprocessRunner(), Files.here(), env), TmdbLists(args.cache))
+    log(f"poster-eval: {clock.wall() - started:.1f}s")
 
 
 if __name__ == "__main__":
-    main()
+    main(None, machine.environment(), SystemClock())

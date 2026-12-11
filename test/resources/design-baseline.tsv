@@ -169,7 +169,7 @@ effect	scripts/ci/drift_seeds.py:files	8
 effect	scripts/ci/family_flips_report.py:files	4
 effect	scripts/ci/family_reach.py:files	2
 effect	scripts/ci/family_shards.py:files	2
-effect	scripts/ci/gating_checks.py	2
+effect	scripts/ci/gating_checks.py	1
 effect	scripts/ci/gating_checks.py:files	6
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/grafana_otlp.py:network	2
@@ -241,7 +241,6 @@ effect	scripts/ci/trend_export.py:files	1
 effect	scripts/ci/trend_github.py	2
 effect	scripts/ci/trend_github.py:files	2
 effect	scripts/ci/trend_github.py:network	2
-effect	scripts/ci/upstream_run.py	1
 effect	scripts/ci/wait_for_mongo_tunnel.py	2
 effect	scripts/ci/wait_for_mongo_tunnel.py:files	8
 effect	scripts/ci/wait_out_registry_outage.py	2
@@ -267,7 +266,7 @@ effect	scripts/convergence_local.py:network	1
 effect	scripts/coupling_report.py:files	8
 effect	scripts/coverage_touched.py:files	2
 effect	scripts/dead_code.py:files	2
-effect	scripts/deploy_watch.py	2
+effect	scripts/deploy_watch.py	1
 effect	scripts/deploy_watch.py:files	2
 effect	scripts/design-rules/design_check.py:files	3
 effect	scripts/design-rules/exemptions.py:files	2
@@ -278,7 +277,6 @@ effect	scripts/design-rules/scala_names.py:files	1
 effect	scripts/fail_before.py	1
 effect	scripts/fail_before.py:files	16
 effect	scripts/fleet_db_finish.py	1
-effect	scripts/flip_timeline.py	1
 effect	scripts/flip_timeline.py:files	3
 effect	scripts/flip_timeline_outside.py	1
 effect	scripts/gitops_specs.py:files	7
@@ -359,7 +357,7 @@ effect	scripts/identity_what_if_cli_verdict.py:files	1
 effect	scripts/identity_what_if_takes.py:files	5
 effect	scripts/ios-simulators	2
 effect	scripts/ios-simulators:files	5
-effect	scripts/ios_compile_check.py	2
+effect	scripts/ios_compile_check.py	1
 effect	scripts/ios_compile_check.py:files	5
 effect	scripts/ios_release.py	2
 effect	scripts/ios_release.py:files	9
@@ -417,7 +415,7 @@ effect	scripts/linux-tree-slots.py	2
 effect	scripts/linux-tree-slots.py:files	1
 effect	scripts/linux-tree-sync.py	2
 effect	scripts/linux-tree-sync.py:files	16
-effect	scripts/listing_history.py	2
+effect	scripts/listing_history.py	1
 effect	scripts/local-mirror/mirror.py	2
 effect	scripts/local-mirror/mirror.py:files	4
 effect	scripts/local-mirror/mirror_settings.py	1
@@ -434,9 +432,8 @@ effect	scripts/ops/dumpheap.py	2
 effect	scripts/ops/dumpheap.py:files	5
 effect	scripts/ops/dumpheap.py:network	1
 effect	scripts/page_tests_local.py:files	3
-effect	scripts/poster_eval.py	2
 effect	scripts/poster_eval.py:files	1
-effect	scripts/poster_eval_dataset.py	3
+effect	scripts/poster_eval_dataset.py	1
 effect	scripts/poster_eval_dataset.py:files	6
 effect	scripts/poster_eval_images.py	1
 effect	scripts/poster_eval_images.py:files	10
@@ -465,7 +462,7 @@ effect	scripts/scalafix_move.py:files	3
 effect	scripts/scalafix_tree_fixture.py:files	2
 effect	scripts/shell_py_progress.py	1
 effect	scripts/shell_py_progress.py:files	1
-effect	scripts/stall_watch.py	3
+effect	scripts/stall_watch.py	2
 effect	scripts/stall_watch.py:files	6
 effect	scripts/title_trace.py:files	5
 effect	scripts/tool_catalogue.py	1
@@ -1035,7 +1032,7 @@ mixed	scripts/coverage_touched.py:scoverage_xml	4
 mixed	scripts/dead_code.py:read_rows	3
 mixed	scripts/deploy_watch.py:load_checks	3
 mixed	scripts/deploy_watch.py:parse	3
-mixed	scripts/deploy_watch.py:prometheus_query	5
+mixed	scripts/deploy_watch.py:prometheus_query	4
 mixed	scripts/design-rules/design_check.py:ratchet	4
 mixed	scripts/design-rules/extractors.py:by_language	3
 mixed	scripts/design-rules/extractors.py:js_modules	5
@@ -1059,7 +1056,7 @@ mixed	scripts/fail_before.py:Proof.route	6
 mixed	scripts/fail_before.py:prove	6
 mixed	scripts/fleet_db_finish.py:Finish.run	4
 mixed	scripts/flip_timeline.py:_print_all	5
-mixed	scripts/flip_timeline.py:_read_raw	5
+mixed	scripts/flip_timeline.py:_read_raw	4
 mixed	scripts/floor-bash:Build.run	4
 mixed	scripts/floor-bash:find	3
 mixed	scripts/floor-bash:install	6
@@ -1463,7 +1460,6 @@ mixed	scripts/lib/vcs/tool_github.py:GitHub.json	3
 mixed	scripts/lib/vcs/tool_github.py:InMemoryGh.answer	8
 mixed	scripts/linux-tree-sync.py:checkout_paths	7
 mixed	scripts/linux-tree-sync.py:prune	7
-mixed	scripts/listing_history.py:report	3
 mixed	scripts/listing_history.py:run_command	3
 mixed	scripts/local-mirror/freshness.py:run	5
 mixed	scripts/local-mirror/mirror.py:Parent.databases	3
@@ -1498,7 +1494,6 @@ mixed	scripts/own_mongod.py:run	3
 mixed	scripts/page_tests_local.py:PageTests.must	3
 mixed	scripts/page_tests_local.py:PageTests.row	4
 mixed	scripts/page_tests_local.py:PageTests.rows	7
-mixed	scripts/poster_eval.py:_parse	4
 mixed	scripts/poster_eval_dataset.py:check_freshness	3
 mixed	scripts/poster_eval_dataset.py:dataset	6
 mixed	scripts/poster_eval_dataset.py:mirror_synced	4

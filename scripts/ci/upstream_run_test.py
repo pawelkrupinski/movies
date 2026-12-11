@@ -27,7 +27,7 @@ def run(argv, runs=RUNS):
         asked.append(True)
         return runs
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = pick.main(W + argv, now=NOW, listing=listing)
+        code = pick.main(W + argv, NOW, listing=listing)
     return code, out.getvalue().strip(), err.getvalue(), bool(asked)
 
 

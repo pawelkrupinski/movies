@@ -39,7 +39,6 @@ flip_timeline_reversals (the classes), flip_timeline_gather and flip_timeline_qu
 from __future__ import annotations
 
 import argparse
-import datetime
 import io
 import json
 import sys
@@ -75,12 +74,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-def _read_raw(args: argparse.Namespace, run: Run, now: float | None) -> Json:
+def _read_raw(args: argparse.Namespace, run: Run, now: float) -> Json:
     if args.source:
         with open(args.source, encoding="utf-8") as f:
             return json.load(f)
     gatherer = gather_all if args.all else gather
-    raw = gatherer(args, run, now or datetime.datetime.now(datetime.timezone.utc).timestamp())
+    raw = gatherer(args, run, now)
     if args.dump:
         with open(args.dump, "w", encoding="utf-8") as f:
             json.dump(raw, f, ensure_ascii=False, indent=1)
@@ -100,7 +99,7 @@ def _print_all(raw: Json, args: argparse.Namespace) -> None:
         tsv.close()
 
 
-def main(argv: list[str], run: Run = outside.run_command, now: float | None = None) -> int:
+def main(argv: list[str], run: Run, now: float) -> int:
     args = parse_args(argv)
     raw = _read_raw(args, run, now)
     if raw.get("all"):
@@ -111,4 +110,4 @@ def main(argv: list[str], run: Run = outside.run_command, now: float | None = No
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], outside.run_command, outside.wall()))

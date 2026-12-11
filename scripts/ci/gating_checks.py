@@ -49,7 +49,10 @@ import os
 import re
 import subprocess
 import sys
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 
 REGISTRY = ".github/gating-checks.tsv"
 HEADER = "kind\tworkflow\tname\tproven\tnote"
@@ -348,14 +351,14 @@ def _git_user(root: str) -> str:
     return subprocess.run(["git", "-C", root, "config", "user.name"], capture_output=True, text=True).stdout.strip()
 
 
-def _default_owner(root: str) -> str:
+def _default_owner(root: str, env: Mapping[str, str]) -> str:
     """Who a synced row names when `--owner` does not: the checkout's git user, else $USER."""
-    return _git_user(root) or os.environ.get("USER", "unknown")
+    return _git_user(root) or env.get("USER", "unknown")
 
 
-def _sync_command(args: dict[str, str]) -> int:
+def _sync_command(args: dict[str, str], env: Mapping[str, str]) -> int:
     root = args["--root"]
-    owner = args.get("--owner") or _default_owner(root)
+    owner = args.get("--owner") or _default_owner(root, env)
     for line in sync(root, owner):
         print(f"gating-checks: {line}", file=sys.stderr)
     return 0
@@ -387,14 +390,14 @@ def _prove_command(rows: list[Row], file: str, jobs: list[Row], args: dict[str, 
     return 0
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], env: Mapping[str, str]) -> int:
     parsed = _parse(argv)
     if parsed is None:
         print(DOCSTRING.split("usage:")[1], file=sys.stderr)
         return 2
     cmd, args = parsed
     if cmd == "sync":
-        return _sync_command(args)
+        return _sync_command(args, env)
     if cmd == "lint":
         return _lint_command(args)
     if cmd not in ("report-only", "prove") or "--workflow-file" not in args:
@@ -415,4 +418,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], ci_machine.environment()))
