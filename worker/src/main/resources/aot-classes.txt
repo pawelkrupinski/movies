@@ -5881,6 +5881,15 @@ models.EmbeddedYear$
 models.EnrichmentAttempt
 models.EnrichmentAttempt$
 models.Filmweb$
+models.FreshnessKind
+models.FreshnessKind$
+models.FreshnessKind$CinemaScrape$
+models.FreshnessKind$DetailEnrich$
+models.FreshnessKind$FilmwebRating$
+models.FreshnessKind$ImdbRating$
+models.FreshnessKind$McRating$
+models.FreshnessKind$RtRating$
+models.FreshnessKind$TmdbResolve$
 models.GdynskieCentrumFilmowe$
 models.GeoPoint
 models.GeoPoint$
@@ -5890,6 +5899,7 @@ models.GermanRoster$$anon$1
 models.GermanRosterData$
 models.Gliwice$
 models.GoKinoOlawa$
+models.GoneUpstream$
 models.GorzowWielkopolski$
 models.Helios$
 models.HeliosAlejaBielany$
@@ -10591,15 +10601,6 @@ services.fallback.MongoFallbackStore
 services.fallback.MongoFallbackStore$
 services.fallback.MongoFallbackStore$$anon$1
 services.freshness.Freshness$
-services.freshness.FreshnessKind
-services.freshness.FreshnessKind$
-services.freshness.FreshnessKind$CinemaScrape$
-services.freshness.FreshnessKind$DetailEnrich$
-services.freshness.FreshnessKind$FilmwebRating$
-services.freshness.FreshnessKind$ImdbRating$
-services.freshness.FreshnessKind$McRating$
-services.freshness.FreshnessKind$RtRating$
-services.freshness.FreshnessKind$TmdbResolve$
 services.freshness.FreshnessStore
 services.freshness.MongoFreshnessStore
 services.freshness.MongoFreshnessStore$
@@ -11164,7 +11165,6 @@ services.scrapes.ArchivedFilmDto$
 services.scrapes.BarrenAttemptDto
 services.scrapes.BarrenAttemptDto$
 services.scrapes.ContentStampDto
-services.scrapes.GoneUpstream$
 services.scrapes.MongoScrapeArchiveRepository
 services.scrapes.MongoScrapeArchiveRepository$
 services.scrapes.MongoScrapeGuardLedger

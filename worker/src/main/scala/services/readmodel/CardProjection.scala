@@ -1,5 +1,6 @@
 package services.readmodel
 
+import models.RatingGate
 import models.ResolvedMovie
 
 /**

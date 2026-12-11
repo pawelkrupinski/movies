@@ -1,5 +1,6 @@
 package services.readmodel
 
+import models.RatingGate
 import models.{CardId, FilmId, ResolvedMovie, ScreeningId}
 import models.StoredMovieRecord
 import play.api.Logging

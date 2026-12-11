@@ -1,5 +1,6 @@
 package services.tasks
 
+import models.FreshnessKind
 import models.{CacheKey, TmdbId}
 
 import models.TaskType
@@ -10,7 +11,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.attempts.InMemoryEnrichmentAttemptStore
 import models.AttemptOutcome
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.collection.mutable

@@ -4,6 +4,7 @@ import services.tasks.WorkerId
 
 import services.movies.ProjectedRows
 
+import models.FreshnessKind
 import models.{CacheKey, FilmwebId}
 
 import services.tasks.{ClaimedEnqueueReaper, DueWindow, Enqueued, FailingEnqueueTaskQueue, HandlerOutcome, InMemoryTaskQueue, TaskProducer, TaskState}
@@ -15,7 +16,7 @@ import services.events.InProcessEventBus
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore, ScheduledRunStore}
-import services.freshness.{Freshness, FreshnessKind, FreshnessStore, InMemoryFreshnessStore}
+import services.freshness.{Freshness, FreshnessStore, InMemoryFreshnessStore}
 import services.cinemas.pl.FilmwebShowtimesClient
 import tools.{CachingDetailFetch, HttpStatusException}
 

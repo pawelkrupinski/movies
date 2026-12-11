@@ -58,11 +58,11 @@ private[controllers] object UptimeVerdict {
    *
    *  Recency, not duration, is the test here — the buckets only reach back a day.
    *  The worker asks the longer question against the scrape archive
-   *  ([[services.scrapes.GoneUpstream]], "404ing for over a day") before it backs
+   *  ([[models.GoneUpstream]], "404ing for over a day") before it backs
    *  a venue's scrape cadence off; both sides share the one predicate that
    *  matters, `isNotFound`. */
   private def goneUpstream(errors: Seq[String]): Boolean = {
-    val (durable, other) = errors.partition(services.scrapes.GoneUpstream.saysPageIsGone)
+    val (durable, other) = errors.partition(models.GoneUpstream.saysPageIsGone)
     other.sizeIs <= 1 && durable.size > other.size * 2
   }
 

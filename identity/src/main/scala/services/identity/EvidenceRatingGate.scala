@@ -2,7 +2,7 @@ package services.identity
 
 import models.ResolvedMovie
 import models.StoredMovieRecord
-import services.readmodel.RatingGate
+import models.RatingGate
 
 /** The live [[RatingGate]] (docs/design/identity-resolver.md, "Confidence-gated ratings"): its confidence the
  *  calibration artefact's probability over the row's own stored evidence. */

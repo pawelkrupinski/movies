@@ -2,7 +2,7 @@ package services.tasks
 
 import models.{CacheKey, TmdbId}
 import services.cadence.RatingCadenceStore
-import services.freshness.FreshnessKind
+import models.FreshnessKind
 
 /** Dedup/freshness key + payload for a rating-refresh task. The key encodes the
  *  rating source and the film, so "refresh the IMDb rating of film F" can't be

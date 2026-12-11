@@ -1,7 +1,8 @@
 package services.alerts
 
+import models.GoneUpstream
 import models.{BarrenAttempt, Cinema, ScrapeOutcome}
-import services.scrapes.{ForwardingScrapeArchive, GoneUpstream, ScrapeArchiveRepository}
+import services.scrapes.{ForwardingScrapeArchive, ScrapeArchiveRepository}
 
 /**
  * The scrape archive, plus one page when a venue with no fallback has answered

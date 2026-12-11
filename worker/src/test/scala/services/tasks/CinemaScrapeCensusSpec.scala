@@ -2,11 +2,12 @@ package services.tasks
 
 import services.metrics.{ExpositionSamples, PrometheusExposition}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
+import models.FreshnessKind
 import models.{Cinema, CinemaCityArkadia, CinemaCityKinepolis, CinemaCityWroclavia, Country}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.StubCinemaScraper
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration._

@@ -1,12 +1,13 @@
 package services.movies
 
+import models.FreshnessKind
 import models.{StoredMovieRecord, TmdbId}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.attempts.InMemoryEnrichmentAttemptStore
 import models.{AttemptOutcome, EnrichmentAttempt}
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration._

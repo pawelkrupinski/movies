@@ -64,7 +64,7 @@ module-edge	worker->http	1
 module-edge	worker->identity	1
 module-edge	worker->scrapers	1
 ce	clients	3
-ce	controllers	24
+ce	controllers	22
 ce	diagnostics	5
 ce	models	1
 ce	modules	12
@@ -88,7 +88,7 @@ ce	services.evidence	3
 ce	services.facebook	2
 ce	services.fallback	2
 ce	services.freshness	3
-ce	services.identity	11
+ce	services.identity	10
 ce	services.identity.agreement	8
 ce	services.identity.measures	7
 ce	services.identity.staging	4

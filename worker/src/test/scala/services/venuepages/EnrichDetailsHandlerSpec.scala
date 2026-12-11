@@ -3,6 +3,7 @@ package services.venuepages
 import services.movies.ProjectedRows
 
 import services.tasks.{DueWindow, EnqueueResult, HandlerOutcome, InMemoryTaskQueue, Task}
+import models.FreshnessKind
 import models.TaskType
 
 import tools.SpecClock.given
@@ -14,7 +15,7 @@ import services.events.RecordingEventBus
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.UptimeMonitor
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 import services.cinemas.common.{DetailEnricher, FilmDetail}
 import tools.HttpStatusException
 

@@ -13,6 +13,7 @@ import org.mongodb.scala.model.{Filters, Indexes, Sorts}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, documentToUntypedDocument}
 import play.api.Logging
 import tools.KeysetScan
+import models.FreshnessKind
 
 /**
  * Records when each unit of network-touching work (a cinema scrape, a movie's

@@ -1,5 +1,6 @@
 package services.tasks
 
+import models.FreshnessKind
 import models.{CacheKey, ImdbId, StoredMovieRecord, TmdbId}
 
 import services.metrics.{ExpositionSamples, PrometheusExposition}
@@ -11,7 +12,7 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{Country, MovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 import services.movies.MovieCacheReader
 
 import java.time.Instant

@@ -2,8 +2,9 @@ package services.venuepages
 
 import java.time.Instant
 
-import services.freshness.{FreshnessKind, FreshnessStore}
+import services.freshness.FreshnessStore
 import services.tasks.{DueWindow, Enqueued, TaskProducer}
+import models.FreshnessKind
 import models.TaskType
 
 /**

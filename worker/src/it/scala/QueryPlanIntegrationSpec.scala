@@ -218,7 +218,8 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
     import services.attempts.MongoEnrichmentAttemptStore
     import models.{AttemptOutcome, EnrichmentAttempt}
     import services.cadence.{MongoRatingCadenceReader, MongoRatingCadenceStore}
-    import services.freshness.{FreshnessKind, MongoFreshnessStore}
+    import models.FreshnessKind
+    import services.freshness.MongoFreshnessStore
     import services.identity.MongoVenueSlotFingerprints
     import services.movies.{ChangeStreamResumeToken, MongoResumeTokenStore}
     import services.closure.MongoClosureLedger

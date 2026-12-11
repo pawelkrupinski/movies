@@ -33,7 +33,7 @@ trait UptimeHistory {
    *
    *  What it is FOR: telling a venue that is broken apart from one that no longer
    *  exists. Both are red, and only the error text separates them (see
-   *  [[services.scrapes.GoneUpstream]]). */
+   *  [[models.GoneUpstream]]). */
   def recentErrors(service: String, limit: Int): Seq[String]
 
   /** Every service's counts summed over every bucket holding any moment at or after

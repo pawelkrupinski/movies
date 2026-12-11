@@ -6,10 +6,11 @@ import scala.concurrent.duration.*
 
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
+import models.FreshnessKind
 import models.{CacheKey, TmdbId}
 import models.{Country, MovieRecord}
 import services.evidence.LatestTitleYear
-import services.freshness.{FreshnessKind, FreshnessStore}
+import services.freshness.FreshnessStore
 import services.metrics.worker.SampledCensus
 import services.movies.MovieCacheReader
 import services.tasks.RatingSources.RatingSource

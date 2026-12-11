@@ -1,7 +1,7 @@
 package modules.wiring
 
 import services.identity.{EvidenceRatingGate, IdentityCalibration}
-import services.readmodel.RatingGate
+import models.RatingGate
 import services.readmodel.{BootCorpusStudy, MongoReadModelDerivationMarker, MongoReadModelRepository, ReadModelBoot, ReadModelDerivationPass, ReadModelProjector, ReadModelReader, ReadModelSweeper, ReadModelWriter, ShareCardGate, StreamApplyWait}
 import settings.ShareCardFirstHold
 

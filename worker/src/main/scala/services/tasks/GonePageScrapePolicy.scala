@@ -4,10 +4,11 @@ import java.time.Instant
 
 import scala.concurrent.duration.*
 
+import models.GoneUpstream
 import models.Cinema
 import play.api.Logging
 import services.cinemas.common.{CinemaScraper, ScrapeErrors}
-import services.scrapes.{GoneUpstream, ScrapeArchiveReader}
+import services.scrapes.ScrapeArchiveReader
 
 /**
  * What the scrape archive says about a venue's page — gone upstream, or read lately — and so whether a

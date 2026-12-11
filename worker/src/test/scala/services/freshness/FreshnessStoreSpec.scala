@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
 import scala.concurrent.duration._
+import models.FreshnessKind
 
 class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
   import FreshnessKind._

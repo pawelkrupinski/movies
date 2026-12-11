@@ -1,6 +1,7 @@
 package services.tasks
 
 import services.cinemas.UnreadLedger.unreadLedger
+import models.FreshnessKind
 import models.TaskType
 
 import services.cinemas.common.{ListingLedger, ListingStructure}
@@ -8,7 +9,7 @@ import models.{CinemaMovie, KinoApollo, Movie, Multikino, Showtime}
 import services.events.TaskFinished
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper}
 import FakeChunkedScraper.CircuitBlockMs
 

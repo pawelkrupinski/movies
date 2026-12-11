@@ -5,9 +5,10 @@ import java.time.{Clock, Instant}
 import scala.concurrent.duration.*
 
 import play.api.Logging
-import services.freshness.{FreshnessKind, FreshnessStore}
+import services.freshness.FreshnessStore
 import services.movies.MovieCacheReader
 import settings.EnrichmentMaxEnqueuePerTick
+import models.FreshnessKind
 
 /**
  * Periodically enqueues rating-refresh tasks for stale rows — the queue-based

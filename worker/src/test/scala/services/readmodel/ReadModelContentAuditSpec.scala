@@ -61,8 +61,8 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   "a card the rating gate withheld" should "match when audited with the gate the projector ran" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
-    val withholdAll = new services.readmodel.RatingGate {
-      def apply(stored: models.StoredMovieRecord, movie: ResolvedMovie) = services.readmodel.RatingGate.withheld(movie)
+    val withholdAll = new models.RatingGate {
+      def apply(stored: models.StoredMovieRecord, movie: ResolvedMovie) = models.RatingGate.withheld(movie)
       val version = 1
     }
     val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, ratingGate = withholdAll)

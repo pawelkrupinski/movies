@@ -1,10 +1,9 @@
-package services.scrapes
+package models
 
 import java.time.{Duration as JDuration, Instant}
 
 import scala.concurrent.duration.*
 
-import models.{ArchivedScrape, BarrenAttempt, ScrapeOutcome}
 import tools.HttpStatusException
 
 /**

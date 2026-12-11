@@ -1,5 +1,6 @@
 package services.tasks
 
+import models.FreshnessKind
 import models.{CacheKey, ImdbId, TmdbId}
 
 import models.TaskType
@@ -9,7 +10,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.{Country, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 import services.movies.RetriggerKind
 
 import scala.concurrent.duration._

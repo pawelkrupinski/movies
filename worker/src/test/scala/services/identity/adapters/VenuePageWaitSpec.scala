@@ -3,12 +3,13 @@ package adapters
 
 import services.identityvenuepages.{VenuePageIndex, VenuePageWait}
 import services.venuepages.EnrichDetailsTasks
+import models.FreshnessKind
 import models.{CinemaMovie, KinoApollo, Movie}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.FakeDetailEnricher
 import services.cinemas.common.FilmDetail
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.tasks.InMemoryTaskQueue
 import services.venuepages.{InMemoryVenuePageStore, VenuePage, VenuePageKey}

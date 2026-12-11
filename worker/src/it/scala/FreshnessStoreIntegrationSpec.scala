@@ -5,11 +5,12 @@ import tools.SpecTimeouts
 import org.mongodb.scala.{Document, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.freshness.{FreshnessKind, MongoFreshnessStore}
+import services.freshness.MongoFreshnessStore
 import tools.IsolatedMongoDatabase
 
 import java.util.Date
 import scala.concurrent.Await
+import models.FreshnessKind
 
 /**
  * The boot hydrate's enrichment phase (~13k stamps in prod, one per film per source) is now

@@ -3,11 +3,12 @@ package services.corpus
 import scala.util.Try
 
 import clients.TmdbClient
+import models.FreshnessKind
 import models.{CacheKey, StoredMovieRecord, TmdbId}
 import models.{MovieRecord, TitleSearch}
 import play.api.Logging
 import services.events.{EventBus, ImdbIdMissing}
-import services.freshness.{FreshnessKind, FreshnessStore}
+import services.freshness.FreshnessStore
 import services.identity.vocabulary.Hit
 import services.movies.*
 import services.tasks.RatingTasks

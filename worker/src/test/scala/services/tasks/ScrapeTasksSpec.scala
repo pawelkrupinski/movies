@@ -1,5 +1,6 @@
 package services.tasks
 
+import models.FreshnessKind
 import models.TaskType
 
 import models.{Cinema, CinemaMovie, Helios, KinoApollo, KinoMuza, Movie, Multikino, Rialto, ScrapeAttempt, Showtime}
@@ -7,7 +8,7 @@ import services.cinemas.StubCinemaScraper
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore}
-import services.freshness.{Freshness, FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.{Freshness, InMemoryFreshnessStore}
 import services.cinemas.common.{CinemaScraper, CinemaScrapeRunner, ListingLedger}
 import services.scrapes.InMemoryScrapeArchiveRepository
 

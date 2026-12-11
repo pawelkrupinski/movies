@@ -489,21 +489,21 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // sets KINOWO_IDENTITY_RATING_GATE.
   "the rating gate" should "be off for a country that has not chosen it, unless KINOWO_IDENTITY_RATING_GATE switches it on" in {
     val budget = new SharedExecutionBudget(4)
-    new Probe(Country.Poland, budget).ratingGate shouldBe theSameInstanceAs(services.readmodel.RatingGate.off)
+    new Probe(Country.Poland, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
     new Probe(Country.Poland, budget, tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate should not be
-      theSameInstanceAs(services.readmodel.RatingGate.off)
+      theSameInstanceAs(models.RatingGate.off)
   }
 
   it should "be on for the countries that chose it, with no KINOWO_IDENTITY_RATING_GATE set" in {
     val budget = new SharedExecutionBudget(4)
     Seq(Country.Germany, Country.Spain).foreach { c =>
       withClue(s"${c.code}: ") {
-        new Probe(c, budget).ratingGate should not be theSameInstanceAs(services.readmodel.RatingGate.off)
+        new Probe(c, budget).ratingGate should not be theSameInstanceAs(models.RatingGate.off)
       }
     }
     Seq(Country.UnitedKingdom, Country.UnitedStates).foreach { c =>
       withClue(s"${c.code}: ") {
-        new Probe(c, budget).ratingGate shouldBe theSameInstanceAs(services.readmodel.RatingGate.off)
+        new Probe(c, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
       }
     }
   }
@@ -626,7 +626,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
                       runtimeMinutes = Some(131), director = Seq("Cecil B. DeMille"), countries = Seq("USA")))), normalizer)
     val movie = services.readmodel.ReadModelProjection.resolve(stored, normalizer)
     val gate = new Probe(Country.Poland, new SharedExecutionBudget(4), tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate
-    gate(stored, movie) shouldBe services.readmodel.RatingGate.withheld(movie)
+    gate(stored, movie) shouldBe models.RatingGate.withheld(movie)
   }
 
   // A pod that boots inside an hour a previous pod already claimed (`SettleReaper`'s window) still projects as soon as its

@@ -2,10 +2,11 @@ package services.closure
 
 import java.time.Instant
 
+import models.GoneUpstream
 import models.{ArchivedScrape, Cinema}
 import services.fallback.FallbackState
 import services.scrapes.VenueClosure.SourceDrop
-import services.scrapes.{GoneUpstream, ListingCover, VenueClosure}
+import services.scrapes.{ListingCover, VenueClosure}
 
 /** A rostered venue the sweep judges, what covers its listing besides its primary page (a fallback feed corroborates a
  *  source drop; the cover also says who pages its gone page), and the page its primary scrapes (`CinemaScraper.sourceUrl`) — the page whose 404 is the

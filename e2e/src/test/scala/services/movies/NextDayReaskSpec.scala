@@ -1,5 +1,6 @@
 package services.movies
 
+import models.FreshnessKind
 import models.{CacheKey, FilmId, ImdbId, StoredMovieRecord, TmdbId}
 
 
@@ -10,7 +11,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.{MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 import services.tasks.RatingTasks
 
 /** The next-day leg's "why was this unchanged film rewritten" lines: which enrichment's answer moved, and which of its

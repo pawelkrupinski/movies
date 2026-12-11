@@ -280,6 +280,7 @@ models.FilmwebId$package	data
 models.FilmwebPages	data
 models.FilmwebPath	data
 models.FlicksCinemaSlug$package	data
+models.FreshnessKind	data
 models.GdynskieCentrumFilmowe	data
 models.GeneratedRoster	data
 models.GeneratedTable	data
@@ -291,6 +292,7 @@ models.GermanRoster	data
 models.GermanRosterData	data
 models.Gliwice	data
 models.GoKinoOlawa	data
+models.GoneUpstream	collaborator
 models.GorzowWielkopolski	data
 models.Helios	data
 models.HeliosAlejaBielany	data
@@ -806,6 +808,7 @@ models.Przemysl	data
 models.Radom	data
 models.RatingChange	data
 models.RatingChangeStats	data
+models.RatingGate	data
 models.RatingLinks	data
 models.RatingSearchUrls	data
 models.RecordFacts	data
@@ -1667,7 +1670,6 @@ services.fallback.FallbackStore	collaborator
 services.fallback.InMemoryFallbackStore	collaborator
 services.fallback.MongoFallbackStore	collaborator
 services.freshness.Freshness	collaborator
-services.freshness.FreshnessKind	data
 services.freshness.FreshnessStore	collaborator
 services.freshness.InMemoryFreshnessStore	collaborator
 services.freshness.MongoFreshnessStore	collaborator
@@ -2298,7 +2300,6 @@ services.readmodel.MongoReadModelRepository	collaborator
 services.readmodel.OrphanPrune	collaborator
 services.readmodel.PlannedScreening	data
 services.readmodel.ProjectionMemo	collaborator
-services.readmodel.RatingGate	data
 services.readmodel.ReadModelBoot	collaborator
 services.readmodel.ReadModelBootHeal	collaborator
 services.readmodel.ReadModelBootSeed	collaborator
@@ -2430,7 +2431,6 @@ services.scrapes.BarrenAttemptDto	data
 services.scrapes.BestEffortVenueStore	collaborator
 services.scrapes.ContentStampDto	data
 services.scrapes.ForwardingScrapeArchive	collaborator
-services.scrapes.GoneUpstream	collaborator
 services.scrapes.InMemoryScrapeArchiveRepository	collaborator
 services.scrapes.ListingCover	data
 services.scrapes.MongoScrapeArchiveRepository	collaborator

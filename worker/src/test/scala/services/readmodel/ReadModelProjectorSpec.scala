@@ -110,9 +110,9 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
     var withhold   = false
-    val gate = new services.readmodel.RatingGate {
+    val gate = new models.RatingGate {
       def apply(stored: StoredMovieRecord, movie: ResolvedMovie): ResolvedMovie =
-        if (withhold) services.readmodel.RatingGate.withheld(movie) else movie
+        if (withhold) models.RatingGate.withheld(movie) else movie
       def version: Int = if (withhold) 1 else 0
     }
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock, ratingGate = gate)

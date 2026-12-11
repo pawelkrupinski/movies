@@ -443,7 +443,7 @@ object SourceFallbackScraper {
       case scala.util.Success(_)                                  => ListedEmpty
       case scala.util.Failure(t) =>
         val error = UptimeRecordingScraper.errorLabel(t)
-        if (services.scrapes.GoneUpstream.saysPageIsGone(error)) Dropped(error) else Failed
+        if (models.GoneUpstream.saysPageIsGone(error)) Dropped(error) else Failed
     }
   }
 

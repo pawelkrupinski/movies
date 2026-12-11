@@ -1,11 +1,12 @@
 package services.movies
 
 import services.evidence.LatestTitleYear
+import models.FreshnessKind
 import models.{CacheKey, FilmId, StoredMovieRecord, TmdbId}
 
 
 import models.MovieRecord
-import services.freshness.{FreshnessKind, FreshnessStore}
+import services.freshness.FreshnessStore
 import services.tasks.{RatingTasks, RetriggerTask}
 
 import java.time.Instant

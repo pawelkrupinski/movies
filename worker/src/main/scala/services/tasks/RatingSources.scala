@@ -2,7 +2,7 @@ package services.tasks
 
 import models.{Country, MovieRecord}
 import services.evidence.LatestTitleYear
-import services.freshness.FreshnessKind
+import models.FreshnessKind
 import models.TaskType
 
 /**

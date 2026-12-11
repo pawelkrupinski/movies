@@ -3,7 +3,7 @@ package services.tasks
 import java.time.Instant
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import services.freshness.FreshnessKind
+import models.FreshnessKind
 import services.metrics.PrometheusExposition
 import services.metrics.worker.ChangeStreamSeries
 import services.metrics.worker.CorpusWriteSeries

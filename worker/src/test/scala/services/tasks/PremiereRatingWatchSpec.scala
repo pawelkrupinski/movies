@@ -4,7 +4,7 @@ import models.{Country, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cadence.InMemoryRatingCadenceStore
-import services.freshness.FreshnessKind
+import models.FreshnessKind
 import services.movies.{InMemoryMovieRepository, ListingSeed, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 

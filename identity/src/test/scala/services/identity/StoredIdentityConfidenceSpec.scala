@@ -3,11 +3,12 @@ package services.identity
 import services.identity.measures.{Film, IdentityMeasures, Measure, MeasuredListing}
 import tools.SpecClock.given
 
+import models.RatingGate
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.readmodel.{RatingGate, ReadModelProjection}
+import services.readmodel.ReadModelProjection
 
 /** The rating gate's confidence in a STORED film's TMDB identity, read off the row's own
  *  evidence by the production calibration artefact (`identity-weights.json`). The rows are the

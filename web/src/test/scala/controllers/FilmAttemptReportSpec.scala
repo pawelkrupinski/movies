@@ -7,7 +7,7 @@ import tools.SpecTimeouts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cadence.RatingCadenceReader
-import services.freshness.FreshnessKind
+import models.FreshnessKind
 
 import java.time.Instant
 import scala.concurrent.ExecutionContext

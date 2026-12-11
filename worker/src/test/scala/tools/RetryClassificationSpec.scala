@@ -6,7 +6,7 @@ import com.mongodb.MongoWriteException
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.DetailFetchOutcome
-import services.scrapes.GoneUpstream
+import models.GoneUpstream
 import services.tasks.TaskWorker
 import tools.contracts.RetryClassificationTable
 import tools.contracts.RetryClassificationTable.{Row, Verdict}

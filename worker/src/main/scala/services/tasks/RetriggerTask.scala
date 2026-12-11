@@ -1,6 +1,6 @@
 package services.tasks
 
-import services.freshness.FreshnessKind
+import models.FreshnessKind
 import services.movies.RetriggerKind
 import models.TaskType
 

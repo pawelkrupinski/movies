@@ -4,7 +4,7 @@ package services.readmodel
 import models.{CardId, CityScreening, ResolvedMovie}
 import services.evidence.LatestTitleYear
 import services.movies.MovieRepositoryReader
-import services.readmodel.RatingGate
+import models.RatingGate
 
 /**
  * STORED CONTENT MATCHES A FRESH RE-READ: a sampled card's `web_movies` document and its

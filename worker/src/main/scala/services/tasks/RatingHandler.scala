@@ -6,7 +6,8 @@ import scala.util.Try
 
 import services.attempts.EnrichmentAttemptStore
 import services.cadence.RatingCadenceStore
-import services.freshness.{FreshnessKind, FreshnessStore}
+import services.freshness.FreshnessStore
+import models.FreshnessKind
 import models.TaskType
 
 /**

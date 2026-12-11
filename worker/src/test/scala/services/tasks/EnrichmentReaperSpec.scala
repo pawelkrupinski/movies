@@ -1,10 +1,11 @@
 package services.tasks
 
+import models.FreshnessKind
 import models.{ImdbId, MovieRecord, TmdbId}
 import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.freshness.{FreshnessKind, FreshnessStore, InMemoryFreshnessStore}
+import services.freshness.{FreshnessStore, InMemoryFreshnessStore}
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore, ScheduledRunStore}
 

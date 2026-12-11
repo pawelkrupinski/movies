@@ -119,8 +119,8 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
     val stamps = for {
       film   <- w.movieRepository.findAll()
       tmdbId <- film.record.tmdbId.toSeq
-      kind   <- Seq(services.freshness.FreshnessKind.ImdbRating, services.freshness.FreshnessKind.RtRating,
-                    services.freshness.FreshnessKind.McRating)
+      kind   <- Seq(models.FreshnessKind.ImdbRating, models.FreshnessKind.RtRating,
+                    models.FreshnessKind.McRating)
       at     <- w.freshnessStore.lastFetchedAt(kind.tmdbKey(tmdbId)).toSeq
     } yield at
     stamps should not be empty

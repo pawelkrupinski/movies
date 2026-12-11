@@ -4,6 +4,7 @@ import java.time.{Duration as JDuration, Instant}
 
 import scala.concurrent.duration.*
 
+import models.GoneUpstream
 import models.{ArchivedScrape, Opening}
 import services.fallback.FallbackState
 

@@ -1,10 +1,11 @@
 package tools
 
-import services.freshness.{Freshness, FreshnessKind}
+import services.freshness.Freshness
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.duration._
+import models.FreshnessKind
 
 class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 

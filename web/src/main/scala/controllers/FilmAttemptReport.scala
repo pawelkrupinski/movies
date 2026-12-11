@@ -8,7 +8,7 @@ import scala.concurrent.{Await, ExecutionContext, Future}
 import models.{EnrichmentAttempt, RatingChangeStats, TmdbId}
 import services.attempts.EnrichmentAttemptReader
 import services.cadence.{RatingCadence, RatingCadenceReader}
-import services.freshness.FreshnessKind
+import models.FreshnessKind
 
 /**
  * One rating source's enrichment state for ONE film, as the /debug row's expand

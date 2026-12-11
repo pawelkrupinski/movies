@@ -7,7 +7,8 @@ import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
 
 import play.api.Logging
-import services.freshness.{FreshnessKind, FreshnessStore}
+import services.freshness.FreshnessStore
+import models.FreshnessKind
 
 /**
  * Decides whether a finished scrape attempt advances the cinema's due schedule —
@@ -86,7 +87,7 @@ class ScrapeFreshnessPolicy(
       java.time.LocalDateTime.ofInstant(now, models.VenueClock.zoneOf(cinema, clock.getZone)))))
 
   /** The scrape was deliberately SKIPPED rather than run — the venue's page is
-   *  gone (see [[services.scrapes.GoneUpstream]]). Stamps exactly like a success,
+   *  gone (see [[models.GoneUpstream]]). Stamps exactly like a success,
    *  because the scheduling consequence is identical: this cinema is not due again
    *  until its next window. Named apart so a call site that ran no scrape at all
    *  does not have to claim one succeeded. */

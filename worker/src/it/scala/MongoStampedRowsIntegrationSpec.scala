@@ -6,11 +6,12 @@ import com.mongodb.{ConnectionString, MongoClientSettings}
 import org.mongodb.scala.{MongoClient, MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.freshness.{FreshnessKind, MongoFreshnessStore}
+import services.freshness.MongoFreshnessStore
 import tools.{Eventually, IntegrationCorpusDatabase, IntegrationMongoSuite}
 
 import java.time.Instant
 import scala.concurrent.Await
+import models.FreshnessKind
 
 /** A Mongo store's retention rows: the scan names only what was written before the cutoff, and a delete
  *  lands only on a row still carrying the stamp the scan read — in Mongo and in the store's mirror. */

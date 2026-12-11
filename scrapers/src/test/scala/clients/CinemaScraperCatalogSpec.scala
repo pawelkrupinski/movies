@@ -4,6 +4,7 @@ import clients.tools.ListedFilms.*
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{ListingFeed, SiteFilmId}
 import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch, WebediaVenues}
+import models.FreshnessKind
 import models._
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +18,7 @@ import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellThe
 import services.cinemas.uk.{AdmitOneClient, BridlingtonForumClient, HolyheadCinemaClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiCinemasClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, VeeziSessionsClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
-import services.freshness.{Freshness, FreshnessKind}
+import services.freshness.Freshness
 
 import java.time.{LocalDate, LocalDateTime}
 import scala.concurrent.duration._

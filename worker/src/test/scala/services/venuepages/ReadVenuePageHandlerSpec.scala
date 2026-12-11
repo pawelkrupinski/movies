@@ -1,5 +1,6 @@
 package services.venuepages
 
+import models.FreshnessKind
 import models.{EnrichmentUptimeService, KinoApollo}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -7,7 +8,7 @@ import services.UptimeMonitor
 import services.cinemas.FakeDetailEnricher
 import services.cinemas.common.FilmDetail
 import services.events.{RecordingEventBus, VenueDetailRead}
-import services.freshness.{FreshnessKind, InMemoryFreshnessStore}
+import services.freshness.InMemoryFreshnessStore
 import services.tasks.{HandlerOutcome, Task}
 import models.TaskType
 

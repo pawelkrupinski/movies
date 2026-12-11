@@ -1,13 +1,14 @@
 package modules.wiring
 
 
+import models.FreshnessKind
 import models.Country
 import modules.wiring.WorkerMetrics
 import modules.wiring.{AgreementWiring, AlertingWiring, ChunkScrapeWiring, ClosureWiring, CorpusWiring, DetailWiring, EgressWiring, HttpWiring, IdentityModelWiring, IdentityProjectionWiring, InvariantAuditWiring, MetricsWiring, OperatorWiring, RatingsWiring, ReadModelWiring, ResolutionWiring, ScrapeWiring, ShareCardWiring, TaskQueueWiring}
 import org.mongodb.scala.MongoClient
 import services.cinemas.common.CinemaClientMarkers
 import services.events.{EventBus, InProcessEventBus}
-import services.freshness.{Freshness, FreshnessKind}
+import services.freshness.Freshness
 import services.tasks.{CostSpacedPhaseOffset, DueWindow, ScrapeCadence, VenueCadenceStore}
 import services.{MongoConnection, UptimeMonitor, UptimeTier}
 import settings.MongoAddress
