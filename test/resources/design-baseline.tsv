@@ -210,9 +210,6 @@ effect	scripts/ci/mirror_pinned_images.py	1
 effect	scripts/ci/mirror_pinned_images.py:files	1
 effect	scripts/ci/mongo-ping.py:network	1
 effect	scripts/ci/no_network.py	1
-effect	scripts/ci/order_compare.py:files	5
-effect	scripts/ci/order_compare_readers.py:files	5
-effect	scripts/ci/order_compare_verdicts.py:files	6
 effect	scripts/ci/order_preflight.py	1
 effect	scripts/ci/order_preflight.py:files	4
 effect	scripts/ci/population_walk_base.py	1
@@ -257,7 +254,6 @@ effect	scripts/ci/workflow_ceilings.py:files	2
 effect	scripts/ci/workflow_steps.py:files	2
 effect	scripts/ci/xcresult_junit.py:files	1
 effect	scripts/ci/xcuitest_each_class_alone.py	1
-effect	scripts/ci/xcuitest_each_class_alone.py:files	2
 effect	scripts/ci_sbt.py	1
 effect	scripts/ci_sbt.py:files	7
 effect	scripts/ci_wait.py	2
@@ -914,15 +910,6 @@ mixed	scripts/ci/order_compare.py:Legs.default_order	3
 mixed	scripts/ci/order_compare.py:Legs.each_alone	3
 mixed	scripts/ci/order_compare.py:Legs.judge	4
 mixed	scripts/ci/order_compare.py:Legs.leg	4
-mixed	scripts/ci/order_compare_readers.py:failed_by	5
-mixed	scripts/ci/order_compare_readers.py:failed_xctest	5
-mixed	scripts/ci/order_compare_readers.py:named_by	5
-mixed	scripts/ci/order_compare_verdicts.py:ScalaLegs.__init__	4
-mixed	scripts/ci/order_compare_verdicts.py:ScalaLegs.findings	9
-mixed	scripts/ci/order_compare_verdicts.py:ScalaLegs.one_order	4
-mixed	scripts/ci/order_compare_verdicts.py:leg_line	4
-mixed	scripts/ci/order_compare_verdicts.py:recorded	4
-mixed	scripts/ci/order_compare_verdicts.py:summary	3
 mixed	scripts/ci/order_preflight.py:Preflight.android_instrumented	3
 mixed	scripts/ci/order_preflight.py:Preflight.device	4
 mixed	scripts/ci/order_preflight.py:Preflight.gnu	4
@@ -1027,7 +1014,6 @@ mixed	scripts/ci/wait_out_registry_outage.py:run	3
 mixed	scripts/ci/wait_out_registry_outage.py:wait_for	4
 mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	5
 mixed	scripts/ci/xcresult_junit.py:load_tree	4
-mixed	scripts/ci/xcuitest_each_class_alone.py:EachClassAlone.report	4
 mixed	scripts/ci/xcuitest_each_class_alone.py:EachClassAlone.run	4
 mixed	scripts/ci/xcuitest_each_class_alone.py:EachClassAlone.warm_simulator	4
 mixed	scripts/ci_sbt.py:CiSbt.completed	6

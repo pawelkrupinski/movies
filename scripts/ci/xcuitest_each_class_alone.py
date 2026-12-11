@@ -34,7 +34,6 @@ throwaway run of a quick test pays it; it only warns, its result counts for noth
 Tested by xcuitest_each_class_alone_test.py beside it; the name the workflow runs is the .sh, a thin exec of this."""
 from __future__ import annotations
 
-import os
 import re
 import sys
 import time
@@ -44,6 +43,7 @@ from typing import List, Mapping, Optional, Sequence
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "lib"))
 import ci_machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 CLASS_DECLARATION = re.compile(r"class\s+([A-Za-z0-9_]+)\s*:\s*XCTestCase")
@@ -51,17 +51,22 @@ PROJECT = ["-project", "ios/Kinowo.xcodeproj", "-scheme", "Kinowo"]
 DEFAULT_APP = "build/dd/Build/Products/Debug-iphonesimulator/Kinowo.app"
 
 
-def classes_in(directory: str) -> List[str]:
+def text_of(files: Files, path: str) -> str:
+    return files.read_bytes(path).decode("utf-8", errors="replace")
+
+
+def classes_in(files: Files, directory: str) -> List[str]:
     found: set[str] = set()
-    for swift in sorted(Path(directory).glob("*.swift")):
-        found.update(CLASS_DECLARATION.findall(swift.read_text(errors="replace")))
+    for swift in files.list(directory, ".swift") if files.is_dir(directory) else []:
+        found.update(CLASS_DECLARATION.findall(text_of(files, f"{directory}/{swift}")))
     return sorted(found)
 
 
 class EachClassAlone:
-    def __init__(self, runner: Runner, env: Mapping[str, str]) -> None:
+    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files) -> None:
         self.runner = runner
         self.env = env
+        self.files = files
         self.destination = env["DESTINATION"]
         self.udid = self.destination.split("id=")[-1]
 
@@ -113,25 +118,25 @@ class EachClassAlone:
             print(f"{name} FAILED alone after {since(started)}s", flush=True)
             self.runner.run(Command([sys.executable, str(HERE / "xcresult_annotations.py"), "--level", "error",
                                      f"build/alone/{name}.xcresult"], self.env))
-            print("".join(Path(log).read_text(errors="replace").splitlines(keepends=True)[-80:]), end="")
+            print("".join(text_of(self.files, log).splitlines(keepends=True)[-80:]), end="")
         print("::endgroup::", flush=True)
         return passed
 
     def report(self, failed: Sequence[str]) -> int:
         line = "XCUITest classes that fail when run alone:" + "".join(f" {c}" for c in failed)
-        with open(self.env.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as summary:
-            summary.write(line + "\n")
+        if self.env.get("GITHUB_STEP_SUMMARY"):
+            self.files.append_text(self.env["GITHUB_STEP_SUMMARY"], line + "\n")
         print(f"::error::{line}", flush=True)
         if self.env.get("ORDER_FAILED_FILE"):  # one a line, for Order independence's control pass (order_compare.py leg)
-            Path(self.env["ORDER_FAILED_FILE"]).write_text("".join(f"{c}\n" for c in failed))
+            self.files.write_text(self.env["ORDER_FAILED_FILE"], "".join(f"{c}\n" for c in failed))
         return 1
 
     def run(self) -> int:
         directory = self.env.get("XCUITEST_DIR", "ios/KinowoUITests")
         self.warm_simulator()
-        os.makedirs("build/alone", exist_ok=True)
+        self.files.make_directories("build/alone")
         self.warm_runner()
-        classes = classes_in(directory)
+        classes = classes_in(self.files, directory)
         if not classes:
             print(f"::error::no XCUITest classes found in {directory}")
             return 1
@@ -148,7 +153,7 @@ def main() -> int:
         print("xcuitest-each-class-alone: DESTINATION: the simulator to run on, as an xcodebuild -destination",
               file=sys.stderr)
         return 1
-    return EachClassAlone(SubprocessRunner(), ci_machine.environment()).run()
+    return EachClassAlone(SubprocessRunner(), ci_machine.environment(), Files.here()).run()
 
 
 if __name__ == "__main__":

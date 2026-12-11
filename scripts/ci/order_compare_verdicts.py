@@ -2,29 +2,26 @@
 compared, and the run's one word with its JSON (`verdict`)."""
 from __future__ import annotations
 
-import glob
 import os
+import sys
 from typing import Iterable, List, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 NO_RECORD = "no record (the leg did not finish)"
 
 
-def write(path: str, text: str) -> None:
-    with open(path, "w") as f:
-        f.write(text)
-
-
-def read(path: str) -> str:
+def read(files: Files, path: str) -> str:
     """A record's text, its trailing newlines dropped (`$(cat f)`); "" when it is not there."""
     try:
-        with open(path) as f:
-            return f.read().rstrip("\n")
+        return files.read_text(path).rstrip("\n")
     except OSError:
         return ""
 
 
-def lines_of(path: str) -> List[str]:
-    text = read(path)
+def lines_of(files: Files, path: str) -> List[str]:
+    text = read(files, path)
     return text.split("\n") if text else []
 
 
@@ -37,51 +34,52 @@ def names(tests: Iterable[str]) -> str:
     return ", ".join(f"`{t}`" for t in tests)
 
 
-def recorded(directory: str) -> List[Tuple[str, str]]:
+def recorded(files: Files, directory: str) -> List[Tuple[str, str]]:
     """(leg, verdict) of every <leg>.verdict, in name order."""
-    paths = sorted(p for p in glob.glob(os.path.join(directory, "*.verdict")) if os.path.isfile(p))
-    return [(os.path.basename(p)[:-len(".verdict")], read(p)) for p in paths]
+    paths = sorted(os.path.join(directory, n) for n in files.list(directory, ".verdict")) if files.is_dir(directory) else []
+    return [(os.path.basename(p)[:-len(".verdict")], read(files, p)) for p in paths if files.is_file(p)]
 
 
-def leg_line(directory: str, leg: str, verdict: str) -> str:
+def leg_line(files: Files, directory: str, leg: str, verdict: str) -> str:
     if verdict == "pass":
         return f"- `{leg}`: passed"
     if verdict == "regression":
-        failing = names(lines_of(os.path.join(directory, f"{leg}.control.txt")))
+        failing = names(lines_of(files, os.path.join(directory, f"{leg}.control.txt")))
         return f"- `{leg}`: **REGRESSION, not an order dependence**: {failing} fail in default order too"
     if verdict == "order":
-        return f"- `{leg}`: **order dependence (or a flake)**: {names(lines_of(os.path.join(directory, f'{leg}.txt')))}" \
+        return f"- `{leg}`: **order dependence (or a flake)**: {names(lines_of(files, os.path.join(directory, f'{leg}.txt')))}" \
                " pass in default order"
     return f"- `{leg}`: no order verdict (it failed naming no test)"
 
 
-def summary(directory: str, seed: str) -> str:
+def summary(files: Files, directory: str, seed: str) -> str:
     out = ["### Order verdict, every leg"]
-    out += [leg_line(directory, leg, verdict) for leg, verdict in recorded(directory)] or [
+    out += [leg_line(files, directory, leg, verdict) for leg, verdict in recorded(files, directory)] or [
         "- no leg recorded a verdict (none reached its tests: a preflight, its setup or the runner)"]
-    return lines(out) + scala_compare(directory, seed)
+    return lines(out) + scala_compare(files, directory, seed)
 
 
 class ScalaLegs:
     """Scala's two orders side by side: a suite failing in BOTH is a regression; one in one order alone a candidate."""
 
-    def __init__(self, directory: str) -> None:
+    def __init__(self, files: Files, directory: str) -> None:
+        self.files = files
         self.directory = directory
         for order in ("reverse", "shuffled"):
-            if not os.path.isfile(self.path(order, "txt")):
-                write(self.path(order, "txt"), "")
-        self.failed = {order: lines_of(self.path(order, "txt")) for order in ("reverse", "shuffled")}
+            if not files.is_file(self.path(order, "txt")):
+                files.write_text(self.path(order, "txt"), "")
+        self.failed = {order: lines_of(files, self.path(order, "txt")) for order in ("reverse", "shuffled")}
 
     def path(self, order: str, kind: str) -> str:
         return os.path.join(self.directory, f"scala-{order}.{kind}")
 
     def result(self, order: str) -> str:
-        return read(self.path(order, "result")) if os.path.isfile(self.path(order, "result")) else NO_RECORD
+        return read(self.files, self.path(order, "result")) if self.files.is_file(self.path(order, "result")) else NO_RECORD
 
     def reached(self, order: str) -> bool:
         """A leg gives a verdict when it passed or named what failed; a suite failing in one order is compared only
         against a leg that did, never against one cut short (a compile error, a timeout) before reaching it."""
-        return self.result(order) == "success" or os.path.getsize(self.path(order, "txt")) > 0
+        return self.result(order) == "success" or self.files.size(self.path(order, "txt")) > 0
 
     def only(self, order: str, other: str) -> List[str]:
         return [s for s in self.failed[order] if s not in self.failed[other]]
@@ -120,8 +118,8 @@ class ScalaLegs:
         return "shuffled" if order == "reverse" else "reverse"
 
 
-def scala_compare(directory: str, seed: str) -> str:
-    return lines(["### Scala suites, reverse vs shuffled"] + [f"- {f}" for f in ScalaLegs(directory).findings(seed)])
+def scala_compare(files: Files, directory: str, seed: str) -> str:
+    return lines(["### Scala suites, reverse vs shuffled"] + [f"- {f}" for f in ScalaLegs(files, directory).findings(seed)])
 
 
 def next_word(verdict: str, word: str) -> str:
@@ -148,9 +146,9 @@ def verdict_json(readings: List[Tuple[str, str, List[str], List[str]]]) -> Tuple
     return word, f'{{"verdict":"{word}","legs":{{{",".join(legs)}}}}}\n'
 
 
-def run_verdict(directory: str) -> str:
-    readings = [(leg, verdict, lines_of(os.path.join(directory, f"{leg}.txt")),
-                 lines_of(os.path.join(directory, f"{leg}.control.txt"))) for leg, verdict in recorded(directory)]
+def run_verdict(files: Files, directory: str) -> str:
+    readings = [(leg, verdict, lines_of(files, os.path.join(directory, f"{leg}.txt")),
+                 lines_of(files, os.path.join(directory, f"{leg}.control.txt"))) for leg, verdict in recorded(files, directory)]
     word, text = verdict_json(readings)
-    write(os.path.join(directory, "order-verdict.json"), text)
+    files.write_text(os.path.join(directory, "order-verdict.json"), text)
     return word

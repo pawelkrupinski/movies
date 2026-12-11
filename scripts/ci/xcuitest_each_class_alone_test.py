@@ -13,6 +13,10 @@ from typing import List, Mapping, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import xcuitest_each_class_alone as alone  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/ci/xcuitest_each_class_alone.py", "scripts/ci/xcuitest-each-class-alone.sh")
 APP = "build/dd/Build/Products/Debug-iphonesimulator/Kinowo.app"
@@ -118,6 +122,16 @@ class EachClassAloneTest(cli_harness.ToolCase):
         done = self.alone(directory="none")
         self.assertEqual(1, done.code)
         self.assertEqual(f"::error::no XCUITest classes found in {self.path('none')}", done.stdout.splitlines()[-1])
+
+
+class ClassesInTest(unittest.TestCase):
+    def test_classes_are_those_of_the_swift_files_declaring_an_xctestcase_sorted_and_none_where_there_is_no_directory(self) -> None:
+        files = Files.in_memory()
+        files.write_text("ui/B.swift", "final class BUITests: XCTestCase {}\nclass Helper {}\n")
+        files.write_text("ui/A.swift", "class AUITests : XCTestCase {}\n")
+        files.write_text("ui/notes.txt", "class NotesUITests: XCTestCase {}\n")
+        self.assertEqual(["AUITests", "BUITests"], alone.classes_in(files, "ui"))
+        self.assertEqual([], alone.classes_in(files, "absent"))
 
 
 if __name__ == "__main__":
