@@ -1092,7 +1092,6 @@ mixed	scripts/coupling_report.py:read_simulate	3
 mixed	scripts/coverage_touched.py:kept_reports	3
 mixed	scripts/coverage_touched.py:measure	5
 mixed	scripts/coverage_touched.py:scoverage_xml	4
-mixed	scripts/dead_code.py:ranked	4
 mixed	scripts/dead_code.py:read_rows	3
 mixed	scripts/deploy_watch.py:load_checks	3
 mixed	scripts/deploy_watch.py:parse	3
@@ -1175,8 +1174,7 @@ mixed	scripts/identity_landing_check.py:groups_of	3
 mixed	scripts/identity_landing_check.py:resolve	9
 mixed	scripts/identity_landing_check_sbt.py:lines_of	3
 mixed	scripts/identity_landing_check_sbt.py:verdict	5
-mixed	scripts/identity_landing_check_verdict.py:Verdict.drift	4
-mixed	scripts/identity_landing_check_verdict.py:Verdict.group	7
+mixed	scripts/identity_landing_check_verdict.py:Verdict.group	3
 mixed	scripts/identity_landing_check_verdict.py:Verdict.measure	9
 mixed	scripts/identity_landing_check_verdict.py:Verdict.of	5
 mixed	scripts/identity_landing_check_verdict.py:lines	4
@@ -1267,7 +1265,6 @@ mixed	scripts/identity_stamp_carry_proof.py:covered	9
 mixed	scripts/identity_stamp_carry_published.py:fetch_asset	4
 mixed	scripts/identity_stamp_carry_published.py:publish	7
 mixed	scripts/identity_stamp_carry_published.py:read_text	3
-mixed	scripts/identity_stamp_carry_published.py:what_if_verdicts	4
 mixed	scripts/identity_stamp_carry_ranges.py:cited_range	7
 mixed	scripts/identity_stamp_carry_ranges.py:write_ranges	4
 mixed	scripts/identity_stamp_carry_rows.py:auto	9
@@ -1320,10 +1317,8 @@ mixed	scripts/ios-simulators:sweep	6
 mixed	scripts/ios-simulators:used_outside	6
 mixed	scripts/ios_compile_check.py:deployment_target	3
 mixed	scripts/ios_compile_check.py:linux_build	4
-mixed	scripts/ios_compile_check.py:matches	4
 mixed	scripts/ios_release.py:build_number	3
 mixed	scripts/ios_release.py:check_sdk	4
-mixed	scripts/ios_release.py:credentials	4
 mixed	scripts/ios_release.py:run_logged	4
 mixed	scripts/js_quality_report.py:ensure_tools	5
 mixed	scripts/js_quality_report.py:read_word	7
@@ -1561,7 +1556,6 @@ mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.primary	3
 mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.started	5
 mixed	scripts/local-mirror/start_local_mongo.py:installed_formula	3
 mixed	scripts/local-mirror/start_local_mongo.py:output	4
-mixed	scripts/mongo_grants.py:Mongo.held_roles	4
 mixed	scripts/mutation_check.py:measure	4
 mixed	scripts/mutation_check.py:mutated	4
 mixed	scripts/mutation_check.py:newest_report	4
@@ -1631,7 +1625,7 @@ mixed	scripts/scalafix_move.py:move	5
 mixed	scripts/scalafix_move.py:scala_sources	6
 mixed	scripts/scalafix_move.py:scalafix_move	7
 mixed	scripts/scalafix_move.py:source_of	8
-mixed	scripts/scalafix_organize.py:check	4
+mixed	scripts/scalafix_organize.py:check	3
 mixed	scripts/scalafix_organize.py:organize	6
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.sbt_calls	3
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.work_left	3
@@ -1664,7 +1658,6 @@ mixed	scripts/tool_catalogue.py:read_lines	5
 mixed	scripts/tool_catalogue.py:run_as	7
 mixed	scripts/touched_methods.py:changed_paths	3
 mixed	scripts/touched_methods.py:range_lines	4
-mixed	scripts/touched_methods.py:read_spans	3
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.assert_signal_cleans_up	4
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.tools_copy	4
 mixed	scripts/unit_changed.py:Checkout.top	3

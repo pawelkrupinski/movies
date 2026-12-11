@@ -14,6 +14,7 @@ import argparse
 import os
 import re
 import sys
+from typing import Any, Dict, List
 
 DEFINITION = r"(?:(?:final|sealed|abstract|case|implicit|open|private(?:\[\w+\])?|protected(?:\[\w+\])?|override|inline|transparent|lazy)\s+)*"
 
@@ -64,7 +65,7 @@ def size(row, text):
     return 0
 
 
-def source_text(path):
+def source_text(path: str) -> str:
     """The source's text, "" when it cannot be read."""
     try:
         with open(path, encoding="utf-8") as f:
@@ -73,12 +74,12 @@ def source_text(path):
         return ""
 
 
-def ranked(rows, root):
+def ranked(rows: List[Dict[str, Any]], root: str) -> List[Dict[str, Any]]:
     texts = {row["source"]: source_text(os.path.join(root, row["source"])) for row in rows}
     return ranked_by_size(rows, texts)
 
 
-def ranked_by_size(rows, texts):
+def ranked_by_size(rows: List[Dict[str, Any]], texts: Dict[str, str]) -> List[Dict[str, Any]]:
     """The rows sized from their sources' texts (by `source`) and ordered: unreferenced first, classes before methods,
     the largest first."""
     for row in rows:

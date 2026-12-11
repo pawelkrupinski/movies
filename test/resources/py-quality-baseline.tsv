@@ -72,7 +72,7 @@ pyright	scripts/claude-hooks/owner-decisions	27
 pyright	scripts/claude-hooks/root-checkout-guard	40
 pyright	scripts/claude-hooks/unbounded-poll-guard	32
 pyright	scripts/convergence-findings.py	3
-pyright	scripts/dead_code.py	24
+pyright	scripts/dead_code.py	19
 pyright	scripts/deploy_watch.py	15
 pyright	scripts/identity-stage-works.py	2
 pyright	scripts/identity_boot_cost.py	12
@@ -89,5 +89,5 @@ pyright	scripts/ops/dumpheap.py	13
 pyright	scripts/poster_hash.py	13
 pyright	scripts/recording_diff.py	17
 pyright	scripts/rule_firing_prod.py	39
-pyright	scripts/touched_methods.py	58
+pyright	scripts/touched_methods.py	55
 pyright	scripts/zinc_orphans.py	2

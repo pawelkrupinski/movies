@@ -65,9 +65,9 @@ def range_lines(repo, base, head):
     return {p: ls for p, ls in changed_lines(tool_git.Git.here(repo).text("diff", "-U0", "-M", base, head, "--", *paths)).items() if is_production(p)}
 
 
-def spans_of(rows):
+def spans_of(rows: Iterable[str]) -> List[Span]:
     """The (path, key, first line, last line) spans of the tsv's rows; a blank row is none."""
-    spans = []
+    spans: List[Span] = []
     for row in rows:
         if row.strip():
             source, key, first, last = row.rstrip("\n").split("\t")
@@ -75,7 +75,7 @@ def spans_of(rows):
     return spans
 
 
-def read_spans(path):
+def read_spans(path: str) -> List[Span]:
     with open(path, encoding="utf-8") as f:
         return spans_of(f)
 
