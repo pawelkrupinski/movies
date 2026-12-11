@@ -58,9 +58,8 @@ SCALA = tuple(f.name for f in ratchet_specs.FAMILIES if f.scala)  # integer rows
 Row = Tuple[str, str, Optional[float], Optional[float], str]  # metric, key, before, after, mark
 
 
-def renames(base: str, head: Optional[str]) -> Dict[str, str]:
-    """The sources git's rename detection follows from `base` to `head` (the working tree when None)."""
-    fields = tool_git.Git.here().text("diff", "-M", "--name-status", "-z", base, *([head] if head else [])).split("\0")
+def renames_in(fields: List[str]) -> Dict[str, str]:
+    """The sources `git diff -M --name-status -z` follows to their new paths: R and C entries carry two paths, the rest one."""
     out, i = {}, 0
     while i < len(fields) - 1:
         status = fields[i]
@@ -71,6 +70,11 @@ def renames(base: str, head: Optional[str]) -> Dict[str, str]:
         else:
             i += 2
     return out
+
+
+def renames(base: str, head: Optional[str]) -> Dict[str, str]:
+    """The sources git's rename detection follows from `base` to `head` (the working tree when None)."""
+    return renames_in(tool_git.Git.here().text("diff", "-M", "--name-status", "-z", base, *([head] if head else [])).split("\0"))
 
 
 class RefRenames:

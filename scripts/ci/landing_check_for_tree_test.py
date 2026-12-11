@@ -15,6 +15,16 @@ TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "landing_check_f
 TREE, OTHER = "a" * 40, "b" * 40
 
 
+class RunRowsTest(unittest.TestCase):
+
+    def test_rows_keep_four_fields_and_a_failure_says_gh_stderr_else_its_code(self):
+        self.assertEqual(t.run_rows(0, "1\tmain\tt\tsuccess\nshort\tline\n", ""), [("1", "main", "t", "success")])
+        with self.assertRaisesRegex(RuntimeError, "rate limited"):
+            t.run_rows(1, "", " rate limited\n")
+        with self.assertRaisesRegex(RuntimeError, "gh exited 4"):
+            t.run_rows(4, "", "")
+
+
 class PassedForTest(unittest.TestCase):
 
     def test_a_full_check_that_passed_this_tree_names_its_run(self):

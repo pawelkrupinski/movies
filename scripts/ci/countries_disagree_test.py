@@ -120,5 +120,14 @@ class CountriesDisagreeTest(unittest.TestCase):
         self.assertEqual(exported, ["mongodb://127.0.0.1:28099"])
 
 
+class FilmsInTest(unittest.TestCase):
+    def test_films_are_keyed_by_tmdb_id_across_countries_and_a_row_with_no_numeric_id_is_left_out(self):
+        import cross_country
+        films = cross_country.films_in([[{"id": "7", "t": "A", "y": "1999", "d": ["X"]}, {"id": "n/a"}],
+                                        [{"id": 9, "t": "B"}]])
+        self.assertEqual(sorted(films), [7, 9])
+        self.assertEqual((films[7]["t"], films[7]["y"], films[9]["y"]), ("A", 1999, None))
+
+
 if __name__ == "__main__":
     unittest.main()

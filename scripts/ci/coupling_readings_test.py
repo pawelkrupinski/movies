@@ -24,6 +24,13 @@ class CouplingReadingsTest(unittest.TestCase):
         self.assertTrue(lines[0].startswith("A TYPE MOVED INTO THE DATA BUCKET"))
         self.assertEqual(["  - a.A was a collaborator, is data", "  - b.B was a collaborator, is data"], lines[1:])
 
+    def test_the_sides_are_the_file_unless_it_holds_conflict_markers_and_each_stage_git_has(self) -> None:
+        mine, theirs = "fanout\ta.A\t3\n", "fanout\ta.A\t5\n"
+        conflicted = "<<<<<<< ours\n" + mine + "=======\n" + theirs + ">>>>>>> theirs\n"
+        self.assertEqual([{("fanout", "a.A"): 3}, {("fanout", "a.A"): 5}], coupling_rows.sides_from(mine, [None, theirs, None]))
+        self.assertEqual([{("fanout", "a.A"): 5}], coupling_rows.sides_from(conflicted, [None, theirs, None]))
+        self.assertEqual([], coupling_rows.sides_from(None, [None, None, None]))
+
 
 if __name__ == "__main__":
     unittest.main()

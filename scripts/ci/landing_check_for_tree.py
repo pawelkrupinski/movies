@@ -32,9 +32,14 @@ def runs(repo):
         ["gh", "api", f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?status=success&per_page=100",
          "--jq", '.workflow_runs[] | [.id, .head_branch, .head_commit.tree_id, .conclusion] | @tsv'],
         capture_output=True, timeout=60)
-    if out.returncode != 0:
-        raise RuntimeError(out.stderr.strip() or f"gh exited {out.returncode}")
-    return [tuple(line.split("\t")) for line in out.stdout.splitlines() if line.count("\t") == 3]
+    return run_rows(out.returncode, out.stdout, out.stderr)
+
+
+def run_rows(code: int, stdout: str, stderr: str) -> "list[tuple[str, ...]]":
+    """The run rows of gh's tab-separated answer; its failure (stderr, else its exit code) raised."""
+    if code != 0:
+        raise RuntimeError(stderr.strip() or f"gh exited {code}")
+    return [tuple(line.split("\t")) for line in stdout.splitlines() if line.count("\t") == 3]
 
 
 def passed_for(tree, rows):

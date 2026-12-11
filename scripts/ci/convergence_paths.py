@@ -19,6 +19,7 @@ import glob
 import os
 import re
 import sys
+from collections.abc import Iterable
 
 PATHS = ".github/convergence-paths.txt"
 ROOTS = (".github/workflows/identity-model-convergence.yml", ".github/workflows/identity-takes.yml",
@@ -115,9 +116,14 @@ def covered(path: str, entries: list[str]) -> bool:
     return any(path.startswith(p[:-2]) if p.endswith("/**") else path == p for p in entries)
 
 
-def generated(root: str, hand: list[str]) -> list[str]:
+def uncovered(paths: Iterable[str], hand: list[str]) -> list[str]:
+    """The workflows' paths no hand-written entry (a line that is not blank or a comment) already covers, sorted."""
     entries = [l.strip() for l in hand if l.strip() and not l.strip().startswith("#")]
-    return sorted(p for p in run_by_workflows(root) if not covered(p, entries))
+    return sorted(p for p in paths if not covered(p, entries))
+
+
+def generated(root: str, hand: list[str]) -> list[str]:
+    return uncovered(run_by_workflows(root), hand)
 
 
 def render(hand: list[str], block: list[str]) -> str:

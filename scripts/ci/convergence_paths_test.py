@@ -69,5 +69,12 @@ class Generate(unittest.TestCase):
         self.assertEqual(cp.main(["--root", self.root, "--check"]), 1)
 
 
+class Uncovered(unittest.TestCase):
+    def test_a_path_a_hand_entry_names_or_a_directory_wildcard_covers_is_left_out_and_comments_are_no_entry(self):
+        paths = {"scripts/ci/b.py", "scripts/ci/a.py", "worker/x.scala", "docs/y.md"}
+        hand = ["# docs/y.md", "", "worker/**", " scripts/ci/b.py "]
+        self.assertEqual(cp.uncovered(paths, hand), ["docs/y.md", "scripts/ci/a.py"])
+
+
 if __name__ == "__main__":
     unittest.main()

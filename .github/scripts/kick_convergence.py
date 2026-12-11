@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
@@ -57,6 +57,19 @@ def suite_step(workflow: str, base: str, head: str, diff: Optional[tool_process.
         return True, f"{workflow}: pipeline paths changed since {base[:9]} — dispatching for {head[:9]}"
     return False, (f"{workflow}: nothing since {base[:9]} can change its verdict — not dispatched, so the run already "
                    "pending keeps its place")
+
+
+def reuse_search(head: str, env: Mapping[str, str]) -> Tuple[List[str], float]:
+    """The finder's argv for `head` -- $CONVERGENCE_REUSE_FINDER or the repository's -- and its timeout, from
+    $KICK_CONVERGENCE_REUSE_TIMEOUT (180 s)."""
+    finder = env.get("CONVERGENCE_REUSE_FINDER") or os.path.join(HERE, "..", "..", "scripts", "ci", "convergence_reuse.py")
+    return [finder, "find", "--sha", head], float(env.get("KICK_CONVERGENCE_REUSE_TIMEOUT") or 180)
+
+
+def run_id_in(code: int, stdout: str) -> str:
+    """The run id the finder printed, or "" for a failed search or an answer that is no run id."""
+    found = stdout.strip() if code == 0 else ""
+    return found if found.isdigit() else ""
 
 
 class Kick:
@@ -117,13 +130,9 @@ class Kick:
         search, an answer that is no run id: the plain dispatch (the full suite, the safe direction)."""
         if workflow != IDENTITY:
             return ""
-        finder = self.env.get("CONVERGENCE_REUSE_FINDER") or os.path.join(HERE, "..", "..", "scripts", "ci",
-                                                                            "convergence_reuse.py")
-        done = self.runner.capture(tool_process.Command(
-            [finder, "find", "--sha", self.head], self.env,
-            timeout=float(self.env.get("KICK_CONVERGENCE_REUSE_TIMEOUT") or 180)))
-        found = done.stdout.strip() if done.code == 0 else ""
-        return found if found.isdigit() else ""
+        argv, timeout = reuse_search(self.head, self.env)
+        done = self.runner.capture(tool_process.Command(argv, self.env, timeout=timeout))
+        return run_id_in(done.code, done.stdout)
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:

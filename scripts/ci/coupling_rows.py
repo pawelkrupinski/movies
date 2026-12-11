@@ -199,20 +199,29 @@ def with_ceilings(measured_text: str, sides: List[Rows]) -> str:
     return "\n".join(out) + "\n"
 
 
+def sides_from(text: Optional[str], staged: List[Optional[str]]) -> List[Rows]:
+    """The baselines an update replaces, from the file's text (None: absent) unless it holds a conflict's markers, and
+    each unmerged stage's text (None: git holds no such stage)."""
+    here = [parse(text)] if text is not None and "\n<<<<<<< " not in "\n" + text else []
+    return here + [parse(found) for found in staged if found is not None]
+
+
+def _text_if_present(path: str) -> Optional[str]:
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return f.read()
+
+
+def _stage_text(path: str, stage: int) -> Optional[str]:
+    found = subprocess.run(["git", "show", f":{stage}:{path}"], capture_output=True, text=True)
+    return found.stdout if found.returncode == 0 else None
+
+
 def sides_of(path: str) -> List[Rows]:
     """The baselines an update replaces: the file as it stands and, while git holds it unmerged (a rebase's conflict
     that agentctl's regen resolves), each stage of it -- the base, ours and theirs."""
-    sides: List[Rows] = []
-    if os.path.exists(path):
-        with open(path) as f:
-            text = f.read()
-        if "\n<<<<<<< " not in "\n" + text:
-            sides.append(parse(text))
-    for stage in (1, 2, 3):
-        found = subprocess.run(["git", "show", f":{stage}:{path}"], capture_output=True, text=True)
-        if found.returncode == 0:
-            sides.append(parse(found.stdout))
-    return sides
+    return sides_from(_text_if_present(path), [_stage_text(path, stage) for stage in (1, 2, 3)])
 
 
 def update(current_path: str, baseline_path: str) -> Tuple[List[Rows], Rows]:

@@ -531,7 +531,6 @@ mixed	.github/scripts/convergence_setup_unpack.py:move_tree_in	4
 mixed	.github/scripts/convergence_setup_unpack.py:named	4
 mixed	.github/scripts/convergence_setup_unpack.py:unpack	6
 mixed	.github/scripts/kick_convergence.py:Kick.dispatch	4
-mixed	.github/scripts/kick_convergence.py:Kick.reuse_hint	6
 mixed	.github/scripts/kick_convergence.py:Kick.suite	6
 mixed	.github/scripts/record_country_fixture.py:Recording.run	4
 mixed	.github/scripts/record_country_fixture.py:Recording.verified	4
@@ -707,8 +706,6 @@ mixed	scripts/ci/cgroup_sampler.py:Machine.disks	7
 mixed	scripts/ci/cgroup_sampler.py:Machine.lines	3
 mixed	scripts/ci/cgroup_sampler.py:Machine.load	3
 mixed	scripts/ci/cgroup_sampler.py:Machine.memory	3
-mixed	scripts/ci/cgroup_sampler.py:Machine.network	9
-mixed	scripts/ci/cgroup_sampler.py:Machine.pressure	6
 mixed	scripts/ci/cgroup_sampler.py:Sampler.keep_jvms	4
 mixed	scripts/ci/cgroup_sampler.py:Sampler.stat_of	5
 mixed	scripts/ci/cgroup_sampler.py:gc_summary	4
@@ -748,7 +745,6 @@ mixed	scripts/ci/convergence_forge.py:same_tree	5
 mixed	scripts/ci/convergence_forge.py:source_base	6
 mixed	scripts/ci/convergence_forge.py:statuses	6
 mixed	scripts/ci/convergence_forge.py:takes_child	7
-mixed	scripts/ci/convergence_paths.py:generated	6
 mixed	scripts/ci/convergence_paths.py:referenced_by	9
 mixed	scripts/ci/convergence_paths.py:run_by_workflows	3
 mixed	scripts/ci/convergence_preflight.py:Preflight.check	5
@@ -781,12 +777,10 @@ mixed	scripts/ci/coupling_renames.py:RenameEvidence.pure_commit	8
 mixed	scripts/ci/coupling_renames.py:RenameEvidence.split_away	7
 mixed	scripts/ci/coupling_renames.py:name_status_pairs	5
 mixed	scripts/ci/coupling_renames.py:source_of	5
-mixed	scripts/ci/coupling_rows.py:sides_of	5
 mixed	scripts/ci/coupling_splits.py:split_credit	9
 mixed	scripts/ci/coupling_verdicts.py:check_verdicts	7
 mixed	scripts/ci/coupling_verdicts.py:update_all	4
 mixed	scripts/ci/cross_country.py:jsonl	3
-mixed	scripts/ci/cross_country.py:read_films	5
 mixed	scripts/ci/cross_country.py:read_listings	4
 mixed	scripts/ci/darwin_sampler.py:darwin_row	6
 mixed	scripts/ci/darwin_sampler.py:darwin_sample	10
@@ -897,7 +891,6 @@ mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.shadow	4
 mixed	scripts/ci/identity_takes_check_verdict.py:refresh_marker	3
 mixed	scripts/ci/job_metrics.py:_report_paths	3
 mixed	scripts/ci/js_quality_ratchet.py:production_paths	6
-mixed	scripts/ci/landing_check_for_tree.py:runs	5
 mixed	scripts/ci/lint_per_file_check.py:_check_all	3
 mixed	scripts/ci/lint_per_file_check.py:check_command	4
 mixed	scripts/ci/lint_per_file_check.py:mutated	6
@@ -967,7 +960,6 @@ mixed	scripts/ci/quality_metrics.py:send	3
 mixed	scripts/ci/ratchet_diff.py:Untouched.__init__	5
 mixed	scripts/ci/ratchet_diff.py:_measured_rows	3
 mixed	scripts/ci/ratchet_diff.py:collect	8
-mixed	scripts/ci/ratchet_diff.py:renames	5
 mixed	scripts/ci/recording_health.py:_count_responses	3
 mixed	scripts/ci/recording_preflight.py:Preflight.tmdb	3
 mixed	scripts/ci/recording_preflight.py:probe	4
@@ -1010,7 +1002,6 @@ mixed	scripts/ci/takes_skip_gate.py:Gate.decide	5
 mixed	scripts/ci/timings_poller.py:Clones.fetched	3
 mixed	scripts/ci/trailers.py:_own_rise	3
 mixed	scripts/ci/trailers.py:lint	5
-mixed	scripts/ci/trailers.py:misplaced	5
 mixed	scripts/ci/trailers.py:misplaced_notes	4
 mixed	scripts/ci/trailers.py:refusal	4
 mixed	scripts/ci/trailers.py:unjustified_rises	9

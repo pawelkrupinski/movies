@@ -110,10 +110,15 @@ def _film_record(f: Json) -> Optional[Tuple[int, Film]]:
                      d={person(x) for x in (f.get("d") or [])} - {""})
 
 
+def films_in(rows_per_country: Iterable[Iterable[Json]]) -> Dict[int, Film]:
+    """{tmdb id: {t, o, y, d}} over every country's tmdb_films rows; a row whose id is no number is left out."""
+    records = (_film_record(f) for rows in rows_per_country for f in rows)
+    return dict(r for r in records if r)
+
+
 def read_films(data: str, countries: Iterable[str]) -> Dict[int, Film]:
     """{tmdb id: {t, o, y, d}} over every country's tmdb_films export."""
-    records = (_film_record(f) for cc in countries for f in jsonl(os.path.join(data, f"films-{cc}.jsonl")))
-    return dict(r for r in records if r)
+    return films_in(jsonl(os.path.join(data, f"films-{cc}.jsonl")) for cc in countries)
 
 
 def candidates_of(trace: Json) -> Dict[int, Candidate]:

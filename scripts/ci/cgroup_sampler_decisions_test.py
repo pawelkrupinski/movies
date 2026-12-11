@@ -34,6 +34,19 @@ class Decisions(unittest.TestCase):
         self.assertEqual("[cgroup] memory.peak ? (0.00 GB) -- page cache included",
                          cs.memory_lines("1000000000", None, None, None, stat)[1])
 
+    def test_pressure_columns_take_some_and_full_totals_where_a_column_exists(self) -> None:
+        both = [["some", "avg10=0.00", "total=7"], ["full", "avg10=0.00", "total=9"], []]
+        self.assertEqual({"s": "7", "f": "9"}, cs.psi_columns(both, "s", "f"))
+        self.assertEqual({"s": "7"}, cs.psi_columns(both, "s", None))
+        self.assertEqual({}, cs.psi_columns([], "s", "f"))
+
+    def test_net_totals_sum_every_link_but_loopback_and_say_nothing_without_one(self) -> None:
+        def device(name: str, rx: int, tx: int) -> list[str]:
+            return [name, str(rx)] + ["0"] * 7 + [str(tx)] + ["0"] * 6
+        self.assertEqual({"net_rx_bytes": "30", "net_tx_bytes": "7"},
+                         cs.net_totals([device("lo:", 5, 5), device("eth0:", 10, 3), device("eth1:", 20, 4)]))
+        self.assertEqual({}, cs.net_totals([device("lo:", 5, 5), ["Inter-|"]]))
+
     def test_io_lines_give_each_devices_written_bytes_or_zero(self) -> None:
         self.assertEqual(["[cgroup] io.stat 8:0 wbytes 2000000000 (2.00 GB)", "[cgroup] io.stat 8:16 wbytes 0 (0.00 GB)"],
                          cs.io_lines("8:0 rbytes=1 wbytes=2000000000 rios=3\n8:16 rbytes=1\n"))

@@ -39,6 +39,13 @@ class MisplacedTest(unittest.TestCase):
     def test_a_trailer_beside_co_authored_by_is_placed(self):
         self.assertEqual([], trailers.misplaced(f"split it\n\nSome prose.\n\nCoupling: split of X\n{CO}\n", repo=self.repo))
 
+    def test_candidates_git_read_as_trailers_are_placed_and_the_rest_misplaced_over_the_pairs_it_read(self):
+        lines = f"s\n\nCoupling: split of X\n\nDesign: why\n{CO}".splitlines()
+        candidates = trailers._candidates(lines, ("Coupling", "Design"))
+        read = {("design", "why")}
+        self.assertEqual([("Coupling", 3)], [(m.key, m.line) for m in trailers.unread_among(lines, candidates, read)])
+        self.assertEqual([], trailers.unread_among(lines, candidates[1:], read))
+
     def test_every_known_key_is_judged_and_case_does_not_hide_one(self):
         message = "s\n\n" + "\n".join(f"{k.lower()}: v" for k in trailers.KNOWN_KEYS) + f"\nprose stops the block\n\n{CO}\n"
         self.assertEqual(list(trailers.KNOWN_KEYS), [m.key for m in trailers.misplaced(message, repo=self.repo)])

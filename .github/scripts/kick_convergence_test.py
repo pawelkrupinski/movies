@@ -132,6 +132,16 @@ class SuiteStepTest(unittest.TestCase):
         self.assertTrue(step("W", "b" * 40, "h" * 40, Captured(0, "true\n", ""))[0])
         self.assertEqual(False, step("W", "b" * 40, "h" * 40, Captured(0, "false\n", ""))[0])
 
+    def test_the_reuse_search_takes_the_finder_and_timeout_from_the_environment_and_an_answer_must_be_a_run_id(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import kick_convergence
+        env = {"CONVERGENCE_REUSE_FINDER": "/f", "KICK_CONVERGENCE_REUSE_TIMEOUT": "7"}
+        self.assertEqual((["/f", "find", "--sha", "abc"], 7.0), kick_convergence.reuse_search("abc", env))
+        argv, timeout = kick_convergence.reuse_search("abc", {})
+        self.assertEqual((180.0, True), (timeout, argv[0].endswith("convergence_reuse.py")))
+        self.assertEqual(["2821", "", ""], [kick_convergence.run_id_in(0, "2821\n"), kick_convergence.run_id_in(1, "2821\n"),
+                                           kick_convergence.run_id_in(0, "none\n")])
+
 
 if __name__ == "__main__":
     unittest.main()

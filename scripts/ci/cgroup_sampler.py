@@ -74,6 +74,24 @@ def psi_total(line: str) -> str:
     return next((field[len("total="):] for field in line.split() if field.startswith("total=")), "")
 
 
+def psi_columns(files_fields: List[List[str]], some: str, full: Optional[str]) -> Row:
+    """One pressure file's columns: its `some` line's total, and its other line's (the `full` one) where there is a column."""
+    columns: Row = {}
+    for fields in files_fields:
+        if fields[:1] == ["some"]:
+            columns[some] = psi_total(" ".join(fields))
+        elif fields and full:
+            columns[full] = psi_total(" ".join(fields))
+    return columns
+
+
+def net_totals(device_fields: List[List[str]]) -> Row:
+    """Every link's received and sent bytes summed over /proc/net/dev's rows, loopback's aside; none without a link."""
+    links = [f for f in device_fields if f and f[0].endswith(":") and f[0] != "lo:" and len(f) >= 10]
+    return {"net_rx_bytes": str(sum(number(f[1]) for f in links)),
+            "net_tx_bytes": str(sum(number(f[9]) for f in links))} if links else {}
+
+
 def df_target(env: Mapping[str, str]) -> str:
     """What `df` measures: the job's workspace, else the root."""
     return env.get("GITHUB_WORKSPACE") or "/"
@@ -122,11 +140,7 @@ class Machine:
     def pressure(self, row: Row) -> None:
         for kind, some, full in (("cpu", "psi_cpu_some_us", None), ("memory", "psi_mem_some_us", "psi_mem_full_us"),
                                  ("io", "psi_io_some_us", "psi_io_full_us")):
-            for fields in self.lines(f"pressure/{kind}"):
-                if fields[:1] == ["some"]:
-                    row[some] = psi_total(" ".join(fields))
-                elif fields and full:
-                    row[full] = psi_total(" ".join(fields))
+            row.update(psi_columns(self.lines(f"pressure/{kind}"), some, full))
 
     def disks(self, row: Row) -> None:
         sectors: List[Tuple[int, int]] = [(number(f[5]), number(f[9])) for f in self.lines("diskstats")
@@ -146,10 +160,7 @@ class Machine:
 
     def network(self, row: Row) -> None:
         """Every link's bytes but loopback's."""
-        links = [f for f in self.lines("net/dev") if f and f[0].endswith(":") and f[0] != "lo:" and len(f) >= 10]
-        if links:
-            row.update(net_rx_bytes=str(sum(number(f[1]) for f in links)),
-                       net_tx_bytes=str(sum(number(f[9]) for f in links)))
+        row.update(net_totals(self.lines("net/dev")))
 
     def free_kb(self) -> str:
         try:

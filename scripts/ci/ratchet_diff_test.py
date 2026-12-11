@@ -165,5 +165,14 @@ class MeasuredRowsTest(unittest.TestCase):
         self.assertEqual(ratchet_diff.measured_rows({}, lambda: self.fail("asked")), {})
 
 
+class RenamesInTest(unittest.TestCase):
+    def test_a_rename_maps_its_source_a_copy_keeps_nothing_and_other_entries_hold_one_path(self):
+        sys.path.insert(0, HERE)
+        import ratchet_diff
+        fields = ["M", "a.py", "R100", "old.py", "new.py", "C80", "src.py", "copy.py", "D", "gone.py", ""]
+        self.assertEqual(ratchet_diff.renames_in(fields), {"old.py": "new.py"})
+        self.assertEqual(ratchet_diff.renames_in([""]), {})
+
+
 if __name__ == "__main__":
     unittest.main()
