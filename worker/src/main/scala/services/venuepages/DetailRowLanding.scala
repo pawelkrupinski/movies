@@ -7,7 +7,7 @@ import services.movies.{MovieCache, ScreeningTokens}
 
 /** What a read detail page changes on the film row an `EnrichDetails` task was asked for: the fields the page states
  *  differently from what the rows last took ([[LandedPages]]), merged into the enricher's target slot(s)
- *  ([[DetailTargets]]) — the row-writing half of [[EnrichDetailsHandler]], which decides when a page is read. */
+ *  ([[DetailTargets]]) — the row-writing half of [[EnrichDetailsWork]], which decides when a page is read. */
 class DetailRowLanding(
   cache:           MovieCache,
   // What the rows took of each page, a read measured against it.

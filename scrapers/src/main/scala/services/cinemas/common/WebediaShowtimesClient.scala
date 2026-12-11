@@ -62,7 +62,7 @@ class WebediaShowtimesClient(
   override def sourceUrl: Option[String] = Some(market.venuePageUrl(theaterId))
 
   // Each populated day is one chunk, run as its own `ScrapeChunk` task (see
-  // ChunkedCinemaScraper / ScrapeChunkHandler). The days spread across the task
+  // ChunkedCinemaScraper / ScrapeChunkWork). The days spread across the task
   // queue and the market's shared pace gate instead of bursting from a single
   // task that parks a worker thread for days×1s. The in-process `fetch()` the
   // trait composes (planChunks → fetchChunk → reduceChunks) is used only by the

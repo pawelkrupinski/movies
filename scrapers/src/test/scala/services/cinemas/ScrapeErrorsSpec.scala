@@ -9,7 +9,7 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.TimeoutException
 
 /** Drives the WARN-vs-ERROR (Sentry-vs-silent) classification that
-  * `ScrapeCinemaHandler` applies to a failed scrape. Transient external/runtime
+  * `ScrapeCinemaWork` applies to a failed scrape. Transient external/runtime
   * failures must NOT reach Sentry; only genuinely actionable errors should. */
 class ScrapeErrorsSpec extends AnyFlatSpec with Matchers {
 

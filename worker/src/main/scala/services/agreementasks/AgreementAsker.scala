@@ -9,7 +9,7 @@ import services.identity.*
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.{CatalogueQuestion, Question}
 import services.tasks.HandlerOutcome.{Done, Skipped}
-import services.tasks.{HandlerOutcome, Task, TaskHandler}
+import services.tasks.{HandlerOutcome, Task, TaskWork}
 import models.TaskType
 import tools.CircuitOpenException
 
@@ -38,7 +38,7 @@ import tools.CircuitOpenException
  */
 final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily, FamilySource], find: ImdbId => Unit, reread: TmdbId => Unit,
                            posters: AgreementPosterQuestions, catalogue: AgreementCatalogueQuestions, filed: () => Unit, memory: QuestionMemory,
-                           clock: Clock, metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent) extends TaskHandler with Logging {
+                           clock: Clock, metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent) extends TaskWork with Logging {
   import AgreementQuestionMetrics.{Fresh, Answered, Waiting}
 
   val taskType: TaskType = TaskType.AskQuestion
@@ -48,9 +48,9 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
   /** The four task types before [[TaskType.AskQuestion]], RETIRED: a task of one still queued is completed unasked —
    *  never left unhandled, which the queue would hand straight back (2026-10-04: one leftover task claimed 24,759 times)
    *  — and whatever it asked the stage asks again as an AskQuestion while it still wants it. */
-  def retired: Seq[TaskHandler] =
+  def retired: Seq[TaskWork] =
     Seq(TaskType.AgreementQuestion, TaskType.AgreementFind, TaskType.AgreementPoster, TaskType.AgreementCatalogue).map { old =>
-      new TaskHandler {
+      new TaskWork {
         val taskType: TaskType = old
         def handle(task: Task): HandlerOutcome = HandlerOutcome.Done
       }

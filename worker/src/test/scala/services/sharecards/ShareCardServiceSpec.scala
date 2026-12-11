@@ -17,7 +17,7 @@ import scala.jdk.CollectionConverters.*
 class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   private def renderTask(rig: Rig, inputs: ShareCardInputs, attempts: Int = 1): HandlerOutcome =
-    new RenderShareCardHandler(rig.service).handle(Task("t", TaskType.RenderShareCard, "k", inputs.toPayload, attempts))
+    new RenderShareCardWork(rig.service).handle(Task("t", TaskType.RenderShareCard, "k", inputs.toPayload, attempts))
 
   "A RenderShareCard task" should "write the film's card, stamped with its version, atomically" in {
     val rig    = new Rig

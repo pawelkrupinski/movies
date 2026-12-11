@@ -51,9 +51,9 @@ object ScrapeReapers {
   }
 }
 
-/** A [[ScrapeCinemaHandler]] assembled from its parts as the worker's wiring assembles it: what the specs
+/** A [[ScrapeCinemaWork]] assembled from its parts as the worker's wiring assembles it: what the specs
  *  handle `ScrapeCinema` tasks with. Without `scrapeFreshness`, a policy of its own over `freshness`. */
-object ScrapeCinemaHandlers {
+object ScrapeCinemaWorks {
 
   def apply(
     scrapersByKey: Map[String, CinemaScraper],
@@ -65,10 +65,10 @@ object ScrapeCinemaHandlers {
     scrapeFreshness: Option[ScrapeFreshnessPolicy] = None,
     scrapeArchive: ScrapeArchiveReader = ScrapeArchiveRepository.empty,
     costs:         ScrapeCostStore = ScrapeCostStore.Discarding
-  ): ScrapeCinemaHandler = {
+  ): ScrapeCinemaWork = {
     val outcome = scrapeFreshness.getOrElse(new ScrapeFreshnessPolicy(freshness, clock = clock))
     val pages   = new GonePageScrapePolicy(scrapeArchive)
-    new ScrapeCinemaHandler(scrapersByKey, new DueScrapes(scrapersByKey.values.toSeq, freshness, dueWindow),
+    new ScrapeCinemaWork(scrapersByKey, new DueScrapes(scrapersByKey.values.toSeq, freshness, dueWindow),
       new PlainCinemaScrape(runner, outcome, pages, costs, tools.SpecStopwatch.Frozen), chunkPlanner, pages, outcome, clock)
   }
 }
@@ -99,12 +99,12 @@ object ChunkScrapeParts {
 
   def chunkHandler(chunkScrapers: Map[String, ChunkedCinemaScraper], store: ChunkScrapeStore, clock: Clock,
                    pageMemo: ChunkPageMemo = ChunkPageMemo.none,
-                   memoMetrics: ChunkPageMemoMetrics = ChunkPageMemoMetrics.noop): ScrapeChunkHandler =
-    new ScrapeChunkHandler(chunkScrapers, store, new ChunkSlices(pageMemo, memoMetrics), new HostDownDeferrals(clock), clock)
+                   memoMetrics: ChunkPageMemoMetrics = ChunkPageMemoMetrics.noop): ScrapeChunkWork =
+    new ScrapeChunkWork(chunkScrapers, store, new ChunkSlices(pageMemo, memoMetrics), new HostDownDeferrals(clock), clock)
 
   def reduceHandler(chunkScrapers: Map[String, ChunkedCinemaScraper], store: ChunkScrapeStore,
-                    publishScrape: CinemaScraper => Unit, scrapeFreshness: ScrapeFreshnessPolicy, clock: Clock): ScrapeChunkReduceHandler =
-    new ScrapeChunkReduceHandler(chunkScrapers, store, new ChunkedListingPublisher(publishScrape, scrapeFreshness), clock)
+                    publishScrape: CinemaScraper => Unit, scrapeFreshness: ScrapeFreshnessPolicy, clock: Clock): ScrapeChunkReduceWork =
+    new ScrapeChunkReduceWork(chunkScrapers, store, new ChunkedListingPublisher(publishScrape, scrapeFreshness), clock)
 
   def reaper(store: ChunkScrapeStore, coordinator: ChunkScrapeCoordinator,
              staleAfter: ChunkScrapePlanner.RunTimeout = ChunkScrapePlanner.RunTimeout(ChunkScrapePlanner.DefaultRunTimeout),

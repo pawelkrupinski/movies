@@ -14,7 +14,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
  * A chunked cinema is scraped one DATE at a time. When some of those chunks never land,
- * `ChunkScrapeReaper` gives up waiting and `ScrapeChunkReduceHandler` publishes whatever
+ * `ChunkScrapeReaper` gives up waiting and `ScrapeChunkReduceWork` publishes whatever
  * did arrive — deliberately, so one dead chunk degrades to a partial listing instead of
  * losing the venue. But it publishes it down the SAME path a complete scrape takes, so
  * the listing intake could not tell the two apart and withdrew every film the listing does

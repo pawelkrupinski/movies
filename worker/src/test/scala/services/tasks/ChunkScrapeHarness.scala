@@ -104,7 +104,7 @@ class ChunkScrapeHarness private (
     new ChunkScrapeHarness(other, publish, clock, store, queue, freshness, policy, staleAfter)
 
   /** The handler a claimed task runs on. */
-  def handlerFor(task: Task): TaskHandler = if (task.taskType == TaskType.ScrapeChunk) chunkH else reduceH
+  def handlerFor(task: Task): TaskWork = if (task.taskType == TaskType.ScrapeChunk) chunkH else reduceH
 
   /** Claim+handle every currently-claimable task once; on a finished ScrapeChunk fire
    *  the coordinator (as the EventBus subscription does in prod). Rescheduled and

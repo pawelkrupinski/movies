@@ -27,7 +27,7 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
     rig.service.request(rig.service.inputs(older))
     rig.service.request(rig.service.inputs(newer))
     val tasks   = drain(rig.queue)
-    val handler = new RenderShareCardHandler(rig.service)
+    val handler = new RenderShareCardWork(rig.service)
     tasks.map(_.payload("imdb")) shouldBe Seq("7.8", "8.4")
 
     handler.handle(tasks(1)) shouldBe HandlerOutcome.Done
@@ -40,7 +40,7 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
     rig.service.request(rig.service.inputs(newer))
     rig.service.request(rig.service.inputs(older), askedAt = T0.minusSeconds(3600))
     val tasks   = drain(rig.queue)
-    val handler = new RenderShareCardHandler(rig.service)
+    val handler = new RenderShareCardWork(rig.service)
     tasks.map(handler.handle) shouldBe Seq(HandlerOutcome.Done, HandlerOutcome.Skipped)
     rig.service.existing(rig.service.inputs(newer)) shouldBe defined
   }
@@ -55,8 +55,8 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
     val podB   = new Rig(store = store, clock = clockAt(T0))
     podB.service.request(podB.service.inputs(older))               // asked first, on pod B
     podA.service.request(podA.service.inputs(newer))               // asked a minute later, on pod A
-    new RenderShareCardHandler(podA.service).handle(drain(podA.queue).loneElement) shouldBe HandlerOutcome.Done
-    new RenderShareCardHandler(podB.service).handle(drain(podB.queue).loneElement)   // pod B finishes last
+    new RenderShareCardWork(podA.service).handle(drain(podA.queue).loneElement) shouldBe HandlerOutcome.Done
+    new RenderShareCardWork(podB.service).handle(drain(podB.queue).loneElement)   // pod B finishes last
     podA.service.existing(podA.service.inputs(newer)) shouldBe defined
     podB.service.existing(podB.service.inputs(older)) shouldBe empty
   }

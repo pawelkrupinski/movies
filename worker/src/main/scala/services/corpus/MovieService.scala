@@ -26,7 +26,7 @@ class MovieService(
   bus:   EventBus,
   tmdb:  TmdbClient,
   // Where the row's TMDB-resolution TIME is stamped (FreshnessKind.TmdbResolve),
-  // so `RatingHandler` can measure how long after resolution each site's first
+  // so `RatingWork` can measure how long after resolution each site's first
   // rating attempt fired (the EnrichmentReaper first-pass latency metric).
   // Production injects the SHARED store the rating handlers read; a spec hands in a throwaway
   // in-memory one (the stamp is observability, not correctness).

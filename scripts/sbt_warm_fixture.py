@@ -163,7 +163,7 @@ class SbtWarmCase(cli_harness.ToolCase):
         return {**self.extra, **(extra or {})}
 
     def warm(self, cwd: str, *args: str, env: Optional[Mapping[str, Optional[str]]] = None,
-             bound: float = cli_harness.HANG_BOUND) -> cli_harness.Done:
+             bound: Optional[float] = None) -> cli_harness.Done:
         """The tool with `args`, from `cwd`."""
         return self.run_tool(*args, env=self.environment(env), cwd=cwd, bound=bound)
 

@@ -1511,7 +1511,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // HardClusterConvergenceIntegrationSpec as a Bałtyk (Rybnik) listing. A group whose
   // page is the same at every venue (`pagesSharedAcrossVenues`, Flicks' market-wide one)
   // is the exception the handler is built for: its read lands on every slot naming the
-  // page, never on the held enricher's own venue (EnrichDetailsHandlerSpec).
+  // page, never on the held enricher's own venue (EnrichDetailsWorkSpec).
   it should "never let two detail enrichers that write to different targets share a detail group" in {
     import services.cinemas.common.DetailEnricher
     val clashes = catalog().all.collect { case de: DetailEnricher => de }

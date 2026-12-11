@@ -12,7 +12,7 @@ import java.time.Instant
  * implementation: one entry per taskType, last write wins, counts round-trip.
  * The Mongo implementation shares this contract (its round-trip is covered by
  * the integration layer); the business logic — what a result IS — lives above
- * the store in [[BulkRefreshHandler]], so the fake is a plain last-write-wins map.
+ * the store in [[BulkRefreshWork]], so the fake is a plain last-write-wins map.
  */
 class BulkTaskResultStoreSpec extends AnyFlatSpec with Matchers {
 

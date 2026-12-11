@@ -332,7 +332,7 @@ class ArchiveReplayWiring(
 
   /** One scraper per archived cinema, replacing the catalogue's HTTP clients.
    *  `PreScrapedCinemaScraper` is production code — the same wrapper
-   *  `ScrapeChunkReduceHandler` uses to push a reduced chunk set back through the
+   *  `ScrapeChunkReduceWork` uses to push a reduced chunk set back through the
    *  runner — so the corpus enters the pipeline exactly where a real one does. */
   override lazy val cinemaScrapers: Seq[CinemaScraper] =
     archivedListings.toSeq

@@ -267,7 +267,7 @@ object ShareCardBackfill {
   /** The backfill's trigger for a task completion, if it is one. */
   def trigger(event: DomainEvent): Option[Trigger] = event match {
     case TaskFinished(TaskType.PruneShareCards, _, payload) =>
-      Some(Trigger.Prune(if (payload.get(PruneShareCardsHandler.ModeKey).contains(PruneShareCardsHandler.Budget)) PruneMode.Budget else PruneMode.Daily))
+      Some(Trigger.Prune(if (payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget)) PruneMode.Budget else PruneMode.Daily))
     case TaskFinished(TaskType.RenderShareCard, _, payload) =>
       ShareCardInputs.fromPayload(payload).map(inputs => Trigger.Render(inputs.filmId))
     case _ => None

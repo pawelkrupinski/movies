@@ -2,7 +2,7 @@ package services.venuepages
 
 import play.api.Logging
 import services.cinemas.common.{DetailEnricher, PageReader}
-import services.tasks.{EnqueueResult, HandlerOutcome, Task, TaskHandler, TaskProducer}
+import services.tasks.{EnqueueResult, HandlerOutcome, Task, TaskWork, TaskProducer}
 import models.TaskType
 
 /** Asking for a venue page to be read into venue_pages, keyed by the PAGE — for a listing no film row
@@ -20,9 +20,9 @@ object ReadVenuePageTasks {
 /** Reads one venue page into venue_pages (`VenuePageReader`) and records it on /uptime. A page that
  *  failed for now is left unread: the listing waiting for it is taken in at its wait's limit. One the
  *  store did not take is asked again. */
-final class ReadVenuePageHandler(enrichersByGroup: Map[String, DetailEnricher], reader: RecordedPageReader,
+final class ReadVenuePageWork(enrichersByGroup: Map[String, DetailEnricher], reader: RecordedPageReader,
                                  schedule: DetailSchedule, clock: java.time.Clock)
-    extends TaskHandler with Logging {
+    extends TaskWork with Logging {
 
   override val taskType: TaskType = TaskType.ReadVenuePage
 

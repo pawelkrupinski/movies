@@ -33,7 +33,7 @@ object HttpStatusException {
    *  One definition, because several places draw this exact line and must not
    *  drift apart: both detail-page caches ([[CachingDetailFetch]],
    *  `MongoCachingDetailFetch`) remember a durable failure for their TTL, and
-   *  `EnrichDetailsHandler` stamps a durably-gone detail as fetched so its
+   *  `EnrichDetailsWork` stamps a durably-gone detail as fetched so its
    *  reaper backs off to the refresh window instead of retrying every tick. */
   def isDurable(code: Int): Boolean = code == 404 || code == 410
 

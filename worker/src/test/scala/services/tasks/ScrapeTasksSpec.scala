@@ -58,16 +58,16 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   private def task(c: Cinema) =
     Task("id", TaskType.ScrapeCinema, ScrapeFreshnessPolicy.scrapeKey(c),
-      Map(ScrapeCinemaHandler.CinemaKey -> c.displayName), attempts = 1)
+      Map(ScrapeCinemaWork.CinemaKey -> c.displayName), attempts = 1)
 
-  // ── ScrapeCinemaHandler ───────────────────────────────────────────────────
+  // ── ScrapeCinemaWork ───────────────────────────────────────────────────
 
   /** A handler over `scraper` on Multikino's key, scraping through the fresh runner, the freshness store it stamps and that store's key. */
-  private final case class PlainScrape(fresh: InMemoryFreshnessStore, key: String, handler: ScrapeCinemaHandler)
+  private final case class PlainScrape(fresh: InMemoryFreshnessStore, key: String, handler: ScrapeCinemaWork)
   private def plainScrapeOf(scraper: CinemaScraper): PlainScrape = {
     val fresh = new InMemoryFreshnessStore
     PlainScrape(fresh, ScrapeFreshnessPolicy.scrapeKey(Multikino),
-      ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock))
+      ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock))
   }
 
   /** Multikino's own due schedule over a 14h country default, on a clock fixed at 2026-09-08 10:00Z: what a handler stamps and a due window reads. */
@@ -80,15 +80,15 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val dueWindow    = new DueWindow(venueCadence.periodFor, 14.hours)
     val venueKey     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
     private val policy = new ScrapeFreshnessPolicy(freshness, clock = fixedClock, venueCadence = Some(venueCadence))
-    def handlerOver(scraper: CinemaScraper, runner: CinemaScrapeRunner): ScrapeCinemaHandler =
-      ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), runner, freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
+    def handlerOver(scraper: CinemaScraper, runner: CinemaScrapeRunner): ScrapeCinemaWork =
+      ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), runner, freshness, dueWindow, fixedClock, scrapeFreshness = Some(policy))
   }
 
-  "ScrapeCinemaHandler" should "skip (no scrape) when the cinema is already fresh" in {
+  "ScrapeCinemaWork" should "skip (no scrape) when the cinema is already fresh" in {
     val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
     val fresh   = new InMemoryFreshnessStore
     fresh.markFresh(ScrapeFreshnessPolicy.scrapeKey(Multikino), FreshnessKind.CinemaScrape, specClock.instant())
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock)
+    val h = ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), freshRunner(), fresh, clock = specClock)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Skipped
     scraper.calls shouldBe 0
   }
@@ -96,7 +96,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   it should "read the clock once for a plain scrape: its due check, its stamp and its failure line judge one instant" in {
     val clock   = new tools.MutableClock(specClock.instant()).movingEachReadBy(java.time.Duration.ofDays(1))
     val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), new InMemoryFreshnessStore, clock = clock)
+    val h = ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), freshRunner(), new InMemoryFreshnessStore, clock = clock)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     clock.readCount shouldBe 1
   }
@@ -115,8 +115,8 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val costs  = new InMemoryScrapeCostStore
     val ok     = new StubCinemaScraper(Multikino, movieAt(Multikino))
     val broken = new StubCinemaScraper(KinoApollo, throw new java.io.IOException("down"))
-    val h = ScrapeCinemaHandlers(
-      Map(ScrapeCinemaHandler.scraperKey(Multikino) -> ok, ScrapeCinemaHandler.scraperKey(KinoApollo) -> broken),
+    val h = ScrapeCinemaWorks(
+      Map(ScrapeCinemaWork.scraperKey(Multikino) -> ok, ScrapeCinemaWork.scraperKey(KinoApollo) -> broken),
       freshRunner(), new InMemoryFreshnessStore, clock = specClock, costs = costs)
     h.handle(task(Multikino))  shouldBe HandlerOutcome.Done
     h.handle(task(KinoApollo)) shouldBe HandlerOutcome.Done
@@ -124,7 +124,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   }
 
   // ── Thin-venue cadence: durant/moab's mechanism, end to end ─────────────────
-  // `ScrapeCinemaHandler` must compute the just-landed listing's remaining
+  // `ScrapeCinemaWork` must compute the just-landed listing's remaining
   // runway and feed it through the SAME `ScrapeFreshnessPolicy` /
   // `VenueCadenceStore` the reaper's `DueWindow` reads — proven here through the
   // real seam (a shared `DueWindow`), not by calling `VenueScrapeCadence`
@@ -200,7 +200,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   private def goneHandler(scraper: CinemaScraper, archive: InMemoryScrapeArchiveRepository,
                           fresh: InMemoryFreshnessStore = new InMemoryFreshnessStore) =
-    ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(scraper.cinema) -> scraper),
+    ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(scraper.cinema) -> scraper),
       freshRunner(), fresh, new DueWindow(60.minutes), Clock.fixed(GoneNow, ZoneOffset.UTC),
       scrapeArchive = archive)
 
@@ -266,7 +266,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val planner = ChunkScrapePlanners(Map(Multikino.displayName -> scraper), new InMemoryChunkScrapeStore,
       new InMemoryTaskQueue, _ => (), new ScrapeFreshnessPolicy(fresh, clock = clock), clock = clock)
     val archive = goneArchive(Multikino, since = GoneNow.minusSeconds(5 * 86400), lastAttempt = GoneNow.minusSeconds(3600))
-    val handler = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), fresh,
+    val handler = ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), freshRunner(), fresh,
       new DueWindow(60.minutes), clock, chunkPlanner = Some(planner), scrapeArchive = archive)
 
     handler.handle(task(Multikino)) shouldBe HandlerOutcome.Done
@@ -344,7 +344,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val scraper = new StubCinemaScraper(Multikino, throw new IllegalArgumentException("requirement failed: no '#Detail'"))
     val archive = new InMemoryScrapeArchiveRepository
     lastSuccess.foreach(at => archive.record(ScrapeAttempt(Multikino, None, at, listingComplete = true, films = movieAt(Multikino))))
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(),
+    val h = ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), freshRunner(),
       new InMemoryFreshnessStore, clock = specClock, scrapeArchive = archive)
     tools.LogCapture.thisThread(classOf[GonePageScrapePolicy].getName, Some(ch.qos.logback.classic.Level.WARN)) {
       h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
@@ -361,14 +361,14 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "drop a task whose cinema is no longer in the catalogue" in {
-    val h = ScrapeCinemaHandlers(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val h = ScrapeCinemaWorks(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
   }
 
   // A deploy that retires a venue drops its queued tasks by policy: a WARN, nothing for anyone to act on.
   it should "log the drop of a task whose cinema left the catalogue at WARN" in {
-    val h = ScrapeCinemaHandlers(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
-    val logged = tools.LogCapture.thisThread(classOf[ScrapeCinemaHandler].getName) { h.handle(task(Multikino)) }
+    val h = ScrapeCinemaWorks(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val logged = tools.LogCapture.thisThread(classOf[ScrapeCinemaWork].getName) { h.handle(task(Multikino)) }
     logged.filter(_.getFormattedMessage.startsWith("No scraper for task")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
   }
 
@@ -388,7 +388,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val scraper = new FakeChunkedScraper(Map("k" -> Nil))
     val planner = ChunkScrapePlanners(Map(Multikino.displayName -> scraper), interrupted, new InMemoryTaskQueue, _ => (),
       new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = specClock), clock = specClock)
-    val h = ScrapeCinemaHandlers(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = specClock, chunkPlanner = Some(planner))
+    val h = ScrapeCinemaWorks(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = specClock, chunkPlanner = Some(planner))
     val errors = tools.LogCapture.thisThread(classOf[ChunkScrapePlanner].getName, Some(ch.qos.logback.classic.Level.ERROR)) {
       h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     }
@@ -417,8 +417,8 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     fresh.markFresh(ScrapeFreshnessPolicy.scrapeKey(KinoApollo), FreshnessKind.CinemaScrape, now.minusSeconds(10 * 86400))
     val clock   = Clock.fixed(now, ZoneOffset.UTC)
     val reaper  = ScrapeReapers(Seq(broken, healthy), queue, fresh, maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(1), clock = clock, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
-    val handler = ScrapeCinemaHandlers(
-      Seq(broken, healthy).map(s => ScrapeCinemaHandler.scraperKey(s.cinema) -> (s: CinemaScraper)).toMap,
+    val handler = ScrapeCinemaWorks(
+      Seq(broken, healthy).map(s => ScrapeCinemaWork.scraperKey(s.cinema) -> (s: CinemaScraper)).toMap,
       freshRunner(), fresh, new DueWindow(60.minutes), clock)
 
     // Each round: the reaper enqueues one cinema, the worker runs it to completion.
@@ -457,7 +457,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val scraper    = new StubCinemaScraper(Multikino, movieAt(Multikino))
     val fresh      = new InMemoryFreshnessStore
     fresh.markFresh(key, FreshnessKind.CinemaScrape, stampedAt)
-    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper),
+    val h = ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper),
       freshRunner(), fresh, due, Clock.fixed(now, ZoneOffset.UTC))
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     scraper.calls shouldBe 1

@@ -400,7 +400,7 @@ object HostPolicies {
     // a stall now times out fast and trips `HostCircuitBreakerHttpFetch`'s
     // cooldown instead of blocking a slot for the full budget — the same fix
     // shape as Helios's REST API above. A cut-off enrichment fetch costs
-    // nothing: `EnrichDetailsHandler` reports it `Done` unmarked, so the next
+    // nothing: `EnrichDetailsWork` reports it `Done` unmarked, so the next
     // scrape re-enqueues it.
     HostPolicy(Set("kinosfinks.okn.edu.pl"), requestTimeout = Duration.ofSeconds(8)),
     // bilety24.pl: ~40 organiser listings on www, the venues' own `<venue>.bilety24.pl` sub-domains, and every

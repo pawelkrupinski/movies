@@ -18,7 +18,7 @@ against its Python rewrite at the same command line, which is the shell-to-Pytho
 What it isolates, as shell-spec.sh and scratch-git.sh do for the shell tests: no GIT_* variable and no user or system
 git config reach the tool (a fixed identity is supplied, unsigned commits), the governor and the JVM gate are off, no
 GITHUB_* variable of a CI step running the test leaks into the tool, and every path the tool and its fakes write lies
-under the case's own scratch directory, removed at its end. A run is bounded (`HANG_BOUND`, the tool's whole process
+under the case's own scratch directory, removed at its end. A run is bounded (`hang_bound()`, the tool's whole process
 group ended past it, exit 124): a tool that hangs fails its case instead of wedging the run."""
 from __future__ import annotations
 
@@ -41,8 +41,18 @@ from processes import tool_python
 from seams import tool_files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
-HANG_BOUND = float(os.environ.get("SPEC_HANG_BOUND", "600"))
-WAIT_BOUND = float(os.environ.get("SPEC_WAIT_BOUND", "120"))
+
+
+def hang_bound() -> float:
+    """What a failing case waits (SPEC_HANG_BOUND), read when a case runs, never at import."""
+    return float(os.environ.get("SPEC_HANG_BOUND", "600"))
+
+
+def wait_bound() -> float:
+    """What `wait_until` waits (SPEC_WAIT_BOUND), read when it is asked."""
+    return float(os.environ.get("SPEC_WAIT_BOUND", "120"))
+
+
 # What a test's tool never inherits from the run around it (run-script-tests drops the same for its tests)
 DROPPED_PREFIXES = ("GIT_", "GITHUB_", "RUNNER_", "KINOWO_GOV_", "PREPUSH_", "AGENTCTL_")
 ISOLATED = {
@@ -150,18 +160,19 @@ class Fakes:
 
 
 def run_bounded(argv: Sequence[str], *, env: Mapping[str, str], cwd: str, stdin: Optional[str],
-                bound: float = HANG_BOUND) -> Done:
+                bound: Optional[float] = None) -> Done:
     """`argv` in a process group of its own; past `bound` seconds the whole group is ended, exit 124 (`bounded`)."""
+    limit = hang_bound() if bound is None else bound
     proc = subprocess.Popen(list(argv), env=dict(env), cwd=cwd, text=True, start_new_session=True,
                             stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
-        out, err = proc.communicate(stdin, timeout=bound)
+        out, err = proc.communicate(stdin, timeout=limit)
         return Done(proc.returncode, out, err)
     except subprocess.TimeoutExpired:
         kill_group(proc)
         out, err = proc.communicate()
-        return Done(124, out, err + f"\n(cli_harness: ended past its {bound:g} s bound)\n")
+        return Done(124, out, err + f"\n(cli_harness: ended past its {limit:g} s bound)\n")
 
 
 def still_running(pid_file: str, grace: float = 10.0) -> int:
@@ -200,9 +211,9 @@ def kill_group(proc: "subprocess.Popen[Any]") -> None:
         pass
 
 
-def wait_until(condition: Callable[[], bool], bound: float = WAIT_BOUND) -> bool:
+def wait_until(condition: Callable[[], bool], bound: Optional[float] = None) -> bool:
     """Whether `condition` came to hold within `bound` seconds, polled with a growing pause (never a guessed sleep)."""
-    deadline, pause = time.monotonic() + bound, 0.01
+    deadline, pause = time.monotonic() + (wait_bound() if bound is None else bound), 0.01
     while not condition():
         if time.monotonic() > deadline:
             return False
@@ -331,7 +342,7 @@ class ToolCase(unittest.TestCase):
         return env
 
     def run_tool(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None, cwd: Optional[str] = None,
-                 stdin: Optional[str] = None, tool: Optional[str] = None, bound: float = HANG_BOUND) -> Done:
+                 stdin: Optional[str] = None, tool: Optional[str] = None, bound: Optional[float] = None) -> Done:
         """The tool (TOOL, or `tool`) with `args`, as its callers run it: executed by path, from `cwd` (the scratch
         directory by default), stdin closed unless given."""
         return run_bounded([tool or self.TOOL, *args], env=self.env(env), cwd=cwd or self.work, stdin=stdin,

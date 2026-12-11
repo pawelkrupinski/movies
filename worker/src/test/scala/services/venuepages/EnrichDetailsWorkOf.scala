@@ -13,13 +13,13 @@ import java.util.Locale
 /** The `EnrichDetails` handler as the composition root (`DetailWiring`) builds it, for the specs: its stores, bus,
  *  uptime monitor and due window in, the handler out. The schedule's queue is one of its own: the handler never
  *  enqueues. */
-object EnrichDetailsHandlerOf {
+object EnrichDetailsWorkOf {
   def apply(enrichersByGroup: Map[String, DetailEnricher], cache: MovieCache, freshness: FreshnessStore,
             uptime: UptimeRecorder, bus: EventBus, dueWindow: DueWindow, clock: Clock, enrichmentLanguage: Locale,
             screeningTokens: ScreeningTokens = ScreeningTokens.forDefaultCountry(),
-            pages: VenuePageStore = new InMemoryVenuePageStore): EnrichDetailsHandler = {
+            pages: VenuePageStore = new InMemoryVenuePageStore): EnrichDetailsWork = {
     val schedule = new DetailSchedule(new InMemoryTaskQueue, freshness, dueWindow)
-    new EnrichDetailsHandler(enrichersByGroup, schedule,
+    new EnrichDetailsWork(enrichersByGroup, schedule,
       new RecordedPageReader(new VenuePageReader(pages, schedule, event => bus.publish(event), clock), uptime),
       new DetailRowLanding(cache, new LandedPages(pages, enrichmentLanguage), screeningTokens), clock)
   }

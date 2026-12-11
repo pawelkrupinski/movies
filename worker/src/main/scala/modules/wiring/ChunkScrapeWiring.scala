@@ -1,7 +1,7 @@
 package modules.wiring
 
 import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, FallbackEligibility}
-import services.tasks.{ChunkFanOut, ChunkRun, ChunkRunDeadlines, ChunkSlices, ChunkedListingPublisher, FailedChunkPlan, HostDownDeferrals, ChunkScrapeCoordinator, ChunkScrapePlanner, ChunkScrapeReaper, ChunkScrapeStore, MongoChunkScrapeStore, ScrapeCadence, ScrapeChunkHandler, ScrapeChunkReduceHandler, ScrapeCinemaHandler, ScrapeInFlight}
+import services.tasks.{ChunkFanOut, ChunkRun, ChunkRunDeadlines, ChunkSlices, ChunkedListingPublisher, FailedChunkPlan, HostDownDeferrals, ChunkScrapeCoordinator, ChunkScrapePlanner, ChunkScrapeReaper, ChunkScrapeStore, MongoChunkScrapeStore, ScrapeCadence, ScrapeChunkWork, ScrapeChunkReduceWork, ScrapeCinemaWork, ScrapeInFlight}
 import settings.ScrapeChunkSpread
 
 
@@ -21,7 +21,7 @@ trait ChunkScrapeWiring { self: WorkerWiring =>
     country.cities
       .filter(c => scrapeCities(c.slug))
       .flatMap(c => cinemaScraperCatalog.byCity.getOrElse(c, Nil))
-      .flatMap(_.chunkedScraper.map(cs => ScrapeCinemaHandler.scraperKey(cs.cinema) -> cs))
+      .flatMap(_.chunkedScraper.map(cs => ScrapeCinemaWork.scraperKey(cs.cinema) -> cs))
       .toMap
 
   /** Publish a (pre-scraped) listing through the SAME recorder + runner a live
@@ -43,9 +43,9 @@ trait ChunkScrapeWiring { self: WorkerWiring =>
   lazy val chunkPageMemo: services.tasks.ChunkPageMemo = new services.tasks.MongoChunkPageMemo(mongoConnection.database, clock = clock)
   /** Publishes a chunked venue's listing — its reduce, or an empty plan's — and stamps it. */
   lazy val chunkedListingPublisher  = new ChunkedListingPublisher(publishScrape, scrapeFreshnessPolicy)
-  lazy val scrapeChunkHandler       = new ScrapeChunkHandler(chunkScrapers, chunkScrapeStore,
+  lazy val scrapeChunkHandler       = new ScrapeChunkWork(chunkScrapers, chunkScrapeStore,
     new ChunkSlices(chunkPageMemo, taskPipelineMetrics), new HostDownDeferrals(clock), clock)
-  lazy val scrapeChunkReduceHandler = new ScrapeChunkReduceHandler(chunkScrapers, chunkScrapeStore, chunkedListingPublisher, clock)
+  lazy val scrapeChunkReduceHandler = new ScrapeChunkReduceWork(chunkScrapers, chunkScrapeStore, chunkedListingPublisher, clock)
   lazy val chunkScrapeCoordinator   = new ChunkScrapeCoordinator(chunkScrapeStore, taskQueue, clock)
   private lazy val chunkScrapeScheduler = threadPools.scheduler("chunk-scrape-reaper")
   /** Each chunked run's abandonment deadline, armed by the planner as it starts the run. */

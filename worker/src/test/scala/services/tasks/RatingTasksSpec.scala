@@ -19,7 +19,7 @@ import scala.concurrent.duration._
 
 class RatingTasksSpec extends AnyFlatSpec with Matchers {
 
-  // ── RatingHandler ─────────────────────────────────────────────────────────
+  // ── RatingWork ─────────────────────────────────────────────────────────
 
   private val dueWindow = new DueWindow(4.hours)
 
@@ -32,10 +32,10 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     Task("id", TaskType.ImdbRating, dedup,
       Map(RatingTasks.TitleKey -> title, RatingTasks.YearKey -> year.map(_.toString).getOrElse("")), attempts = 1)
 
-  "RatingHandler" should "refresh and mark fresh when stale" in {
+  "RatingWork" should "refresh and mark fresh when stale" in {
     var calls = List.empty[(String, Option[Int])]
     val fresh = new InMemoryFreshnessStore
-    val h     = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (t, y) => { calls ::= (t, y); Some("7.5") }, earlier)
+    val h     = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (t, y) => { calls ::= (t, y); Some("7.5") }, earlier)
     h.handle(ratingTask("imdb|dune|2024", "dune", Some(2024))) shouldBe HandlerOutcome.Done
     calls shouldBe List(("dune", Some(2024)))
     fresh.isFresh("imdb|dune|2024", FreshnessKind.ImdbRating, Earlier) shouldBe true
@@ -45,14 +45,14 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     var calls = 0
     val fresh = new InMemoryFreshnessStore
     fresh.markFresh("imdb|dune|", FreshnessKind.ImdbRating, Earlier)
-    val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => { calls += 1; Some("7.5") }, earlier)
+    val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => { calls += 1; Some("7.5") }, earlier)
     h.handle(ratingTask("imdb|dune|", "dune", None)) shouldBe HandlerOutcome.Skipped
     calls shouldBe 0
   }
 
   /** Film 7's IMDb rating refreshed at `clock`, the refresh reporting `shown` as the value it displays now. */
   private def refreshReporting(shown: Option[String], cadence: services.cadence.InMemoryRatingCadenceStore, fresh: InMemoryFreshnessStore, clock: Clock): Unit = {
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cadence, (_, _) => shown, clock)
+    new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, new DueWindow(1.hour), cadence, (_, _) => shown, clock)
       .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
     ()
   }
@@ -94,7 +94,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
   // source off toward the 4-day cap). See models.AttemptOutcome.
   it should "record a changed attempt under the task's dedup key" in {
     val attempts = new InMemoryEnrichmentAttemptStore
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
+    new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
                       cadence, (_, _) => Some("8.3"), earlier, attempts = attempts)
       .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
     attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe Some(AttemptOutcome.Changed("8.3"))
@@ -102,7 +102,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "record an unchanged attempt distinctly from a failed one" in {
     val attempts = new InMemoryEnrichmentAttemptStore
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
+    new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
                       cadence, (_, _) => None, earlier, attempts = attempts)
       .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
     attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe Some(AttemptOutcome.Unchanged)
@@ -110,7 +110,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
 
   it should "record a throwing refresh as Failed, carrying the error, and still propagate the exception" in {
     val attempts = new InMemoryEnrichmentAttemptStore
-    val handler  = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore,
+    val handler  = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore,
                                      dueWindow, cadence,
                                      (_, _) => throw new RuntimeException("HTTP 503 from imdb.com"),
                                      earlier, attempts = attempts)
@@ -126,7 +126,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
     fresh.markFresh("imdb|tmdb:7", FreshnessKind.ImdbRating, Earlier)
-    new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cad, (_, _) => Some("7.5"), earlier)
+    new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cad, (_, _) => Some("7.5"), earlier)
       .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Skipped
     cad.statsFor("imdb|tmdb:7") shouldBe None
   }
@@ -147,7 +147,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     var calls = 0
     val fresh = new InMemoryFreshnessStore
     fresh.markFresh(dedup, FreshnessKind.ImdbRating, stampedAt)
-    val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
+    val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
       (_, _) => { calls += 1; Some("7.5") }, Clock.fixed(now, ZoneOffset.UTC))
     h.handle(ratingTask(dedup, "dune", Some(2024))) shouldBe HandlerOutcome.Done
     calls shouldBe 1
@@ -160,7 +160,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     (new RatingLatencyMetrics { def recordFirstRatingDelay(site: String, seconds: Double): Unit = seen += ((site, seconds)) }, seen)
   }
 
-  "RatingHandler" should "record the TMDB-resolved → first-attempt delay per site, once (not on a later attempt)" in {
+  "RatingWork" should "record the TMDB-resolved → first-attempt delay per site, once (not on a later attempt)" in {
     val resolvedAt = Instant.parse("2026-06-21T10:00:00Z")
     val firstAt    = resolvedAt.plusSeconds(300) // a representative post-resolution delay
     val fresh      = new InMemoryFreshnessStore
@@ -168,7 +168,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
 
     val (metrics, seen) = recordingMetrics()
     val dedup = RatingTasks.dedupKey(FreshnessKind.ImdbRating, CacheKey("Kumotry", Some(2026), titleNormalizer), Some(TmdbId(1454157))) // imdb|tmdb:1454157
-    val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
+    val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
       (_, _) => Some("7.5"), Clock.fixed(firstAt, ZoneOffset.UTC), metrics = metrics)
 
     h.handle(ratingTask(dedup, "Kumotry", Some(2026))) shouldBe HandlerOutcome.Done
@@ -183,7 +183,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val fresh = new InMemoryFreshnessStore
     fresh.markFresh(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157)), FreshnessKind.TmdbResolve, Instant.parse("2026-06-21T10:00:00Z"))
     val (metrics, seen) = recordingMetrics()
-    val h = new RatingHandler(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => Some("7.5"), earlier, metrics = metrics)
+    val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => Some("7.5"), earlier, metrics = metrics)
 
     h.handle(ratingTask("imdb|kumotry|2026", "Kumotry", Some(2026))) shouldBe HandlerOutcome.Done
     seen shouldBe empty

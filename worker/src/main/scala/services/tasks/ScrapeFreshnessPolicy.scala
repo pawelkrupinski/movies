@@ -14,8 +14,8 @@ import models.FreshnessKind
  * Decides whether a finished scrape attempt advances the cinema's due schedule —
  * i.e. when to stamp [[services.freshness.FreshnessStore]] so [[DueWindow]] stops
  * calling the cinema due. One place, because the same rule must hold for the plain
- * scrape ([[ScrapeCinemaHandler]]) and for both terminal outcomes of a chunked one
- * ([[ChunkScrapePlanner]]'s empty/failed plan, [[ScrapeChunkReduceHandler]]'s
+ * scrape ([[ScrapeCinemaWork]]) and for both terminal outcomes of a chunked one
+ * ([[ChunkScrapePlanner]]'s empty/failed plan, [[ScrapeChunkReduceWork]]'s
  * reduce) — they drifted apart, and the drift was an outage.
  *
  * The rule:

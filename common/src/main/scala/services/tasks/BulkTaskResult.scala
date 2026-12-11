@@ -7,7 +7,7 @@ import models.TaskType
 /**
  * Summary a full-corpus `refreshAll` walk produces — the counts each `*Ratings`
  * walk already computes and logs, lifted from a log-only side effect to a return
- * value so the operator-triggered [[BulkRefreshHandler]] can persist them. The
+ * value so the operator-triggered [[BulkRefreshWork]] can persist them. The
  * counts are `Option` because the generic bulk jobs (settle, TMDB re-enrich,
  * OMDb) have no per-source changed/failed tally — they carry only a `message`.
  */
@@ -30,7 +30,7 @@ object BulkRefreshResult {
 
 /**
  * The persisted last outcome of one operator-triggered corpus-wide bulk job (a
- * `/tasks` page button). The worker's [[BulkRefreshHandler]] writes one per
+ * `/tasks` page button). The worker's [[BulkRefreshWork]] writes one per
  * `taskType` on completion — crucially AFTER the queue has deleted the task doc,
  * so unlike the ephemeral task itself this survives and the `/tasks` page can
  * show "IMDb refresh · 4 changed · 2m ago" long after the walk finished.

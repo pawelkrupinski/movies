@@ -17,7 +17,7 @@ import scala.concurrent.duration.DurationInt
 import java.time.{Clock, Instant, ZoneOffset}
 
 /** A cut-over listing's venue page, read by page into venue_pages before any film row holds it. */
-class ReadVenuePageHandlerSpec extends AnyFlatSpec with Matchers {
+class ReadVenuePageWorkSpec extends AnyFlatSpec with Matchers {
 
   private val clock  = Clock.fixed(Instant.parse("2026-10-01T10:00:00Z"), ZoneOffset.UTC)
   private val Page   = "https://kinoapollo.pl/film/dune"
@@ -26,7 +26,7 @@ class ReadVenuePageHandlerSpec extends AnyFlatSpec with Matchers {
   private def taskFor(enricher: FakeDetailEnricher) =
     Task("id", TaskType.ReadVenuePage, EnrichDetailsTasks.pageDedupKey(enricher.detailGroup, Page), ReadVenuePageTasks.payload(enricher, Page), 1)
 
-  "ReadVenuePageHandler" should "read the page into venue_pages, stamp it, announce it and record it on /uptime" in {
+  "ReadVenuePageWork" should "read the page into venue_pages, stamp it, announce it and record it on /uptime" in {
     val enricher  = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(Detail))
     val store     = new InMemoryVenuePageStore
     val freshness = new InMemoryFreshnessStore
@@ -76,8 +76,8 @@ class ReadVenuePageHandlerSpec extends AnyFlatSpec with Matchers {
    *  and recorded on `uptime`. */
   private def handlerOver(enrichers: Map[String, services.cinemas.common.DetailEnricher], store: VenuePageStore,
                           freshness: services.freshness.FreshnessStore, announce: VenueDetailRead => Unit,
-                          uptime: services.UptimeRecorder): ReadVenuePageHandler = {
+                          uptime: services.UptimeRecorder): ReadVenuePageWork = {
     val schedule = new DetailSchedule(new services.tasks.InMemoryTaskQueue, freshness, new services.tasks.DueWindow(6.hours))
-    new ReadVenuePageHandler(enrichers, new RecordedPageReader(new VenuePageReader(store, schedule, announce, clock), uptime), schedule, clock)
+    new ReadVenuePageWork(enrichers, new RecordedPageReader(new VenuePageReader(store, schedule, announce, clock), uptime), schedule, clock)
   }
 }

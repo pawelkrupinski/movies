@@ -34,17 +34,17 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   "A render task's outcome" should "reschedule a failed card until its attempts run out, skip a superseded one" in {
-    RenderShareCardHandler.outcomeOf(Outcome.Failed, 1, 3) shouldBe a[HandlerOutcome.Reschedule]
-    RenderShareCardHandler.outcomeOf(Outcome.Failed, 3, 3) shouldBe HandlerOutcome.Done
-    RenderShareCardHandler.outcomeOf(Outcome.Superseded, 1, 3) shouldBe HandlerOutcome.Skipped
-    RenderShareCardHandler.outcomeOf(Outcome.Rendered, 1, 3) shouldBe HandlerOutcome.Done
+    RenderShareCardWork.outcomeOf(Outcome.Failed, 1, 3) shouldBe a[HandlerOutcome.Reschedule]
+    RenderShareCardWork.outcomeOf(Outcome.Failed, 3, 3) shouldBe HandlerOutcome.Done
+    RenderShareCardWork.outcomeOf(Outcome.Superseded, 1, 3) shouldBe HandlerOutcome.Skipped
+    RenderShareCardWork.outcomeOf(Outcome.Rendered, 1, 3) shouldBe HandlerOutcome.Done
   }
 
   "A city render task's outcome" should "reschedule a failure within its attempts, skip a city it was not given" in {
-    RenderCityCardHandler.outcomeOf(Some(CityOutcome.Failed), 2, 3) shouldBe a[HandlerOutcome.Reschedule]
-    RenderCityCardHandler.outcomeOf(Some(CityOutcome.Failed), 3, 3) shouldBe HandlerOutcome.Done
-    RenderCityCardHandler.outcomeOf(Some(CityOutcome.Refused), 1, 3) shouldBe HandlerOutcome.Done
-    RenderCityCardHandler.outcomeOf(None, 1, 3) shouldBe HandlerOutcome.Skipped
+    RenderCityCardWork.outcomeOf(Some(CityOutcome.Failed), 2, 3) shouldBe a[HandlerOutcome.Reschedule]
+    RenderCityCardWork.outcomeOf(Some(CityOutcome.Failed), 3, 3) shouldBe HandlerOutcome.Done
+    RenderCityCardWork.outcomeOf(Some(CityOutcome.Refused), 1, 3) shouldBe HandlerOutcome.Done
+    RenderCityCardWork.outcomeOf(None, 1, 3) shouldBe HandlerOutcome.Skipped
   }
 
   "A city card that threw" should "end refused for want of room, failed otherwise, and be warned about only then" in {
@@ -71,7 +71,7 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   "The backfill's trigger" should "read a prune's mode and a render's film, and ignore other events" in {
-    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map(PruneShareCardsHandler.ModeKey -> PruneShareCardsHandler.Budget))) shouldBe
+    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map(PruneShareCardsWork.ModeKey -> PruneShareCardsWork.Budget))) shouldBe
       Some(Trigger.Prune(PruneMode.Budget))
     ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map.empty)) shouldBe Some(Trigger.Prune(PruneMode.Daily))
     ShareCardBackfill.trigger(TaskFinished(TaskType.RenderShareCard, "t", Map.empty)) shouldBe None

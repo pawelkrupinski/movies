@@ -233,7 +233,7 @@ class WorkerWiring(
     // because it forces the lazy catalog, and a wiring that is built but never
     // started (tests, diagnostics) should not pay for a scraper graph.
     boot.step("cache metrics")(registerCacheMetrics())
-    // Ratings refresh via the queue (RatingHandlers + the EnrichmentReaper
+    // Ratings refresh via the queue (RatingWorks + the EnrichmentReaper
     // backstop); refreshOneSync, which the handlers call, needs no start().
     boot.step("unscreened cleanup")(unscreenedCleanup.start())
     boot.step("stranded side rows")(strandedSideRowsCleanup.start())

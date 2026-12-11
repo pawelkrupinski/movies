@@ -3,8 +3,8 @@ package modules.wiring
 import scala.concurrent.duration.DurationLong
 
 import services.config.{EnvConfigService, MongoEnvOverrideStore, MongoEnvRegistryStore}
-import services.enrichment.ResolveImdbIdHandler
-import services.tasks.{BulkRefreshHandler, BulkRefreshResult, BulkTaskResultStore, MongoBulkTaskResultStore, TaskHandler}
+import services.enrichment.ResolveImdbIdWork
+import services.tasks.{BulkRefreshWork, BulkRefreshResult, BulkTaskResultStore, MongoBulkTaskResultStore, TaskWork}
 import models.TaskType
 import settings.ConfigRefreshInterval
 
@@ -27,7 +27,7 @@ trait OperatorWiring { self: WorkerWiring =>
 
   // Persists each operator-triggered bulk-refresh outcome so it survives the task
   // doc's instant deletion and the web `/tasks` page can show it. Written here by
-  // BulkRefreshHandler; read by the web (same shared Mongo, like `tasks` itself).
+  // BulkRefreshWork; read by the web (same shared Mongo, like `tasks` itself).
   lazy val bulkTaskResultStore: BulkTaskResultStore =
     new MongoBulkTaskResultStore(mongoConnection.database)
 
@@ -48,28 +48,28 @@ trait OperatorWiring { self: WorkerWiring =>
   // Operator-triggered handlers — ALWAYS registered (not gated by queueEnrichment):
   // the web `/tasks` buttons enqueue a corpus-wide refresh, regardless of which
   // enrichment mode the worker runs. Each bulk handler calls its source's refreshAll.
-  lazy val operatorHandlers: Seq[TaskHandler] = Seq(
+  lazy val operatorHandlers: Seq[TaskWork] = Seq(
     // The projection has no per-source count tally, so it reports a generic message;
     // the four `*Ratings` and OMDb walks return real counts.
     // Each operator button FORGETS that source's memoised resolutions before it
     // walks. Without this the walk re-derives from the very answers it exists to
     // re-check — the same trap the per-film re-enrich had, where a wrong URL was
     // replayed from `resolve_*` rather than re-probed (see `ResolutionCache.forgetAll`).
-    new BulkRefreshHandler(TaskType.RefreshAllImdb,       "IMDb",       () => { imdbIdCache.forgetAll(); imdbRatings.refreshAllNow() },         bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
-    new BulkRefreshHandler(TaskType.RefreshAllMetacritic, "Metacritic", () => { mcLinkCache.forgetAll(); metascoreRatings.refreshAllNow() },    bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
-    new BulkRefreshHandler(TaskType.RefreshAllRt,         "RT",         () => { rtLinkCache.forgetAll(); rottenTomatoesRatings.refreshAllNow() }, bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
-    new BulkRefreshHandler(TaskType.SettleNow,            "Settle",     () => { val _ = identityProjection.projectQuietly(); BulkRefreshResult.message("projection complete") }, bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
+    new BulkRefreshWork(TaskType.RefreshAllImdb,       "IMDb",       () => { imdbIdCache.forgetAll(); imdbRatings.refreshAllNow() },         bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
+    new BulkRefreshWork(TaskType.RefreshAllMetacritic, "Metacritic", () => { mcLinkCache.forgetAll(); metascoreRatings.refreshAllNow() },    bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
+    new BulkRefreshWork(TaskType.RefreshAllRt,         "RT",         () => { rtLinkCache.forgetAll(); rottenTomatoesRatings.refreshAllNow() }, bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
+    new BulkRefreshWork(TaskType.SettleNow,            "Settle",     () => { val _ = identityProjection.projectQuietly(); BulkRefreshResult.message("projection complete") }, bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh")),
     // Movies-path IMDb-id recovery as a task (was inline off ImdbIdMissing) — so
     // the merge-retrigger path can re-kick it; resolveSync writes the id, and the
     // EnrichmentReaper then enqueues the now-eligible IMDb rating on its next pass.
-    new ResolveImdbIdHandler(imdbIdRecovery),
-    new services.refresh.RefreshSourceHandler(refreshableSources, bulkTaskResultStore, clock)
+    new ResolveImdbIdWork(imdbIdRecovery),
+    new services.refresh.RefreshSourceWork(refreshableSources, bulkTaskResultStore, clock)
   ) ++
     // The Filmweb bulk-refresh button only when this country's Filmweb path is on.
     Option.when(filmwebEnabled)(
-      new BulkRefreshHandler(TaskType.RefreshAllFilmweb, "Filmweb", () => { filmwebLinkCache.forgetAll(); filmwebRatings.refreshAllNow() }, bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh"))) ++
+      new BulkRefreshWork(TaskType.RefreshAllFilmweb, "Filmweb", () => { filmwebLinkCache.forgetAll(); filmwebRatings.refreshAllNow() }, bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh"))) ++
     // OMDb identifier sweep as a coarse task — only when the feature is on
     // (`omdbBackfill` is `Some`). Enqueued daily by `omdbBackfillReaper`, run here
     // off a background EC like the other corpus-wide refreshes.
-    omdbBackfill.map(ob => new BulkRefreshHandler(TaskType.RefreshAllOmdb, "OMDb", () => ob.refreshAllNow(), bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh"))).toSeq
+    omdbBackfill.map(ob => new BulkRefreshWork(TaskType.RefreshAllOmdb, "OMDb", () => ob.refreshAllNow(), bulkTaskResultStore, clock, threadPools.virtualThreadEC("bulk-refresh"))).toSeq
 }

@@ -41,7 +41,7 @@ class GovernorTest(ScriptTestsCase):
         self.assertTrue(cli_harness.wait_until(lambda: os.path.exists(hold + ".waiting")))
         self.assertFalse(os.path.exists(self.seen))
         self.write("admit", "")
-        self.assertEqual(0, run.wait(cli_harness.WAIT_BOUND))
+        self.assertEqual(0, run.wait(cli_harness.wait_bound()))
         self.assertEqual(NO_TICKET, self.read("seen").strip())
         self.assertEqual(1, self.admits(r"^gov admit .*--class agent --mem 2 --label run-script-tests .*"
                                         r"--job script-tests --cores 2$"))
@@ -62,7 +62,7 @@ class GovernorTest(ScriptTestsCase):
                                    stdout=subprocess.DEVNULL, stderr=err, stdin=subprocess.DEVNULL)
             self.assertTrue(cli_harness.wait_until(lambda: "2nd of 2 waiting" in self.read("run-stderr")))
             self.write("admit", "")
-            self.assertEqual(0, run.wait(cli_harness.WAIT_BOUND))
+            self.assertEqual(0, run.wait(cli_harness.wait_bound()))
         said = self.read("run-stderr")
         self.assertIn("run-script-tests: queued at the governor, 2nd of 2 waiting (5 admitted, 15/18 cores charged)", said)
         self.assertIn("agent class's admissions wait 0s at the median, 7s at the 90th percentile", said)

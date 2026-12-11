@@ -5,7 +5,7 @@ import services.movies.ProjectedRows
 
 import services.identityvenuepages.{IndexedVenuePageFacts, VenuePageDetails, VenuePageIndex}
 import services.tmdb.FiledAnswerFeed
-import services.venuepages.{EnrichDetailsHandlerOf, EnrichDetailsTasks}
+import services.venuepages.{EnrichDetailsWorkOf, EnrichDetailsTasks}
 import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, KinoApollo, MovieRecord, Showtime, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -221,7 +221,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book")))))))
     val bus = new RecordingEventBus
     def enrich(taskId: String, by: FakeDetailEnricher, page: String): services.tasks.HandlerOutcome =
-      EnrichDetailsHandlerOf(Map(Group -> by), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), bus, new DueWindow(6.hours),
+      EnrichDetailsWorkOf(Map(Group -> by), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), bus, new DueWindow(6.hours),
         clock = clock, enrichmentLanguage = models.Country.Poland.language, pages = world.pages).handle(Task(taskId, TaskType.EnrichDetails, EnrichDetailsTasks.dedupKey(Group, key),
         EnrichDetailsTasks.payload(by, key, page), attempts = 1))
     enrich("id", enricher, Page)

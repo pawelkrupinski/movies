@@ -43,7 +43,7 @@ final class ScrapeEnqueuer(queue: TaskProducer, admission: ScrapeAdmission, cloc
     val now      = clock.instant()
     due.iterator.takeWhile { case (key, _) => ScrapeEnqueuer.admits(enqueued, spent, cap, room, key) }
       .foreach { case (key, displayName) =>
-        val result = queue.enqueued(TaskType.ScrapeCinema, key, Map(ScrapeCinemaHandler.CinemaKey -> displayName), submittedAt = now)
+        val result = queue.enqueued(TaskType.ScrapeCinema, key, Map(ScrapeCinemaWork.CinemaKey -> displayName), submittedAt = now)
         spent = ScrapeEnqueuer.spentAfter(spent, result, admission.costOf(key))
         enqueued += result
       }

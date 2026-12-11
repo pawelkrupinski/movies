@@ -24,13 +24,13 @@ import play.core.SourceMapper
  * sendBeacon timing" to "all uploads breaking", and let the default
  * 500 response stand — the client is gone, the body wouldn't be read.
  */
-class TruncationTolerantHttpErrorHandler(
+class TruncationTolerantHttpErrors(
   config:        HttpErrorConfig,
   sourceMapper:  Option[SourceMapper],
   router:        => Option[Router]
 ) extends DefaultHttpErrorHandler(config, sourceMapper, router) {
 
-  private val logger = Logger(classOf[TruncationTolerantHttpErrorHandler])
+  private val logger = Logger(classOf[TruncationTolerantHttpErrors])
 
   override protected def logServerError(request: RequestHeader, usefulException: UsefulException): Unit = {
     if (isClientTruncation(usefulException.cause)) {

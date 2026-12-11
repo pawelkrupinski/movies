@@ -476,7 +476,7 @@ so those are publication gaps.
 - **US: 6 multiplexes white, e.g. AMC Stonybrook 20 Louisville (archive 1.1 d / 50 films) and Regal Strawbridge (28):
   `transient` outage, but mis-recorded (`needs-human`).** flicks.us answered `HTTP 521` (origin down behind Cloudflare)
   from ~06:00 to ~08:00 UTC on 12-08. Every chunk of those venues' runs was deferred on the open circuit, and the run
-  was abandoned at `0/40 chunks`. `ScrapeChunkReduceHandler` then published the empty partial reduce through
+  was abandoned at `0/40 chunks`. `ScrapeChunkReduceWork` then published the empty partial reduce through
   `ChunkedListingPublisher.publishReduced`, which records a **white** bucket (`lastBarren.outcome: empty`,
   `failedRuns: 0`) and stamps freshness as a scrape. 29 US venues were abandoned that way at 06–08 UTC; 6 still show white.
   The read model was safe: the run was INCOMPLETE, so nothing was pruned.
@@ -590,7 +590,7 @@ white nor red nor on the fallback.
 | Ely Community Cinema (white) | **intentionally-dormant**: one film, archive 2.6 d (a community screen's monthly show) |
 | Everyman Cinema Durham (white, no archive) | **intentionally-dormant / not yet open**: never an archive in the mirror; re-check next run |
 | **Odeon Cinema Beckenham** (red, `HTTP 400` on `siteIds=695`) | **`unfixable: venue closed 2026-11-29`** (as 12-02); waiting on the ClosureSweep / retire-venues bot |
-| **Flicks UK Enrichment** (red all 24 h, 970 of 970 `detail fetch returned nothing`) | **`needs-human` (heads-up to the Flicks-retirement lane)**: flicks.co.uk film pages are behind a Cloudflare challenge (840 `HTTP 403` through Decodo in the window). The listing side was retired on 12-03, but `FlicksClient`'s detail enricher still asks for films of the retired venues. Each is stamped after 2 retries (`EnrichDetailsHandler`), so it is waste, not a loop. Proposal: retire the UK Flicks detail enrichment with the listing, or give it a Cloudflare-capable leg. Not touched here: that lane is actively committing (c321c5f671, 2bb0372d81, … today). `Cineworld Enrichment` shows the same red on cineworld.co.uk via the same proxy egress. |
+| **Flicks UK Enrichment** (red all 24 h, 970 of 970 `detail fetch returned nothing`) | **`needs-human` (heads-up to the Flicks-retirement lane)**: flicks.co.uk film pages are behind a Cloudflare challenge (840 `HTTP 403` through Decodo in the window). The listing side was retired on 12-03, but `FlicksClient`'s detail enricher still asks for films of the retired venues. Each is stamped after 2 retries (`EnrichDetailsWork`), so it is waste, not a loop. Proposal: retire the UK Flicks detail enrichment with the listing, or give it a Cloudflare-capable leg. Not touched here: that lane is actively committing (c321c5f671, 2bb0372d81, … today). `Cineworld Enrichment` shows the same red on cineworld.co.uk via the same proxy egress. |
 | ilcinemasostituto.com (red) | an image host (a poster URL), not a venue: `header parser received no bytes`. No action. |
 
 ### DE / ES / US: 30 candidates, 0 parser bugs

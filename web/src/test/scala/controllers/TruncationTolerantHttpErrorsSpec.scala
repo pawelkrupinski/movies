@@ -11,9 +11,9 @@ import play.api.http.HttpErrorConfig
  * handler and reach Sentry. The predicate now classifies those as
  * client-side truncation so the handler can route them to WARN.
  */
-class TruncationTolerantHttpErrorHandlerSpec extends AnyFlatSpec with Matchers {
+class TruncationTolerantHttpErrorsSpec extends AnyFlatSpec with Matchers {
 
-  private val handler = new TruncationTolerantHttpErrorHandler(
+  private val handler = new TruncationTolerantHttpErrors(
     HttpErrorConfig(showDevErrors = false, playEditor = None),
     sourceMapper = None,
     router       = None

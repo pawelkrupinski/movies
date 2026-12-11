@@ -26,14 +26,14 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
       maxBacklog = settings.ShareCardBackfillMaxBacklog(maxBacklog))
 
   /** A `PruneShareCards` pass finished, as the task framework announces it. */
-  private def prunePass(backfill: ShareCardBackfill, mode: String = PruneShareCardsHandler.Budget): Unit =
-    ShareCardBackfill.onTaskFinished(backfill)(TaskFinished(TaskType.PruneShareCards, s"share-card-$mode", Map(PruneShareCardsHandler.ModeKey -> mode)))
+  private def prunePass(backfill: ShareCardBackfill, mode: String = PruneShareCardsWork.Budget): Unit =
+    ShareCardBackfill.onTaskFinished(backfill)(TaskFinished(TaskType.PruneShareCards, s"share-card-$mode", Map(PruneShareCardsWork.ModeKey -> mode)))
 
   /** Render every waiting card, announcing each finished render as the task framework does.
    *  Returns the films rendered. */
   private def renderWaiting(rig: Rig, backfill: ShareCardBackfill): Seq[String] =
     drain(rig.queue).map { task =>
-      new RenderShareCardHandler(rig.service).handle(task)
+      new RenderShareCardWork(rig.service).handle(task)
       ShareCardBackfill.onTaskFinished(backfill)(TaskFinished(task.taskType, task.dedupKey, task.payload))
       task.payload("filmId")
     }
@@ -120,7 +120,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     rig.readModel.upsertMovie(unseen); rig.readModel.upsertScreening(screening(unseen._id))
     prunePass(backfill)
     waiting(rig) shouldBe 0
-    prunePass(backfill, PruneShareCardsHandler.Daily)
+    prunePass(backfill, PruneShareCardsWork.Daily)
     drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(unseen._id)
     series.coverageFor("pl") shouldBe 2.0 / 3
   }

@@ -49,7 +49,7 @@ class JvmVitalsSampler(
   registry:       PrometheusRegistry,
   sampleInterval: FiniteDuration  = JvmVitalsSampler.DefaultSampleInterval,
   readNmtSummary: () => String    = JvmVitalsSampler.readNmtSummaryViaMBean,
-  readProcStatus: () => String    = JvmVitalsSampler.readProcSelfStatus,
+  readProcessStatus: () => String    = JvmVitalsSampler.readProcessSelfStatus,
   // The thread it samples on, built by the root (`threadPools.scheduler("worker-jvm-vitals")`): building the sampler starts
   // none (CLAUDE.md, "No IO at construction"); [[stop]] shuts it.
   scheduler:      java.util.concurrent.ScheduledExecutorService
@@ -86,7 +86,7 @@ class JvmVitalsSampler(
    *  ticks) emit the durable VITALS line. Throws a reading's failure after publishing the rest ([[start]] logs it). */
   def sample(): Unit = {
     val nmt       = Try(readNmtSummary())
-    val status    = Try(readProcStatus())
+    val status    = Try(readProcessStatus())
     val committed = parseCommittedByCategory(nmt.getOrElse(""))
     committed.foreach { case (category, bytes) => nativeMemory.labelValues(category).set(bytes.toDouble) }
     val rss = parseVmRssBytes(status.getOrElse(""))
@@ -170,7 +170,7 @@ object JvmVitalsSampler {
 
   /** Read `/proc/self/status` (Linux). Returns "" off Linux or on any error — the
    *  RSS gauges then stay at their seeded 0 and the sampler never throws. */
-  def readProcSelfStatus(): String =
+  def readProcessSelfStatus(): String =
     tools.FileRead.of(new String(Files.readAllBytes(Paths.get("/proc/self/status")), StandardCharsets.UTF_8)).getOrElse("")
 
   /** Invoke the HotSpot DiagnosticCommand MBean's `vmNativeMemory summary`

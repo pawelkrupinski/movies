@@ -45,7 +45,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   "the handler" should "run the named source over the task's keys, and only that source, recording what it did" in {
     val (tmdb, rt) = (new Recording("tmdb-films"), new Recording("rt"))
     val results    = new InMemoryBulkTaskResultStore
-    new RefreshSourceHandler(new RefreshableSources(Seq(tmdb, rt)), results, tools.SpecClock.Pinned).handle(task("tmdb-films", "7", "8")) shouldBe
+    new RefreshSourceWork(new RefreshableSources(Seq(tmdb, rt)), results, tools.SpecClock.Pinned).handle(task("tmdb-films", "7", "8")) shouldBe
       HandlerOutcome.Done
     tmdb.asked shouldBe Seq(Seq("7", "8"))
     rt.asked shouldBe empty
@@ -55,7 +55,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
 
   it should "fail a source this worker does not wire, done rather than retried" in {
     val results = new InMemoryBulkTaskResultStore
-    new RefreshSourceHandler(new RefreshableSources(Seq(new Recording("imdb"))), results, tools.SpecClock.Pinned).handle(task("filmweb", "1")) shouldBe
+    new RefreshSourceWork(new RefreshableSources(Seq(new Recording("imdb"))), results, tools.SpecClock.Pinned).handle(task("filmweb", "1")) shouldBe
       HandlerOutcome.Done
     results.latest()(TaskType.RefreshSource).succeeded shouldBe false
     results.latest()(TaskType.RefreshSource).message should include("no such source")
@@ -64,7 +64,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   it should "record a refresh that threw and hand it back to the queue's retry" in {
     val results = new InMemoryBulkTaskResultStore
     an[IllegalStateException] should be thrownBy
-      new RefreshSourceHandler(new RefreshableSources(Seq(new Recording("imdb", fails = true))), results, tools.SpecClock.Pinned).handle(task("imdb", "1"))
+      new RefreshSourceWork(new RefreshableSources(Seq(new Recording("imdb", fails = true))), results, tools.SpecClock.Pinned).handle(task("imdb", "1"))
     results.latest()(TaskType.RefreshSource).message shouldBe "imdb: failed: TMDB down"
   }
 
@@ -109,7 +109,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     result.message should include("no row holds 999")
   }
 
-  // The queue's RatingHandler tells the adaptive cadence of every badge it moves; an operator's refresh runs no task, so
+  // The queue's RatingWork tells the adaptive cadence of every badge it moves; an operator's refresh runs no task, so
   // a move it made unreported was the gap a later per-row refresh mis-reads as a fresh change (CacheRefresher's
   // recordBulkChange, which the full-corpus walk reports through for the same reason).
   it should "tell the adaptive cadence of each badge it moved, under the row's TMDB id" in {

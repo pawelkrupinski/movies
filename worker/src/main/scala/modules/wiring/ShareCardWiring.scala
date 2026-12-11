@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 import services.MongoConnection
 import services.readmodel.ShareCardLedger
 import services.sharecards.*
-import services.tasks.{ClaimedEnqueueReaper, Enqueued, TaskHandler}
+import services.tasks.{ClaimedEnqueueReaper, Enqueued, TaskWork}
 import models.TaskType
 import settings.MongoTuning
 import settings.{ShareCardBackfillMaxBacklog, ShareCardMinimumFree, ShareCardStorageBudget}
@@ -140,13 +140,13 @@ trait ShareCardWiring { self: WorkerWiring =>
   lazy val shareCardFollowUp: ShareCardFollowUp =
     new ShareCardFollowUp(shareCardStore, shareCardService.superseded, readModelProjector.refreshShareCard, readModelProjector.releaseShareCardHold)
 
-  lazy val shareCardHandlers: Seq[TaskHandler] =
+  lazy val shareCardHandlers: Seq[TaskWork] =
     if (!shareCardsEnabled) Nil
     else Seq(
-      new RenderShareCardHandler(shareCardService),
-      new PruneShareCardsHandler(shareCardJanitor),
-      new ReleaseShareCardHoldHandler(() => readModelProjector.releaseExpiredHolds()),
-      new RenderCityCardHandler(cityCardService))
+      new RenderShareCardWork(shareCardService),
+      new PruneShareCardsWork(shareCardJanitor),
+      new ReleaseShareCardHoldWork(() => readModelProjector.releaseExpiredHolds()),
+      new RenderCityCardWork(cityCardService))
 
   /** The recurring enqueues: the budget pass every ten minutes (first four after boot), the full
    *  prune daily at 03:00 UTC (or five minutes after a boot that finds that day's prune never ran). Each window is claimed, so one replica enqueues it. */
@@ -157,10 +157,10 @@ trait ShareCardWiring { self: WorkerWiring =>
         () => taskQueue.enqueued(taskType, key, payload, submittedAt = clock.instant())
       Seq(
         new ClaimedEnqueueReaper("share-card-budget",
-          enqueue(TaskType.PruneShareCards, "share-card-budget", Map(PruneShareCardsHandler.ModeKey -> PruneShareCardsHandler.Budget)),
+          enqueue(TaskType.PruneShareCards, "share-card-budget", Map(PruneShareCardsWork.ModeKey -> PruneShareCardsWork.Budget)),
           10.minutes, 4.minutes, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools),
         new ClaimedEnqueueReaper("share-card-prune",
-          enqueue(TaskType.PruneShareCards, "share-card-prune", Map(PruneShareCardsHandler.ModeKey -> PruneShareCardsHandler.Daily)),
+          enqueue(TaskType.PruneShareCards, "share-card-prune", Map(PruneShareCardsWork.ModeKey -> PruneShareCardsWork.Daily)),
           24.hours, 5.minutes, scheduledRunStore, clock, ClaimedEnqueueReaper.Timing.Aligned(ShareCardWiring.DailyPruneAt), ticks, threadPools = threadPools),
         // The city cards' weekly spread, ticked every minute like the scrape reaper.
         new ClaimedEnqueueReaper("city-card", () => cityCardService.enqueueDue(), 1.minute, 3.minutes, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools))

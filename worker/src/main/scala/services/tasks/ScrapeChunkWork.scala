@@ -22,13 +22,13 @@ import models.TaskType
  *    `Deferred`s instead: same return-to-waiting, but the attempt is refunded and
  *    the wait is the breaker's own remaining block rather than a doubling backoff.
  */
-class ScrapeChunkHandler(
+class ScrapeChunkWork(
   chunkScrapers: Map[String, ChunkedCinemaScraper],
   store:         ChunkScrapeStore,
   slices:        ChunkSlices,
   deferrals:     HostDownDeferrals,
   clock:         Clock
-) extends TaskHandler with Logging {
+) extends TaskWork with Logging {
   import HandlerOutcome._
 
   override val taskType: TaskType = TaskType.ScrapeChunk

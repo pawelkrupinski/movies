@@ -84,7 +84,7 @@ class MirrorTest(WhatIfCase):
         finally:
             other.send_signal(signal.SIGTERM)
             other.wait()
-        self.assertEqual(0, run.wait(cli_harness.HANG_BOUND), self.read("err"))
+        self.assertEqual(0, run.wait(cli_harness.hang_bound()), self.read("err"))
         self.assertRegex(self.read("err"), r"drained \((59|60|61)s behind\)")
         self.assertIn("CLEAN", self.read("out"))
         self.assertIn("drain", self.fence_kinds())
@@ -110,7 +110,7 @@ class MirrorTest(WhatIfCase):
                                self.path(f"conc-out-{name}"), "--no-serve", "--judgements", JUDGEMENTS, "uk",
                                env={"KINOWO_WHAT_IF_SIDE_LOCK_POLL_SECONDS": "0.2"}, err=f"conc-{name}.err",
                                out=f"conc-{name}.out") for name in ("a", "b")]
-            codes = [run.wait(cli_harness.HANG_BOUND) for run in runs]
+            codes = [run.wait(cli_harness.hang_bound()) for run in runs]
             errors = self.read("conc-a.err") + self.read("conc-b.err")
             self.assertEqual([0, 0], codes, errors)
             self.assertEqual(1, self.read("calls").count(f"java-start {self.c['c0']}"), errors)

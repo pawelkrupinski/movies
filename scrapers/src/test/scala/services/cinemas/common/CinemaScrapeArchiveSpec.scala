@@ -46,7 +46,7 @@ class CinemaScrapeArchiveSpec extends AnyFlatSpec with Matchers {
   it should "archive the reduced result of a chunked scrape too" in {
     val archive = new InMemoryScrapeArchiveRepository
     val reduced = Seq(film(KinoMuza, "Nosferatu"), film(KinoMuza, "Anora"))
-    // How ScrapeChunkReduceHandler hands its reduced chunks back to the runner.
+    // How ScrapeChunkReduceWork hands its reduced chunks back to the runner.
     runnerWith(archive).run(PreScrapedCinemaScraper.replaying(KinoMuza, reduced))
 
     archive.find(KinoMuza).getOrElse(fail("nothing archived")).films.map(_.movie.title) should
@@ -99,7 +99,7 @@ class CinemaScrapeArchiveSpec extends AnyFlatSpec with Matchers {
     stored.lastBarren.flatMap(_.error)   shouldBe Some("503 from multikino.pl")
   }
 
-  // Callers (ScrapeCinemaHandler → the reaper's retry) decide what a failure
+  // Callers (ScrapeCinemaWork → the reaper's retry) decide what a failure
   // means; archiving it must not swallow the throw.
   it should "rethrow a scrape failure after recording it" in {
     val archive = new InMemoryScrapeArchiveRepository

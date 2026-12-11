@@ -3,7 +3,7 @@ package services.refresh
 import java.time.Clock
 
 import play.api.Logging
-import services.tasks.{BulkTaskResult, BulkTaskResultStore, HandlerOutcome, RefreshableSources, Task, TaskHandler}
+import services.tasks.{BulkTaskResult, BulkTaskResultStore, HandlerOutcome, RefreshableSources, Task, TaskWork}
 import models.TaskType
 
 /**
@@ -12,7 +12,7 @@ import models.TaskType
  * not wire is a failed result, the task done: asking again cannot help. A refresh that throws is recorded and goes back
  * to the queue's retry.
  */
-final class RefreshSourceHandler(sources: RefreshableSources, results: BulkTaskResultStore, clock: Clock) extends TaskHandler with Logging {
+final class RefreshSourceWork(sources: RefreshableSources, results: BulkTaskResultStore, clock: Clock) extends TaskWork with Logging {
   val taskType: TaskType = TaskType.RefreshSource
 
   def handle(task: Task): HandlerOutcome = {

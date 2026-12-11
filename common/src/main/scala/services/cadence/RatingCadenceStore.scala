@@ -19,7 +19,7 @@ import tools.{KeysetScan, MongoStoreDocuments}
  * freshness store and queue use (`<site>|tmdb:<id>`). Drives the adaptive refresh
  * interval: [[services.tasks.DueWindow]] reads `statsFor` → [[RatingCadence.intervalFor]]
  * to decide how long until a film's next refresh of that source, and the
- * [[services.tasks.RatingHandler]] calls `record` after each refresh with whether
+ * [[services.tasks.RatingWork]] calls `record` after each refresh with whether
  * the displayed value changed.
  *
  * The fold itself ([[RatingCadence.record]]) is pure and shared, so the real and

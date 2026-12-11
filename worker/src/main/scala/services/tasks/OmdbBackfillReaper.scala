@@ -11,7 +11,7 @@ import tools.ThreadPools
 /**
  * Hourly, cluster-claimed ENQUEUER for the OMDb identifier backfill. The sweep
  * itself runs as a coarse worker task (`TaskType.RefreshAllOmdb`, handled by a
- * `BulkRefreshHandler` → [[services.enrichment.OmdbBackfill]]`.refreshAllNow`);
+ * `BulkRefreshWork` → [[services.enrichment.OmdbBackfill]]`.refreshAllNow`);
  * this reaper just puts ONE sweep task on the queue per window (the task's
  * constant dedup key collapses any overlap), so the work runs on the TaskWorker
  * with the rest of the pipeline's metrics/retries rather than a private thread.

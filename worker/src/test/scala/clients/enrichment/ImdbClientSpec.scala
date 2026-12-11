@@ -374,7 +374,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
   // ── A blocked read must not masquerade as "this film has no rating" ────────
   // IMDb's CDN began 403-ing us on 2026-07-30 and `lookup` swallowed it into
   // None, so every worker logged the ordinary-looking "→ rating none" and
-  // RatingHandler booked a healthy "checked, unchanged" refresh. ~47h invisible.
+  // RatingWork booked a healthy "checked, unchanged" refresh. ~47h invisible.
   // A 403/429/5xx/timeout must now reach the caller; only a real "not found" is
   // still an answer. See tools.ReadOutcome.
 

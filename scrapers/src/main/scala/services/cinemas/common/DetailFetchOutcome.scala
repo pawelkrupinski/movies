@@ -10,7 +10,7 @@ import org.jsoup.nodes.Document
 import tools.{AbsentReason, HttpFetch, HttpRead, ReadOutcome}
 
 /**
- * What a per-film detail fetch actually said, as `EnrichDetailsHandler` needs to
+ * What a per-film detail fetch actually said, as `EnrichDetailsWork` needs to
  * hear it: not just "did I get a detail" but — when I didn't — "is this worth
  * asking again soon".
  *

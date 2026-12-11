@@ -308,7 +308,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val gone   = new FakeDetailEnricher(KinoApollo, "kino-apollo",
       failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
     val r = reaperOver(Seq(gone), cache, queue, fresh, dueWindow = window)
-    val h = EnrichDetailsHandlerOf(Map("kino-apollo" -> gone), cache, fresh,
+    val h = EnrichDetailsWorkOf(Map("kino-apollo" -> gone), cache, fresh,
       new services.UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), new InProcessEventBus(), window, clock = _root_.tools.SpecClock.Pinned, enrichmentLanguage = models.Country.Poland.language)
 
     r.tick().added shouldBe 1

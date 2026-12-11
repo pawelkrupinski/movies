@@ -25,7 +25,7 @@ import models.TaskType
  * [[ScrapeFreshnessPolicy]] parks it on the normal window so a permanently broken
  * venue can't camp at the head of every tick and starve healthy cinemas.
  */
-class ScrapeCinemaHandler(
+class ScrapeCinemaWork(
   scrapersByKey: Map[String, CinemaScraper],
   // Re-checks the SAME due schedule the reaper enqueued by.
   due:           DueScrapes,
@@ -36,8 +36,8 @@ class ScrapeCinemaHandler(
   // The SHARED policy, so a venue's failure streak is counted once however it happens to be scraped.
   outcome:       ScrapeFreshnessPolicy,
   clock:         Clock
-) extends TaskHandler with Logging {
-  import ScrapeCinemaHandler._
+) extends TaskWork with Logging {
+  import ScrapeCinemaWork._
   import HandlerOutcome._
 
   override val taskType: TaskType = TaskType.ScrapeCinema
@@ -69,7 +69,7 @@ class ScrapeCinemaHandler(
   }
 }
 
-object ScrapeCinemaHandler {
+object ScrapeCinemaWork {
   /** Payload field carrying the cinema's display name (the scraper-map key). */
   val CinemaKey = "cinema"
 

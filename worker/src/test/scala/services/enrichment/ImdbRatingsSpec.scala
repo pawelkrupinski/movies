@@ -159,8 +159,8 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
     cadence.statsFor("imdb|tmdb:102")                                    shouldBe None  // unchanged → no bulk record
   }
 
-  // ── A blocked source must reach RatingHandler as a failure ─────────────────
-  // The per-row path feeds RatingHandler, which is written to treat a THROWN
+  // ── A blocked source must reach RatingWork as a failure ─────────────────
+  // The per-row path feeds RatingWork, which is written to treat a THROWN
   // refresh as a failure: it records the attempt for /debug, skips
   // freshness.markFresh, skips the cadence report, and lets the queue retry.
   // While ImdbRatings swallowed the block into None it got Success(None)

@@ -92,7 +92,7 @@ object PremiereRatingWatch {
 }
 
 /** The ONE due schedule every rating refresh shares — the reaper's enqueue gate and each
- *  [[RatingHandler]]'s pickup gate (see [[DueWindow]]): each key's adaptive cadence
+ *  [[RatingWork]]'s pickup gate (see [[DueWindow]]): each key's adaptive cadence
  *  ([[RatingCadence]]), capped at [[RatingCadence.PremiereInterval]] while
  *  `awaitingFirstRating` says so ([[PremiereRatingWatch]]). `cadence` is by-name: the
  *  worker builds this window eagerly, ahead of the store it reads at each call. */

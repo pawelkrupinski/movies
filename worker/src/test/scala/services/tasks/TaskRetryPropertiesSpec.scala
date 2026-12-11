@@ -27,7 +27,7 @@ class TaskRetryPropertiesSpec extends AnyFlatSpec with Matchers {
   private val t0 = Instant.parse("2026-09-24T12:00:00Z")
   private val taskRows = RetryClassificationTable.load.rowsFor("task")
 
-  private final class CountingHandler(outcome: Task => HandlerOutcome) extends TaskHandler {
+  private final class CountingHandler(outcome: Task => HandlerOutcome) extends TaskWork {
     val taskType: TaskType = TaskType.ResolveImdbId
     var runs = 0
     def handle(task: Task): HandlerOutcome = { runs += 1; outcome(task) }

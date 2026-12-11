@@ -45,11 +45,11 @@ class PosterFallbackSpec extends AnyFlatSpec with Matchers with ScratchDirectori
     fixed.readModel.upsertScreening(screening(film()._id))
     val backfill = new ShareCardBackfill(fixed.service, fixed.readModel, fixed.queue, fixed.metrics, fixed.clock, ShareCardTestKit.OnCaller)
     ShareCardBackfill.onTaskFinished(backfill)(services.events.TaskFinished(models.TaskType.PruneShareCards, "share-card-budget",
-      Map(PruneShareCardsHandler.ModeKey -> PruneShareCardsHandler.Budget)))
+      Map(PruneShareCardsWork.ModeKey -> PruneShareCardsWork.Budget)))
     val tasks = drain(fixed.queue)
     tasks should have size 1
     val task = tasks.head
-    new RenderShareCardHandler(fixed.service).handle(task) shouldBe services.tasks.HandlerOutcome.Done
+    new RenderShareCardWork(fixed.service).handle(task) shouldBe services.tasks.HandlerOutcome.Done
     fixed.service.existing(fixed.service.inputs(film())) shouldBe Some(fixed.service.inputs(film()).version(Some(film().posterUrl.get)))
     fixed.service.current(film()) should not be Some(noPoster)
   }

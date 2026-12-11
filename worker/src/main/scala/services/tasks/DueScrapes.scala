@@ -13,7 +13,7 @@ import models.FreshnessKind
  *
  * @param dueWindow the shared due schedule (each cinema scraped once per its freshness window,
  *                  phase-spread across it so all ~300 don't fall due together). The SAME instance
- *                  must back `ScrapeCinemaHandler` so this enqueue gate and that pickup re-gate
+ *                  must back `ScrapeCinemaWork` so this enqueue gate and that pickup re-gate
  *                  agree on what's due — see [[DueWindow]].
  * @param inFlight  cinemas whose scrape is already running are left OUT of the due set. A chunked
  *                  venue is not stamped until its run terminates (deliberately — see

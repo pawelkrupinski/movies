@@ -126,7 +126,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     val failing = new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(u => throw new tools.HttpStatusException(503, "GET", u, None)))
     val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, failing)
 
-    // Thrown, so RatingHandler books a failed attempt rather than a checked, unchanged refresh.
+    // Thrown, so RatingWork books a failed attempt rather than a checked, unchanged refresh.
     a[RuntimeException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
     // Cached score is preserved on failure — better stale than wrong.
     cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.rottenTomatoes) shouldBe Some(50)

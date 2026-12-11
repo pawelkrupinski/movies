@@ -1,6 +1,6 @@
 package services.enrichment
 
-import services.tasks.{EnrichTaskKeys, HandlerOutcome, Task, TaskHandler}
+import services.tasks.{EnrichTaskKeys, HandlerOutcome, Task, TaskWork}
 import models.TaskType
 
 /**
@@ -12,7 +12,7 @@ import models.TaskType
  * `ImdbIdRecovery.resolve` writes the id through the cache; the
  * `EnrichmentReaper` then enqueues the now-eligible IMDb rating on its next pass.
  */
-class ResolveImdbIdHandler(recovery: ImdbIdRecovery) extends TaskHandler {
+class ResolveImdbIdWork(recovery: ImdbIdRecovery) extends TaskWork {
   override val taskType: TaskType = TaskType.ResolveImdbId
 
   override def handle(task: Task): HandlerOutcome = {

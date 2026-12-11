@@ -32,7 +32,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   // The instant the workers here claim and back off at — an hour after every task is submitted.
   private val specClock = java.time.Clock.fixed(t0.plusSeconds(3600), java.time.ZoneOffset.UTC)
 
-  private class RecordingHandler(val taskType: TaskType, outcome: HandlerOutcome) extends TaskHandler {
+  private class RecordingHandler(val taskType: TaskType, outcome: HandlerOutcome) extends TaskWork {
     var seen: List[Task] = Nil
     override def handle(task: Task): HandlerOutcome = { seen ::= task; outcome }
   }
@@ -68,7 +68,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     w.stop()
   }
 
-  private def worker(q: TaskQueue, hs: Seq[TaskHandler]) =
+  private def worker(q: TaskQueue, hs: Seq[TaskWork]) =
     TaskWorkers(q, hs, processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes), poolSize = settings.WorkerPoolSize(4), clock = specClock)
 
   "claimAndRun" should "claim a waiting task, run its handler, and remove it on Done" in {
@@ -147,7 +147,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     }
     val throttle = new tools.ThrottledHttpFetch(wire, jitterMillis = () => 0, clock = specClock,
       hostWait = tools.HostWait.deferredPast(2.seconds, ms => { slept.add(ms); () }))
-    val rating = new TaskHandler {
+    val rating = new TaskWork {
       val taskType = ImdbRating
       def handle(task: Task): HandlerOutcome = { throttle.get(s"https://api.themoviedb.org/3/movie/${task.dedupKey}"); HandlerOutcome.Done }
     }
@@ -188,7 +188,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "rating|x", submittedAt = t0)
     val running = new java.util.concurrent.CountDownLatch(1)
-    val fetching = new TaskHandler {
+    val fetching = new TaskWork {
       val taskType: TaskType = ImdbRating
       def handle(task: Task): HandlerOutcome = {
         running.countDown()
@@ -206,7 +206,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "rating|y", submittedAt = t0)
     val (running, finish) = (new java.util.concurrent.CountDownLatch(1), new java.util.concurrent.CountDownLatch(1))
-    val stubborn = new TaskHandler {
+    val stubborn = new TaskWork {
       val taskType: TaskType = ImdbRating
       def handle(task: Task): HandlerOutcome = {
         running.countDown()
@@ -247,7 +247,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   // minutes, but nothing ever gave up, so a permanently-broken task rode the queue for
   // the life of the deployment. Past `maxAttempts` it is dropped and metered as
   // `exhausted`; a reaper that still finds the work due re-creates it fresh.
-  private def exhaustedBy(handler: TaskHandler): (InMemoryTaskQueue, Seq[String], PollResult) = {
+  private def exhaustedBy(handler: TaskWork): (InMemoryTaskQueue, Seq[String], PollResult) = {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     // Walk the task to one attempt short of the cap with bare claim/release cycles.
@@ -268,7 +268,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       q.enqueue(ImdbRating, "imdb|x", Map("title" -> "Film"), submittedAt = t0)
       (0 until attemptsBefore).foreach { _ => val t = q.claim(WorkerId("w9"), 1.minute, t0).get; q.release(t.id, WorkerId("w9")) }
       val dropped, chained = scala.collection.mutable.Buffer.empty[String]
-      val handler = new TaskHandler { val taskType = ImdbRating; def handle(task: Task) = answer(task) }
+      val handler = new TaskWork { val taskType = ImdbRating; def handle(task: Task) = answer(task) }
       TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3),
         onCompleted = chained += _.dedupKey, onDropped = dropped += _.dedupKey,
         clock = specClock)
@@ -290,7 +290,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
 
   // The log-level rule (CLAUDE.md, "Log levels"): the failed attempt that will be tried again is a WARN, the give-up an ERROR.
   it should "log the attempt it will retry at WARN and the drop of an exhausted task at ERROR" in {
-    val handler = new TaskHandler {
+    val handler = new TaskWork {
       val taskType = ImdbRating
       def handle(task: Task): HandlerOutcome = throw new RuntimeException("HTTP 503")
     }
@@ -306,7 +306,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   }
 
   it should "drop a task that has exhausted its attempts when the handler throws" in {
-    val (q, outcomes, _) = exhaustedBy(new TaskHandler {
+    val (q, outcomes, _) = exhaustedBy(new TaskWork {
       val taskType = ImdbRating
       def handle(task: Task) = throw new RuntimeException("kaboom")
     })
@@ -326,7 +326,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   it should "return a task to waiting when the handler throws" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
-    val boom = new TaskHandler {
+    val boom = new TaskWork {
       val taskType = ImdbRating
       def handle(task: Task) = throw new RuntimeException("kaboom")
     }
@@ -342,7 +342,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ResolveImdbId, "resolve-imdbid|La luz|2026", submittedAt = t0)
     val observer = new RecordedOutcomes
     val outcomes = observer.outcomes
-    val throwing = new TaskHandler { val taskType = ResolveImdbId; def handle(task: Task) = throw e }
+    val throwing = new TaskWork { val taskType = ResolveImdbId; def handle(task: Task) = throw e }
     val result = TaskWorkers(q, Seq(throwing), maxAttempts = services.tasks.TaskWorker.MaxAttempts(12), observer = observer, clock = specClock).claimAndRun(WorkerId("w0"))
     (q, outcomes.toSeq, result)
   }
@@ -376,7 +376,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   it should "swallow a handler's InterruptedException (stop interrupt) instead of escaping the worker thread" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
-    val interrupted = new TaskHandler {
+    val interrupted = new TaskWork {
       val taskType = ImdbRating
       def handle(task: Task) = throw new InterruptedException("interrupted mid-fetch")
     }
@@ -552,7 +552,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   }
 
   /** A pool of one, which unless a doorbell rings sits out `idleBackstop` between claims. */
-  private def loneWorker(queue: TaskQueue, handler: TaskHandler, idleBackstop: FiniteDuration, clock: java.time.Clock): TaskWorker =
+  private def loneWorker(queue: TaskQueue, handler: TaskWork, idleBackstop: FiniteDuration, clock: java.time.Clock): TaskWorker =
     TaskWorkers(queue, Seq(handler), processingTimeout = TaskWorker.ProcessingTimeout(5.minutes), retryBackoff = TaskWorker.RetryBackoff(1.second),
       idleBackstop = TaskWorker.IdleBackstop(idleBackstop), poolSize = settings.WorkerPoolSize(1), clock = clock)
 
@@ -639,14 +639,14 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       def onFinished(task: Task, outcome: String, handleMillis: Long): Unit = finished ::= (task.taskType.name -> outcome)
     }
 
-    def observed(handlers: Seq[TaskHandler]): (List[String], List[(String, String)]) = {
+    def observed(handlers: Seq[TaskWork]): (List[String], List[(String, String)]) = {
       val q = new InMemoryTaskQueue
       q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
       val obs = new RecordingObserver
       TaskWorkers(q, handlers, processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes), poolSize = settings.WorkerPoolSize(4), observer = obs, clock = specClock).claimAndRun(WorkerId("w0"))
       (obs.started, obs.finished)
     }
-    val throwing = new TaskHandler { val taskType = ScrapeCinema; def handle(task: Task): HandlerOutcome = throw new RuntimeException("boom") }
+    val throwing = new TaskWork { val taskType = ScrapeCinema; def handle(task: Task): HandlerOutcome = throw new RuntimeException("boom") }
 
     observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)))         shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Done))
     observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Skipped)))      shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Skipped))

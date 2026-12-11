@@ -346,7 +346,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   }
 
   /**
-   * The harness's rating sweep stands in for production's `RatingHandler`s, so it has
+   * The harness's rating sweep stands in for production's `RatingWork`s, so it has
    * to be gated where they are. Unconditional, it drove Filmweb for every country:
    * prod's German and British corpora hold 0 `filmwebRating` and 0 `filmwebUrl`, while
    * the convergence legs reported 972 and 1293 — a field invented by the harness, on

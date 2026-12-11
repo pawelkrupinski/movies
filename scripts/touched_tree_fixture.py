@@ -127,7 +127,7 @@ class TouchedTreeCase(cli_harness.ToolCase):
             self.assertTrue(cli_harness.wait_until(lambda: os.path.exists(self.path("hang.pid"))
                                                    and os.path.getsize(self.path("hang.pid")) > 0))
             os.killpg(proc.pid, sig)
-            out, _ = proc.communicate(timeout=cli_harness.WAIT_BOUND)
+            out, _ = proc.communicate(timeout=cli_harness.wait_bound())
         finally:
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)

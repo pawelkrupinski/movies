@@ -12,7 +12,7 @@ import models.EmptyListing
  * WHY it is one place. Each decorator used to hand-copy `cinema` + `scrapeHosts` and
  * silently inherit `CinemaScraper`'s DEFAULT for every other member. So a field added
  * to the trait was live on the client and dead through the chain, with nothing failing:
- * `listingIsComplete` (now `listingStructure`) shipped exactly that way. `ScrapeChunkReduceHandler` publishes a
+ * `listingIsComplete` (now `listingStructure`) shipped exactly that way. `ScrapeChunkReduceWork` publishes a
  * partial reduce as `PreScrapedCinemaScraper(structure = Partial)`, but
  * `WorkerWiring.publishScrape` wraps it before `CinemaScrapeRunner` reads the flag — and
  * all three wrappers answered the default `true`, so the cache never learned the listing

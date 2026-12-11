@@ -5,22 +5,22 @@ import models.CardId
 import scala.util.chaining.*
 
 import services.events.{DomainEvent, TaskFinished}
-import services.tasks.{HandlerOutcome, Task, TaskHandler}
+import services.tasks.{HandlerOutcome, Task, TaskWork}
 import models.TaskType
 
 /** `RenderShareCard`: draw the card its payload describes. A card whose every poster failed is
  *  retried (a cinema origin's outage passes), then given up — the web keeps the fallback. */
-class RenderShareCardHandler(service: ShareCardService, maxAttempts: Int = 3) extends TaskHandler {
+class RenderShareCardWork(service: ShareCardService, maxAttempts: Int = 3) extends TaskWork {
   val taskType: TaskType = TaskType.RenderShareCard
   def handle(task: Task): HandlerOutcome =
     ShareCardInputs.fromPayload(task.payload).fold[HandlerOutcome](HandlerOutcome.Skipped) { inputs =>
       service.renderIfLatest(inputs, ShareCardService.reasons(task.payload), RenderMode.fromPayload(task.payload),
         askedAt = task.payload.get(ShareCardService.AskedAtKey).flatMap(_.toLongOption).map(java.time.Instant.ofEpochMilli)
-      ).pipe(RenderShareCardHandler.outcomeOf(_, task.attempts, maxAttempts))
+      ).pipe(RenderShareCardWork.outcomeOf(_, task.attempts, maxAttempts))
     }
 }
 
-object RenderShareCardHandler {
+object RenderShareCardWork {
   /** What the task does with a render's `outcome` on its `attempts`-th try. */
   def outcomeOf(outcome: String, attempts: Int, maxAttempts: Int): HandlerOutcome = outcome match {
     case ShareCardMetrics.Outcome.Failed if attempts < maxAttempts => HandlerOutcome.Reschedule(Some("the card could not be drawn"))
@@ -33,23 +33,23 @@ object RenderShareCardHandler {
 enum PruneMode { case Daily, Budget }
 
 /** `PruneShareCards`: the daily prune, or (`mode=budget`) the budget alone. */
-class PruneShareCardsHandler(janitor: ShareCardJanitor) extends TaskHandler {
+class PruneShareCardsWork(janitor: ShareCardJanitor) extends TaskWork {
   val taskType: TaskType = TaskType.PruneShareCards
   def handle(task: Task): HandlerOutcome = {
-    if (task.payload.get(PruneShareCardsHandler.ModeKey).contains(PruneShareCardsHandler.Budget)) janitor.enforceBudget()
+    if (task.payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget)) janitor.enforceBudget()
     else janitor.prune()
     HandlerOutcome.Done
   }
 }
 
-object PruneShareCardsHandler {
+object PruneShareCardsWork {
   val ModeKey = "mode"
   val Daily   = "daily"
   val Budget  = "budget"
 }
 
 /** `ReleaseShareCardHold`: a first-publish hold has run out — publish whatever it still holds. */
-class ReleaseShareCardHoldHandler(releaseExpiredHolds: () => Unit) extends TaskHandler {
+class ReleaseShareCardHoldWork(releaseExpiredHolds: () => Unit) extends TaskWork {
   val taskType: TaskType = TaskType.ReleaseShareCardHold
   def handle(task: Task): HandlerOutcome = { releaseExpiredHolds(); HandlerOutcome.Done }
 }

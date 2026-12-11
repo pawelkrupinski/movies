@@ -12,7 +12,7 @@ object TaskWorkers {
 
   def apply(
     queue:             TaskConsumer,
-    handlers:          Seq[TaskHandler],
+    handlers:          Seq[TaskWork],
     processingTimeout: TaskWorker.ProcessingTimeout = TaskWorker.ProcessingTimeout(5.minutes),
     retryBackoff:      TaskWorker.RetryBackoff = TaskWorker.RetryBackoff(2.seconds),
     idleBackstop:      TaskWorker.IdleBackstop = TaskWorker.IdleBackstop(30.seconds),

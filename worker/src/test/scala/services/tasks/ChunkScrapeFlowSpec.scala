@@ -112,7 +112,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     h.published.map(_.map(_.movie.title)) shouldBe Seq(Seq("Dune"))
   }
 
-  // The chunked reduce path is `ScrapeChunkReduceHandler`'s own terminal-success
+  // The chunked reduce path is `ScrapeChunkReduceWork`'s own terminal-success
   // branch, a DIFFERENT call site from the plain scrape's — see
   // `ScrapeTasksSpec`'s equivalent for that one. Both must feed the same
   // `VenueScrapeCadence` mechanism (durant/moab/zamora's US/ES venues chunk on

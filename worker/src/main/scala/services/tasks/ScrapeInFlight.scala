@@ -27,7 +27,7 @@ package services.tasks
 trait ScrapeInFlight {
 
   /** True while `cinemaName`'s scrape is already running and not yet abandoned.
-   *  Keyed by `Cinema.displayName` — what `ScrapeCinemaHandler.scraperKey` and the
+   *  Keyed by `Cinema.displayName` — what `ScrapeCinemaWork.scraperKey` and the
    *  chunk-run store both key by. */
   def isRunning(cinemaName: String): Boolean
 

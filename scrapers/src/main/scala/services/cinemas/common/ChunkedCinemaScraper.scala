@@ -20,7 +20,7 @@ object ChunkPlan {
  * A cinema whose scrape fans out over many independent chunks (per-day pages,
  * per-event pages). Production runs each chunk as its own queued `ScrapeChunk`
  * task and aggregates them with a final `ScrapeChunkReduce` task (see
- * `ChunkScrapeStore` / `ScrapeChunkHandler` / `ScrapeChunkReduceHandler`); the
+ * `ChunkScrapeStore` / `ScrapeChunkWork` / `ScrapeChunkReduceWork`); the
  * synchronous `fetch()` below composes the SAME three functions in-process, so
  * any non-task caller (the deterministic fixture harness, a client unit test)
  * gets identical output.
@@ -49,7 +49,7 @@ trait ChunkedCinemaScraper extends CinemaScraper {
    *  swallow a failure you'd want retried. */
   def fetchChunk(key: String)(using ledger: ListingLedger): Seq[CinemaMovie]
 
-  /** This scraper as a [[PagedChunkScraper]], if each chunk is one fetched page — what lets `ScrapeChunkHandler`
+  /** This scraper as a [[PagedChunkScraper]], if each chunk is one fetched page — what lets `ScrapeChunkWork`
    *  skip parsing a page it parsed before. */
   def pagedChunks: Option[PagedChunkScraper] = None
 
@@ -65,7 +65,7 @@ trait ChunkedCinemaScraper extends CinemaScraper {
 }
 
 /** A chunked scraper whose chunk is ONE fetched page, so fetching and parsing come apart: a page
- *  identical to the one it parsed last time need not be parsed again (`ScrapeChunkHandler`, through
+ *  identical to the one it parsed last time need not be parsed again (`ScrapeChunkWork`, through
  *  [[services.tasks.ChunkPageMemo]]). `pageParser` names what [[parseChunkPage]] makes of a page — it
  *  must change with any change to that, or a remembered parse outlives the code that made it. */
 trait PagedChunkScraper extends ChunkedCinemaScraper {

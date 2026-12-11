@@ -7,7 +7,7 @@ import services.cadence.{MongoRatingCadenceStore, RatingCadenceStore}
 import services.enrichment.{FilmwebRatings, ImdbRatings, ImdbRowUpdates, MetascoreRatings, MongoOmdbAttemptStore, OmdbAttemptStore, OmdbBackfill, OmdbBackoff, OmdbSearch, RatingColumns, RatingSiteFilms, RottenTomatoesRatings, SiteRatings}
 import services.events.ImdbIdMissing
 import models.FreshnessKind
-import services.tasks.{BulkCadenceRecorder, ClaimedEnqueueReaper, EnrichTaskKeys, EnrichmentReaper, OmdbBackfillReaper, RatingEnqueuer, RatingGiveUps, RatingHandler, TaskHandler}
+import services.tasks.{BulkCadenceRecorder, ClaimedEnqueueReaper, EnrichTaskKeys, EnrichmentReaper, OmdbBackfillReaper, RatingEnqueuer, RatingGiveUps, RatingWork, TaskWork}
 import models.TaskType
 import settings.{EnrichmentMaxEnqueuePerTick, EnrichmentTickInterval, OmdbBackfillInterval}
 
@@ -17,11 +17,11 @@ import settings.{EnrichmentMaxEnqueuePerTick, EnrichmentTickInterval, OmdbBackfi
  *  identifier backfill that is off unless its key is set. */
 trait RatingsWiring { self: WorkerWiring =>
 
-  // The rating refreshers refresh synchronously (the queue's RatingHandler / the
+  // The rating refreshers refresh synchronously (the queue's RatingWork / the
   // operator bulk walk), so they own no EC — only imdbIdResolver still runs
   // async off the bus and draws a shared-budget EC.
   // Each bulk walk feeds its displayed-value changes into the SAME tmdbId-keyed
-  // adaptive cadence the per-row RatingHandler feeds (BulkCadenceRecorder), so an
+  // adaptive cadence the per-row RatingWork feeds (BulkCadenceRecorder), so an
   // operator's corpus refresh can't move a rating without the cadence seeing it —
   // which a later per-row refresh would otherwise mis-read as a fresh change.
   lazy val imdbRatings = new ImdbRatings(movieCache, imdbClient, new ImdbRowUpdates(country.language),
@@ -59,7 +59,7 @@ trait RatingsWiring { self: WorkerWiring =>
       new OmdbBackoff(omdbAttemptStore), clock))
 
   // OMDb identifier backfill runs as a coarse worker TASK (TaskType.RefreshAllOmdb,
-  // handled by the BulkRefreshHandler in OperatorWiring). This reaper is just the
+  // handled by the BulkRefreshWork in OperatorWiring). This reaper is just the
   // daily, cluster-claimed ENQUEUER: it puts ONE sweep task on the queue per window
   // (the constant `bulkDedup` key collapses any overlap), so the work runs on the
   // TaskWorker with the rest of the pipeline's metrics/retries — not on a private
@@ -97,12 +97,12 @@ trait RatingsWiring { self: WorkerWiring =>
   // The Filmweb rating handler is wired only for a Filmweb-enabled country (its
   // TaskType is otherwise never enqueued — the EnrichmentReaper is the sole
   // enqueue path and there's no Filmweb source to move a value).
-  lazy val ratingHandlers: Seq[TaskHandler] = Seq(
-    new RatingHandler(TaskType.ImdbRating,    FreshnessKind.ImdbRating,    freshnessStore, ratingDueWindow, ratingCadenceStore, imdbRatings.refreshOneSync,         clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore),
-    new RatingHandler(TaskType.RtRating,      FreshnessKind.RtRating,      freshnessStore, ratingDueWindow, ratingCadenceStore, rottenTomatoesRatings.refreshOneSync, clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore),
-    new RatingHandler(TaskType.McRating,      FreshnessKind.McRating,      freshnessStore, ratingDueWindow, ratingCadenceStore, metascoreRatings.refreshOneSync,    clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore)
+  lazy val ratingHandlers: Seq[TaskWork] = Seq(
+    new RatingWork(TaskType.ImdbRating,    FreshnessKind.ImdbRating,    freshnessStore, ratingDueWindow, ratingCadenceStore, imdbRatings.refreshOneSync,         clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore),
+    new RatingWork(TaskType.RtRating,      FreshnessKind.RtRating,      freshnessStore, ratingDueWindow, ratingCadenceStore, rottenTomatoesRatings.refreshOneSync, clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore),
+    new RatingWork(TaskType.McRating,      FreshnessKind.McRating,      freshnessStore, ratingDueWindow, ratingCadenceStore, metascoreRatings.refreshOneSync,    clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore)
   ) ++ Option.when(filmwebEnabled)(
-    new RatingHandler(TaskType.FilmwebRating, FreshnessKind.FilmwebRating, freshnessStore, ratingDueWindow, ratingCadenceStore, filmwebRatings.refreshOneSync,      clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore))
+    new RatingWork(TaskType.FilmwebRating, FreshnessKind.FilmwebRating, freshnessStore, ratingDueWindow, ratingCadenceStore, filmwebRatings.refreshOneSync,      clock = clock, metrics = taskPipelineMetrics, attempts = enrichmentAttemptStore))
   // Cap on rating-refresh tasks the EnrichmentReaper enqueues per tick. The phase
   // spread keeps steady-state ticks small (~N·tickInterval/period per source ≈ a
   // handful across all four at the 1min cadence), so this only bites a cold/long-down

@@ -210,7 +210,7 @@ object CityCardServiceSpec {
     val queue     = new InMemoryTaskQueue
     val readModel = reads
     val service   = serviceFor(Country.Poland, store, readModel, queue, metrics, clock, cap)
-    val handler   = new RenderCityCardHandler(service)
+    val handler   = new RenderCityCardWork(service)
 
     def card(city: City, at: Instant): Unit = CityCardServiceSpec.card(store, city, at)
     def task(city: City): Task = Task("t", TaskType.RenderCityCard, CityCardService.dedupKey(city), Map(CityCardService.CityKey -> city.slug.value), 0)

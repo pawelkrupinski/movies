@@ -212,7 +212,7 @@ class PushCase(cli_harness.ToolCase):
         return self.git(self.checkout, "rev-parse", "HEAD")
 
     def hook(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None, stdin: Optional[str] = None,
-             bound: float = cli_harness.HANG_BOUND) -> cli_harness.Done:
+             bound: Optional[float] = None) -> cli_harness.Done:
         full: Dict[str, Optional[str]] = {"PREPUSH_NO_REUSE": "1", "PREPUSH_GATE_RETRY_SECONDS": "0",
                                           "HOME": self.path("home"), **ASK_ALL}
         full.update(env or {})

@@ -9,7 +9,7 @@ import models.TaskType
 
 /**
  * When a venue detail page is due: the ONE schedule the periodic [[DetailReaper]] enqueues on and the
- * [[EnrichDetailsHandler]] re-gates its pickup on. Shared, so the two agree on "due" — when they did not, the reaper
+ * [[EnrichDetailsWork]] re-gates its pickup on. Shared, so the two agree on "due" — when they did not, the reaper
  * enqueued a row on its phase boundary while the handler skipped it as still-fresh, so the same row churned the queue
  * every tick without ever refreshing (see [[DueWindow]]). A page's stamp says "we asked recently", never "we have data".
  */

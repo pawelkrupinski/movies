@@ -10,7 +10,7 @@ package models
 // and is registered in `Source.all` (for `Source.priority` + Mongo-key lookup) —
 // but deliberately NOT in `Cinema.all` / `byCity`, so the per-city/venue
 // invariants hold and it never renders as a venue row. See `CinemaCityScraper` /
-// `EnrichDetailsHandler`.
+// `EnrichDetailsWork`.
 case object CinemaCityChain extends Cinema("Cinema City", "Cinema City")
 // Network-level detail source for Cineworld UK, mirroring CinemaCityChain: the
 // chain's 87 venues share one `detailGroup` ("cineworld"), so their deferred

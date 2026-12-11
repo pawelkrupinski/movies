@@ -9,16 +9,16 @@ import tools.Eventually.eventually
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
-class BulkRefreshHandlerSpec extends AnyFlatSpec with Matchers {
+class BulkRefreshWorkSpec extends AnyFlatSpec with Matchers {
   import HandlerOutcome._
 
   private def task = Task("id", TaskType.RefreshAllImdb,
     EnrichTaskKeys.bulkDedup(TaskType.RefreshAllImdb), Map.empty, attempts = 1)
 
   private def handler(store: BulkTaskResultStore, run: () => BulkRefreshResult) =
-    new BulkRefreshHandler(TaskType.RefreshAllImdb, "test", run, store, tools.SpecClock.Pinned, tools.DaemonExecutors.virtualThreadEC("bulk-refresh"))
+    new BulkRefreshWork(TaskType.RefreshAllImdb, "test", run, store, tools.SpecClock.Pinned, tools.DaemonExecutors.virtualThreadEC("bulk-refresh"))
 
-  "BulkRefreshHandler" should "dispatch the run and return Done immediately" in {
+  "BulkRefreshWork" should "dispatch the run and return Done immediately" in {
     val runs = new AtomicInteger(0)
     val h    = handler(new InMemoryBulkTaskResultStore, () => { runs.incrementAndGet(); BulkRefreshResult.message("ok") })
 

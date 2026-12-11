@@ -11,7 +11,7 @@ import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.sharecards.ShareCardTestKit._
-import services.sharecards.{RenderShareCardHandler, ShareCardDrawing, ShareCardMetrics, ShareCardPosters, ShareCardRescrapes, ShareCardService, ShareCardStore}
+import services.sharecards.{RenderShareCardWork, ShareCardDrawing, ShareCardMetrics, ShareCardPosters, ShareCardRescrapes, ShareCardService, ShareCardStore}
 import services.tasks.MongoTaskQueue
 import tools.ConcurrentInstances
 import tools.ConcurrentInstances.{race, rounds, successes}
@@ -64,7 +64,7 @@ class ShareCardsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
         }
         val drainers = for { ((service, queue), w) <- services.zipWithIndex; thread <- 1 to 2 } yield () => {
           try {
-            val handler = new RenderShareCardHandler(service)
+            val handler = new RenderShareCardWork(service)
             Iterator.continually(queue.claim(WorkerId(s"worker-$w-$thread"), 1.minute, T0.plusSeconds(365L * 86400)))
               .takeWhile(_.isDefined).flatten.foreach { task => handler.handle(task); queue.complete(task.id, WorkerId(s"worker-$w-$thread")) }
             // A backfill sweep on each worker that read the film BEFORE its newer version, landing

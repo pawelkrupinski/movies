@@ -27,7 +27,7 @@ final class UptimeTriage(country: models.Country) {
   // External enrichment sources plus network-level (chain-wide) detail health.
   // Cinema City fetches a film's detail once per network and records it here as
   // one "Cinema City Enrichment" entry instead of one "<venue>|enrichment"
-  // sub-row per venue (see EnrichDetailsHandler / DetailEnricher.enrichmentServiceOverride).
+  // sub-row per venue (see EnrichDetailsWork / DetailEnricher.enrichmentServiceOverride).
   // A name missing from this list isn't dropped — `otherVerdicts` still picks it
   // up — but it falls into "Other" instead of classifying/rendering alongside the
   // rest of the Global section. Order here is the render order of the Global

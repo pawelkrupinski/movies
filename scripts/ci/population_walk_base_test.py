@@ -65,7 +65,7 @@ class PopulationWalkBaseTest(cli_harness.ToolCase):
 
     def run_tool(self, *args: str, env: Optional[Dict[str, Optional[str]]] = None, cwd: Optional[str] = None,
                  stdin: Optional[str] = None, tool: Optional[str] = None,
-                 bound: float = cli_harness.HANG_BOUND) -> cli_harness.Done:
+                 bound: Optional[float] = None) -> cli_harness.Done:
         os.makedirs(cwd or self.work, exist_ok=True)
         return super().run_tool(*args, env=env, cwd=cwd, stdin=stdin, tool=tool or self.tool, bound=bound)
 

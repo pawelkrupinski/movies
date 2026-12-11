@@ -179,6 +179,6 @@ object RecheckedAudit {
 
 /** Runs one [[RecheckedAudit]]'s task: a sample over what `ids` reads, or the re-check a sample
  *  queued. */
-final class RecheckedAuditHandler(val taskType: TaskType, audit: RecheckedAudit, ids: () => Option[Seq[CardId]]) extends TaskHandler {
+final class RecheckedAuditWork(val taskType: TaskType, audit: RecheckedAudit, ids: () => Option[Seq[CardId]]) extends TaskWork {
   def handle(task: Task): HandlerOutcome = audit.handle(task, ids)
 }

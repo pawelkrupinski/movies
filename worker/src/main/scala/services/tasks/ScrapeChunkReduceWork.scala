@@ -21,13 +21,13 @@ import models.TaskType
  *    abandoned run too, so one dead chunk degrades to a partial listing rather
  *    than losing the whole cinema.
  */
-class ScrapeChunkReduceHandler(
+class ScrapeChunkReduceWork(
   chunkScrapers: Map[String, ChunkedCinemaScraper],
   store:         ChunkScrapeStore,
   // Shares the plain/planner path's rule (and failure streak) — see the class doc.
   publisher:     ChunkedListingPublisher,
   clock:         java.time.Clock
-) extends TaskHandler with Logging {
+) extends TaskWork with Logging {
   import HandlerOutcome._
 
   override val taskType: TaskType = TaskType.ScrapeChunkReduce

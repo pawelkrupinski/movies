@@ -175,7 +175,7 @@ trait AgreementWiring { self: WorkerWiring =>
     managedResources.executor("identity host recovery")(tools.DaemonExecutors.boundedPool(s"identity-host-recovery-${country.code}",
       threads = 1, queueCapacity = 256, tools.WhenFull.RunOnCaller))
   /** The agreement's questions as queue tasks, and the tasks of the types before them still queued. */
-  lazy val agreementHandlers: Seq[services.tasks.TaskHandler] = agreementAsker +: agreementAsker.retired
+  lazy val agreementHandlers: Seq[services.tasks.TaskWork] = agreementAsker +: agreementAsker.retired
 }
 
 object AgreementWiring {

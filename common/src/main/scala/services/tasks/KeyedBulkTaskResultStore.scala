@@ -71,7 +71,7 @@ object KeyedBulkTaskResultStore {
 /**
  * Mongo-backed [[BulkTaskResultStore]], collection `bulk_task_results`, with the task queue's
  * relaxed `{w:1, j:false}` write concern ([[tools.MongoWriteConcerns.Bookkeeping]]). The worker writes
- * here from [[BulkRefreshHandler]] when a corpus walk finishes; the web reads it for the `/tasks`
+ * here from [[BulkRefreshWork]] when a corpus walk finishes; the web reads it for the `/tasks`
  * page. A tiny, bounded collection (≤ one row per bulk job type).
  */
 class MongoBulkTaskResultStore(db: Option[MongoDatabase]) extends KeyedBulkTaskResultStore(

@@ -25,7 +25,7 @@ import services.freshness.FreshnessStore
 class RatingEnqueuer(
   queue:     TaskProducer,
   freshness: FreshnessStore,
-  // The shared due schedule. The SAME instance must back the [[RatingHandler]] so
+  // The shared due schedule. The SAME instance must back the [[RatingWork]] so
   // this enqueue gate and that execution gate agree on what counts as due — see
   // [[DueWindow]].
   dueWindow: DueWindow,

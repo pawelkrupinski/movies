@@ -10,7 +10,7 @@ import services.tasks.BulkRefreshResult
  * IMDb rating maintenance — the IMDb side of the `*Ratings` pattern.
  *
  * Two refresh paths (both driven by the queue):
- *   1. **Per-row refresh** (`refreshOne`): the `RatingHandler` runs this for
+ *   1. **Per-row refresh** (`refreshOne`): the `RatingWork` runs this for
  *      one row once its TMDB stage has produced an `imdbId`.
  *   2. **Full-corpus refresh** (`refreshAll`): the operator-triggered bulk
  *      refresh, and the safety-net the `EnrichmentReaper` enqueues.
@@ -38,7 +38,7 @@ class ImdbRatings(
   // (synopsis, director, cast, …). Skips rows without an `imdbId` (TMDB-only —
   // IMDb hasn't cross-referenced the film yet).
   //
-  // Neither call is wrapped: a FAILED read propagates to `RatingHandler`, which
+  // Neither call is wrapped: a FAILED read propagates to `RatingWork`, which
   // records the attempt for /debug, leaves freshness and the cadence alone, and
   // lets the queue retry with backoff. Swallowing it here is what made IMDb's
   // 2026-07-30 CDN block look like ~47h of films that simply have no rating.

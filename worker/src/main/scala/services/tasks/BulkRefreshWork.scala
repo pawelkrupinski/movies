@@ -31,14 +31,14 @@ import models.TaskType
  * reads for the `/tasks` page. A `Skipped` overlapping trigger writes nothing, so
  * it can't clobber the good result of the run already in flight.
  */
-class BulkRefreshHandler(
+class BulkRefreshWork(
   override val taskType: TaskType,
   label:                 String,
   run:                   () => BulkRefreshResult,
   resultStore:           BulkTaskResultStore,
   clock:                 Clock,
   executionContext:      ExecutionContext
-) extends TaskHandler with Logging {
+) extends TaskWork with Logging {
   import HandlerOutcome._
 
   private val running = new AtomicBoolean(false)

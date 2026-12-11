@@ -74,7 +74,7 @@ class FlicksClient(
   protected def siteUrl: String = programmeUrl
 
   // Each populated day is one chunk, run as its own `ScrapeChunk` task (see
-  // ChunkedCinemaScraper / ScrapeChunkHandler). The days spread across the task
+  // ChunkedCinemaScraper / ScrapeChunkWork). The days spread across the task
   // queue and the shared Flicks pace gate instead of bursting from a single task
   // that parks a worker thread for that many back-to-back AJAX calls. The
   // in-process `fetch()` the trait composes (planChunks → fetchChunk →

@@ -17,7 +17,7 @@ import tools.Stoppable
 /** Does the actual work for one task type. The first thing a handler should do
  *  is re-check freshness and return `Skipped` if the data is already current —
  *  the queue hands out work without knowing whether it's still needed. */
-trait TaskHandler {
+trait TaskWork {
   def taskType: TaskType
   def handle(task: Task): HandlerOutcome
 }

@@ -66,7 +66,7 @@ object RatingTasks {
 
 /** Builds the cadence recorder the full-corpus `*Ratings.refreshAll` walks use to
  *  feed an operator bulk refresh's displayed-value changes into the SAME
- *  tmdbId-keyed adaptive cadence the per-row [[RatingHandler]] feeds. Lives here
+ *  tmdbId-keyed adaptive cadence the per-row [[RatingWork]] feeds. Lives here
  *  (not in the `modules` composition root) because the root can't name the
  *  `private[services]` [[models.CacheKey]] — it wires the recorder by
  *  value instead. */
@@ -78,7 +78,7 @@ object BulkCadenceRecorder {
 /** Records how long after a film's TMDB resolution each rating site FIRST tried
  *  to fetch its rating — the latency the [[EnrichmentReaper]]'s first pass now
  *  owns, since ratings are no longer enqueued the instant a film resolves. A
- *  narrow seam (like `ReadModelProjectionMetrics`) so [[RatingHandler]] doesn't depend on the
+ *  narrow seam (like `ReadModelProjectionMetrics`) so [[RatingWork]] doesn't depend on the
  *  Prometheus sink; `WorkerTaskMetrics` implements it, tests pass a spy or NoOp. */
 trait RatingLatencyMetrics {
   /** `site` is a [[FreshnessKind]] label (imdb/fw/rt/mc); `seconds` is clamped ≥ 0. */

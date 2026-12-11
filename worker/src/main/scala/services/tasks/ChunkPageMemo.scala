@@ -10,7 +10,7 @@ import play.api.Logging
 import tools.{DocCodec, DocumentExpiry, InMemoryStoreDocuments, KeyedStore, MongoStoreDocuments, StoreDocuments, StoreReader, StoreWriter}
 
 /** A chunk's last page and what it parsed to, by (cinema, chunk key): what lets a page identical to
- *  the last one skip its parse (`ScrapeChunkHandler`). A memo that cannot answer answers None, and the
+ *  the last one skip its parse (`ScrapeChunkWork`). A memo that cannot answer answers None, and the
  *  page is parsed — it is a saving, never an input. */
 trait ChunkPageMemo {
   def recall(cinema: String, key: String): Option[ChunkPageMemo.Entry]

@@ -15,7 +15,7 @@ import services.cinemas.{ChainFlicksFallback, CinemaScraperCatalog}
 import services.fallback.{FallbackEvent, FallbackState, FallbackStore, MongoFallbackStore}
 import services.schedule.AlwaysClaimScheduledRunStore
 import services.scrapes.{MongoScrapeArchiveRepository, ScrapeArchiveRepository}
-import services.tasks.{ClaimedPeriodicTask, InMemoryScrapeCostStore, MongoScrapeCostStore, ProxyParking, ScrapeCadence, ScrapeCinemaHandler, ScrapeCostEstimates, ScrapeCostStore, ScrapeFreshnessPolicy, ScrapePhasePlanner, ScrapeReaper, DueScrapes, ScrapeAdmission, ScrapeEnqueuer, ScrapeTick, GonePageScrapePolicy, PlainCinemaScrape}
+import services.tasks.{ClaimedPeriodicTask, InMemoryScrapeCostStore, MongoScrapeCostStore, ProxyParking, ScrapeCadence, ScrapeCinemaWork, ScrapeCostEstimates, ScrapeCostStore, ScrapeFreshnessPolicy, ScrapePhasePlanner, ScrapeReaper, DueScrapes, ScrapeAdmission, ScrapeEnqueuer, ScrapeTick, GonePageScrapePolicy, PlainCinemaScrape}
 import settings.{ScrapeBootRamp, ScrapeEnqueueSpreadSlices, ScrapeInitialDelay, ScrapeMaxEnqueuePerTick, ScrapeMaxOutstandingTasks, ScrapeTasksPerVenue}
 import tools.{DaemonExecutors, HostScrapeStats}
 
@@ -160,7 +160,7 @@ trait ScrapeWiring { self: WorkerWiring =>
       .filterNot(_.awaitingSource) // a retired source's venue is never scheduled: kept, not scraped
       .map { raw =>
         val retried = new RetryingCinemaScraper(raw, tools.Sleep.inMillis(sleep), maxAttempts = math.min(raw.maxFetchAttempts, scrapeAttemptCeiling))
-        // A chunked cinema is scraped via the task fan-out (ScrapeCinemaHandler
+        // A chunked cinema is scraped via the task fan-out (ScrapeCinemaWork
         // routes it to ChunkScrapePlanner) and its outcome is recorded at the
         // reduce step, so it skips the per-scrape AdaptiveTimeout — each chunk is
         // already its own bounded task. Everything else is bounded here: the whole
@@ -310,7 +310,7 @@ trait ScrapeWiring { self: WorkerWiring =>
   // enqueues each cinema at most once per freshness window, and the TaskWorker
   // scrapes it (skipping if a concurrent run already refreshed it).
 
-  // The shared scrape core, injected into ScrapeCinemaHandler: every scrape archived and handed to the
+  // The shared scrape core, injected into ScrapeCinemaWork: every scrape archived and handed to the
   // identity intake. The archive is wrapped to hand each landing to the content census, and to the
   // copied-feed detector (where one runs), and once more, outermost, to page for a gone venue nothing
   // else pages for.
@@ -371,8 +371,8 @@ trait ScrapeWiring { self: WorkerWiring =>
   lazy val gonePageScrapePolicy: GonePageScrapePolicy = new GonePageScrapePolicy(scrapeArchive)
   /** The venues due a scrape: what the reaper enqueues from and the handler re-checks a task by. */
   lazy val dueScrapes: DueScrapes = new DueScrapes(cinemaScrapers, freshnessStore, scrapeDueWindow, chunkRunInFlight)
-  lazy val scrapeCinemaHandler = new ScrapeCinemaHandler(
-    cinemaScrapers.map(s => ScrapeCinemaHandler.scraperKey(s.cinema) -> s).toMap, dueScrapes,
+  lazy val scrapeCinemaHandler = new ScrapeCinemaWork(
+    cinemaScrapers.map(s => ScrapeCinemaWork.scraperKey(s.cinema) -> s).toMap, dueScrapes,
     new PlainCinemaScrape(cinemaScrapeRunner, scrapeFreshnessPolicy, gonePageScrapePolicy, scrapeCostStore, stopwatch),
     Some(chunkScrapePlanner), gonePageScrapePolicy, scrapeFreshnessPolicy, clock)
 

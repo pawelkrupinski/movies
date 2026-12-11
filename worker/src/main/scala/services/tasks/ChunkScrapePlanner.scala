@@ -8,7 +8,7 @@ import play.api.Logging
 import services.cinemas.common.{ChunkPlan, ChunkedCinemaScraper, CinemaScraper, ListingReads, ListingStructure}
 
 /**
- * The PLAN ("split") step of a chunked scrape, called from `ScrapeCinemaHandler`
+ * The PLAN ("split") step of a chunked scrape, called from `ScrapeCinemaWork`
  * for a chunked cinema: enumerate the chunk keys (a nav/index fetch), start a
  * run (the per-cinema mutex in [[ChunkScrapeStore]]), and enqueue one
  * `ScrapeChunk` task per key. A day the plan's walk could not probe may hold films

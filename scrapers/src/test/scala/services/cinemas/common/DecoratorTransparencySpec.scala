@@ -15,7 +15,7 @@ import models.EmptyListing
  * Every scrape DECORATOR must answer for its delegate on everything except the listing.
  *
  * They did not, and it cost the UK its advance-booking programme.
- * `ScrapeChunkReduceHandler` publishes a partial reduce as
+ * `ScrapeChunkReduceWork` publishes a partial reduce as
  * `PreScrapedCinemaScraper(listingComplete = false)` so `MovieCache` skips its prune —
  * but `WorkerWiring.publishScrape` wraps that in a recording/fallback decorator before
  * `CinemaScrapeRunner` reads the flag, and every decorator hand-copied `cinema` +

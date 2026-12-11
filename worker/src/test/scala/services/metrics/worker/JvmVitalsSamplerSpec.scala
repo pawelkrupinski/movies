@@ -24,7 +24,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     val scheduler = new tools.ManualScheduler(clock)
     val reads     = new java.util.concurrent.atomic.AtomicInteger
     val sampler   = new JvmVitalsSampler(new PrometheusRegistry(), readNmtSummary = () => { reads.incrementAndGet(); "" },
-      readProcStatus = () => "", scheduler = scheduler)
+      readProcessStatus = () => "", scheduler = scheduler)
     scheduler.advance(java.time.Duration.ofMinutes(3))
     reads.get shouldBe 0
     sampler.start()
@@ -97,7 +97,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   "JvmVitalsSampler.sample" should "publish per-category committed bytes onto the registry" in {
     val registry = new PrometheusRegistry()
     val sampler  = new JvmVitalsSampler(
-      registry, readNmtSummary = () => nmtSummary, readProcStatus = () => procStatus, scheduler = idle)
+      registry, readNmtSummary = () => nmtSummary, readProcessStatus = () => procStatus, scheduler = idle)
 
     sampler.sample()
     val text = PrometheusExposition.render(registry)
@@ -111,7 +111,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   it should "publish RSS and the RSS − NMT-committed off-book gap" in {
     val registry = new PrometheusRegistry()
     val sampler  = new JvmVitalsSampler(
-      registry, readNmtSummary = () => nmtSummary, readProcStatus = () => procStatus, scheduler = idle)
+      registry, readNmtSummary = () => nmtSummary, readProcessStatus = () => procStatus, scheduler = idle)
 
     sampler.sample()
     val text = PrometheusExposition.render(registry)
@@ -127,7 +127,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   it should "leave the off-book gap unpublished when NMT reports no categories, while RSS still is" in {
     val registry = new PrometheusRegistry()
     val sampler  = new JvmVitalsSampler(
-      registry, readNmtSummary = () => "Native memory tracking is not enabled", readProcStatus = () => procStatus,
+      registry, readNmtSummary = () => "Native memory tracking is not enabled", readProcessStatus = () => procStatus,
       scheduler = idle)
 
     sampler.sample()
@@ -140,7 +140,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   it should "publish what could be read, then raise the failure of the NMT read it could not make" in {
     val registry = new PrometheusRegistry()
     val sampler  = new JvmVitalsSampler(
-      registry, readNmtSummary = () => throw new IllegalStateException("nmt down"), readProcStatus = () => procStatus, scheduler = idle)
+      registry, readNmtSummary = () => throw new IllegalStateException("nmt down"), readProcessStatus = () => procStatus, scheduler = idle)
 
     val failure = the[IllegalStateException] thrownBy sampler.sample()
 

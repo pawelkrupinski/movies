@@ -66,7 +66,7 @@ trait MetricsWiring { self: WorkerWiring =>
     new CinemaScrapeCensus(cinemaScrapers, freshnessStore,
       workerMetrics.scrapeOldestAgeGauge, workerMetrics.scrapeNeverScrapedGauge, workerMetrics.scrapeAgeQuantileGauge,
       workerMetrics.scrapeDueVenuesGauge, scrapeDueWindow,
-      cinema => chunkScrapers.contains(services.tasks.ScrapeCinemaHandler.scraperKey(cinema)),
+      cinema => chunkScrapers.contains(services.tasks.ScrapeCinemaWork.scraperKey(cinema)),
       country, clock = clock, ticks = ticks, threadPools = threadPools))
   // The other half of that picture: cinemas that scrape FINE and produce nothing.
   // A drifted selector keeps its scrape fresh, so the census above reads it as

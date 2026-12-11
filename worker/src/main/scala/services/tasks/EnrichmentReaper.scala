@@ -40,7 +40,7 @@ import models.FreshnessKind
  *
  * A sweep only enqueues rows the source can act on (IMDb needs an imdbId; the
  * others need a resolved tmdbId), matching the old walks' scope. Enqueue is
- * deduped by the queue's unique index and re-gated by [[RatingHandler]] at
+ * deduped by the queue's unique index and re-gated by [[RatingWork]] at
  * pickup using the SAME [[DueWindow]], so the handler skips a task iff this
  * reaper would no longer enqueue it (a race where another machine refreshed it
  * first) — never a task that is still due. On a multi-machine worker each tick is gated by a cluster-wide
@@ -53,7 +53,7 @@ class EnrichmentReaper(
   freshness: FreshnessStore,
   // The per-row enqueue decision (eligible sources, tmdbId-keyed dedup, due gate), shared with the newcomer-fold path so
   // the two can't drift: the wiring hands `MovieService` the SAME instance for the newcomer kick. Its due schedule must
-  // be the instance `RatingHandler` re-gates on — see [[DueWindow]].
+  // be the instance `RatingWork` re-gates on — see [[DueWindow]].
   enqueuer:  RatingEnqueuer,
   // Cap on enqueues per tick. The phase spread keeps steady-state ticks small,
   // but a cold or long-down corpus has every row due at once; capping bounds that

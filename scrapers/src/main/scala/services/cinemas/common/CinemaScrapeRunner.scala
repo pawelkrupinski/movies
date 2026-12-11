@@ -10,7 +10,7 @@ import services.scrapes.ScrapeArchiveRepository
 /**
  * The per-cinema scrape core: fetch a cinema's current listings and hand them to the identity intake,
  * archiving the attempt either way. Shared so the "what happens for one cinema" rule lives in one place:
- * the queue-driven `ScrapeCinemaHandler` calls this for each scrape task, and the fixture harness calls
+ * the queue-driven `ScrapeCinemaWork` calls this for each scrape task, and the fixture harness calls
  * it directly. It deliberately does NOT catch scrape failures — each caller decides what a failure means
  * (the handler logs and lets the reaper retry).
  */

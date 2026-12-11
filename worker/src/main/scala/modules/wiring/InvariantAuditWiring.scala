@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 
 import services.readmodel.ReadModelContentAudit
 import services.sharecards.ShareCardAudit
-import services.tasks.{ClaimedEnqueueReaper, Enqueued, RecheckedAudit, RecheckedAuditHandler, TaskHandler}
+import services.tasks.{ClaimedEnqueueReaper, Enqueued, RecheckedAudit, RecheckedAuditWork, TaskWork}
 import models.TaskType
 import settings.{ReadModelAuditSample, ShareCardAuditSample}
 
@@ -30,10 +30,10 @@ trait InvariantAuditWiring { self: WorkerWiring =>
       sampleSize = configuration.shareCardAuditSample(ShareCardAuditSample(50)))(
       ShareCardAudit.check(_, readModelRepository, shareCardStore))
 
-  lazy val auditHandlers: Seq[TaskHandler] =
-    Seq(new RecheckedAuditHandler(TaskType.AuditReadModelContent, readModelContentAudit, () => readModelRepository.findAllMovieIdsChecked().answered)) ++
+  lazy val auditHandlers: Seq[TaskWork] =
+    Seq(new RecheckedAuditWork(TaskType.AuditReadModelContent, readModelContentAudit, () => readModelRepository.findAllMovieIdsChecked().answered)) ++
     Option.when(shareCardsEnabled)(
-      new RecheckedAuditHandler(TaskType.AuditShareCards, shareCardAudit, () => ShareCardAudit.ids(readModelRepository)))
+      new RecheckedAuditWork(TaskType.AuditShareCards, shareCardAudit, () => ShareCardAudit.ids(readModelRepository)))
 
   /** Hourly each, the first well after boot so it never lands on the boot heal. */
   lazy val auditReapers: Seq[ClaimedEnqueueReaper] = managedResources.stoppingEach({

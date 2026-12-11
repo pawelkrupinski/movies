@@ -24,7 +24,7 @@ import models.TaskType
  * the refresh attempt (success or no-op), so it isn't due again until its next
  * window.
  */
-class RatingHandler(
+class RatingWork(
   override val taskType: TaskType,
   kind:                  FreshnessKind,
   freshness:             FreshnessStore,
@@ -39,7 +39,7 @@ class RatingHandler(
   // Where each attempt's outcome is recorded for the /debug per-film expand
   // section. Defaults to NoOp so scripts/tests opt in rather than out.
   attempts:              EnrichmentAttemptStore = EnrichmentAttemptStore.NoOp
-) extends TaskHandler {
+) extends TaskWork {
   import HandlerOutcome._
 
   override def handle(task: Task): HandlerOutcome = {

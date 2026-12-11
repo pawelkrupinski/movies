@@ -3,7 +3,7 @@ package tools
 import services.tasks.WorkerId
 
 import java.util.concurrent.atomic.AtomicReference
-import services.venuepages.EnrichDetailsHandler
+import services.venuepages.EnrichDetailsWork
 import clients.{HttpTmdbClient, TmdbClient}
 import models.{Cinema, City, CitySlug}
 import modules.wiring.WorkerWiring
@@ -110,7 +110,7 @@ trait TestWiring extends WorkerWiring {
     def subscribe(handler: PartialFunction[DomainEvent, Unit]): Unit = ()
     def publish(event: DomainEvent): Unit = { detailEventBuffer.add(event); () }
   }
-  override lazy val enrichDetailsHandler = new EnrichDetailsHandler(detailEnrichersByGroup, detailSchedule,
+  override lazy val enrichDetailsHandler = new EnrichDetailsWork(detailEnrichersByGroup, detailSchedule,
     detailPageReader(detailCaptureBus),
     new services.venuepages.DetailRowLanding(movieCache, new services.venuepages.LandedPages(venuePageStore, country.language),
       screeningTokens), clock)
@@ -283,7 +283,7 @@ trait TestWiring extends WorkerWiring {
 
   /**
    * Refresh every film's ratings by DRIVING PRODUCTION'S OWN PATH: the enrichment
-   * reaper enqueues, the real `RatingHandler`s work the queue.
+   * reaper enqueues, the real `RatingWork`s work the queue.
    *
    * This used to walk the corpus itself and call each refresher directly, and every
    * rule it restated along the way drifted from the one production actually uses:

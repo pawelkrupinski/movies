@@ -6,7 +6,7 @@ import models.CacheKey
 import play.api.Logging
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome}
 import services.evidence.LatestTitleYear
-import services.tasks.{HandlerOutcome, Task, TaskHandler}
+import services.tasks.{HandlerOutcome, Task, TaskWork}
 import models.TaskType
 
 /** Builds the dedup key, freshness key, and payload for an `EnrichDetails` task.
@@ -59,14 +59,14 @@ object EnrichDetailsTasks {
  * phase boundary while the handler skipped it as still-fresh, so the same row
  * churned the queue every tick without ever refreshing (see [[services.tasks.DueWindow]]). A
  * TRANSIENTLY failed fetch is reported `Done` without marking fresh, so the
- * reaper asks again on its next tick — but only [[EnrichDetailsHandler.ImmediateRetries]]
+ * reaper asks again on its next tick — but only [[EnrichDetailsWork.ImmediateRetries]]
  * times in a row; past that it is stamped and waits its normal window, so a page that
  * keeps failing is asked a few times an outage, not once a minute for its length. A
  * DURABLY gone page (404/410) is stamped instead — there, leaving it stale is
  * what makes the worker spin, because an unstamped key is due on every reaper
  * tick forever. See [[services.cinemas.common.DetailFetchOutcome]].
  */
-class EnrichDetailsHandler(
+class EnrichDetailsWork(
   enrichersByGroup: Map[String, DetailEnricher],
   // SAME instance the DetailReaper enqueues on — see the class doc / [[DetailSchedule]].
   schedule:         DetailSchedule,
@@ -75,7 +75,7 @@ class EnrichDetailsHandler(
   // What a read page changes on the row it was asked for ([[DetailRowLanding]]).
   landing:          DetailRowLanding,
   clock:            Clock
-) extends TaskHandler with Logging {
+) extends TaskWork with Logging {
 
   // Consecutive transient failures per task key. In memory on purpose, like ScrapeFreshnessPolicy's streak: losing it
   // on a restart costs at most ImmediateRetries extra asks per page.
@@ -113,7 +113,7 @@ class EnrichDetailsHandler(
         // refusals every 3h from one IP to a site that had blocked it. Past the budget the failure is not a blip,
         // so stamp it and let the page wait its normal (phase-spread) window like a gone one.
         val streak = consecutiveFailures.merge(task.dedupKey, 1, (a, b) => a + b)
-        if (streak > EnrichDetailsHandler.ImmediateRetries) {
+        if (streak > EnrichDetailsWork.ImmediateRetries) {
           consecutiveFailures.remove(task.dedupKey)
           markAsked(task)
         } else Done
@@ -154,7 +154,7 @@ class EnrichDetailsHandler(
   }
 }
 
-object EnrichDetailsHandler {
+object EnrichDetailsWork {
 
   /** Transient failures in a row a detail page is asked again at the reaper's tick before it waits its normal window —
    *  enough to ride out a blip, not enough to hammer a site that is refusing us. */

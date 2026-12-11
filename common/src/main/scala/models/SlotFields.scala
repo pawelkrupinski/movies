@@ -5,7 +5,7 @@ import java.util.Locale
 /**
  * The fields a venue publishes, as a cinema slot may hold them — one rule per field for every path
  * that writes a slot: the listing ([[CinemaSlotBuilder]]) and a detail page landing on it
- * (`EnrichDetailsHandler`). A parser hands the pipeline whatever its source printed; these are
+ * (`EnrichDetailsWork`). A parser hands the pipeline whatever its source printed; these are
  * where it becomes something a card can serve, so a client cannot leak a spelling, a list or a
  * link the card would show broken.
  *

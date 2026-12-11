@@ -49,8 +49,8 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
         own.map(c => new StubCinemaScraper(c, throw new HttpStatusException(500, "GET", "https://own.example", None)))
     val reaper    = ScrapeReapers(scrapers, queue, fresh, clock = clock, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
     private val runner = new CinemaScrapeRunner({ val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.movies.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, clock) }, clock)
-    val handler   = ScrapeCinemaHandlers(
-      scrapers.map(s => ScrapeCinemaHandler.scraperKey(s.cinema) -> (s: CinemaScraper)).toMap,
+    val handler   = ScrapeCinemaWorks(
+      scrapers.map(s => ScrapeCinemaWork.scraperKey(s.cinema) -> (s: CinemaScraper)).toMap,
       runner, fresh, new DueWindow(60.minutes), clock, scrapeFreshness = Some(policy))
 
     /** One reaper tick, then the worker runs everything it enqueued. What it ran, by venue. */

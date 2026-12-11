@@ -11,7 +11,7 @@ class TaskRunController(cc: ControllerComponents, adminAction: AdminAction, queu
                         clock: java.time.Clock) extends AbstractController(cc) {
 
   /** The corpus-wide runs the `/tasks` page buttons trigger. Each maps a short
-   *  job slug → the bulk TaskType the worker's `BulkRefreshHandler` consumes; the
+   *  job slug → the bulk TaskType the worker's `BulkRefreshWork` consumes; the
    *  worker calls that source's existing `refreshAll`, or runs the
    *  identity projection pass (`settle`) on demand. */
   private val BulkJobs: Map[String, TaskType] = Map(

@@ -219,7 +219,7 @@ class PageTestsLocalTest(cli_harness.ToolCase):
             open(hold, "w").close()
             with open(hold + ".fifo", "w"):
                 pass
-            output, _ = run.communicate(timeout=cli_harness.HANG_BOUND)
+            output, _ = run.communicate(timeout=cli_harness.hang_bound())
         finally:
             if run.poll() is None:
                 cli_harness.kill_group(run)

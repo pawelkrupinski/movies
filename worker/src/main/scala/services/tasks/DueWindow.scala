@@ -10,8 +10,8 @@ import tools.DueBoundary
  * A single, deterministic per-key refresh schedule, shared by a periodic *reaper*
  * (which enqueues due keys) and its *handler* (which re-checks at pickup). Both
  * MUST decide "due" with this one function. Used for rating refresh
- * ([[EnrichmentReaper]] + [[RatingHandler]], period = the 4h rating TTL) and for
- * cinema scraping ([[ScrapeReaper]] + [[ScrapeCinemaHandler]], period = the scrape
+ * ([[EnrichmentReaper]] + [[RatingWork]], period = the 4h rating TTL) and for
+ * cinema scraping ([[ScrapeReaper]] + [[ScrapeCinemaWork]], period = the scrape
  * freshness window).
  *
  * The reaper and handler MUST share one instance, or they disagree: when the

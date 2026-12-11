@@ -9,10 +9,10 @@ import models.TaskType
  * the task type's HTTP path ([[TaskDispatch.httpPathOf]]), its wall-clock timed — and settles what it
  * answered ([[TaskSettlement]]).
  */
-final class TaskDispatch(handlers: Seq[TaskHandler], settlement: TaskSettlement, stopwatch: tools.Stopwatch) {
+final class TaskDispatch(handlers: Seq[TaskWork], settlement: TaskSettlement, stopwatch: tools.Stopwatch) {
   import TaskWorker.PollResult
 
-  private val byType: Map[TaskType, TaskHandler] = handlers.map(h => h.taskType -> h).toMap
+  private val byType: Map[TaskType, TaskWork] = handlers.map(h => h.taskType -> h).toMap
 
   /** How many task types have a handler. */
   def handlerCount: Int = byType.size

@@ -14,7 +14,7 @@ import tools.Stopwatch
 
 /**
  * The enrichment flow every URL-keyed rating site shares, over the site's port ([[SiteRatings.Site]], below): the queue's per-row
- * refresh (`RatingHandler`), the operator's full-corpus walk (`/tasks`) and the re-check of given films
+ * refresh (`RatingWork`), the operator's full-corpus walk (`/tasks`) and the re-check of given films
  * (`services.refresh.RatingRefreshSource`). The site finds and reads pages; this decides what is written, through the
  * cache's per-title lock, and what the adaptive cadence is told.
  *

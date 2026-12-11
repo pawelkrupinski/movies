@@ -2,7 +2,7 @@ package modules
 
 import scala.concurrent.Future
 
-import controllers.{AssetsComponents, CspFilter, TruncationTolerantHttpErrorHandler}
+import controllers.{AssetsComponents, CspFilter, TruncationTolerantHttpErrors}
 import models.Country
 import modules.webwiring.Wiring
 import play.api.*
@@ -196,7 +196,7 @@ class AppComponents(applicationContext: Context, val env: Env, val country: Coun
   // variant so `EntityStreamException` from client-side body cutoffs
   // (most of /uptime/img-event's beacon noise) lands at WARN rather
   // than ERROR — see the class comment for the full rationale.
-  override lazy val httpErrorHandler: HttpErrorHandler = new TruncationTolerantHttpErrorHandler(
+  override lazy val httpErrorHandler: HttpErrorHandler = new TruncationTolerantHttpErrors(
     HttpErrorConfig(showDevErrors = environment.mode != Mode.Prod, playEditor = configuration.getOptional[String]("play.editor")),
     devContext.map(_.sourceMapper),
     Some(router)

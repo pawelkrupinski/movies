@@ -18,7 +18,7 @@ import tools.ThreadPools
 
 /**
  * Surfaces the rating runs that HAVEN'T happened — the gap the first-attempt
- * histogram can't show. [[services.tasks.RatingHandler]]'s
+ * histogram can't show. [[services.tasks.RatingWork]]'s
  * `kinowo_worker_rating_first_attempt_delay_seconds` only times runs that DID
  * happen, so a TMDB-resolved film whose RT/MC has no match, or whose source is
  * starved by the enqueue cap, simply never produces a sample — invisible on the

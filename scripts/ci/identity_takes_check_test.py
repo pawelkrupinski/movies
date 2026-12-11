@@ -197,7 +197,7 @@ class TakesCase(cli_harness.ToolCase):
         else:
             self.write(f"status-{self.c[n]}", state + "\n")
 
-    def run_check(self, env: Optional[Env] = None, bound: float = cli_harness.HANG_BOUND) -> int:
+    def run_check(self, env: Optional[Env] = None, bound: Optional[float] = None) -> int:
         shutil.rmtree(self.path("out"), ignore_errors=True)
         base: Env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": self.c[3], "RUNNER_TEMP": self.work,
                      "IDENTITY_TAKES_HISTORY_BACKOFF": "0"}
