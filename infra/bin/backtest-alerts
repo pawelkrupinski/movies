@@ -103,7 +103,8 @@ from backtest_checks import (backtest, check_incidents, conditional_metrics_to_c
 from backtest_prometheus import Prometheus, QueryTimeout, fetch_range, is_query_timeout  # noqa: E402
 from backtest_replay import LiveSource, Replay, Snapshot, replay_arguments  # noqa: E402
 from backtest_rules import (ALLOWLIST, INCIDENTS, alerts_named_in_log, expand_recordings, grafana_as_prometheus,  # noqa: E402
-                            load_recordings, load_rules, load_yaml, select_alerts, stale_recordings)
+                            load_recordings, load_rules, load_yaml, select_alerts, stale_recordings,
+                            unknown_selection)
 from backtest_run import refresh_metric_names, run_backtest  # noqa: E402
 from backtest_series import (episodes, firing_steps, freshness, grid_of, iso, noisy_episodes, parse_time,  # noqa: E402
                              rollout_start, seconds, summarise, verdict)
@@ -114,7 +115,7 @@ __all__ = ["ALLOWLIST", "INCIDENTS", "LiveSource", "Prometheus", "QueryTimeout",
            "iso", "load_recordings", "load_rules", "load_yaml", "main", "metric_names", "metric_rollouts",
            "noisy_episodes", "observed_fraction", "parse_time", "refresh_metric_names", "replay_arguments",
            "rollout_queries", "rollout_start", "run_backtest", "seconds", "select_alerts", "stale_conditional_metrics",
-           "stale_recordings", "summarise", "verdict"]
+           "stale_recordings", "summarise", "unknown_selection", "verdict"]
 
 DEFAULT_PROMETHEUS = "http://10.20.0.11:9090"
 DEFAULT_SOCKS = "127.0.0.1:1080"

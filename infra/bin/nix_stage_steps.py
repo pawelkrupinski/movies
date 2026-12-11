@@ -36,6 +36,15 @@ NOT_STAGED = ("bin/stage-nixos-closures exited 2 -- it could not read the flake 
               " as every host being up to date.")
 
 
+def host_names(code: int, stdout: str) -> List[str]:
+    """The names `nix eval --json` listed; none when it failed, said something that is no JSON, or listed no array."""
+    try:
+        names: object = json.loads(stdout) if code == 0 else []
+    except ValueError:
+        names = []
+    return [str(n) for n in cast(List[object], names)] if isinstance(names, list) else []
+
+
 class Steps:
     def __init__(self, infra: str, env: Mapping[str, str], runner: tool_process.Runner, actions: tool_actions.Actions,
                  out: TextIO) -> None:
@@ -49,11 +58,7 @@ class Steps:
         listed = self.runner.capture(tool_process.Command(
             ["nix", "eval", "--json", ".#nixosConfigurations", "--apply", "builtins.attrNames"], self.env, cwd=self.infra))
         self.out.write(listed.stderr)
-        try:
-            names: object = json.loads(listed.stdout) if listed.code == 0 else []
-        except ValueError:
-            names = []
-        return [str(n) for n in cast(List[object], names)] if isinstance(names, list) else []
+        return host_names(listed.code, listed.stdout)
 
     def evaluate(self) -> int:
         hosts = self.hosts()

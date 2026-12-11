@@ -524,6 +524,11 @@ class AlertSelection(unittest.TestCase):
     def test_a_log_naming_no_alert_selects_all(self):
         self.assertEqual(bt.select_alerts(self.ALERTS, log_text="  - conditional_metrics: x\n"), sorted(self.ALERTS))
 
+    def test_an_unknown_alert_or_rule_file_is_refused_by_name(self):
+        self.assertEqual(bt.unknown_selection(["Nope", "Also"], [], self.ALERTS), "unknown alert(s): Also, Nope")
+        self.assertEqual(bt.unknown_selection(["HostDown"], ["b.rules"], self.ALERTS), "unknown rule file(s): b.rules")
+        self.assertIsNone(bt.unknown_selection(["HostDown"], ["hosts.rules"], self.ALERTS))
+
     def test_a_group_no_alert_belongs_to_selects_nothing(self):
         self.assertEqual(bt.select_alerts(self.ALERTS, groups=["b.rules"]), [])
 

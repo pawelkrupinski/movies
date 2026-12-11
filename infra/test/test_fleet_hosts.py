@@ -107,6 +107,21 @@ class AddressComesFromTheFlake(unittest.TestCase):
         self.assertEqual([], flake.asked, "an unknown name must not be evaluated")
 
 
+class WhatNixAnswers(unittest.TestCase):
+    def test_a_success_is_its_trimmed_output(self):
+        self.assertEqual(fleet_hosts.nix_answer(0, "1.2.3.4\n", ""), ("1.2.3.4", None))
+
+    def test_a_failure_is_the_last_line_it_said_or_its_exit_code(self):
+        self.assertEqual(fleet_hosts.nix_answer(1, "", "warning\nerror: no such attribute\n"),
+                         (None, "error: no such attribute"))
+        self.assertEqual(fleet_hosts.nix_answer(3, "", ""), (None, "exit 3"))
+
+    def test_the_machines_are_the_configurations_named_and_an_error_passes_through(self):
+        self.assertEqual(fleet_hosts.machine_names('["a", "b"]', None), (["a", "b"], None))
+        self.assertEqual(fleet_hosts.machine_names(None, "no nix"), (None, "no nix"))
+        self.assertEqual(fleet_hosts.machine_names(None, None), (None, None))
+
+
 class WhoYouArriveAs(unittest.TestCase):
     def test_the_login_is_a_person_and_never_the_staging_account(self):
         # `nixdeploy`'s key is a forced command with `restrict` and has no sudo, so it cannot give

@@ -576,7 +576,7 @@ mixed	infra/bin/backtest_rules.py:_documents	3
 mixed	infra/bin/backtest_run.py:_conclude	5
 mixed	infra/bin/backtest_run.py:_prepare	5
 mixed	infra/bin/backtest_run.py:_save	3
-mixed	infra/bin/backtest_run.py:_selection	8
+mixed	infra/bin/backtest_run.py:_selection	6
 mixed	infra/bin/backtest_run.py:run_backtest	6
 mixed	infra/bin/check_steps.py:dashboard	3
 mixed	infra/bin/check_steps.py:dependencies	3
@@ -592,12 +592,11 @@ mixed	infra/bin/cloudflare_ci_edge_allow.py:vault_has_key	3
 mixed	infra/bin/deploy:_apply	5
 mixed	infra/bin/deploy:_closure_on_host	4
 mixed	infra/bin/deploy:_deploy_address	4
-mixed	infra/bin/deploy:_launch	7
+mixed	infra/bin/deploy:_launch	3
 mixed	infra/bin/deploy:_run_command	4
 mixed	infra/bin/deploy:_stand_in	3
 mixed	infra/bin/deploy:_switch	3
 mixed	infra/bin/deploy:_verify	3
-mixed	infra/bin/deploy:check_checkout	6
 mixed	infra/bin/deploy:deploy	6
 mixed	infra/bin/deploy:flake_ref	3
 mixed	infra/bin/deploy:follow_switch	8
@@ -608,8 +607,6 @@ mixed	infra/bin/deploy:same_flake_tree	5
 mixed	infra/bin/deploy:ssh_g_hostname	3
 mixed	infra/bin/fleet-ssh:install_ssh_config	4
 mixed	infra/bin/fleet-ssh:write_ssh_config	7
-mixed	infra/bin/fleet_hosts.py:Flake._run	5
-mixed	infra/bin/fleet_hosts.py:Flake.hosts	5
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.generate	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.host_keys	9
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.list_old_keys	3
@@ -625,13 +622,11 @@ mixed	infra/bin/image_pins.py:Registry.tags	4
 mixed	infra/bin/nix_path.py:find_nix	9
 mixed	infra/bin/nix_path.py:put_nix_on_path	4
 mixed	infra/bin/nix_stage_steps.py:Steps.evaluate	4
-mixed	infra/bin/nix_stage_steps.py:Steps.hosts	5
 mixed	infra/bin/nix_stage_steps.py:Steps.stage	3
 mixed	infra/bin/nix_update_mongodb.py:_newest_on_docker_hub	3
 mixed	infra/bin/nix_update_mongodb.py:_tag_digest	4
 mixed	infra/bin/nix_update_mongodb.py:_verified_hash	3
 mixed	infra/bin/nix_update_mongodb.py:bump_mongodb	6
-mixed	infra/bin/nix_update_mongodb.py:mongodb_releases	5
 mixed	infra/bin/push_gh_secrets.py:push_rows	7
 mixed	infra/bin/push_k8s_secrets.py:Cluster.hashes	5
 mixed	infra/bin/secrets_map.py:Vault.keys	3
@@ -1384,7 +1379,7 @@ mixed	scripts/lib/identity_tooling/base/identity_older_refs.py:older_titles	4
 mixed	scripts/lib/identity_tooling/base/identity_older_refs.py:subpackage	4
 mixed	scripts/lib/identity_tooling/base/identity_tree_seeds.py:Seeds.candidates	4
 mixed	scripts/lib/identity_tooling/base/identity_tree_seeds.py:Seeds.compiling	3
-mixed	scripts/lib/identity_tooling/base/identity_tree_seeds.py:Seeds.nearest	9
+mixed	scripts/lib/identity_tooling/base/identity_tree_seeds.py:Seeds.nearest	6
 mixed	scripts/lib/identity_tooling/cache/identity_captures.py:Captures.capture	3
 mixed	scripts/lib/identity_tooling/cache/identity_captures.py:Captures.download	6
 mixed	scripts/lib/identity_tooling/cache/identity_captures.py:Captures.of_ref	9
@@ -1394,7 +1389,7 @@ mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.fresh	
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.sbt	4
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.seed_checkout	3
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:newer_source	7
-mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.download	7
+mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.download	3
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.holds	3
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.key	4
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.newest	6

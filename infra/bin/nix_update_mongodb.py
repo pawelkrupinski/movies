@@ -16,7 +16,7 @@ import re
 import subprocess
 import urllib.error
 import urllib.request
-from typing import Dict, List, Optional, Pattern, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Pattern, Sequence, Tuple
 
 REPO = pathlib.Path(__file__).resolve().parents[1]  # infra/, the flake root
 ROOT = REPO.parent  # the git checkout
@@ -107,7 +107,11 @@ def rewrite_tags(text: str, current: str, version: str) -> str:
 
 def mongodb_releases() -> Dict[str, Dict[str, Optional[str]]]:
     """{version: {archive url: published sha256}} for every production release."""
-    listing = json.loads(fetch("https://downloads.mongodb.org/full.json"))
+    return releases_in(json.loads(fetch("https://downloads.mongodb.org/full.json")))
+
+
+def releases_in(listing: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Dict[str, Optional[str]]]:
+    """{version: {archive url: published sha256}} of the production releases in MongoDB's `full.json`."""
     out: Dict[str, Dict[str, Optional[str]]] = {}
     for release in listing["versions"]:
         if not release.get("production_release"):

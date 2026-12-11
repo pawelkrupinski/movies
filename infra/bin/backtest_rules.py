@@ -220,6 +220,18 @@ def alerts_named_in_log(text: str, known: Iterable[str]) -> Set[str]:
     return {match.group(1) for match in found if match and match.group(1) in known}
 
 
+def unknown_selection(names: Iterable[str], groups: Iterable[str], alerts: Mapping[str, Rule]) -> Optional[str]:
+    """Why a run asking for these alerts and rule files is refused: it names one no rule defines; None when it names
+    only known ones."""
+    unknown = set(names) - set(alerts)
+    if unknown:
+        return "unknown alert(s): %s" % ", ".join(sorted(unknown))
+    unknown_groups = set(groups) - {rule["file"] for rule in alerts.values()}
+    if unknown_groups:
+        return "unknown rule file(s): %s" % ", ".join(sorted(unknown_groups))
+    return None
+
+
 def select_alerts(alerts: Mapping[str, Rule], names: Iterable[str] = (), groups: Iterable[str] = (),
                   log_text: Optional[str] = None) -> Optional[List[str]]:
     """The union of the named alerts, the alerts of the named rule files and the alerts a log names.

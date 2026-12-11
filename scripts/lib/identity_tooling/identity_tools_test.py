@@ -20,7 +20,8 @@ from identity_tooling import identity_what_if_record  # noqa: E402
 from identity_tooling.cache.identity_classpath import classpath_line  # noqa: E402
 from identity_tooling.base.identity_context import Context, Failed  # noqa: E402
 from identity_tooling.base.identity_lock import Locks  # noqa: E402
-from identity_tooling.cache.identity_recordings import Recordings  # noqa: E402
+from identity_tooling.base.identity_tree_seeds import Seeds, closest  # noqa: E402
+from identity_tooling.cache.identity_recordings import Recordings, fetch_request  # noqa: E402
 from governor.jvm_gate import FileLock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
@@ -141,6 +142,27 @@ class IdentityToolsTest(unittest.TestCase):
         with self.assertRaises(Failed):
             identity_what_if_record.TakesDownloads(ctx).download("123456", "de", os.path.join(self.work, "other"))
 
+    def test_nearest_skips_the_ref_itself_and_a_tree_compiling_now(self) -> None:
+        class Held(Seeds):
+            def candidates(self) -> list[str]:
+                return ["/t/abc", "/t/busy", "/t/far", "/t/near"]
+
+            def compiling(self, tree: str) -> bool:
+                return tree == "/t/busy"
+
+            def distance(self, tree: str, sha: str) -> int | None:
+                return {"/t/far": 7, "/t/near": 3}[tree]
+
+        self.assertEqual(Held(self.context()).nearest("abc"), "/t/near")
+
+    def test_a_recording_is_fetched_whole_or_corpus_only_with_or_without_its_fills(self) -> None:
+        say, argv = fetch_request("/r", "", "500", "pl", "", "/d")
+        self.assertEqual(say, "downloading recording 500 (pl) into /d")
+        self.assertEqual(argv, ["/r/scripts/identity-fetch-recording.sh", "500", "/d", "pl"])
+        say, argv = fetch_request("/r", "a,b", "500", "pl", "corpus", "/d")
+        self.assertEqual(say, "downloading recording 500 (pl, its corpus alone, with its fills) into /d")
+        self.assertEqual(argv[1:], ["--corpus-only", "--fills", "a,b", "500", "/d", "pl"])
+
     def test_the_recording_key_is_the_run_alone_or_the_run_with_a_digest_of_its_fills(self) -> None:
         bare = Recordings(self.context(), Locks(self.context()))
         self.assertEqual(bare.key("500"), "500")
@@ -149,6 +171,16 @@ class IdentityToolsTest(unittest.TestCase):
         self.assertRegex(filled.key("500"), r"^500-fills-\d+$")
         self.assertEqual(filled.key("500"), reordered.key("500"))
         self.assertTrue(re.match(r"^.*/recordings/500-fills-\d+/pair/test/resources/fixtures$", filled.fixtures("500")))
+
+
+class NearestTreeTest(unittest.TestCase):
+    def test_the_closest_tree_wins_and_the_first_of_a_tie_keeps_it(self) -> None:
+        self.assertEqual(closest([("a", 5), ("b", 2), ("c", 2)]), "b")
+
+    def test_a_tree_of_a_commit_this_clone_lacks_is_never_chosen_and_none_known_is_empty(self) -> None:
+        self.assertEqual(closest([("a", None), ("b", 9)]), "b")
+        self.assertEqual(closest([("a", None)]), "")
+        self.assertEqual(closest([]), "")
 
 
 class SignalTest(unittest.TestCase):

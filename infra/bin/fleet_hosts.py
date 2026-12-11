@@ -30,6 +30,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nix_path  # noqa: E402  (beside this module)
@@ -41,6 +42,21 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # BY NAME, so that "this is not a machine" stays a different claim from "this machine's address
 # could not be evaluated".
 NOT_A_MACHINE: set = set()
+
+
+def nix_answer(code: int, stdout: str, stderr: str) -> Tuple[Optional[str], Optional[str]]:
+    """(what `nix eval` printed, None) on success; (None, the last line it said) on failure."""
+    if code != 0:
+        detail = (stderr or stdout).strip().splitlines()
+        return None, detail[-1] if detail else f"exit {code}"
+    return stdout.strip(), None
+
+
+def machine_names(listed: Optional[str], error: Optional[str]) -> Tuple[Optional[List[str]], Optional[str]]:
+    """(the machines among the flake's configurations, None) from `nix eval`'s JSON list; (None, error) when it had none."""
+    if error or listed is None:
+        return None, error
+    return [n for n in json.loads(listed) if n not in NOT_A_MACHINE], None
 
 
 class Flake:
@@ -56,19 +72,14 @@ class Flake:
         except nix_path.NixNotFound as exc:
             return None, str(exc)
         result = subprocess.run(argv, cwd=self.repo, capture_output=True, text=True)
-        if result.returncode != 0:
-            detail = (result.stderr or result.stdout).strip().splitlines()
-            return None, detail[-1] if detail else f"exit {result.returncode}"
-        return result.stdout.strip(), None
+        return nix_answer(result.returncode, result.stdout, result.stderr)
 
     def hosts(self):
         """Every machine this flake declares. THE LIST IS NEVER WRITTEN DOWN -- a hand-kept roster
         is a thing that silently stops matching the fleet."""
         out, error = self._run(["nix", "eval", "--json", ".#nixosConfigurations",
                                 "--apply", "builtins.attrNames"])
-        if error or out is None:
-            return None, error
-        return [n for n in json.loads(out) if n not in NOT_A_MACHINE], None
+        return machine_names(out, error)
 
     def address_of(self, name):
         return self._run(["nix", "eval", "--raw",

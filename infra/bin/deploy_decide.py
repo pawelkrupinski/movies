@@ -4,6 +4,7 @@ healthy. Nothing here reads the host, the checkout or the clock."""
 
 from __future__ import annotations
 
+import re
 from typing import Any, List, Mapping, NamedTuple, Optional, Set, Tuple
 
 BOOT_CHAIN = ("kernel", "initrd", "kernel-modules", "systemd")
@@ -115,6 +116,33 @@ def switch_ended(facts: Mapping[str, Any]) -> Optional[SwitchOutcome]:
     if facts.get("state", "") in ("inactive", "failed"):
         return SwitchOutcome(None, facts["journal"])
     return None
+
+
+def unfetched_checkout(allow_stale: bool) -> str:
+    """The checkout line when origin main could not be fetched: said and passed with --allow-stale, else refused."""
+    if allow_stale:
+        return "checkout: NOT checked (fetch failed, --allow-stale)"
+    raise Refused("could not fetch origin main to check this checkout is current")
+
+
+def checkout_line(verdict: Tuple[bool, str], allow_stale: bool) -> str:
+    """The checkout line from staleness_verdict's (ok, message): a stale one is refused unless --allow-stale, which
+    says so."""
+    ok, message = verdict
+    if not ok and not allow_stale:
+        raise Refused(message)
+    return message if ok else "checkout: STALE, deployed anyway (--allow-stale): " + message
+
+
+def launch_report(launched: str, unit: str, host: str) -> Tuple[str, Optional[str]]:
+    """(what the launch session said, to print; why it did not start the unit, if it did not). The session's own lines
+    come with four spaces; the `@@` marker lines are the script's, not shown."""
+    marker = re.search(r"@@ LAUNCHED rc=(\d+)", launched)
+    said = "".join(f"    {line}\n" for line in launched.splitlines() if not line.startswith("@@"))
+    if marker is None or marker.group(1) != "0":
+        return said, (f"systemd-run did not start {unit} on {host} "
+                      f"({marker.group(0) if marker else 'no launch line'}); nothing was switched")
+    return said + f"   switching in {unit} (detached: an ssh drop cannot stop it)\n", None
 
 
 def switch_problem(unit: str, outcome: SwitchOutcome) -> Optional[str]:

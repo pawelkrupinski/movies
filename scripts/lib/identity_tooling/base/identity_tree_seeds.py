@@ -14,7 +14,7 @@ from __future__ import annotations
 import glob
 import hashlib
 import os
-from typing import List, Optional
+from typing import Iterable, List, Optional, Tuple
 
 from identity_tooling.base.identity_context import Context
 from governor.jvm_gate import lock_busy
@@ -26,6 +26,13 @@ CLASSPATH = os.path.join("target", "identity-tools", "classpath")
 
 def classpath_lock(tree: str) -> str:
     return "classpath-" + hashlib.sha1(tree.encode()).hexdigest()[:12]
+
+
+def closest(measured: Iterable[Tuple[str, Optional[int]]]) -> str:
+    """The tree of the fewest differing files (the first of a tie); "" when none has a distance (None: a commit this
+    clone lacks)."""
+    known = [(tree, n) for tree, n in measured if n is not None]
+    return min(known, key=lambda pair: pair[1])[0] if known else ""
 
 
 class Seeds:
@@ -61,11 +68,6 @@ class Seeds:
             # definition, which needs the Scala 2.12 bridge's sources (offline in main.yml's old-ref compile: Main #3325).
             # Not nearest's pick: it wants a kept classpath, which that job deletes first.
             return own
-        best, best_n = "", None
-        for tree in self.candidates():
-            if os.path.basename(tree) == sha or self.compiling(tree):
-                continue
-            n = self.distance(tree, sha)
-            if n is not None and (best_n is None or n < best_n):
-                best, best_n = tree, n
-        return best
+        measured = ((tree, self.distance(tree, sha)) for tree in self.candidates()
+                    if os.path.basename(tree) != sha and not self.compiling(tree))
+        return closest(measured)

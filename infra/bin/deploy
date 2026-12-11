@@ -50,15 +50,16 @@ import nix_path  # noqa: E402  (beside this tool)
 # The decisions, the parsers and the host's scripts live in the deploy_* modules beside this tool; they are named here
 # too, so `deploy` stays the one place its tests and its callers look one up.
 from deploy_decide import (BOOT_CHAIN, Refused, SwitchOutcome, Unmeasured, boot_changes, choose_candidate,  # noqa: E402
-                           choose_target, staleness_verdict, switch_ended, switch_problem, unit_ok, verify_verdict)
+                           checkout_line, choose_target, launch_report, staleness_verdict, switch_ended, switch_problem,
+                           unfetched_checkout, unit_ok, verify_verdict)
 from deploy_parse import (Facts, Preview, parse_dry_activate, parse_probe, parse_switch_status,  # noqa: E402
                           render_preview, unit_fields, watched_units)
 from deploy_scripts import LAUNCH, PROBE, SWITCH_STATUS, SWITCH_UNIT, VERIFY_STATES  # noqa: E402
 
 __all__ = ["BOOT_CHAIN", "LAUNCH", "PROBE", "SWITCH_STATUS", "SWITCH_UNIT", "VERIFY_STATES", "Preview", "Refused",
-           "SwitchOutcome", "Unmeasured", "boot_changes", "choose_candidate", "choose_target", "main",
-           "parse_dry_activate", "parse_probe", "parse_switch_status", "render_preview", "staleness_verdict",
-           "switch_problem", "unit_ok", "verify_verdict"]
+           "SwitchOutcome", "Unmeasured", "boot_changes", "checkout_line", "choose_candidate", "choose_target",
+           "launch_report", "main", "parse_dry_activate", "parse_probe", "parse_switch_status", "render_preview", "staleness_verdict",
+           "switch_problem", "unfetched_checkout", "unit_ok", "verify_verdict"]
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIN = "/var/lib/nixdeploy/staged-system"
@@ -103,16 +104,11 @@ def _now() -> float:
 
 def check_checkout(allow_stale: bool) -> str:
     if run(["git", "fetch", "-q", "origin", "main"], check=False, timeout=300).returncode != 0:
-        if allow_stale:
-            return "checkout: NOT checked (fetch failed, --allow-stale)"
-        raise Refused("could not fetch origin main to check this checkout is current")
+        return unfetched_checkout(allow_stale)
     behind = int(run(["git", "rev-list", "--count", "HEAD..FETCH_HEAD"]).stdout.strip())
     ahead = int(run(["git", "rev-list", "--count", "FETCH_HEAD..HEAD"]).stdout.strip())
     dirty = bool(run(["git", "status", "--porcelain", "--untracked-files=no", "."]).stdout.strip())
-    ok, message = staleness_verdict(behind, ahead, dirty)
-    if not ok and not allow_stale:
-        raise Refused(message)
-    return message if ok else "checkout: STALE, deployed anyway (--allow-stale): " + message
+    return checkout_line(staleness_verdict(behind, ahead, dirty), allow_stale)
 
 
 def flake_ref() -> str:
@@ -316,14 +312,10 @@ def _launch(target: str, host: str, candidate: str, unit: str) -> None:
         # The switch may already be restarting sshd under this session: the unit says.
         print(f"   the launch session ended early ({str(exc)[:120]}); reading {unit} itself")
         return
-    for line in launched.splitlines():
-        if not line.startswith("@@"):
-            print("    " + line)
-    m = re.search(r"@@ LAUNCHED rc=(\d+)", launched)
-    if not m or m.group(1) != "0":
-        raise Refused(f"systemd-run did not start {unit} on {host} "
-                      f"({m.group(0) if m else 'no launch line'}); nothing was switched")
-    print(f"   switching in {unit} (detached: an ssh drop cannot stop it)")
+    said, refusal = launch_report(launched, unit, host)
+    print(said, end="")
+    if refusal:
+        raise Refused(refusal)
 
 
 def _switch(target: str, host: str, candidate: str) -> Optional[str]:

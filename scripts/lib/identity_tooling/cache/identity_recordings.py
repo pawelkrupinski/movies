@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import List
+from typing import List, Tuple
 
 from processes import machine
 from processes import tool_python
@@ -25,6 +25,15 @@ from identity_tooling.base.identity_lock import Locks
 
 NEWEST_WITH_COUNTRY = 20
 LISTED = 100
+
+
+def fetch_request(repo: str, fills: str, run: str, cc: str, what: str, directory: str) -> Tuple[str, List[str]]:
+    """(the line said, the fetch command) of downloading a recording: `what` alone is the corpus only, `fills` its
+    fill answers too."""
+    alone = f", its {what} alone" if what else ""
+    say = f"downloading recording {run} ({cc}{alone}{', with its fills' if fills else ''}) into {directory}"
+    return say, [os.path.join(repo, "scripts", "identity-fetch-recording.sh"),
+                 *(["--corpus-only"] if what else []), *(["--fills", fills] if fills else []), run, directory, cc]
 
 
 class Recordings:
@@ -67,11 +76,8 @@ class Recordings:
         directory = os.path.join(self.ctx.cache, "recordings", self.key(run))
         if self.recorded(self.fixtures(run), cc, what):
             return
-        alone = f", its {what} alone" if what else ""
-        self.ctx.log(f"downloading recording {run} ({cc}{alone}{', with its fills' if self.ctx.fills else ''}) into {directory}")
-        argv = [os.path.join(self.ctx.repo, "scripts", "identity-fetch-recording.sh"),
-                *(["--corpus-only"] if what else []), *(["--fills", self.ctx.fills] if self.ctx.fills else []),
-                run, directory, cc]
+        say, argv = fetch_request(self.ctx.repo, self.ctx.fills, run, cc, what, directory)
+        self.ctx.log(say)
         if machine.status(argv, out=2) != 0:
             self.ctx.log(f"could not download recording {run} ({cc})")
             raise Failed(1)

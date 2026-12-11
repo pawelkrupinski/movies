@@ -106,6 +106,17 @@ def check_bump(failures: List[str]) -> None:
     expect(failures, "pins table digest", pins, f"mongo\tdocker.io/library/mongo:8.3.13@{DOCKER_DIGEST}\tghcr.io/o/mongo\n")
 
 
+def check_releases(failures: List[str]) -> None:
+    """Only production releases are listed, each archive with the sha256 MongoDB published (None when it gave none)."""
+    listing = {"versions": [
+        {"version": "8.3.13", "production_release": True,
+         "downloads": [{"archive": {"url": "https://h/a.tgz", "sha256": "ab"}}, {"archive": {"url": "https://h/b.tgz"}},
+                       {"msi": {}}]},
+        {"version": "8.4.0-rc1", "downloads": [{"archive": {"url": "https://h/c.tgz"}}]}]}
+    expect(failures, "production releases only", nix_update_mongodb.releases_in(listing),
+           {"8.3.13": {"https://h/a.tgz": "ab", "https://h/b.tgz": None}})
+
+
 def check_real_files(failures: List[str]) -> None:
     """The real files keep the shape the weekly run rewrites, so a file reshaped by hand fails here (on every push, via
     scripts/run-script-tests) rather than on next Monday's run."""
@@ -125,7 +136,8 @@ def check_real_files(failures: List[str]) -> None:
 
 def self_test() -> int:
     failures: List[str] = []
-    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_bump, check_real_files):
+    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_bump, check_releases,
+                  check_real_files):
         check(failures)
     for f in failures:
         print(f"FAIL {f}")

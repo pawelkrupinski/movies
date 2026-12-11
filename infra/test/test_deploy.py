@@ -365,6 +365,42 @@ class ApplyScript(unittest.TestCase):
         self.assertTrue(deploy.unit_ok(line.split()[2:]), line)
 
 
+class CheckoutLine(unittest.TestCase):
+    """The checkout line `bin/deploy` prints, and when a stale or unfetched checkout is refused."""
+
+    def test_an_unfetched_origin_is_refused_unless_stale_is_allowed(self):
+        with self.assertRaises(deploy.Refused):
+            deploy.unfetched_checkout(False)
+        self.assertEqual("checkout: NOT checked (fetch failed, --allow-stale)", deploy.unfetched_checkout(True))
+
+    def test_a_current_checkout_is_its_own_message(self):
+        self.assertEqual("ok msg", deploy.checkout_line((True, "ok msg"), False))
+
+    def test_a_stale_checkout_is_refused_or_deployed_anyway_said(self):
+        with self.assertRaises(deploy.Refused):
+            deploy.checkout_line((False, "behind 2"), False)
+        self.assertEqual("checkout: STALE, deployed anyway (--allow-stale): behind 2",
+                         deploy.checkout_line((False, "behind 2"), True))
+
+
+class LaunchReport(unittest.TestCase):
+    """What the launch session said, and whether it started the unit (deploy_decide.launch_report)."""
+
+    def test_a_started_unit_shows_the_sessions_lines_and_the_switch(self):
+        said, refusal = deploy.launch_report("· pinned x\n@@ LAUNCHED rc=0\n@@ END\n", "u1", "h")
+        self.assertIsNone(refusal)
+        self.assertEqual("    · pinned x\n   switching in u1 (detached: an ssh drop cannot stop it)\n", said)
+
+    def test_a_nonzero_launch_is_refused_by_its_marker(self):
+        said, refusal = deploy.launch_report("boom\n@@ LAUNCHED rc=3\n", "u1", "h")
+        self.assertEqual("    boom\n", said)
+        self.assertEqual("systemd-run did not start u1 on h (@@ LAUNCHED rc=3); nothing was switched", refusal)
+
+    def test_no_marker_is_refused_as_no_launch_line(self):
+        self.assertEqual(("", "systemd-run did not start u1 on h (no launch line); nothing was switched"),
+                         deploy.launch_report("", "u1", "h"))
+
+
 class FollowSwitch(unittest.TestCase):
     """follow_switch against a scripted host: each reply is a SWITCH_STATUS answer or a dropped ssh."""
 

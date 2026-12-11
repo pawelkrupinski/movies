@@ -17,7 +17,7 @@ from backtest_checks import (backtest, check_incidents, conditional_metrics_to_c
                              observed_fraction, rollout_queries, stale_conditional_metrics)
 from backtest_prometheus import Prometheus
 from backtest_rules import (ALLOWLIST, BASELINE, HERE, INCIDENTS, Rule, expand_recordings, load_recordings, load_rules,
-                            load_yaml, select_alerts, stale_recordings)
+                            load_yaml, select_alerts, stale_recordings, unknown_selection)
 from backtest_series import Stats, freshness, iso, noisy_episodes, parse_time, snap_up, verdict
 
 from promql_selectors import metric_names  # noqa: E402  (infra/test, put on the path by backtest_checks)
@@ -79,12 +79,9 @@ def _normaliser(prom: Prometheus) -> Any:
 
 def _selection(args: argparse.Namespace, alerts: Mapping[str, Rule]) -> Tuple[List[str], Optional[str]]:
     """(the alerts to backtest, why the run is refused)."""
-    unknown = set(args.alert or []) - set(alerts)
-    if unknown:
-        return [], "unknown alert(s): %s" % ", ".join(sorted(unknown))
-    unknown_groups = set(args.group) - {rule["file"] for rule in alerts.values()}
-    if unknown_groups:
-        return [], "unknown rule file(s): %s" % ", ".join(sorted(unknown_groups))
+    refusal = unknown_selection(args.alert or [], args.group, alerts)
+    if refusal:
+        return [], refusal
     log_text = _read_text(args.from_log) if args.from_log else None
     return select_alerts(alerts, args.alert or [], args.group, log_text) or sorted(alerts), None
 
