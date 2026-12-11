@@ -50,7 +50,8 @@ def js_function(f: Dict[str, Any]) -> Function:
     dispatch = tuple(DispatchHead(str(h["call"]), int(h["branches"]), tuple(tuple(str(c) for c in arm) for arm in h["arms"]),
                                   tuple(str(c) for c in h["before"])) for h in f.get("dispatch") or ())
     return Function(str(f["name"]), int(f["line"]), {str(k): int(v) for k, v in f["effects"].items()},
-                    frozenset(str(c) for c in f["calls"]), int(f["cyclomatic"]), dispatch)
+                    frozenset(str(c) for c in f["calls"]), int(f["cyclomatic"]), dispatch,
+                    frozenset(str(c) for c in f.get("localCalls") or ()))
 
 
 def js_module(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Module:

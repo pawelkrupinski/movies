@@ -171,7 +171,11 @@ only falls: a `synchronized` rise is refused with no trailer, a lock rise needs 
 
 A method or function is a `mixed` row when it is outside an adapter, performs an effect (directly, or by calling an
 effect collaborator) and has a cyclomatic complexity of at least the `mixed-cyclomatic` limit of
-`test/resources/design-rules.tsv` (3). The rows are frozen and only fall. A new row, or a row whose number rises, fails
+`test/resources/design-rules.tsv` (3). Every language follows calls (the owner, 2026-12-11 for Python and JS/TS): Scala
+through any production method; Python and JS/TS through the functions and methods of the same file (a bare `f()`, a
+`self.m()` / `this.m()`), transitively, a cycle reached once -- so moving a file read into a same-file `_read(path)`
+helper leaves the deciding caller a row, while the helper itself, a thin IO leaf under the limit, is none. Calls into
+another file reach an effect only through an `adapter` row's module. The rows are frozen and only fall. A new row, or a row whose number rises, fails
 the push unless its commit carries `Design: <why>`.
 
 **A branch that only dispatches on a pure decision's result does not count** (the owner, 2026-12-04). A `match`, `if`
@@ -189,7 +193,7 @@ match`, a `fold` running IO in its lambda), a head nested in another decision, a
 earlier head (IO interleaved between decisions). The head is read from the source (Scala's `quality.ThinDispatch`,
 Python's `python_facts.dispatch_heads`, JS's `facts.js` `dispatchOf`) and its effects from the measure's own facts: in
 Scala the effect sites on its lines, in Python and JS the injected effects, the calls into an adapter module and the calls
-of a function of the same module that has an effect. A row's number is the decisions that count.
+of a function of the same module that reaches an effect. A row's number is the decisions that count.
 
 There is ONE exemption rule, the same in every language. Scala's older 2026-12-01 exemption (a method whose every
 branching construct is a head, arms merely decision-free) is retired (the owner, 2026-12-04): it hid arms with several

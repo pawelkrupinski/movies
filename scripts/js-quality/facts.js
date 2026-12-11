@@ -194,7 +194,8 @@ function names(file, program) {
 // to a name, a method, a property's function -- qualified by the classes and functions holding it; an anonymous
 // callback is folded into the function holding it (one at the top level into `(anonymous)`). Each: the effects its own
 // body touches (a name bound by an import of `child_process` / `fs` / `http` counts as that effect where it is used),
-// the local modules its own calls go through (resolved against `known`, the files measured), its cyclomatic complexity.
+// the local modules its own calls go through (resolved against `known`, the files measured), the functions of its own
+// module it calls (the `mixed` rule follows them), its cyclomatic complexity.
 const Branches = /^(IfStatement|ConditionalExpression|ForStatement|ForInStatement|ForOfStatement|WhileStatement|DoWhileStatement|CatchClause)$/;
 
 function decisionsAt(node) {
@@ -354,12 +355,23 @@ function functionFacts(file, program, known) {
   const bindings = importBindings(file, program, known);
   const records = new Map();
   const recordOf = (name, line) => {
-    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), cyclomatic: 1, dispatch: [] });
+    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), local: [], cyclomatic: 1, dispatch: [] });
     return records.get(name);
   };
-  const visit = (node, parent, scope, current) => {
+  // a call that may name a function of this module, as the qualified names it may resolve to, nearest first: a bare
+  // `f()` the functions nested in its enclosing ones, then the module's; `this.m()` its class's method
+  const localCandidates = (node, fns, cls) => {
+    if (node.type !== 'CallExpression') return null;
+    const callee = node.callee;
+    if (callee.type === 'Identifier' && !bindings.has(callee.name)) return [...fns.map((f) => `${f}.${callee.name}`).reverse(), callee.name];
+    const own = callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'ThisExpression' && callee.property.type === 'Identifier';
+    return own && cls ? [`${cls}.${callee.property.name}`] : null;
+  };
+  const visit = (node, parent, scope, current, fns, cls) => {
     let here = current;
     let inner = scope;
+    let innerFns = fns;
+    let innerCls = cls;
     if (isFunction(node)) {
       const name = nameOf(node, parent);
       if (name) {
@@ -367,22 +379,29 @@ function functionFacts(file, program, known) {
         const named = inner.join('.');
         const first = !records.has(named);
         here = recordOf(named, node.loc.start.line);
+        innerFns = [...fns, named];
         // a name written twice is no one function: no dispatch to claim
         here.dispatch = first ? dispatchOf(node, bindings) : [];
       } else if (!here) here = recordOf('(anonymous)', node.loc.start.line);
-    } else if (/^Class(Declaration|Expression)$/.test(node.type) && node.id) inner = [...scope, node.id.name];
+    } else if (/^Class(Declaration|Expression)$/.test(node.type) && node.id) {
+      inner = [...scope, node.id.name];
+      innerCls = inner.join('.');
+    }
     if (here) {
       const kind = node.type === 'ImportDeclaration' ? null : effectAt(node, parent);
       const bound = node.type === 'Identifier' && isReference(node, parent) ? bindings.get(node.name) : null;
       const effect = kind || (bound && bound.effect) || null;
       if (effect) here.effects[effect] = (here.effects[effect] || 0) + 1;
       if (bound && bound.module) here.calls.add(bound.module);
+      const local = localCandidates(node, fns, cls);
+      if (local) here.local.push(local);
       here.cyclomatic += decisionsAt(node);
     }
-    for (const child of children(node)) visit(child, node, inner, here);
+    for (const child of children(node)) visit(child, node, inner, here, innerFns, innerCls);
   };
-  visit(program, null, [], null);
-  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), cyclomatic: r.cyclomatic, dispatch: r.dispatch }));
+  visit(program, null, [], null, [], null);
+  const resolved = (r) => [...new Set(r.local.map((options) => options.find((o) => records.has(o))).filter(Boolean))].sort();
+  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), localCalls: resolved(r), cyclomatic: r.cyclomatic, dispatch: r.dispatch }));
 }
 
 // [module, name] of every name read through an import of a measured local module (a whole module's by its members):

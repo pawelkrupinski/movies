@@ -297,12 +297,29 @@ class MixedTest(unittest.TestCase):
     def test_a_function_both_performing_an_effect_and_deciding_is_a_row_valued_its_cyclomatic(self) -> None:
         rows = kinds(design_lint.mixed_rows(py("tools/t.py", MIXED), EXTRA))
         self.assertEqual({("mixed", "tools/t.py:decide_and_run"): 3, ("mixed", "tools/t.py:through_the_adapter"): 3,
-                          ("mixed", "tools/t.py:Tool.check"): 3}, rows)
+                          ("mixed", "tools/t.py:Tool.check"): 3, ("mixed", "tools/t.py:outer"): 3}, rows)
 
     def test_a_pure_decision_over_an_injected_adapter_an_effect_alone_and_the_composition_root_are_no_row(self) -> None:
         rows = kinds(design_lint.mixed_rows(py("tools/t.py", MIXED), EXTRA))
-        for name in ("decide", "run_once", "outer", "outer.inner", "main"):
+        for name in ("decide", "run_once", "outer.inner", "main"):
             self.assertNotIn(("mixed", f"tools/t.py:{name}"), rows)
+
+    def test_a_decision_over_a_same_file_io_helper_counts_the_helpers_effect(self) -> None:
+        rows = kinds(design_lint.mixed_rows(py("tools/s.py", SAME_FILE), EXTRA))
+        self.assertEqual({("mixed", "tools/s.py:collect"): 3, ("mixed", "tools/s.py:deep"): 3,
+                          ("mixed", "tools/s.py:Tool.check"): 3}, rows)
+
+    def test_a_thin_io_leaf_a_pure_cycle_and_a_thin_dispatch_over_same_file_helpers_are_no_row(self) -> None:
+        rows = kinds(design_lint.mixed_rows(py("tools/s.py", SAME_FILE), EXTRA))
+        for name in ("thin_leaf", "looped", "thin", "pure", "Tool.method_named_like_a_builtin", "Tool.sorted"):
+            self.assertNotIn(("mixed", f"tools/s.py:{name}"), rows)
+
+    def test_a_functions_local_calls_are_resolved_to_the_same_file_functions_it_reaches(self) -> None:
+        facts = {f.name: f for f in py("tools/s.py", SAME_FILE).functions}
+        self.assertEqual(frozenset({"_read"}), facts["collect"].local_calls)
+        self.assertEqual(frozenset({"Tool._load"}), facts["Tool.check"].local_calls)
+        self.assertEqual(frozenset(), facts["Tool.method_named_like_a_builtin"].local_calls)  # `sorted` is the builtin
+        self.assertEqual(frozenset({"outer.inner"}), {f.name: f for f in py("tools/t.py", MIXED).functions}["outer"].local_calls)
 
     def test_an_adapter_modules_own_functions_are_the_leaves(self) -> None:
         self.assertEqual([], design_lint.mixed_rows(py("lib/git_repo.py", MIXED), EXTRA))
@@ -329,6 +346,88 @@ class MixedTest(unittest.TestCase):
         self.assertEqual(("plans.decide", 1, (("effect:process",), ())), (head.call, head.branches, head.arms))
         self.assertEqual(("effect:process", "plans.decide"), facts["interleaved"].dispatch[1].before)
         self.assertEqual((), facts["inline"].dispatch)
+
+
+SAME_FILE = """import subprocess
+import plans
+
+
+def _read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def _run(argv):
+    return _spawn(argv)
+
+
+def _spawn(argv):
+    return subprocess.run(argv)
+
+
+def _ping(n):
+    return _pong(n - 1) if n else 0
+
+
+def _pong(n):
+    return _ping(n)
+
+
+def collect(paths):
+    out = []
+    for p in paths:
+        if p.endswith(".py"):
+            out.append(_read(p))
+    return out
+
+
+def deep(paths):
+    for p in paths:
+        if p:
+            _run([p])
+
+
+def looped(n):
+    for i in range(n):
+        if i:
+            _ping(i)
+
+
+def thin_leaf(path):
+    return _read(path)
+
+
+def thin(paths):
+    if not paths:
+        return None
+    verdict = plans.decide(paths)
+    if verdict.run:
+        _run(paths)
+    else:
+        print("skipping")
+
+
+def pure(paths):
+    return [p for p in paths if p and _ping(len(p))]
+
+
+class Tool:
+    def _load(self, path):
+        return subprocess.run(path)
+
+    def sorted(self, path):
+        return subprocess.run(path)
+
+    def check(self, paths):
+        for p in paths:
+            if p:
+                self._load(p)
+
+    def method_named_like_a_builtin(self, paths):
+        for p in paths:
+            if p and len(p) > 1:
+                return sorted(p)
+"""
 
 
 DISPATCH = """import subprocess
@@ -571,14 +670,19 @@ class JsFactsTest(unittest.TestCase):
             m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/opts.ts"]
         self.assertEqual(4, m.optional_booleans)
 
-    def test_the_js_extractor_reads_each_functions_effects_adapter_calls_and_decisions(self) -> None:
+    def test_the_js_extractor_reads_each_functions_effects_adapter_and_local_calls_and_decisions(self) -> None:
         sources = {"src/exec.ts": "export function run(argv: string[]): string { return argv.join(' '); }\n",
                    "src/tool.ts": ("import { run } from './exec';\nimport fs from 'node:fs';\n"
                                    "export function decide(xs: string[], repo: { has(x: string): boolean }) {\n"
                                    "  for (const x of xs) { if (repo.has(x)) return x; }\n  return null;\n}\n"
                                    "export function mixed(p: string) {\n  if (p && fs.existsSync(p)) return 1;\n  return 0;\n}\n"
                                    "export function viaAdapter(xs: string[]) {\n  return xs.length > 1 && xs[0] ? run(xs) : '';\n}\n"
-                                   "class Page { tick() { return Date.now() > 3 ? (Date.now() > 4 ? 1 : 2) : 0; } }\n")}
+                                   "class Page { tick() { return Date.now() > 3 ? (Date.now() > 4 ? 1 : 2) : 0; } }\n"
+                                   "function readIt(p: string) { return fs.readFileSync(p); }\n"
+                                   "export function collect(xs: string[]) {\n  for (const x of xs) { if (x) readIt(x); }\n  return xs;\n}\n"
+                                   "export function leaf(p: string) { return readIt(p); }\n"
+                                   "class Store {\n  load(p: string) { return fs.readFileSync(p); }\n"
+                                   "  check(xs: string[]) { for (const x of xs) { if (x) this.load(x); } }\n}\n")}
         with tempfile.TemporaryDirectory() as root:
             for path, text in sources.items():
                 os.makedirs(os.path.join(root, os.path.dirname(path)), exist_ok=True)
@@ -594,8 +698,10 @@ class JsFactsTest(unittest.TestCase):
         self.assertEqual(frozenset({("src/exec.ts", "run")}), m.references)
         self.assertEqual(({"clock": 2}, 3), (facts["Page.tick"].effects, facts["Page.tick"].cyclomatic))
         adapters = rules_table.parse("limit\tmixed-cyclomatic\t3\tjs\nadapter\tjs\tsrc/exec.ts\tprocess\n")
+        self.assertEqual((frozenset({"readIt"}), frozenset({"Store.load"})), (facts["collect"].local_calls, facts["Store.check"].local_calls))
         self.assertEqual({("mixed", "src/tool.ts:mixed"): 3, ("mixed", "src/tool.ts:viaAdapter"): 3,
-                          ("mixed", "src/tool.ts:Page.tick"): 3}, kinds(design_lint.mixed_rows(m, adapters)))
+                          ("mixed", "src/tool.ts:Page.tick"): 3, ("mixed", "src/tool.ts:collect"): 3,
+                          ("mixed", "src/tool.ts:Store.check"): 3}, kinds(design_lint.mixed_rows(m, adapters)))
 
     def test_a_js_function_that_only_dispatches_on_a_decided_value_is_no_mixed_row(self) -> None:
         sources = {"src/exec.ts": "export function run(argv: string[]): number { return argv.length; }\n",

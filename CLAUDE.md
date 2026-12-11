@@ -582,7 +582,8 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    result and IO between two decisions still count (`docs/design/compute-then-commit.md`, "The measure": an example and a
    counterexample). One rule in every language (Scala's 2026-12-01 "whole thin dispatch" exemption, which hid arms with several effects, IO lambdas and effect-result scrutinees like `Try { }`, was retired 2026-12-04). The row's number is the decisions that count; a NEW one fails the push unless its commit carries `Design: <why>`. Python and
    JS/TS: `scripts/design-rules/design_lint.py`, `mixed <file>:<function>` rows of `design-baseline.tsv` (an effect is
-   an injected one used directly or a call into an `adapter` row's module). SCALA (2026-11-30): `sbt effectSites`
+   an injected one used directly, a call into an `adapter` row's module, or -- since 2026-12-11, as Scala follows calls --
+   a call to a same-file function reaching either, transitively: IO tucked into a same-file helper still counts). SCALA (2026-11-30): `sbt effectSites`
    (`project/MixedEffects.scala`) reads from the class files every call that reaches IO -- directly (the coupling
    report's effect calls, an injected `java.time.Clock`, a driver call that runs a request) or through any production
    method that does, virtual dispatch included -- outside an ADAPTER (a type implementing a production trait and doing
