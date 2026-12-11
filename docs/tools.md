@@ -224,7 +224,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +10; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 107 tools | - | Python |
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +45; skill CLAUDE.md, agent-ops; 99 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 44 tools | - | Python |
-| `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 215 tools | - | Python |
+| `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 216 tools | - | Python |
 | `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 125 tools | - | Python |
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 21 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 61 tools | - | Python |
@@ -340,7 +340,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
 | `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 9 tools | wait_for_test.py | KEEP |
 
-## Identity (279)
+## Identity (280)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -513,7 +513,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_impact_check.py` | THE PROOF OF THE IDENTITY TEST-IMPACT SELECTION (scripts/ci/identity_impact.py, project/TestImpact.scala): that it | `python3 scripts/identity_impact_check.py` | 4 tools | identity_impact_check_test.py | Python |
 | `scripts/identity_impact_check_modes.py` | THE THREE PROOFS scripts/identity_impact_check.py makes (its header says what each proves): `mutations`, `hook` and | `imported` | 1 tool | - | Python |
 | `scripts/identity_impact_check_mutations.py` | THE MUTATIONS scripts/identity_impact_check.py proves the selection with: each a change, made in the checkout's | `imported` | 1 tool | - | Python |
-| `scripts/identity_impact_check_tree.py` | THE CHECKOUT scripts/identity_impact_check.py proves the identity test-impact selection in: a detached worktree of | `imported` | 2 tools | - | Python |
+| `scripts/identity_impact_check_tree.py` | THE CHECKOUT scripts/identity_impact_check.py proves the identity test-impact selection in: a detached worktree of | `imported` | 2 tools | identity_impact_check_tree_test.py | Python |
 | `scripts/identity_judge_cards.py` | An evidence card for every UNJUDGED take of the unmatched-cluster capture — the listing's title, venues, year, runtime, | `python3 scripts/identity_judge_cards.py` | 1 tool | identity_judge_cards_test.py | Python |
 | `scripts/identity_landing_check.py` | WILL THIS LAND GREEN? One command for an identity change before it is pushed to main: the measure AND the | `scripts/identity_landing_check.py` | 3 tools | identity_landing_check_test.py | Python |
 | `scripts/identity_landing_check_sbt.py` | READING A SPEC GROUP'S sbt LOG, for scripts/identity-landing-check (identity_landing_check.py): whether sbt passed, | `imported` | 2 tools | - | Python |
@@ -548,7 +548,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_rule_ablation_values.py` | THE VALUES of scripts/identity_rule_ablation.py: how its input files read, how a progress line shows, how an sbt run is | `imported` | 1 tool | - | Python |
 | `scripts/identity_slice_cli.py` | Reproduce ONE listing's identity take — matched or not, model and agreement — from a recording, in seconds, at one or | `scripts/identity_slice_cli.py` | wf main; 11 tools | identity_slice_cli_test.py | Python |
 | `scripts/identity_slice_cli_context.py` | What every part of identity-slice (scripts/identity_slice_cli.py) shares: the options, the environment it runs in and | `imported` | 6 tools | - | Python |
-| `scripts/identity_slice_cli_drift.py` | identity-slice's drift modes (scripts/identity_slice_cli.py): --drift (the WHOLE recording through production's | `imported` | 1 tool | - | Python |
+| `scripts/identity_slice_cli_drift.py` | identity-slice's drift modes (scripts/identity_slice_cli.py): --drift (the WHOLE recording through production's | `imported` | 2 tools | - | Python |
+| `scripts/identity_slice_cli_drift_values.py` | The pure decisions of identity_slice_cli_drift.py: a replay's verdict line and what its logs mention. | `imported` | 1 tool | identity_slice_cli_drift_values_test.py | Python |
 | `scripts/identity_slice_cli_fixture.py` | The fixture scripts/identity-slice's black-box tests share (identity_slice_cli_test.py, identity_slice_cli_serve_test.py, | `imported` | by hand | identity_slice_cli_fixture_test.py | Python |
 | `scripts/identity_slice_cli_flow.py` | identity-slice's run (scripts/identity_slice_cli.py): a log line read into its listing and build, the options checked, | `imported` | 1 tool | - | Python |
 | `scripts/identity_slice_cli_keys.py` | The keys identity-slice keeps what it made under (scripts/identity_slice_cli.py), byte for byte the shell tool's, so a | `imported` | skill identity-investigation; 4 tools | - | Python |
@@ -723,7 +724,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 3 tools | prod-ops-test.sh | KEEP |
 | `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 9 tools | with-prod-mongo-test.sh | KEEP |
 
-## Infra and deploy (92)
+## Infra and deploy (93)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -737,7 +738,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest-alerts-replay` | Replay a red Alert backtest at two revisions, here or on ci-runner, and say whether a fix turned it green. | `infra/bin/backtest-alerts-replay` | by hand | backtest-alerts-replay-test.sh | Python |
 | `infra/bin/backtest_checks.py` | What the alert backtest asks of Prometheus, alert by alert (infra/bin/backtest-alerts; unit-tested in | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_clock.py` | The alert backtest's clock (infra/bin/backtest-alerts): the one module that reads the time or waits, handed to whoever | `imported` | 3 tools | - | Python |
-| `infra/bin/backtest_local_binary.py` | The Prometheus binary the local backtest replays on (infra/bin/backtest-alerts-local, step 2): the override, the movies | `imported` | 3 tools | - | Python |
+| `infra/bin/backtest_local_binary.py` | The Prometheus binary the local backtest replays on (infra/bin/backtest-alerts-local, step 2): the override, the movies | `imported` | 4 tools | - | Python |
+| `infra/bin/backtest_local_binary_values.py` | THE VALUES of infra/bin/backtest_local_binary.py: the first nix found, what the flake's prometheus version says, the | `imported` | 1 tool | backtest_local_binary_values_test.py | Python |
 | `infra/bin/backtest_local_sync.py` | THE SYNC of infra/bin/backtest-alerts-local: ci-runner's newest generation of Prometheus blocks copied (read-only, | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_local_values.py` | THE VALUES of infra/bin/backtest-alerts-local: which names the cache holds, which generation is newest, what a failed | `imported` | 2 tools | backtest_local_values_test.py | Python |
 | `infra/bin/backtest_prometheus.py` | Prometheus's HTTP API for the alert backtest (infra/bin/backtest-alerts): `curl` for the transport, because only | `imported` | 4 tools | - | Python |
@@ -875,7 +877,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/design-rules/fanout_lint.py` | The fan-out lint: a parallel runner in movies' scripts starts only through the governed fan-out (gov-parallel, tool_pool), or its allow row says why | `scripts/design-rules/fanout_lint.py` | skill CLAUDE.md; 3 tools | fanout_lint_test.py | Python |
 | `scripts/design-rules/mixed_exceptions.py` | The Scala exceptions' check (scala-mixed-exceptions.tsv): a mixed method, clock-read or repeat-read call chain or clone group kept on purpose, with its dated why and limit | `scripts/design-rules/mixed_exceptions.py` | skill CLAUDE.md; 6 tools | mixed_exceptions_test.py | Python |
 | `scripts/design-rules/model.py` | THE LANGUAGE-AGNOSTIC MODEL the general rule core reads (scripts/design-rules/): every language's extractor | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 125 tools | - | Python |
-| `scripts/design-rules/naming.py` | THE NAMING RULES, for every language (the owner's "names must match behaviour", 2026-11-19; CLAUDE.md, "Design | `imported` | wf ci, country-convergence-leg, identity-drift-explorer +7; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 118 tools | - | Python |
+| `scripts/design-rules/naming.py` | THE NAMING RULES, for every language (the owner's "names must match behaviour", 2026-11-19; CLAUDE.md, "Design | `imported` | wf ci, country-convergence-leg, identity-drift-explorer +7; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 119 tools | - | Python |
 | `scripts/design-rules/naming_lint.py` | THE NAMING LINT (the owner's "names must match behaviour", 2026-11-19), over EVERY language: the production Scala's | `python3 scripts/design-rules/naming_lint.py` | hook pre-push; skill CLAUDE.md; 6 tools | naming_lint_test.py | Python |
 | `scripts/design-rules/optional_booleans.py` | THE OPTIONAL-BOOLEAN RULE (the owner, 2026-12-05: "no optional booleans if possible (unless for serialization / wire | `imported` | skill CLAUDE.md; 6 tools | - | Python |
 | `scripts/design-rules/packages.py` | PACKAGES, for every language (CLAUDE.md, "Coupling is reviewed"): a Python or JS directory stands for a Scala | `imported` | wf android, branch-ci, ci +4; hook pre-push; skill CLAUDE.md, identity-investigation; 35 tools | - | Python |
@@ -948,7 +950,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/pre_push_hook/pre_push_run.py` | THE PRE-PUSH HOOK'S RUN (scripts/hooks/pre-push execs `scripts/pre_push.py <hook> --run [args]`; its header says | `imported` | 2 tools | - | Python |
 | `scripts/lib/pre_push_hook/pre_push_tree.py` | WHERE THE HOOK RUNS (scripts/hooks/pre-push's header; the hook's shell entry hands a push over to the PUSHING | `imported` | 1 tool | pre_push_tree_test.py | Python |
 | `scripts/lib/pre_push_hook/precheck_refusals.py` | WHAT A PRECHECK REFUSAL SAYS (scripts/land_precheck.py): pure functions from a step's log to the lines that name what | `imported` | 1 tool | precheck_refusals_test.py | Python |
-| `scripts/lib/processes/machine.py` | THE MACHINE: the processes, clock and environment the laptop tools touch, in one adapter (the design rules table's | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 215 tools | - | Python |
+| `scripts/lib/processes/machine.py` | THE MACHINE: the processes, clock and environment the laptop tools touch, in one adapter (the design rules table's | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 216 tools | - | Python |
 | `scripts/lib/processes/tool_bounded.py` | BOUNDED: a command ended once it outlasts <seconds> (exit 124), else its own status -- timeout(1)'s contract without | `imported` | wf main; 13 tools | tool_bounded_test.py | Python |
 | `scripts/lib/processes/tool_python.py` | HOW A TOOL LAUNCHES A PYTHON CHILD (scripts/lib; stdlib only): isolated and writing no bytecode. | `imported` | wf main; 33 tools | tool_python_test.py | Python |
 | `scripts/lib/processes/tool_shell.py` | THE SHELL TOOLS' COMMANDS, called from a Python tool (scripts/lib): a command of scripts/tool-conventions (the retried gh | `imported` | wf main; 16 tools | - | Python |
