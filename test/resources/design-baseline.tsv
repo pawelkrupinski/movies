@@ -963,7 +963,7 @@ mixed	scripts/ios_release.py:run_logged	4
 mixed	scripts/js_quality_report.py:ensure_tools	5
 mixed	scripts/js_quality_report.py:report	3
 mixed	scripts/js_quality_report.py:run	5
-mixed	scripts/land_precheck.py:Precheck.rebase	5
+mixed	scripts/land_precheck.py:Precheck.rebase	3
 mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
 mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	5
 mixed	scripts/lib/code_tools/scalafix_tree.py:ScalafixTree.moved_or_made	5
