@@ -659,9 +659,6 @@ mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.page	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Previous.__init__	5
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	infra/version-dashboard/src/app-stores/clients.ts:playClient.send	3
-mixed	infra/version-dashboard/src/mobile/git.ts:fetchMobileTags	4
-mixed	infra/version-dashboard/src/mobile/git.ts:mobileTagSha	3
 mixed	infra/version-dashboard/src/mobile/git.ts:releaseCommitFor	6
 mixed	infra/version-dashboard/src/server.ts:main.shutdown	4
 mixed	infra/version-dashboard/src/server.ts:routePages	4

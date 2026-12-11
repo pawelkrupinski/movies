@@ -27,11 +27,15 @@ async function git(repoDir: string, args: readonly string[], timeoutMs = GIT_TIM
  */
 export async function fetchMobileTags(repoDir: string): Promise<boolean> {
   const result = await git(repoDir, ["fetch", "--quiet", "--no-tags", RELEASE_REMOTE, "+refs/tags/mobile-*:refs/tags/mobile-*"], TAG_FETCH_TIMEOUT_MS);
-  if (result.code !== 0) {
-    const why = result.timedOut ? "timed out" : result.stderr.trim() || `exit ${result.code}`;
-    console.error(`mobile dashboard: could not fetch mobile-* tags (${why}); using local tags`);
-  }
-  return result.code === 0;
+  const why = tagFetchFailure(result);
+  if (why) console.error(`mobile dashboard: could not fetch mobile-* tags (${why}); using local tags`);
+  return why === null;
+}
+
+/** Why a tag fetch failed, or null when it worked. */
+export function tagFetchFailure(result: CommandResult): string | null {
+  if (result.code === 0) return null;
+  return result.timedOut ? "timed out" : result.stderr.trim() || `exit ${result.code}`;
 }
 
 /** The one commit `result` printed, or null when git failed or printed none. */
@@ -42,8 +46,13 @@ function shaFrom(result: CommandResult): string | null {
 
 /** The commit a `mobile-<platform>-<version>` tag points at, or null if there is no such tag. */
 export async function mobileTagSha(repoDir: string, platform: string, version: string | null): Promise<string | null> {
-  if (!platform || !version) return null;
-  return shaFrom(await git(repoDir, ["rev-parse", "-q", "--verify", `mobile-${platform}-${version}^{commit}`]));
+  const tag = mobileTagName(platform, version);
+  return tag === null ? null : shaFrom(await git(repoDir, ["rev-parse", "-q", "--verify", `${tag}^{commit}`]));
+}
+
+/** The `mobile-<platform>-<version>` tag name, or null when either part is missing. */
+export function mobileTagName(platform: string, version: string | null): string | null {
+  return platform && version ? `mobile-${platform}-${version}` : null;
 }
 
 /** Whether `sha` is HEAD or an ancestor of it -- the precondition `unreleasedCommits`'s

@@ -197,6 +197,11 @@ export function playAssertion(credentials: PlayCredentials, nowSeconds: number):
   return `${input}.${b64u(sign("sha256", Buffer.from(input), createPrivateKey(credentials.private_key)))}`;
 }
 
+/** A bodiless POST (opening an edit, committing one) still sends "" -- Google 411s a POST with no Content-Length. */
+export function playPayload(method: string, payload: string | undefined): string | undefined {
+  return payload ?? (method === "POST" ? "" : undefined);
+}
+
 /** The Play Developer API through the service account in the Touch ID vault (PLAY_SERVICE_ACCOUNT_JSON). */
 export function playClient(secrets: Secrets = vaultSecrets().get, now: () => number = systemClock): PlayApi {
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -215,9 +220,7 @@ export function playClient(secrets: Secrets = vaultSecrets().get, now: () => num
     get: (path, token) => requestJson(`${PLAY_BASE}${path}`, { headers: auth(token) }),
     send: (method, path, token, body) => {
       const { headers, body: payload } = jsonBody(body);
-      // A bodiless POST (opening an edit, committing one) still sends "" -- Google 411s a POST
-      // with no Content-Length.
-      return requestJson(`${PLAY_BASE}${path}`, { method, headers: { ...auth(token), ...headers }, body: payload ?? (method === "POST" ? "" : undefined) });
+      return requestJson(`${PLAY_BASE}${path}`, { method, headers: { ...auth(token), ...headers }, body: playPayload(method, payload) });
     },
   };
 }
