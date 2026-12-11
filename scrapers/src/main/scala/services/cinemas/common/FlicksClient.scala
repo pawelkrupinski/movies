@@ -183,6 +183,11 @@ object FlicksClient {
                venueClock: VenueClock): FlicksClient =
     new FlicksClient(http, cinemaSlug, cinema, market, detailHttp, today = venueClock.todayAt(cinema, market.zoneId))
 
+  /** A chain venue's fallback client: [[forVenue]] on the market and slug its catalogue entry names. */
+  def forFallback(http: HttpFetch, detailHttp: HttpFetch, fallback: services.cinemas.ChainFlicksFallback.FlicksFallback, cinema: Cinema,
+                  venueClock: VenueClock): FlicksClient =
+    forVenue(http, detailHttp, fallback.slug, cinema, fallback.market, venueClock)
+
   /** The detail group of `market`'s film pages: every venue of the market shares it. */
   def detailGroupOf(market: FlicksMarket): String = s"flicks|${market.label}"
 

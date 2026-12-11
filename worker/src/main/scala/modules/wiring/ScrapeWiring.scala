@@ -7,8 +7,8 @@ import scala.concurrent.duration.DurationLong
 import models.{Cinema, CitySlug, WebediaTheaterId}
 import services.MongoCachingDetailFetch
 import services.closure.ClosureCandidate
-import services.alerts.{FallbackAlert, GoneVenueAlertingArchive}
-import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, FallbackAfter, ClosureCovers, FallbackEligibility, FirstAnsweringScraper, FlicksClient, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
+import services.alerts.{FallbackAlert, FallbackSource, GoneVenueAlertingArchive}
+import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, ClosureCovers, FallbackEligibility, FirstAnsweringScraper, FlicksClient, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
 import services.cinemas.de.GermanFeed
 import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebShowtimesClient}
 import services.cinemas.{ChainFlicksFallback, CinemaScraperCatalog}
@@ -202,58 +202,43 @@ trait ScrapeWiring { self: WorkerWiring =>
   protected def spanishSensacineFallback: Map[Cinema, WebediaTheaterId] =
     cinemaScraperCatalog.spanishSensacineFallback
 
-  /** A venue's fallback: the feed that serves it once its own scrape keeps failing. */
-  private final case class FallbackPlan(
-    name:   String,                        // "Flicks", "Kinoprogramm", "Filmweb" — the /uptime label + Telegram text
-    ref:    () => Option[String],          // the feed's per-venue handle, for the status page's link
-    client: () => Option[CinemaScraper],
-    after:  FallbackAfter,
-    primary: FallbackAlert.Primary = FallbackAlert.Primary.OwnSite  // a PeerListing primary is an aggregator like the fallback: its empty spells don't page
-  )
+  /** A venue's fallback: what [[FallbackSource]] decided, with the feed's handle and client this wiring builds. */
+  private final case class FallbackPlan(source: FallbackSource, ref: () => Option[String], client: () => Option[CinemaScraper])
 
   /** Which fallback a venue gets, if any — the ONE decision both [[recordingScraper]]
    *  and [[venuesPagedElsewhere]] read, so they cannot disagree about who is covered:
    *   - a US chain venue → Flicks, on the market its catalogue entry names (flicks.us);
    *   - a German venue another source lists → its fallback chain (Filmstarts, kinoheld,
    *     kinoprogramm.com… in the order `GermanSources` keeps), served by the first link
-   *     that lists a showtime, once its primary has failed [[GermanFailedRuns]] SEPARATE
+   *     that lists a showtime, once its primary has failed [[FallbackSource.GermanFailedRuns]] SEPARATE
    *     runs: German venues are scraped ~10-hourly, so a 6h window would hand over on the
    *     second failure;
    *   - a Spanish venue read off taquilla.com or Artesiete's own page → SensaCine, where it
-   *     was read before, once its primary has failed [[SpanishFailedRuns]] separate runs (the 7-hourly sweep has
+   *     was read before, once its primary has failed [[FallbackSource.SpanishFailedRuns]] separate runs (the 7-hourly sweep has
    *     the same 6h-window problem);
    *   - an eligible single venue in a Filmweb country (Poland) → Filmweb. Outside
    *     Poland Filmweb lists nothing, so a wrapper there could only page "Filmweb has
    *     nothing to serve" for a venue it never could have covered. */
-  private def fallbackFor(cinema: Cinema, eligible: Boolean): Option[FallbackPlan] = {
-    val sixHours = FallbackAfter.FailingFor(SourceFallbackScraper.DefaultFallbackAfter)
-    flicksFallbackSlugs.get(cinema).map { case ChainFlicksFallback.FlicksFallback(market, slug) =>
+  private def fallbackFor(cinema: Cinema, eligible: Boolean): Option[FallbackPlan] =
+    FallbackSource.choose(flicksFallbackSlugs.get(cinema), germanFallbackFeeds.get(cinema), germanAggregatorPrimaries(cinema),
+      spanishSensacineFallback.get(cinema), eligible && filmwebEnabled).map(planOf(cinema, _))
+
+  private def planOf(cinema: Cinema, source: FallbackSource): FallbackPlan = source match {
+    case FallbackSource.Flicks(fallback) =>
       // The market comes from the map, not a constant: a US chain venue's fallback
       // lives on flicks.us, and looking it up on flicks.co.uk would just 404.
-      FallbackPlan("Flicks", () => Some(slug.value), () => Some(FlicksClient.forVenue(flicksFetch, cinemaScraperCatalog.flicksFilmPages, slug, cinema, market, venueClock)), sixHours)
-    }.orElse(germanFallbackFeeds.get(cinema).map { feeds =>
-      // Named after its links ("Filmstarts → Kinoprogramm"), so a lone kinoprogramm.com
-      // fallback keeps the "Kinoprogramm" its stored state carries.
-      FallbackPlan(feeds.map(_.label).mkString(" → "), () => feeds.headOption.map(_.ref),
+      FallbackPlan(source, () => Some(fallback.slug.value), () => Some(FlicksClient.forFallback(flicksFetch, cinemaScraperCatalog.flicksFilmPages, fallback, cinema, venueClock)))
+    case FallbackSource.German(feeds, _) =>
+      FallbackPlan(source, () => feeds.headOption.map(_.ref),
         () => Some(feeds.map(cinemaScraperCatalog.germanFeedScraper(_, cinema)) match {
           case Seq(only)         => only
           case Seq(first, rest*) => new FirstAnsweringScraper(first, rest)
-        }),
-        FallbackAfter.FailedRuns(GermanFailedRuns), primary = if (germanAggregatorPrimaries(cinema)) FallbackAlert.Primary.PeerListing else FallbackAlert.Primary.OwnSite)
-    }).orElse(spanishSensacineFallback.get(cinema).map { theaterId =>
-      FallbackPlan("SensaCine", () => Some(theaterId.value),
-        () => Some(cinemaScraperCatalog.sensacineScraper(theaterId, cinema)), FallbackAfter.FailedRuns(SpanishFailedRuns))
-    }).orElse(Option.when(eligible && filmwebEnabled)(
-      FallbackPlan("Filmweb", () => filmwebFallbackIds.get(cinema).map(_.toString), () => filmwebFallbackFor(cinema), sixHours)))
+        }))
+    case FallbackSource.SensaCine(theaterId) =>
+      FallbackPlan(source, () => Some(theaterId.value), () => Some(cinemaScraperCatalog.sensacineScraper(theaterId, cinema)))
+    case FallbackSource.Filmweb =>
+      FallbackPlan(source, () => filmwebFallbackIds.get(cinema).map(_.toString), () => filmwebFallbackFor(cinema))
   }
-
-  /** Separate failed runs of its primary before a German venue hands over to its fallback
-   *  chain: several, so one bad scrape — or two — rides out on the last good listing. */
-  private val GermanFailedRuns = 3
-
-  /** Separate failed runs of its own source before a Spanish venue hands back to SensaCine:
-   *  two, so one bad scrape rides out on the last good listing. */
-  private val SpanishFailedRuns = 2
 
   /** Wrap a scrape source with the outcome recorder + its fallback source
    *  ([[fallbackFor]]), or the plain uptime recorder when it has none. One
@@ -266,9 +251,9 @@ trait ScrapeWiring { self: WorkerWiring =>
       new UptimeRecordingScraper(inner, uptimeMonitor, scrapeOutcomeListener, clock)
     )(plan =>
       new SourceFallbackScraper(inner,
-        fallback = () => plan.client().map(boundedFallback), fallbackName = plan.name, fallbackRef = plan.ref,
+        fallback = () => plan.client().map(boundedFallback), fallbackName = plan.source.name, fallbackRef = plan.ref,
         uptimeMonitor, filmwebFallbackStore, now = () => clock.instant(),
-        fallbackAfter = plan.after, onEvent = fallbackOnEvent(plan.primary)))
+        fallbackAfter = plan.source.after, onEvent = fallbackOnEvent(plan.source.primary)))
 
   /** The venues another alert already pages for when their page is gone: those with
    *  a fallback (`SourceFallbackScraper` pages UNCOVERED) and the Filmweb-only ones

@@ -995,6 +995,7 @@ services.alerts.BurstLimit	data
 services.alerts.BurstLimitedNotifier	collaborator
 services.alerts.BurstLimitedPager	collaborator
 services.alerts.FallbackAlert	collaborator
+services.alerts.FallbackSource	data
 services.alerts.FilmwebDropAlerter	collaborator
 services.alerts.GoneVenueAlertingArchive	collaborator
 services.alerts.TelegramAlertKind	data
