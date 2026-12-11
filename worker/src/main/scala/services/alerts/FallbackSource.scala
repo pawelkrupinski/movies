@@ -30,11 +30,9 @@ object FallbackSource {
     def after = sixHours
   }
   /** A German venue another source lists: its feeds in the order `GermanSources` keeps, the first listing a showtime serves. */
-  final case class German(feeds: Seq[GermanFeed], aggregatorPrimary: Boolean) extends FallbackSource {
+  final case class German(feeds: Seq[GermanFeed], override val primary: FallbackAlert.Primary) extends FallbackSource {
     def name  = feeds.map(_.label).mkString(" → ")
     def after = FallbackAfter.FailedRuns(GermanFailedRuns)
-    override def primary: FallbackAlert.Primary =
-      if (aggregatorPrimary) FallbackAlert.Primary.PeerListing else FallbackAlert.Primary.OwnSite
   }
   /** A Spanish venue read off taquilla.com or Artesiete's own page, where SensaCine read it before. */
   final case class SensaCine(theaterId: WebediaTheaterId) extends FallbackSource {
@@ -48,11 +46,14 @@ object FallbackSource {
     def after = sixHours
   }
 
-  /** The venue's fallback, if any: Flicks, else the German chain, else SensaCine, else Filmweb. */
-  def choose(flicks: Option[FlicksFallback], german: Option[Seq[GermanFeed]], aggregatorPrimary: Boolean,
-             spanish: Option[WebediaTheaterId], filmwebEligible: Boolean): Option[FallbackSource] =
+  /** Whether Filmweb can serve a venue: its country is on Filmweb and the venue is an eligible single one. */
+  enum FilmwebListing { case Lists, Unlisted }
+
+  /** The venue's fallback, if any: Flicks, else the German chain (its primary a peer listing or not), else SensaCine, else Filmweb. */
+  def choose(flicks: Option[FlicksFallback], german: Option[Seq[GermanFeed]], primary: FallbackAlert.Primary,
+             spanish: Option[WebediaTheaterId], filmweb: FilmwebListing): Option[FallbackSource] =
     flicks.map(Flicks(_))
-      .orElse(german.map(German(_, aggregatorPrimary)))
+      .orElse(german.map(German(_, primary)))
       .orElse(spanish.map(SensaCine(_)))
-      .orElse(Option.when(filmwebEligible)(Filmweb))
+      .orElse(Option.when(filmweb == FilmwebListing.Lists)(Filmweb))
 }

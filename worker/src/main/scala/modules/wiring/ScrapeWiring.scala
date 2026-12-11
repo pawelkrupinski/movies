@@ -220,8 +220,9 @@ trait ScrapeWiring { self: WorkerWiring =>
    *     Poland Filmweb lists nothing, so a wrapper there could only page "Filmweb has
    *     nothing to serve" for a venue it never could have covered. */
   private def fallbackFor(cinema: Cinema, eligible: Boolean): Option[FallbackPlan] =
-    FallbackSource.choose(flicksFallbackSlugs.get(cinema), germanFallbackFeeds.get(cinema), germanAggregatorPrimaries(cinema),
-      spanishSensacineFallback.get(cinema), eligible && filmwebEnabled).map(planOf(cinema, _))
+    FallbackSource.choose(flicksFallbackSlugs.get(cinema), germanFallbackFeeds.get(cinema), 
+      if (germanAggregatorPrimaries(cinema)) FallbackAlert.Primary.PeerListing else FallbackAlert.Primary.OwnSite,
+      spanishSensacineFallback.get(cinema), if (eligible && filmwebEnabled) FallbackSource.FilmwebListing.Lists else FallbackSource.FilmwebListing.Unlisted).map(planOf(cinema, _))
 
   private def planOf(cinema: Cinema, source: FallbackSource): FallbackPlan = source match {
     case FallbackSource.Flicks(fallback) =>
