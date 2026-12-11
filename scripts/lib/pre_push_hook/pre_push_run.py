@@ -391,16 +391,9 @@ class Run:
         machine.output(["find", folder, "-type", "f", "-mtime", "+14", "-delete"])
 
     def long_run_warning(self) -> None:
-        if self.args[:1] and self.args[0] in ("--range", "--checks-only"):
-            return
-        took = self.seconds()
-        if took < int(self.env.get("PREPUSH_LONG_SECONDS", "300")):
-            return
-        remote = self.args[0] if self.args else "<remote>"
-        self.say.warn(f"this hook ran {took}s with the push's connection open (git connects first): if the push now "
-                      "dies with \"closed by remote host\" / \"Broken pipe\" / \"unexpected disconnect\", run the same "
-                      "git push again -- this pass is stored and is reused in seconds. Next time check first: "
-                      f"scripts/hooks/pre-push --range {remote}/main..HEAD, then git push")
+        note = long_run_note(self.args, self.seconds(), int(self.env.get("PREPUSH_LONG_SECONDS", "300")))
+        if note:
+            self.say.warn(note)
 
     def go(self) -> int:
         self.read_push()
@@ -424,6 +417,18 @@ class Run:
 
     def temporary_left(self) -> bool:
         return bool(self.tmp) and not self.keep_tmp
+
+
+def long_run_note(args: Sequence[str], took: int, limit: int) -> str:
+    """What to say of a hook that held the push's connection open `took` seconds, `limit` or more; nothing (empty) for a
+    dry run (--range, --checks-only: no connection) or a quick one."""
+    if args[:1] and args[0] in ("--range", "--checks-only") or took < limit:
+        return ""
+    remote = args[0] if args else "<remote>"
+    return (f"this hook ran {took}s with the push's connection open (git connects first): if the push now "
+            "dies with \"closed by remote host\" / \"Broken pipe\" / \"unexpected disconnect\", run the same "
+            "git push again -- this pass is stored and is reused in seconds. Next time check first: "
+            f"scripts/hooks/pre-push --range {remote}/main..HEAD, then git push")
 
 
 def remote_and_url(args: Sequence[str]) -> List[str]:

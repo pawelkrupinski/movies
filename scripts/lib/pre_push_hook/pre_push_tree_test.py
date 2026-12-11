@@ -9,7 +9,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pre_push_hook.pre_push_run import remote_and_url  # noqa: E402
+from pre_push_hook.pre_push_run import long_run_note, remote_and_url  # noqa: E402
 from pre_push_hook.pre_push_tree import cwd_of, hooks_path_moved, isolation_of, works_in  # noqa: E402
 
 HEAD = "0123456789abcdef"
@@ -54,6 +54,19 @@ class RemoteTest(unittest.TestCase):
         self.assertEqual(["fork", "git@x:y"], remote_and_url(["fork", "git@x:y"]))
         self.assertEqual(["fork", ""], remote_and_url(["fork"]))
         self.assertEqual(["origin", ""], remote_and_url([]))
+
+
+class LongRunTest(unittest.TestCase):
+    def test_a_long_push_hook_tells_how_to_retry_naming_the_remote(self) -> None:
+        note = long_run_note(["fork", "git@x:y"], 400, 300)
+        self.assertIn("this hook ran 400s with the push's connection open", note)
+        self.assertIn("scripts/hooks/pre-push --range fork/main..HEAD", note)
+        self.assertIn("--range <remote>/main..HEAD", long_run_note([], 300, 300))
+
+    def test_a_quick_run_and_a_dry_run_say_nothing(self) -> None:
+        self.assertEqual("", long_run_note(["fork"], 299, 300))
+        self.assertEqual("", long_run_note(["--range", "a..b"], 900, 300))
+        self.assertEqual("", long_run_note(["--checks-only"], 900, 300))
 
 
 if __name__ == "__main__":

@@ -40,6 +40,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
@@ -103,17 +104,37 @@ def invoked(argv):
     return " ".join(["infra/bin/backtest-alerts-replay"] + [shlex.quote(w) for w in kept])
 
 
-def scope_for(host, remote_dir, scope, log_path):
-    """The scope flags as the unpacked revision's tool takes them: --from-log, or the log's alerts as --alert."""
+def scoped(scope: List[str], reads_from_log: bool, from_log_value: str, log_text: str) -> List[str]:
+    """The scope flags as a revision's tool takes them: --from-log pointing at `from_log_value` when the tool reads
+    it, else the log's alerts as --alert names."""
     if "--from-log" not in scope:
         return scope
     at = scope.index("--from-log")
     rest = scope[:at] + scope[at + 2:]
+    if reads_from_log:
+        return rest + ["--from-log", from_log_value]
+    return rest + [x for name in alerts_named(log_text) for x in ("--alert", name)]
+
+
+def scope_for(host, remote_dir, scope, log_path):
+    """The scope flags as the unpacked revision's tool takes them: --from-log, or the log's alerts as --alert."""
+    if "--from-log" not in scope:
+        return scope
     probe = run(["ssh", host, "grep -q -e --from-log %s/infra/bin/backtest-alerts" % remote_dir])
-    if probe.returncode == 0:
-        return rest + ["--from-log", "red-run.log"]
-    with open(log_path, encoding="utf-8") as handle:
-        return rest + [x for name in alerts_named(handle.read()) for x in ("--alert", name)]
+    return scoped(scope, probe.returncode == 0, "red-run.log", Path(log_path).read_text(encoding="utf-8"))
+
+
+def verdict_of(returncode: int) -> str:
+    """PASS, FAIL or ERROR for a backtest's exit status."""
+    return {0: "PASS", 1: "FAIL"}.get(returncode, "ERROR")
+
+
+def remote_command(remote_dir: str, scoped_flags: Sequence[str], passthrough: Optional[str]) -> str:
+    """The host's shell command: the replay script over the scoped flags, naming a prometheus binary already there."""
+    command = "bash -s -- %s %s %s" % (remote_dir, SNAPSHOT, " ".join(shlex.quote(a) for a in scoped_flags))
+    if passthrough:
+        command = "BACKTEST_REPLAY_PROMETHEUS_BINARY=%s %s" % (shlex.quote(passthrough), command)
+    return command
 
 
 UNPACK = 'd=$(mktemp -d /tmp/backtest-replay.XXXXXXXX) && echo "$d" && tar -x -C "$d"'
@@ -134,13 +155,9 @@ def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str]) -> st
         with open(log_path, "rb") as handle:
             if run(["ssh", host, "cat > %s/red-run.log" % remote_dir], stdin=handle).returncode != 0:
                 return "ERROR"
-        scoped = scope_for(host, remote_dir, scope, log_path)
-        command = "bash -s -- %s %s %s" % (remote_dir, SNAPSHOT, " ".join(shlex.quote(a) for a in scoped))
-        passthrough = os.environ.get("BACKTEST_REPLAY_PROMETHEUS_BINARY")
-        if passthrough:
-            command = "BACKTEST_REPLAY_PROMETHEUS_BINARY=%s %s" % (shlex.quote(passthrough), command)
-        done = run(["ssh", host, command], input=REMOTE.encode())
-        return {0: "PASS", 1: "FAIL"}.get(done.returncode, "ERROR")
+        command = remote_command(remote_dir, scope_for(host, remote_dir, scope, log_path),
+                                 os.environ.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"))
+        return verdict_of(run(["ssh", host, command], input=REMOTE.encode()).returncode)
     finally:
         if remote_dir:
             run(["ssh", host, "rm -rf %s" % shlex.quote(remote_dir)])
@@ -161,13 +178,8 @@ def local_scope(tool, scope, log_path):
     """The scope flags as the unpacked revision's tool takes them (scope_for's question, asked of a local file)."""
     if "--from-log" not in scope:
         return scope
-    at = scope.index("--from-log")
-    rest = scope[:at] + scope[at + 2:]
-    with open(tool, encoding="utf-8") as handle:
-        if "--from-log" in handle.read():
-            return rest + ["--from-log", log_path]
-    with open(log_path, encoding="utf-8") as handle:
-        return rest + [x for name in alerts_named(handle.read()) for x in ("--alert", name)]
+    reads = "--from-log" in Path(tool).read_text(encoding="utf-8")
+    return scoped(scope, reads, log_path, Path(log_path).read_text(encoding="utf-8"))
 
 
 def local_verdicts(args, revisions, log_path, scope, scratch):
@@ -202,7 +214,7 @@ def local_verdicts(args, revisions, log_path, scope, scratch):
             flags = local_scope(tools[label], scope, log_path) + ["--days", str(args.days), "--no-write", "--end", copy_end]
             command = local.governed(local.backtest_command(tools[label], snapshot, binary, flags))
             done = run(command, cwd=trees[label])
-            verdicts[label] = {0: "PASS", 1: "FAIL"}.get(done.returncode, "ERROR")
+            verdicts[label] = verdict_of(done.returncode)
             print("-- %s: %s" % (label, verdicts[label]), flush=True)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)

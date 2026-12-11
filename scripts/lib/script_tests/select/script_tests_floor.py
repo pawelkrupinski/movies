@@ -32,13 +32,18 @@ class Construct:
 
 def constructs(table: str) -> List[Construct]:
     """The table's rows, each ERE read as Python's (`[[:space:]]` its one POSIX class)."""
-    out: List[Construct] = []
     with open(table, encoding="utf-8") as f:
-        for line in f.read().splitlines():
-            fields = line.split("\t")
-            if line.startswith("#") or len(fields) < 2 or not fields[0]:
-                continue
-            out.append(Construct(re.compile(fields[0].replace("[[:space:]]", r"[ \t\n\r\f\v]")), fields[1]))
+        return construct_rows(f.read())
+
+
+def construct_rows(text: str) -> List[Construct]:
+    """The rows of a constructs table's text: an ERE, a tab, what to say; a comment or a row with no ERE is none."""
+    out: List[Construct] = []
+    for line in text.splitlines():
+        fields = line.split("\t")
+        if line.startswith("#") or len(fields) < 2 or not fields[0]:
+            continue
+        out.append(Construct(re.compile(fields[0].replace("[[:space:]]", r"[ \t\n\r\f\v]")), fields[1]))
     return out
 
 

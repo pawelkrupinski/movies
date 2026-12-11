@@ -218,12 +218,7 @@ class Gate:
         workflow = GATING_WORKFLOWS[index]
         code, out, errors = self.read_verdict(index)
         if code != 0:
-            if code == 124:
-                self.say.warn(f"gh did not answer {workflow}'s verdict within {self.asking.seconds}s ({self.attempts} attempts):"
-                              " cut off")
-            else:
-                self.say.warn(f"could not read {workflow}'s verdict from gh ({errors.split(chr(10), 1)[0]}) in "
-                              f"{self.attempts} attempts")
+            self.say.warn(unread_warning(workflow, code, errors, self.asking.seconds, self.attempts))
             reading.unread.append(f"{workflow}'s verdict unread")
             reading.state += f" {index}:unread"
             return
@@ -243,10 +238,9 @@ class Gate:
         reading.reds.append(verdict.run)
         reading.episodes[index] = verdict.episode
         self.say.warn(f"{workflow} is RED on main: run {verdict.run} ({verdict.conclusion}) {verdict.url}")
-        if len(verdict.episode) > 1:
-            numbers = "".join("#" + tok.rsplit("/", 1)[-1] + " " if "/" in tok else tok + " " for tok in verdict.episode)
-            self.say.log(f"...its red episode since the last green: {numbers}(a Fixes-Red: naming one failing the same "
-                         "way counts)", True)
+        note = episode_note(verdict.episode)
+        if note:
+            self.say.log(note, True)
 
     def complete(self, index: int, verdict: Optional[Verdict]) -> Optional[Verdict]:
         """AN INCOMPLETE RUN IS NO VERDICT (the owner, 2026-11-08: read main's verdict as agentctl does). A red run whose
@@ -336,6 +330,21 @@ def no_words() -> List[str]:
 
 def no_episodes() -> Dict[int, List[str]]:
     return {}
+
+
+def unread_warning(workflow: str, code: int, errors: str, seconds: int, attempts: int) -> str:
+    """What the gate says of a verdict gh did not give: cut off (exit 124) or failed with its first error line."""
+    if code == 124:
+        return f"gh did not answer {workflow}'s verdict within {seconds}s ({attempts} attempts): cut off"
+    return f"could not read {workflow}'s verdict from gh ({errors.split(chr(10), 1)[0]}) in {attempts} attempts"
+
+
+def episode_note(episode: Sequence[str]) -> str:
+    """The red episode since the last green, as run numbers; none (empty) unless it holds more than one run."""
+    if len(episode) < 2:
+        return ""
+    numbers = "".join("#" + tok.rsplit("/", 1)[-1] + " " if "/" in tok else tok + " " for tok in episode)
+    return f"...its red episode since the last green: {numbers}(a Fixes-Red: naming one failing the same way counts)"
 
 
 @dataclass

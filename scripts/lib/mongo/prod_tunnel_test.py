@@ -35,12 +35,12 @@ class AnswersTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
 
-    def tunnel(self, body: str) -> prod_tunnel.ProdTunnel:
+    def tunnel(self, body: str, query: str = "") -> prod_tunnel.ProdTunnel:
         stub = os.path.join(self.dir.name, "mongosh-at")
         with open(stub, "w") as out:
             out.write("#!/bin/sh\n" + body + "\n")
         os.chmod(stub, os.stat(stub).st_mode | stat.S_IXUSR)
-        uri = f"mongodb://u:p@127.0.0.1:{self.port}/db"
+        uri = f"mongodb://u:p@127.0.0.1:{self.port}/db{query}"
         return prod_tunnel.ProdTunnel("t", uri, {}, [stub], lambda _s: None, port_probe.SocketProbe(), no_locks())
 
     def test_a_ping_that_stalls_is_no_answer_not_a_hang(self) -> None:
@@ -51,6 +51,12 @@ class AnswersTest(unittest.TestCase):
 
     def test_a_ping_that_succeeds_answers(self) -> None:
         self.assertTrue(self.tunnel("exit 0").answers())
+
+    def test_the_ping_bounds_server_selection_whatever_the_uris_own_option(self) -> None:
+        seen = os.path.join(self.dir.name, "uri")
+        self.assertTrue(self.tunnel(f'printf %s "$1" > {seen}', "?serverSelectionTimeoutMS=90000&tls=true").answers())
+        with open(seen) as handed:
+            self.assertEqual(f"mongodb://u:p@127.0.0.1:{self.port}/db?tls=true&serverSelectionTimeoutMS=3000", handed.read())
 
 
 class CommandLineTest(unittest.TestCase):
@@ -259,6 +265,16 @@ class TunnelledCommandTest(unittest.TestCase):
         self.assertEqual(64, self.invoke(["with", "true"], {})[0])
         self.assertEqual(64, self.invoke(["with", "--root"], {"MONGO_ROOT_URI": self.PROD})[0])
 
+
+
+class PingUriTest(unittest.TestCase):
+    def test_a_uri_without_a_selection_bound_gets_one_after_its_query_mark(self) -> None:
+        self.assertEqual("mongodb://h/db?serverSelectionTimeoutMS=3000", prod_tunnel.ping_uri("mongodb://h/db"))
+        self.assertEqual("mongodb://h/db?tls=true&serverSelectionTimeoutMS=3000", prod_tunnel.ping_uri("mongodb://h/db?tls=true"))
+
+    def test_its_own_bound_is_replaced_not_doubled(self) -> None:
+        self.assertEqual("mongodb://h/db?tls=true&serverSelectionTimeoutMS=3000",
+                         prod_tunnel.ping_uri("mongodb://h/db?serverSelectionTimeoutMS=90000&tls=true"))
 
 if __name__ == "__main__":
     unittest.main()

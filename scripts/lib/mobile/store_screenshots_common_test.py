@@ -39,6 +39,18 @@ class DecisionsTest(unittest.TestCase):
             open(there, "w").close()
             self.assertEqual([there], common.existing([there, os.path.join(directory, "002.png")]))
 
+    def test_top_reads_its_country_count_and_start_rank_with_defaults(self) -> None:
+        self.assertEqual(("uk", 5, 11), common.top_request(["uk", "5", "11"]))
+        self.assertEqual(("pl", 10, 1), common.top_request(["pl"]))
+        self.assertEqual(("", 10, 1), common.top_request([]))
+        self.assertEqual(("uk", 5, None), common.top_request(["uk", "5", "0"]))
+
+    def test_top_numbers_its_rows_by_absolute_rank(self) -> None:
+        self.assertEqual(["2 uk cities from rank 11 by live film count (40 total):",
+                          "   11.  120  london                 London",
+                          "   12.   99  leeds                  Leeds"],
+                         common.top_table("uk", 2, 11, 40, [(120, "london", "London"), (99, "leeds", "Leeds")]))
+
 
 if __name__ == "__main__":
     unittest.main()

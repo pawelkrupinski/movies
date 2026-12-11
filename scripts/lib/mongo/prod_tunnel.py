@@ -120,6 +120,13 @@ def shell_status(code: int) -> int:
     return code if code >= 0 else 128 - code
 
 
+def ping_uri(uri: str) -> str:
+    """`uri` with its server selection bounded at 3 s (its own bound replaced), so a ping of a stalled tunnel fails fast."""
+    base, _, query = uri.partition("?")
+    kept = [option for option in query.split("&") if option and not option.startswith("serverSelectionTimeoutMS=")]
+    return base + "?" + "&".join([*kept, "serverSelectionTimeoutMS=3000"])
+
+
 class ProdTunnel:
     """One caller's forward. `mongosh_at` is the argv prefix that runs mongosh at a URI (mongosh-at.sh); `pause`
     waits the seconds given; `probe`
@@ -154,10 +161,8 @@ class ProdTunnel:
             return False
         if not self.probe_uri:
             return True  # nothing to authenticate with; TCP is all we have
-        probe = re.sub(r"[?&]serverSelectionTimeoutMS=[0-9]+", "", self.probe_uri)
-        probe += ("&" if "?" in probe else "?") + "serverSelectionTimeoutMS=3000"
         try:
-            done = subprocess.run([*self.mongosh_at, probe, "--quiet", "--eval", "db.adminCommand({ping:1})"],
+            done = subprocess.run([*self.mongosh_at, ping_uri(self.probe_uri), "--quiet", "--eval", "db.adminCommand({ping:1})"],
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                   timeout=PING_TIMEOUT)
         except subprocess.TimeoutExpired:

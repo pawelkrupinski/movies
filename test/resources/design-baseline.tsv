@@ -65,7 +65,7 @@ effect	infra/bin/backtest-alerts	1
 effect	infra/bin/backtest-alerts-local	3
 effect	infra/bin/backtest-alerts-local:files	4
 effect	infra/bin/backtest-alerts-replay	2
-effect	infra/bin/backtest-alerts-replay:files	8
+effect	infra/bin/backtest-alerts-replay:files	5
 effect	infra/bin/backtest_local_binary.py	2
 effect	infra/bin/backtest_local_binary.py:files	6
 effect	infra/bin/backtest_local_binary.py:network	2
@@ -560,13 +560,11 @@ mixed	android/scripts/store_screenshots_device.py:Device.wait_booted	3
 mixed	android/scripts/store_screenshots_device.py:boot_pool	6
 mixed	android/scripts/store_screenshots_device.py:build_apk	3
 mixed	android/scripts/store_screenshots_ui.py:Screen.wait_frame	5
-mixed	infra/bin/backtest-alerts-replay:local_scope	5
 mixed	infra/bin/backtest-alerts-replay:local_verdicts	10
 mixed	infra/bin/backtest-alerts-replay:log_of_run	3
 mixed	infra/bin/backtest-alerts-replay:remote_verdicts	3
-mixed	infra/bin/backtest-alerts-replay:replay	10
+mixed	infra/bin/backtest-alerts-replay:replay	8
 mixed	infra/bin/backtest-alerts-replay:resolved_revisions	3
-mixed	infra/bin/backtest-alerts-replay:scope_for	5
 mixed	infra/bin/backtest-alerts-replay:verdict	6
 mixed	infra/bin/backtest_local_binary.py:nix_prometheus	3
 mixed	infra/bin/backtest_local_binary.py:prometheus_for	3
@@ -649,7 +647,6 @@ mixed	infra/nix/bin/convert_host.py:output	3
 mixed	infra/nix/bin/convert_host.py:rescue	3
 mixed	infra/nix/bin/convert_host.py:wait_for_rescue	4
 mixed	infra/nix/files/identity-regressions.py:load_judgements	5
-mixed	infra/nix/files/identity-regressions.py:run_backtest	6
 mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:apply_candidate	3
 mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:classify_and_apply	4
 mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
@@ -1429,7 +1426,6 @@ mixed	scripts/lib/identity_tooling/identity_what_if_record.py:record_verdict	4
 mixed	scripts/lib/mobile/store_screenshots_common.py:Store.destination	4
 mixed	scripts/lib/mobile/store_screenshots_common.py:city_area_count	5
 mixed	scripts/lib/mobile/store_screenshots_common.py:city_slug	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:cmd_top	6
 mixed	scripts/lib/mobile/store_screenshots_common.py:get	4
 mixed	scripts/lib/mobile/store_screenshots_common.py:open_preview	3
 mixed	scripts/lib/mobile/store_screenshots_common.py:preview_all	4
@@ -1437,7 +1433,7 @@ mixed	scripts/lib/mobile/store_screenshots_common.py:rank_cities	3
 mixed	scripts/lib/mobile/store_screenshots_common.py:rank_cities.count	3
 mixed	scripts/lib/mobile/store_screenshots_common.py:run_worker	6
 mixed	scripts/lib/mobile/store_screenshots_fixture.py:copy_layout	5
-mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	6
+mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.ensure	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.open	4
 mixed	scripts/lib/mongo/prod_tunnel.py:execute	4
@@ -1453,9 +1449,8 @@ mixed	scripts/lib/pre_push_hook/pre_push_checks.py:run_one	6
 mixed	scripts/lib/pre_push_hook/pre_push_checks.py:stop_watchdog	3
 mixed	scripts/lib/pre_push_hook/pre_push_gate.py:Gate.complete	7
 mixed	scripts/lib/pre_push_hook/pre_push_gate.py:Gate.read_verdict	4
-mixed	scripts/lib/pre_push_hook/pre_push_gate.py:Gate.read_workflow	9
+mixed	scripts/lib/pre_push_hook/pre_push_gate.py:Gate.read_workflow	5
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.go	6
-mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.long_run_warning	5
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.read_push	4
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.readers_hold	4
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.run_checks	5
@@ -1517,7 +1512,6 @@ mixed	scripts/lib/script_tests/select/script_tests_changed.py:as_read	6
 mixed	scripts/lib/script_tests/select/script_tests_changed.py:run_users	4
 mixed	scripts/lib/script_tests/select/script_tests_changed.py:source_users	4
 mixed	scripts/lib/script_tests/select/script_tests_floor.py:bash_sources	7
-mixed	scripts/lib/script_tests/select/script_tests_floor.py:constructs	5
 mixed	scripts/lib/script_tests/select/script_tests_found.py:declared_reads	4
 mixed	scripts/lib/script_tests/select/script_tests_found.py:declared_requirement	3
 mixed	scripts/lib/script_tests/select/script_tests_found.py:declared_width	3

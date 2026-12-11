@@ -222,6 +222,17 @@ class Backtest(unittest.TestCase):
         eps = ir.backtest(recs, 300, 3600, 300)["IdentityBuildNetLosses"]
         self.assertEqual([e[0] for e in eps], [("pl", "96fb23c", "code")])
 
+    def test_a_backtest_over_no_lines_says_so(self):
+        self.assertEqual(["no take-change lines"], ir.backtest_lines([], 300, 14))
+
+    def test_a_backtest_reports_the_window_and_each_alerts_episodes(self):
+        recs = [line(0, "lost", f"w{i}", "Peppa", before="1778515", country="pl", build="96fb23c9999") for i in range(30)]
+        recs.append(line(3600, "lost", "x", "Other", before="5", country="pl", build="aaaaaaa"))
+        lines = ir.backtest_lines(recs, 300, 14)
+        self.assertEqual("31 lines, 1970-01-01T00:00Z .. 1970-01-01T01:00Z; replayed every 300s", lines[0])
+        self.assertIn("\nIdentityBuildNetLosses: 1 episode(s)", lines)
+        self.assertTrue(any("pl 96fb23c9999 code" in row and "n=30" in row and "build=96fb23c99" in row for row in lines))
+
 
 class ThresholdsMatchTheRules(unittest.TestCase):
     """The backtest replays THRESHOLDS; Prometheus alerts on the rule file. They must say the same."""

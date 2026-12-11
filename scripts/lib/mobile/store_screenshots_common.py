@@ -335,18 +335,24 @@ def city_area_count(env: Mapping[str, str], country: str, city: str) -> int:
     return len(answer.get("areas") or [])  # type: ignore[arg-type]
 
 
+def top_request(args: Sequence[str]) -> Tuple[str, int, Optional[int]]:
+    """--top's (country, N, start rank): N is 10 and the rank 1 unless given (None: the rank is no whole number >= 1)."""
+    return args[0] if args else "", int(args[1]) if len(args) > 1 else 10, positive(args[2]) if len(args) > 2 else 1
+
+
+def top_table(country: str, n: int, offset: int, total: int, rows: Sequence[Tuple[int, str, str]]) -> List[str]:
+    """The ranking as a readable table, rows numbered by ABSOLUTE rank from `offset`."""
+    return [f"{n} {country} cities from rank {offset} by live film count ({total} total):"] + [
+        f"  {rank:>3}. {films:>4}  {slug:<22} {name}" for rank, (films, slug, name) in enumerate(rows, start=offset)]
+
+
 def cmd_top(store: Store, args: Sequence[str]) -> None:
     """--top <country> [N] [start rank]: the ranking as a readable table, rows numbered by ABSOLUTE rank."""
-    country = args[0] if args else ""
-    n = int(args[1]) if len(args) > 1 else 10
-    offset = positive(args[2]) if len(args) > 2 else 1
+    country, n, offset = top_request(args)
     if offset is None:
         raise store.output.die("--top's start rank is 1-based, e.g. --top uk 5 11")
     total, rows = rank_cities(store, country, n, offset)
-    print(f"{n} {country} cities from rank {offset} by live film count ({total} total):")
-    for rank, (films, slug, name) in enumerate(rows, start=offset):
-        print(f"  {rank:>3}. {films:>4}  {slug:<22} {name}")
-    sys.stdout.flush()
+    print("\n".join(top_table(country, n, offset, total, rows)), flush=True)
 
 
 def usage_of(docstring: Optional[str]) -> None:

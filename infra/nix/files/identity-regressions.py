@@ -366,23 +366,29 @@ def _fmt(t):
     return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
 
+def backtest_lines(records: List[Dict[str, Any]], step: int, days: int) -> List[str]:
+    """What the backtest prints: the window read, then each alert's episodes (a stretch with no lines says so)."""
+    if not records:
+        return ["no take-change lines"]
+    end = records[-1]["t"] + step
+    start = max(records[0]["t"], end - days * 86400)
+    lines = [f"{len(records)} lines, {_fmt(records[0]['t'])} .. {_fmt(records[-1]['t'])}; replayed every {step}s"]
+    for alert, eps in backtest(records, start, end, step).items():
+        lines.append(f"\n{alert}: {len(eps)} episode(s)")
+        lines += [f"  {_fmt(s)} {((e - s) / 3600):5.1f}h  {' '.join(key)}  n={info['count']}  "
+                  f"{info.get('title', '')!r}  build={info.get('build', key[1] if alert == 'IdentityBuildNetLosses' else '')[:9]}"
+                  for key, s, e, info in eps]
+    return lines
+
+
 def run_backtest(args):
+    judgements = load_judgements(args.judgements)
     if args.lines:
         with open(args.lines) as f:
-            records = parse(f, load_judgements(args.judgements))
+            records = parse(f, judgements)
     else:
-        records = parse(fetch(args.url, f"{args.days}d"), load_judgements(args.judgements))
-    if not records:
-        print("no take-change lines")
-        return
-    end = records[-1]["t"] + args.step
-    start = max(records[0]["t"], end - args.days * 86400)
-    print(f"{len(records)} lines, {_fmt(records[0]['t'])} .. {_fmt(records[-1]['t'])}; replayed every {args.step}s")
-    for alert, eps in backtest(records, start, end, args.step).items():
-        print(f"\n{alert}: {len(eps)} episode(s)")
-        for key, s, e, info in eps:
-            print(f"  {_fmt(s)} {((e - s) / 3600):5.1f}h  {' '.join(key)}  n={info['count']}  "
-                  f"{info.get('title', '')!r}  build={info.get('build', key[1] if alert == 'IdentityBuildNetLosses' else '')[:9]}")
+        records = parse(fetch(args.url, f"{args.days}d"), judgements)
+    print("\n".join(backtest_lines(records, args.step, args.days)))
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
