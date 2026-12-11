@@ -585,7 +585,7 @@ mixed	infra/bin/check_steps.py:run_script	6
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.access_rule	3
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.api	5
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.change	3
-mixed	infra/bin/cloudflare_ci_edge_allow.py:apply	6
+mixed	infra/bin/cloudflare_ci_edge_allow.py:apply	4
 mixed	infra/bin/cloudflare_ci_edge_allow.py:mint_key	3
 mixed	infra/bin/cloudflare_ci_edge_allow.py:run	4
 mixed	infra/bin/cloudflare_ci_edge_allow.py:vault_has_key	3
@@ -607,8 +607,7 @@ mixed	infra/bin/deploy:same_flake_tree	5
 mixed	infra/bin/deploy:ssh_g_hostname	3
 mixed	infra/bin/fleet-ssh:install_ssh_config	4
 mixed	infra/bin/fleet-ssh:write_ssh_config	7
-mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.generate	3
-mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.host_keys	9
+mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.host_keys	4
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.list_old_keys	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.preflight	4
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.reconcile	3
@@ -1400,7 +1399,7 @@ mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop_al
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:remove	3
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:tail_to_stderr	5
 mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
-mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	6
+mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:MeasurePush.push	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:laid_over	5
 mixed	scripts/lib/identity_tooling/identity_what_if_record.py:TakesDownloads.download	4
@@ -1438,7 +1437,7 @@ mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.readers_hold	4
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.run_checks	5
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.select	4
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.squash_guard	4
-mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.verdict	7
+mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.verdict	4
 mixed	scripts/lib/pre_push_hook/pre_push_run.py:Run.verify_extras	5
 mixed	scripts/lib/pre_push_hook/pre_push_tree.py:isolation	5
 mixed	scripts/lib/pre_push_hook/pre_push_tree.py:live_sbt	3
@@ -1493,7 +1492,7 @@ mixed	scripts/lib/script_tests/select/script_tests_changed.py:Selector.touched	8
 mixed	scripts/lib/script_tests/select/script_tests_changed.py:as_read	6
 mixed	scripts/lib/script_tests/select/script_tests_changed.py:run_users	4
 mixed	scripts/lib/script_tests/select/script_tests_changed.py:source_users	4
-mixed	scripts/lib/script_tests/select/script_tests_floor.py:bash_sources	7
+mixed	scripts/lib/script_tests/select/script_tests_floor.py:bash_sources	4
 mixed	scripts/lib/script_tests/select/script_tests_found.py:declared_reads	4
 mixed	scripts/lib/script_tests/select/script_tests_found.py:declared_requirement	3
 mixed	scripts/lib/script_tests/select/script_tests_found.py:declared_width	3

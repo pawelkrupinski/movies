@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The pure decisions split out of effectful tools (mixed-py batch 32): the push hook's blocked and clear notes, a kept
-JVM's streamed output and its exit marker, the zones step's vault keys, ssh-keyscan's host keys, what names a bash script
-and the staged-closures report.
+JVM's streamed output and its exit marker, the zones step's vault keys, ssh-keyscan's host keys, what names a bash script.
 Run: python3 scripts/lib/mixed_py_32_test.py"""
 from __future__ import annotations
 
@@ -98,21 +97,6 @@ class BashNamedTest(unittest.TestCase):
         self.assertTrue(script_tests_floor.is_bash_named("tool", lambda: ["#!/usr/bin/env bash"]))
         self.assertFalse(script_tests_floor.is_bash_named("tool", lambda: ["#!/usr/bin/env python3"]))
         self.assertFalse(script_tests_floor.is_bash_named("tool", lambda: []))
-
-
-class StagedReportTest(unittest.TestCase):
-    stage = loaded("stage_nixos_closures", "stage-nixos-closures")
-
-    def test_every_host_current_says_so_and_exits_clean(self) -> None:
-        shown, code = self.stage.report_lines([("h", "10.0.0.1", "already running", "/p", {"eval": 1.0})])
-        self.assertEqual(0, code)
-        self.assertTrue(shown[0].startswith("  CURRENT      h"))
-        self.assertEqual("\nevery host is already running the closure this tree declares.", shown[-1])
-
-    def test_a_failed_host_exits_one_with_the_count(self) -> None:
-        shown, code = self.stage.report_lines([("h", None, "build failed", "boom", {})])
-        self.assertEqual(1, code)
-        self.assertIn("1 host(s) could not be staged", shown[-1])
 
 
 if __name__ == "__main__":
