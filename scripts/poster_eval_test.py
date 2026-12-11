@@ -189,6 +189,31 @@ class HashFileOverFakesTest(unittest.TestCase):
         self.assertIsNone(poster_hash.hash_file("/p.jpg", FakeVips(self.files, (b"\xb6\xa6\xf2\x08" + struct.pack("<5i", 2, 2, 1, 0, 7)).ljust(70, b"\0")), self.files, {}))
 
 
+class PureHelpersTest(unittest.TestCase):
+    def test_a_stored_dataset_is_stale_for_a_country_synced_since_or_an_older_version(self):
+        import poster_eval_dataset as ds
+        current = {"version": ds.ExtractVersion, "synced": {cc: 100 for cc in ds.Countries}}
+        self.assertIsNone(ds.stale_note(current, {cc: 100 for cc in ds.Countries}))
+        later = {cc: 100 for cc in ds.Countries}
+        later[ds.Countries[0]] = 100 + ds.RefreshHours * 3600 + 1
+        self.assertIn(ds.Countries[0], ds.stale_note(current, later))
+        self.assertIn("older extract", ds.stale_note(dict(current, version=ds.ExtractVersion - 1), {}))
+
+    def test_missing_lists_are_the_uncached_films_sorted_and_posters_rows_default_votes(self):
+        import poster_eval_images as images
+        self.assertEqual(["3", "7"], images.missing_lists([7, 3, 5, 3], {"5": []}))
+        body = b'{"posters": [{"file_path": "/a.jpg", "iso_639_1": "pl", "vote_count": 4}, {"file_path": "/b.jpg"}]}'
+        self.assertEqual([["/a.jpg", "pl", 4], ["/b.jpg", None, 0]], images.poster_rows(body))
+        self.assertEqual([], images.poster_rows(None))
+
+    def test_a_missing_tmdb_key_stops_the_run_naming_how_many_lists_wait(self):
+        import poster_eval_images as images
+        self.assertEqual("k", images.api_key("k", 3))
+        with self.assertRaises(SystemExit) as stopped:
+            images.api_key(None, 3)
+        self.assertIn("3 films' TMDB poster lists", str(stopped.exception))
+
+
 if __name__ == "__main__":
     result = unittest.main(exit=False, verbosity=1).result
     sys.exit(0 if result.wasSuccessful() else 1)

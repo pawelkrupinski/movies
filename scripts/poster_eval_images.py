@@ -66,6 +66,25 @@ class Stack:
             p.__exit__(*a)
 
 
+def missing_lists(films: Iterable[int], cached: Mapping[str, Any]) -> List[str]:
+    """The films (as the cache keys them) whose TMDB poster list is not cached yet, sorted."""
+    return sorted({str(f) for f in films} - set(cached))
+
+
+def poster_rows(body: Optional[bytes]) -> List[List[Any]]:
+    """TMDB's /images answer as [[path, language, votes]]; [] for no answer."""
+    posters: List[Dict[str, Any]] = json.loads(body).get("posters", []) if body else []
+    return [[p["file_path"], p.get("iso_639_1"), p.get("vote_count", 0)] for p in posters]
+
+
+def api_key(key: Optional[str], uncached: int) -> str:
+    """TMDB's key; the run stops, saying how to give one, when it is unset and `uncached` lists must be fetched."""
+    if not key:
+        raise SystemExit(f"poster-eval: {uncached} films' TMDB poster lists are not cached; run under "
+                         "`secrets run movies TMDB_API_KEY -- scripts/poster-eval ...`")
+    return key
+
+
 def http_get(url: str, pools: Sequence[Pool], tries: int = 3) -> Optional[bytes]:
     for attempt in range(tries):
         with Stack(pools):
@@ -238,21 +257,17 @@ class TmdbLists:
                 self.lists = json.load(f)
 
     def ensure(self, films: Iterable[int]) -> None:
-        need = sorted({str(f) for f in films} - set(self.lists))
+        need = missing_lists(films, self.lists)
         if not need:
             return
-        key = machine.environment().get("TMDB_API_KEY")
-        if not key:
-            raise SystemExit(f"poster-eval: {len(need)} films' TMDB poster lists are not cached; run under "
-                             "`secrets run movies TMDB_API_KEY -- scripts/poster-eval ...`")
+        key = api_key(machine.environment().get("TMDB_API_KEY"), len(need))
         log(f"poster-eval: fetching {len(need)} TMDB poster lists")
         started = machine.wall()
         api = Pool(8)
 
         def one(f: str) -> Tuple[str, List[List[Any]]]:
             body = http_get(f"https://api.themoviedb.org/3/movie/{f}/images?api_key={key}", [api])
-            posters: List[Dict[str, Any]] = json.loads(body).get("posters", []) if body else []
-            return f, [[p["file_path"], p.get("iso_639_1"), p.get("vote_count", 0)] for p in posters]
+            return f, poster_rows(body)
         with ThreadPoolExecutor(8) as pool:
             for f, posters in pool.map(one, need):
                 self.lists[f] = posters

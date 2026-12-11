@@ -197,7 +197,7 @@ class Check:
         """What the replay wrote, nothing the check adds after it."""
         tar = os.path.join(self.env.get("RUNNER_TEMP") or "/tmp", f"head-replay-{self.cc}.tar")
         with tarfile.open(tar, "w") as t:
-            for name in ["sbt.log"] + sorted(n for n in os.listdir(self.out) if n.endswith(f"-{self.cc}.tsv")):
+            for name in replay_tsvs(os.listdir(self.out), self.cc):
                 t.add(self.path(name), arcname=name)
         self.store.keep(tar, asset)
 
@@ -207,9 +207,9 @@ class Check:
     def read_report(self) -> Optional[Tuple[int, int]]:
         """The head's report checked and printed up to its flips; its open divergences and its values served in between
         (None: no verdict, said)."""
-        report = [line for line in read(self.path("sbt.log")).split("\n") if REPORTED.match(line)]
+        report = reported_lines(read(self.path("sbt.log")))
         with open(self.path("report.txt"), "w") as f:
-            f.write("".join(line + "\n" for line in report))
+            f.write(lines_text(report))
         summary = first(SUMMARY, report)
         flips = first(FLIPS, report)
         why = self.no_verdict_why(summary, flips)
@@ -217,13 +217,10 @@ class Check:
             sys.stderr.write(replay_.tail(self.path("sbt.log")))
             self.say(f"identity drift ({self.cc}): {why}", to_stderr=True)
             return None
-        found = int(re.sub(r".* ([0-9]+) divergence\(s\).*", r"\1", summary))
-        allowed = int(re.sub(r".* ([0-9]+) allow-listed.*", r"\1", summary))
         # the head's own report up to its flips: its flip rows are not the verdict, the differential is
-        before = report[:next(n for n, line in enumerate(report) if FLIPS_ANY.match(line))]
-        sys.stdout.write("".join(line + "\n" for line in before))
+        sys.stdout.write(lines_text(before_flips(report)))
         self.say(re.sub(r", [0-9]+ known$", "", flips))
-        return found - allowed, in_between_of(report)
+        return open_divergences(summary), in_between_of(report)
 
     def no_verdict_why(self, summary: str, flips: str) -> str:
         if not self.wrote_tsvs(self.out):
@@ -244,9 +241,8 @@ class Check:
             f.write(done.stdout)
         if done.code != 0:
             return self.judge.no_verdict(f"identity drift ({self.cc}): the explorer could not read the head's flips")
-        rows = done.stdout.split("\n")[1:]
-        for row in (r.split("\t") for r in rows if r):
-            self.say(f"      explored: {row[0]} | {row[1]} [seed {row[3]}] -- not in the backlog")
+        for line in explored_lines(done.stdout):
+            self.say(line)
         said = (f"explorer ({self.cc}): {len(done.stdout.splitlines()) - 1} flip(s) no backlog row names, on seed(s) "
                 f"{self.seed_said} (main, head alone; never red)")
         self.say(said)
@@ -272,11 +268,9 @@ class Check:
                 source = self.path(name)
                 if not os.path.isfile(source):
                     continue
-                lines = read(source).split("\n")
-                kept = [lines[0]] + [r for r in lines[1:] if r and r.split("\t")[column:column + 1] == [s]]
                 target = self.path("base", f"head-{name.split('-')[0]}-{s}.tsv")
                 with open(target, "w") as f:
-                    f.write("".join(line + "\n" for line in kept))
+                    f.write(seed_rows(read(source), column, s))
                 self.store.keep(target, self.keys.asset(kind, self.head_code, s))
 
 
@@ -286,6 +280,43 @@ def read(path: str) -> str:
             return f.read()
     except OSError:
         return ""
+
+
+def lines_text(lines: List[str]) -> str:
+    return "".join(line + "\n" for line in lines)
+
+
+def reported_lines(log: str) -> List[str]:
+    """The replay log's report lines: the `## ` verdicts, the listing counts and their rows."""
+    return [line for line in log.split("\n") if REPORTED.match(line)]
+
+
+def before_flips(report: List[str]) -> List[str]:
+    """The report up to its first flips line (all of it when it has none)."""
+    return report[:next((n for n, line in enumerate(report) if FLIPS_ANY.match(line)), len(report))]
+
+
+def open_divergences(summary: str) -> int:
+    """The summary line's divergences less the allow-listed ones."""
+    found = int(re.sub(r".* ([0-9]+) divergence\(s\).*", r"\1", summary))
+    return found - int(re.sub(r".* ([0-9]+) allow-listed.*", r"\1", summary))
+
+
+def seed_rows(text: str, column: int, seed: str) -> str:
+    """The header line and the rows whose `column` is `seed`, as the TSV a seed's base keeps."""
+    lines = text.split("\n")
+    return lines_text([lines[0]] + [r for r in lines[1:] if r and r.split("\t")[column:column + 1] == [seed]])
+
+
+def replay_tsvs(names: List[str], cc: str) -> List[str]:
+    """The country's TSVs a replay wrote, sorted: what a stored head replay holds beside sbt.log."""
+    return ["sbt.log"] + sorted(n for n in names if n.endswith(f"-{cc}.tsv"))
+
+
+def explored_lines(stdout: str) -> List[str]:
+    """One line per flip the explorer found that no backlog row names (its output's header skipped)."""
+    rows = (r.split("\t") for r in stdout.split("\n")[1:] if r)
+    return [f"      explored: {row[0]} | {row[1]} [seed {row[3]}] -- not in the backlog" for row in rows]
 
 
 def in_between_of(report: List[str]) -> int:

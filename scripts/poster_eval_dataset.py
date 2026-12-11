@@ -242,15 +242,22 @@ def restrict(meta: Meta, arrays: Arrays, countries: List[str]) -> Tuple[Meta, Ar
     return dict(meta, listings=[r for r in meta["listings"] if r[0] in countries]), arrays
 
 
-def dataset(cache: str, countries: List[str], refresh: bool) -> Tuple[Meta, Arrays]:
-    path = os.path.join(cache, "dataset.npz")
-    synced = mirror_synced()
-    if os.path.exists(path) and not refresh:
-        meta, arrays = load(path)
-        stale = [cc for cc in Countries if synced.get(cc, 0) > meta.get("synced", {}).get(cc, 0) + RefreshHours * 3600]
-        if meta.get("version") == ExtractVersion and not stale:
-            return restrict(meta, arrays, countries)
-        log(f"poster-eval: dataset stale ({', '.join(stale) or 'older extract'}), re-extracting")
+def stale_note(meta: Meta, synced: Dict[str, float]) -> Optional[str]:
+    """Why a stored dataset must be extracted again (the countries the mirror synced past RefreshHours since, or an older
+    extract version); None when it is current."""
+    stale = [cc for cc in Countries if synced.get(cc, 0) > meta.get("synced", {}).get(cc, 0) + RefreshHours * 3600]
+    if meta.get("version") == ExtractVersion and not stale:
+        return None
+    return f"poster-eval: dataset stale ({', '.join(stale) or 'older extract'}), re-extracting"
+
+
+def stored(path: str) -> Optional[Tuple[Meta, Arrays]]:
+    """The dataset kept at `path`; None when there is none."""
+    return load(path) if os.path.exists(path) else None
+
+
+def extract(path: str, synced: Dict[str, float]) -> Tuple[Meta, Arrays]:
+    """The dataset read from the mirror afresh, kept at `path`."""
     check_freshness()
     started = time.time()
     with ThreadPoolExecutor(2) as pool:  # the mirror is shared: two countries at a time
@@ -259,4 +266,17 @@ def dataset(cache: str, countries: List[str], refresh: bool) -> Tuple[Meta, Arra
     meta["synced"] = synced
     save(path, meta, arrays)
     log(f"poster-eval: extracted {len(meta['clusters'])} clusters, {len(meta['listings'])} listings in {time.time() - started:.0f}s")
+    return meta, arrays
+
+
+def dataset(cache: str, countries: List[str], refresh: bool) -> Tuple[Meta, Arrays]:
+    path = os.path.join(cache, "dataset.npz")
+    synced = mirror_synced()
+    kept = None if refresh else stored(path)
+    note = None if kept is None else stale_note(kept[0], synced)
+    if kept is not None and note is None:
+        return restrict(*kept, countries)
+    if note is not None:
+        log(note)
+    meta, arrays = extract(path, synced)
     return restrict(meta, arrays, countries)

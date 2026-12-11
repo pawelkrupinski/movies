@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 import sys
 import zipfile
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import atomic  # noqa: E402
@@ -28,7 +28,10 @@ METRICS_ARTIFACT_PREFIX = "ci-metrics-"
 # Where completed runs' jobs and metrics are kept: CI_TIMINGS_CACHE, else systemd's STATE_DIRECTORY (the collector),
 # else the user's cache. A cache that cannot be written is skipped, never an error.
 def default_cache_dir() -> str:
-    env = ci_machine.environment()
+    return cache_dir_in(ci_machine.environment())
+
+
+def cache_dir_in(env: Mapping[str, str]) -> str:
     return env.get("CI_TIMINGS_CACHE") or (
         os.path.join(env["STATE_DIRECTORY"].split(":")[0], "cache") if env.get("STATE_DIRECTORY")
         else os.path.join(env.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "ci-timings"))
@@ -70,9 +73,14 @@ def _gh_cli(url: str) -> Tuple[bytes, str]:
     """One GET through `gh api -i`: the body and the `Link` header."""
     args = ["gh", "api", "-i", url.replace("https://api.github.com/", "")]
     done = subprocess.run(args, check=True, capture_output=True, timeout=GH_TIMEOUT_SECONDS)
-    head, _, body = done.stdout.partition(b"\r\n\r\n")
-    if not body and b"\n\n" in done.stdout:
-        head, _, body = done.stdout.partition(b"\n\n")
+    return split_response(done.stdout)
+
+
+def split_response(raw: bytes) -> Tuple[bytes, str]:
+    """`gh api -i`'s output as its body and its `Link` header (the last one, "" when none)."""
+    head, _, body = raw.partition(b"\r\n\r\n")
+    if not body and b"\n\n" in raw:
+        head, _, body = raw.partition(b"\n\n")
     link = ""
     for line in head.decode(errors="replace").splitlines():
         if line.lower().startswith("link:"):
@@ -89,13 +97,20 @@ def _api_request(url: str, token: str) -> Tuple[bytes, str]:
         return response.read(), response.headers.get("Link") or ""
 
 
+def token_in(env: Mapping[str, str], given: Optional[str]) -> Optional[str]:
+    """The token handed in (even an empty one: no API token), else GH_TOKEN, else GITHUB_TOKEN; None (the `gh` CLI
+    answers) when none is set."""
+    return given if given is not None else env.get("GH_TOKEN") or env.get("GITHUB_TOKEN")
+
+
 class GitHub:
     """The API, with a disk cache for what cannot change any more: a completed run's jobs and metrics artifacts."""
 
     def __init__(self, repo: str, cache_dir: Optional[str] = None, token: Optional[str] = None) -> None:
+        env = ci_machine.environment()
         self.repo = repo
-        self.cache_dir = os.path.join(cache_dir or default_cache_dir(), repo.replace("/", "_"))
-        self.token = token if token is not None else (ci_machine.environment().get("GH_TOKEN") or ci_machine.environment().get("GITHUB_TOKEN"))
+        self.cache_dir = os.path.join(cache_dir or cache_dir_in(env), repo.replace("/", "_"))
+        self.token = token_in(env, token)
         self.calls = 0
 
     def _url(self, path: str) -> str:
@@ -138,10 +153,7 @@ class GitHub:
             with open(path, encoding="utf-8") as handle:
                 return json.load(handle)
         value = compute()
-        try:
-            atomic.write_json(path, value)
-        except OSError:
-            pass
+        keep_quietly(path, value)
         return value
 
     def runs(self, workflow: Optional[str] = None, branch: Optional[str] = None, created: Optional[str] = None,
@@ -199,6 +211,14 @@ class GitHub:
         if run.get("status") == "completed":
             return self.cached("metrics2-%s-%s.json" % (run["id"], run.get("run_attempt") or 1), fetch)
         return fetch()
+
+
+def keep_quietly(path: str, value: Any) -> None:
+    """Write the cache file; one that cannot be written is skipped, never an error."""
+    try:
+        atomic.write_json(path, value)
+    except OSError:
+        pass
 
 
 def record_of(github: GitHub, run: Record, with_metrics: bool = True) -> Record:

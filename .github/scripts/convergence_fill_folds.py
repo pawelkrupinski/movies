@@ -7,7 +7,7 @@ import re
 import shutil
 import sys
 import tempfile
-from typing import List, Mapping, Optional, Protocol, Set
+from typing import Iterable, List, Mapping, Optional, Protocol, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
@@ -47,15 +47,53 @@ def from_fold(names: List[str]) -> List[str]:
     return [n for n in names[last_fold(names) or 0:] if n]
 
 
-def tabbed(path: str) -> int:
+def count_tabbed(lines: Iterable[str]) -> int:
     """`grep -c <tab>`: the lines holding a tab."""
+    return sum(1 for line in lines if "\t" in line)
+
+
+def tabbed(path: str) -> int:
     with open(path) as f:
-        return sum(1 for line in f if "\t" in line)
+        return count_tabbed(f)
+
+
+def keys_of(text: str) -> Set[str]:
+    """The first column of every tabbed line."""
+    return {line.split("\t")[0] for line in text.splitlines() if "\t" in line}
 
 
 def refused_keys(path: str) -> Set[str]:
     with open(path) as f:
-        return {line.split("\t")[0] for line in f.read().splitlines() if "\t" in line}
+        return keys_of(f.read())
+
+
+def without_keys(lines: Iterable[str], keys: Set[str]) -> List[str]:
+    """The lines whose first column is not one of `keys`."""
+    return [line for line in lines if line.split("\t")[0].rstrip("\n") not in keys]
+
+
+def kept_fills(env_value: Optional[str]) -> int:
+    """How many later fills must list a gap without it before it is asked again (4 unset or empty; 0 keeps none)."""
+    return int(env_value or 4)
+
+
+def newest_of(lists: List[str]) -> str:
+    return lists[-1] if lists else ""
+
+
+def last_refused(names: List[str], kept: int) -> List[str]:
+    return names[-kept:] if kept else []
+
+
+def fold_threshold(env_value: Optional[str]) -> int:
+    """Fills a pair may hold since its last fold before the next one folds them (12 unset or empty)."""
+    return int(env_value or 12)
+
+
+def before_fold(names: List[str]) -> List[str]:
+    """Everything before the PREVIOUS fold, which holds it: what the next fold deletes ([] when no fold exists)."""
+    previous = last_fold(names)
+    return [] if previous is None else names[:previous]
 
 
 def skip_refused(fill: Release, out: str, refused: List[str], kept: int) -> None:
@@ -73,7 +111,7 @@ def skip_refused(fill: Release, out: str, refused: List[str], kept: int) -> None
     before = tabbed(out)
     keys = refused_keys(skip)
     with open(out) as f:
-        kept_lines = [line for line in f if line.split("\t")[0].rstrip("\n") not in keys]
+        kept_lines = without_keys(f, keys)
     with open(out, "w") as f:
         f.writelines(kept_lines)
     sys.stderr.write(f"::notice::skipping {before - tabbed(out)} gap(s) an origin refused in the last {kept} fill(s)\n")
@@ -81,9 +119,9 @@ def skip_refused(fill: Release, out: str, refused: List[str], kept: int) -> None
 
 def gaps(fill: Release, code: str, corpus: str, out: str) -> int:
     lists = fill.named("refetch", code, corpus, "tsv")
-    newest = lists[-1] if lists else ""
-    kept = int(fill.env.get("CONVERGENCE_FILL_REFUSED_KEPT") or 4)
-    refused = fill.named("refused", code, corpus, "tsv")[-kept:] if kept else []
+    newest = newest_of(lists)
+    kept = kept_fills(fill.env.get("CONVERGENCE_FILL_REFUSED_KEPT"))
+    refused = last_refused(fill.named("refused", code, corpus, "tsv"), kept)
     open(out, "w").close()
     # a list that cannot be read is no gaps this time -- the next leg's fill reads it again
     if newest and fill.download("release", "download", fill.tag(), "--pattern", newest, "--output", out, "--clobber",
@@ -118,7 +156,7 @@ def publish_fold(fill: Release, work: str, laid: List[str], fold: str, code: str
 
 
 def fold(fill: Release, code: str, corpus: str) -> int:
-    at = int(fill.env.get("CONVERGENCE_FILL_FOLD_AT") or 12)
+    at = fold_threshold(fill.env.get("CONVERGENCE_FILL_FOLD_AT"))
     names = fill.named("fill", code, corpus, r"tar\.zst")
     laid = from_fold(names)
     if len(laid) <= at:
@@ -133,11 +171,10 @@ def fold(fill: Release, code: str, corpus: str) -> int:
         shutil.rmtree(work, ignore_errors=True)
     fill.say(f"folded {len(laid)} fill(s) of pair {code}-{corpus} into {name}")
     # Everything before the PREVIOUS fold: that fold holds it, and stays for the legs that listed before this one.
-    previous = last_fold(names)
-    if previous is None:
-        return 0
-    for stale in names[:previous]:
-        fill.runner.capture(tool_process.Command([convergence_release.GH_RELEASE, "delete-asset", fill.tag(), stale, "-y"],
+    stale = before_fold(names)
+    for asset in stale:
+        fill.runner.capture(tool_process.Command([convergence_release.GH_RELEASE, "delete-asset", fill.tag(), asset, "-y"],
                                                  fill.env))
-    fill.say(f"deleted {previous} fill(s) the fold before it holds")
+    if stale:
+        fill.say(f"deleted {len(stale)} fill(s) the fold before it holds")
     return 0
