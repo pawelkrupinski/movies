@@ -89,6 +89,14 @@ class FanoutLintTest(unittest.TestCase):
         self.assertEqual(stale.returncode, 1)
         self.assertIn("scripts/gone.py: within its rule now", stale.stdout)
 
+    def test_findings_over_texts_name_a_fanout_and_a_stale_allow_without_reading_files(self) -> None:
+        pool = FILES["scripts/pool.py"]
+        found = fanout_lint.findings_over({"scripts/pool.py": pool, "scripts/serial.sh": FILES["scripts/serial.sh"]},
+                                          {"scripts/serial.sh": "x"})
+        self.assertTrue(any(f.startswith("scripts/pool.py") for f in found))
+        self.assertTrue(any("scripts/serial.sh: within its rule now" in f for f in found))
+        self.assertEqual([], fanout_lint.findings_over({"scripts/serial.sh": FILES["scripts/serial.sh"]}, {}))
+
     def test_an_allow_row_without_a_real_why_or_date_is_malformed(self) -> None:
         r = lint({"infra/bin/fetch": FILES["infra/bin/fetch"]}, "allow\tinfra/bin/fetch\t2026-11-25\tneeded\n")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)

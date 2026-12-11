@@ -17,6 +17,17 @@ class MirrorValuesTest(unittest.TestCase):
         self.assertEqual("7", v.field_of(report, "GENERATION", "pl", 2))
         self.assertEqual("", v.field_of(report, "GENERATION", "de", 2))
 
+    def test_the_pinned_generation_is_the_seed_with_the_tail_digest_or_the_reason_there_is_none(self) -> None:
+        gen, problem = v.generation_of("GENERATION pl 7\nTAIL pl 55 1000\n", "pl")
+        self.assertRegex(gen, r"^7-tail[0-9a-f]{12}$")
+        self.assertEqual("", problem)
+        self.assertEqual(("seeding", ""), v.generation_of("GENERATION pl seeding\n", "pl"))
+        self.assertIn("no tail position", v.generation_of("GENERATION pl 7\n", "pl")[1])
+        self.assertIn("no seed generation", v.generation_of("GENERATION de 7\n", "pl")[1])
+
+    def test_freshness_lines_besides_generation_and_tail_are_shown_whole(self) -> None:
+        self.assertEqual("mirror: lagging\nnote\n", v.unparsed_lines("mirror: lagging\n\nGENERATION pl 7\nTAIL pl 5 1\nnote\n"))
+
     def test_the_tail_state_is_the_position_and_the_seconds_behind_or_a_question_mark(self) -> None:
         self.assertEqual(("55", "90"), v.tail_state_of("TAIL pl 55 910000\n", "pl", 1000))
         self.assertEqual(("55", "?"), v.tail_state_of("TAIL pl 55\n", "pl", 1000))

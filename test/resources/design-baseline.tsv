@@ -588,7 +588,6 @@ mixed	infra/bin/check_steps.py:run_script	6
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.access_rule	3
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.api	5
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.change	3
-mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.custom_rule	8
 mixed	infra/bin/cloudflare_ci_edge_allow.py:apply	6
 mixed	infra/bin/cloudflare_ci_edge_allow.py:mint_key	3
 mixed	infra/bin/cloudflare_ci_edge_allow.py:run	4
@@ -617,7 +616,7 @@ mixed	infra/bin/fleet_hosts.py:Flake.hosts	5
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.generate	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.host_keys	9
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.list_old_keys	3
-mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.preflight	8
+mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.preflight	4
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.reconcile	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.register	5
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.remove_old_keys	4
@@ -641,7 +640,6 @@ mixed	infra/bin/push_k8s_secrets.py:Cluster.hashes	5
 mixed	infra/bin/secrets_map.py:Vault.keys	3
 mixed	infra/bin/stage-nixos-closures:address_of	3
 mixed	infra/bin/stage-nixos-closures:configurations	5
-mixed	infra/bin/stage-nixos-closures:hosts_to_stage	7
 mixed	infra/bin/stage-nixos-closures:preflight	3
 mixed	infra/bin/stage-nixos-closures:report	5
 mixed	infra/bin/stage-nixos-closures:run	4
@@ -685,12 +683,11 @@ mixed	scripts/agent-procs:signal_one	5
 mixed	scripts/agent_procs_core.py:alive	3
 mixed	scripts/agent_procs_core.py:ancestors	6
 mixed	scripts/agent_procs_core.py:inspect_one	4
-mixed	scripts/agent_procs_core.py:processes	8
 mixed	scripts/agent_procs_core.py:read_git_state	4
 mixed	scripts/agent_procs_core.py:run	3
 mixed	scripts/agent_procs_core.py:worktrees	5
 mixed	scripts/agent_procs_watchers.py:environment_lines	3
-mixed	scripts/agent_procs_watchers.py:orphaned_watchers	7
+mixed	scripts/agent_procs_watchers.py:orphaned_watchers	4
 mixed	scripts/agent_procs_watchers.py:script_is_watching	4
 mixed	scripts/agent_procs_watchers.py:session_environments	5
 mixed	scripts/agent_procs_watchers.py:watching	7
@@ -1108,7 +1105,6 @@ mixed	scripts/claude-hooks/unbounded-poll-guard:Reader.check_command	5
 mixed	scripts/claude-hooks/unbounded-poll-guard:Reader.script_run_by	6
 mixed	scripts/claude-hooks/unbounded-poll-guard:Reader.script_text	7
 mixed	scripts/claude-hooks/unbounded-poll-guard:Reader.step	9
-mixed	scripts/convergence-findings.py:distinct_titles	7
 mixed	scripts/convergence_local.py:Leg.keys	5
 mixed	scripts/convergence_local.py:Leg.lay_cached	3
 mixed	scripts/convergence_local.py:Leg.mongo_uri	3
@@ -1132,7 +1128,7 @@ mixed	scripts/design-rules/extractors.py:js_modules	5
 mixed	scripts/design-rules/extractors.py:mobile_modules	3
 mixed	scripts/design-rules/extractors.py:read_js	5
 mixed	scripts/design-rules/extractors.py:scala_modules	3
-mixed	scripts/design-rules/fanout_lint.py:findings	7
+mixed	scripts/design-rules/fanout_lint.py:findings	3
 mixed	scripts/design-rules/fanout_lint.py:read_allow	5
 mixed	scripts/design-rules/fanout_lint.py:tool_files	3
 mixed	scripts/e2e/e2e_world.py:World.__init__	4
@@ -1305,7 +1301,6 @@ mixed	scripts/identity_stamp_carry_ranges.py:cited_range	7
 mixed	scripts/identity_stamp_carry_ranges.py:write_ranges	4
 mixed	scripts/identity_stamp_carry_rows.py:auto	9
 mixed	scripts/identity_stamp_carry_rows.py:carried_rows	3
-mixed	scripts/identity_stamp_carry_rows.py:carry_rows	6
 mixed	scripts/identity_stamp_carry_rows.py:range_verdict	7
 mixed	scripts/identity_stamp_carry_rows.py:what_if_steps	5
 mixed	scripts/identity_stamp_carry_rows.py:write_rows	8
@@ -1326,7 +1321,7 @@ mixed	scripts/identity_what_if_cli_fixture.py:WhatIfCase.calls	3
 mixed	scripts/identity_what_if_cli_fixture.py:WhatIfCase.run_in_repo	3
 mixed	scripts/identity_what_if_cli_flow.py:WhatIf.answers	7
 mixed	scripts/identity_what_if_cli_flow.py:WhatIf.main	9
-mixed	scripts/identity_what_if_cli_mirror.py:Mirror.generation	8
+mixed	scripts/identity_what_if_cli_mirror.py:Mirror.generation	3
 mixed	scripts/identity_what_if_cli_mirror.py:Mirror.holder	5
 mixed	scripts/identity_what_if_cli_mirror.py:Mirror.other_runs	4
 mixed	scripts/identity_what_if_cli_mirror.py:Mirror.ready	3
@@ -1364,7 +1359,6 @@ mixed	scripts/js_quality_report.py:ensure_tools	5
 mixed	scripts/js_quality_report.py:read_word	7
 mixed	scripts/js_quality_report.py:report	3
 mixed	scripts/js_quality_report.py:run	5
-mixed	scripts/label-lookup:ProdMirror.takes	8
 mixed	scripts/land_precheck.py:Precheck.finish	3
 mixed	scripts/land_precheck.py:Precheck.judged	4
 mixed	scripts/land_precheck.py:Precheck.rebase	3
@@ -1373,7 +1367,7 @@ mixed	scripts/land_precheck.py:Precheck.steps	5
 mixed	scripts/land_precheck.py:Precheck.with_gitops	5
 mixed	scripts/lane_handback_check.py:Evidence.carries	9
 mixed	scripts/lane_handback_check.py:Evidence.patch_id	3
-mixed	scripts/lane_handback_check.py:Evidence.ran_for_head	7
+mixed	scripts/lane_handback_check.py:Evidence.ran_for_head	3
 mixed	scripts/lane_handback_check.py:Evidence.reached	3
 mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
 mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	5

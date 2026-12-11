@@ -325,6 +325,11 @@ def preflight() -> "str | None":
 def hosts_to_stage(wanted: list[str]) -> "tuple[list[str] | None, str | None]":
     """`(names, None)` or `(None, why not)`: every host the flake declares, or the ones asked for."""
     names, error = configurations()
+    return host_choice(wanted, names, error)
+
+
+def host_choice(wanted: list[str], names: "list[str] | None", error: "str | None") -> "tuple[list[str] | None, str | None]":
+    """The hosts to stage given the flake's `names` (None when it could not be read, `error` saying why), or why not."""
     if names is None:
         return None, f"could not read this flake's hosts, so NOTHING was staged: {error}"
     unknown = [n for n in wanted if n not in names]

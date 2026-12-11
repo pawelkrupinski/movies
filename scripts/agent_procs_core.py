@@ -95,14 +95,19 @@ def table_command(override_name: str, default: List[str]) -> List[str]:
 def processes() -> Dict[int, Process]:
     ps = table_command("AGENT_PROCS_PS_COMMAND",
                        ["ps", "-U", str(os.getuid()), "-o", "pid=,ppid=,rss=,cputime=,etime=,command="])
+    lsof = table_command("AGENT_PROCS_CWD_COMMAND", ["lsof", "-a", "-d", "cwd", "-u", str(os.getuid()), "-Fpn"])
+    return with_cwds(run(ps).stdout, run(lsof).stdout)
+
+
+def with_cwds(ps_output: str, lsof_output: str) -> Dict[int, Process]:
+    """The processes of `ps`'s table, each with the cwd `lsof -Fpn` gave its pid (a `p<pid>` line, then its `n<path>`)."""
     found: Dict[int, Process] = {}
-    for line in run(ps).stdout.splitlines():
+    for line in ps_output.splitlines():
         process = parse_process_line(line)
         if process is not None:
             found[process.pid] = process
-    lsof = table_command("AGENT_PROCS_CWD_COMMAND", ["lsof", "-a", "-d", "cwd", "-u", str(os.getuid()), "-Fpn"])
     current: Optional[Process] = None
-    for line in run(lsof).stdout.splitlines():
+    for line in lsof_output.splitlines():
         if line.startswith("p") and line[1:].isdigit():
             current = found.get(int(line[1:]))
         elif line.startswith("n") and current is not None:

@@ -79,9 +79,14 @@ def main(argv):
 
 def distinct_titles(logs: List[str]) -> List[str]:
     """Every title the logs name, once, in the order first named."""
-    seen = []
-    for path in logs:
-        named = (title.strip() for line in read_log(path) for title in titles(line))
+    return first_named([read_log(path) for path in logs])
+
+
+def first_named(logs: List[List[str]]) -> List[str]:
+    """Every title the logs' lines name, once, in the order first named (each log's own repeats dropped first)."""
+    seen: List[str] = []
+    for lines in logs:
+        named = (title.strip() for line in lines for title in titles(line))
         seen += [title for title in dict.fromkeys(named) if title and title not in seen]
     return seen
 

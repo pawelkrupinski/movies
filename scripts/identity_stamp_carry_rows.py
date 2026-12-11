@@ -21,6 +21,12 @@ def carry_rows(proof: str, base: str, head: str, carried: set[str], before: dict
     """The rows a proven base..head adds to `table`: one a stamp the range moves and the proof carries, not held yet."""
     with open(table) as f:
         held = {(r.stamp, r.digest) for r in rows(f.read())}
+    return new_carry_rows(proof, base, head, carried, before, after, held)
+
+
+def new_carry_rows(proof: str, base: str, head: str, carried: set[str], before: dict[str, str], after: dict[str, str],
+                   held: set[tuple[str, str]]) -> list[Row]:
+    """The rows for the stamps the range moves that the proof carries and `held` (stamp, digest) lacks, each stamp said."""
     new = []
     for stamp in STAMPS:
         if before[stamp] == after[stamp]:

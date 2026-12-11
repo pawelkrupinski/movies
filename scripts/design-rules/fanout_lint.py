@@ -145,12 +145,15 @@ def read_text(path: str) -> str:
 
 
 def findings(root: str, files: List[str], allow: Dict[str, str]) -> List[str]:
+    return findings_over({rel: read_text(os.path.join(root, rel)) for rel in files if rel not in HELPERS}, allow)
+
+
+def findings_over(texts: Dict[str, str], allow: Dict[str, str]) -> List[str]:
+    """The lint's findings over each file's text, and a stale allow row for a file that no longer fans out."""
     out: List[str] = []
     fanning: Set[str] = set()
-    for rel in files:
-        if rel in HELPERS:
-            continue
-        fans, found = file_findings(rel, read_text(os.path.join(root, rel)), rel in allow)
+    for rel, text in texts.items():
+        fans, found = file_findings(rel, text, rel in allow)
         if fans:
             fanning.add(rel)
         out += found

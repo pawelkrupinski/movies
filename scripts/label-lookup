@@ -150,18 +150,29 @@ class ProdMirror:
     def takes(self, cc: str, query: "Dict[str, Any]") -> "Tuple[str, List[Take]]":
         """(freshness, [(venue, rawTitle, film, basis)]), or (why not, [])."""
         f = self.ask([os.path.join(HERE, "local-mirror", "freshness"), cc, "--quiet", "--need", "identity_traces"], self.env)
-        fresh = " ".join((f.stdout.strip().split("\n") or [""])[0].split()[1:]) or f.stderr.strip()
+        fresh = freshness_line(f.stdout, f.stderr)
         if f.code == 2:
             return f"no mirror: {fresh}", []
-        r = self.ask(["mongosh", "--quiet", f"{self.uri}/{mirror_db(cc)}?directConnection=true&serverSelectionTimeoutMS=5000",
+        where = f"{self.uri}/{mirror_db(cc)}"
+        r = self.ask(["mongosh", "--quiet", f"{where}?directConnection=true&serverSelectionTimeoutMS=5000",
                       "--eval", MIRROR_SCRIPT], {**self.env, "LABEL_LOOKUP_QUERY": json.dumps(query)})
-        try:
-            takes = json.loads(r.stdout.strip().split("\n")[-1])
-        except (ValueError, IndexError):
-            return f"no mirror: the local prod mirror at {self.uri}/{mirror_db(cc)} did not answer (scripts/local-mirror)", []
-        if f.code == 3:
-            fresh += " -- NOT FRESH: its takes are as of then"
-        return fresh, [(v, single_spaced(t), f"tmdb:{film}" if film is not None else "none", b) for v, t, film, b in takes]
+        return mirror_takes(fresh, f.code == 3, r.stdout, where)
+
+
+def freshness_line(stdout: str, stderr: str) -> str:
+    """What scripts/local-mirror/freshness said of the mirror: its first line without the verdict word, else its stderr."""
+    return " ".join((stdout.strip().split("\n") or [""])[0].split()[1:]) or stderr.strip()
+
+
+def mirror_takes(fresh: str, stale: bool, stdout: str, where: str) -> "Tuple[str, List[Take]]":
+    """(freshness, takes) from mongosh's last output line -- a JSON list of (venue, rawTitle, tmdb film or null, basis);
+    (why not, []) when it is none; a stale mirror's freshness says its takes are as of then."""
+    try:
+        takes = json.loads(stdout.strip().split("\n")[-1])
+    except (ValueError, IndexError):
+        return f"no mirror: the local prod mirror at {where} did not answer (scripts/local-mirror)", []
+    return (fresh + " -- NOT FRESH: its takes are as of then" if stale else fresh,
+            [(v, single_spaced(t), f"tmdb:{film}" if film is not None else "none", b) for v, t, film, b in takes])
 
 
 def at_venue(entries: "List[Entry]", venue: "Optional[str]") -> "List[Entry]":

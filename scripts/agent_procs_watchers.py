@@ -77,7 +77,12 @@ def watching(process: Process, found: Dict[int, Process], depth: int = 0) -> boo
 def orphaned_watchers(found: Dict[int, Process]) -> List[Tuple[Process, str]]:
     """[(process, its session id)] for every watcher whose agent session (CLAUDE_PID) has ended."""
     candidates = {p.pid: p for p in found.values() if p.pid != os.getpid() and watching(p, found)}
-    environments = session_environments(set(candidates))
+    return orphans_of(candidates, session_environments(set(candidates)), found)
+
+
+def orphans_of(candidates: Dict[int, Process], environments: Dict[int, Dict[str, str]],
+               found: Dict[int, Process]) -> List[Tuple[Process, str]]:
+    """The candidates whose CLAUDE_PID names no live `claude` process of the table `found`, with their session id."""
     orphans: List[Tuple[Process, str]] = []
     for pid, values in environments.items():
         owner = found.get(int(values["CLAUDE_PID"]))

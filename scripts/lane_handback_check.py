@@ -121,8 +121,12 @@ class Evidence:
         if written >= self.commit_time():
             return True
         lines = self.run("git", "reflog", "-n", "50", "--format=%H %ct").stdout.splitlines()
-        earlier = {sha for sha, ct in (l.split() for l in lines if l.strip()) if float(ct) <= written} - {self.lane.head}
-        return any(self.carries(old, self.lane.base, self.lane.head) for old in sorted(earlier))
+        return any(self.carries(old, self.lane.base, self.lane.head) for old in earlier_heads(lines, written, self.lane.head))
+
+
+def earlier_heads(reflog: List[str], written: float, head: str) -> List[str]:
+    """The heads of `<sha> <commit time>` reflog lines that were committed by `written`, other than `head`, sorted."""
+    return sorted({sha for sha, ct in (line.split() for line in reflog if line.strip()) if float(ct) <= written} - {head})
 
 
 def fail_before_missing(ev: Evidence) -> List[str]:

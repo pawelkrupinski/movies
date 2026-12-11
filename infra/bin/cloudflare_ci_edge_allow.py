@@ -29,7 +29,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CI_RUNNER_IP = "162.55.0.154"
@@ -94,6 +94,22 @@ def apply(dry: bool) -> None:
     run(["ssh", "ci-runner", VERIFY], stdin=run(["secrets", "get", "movies", "EDGE_CHECK_KEY"], capture=True))
 
 
+def custom_rule_change(zone_name: str, zone_id: str, entry: Optional[Dict[str, Any]],
+                       rule: Dict[str, Any]) -> Optional[Tuple[str, str, str, Any]]:
+    """(what, method, path, body) that brings the zone's custom-rules entrypoint to `rule`; None when it is current."""
+    if not entry:
+        return ("%s: create the custom-rules entrypoint with %s" % (zone_name, REF), "PUT", ENTRYPOINT % zone_id,
+                {"rules": [rule]})
+    rules_path = "/zones/%s/rulesets/%s/rules" % (zone_id, entry["id"])
+    existing = [r for r in entry.get("rules", []) if r.get("ref") == REF]
+    if not existing:
+        return ("%s: add custom rule %s first" % (zone_name, REF), "POST", rules_path, dict(rule, position={"index": 1}))
+    if existing[0]["expression"] != rule["expression"] or existing[0]["action"] != "block" \
+            or not existing[0].get("enabled"):
+        return ("%s: update custom rule %s" % (zone_name, REF), "PATCH", "%s/%s" % (rules_path, existing[0]["id"]), rule)
+    return None
+
+
 class Zones:
     """Step 3 over Cloudflare's API, with the token and the key from the environment `secrets run` gave."""
 
@@ -130,21 +146,11 @@ class Zones:
 
     def custom_rule(self, zone_name: str, zone_id: str, rule: Dict[str, Any]) -> None:
         entry = self.api("GET", ENTRYPOINT % zone_id).get("result")
-        if not entry:
-            self.change("%s: create the custom-rules entrypoint with %s" % (zone_name, REF), "PUT",
-                        ENTRYPOINT % zone_id, {"rules": [rule]})
-            return
-        rules_path = "/zones/%s/rulesets/%s/rules" % (zone_id, entry["id"])
-        existing = [r for r in entry.get("rules", []) if r.get("ref") == REF]
-        if not existing:
-            self.change("%s: add custom rule %s first" % (zone_name, REF), "POST", rules_path,
-                        dict(rule, position={"index": 1}))
-        elif existing[0]["expression"] != rule["expression"] or existing[0]["action"] != "block" \
-                or not existing[0].get("enabled"):
-            self.change("%s: update custom rule %s" % (zone_name, REF), "PATCH",
-                        "%s/%s" % (rules_path, existing[0]["id"]), rule)
-        else:
+        change = custom_rule_change(zone_name, zone_id, entry, rule)
+        if change is None:
             print("%s: custom rule %s current" % (zone_name, REF), flush=True)
+        else:
+            self.change(*change)
 
     def access_rule(self, zone_name: str, zone_id: str) -> None:
         path = "/zones/%s/firewall/access_rules/rules" % zone_id

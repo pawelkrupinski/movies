@@ -5,17 +5,15 @@ fence-rule.js: `<expiry> run|linger|drain` in `<fence dir>/what-if-<pid>`, writt
 once the sides are read; and THE DRAIN of a mirror far behind before it is fenced."""
 from __future__ import annotations
 
-import hashlib
 import os
-import re
 import sys
 import time
 from typing import List, Optional, Tuple
 
 from identity_what_if_cli_context import Context, Exit, alive
-from identity_what_if_cli_mirror_values import (DIGITS, FenceFate, behind_of_state, field_of, fence_fate, is_expired,
-                                                is_fence_name, needs_drain, parse_fence, tail_position_and_behind,
-                                                tail_state_of)
+from identity_what_if_cli_mirror_values import (DIGITS, FenceFate, behind_of_state, fence_fate, generation_of,
+                                                is_expired, is_fence_name, needs_drain, parse_fence, tail_position_and_behind,
+                                                tail_state_of, unparsed_lines)
 import tool_process  # (scripts/lib, on the path the context put it on)
 
 
@@ -41,21 +39,15 @@ class Mirror:
         mirror does not answer or reports no generation."""
         code, report, err = self.freshness(cc, "--generation")
         sys.stderr.write(err)
-        sys.stderr.write("".join(line + "\n" for line in report.rstrip("\n").split("\n")
-                                 if line and not re.match(r"^(GENERATION|TAIL) ", line)))
+        sys.stderr.write(unparsed_lines(report))
         if code == 2:
             self.ctx.log(f"{cc}: the local prod mirror does not answer (scripts/local-mirror/freshness)")
             raise Exit(2)
-        gen, tail = field_of(report, "GENERATION", cc, 2), field_of(report, "TAIL", cc, 2)
-        if not gen:
-            self.ctx.harness_error(f"{cc}: mirror not ready: freshness reported no seed generation")
+        gen, problem = generation_of(report, cc)
+        if problem:
+            self.ctx.harness_error(problem)
             raise Exit(2)
-        if gen in ("seeding", "reseed-due"):
-            return gen
-        if not tail:
-            self.ctx.harness_error(f"{cc}: mirror not ready: freshness reported no tail position")
-            raise Exit(2)
-        return f"{gen}-tail{hashlib.sha1(tail.encode()).hexdigest()[:12]}"
+        return gen
 
     def ready(self, cc: str) -> str:
         """The generation a run of `cc` pins itself to; exit 2 while a seed is in flight or due."""

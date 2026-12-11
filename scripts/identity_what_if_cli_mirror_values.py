@@ -3,6 +3,7 @@ it, and when a mirror is far enough behind to drain. No IO here (the clock is a 
 from __future__ import annotations
 
 import enum
+import hashlib
 import re
 from typing import Optional, Tuple
 
@@ -15,6 +16,25 @@ def field_of(report: str, kind: str, cc: str, column: int) -> str:
     found = [f[column] if len(f) > column else "" for f in (line.split() for line in report.split("\n"))
              if len(f) > 1 and f[0] == kind and f[1] == cc]
     return "\n".join(found)
+
+
+def generation_of(report: str, cc: str) -> Tuple[str, str]:
+    """(the pinned generation, why there is none): `<seed generation>-tail<digest of the tail position>`, or the bare
+    `seeding` / `reseed-due`; the reason names what freshness's report lacked."""
+    gen, tail = field_of(report, "GENERATION", cc, 2), field_of(report, "TAIL", cc, 2)
+    if not gen:
+        return "", f"{cc}: mirror not ready: freshness reported no seed generation"
+    if gen in ("seeding", "reseed-due"):
+        return gen, ""
+    if not tail:
+        return "", f"{cc}: mirror not ready: freshness reported no tail position"
+    return f"{gen}-tail{hashlib.sha1(tail.encode()).hexdigest()[:12]}", ""
+
+
+def unparsed_lines(report: str) -> str:
+    """The report's lines that are no GENERATION or TAIL line: what freshness said besides, to be shown as it said it."""
+    return "".join(line + "\n" for line in report.rstrip("\n").split("\n")
+                   if line and not re.match(r"^(GENERATION|TAIL) ", line))
 
 
 def behind_of(synced: str, now: int) -> str:

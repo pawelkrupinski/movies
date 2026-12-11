@@ -77,6 +77,18 @@ def run(argv: Sequence[str], *, stdin: Optional[str] = None, quiet: bool = False
     return done.stdout
 
 
+def manifest_problem(gotk_sync: str, automation: str) -> Optional[str]:
+    """Why GitHub main's flux manifests are not ready to be rotated onto: a url other than GIT_URL, or a missing secretRef."""
+    for name, text in (("gotk_sync", gotk_sync), ("automation", automation)):
+        if f"url: {GIT_URL}" not in text:
+            return f"GitHub main's {name} manifest does not point at {GIT_URL} -- fix movies-gitops' main first"
+    for text, secret, where in ((gotk_sync, "flux-git-read", "flux/gotk-sync.yaml"),
+                                (automation, "flux-git-write", "automation.yaml")):
+        if f"name: {secret}" not in text:
+            return f"GitHub main's {where} has no secretRef {secret}"
+    return None
+
+
 class Rotation:
     def __init__(self, env: Mapping[str, str], apply: bool, work: str) -> None:
         self.apply, self.work = apply, work
@@ -98,14 +110,9 @@ class Rotation:
             raise Stop("gh is not logged in to github.com: gh auth login")
         say(run(["gh", "api", f"repos/{SLUG}", "--jq",
                  '"  repo \\(.full_name) (private: \\(.private)), default branch \\(.default_branch)"']).rstrip("\n"))
-        manifests = {"gotk_sync": self.raw("flux/gotk-sync.yaml"), "automation": self.raw("image-automation/automation.yaml")}
-        for name, text in manifests.items():
-            if f"url: {GIT_URL}" not in text:
-                raise Stop(f"GitHub main's {name} manifest does not point at {GIT_URL} -- fix movies-gitops' main first")
-        for text, secret, where in ((manifests["gotk_sync"], "flux-git-read", "flux/gotk-sync.yaml"),
-                                    (manifests["automation"], "flux-git-write", "automation.yaml")):
-            if f"name: {secret}" not in text:
-                raise Stop(f"GitHub main's {where} has no secretRef {secret}")
+        problem = manifest_problem(self.raw("flux/gotk-sync.yaml"), self.raw("image-automation/automation.yaml"))
+        if problem:
+            raise Stop(problem)
         say(f"  GitHub main's manifests point at {GIT_URL}")
         if self.apply:
             self.sources_are_on_github()
