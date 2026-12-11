@@ -7,10 +7,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.slf4j.Logger.ROOT_LOGGER_NAME
 import services.movies.RemovalAudit
-import tools.LogCapture
+import tools.{LogCapture, ScratchDirectories}
 
-import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters.*
+import java.nio.file.Path
 
 /**
  * Guards that [[RemovalAudit]]'s INFO lines actually REACH an appender.
@@ -27,7 +26,7 @@ import scala.jdk.CollectionConverters.*
  * behaviourally (a real call lands on the root's appenders under the config the
  * tests run with) and structurally (the prod `logback.xml` resolves the same way).
  */
-class RemovalAuditLoggingSpec extends AnyFlatSpec with Matchers {
+class RemovalAuditLoggingSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   "RemovalAudit" should "emit its 'N films removed' line to the root appenders" in {
     // No level override: the point is that the CONFIGURED level lets the line reach
@@ -43,7 +42,7 @@ class RemovalAuditLoggingSpec extends AnyFlatSpec with Matchers {
 
   "the worker logback.xml" should s"leave ${RemovalAudit.LoggerName} at INFO or finer" in {
     // The FILE appender opens its file when configured: rooted in a temp directory, never the checkout's ./logs.
-    val directory = Files.createTempDirectory("kinowo-removal-audit-log")
+    val directory = tempDirectory("kinowo-removal-audit-log")
     val ctx = new LoggerContext()
     ctx.putProperty("KINOWO_LOG_DIR", directory.toString)
     try {
@@ -54,9 +53,6 @@ class RemovalAuditLoggingSpec extends AnyFlatSpec with Matchers {
       ctx.getLogger(RemovalAudit.LoggerName).getEffectiveLevel.toInt should be <= Level.INFO.toInt
       Path.of(ctx.getLogger(ROOT_LOGGER_NAME).getAppender("FILE").asInstanceOf[FileAppender[?]].getFile)
         .toAbsolutePath.toString should startWith(directory.toAbsolutePath.toString)
-    } finally {
-      ctx.stop()
-      Files.walk(directory).iterator().asScala.toSeq.reverse.foreach(p => Files.deleteIfExists(p))
-    }
+    } finally ctx.stop()
   }
 }
