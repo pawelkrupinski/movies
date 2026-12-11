@@ -24,8 +24,8 @@ import quality_ratchet
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
 DESIGN_BASELINE = "test/resources/design-baseline.tsv"
-# every row kind the design baseline holds (its header lists them; `limit` rows are limits, never a metric): a kind left out
-# shows a fall of its rows as "No ratchet row changed"
+# every row kind the design baseline holds (its header lists them; `limit` rows are limits, never a metric; optional-boolean:
+# scripts/design-rules/optional_booleans.py): a kind left out shows a fall of its rows as "No ratchet row changed"
 DESIGN_KINDS = ("suffix", "abbreviation", "optional-boolean", "thread-local", "effect", "state", "import-io", "mixed",
                 "unplaced", "dircycle", "layer")  # not fanout / databag / datafanout / distance: totals key by kind, the coupling family's own
 CLONE = "clone-tokens"  # a limit row, not a frozen row: never a metric of the diff
