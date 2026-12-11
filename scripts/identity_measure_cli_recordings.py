@@ -99,7 +99,7 @@ class Recordings:
     def fan_out(self, countries: str, recordings: List[Recording]) -> int:
         """This change measured over each recording at once, each its own measurement: every table printed, and the
         worst verdict -- NOT LANDABLE over could-not-measure over still-running."""
-        jobs = [(run, on) for run, holds in recordings for on in [csv_and(countries, holds)] if run and on]
+        jobs = recording_jobs(countries, recordings)
         for run, on in jobs:
             say(f"measuring over recording {run} too ({on}), in parallel")
         logs = [os.path.join(self.c.scratch_dir(), run) for run, _ in jobs]
@@ -123,6 +123,11 @@ class Recordings:
                 *(["--cancel-on-timeout"] if o.cancel_on_timeout else []),
                 *(["--no-what-if", o.no_what_if] if o.no_what_if else [])]
         return self.c.runner.run(tool_process.Command(argv, self.c.env, log=log))
+
+
+def recording_jobs(countries: str, recordings: List[Recording]) -> List[Recording]:
+    """(run, countries) of each recording the change's countries meet: one holding none of them is no measurement."""
+    return [(run, on) for run, holds in recordings for on in [csv_and(countries, holds)] if run and on]
 
 
 def worse(worst: int, code: int) -> int:

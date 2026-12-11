@@ -19,7 +19,7 @@ country with no dump still gets its own. A class the list lacks still loads norm
 /data/heapdumps (docs/heap-dumps.md).
 """
 import gzip, re, struct, sys, zipfile
-from typing import IO, Any, Callable, Iterator, List, Optional, Set, Tuple
+from typing import IO, Any, Callable, Iterable, Iterator, List, Optional, Set, Tuple
 
 HIDDEN = re.compile(r'\$\$Lambda|LambdaForm\$|/0x[0-9a-f]+|\+0x|\$Proxy\d|jdk/internal/reflect/Generated|HiddenClass')
 
@@ -84,7 +84,12 @@ def packaged_classes(jar, prefix):
 
 def kept_names(path: str) -> Set[str]:
     with open(path) as kept:
-        return {line.strip().replace('.', '/') for line in kept if line.strip() and not line.startswith('#')}
+        return kept_in(kept)
+
+
+def kept_in(lines: Iterable[str]) -> Set[str]:
+    """The class names a keep file's lines list, in the dump's slash form: blank and `#` lines are no name."""
+    return {line.strip().replace('.', '/') for line in lines if line.strip() and not line.startswith('#')}
 
 
 def main(argv: List[str]) -> None:

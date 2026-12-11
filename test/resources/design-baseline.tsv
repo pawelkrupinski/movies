@@ -661,7 +661,6 @@ mixed	ios/scripts/store_screenshots.py:Simulators.stale	9
 mixed	ios/scripts/swift_test_shuffled.py:Shuffled.listed	3
 mixed	ios/scripts/swift_test_shuffled.py:Shuffled.passes_alone	5
 mixed	ios/scripts/swift_test_shuffled.py:run	6
-mixed	scripts/adopt_ci_budgets.py:read_figures	4
 mixed	scripts/agent-procs:kill_target	7
 mixed	scripts/agent-procs:list_command	4
 mixed	scripts/agent-procs:print_orphans	4
@@ -672,16 +671,13 @@ mixed	scripts/agent_procs_core.py:ancestors	6
 mixed	scripts/agent_procs_core.py:inspect_one	4
 mixed	scripts/agent_procs_core.py:read_git_state	4
 mixed	scripts/agent_procs_core.py:run	3
-mixed	scripts/agent_procs_core.py:worktrees	5
 mixed	scripts/agent_procs_watchers.py:environment_lines	3
 mixed	scripts/agent_procs_watchers.py:orphaned_watchers	4
 mixed	scripts/agent_procs_watchers.py:script_is_watching	4
-mixed	scripts/agent_procs_watchers.py:session_environments	5
 mixed	scripts/agent_procs_watchers.py:watching	7
 mixed	scripts/agent_time.py:default_tasks_dir	6
 mixed	scripts/agent_time.py:load	7
 mixed	scripts/agent_time.py:read_events	3
-mixed	scripts/aot-class-list.py:kept_names	4
 mixed	scripts/ci/allow_list_rules.py:allow_lists	4
 mixed	scripts/ci/allow_list_rules.py:baseline_lands	6
 mixed	scripts/ci/allow_list_rules.py:baseline_refusals	8
@@ -1056,7 +1052,6 @@ mixed	scripts/ci_status.py:repository	3
 mixed	scripts/ci_wait.py:_poll_all	6
 mixed	scripts/ci_wait.py:gh_runner.run	6
 mixed	scripts/ci_wait.py:resolve_sha	4
-mixed	scripts/ci_wait.py:targets_of	4
 mixed	scripts/ci_wait.py:wait	7
 mixed	scripts/ci_wait.py:wait_for_run	5
 mixed	scripts/class_cycles.py:read_options	7
@@ -1193,7 +1188,7 @@ mixed	scripts/identity_measure_cli_paths.py:TakePaths.find	4
 mixed	scripts/identity_measure_cli_paths.py:TakePaths.first_answer	4
 mixed	scripts/identity_measure_cli_paths.py:TakePaths.moving	4
 mixed	scripts/identity_measure_cli_paths.py:TakePaths.storable_change	3
-mixed	scripts/identity_measure_cli_recordings.py:Recordings.fan_out	10
+mixed	scripts/identity_measure_cli_recordings.py:Recordings.fan_out	6
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.one	6
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.then_cross_country	4
 mixed	scripts/identity_measure_cli_results.py:Results.lookup	8

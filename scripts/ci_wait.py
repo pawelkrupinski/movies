@@ -470,10 +470,10 @@ def conflict_problem(args: argparse.Namespace) -> Optional[str]:
     return None
 
 
-def targets_of(args: argparse.Namespace) -> list[Target]:
+def targets_of(args: argparse.Namespace, sha: str) -> list[Target]:
+    """The runs named by id, then the workflows' newest runs on the branch at `sha` (already resolved)."""
     follow, or_later, until_green = not args.no_follow, args.or_later, args.until_green
     targets = [Target(run_id=r, follow=follow, or_later=or_later, until_green=until_green) for r in args.run]
-    sha = resolve_sha(args.sha) if args.sha else ""
     for w in args.workflow:
         targets.append(Target(workflow=w, branch=args.branch, sha=sha, any_completed=args.any_completed,
                               follow=follow, or_later=or_later, until_green=until_green))
@@ -487,7 +487,7 @@ def main(argv=None, gh=None, git=None, clock=None) -> int:
         return 2 if e.code else 0
     github = GitHub(gh or gh_runner(float(machine.environment().get("CI_WAIT_GH_TIMEOUT", "60"))), args.repo, git)
     try:
-        targets = targets_of(args)
+        targets = targets_of(args, resolve_sha(args.sha) if args.sha else "")
     except SystemExit as e:  # a --sha that is no commit: no verdict (2), never "a run failed" (1)
         print(e.code, file=sys.stderr)
         return 2

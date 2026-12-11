@@ -21,6 +21,7 @@ import re
 import statistics
 import sys
 import tempfile
+from collections.abc import Iterable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "ci"))
@@ -54,11 +55,16 @@ def read_figures(paths: list[str]) -> dict[str, Figure]:
     figures: dict[str, Figure] = {}
     for path in paths:
         with open(path, encoding="utf-8") as f:
-            for row in map(figure_row, f):
-                if row:
-                    name, actual, measured, floor, limit = row
-                    figures.setdefault(name, Figure(name, measured, floor, limit)).actuals.append(actual)
+            add_figures(figures, f)
     return figures
+
+
+def add_figures(figures: dict[str, Figure], lines: Iterable[str]) -> None:
+    """The figures of one TSV file's lines folded into `figures`, a budget's first row naming it."""
+    for row in map(figure_row, lines):
+        if row:
+            name, actual, measured, floor, limit = row
+            figures.setdefault(name, Figure(name, measured, floor, limit)).actuals.append(actual)
 
 
 def figure_row(line: str) -> tuple[str, int, int, int, int] | None:

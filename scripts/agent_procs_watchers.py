@@ -41,8 +41,13 @@ def session_values(rest: str) -> Dict[str, str]:
 
 def session_environments(pids: Set[int]) -> Dict[int, Dict[str, str]]:
     """{pid: {CLAUDE_PID, CLAUDE_CODE_SESSION_ID}} for those of `pids` started by an agent session."""
+    return environments_in(environment_lines(pids), pids)
+
+
+def environments_in(lines: List[str], pids: Set[int]) -> Dict[int, Dict[str, str]]:
+    """The `<pid> <environment>` lines of the wanted `pids` that name an agent session (a numeric CLAUDE_PID)."""
     out: Dict[int, Dict[str, str]] = {}
-    for line in environment_lines(pids):
+    for line in lines:
         head, _, rest = line.partition(" ")
         if not head.isdigit() or int(head) not in pids:
             continue

@@ -177,9 +177,14 @@ def apply_worktree_line(tree: Worktree, line: str) -> None:
 
 
 def worktrees(root: str) -> List[Worktree]:
+    return worktrees_in(git(root, "worktree", "list", "--porcelain"))
+
+
+def worktrees_in(porcelain: str) -> List[Worktree]:
+    """The worktrees `git worktree list --porcelain` printed: a `worktree <path>` line opens one, a blank line ends it."""
     found: List[Worktree] = []
     current: Optional[Worktree] = None
-    for line in git(root, "worktree", "list", "--porcelain").splitlines() + [""]:
+    for line in porcelain.splitlines() + [""]:
         if line.startswith("worktree "):
             current = Worktree(line[9:], None, None)
         elif current is None:
