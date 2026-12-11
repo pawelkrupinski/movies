@@ -65,7 +65,9 @@ final class RecordAllDataToFixture(
   processConfiguration: _root_.settings.ProcessConfiguration,
   // The residential-proxy shards the paid routes below tunnel through — the process's Decodo pool, or a spec's stand-in.
   residentialShards: (_root_.settings.ProcessConfiguration, javax.net.ssl.SSLContext) => Option[IndexedSeq[HttpFetch]] =
-    RecordAllDataToFixture.processResidentialShards
+    RecordAllDataToFixture.processResidentialShards,
+  // The directory holding the capture tree: the repository's checked-in fixtures, or a spec's temporary one.
+  fixtureRoot: _root_.settings.FixtureRoot = _root_.settings.FixtureRoot.RepositoryRelative
 ) extends TestWiring {
   // The fixture directory under test/resources/fixtures/ that this run writes into.
   //   - country-fixture-artifact.yml leaves it at the default `today` (a fixed,
@@ -84,7 +86,7 @@ final class RecordAllDataToFixture(
   def captureDate: String = new _root_.settings.HarnessConfiguration(processConfiguration.env).recordingFixtureDirectory.fold("today")(_.value)
 
   override lazy val movieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer)
-  override lazy val httpFetch = new RecordingHttpFetch(captureDate, new RealHttpFetch())
+  override lazy val httpFetch = new RecordingHttpFetch(captureDate, root = fixtureRoot, delegate = new RealHttpFetch())
 
   // Multikino and Kino Kameralne (biletyna) sit behind a WAF that blocks a datacenter IP,
   // so production fetches them residential-proxy first (Decodo), direct behind it. The
@@ -99,18 +101,18 @@ final class RecordAllDataToFixture(
   // Guarded by `RecorderChainCaptureSpec`.
   private lazy val processProxyShards: Option[IndexedSeq[HttpFetch]] = residentialShards(processConfiguration, tlsContext)
   override lazy val multikinoFetch: HttpFetch =
-    new RecordingHttpFetch(captureDate, services.cinemas.CinemaEgress.multikinoChain(processProxyShards, new RealHttpFetch(), clock, _root_.tools.Stopwatch.System))
+    new RecordingHttpFetch(captureDate, root = fixtureRoot, delegate = services.cinemas.CinemaEgress.multikinoChain(processProxyShards, new RealHttpFetch(), clock, _root_.tools.Stopwatch.System))
   override lazy val biletynaFetch: HttpFetch =
-    new RecordingHttpFetch(captureDate, ProxyChain.paidEgressChain(processProxyShards, new RealHttpFetch(), clock, _root_.tools.Stopwatch.System))
+    new RecordingHttpFetch(captureDate, root = fixtureRoot, delegate = ProxyChain.paidEgressChain(processProxyShards, new RealHttpFetch(), clock, _root_.tools.Stopwatch.System))
   // flicks.co.uk and www.cineworld.co.uk (whose venues and chain-wide detail fetch share
   // `flicksFetch`) are Cloudflare-403'd from a datacenter IP, as Vue's films API is: production
   // proxies all three (`EgressWiring`), and so does the recorder. Direct, the runner's IP got 403
   // on every Cineworld detail request (Record scrape fixtures #2238) and the recording-health
   // gate marked the origin REFUSING. Vue keeps production's host-only stickiness for its token cookie.
   override lazy val flicksFetch: HttpFetch =
-    new RecordingHttpFetch(captureDate, ProxyChain.paidEgressChain(processProxyShards, new RealHttpFetch(), clock, _root_.tools.Stopwatch.System))
+    new RecordingHttpFetch(captureDate, root = fixtureRoot, delegate = ProxyChain.paidEgressChain(processProxyShards, new RealHttpFetch(), clock, _root_.tools.Stopwatch.System))
   override lazy val vueFetch: HttpFetch =
-    new RecordingHttpFetch(captureDate, processProxyShards.fold[HttpFetch](new RealHttpFetch())(
+    new RecordingHttpFetch(captureDate, root = fixtureRoot, delegate = processProxyShards.fold[HttpFetch](new RealHttpFetch())(
       ProxyChain.proxyPrimary(_, new RealHttpFetch(), clock, _root_.tools.Stopwatch.System, keyOf = _root_.tools.StickyShardHttpFetch.hostOnly)))
 
   // TestWiring stubs the TMDB key to "test-api-key" (fine for replay, where the

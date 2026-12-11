@@ -6,8 +6,10 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.{FallbackHttpFetch, GetOnlyHttpFetch, HttpFetch}
 
+import settings.FixtureRoot
+
 import java.io.File
-import java.nio.file.Files
+import java.nio.file.{Files, Path}
 
 /**
  * Guards `RecordAllDataToFixture`'s capture of the paid-egress cinemas (Multikino,
@@ -24,10 +26,11 @@ import java.nio.file.Files
  */
 class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
-  private val temporaryRoot = new File("test/resources/fixtures/recorder-chain-capture-spec")
+  private val temporaryRoot: Path = _root_.tools.TempDirectories.create("recorder-chain-capture-spec")
+  private val root                 = FixtureRoot(temporaryRoot)
   // The recorder script's wiring, built for this spec — forcing its lazy fetches builds the chains only
   // (no Mongo, no network, no `run()`) — over an empty configuration, so nothing the process sets reaches it.
-  private lazy val recordingWiring = new RecordAllDataToFixture(new _root_.settings.ProcessConfiguration(_root_.tools.Env.of()))
+  private lazy val recordingWiring = new RecordAllDataToFixture(new _root_.settings.ProcessConfiguration(_root_.tools.Env.of()), fixtureRoot = root)
   private val MultikinoFilmsUrl =
     "https://www.multikino.pl/api/microservice/showings/cinemas/0011/films"
 
@@ -36,13 +39,12 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
   private def proxyServing(body: String): HttpFetch = new ScriptedByUrlHttpFetch(_ => body)
 
   private def filmsFixture(directory: String): File =
-    new File(s"test/resources/fixtures/recorder-chain-capture-spec/$directory/" +
-      "www.multikino.pl/api/microservice/showings/cinemas/0011/films")
+    temporaryRoot.resolve(s"$directory/www.multikino.pl/api/microservice/showings/cinemas/0011/films").toFile
 
   "Recording wired as the chain's inner `direct` fallback (the old wiring)" should
     "miss a proxy-served response — the bug this fix closes" in {
     val recorderAsDirect = new RecordingHttpFetch(
-      "recorder-chain-capture-spec/inner-direct", proxyServing("unused"))
+      "inner-direct", proxyServing("unused"), root = root)
     // The proxy serves first, so the `direct` recorder is never consulted.
     val chain = new FallbackHttpFetch(Seq(
       "proxy"  -> proxyServing("films-json-from-proxy"),
@@ -60,7 +62,7 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
     // Compiles only because RecordingHttpFetch's delegate was widened from
     // RealHttpFetch to HttpFetch — the change that lets the recorder wrap the
     // proxy chain at all.
-    val recorder = new RecordingHttpFetch("recorder-chain-capture-spec/outer", chain)
+    val recorder = new RecordingHttpFetch("outer", chain, root = root)
 
     recorder.get(MultikinoFilmsUrl) shouldBe "films-json-from-proxy"
     val f = filmsFixture("outer")
@@ -83,8 +85,8 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
     // Cineworld detail request 403'd from the runner's IP. The `.invalid` host makes the old
     // direct wiring fail at DNS rather than reach a real origin.
     val wiring = new RecordAllDataToFixture(
-      new _root_.settings.ProcessConfiguration(_root_.tools.Env.of("KINOWO_FIXTURE_DIR" -> "recorder-chain-capture-spec/proxied-routes")),
-      (_, _) => Some(IndexedSeq(proxyServing("detail-json-from-proxy"))))
+      new _root_.settings.ProcessConfiguration(_root_.tools.Env.of("KINOWO_FIXTURE_DIR" -> "proxied-routes")),
+      (_, _) => Some(IndexedSeq(proxyServing("detail-json-from-proxy"))), fixtureRoot = root)
     val detailUrl = "https://cineworld.invalid/api/gatsby-source-boxofficeapi/movies?ids=HO00012345"
     wiring.flicksFetch.get(detailUrl) shouldBe "detail-json-from-proxy"
     wiring.vueFetch.get(detailUrl) shouldBe "detail-json-from-proxy"
@@ -137,11 +139,15 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
     // (the 323-byte artifact). The lazy val caches that, so this asserts the
     // cached instance is keyed off the right directory.
     recordingWiring.httpFetch
-      .asInstanceOf[RecordingHttpFetch].fixtureRoot shouldBe "test/resources/fixtures/today"
+      .asInstanceOf[RecordingHttpFetch].fixtureRoot shouldBe root.of("today")
+  }
+
+  "The captures" should "leave nothing under the repository's checked-in fixtures directory" in {
+    Files.exists(FixtureRoot.RepositoryRelative.value.resolve("recorder-chain-capture-spec")) shouldBe false
   }
 
   override def afterAll(): Unit = {
-    _root_.tools.TempDirectories.delete(temporaryRoot.toPath)
+    _root_.tools.TempDirectories.delete(temporaryRoot)
     super.afterAll()
   }
 }

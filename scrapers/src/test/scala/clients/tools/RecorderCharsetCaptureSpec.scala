@@ -5,9 +5,11 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.HttpFetch
 
+import settings.FixtureRoot
+
 import java.io.File
 import java.nio.charset.{Charset, StandardCharsets}
-import java.nio.file.Files
+import java.nio.file.{Files, Path}
 
 /**
  * Guards that `RecordingHttpFetch` captures the RAW wire bytes of a legacy
@@ -26,7 +28,8 @@ import java.nio.file.Files
 class RecorderCharsetCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
   private val Latin2: Charset = Charset.forName("ISO-8859-2")
-  private val temporaryRoot   = new File("test/resources/fixtures/recorder-charset-capture-spec")
+  private val temporaryRoot: Path = _root_.tools.TempDirectories.create("recorder-charset-capture-spec")
+  private val root                 = FixtureRoot(temporaryRoot)
   private val pageUrl         = "https://www.charlie.pl/"
 
   /** The Polish word "Człowiek" — `ł` is byte 0xB3 in ISO-8859-2, which is an
@@ -44,11 +47,11 @@ class RecorderCharsetCaptureSpec extends AnyFlatSpec with Matchers with BeforeAn
   }
 
   private def fixtureFile(directory: String): File =
-    new File(s"test/resources/fixtures/recorder-charset-capture-spec/$directory/www.charlie.pl")
+    temporaryRoot.resolve(s"$directory/www.charlie.pl").toFile
 
   "RecordingHttpFetch.getBytes" should
     "write the raw ISO-8859-2 wire bytes, not a lossy UTF-8 round-trip" in {
-    val recorder = new RecordingHttpFetch("recorder-charset-capture-spec/getbytes", serveLatin2Page)
+    val recorder = new RecordingHttpFetch("getbytes", serveLatin2Page, root = root)
 
     val returned = recorder.getBytes(pageUrl)
     returned shouldBe realPageBytes
@@ -63,7 +66,7 @@ class RecorderCharsetCaptureSpec extends AnyFlatSpec with Matchers with BeforeAn
 
   "RecordingHttpFetch.get" should
     "also record the raw wire bytes, so a get-driven capture isn't lossy either" in {
-    val recorder = new RecordingHttpFetch("recorder-charset-capture-spec/get", serveLatin2Page)
+    val recorder = new RecordingHttpFetch("get", serveLatin2Page, root = root)
 
     recorder.get(pageUrl)
 
@@ -72,8 +75,12 @@ class RecorderCharsetCaptureSpec extends AnyFlatSpec with Matchers with BeforeAn
     new String(onDisk, Latin2) shouldBe "Człowiek z marmuru"
   }
 
+  "The capture" should "leave nothing under the repository's checked-in fixtures directory" in {
+    Files.exists(FixtureRoot.RepositoryRelative.value.resolve("recorder-charset-capture-spec")) shouldBe false
+  }
+
   override def afterAll(): Unit = {
-    _root_.tools.TempDirectories.delete(temporaryRoot.toPath)
+    _root_.tools.TempDirectories.delete(temporaryRoot)
     super.afterAll()
   }
 }
