@@ -24,6 +24,7 @@ from typing import MutableMapping, Optional, Tuple
 from processes import machine
 from processes import tool_python
 from identity_tooling.base.identity_context import Context, Failed
+from identity_tooling.ci.identity_dispatch import main_ci_message, main_ci_steps
 from identity_tooling.base.identity_lock import Locks
 
 PUSH_BOUND = 300
@@ -40,18 +41,13 @@ def main_ci_over(env: MutableMapping[str, str], remote: str, commit: str, prefix
 
 
 def laid_over(env: MutableMapping[str, str], remote: str, commit: str, prefix: str) -> Optional[str]:
-    steps = [["read-tree", commit],
-             ["rm", "-rqf", "--cached", "--ignore-unmatch", ".github", "scripts/ci"],
-             ["read-tree", "--prefix=.github/", f"{remote}/main:.github"],
-             ["read-tree", "--prefix=scripts/ci/", f"{remote}/main:scripts/ci"]]
-    for step in steps:
-        if machine.status(["git", *step], env=env) != 0:
-            return None
+    if any(machine.status(["git", *step], env=env) != 0 for step in main_ci_steps(remote, commit)):
+        return None
     code, tree = machine.captured(["git", "write-tree"], env=env)
     if code != 0:
         return None
     code, out = machine.captured(["git", "commit-tree", tree.strip(), "-p", commit, "-m",
-                                  f"{prefix}: {remote}/main's CI over {commit[:9]}"], env=env)
+                                  main_ci_message(prefix, remote, commit)], env=env)
     return out.strip() if code == 0 else None
 
 

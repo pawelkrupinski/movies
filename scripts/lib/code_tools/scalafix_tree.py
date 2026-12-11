@@ -29,6 +29,7 @@ import os
 import shutil
 import signal
 import tempfile
+from dataclasses import dataclass
 from types import FrameType
 from typing import Dict, List, Mapping, Optional, Sequence
 
@@ -52,6 +53,28 @@ INTO_LOG = 'log=$1; shift; exec "$@" > "$log" 2>&1'
 
 class Failed(Exception):
     """A step that failed: its message is the tool's last word, exit 1."""
+
+
+@dataclass(frozen=True)
+class Places:
+    """Where a run works: the checkout it rewrites, its scratch tree of HEAD and the directory of its output."""
+    repo: str
+    tree: str
+    scratch: str
+
+    @staticmethod
+    def of(env: Mapping[str, str], home: str) -> "Places":
+        repo = env.get("KINOWO_SCALAFIX_REPO") or TOOLS
+        tree = env.get("KINOWO_SCALAFIX_TREE") or os.path.join(home, ".cache", "kinowo-scalafix", os.path.basename(repo))
+        return Places(repo, tree, env.get("TMPDIR") or "/tmp")
+
+
+def clean_checkout(porcelain: Optional[str]) -> None:
+    """Failed when `git status --porcelain` names a change: the rewrite is of HEAD, so a dirty checkout would lose it."""
+    dirty = (porcelain or "").rstrip("\n")
+    if dirty:
+        raise Failed(f"the checkout has uncommitted changes (commit or stash them first: the rewrite is of HEAD):"
+                     f"\n{dirty}")
 
 
 def commands(arguments: str) -> List[str]:
@@ -86,19 +109,14 @@ class ScalafixTree:
     @classmethod
     def opened(cls, tool: str, runner: tool_process.Runner, environ: Mapping[str, str]) -> "ScalafixTree":
         env = dict(environ)
-        repo = env.get("KINOWO_SCALAFIX_REPO") or TOOLS
-        git = tool_git.Git(runner, env, repo)
-        dirty = (git.out("status", "--porcelain", "--untracked-files=no") or "").rstrip("\n")
-        if dirty:
-            raise Failed(f"the checkout has uncommitted changes (commit or stash them first: the rewrite is of HEAD):"
-                         f"\n{dirty}")
+        places = Places.of(env, os.path.expanduser("~"))
+        git = tool_git.Git(runner, env, places.repo)
+        clean_checkout(git.out("status", "--porcelain", "--untracked-files=no"))
         head = (git.out("rev-parse", "HEAD") or "").strip()
-        tree = env.get("KINOWO_SCALAFIX_TREE") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-scalafix",
-                                                               os.path.basename(repo))
         signal.signal(signal.SIGINT, ended)
         signal.signal(signal.SIGTERM, ended)
-        out = tempfile.mkdtemp(prefix=f"{tool}.", dir=env.get("TMPDIR") or "/tmp")
-        opened = cls(runner, env, repo, head, out, tree)
+        out = tempfile.mkdtemp(prefix=f"{tool}.", dir=places.scratch)
+        opened = cls(runner, env, places.repo, head, out, places.tree)
         try:
             opened.moved_or_made()
         except BaseException:

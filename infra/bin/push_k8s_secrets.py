@@ -73,6 +73,13 @@ def sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def key_hashes(code: int, stdout: str) -> Optional[Dict[str, str]]:
+    """`key hash` lines of the remote read as key -> hash; None when the read failed. A line of one word is passed over."""
+    if code != 0:
+        return None
+    return {w[0]: w[1] for w in (line.split() for line in stdout.splitlines()) if len(w) >= 2}
+
+
 def held_keys(vault: secrets_map.Vault, namespaces: Sequence[str]) -> Optional[Set[str]]:
     """`<namespace>:KEY` for every key each namespace holds; None when one cannot be unlocked."""
     held: Set[str] = set()
@@ -95,9 +102,7 @@ class Cluster:
 
     def hashes(self, namespace: str, name: str) -> Optional[Dict[str, str]]:
         done = self.ssh(READ_REMOTE.format(ns=namespace, name=name))
-        if done.code != 0:
-            return None
-        return {w[0]: w[1] for w in (line.split() for line in done.stdout.splitlines()) if len(w) >= 2}
+        return key_hashes(done.code, done.stdout)
 
     def patch(self, namespace: str, name: str, encoded: Mapping[str, str]) -> int:
         body = json.dumps({"data": dict(encoded)}, separators=(",", ":"))

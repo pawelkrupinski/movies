@@ -616,7 +616,7 @@ mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.secrets	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.sources_are_on_github	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:run	4
 mixed	infra/bin/image_pins.py:Registry._open	6
-mixed	infra/bin/image_pins.py:Registry.tags	4
+mixed	infra/bin/image_pins.py:Registry.tags	3
 mixed	infra/bin/nix_path.py:find_nix	9
 mixed	infra/bin/nix_path.py:put_nix_on_path	4
 mixed	infra/bin/nix_stage_steps.py:Steps.evaluate	4
@@ -626,7 +626,6 @@ mixed	infra/bin/nix_update_mongodb.py:_tag_digest	4
 mixed	infra/bin/nix_update_mongodb.py:_verified_hash	3
 mixed	infra/bin/nix_update_mongodb.py:bump_mongodb	6
 mixed	infra/bin/push_gh_secrets.py:push_rows	7
-mixed	infra/bin/push_k8s_secrets.py:Cluster.hashes	5
 mixed	infra/bin/secrets_map.py:Vault.keys	3
 mixed	infra/bin/stage-nixos-closures:address_of	3
 mixed	infra/bin/stage-nixos-closures:configurations	5
@@ -645,8 +644,6 @@ mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:classify_and_apply	4
 mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
-mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.page	4
-mixed	infra/nix/files/synthetic_probe_targets.py:Previous.__init__	5
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
 mixed	infra/version-dashboard/src/mobile/git.ts:releaseCommitFor	6
 mixed	infra/version-dashboard/src/server.ts:main.shutdown	4
@@ -1320,12 +1317,12 @@ mixed	scripts/lane_handback_check.py:Evidence.reached	3
 mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
 mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	5
 mixed	scripts/lib/code_tools/scalafix_tree.py:ScalafixTree.moved_or_made	5
-mixed	scripts/lib/code_tools/scalafix_tree.py:ScalafixTree.opened	8
+mixed	scripts/lib/code_tools/scalafix_tree.py:ScalafixTree.opened	3
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree._out	3
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree._overlay	3
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.close	6
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.methods	3
-mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.open	6
+mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.open	4
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.reaching_specs	3
 mixed	scripts/lib/code_tools/touched_tree.py:_lines	3
 mixed	scripts/lib/governor/jvm_gate.py:JvmGate._admitted	3
@@ -1347,7 +1344,6 @@ mixed	scripts/lib/governor/jvm_memory.py:SlotWait.past_limit	4
 mixed	scripts/lib/governor/jvm_memory.py:SlotWait.wait	7
 mixed	scripts/lib/governor/jvm_memory.py:holders	4
 mixed	scripts/lib/governor/jvm_memory.py:machine_paged_gb	4
-mixed	scripts/lib/governor/jvm_memory.py:top_holders	5
 mixed	scripts/lib/identity_tooling/base/identity_context.py:Context.__init__	10
 mixed	scripts/lib/identity_tooling/base/identity_lock.py:Locks.wait_for	5
 mixed	scripts/lib/identity_tooling/base/identity_older_refs.py:exports	4
@@ -1388,7 +1384,6 @@ mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.drop_ol
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop	3
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop_all	5
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:remove	3
-mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:tail_to_stderr	5
 mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
 mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:MeasurePush.push	4
@@ -1451,8 +1446,7 @@ mixed	scripts/lib/sbt_warm/sbt_warm_call.py:Call.execute	8
 mixed	scripts/lib/sbt_warm/sbt_warm_call.py:Call.prepare	3
 mixed	scripts/lib/sbt_warm/sbt_warm_call.py:Call.settle_server	3
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Client.end	7
-mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Client.stalled	3
-mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Client.thread_dump	6
+mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Client.thread_dump	3
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.progressed	4
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.run	3
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.tick	6

@@ -118,20 +118,22 @@ class Client:
         """No progress for `quiet` s: the server's thread dump, the client ended, the server stopped."""
         server = self.servers.pid(self.root)
         dump = self.checkout.file(f".stall-{self.now().strftime('%Y%m%d-%H%M%S')}.txt")
+        dumped = ""
         if server is not None:
             self.thread_dump(server, dump, quiet)
+            dumped = dump
         else:
             self.say(f"no progress for {quiet:g}s on `{self.command}`, and no server of {self.root} runs: the client "
                      "waits on nothing")
         self.say(f"...its processes: {self.tree_state()}")
         self.end()
         self.servers.stop_all(self.root, f"no progress for {quiet:g}s on `{self.command}` (thread dump: "
-                                         f"{dump if server is not None else ''})", "stalled, alive 10 s after SIGTERM")
+                                         f"{dumped})", "stalled, alive 10 s after SIGTERM")
         remove(os.path.join(self.root, "project/target/active.json"))
         return Ended(STALLED, f"no progress for {stall:g}s", dump)
 
     def thread_dump(self, server: int, dump: str, quiet: float) -> None:
-        jcmd = os.path.join(self.env["JAVA_HOME"], "bin/jcmd") if self.env.get("JAVA_HOME") else "jcmd"
+        jcmd = jcmd_of(self.env.get("JAVA_HOME", ""))
         with open(dump, "w") as f:
             f.write(f"# server pid {server} of {self.root}, `{self.command}`: no progress for {quiet:g}s\n")
             f.flush()
@@ -141,11 +143,24 @@ class Client:
                  f"dump: {dump}")
         with open(dump, errors="replace") as f:
             text = f.read()
-        main = re.search(r'^"main".*(?:\n.*){0,14}', text, re.M)
-        if main and "sbt.Execute.runKeep" in main.group(0):
-            frame = re.search(r"^[ \t]+at ((?:tools|services|controllers)\..*)$", text, re.M)
-            self.say("...its main thread is running a command: this one was queued behind it "
-                     f"({'at ' + frame.group(1) if frame else ''})")
+        queued = queued_behind(text)
+        if queued is not None:
+            self.say("...its main thread is running a command: this one was queued behind it " + queued)
+
+
+def jcmd_of(java_home: str) -> str:
+    """The JDK's jcmd when JAVA_HOME names one, else whichever jcmd the PATH has."""
+    return os.path.join(java_home, "bin/jcmd") if java_home else "jcmd"
+
+
+def queued_behind(thread_dump: str) -> Optional[str]:
+    """What a thread dump says of a client queued behind a running command ("(at <frame>)", the frame empty when none
+    shows); None when the main thread runs no command."""
+    main = re.search(r'^"main".*(?:\n.*){0,14}', thread_dump, re.M)
+    if not main or "sbt.Execute.runKeep" not in main.group(0):
+        return None
+    frame = re.search(r"^[ \t]+at ((?:tools|services|controllers)\..*)$", thread_dump, re.M)
+    return f"({'at ' + frame.group(1) if frame else ''})"
 
 
 def run_into(argv: List[str], sink: IO[str]) -> int:

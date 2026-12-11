@@ -55,8 +55,13 @@ def machine_free_gb() -> Optional[int]:
 
 def top_holders() -> str:
     """The three biggest processes by resident memory, "name GB (pid N)"."""
+    return biggest_of(command_out(["ps", "-axo", "rss=,pid=,comm="]))
+
+
+def biggest_of(ps_text: str) -> str:
+    """The three biggest of `ps -axo rss=,pid=,comm=` text, "name GB (pid N)"; a line of another shape is passed over."""
     rows: List[Tuple[int, str, str]] = []
-    for line in command_out(["ps", "-axo", "rss=,pid=,comm="]).splitlines():
+    for line in ps_text.splitlines():
         fields = line.split(None, 2)
         if len(fields) == 3 and fields[0].isdigit():
             rows.append((int(fields[0]), fields[1], os.path.basename(fields[2])))

@@ -38,6 +38,17 @@ class DispatchFailed(Exception):
         self.run_may_exist = run_may_exist
 
 
+def main_ci_steps(remote: str, commit: str) -> Sequence[Sequence[str]]:
+    """The git steps that lay `remote`'s main .github/ and scripts/ci/ over `commit`'s tree in an index."""
+    return (("read-tree", commit), ("rm", "-rqf", "--cached", "--ignore-unmatch", ".github", "scripts/ci"),
+            ("read-tree", "--prefix=.github/", f"{remote}/main:.github"),
+            ("read-tree", "--prefix=scripts/ci/", f"{remote}/main:scripts/ci"))
+
+
+def main_ci_message(prefix: str, remote: str, commit: str) -> str:
+    return f"{prefix}: {remote}/main's CI over {commit[:9]}"
+
+
 class MeasureCi:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], git: tool_git.Git,
                  dispatcher: tool_dispatch.Dispatcher) -> None:
@@ -57,14 +68,11 @@ class MeasureCi:
         try:
             env = {**self.env, "GIT_INDEX_FILE": index}
             git = tool_git.Git(self.runner, env, self.git.root)
-            steps = (("read-tree", commit), ("rm", "-rqf", "--cached", "--ignore-unmatch", ".github", "scripts/ci"),
-                     ("read-tree", "--prefix=.github/", f"{remote}/main:.github"),
-                     ("read-tree", "--prefix=scripts/ci/", f"{remote}/main:scripts/ci"))
-            if not all(git.ok(*step, quiet=True) for step in steps):
+            if not all(git.ok(*step, quiet=True) for step in main_ci_steps(remote, commit)):
                 return None
             tree = git.out("write-tree", quiet=True)
-            message = f"{prefix}: {remote}/main's CI over {commit[:9]}"
-            out = tree and git.out("commit-tree", tree.strip(), "-p", commit, "-m", message, quiet=True)
+            out = tree and git.out("commit-tree", tree.strip(), "-p", commit, "-m",
+                                   main_ci_message(prefix, remote, commit), quiet=True)
             return out.strip() if out else None
         finally:
             os.remove(index)

@@ -65,13 +65,19 @@ def tail_to_stderr(path: str, n: int) -> None:
     """`tail -<n> <path> >&2`."""
     try:
         with open(path, errors="replace") as f:
-            lines = f.read().split("\n")
+            text = f.read()
     except OSError:
         return
+    sys.stderr.write(last_lines(text, n))
+    sys.stderr.flush()
+
+
+def last_lines(text: str, n: int) -> str:
+    """The last `n` lines of `text`, each ended by a newline (the text's own final newline is no empty line)."""
+    lines = text.split("\n")
     if lines and lines[-1] == "":
         lines.pop()
-    sys.stderr.write("".join(line + "\n" for line in lines[-n:]))
-    sys.stderr.flush()
+    return "".join(line + "\n" for line in lines[-n:])
 
 
 class KeptJvmFiles:

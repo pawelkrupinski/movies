@@ -167,6 +167,12 @@ MANIFEST_TYPES = ", ".join([
     "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"])
 
 
+def next_page(base: str, link_header: str) -> Optional[str]:
+    """The URL of the page a registry's `Link: <...>; rel="next"` header names (relative to `base`), or None on the last."""
+    link = NEXT.search(link_header)
+    return urllib.parse.urljoin(base + "/", link.group(1)) if link else None
+
+
 class Registry:
     """Anonymous pull access: a 401's `WWW-Authenticate: Bearer realm=..,service=..,scope=..` names the token."""
 
@@ -208,8 +214,8 @@ class Registry:
         while url:
             with self._open(url, repository) as r:
                 out += json.loads(r.read()).get("tags") or []
-                link = NEXT.search(r.headers.get("Link", ""))
-            url = urllib.parse.urljoin(self.base + "/", link.group(1)) if link else None
+                link = r.headers.get("Link", "")
+            url = next_page(self.base, link)
         return out
 
     def digest(self, repository, tag):

@@ -148,10 +148,9 @@ class TouchedTree:
 
     def open(self, range_text: str, keep: str) -> None:
         base, head = split_range(range_text)
-        self.repo = self.env.get("KINOWO_TOUCHED_REPO") or self.tools
+        self.repo, directory = worktree_places(self.env, self.tools, os.path.expanduser("~"))
         self.base, self.head = self.commit(base), self.commit(head)
         self.out = self._out(keep)
-        directory = self.env.get("KINOWO_TOUCHED_TREE_DIR") or os.path.expanduser("~/.cache/kinowo-touched-tree")
         self._made(lambda: os.makedirs(directory, exist_ok=True), directory)
         tree = self._made(lambda: tempfile.mkdtemp(prefix=f"{self.tool}.", dir=directory), "a worktree directory")
         os.rmdir(tree)
@@ -299,6 +298,13 @@ def exec_sbt(directory: str, log: str, commands: Sequence[str]) -> NoReturn:
     os.chdir(directory)
     env = sbt_env(dict(os.environ))
     os.execve(sbt_of(env), [sbt_of(env), *commands], env)
+
+
+def worktree_places(env: Dict[str, str], tools: str, home: str) -> Tuple[str, str]:
+    """(the checkout the range is of, the directory its worktree is made in): the environment's, else the tools' own
+    checkout and ~/.cache/kinowo-touched-tree."""
+    return (env.get("KINOWO_TOUCHED_REPO") or tools,
+            env.get("KINOWO_TOUCHED_TREE_DIR") or os.path.join(home, ".cache", "kinowo-touched-tree"))
 
 
 def sbt_of(env: Dict[str, str]) -> str:

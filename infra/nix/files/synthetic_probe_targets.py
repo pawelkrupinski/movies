@@ -136,6 +136,11 @@ def film_target(country: str, film: str) -> Target:
                                           "__film": film}}
 
 
+def labelled(loaded: List[Any]) -> List[Target]:
+    """The entries of a written document that are targets: a dict whose `labels` is a dict."""
+    return [cast(Target, t) for t in loaded if isinstance(t, dict) and isinstance(cast(Target, t).get("labels"), dict)]
+
+
 class Previous:
     """The document the last discovery wrote (none, or unreadable, is an empty one)."""
 
@@ -144,8 +149,7 @@ class Previous:
         try:
             with open(path) as f:
                 loaded: List[Any] = list(json.load(f))
-            self.targets = [cast(Target, t) for t in loaded
-                            if isinstance(t, dict) and isinstance(cast(Target, t).get("labels"), dict)]
+            self.targets = labelled(loaded)
         except (OSError, ValueError, TypeError):
             pass
 
@@ -171,6 +175,11 @@ class Previous:
         kept = [t for t in self.of(country) if t["labels"].get("kind") != "poster"]
         kinds = {t["labels"].get("kind") for t in kept}
         return kept if {"share-card", "film"} <= kinds else None
+
+
+def edge_refused(body: Optional[str], status: str, origin_address: str) -> bool:
+    """The edge answered 403 with no page and an origin is configured: the page is asked of the origin."""
+    return body is None and status == "403" and bool(origin_address)
 
 
 class Fetcher:
@@ -205,7 +214,7 @@ class Fetcher:
         answer, so the caller can tell a refused page from a missing one."""
         body = self.fetch(url)
         self.edge_status = self.status
-        if body is not None or self.status != "403" or not self.origin_address:
+        if not edge_refused(body, self.status, self.origin_address):
             return body
         return self.fetch(url, origin=True)
 
