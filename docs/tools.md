@@ -912,7 +912,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/jvm_gate_cli.py` | THE JVM GATE as a command: the slots, locks and governor tickets of scripts/lib/governor/jvm_gate.py (why they | `scripts/jvm_gate_cli.py` | 3 tools | jvm_gate_cli_test.py | Python |
 | `scripts/lane-handback-check` | Refuses a lane's hand-back that lacks its evidence (fail-before, what-if, unit run, commit rules, sbt stopped) | `scripts/lane-handback-check` | 3 tools | lane_handback_check_test.py | - |
 | `scripts/lane_handback_check.py` | Refuses a lane's hand-back that lacks its evidence (fail-before, what-if, unit run, commit rules, sbt stopped) | `scripts/lane_handback_check.py` | 1 tool | lane_handback_check_test.py | Python |
-| `scripts/lib/atomic.py` | ATOMIC FILE WRITES, the one way the Python tools replace a file (scripts/lib): the new content goes into a uniquely | `imported` | skill CLAUDE.md; 13 tools | atomic_test.py | Python |
+| `scripts/lib/atomic.py` | ATOMIC FILE WRITES, the one way the Python tools replace a file (scripts/lib): the new content goes into a uniquely | `imported` | skill CLAUDE.md; 12 tools | atomic_test.py | Python |
 | `scripts/lib/cli/hook_event.py` | THE HOOK EVENT the claude-hooks read: the JSON Claude Code writes on a hook's stdin, read for a bounded time. | `imported` | 8 tools | hook_event_test.py | Python |
 | `scripts/lib/cli/shell_words.py` | THE SHELL READER the claude-hooks share: a Bash command as words and operators, the way the shell splits it. | `imported` | 5 tools | shell_words_test.py | Python |
 | `scripts/lib/cli/tool_actions.py` | GITHUB ACTIONS' WORKFLOW COMMANDS, the one way the Python tools speak to a step (scripts/lib): an annotation | `imported` | 7 tools | tool_actions_test.py | Python |
