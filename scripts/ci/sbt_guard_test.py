@@ -29,6 +29,9 @@ case "$(sed -n "${n}p" "$FAKE_SBT_DIR/script")" in
   stale)   echo "[warn] Ignoring analyses of \$anonfun due to error in reading TASTy."; exit 1 ;;
   moved)   echo '[error]    |value value is not a member of settings.ConfigurationValues$package.MongoMaxPoolSize, but could be made available as an extension method.'
            exit 1 ;;
+  gone)    echo '[error]    |Cannot resolve reference to type services.tasks.ScrapeCostStore$package.type.ScrapeCost.'
+           echo '[error]    |The classfile defining the type might be missing from the classpath.'
+           exit 1 ;;
   member)  echo "[error]    |value value is not a member of settings.MongoTuning"; exit 1 ;;
   retried) echo "[warn] Ignoring analyses of x due to error in reading TASTy."
            echo "[warn] [stale TASTy] running the batch again: compile"; exit 1 ;;
@@ -93,6 +96,11 @@ class SbtGuardTest(cli_harness.ToolCase):
         self.assertEqual(0, self.guard("moved", "ok", "ok").code)
         self.assertEqual("-batch staleTastyDrop", self.sbt_args()[1])
         self.assertEqual((1, 1), (self.guard("member").code, len(self.sbt_args())), "an ordinary missing member is no stale read")
+
+    def test_a_type_whose_class_file_went_drops_then_runs_the_batch_again(self) -> None:
+        """Verify scrape recording #108: an unchanged supertype's TASTy named an opaque type its own source had recompiled away."""
+        self.assertEqual(0, self.guard("gone", "ok", "ok").code)
+        self.assertEqual("-batch staleTastyDrop", self.sbt_args()[1])
 
     def test_the_builds_plugin_drops_what_the_guard_takes_for_a_stale_read(self) -> None:
         with open(os.path.join(cli_harness.ROOT, "project", "StaleTastyRetry.scala"), encoding="utf-8") as plugin:

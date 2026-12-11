@@ -7,7 +7,7 @@ script comes here, and it runs the real sbt with the same arguments, output and 
 
 WHY. A compile can read a STALE TASTy file: `-Wsafe-init` follows a constructor into another file's compiled body,
 and in zinc's first cycle that body can predate a signature change, as can the type an unchanged source gave a field
-(an opaque type since become a class: Verify scrape recording #107; project/StaleTastyRetry.scala). The build's
+(an opaque type since become a class: Verify scrape recording #107, #108; project/StaleTastyRetry.scala). The build's
 plugin recovers a batch run by dropping the configuration's classes and running the batch again, but only while it is
 armed, and a batch could disarm it: Identity live drift #2001 (run 3141) began `set worker / Test / run / fork :=
 false`, whose reload armed the plugin a second time, and failed every country. So the recovery is here too, outside
@@ -50,7 +50,8 @@ GUARD_DIR = os.path.join(HERE, "sbt-guard")
 FORGET_ERRORS = os.path.join(HERE, "coursier-forget-errors.sh")
 MIRROR_AS_CENTRAL = os.path.join(HERE, "coursier-mirror-as-central.sh")
 MIRROR_REPOSITORIES = os.path.join(HERE, "sbt-mirror-repositories")
-STALE_READ = re.compile(r"due to error in reading TASTy|is not a member of [\w.]+\$package\.")  # the plugin's Signature
+STALE_READ = re.compile(r"due to error in reading TASTy|is not a member of [\w.]+\$package\.|"
+                        r"classfile defining the \w+ might be missing from the classpath")  # the plugin's Signature
 PLUGIN_RETRIED = "[stale TASTy] running the batch again"
 REMOTE_FAILURE = re.compile(r"(not found|forbidden|download error)[^:]*: .*https?://")
 RATE_LIMITED = re.compile(r"HTTP response code: 429 for URL: (https?://[^ )]+)")

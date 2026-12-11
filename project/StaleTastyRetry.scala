@@ -24,6 +24,12 @@ import sbt.Keys._
  * settings.ConfigurationValues$package.MongoMaxPoolSize". A real missing member of an opaque type reads the same: it
  * costs one whole compile of its configuration and fails again.
  *
+ * OR FINDS NONE: the opaque type's own source recompiles in the first cycle, so its `$package` class is gone while an
+ * unchanged source's TASTy still names it. #108: ScrapeCostStore.scala, its ScrapeCost a class again, extends
+ * KeyedScrapeCostStore, whose TASTy gave its parameter `ScrapeCostStore$package.ScrapeCost` -- "Cannot resolve
+ * reference to type ... The classfile defining the type might be missing from the classpath." A dependency really
+ * missing reads the same, at the same cost.
+ *
  * THE RECOVERY. A missing product makes zinc recompile its source, so with the classes gone the whole configuration
  * compiles in one cycle and nothing stale is left to read. Once per sbt JVM, only for a configuration whose compile
  * logged the signature during this run, and only in a batch run: in sbt's shell (sbt-warm's server) the failure is
@@ -33,7 +39,7 @@ object StaleTastyRetry extends AutoPlugin {
   override def trigger = allRequirements
 
   /** What a compile that read a stale TASTy file logs; scripts/ci/sbt_guard.py knows the same (sbt_guard_test.py). */
-  private val Signature = """due to error in reading TASTy|is not a member of [\w.]+\$package\.""".r
+  private val Signature = """due to error in reading TASTy|is not a member of [\w.]+\$package\.|classfile defining the \w+ might be missing from the classpath""".r
   private val Arm = "staleTastyArm"
   private val Retry = "staleTastyRetry"
   private val Drop = "staleTastyDrop"

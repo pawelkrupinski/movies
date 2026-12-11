@@ -977,6 +977,6 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   `scripts/ci/sbt-invalidate-exporters.sh` deletes the exporters' classes so zinc recompiles them; `sbt-target-cache`
   runs it after every restore. Locally, run it (or `clean`) before rebuilding.
 - **"wrong number of arguments at pickleQuotes" with "Ignoring analyses of X due to error in reading TASTy", or "is not a
-  member of X$package.Y" for a type that is no longer opaque, is stale TASTy, not your code**: `-Wsafe-init` read an unchanged dependent's class file before zinc's next cycle recompiled it
+  member of X$package.Y" or "The classfile defining the type might be missing from the classpath" for a type that is no longer opaque, is stale TASTy, not your code**: `-Wsafe-init` read an unchanged dependent's class file before zinc's next cycle recompiled it
   (Main #1397). A batch sbt drops that configuration's classes and runs again by itself (project/StaleTastyRetry.scala);
   in sbt-warm's server run `staleTastyDrop`, then the command again.
