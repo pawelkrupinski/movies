@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import unittest
+from typing import Dict, Set
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -31,6 +32,22 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(len(seen), len(set(seen)))
         for family in ratchet_specs.FAMILIES:
             self.assertTrue(os.path.isfile(os.path.join(ROOT, family.baseline)), family.baseline)
+
+    def test_every_kind_a_baseline_holds_is_registered(self) -> None:
+        registered: Dict[str, Set[str]] = {}
+        for family in ratchet_specs.FAMILIES:
+            registered.setdefault(family.baseline, set()).update(family.kinds)
+        for baseline, kinds in registered.items():
+            with open(os.path.join(ROOT, baseline)) as f:
+                held = {line.split("\t")[0] for line in f if line.strip() and not line.startswith("#")} - {"limit"}
+            self.assertEqual(set(), held - kinds, f"{baseline} holds kinds the ratchet diff does not read")
+
+    def test_a_kind_two_baselines_share_is_limited_by_its_own_baseline(self) -> None:
+        design = ratchet_specs.family_named("design")
+        for kind in ("fanout", "databag", "datafanout", "distance"):
+            self.assertIn(kind, design.kinds)
+            self.assertNotIn(kind, design.zero_limit)
+            self.assertIn(kind, ratchet_specs.family_named("coupling").kinds)
 
     def test_the_diff_reads_the_registry(self) -> None:
         self.assertEqual(ratchet_specs.metrics(), ratchet_diff.METRICS)

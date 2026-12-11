@@ -52,7 +52,7 @@ BASE_FILES = {
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t15\ncopies\tweb/src/main/assets/js/a.js\t2\n",
     SWIFT: JS_LIMITS + "cognitive\tios/Kinowo/A.swift:body\t14\n",
     SHELL: "limit\tshell-lines\t150\nshell-lines\tscripts/old.sh\t200\n",
-    DESIGN: "limit\tsuffix\t0\nsuffix\tweb/A.scala:AHandler\t1\nabbreviation\tweb/A.scala:cfg\t1\nimport-io\tscripts/x.py\t1\n",
+    DESIGN: "limit\tsuffix\t0\nlimit\tfanout\t9\nfanout\tscripts/a.py\t12\nsuffix\tweb/A.scala:AHandler\t1\nabbreviation\tweb/A.scala:cfg\t1\nimport-io\tscripts/x.py\t1\n",
 }
 HEAD_FILES = {
     COMPLEXITY: complexity(f"cognitive\t{NEW_SRC}:Old.run\t30", "cognitive\tweb/src/main/scala/A.scala:A.fall\t18",
@@ -65,7 +65,7 @@ HEAD_FILES = {
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t12\ncopies\tweb/src/main/assets/js/a.js\t3\n",
     SWIFT: JS_LIMITS + "cognitive\tios/Kinowo/A.swift:body\t11\n",
     SHELL: "limit\tshell-lines\t150\n",
-    DESIGN: "limit\tsuffix\t0\n",
+    DESIGN: "limit\tsuffix\t0\nlimit\tfanout\t9\nfanout\tscripts/a.py\t10\n",
 }
 
 
@@ -104,6 +104,9 @@ class RatchetDiffTest(unittest.TestCase):
         self.assertEqual(["30", "30", "moved"], rows[("cognitive", f"{OLD_SRC}:Old.run => {NEW_SRC}:Old.run")])
         self.assertEqual(["20", "20", "moved"], rows[("fanout", "services.web.Hub => services.movies.Hub")])
         self.assertEqual(["15", "12", "fell"], rows[("fanout", "services.web.Shrunk")])
+        self.assertEqual(["12", "10", "fell"], rows[("design fanout", "scripts/a.py")],
+                         "the design baseline's fanout is its own kind, apart from the coupling baseline's")
+        self.assertNotIn(("fanout", "scripts/a.py"), rows)
         self.assertEqual(["30", "31", "rose"], rows[("distance", "services.web")])
         self.assertEqual(["4", "-", "removed (within the limit)"], rows[("ce", "services.tasktypes")])
         self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design suffix", "web/A.scala:AHandler")])
@@ -123,6 +126,7 @@ class RatchetDiffTest(unittest.TestCase):
         # rows before, after, sum before, after, over the limit before, after, limit
         self.assertEqual(["2", "2", "55", "48", "2", "2", "15"], totals["cognitive"])
         self.assertEqual(["2", "2", "35", "32", "2", "2", "9"], totals["fanout"])
+        self.assertEqual(["1", "1", "12", "10", "1", "1", "9"], totals["design fanout"])
         self.assertEqual(["0", "1", "0", "2", "0", "1", "0"], totals["cycle-edge"])
 
     def test_markdown_is_a_pasteable_table(self):

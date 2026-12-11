@@ -27,7 +27,9 @@ DESIGN_BASELINE = "test/resources/design-baseline.tsv"
 # every row kind the design baseline holds (its header lists them; `limit` rows are limits, never a metric; optional-boolean:
 # scripts/design-rules/optional_booleans.py): a kind left out shows a fall of its rows as "No ratchet row changed"
 DESIGN_KINDS = ("suffix", "abbreviation", "optional-boolean", "thread-local", "effect", "state", "import-io", "mixed",
-                "unplaced", "dircycle", "layer")  # not fanout / databag / datafanout / distance: totals key by kind, the coupling family's own
+                "unplaced", "dircycle", "layer", "fanout", "databag", "datafanout", "distance")
+# the kinds the design baseline shares with the coupling one are limited by the design baseline's own `limit` rows, not 0
+DESIGN_LIMITED = ("fanout", "databag", "datafanout", "distance")
 CLONE = "clone-tokens"  # a limit row, not a frozen row: never a metric of the diff
 
 
@@ -69,7 +71,7 @@ def build() -> List[Family]:
         Family("py", py_quality_ratchet.BASELINE, _frozen(py_quality_ratchet.SPEC.kinds), py_quality_ratchet.SPEC,
                zero_limit=(py_quality_ratchet.DEBT, py_quality_ratchet.OTHER, "copies", "cycle"), measured=False),
         Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
-        Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=DESIGN_KINDS, measured=False),
+        Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=tuple(k for k in DESIGN_KINDS if k not in DESIGN_LIMITED), measured=False),
         Family("estimates", estimate_lint.BASELINE, (estimate_lint.KIND,), estimate_lint.SPEC, zero_limit=(estimate_lint.KIND,), measured=False),
         Family("shell", SHELL_BASELINE, SHELL_KINDS, prefixed=False, measured=False),
     ]

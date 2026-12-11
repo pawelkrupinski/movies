@@ -102,8 +102,10 @@ class Untouched:
 MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", "moved")
 
 
-def limit_of(rows, metric: str) -> int:
-    if any(metric in f.zero_limit for f in ratchet_specs.FAMILIES):
+def limit_of(rows, metric: str, family: str) -> int:
+    """The limit of one family's kind: 0 where the family says so, else its baseline's own `limit` row -- never another
+    family's (the design and coupling baselines both hold `fanout`, `distance`, `databag` and `datafanout`)."""
+    if metric in ratchet_specs.family_named(family).zero_limit:
         return 0
     return coupling_ratchet.of_kind(rows, "limit").get(metric, 0)
 
@@ -113,7 +115,7 @@ def _moved_from(metric: str, family: str, key: str, gone: Dict[str, float], move
     name; none for any other row."""
     if ratchet_specs.family_named(family).path_keyed:
         return next((old for old in sorted(gone) if baseline_ratchet.moved_key(old, moves) == key), None)
-    if metric == "fanout":
+    if family == "coupling" and metric == "fanout":
         simple = key.rsplit(".", 1)[-1]
         return next((old for old in sorted(gone) if old.rsplit(".", 1)[-1] == simple), None)
     return None
@@ -169,14 +171,14 @@ def _measured_rows(files: Dict[str, str]) -> Dict[str, Dict[Tuple[str, str], Any
     return measured_rows(texts, js_quality_ratchet.production_paths)
 
 
-def _total(metric: str, before: Mapping[str, float], after: Mapping[str, float], old: Any, new: Any, rows: List[Row]
+def _total(label: str, metric: str, family: str, before: Mapping[str, float], after: Mapping[str, float], old: Any, new: Any, rows: List[Row]
            ) -> Tuple[str, int, int, float, float, int, int, float, Dict[str, int]]:
-    """(metric, rows, sum, rows over the limit before and after, the limit, per-mark counts) of one metric."""
+    """(metric, rows, sum, rows over the limit before and after, the limit, per-mark counts) of one family's kind."""
     def over(values: Mapping[str, float], lim: float) -> int:
         return sum(1 for v in values.values() if v > lim)
     marks = {m: sum(1 for r in rows if r[4] == m) for m in MARKS}
-    return (metric, len(before), len(after), sum(before.values()), sum(after.values()),
-            over(before, limit_of(old, metric)), over(after, limit_of(new, metric)), limit_of(new, metric), marks)
+    return (label, len(before), len(after), sum(before.values()), sum(after.values()),
+            over(before, limit_of(old, metric, family)), over(after, limit_of(new, metric, family)), limit_of(new, metric, family), marks)
 
 
 def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, str]] = None):
@@ -193,11 +195,10 @@ def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, st
         new = measured[family] if family in measured else rows_at(head or "HEAD", baseline, family)
         before, after = coupling_ratchet.of_kind(old, metric), coupling_ratchet.of_kind(new, metric)
         rows = diff_metric(metric, family, before, after, moves, untouched)
-        if ratchet_specs.family_named(family).prefixed:
-            metric = f"{family} {metric}"
-            rows = [(metric, *row[1:]) for row in rows]
+        label = f"{family} {metric}" if ratchet_specs.family_named(family).prefixed else metric
+        rows = [(label, *row[1:]) for row in rows]
         changed += rows
-        totals.append(_total(metric, before, after, old, new, rows))
+        totals.append(_total(label, metric, family, before, after, old, new, rows))
     return changed, totals
 
 
