@@ -29,6 +29,7 @@ def loaded(directory: str, name: str) -> Any:
     spec = importlib.util.spec_from_file_location(name, os.path.join(directory, name + ".py"))
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # @dataclass reads its class's module from sys.modules (Python 3.13+ refuses an unlisted one)
     spec.loader.exec_module(module)
     return module
 
