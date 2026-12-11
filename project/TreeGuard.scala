@@ -8,7 +8,8 @@ import scala.sys.process._
  * run-script-tests' POLLUTE check) on a test configuration. Setup snapshots the checkout's untracked and ignored
  * paths into the root `target/`, Cleanup diffs against it and fails the run naming every path the specs wrote
  * (RecorderChainCaptureSpec / RecorderCharsetCaptureSpec wrote captures into test/resources/fixtures/ for weeks).
- * Only NEW paths count, so a dirty checkout before the run never fires it.
+ * Only NEW paths count, so a dirty checkout before the run never fires it. The snapshot is left for the next Setup to
+ * overwrite: a configuration run twice at once in one sbt (an `all` beside a precheck) finds its snapshot either way.
  */
 object TreeGuard {
 
@@ -25,7 +26,6 @@ object TreeGuard {
           val stderr = new StringBuilder
           val status = Process(Seq("scripts/sbt-tree-guard", "check", snapshot.getAbsolutePath), root)
             .!(ProcessLogger(_ => (), line => stderr.append(line).append('\n')))
-          IO.delete(snapshot)
           if (status != 0) throw new MessageOnlyException(stderr.toString.trim)
         }
       )
