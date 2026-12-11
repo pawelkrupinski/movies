@@ -5,7 +5,8 @@ job's whole log) -- and, for a JVM that died in HotSpot, its crash report and co
 replay's output and named (Identity takes #17: SIGSEGV in C2, its hs_err file lost with the base's worktree)."""
 from __future__ import annotations
 
-import glob
+import fnmatch
+import io
 import os
 import shutil
 import signal
@@ -14,6 +15,7 @@ import sys
 from typing import List, Mapping, Optional, Protocol, Sequence
 
 from identity_tooling.ci import identity_jvm
+from seams.tool_files import Files
 
 
 class Handle(Protocol):
@@ -46,16 +48,17 @@ class Stop(Exception):
     """The check ends here with no verdict (exit 2); `said` went to the verdict and stdout already."""
 
 
-def tail(path: str, n: int = 40) -> str:
+def tail(files: Files, path: str, n: int = 40) -> str:
     try:
-        with open(path, errors="replace") as f:
-            return "".join(f.readlines()[-n:])
+        return "".join(io.StringIO(files.read_bytes(path).decode(errors="replace"), newline=None).readlines()[-n:])
     except OSError:
         return ""
 
 
 class Replayer:
-    def __init__(self, root: str, cc: str, heap: str, out: str, env: Mapping[str, str], processes: Processes) -> None:
+    def __init__(self, root: str, cc: str, heap: str, out: str, env: Mapping[str, str], processes: Processes,
+                 files: Files) -> None:
+        self.files = files
         self.root = root
         self.cc = cc
         self.heap = heap
@@ -73,21 +76,19 @@ class Replayer:
 
     def replay(self, checkout: str, to: str, seeds: str, options: Sequence[str] = ()) -> int:
         """One replay into `to`; its sbt exit. A replay the guard ended stops the check (Stop)."""
-        os.makedirs(to, exist_ok=True)
+        self.files.make_directories(to)
         log, reason = os.path.join(to, "sbt.log"), os.path.join(to, "memory-guard.txt")
         sbt = self.processes.start(self.command(seeds, to, options), self.env, checkout, log)
-        if os.path.exists(reason):
-            os.remove(reason)
+        self.files.remove(reason)
         guard_env = dict(self.env, MEMORY_GUARD_LABEL=f"identity drift ({self.cc}) memory guard")
         guard = self.processes.start([os.path.join(self.root, "scripts/ci/memory-guard.sh"), str(sbt.pid), reason, log],
                                      guard_env, self.root, None)
         self.code = sbt.wait()
-        stop_guard(guard, reason)
-        if has_reason(reason):
-            sys.stderr.write(tail(log))
-            with open(reason) as f:
-                said = (f"identity drift ({self.cc}): the replay was ended before the runner ran out of memory, so nothing"
-                        f" was judged: {f.read().rstrip()}")
+        stop_guard(self.files, guard, reason)
+        if has_reason(self.files, reason):
+            sys.stderr.write(tail(self.files, log))
+            said = (f"identity drift ({self.cc}): the replay was ended before the runner ran out of memory, so nothing"
+                    f" was judged: {self.files.read_text(reason).rstrip()}")
             self.say_verdict(said)
             raise Stop(said)
         if self.code != 0:
@@ -96,26 +97,29 @@ class Replayer:
 
     def say_verdict(self, said: str) -> None:
         print(said, flush=True)
-        with open(os.path.join(self.out, "verdict.txt"), "w") as f:
-            f.write(said + "\n")
+        self.files.write_text(os.path.join(self.out, "verdict.txt"), said + "\n")
+
+    def matching(self, directory: str, pattern: str) -> List[str]:
+        """The names in `directory` matching the glob `pattern`, sorted (a missing directory lists none)."""
+        return sorted(fnmatch.filter(self.files.list(directory), pattern)) if self.files.is_dir(directory) else []
 
     def jvm_crash(self, checkout: str, to: str) -> None:
         kept = ""
         for pattern in ("hs_err_pid*.log", "replay_pid*.log"):
-            for path in sorted(glob.glob(os.path.join(checkout, pattern))):
-                shutil.move(path, os.path.join(to, os.path.basename(path)))
-                kept += " " + os.path.basename(path)
+            for name in self.matching(checkout, pattern):
+                # shutil.move, not a rename: the checkout (RUNNER_TEMP) may be on another device than `to`
+                shutil.move(os.path.join(checkout, name), os.path.join(to, name))
+                kept += " " + name
         if not kept:
             return
-        for report in sorted(glob.glob(os.path.join(to, "hs_err_pid*.log"))):
-            with open(report, errors="replace") as f:
-                died = identity_jvm.crash_summary(f.read())
+        for report in self.matching(to, "hs_err_pid*.log"):
+            died = identity_jvm.crash_summary(self.files.read_bytes(os.path.join(to, report)).decode(errors="replace"))
             print(f"identity drift ({self.cc}): the JVM crashed (exit {self.code}) {died or 'in an unnamed frame'}; "
                   f"kept:{kept} in {to}", file=sys.stderr, flush=True)
 
 
-def has_reason(reason: str) -> bool:
-    return os.path.isfile(reason) and os.path.getsize(reason) > 0
+def has_reason(files: Files, reason: str) -> bool:
+    return files.is_file(reason) and files.size(reason) > 0
 
 
 def guard_idle(reason_written: bool, still_running: bool) -> bool:
@@ -123,10 +127,10 @@ def guard_idle(reason_written: bool, still_running: bool) -> bool:
     return not reason_written and still_running
 
 
-def stop_guard(guard: Handle, reason: str) -> None:
+def stop_guard(files: Files, guard: Handle, reason: str) -> None:
     """An idle guard is stopped now; one ending the tree (its reason written)
     finishes its KILL pass. Either way this succeeds."""
-    if guard_idle(has_reason(reason), guard.poll() is None):
+    if guard_idle(has_reason(files, reason), guard.poll() is None):
         try:
             guard.send_signal(signal.SIGTERM)
         except OSError:

@@ -138,6 +138,14 @@ class PureDecisionsTest(unittest.TestCase):
         self.assertEqual([True, False, False, False], [self.nightly.storable("s", 5), self.nightly.storable("", 5),
                                                          self.nightly.storable("s", 0), self.nightly.storable("s", None)])
 
+    def test_a_night_is_refused_for_a_shard_that_is_not_i_over_n_or_a_country_with_no_recorded_corpus(self) -> None:
+        from seams.tool_files import Files
+        files = Files.in_memory()
+        self.assertEqual("family explorer (de): FAMILY_SHARD '3' is not i/N", self.nightly.refusal(files, "de", "3", "/fx"))
+        self.assertEqual("family explorer (de): no recorded corpus in /fx/corpus", self.nightly.refusal(files, "de", "1/1", "/fx"))
+        files.write_text("/fx/corpus/cinema-scrapes-de.json.gz", "x")
+        self.assertIsNone(self.nightly.refusal(files, "de", "1/1", "/fx"))
+
     def test_a_verdict_needs_the_flips_file_and_the_family_check_heading(self) -> None:
         kept = self.nightly.report_lines(["noise", "## pl family check: 3 flips", "  ab\tx", "## pl more"])
         self.assertEqual(["## pl family check: 3 flips", "  ab\tx", "## pl more"], kept)

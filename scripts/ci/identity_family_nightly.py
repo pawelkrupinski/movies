@@ -35,6 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 FIXTURES = os.path.join(ROOT, "test", "resources", "fixtures")
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_git  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
@@ -69,7 +70,9 @@ class Night:
 class Cache:
     """The verdict cache a release stores: an asset gunzipped to a file, or a file gzipped into the release."""
 
-    def __init__(self, night: Night, gh: tool_github.GitHub, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    def __init__(self, night: Night, gh: tool_github.GitHub, runner: tool_process.Runner, env: Mapping[str, str],
+                 files: Files) -> None:
+        self.files = files
         self.night = night
         self.gh = gh
         self.runner = runner
@@ -93,12 +96,12 @@ class Cache:
     def keep(self, path: str, asset: str) -> None:
         """The file stored as `asset`, never failing the walk."""
         store = self.night.store
-        if not storable(store, file_size(path)):
+        if not storable(store, size_of(self.files, path)):
             return
         self._ensure_release(store)
         packed = os.path.join(self.env.get("RUNNER_TEMP") or tempfile.gettempdir(), asset)
-        with open(path, "rb") as source, gzip.open(packed, "wb") as target:
-            shutil.copyfileobj(source, target)
+        with gzip.open(packed, "wb") as target:  # the gzip file the upload takes: written by the archive library
+            target.write(self.files.read_bytes(path))
         if not self._quiet([GH_RELEASE, "upload", store, packed, "--clobber"], 600):
             print(self.night.say(f"could not store {asset} -- a later night walks it again"), flush=True)
 
@@ -109,7 +112,9 @@ class Cache:
 
 
 class Walk:
-    def __init__(self, night: Night, runner: tool_process.Runner, env: Mapping[str, str], cache: Cache) -> None:
+    def __init__(self, night: Night, runner: tool_process.Runner, env: Mapping[str, str], cache: Cache,
+                 files: Files) -> None:
+        self.files = files
         self.night = night
         self.runner = runner
         self.env = env
@@ -126,8 +131,7 @@ class Walk:
             print(night.say("no verdict cache stored -- every family walks"), flush=True)
             self._forget(self.cache_file, self.sha_file)
             return ""
-        with open(self.sha_file) as f:
-            cached = "".join(f.read().split())
+        cached = "".join(self.files.read_text(self.sha_file).split())
         # a commit not fetched leaves the reach to say ALL (it cannot compare), so every family walks again
         if not self.git.ok("cat-file", "-e", f"{cached}^{{commit}}", quiet=True):
             self.git.ok("fetch", "-q", "--no-tags", "--depth=1", "origin", cached, timeout=300, quiet=True)
@@ -142,16 +146,12 @@ class Walk:
         self._cat(why)
         return f" --reach {os.path.join(out, 'reach.txt')}" if reached else ""
 
-    @staticmethod
-    def _forget(*paths: str) -> None:
+    def _forget(self, *paths: str) -> None:
         for path in paths:
-            if os.path.exists(path):
-                os.remove(path)
+            self.files.remove(path)
 
-    @staticmethod
-    def _cat(path: str) -> None:
-        with open(path) as f:
-            sys.stdout.write(f.read())
+    def _cat(self, path: str) -> None:
+        sys.stdout.write(self.files.read_text(path))
         sys.stdout.flush()
 
     def sbt(self, reach: str) -> int:
@@ -167,13 +167,11 @@ class Walk:
     def report(self, walked: int) -> Optional[List[str]]:
         """The report's `## ` lines; None (said, the log's tail shown) when the walk wrote no verdict."""
         log = os.path.join(self.night.out, "sbt.log")
-        with open(log, errors="replace") as f:
-            lines = f.read().splitlines()
+        lines = self.files.read_bytes(log).decode(errors="replace").splitlines()
         kept = report_lines(lines)
-        with open(os.path.join(self.night.out, "report.txt"), "w") as f:
-            f.writelines(line + "\n" for line in kept)
+        self.files.write_text(os.path.join(self.night.out, "report.txt"), "".join(line + "\n" for line in kept))
         flips = os.path.join(self.night.out, f"family-flips-{self.night.cc}.tsv")
-        verdict = verdict_lines(kept, self.night.cc, os.path.isfile(flips))
+        verdict = verdict_lines(kept, self.night.cc, self.files.is_file(flips))
         if verdict is None:
             sys.stderr.write("\n".join(lines[-40:]) + "\n")
             print(f"family explorer ({self.night.cc}, shard {self.night.shard}): no verdict (sbt exit {walked})",
@@ -185,8 +183,7 @@ class Walk:
         if verdict is None:
             return 2
         print("\n".join(verdict), flush=True)
-        with open(self.sha_file, "w") as f:
-            f.write(self.night.head_sha + "\n")
+        self.files.write_text(self.sha_file, self.night.head_sha + "\n")
         self.cache.keep(self.cache_file, self.night.stem + ".json.gz")
         self.cache.keep(self.sha_file, self.night.stem + ".sha.gz")
         self._forget(self.cache_file)  # the cache is a store's, not an artifact
@@ -196,6 +193,14 @@ class Walk:
 def holds(listed: Optional[str], asset: str) -> bool:
     """Whether a release's asset listing (one name a line; None when unreadable or there is no store) names `asset`."""
     return listed is not None and asset in listed.split("\n")
+
+
+def size_of(files: Files, path: str) -> Optional[int]:
+    """The file's size in bytes; None when there is no such file."""
+    try:
+        return files.size(path)
+    except FileNotFoundError:
+        return None
 
 
 def storable(store: str, size: Optional[int]) -> bool:
@@ -212,10 +217,6 @@ def verdict_lines(kept: Sequence[str], cc: str, flips_written: bool) -> Optional
     if not flips_written or not any(line.startswith(f"## {cc} family check: ") for line in kept):
         return None
     return [line for line in kept if line.startswith("## ")]
-
-
-def file_size(path: str) -> Optional[int]:
-    return os.path.getsize(path) if os.path.isfile(path) else None
 
 
 def gunzipped(path: str) -> bool:
@@ -235,11 +236,11 @@ def fixtures_of(env: Mapping[str, str]) -> str:
     return env.get("FAMILY_FIXTURES") or FIXTURES
 
 
-def refusal(cc: str, shard: str, fixtures: str) -> Optional[str]:
+def refusal(files: Files, cc: str, shard: str, fixtures: str) -> Optional[str]:
     """Why the night cannot run, or None."""
     if not re.fullmatch(r"[0-9]+/[0-9]+", shard):
         return f"family explorer ({cc}): FAMILY_SHARD '{shard}' is not i/N"
-    if not os.path.isfile(os.path.join(fixtures, "corpus", f"cinema-scrapes-{cc}.json.gz")):
+    if not files.is_file(os.path.join(fixtures, "corpus", f"cinema-scrapes-{cc}.json.gz")):
         return f"family explorer ({cc}): no recorded corpus in {fixtures}/corpus"
     return None
 
@@ -255,14 +256,15 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         return 2
     cc, out = argv[0], argv[1]
     runner = tool_process.SubprocessRunner()
-    os.makedirs(out, exist_ok=True)
-    why = refusal(cc, env.get("FAMILY_SHARD") or "1/1", fixtures_of(env))
+    files = Files.here()
+    files.make_directories(out)
+    why = refusal(files, cc, env.get("FAMILY_SHARD") or "1/1", fixtures_of(env))
     if why:
         print(why, file=sys.stderr)
         return 2
     head = env.get("GITHUB_SHA") or (tool_git.Git(runner, env, ROOT).out("rev-parse", "HEAD") or "").strip()
     night = night_of(cc, out, env, head)
-    return Walk(night, runner, env, Cache(night, tool_github.GitHub(runner, env), runner, env)).run()
+    return Walk(night, runner, env, Cache(night, tool_github.GitHub(runner, env), runner, env, files), files).run()
 
 
 if __name__ == "__main__":

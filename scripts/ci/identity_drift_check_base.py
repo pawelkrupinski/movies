@@ -6,13 +6,13 @@ Each seed's base, and how it was had, is written to <out>/base/{base,how}-<seed>
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 import identity_drift_check_replay as replay_
 import identity_drift_check_store as store_
 import tool_process
+from seams.tool_files import Files
 
 # GitHub's git server leaves some of a run's simultaneous fetches silent or failing (checkout_commit.py; Identity takes
 # #789: the UK row's one fetch of the history behind its depth-1 checkout failed), so a fetch is asked again
@@ -22,7 +22,8 @@ FETCH_SECONDS = 120
 
 class Bases:
     def __init__(self, keys: store_.Keys, store: store_.Store, replayer: replay_.Replayer, env: Mapping[str, str],
-                 out: str) -> None:
+                 out: str, files: Files) -> None:
+        self.files = files
         self.keys = keys
         self.store = store
         self.replayer = replayer
@@ -44,8 +45,7 @@ class Bases:
         return replay_.Stop(said)
 
     def write(self, name: str, text: str) -> None:
-        with open(os.path.join(self.base_dir, name), "w") as f:
-            f.write(text + "\n")
+        self.files.write_text(os.path.join(self.base_dir, name), text + "\n")
 
     def default_base(self, head_sha: str, depth: int, fetched: str) -> str:
         """The base no stored green names; `fetched`: why the history behind the head is missing ("": it is not)."""
@@ -150,7 +150,7 @@ class Bases:
         print(f"identity drift ({self.cc}): resolving the base {base[:12]} on seed(s) {' '.join(seeds)} (none stored)",
               flush=True)
         self.git("fetch", "-q", "--no-tags", f"--depth={steps + 2}", "origin", base, timeout=300)
-        shutil.rmtree(self.checkout_dir(), ignore_errors=True)
+        self.files.remove_tree(self.checkout_dir())
         self.git("worktree", "prune")
         if self.git("worktree", "add", "-q", "--detach", self.checkout_dir(), base).code != 0:
             raise self.stop(f"identity drift ({self.cc}): could not check out the base {base}")
@@ -158,11 +158,15 @@ class Bases:
     def broken_parent(self, base: str, seed: str, steps: int) -> str:
         """The parent to step back to when the base did not compile (and steps are left), else ""."""
         seed_dir = self.seed_dir(seed)
-        if os.path.isfile(os.path.join(seed_dir, f"flips-{self.cc}.tsv")) or steps >= int(self.env.get("DRIFT_BASE_STEPS") or "3"):
+        if self.files.is_file(os.path.join(seed_dir, f"flips-{self.cc}.tsv")) or steps >= int(self.env.get("DRIFT_BASE_STEPS") or "3"):
             return ""
-        if "Compilation failed" not in replay_.tail(os.path.join(seed_dir, "sbt.log"), 10 ** 9):
+        if "Compilation failed" not in replay_.tail(self.files, os.path.join(seed_dir, "sbt.log"), 10 ** 9):
             return ""
         return self.commit(f"{base}~1")
+
+    def copy(self, source: str, target: str) -> None:
+        """A replay's TSV, kept whole beside the base's other seeds (UTF-8 text, as the JVM wrote it)."""
+        self.files.write_text(target, self.files.read_text(source))
 
     def store_seed(self, base: str, seed: str, first: str) -> None:
         self.write(f"base-{seed}.txt", base)
@@ -170,15 +174,15 @@ class Bases:
         if seed != first:  # one seed a replay: a base from before `--seed S1,S2` reads one seed alone
             self.replayer.replay(self.checkout_dir(), seed_dir, seed)
         flips = os.path.join(seed_dir, f"flips-{self.cc}.tsv")
-        if not os.path.isfile(flips):
-            sys.stderr.write(replay_.tail(os.path.join(seed_dir, "sbt.log")))
+        if not self.files.is_file(flips):
+            sys.stderr.write(replay_.tail(self.files, os.path.join(seed_dir, "sbt.log")))
             raise self.stop(f"identity drift ({self.cc}): the base's replay of seed {seed} wrote nothing, so nothing was judged")
         code = self.keys.code_of(base)
-        shutil.copy(flips, os.path.join(self.base_dir, f"flips-{seed}.tsv"))
+        self.copy(flips, os.path.join(self.base_dir, f"flips-{seed}.tsv"))
         self.store.keep(os.path.join(self.base_dir, f"flips-{seed}.tsv"), self.keys.asset("calc", code, seed))
         scenario = os.path.join(seed_dir, f"scenario-{self.cc}.tsv")
-        if os.path.isfile(scenario) and os.path.getsize(scenario) > 0:  # a base from before the scenario guard has none
-            shutil.copy(scenario, os.path.join(self.base_dir, f"scenario-{seed}.tsv"))
+        if self.files.is_file(scenario) and self.files.size(scenario) > 0:  # a base from before the scenario guard has none
+            self.copy(scenario, os.path.join(self.base_dir, f"scenario-{seed}.tsv"))
             self.store.keep(os.path.join(self.base_dir, f"scenario-{seed}.tsv"), self.keys.asset("calcscenario", code, seed))
 
 

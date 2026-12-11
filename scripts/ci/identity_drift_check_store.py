@@ -6,10 +6,10 @@ from __future__ import annotations
 import gzip
 import hashlib
 import os
-import shutil
 from dataclasses import dataclass
 from typing import List, Mapping, Optional
 
+from seams.tool_files import Files
 from vcs import tool_github
 import tool_process
 
@@ -57,6 +57,7 @@ class Keys:
     cc: str
     runner: tool_process.Runner
     env: Mapping[str, str]
+    files: Files
     recording: str = ""
 
     def git(self, *args: str) -> tool_process.Captured:
@@ -72,17 +73,12 @@ class Keys:
         env_values = [self.env.get(f"KINOWO_CONVERGENCE_{k}", "") for k in ("PIN_CORPUS_RUN", "TREE_ASSET", "FILL_ASSETS")]
         paths = (f"{fixtures}/corpus/cinema-scrapes-{cc}.json.gz", f"{fixtures}/identity-unmatched/{cc}.json.gz",
                  f"{fixtures}/identity-unmatched/{cc}.inputs")
-        self.recording = recording_digest(cc, env_values, [read_bytes(p) for p in paths if os.path.isfile(p)],
-                                          enrichment_listing(fixtures, cc))
+        self.recording = recording_digest(cc, env_values, [self.files.read_bytes(p) for p in paths if self.files.is_file(p)],
+                                          enrichment_listing(self.files, fixtures, cc))
         return self.recording
 
     def asset(self, kind: str, code: str, seed: str) -> str:
         return f"drift-{kind}-{self.cc}-{seed}-{lines_key(code, self.recording, seed)}.tsv.gz"
-
-
-def read_bytes(path: str) -> bytes:
-    with open(path, "rb") as f:
-        return f.read()
 
 
 def recording_digest(cc: str, env_values: List[str], blobs: List[bytes], listing: List[str]) -> str:
@@ -102,21 +98,19 @@ def asset_kind(asset: str) -> str:
     return asset[len("drift-"):].split("-", 1)[0]
 
 
-def enrichment_listing(fixtures: str, cc: str) -> List[str]:
+def enrichment_listing(files: Files, fixtures: str, cc: str) -> List[str]:
     """`find enrichment-<cc> -type f -printf '%P %s\\n' | LC_ALL=C sort`, from the fixtures directory."""
     top = os.path.join(fixtures, f"enrichment-{cc}")
-    found: List[str] = []
-    for directory, _, files in os.walk(top):
-        for name in files:
-            path = os.path.join(directory, name)
-            found.append(f"{os.path.relpath(path, top)} {os.path.getsize(path)}")
+    found = [f"{os.path.relpath(path, top)} {files.size(path)}" for path in files.under(top)] if files.is_dir(top) else []
     return sorted(found, key=lambda s: s.encode())
 
 
 class Store:
     """The release results are read from and stored on (DRIFT_STORE; empty: nothing stored or read)."""
 
-    def __init__(self, release: str, root: str, cc: str, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    def __init__(self, release: str, root: str, cc: str, runner: tool_process.Runner, env: Mapping[str, str],
+                 files: Files) -> None:
+        self.files = files
         self.release = release
         self.root = root
         self.cc = cc
@@ -130,8 +124,7 @@ class Store:
         self.names = []
         if self.release:
             self.names = self.github.asset_names(self.release, 120, quiet=True) or []
-        with open(assets_file, "w") as f:
-            f.write("".join(f"{name}\n" for name in self.names))
+        self.files.write_text(assets_file, "".join(f"{name}\n" for name in self.names))
 
     def stored(self, asset: str) -> bool:
         return asset in self.names
@@ -148,8 +141,8 @@ class Store:
 
     def keep(self, path: str, asset: str) -> None:
         """Store a result -- room made first (release-store-prune.sh: GitHub's 1000-asset cap) -- never failing."""
-        exists = os.path.isfile(path)
-        if not worth_keeping(self.release, exists, os.path.getsize(path) if exists else 0, self.stored(asset)):
+        exists = self.files.is_file(path)
+        if not worth_keeping(self.release, exists, self.files.size(path) if exists else 0, self.stored(asset)):
             return
         if not self.github.succeeds(["release", "view", self.release], 120):
             self.script("gh-release.sh", "create", self.release, "--prerelease", "--title", "Identity drift store (rolling)",
@@ -160,8 +153,8 @@ class Store:
                                               f"drift-{kind}-{self.cc}-", "48",
                                               self.env.get("DRIFT_STORE_ASSETS") or "900"], self.env))
         packed = os.path.join(self.env.get("RUNNER_TEMP") or "/tmp", asset)
-        with open(path, "rb") as plain, gzip.open(packed, "wb") as out:
-            shutil.copyfileobj(plain, out)
+        with gzip.open(packed, "wb") as out:  # a gzip file written for the upload: the one disk use left here
+            out.write(self.files.read_bytes(path))
         if self.script("gh-release.sh", "upload", self.release, packed, "--clobber") != 0:
             print(f"::warning::identity drift ({self.cc}): could not store {asset} -- a later run resolves that base again",
                   flush=True)

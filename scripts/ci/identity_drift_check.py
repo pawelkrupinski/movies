@@ -76,6 +76,7 @@ import identity_drift_check_replay as replay_  # noqa: E402
 import identity_drift_check_store as store_  # noqa: E402
 from cli import tool_actions  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 SUMMARY = re.compile(r"^## [a-z]+: ")
 FLIPS = re.compile(r"^## [a-z]+ flips: ")
@@ -94,15 +95,15 @@ def seeds_of(env: Mapping[str, str]) -> List[str]:
 
 class Check:
     def __init__(self, cc: str, out: str, root: str, env: Mapping[str, str], runner: tool_process.Runner,
-                 processes: replay_.Processes, actions: tool_actions.Actions) -> None:
-        self.cc, self.out, self.root, self.env, self.actions = cc, out, root, env, actions
+                 processes: replay_.Processes, actions: tool_actions.Actions, files: Files) -> None:
+        self.cc, self.out, self.root, self.env, self.actions, self.files = cc, out, root, env, actions, files
         self.heap = env.get("HEAP") or "6g"
         self.fixtures = os.path.join(root, "test/resources/fixtures")
-        self.keys = store_.Keys(root, cc, runner, env)
-        self.store = store_.Store(env.get("DRIFT_STORE", ""), root, cc, runner, env)
-        self.replayer = replay_.Replayer(root, cc, self.heap, out, env, processes)
-        self.bases = base_.Bases(self.keys, self.store, self.replayer, env, out)
-        self.judge = judge_.Judge(root, cc, out, env, runner, actions)
+        self.keys = store_.Keys(root, cc, runner, env, files)
+        self.store = store_.Store(env.get("DRIFT_STORE", ""), root, cc, runner, env, files)
+        self.replayer = replay_.Replayer(root, cc, self.heap, out, env, processes, files)
+        self.bases = base_.Bases(self.keys, self.store, self.replayer, env, out, files)
+        self.judge = judge_.Judge(root, cc, out, env, runner, actions, files)
         fixtures = self.fixtures
         self.head_options = ["--allow", f"{fixtures}/identity-drift-allow.tsv",
                              "--flips-allow", f"{fixtures}/identity-flips-allow.tsv",
@@ -111,20 +112,26 @@ class Check:
     def path(self, *parts: str) -> str:
         return os.path.join(self.out, *parts)
 
+    def read(self, path: str) -> str:
+        """The file's text, "" when it cannot be read."""
+        try:
+            return self.files.read_bytes(path).decode(errors="replace")
+        except OSError:
+            return ""
+
     @staticmethod
     def say(line: str, to_stderr: bool = False) -> None:
         print(line, file=sys.stderr if to_stderr else sys.stdout, flush=True)
 
     def run(self) -> int:
-        os.makedirs(self.path("base"), exist_ok=True)
+        self.files.make_directories(self.path("base"))
         self.seeds = seeds_of(self.env)
         if not self.seeds:
             self.say(f"identity drift ({self.cc}): no seed to replay", to_stderr=True)
             return 2
         self.seed_list, self.seed_said = ",".join(self.seeds), " ".join(self.seeds)
-        with open(self.path("seed"), "w") as f:
-            f.write("".join(s + "\n" for s in self.seeds))
-        if not os.path.isfile(os.path.join(self.fixtures, f"corpus/cinema-scrapes-{self.cc}.json.gz")):
+        self.files.write_text(self.path("seed"), "".join(s + "\n" for s in self.seeds))
+        if not self.files.is_file(os.path.join(self.fixtures, f"corpus/cinema-scrapes-{self.cc}.json.gz")):
             self.say(f"identity drift ({self.cc}): no recorded corpus in {self.fixtures}/corpus", to_stderr=True)
             return 2
         self.keys.recording_key(self.fixtures)
@@ -181,8 +188,7 @@ class Check:
     def read_stored(self, asset: str) -> bool:
         packed = self.path("head-replay.tar")
         read_it = self.store.fetch(asset, packed) and unpacked(packed, self.out)
-        if os.path.exists(packed):
-            os.remove(packed)
+        self.files.remove(packed)
         if read_it:
             self.say(f"identity drift ({self.cc}): the head's replay of seed(s) {self.seed_said} is stored under the same "
                      f"inputs ({asset}): read, not replayed")
@@ -190,31 +196,30 @@ class Check:
 
     def replay_judged(self) -> bool:
         """The replay wrote its TSVs and both its verdict lines: worth storing."""
-        log = read(self.path("sbt.log"))
+        log = self.read(self.path("sbt.log"))
         return self.wrote_tsvs(self.out) and has(SUMMARY, log) and has(FLIPS, log)
 
     def store_head(self, asset: str) -> None:
         """What the replay wrote, nothing the check adds after it."""
         tar = os.path.join(self.env.get("RUNNER_TEMP") or "/tmp", f"head-replay-{self.cc}.tar")
         with tarfile.open(tar, "w") as t:
-            for name in replay_tsvs(os.listdir(self.out), self.cc):
+            for name in replay_tsvs(self.files.list(self.out), self.cc):
                 t.add(self.path(name), arcname=name)
         self.store.keep(tar, asset)
 
     def wrote_tsvs(self, directory: str) -> bool:
-        return all(os.path.isfile(os.path.join(directory, f"{k}-{self.cc}.tsv")) for k in ("drift", "flips"))
+        return all(self.files.is_file(os.path.join(directory, f"{k}-{self.cc}.tsv")) for k in ("drift", "flips"))
 
     def read_report(self) -> Optional[Tuple[int, int]]:
         """The head's report checked and printed up to its flips; its open divergences and its values served in between
         (None: no verdict, said)."""
-        report = reported_lines(read(self.path("sbt.log")))
-        with open(self.path("report.txt"), "w") as f:
-            f.write(lines_text(report))
+        report = reported_lines(self.read(self.path("sbt.log")))
+        self.files.write_text(self.path("report.txt"), lines_text(report))
         summary = first(SUMMARY, report)
         flips = first(FLIPS, report)
         why = self.no_verdict_why(summary, flips)
         if why:
-            sys.stderr.write(replay_.tail(self.path("sbt.log")))
+            sys.stderr.write(replay_.tail(self.files, self.path("sbt.log")))
             self.say(f"identity drift ({self.cc}): {why}", to_stderr=True)
             return None
         # the head's own report up to its flips: its flip rows are not the verdict, the differential is
@@ -237,8 +242,7 @@ class Check:
             ["python3", os.path.join(self.root, "scripts/ci/drift_explorer.py"), "new-flips", "--backlog",
              f"{self.fixtures}/identity-flip-backlog.tsv", "--date", datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
              "--ref", self.env.get("DRIFT_EXPLORE_REF", ""), self.path(f"flips-{self.cc}.tsv")], self.env))
-        with open(target, "w") as f:
-            f.write(done.stdout)
+        self.files.write_text(target, done.stdout)
         if done.code != 0:
             return self.judge.no_verdict(f"identity drift ({self.cc}): the explorer could not read the head's flips")
         for line in explored_lines(done.stdout):
@@ -254,7 +258,7 @@ class Check:
         again = self.path("again")
         self.replayer.replay(self.root, again, self.seed_list, self.head_options)
         if not self.wrote_tsvs(again):
-            sys.stderr.write(replay_.tail(os.path.join(again, "sbt.log")))
+            sys.stderr.write(replay_.tail(self.files, os.path.join(again, "sbt.log")))
             self.say(f"identity drift ({self.cc}): the second replay wrote nothing", to_stderr=True)
             return 2
         return self.keys.runner.run(tool_process.Command(
@@ -266,20 +270,11 @@ class Check:
         for s in self.seeds:
             for name, column, kind in ((f"flips-{self.cc}.tsv", 1, "green"), (f"scenario-{self.cc}.tsv", 0, "greenscenario")):
                 source = self.path(name)
-                if not os.path.isfile(source):
+                if not self.files.is_file(source):
                     continue
                 target = self.path("base", f"head-{name.split('-')[0]}-{s}.tsv")
-                with open(target, "w") as f:
-                    f.write(seed_rows(read(source), column, s))
+                self.files.write_text(target, seed_rows(self.read(source), column, s))
                 self.store.keep(target, self.keys.asset(kind, self.head_code, s))
-
-
-def read(path: str) -> str:
-    try:
-        with open(path, errors="replace") as f:
-            return f.read()
-    except OSError:
-        return ""
 
 
 def lines_text(lines: List[str]) -> str:
@@ -346,11 +341,12 @@ def main(argv: List[str]) -> int:
     if len(argv) < 2:
         print("usage: identity-drift-check.sh <cc> <out dir>", file=sys.stderr)
         return 2
-    os.makedirs(argv[1], exist_ok=True)
+    files = Files.here()
+    files.make_directories(argv[1])
     out = os.path.abspath(argv[1])
     root = os.path.dirname(os.path.dirname(HERE))
     return Check(argv[0], out, root, os.environ, tool_process.SubprocessRunner(), replay_.SubprocessProcesses(),
-                 tool_actions.Actions(os.environ, sys.stdout)).run()
+                 tool_actions.Actions(os.environ, sys.stdout), files).run()
 
 
 if __name__ == "__main__":

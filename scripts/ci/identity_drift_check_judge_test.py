@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import sys
+import io
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,6 +13,9 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]
 import identity_drift_check_judge as judge  # noqa: E402
 import identity_drift_check_replay as replay  # noqa: E402
 import identity_drift_check_store as store  # noqa: E402
+from cli import tool_actions  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+import tool_process  # noqa: E402
 
 
 class DifferentialTest(unittest.TestCase):
@@ -77,6 +81,40 @@ class GuardTest(unittest.TestCase):
         self.assertTrue(replay.guard_idle(False, True))
         self.assertFalse(replay.guard_idle(True, True))
         self.assertFalse(replay.guard_idle(False, False))
+
+
+class OverFilesTest(unittest.TestCase):
+    """What the check's modules read and list through the injected Files (an in-memory one: no temp directory)."""
+
+    def test_the_enrichment_listing_names_each_file_below_the_countrys_directory_with_its_size(self) -> None:
+        files = Files.in_memory()
+        files.write_text("/fx/enrichment-uk/b/two.json", "xx")
+        files.write_text("/fx/enrichment-uk/one.json", "x")
+        files.write_text("/fx/enrichment-us/other.json", "xxx")
+        self.assertEqual(["b/two.json 2", "one.json 1"], store.enrichment_listing(files, "/fx", "uk"))
+        self.assertEqual([], store.enrichment_listing(files, "/fx", "pl"))
+
+    def test_the_tail_is_the_last_lines_of_a_log_and_nothing_for_a_missing_one(self) -> None:
+        files = Files.in_memory()
+        files.write_text("/o/sbt.log", "a\nb\nc\n")
+        self.assertEqual("b\nc\n", replay.tail(files, "/o/sbt.log", 2))
+        self.assertEqual("", replay.tail(files, "/o/missing.log"))
+
+    def test_a_memory_guard_reason_counts_only_when_the_file_has_text(self) -> None:
+        files = Files.in_memory()
+        files.write_text("/o/empty", "")
+        files.write_text("/o/why", "oom")
+        self.assertEqual([False, False, True], [replay.has_reason(files, p) for p in ("/o/none", "/o/empty", "/o/why")])
+
+    def test_the_new_flip_files_are_the_out_directorys_new_tsvs_sorted_and_none_when_it_is_missing(self) -> None:
+        files = Files.in_memory()
+        for name in ("new-2.tsv", "new-1.tsv", "flips-uk.tsv", "new-3.txt"):
+            files.write_text(f"/out/{name}", "")
+        def made(out: str) -> judge.Judge:
+            return judge.Judge("/r", "uk", out, {}, tool_process.SubprocessRunner(), tool_actions.Actions({}, io.StringIO()), files)
+
+        self.assertEqual(["/out/new-1.tsv", "/out/new-2.tsv"], made("/out").new_flips())
+        self.assertEqual([], made("/nowhere").new_flips())
 
 
 if __name__ == "__main__":

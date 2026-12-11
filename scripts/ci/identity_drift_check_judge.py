@@ -4,7 +4,6 @@ only a flip the head shows and its base does not fails), the verdict line, the r
 the step summary."""
 from __future__ import annotations
 
-import glob
 import os
 import re
 import sys
@@ -13,11 +12,7 @@ from typing import List, Mapping, Optional, Tuple
 
 from cli import tool_actions
 import tool_process
-
-
-def read(path: str) -> str:
-    with open(path, errors="replace") as f:
-        return f.read()
+from seams.tool_files import Files
 
 
 @dataclass
@@ -73,7 +68,8 @@ def reproduction(cc: str, root: str, seeds: str, slices_stdout: str) -> str:
 
 class Judge:
     def __init__(self, root: str, cc: str, out: str, env: Mapping[str, str], runner: tool_process.Runner,
-                 actions: tool_actions.Actions) -> None:
+                 actions: tool_actions.Actions, files: Files) -> None:
+        self.files = files
         self.root = root
         self.cc = cc
         self.out = out
@@ -85,16 +81,18 @@ class Judge:
     def path(self, *parts: str) -> str:
         return os.path.join(self.out, *parts)
 
+    def read(self, path: str) -> str:
+        return self.files.read_bytes(path).decode(errors="replace")
+
     def how(self, seed: str) -> str:
-        return read(self.path("base", f"how-{seed}.txt")).strip()
+        return self.read(self.path("base", f"how-{seed}.txt")).strip()
 
     def python(self, script: str, args: List[str], log: str, append: bool = False) -> int:
         command = ["python3", os.path.join(self.root, "scripts/ci", script), *args]
         return self.runner.run(tool_process.Command(command, self.env, log=log, append=append))
 
     def verdict(self, said: str) -> None:
-        with open(self.path("verdict.txt"), "w") as f:
-            f.write(said + "\n")
+        self.files.write_text(self.path("verdict.txt"), said + "\n")
 
     def no_verdict(self, said: str) -> int:
         print(said, flush=True)
@@ -106,21 +104,21 @@ class Judge:
     def scenarios(self, seeds: List[str], seed_said: str) -> int:
         """0 when every seed's head and base met one scenario; 2 (said) otherwise."""
         report = self.path("scenario.txt")
-        open(report, "w").close()
+        self.files.write_text(report, "")
         harness: List[str] = []
         for s in seeds:
             if self.how(s) == "same-code":
-                with open(report, "a") as f:
-                    f.write(f"scenario: the base's identity code and harness are the head's on seed {s} -- the same scenario\n")
+                self.files.append_text(
+                    report, f"scenario: the base's identity code and harness are the head's on seed {s} -- the same scenario\n")
                 continue
             code = self.python("drift_scenario.py", ["compare", "--seed", s, "--head", self.path(f"scenario-{self.cc}.tsv"),
                                                      "--base", self.path("base", f"scenario-{s}.tsv")], report, append=True)
             if code == 1:
                 harness.append(s)
             elif code != 0:
-                sys.stdout.write(read(report))
+                sys.stdout.write(self.read(report))
                 return self.no_verdict(f"identity drift ({self.cc}): the scenarios of seed {s} could not be read")
-        text = read(report)
+        text = self.read(report)
         sys.stdout.write(scenario_lines(text))
         return self.harness_error(harness, text) if harness else 0
 
@@ -137,16 +135,15 @@ class Judge:
     # ── the differential ────────────────────────────────────────────────────────────────────
 
     def seed_diff(self, seed: str, result: Differential) -> int:
-        base = read(self.path("base", f"base-{seed}.txt")).strip()
+        base = self.read(self.path("base", f"base-{seed}.txt")).strip()
         side, said = diff_side(self.how(seed), base, self.path("base", f"flips-{seed}.tsv"))
         log = self.path(f"diff-{seed}.txt")
         code = self.diff_run(seed, side, said, log)
         if code > 1:
-            sys.stdout.write(read(log))
+            sys.stdout.write(self.read(log))
             return self.no_verdict(f"identity drift ({self.cc}): the differential of seed {seed} could not be read")
-        lines = read(log).rstrip("\n").split("\n")
-        with open(self.path("diff.txt"), "a") as out:
-            out.write("".join(line + "\n" for line in lines[:-1]))
+        lines = self.read(log).rstrip("\n").split("\n")
+        self.files.append_text(self.path("diff.txt"), "".join(line + "\n" for line in lines[:-1]))
         result.add(seed, *diff_counts(lines[-1]))
         return 0
 
@@ -158,19 +155,17 @@ class Judge:
                 "--allow", f"{fixtures}/identity-flips-allow.tsv", "--backlog", f"{fixtures}/identity-flip-backlog.tsv",
                 "--new-out", self.path(f"new-{seed}.tsv")]
         done = tool_process.capture_loudly(self.runner, tool_process.Command(argv, self.env))
-        with open(log, "w") as out:
-            out.write(done.stdout)
+        self.files.write_text(log, done.stdout)
         return done.code
 
     def differential(self, seeds: List[str], seed_said: str) -> Tuple[int, Differential]:
-        open(self.path("diff.txt"), "w").close()
+        self.files.write_text(self.path("diff.txt"), "")
         result = Differential()
         for s in seeds:
             if self.seed_diff(s, result):
                 return 2, result
-        sys.stdout.write(read(self.path("diff.txt")))
-        with open(self.path("seed"), "w") as f:
-            f.write(result.seed_lines())
+        sys.stdout.write(self.read(self.path("diff.txt")))
+        self.files.write_text(self.path("seed"), result.seed_lines())
         notice = result.backlog_notice(seed_said)
         if notice is not None:
             self.actions.annotate("notice", f"identity drift ({self.cc})", notice)
@@ -186,18 +181,22 @@ class Judge:
                      f"allow-lists; {result.pre} pre-existing (backlog) flip(s) not failed -- seed(s) {seed_said}")
         judged = " ".join(result.red) or seed_said
         repro = self.reproducer(judged.replace(" ", ","))
-        with open(self.path("reproduce.txt"), "w") as f:
-            f.write(repro + "\n")
+        self.files.write_text(self.path("reproduce.txt"), repro + "\n")
         self.actions.summary(
             f"### identity drift ({self.cc}, seed(s) {seed_said}): incremental vs whole, and the flips the change adds "
-            f"over its base\n**{read(self.path('verdict.txt')).rstrip()}**\n```\n{read(self.path('diff.txt'))}```\n"
-            f"<details><summary>the head's full report</summary>\n\n```\n{read(self.path('report.txt'))}```\n</details>\n")
+            f"over its base\n**{self.read(self.path('verdict.txt')).rstrip()}**\n```\n{self.read(self.path('diff.txt'))}```\n"
+            f"<details><summary>the head's full report</summary>\n\n```\n{self.read(self.path('report.txt'))}```\n</details>\n")
         if open_divergences + in_between + result.new > 0:
             print(f"identity drift ({self.cc}): red on seed(s) {judged} -- reproduce: {repro}", flush=True)
             self.actions.summary(f"**red on seed(s) {judged}** -- reproduce: `{repro}`\n")
 
+    def new_flips(self) -> List[str]:
+        """`new-*.tsv` of the out directory, sorted (none: the pattern itself is what the reproducer is handed)."""
+        found = self.files.list(self.out) if self.files.is_dir(self.out) else []
+        return [self.path(name) for name in found if name.startswith("new-") and name.endswith(".tsv")]
+
     def reproducer(self, seeds: str) -> str:
-        new = sorted(glob.glob(self.path("new-*.tsv"))) or [self.path("new-*.tsv")]
+        new = self.new_flips() or [self.path("new-*.tsv")]
         done = self.runner.capture(tool_process.Command(
             ["python3", os.path.join(self.root, "scripts/ci/drift_seeds.py"), "slices", self.cc, self.fixtures,
              self.path(f"drift-{self.cc}.tsv"), *new], self.env))
