@@ -126,5 +126,24 @@ class GitopsSpecsTest(cli_harness.ToolCase):
         self.assertIn("--manifests <dir>", done.stderr)
 
 
+
+class PureReadingsTest(unittest.TestCase):
+    """The plan and the verdict as values (missing-name proof: the black-box cases above hold the behaviour)."""
+
+    def test_plan_of_groups_gitops_rows_by_module(self) -> None:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+        import gitops_specs
+        self.assertEqual(PLAN, gitops_specs.plan_of(REGISTRY))
+
+    def test_spec_verdict_green_says_the_counts_and_red_shows_twenty_failure_lines_then_the_log(self) -> None:
+        import gitops_specs
+        self.assertEqual(("gitops-specs: GREEN (Tests: succeeded 3 )\n", "", 0),
+                         gitops_specs.spec_verdict(0, ["x", "Tests: succeeded 3"], "/log"))
+        out, err, code = gitops_specs.spec_verdict(1, ["[error] a"] * 30 + ["fine"], "/log")
+        self.assertEqual(("", 1), (out, code))
+        self.assertEqual(21, len(err.splitlines()))
+        self.assertTrue(err.endswith("full log: /log\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

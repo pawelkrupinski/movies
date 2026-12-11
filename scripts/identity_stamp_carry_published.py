@@ -120,16 +120,23 @@ def diff_paths(takes: str, mode: str) -> dict[str, str]:
             "transient": takes.replace("takes-diff-", "transient-") if final else ""}
 
 
+def run_lines(cached: str, name: str) -> list[str]:
+    """The recorded verdict lines of the run whose asset is `name` (their seventh field)."""
+    return [line for line in cached.splitlines() if line.split("\t")[6:7] == [name]]
+
+
+def lines_diff_paths(lines: list[str]) -> dict[str, dict[str, str]]:
+    """Per country of the verdict lines, the files its verdict publishes (diff_paths of its takes diff and mode)."""
+    return {fields[0]: diff_paths(fields[3], fields[5]) for fields in (line.split("\t") for line in lines)}
+
+
 def publish(head: str, base: str, countries: str, tools: str, run: str) -> int:
     """identity-what-if's step after each country it records: its run's asset, re-uploaded whole (only this run writes
     it: the key holds the run's id) with every line it recorded so far and the takes diffs they name."""
     patch_id = diff_id(base, head)
     name = asset_name(head, base, patch_id, countries, tools, run)
-    lines = [line for line in cached_verdict(head, base).splitlines() if line.split("\t")[6:7] == [name]]
-    diffs: dict[str, dict[str, str]] = {}
-    for line in lines:
-        cc, takes, mode = line.split("\t")[0], line.split("\t")[3], line.split("\t")[5]
-        diffs[cc] = {kind: read_text(path) for kind, path in diff_paths(takes, mode).items()}
+    lines = run_lines(cached_verdict(head, base), name)
+    diffs = {cc: {kind: read_text(path) for kind, path in paths.items()} for cc, paths in lines_diff_paths(lines).items()}
     body = {"name": name, "head": head, "base": base, "patch_id": patch_id, "countries": countries, "tools": tools,
             "run": run, "lines": lines, "diffs": diffs}
     with tempfile.TemporaryDirectory() as tmp:

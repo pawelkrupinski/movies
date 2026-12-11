@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, Mapping
+from typing import List, Mapping, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
@@ -43,6 +43,20 @@ from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
 
 IDENTITY = "Identity model convergence"
+
+
+def suite_step(workflow: str, base: str, head: str, diff: Optional[tool_process.Captured]) -> tuple[bool, str]:
+    """(dispatch, the line said) for a suite's last run `base` (empty: none) and the diff since it (None: base missing or
+    unknown to git). Only a diff that succeeded and says no pipeline path changed leaves the suite undispatched: a
+    missing base, a failed diff and a change all dispatch, the safe direction."""
+    if diff is None:
+        return True, f"{workflow}: no earlier run to diff against (base '{base or 'none'}') — dispatching"
+    if diff.code != 0:
+        return True, f"{workflow}: could not diff {base[:9]}..{head[:9]} — dispatching"
+    if diff.stdout.strip() == "true":
+        return True, f"{workflow}: pipeline paths changed since {base[:9]} — dispatching for {head[:9]}"
+    return False, (f"{workflow}: nothing since {base[:9]} can change its verdict — not dispatched, so the run already "
+                   "pending keeps its place")
 
 
 class Kick:
@@ -64,23 +78,17 @@ class Kick:
         base = (self.gh.read(["run", "list", "--workflow", workflow, "--branch", self.ref, "--limit", "1",
                               "--json", "headSha", "--jq", '.[0].headSha // ""'],
                              float(self.env.get("KICK_CONVERGENCE_GH_TIMEOUT") or 60), quiet=True) or "").strip()
-        if not base or not self.git_ok(["git", "cat-file", "-e", f"{base}^{{commit}}"]):
-            print(f"{workflow}: no earlier run to diff against (base '{base or 'none'}') — dispatching")
+        diff = self.diff_since(base) if base and self.git_ok(["git", "cat-file", "-e", f"{base}^{{commit}}"]) else None
+        dispatch, said = suite_step(workflow, base, self.head, diff)
+        print(said)
+        if dispatch:
             self.dispatch(workflow)
-            return
-        # A failed diff is not "nothing changed": dispatch, as for a missing base.
-        diff = self.runner.capture(tool_process.Command(
+
+    def diff_since(self, base: str) -> tool_process.Captured:
+        """Whether the pipeline paths changed since `base`: the matcher's answer over the diff's names."""
+        return self.runner.capture(tool_process.Command(
             ["bash", "-c", 'set -o pipefail; git diff --name-only "$1" "$2" | "$3" "$4"', "diff", base, self.head,
              self.matcher, self.paths], self.env))
-        if diff.code != 0:
-            print(f"{workflow}: could not diff {base[:9]}..{self.head[:9]} — dispatching")
-            self.dispatch(workflow)
-        elif diff.stdout.strip() == "true":
-            print(f"{workflow}: pipeline paths changed since {base[:9]} — dispatching for {self.head[:9]}")
-            self.dispatch(workflow)
-        else:
-            print(f"{workflow}: nothing since {base[:9]} can change its verdict — not dispatched, so the run already "
-                  "pending keeps its place")
 
     def git_ok(self, argv: List[str]) -> bool:
         return self.runner.capture(tool_process.Command(argv, self.env)).code == 0

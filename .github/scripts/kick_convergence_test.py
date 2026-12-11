@@ -118,5 +118,20 @@ class KickConvergenceTest(cli_harness.ToolCase):
         self.assertIn("::error::could not dispatch Country convergence", self.out)
 
 
+
+class SuiteStepTest(unittest.TestCase):
+    """The dispatch decision as a value (missing-name proof: the black-box cases above hold the behaviour)."""
+
+    def test_only_a_successful_diff_saying_nothing_changed_leaves_the_suite_undispatched(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import kick_convergence
+        from tool_process import Captured
+        step = kick_convergence.suite_step
+        self.assertTrue(step("W", "", "h" * 40, None)[0])
+        self.assertTrue(step("W", "b" * 40, "h" * 40, Captured(1, "", ""))[0])
+        self.assertTrue(step("W", "b" * 40, "h" * 40, Captured(0, "true\n", ""))[0])
+        self.assertEqual(False, step("W", "b" * 40, "h" * 40, Captured(0, "false\n", ""))[0])
+
+
 if __name__ == "__main__":
     unittest.main()

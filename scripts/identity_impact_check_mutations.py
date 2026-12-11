@@ -61,13 +61,17 @@ def in_file(path: str, fn: Callable[[str], str]) -> Callable[[str], None]:
     return lambda tree: edit(tree, path, fn)
 
 
+def pl_take_keys(expected_text: str) -> Set[Tuple[str, str, str, str]]:
+    """The (country, venue, title, film) of every Polish take of expected-matches.tsv, and the same under the any-venue `*`."""
+    takes = [line.split("\t") for line in expected_text.split("\n")[1:] if line.startswith("pl\t")]
+    return {(t[0], t[1], t[2], t[3]) for t in takes} | {(t[0], "*", t[2], t[3]) for t in takes}
+
+
 def judgement_pl(tree: str) -> None:
     """A Polish take the ratchet holds right, judged wrong."""
     expected = os.path.join(tree, "test/resources/fixtures/identity-unmatched/expected-matches.tsv")
     with open(expected, encoding="utf-8") as fh:
-        takes = [line.split("\t") for line in fh.read().split("\n")[1:] if line.startswith("pl\t")]
-    keys: Set[Tuple[str, str, str, str]] = {(t[0], t[1], t[2], t[3]) for t in takes} | \
-        {(t[0], "*", t[2], t[3]) for t in takes}
+        keys = pl_take_keys(fh.read())
     edit(tree, "test/resources/fixtures/identity-judgements.tsv", lambda t: tsv_row(
         t, lambda c: len(c) > 5 and (c[0], c[1], c[2], c[3]) in keys and c[4] == "right" and c[5] == "open",
         lambda c: c[:4] + ["wrong"] + c[5:]))

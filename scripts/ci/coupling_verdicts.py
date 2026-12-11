@@ -134,6 +134,16 @@ def verdict_rises(before: str, after: str) -> List[str]:
     return [f"{t} was a collaborator, is data" for t in flips(parse_verdicts(before), parse_verdicts(after))[0]]
 
 
+def data_bucket_notice(to_data: Sequence[str]) -> List[str]:
+    """The refusal's lines for the collaborators that measure as data now: none when none moved."""
+    if not to_data:
+        return []
+    return ["A TYPE MOVED INTO THE DATA BUCKET (" + VERDICTS_PATH + " still has it a collaborator): it drops out of every fan-out"
+            " and abstractness count, so it is a loosening -- record it with scripts/coupling-report --update and commit that"
+            " with `Coupling: <why it is data, not a collaborator>`:",
+            *(f"  - {t} was a collaborator, is data" for t in to_data)]
+
+
 def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_path: str, fanouts_path: str,
                    risen: Sequence[str] = ()) -> bool:
     """THE CLASSIFICATION: the types whose measured verdict flipped from the recorded one (test/resources/
@@ -148,12 +158,7 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
     to_data, to_collaborator = flips(recorded, measured)
     for note in flip_notes(to_collaborator, logic_whys(collaborators_text, sorted(fanouts[0])), risen, fanouts[1]):
         print(f"coupling: {note}")
-    if to_data:
-        print(f"A TYPE MOVED INTO THE DATA BUCKET ({VERDICTS_PATH} still has it a collaborator): it drops out of every fan-out and"
-              " abstractness count, so it is a loosening -- record it with scripts/coupling-report --update and commit that"
-              " with `Coupling: <why it is data, not a collaborator>`:")
-        for t in to_data:
-            print(f"  - {t} was a collaborator, is data")
+    print("".join(f"{line}\n" for line in data_bucket_notice(to_data)), end="")
     failed = say_unrecorded(unrecorded(recorded, measured)) | bool(to_data)
     for rng in ranges:
         base = rng.split("..")[0]

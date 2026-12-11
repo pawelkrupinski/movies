@@ -45,15 +45,20 @@ class CannotRun(Exception):
 
 
 def plan(registry: str) -> List[str]:
+    """`plan_of` the lint registry file."""
+    with open(registry) as f:
+        return plan_of(f.read())
+
+
+def plan_of(registry_text: str) -> List[str]:
     """One `<module>/testOnly <spec> ...` line per module with an `@gitops` row, modules in first-seen order."""
     specs: Dict[str, List[str]] = {}
-    with open(registry) as f:
-        for line in f:
-            fields = line.rstrip("\n").split("\t")
-            if line.startswith("#") or len(fields) < 2 or "@gitops" not in fields[1].split(" "):
-                continue
-            module, _, spec = fields[0].partition(":")
-            specs.setdefault(module, []).append(spec.split(":")[0])
+    for line in registry_text.splitlines(keepends=True):
+        fields = line.rstrip("\n").split("\t")
+        if line.startswith("#") or len(fields) < 2 or "@gitops" not in fields[1].split(" "):
+            continue
+        module, _, spec = fields[0].partition(":")
+        specs.setdefault(module, []).append(spec.split(":")[0])
     return [f"{module}/testOnly " + " ".join(names) for module, names in specs.items()]
 
 
@@ -97,13 +102,19 @@ class Check:
         # The server is stopped afterwards: a gitops push is rare, and a kept one would hold a JVM slot for nobody.
         self.runner.run(tool_process.Command([sbt, "--stop"], self.env, log=log, append=True, cwd=self.check))
         with open(log, errors="replace") as f:
-            lines = f.read().split("\n")
-        if status == 0:
-            print("gitops-specs: GREEN (" + "".join(f"{line} " for line in lines if "Tests: succeeded" in line) + ")")
-            return 0
-        sys.stderr.write("".join(f"{line}\n" for line in [line for line in lines if FAILURE.search(line)][:20]))
-        print(f"gitops-specs: RED -- this tree would turn movies main red; full log: {log}", file=sys.stderr)
-        return 1
+            out, err, code = spec_verdict(status, f.read().split("\n"), log)
+        sys.stderr.write(err)
+        print(out, end="")
+        return code
+
+
+def spec_verdict(status: int, lines: List[str], log: str) -> tuple[str, str, int]:
+    """What an sbt run's status and log lines say: (stdout, stderr, exit code) -- GREEN on stdout, or the first 20
+    failure lines and the RED line on stderr."""
+    if status == 0:
+        return "gitops-specs: GREEN (" + "".join(f"{line} " for line in lines if "Tests: succeeded" in line) + ")\n", "", 0
+    shown = "".join(f"{line}\n" for line in [line for line in lines if FAILURE.search(line)][:20])
+    return "", shown + f"gitops-specs: RED -- this tree would turn movies main red; full log: {log}\n", 1
 
 
 def manifests_run(manifests: str, env: Mapping[str, str]) -> int:

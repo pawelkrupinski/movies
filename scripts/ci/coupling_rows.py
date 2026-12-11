@@ -129,13 +129,18 @@ def read_fanouts(path: str) -> Optional[Fanouts]:
     without one."""
     if not path:
         return None
+    with open(path) as f:
+        return parse_fanouts(f.read())
+
+
+def parse_fanouts(text: str) -> Fanouts:
+    """`read_fanouts`' lines as (held fan-out per class, target classes per class that names any)."""
     counts: Dict[str, int] = {}
     targets: Dict[str, Set[str]] = {}
-    with open(path) as f:
-        for cols in (line.split("\t") for line in f.read().splitlines() if "\t" in line):
-            counts[cols[0]] = int(cols[1])
-            if len(cols) > 2:
-                targets[cols[0]] = set(filter(None, cols[2].split(",")))
+    for cols in (line.split("\t") for line in text.splitlines() if "\t" in line):
+        counts[cols[0]] = int(cols[1])
+        if len(cols) > 2:
+            targets[cols[0]] = set(filter(None, cols[2].split(",")))
     return counts, targets
 
 

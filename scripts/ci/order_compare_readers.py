@@ -29,9 +29,14 @@ def failed_suites(log: str) -> List[str]:
     """The suites sbt names under each `Failed tests:` / `Error during tests:` heading (colours off); no log, none."""
     if not os.path.isfile(log):
         return []
+    return failed_suites_in(read_text(log))
+
+
+def failed_suites_in(text: str) -> List[str]:
+    """The suites under each `Failed tests:` / `Error during tests:` heading of an sbt log's text (colours off)."""
     found: List[str] = []
     inside = False
-    for line in ANSI.sub("", read_text(log)).split("\n"):
+    for line in ANSI.sub("", text).split("\n"):
         if HEADING.match(line):
             inside = True
             continue

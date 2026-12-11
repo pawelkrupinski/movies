@@ -343,5 +343,12 @@ class RosterReadingTest(unittest.TestCase):
         self.assertEqual(ii.non_blank([" a \n", "\n", "  ", "b"]), ["a", "b"])
 
 
+
+class ParseImpactTest(unittest.TestCase):
+    def test_all_reasons_and_module_classes_are_split_and_reads_lines_left_alone(self):
+        text = "ALL title rules\n\nREADS web x.Y\nidentity a.A\n  identity b.B  \nweb c.C\n"
+        self.assertEqual((["title rules"], {"identity": {"a.A", "b.B"}, "web": {"c.C"}}), ii.parse_impact(text))
+
+
 if __name__ == "__main__":
     unittest.main()

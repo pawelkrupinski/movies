@@ -31,5 +31,12 @@ class FailedJunitTest(unittest.TestCase):
             self.assertEqual([], readers.failed_junit(os.path.join(root, "absent")))
 
 
+
+class FailedSuitesInTest(unittest.TestCase):
+    def test_suites_under_each_heading_stop_at_the_first_other_line(self) -> None:
+        log = "[info] x\n[error] Failed tests:\n[error] \ta.A\n[error] \tb.B\n[info] done\n[error] \tc.C\n"
+        self.assertEqual(["a.A", "b.B"], readers.failed_suites_in(log))
+
+
 if __name__ == "__main__":
     unittest.main()

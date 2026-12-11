@@ -302,22 +302,25 @@ def countries(base: str, head: "str | None", paths: "list[str]", tree: str, repo
 def read_impact(path: str) -> Tuple[List[str], Classes]:
     """(reasons for ALL, {module: set of test classes}); no file -- identityImpact gave no answer -- exits 1, saying so
     in one line (the hook then runs every identity test)."""
-    why: List[str] = []
-    tests: Classes = {}
     if not os.path.isfile(path):
         raise SystemExit(f"identity_impact.py: no answer from identityImpact: {path} was not written")
     with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            if line.startswith("ALL"):
-                why.append(line[4:])
-            elif line.startswith("READS "):
-                continue  # read_reads
-            else:
-                module, cls = line.split(" ", 1)
-                tests.setdefault(module, set()).add(cls)
+        return parse_impact(fh.read())
+
+
+def parse_impact(text: str) -> Tuple[List[str], Classes]:
+    """read_impact's answer file text: the `ALL` reasons and the `<module> <class>` lines (`READS` lines are read_reads')."""
+    why: List[str] = []
+    tests: Classes = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("READS "):
+            continue
+        if line.startswith("ALL"):
+            why.append(line[4:])
+        else:
+            module, cls = line.split(" ", 1)
+            tests.setdefault(module, set()).add(cls)
     return why, tests
 
 

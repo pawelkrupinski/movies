@@ -17,6 +17,13 @@ from identity_measure_cli_wait import Waiter
 MAIN_CI_OVER = "measure: origin/main's CI over "
 
 
+def result_key_fields(text: str) -> tuple[str, str, str, str, str]:
+    """A stored result key file's (key, commit, base, recording, countries), the pinned recording as empty; a short file
+    leaves the missing fields empty."""
+    key, commit, base, recording, countries = (text.split("\t") + [""] * 5)[:5]
+    return key, commit, base, "" if recording == "pinned" else recording, countries
+
+
 class CollectRun:
     def __init__(self, c: Context, waiter: Waiter, collector: Collector, paths: TakePaths, results: Results) -> None:
         self.c, self.waiter, self.collector, self.paths, self.results = c, waiter, collector, paths, results
@@ -87,8 +94,7 @@ class CollectRun:
         key_file = c.measured(run, "result-key")
         if not (os.path.isfile(key_file) and os.path.getsize(key_file)) or not s.collected_judgements:
             return
-        key, s.commit, s.base, recording, s.countries = (read_stripped(key_file).split("\t") + [""] * 5)[:5]
-        s.recording = "" if recording == "pinned" else recording
+        key, s.commit, s.base, s.recording, s.countries = result_key_fields(read_stripped(key_file))
         own = (c.git.out("rev-parse", "-q", "--verify", f"{s.commit}:{JUDGEMENTS}", quiet=True) or "").strip()
         if blob(s.collected_judgements) == own:
             self.results.store_as(key, verdict, run, s.collected_table, c.measured(run, "moved"))

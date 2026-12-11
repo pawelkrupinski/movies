@@ -518,7 +518,6 @@ mixed	.github/scripts/convergence_setup_unpack.py:move_tree_in	4
 mixed	.github/scripts/convergence_setup_unpack.py:named	4
 mixed	.github/scripts/convergence_setup_unpack.py:unpack	6
 mixed	.github/scripts/kick_convergence.py:Kick.reuse_hint	6
-mixed	.github/scripts/kick_convergence.py:Kick.suite	8
 mixed	.github/scripts/record_country_fixture.py:Recording.run	10
 mixed	.github/scripts/record_country_fixture.py:Recording.verified	4
 mixed	.github/scripts/record_country_fixture.py:Recording.zipped	3
@@ -641,9 +640,8 @@ mixed	scripts/ci/coupling_ratchet.py:refs	4
 mixed	scripts/ci/coupling_renames.py:RenameEvidence.split_away	7
 mixed	scripts/ci/coupling_renames.py:name_status_pairs	5
 mixed	scripts/ci/coupling_renames.py:source_of	5
-mixed	scripts/ci/coupling_rows.py:read_fanouts	6
 mixed	scripts/ci/coupling_rows.py:sides_of	5
-mixed	scripts/ci/coupling_verdicts.py:check_verdicts	8
+mixed	scripts/ci/coupling_verdicts.py:check_verdicts	7
 mixed	scripts/ci/coupling_verdicts.py:update_all	4
 mixed	scripts/ci/cross_country.py:jsonl	3
 mixed	scripts/ci/darwin_sampler.py:darwin_row	6
@@ -695,7 +693,6 @@ mixed	scripts/ci/identity_family_nightly.py:Walk.reach_argument	5
 mixed	scripts/ci/identity_family_nightly.py:Walk.report	3
 mixed	scripts/ci/identity_findings_report.py:download	3
 mixed	scripts/ci/identity_impact.py:read_excluded	3
-mixed	scripts/ci/identity_impact.py:read_impact	6
 mixed	scripts/ci/identity_impact.py:read_reads	4
 mixed	scripts/ci/identity_judgements_lint.py:slice_replay.replay	7
 mixed	scripts/ci/identity_takes_check.py:check	10
@@ -741,7 +738,6 @@ mixed	scripts/ci/order_compare.py:Legs.default_order	3
 mixed	scripts/ci/order_compare.py:Legs.each_alone	3
 mixed	scripts/ci/order_compare.py:Legs.leg	4
 mixed	scripts/ci/order_compare_readers.py:failed_by	5
-mixed	scripts/ci/order_compare_readers.py:failed_suites	6
 mixed	scripts/ci/order_compare_readers.py:failed_xctest	5
 mixed	scripts/ci/order_compare_verdicts.py:ScalaLegs.__init__	4
 mixed	scripts/ci/order_compare_verdicts.py:recorded	4
@@ -839,10 +835,8 @@ mixed	scripts/fail_before.py:Proof.prove	4
 mixed	scripts/fail_before.py:prove	6
 mixed	scripts/flip_timeline.py:_print_all	5
 mixed	scripts/flip_timeline.py:_read_raw	5
-mixed	scripts/gitops_specs.py:Check.run_specs	8
 mixed	scripts/gitops_specs.py:Check.worktree_at_main	4
 mixed	scripts/gitops_specs.py:manifests_run	4
-mixed	scripts/gitops_specs.py:plan	6
 mixed	scripts/identity_boot_cost_cli.py:BootCost.measure	4
 mixed	scripts/identity_boot_cost_cli.py:checked	5
 mixed	scripts/identity_calibrate.py:Calibration.unified	5
@@ -864,7 +858,7 @@ mixed	scripts/identity_fetch_recording.py:move	3
 mixed	scripts/identity_impact_check.py:proof	6
 mixed	scripts/identity_impact_check.py:results	5
 mixed	scripts/identity_impact_check_modes.py:hook_plan	4
-mixed	scripts/identity_impact_check_mutations.py:judgement_pl	8
+mixed	scripts/identity_impact_check_mutations.py:judgement_pl	4
 mixed	scripts/identity_impact_check_tree.py:Checkout.lay_tooling	3
 mixed	scripts/identity_impact_check_tree.py:Checkout.run_classes	5
 mixed	scripts/identity_impact_check_tree.py:Checkout.select	3
@@ -884,7 +878,7 @@ mixed	scripts/identity_measure_cli_fixture.py:MeasureCase.measure	4
 mixed	scripts/identity_measure_cli_fixture.py:MeasureCase.measure_branches	3
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.fan_out	10
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.one	6
-mixed	scripts/identity_measure_cli_run.py:CollectRun.store_result	7
+mixed	scripts/identity_measure_cli_run.py:CollectRun.store_result	6
 mixed	scripts/identity_precision_sample.py:cmd_sample	3
 mixed	scripts/identity_ratchet_report.py:Sources.download	3
 mixed	scripts/identity_refit.py:Refit.classpath	9
@@ -916,7 +910,7 @@ mixed	scripts/identity_slice_refresh.py:Refresh.repin	5
 mixed	scripts/identity_slice_refresh.py:pinned_directory	10
 mixed	scripts/identity_stamp_carry_proof.py:covered	9
 mixed	scripts/identity_stamp_carry_published.py:fetch_asset	4
-mixed	scripts/identity_stamp_carry_published.py:publish	9
+mixed	scripts/identity_stamp_carry_published.py:publish	7
 mixed	scripts/identity_stamp_carry_published.py:read_text	3
 mixed	scripts/identity_stamp_carry_ranges.py:cited_range	7
 mixed	scripts/identity_stamp_carry_ranges.py:write_ranges	4
