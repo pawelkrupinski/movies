@@ -73,12 +73,17 @@ def stamps_of(sha: str) -> dict[str, str]:
     test names another maker in KINOWO_STAMP_CARRY_STAMPS: the compile is the infrastructure, the rules are this file's."""
     maker = machine.environment().get("KINOWO_STAMP_CARRY_STAMPS") or os.path.join(HERE, "identity-stamp-carry")
     done = subprocess.run([maker, "stamps", sha], capture_output=True, text=True)
-    if done.returncode != 0:
-        raise Undecidable(f"the stamps of {sha[:12]} could not be made (exit {done.returncode}): {done.stderr.strip()[-600:]}")
-    stamps = dict(line.split("\t", 1) for line in done.stdout.splitlines() if "\t" in line)
+    return stamps_read(sha, done.returncode, done.stdout, done.stderr)
+
+
+def stamps_read(sha: str, code: int, out: str, err: str) -> dict[str, str]:
+    """The stamps the maker's output `out` names for `sha`; Undecidable when it failed (`code`) or lacks one."""
+    if code != 0:
+        raise Undecidable(f"the stamps of {sha[:12]} could not be made (exit {code}): {err.strip()[-600:]}")
+    stamps = dict(line.split("\t", 1) for line in out.splitlines() if "\t" in line)
     missing = [s for s in STAMPS if not re.fullmatch(r"[0-9a-f]{64}", stamps.get(s, ""))]
     if missing:
-        raise Undecidable(f"the stamps of {sha[:12]} lack {', '.join(missing)}: {done.stdout.strip()}")
+        raise Undecidable(f"the stamps of {sha[:12]} lack {', '.join(missing)}: {out.strip()}")
     return stamps
 
 

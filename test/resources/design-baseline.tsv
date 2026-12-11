@@ -369,7 +369,7 @@ effect	scripts/identity_what_if_takes.py:files	5
 effect	scripts/ios-simulators	2
 effect	scripts/ios-simulators:files	5
 effect	scripts/ios_compile_check.py	2
-effect	scripts/ios_compile_check.py:files	6
+effect	scripts/ios_compile_check.py:files	5
 effect	scripts/ios_release.py	2
 effect	scripts/ios_release.py:files	9
 effect	scripts/js_quality_report.py	1
@@ -506,7 +506,6 @@ mixed	.github/scripts/convergence_publish.py:Publish.tree	8
 mixed	.github/scripts/convergence_publish_pin.py:Pin.archive_corpus	6
 mixed	.github/scripts/convergence_publish_pin.py:Pin.archived	5
 mixed	.github/scripts/convergence_publish_pin.py:Pin.findings_files	5
-mixed	.github/scripts/convergence_publish_pin.py:Pin.no_finding	10
 mixed	.github/scripts/convergence_release.py:GitHub.captured	4
 mixed	.github/scripts/convergence_release.py:GitHub.gh_download	3
 mixed	.github/scripts/convergence_release.py:regular_files	6
@@ -617,7 +616,7 @@ mixed	scripts/ci/ci_timings.py:GitHub.json	4
 mixed	scripts/ci/ci_timings.py:GitHub.log	3
 mixed	scripts/ci/ci_timings.py:handle	7
 mixed	scripts/ci/ci_trends.py:repo_of	4
-mixed	scripts/ci/commit_facts.py:Commit.read	7
+mixed	scripts/ci/commit_facts.py:Commit.read	4
 mixed	scripts/ci/commit_rules.py:check	10
 mixed	scripts/ci/convergence_forge.py:main_base	5
 mixed	scripts/ci/convergence_forge.py:pair_of	5
@@ -754,7 +753,6 @@ mixed	scripts/ci/order_preflight.py:captured	3
 mixed	scripts/ci/population_walk_base.py:BaseWalk.cached	6
 mixed	scripts/ci/population_walk_base.py:BaseWalk.keep	5
 mixed	scripts/ci/population_walk_base.py:BaseWalk.walk	8
-mixed	scripts/ci/preflight.py:Preflight.licences	8
 mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6
 mixed	scripts/ci/pull_pinned_image.py:Docker.call	4
 mixed	scripts/ci/pull_pinned_image.py:Puller.pull	3
@@ -920,7 +918,6 @@ mixed	scripts/identity_slice_refresh.py:Refresh.emit	4
 mixed	scripts/identity_slice_refresh.py:Refresh.repin	5
 mixed	scripts/identity_slice_refresh.py:pinned_directory	10
 mixed	scripts/identity_stamp_carry_proof.py:covered	9
-mixed	scripts/identity_stamp_carry_proof.py:stamps_of	8
 mixed	scripts/identity_stamp_carry_published.py:fetch_asset	4
 mixed	scripts/identity_stamp_carry_published.py:publish	9
 mixed	scripts/identity_stamp_carry_published.py:read_text	3
@@ -959,7 +956,6 @@ mixed	scripts/identity_what_if_takes.py:write_rows	3
 mixed	scripts/ios-simulators:descendants	6
 mixed	scripts/ios-simulators:run	5
 mixed	scripts/ios-simulators:sweep	6
-mixed	scripts/ios_compile_check.py:built	8
 mixed	scripts/ios_compile_check.py:deployment_target	7
 mixed	scripts/ios_compile_check.py:linux_build	4
 mixed	scripts/ios_compile_check.py:matches	4

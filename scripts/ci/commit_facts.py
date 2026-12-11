@@ -20,6 +20,16 @@ def at(rev: str, path: str) -> str:
     return here.text("show", f"{rev}:{path}") if here.text("ls-tree", "--name-only", rev, "--", path).strip() else ""
 
 
+def trailers_of(text: str) -> dict[str, list[str]]:
+    """The trailers git printed (`key: value` lines, unfolded), by lower-cased key; a line with no value names none."""
+    trailers: dict[str, list[str]] = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition(":")
+        if sep and value.strip():
+            trailers.setdefault(key.strip().lower(), []).append(value.strip())
+    return trailers
+
+
 @dataclass
 class Commit:
     sha: str
@@ -34,16 +44,13 @@ class Commit:
 
     @staticmethod
     def read(sha: str) -> "Commit":
-        subject = tool_git.Git.here().text("log", "-1", "--format=%s", sha).strip()
-        trailers: dict[str, list[str]] = {}
-        for line in tool_git.Git.here().text("log", "-1", "--format=%(trailers:only,unfold)", sha).splitlines():
-            key, sep, value = line.partition(":")
-            if sep and value.strip():
-                trailers.setdefault(key.strip().lower(), []).append(value.strip())
-        has_parent = tool_git.Git.here().ok("rev-parse", "-q", "--verify", f"{sha}^", quiet=True)
-        names = tool_git.Git.here().text("diff", "--name-only", "--no-renames", f"{sha}^", sha) if has_parent \
-            else tool_git.Git.here().text("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha)
-        return Commit(sha, subject, trailers, {n for n in names.splitlines() if n}, tool_git.Git.here().text("log", "-1", "--format=%B", sha))
+        git = tool_git.Git.here()
+        has_parent = git.ok("rev-parse", "-q", "--verify", f"{sha}^", quiet=True)
+        names = git.text("diff", "--name-only", "--no-renames", f"{sha}^", sha) if has_parent \
+            else git.text("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha)
+        return Commit(sha, git.text("log", "-1", "--format=%s", sha).strip(),
+                      trailers_of(git.text("log", "-1", "--format=%(trailers:only,unfold)", sha)),
+                      {name for name in names.splitlines() if name}, git.text("log", "-1", "--format=%B", sha))
 
     def has(self, key: str) -> bool:
         return bool(self.trailers.get(key.lower()))

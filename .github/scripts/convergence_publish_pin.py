@@ -23,7 +23,7 @@ import shutil
 import sys
 import tempfile
 import time
-from typing import Callable, List, Mapping, Optional, Protocol
+from typing import Callable, List, Mapping, Optional, Protocol, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
@@ -139,21 +139,10 @@ class Pin:
 
     def no_finding(self, code: str) -> None:
         files = self.findings_files(code)
-        if not any(f.endswith(f"/{code}-served-served.txt") for f in files):
-            raise Refused(f"no served-corpus findings in recording {self.run}'s verify diagnostics ({self.directory}) --"
-                          " nothing proves the gate's legs would pass on it")
-        lines: List[str] = []
-        for path in files:
-            with open(path) as f:
-                lines += [line for line in f.read().splitlines() if not line.startswith("# corpus-run ")]
-        found = sum(1 for line in lines if line)
-        if found > 0:
-            self.publish.say(f"::error::{code}: recording {self.run}'s verify found {found} served-corpus finding(s) (the"
-                             " data's, standing at the recording's own suite too, or the code's) -- the gate's strict"
-                             f" legs would fail every push on them; {code}'s pair stays as it was:")
-            for line in lines[:12]:
-                self.publish.say("  " + third_field(line))
-            raise Refused("")
+        alerts, refusal = findings_verdict(code, self.run, self.directory, files, list(map(read_text, files)))
+        list(map(self.publish.say, alerts))
+        if refusal is not None:
+            raise Refused(refusal)
 
     def archive_corpus(self, code: str) -> None:
         """The corpus half outlives the recording's 14-day artifact: archived for good first, or no pin."""
@@ -201,6 +190,27 @@ class Pin:
         rows = [line.split() for line in text.splitlines()]
         recorded = next((r[1] for r in rows if len(r) > 1 and r[0] == self.run), "")
         return recorded or self.publish.github.created_at(self.run)
+
+
+def read_text(path: str) -> str:
+    with open(path) as f:
+        return f.read()
+
+
+def findings_verdict(code: str, run: str, directory: str, files: List[str], texts: List[str]) -> Tuple[List[str], Optional[str]]:
+    """What the recording's served-corpus findings (the files' `texts`) make the pin say, and why it is refused (None when
+    it is not; an empty reason when the alert already said it): no served file proves nothing, any finding fails the legs."""
+    if not any(f.endswith(f"/{code}-served-served.txt") for f in files):
+        return [], (f"no served-corpus findings in recording {run}'s verify diagnostics ({directory}) --"
+                    " nothing proves the gate's legs would pass on it")
+    lines = [line for text in texts for line in text.splitlines() if not line.startswith("# corpus-run ")]
+    found = sum(1 for line in lines if line)
+    if found == 0:
+        return [], None
+    return ([f"::error::{code}: recording {run}'s verify found {found} served-corpus finding(s) (the"
+             " data's, standing at the recording's own suite too, or the code's) -- the gate's strict"
+             f" legs would fail every push on them; {code}'s pair stays as it was:",
+             *["  " + third_field(line) for line in lines[:12]]], "")
 
 
 def third_field(line: str) -> str:

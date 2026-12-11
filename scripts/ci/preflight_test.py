@@ -12,6 +12,9 @@ from typing import Dict
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import preflight  # noqa: E402
+
 TOOL = cli_harness.tool_path("scripts/ci/preflight.py", "scripts/ci/preflight.sh")
 
 # What run 35509874855 printed on a healthy runner: six unaccepted, none of them needed. Every one after the first
@@ -119,6 +122,28 @@ class PreflightTest(cli_harness.ToolCase):
 
     def test_no_sdkmanager_at_all_fails(self) -> None:
         self.assertEqual(1, self.code({}, "--android-sdk-licence"))
+
+
+ACCEPTED = "All SDK package licenses accepted.\n"
+UNACCEPTED = "2 of 7 SDK package licenses not accepted.\n1/2: License android-sdk-license:\n2/2: License google-gdk-license:\n"
+
+
+class LicenceLinesTest(unittest.TestCase):
+    def test_all_accepted_says_only_the_verdict_line(self) -> None:
+        self.assertEqual((["Android SDK licence checked: android-sdk-license"], 0), preflight.licence_lines(ACCEPTED))
+
+    def test_a_required_licence_unaccepted_is_an_error_and_the_other_is_named_unneeded(self) -> None:
+        lines, problems = preflight.licence_lines(UNACCEPTED)
+        self.assertEqual(1, problems)
+        self.assertTrue(lines[0].startswith("::error::Android SDK licence android-sdk-license is not accepted"))
+        self.assertEqual("unaccepted licences this build does not need: google-gdk-license ", lines[1])
+
+    def test_output_with_no_verdict_is_an_error_showing_its_last_twenty_lines(self) -> None:
+        said = "".join(f"line {n}\n" for n in range(30))
+        lines, problems = preflight.licence_lines(said)
+        self.assertEqual(1, problems)
+        self.assertIn("cannot tell", lines[0])
+        self.assertEqual([f"line {n}" for n in range(10, 30)], lines[1].split("\n"))
 
 
 if __name__ == "__main__":

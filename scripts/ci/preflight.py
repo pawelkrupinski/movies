@@ -21,7 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 import ci_machine  # noqa: E402
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -67,18 +67,28 @@ class Preflight:
         # android-googletv-license:") and none is accepted by this check.
         said = subprocess.run([sdkmanager, "--licenses"], input="y\n" + "n\n" * 100, env=dict(self.env), text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
-        unaccepted = sorted(set(LICENCE.findall(said)))
-        if not VERDICT.search(said):
-            self.error("sdkmanager --licenses said neither 'all accepted' nor 'N not accepted' — cannot tell:")
-            print("\n".join(said.rstrip("\n").split("\n")[-20:]), flush=True)
-        for licence in REQUIRED_LICENCES:
-            if licence in unaccepted:
-                self.error(f"Android SDK licence {licence} is not accepted — Gradle cannot install the platform or "
-                           "build-tools it needs")
-        if unaccepted:
-            unneeded = " ".join(licence for licence in unaccepted if licence not in REQUIRED_LICENCES)
-            print(f"unaccepted licences this build does not need: {unneeded} ", flush=True)
-        print(f"Android SDK licence checked: {' '.join(REQUIRED_LICENCES)}", flush=True)
+        lines, problems = licence_lines(said)
+        print("\n".join(lines), flush=True)
+        self.problems += problems
+
+
+def licence_lines(said: str) -> Tuple[List[str], int]:
+    """What `sdkmanager --licenses` output `said` makes the check print (workflow errors included), and how many of those
+    lines are errors. The last line, the verdict, is always there."""
+    unaccepted = sorted(set(LICENCE.findall(said)))
+    lines: List[str] = []
+    unreadable = not VERDICT.search(said)
+    if unreadable:
+        lines += ["::error::sdkmanager --licenses said neither 'all accepted' nor 'N not accepted' — cannot tell:",
+                  "\n".join(said.rstrip("\n").split("\n")[-20:])]
+    required = [licence for licence in REQUIRED_LICENCES if licence in unaccepted]
+    lines += [f"::error::Android SDK licence {licence} is not accepted — Gradle cannot install the platform or "
+              "build-tools it needs" for licence in required]
+    if unaccepted:
+        unneeded = " ".join(licence for licence in unaccepted if licence not in REQUIRED_LICENCES)
+        lines.append(f"unaccepted licences this build does not need: {unneeded} ")
+    lines.append(f"Android SDK licence checked: {' '.join(REQUIRED_LICENCES)}")
+    return lines, len(required) + int(unreadable)
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:

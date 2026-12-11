@@ -36,11 +36,12 @@ when its toolchain is missing (no full Xcode, no swift, no Docker daemon) — ne
 from __future__ import annotations
 
 import os
+import pathlib
 import re
 import subprocess
 import sys
 import tempfile
-from typing import IO, Callable, Dict, List, Optional, Sequence
+from typing import IO, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 USAGE = "usage: scripts/ios-compile-check.sh [--app-only | --spm-only | --linux-only]"
 SWIFT_IMAGE = "swift:6.2"
@@ -74,31 +75,55 @@ def concurrency_diagnostics(text: str) -> List[str]:
     return sorted({line for line in COLOURS.sub("", text).splitlines() if CONCURRENCY_DIAGNOSTIC.match(line)})
 
 
+class Outcome(NamedTuple):
+    """What one build's log says: the lines shown on stderr, the warnings, and whether it compiled with no concurrency diagnostic."""
+    shown: str
+    warnings: List[str]
+    passed: bool
+
+
+def build_outcome(code: int, text: str, errors: str, out: str) -> Outcome:
+    """The build's exit code and log `text` (kept at `out` unless it passes) judged: a failure shows its lines matching
+    `errors`, a concurrency diagnostic its own lines (each at most 40)."""
+    if code != 0:
+        return Outcome("".join([f"{line}\n" for line in text.splitlines() if re.search(errors, line)][:40]),
+                       [f"full log: {out}"], False)
+    found = concurrency_diagnostics(text)
+    if found:
+        return Outcome("".join(f"{line}\n" for line in found[:40]),
+                       [f"{len(found)} concurrency diagnostic(s) — fix them (ios/Package.swift says how the checking is set up);"
+                        f" full log: {out}"], False)
+    return Outcome("", [], True)
+
+
+def started(sink: IO[bytes], argv: Sequence[str], stdin: Optional[IO[bytes]]) -> int:
+    """The command's exit code, its output into `sink`; 127 (said in the sink) when it did not start."""
+    try:
+        return subprocess.run(list(argv), stdin=stdin, stdout=sink, stderr=subprocess.STDOUT).returncode
+    except OSError as e:
+        sink.write(f"{argv[0]}: {e}\n".encode())
+        return 127
+
+
+def captured(what: str, argv: Sequence[str], stdin: Optional[IO[bytes]]) -> Tuple[str, str, int]:
+    """The command run with its output kept in a new file: the file's path, its text and the exit code."""
+    handle, out = tempfile.mkstemp(prefix=f"ios-compile-check-{what}.", dir=os.environ.get("TMPDIR") or "/tmp")
+    with os.fdopen(handle, "wb") as sink:
+        code = started(sink, argv, stdin)
+    return out, pathlib.Path(out).read_text(errors="replace"), code
+
+
 def built(what: str, ok: str, errors: str, argv: Sequence[str], stdin: Optional[IO[bytes]] = None) -> bool:
     """The command, its output kept aside: removed once it compiles with no concurrency diagnostic, kept (its path
     said) and its matching lines shown when it does not."""
-    handle, out = tempfile.mkstemp(prefix=f"ios-compile-check-{what}.", dir=os.environ.get("TMPDIR") or "/tmp")
-    with os.fdopen(handle, "wb") as sink:
-        try:
-            code = subprocess.run(list(argv), stdin=stdin, stdout=sink, stderr=subprocess.STDOUT).returncode
-        except OSError as e:
-            sink.write(f"{argv[0]}: {e}\n".encode())
-            code = 127
-    with open(out, errors="replace") as f:
-        text = f.read()
-    if code != 0:
-        sys.stderr.write("".join([f"{line}\n" for line in text.splitlines() if re.search(errors, line)][:40]))
-        warn(f"full log: {out}")
-        return False
-    found = concurrency_diagnostics(text)
-    if found:
-        sys.stderr.write("".join(f"{line}\n" for line in found[:40]))
-        warn(f"{len(found)} concurrency diagnostic(s) — fix them (ios/Package.swift says how the checking is set up);"
-             f" full log: {out}")
-        return False
-    os.remove(out)
-    log(ok)
-    return True
+    out, text, code = captured(what, argv, stdin)
+    outcome = build_outcome(code, text, errors, out)
+    sys.stderr.write(outcome.shown)
+    list(map(warn, outcome.warnings))
+    if outcome.passed:
+        os.remove(out)
+        log(ok)
+    return outcome.passed
 
 
 def matches(path: str, pattern: str, value: Callable[["re.Match[str]"], str]) -> List[str]:
