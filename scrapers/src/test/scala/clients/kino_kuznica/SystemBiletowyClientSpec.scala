@@ -235,6 +235,14 @@ class SystemBiletowyClientSpec extends AnyFlatSpec with Matchers with OptionValu
     auta.movie.runtimeMinutes shouldBe Some(122)
   }
 
+  // The advanced feed's event also states the film's genres (`movieType`), its description and the hall (`location.name`).
+  it should "carry the feed's genres, description and hall onto the film" in {
+    val marsupilami = moviesOf("https://bilety.kino.bochnia.pl", KinoRegis).find(_.movie.title == "Marsupilami").value
+    marsupilami.movie.genres shouldBe Seq("Przygodowy", "Familijny", "Komedia")
+    marsupilami.synopsis.value should startWith("Komedia dla całej rodziny")
+    marsupilami.showtimes.flatMap(_.room).distinct should contain("Duża Sala")
+  }
+
   it should "split a multi-country field, trim padded values and treat a zero runtime as unknown" in {
     val marsupilami = film("https://grl.systembiletowy.pl", KinoWilga, "marsupilami")
     marsupilami.movie.countries shouldBe Seq("Belgia", "Francja")

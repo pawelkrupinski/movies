@@ -8,7 +8,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, SingleSiteScraper, SlotsToMovies, SynopsisProse}
 import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
@@ -102,13 +102,14 @@ object SystemBiletowyClient {
   }
 
   private case class RawSlot(title: String, dateTime: LocalDateTime, booking: Option[String], format: List[String],
-                             poster: Option[String], identity: Identity)
+                             poster: Option[String], identity: Identity, room: Option[String] = None)
 
   /** The film's identity as the advanced feed's `event` states it, field by
    *  field. Instances fill these unevenly (Garwolin all but `duration`, Łowicz
    *  none), so each is optional and a blank or zero reads as unknown. */
   private case class Identity(director: Seq[String], originalTitle: Option[String], year: Option[Int],
-                              countries: Seq[String], runtime: Option[Int])
+                              countries: Seq[String], runtime: Option[Int],
+                              genres: Seq[String] = Seq.empty, synopsis: Option[String] = None)
 
   private def identity(event: JsLookupResult, title: String): Identity = {
     def text(field: String) = jsonText(event \ field)
@@ -120,7 +121,9 @@ object SystemBiletowyClient {
       originalTitle = text("oryginal_title").filterNot(_.equalsIgnoreCase(title)),
       year          = text("year").flatMap(_.toIntOption).filter(_ > 1880),
       countries     = text("country").toSeq.flatMap(_.split("[,/]")).map(_.trim).filter(_.nonEmpty),
-      runtime       = (event \ "duration").asOpt[Int].filter(_ > 0)
+      runtime       = (event \ "duration").asOpt[Int].filter(_ > 0),
+      genres        = ScraperParse.genreNames(text("movieType").toSeq.flatMap(ScraperParse.commaItems)),
+      synopsis      = text("description").map(html => SynopsisProse.cleanSynopsis(Jsoup.parse(html).body())).filter(_.nonEmpty)
     )
   }
 
@@ -139,7 +142,7 @@ object SystemBiletowyClient {
       .filter(r => institution.forall(venue => (r \ "location" \ "institution_name").asOpt[String].contains(venue.name)))
       .flatMap(slotOf(_, cinema, portal, titles, filmGroups))
       .distinctBy(s => (s.title, s.dateTime, s.booking))
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format))(movieOf(cinema))
+    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, s.room, s.format))(movieOf(cinema))
   }
 
   // `repertoires` is an object keyed by screening id, or `[]` when nothing is
@@ -182,7 +185,8 @@ object SystemBiletowyClient {
                    }.map(id => s"${portal.url}/index.php/repertoire.html?id=$id")),
       format   = FormatTags.extractFormatTags(peeled)._2,
       poster   = (r \ "image").asOpt[String].filter(_.nonEmpty).map(absolute),
-      identity = identity(r \ "event", title)
+      identity = identity(r \ "event", title),
+      room     = jsonText(r \ "location" \ "name")
     )
   }
 
@@ -192,10 +196,12 @@ object SystemBiletowyClient {
     def firstOf[A](field: Identity => Seq[A]) = sorted.iterator.map(s => field(s.identity)).find(_.nonEmpty).getOrElse(Seq.empty)
     CinemaMovie(
       movie     = Movie(title, runtimeMinutes = first(_.runtime), releaseYear = first(_.year),
-                    countries = firstOf(_.countries), originalTitle = first(_.originalTitle)),
+                    countries = firstOf(_.countries), originalTitle = first(_.originalTitle),
+                    genres = firstOf(_.genres)),
       cinema    = cinema,
       posterUrl = sorted.flatMap(_.poster).headOption,
       director  = firstOf(_.director),
+      synopsis  = first(_.synopsis),
       showtimes = showtimes
     )
   }
