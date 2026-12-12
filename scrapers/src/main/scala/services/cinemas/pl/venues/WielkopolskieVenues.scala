@@ -9,7 +9,8 @@ object WielkopolskieVenues {
   object PoznanVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       multikino(MultikinoClient.PoznanStaryBrowarId, Multikino),
-      own(kit => new CharlieMonroeClient(kit.http)),
+      // kinomalta.pl serves a datacenter IP a 200 decoy page (since 2026-12-11), residential IPs the repertoire.
+      own(kit => new CharlieMonroeClient(kit.biletynaFetch)),
       own(kit => new KinoPalacoweClient(kit.http, titles = kit.titles)),
       helios(HeliosVenues.Poznan),
       cinemaCity(CinemaCityId("1078"), CinemaCityPoznanPlaza),

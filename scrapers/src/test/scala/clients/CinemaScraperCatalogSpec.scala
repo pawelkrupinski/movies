@@ -103,6 +103,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     movies.map(_.cinema).toSet shouldBe Set(KinoKameralne)
   }
 
+  // kinomalta.pl answers a datacenter IP with a 200 decoy (generated filler articles, `<!-- efeb-articles -->`) and the
+  // real repertoire only to residential ones: from 2026-12-11 every worker scrape read "no screenings", while the
+  // laptop and the Decodo proxy got its 74 ScreeningEvent nodes (2026-12-12). So it rides the residential proxy seam.
+  it should "route Kino Malta Charlie Monroe through the residential proxy seam, not the shared http" in {
+    val ex = intercept[Exception] {
+      catalogOver(CinemaEgress.direct(probe("DIRECT")).copy(biletyna = probe("PROXY"))).all.find(_.cinema == CharlieMonroe).value.fetch()
+    }
+    seamChain(ex) should include ("SEAM:PROXY")
+  }
+
   it should "route ADA Kino Studyjne through the injected biletyna seam, not the shared http" in {
     val scraper = catalog(biletyna = "ada-kino-studyjne").all.find(_.cinema == AdaKinoStudyjne).value
     val movies  = scraper.fetch()  // reads the ada-kino-studyjne fixture via bnFetch
