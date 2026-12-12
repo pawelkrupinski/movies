@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
 from processes import machine
+from seams.tool_files import Files
 from script_tests.select import script_tests_changed as changes
 from script_tests.select import script_tests_floor as floor
 from script_tests.select.script_tests_found import Found, concurrency_heavy, discover, matches_filter
@@ -19,6 +20,7 @@ class Refused(Exception):
 
 @dataclass
 class Options:
+    files: Files  # the disk the selection reads (`root`'s paths are absolute)
     jobs: str = "8"
     stress: str = "0"
     burn: str = ""
@@ -57,8 +59,7 @@ class Selection:
 def direct_changes(o: Options, git: changes.Git) -> List[str]:
     if o.paths:
         try:
-            with open(o.paths) as f:
-                return changes.sorted_unique(f.read().splitlines())
+            return changes.sorted_unique(o.files.read_text(os.path.join(o.root, o.paths)).splitlines())
         except OSError:
             raise Refused(f"run-script-tests: --paths {o.paths} cannot be read")
     found = changes.changed_paths(git, o.changed)
@@ -70,8 +71,8 @@ def direct_changes(o: Options, git: changes.Git) -> List[str]:
 def floor_findings(o: Options, git: changes.Git, bash: str, files: Sequence[str]) -> List[str]:
     def parse_by_floor(path: str) -> Tuple[int, str]:
         return machine.errors([bash, "-n", path], cwd=o.root)
-    table = floor.constructs(o.constructs)
-    return floor.findings(o.root, parse_by_floor, git, o.changed, files, table)
+    table = floor.constructs(o.files, o.constructs)
+    return floor.findings(o.files, o.root, parse_by_floor, git, o.changed, files, table)
 
 
 def wanted(o: Options, t: Found) -> bool:
@@ -83,14 +84,14 @@ def wanted(o: Options, t: Found) -> bool:
 def select(o: Options, bash: str, findings_by: str = "") -> Selection:
     """The tests a run selects: by tag, filter and (--changed) what the change reaches; with `bash`, the floor's
     scope; `findings_by` the floor bash whose findings to make."""
-    every = discover(o.root, o.roots)
+    every = discover(o.files, o.root, o.roots)
     found = [t for t in every if wanted(o, t)]
     if not o.changed:
         return Selection(found)
     git = git_in(o.root)
     direct = direct_changes(o, git)
-    shown = floor_findings(o, git, findings_by, floor.bash_sources(o.root, direct)) if findings_by else []
-    selector = selector_for(o, git, floor.bash_sources(o.root, direct) if bash else direct, [t.path for t in every],
+    shown = floor_findings(o, git, findings_by, floor.bash_sources(o.files, o.root, direct)) if findings_by else []
+    selector = selector_for(o, git, floor.bash_sources(o.files, o.root, direct) if bash else direct, [t.path for t in every],
                             bool(bash))
     return Selection(selector.selected(found), shown)
 
@@ -99,14 +100,14 @@ def selector_for(o: Options, git: changes.Git, direct: Sequence[str], tests: Seq
                  floor_scope: bool) -> changes.Selector:
     """Over what the direct changes reach (what sources or imports them); the derived reads but in the floor's scope."""
     index = changes.Index(changes.script_index(git, o.roots))
-    reach = changes.reached(direct, changes.source_users(o.root, index))
-    derived = None if floor_scope else changes.Derived(o.root, index, tests)
-    return changes.Selector(o.root, tests, reach, floor_scope=floor_scope, readers=o.readers, derived=derived)
+    reach = changes.reached(direct, changes.source_users(o.files, o.root, index))
+    derived = None if floor_scope else changes.Derived(o.files, o.root, index, tests)
+    return changes.Selector(o.files, o.root, tests, reach, floor_scope=floor_scope, readers=o.readers, derived=derived)
 
 
 def heavy_only(o: Options, chosen: Selection) -> Optional[int]:
     """--stress with no names: the concurrency-heavy ones; an exit status when there are none to run."""
-    chosen.tests = [t for t in chosen.tests if concurrency_heavy(os.path.join(o.root, t.path))]
+    chosen.tests = [t for t in chosen.tests if concurrency_heavy(o.files, os.path.join(o.root, t.path))]
     if chosen.tests or o.list:
         return None
     since = f" by the changes since {o.changed}" if o.changed else ""

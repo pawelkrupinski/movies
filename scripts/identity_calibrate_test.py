@@ -16,7 +16,12 @@ import unittest
 from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import cli_harness  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+import identity_calibrate  # noqa: E402
+import identity_calibrate_extract  # noqa: E402
+from tool_process import Captured, Command  # noqa: E402
 
 ROOT = cli_harness.ROOT
 TOOL = cli_harness.tool_path("scripts/identity_calibrate.py", "scripts/identity-calibrate.sh")
@@ -199,6 +204,60 @@ class IdentityCalibrateTest(cli_harness.ToolCase):
         self.assertEqual(1, done.code, done.output)
         self.assertEqual([], self.reads())
         self.assertEqual([], self.sbt())
+
+
+GZ = b"\x1f\x8b\x08\x00binary\xff"
+
+
+class EmittingRunner:
+    """tool_process.Runner answering the unified emit by leaving binary rows under its --out; every command kept."""
+
+    def __init__(self, files: Files, stdout: str = "") -> None:
+        self.files, self.stdout = files, stdout
+        self.commands: List[Command] = []
+
+    def run(self, command: Command) -> int:
+        self.commands.append(command)
+        if "IdentityUnifiedDataset" in command.argv[-1]:
+            out = command.argv[-1].rsplit("--out ", 1)[1]
+            self.files.write_bytes(f"{out}/takes.tsv.gz", GZ + b"takes")
+            self.files.write_bytes(f"{out}/training.tsv.gz", GZ + b"rows")
+        return 0
+
+    def capture(self, command: Command) -> Captured:
+        self.commands.append(command)
+        return Captured(0, self.stdout, "")
+
+
+class CheckInTest(unittest.TestCase):
+    """The .gz rows a unified emit leaves are copied byte for byte over the checked-in ones, on an in-memory disk."""
+
+    def setUp(self) -> None:
+        self.files = Files.in_memory(ROOT)
+        self.files.write_bytes(f"{identity_calibrate.UNIFIED}/training.tsv.gz", b"fitted")
+        self.runner = EmittingRunner(self.files)
+
+    def calibration(self) -> identity_calibrate.Calibration:
+        return identity_calibrate.Calibration({"REPORT": "r"}, self.runner, "2001-02-03", self.files)
+
+    def test_unified_copies_both_binary_rows_and_runs_every_command_in_the_checkout(self) -> None:
+        self.assertEqual(0, self.calibration().unified("c", "f", takes_only=False))
+        self.assertEqual(GZ + b"takes", self.files.read_bytes(f"{identity_calibrate.UNIFIED}/takes.tsv.gz"))
+        self.assertEqual(GZ + b"rows", self.files.read_bytes(f"{identity_calibrate.UNIFIED}/training.tsv.gz"))
+        self.assertEqual([ROOT, ROOT], [c.cwd for c in self.runner.commands])
+
+    def test_takes_leaves_the_training_rows_as_they_were(self) -> None:
+        self.assertEqual(0, self.calibration().unified("c", "f", takes_only=True))
+        self.assertEqual(GZ + b"takes", self.files.read_bytes(f"{identity_calibrate.UNIFIED}/takes.tsv.gz"))
+        self.assertEqual(b"fitted", self.files.read_bytes(f"{identity_calibrate.UNIFIED}/training.tsv.gz"))
+
+    def test_the_extract_writes_each_databases_rows_under_the_prod_directory(self) -> None:
+        runner = EmittingRunner(self.files, stdout='{"a":1}\n')
+        env = {identity_calibrate_extract.URI: "mongodb://t"}
+        self.assertEqual(0, identity_calibrate_extract.extract(runner, env, "snap", self.files))
+        self.assertEqual(['{"a":1}\n'] * 5, [self.files.read_text(f"snap/prod-{db}.jsonl")
+                                           for db in identity_calibrate_extract.DATABASES])
+        self.assertEqual({ROOT}, {c.cwd for c in runner.commands})
 
 
 if __name__ == "__main__":

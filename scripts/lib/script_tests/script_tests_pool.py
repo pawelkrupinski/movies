@@ -112,6 +112,7 @@ class Pool:
     env: MutableMapping[str, str]
     tools: Tools
     sleep: Callable[[float], None]
+    files: Files  # where the tests' `# script-test-width:` lines are read
     results: Dict[int, Result] = field(default_factory=lambda: {})
     widening: Optional[Widening] = None
 
@@ -120,7 +121,7 @@ class Pool:
 
     def test_env(self, path: str) -> Dict[str, str]:
         env = dict(self.env)
-        width = declared_width(os.path.join(self.plan.root, path)) if self.plan.wide_tests else self.plan.test_width
+        width = declared_width(self.files, os.path.join(self.plan.root, path)) if self.plan.wide_tests else self.plan.test_width
         if width is not None:
             env["AGENTCTL_GOV_WIDTH"] = str(width)
         else:
@@ -163,7 +164,7 @@ class Pool:
     def cost(self, index: int) -> int:
         """The cores a planned run holds of the budget: its declared width, or one."""
         path = self.plan.paths[index]
-        return min(declared_width(os.path.join(self.plan.root, path)), self.plan.budget) if self.plan.wide_tests else 1
+        return min(declared_width(self.files, os.path.join(self.plan.root, path)), self.plan.budget) if self.plan.wide_tests else 1
 
     def fits(self, running: Sequence[Running], index: int) -> bool:
         """Whether the next run fits the budget beside those running (one always runs: it cannot wait on nothing)."""
