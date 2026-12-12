@@ -1,6 +1,6 @@
 package tools.concurrent
 
-import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
+import java.util.concurrent.{CountDownLatch, Executors, Future, TimeUnit}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -9,40 +9,46 @@ class ExpiringSnapshotSpec extends AnyFlatSpec with Matchers {
   private val always: Option[Int] => Boolean = _ => true
   private val pool = Executors.newCachedThreadPool()
 
+  /** A refresh answering `value`, started on the pool and held inside `refresh` until `release` counts down. */
+  private final case class HeldRefresh(answer: Future[Option[Int]], release: CountDownLatch)
+
+  private def refreshHeldInside(snapshot: ExpiringSnapshot[Int], value: Int): HeldRefresh = {
+    val inside, release = new CountDownLatch(1)
+    val answer = pool.submit(() => snapshot.get(always) { inside.countDown(); release.await(); Some(value) })
+    inside.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    HeldRefresh(answer, release)
+  }
+
+  private def answerOf[A](future: Future[A]): A = future.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+
   "ExpiringSnapshot" should "answer a rival from the last value while one caller refreshes" in {
     val snapshot = new ExpiringSnapshot[Int]
     snapshot.get(always)(Some(1)) shouldBe Some(1)
-    val inside, release = new CountDownLatch(1)
-    val refresher = pool.submit(() => snapshot.get(always) { inside.countDown(); release.await(); Some(2) })
-    inside.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    val refresher = refreshHeldInside(snapshot, 2)
     snapshot.get(always)(fail("a rival must not refresh")) shouldBe Some(1)   // not blocked behind the refresh
-    release.countDown()
-    refresher.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe Some(2)
+    refresher.release.countDown()
+    answerOf(refresher.answer) shouldBe Some(2)
     snapshot.peek shouldBe Some(2)
   }
 
   it should "make a rival with no value yet wait for the refresh under way" in {
     val snapshot = new ExpiringSnapshot[Int]
-    val inside, release = new CountDownLatch(1)
-    val refresher = pool.submit(() => snapshot.get(always) { inside.countDown(); release.await(); Some(7) })
-    inside.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    val refresher = refreshHeldInside(snapshot, 7)
     val rival = pool.submit(() => snapshot.get(_.isEmpty)(fail("a rival must not refresh")))
-    release.countDown()
-    refresher.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe Some(7)
-    rival.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe Some(7)
+    refresher.release.countDown()
+    answerOf(refresher.answer) shouldBe Some(7)
+    answerOf(rival) shouldBe Some(7)
   }
 
   it should "not refresh again when the refresh under way ends between a rival's read and its turn" in {
     val snapshot = new ExpiringSnapshot[Int]
-    val inside, release = new CountDownLatch(1)
-    val refresher = pool.submit(() => snapshot.get(always) { inside.countDown(); release.await(); Some(7) })
-    inside.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    val refresher = refreshHeldInside(snapshot, 7)
     // The rival reads no value, then the refresh ends (value held, nothing in flight) before the rival's turn: the
     // interleaving Main #3609 hit by chance, here forced by the rival's staleness check.
     val rivalSawNothing: Option[Int] => Boolean = seen => {
       if (seen.isEmpty) {
-        release.countDown()
-        refresher.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+        refresher.release.countDown()
+        answerOf(refresher.answer) shouldBe Some(7)
       }
       seen.isEmpty
     }
