@@ -34,7 +34,7 @@ class Git(Protocol):
 
 def lines_of(files: Files, path: str) -> List[str]:
     try:
-        return files.read_bytes(path).decode("utf-8", errors="replace").splitlines()
+        return files.read_text(path, errors="replace").splitlines()
     except OSError:
         return []
 

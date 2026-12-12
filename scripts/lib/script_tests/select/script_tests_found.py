@@ -38,7 +38,7 @@ class Found:
 def header(files: Files, path: str, lines: int = HEADER_LINES) -> List[str]:
     """A file's first `lines` lines, without their line ends (none for a file that cannot be read)."""
     try:
-        text = files.read_bytes(path).decode("utf-8", errors="replace")
+        text = files.read_text(path, errors="replace")
     except OSError:
         return []
     return [line.rstrip("\n") for _, line in zip(range(lines), io.StringIO(text, newline=None))]
