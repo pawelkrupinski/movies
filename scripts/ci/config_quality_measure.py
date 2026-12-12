@@ -2,7 +2,7 @@
 that has no functions to measure -- Nix (`infra/`), Terraform and the Twirl templates' markup (the owner's 2026-11-28
 decision: a file-length limit and the clones, on the one limits table, test/resources/design-rules.tsv): every file's
 lines (blank ones and comments counted, as the other languages' file-lines) and the clone groups of 50+ tokens over the
-file's tokens, comments left out, names kept as written (scripts/lib/code_tools/clone_groups.py)."""
+file's tokens, comments left out (a Twirl file's inline <style> and <script> comments too), names kept as written (scripts/lib/code_tools/clone_groups.py)."""
 from __future__ import annotations
 
 import os
@@ -20,6 +20,7 @@ HASH_COMMENT = r"#[^\n]*"
 BLOCK_COMMENT = r"/\*.*?\*/"
 TWIRL_COMMENT = r"@\*.*?\*@"
 HTML_COMMENT = r"<!--.*?-->"
+LINE_COMMENT_ALONE = r"^[ \t]*//[^\n]*"  # a `// ----` rule in an inline <script>; a `//` after code may sit in a URL
 
 
 @dataclass(frozen=True)
@@ -36,7 +37,7 @@ class Language:
 LANGUAGES = {
     "nix": Language("nix", ".nix", re.compile(f"{HASH_COMMENT}|{BLOCK_COMMENT}", re.S)),
     "terraform": Language("terraform", ".tf", re.compile(f"{HASH_COMMENT}|//[^\\n]*|{BLOCK_COMMENT}", re.S)),
-    "twirl": Language("twirl", ".scala.html", re.compile(f"{TWIRL_COMMENT}|{HTML_COMMENT}", re.S), "web/src/main/twirl/"),
+    "twirl": Language("twirl", ".scala.html", re.compile(f"{TWIRL_COMMENT}|{HTML_COMMENT}|{BLOCK_COMMENT}|{LINE_COMMENT_ALONE}", re.S | re.M), "web/src/main/twirl/"),
 }
 
 

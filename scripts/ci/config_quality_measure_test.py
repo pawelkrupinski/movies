@@ -35,6 +35,18 @@ class ConfigQualityMeasureTest(unittest.TestCase):
         twirl = measure.LANGUAGES["twirl"]
         self.assertEqual(["<", "p", ">"], [t for t, _ in measure.tokens_of(twirl, "@* c *@<p><!-- x -->")])
 
+    def test_twirl_inline_style_and_script_comments_are_no_tokens(self) -> None:
+        twirl = measure.LANGUAGES["twirl"]
+        text = "<style>/* ------ rule ------ */ a{}</style>\n<script>\n  // ------ rule ------\n  go('https://x');\n</script>"
+        found = [t for t, _ in measure.tokens_of(twirl, text)]
+        self.assertNotIn("------", found)
+        self.assertIn("https", found)
+
+    def test_a_rule_line_comment_makes_no_clone_where_the_code_is_distinct(self) -> None:
+        twirl = measure.LANGUAGES["twirl"]
+        rule = "".join(f"// {'-' * 3}{i} {'=' * 40}\n" for i in range(30))
+        self.assertFalse([r for r in measure.rows(twirl, {"web/src/main/twirl/a.scala.html": rule, "web/src/main/twirl/b.scala.html": rule}) if r[0] == "copies"])
+
 
 if __name__ == "__main__":
     unittest.main()

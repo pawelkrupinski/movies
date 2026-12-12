@@ -319,6 +319,9 @@ def branchy(name: str) -> str:
     return f"export function {name}(a, b) {{\n{body}  return a;\n}}\n"
 
 
+RULE = "// ───── a section heading ─────\n" * 60
+
+
 def fixture_files() -> Dict[str, str]:
     imports = "".join(f"import {{ name{i}, other{i} }} from './module-{i}.js';\n" for i in range(1, 13))
     core = ("import { helper } from '../feature/f.js';\n" + branchy("complicated")
@@ -343,6 +346,9 @@ def fixture_files() -> Dict[str, str]:
         "hub/hub.mjs": "".join(f"import {{ leaf{i} }} from './leaf{i}.mjs';\n" for i in range(1, 11))
                        + "export const all = [leaf1];\n",
         "app/feature/twins.js": twins,
+        # a decorative rule written alike in two files, around code that differs: comments are no clone tokens
+        "app/core/rule-a.js": RULE + "export const ruleA = 1;\n",
+        "app/feature/rule-b.js": RULE + "export const ruleB = 2;\n",
         "web/shared/a.js": "/* global second */  // b.js\n/* exported first */\nfunction first() { return second(); }\n",
         "web/shared/b.js": "/* global first, FROM_TEMPLATE */\n/* exported second */\n"
                            "function second() { return first() + FROM_TEMPLATE; }\n",
