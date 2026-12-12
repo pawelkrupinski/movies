@@ -49,4 +49,16 @@ class KinoPromienClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     listed should not be empty
     reads.complete shouldBe false
   }
+
+  it should "read the detail page's facts: genres, runtime, countries, poster, synopsis, age and the release year as an upper bound" in {
+    val toy = movies.find(_.movie.title == "Toy Story 5").value
+    toy.movie.genres should contain allOf ("Familijny", "Komedia", "Animacja")
+    toy.movie.runtimeMinutes.value shouldBe 86
+    toy.movie.releaseYearUpperBound.value shouldBe 2026
+    toy.movie.releaseYear shouldBe None
+    toy.posterUrl.value should include("toystory5")
+    toy.synopsis.value should not include "OPIS FILMU"
+    movies.flatMap(_.movie.countries) should not be empty
+    movies.flatMap(_.ageRating) should contain ("16+")
+  }
 }

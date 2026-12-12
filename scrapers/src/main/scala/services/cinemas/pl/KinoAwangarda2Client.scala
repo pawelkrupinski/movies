@@ -74,7 +74,10 @@ object KinoAwangarda2Client {
    *  precedes the time. Absent on some lines (`- prod. 19.15`). */
   private val Countries = """(?i)prod\.\s*([^:]*?)\s*:""".r
 
-  private case class RawSlot(title: String, dateTime: LocalDateTime, countries: Seq[String])
+  private case class RawSlot(title: String, dateTime: LocalDateTime, countries: Seq[String], room: Option[String])
+
+  // "sala arte" / "sala studyjna" / "sala klubowa" after the time of a screening line
+  private val RoomPat = """(?iu)\bsala\s+\p{L}+""".r
 
   def parse(html: String, today: LocalDate, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
@@ -88,8 +91,8 @@ object KinoAwangarda2Client {
     SlotsToMovies.fold(
       slots,
       keyOf      = _.title,
-      showtimeOf = s => Showtime(s.dateTime, None),
-      distinctBy = _.dateTime
+      showtimeOf = s => Showtime(s.dateTime, None, s.room),
+      distinctBy = SlotsToMovies.byTimeAndRoom
     ) { (title, group, showtimes) =>
       CinemaMovie(
         movie     = Movie(title, countries = group.flatMap(_.countries).distinct),
@@ -106,7 +109,11 @@ object KinoAwangarda2Client {
       link  <- Option(p.selectFirst("a"))
       title  = titleOf(link.text) if title.nonEmpty
       tm    <- ScreeningTime.findFirstMatchIn(text).flatMap(timeOf)
-    } yield RawSlot(title, LocalDateTime.of(date, tm), countriesOf(text))
+    } yield RawSlot(title, LocalDateTime.of(date, tm), countriesOf(text), roomOf(text))
+
+  /** The hall a line names ("sala arte" as "Sala Arte"). */
+  private def roomOf(text: String): Option[String] =
+    RoomPat.findFirstIn(text).map(_.split("\\s+").map(_.capitalize).mkString(" "))
 
   /** The film title: the LAST quoted substring (recovers the film from a
    *  "Series : prefix \"Film\"" line), or the whole link text when unquoted.

@@ -132,7 +132,9 @@ object KinomuzeumClient {
       countries      = meta(document, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems),
       director       = meta(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
       synopsis       = synopsis(document),
-      posterUrl      = ScrapeImages.ogImage(document)
+      posterUrl      = ScrapeImages.ogImage(document),
+      // "Język: angielski, napisy polskie" bills the film's Polish subtitles
+      format         = meta(document, "język").filter(_.toLowerCase(java.util.Locale.ROOT).contains("napisy polskie")).toList.map(_ => "NAP")
     )
   }
 }

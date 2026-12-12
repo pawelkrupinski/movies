@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
+import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{FilmPageCard, ListingPageScraper, SlotsToMovies, ScrapeClock, ScrapeDates}
 import tools.HttpFetch
 
@@ -83,9 +83,16 @@ object KinoZaRogiemCafeClient {
         dt   <- dateTime
         t    <- title
         slug <- filmSlug
-      } yield FilmPageCard(t, slug, dt)
+      } yield FilmPageCard(t, slug, dt, posterUrl = posterOf(wrapper))
     }
   }
+
+  // The card's poster is the background image of the overlay div after the article: `style="background-image: url(…);"`.
+  private val BackgroundImagePat = """background-image:\s*url\(\s*['"]?([^'")\s]+)""".r
+
+  private def posterOf(wrapper: Element): Option[String] =
+    Option(wrapper.selectFirst("div.news-v9-bg-inner")).map(_.attr("style"))
+      .flatMap(BackgroundImagePat.findFirstMatchIn).map(_.group(1)).filter(_.startsWith("http"))
 
   /** Parse the label text from the blue box into a `LocalDateTime`. */
   private[cinemas] def parseLabel(label: String, today: LocalDate): Option[LocalDateTime] = {

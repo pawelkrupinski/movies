@@ -61,6 +61,7 @@ class KinoSfinksClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val client = new KinoSfinksClient(http, KinoSfinks)
     val url    = client.fetch().find(_.movie.title == "PODZIEMNY KRĄG").value.filmUrl.value
     val detail = client.fetchFilmDetail(url).value
+    detail.format shouldBe List("NAP")
     // Recorded detail page for "Podziemny krąg" (Fight Club): box-iobiekt fields.
     detail.director       shouldBe Seq("David Fincher")
     detail.releaseYear    shouldBe Some(1999)

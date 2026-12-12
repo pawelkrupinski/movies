@@ -167,4 +167,10 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
   it should "leave a film's card as it was" in {
     byTitle("Erupcja").movie.rawTitle shouldBe None
   }
+
+  it should "read a film page's YouTube trailer and its \"napisy polskie\" language entry" in {
+    val detail = client.fetchFilmDetail(byTitle("Erupcja").filmUrl.getOrElse(fail("no filmUrl"))).getOrElse(fail("no detail"))
+    detail.trailerUrl.getOrElse(fail("no trailer")) should include("youtube.com/watch")
+    detail.format shouldBe List("NAP")
+  }
 }

@@ -84,9 +84,14 @@ object KinoZorzaClient {
 
   /** The film page's `<strong>label:</strong> value` facts under `div#movie-details`. */
   private[cinemas] def parseDetail(html: String): FilmDetail = {
-    val fields = Option(Jsoup.parse(html, BaseUrl).selectFirst("div#movie-details")).map(ScraperParse.strongLabeledFields).getOrElse(Map.empty)
+    val details = Option(Jsoup.parse(html, BaseUrl).selectFirst("div#movie-details"))
+    val fields  = details.map(ScraperParse.strongLabeledFields).getOrElse(Map.empty)
     def names(label: String) = fields.get(label).toSeq.flatMap(ScraperParse.commaItems)
     FilmDetail(
+      synopsis       = details.flatMap(d => Option(d.selectFirst("p"))).map(_.text.trim).filter(_.length > 40),
+      genres         = ScraperParse.genreNames(names("gatunek")),
+      trailerUrl     = details.flatMap(d => Option(d.selectFirst("iframe[src*=youtube]"))).map(_.attr("src"))
+                         .flatMap(ScraperParse.canonicalTrailer),
       director       = names("reżyseria"),
       countries      = names("produkcja"),
       runtimeMinutes = fields.get("czas trwania").flatMap(ScrapeRuntime.hoursMinutesRuntime),

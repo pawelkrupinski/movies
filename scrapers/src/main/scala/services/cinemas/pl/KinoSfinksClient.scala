@@ -6,6 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
+import services.titles.FormatTags
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{DocumentDetails, FilmDetail, SlotsToMovies, ListingPages}
@@ -209,7 +210,9 @@ object KinoSfinksClient {
       releaseYear    = year,
       countries      = countries,
       genres         = splitList(fieldValue(document, "gatunek")),
-      posterUrl      = poster
+      posterUrl      = poster,
+      // "Seans: Napisy" / "Dubbing" — the version this film is shown in
+      format         = fieldValue(document, "seans").toList.flatMap(v => FormatTags.formatTokensIn(v.toLowerCase(java.util.Locale.ROOT))).distinct
     )
   }
 

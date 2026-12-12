@@ -65,4 +65,10 @@ class OkfIluzjaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val movies = fetched
     movies.flatMap(_.showtimes).flatMap(_.bookingUrl) shouldBe empty
   }
+
+  it should "read the card's \"Country | Country, year\" line as countries and production year" in {
+    val film = fetched.find(_.movie.title == "Orły Republiki").value
+    film.movie.countries shouldBe Seq("Szwecja", "Francja", "Dania")
+    film.movie.releaseYear shouldBe Some(2025)
+  }
 }

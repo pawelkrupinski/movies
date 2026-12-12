@@ -137,4 +137,10 @@ class ModernEventsCalendarClientSpec extends AnyFlatSpec with Matchers with Opti
     val lalka = niskoMovies.find(_.movie.title == "Lalka").value
     nisko.fetchFilmDetail(lalka.filmUrl.value).value.runtimeMinutes.value shouldBe 170
   }
+
+  it should "read the event page's \"od lat: N\" line as the age rating" in {
+    val ages = niskoMovies.flatMap(film => nisko.fetchFilmDetail(film.filmUrl.value).flatMap(_.ageRating))
+    ages should not be empty
+    all(ages) should fullyMatch regex """\d{1,2}\+"""
+  }
 }

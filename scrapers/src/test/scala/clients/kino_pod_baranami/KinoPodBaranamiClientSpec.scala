@@ -91,6 +91,8 @@ class KinoPodBaranamiClientSpec extends AnyFlatSpec with Matchers with OptionVal
     dubbing.director              should contain("Andrew Stanton")
     dubbing.runtimeMinutes        shouldBe Some(102)
     dubbing.synopsis              shouldBe defined
+    dubbing.trailerUrl.value      should include("4XwkZiwBlu8")
+    napisy.trailerUrl             shouldBe None // that edition's page embeds none
   }
 
   it should "expose itself as a deferred DetailEnricher that resolves TMDB from the listing" in {
