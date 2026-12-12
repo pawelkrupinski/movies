@@ -240,8 +240,7 @@ class CinemaScraperCatalog(
   private def webedia(baseUrl: String, venue: UsChainVenues.WebediaVenue, cinema: Cinema): GatsbyBoxOfficeClient =
     new GatsbyBoxOfficeClient(http, baseUrl, venue.theaterId, cinema,
       timeZone = venue.zoneId, venuePath = Some(venue.venuePath), today = venueClock.today(venue.zoneId),
-      ageRatings = services.cinemas.common.GatsbyBoxOfficeParser.MpaCertificates,
-      release = services.cinemas.common.GatsbyBoxOfficeParser.BrandRelease.UpperBound)
+      market = services.cinemas.common.GatsbyBoxOfficeParser.Market.Us)
 
   /** The chain-primary scraper for a US venue, or `None` when it stays on Flicks.
    *

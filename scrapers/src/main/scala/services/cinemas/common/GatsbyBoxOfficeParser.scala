@@ -46,8 +46,15 @@ object GatsbyBoxOfficeParser {
    *  list of theatres and keys the reply by id, even though we only ever ask for one). `baseUrl` turns the catalogue's
    *  site-relative `path` into the absolute film-page URL. `ageRatings` are the certificates the brand's rating system
    *  speaks: BBFC for the UK brands, MPA for the US. */
-  final case class Venue(theaterId: BoxOfficeTheaterId, cinema: Cinema, baseUrl: String, ageRatings: Set[String] = BbfcCertificates,
-                         release: BrandRelease = BrandRelease.Ignored)
+  final case class Venue(theaterId: BoxOfficeTheaterId, cinema: Cinema, baseUrl: String, market: Market = Market.Uk)
+
+  /** What a brand's market reads off the platform's answers: the certificates its `certificate` field can hold, and what its
+   *  `release` date is. */
+  final case class Market(ageRatings: Set[String], release: BrandRelease)
+  object Market {
+    val Uk: Market = Market(BbfcCertificates, BrandRelease.Ignored)
+    val Us: Market = Market(MpaCertificates, BrandRelease.UpperBound)
+  }
 
   /** What a brand's `release` date is made of. It is the brand's own release date (a re-release's too: 2026-10-16 for Hammer's 1958
    *  "Dracula (4K Restoration)"), never a production year, so where a market reads it, it bounds the year from above and never
@@ -244,7 +251,7 @@ object GatsbyBoxOfficeParser {
     venue:     Venue,
     details:   Option[FilmDetails]
   ): CinemaMovie = {
-    val Venue(_, cinema, baseUrl, ageRatings, release) = venue
+    val Venue(_, cinema, baseUrl, Market(ageRatings, release)) = venue
     CinemaMovie(
       movie = Movie(
         title          = film.title,

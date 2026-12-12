@@ -242,7 +242,7 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
     val catalogue = FixtureFile.read(showcaseFixture("page-data").getPath)
     def rated(certificate: String, ratings: Set[String]) = {
       val details = Map(SiteFilmId("8488") -> GatsbyBoxOfficeParser.FilmDetails(Nil, None, Nil, None, Some(certificate)))
-      GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(BoxOfficeTheaterId(Bluewater), UkRoster("ShowcaseDeLuxBluewater"), GatsbyBoxOfficeClient.ShowcaseBaseUrl, ratings), details)
+      GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(BoxOfficeTheaterId(Bluewater), UkRoster("ShowcaseDeLuxBluewater"), GatsbyBoxOfficeClient.ShowcaseBaseUrl, GatsbyBoxOfficeParser.Market(ratings, GatsbyBoxOfficeParser.BrandRelease.Ignored)), details)
         .find(_.movie.title == "Jurassic Park").value.ageRating
     }
     rated("12A", GatsbyBoxOfficeParser.BbfcCertificates) shouldBe Some("12A")

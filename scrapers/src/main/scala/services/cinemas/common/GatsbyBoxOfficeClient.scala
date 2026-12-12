@@ -70,10 +70,8 @@ class GatsbyBoxOfficeClient(
   // 404s — so the composition root supplies it or /uptime shows no source link.
   venuePath: Option[String] = None,
   today:     => LocalDate,
-  // The rating system the brand's `certificate` field speaks: BBFC for the UK brands, MPA for the US.
-  ageRatings: Set[String]   = GatsbyBoxOfficeParser.BbfcCertificates,
-  // Whether the brand's `release` date is read, as an upper bound on the year (the US brands').
-  release:    GatsbyBoxOfficeParser.BrandRelease = GatsbyBoxOfficeParser.BrandRelease.Ignored
+  // What the brand's market reads: BBFC certificates and no release date for the UK brands, MPA and the release year's upper bound for the US.
+  market:     GatsbyBoxOfficeParser.Market = GatsbyBoxOfficeParser.Market.Uk
 ) extends CinemaScraper with play.api.Logging {
 
   import GatsbyBoxOfficeClient._
@@ -107,7 +105,7 @@ class GatsbyBoxOfficeClient(
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val catalogue = HttpRead.page(http, catalogueUrl(baseUrl))
     val schedule  = HttpRead.page(http, scheduleUrl(baseUrl, theaterId, timeZone, today, today.plusDays(MaxHorizonDays.toLong)))
-    GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(theaterId, cinema, baseUrl, ageRatings, release),
+    GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(theaterId, cinema, baseUrl, market),
       details(GatsbyBoxOfficeParser.scheduledMovieIds(schedule, theaterId)))
   }
 

@@ -49,7 +49,7 @@ class UsWebediaChainsSpec extends AnyFlatSpec with Matchers with OptionValues {
     timeZone: String, venuePath: Option[String] = None, today: LocalDate = Today
   ) = new GatsbyBoxOfficeClient(fixtures, baseUrl, BoxOfficeTheaterId(theaterId), cinema,
     timeZone = java.time.ZoneId.of(timeZone), venuePath = venuePath, today = today,
-    release = GatsbyBoxOfficeParser.BrandRelease.UpperBound)   // as CinemaScraperCatalog wires the US brands
+    market = GatsbyBoxOfficeParser.Market.Us)   // as CinemaScraperCatalog wires the US brands
 
   private def showcase(today: LocalDate = Today) =
     client(new FakeHttpFetch("showcase-us"), GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, "X0C11",
