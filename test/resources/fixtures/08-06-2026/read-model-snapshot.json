@@ -25245,7 +25245,7 @@
     "filmId" : "f0024fe7f998ccb8",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700506#opis",
+    "filmUrl" : "https://biletyna.pl/film/Podrecznik-dla-superbohaterow",
     "showtimes" : [ {
       "dateTime" : "2026-09-27T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700506#opis",
@@ -25259,7 +25259,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700508#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700506#opis\u0000Podręcznik dla superbohaterów" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Podrecznik-dla-superbohaterow\u0000Podręcznik dla superbohaterów" ]
   }, {
     "_id" : "f0024fe7f998ccb8|kielce|Helios Kielce",
     "filmId" : "f0024fe7f998ccb8",
@@ -27848,13 +27848,13 @@
     "filmId" : "f0b2571ab90bf065",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Wszystko-zostanie-w-rodzinie?eid=670443#opis",
+    "filmUrl" : "https://biletyna.pl/film/Wszystko-zostanie-w-rodzinie",
     "showtimes" : [ {
       "dateTime" : "2026-06-25T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Wszystko-zostanie-w-rodzinie?eid=670443#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/Wszystko-zostanie-w-rodzinie?eid=670443#opis\u0000Wszystko zostanie w rodzinie" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/Wszystko-zostanie-w-rodzinie\u0000Wszystko zostanie w rodzinie" ]
   }, {
     "_id" : "f0b3059d29ff07bf|trojmiasto|Kino Spektrum",
     "filmId" : "f0b3059d29ff07bf",
@@ -28043,13 +28043,13 @@
     "filmId" : "f1075a183d988106",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/film/PAN-ZABAWKA-2?eid=670436#opis",
+    "filmUrl" : "https://biletyna.pl/film/PAN-ZABAWKA-2",
     "showtimes" : [ {
       "dateTime" : "2026-06-23T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/PAN-ZABAWKA-2?eid=670436#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/PAN-ZABAWKA-2?eid=670436#opis\u0000PAN ZABAWKA" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/PAN-ZABAWKA-2\u0000PAN ZABAWKA" ]
   }, {
     "_id" : "f10c8dbe40df9d59|zywiec|Janosik",
     "filmId" : "f10c8dbe40df9d59",
@@ -28975,7 +28975,7 @@
     "filmId" : "f13d0c721ccd32f3",
     "city" : "slawno",
     "cinema" : "Kino DK",
-    "filmUrl" : "https://biletyna.pl/film/Willow-i-tajemniczy-las?eid=672295#opis",
+    "filmUrl" : "https://biletyna.pl/film/Willow-i-tajemniczy-las",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Willow-i-tajemniczy-las?eid=672295#opis",
@@ -28985,7 +28985,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Willow-i-tajemniczy-las?eid=672296#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Willow-i-tajemniczy-las?eid=672295#opis\u0000Willow i tajemniczy las" ]
+    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Willow-i-tajemniczy-las\u0000Willow i tajemniczy las" ]
   }, {
     "_id" : "f13d0c721ccd32f3|srem|Kino Baszta Środa",
     "filmId" : "f13d0c721ccd32f3",
@@ -30155,7 +30155,7 @@
     "filmId" : "f15ec75f88ed98ac",
     "city" : "busko-zdroj",
     "cinema" : "Kino GCK",
-    "filmUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=666670#opis",
+    "filmUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=666670#opis",
@@ -30169,7 +30169,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=666672#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=666670#opis\u0000Diabeł ubiera się u Prady 2" ]
+    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2\u0000Diabeł ubiera się u Prady 2" ]
   }, {
     "_id" : "f15ec75f88ed98ac|bydgoszcz|Cinema City Bydgoszcz",
     "filmId" : "f15ec75f88ed98ac",
@@ -30569,7 +30569,7 @@
     "filmId" : "f15ec75f88ed98ac",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=668728#opis",
+    "filmUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T17:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=668728#opis",
@@ -30583,7 +30583,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=668730#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2?eid=668728#opis\u0000Diabeł ubiera się u Prady 2" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Diabel-ubiera-sie-u-Prady-2\u0000Diabeł ubiera się u Prady 2" ]
   }, {
     "_id" : "f15ec75f88ed98ac|jaroslaw|Kino Na Biegunach",
     "filmId" : "f15ec75f88ed98ac",
@@ -34454,7 +34454,7 @@
     "filmId" : "f1c85b0520073f0a",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Supermocni?eid=704089#opis",
+    "filmUrl" : "https://biletyna.pl/film/Supermocni",
     "showtimes" : [ {
       "dateTime" : "2026-10-23T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704089#opis",
@@ -34492,7 +34492,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704097#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Supermocni?eid=704089#opis\u0000Supermocni" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Supermocni\u0000Supermocni" ]
   }, {
     "_id" : "f1c924491162cdd9|poznan|Kino Muza",
     "filmId" : "f1c924491162cdd9",
@@ -37210,7 +37210,7 @@
     "filmId" : "f1e747abb2d9e34b",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/W-sercu-dziczy?eid=707280#opis",
+    "filmUrl" : "https://biletyna.pl/film/W-sercu-dziczy",
     "showtimes" : [ {
       "dateTime" : "2026-10-30T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/W-sercu-dziczy?eid=707280#opis",
@@ -37220,7 +37220,7 @@
       "bookingUrl" : "https://biletyna.pl/film/W-sercu-dziczy?eid=707281#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/W-sercu-dziczy?eid=707280#opis\u0000W sercu dziczy" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/W-sercu-dziczy\u0000W sercu dziczy" ]
   }, {
     "_id" : "f1ef8a9303ab4a3c|bielsko-biala|Cinema City Bielsko-Biała",
     "filmId" : "f1ef8a9303ab4a3c",
@@ -38058,7 +38058,7 @@
     "filmId" : "f20e6f197e008333",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Lalka-2026?eid=695861#opis",
+    "filmUrl" : "https://biletyna.pl/film/Lalka-2026",
     "showtimes" : [ {
       "dateTime" : "2026-09-30T16:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=695861#opis",
@@ -38160,13 +38160,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707686#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Lalka-2026?eid=695861#opis\u0000Lalka (2026)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Lalka-2026\u0000Lalka (2026)" ]
   }, {
     "_id" : "f20e6f197e008333|grudziadz|Kinoteatr Rondo",
     "filmId" : "f20e6f197e008333",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700312#opis",
+    "filmUrl" : "https://biletyna.pl/film/Lalka-2026",
     "showtimes" : [ {
       "dateTime" : "2026-09-30T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700312#opis",
@@ -38244,13 +38244,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700330#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Lalka-2026?eid=700312#opis\u0000Lalka (2026)" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Lalka-2026\u0000Lalka (2026)" ]
   }, {
     "_id" : "f20e6f197e008333|jastrzebie-zdroj|Teatr Elektryczny",
     "filmId" : "f20e6f197e008333",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Lalka-2026?eid=694471#opis",
+    "filmUrl" : "https://biletyna.pl/film/Lalka-2026",
     "showtimes" : [ {
       "dateTime" : "2026-09-30T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=694471#opis",
@@ -38408,13 +38408,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707197#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Lalka-2026?eid=694471#opis\u0000Lalka (2026)" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Lalka-2026\u0000Lalka (2026)" ]
   }, {
     "_id" : "f20e6f197e008333|slupca|Kino MOK",
     "filmId" : "f20e6f197e008333",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Lalka-2026?eid=701465#opis",
+    "filmUrl" : "https://biletyna.pl/film/Lalka-2026",
     "showtimes" : [ {
       "dateTime" : "2026-10-02T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=701465#opis",
@@ -38520,7 +38520,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=701496#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Lalka-2026?eid=701465#opis\u0000Lalka (2026)" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Lalka-2026\u0000Lalka (2026)" ]
   }, {
     "_id" : "f20e6f197e008333|trojmiasto|Cinema1",
     "filmId" : "f20e6f197e008333",
@@ -38722,7 +38722,7 @@
     "filmId" : "f2148ac4b343d040",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=694459#opis",
+    "filmUrl" : "https://biletyna.pl/film/Folwark-zwierzecy",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=694459#opis",
@@ -38744,7 +38744,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=684509#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Folwark-zwierzecy?eid=694459#opis\u0000Folwark zwierzęcy" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Folwark-zwierzecy\u0000Folwark zwierzęcy" ]
   }, {
     "_id" : "f220104696d468b0|warszawa|Kino Amondo",
     "filmId" : "f220104696d468b0",
@@ -40631,13 +40631,13 @@
     "filmId" : "f2524e5afc5fd2b8",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Do-utraty-tchu?eid=704079#opis",
+    "filmUrl" : "https://biletyna.pl/film/Do-utraty-tchu",
     "showtimes" : [ {
       "dateTime" : "2026-10-21T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Do-utraty-tchu?eid=704079#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Do-utraty-tchu?eid=704079#opis\u0000Do utraty tchu" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Do-utraty-tchu\u0000Do utraty tchu" ]
   }, {
     "_id" : "f2524e5afc5fd2b8|szczecin|Kino Zamek",
     "filmId" : "f2524e5afc5fd2b8",
@@ -40878,7 +40878,7 @@
     "filmId" : "f26969452a186bed",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Pucio?eid=669597#opis",
+    "filmUrl" : "https://biletyna.pl/film/Pucio",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Pucio?eid=669597#opis",
@@ -40900,7 +40900,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Pucio?eid=669601#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Pucio?eid=669597#opis\u0000Pucio" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Pucio\u0000Pucio" ]
   }, {
     "_id" : "f26969452a186bed|koszalin|Helios Koszalin",
     "filmId" : "f26969452a186bed",
@@ -41190,7 +41190,7 @@
     "filmId" : "f26969452a186bed",
     "city" : "turek",
     "cinema" : "Kino Tur",
-    "filmUrl" : "https://biletyna.pl/film/Pucio?eid=671984#opis",
+    "filmUrl" : "https://biletyna.pl/film/Pucio",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Pucio?eid=671984#opis",
@@ -41208,7 +41208,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Pucio?eid=671987#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Pucio?eid=671984#opis\u0000Pucio" ]
+    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Pucio\u0000Pucio" ]
   }, {
     "_id" : "f26969452a186bed|warszawa|Cinema City Galeria Północna",
     "filmId" : "f26969452a186bed",
@@ -42280,7 +42280,7 @@
     "filmId" : "f2ccdedef6559607",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Kurozajac-i-swiatynia-Swistaka-2025?eid=668806#opis",
+    "filmUrl" : "https://biletyna.pl/film/Kurozajac-i-swiatynia-Swistaka-2025",
     "showtimes" : [ {
       "dateTime" : "2026-06-24T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Kurozajac-i-swiatynia-Swistaka-2025?eid=668806#opis",
@@ -42302,7 +42302,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Kurozajac-i-swiatynia-Swistaka-2025?eid=668812#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Kurozajac-i-swiatynia-Swistaka-2025?eid=668806#opis\u0000Kurozając i świątynia Świstaka (2025)" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Kurozajac-i-swiatynia-Swistaka-2025\u0000Kurozając i świątynia Świstaka (2025)" ]
   }, {
     "_id" : "f2ccdedef6559607|jaroslaw|Kino Na Biegunach",
     "filmId" : "f2ccdedef6559607",
@@ -43897,13 +43897,13 @@
     "filmId" : "f2ef87603f5ba457",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Glos-z-ksiezyca-1990?eid=668005#opis",
+    "filmUrl" : "https://biletyna.pl/film/Glos-z-ksiezyca-1990",
     "showtimes" : [ {
       "dateTime" : "2026-06-18T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Glos-z-ksiezyca-1990?eid=668005#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Glos-z-ksiezyca-1990?eid=668005#opis\u0000Głos z księżyca (1990)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Glos-z-ksiezyca-1990\u0000Głos z księżyca (1990)" ]
   }, {
     "_id" : "f2ef87603f5ba457|katowice|Kinoteatr Rialto",
     "filmId" : "f2ef87603f5ba457",
@@ -45817,13 +45817,13 @@
     "filmId" : "f3477f1529beba5e",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/dla-dzieci/Latac-kazdy-moze-2?eid=669985#opis",
+    "filmUrl" : "https://biletyna.pl/dla-dzieci/Latac-kazdy-moze-2",
     "showtimes" : [ {
       "dateTime" : "2026-06-11T17:00:00",
       "bookingUrl" : "https://biletyna.pl/dla-dzieci/Latac-kazdy-moze-2?eid=669985#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/dla-dzieci/Latac-kazdy-moze-2?eid=669985#opis\u0000Latać każdy może" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/dla-dzieci/Latac-kazdy-moze-2\u0000Latać każdy może" ]
   }, {
     "_id" : "f34cc92ad2f66dd6|warszawa|Kinoteka",
     "filmId" : "f34cc92ad2f66dd6",
@@ -46254,13 +46254,13 @@
     "filmId" : "f3786fe3ec86c15d",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Sztuka-Pieknego-Zycia?eid=670431#opis",
+    "filmUrl" : "https://biletyna.pl/film/Sztuka-Pieknego-Zycia",
     "showtimes" : [ {
       "dateTime" : "2026-06-18T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Sztuka-Pieknego-Zycia?eid=670431#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/Sztuka-Pieknego-Zycia?eid=670431#opis\u0000Sztuka Pięknego Życia" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/Sztuka-Pieknego-Zycia\u0000Sztuka Pięknego Życia" ]
   }, {
     "_id" : "f3789379e91e60f4|warszawa|KINOkawiarnia Stacja Falenica",
     "filmId" : "f3789379e91e60f4",
@@ -46302,13 +46302,13 @@
     "filmId" : "f3c13f55c978e06b",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Sirat?eid=664603#opis",
+    "filmUrl" : "https://biletyna.pl/film/Sirat",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Sirat?eid=664603#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Sirat?eid=664603#opis\u0000Sirat" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Sirat\u0000Sirat" ]
   }, {
     "_id" : "f3c13f55c978e06b|warszawa|Kino Muranów",
     "filmId" : "f3c13f55c978e06b",
@@ -49190,7 +49190,7 @@
     "filmId" : "f41d3a5b34e49ed3",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=668801#opis",
+    "filmUrl" : "https://biletyna.pl/film/Drzewo-magii",
     "showtimes" : [ {
       "dateTime" : "2026-06-20T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=668801#opis",
@@ -49208,7 +49208,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=668805#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Drzewo-magii?eid=668801#opis\u0000Drzewo magii" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Drzewo-magii\u0000Drzewo magii" ]
   }, {
     "_id" : "f41d3a5b34e49ed3|inowroclaw|Kinomax",
     "filmId" : "f41d3a5b34e49ed3",
@@ -52076,7 +52076,7 @@
     "filmId" : "f41d3a5b34e49ed3",
     "city" : "slawno",
     "cinema" : "Kino DK",
-    "filmUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=672191#opis",
+    "filmUrl" : "https://biletyna.pl/film/Drzewo-magii",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T16:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=672191#opis",
@@ -52094,13 +52094,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=672194#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Drzewo-magii?eid=672191#opis\u0000Drzewo magii" ]
+    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Drzewo-magii\u0000Drzewo magii" ]
   }, {
     "_id" : "f41d3a5b34e49ed3|slupca|Kino MOK",
     "filmId" : "f41d3a5b34e49ed3",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=667312#opis",
+    "filmUrl" : "https://biletyna.pl/film/Drzewo-magii",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=667312#opis",
@@ -52126,7 +52126,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Drzewo-magii?eid=667317#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Drzewo-magii?eid=667312#opis\u0000Drzewo magii" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Drzewo-magii\u0000Drzewo magii" ]
   }, {
     "_id" : "f41d3a5b34e49ed3|sosnowiec|Cinema City Sosnowiec",
     "filmId" : "f41d3a5b34e49ed3",
@@ -54175,7 +54175,7 @@
     "filmId" : "f42d2f1f4cd4b425",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Drugie-zycie?eid=667995#opis",
+    "filmUrl" : "https://biletyna.pl/film/Drugie-zycie",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Drugie-zycie?eid=667995#opis",
@@ -54197,7 +54197,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Drugie-zycie?eid=668299#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Drugie-zycie?eid=667995#opis\u0000Drugie życie" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Drugie-zycie\u0000Drugie życie" ]
   }, {
     "_id" : "f42d2f1f4cd4b425|czestochowa|Cinema City Wolność",
     "filmId" : "f42d2f1f4cd4b425",
@@ -56537,7 +56537,7 @@
     "filmId" : "f45732466bbe818e",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Dyrygent-rezyseria-Ondej-Provaznk-Czechy-2025?eid=668818#opis",
+    "filmUrl" : "https://biletyna.pl/film/Dyrygent-rezyseria-Ondej-Provaznk-Czechy-2025",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Dyrygent-rezyseria-Ondej-Provaznk-Czechy-2025?eid=668818#opis",
@@ -56551,7 +56551,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Dyrygent-rezyseria-Ondej-Provaznk-Czechy-2025?eid=668820#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Dyrygent-rezyseria-Ondej-Provaznk-Czechy-2025?eid=668818#opis\u0000„Dyrygent\" | reżyseria: Ondřej Provazník | Czechy 2025" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Dyrygent-rezyseria-Ondej-Provaznk-Czechy-2025\u0000„Dyrygent\" | reżyseria: Ondřej Provazník | Czechy 2025" ]
   }, {
     "_id" : "f45732466bbe818e|krakow|Kino Sfinks",
     "filmId" : "f45732466bbe818e",
@@ -57251,13 +57251,13 @@
     "filmId" : "f4868f9f905ea83a",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/dla-dzieci/PANDA-i-afrykanska-BANDA?eid=670428#opis",
+    "filmUrl" : "https://biletyna.pl/dla-dzieci/PANDA-i-afrykanska-BANDA",
     "showtimes" : [ {
       "dateTime" : "2026-06-18T17:00:00",
       "bookingUrl" : "https://biletyna.pl/dla-dzieci/PANDA-i-afrykanska-BANDA?eid=670428#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/dla-dzieci/PANDA-i-afrykanska-BANDA?eid=670428#opis\u0000PANDA i afrykańska BANDA" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/dla-dzieci/PANDA-i-afrykanska-BANDA\u0000PANDA i afrykańska BANDA" ]
   }, {
     "_id" : "f4899026ff9e270a|warszawa|KINOkawiarnia Stacja Falenica",
     "filmId" : "f4899026ff9e270a",
@@ -57291,13 +57291,13 @@
     "filmId" : "f48b10e13a5cde27~najbogatszakobietaswiata",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Najbogatsza-kobieta-swiata?eid=664608#opis",
+    "filmUrl" : "https://biletyna.pl/film/Najbogatsza-kobieta-swiata",
     "showtimes" : [ {
       "dateTime" : "2026-06-24T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Najbogatsza-kobieta-swiata?eid=664608#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Najbogatsza-kobieta-swiata?eid=664608#opis\u0000Najbogatsza kobieta świata" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Najbogatsza-kobieta-swiata\u0000Najbogatsza kobieta świata" ]
   }, {
     "_id" : "f48b6b1cecd74177|warszawa|Kino Alternatywy",
     "filmId" : "f48b6b1cecd74177",
@@ -60633,13 +60633,13 @@
     "filmId" : "f4f858b0f7b6e4f4",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/La-grazia?eid=664613#opis",
+    "filmUrl" : "https://biletyna.pl/film/La-grazia",
     "showtimes" : [ {
       "dateTime" : "2026-07-04T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/La-grazia?eid=664613#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/La-grazia?eid=664613#opis\u0000La grazia" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/La-grazia\u0000La grazia" ]
   }, {
     "_id" : "f4f858b0f7b6e4f4|warszawa|Kino Muranów",
     "filmId" : "f4f858b0f7b6e4f4",
@@ -61688,7 +61688,7 @@
     "filmId" : "f53646bcc928fe82",
     "city" : "busko-zdroj",
     "cinema" : "Kino GCK",
-    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=666673#opis",
+    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=666673#opis",
@@ -61722,7 +61722,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=666684#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Toy-Story-5?eid=666673#opis\u0000Toy Story 5" ]
+    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Toy-Story-5\u0000Toy Story 5" ]
   }, {
     "_id" : "f53646bcc928fe82|bydgoszcz|Cinema City Bydgoszcz",
     "filmId" : "f53646bcc928fe82",
@@ -63546,7 +63546,7 @@
     "filmId" : "f53646bcc928fe82",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=669617#opis",
+    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5",
     "showtimes" : [ {
       "dateTime" : "2026-06-17T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=669617#opis",
@@ -63640,7 +63640,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=669639#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Toy-Story-5?eid=669617#opis\u0000Toy Story 5" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Toy-Story-5\u0000Toy Story 5" ]
   }, {
     "_id" : "f53646bcc928fe82|jelenia-gora|Helios Jelenia Góra",
     "filmId" : "f53646bcc928fe82",
@@ -68033,7 +68033,7 @@
     "filmId" : "f53646bcc928fe82",
     "city" : "opoczno",
     "cinema" : "Koneckie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671336#opis",
+    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671336#opis",
@@ -68125,7 +68125,7 @@
       "room" : "sala kinowa",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Toy-Story-5?eid=671336#opis\u0000Toy Story 5" ]
+    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Toy-Story-5\u0000Toy Story 5" ]
   }, {
     "_id" : "f53646bcc928fe82|opole|Helios Karolinka",
     "filmId" : "f53646bcc928fe82",
@@ -70616,7 +70616,7 @@
     "filmId" : "f53646bcc928fe82",
     "city" : "slawno",
     "cinema" : "Kino DK",
-    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=672196#opis",
+    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5",
     "showtimes" : [ {
       "dateTime" : "2026-06-17T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=672196#opis",
@@ -70634,13 +70634,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=672199#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Toy-Story-5?eid=672196#opis\u0000Toy Story 5" ]
+    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Toy-Story-5\u0000Toy Story 5" ]
   }, {
     "_id" : "f53646bcc928fe82|slupca|Kino MOK",
     "filmId" : "f53646bcc928fe82",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671709#opis",
+    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671709#opis",
@@ -70738,7 +70738,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671732#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Toy-Story-5?eid=671709#opis\u0000Toy Story 5" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Toy-Story-5\u0000Toy Story 5" ]
   }, {
     "_id" : "f53646bcc928fe82|sosnowiec|Cinema City Sosnowiec",
     "filmId" : "f53646bcc928fe82",
@@ -72345,7 +72345,7 @@
     "filmId" : "f53646bcc928fe82",
     "city" : "turek",
     "cinema" : "Kino Tur",
-    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671993#opis",
+    "filmUrl" : "https://biletyna.pl/film/Toy-Story-5",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671993#opis",
@@ -72427,7 +72427,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Toy-Story-5?eid=671602#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Toy-Story-5?eid=671993#opis\u0000Toy Story 5" ]
+    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Toy-Story-5\u0000Toy Story 5" ]
   }, {
     "_id" : "f53646bcc928fe82|walbrzych|Cinema City Wałbrzych",
     "filmId" : "f53646bcc928fe82",
@@ -76679,7 +76679,7 @@
     "filmId" : "f54d38e0c7fb7747",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Mikey-i-Nicky-1976?eid=667989#opis",
+    "filmUrl" : "https://biletyna.pl/film/Mikey-i-Nicky-1976",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Mikey-i-Nicky-1976?eid=667989#opis",
@@ -76689,7 +76689,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Mikey-i-Nicky-1976?eid=667990#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Mikey-i-Nicky-1976?eid=667989#opis\u0000Mikey i Nicky (1976)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Mikey-i-Nicky-1976\u0000Mikey i Nicky (1976)" ]
   }, {
     "_id" : "f54d38e0c7fb7747|czestochowa|DKF Rumcajs",
     "filmId" : "f54d38e0c7fb7747",
@@ -77024,7 +77024,7 @@
     "filmId" : "f5586d67c3ea28ba",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Tony?eid=695030#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tony",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T18:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Tony?eid=695030#opis",
@@ -77034,7 +77034,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Tony?eid=695031#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Tony?eid=695030#opis\u0000Tony" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Tony\u0000Tony" ]
   }, {
     "_id" : "f5586d67c3ea28ba|trojmiasto|Cinema1",
     "filmId" : "f5586d67c3ea28ba",
@@ -77329,13 +77329,13 @@
     "filmId" : "f5d370c9a65a7412",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Vivaldi-i-ja?eid=707689#opis",
+    "filmUrl" : "https://biletyna.pl/film/Vivaldi-i-ja",
     "showtimes" : [ {
       "dateTime" : "2026-10-01T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Vivaldi-i-ja?eid=707689#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Vivaldi-i-ja?eid=707689#opis\u0000Vivaldi i ja" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Vivaldi-i-ja\u0000Vivaldi i ja" ]
   }, {
     "_id" : "f5d3b0c5126e80da|krakow|Kino Kika",
     "filmId" : "f5d3b0c5126e80da",
@@ -77379,7 +77379,7 @@
     "filmId" : "f5d833f2a745f9a8",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704071#opis",
+    "filmUrl" : "https://biletyna.pl/film/Resident-Evil",
     "showtimes" : [ {
       "dateTime" : "2026-10-14T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704071#opis",
@@ -77401,7 +77401,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704075#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Resident-Evil?eid=704071#opis\u0000Resident Evil" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Resident-Evil\u0000Resident Evil" ]
   }, {
     "_id" : "f5e4b07b834c538b|bielsko-biala|Kino Kreska",
     "filmId" : "f5e4b07b834c538b",
@@ -77431,19 +77431,19 @@
     "filmId" : "f5edfd7e52931de8",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=707690#opis",
+    "filmUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz",
     "showtimes" : [ {
       "dateTime" : "2026-10-08T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=707690#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=707690#opis\u0000Powiedz mi, co czujesz" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Powiedz-mi-co-czujesz\u0000Powiedz mi, co czujesz" ]
   }, {
     "_id" : "f5edfd7e52931de8|grudziadz|Kinoteatr Rondo",
     "filmId" : "f5edfd7e52931de8",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704049#opis",
+    "filmUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz",
     "showtimes" : [ {
       "dateTime" : "2026-10-01T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704049#opis",
@@ -77457,7 +77457,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704051#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704049#opis\u0000Powiedz mi, co czujesz" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Powiedz-mi-co-czujesz\u0000Powiedz mi, co czujesz" ]
   }, {
     "_id" : "f5ef84fd741dd305|warszawa|Kino U-jazdowski",
     "filmId" : "f5ef84fd741dd305",
@@ -77785,7 +77785,7 @@
     "filmId" : "f63cab9285191fbd",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Kopnelabym-cie-gdybym-mogla?eid=664612#opis",
+    "filmUrl" : "https://biletyna.pl/film/Kopnelabym-cie-gdybym-mogla",
     "showtimes" : [ {
       "dateTime" : "2026-07-03T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Kopnelabym-cie-gdybym-mogla?eid=664612#opis",
@@ -77795,7 +77795,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Kopnelabym-cie-gdybym-mogla?eid=664628#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Kopnelabym-cie-gdybym-mogla?eid=664612#opis\u0000Kopnęłabym cię, gdybym mogła" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Kopnelabym-cie-gdybym-mogla\u0000Kopnęłabym cię, gdybym mogła" ]
   }, {
     "_id" : "f63cab9285191fbd|warszawa|Służewski Dom Kultury",
     "filmId" : "f63cab9285191fbd",
@@ -77852,7 +77852,7 @@
     "filmId" : "f650373328d59356",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707225#opis",
+    "filmUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia",
     "showtimes" : [ {
       "dateTime" : "2026-10-16T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707225#opis",
@@ -77906,7 +77906,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707238#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707225#opis\u0000Baranek Shaun i kudłata bestia" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia\u0000Baranek Shaun i kudłata bestia" ]
   }, {
     "_id" : "f650fb00745169cf|bialystok|Helios Alfa",
     "filmId" : "f650fb00745169cf",
@@ -78891,7 +78891,7 @@
     "filmId" : "f650fb00745169cf",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=668713#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=668713#opis",
@@ -78901,7 +78901,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=668714#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=668713#opis\u0000Tom i Jerry: Przygoda w muzeum" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum\u0000Tom i Jerry: Przygoda w muzeum" ]
   }, {
     "_id" : "f650fb00745169cf|inowroclaw|Kinomax",
     "filmId" : "f650fb00745169cf",
@@ -80330,7 +80330,7 @@
     "filmId" : "f650fb00745169cf",
     "city" : "lipno",
     "cinema" : "Kino Nawojka",
-    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670791#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670791#opis",
@@ -80352,13 +80352,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670798#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Nawojka\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670791#opis\u0000Tom i Jerry: Przygoda w muzeum" ]
+    "listingKeys" : [ "N\u0000Kino Nawojka\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum\u0000Tom i Jerry: Przygoda w muzeum" ]
   }, {
     "_id" : "f650fb00745169cf|lipno|Miejskie Centrum Kultury",
     "filmId" : "f650fb00745169cf",
     "city" : "lipno",
     "cinema" : "Miejskie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670367#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670367#opis",
@@ -80368,7 +80368,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670368#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=670367#opis\u0000Tom i Jerry: Przygoda w muzeum" ]
+    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum\u0000Tom i Jerry: Przygoda w muzeum" ]
   }, {
     "_id" : "f650fb00745169cf|lodz|Cinema City Manufaktura",
     "filmId" : "f650fb00745169cf",
@@ -82096,7 +82096,7 @@
     "filmId" : "f650fb00745169cf",
     "city" : "slawno",
     "cinema" : "Kino DK",
-    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=671896#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T16:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=671896#opis",
@@ -82106,19 +82106,19 @@
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=671897#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=671896#opis\u0000Tom i Jerry: Przygoda w muzeum" ]
+    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum\u0000Tom i Jerry: Przygoda w muzeum" ]
   }, {
     "_id" : "f650fb00745169cf|slupca|Kino MOK",
     "filmId" : "f650fb00745169cf",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=659513#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T16:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=659513#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum?eid=659513#opis\u0000Tom i Jerry: Przygoda w muzeum" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Tom-i-Jerry-Przygoda-w-muzeum\u0000Tom i Jerry: Przygoda w muzeum" ]
   }, {
     "_id" : "f650fb00745169cf|slupca|Kino Zachęta",
     "filmId" : "f650fb00745169cf",
@@ -84372,13 +84372,13 @@
     "filmId" : "f65fb3993210a44f",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Slodkie-zycie-1960?eid=668003#opis",
+    "filmUrl" : "https://biletyna.pl/film/Slodkie-zycie-1960",
     "showtimes" : [ {
       "dateTime" : "2026-06-15T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Slodkie-zycie-1960?eid=668003#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Slodkie-zycie-1960?eid=668003#opis\u0000Słodkie życie (1960)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Slodkie-zycie-1960\u0000Słodkie życie (1960)" ]
   }, {
     "_id" : "f65fb3993210a44f|katowice|Kinoteatr Rialto",
     "filmId" : "f65fb3993210a44f",
@@ -84727,13 +84727,13 @@
     "filmId" : "f6c66df14626477d",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Gulietta-i-duchy?eid=668006#opis",
+    "filmUrl" : "https://biletyna.pl/film/Gulietta-i-duchy",
     "showtimes" : [ {
       "dateTime" : "2026-06-17T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Gulietta-i-duchy?eid=668006#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Gulietta-i-duchy?eid=668006#opis\u0000Gulietta i duchy" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Gulietta-i-duchy\u0000Gulietta i duchy" ]
   }, {
     "_id" : "f6c6d93ff843bf64|katowice|Kinoteatr Rialto",
     "filmId" : "f6c6d93ff843bf64",
@@ -85185,7 +85185,7 @@
     "filmId" : "f6d3e7dd54249523",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Michael?eid=669645#opis",
+    "filmUrl" : "https://biletyna.pl/film/Michael",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Michael?eid=669645#opis",
@@ -85195,7 +85195,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Michael?eid=669646#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Michael?eid=669645#opis\u0000Michael" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Michael\u0000Michael" ]
   }, {
     "_id" : "f6d3e7dd54249523|jelenia-gora|Helios Jelenia Góra",
     "filmId" : "f6d3e7dd54249523",
@@ -87893,13 +87893,13 @@
     "filmId" : "f6d3f39d762803d4",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Wpatrujac-sie-w-slonce-Przedpremiera?eid=664630#opis",
+    "filmUrl" : "https://biletyna.pl/film/Wpatrujac-sie-w-slonce-Przedpremiera",
     "showtimes" : [ {
       "dateTime" : "2026-08-22T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Wpatrujac-sie-w-slonce-Przedpremiera?eid=664630#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wpatrujac-sie-w-slonce-Przedpremiera?eid=664630#opis\u0000Wpatrując się w słońce" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wpatrujac-sie-w-slonce-Przedpremiera\u0000Wpatrując się w słońce" ]
   }, {
     "_id" : "f6dd814979e6db8c|krotoszyn|Kino Echo",
     "filmId" : "f6dd814979e6db8c",
@@ -88151,7 +88151,7 @@
     "filmId" : "f6e0b2f166ab55ea",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668009#opis",
+    "filmUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow",
     "showtimes" : [ {
       "dateTime" : "2026-06-15T15:15:00",
       "bookingUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668009#opis",
@@ -88165,7 +88165,7 @@
       "bookingUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668011#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668009#opis\u0000K-popowe łowczynie demonów" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/K-popowe-lowczynie-demonow\u0000K-popowe łowczynie demonów" ]
   }, {
     "_id" : "f6e0b2f166ab55ea|czestochowa|Cinema City Jurajska",
     "filmId" : "f6e0b2f166ab55ea",
@@ -88378,7 +88378,7 @@
     "filmId" : "f6e0b2f166ab55ea",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668071#opis",
+    "filmUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668071#opis",
@@ -88396,7 +88396,7 @@
       "bookingUrl" : "https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668076#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/K-popowe-lowczynie-demonow?eid=668071#opis\u0000K-popowe łowczynie demonów" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/K-popowe-lowczynie-demonow\u0000K-popowe łowczynie demonów" ]
   }, {
     "_id" : "f6e0b2f166ab55ea|katowice|Cinema City Punkt 44",
     "filmId" : "f6e0b2f166ab55ea",
@@ -92558,13 +92558,13 @@
     "filmId" : "f6fd291f15047e3f",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Wolnosc-po-wlosku?eid=664623#opis",
+    "filmUrl" : "https://biletyna.pl/film/Wolnosc-po-wlosku",
     "showtimes" : [ {
       "dateTime" : "2026-08-07T21:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Wolnosc-po-wlosku?eid=664623#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wolnosc-po-wlosku?eid=664623#opis\u0000Wolność po włosku" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wolnosc-po-wlosku\u0000Wolność po włosku" ]
   }, {
     "_id" : "f6fd291f15047e3f|trojmiasto|Kino Żak",
     "filmId" : "f6fd291f15047e3f",
@@ -93194,7 +93194,7 @@
     "filmId" : "f736b137308cd7b4",
     "city" : "opoczno",
     "cinema" : "Koneckie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Kosmiczny-mecz-30-rocznica?eid=671309#opis",
+    "filmUrl" : "https://biletyna.pl/film/Kosmiczny-mecz-30-rocznica",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T13:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Kosmiczny-mecz-30-rocznica?eid=671309#opis",
@@ -93206,7 +93206,7 @@
       "room" : "sala kinowa",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Kosmiczny-mecz-30-rocznica?eid=671309#opis\u0000Kosmiczny mecz. 30 rocznica" ]
+    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Kosmiczny-mecz-30-rocznica\u0000Kosmiczny mecz. 30 rocznica" ]
   }, {
     "_id" : "f736b137308cd7b4|poznan|Cinema City Kinepolis",
     "filmId" : "f736b137308cd7b4",
@@ -93835,13 +93835,13 @@
     "filmId" : "f75cd10cef41a3ca",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Osiem-i-pol-1963?eid=668004#opis",
+    "filmUrl" : "https://biletyna.pl/film/Osiem-i-pol-1963",
     "showtimes" : [ {
       "dateTime" : "2026-06-16T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Osiem-i-pol-1963?eid=668004#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Osiem-i-pol-1963?eid=668004#opis\u0000Osiem i pół (1963)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Osiem-i-pol-1963\u0000Osiem i pół (1963)" ]
   }, {
     "_id" : "f75cd10cef41a3ca|katowice|Kinoteatr Rialto",
     "filmId" : "f75cd10cef41a3ca",
@@ -94064,7 +94064,7 @@
     "filmId" : "f761f574821243b8",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma?eid=695859#opis",
+    "filmUrl" : "https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma?eid=695859#opis",
@@ -94074,7 +94074,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma?eid=695860#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma?eid=695859#opis\u0000Miłość, śmierć i dojrzewanie w Camp Miasma" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma\u0000Miłość, śmierć i dojrzewanie w Camp Miasma" ]
   }, {
     "_id" : "f7634e69b6a984b1|lublin|Kino Bajka",
     "filmId" : "f7634e69b6a984b1",
@@ -94184,7 +94184,7 @@
     "filmId" : "f7a01fa8f345fc40",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU?eid=707277#opis",
+    "filmUrl" : "https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU",
     "showtimes" : [ {
       "dateTime" : "2026-10-30T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU?eid=707277#opis",
@@ -94194,7 +94194,7 @@
       "bookingUrl" : "https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU?eid=707279#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU?eid=707277#opis\u0000EGON SCHIELE. POZA TABU" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU\u0000EGON SCHIELE. POZA TABU" ]
   }, {
     "_id" : "f7a781163a7585ac|warszawa|Kino Cytadela",
     "filmId" : "f7a781163a7585ac",
@@ -94396,13 +94396,13 @@
     "filmId" : "f7bb26dfe92f1c5e",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Milosc-ktora-zostaje-Przedpremiera?eid=664627#opis",
+    "filmUrl" : "https://biletyna.pl/film/Milosc-ktora-zostaje-Przedpremiera",
     "showtimes" : [ {
       "dateTime" : "2026-08-15T20:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Milosc-ktora-zostaje-Przedpremiera?eid=664627#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Milosc-ktora-zostaje-Przedpremiera?eid=664627#opis\u0000Miłość, która zostaje" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Milosc-ktora-zostaje-Przedpremiera\u0000Miłość, która zostaje" ]
   }, {
     "_id" : "f7cf2f09bba6dc43|bielsko-biala|Cinema City Bielsko-Biała",
     "filmId" : "f7cf2f09bba6dc43",
@@ -95838,7 +95838,7 @@
     "filmId" : "f8387318f0cd1cd6",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Roza-2026?eid=707656#opis",
+    "filmUrl" : "https://biletyna.pl/film/Roza-2026",
     "showtimes" : [ {
       "dateTime" : "2026-10-16T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Roza-2026?eid=707656#opis",
@@ -95860,7 +95860,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Roza-2026?eid=707708#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Roza-2026?eid=707656#opis\u0000Róża (2026)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Roza-2026\u0000Róża (2026)" ]
   }, {
     "_id" : "f83ea95f16652746|warszawa|Kino Muranów",
     "filmId" : "f83ea95f16652746",
@@ -96451,13 +96451,13 @@
     "filmId" : "f84bacfa3a66c2da",
     "city" : "lipno",
     "cinema" : "Kino Nawojka",
-    "filmUrl" : "https://biletyna.pl/film/DKF-ZAPRASZA-19-CZERWCA-NA-PREMIEROWY-POKAZ-FILMU-OJCZYZNA-REZYSERA-IDY-ORAZ-ZIMNEJ-WOJNY?eid=674727#opis",
+    "filmUrl" : "https://biletyna.pl/film/DKF-ZAPRASZA-19-CZERWCA-NA-PREMIEROWY-POKAZ-FILMU-OJCZYZNA-REZYSERA-IDY-ORAZ-ZIMNEJ-WOJNY",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/DKF-ZAPRASZA-19-CZERWCA-NA-PREMIEROWY-POKAZ-FILMU-OJCZYZNA-REZYSERA-IDY-ORAZ-ZIMNEJ-WOJNY?eid=674727#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Nawojka\u0000https://biletyna.pl/film/DKF-ZAPRASZA-19-CZERWCA-NA-PREMIEROWY-POKAZ-FILMU-OJCZYZNA-REZYSERA-IDY-ORAZ-ZIMNEJ-WOJNY?eid=674727#opis\u0000DKF ZAPRASZA 19 CZERWCA NA PREMIEROWY POKAZ FILMU „OJCZYZNA” (REŻYSERA „IDY” ORAZ „ZIMNEJ WOJNY”)" ]
+    "listingKeys" : [ "N\u0000Kino Nawojka\u0000https://biletyna.pl/film/DKF-ZAPRASZA-19-CZERWCA-NA-PREMIEROWY-POKAZ-FILMU-OJCZYZNA-REZYSERA-IDY-ORAZ-ZIMNEJ-WOJNY\u0000DKF ZAPRASZA 19 CZERWCA NA PREMIEROWY POKAZ FILMU „OJCZYZNA” (REŻYSERA „IDY” ORAZ „ZIMNEJ WOJNY”)" ]
   }, {
     "_id" : "f84c0c26f11b9a98|sosnowiec|Cinema City Sosnowiec",
     "filmId" : "f84c0c26f11b9a98",
@@ -96561,7 +96561,7 @@
     "filmId" : "f84ec0e7cb7275f3",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Ostatnia-sesja-w-Paryzu?eid=664606#opis",
+    "filmUrl" : "https://biletyna.pl/film/Ostatnia-sesja-w-Paryzu",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Ostatnia-sesja-w-Paryzu?eid=664606#opis",
@@ -96571,7 +96571,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Ostatnia-sesja-w-Paryzu?eid=664631#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Ostatnia-sesja-w-Paryzu?eid=664606#opis\u0000Ostatnia sesja w Paryżu" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Ostatnia-sesja-w-Paryzu\u0000Ostatnia sesja w Paryżu" ]
   }, {
     "_id" : "f84ec0e7cb7275f3|warszawa|Kino Muranów",
     "filmId" : "f84ec0e7cb7275f3",
@@ -97167,7 +97167,7 @@
     "filmId" : "f84ee0f9135837f5",
     "city" : "busko-zdroj",
     "cinema" : "Kino GCK",
-    "filmUrl" : "https://biletyna.pl/film/Straszny-film?eid=666685#opis",
+    "filmUrl" : "https://biletyna.pl/film/Straszny-film",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=666685#opis",
@@ -97177,7 +97177,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=666687#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Straszny-film?eid=666685#opis\u0000Straszny film" ]
+    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Straszny-film\u0000Straszny film" ]
   }, {
     "_id" : "f84ee0f9135837f5|bydgoszcz|Cinema City Bydgoszcz",
     "filmId" : "f84ee0f9135837f5",
@@ -100209,7 +100209,7 @@
     "filmId" : "f84ee0f9135837f5",
     "city" : "lipno",
     "cinema" : "Miejskie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Straszny-film?eid=670384#opis",
+    "filmUrl" : "https://biletyna.pl/film/Straszny-film",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=670384#opis",
@@ -100223,7 +100223,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=670388#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Straszny-film?eid=670384#opis\u0000Straszny film" ]
+    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Straszny-film\u0000Straszny film" ]
   }, {
     "_id" : "f84ee0f9135837f5|lodz|Cinema City Manufaktura",
     "filmId" : "f84ee0f9135837f5",
@@ -101180,7 +101180,7 @@
     "filmId" : "f84ee0f9135837f5",
     "city" : "opoczno",
     "cinema" : "Koneckie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Straszny-film?eid=671311#opis",
+    "filmUrl" : "https://biletyna.pl/film/Straszny-film",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T19:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=671311#opis",
@@ -101202,7 +101202,7 @@
       "room" : "sala kinowa",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Straszny-film?eid=671311#opis\u0000Straszny film" ]
+    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Straszny-film\u0000Straszny film" ]
   }, {
     "_id" : "f84ee0f9135837f5|opole|Helios Karolinka",
     "filmId" : "f84ee0f9135837f5",
@@ -102936,7 +102936,7 @@
     "filmId" : "f84ee0f9135837f5",
     "city" : "slawno",
     "cinema" : "Kino DK",
-    "filmUrl" : "https://biletyna.pl/film/Straszny-film?eid=671914#opis",
+    "filmUrl" : "https://biletyna.pl/film/Straszny-film",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=671914#opis",
@@ -102974,13 +102974,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=672312#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Straszny-film?eid=671914#opis\u0000Straszny film" ]
+    "listingKeys" : [ "N\u0000Kino DK\u0000https://biletyna.pl/film/Straszny-film\u0000Straszny film" ]
   }, {
     "_id" : "f84ee0f9135837f5|slupca|Kino MOK",
     "filmId" : "f84ee0f9135837f5",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Straszny-film?eid=667305#opis",
+    "filmUrl" : "https://biletyna.pl/film/Straszny-film",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T18:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=667305#opis",
@@ -103010,7 +103010,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Straszny-film?eid=667311#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Straszny-film?eid=667305#opis\u0000Straszny film" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Straszny-film\u0000Straszny film" ]
   }, {
     "_id" : "f84ee0f9135837f5|slupca|Kino Zachęta",
     "filmId" : "f84ee0f9135837f5",
@@ -107911,7 +107911,7 @@
     "filmId" : "f8c631e86c360e81",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Zawodowcy?eid=668721#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zawodowcy",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=668721#opis",
@@ -107921,7 +107921,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=668722#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Zawodowcy?eid=668721#opis\u0000Zawodowcy" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Zawodowcy\u0000Zawodowcy" ]
   }, {
     "_id" : "f8c631e86c360e81|inowroclaw|Kinomax",
     "filmId" : "f8c631e86c360e81",
@@ -108005,7 +108005,7 @@
     "filmId" : "f8c631e86c360e81",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Zawodowcy?eid=669590#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zawodowcy",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T19:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=669590#opis",
@@ -108015,7 +108015,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=669591#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Zawodowcy?eid=669590#opis\u0000Zawodowcy" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Zawodowcy\u0000Zawodowcy" ]
   }, {
     "_id" : "f8c631e86c360e81|jelenia-gora|Helios Jelenia Góra",
     "filmId" : "f8c631e86c360e81",
@@ -108977,7 +108977,7 @@
     "filmId" : "f8c631e86c360e81",
     "city" : "lipno",
     "cinema" : "Kino Zdrój",
-    "filmUrl" : "https://biletyna.pl/film/Zawodowcy?eid=666976#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zawodowcy",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=666976#opis",
@@ -108991,13 +108991,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=666978#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Zdrój\u0000https://biletyna.pl/film/Zawodowcy?eid=666976#opis\u0000Zawodowcy" ]
+    "listingKeys" : [ "N\u0000Kino Zdrój\u0000https://biletyna.pl/film/Zawodowcy\u0000Zawodowcy" ]
   }, {
     "_id" : "f8c631e86c360e81|lipno|Miejskie Centrum Kultury",
     "filmId" : "f8c631e86c360e81",
     "city" : "lipno",
     "cinema" : "Miejskie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Zawodowcy?eid=670371#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zawodowcy",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=670371#opis",
@@ -109007,7 +109007,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=670372#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Zawodowcy?eid=670371#opis\u0000Zawodowcy" ]
+    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Zawodowcy\u0000Zawodowcy" ]
   }, {
     "_id" : "f8c631e86c360e81|lodz|Cinema City Manufaktura",
     "filmId" : "f8c631e86c360e81",
@@ -110187,7 +110187,7 @@
     "filmId" : "f8c631e86c360e81",
     "city" : "stargard",
     "cinema" : "Kino PDK",
-    "filmUrl" : "https://biletyna.pl/film/Zawodowcy?eid=669666#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zawodowcy",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=669666#opis",
@@ -110197,7 +110197,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=669667#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Zawodowcy?eid=669666#opis\u0000Zawodowcy" ]
+    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Zawodowcy\u0000Zawodowcy" ]
   }, {
     "_id" : "f8c631e86c360e81|szczecin|Helios Kupiec",
     "filmId" : "f8c631e86c360e81",
@@ -110605,7 +110605,7 @@
     "filmId" : "f8c631e86c360e81",
     "city" : "turek",
     "cinema" : "Kino Tur",
-    "filmUrl" : "https://biletyna.pl/film/Zawodowcy?eid=671989#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zawodowcy",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=671989#opis",
@@ -110623,7 +110623,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Zawodowcy?eid=671992#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Zawodowcy?eid=671989#opis\u0000Zawodowcy" ]
+    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Zawodowcy\u0000Zawodowcy" ]
   }, {
     "_id" : "f8c631e86c360e81|walbrzych|Cinema City Wałbrzych",
     "filmId" : "f8c631e86c360e81",
@@ -112884,7 +112884,7 @@
     "filmId" : "f9112bae6ec7e2f6",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Ojczyzna?eid=668012#opis",
+    "filmUrl" : "https://biletyna.pl/film/Ojczyzna",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T18:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Ojczyzna?eid=668012#opis",
@@ -112934,7 +112934,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Ojczyzna?eid=668020#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Ojczyzna?eid=668012#opis\u0000Ojczyzna" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Ojczyzna\u0000Ojczyzna" ]
   }, {
     "_id" : "f9112bae6ec7e2f6|czestochowa|Cinema City Wolność",
     "filmId" : "f9112bae6ec7e2f6",
@@ -113849,7 +113849,7 @@
     "filmId" : "f9112bae6ec7e2f6",
     "city" : "stargard",
     "cinema" : "Kino PDK",
-    "filmUrl" : "https://biletyna.pl/film/Ojczyzna?eid=669674#opis",
+    "filmUrl" : "https://biletyna.pl/film/Ojczyzna",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Ojczyzna?eid=669674#opis",
@@ -113859,7 +113859,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Ojczyzna?eid=669675#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Ojczyzna?eid=669674#opis\u0000Ojczyzna" ]
+    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Ojczyzna\u0000Ojczyzna" ]
   }, {
     "_id" : "f9112bae6ec7e2f6|swiebodzin|Max Kino",
     "filmId" : "f9112bae6ec7e2f6",
@@ -116791,7 +116791,7 @@
     "filmId" : "f916d3420df79133",
     "city" : "opoczno",
     "cinema" : "Koneckie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Backrooms-Bez-wyjscia?eid=671346#opis",
+    "filmUrl" : "https://biletyna.pl/film/Backrooms-Bez-wyjscia",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Backrooms-Bez-wyjscia?eid=671346#opis",
@@ -116813,7 +116813,7 @@
       "room" : "sala kinowa",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Backrooms-Bez-wyjscia?eid=671346#opis\u0000Backrooms. Bez wyjścia" ]
+    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Backrooms-Bez-wyjscia\u0000Backrooms. Bez wyjścia" ]
   }, {
     "_id" : "f916d3420df79133|opole|Helios Karolinka",
     "filmId" : "f916d3420df79133",
@@ -118186,7 +118186,7 @@
     "filmId" : "f916d3420df79133",
     "city" : "turek",
     "cinema" : "Kino Tur",
-    "filmUrl" : "https://biletyna.pl/film/Backrooms-Bez-wyjscia?eid=672010#opis",
+    "filmUrl" : "https://biletyna.pl/film/Backrooms-Bez-wyjscia",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Backrooms-Bez-wyjscia?eid=672010#opis",
@@ -118204,7 +118204,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Backrooms-Bez-wyjscia?eid=672013#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Backrooms-Bez-wyjscia?eid=672010#opis\u0000Backrooms. Bez wyjścia" ]
+    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Backrooms-Bez-wyjscia\u0000Backrooms. Bez wyjścia" ]
   }, {
     "_id" : "f916d3420df79133|walbrzych|Cinema City Wałbrzych",
     "filmId" : "f916d3420df79133",
@@ -119433,7 +119433,7 @@
     "filmId" : "f91b032aed4968af",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Bez-wyjscia?eid=664616#opis",
+    "filmUrl" : "https://biletyna.pl/film/Bez-wyjscia",
     "showtimes" : [ {
       "dateTime" : "2026-07-11T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Bez-wyjscia?eid=664616#opis",
@@ -119447,7 +119447,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Bez-wyjscia?eid=664637#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Bez-wyjscia?eid=664616#opis\u0000Bez wyjścia" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Bez-wyjscia\u0000Bez wyjścia" ]
   }, {
     "_id" : "f91b032aed4968af|warszawa|Kino Muranów",
     "filmId" : "f91b032aed4968af",
@@ -119889,13 +119889,13 @@
     "filmId" : "f946c44f640a6bed",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/film/To-nie-moj-film?eid=669986#opis",
+    "filmUrl" : "https://biletyna.pl/film/To-nie-moj-film",
     "showtimes" : [ {
       "dateTime" : "2026-06-11T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/To-nie-moj-film?eid=669986#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/To-nie-moj-film?eid=669986#opis\u0000To nie mój film" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/To-nie-moj-film\u0000To nie mój film" ]
   }, {
     "_id" : "f9481e51793027d1|lodz|Kino NCKF EC1",
     "filmId" : "f9481e51793027d1",
@@ -119925,13 +119925,13 @@
     "filmId" : "f959ee8fcdcff556",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Wakacje-Mikolajka-3?eid=670442#opis",
+    "filmUrl" : "https://biletyna.pl/film/Wakacje-Mikolajka-3",
     "showtimes" : [ {
       "dateTime" : "2026-06-25T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Wakacje-Mikolajka-3?eid=670442#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/Wakacje-Mikolajka-3?eid=670442#opis\u0000Wakacje Mikołajka" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/Wakacje-Mikolajka-3\u0000Wakacje Mikołajka" ]
   }, {
     "_id" : "f95cdae5dd62635a|bialystok|Helios Alfa",
     "filmId" : "f95cdae5dd62635a",
@@ -120460,7 +120460,7 @@
     "filmId" : "f95f2a027853d7d0",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Mistyczka?eid=695851#opis",
+    "filmUrl" : "https://biletyna.pl/film/Mistyczka",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T16:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695851#opis",
@@ -120470,13 +120470,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695852#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Mistyczka?eid=695851#opis\u0000Mistyczka" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Mistyczka\u0000Mistyczka" ]
   }, {
     "_id" : "f95f2a027853d7d0|grudziadz|Kinoteatr Rondo",
     "filmId" : "f95f2a027853d7d0",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Mistyczka?eid=695036#opis",
+    "filmUrl" : "https://biletyna.pl/film/Mistyczka",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695036#opis",
@@ -120486,7 +120486,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695037#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Mistyczka?eid=695036#opis\u0000Mistyczka" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Mistyczka\u0000Mistyczka" ]
   }, {
     "_id" : "f95f2a027853d7d0|lublin|Kino Bajka",
     "filmId" : "f95f2a027853d7d0",
@@ -120504,7 +120504,7 @@
     "filmId" : "f95f2a027853d7d0",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Mistyczka?eid=699560#opis",
+    "filmUrl" : "https://biletyna.pl/film/Mistyczka",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=699560#opis",
@@ -120526,7 +120526,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=699564#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Mistyczka?eid=699560#opis\u0000Mistyczka" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Mistyczka\u0000Mistyczka" ]
   }, {
     "_id" : "f95f2a027853d7d0|turek|Kino nad Wartą",
     "filmId" : "f95f2a027853d7d0",
@@ -120604,7 +120604,7 @@
     "filmId" : "f962cee30a151340",
     "city" : "busko-zdroj",
     "cinema" : "Kino GCK",
-    "filmUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=666695#opis",
+    "filmUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=666695#opis",
@@ -120614,13 +120614,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=666697#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=666695#opis\u0000Robin Hood: Koniec legendy" ]
+    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/Robin-Hood-Koniec-legendy\u0000Robin Hood: Koniec legendy" ]
   }, {
     "_id" : "f962cee30a151340|czechowice-dziedzice|Świt",
     "filmId" : "f962cee30a151340",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=668000#opis",
+    "filmUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=668000#opis",
@@ -120666,7 +120666,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=668028#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=668000#opis\u0000Robin Hood: Koniec legendy" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Robin-Hood-Koniec-legendy\u0000Robin Hood: Koniec legendy" ]
   }, {
     "_id" : "f962cee30a151340|jelenia-gora|Kino Lot",
     "filmId" : "f962cee30a151340",
@@ -121120,7 +121120,7 @@
     "filmId" : "f962cee30a151340",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=671733#opis",
+    "filmUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=671733#opis",
@@ -121166,7 +121166,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=671743#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Robin-Hood-Koniec-legendy?eid=671733#opis\u0000Robin Hood: Koniec legendy" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Robin-Hood-Koniec-legendy\u0000Robin Hood: Koniec legendy" ]
   }, {
     "_id" : "f962cee30a151340|swiebodzin|Max Kino",
     "filmId" : "f962cee30a151340",
@@ -122507,13 +122507,13 @@
     "filmId" : "f9c6656a2d138e59",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Noce-Cabirii-1957?eid=668002#opis",
+    "filmUrl" : "https://biletyna.pl/film/Noce-Cabirii-1957",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Noce-Cabirii-1957?eid=668002#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Noce-Cabirii-1957?eid=668002#opis\u0000Noce Cabirii (1957)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Noce-Cabirii-1957\u0000Noce Cabirii (1957)" ]
   }, {
     "_id" : "f9c6656a2d138e59|czestochowa|OKF Iluzja",
     "filmId" : "f9c6656a2d138e59",
@@ -123130,7 +123130,7 @@
     "filmId" : "f9f9a8b84b84ff96",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Wielki-Marty?eid=664615#opis",
+    "filmUrl" : "https://biletyna.pl/film/Wielki-Marty",
     "showtimes" : [ {
       "dateTime" : "2026-07-10T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Wielki-Marty?eid=664615#opis",
@@ -123144,7 +123144,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Wielki-Marty?eid=664634#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wielki-Marty?eid=664615#opis\u0000Wielki Marty" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wielki-Marty\u0000Wielki Marty" ]
   }, {
     "_id" : "f9fbedfd890f1369|bialystok|Helios Alfa",
     "filmId" : "f9fbedfd890f1369",
@@ -123945,7 +123945,7 @@
     "filmId" : "fa046e3ce7a9010d",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Poslani?eid=674815#opis",
+    "filmUrl" : "https://biletyna.pl/film/Poslani",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Poslani?eid=674815#opis",
@@ -123959,13 +123959,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Poslani?eid=674817#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Poslani?eid=674815#opis\u0000Posłani" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Poslani\u0000Posłani" ]
   }, {
     "_id" : "fa046e3ce7a9010d|grudziadz|Kinoteatr Rondo",
     "filmId" : "fa046e3ce7a9010d",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Poslani?eid=668795#opis",
+    "filmUrl" : "https://biletyna.pl/film/Poslani",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Poslani?eid=668795#opis",
@@ -123979,7 +123979,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Poslani?eid=668797#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Poslani?eid=668795#opis\u0000Posłani" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Poslani\u0000Posłani" ]
   }, {
     "_id" : "fa046e3ce7a9010d|kedzierzyn-kozle|Helios Kędzierzyn-Koźle",
     "filmId" : "fa046e3ce7a9010d",
@@ -124072,7 +124072,7 @@
     "filmId" : "fa046e3ce7a9010d",
     "city" : "lipno",
     "cinema" : "Kino Zdrój",
-    "filmUrl" : "https://biletyna.pl/film/Poslani?eid=666969#opis",
+    "filmUrl" : "https://biletyna.pl/film/Poslani",
     "showtimes" : [ {
       "dateTime" : "2026-06-14T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Poslani?eid=666969#opis",
@@ -124082,7 +124082,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Poslani?eid=666971#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Zdrój\u0000https://biletyna.pl/film/Poslani?eid=666969#opis\u0000Posłani" ]
+    "listingKeys" : [ "N\u0000Kino Zdrój\u0000https://biletyna.pl/film/Poslani\u0000Posłani" ]
   }, {
     "_id" : "fa046e3ce7a9010d|nowy-sacz|Kino Sokół",
     "filmId" : "fa046e3ce7a9010d",
@@ -124794,7 +124794,7 @@
     "filmId" : "fa1763cbe0401d95",
     "city" : "busko-zdroj",
     "cinema" : "Kino GCK",
-    "filmUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666664#opis",
+    "filmUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666664#opis",
@@ -124820,7 +124820,7 @@
       "bookingUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666669#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666664#opis\u0000Mandalorian i Grogu" ]
+    "listingKeys" : [ "N\u0000Kino GCK\u0000https://biletyna.pl/film/The-Mandalorian-and-Grogu\u0000Mandalorian i Grogu" ]
   }, {
     "_id" : "fa1763cbe0401d95|bydgoszcz|Cinema City Bydgoszcz",
     "filmId" : "fa1763cbe0401d95",
@@ -125853,7 +125853,7 @@
     "filmId" : "fa1763cbe0401d95",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=668813#opis",
+    "filmUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu",
     "showtimes" : [ {
       "dateTime" : "2026-06-24T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=668813#opis",
@@ -125875,7 +125875,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=668815#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=668813#opis\u0000Gwiezdne wojny: Mandalorian i Grogu" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu\u0000Gwiezdne wojny: Mandalorian i Grogu" ]
   }, {
     "_id" : "fa1763cbe0401d95|inowroclaw|Kinomax",
     "filmId" : "fa1763cbe0401d95",
@@ -127728,7 +127728,7 @@
     "filmId" : "fa1763cbe0401d95",
     "city" : "lipno",
     "cinema" : "Kino Zdrój",
-    "filmUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666973#opis",
+    "filmUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu",
     "showtimes" : [ {
       "dateTime" : "2026-06-19T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666973#opis",
@@ -127742,13 +127742,13 @@
       "bookingUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666975#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Zdrój\u0000https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=666973#opis\u0000Mandalorian i Grogu" ]
+    "listingKeys" : [ "N\u0000Kino Zdrój\u0000https://biletyna.pl/film/The-Mandalorian-and-Grogu\u0000Mandalorian i Grogu" ]
   }, {
     "_id" : "fa1763cbe0401d95|lipno|Miejskie Centrum Kultury",
     "filmId" : "fa1763cbe0401d95",
     "city" : "lipno",
     "cinema" : "Miejskie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=670377#opis",
+    "filmUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=670377#opis",
@@ -127762,7 +127762,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=670379#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=670377#opis\u0000Gwiezdne wojny: Mandalorian i Grogu" ]
+    "listingKeys" : [ "N\u0000Miejskie Centrum Kultury\u0000https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu\u0000Gwiezdne wojny: Mandalorian i Grogu" ]
   }, {
     "_id" : "fa1763cbe0401d95|lodz|Cinema City Manufaktura",
     "filmId" : "fa1763cbe0401d95",
@@ -128810,7 +128810,7 @@
     "filmId" : "fa1763cbe0401d95",
     "city" : "opoczno",
     "cinema" : "Koneckie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=671297#opis",
+    "filmUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=671297#opis",
@@ -128852,7 +128852,7 @@
       "room" : "sala kinowa",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/The-Mandalorian-and-Grogu?eid=671297#opis\u0000Mandalorian i Grogu" ]
+    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/The-Mandalorian-and-Grogu\u0000Mandalorian i Grogu" ]
   }, {
     "_id" : "fa1763cbe0401d95|opole|Helios Karolinka",
     "filmId" : "fa1763cbe0401d95",
@@ -131547,7 +131547,7 @@
     "filmId" : "fa1763cbe0401d95",
     "city" : "turek",
     "cinema" : "Kino Tur",
-    "filmUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=672016#opis",
+    "filmUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=672016#opis",
@@ -131565,7 +131565,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=672021#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu?eid=672016#opis\u0000Gwiezdne wojny: Mandalorian i Grogu" ]
+    "listingKeys" : [ "N\u0000Kino Tur\u0000https://biletyna.pl/film/Gwiezdne-wojny-Mandalorian-i-Grogu\u0000Gwiezdne wojny: Mandalorian i Grogu" ]
   }, {
     "_id" : "fa1763cbe0401d95|walbrzych|Cinema City Wałbrzych",
     "filmId" : "fa1763cbe0401d95",
@@ -137780,7 +137780,7 @@
     "filmId" : "fa238b1af02b06e2",
     "city" : "opoczno",
     "cinema" : "Koneckie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Supergirl?eid=671363#opis",
+    "filmUrl" : "https://biletyna.pl/film/Supergirl",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supergirl?eid=671363#opis",
@@ -137802,7 +137802,7 @@
       "room" : "sala kinowa",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Supergirl?eid=671363#opis\u0000Supergirl" ]
+    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Supergirl\u0000Supergirl" ]
   }, {
     "_id" : "fa238b1af02b06e2|opole|Helios Karolinka",
     "filmId" : "fa238b1af02b06e2",
@@ -145861,13 +145861,13 @@
     "filmId" : "fa37191800ada1c1",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos?eid=659507#opis",
+    "filmUrl" : "https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos?eid=659507#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos?eid=659507#opis\u0000Niesamowite przygody skarpetek 3. Ale kosmos!" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos\u0000Niesamowite przygody skarpetek 3. Ale kosmos!" ]
   }, {
     "_id" : "fa37191800ada1c1|sosnowiec|Cinema City Sosnowiec",
     "filmId" : "fa37191800ada1c1",
@@ -145988,7 +145988,7 @@
     "filmId" : "fa37191800ada1c1",
     "city" : "stargard",
     "cinema" : "Kino PDK",
-    "filmUrl" : "https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos?eid=669668#opis",
+    "filmUrl" : "https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos?eid=669668#opis",
@@ -145998,7 +145998,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos?eid=669669#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos?eid=669668#opis\u0000Niesamowite przygody skarpetek 3. Ale kosmos!" ]
+    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Niesamowite-przygody-skarpetek-3-Ale-kosmos\u0000Niesamowite przygody skarpetek 3. Ale kosmos!" ]
   }, {
     "_id" : "fa37191800ada1c1|swidnik|Kino Lewart",
     "filmId" : "fa37191800ada1c1",
@@ -147782,7 +147782,7 @@
     "filmId" : "fa9150a8cef85b2d",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Father-Mother-Sister-Brother-2?eid=664607#opis",
+    "filmUrl" : "https://biletyna.pl/film/Father-Mother-Sister-Brother-2",
     "showtimes" : [ {
       "dateTime" : "2026-06-20T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Father-Mother-Sister-Brother-2?eid=664607#opis",
@@ -147796,7 +147796,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Father-Mother-Sister-Brother-2?eid=664636#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Father-Mother-Sister-Brother-2?eid=664607#opis\u0000Father Mother Sister Brother" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Father-Mother-Sister-Brother-2\u0000Father Mother Sister Brother" ]
   }, {
     "_id" : "fa9150a8cef85b2d|warszawa|Kino Amondo",
     "filmId" : "fa9150a8cef85b2d",
@@ -148247,7 +148247,7 @@
     "filmId" : "facbe1bbd8b0abb2~follementewtymszalenstwiejestmetoda",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Follemente-W-tym-szalenstwie-jest-metoda?eid=664605#opis",
+    "filmUrl" : "https://biletyna.pl/film/Follemente-W-tym-szalenstwie-jest-metoda",
     "showtimes" : [ {
       "dateTime" : "2026-06-17T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Follemente-W-tym-szalenstwie-jest-metoda?eid=664605#opis",
@@ -148257,7 +148257,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Follemente-W-tym-szalenstwie-jest-metoda?eid=664617#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Follemente-W-tym-szalenstwie-jest-metoda?eid=664605#opis\u0000Follemente. W tym szaleństwie jest metoda" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Follemente-W-tym-szalenstwie-jest-metoda\u0000Follemente. W tym szaleństwie jest metoda" ]
   }, {
     "_id" : "fada72e6aedba9d8|trojmiasto|Cinema1",
     "filmId" : "fada72e6aedba9d8",
@@ -148343,13 +148343,13 @@
     "filmId" : "fae51f15e0dcfdd6",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Piknik-pod-Wiszaca-Skala?eid=664619#opis",
+    "filmUrl" : "https://biletyna.pl/film/Piknik-pod-Wiszaca-Skala",
     "showtimes" : [ {
       "dateTime" : "2026-07-18T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Piknik-pod-Wiszaca-Skala?eid=664619#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Piknik-pod-Wiszaca-Skala?eid=664619#opis\u0000Piknik pod Wiszącą Skałą" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Piknik-pod-Wiszaca-Skala\u0000Piknik pod Wiszącą Skałą" ]
   }, {
     "_id" : "fae51f15e0dcfdd6|warszawa|Kino Muranów",
     "filmId" : "fae51f15e0dcfdd6",
@@ -148380,13 +148380,13 @@
     "filmId" : "fae846866e328606",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Byc-Kochana?eid=664602#opis",
+    "filmUrl" : "https://biletyna.pl/film/Byc-Kochana",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Byc-Kochana?eid=664602#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Byc-Kochana?eid=664602#opis\u0000Być Kochaną" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Byc-Kochana\u0000Być Kochaną" ]
   }, {
     "_id" : "fae846866e328606~plenerowepalacowebyckochana|poznan|Kino Pałacowe",
     "filmId" : "fae846866e328606~plenerowepalacowebyckochana",
@@ -148444,13 +148444,13 @@
     "filmId" : "faf9a0834ab4f229",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Ostatni-konsjerz?eid=707710#opis",
+    "filmUrl" : "https://biletyna.pl/film/Ostatni-konsjerz",
     "showtimes" : [ {
       "dateTime" : "2026-10-15T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Ostatni-konsjerz?eid=707710#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Ostatni-konsjerz?eid=707710#opis\u0000Ostatni konsjerż" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Ostatni-konsjerz\u0000Ostatni konsjerż" ]
   }, {
     "_id" : "faf9a0834ab4f229|warszawa|KINOkawiarnia Stacja Falenica",
     "filmId" : "faf9a0834ab4f229",
@@ -149887,7 +149887,7 @@
     "filmId" : "fbc94be69d619e5f",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Orlando-1992?eid=695855#opis",
+    "filmUrl" : "https://biletyna.pl/film/Orlando-1992",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T18:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Orlando-1992?eid=695855#opis",
@@ -149897,7 +149897,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Orlando-1992?eid=695856#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Orlando-1992?eid=695855#opis\u0000Orlando (1992)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Orlando-1992\u0000Orlando (1992)" ]
   }, {
     "_id" : "fbd8f18feac50516|krakow|Kino Pod Baranami",
     "filmId" : "fbd8f18feac50516",
@@ -150465,13 +150465,13 @@
     "filmId" : "fc094be0b91c6a47",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Pasazer-Andrzej-Munk?eid=707713#opis",
+    "filmUrl" : "https://biletyna.pl/film/Pasazer-Andrzej-Munk",
     "showtimes" : [ {
       "dateTime" : "2026-10-15T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Pasazer-Andrzej-Munk?eid=707713#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Pasazer-Andrzej-Munk?eid=707713#opis\u0000Pasażer Andrzej Munk" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Pasazer-Andrzej-Munk\u0000Pasażer Andrzej Munk" ]
   }, {
     "_id" : "fc0b7b55fec7e308|warszawa|Kino Muranów",
     "filmId" : "fc0b7b55fec7e308",
@@ -150562,7 +150562,7 @@
     "filmId" : "fc14146269d68d83",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Bez-konca?eid=707240#opis",
+    "filmUrl" : "https://biletyna.pl/film/Bez-konca",
     "showtimes" : [ {
       "dateTime" : "2026-10-17T16:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Bez-konca?eid=707240#opis",
@@ -150580,7 +150580,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Bez-konca?eid=707254#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Bez-konca?eid=707240#opis\u0000Bez końca" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Bez-konca\u0000Bez końca" ]
   }, {
     "_id" : "fc14146269d68d83|warszawa|KINOkawiarnia Stacja Falenica",
     "filmId" : "fc14146269d68d83",
@@ -150662,13 +150662,13 @@
     "filmId" : "fc170d8d6b84430a",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Listy-sycylijskie?eid=664620#opis",
+    "filmUrl" : "https://biletyna.pl/film/Listy-sycylijskie",
     "showtimes" : [ {
       "dateTime" : "2026-07-20T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Listy-sycylijskie?eid=664620#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Listy-sycylijskie?eid=664620#opis\u0000Listy sycylijskie" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Listy-sycylijskie\u0000Listy sycylijskie" ]
   }, {
     "_id" : "fc1b1d9798dbca02|wroclaw|Kino Nowe Horyzonty",
     "filmId" : "fc1b1d9798dbca02",
@@ -151188,7 +151188,7 @@
     "filmId" : "fc56d2749107a877",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Niebo-nad-Normandia?eid=695033#opis",
+    "filmUrl" : "https://biletyna.pl/film/Niebo-nad-Normandia",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Niebo-nad-Normandia?eid=695033#opis",
@@ -151202,7 +151202,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Niebo-nad-Normandia?eid=695035#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Niebo-nad-Normandia?eid=695033#opis\u0000Niebo nad Normandią" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Niebo-nad-Normandia\u0000Niebo nad Normandią" ]
   }, {
     "_id" : "fc56d2749107a877|trojmiasto|Cinema1",
     "filmId" : "fc56d2749107a877",
@@ -158486,13 +158486,13 @@
     "filmId" : "fcaaa66134e367b5~andrerieuniechzyjemaastrichtretransmisjaletniegokoncertuzmaastricht2026",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/koncert/Andre-Rieu-czyli-70-lat-mlodosci-2?eid=675692#opis",
+    "filmUrl" : "https://biletyna.pl/koncert/Andre-Rieu-czyli-70-lat-mlodosci-2",
     "showtimes" : [ {
       "dateTime" : "2026-09-27T15:00:00",
       "bookingUrl" : "https://biletyna.pl/koncert/Andre-Rieu-czyli-70-lat-mlodosci-2?eid=675692#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/koncert/Andre-Rieu-czyli-70-lat-mlodosci-2?eid=675692#opis\u0000André Rieu. Niech żyje Maastricht! Retransmisja letniego koncertu z Maastricht 2026" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/koncert/Andre-Rieu-czyli-70-lat-mlodosci-2\u0000André Rieu. Niech żyje Maastricht! Retransmisja letniego koncertu z Maastricht 2026" ]
   }, {
     "_id" : "fcaaa66134e367b5~andrerieuniechzyjemaastrichtretransmisjaletniegokoncertuzmaastricht2026|poznan|Kino Rialto",
     "filmId" : "fcaaa66134e367b5~andrerieuniechzyjemaastrichtretransmisjaletniegokoncertuzmaastricht2026",
@@ -158784,7 +158784,7 @@
     "filmId" : "fcc25d5e061ebed5",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699566#opis",
+    "filmUrl" : "https://biletyna.pl/film/Totalna-magia-2",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699566#opis",
@@ -158806,7 +158806,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699570#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Totalna-magia-2?eid=699566#opis\u0000Totalna magia 2" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Totalna-magia-2\u0000Totalna magia 2" ]
   }, {
     "_id" : "fcc25d5e061ebed5|trojmiasto|Cinema1",
     "filmId" : "fcc25d5e061ebed5",
@@ -159216,13 +159216,13 @@
     "filmId" : "fcde2156199fb9c1",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie?eid=668008#opis",
+    "filmUrl" : "https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie",
     "showtimes" : [ {
       "dateTime" : "2026-06-25T20:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie?eid=668008#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie?eid=668008#opis\u0000Czytając Lolitę w Teheranie" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie\u0000Czytając Lolitę w Teheranie" ]
   }, {
     "_id" : "fcde2156199fb9c1|gorzow-wielkopolski|Kino 60 Krzeseł",
     "filmId" : "fcde2156199fb9c1",
@@ -159264,13 +159264,13 @@
     "filmId" : "fcde2156199fb9c1",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie?eid=669644#opis",
+    "filmUrl" : "https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie",
     "showtimes" : [ {
       "dateTime" : "2026-06-25T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie?eid=669644#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie?eid=669644#opis\u0000Czytając Lolitę w Teheranie" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Czytajac-Lolite-w-Teheranie\u0000Czytając Lolitę w Teheranie" ]
   }, {
     "_id" : "fcde2156199fb9c1|jelenia-gora|Kino Lot",
     "filmId" : "fcde2156199fb9c1",
@@ -159717,7 +159717,7 @@
     "filmId" : "fcecc92a5141ed91",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704080#opis",
+    "filmUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac",
     "showtimes" : [ {
       "dateTime" : "2026-10-23T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704080#opis",
@@ -159755,7 +159755,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704088#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704080#opis\u0000Jak żyć, żeby nie zwariować" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac\u0000Jak żyć, żeby nie zwariować" ]
   }, {
     "_id" : "fd05e972be07d72f|bielsko-biala|Helios Bielsko-Biała",
     "filmId" : "fd05e972be07d72f",
@@ -159989,13 +159989,13 @@
     "filmId" : "fd3d16463cce7877",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Walkonie-1953?eid=668001#opis",
+    "filmUrl" : "https://biletyna.pl/film/Walkonie-1953",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Walkonie-1953?eid=668001#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Walkonie-1953?eid=668001#opis\u0000Wałkonie (1953)" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Walkonie-1953\u0000Wałkonie (1953)" ]
   }, {
     "_id" : "fd3d16463cce7877|czestochowa|OKF Iluzja",
     "filmId" : "fd3d16463cce7877",
@@ -160188,13 +160188,13 @@
     "filmId" : "fd40fe9b16912a1e",
     "city" : "tczew",
     "cinema" : "Żuławski Ośrodek Kultury",
-    "filmUrl" : "https://biletyna.pl/film/OJCIEC-ROKU?eid=670440#opis",
+    "filmUrl" : "https://biletyna.pl/film/OJCIEC-ROKU",
     "showtimes" : [ {
       "dateTime" : "2026-06-23T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OJCIEC-ROKU?eid=670440#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/OJCIEC-ROKU?eid=670440#opis\u0000OJCIEC ROKU" ]
+    "listingKeys" : [ "N\u0000Żuławski Ośrodek Kultury\u0000https://biletyna.pl/film/OJCIEC-ROKU\u0000OJCIEC ROKU" ]
   }, {
     "_id" : "fd5383f4077e31ae|warszawa|Kino Amondo",
     "filmId" : "fd5383f4077e31ae",
@@ -160213,7 +160213,7 @@
     "filmId" : "fd57e265e5293141",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704052#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zapomniana-wyspa",
     "showtimes" : [ {
       "dateTime" : "2026-10-02T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704052#opis",
@@ -160275,13 +160275,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704066#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Zapomniana-wyspa?eid=704052#opis\u0000Zapomniana wyspa" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Zapomniana-wyspa\u0000Zapomniana wyspa" ]
   }, {
     "_id" : "fd57e265e5293141|slupca|Kino MOK",
     "filmId" : "fd57e265e5293141",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701713#opis",
+    "filmUrl" : "https://biletyna.pl/film/Zapomniana-wyspa",
     "showtimes" : [ {
       "dateTime" : "2026-10-02T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701713#opis",
@@ -160331,7 +160331,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701724#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Zapomniana-wyspa?eid=701713#opis\u0000Zapomniana wyspa" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Zapomniana-wyspa\u0000Zapomniana wyspa" ]
   }, {
     "_id" : "fd61cd173882219e|lublin|Kino Bajka",
     "filmId" : "fd61cd173882219e",
@@ -166388,7 +166388,7 @@
     "filmId" : "fe22aa92dbfe541c",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/OBCY?eid=707691#opis",
+    "filmUrl" : "https://biletyna.pl/film/OBCY",
     "showtimes" : [ {
       "dateTime" : "2026-10-09T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707691#opis",
@@ -166414,13 +166414,13 @@
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707697#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/OBCY?eid=707691#opis\u0000OBCY" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/OBCY\u0000OBCY" ]
   }, {
     "_id" : "fe22aa92dbfe541c|jastrzebie-zdroj|Teatr Elektryczny",
     "filmId" : "fe22aa92dbfe541c",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/OBCY?eid=694465#opis",
+    "filmUrl" : "https://biletyna.pl/film/OBCY",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=694465#opis",
@@ -166438,7 +166438,7 @@
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=694468#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/OBCY?eid=694465#opis\u0000OBCY" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/OBCY\u0000OBCY" ]
   }, {
     "_id" : "fe22aa92dbfe541c|krakow|Kino Pod Baranami",
     "filmId" : "fe22aa92dbfe541c",
@@ -166617,7 +166617,7 @@
     "filmId" : "fe2f7f2baeb7bf3a",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Ostatni-wiking-2025?eid=664611#opis",
+    "filmUrl" : "https://biletyna.pl/film/Ostatni-wiking-2025",
     "showtimes" : [ {
       "dateTime" : "2026-07-01T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Ostatni-wiking-2025?eid=664611#opis",
@@ -166627,19 +166627,19 @@
       "bookingUrl" : "https://biletyna.pl/film/Ostatni-wiking-2025?eid=664635#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Ostatni-wiking-2025?eid=664611#opis\u0000Ostatni wiking (2025)" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Ostatni-wiking-2025\u0000Ostatni wiking (2025)" ]
   }, {
     "_id" : "fe35a55641312693|grudziadz|Kinoteatr Rondo",
     "filmId" : "fe35a55641312693",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/One-to-One-John-i-Yoko?eid=668774#opis",
+    "filmUrl" : "https://biletyna.pl/film/One-to-One-John-i-Yoko",
     "showtimes" : [ {
       "dateTime" : "2026-06-14T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/One-to-One-John-i-Yoko?eid=668774#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/One-to-One-John-i-Yoko?eid=668774#opis\u0000One to One: John i Yoko" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/One-to-One-John-i-Yoko\u0000One to One: John i Yoko" ]
   }, {
     "_id" : "fe3cb5290ba01382|trojmiasto|Cinema1",
     "filmId" : "fe3cb5290ba01382",
@@ -166763,13 +166763,13 @@
     "filmId" : "fe5f0098fec55dbc",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Dreams?eid=664614#opis",
+    "filmUrl" : "https://biletyna.pl/film/Dreams",
     "showtimes" : [ {
       "dateTime" : "2026-07-08T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Dreams?eid=664614#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Dreams?eid=664614#opis\u0000Dreams" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Dreams\u0000Dreams" ]
   }, {
     "_id" : "fe677e48e4f667de|bydgoszcz|Kino Orzeł",
     "filmId" : "fe677e48e4f667de",
@@ -167367,7 +167367,7 @@
     "filmId" : "fe6d1a8e8aba0435",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Drama?eid=664622#opis",
+    "filmUrl" : "https://biletyna.pl/film/Drama",
     "showtimes" : [ {
       "dateTime" : "2026-08-05T21:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Drama?eid=664622#opis",
@@ -167377,7 +167377,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Drama?eid=664632#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Drama?eid=664622#opis\u0000Drama" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Drama\u0000Drama" ]
   }, {
     "_id" : "fe6d1a8e8aba0435|warszawa|Cinema City Arkadia",
     "filmId" : "fe6d1a8e8aba0435",
@@ -167698,7 +167698,7 @@
     "filmId" : "feb713e5dcecc057",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707257#opis",
+    "filmUrl" : "https://biletyna.pl/film/Gorzkie-swieta",
     "showtimes" : [ {
       "dateTime" : "2026-10-23T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707257#opis",
@@ -167720,7 +167720,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707271#opis",
       "format" : [ "2D", "NAP" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Gorzkie-swieta?eid=707257#opis\u0000Gorzkie święta" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Gorzkie-swieta\u0000Gorzkie święta" ]
   }, {
     "_id" : "feb713e5dcecc057|lublin|Kino Bajka",
     "filmId" : "feb713e5dcecc057",
@@ -167777,7 +167777,7 @@
     "filmId" : "feb88969c63ea2d3",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Niesamowita-historia-Mumbo-Jumbo?eid=668823#opis",
+    "filmUrl" : "https://biletyna.pl/film/Niesamowita-historia-Mumbo-Jumbo",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T13:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Niesamowita-historia-Mumbo-Jumbo?eid=668823#opis",
@@ -167799,7 +167799,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Niesamowita-historia-Mumbo-Jumbo?eid=668788#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Niesamowita-historia-Mumbo-Jumbo?eid=668823#opis\u0000Niesamowita historia Mumbo Jumbo" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Niesamowita-historia-Mumbo-Jumbo\u0000Niesamowita historia Mumbo Jumbo" ]
   }, {
     "_id" : "feb88969c63ea2d3|jastrzebie-zdroj|Centrum",
     "filmId" : "feb88969c63ea2d3",
@@ -168154,13 +168154,13 @@
     "filmId" : "fec68f03f94af958",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Klatwa-doliny-wezy?eid=667992#opis",
+    "filmUrl" : "https://biletyna.pl/film/Klatwa-doliny-wezy",
     "showtimes" : [ {
       "dateTime" : "2026-06-11T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Klatwa-doliny-wezy?eid=667992#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Klatwa-doliny-wezy?eid=667992#opis\u0000Klątwa doliny węży" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Klatwa-doliny-wezy\u0000Klątwa doliny węży" ]
   }, {
     "_id" : "fec68f03f94af958|krakow|Kino Kika",
     "filmId" : "fec68f03f94af958",
@@ -170249,13 +170249,13 @@
     "filmId" : "ff286d92fcce133a",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/To-byl-zwykly-przypadek?eid=664609#opis",
+    "filmUrl" : "https://biletyna.pl/film/To-byl-zwykly-przypadek",
     "showtimes" : [ {
       "dateTime" : "2026-06-26T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/To-byl-zwykly-przypadek?eid=664609#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/To-byl-zwykly-przypadek?eid=664609#opis\u0000To był zwykły przypadek" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/To-byl-zwykly-przypadek\u0000To był zwykły przypadek" ]
   }, {
     "_id" : "ff2a1b5028359194|warszawa|Kinoteka",
     "filmId" : "ff2a1b5028359194",
@@ -170415,7 +170415,7 @@
     "filmId" : "ff3ea348f89dfd5f",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Wartosc-sentymentalna?eid=664604#opis",
+    "filmUrl" : "https://biletyna.pl/film/Wartosc-sentymentalna",
     "showtimes" : [ {
       "dateTime" : "2026-06-13T21:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Wartosc-sentymentalna?eid=664604#opis",
@@ -170433,7 +170433,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Wartosc-sentymentalna?eid=664633#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wartosc-sentymentalna?eid=664604#opis\u0000Wartość sentymentalna" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Wartosc-sentymentalna\u0000Wartość sentymentalna" ]
   }, {
     "_id" : "ff3ea348f89dfd5f|warszawa|Kino Amondo",
     "filmId" : "ff3ea348f89dfd5f",
@@ -170829,7 +170829,7 @@
     "filmId" : "ff45f3e5d7dd80ab",
     "city" : "lipno",
     "cinema" : "Kino Nawojka",
-    "filmUrl" : "https://biletyna.pl/film/Mortal-Kombat-II?eid=670763#opis",
+    "filmUrl" : "https://biletyna.pl/film/Mortal-Kombat-II",
     "showtimes" : [ {
       "dateTime" : "2026-06-12T18:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Mortal-Kombat-II?eid=670763#opis",
@@ -170843,7 +170843,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Mortal-Kombat-II?eid=670764#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino Nawojka\u0000https://biletyna.pl/film/Mortal-Kombat-II?eid=670763#opis\u0000Mortal Kombat II" ]
+    "listingKeys" : [ "N\u0000Kino Nawojka\u0000https://biletyna.pl/film/Mortal-Kombat-II\u0000Mortal Kombat II" ]
   }, {
     "_id" : "ff45f3e5d7dd80ab|lodz|Cinema City Manufaktura",
     "filmId" : "ff45f3e5d7dd80ab",
@@ -171329,13 +171329,13 @@
     "filmId" : "ff5c8b638a5195de",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Milczaca-przyjaciolka?eid=667984#opis",
+    "filmUrl" : "https://biletyna.pl/film/Milczaca-przyjaciolka",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Milczaca-przyjaciolka?eid=667984#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Milczaca-przyjaciolka?eid=667984#opis\u0000Milcząca przyjaciółka" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Milczaca-przyjaciolka\u0000Milcząca przyjaciółka" ]
   }, {
     "_id" : "ff5c8b638a5195de|gliwice|Kino Amok",
     "filmId" : "ff5c8b638a5195de",
@@ -171669,13 +171669,13 @@
     "filmId" : "ff5c8b638a5195de",
     "city" : "stargard",
     "cinema" : "Kino PDK",
-    "filmUrl" : "https://biletyna.pl/film/Milczaca-przyjaciolka?eid=669676#opis",
+    "filmUrl" : "https://biletyna.pl/film/Milczaca-przyjaciolka",
     "showtimes" : [ {
       "dateTime" : "2026-06-18T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Milczaca-przyjaciolka?eid=669676#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Milczaca-przyjaciolka?eid=669676#opis\u0000Milcząca przyjaciółka" ]
+    "listingKeys" : [ "N\u0000Kino PDK\u0000https://biletyna.pl/film/Milczaca-przyjaciolka\u0000Milcząca przyjaciółka" ]
   }, {
     "_id" : "ff5c8b638a5195de|szczecin|Kino Pionier 1907",
     "filmId" : "ff5c8b638a5195de",
@@ -173500,7 +173500,7 @@
     "filmId" : "ff6b3ac6610122ec",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Dzien-objawienia?eid=668744#opis",
+    "filmUrl" : "https://biletyna.pl/film/Dzien-objawienia",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Dzien-objawienia?eid=668744#opis",
@@ -173538,7 +173538,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Dzien-objawienia?eid=668825#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Dzien-objawienia?eid=668744#opis\u0000Dzień objawienia" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Dzien-objawienia\u0000Dzień objawienia" ]
   }, {
     "_id" : "ff6b3ac6610122ec|inowroclaw|Kinomax",
     "filmId" : "ff6b3ac6610122ec",
@@ -173758,7 +173758,7 @@
     "filmId" : "ff6b3ac6610122ec",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Dzien-objawienia?eid=669602#opis",
+    "filmUrl" : "https://biletyna.pl/film/Dzien-objawienia",
     "showtimes" : [ {
       "dateTime" : "2026-06-10T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Dzien-objawienia?eid=669602#opis",
@@ -173820,7 +173820,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Dzien-objawienia?eid=669616#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Dzien-objawienia?eid=669602#opis\u0000Dzień objawienia" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Dzien-objawienia\u0000Dzień objawienia" ]
   }, {
     "_id" : "ff6b3ac6610122ec|jelenia-gora|Helios Jelenia Góra",
     "filmId" : "ff6b3ac6610122ec",
@@ -183134,13 +183134,13 @@
     "filmId" : "ff7b88ec9ffc438a",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/TESTAMENT-ANN-LEE?eid=668007#opis",
+    "filmUrl" : "https://biletyna.pl/film/TESTAMENT-ANN-LEE",
     "showtimes" : [ {
       "dateTime" : "2026-06-18T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/TESTAMENT-ANN-LEE?eid=668007#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/TESTAMENT-ANN-LEE?eid=668007#opis\u0000TESTAMENT ANN LEE" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/TESTAMENT-ANN-LEE\u0000TESTAMENT ANN LEE" ]
   }, {
     "_id" : "ff7b88ec9ffc438a|warszawa|Kino Cytadela",
     "filmId" : "ff7b88ec9ffc438a",
@@ -183170,7 +183170,7 @@
     "filmId" : "ff87480637f9f9b1",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704067#opis",
+    "filmUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO",
     "showtimes" : [ {
       "dateTime" : "2026-10-03T14:30:00",
       "bookingUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704067#opis",
@@ -183188,7 +183188,7 @@
       "bookingUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704070#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704067#opis\u0000Dzień dziecka księdza Jana Kaczkowskiego" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO\u0000Dzień dziecka księdza Jana Kaczkowskiego" ]
   }, {
     "_id" : "ff97750cb78f68a2|lodz|Kino NCKF EC1",
     "filmId" : "ff97750cb78f68a2",
@@ -183206,7 +183206,7 @@
     "filmId" : "ffa1d03f286356c0",
     "city" : "jastrzebie-zdroj",
     "cinema" : "Teatr Elektryczny",
-    "filmUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707208#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa",
     "showtimes" : [ {
       "dateTime" : "2026-10-02T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707208#opis",
@@ -183256,13 +183256,13 @@
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707220#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707208#opis\u0000Tedi i magiczna lampa" ]
+    "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Tedi-i-magiczna-lampa\u0000Tedi i magiczna lampa" ]
   }, {
     "_id" : "ffa1d03f286356c0|slupca|Kino MOK",
     "filmId" : "ffa1d03f286356c0",
     "city" : "slupca",
     "cinema" : "Kino MOK",
-    "filmUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699548#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa",
     "showtimes" : [ {
       "dateTime" : "2026-09-26T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699548#opis",
@@ -183284,7 +183284,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699552#opis",
       "format" : [ "2D", "DUB" ]
     } ],
-    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699548#opis\u0000Tedi i magiczna lampa" ]
+    "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Tedi-i-magiczna-lampa\u0000Tedi i magiczna lampa" ]
   }, {
     "_id" : "ffa73013f889da24|lublin|Kino Bajka",
     "filmId" : "ffa73013f889da24",
@@ -183302,14 +183302,14 @@
     "filmId" : "ffa91f554655f7ef",
     "city" : "opoczno",
     "cinema" : "Koneckie Centrum Kultury",
-    "filmUrl" : "https://biletyna.pl/film/Popieluszko-wolnosc-jest-w-nas-projekcja-filmu?eid=700647#opis",
+    "filmUrl" : "https://biletyna.pl/film/Popieluszko-wolnosc-jest-w-nas-projekcja-filmu",
     "showtimes" : [ {
       "dateTime" : "2026-10-20T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Popieluszko-wolnosc-jest-w-nas-projekcja-filmu?eid=700647#opis",
       "room" : "sala widowiskowa",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Popieluszko-wolnosc-jest-w-nas-projekcja-filmu?eid=700647#opis\u0000\"Popiełuszko - wolność jest w nas\" - projekcja filmu" ]
+    "listingKeys" : [ "N\u0000Koneckie Centrum Kultury\u0000https://biletyna.pl/film/Popieluszko-wolnosc-jest-w-nas-projekcja-filmu\u0000\"Popiełuszko - wolność jest w nas\" - projekcja filmu" ]
   }, {
     "_id" : "ffaacb80592135af|warszawa|Kino Muranów",
     "filmId" : "ffaacb80592135af",
@@ -183390,13 +183390,13 @@
     "filmId" : "ffb6e357a6c2cbe9",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Nienasyceni?eid=664610#opis",
+    "filmUrl" : "https://biletyna.pl/film/Nienasyceni",
     "showtimes" : [ {
       "dateTime" : "2026-06-27T21:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Nienasyceni?eid=664610#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Nienasyceni?eid=664610#opis\u0000Nienasyceni" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Nienasyceni\u0000Nienasyceni" ]
   }, {
     "_id" : "ffb7d2bc7feb7cb1|bialystok|Helios Biała",
     "filmId" : "ffb7d2bc7feb7cb1",
@@ -184006,13 +184006,13 @@
     "filmId" : "ffb945d9a915cdb9",
     "city" : "grudziadz",
     "cinema" : "Kinoteatr Rondo",
-    "filmUrl" : "https://biletyna.pl/film/Dom-Dobry?eid=703207#opis",
+    "filmUrl" : "https://biletyna.pl/film/Dom-Dobry",
     "showtimes" : [ {
       "dateTime" : "2026-09-27T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Dom-Dobry?eid=703207#opis",
       "format" : [ "2D" ]
     } ],
-    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Dom-Dobry?eid=703207#opis\u0000Dom Dobry" ]
+    "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Dom-Dobry\u0000Dom Dobry" ]
   }, {
     "_id" : "ffc5c129d088b673|krakow|Kino Pod Baranami",
     "filmId" : "ffc5c129d088b673",
@@ -184132,7 +184132,7 @@
     "filmId" : "ffd138e5bf3af7e1",
     "city" : "czechowice-dziedzice",
     "cinema" : "Świt",
-    "filmUrl" : "https://biletyna.pl/film/Chlopiec-na-krancach-swiata?eid=674821#opis",
+    "filmUrl" : "https://biletyna.pl/film/Chlopiec-na-krancach-swiata",
     "showtimes" : [ {
       "dateTime" : "2026-06-30T11:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Chlopiec-na-krancach-swiata?eid=674821#opis",
@@ -184142,7 +184142,7 @@
       "bookingUrl" : "https://biletyna.pl/film/Chlopiec-na-krancach-swiata?eid=674822#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Chlopiec-na-krancach-swiata?eid=674821#opis\u0000Chłopiec na krańcach świata" ]
+    "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Chlopiec-na-krancach-swiata\u0000Chłopiec na krańcach świata" ]
   }, {
     "_id" : "ffd138e5bf3af7e1|czestochowa|Cinema City Wolność",
     "filmId" : "ffd138e5bf3af7e1",
@@ -184549,13 +184549,13 @@
     "filmId" : "ffdf9b834d79855a",
     "city" : "trojmiasto",
     "cinema" : "Kino na Szekspirowskim",
-    "filmUrl" : "https://biletyna.pl/film/Tajny-Agent?eid=664629#opis",
+    "filmUrl" : "https://biletyna.pl/film/Tajny-Agent",
     "showtimes" : [ {
       "dateTime" : "2026-08-21T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Tajny-Agent?eid=664629#opis",
       "format" : [ ]
     } ],
-    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Tajny-Agent?eid=664629#opis\u0000Tajny Agent" ]
+    "listingKeys" : [ "N\u0000Kino na Szekspirowskim\u0000https://biletyna.pl/film/Tajny-Agent\u0000Tajny Agent" ]
   }, {
     "_id" : "ffdf9b834d79855a|warszawa|Kino Muranów",
     "filmId" : "ffdf9b834d79855a",
