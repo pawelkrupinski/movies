@@ -233,7 +233,6 @@ effect	scripts/convergence_local.py	1
 effect	scripts/convergence_local.py:files	8
 effect	scripts/convergence_local.py:network	1
 effect	scripts/coupling_report.py:files	8
-effect	scripts/coverage_touched.py:files	2
 effect	scripts/deploy_watch.py	1
 effect	scripts/design-rules/design_check.py:files	3
 effect	scripts/design-rules/exemptions.py:files	2
@@ -285,7 +284,6 @@ effect	scripts/identity_slice_cli_keys.py:files	4
 effect	scripts/identity_slice_cli_modes.py:files	6
 effect	scripts/identity_slice_cli_options.py:files	1
 effect	scripts/identity_slice_cli_run.py:files	1
-effect	scripts/identity_slice_coverage.py:files	5
 effect	scripts/identity_slice_refresh.py:files	8
 effect	scripts/identity_stamp_carry_proof.py	1
 effect	scripts/identity_stamp_carry_published.py:files	9
@@ -311,7 +309,6 @@ effect	scripts/ios_compile_check.py:files	5
 effect	scripts/ios_release.py	2
 effect	scripts/ios_release.py:files	9
 effect	scripts/js_quality_report.py	1
-effect	scripts/js_quality_report.py:files	6
 effect	scripts/land_precheck.py:files	3
 effect	scripts/lib/code_tools/js_quality_tools.py:files	2
 effect	scripts/lib/code_tools/pinned_npm_tools.py:files	5
@@ -367,11 +364,9 @@ effect	scripts/local-mirror/service.py	3
 effect	scripts/local-mirror/service.py:files	6
 effect	scripts/local-mirror/start_local_mongo.py	1
 effect	scripts/local-mirror/start_local_mongo.py:files	3
-effect	scripts/mutation_check.py:files	3
 effect	scripts/ops/dumpheap.py	2
 effect	scripts/ops/dumpheap.py:files	5
 effect	scripts/ops/dumpheap.py:network	1
-effect	scripts/poster_eval.py:files	1
 effect	scripts/poster_eval_dataset.py	1
 effect	scripts/poster_eval_dataset.py:files	6
 effect	scripts/poster_eval_images.py	1
@@ -401,7 +396,6 @@ effect	scripts/tool_catalogue.py	1
 effect	scripts/tool_catalogue.py:files	11
 effect	scripts/touched_tree_fixture.py	1
 effect	scripts/touched_tree_fixture.py:files	12
-effect	scripts/zinc_orphans.py:files	2
 mixed	.github/scripts/convergence_bisect.py:Bisect.bisect	4
 mixed	.github/scripts/convergence_bisect.py:Bisect.halve	4
 mixed	.github/scripts/convergence_bisect.py:Bisect.pathspecs	7
@@ -935,9 +929,6 @@ mixed	scripts/coupling_report.py:CouplingReport.sbt	4
 mixed	scripts/coupling_report.py:CouplingReport.update	3
 mixed	scripts/coupling_report.py:options	8
 mixed	scripts/coupling_report.py:read_simulate	3
-mixed	scripts/coverage_touched.py:kept_reports	3
-mixed	scripts/coverage_touched.py:measure	5
-mixed	scripts/coverage_touched.py:scoverage_xml	4
 mixed	scripts/deploy_watch.py:prometheus_query	4
 mixed	scripts/design-rules/design_check.py:ratchet	4
 mixed	scripts/design-rules/extractors.py:by_language	3
@@ -1078,7 +1069,7 @@ mixed	scripts/identity_slice_cli_options.py:path_flag	3
 mixed	scripts/identity_slice_cli_run.py:Slicer.run_at	7
 mixed	scripts/identity_slice_cli_run.py:Slicer.serve_at	7
 mixed	scripts/identity_slice_coverage.py:Coverage.lay_out	6
-mixed	scripts/identity_slice_coverage.py:Coverage.repin	5
+mixed	scripts/identity_slice_coverage.py:Coverage.repin	4
 mixed	scripts/identity_slice_coverage.py:Coverage.run	3
 mixed	scripts/identity_slice_refresh.py:Refresh.emit	4
 mixed	scripts/identity_slice_refresh.py:Refresh.repin	5
@@ -1136,7 +1127,6 @@ mixed	scripts/ios_release.py:build_number	3
 mixed	scripts/ios_release.py:check_sdk	4
 mixed	scripts/ios_release.py:run_logged	4
 mixed	scripts/js_quality_report.py:ensure_tools	5
-mixed	scripts/js_quality_report.py:read_word	7
 mixed	scripts/js_quality_report.py:report	3
 mixed	scripts/js_quality_report.py:run	5
 mixed	scripts/land_precheck.py:Precheck.finish	3
@@ -1352,9 +1342,6 @@ mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.primary	3
 mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.started	5
 mixed	scripts/local-mirror/start_local_mongo.py:installed_formula	3
 mixed	scripts/local-mirror/start_local_mongo.py:output	4
-mixed	scripts/mutation_check.py:measure	4
-mixed	scripts/mutation_check.py:mutated	4
-mixed	scripts/mutation_check.py:newest_report	4
 mixed	scripts/ops/dumpheap.py:attach	6
 mixed	scripts/own_mongod.py:run	3
 mixed	scripts/page_tests_local.py:PageTests.must	3
@@ -1453,7 +1440,5 @@ mixed	scripts/vault_env.py:ensure_vault_env	3
 mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8
 mixed	scripts/wait_for.py:first_match	3
-mixed	scripts/zinc_orphans.py:doomed_directories	6
-mixed	scripts/zinc_orphans.py:prune	4
 fanout	scripts/design-rules/design_check.py	10
 distance	scripts/ci	0.4

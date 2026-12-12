@@ -127,7 +127,7 @@ def tools_dir(files: Files, env: Mapping[str, str]) -> str:
 
 
 def has_eslint(installed: str) -> bool:
-    return machine.is_executable(os.path.join(installed, "node_modules", ".bin", "eslint"))
+    return os.access(os.path.join(installed, "node_modules", ".bin", "eslint"), os.X_OK)
 
 
 def ensure_tools(installed: str, env: Mapping[str, str]) -> None:
