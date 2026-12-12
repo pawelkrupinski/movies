@@ -63,6 +63,6 @@ class KinoSpektrumClientSpec extends AnyFlatSpec with Matchers with OptionValues
     movies.find(_.movie.title == "Zimna wojna").value.synopsis.value should not be empty
     movies.flatMap(_.synopsis) should not be empty
     all(movies.flatMap(_.synopsis)) should not endWith "..."
-    all(movies.flatMap(_.synopsis).map(_.toLowerCase)) should not include "reżyseria:"
+    all(movies.flatMap(_.synopsis).map(_.toLowerCase(java.util.Locale.ROOT))) should not include "reżyseria:"
   }
 }

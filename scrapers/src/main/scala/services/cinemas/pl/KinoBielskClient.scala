@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{AgeRating, ListingFacts, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.{HttpFetch, TimeValue}
 
@@ -61,19 +61,15 @@ object KinoBielskClient {
   private val PrimeRuntime = """(\d{2,3})'""".r
   private val ClubAge      = """(?i)\bod\s*(\d{1,2})\s*r\.?\s*ż""".r
 
-  private case class RawSlot(title: String, dateTime: LocalDateTime, year: Option[Int], runtime: Option[Int], ageRating: Option[String])
+  private case class RawSlot(title: String, dateTime: LocalDateTime, facts: ListingFacts)
 
   def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
     val slots = document.select("div.w3-padding").asScala.toSeq.flatMap(parseScreening)
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>
-      CinemaMovie(
-        movie     = Movie(title, releaseYear = group.first.year, runtimeMinutes = group.flatMap(_.runtime).headOption),
-        cinema    = cinema,
-        ageRating = group.flatMap(_.ageRating).headOption,
-        showtimes = showtimes
-      )
+      val facts = ListingFacts.firstStated(group.map(_.facts))
+      facts.onto(CinemaMovie(movie = facts.movie(title), cinema = cinema, showtimes = showtimes))
     }
   }
 
@@ -98,7 +94,7 @@ object KinoBielskClient {
         case Some(m) => (m.group(1), ScraperParse.productionMeta(info)._2)
         case None    => (OwnTitle.findFirstMatchIn(info).map(_.group(1)).getOrElse(info), ScraperParse.productionMeta(info)._2)
       }
-      RawSlot(title.trim, dateTime, year, runtimeOf(info), ageOf(info))
+      RawSlot(title.trim, dateTime, ListingFacts(year = year, runtime = runtimeOf(info), ageRating = ageOf(info)))
     }
   }
 }

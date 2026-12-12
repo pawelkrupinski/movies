@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{AgeRating, ScrapeClock, ScraperParse}
+import services.cinemas.common.{AgeRating, ListingFacts, ScrapeClock, ScraperParse}
 import services.titles.FormatTags
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.{HttpFetch, TimeValue}
@@ -68,9 +68,8 @@ object KinoSpojniaClient {
     dateTime: LocalDateTime,
     booking:  Option[String],
     filmUrl:  Option[String],
-    meta:     GrayMeta,
     format:   List[String],
-    age:      Option[String]
+    facts:    ListingFacts
   )
 
   private[cinemas] def parseGrayMeta(line: String): GrayMeta = {
@@ -107,30 +106,21 @@ object KinoSpojniaClient {
         filmUrl  = Option(titleElement.attr("abs:href")).filter(_.nonEmpty),
         // Gray metadata line e.g. "135', USA, 2026, Sci-fi" → runtime, countries,
         // release year, genres.
-        meta     = Option(t.selectFirst("div[style*=808080]"))
-                     .map(d => parseGrayMeta(d.text)).getOrElse(GrayMeta()),
         // The badges beside the title: "seans 2D", "dubbing", "napisy" bill the screening, "od 12 lat" the film
         // ("bez ograniczeń wiekowych" states no age).
         format   = FormatTags.formatTokensIn(badges.mkString(" ")).distinct.toList,
-        age      = badges.flatMap(AgeRating.polishMinimumAge).headOption
+        // Gray metadata line e.g. "135', USA, 2026, Sci-fi" → runtime, countries, release year, genres.
+        facts    = factsOf(Option(t.selectFirst("div[style*=808080]")).map(d => parseGrayMeta(d.text)).getOrElse(GrayMeta()),
+                     badges.flatMap(AgeRating.polishMinimumAge).headOption)
       )
     }
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, format = s.format)) { (title, group, showtimes) =>
-      val metas = group.map(_.meta)
-      CinemaMovie(
-        movie     = Movie(
-          title,
-          runtimeMinutes = metas.flatMap(_.runtime).headOption,
-          releaseYear    = metas.flatMap(_.year).headOption,
-          countries      = metas.map(_.countries).find(_.nonEmpty).getOrElse(Seq.empty),
-          genres         = metas.map(_.genres).find(_.nonEmpty).getOrElse(Seq.empty)
-        ),
-        cinema    = cinema,
-        ageRating = group.flatMap(_.age).headOption,
-        filmUrl   = group.flatMap(_.filmUrl).headOption,
-        showtimes = showtimes
-      )
+      val facts = ListingFacts.firstStated(group.map(_.facts))
+      facts.onto(CinemaMovie(movie = facts.movie(title), cinema = cinema, filmUrl = group.flatMap(_.filmUrl).headOption, showtimes = showtimes))
     }
   }
+
+  private def factsOf(meta: GrayMeta, age: Option[String]): ListingFacts =
+    ListingFacts(year = meta.year, runtime = meta.runtime, countries = meta.countries, genres = meta.genres, ageRating = age)
 }
