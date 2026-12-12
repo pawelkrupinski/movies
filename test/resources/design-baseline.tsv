@@ -214,6 +214,8 @@ effect	scripts/ci/sbt_guard.py	1
 effect	scripts/ci/sbt_guard.py:files	1
 effect	scripts/ci/shard_tests.py:files	1
 effect	scripts/ci/shard_weights.py:files	1
+effect	scripts/ci/shell_py_progress.py	1
+effect	scripts/ci/shell_py_progress.py:files	1
 effect	scripts/ci/start_mongo_replset.py	1
 effect	scripts/ci/start_mongo_replset.py:files	4
 effect	scripts/ci/stress_races.py	1
@@ -324,7 +326,6 @@ effect	scripts/identity_stamp_carry_ranges.py:files	2
 effect	scripts/identity_stamp_carry_rows.py:files	6
 effect	scripts/identity_tool_fixture.py:files	1
 effect	scripts/identity_what_if.py:files	1
-effect	scripts/identity_what_if_attribution.py:files	3
 effect	scripts/identity_what_if_cli.py	1
 effect	scripts/identity_what_if_cli_context.py:files	3
 effect	scripts/identity_what_if_cli_country.py:files	4
@@ -368,6 +369,7 @@ effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:files	9
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/identity_tooling/identity_measure_refs.py:files	2
+effect	scripts/lib/identity_tooling/identity_what_if_attribution.py:files	3
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
 effect	scripts/lib/identity_tooling/identity_what_if_record.py:files	5
 effect	scripts/lib/mobile/store_screenshots_common.py	2
@@ -442,8 +444,6 @@ effect	scripts/sbt-warm:files	6
 effect	scripts/sbt_warm_fixture.py:files	11
 effect	scripts/scalafix_move.py:files	3
 effect	scripts/scalafix_tree_fixture.py:files	2
-effect	scripts/shell_py_progress.py	1
-effect	scripts/shell_py_progress.py:files	1
 effect	scripts/stall_watch.py	2
 effect	scripts/stall_watch.py:files	6
 effect	scripts/title_trace.py:files	5
@@ -914,6 +914,9 @@ mixed	scripts/ci/scheduled_failure_issue.py:Report.alert	3
 mixed	scripts/ci/scheduled_failure_issue.py:Report.open_issue_titled	5
 mixed	scripts/ci/scheduled_failure_issue.py:gh	4
 mixed	scripts/ci/shard_tests.py:read_weights	4
+mixed	scripts/ci/shell_py_progress.py:Tree.__init__	3
+mixed	scripts/ci/shell_py_progress.py:cat_files	3
+mixed	scripts/ci/shell_py_progress.py:read_tools	4
 mixed	scripts/ci/start_mongo_replset.py:Starter.__init__	10
 mixed	scripts/ci/start_mongo_replset.py:Starter.container_exited	5
 mixed	scripts/ci/start_mongo_replset.py:Starter.data_directory	7
@@ -1181,11 +1184,6 @@ mixed	scripts/identity_stamp_carry_rows.py:what_if_steps	5
 mixed	scripts/identity_stamp_carry_rows.py:write_rows	8
 mixed	scripts/identity_tool_fixture.py:tool_repo	3
 mixed	scripts/identity_what_if.py:run_select	6
-mixed	scripts/identity_what_if_attribution.py:Sources.callers	4
-mixed	scripts/identity_what_if_attribution.py:Sources.files	4
-mixed	scripts/identity_what_if_attribution.py:Sources.lines	4
-mixed	scripts/identity_what_if_attribution.py:changes_between	6
-mixed	scripts/identity_what_if_attribution.py:read_roots	5
 mixed	scripts/identity_what_if_cli_bisect.py:Bisect.run	8
 mixed	scripts/identity_what_if_cli_context.py:lines_of	3
 mixed	scripts/identity_what_if_cli_context.py:tools_hash	3
@@ -1314,6 +1312,11 @@ mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
 mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:MeasurePush.push	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:laid_over	5
+mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.callers	4
+mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.files	4
+mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.lines	4
+mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:changes_between	6
+mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:read_roots	5
 mixed	scripts/lib/identity_tooling/identity_what_if_record.py:TakesDownloads.download	4
 mixed	scripts/lib/identity_tooling/identity_what_if_record.py:record_verdict	4
 mixed	scripts/lib/mobile/store_screenshots_common.py:Store.destination	4
@@ -1531,9 +1534,6 @@ mixed	scripts/scalafix_organize.py:check	3
 mixed	scripts/scalafix_organize.py:organize	6
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.sbt_calls	3
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.work_left	3
-mixed	scripts/shell_py_progress.py:Tree.__init__	3
-mixed	scripts/shell_py_progress.py:cat_files	3
-mixed	scripts/shell_py_progress.py:read_tools	4
 mixed	scripts/stall_watch.py:declare_stalled	3
 mixed	scripts/stall_watch.py:end_all	3
 mixed	scripts/stall_watch.py:exists	3
@@ -1574,5 +1574,4 @@ mixed	scripts/wait_for.py:first_match	3
 mixed	scripts/zinc_orphans.py:doomed_directories	6
 mixed	scripts/zinc_orphans.py:prune	4
 fanout	scripts/design-rules/design_check.py	10
-distance	scripts/ci	0.41
-dircycle	scripts|scripts/ci	2
+distance	scripts/ci	0.42

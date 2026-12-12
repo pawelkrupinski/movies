@@ -3,7 +3,7 @@
 served from the check's cache, kept under rules that name no code, so a commit pays only for the families its code can
 move -- and a full cold walk runs nightly (convergence-daily.yml).
 
-The mapping is the what-if's (scripts/identity_what_if.py `attribute`): the changed code walked up its callers to the
+The mapping is the what-if's (scripts/lib/identity_tooling/identity_what_if_attribution.py `attribute`): the changed code walked up its callers to the
 rule roots (scripts/identity-what-if-roots.tsv), and the rule-id patterns those roots can move. A family is walked again
 when any rule its walk fired -- in any subset, the check's verdict records them -- or its index entry fired matches one.
 Anything the mapping cannot attribute walks EVERY family and says why: the agreement stage, code outside the identity
@@ -24,11 +24,12 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-import identity_what_if as what_if  # noqa: E402
-
 sys.path.insert(0, HERE)
 import header_tsv  # noqa: E402
+from identity_tooling import identity_what_if_attribution as attribution  # noqa: E402
+
+# the what-if's rule roots (scripts/identity_what_if.py select reads the same file)
+ROOTS = os.path.join(os.path.dirname(HERE), "identity-what-if-roots.tsv")
 
 # the check's own tools: a change to one walks every family (nothing about the code names which families it moves)
 CHECK_TOOLS = (
@@ -41,18 +42,18 @@ CHECK_TOOLS = (
     "scripts/ci/identity-family-check.sh",
     "scripts/ci/family_reach.py",
     "scripts/identity_what_if.py",
-    "scripts/identity_what_if_attribution.py",
+    "scripts/lib/identity_tooling/identity_what_if_attribution.py",
     "scripts/identity-what-if-roots.tsv",
 )
 
 
 def reach(repo, base, head):
     """(patterns, why): `['*']` for ALL, `[]` for none."""
-    changes = what_if.changes_between(repo, base, head)
+    changes = attribution.changes_between(repo, base, head)
     tools = sorted({path for path, *_ in changes if path in CHECK_TOOLS})
     if tools:
         return ["*"], f"the family check's own tools changed ({' '.join(tools)})"
-    patterns, why = what_if.attribute(changes, what_if.Sources(repo, base, head), what_if.read_roots(what_if.ROOTS))
+    patterns, why = attribution.attribute(changes, attribution.Sources(repo, base, head), attribution.read_roots(ROOTS))
     if patterns is None:
         return ["*"], why
     if not patterns:
@@ -69,7 +70,7 @@ def price(walks, patterns):
     every = sum(float(w["seconds"].replace(",", ".")) for w in walks)
     if "*" in patterns:
         return len(walks), every, len(walks), every
-    hit = [w for w in walks if what_if.matches(w["rules"].split() if w.get("rules") else [], patterns)]
+    hit = [w for w in walks if attribution.matches(w["rules"].split() if w.get("rules") else [], patterns)]
     return len(hit), sum(float(w["seconds"].replace(",", ".")) for w in hit), len(walks), every
 
 

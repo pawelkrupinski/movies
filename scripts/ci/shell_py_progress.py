@@ -3,7 +3,7 @@
 MIGRATE tools (scripts/shell-py-progress/migrate-tools.tsv, its 95 in rank order) done, queued and left, by name, and the
 repository's shell and Python lines -- tools and tests apart -- at the analysis's base against now.
 
-  scripts/shell_py_progress.py [--start REV] [--rev REV] [--queued REF]... [--tools TSV] [--repo DIR] [--no-fetch]
+  scripts/ci/shell_py_progress.py [--start REV] [--rev REV] [--queued REF]... [--tools TSV] [--repo DIR] [--no-fetch]
 
   --start REV   the analysis's base (default 674883d11)
   --rev REV     now (default origin/main, fetched first unless --no-fetch)
@@ -25,7 +25,7 @@ import sys
 from dataclasses import dataclass
 from typing import Collection, Dict, List, Mapping, Optional, Sequence, Tuple
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 import tool_git  # noqa: E402
 

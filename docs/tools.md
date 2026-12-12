@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (332)
+## Landing and CI (333)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -243,6 +243,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/serve-file.sh` | Serve <dir> on 127.0.0.1 over HTTP, in the background, and print the URL of <name> in it once the server answers | `scripts/ci/serve-file.sh` | 1 tool | serve-file-test.sh | KEEP |
 | `scripts/ci/shard_tests.py` | TEST SHARDS: one shard of a list of sbt test lines, so N jobs run what one job ran, each class exactly once. | `scripts/ci/shard_tests.py` | 3 tools | shard_tests_test.py | Python |
 | `scripts/ci/shard_weights.py` | THE SHARD WEIGHTS, REFRESHED (scripts/ci/shard-weights-identity.tsv, which scripts/ci/shard_tests.py balances the | `scripts/ci/shard_weights.py` | 1 tool | shard_weights_test.py | Python |
+| `scripts/ci/shell_py_progress.py` | THE SHELL-TO-PYTHON MIGRATION'S PROGRESS (/Users/pawel/Documents/shell-to-python-migration.md): the analysis's | `scripts/ci/shell_py_progress.py` | 1 tool | shell_py_progress_test.py | Python |
 | `scripts/ci/shellcheck-action-runs.sh` | Shellcheck the `run:` blocks of composite actions (.github/actions/*/action.yml) | `scripts/ci/shellcheck-action-runs.sh` | wf ci; hook pre-push; 1 tool | shellcheck-action-runs-test.sh | KEEP |
 | `scripts/ci/stop-stray-sbt.sh` | End every JVM an earlier step left running in this build | `scripts/ci/stop-stray-sbt.sh` | wf country-convergence-leg, main; 5 tools | stop_stray_sbt_test.py | KEEP |
 | `scripts/ci/stop_stray_sbt.py` | stop-stray-sbt.sh: end every JVM an earlier step left running in this build, so the step about to compile (or the | `scripts/ci/stop_stray_sbt.py` | 1 tool | stop_stray_sbt_test.py | Python |
@@ -574,7 +575,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_tool_fixture.py` | The scratch repository the black-box tests of the ref-laying identity tools share (title_trace_test.py, | `imported` | by hand | - | Python |
 | `scripts/identity_tools_cli.py` | WHAT THE LOCAL IDENTITY TOOLS SHARE, AS A COMMAND (scripts/identity-tools runs this; it replaces the sourced | `python3 scripts/identity_tools_cli.py` | wf main; 3 tools | identity_tools_cli_test.py | Python |
 | `scripts/identity_what_if.py` | THE LOCAL WHAT-IF's two judgements (scripts/identity-what-if runs the resolves): which families a change can reach, | `python3 scripts/identity_what_if.py` | skill identity-investigation; 9 tools | identity_what_if_test.py | Python |
-| `scripts/identity_what_if_attribution.py` | WHICH RULES A CHANGE CAN REACH (the SELECT half of scripts/identity_what_if.py, whose header says how the mapping reads): | `imported` | 2 tools | - | Python |
 | `scripts/identity_what_if_cli.py` | A LOCAL WHAT-IF OF A RESOLVER CHANGE over prod's current corpus, in minutes: the base's and the head's model resolve | `scripts/identity_what_if_cli.py` | 12 tools | identity_what_if_cli_test.py | Python |
 | `scripts/identity_what_if_cli_bisect.py` | --bisect GOOD BAD (scripts/identity_what_if_cli.py): the commit of GOOD..BAD (first parent) whose code moved the take | `imported` | 2 tools | - | Python |
 | `scripts/identity_what_if_cli_context.py` | What every part of identity-what-if (scripts/identity_what_if_cli.py) shares: the options, the environment it runs | `imported` | 9 tools | - | Python |
@@ -590,7 +590,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_what_if_cli_sides_values.py` | The pure decisions of identity_what_if_cli_sides.py: which kept snapshot directory is whole, which is the freshest within | `imported` | 1 tool | identity_what_if_cli_sides_values_test.py | Python |
 | `scripts/identity_what_if_cli_verdict.py` | THE VERDICT RECORD (scripts/identity_what_if_cli.py): a line a country finished, under (head, base), written by | `imported` | 4 tools | - | Python |
 | `scripts/identity_what_if_takes.py` | WHAT A CHANGE'S TAKES DID (the DIFF half of scripts/identity_what_if.py, whose header says how it reads): each listing's base | `imported` | 1 tool | - | Python |
-| `scripts/identity_what_if_transient.py` | THE TRANSIENT (scripts/identity_what_if_cli.py; the owner, 2026-12-04): what a worker booting with nothing kept SERVES | `imported` | 6 tools | identity_what_if_transient_test.py | Python |
 | `scripts/label-lookup` | Every hand judgement touching one listing or one film, with who added it and when, and what prod takes today. | `scripts/label-lookup` | skill CLAUDE.md, identity-investigation; 8 tools | label-lookup-test.sh | Python |
 | `scripts/lib/identity_tooling/base/identity_context.py` | WHAT THE LOCAL IDENTITY TOOLS' CACHE FUNCTIONS SHARE (scripts/lib; scripts/identity-tools's variables, identity_log, | `imported` | wf main | - | Python |
 | `scripts/lib/identity_tooling/base/identity_lock.py` | THE MACHINE-WIDE LOCK OF A DOWNLOAD, A LAYOUT OR A COMPILE (scripts/lib; scripts/identity-tools's identity_locked): one | `imported` | wf main | - | Python |
@@ -613,7 +612,9 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/identity_tooling/identity_measure_refs.py` | THE COMMITS AND BRANCHES A CI MEASURE RUNS ON (scripts/lib; scripts/identity-tools's identity_main_ci_over, | `imported` | wf main; 1 tool | - | Python |
 | `scripts/lib/identity_tooling/identity_tools.py` | WHAT THE LOCAL IDENTITY TOOLS SHARE, THE FUNCTIONS OF scripts/identity-tools THAT NEED NO CALLING SHELL (scripts/lib; | `imported` | wf main; 4 tools | identity_tools_test.py | Python |
 | `scripts/lib/identity_tooling/identity_tools_refs.py` | THE COMMANDS OF scripts/lib/identity_tooling/identity_tools.py ABOUT A CI MEASURE'S COMMITS AND A RUN'S RESULTS: the commits and branches a | `imported` | wf main; 1 tool | - | Python |
+| `scripts/lib/identity_tooling/identity_what_if_attribution.py` | WHICH RULES A CHANGE CAN REACH (the SELECT half of scripts/identity_what_if.py, whose header says how the mapping reads): | `imported` | 1 tool | - | Python |
 | `scripts/lib/identity_tooling/identity_what_if_record.py` | THE WHAT-IF VERDICT RECORD, AND A CONVERGENCE RUN'S TAKES (scripts/lib; scripts/identity-tools's what_if_* functions and | `imported` | wf main; 1 tool | - | Python |
+| `scripts/lib/identity_tooling/identity_what_if_transient.py` | THE TRANSIENT (scripts/identity_what_if_cli.py; the owner, 2026-12-04): what a worker booting with nothing kept SERVES | `imported` | 6 tools | identity_what_if_transient_test.py | Python |
 | `scripts/listing-history` | One listing's identity take over time, grouped by the worker deploy that logged it | `scripts/listing-history` | skill CLAUDE.md, identity-investigation; 4 tools | listing_history_test.py | KEEP |
 | `scripts/listing_history.py` | ONE LISTING'S IDENTITY TAKE OVER TIME (scripts/listing-history). | `scripts/listing_history.py` | 6 tools | listing_history_test.py | Python |
 | `scripts/listing_history_changes.py` | The take-change lines of scripts/listing-history: a production `identity take change:` log line (VictoriaLogs JSON, or | `imported` | 2 tools | - | Python |
@@ -853,7 +854,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (197)
+## Dev (196)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -1026,7 +1027,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/scratch-git.sh` | Throwaway git repositories for the shell test scripts — and nothing else, ever | `bash scripts/scratch-git.sh` | 2 tools | scratch-git-test.sh | KEEP |
 | `scripts/scratch-zinc.sh` | A stand-in Zinc analysis for the shell test scripts: what scripts/zinc_orphans.py reads of a real one | `bash scripts/scratch-zinc.sh` | 1 tool | - | KEEP |
 | `scripts/shell-spec.sh` | The assertion harness the shell test scripts share | `scripts/shell-spec.sh` | wf android; 7 tools | shell-spec-test.sh | KEEP |
-| `scripts/shell_py_progress.py` | THE SHELL-TO-PYTHON MIGRATION'S PROGRESS (/Users/pawel/Documents/shell-to-python-migration.md): the analysis's | `scripts/shell_py_progress.py` | 1 tool | shell_py_progress_test.py | Python |
 | `scripts/source-refresh` | Ask a country's prod worker to fetch again what one stored external source holds for given keys | `scripts/source-refresh` | by hand | source-refresh-test.sh | KEEP |
 | `scripts/timezonefinder-python` | Print a directory whose python3 imports timezonefinder, for the pre-push drift check | `scripts/timezonefinder-python` | 4 tools | timezonefinder-python-test.sh | KEEP |
 | `scripts/timezonefinder-python-stub.sh` | A python3 like Homebrew's for the specs of scripts/timezonefinder-python and the pre-push drift check: it has no timezonefinder | `sourced` | by hand | - | KEEP |

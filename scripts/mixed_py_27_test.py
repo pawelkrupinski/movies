@@ -25,7 +25,6 @@ import identity_slice_refresh as refresh  # noqa: E402
 import land_precheck  # noqa: E402
 import listing_history as history  # noqa: E402
 import mutation_check  # noqa: E402
-import shell_py_progress as progress  # noqa: E402
 import unmatched_census as census  # noqa: E402
 from code_tools.touched_tree import Failed  # noqa: E402
 
@@ -36,14 +35,6 @@ def load(path: str, name: str) -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-class TreeReadsTest(unittest.TestCase):
-    def test_only_the_paths_present_and_not_read_are_unread(self) -> None:
-        self.assertEqual(["b"], progress.unread_paths(["a", "b", "gone"], {"a": "x"}, {"a", "b"}))
-
-    def test_the_texts_are_those_read_in_the_paths_order(self) -> None:
-        self.assertEqual({"b": "2", "a": "1"}, progress.texts_of(["b", "a", "c"], {"a": "1", "b": "2"}))
 
 
 class PinnedTest(unittest.TestCase):

@@ -20,7 +20,7 @@ CI timings' metrics path (grafana_otlp.py: Grafana's token gate in front of the 
                    measure's scala-mixed-baseline.tsv; an `effect` row is
                    effect-clock-process-env (ONE row a module for those three: the baseline does not split them) or
                    effect-files / effect-storage / effect-network
-  family migration the shell-to-Python MIGRATE list (scripts/shell_py_progress.py): migrate-done (retired counted
+  family migration the shell-to-Python MIGRATE list (scripts/ci/shell_py_progress.py): migrate-done (retired counted
                    in), migrate-left; from 2026-11-22, when the list was committed; and the shell migration gate's
                    frozen rows (shell-baseline.tsv, language shell: the queue a shell tool past a limit joins)
   family ceilings  agentctl's frozen `ctx` parameters and service locators (tests/test_no_new_ctx_parameters.py
@@ -53,7 +53,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import ci_machine  # noqa: E402
 import grafana_otlp  # noqa: E402
-import shell_py_progress  # noqa: E402  (scripts/: the migration's Tree and its done / left reading)
+import shell_py_progress  # noqa: E402  (the migration's Tree and its done / left reading)
 import tool_git  # noqa: E402
 
 SERVICE = "kinowo-quality"

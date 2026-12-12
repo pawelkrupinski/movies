@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/shell_py_progress.py, black-box over a scratch repository: a MIGRATE tool rewritten in Python, or left a thin
+"""scripts/ci/shell_py_progress.py, black-box over a scratch repository: a MIGRATE tool rewritten in Python, or left a thin
 `exec python3` forwarder, is done; one deleted is retired; one still shell is left -- or queued when a --queued branch
 migrated it; a renamed tool is read at its new path; and the shell and Python lines are counted, tools and tests apart,
 outside src/ trees, at the start against now."""
@@ -10,7 +10,9 @@ import re
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+import shell_py_progress as progress  # noqa: E402
 from harness import cli_harness  # noqa: E402
 
 SHELL_TOOL = "#!/usr/bin/env bash\nset -euo pipefail\necho one\necho two\necho three\necho four\necho five\necho six\n"
@@ -19,8 +21,16 @@ TOOLS = ("# rank\tpath\tpath now\n1\tscripts/rewritten\t\n2\tscripts/thin.sh\t\n
          "4\tscripts/still.sh\t\n5\tscripts/queued.sh\t\n6\tscripts/old-name\tscripts/new-name\n")
 
 
+class TreeReadsTest(unittest.TestCase):
+    def test_only_the_paths_present_and_not_read_are_unread(self) -> None:
+        self.assertEqual(["b"], progress.unread_paths(["a", "b", "gone"], {"a": "x"}, {"a", "b"}))
+
+    def test_the_texts_are_those_read_in_the_paths_order(self) -> None:
+        self.assertEqual({"b": "2", "a": "1"}, progress.texts_of(["b", "a", "c"], {"a": "1", "b": "2"}))
+
+
 class ShellPyProgressTest(cli_harness.ToolCase):
-    TOOL = cli_harness.tool_path("scripts/shell_py_progress.py")
+    TOOL = cli_harness.tool_path("scripts/ci/shell_py_progress.py")
 
     def setUp(self) -> None:
         super().setUp()

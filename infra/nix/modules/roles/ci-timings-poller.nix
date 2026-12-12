@@ -30,7 +30,6 @@ let
     fileset = lib.fileset.unions [
       (root + "/scripts/ci")
       (root + "/scripts/lib")
-      (root + "/scripts/shell_py_progress.py")
       (root + "/.github/workflows")
       ../../files/ci_timings_poller_host.py
       ../../files/scheduled_dispatch_parts

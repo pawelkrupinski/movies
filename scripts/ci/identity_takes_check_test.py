@@ -243,8 +243,7 @@ class TakesCase(cli_harness.ToolCase):
                                               "corpus_shape_diff.py")]:
             os.makedirs(self.path("job/scripts/ci"), exist_ok=True)
             shutil.copy(f, self.path("job/scripts/ci"))
-        shutil.copy(os.path.join(cli_harness.ROOT, "scripts/identity_what_if_transient.py"), self.path("job/scripts"))  # the transient's judge
-        for n in ("tool_git.py", "tool_process.py", "seams/tool_files.py", "atomic.py"):  # what harness_aa.py and identity_judgements.py import
+        for n in ("tool_git.py", "tool_process.py", "seams/tool_files.py", "atomic.py", "identity_tooling/identity_what_if_transient.py"):  # what harness_aa.py, identity_judgements.py and the transient verdict import
             os.makedirs(os.path.dirname(self.path("job/scripts/lib/" + n)), exist_ok=True)
             shutil.copy(os.path.join(cli_harness.ROOT, "scripts/lib", n), self.path("job/scripts/lib/" + n))
 

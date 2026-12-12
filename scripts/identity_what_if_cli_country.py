@@ -17,7 +17,7 @@ from identity_what_if_cli_resolve import Resolver, read
 from identity_what_if_cli_country_values import diff_args, same_code_failure, side_is_kept
 from identity_what_if_cli_sides import SideKey, Sides, files_in
 from identity_what_if_cli_verdict import Verdicts, rows_moved
-import identity_what_if_transient as transient
+from identity_tooling import identity_what_if_transient as transient
 import tool_process  # (scripts/lib, on the path the context put it on)
 
 Starter = Callable[[tool_process.Command], "subprocess.Popen[bytes]"]

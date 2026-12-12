@@ -80,7 +80,7 @@ class RealToolsClosureTest(unittest.TestCase):
 
     def test_the_what_if_hash_covers_its_split_modules_the_lib_and_ci_modules_it_imports_and_no_test(self) -> None:
         keyed = what_if.own_files(REPO)
-        for path in ("scripts/identity_what_if_attribution.py", "scripts/identity_what_if_takes.py",
+        for path in ("scripts/lib/identity_tooling/identity_what_if_attribution.py", "scripts/identity_what_if_takes.py",
                      "scripts/identity_what_if_cli_verdict.py", "scripts/ci/identity_takes.py", "scripts/ci/identity_takes_diff.py",
                      "scripts/ci/identity_judgements.py", "scripts/lib/tool_process.py", "scripts/identity_stamp_carry.py",
                      "scripts/lib/identity_tooling/ci/identity_kept_jvms.py", "scripts/lib/identity_tooling/identity_tools.py"):
@@ -93,8 +93,8 @@ class RealToolsClosureTest(unittest.TestCase):
                      "scripts/ci/identity_impact.py", "scripts/lib/identity_tooling/identity_measure_refs.py",
                      "scripts/lib/vcs/tool_github.py", "scripts/ci/identity_takes_check_paths.py"):
             self.assertIn(path, keyed)
-        self.assertEqual(["scripts/identity_what_if_transient.py"],
-                         [p for p in keyed if "what_if" in p and os.path.dirname(p) == "scripts"])
+        self.assertIn("scripts/lib/identity_tooling/identity_what_if_transient.py", keyed)
+        self.assertEqual([], [p for p in keyed if "what_if" in p and os.path.dirname(p) == "scripts"])
         self.assertEqual([], [p for p in keyed if p.endswith("_test.py")])
 
     def test_neither_hash_covers_a_lib_module_the_tools_never_import(self) -> None:

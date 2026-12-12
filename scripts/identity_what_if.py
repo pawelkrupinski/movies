@@ -42,7 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
 from seams.tool_files import Files  # noqa: E402
 # the two halves' names, still this tool's for its callers (its tests, scripts/ci/family_reach.py)
-from identity_what_if_attribution import (attribute as attribute, changes_between as changes_between, diff_path as diff_path,  # noqa: E402,F401
+from identity_tooling.identity_what_if_attribution import (attribute as attribute, changes_between as changes_between, diff_path as diff_path,  # noqa: E402,F401
                                           holder_at as holder_at, matches as matches, read_roots as read_roots,
                                           select as select, Sources as Sources)
 from identity_what_if_takes import diff as diff, read_takes, render as render, run_diff, side_take as side_take  # noqa: E402,F401

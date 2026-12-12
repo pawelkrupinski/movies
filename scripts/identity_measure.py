@@ -57,7 +57,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, TypedDict
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), part) for part in (".", "ci", "lib")]  # "." : run isolated (-I)
 import identity_takes_diff as takes  # noqa: E402
-import identity_what_if_transient as transient  # noqa: E402
+from identity_tooling import identity_what_if_transient as transient  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from identity_judgements import Row, country_views, label_of, normalise, own_or_every, read  # noqa: E402
 

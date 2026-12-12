@@ -10,7 +10,7 @@ TAKES_SKIP_SAMPLE_EVERY-th such commit (by its name, default 10), or while the d
 THE VERDICT: the model's takes and the final ones diffed (identity_takes_diff.py), the corpus shape's findings
 (corpus_shape_diff.py), the verdict's first line the commit status's description. A move or a new finding anywhere
 fails (1); failing that, a half that could not run is no verdict (2), never a pass. THE TRANSIENT (held since
-2026-12-05): each side's cold start (runs.TRANSIENT) judged by the what-if's one judge (identity_what_if_transient.py):
+2026-12-05): each side's cold start (runs.TRANSIENT) judged by the what-if's one judge (scripts/lib/identity_tooling/identity_what_if_transient.py):
 a listing the head newly serves more than one value on the way to its settled take fails (1); a side that wrote none
 (a base from before `--transient`, takes that could not move) is not judged. THE A/A SELF-TEST compares the head
 with itself (harness_aa.py takes): any difference is the harness's fault."""
@@ -19,16 +19,13 @@ from __future__ import annotations
 import datetime
 import os
 import shutil
-import sys
 from typing import Callable, List, Optional
 
 import identity_takes_check_context as ctx_module
 import identity_takes_check_runs as runs
 import identity_takes_check_sides as sides
 import tool_process
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import identity_what_if_transient as transient  # noqa: E402
+from identity_tooling import identity_what_if_transient as transient
 
 Context = ctx_module.Context
 
