@@ -697,6 +697,20 @@ object IdentityDrift {
       // the store outlives a deploy
       val shownNow = BlankHolds.held(r.decisions, stage.unsettledSinceBoot, shown.get)
       val served   = takesOf(r.copy(decisions = shownNow))
+      // SCRATCH DEBUG (agreement-gap investigation; never landed)
+      Some(sys.env.getOrElse("DRIFT_DEBUG_TITLE", "Lauras Stern")).foreach { t =>
+        def line(d: ResolverDecision) = s"film=${d.film} basis=${d.basis} awaits=${d.awaits.size} members=${d.members.map(_.venue).mkString(",")} why=${d.explanation.take(3).mkString(" / ").take(400)}"
+        val present = model.listings.filter(_.key.rawTitle == t)
+        println(s"DBG seed=$seed step=[$step] listings=${present.map(l => s"${l.key.venue}${if (l.kept) "(kept)" else ""}").sorted.mkString(",")}")
+        decided.filter(_.members.exists(_.rawTitle == t)).foreach(d => println(s"DBG   model: ${line(d)}"))
+        r.decisions.filter(_.members.exists(_.rawTitle == t)).foreach(d => println(s"DBG   stage: ${line(d)} outcome=${stage.waits.outcomeOf(d)}"))
+        if (projections >= 5 && projections <= 7 && Seq(33, 22).contains(seed.toInt)) {
+        val full = IdentityResolver.resolve(model.listings, memo(reads), reads.normalizer, inputs)
+        full.decisions.filter(_.members.exists(_.rawTitle == t)).foreach(d => println(s"DBG   whole(full answers): ${line(d)}"))
+        val gatedWhole = IdentityResolver.resolve(model.listings, gate, reads.normalizer, inputs)
+        gatedWhole.decisions.filter(_.members.exists(_.rawTitle == t)).foreach(d => println(s"DBG   whole(gated answers): ${line(d)}"))
+        }
+      }
       shown = shownNow.iterator.filter(d => d.film.isDefined || d.fallback.isDefined)
         .flatMap(d => d.members.iterator.map(_ -> BlankHolds.Shown(d.film, d.fallback))).toMap
       // each provisional take, for the pending tally: how often it differs from the final one, by what it awaits
