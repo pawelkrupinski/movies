@@ -20,8 +20,11 @@
   the existing cases forced, found by running them: the node's titles alone must name BOTH records exactly (true
   namesakes: the operator's pick between them is a coin's toss a credit settles -- DE Metro-Kino's "Billie", linked
   to the 2020 "Billie - Legende des Jazz", judged right, would otherwise move to Sheri Hagen's 2026 "Billie" that one
-  Hansa Kino listing credits), and the node's own listing must not date the linked film (as the current-release rule
-  asks: Melodie's "Spider-Man" [2002]). Exactly one rival must qualify.
+  Hansa Kino listing credits), and the node's own listing must neither date the linked film (as the current-release
+  rule asks: Melodie's "Spider-Man" [2002]) nor credit its director. The last came from the first what-if
+  (2026-12-12, prod mirror, all five countries): its one move was a right->wrong, DE ScharfrichterKino's
+  "Alpha (dir. Ducournau)", which Cineamo links to her 2025 film. One source credits Shiv Rawail's 2026 "Alpha", and
+  the rule took it although the venue's own title credits Ducournau. Exactly one rival must qualify.
 - **An existing test changed meaning:** `IdentityResolverCasesSpec` "stand while a single source contradicts it" (Karla)
   had its one source credit the 2025 film's director exactly -- precisely the shape this rule now overrules on. Its
   source now states the year and running time only, which still stands as one claim against another.

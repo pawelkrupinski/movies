@@ -73,19 +73,25 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
    *  the operator's pick is a coin's toss a credit settles: DE "Lauras Stern", which Cineamo links to the 2004 film
    *  (12697m), is the 2021 film wherever a listing credits Joya Thome. Never where the titles name the linked record
    *  otherwise (DE Metro-Kino's "Billie", linked to the 2020 "Billie - Legende des Jazz", is no 2026 "Billie" Hansa Kino
-   *  credits to Sheri Hagen) or the listing dates the linked film; a rival only dated, credited in another spelling,
-   *  older than the link or sharing its director stays one claim against another ([[FeedLink]]). */
+   *  credits to Sheri Hagen) or the listing dates the linked film or credits its director ([[datesOrCredits]]); a rival
+   *  only dated, credited in another spelling, older than the link or sharing its director stays one claim against
+   *  another ([[FeedLink]]). */
   private def creditedRival(node: EvidenceNode, own: String, film: TmdbId, single: Seq[Candidate]): Option[(TmdbId, String)] =
-    pool.candidates.find(_.tmdbId == film).filter(linked => exactNamesake(node, linked) &&
-        !linked.film.year.exists(node.evidence.statedYear.contains)).flatMap { linked =>
-      def newerNamesake(rival: Candidate) = rival.film.year.exists(year => linked.film.year.exists(year > _)) && exactNamesake(node, rival)
-      def unshared(name: String) = linked.film.directorCredits.exists(credits => !CreditRelation.onePerson(new CreditRelation.Credits(Seq(name)), credits))
-      single.filter(newerNamesake).flatMap(rival => backing.exactDirectorCredits(backingGroups(node.evidence.measured, rival), rival.film, own,
-        Authority.Act.Overrule).find(unshared).map(rival.tmdbId -> _)) match {
-        case Seq(credited) => Some(credited)
-        case _             => None
+    pool.candidates.find(_.tmdbId == film).filter(linked => exactNamesake(node, linked) && !datesOrCredits(node.evidence.measured, linked))
+      .flatMap { linked =>
+        def newerNamesake(rival: Candidate) = rival.film.year.exists(year => linked.film.year.exists(year > _)) && exactNamesake(node, rival)
+        def unshared(name: String) = linked.film.directorCredits.exists(credits => !CreditRelation.onePerson(new CreditRelation.Credits(Seq(name)), credits))
+        single.filter(newerNamesake).flatMap(rival => backing.exactDirectorCredits(backingGroups(node.evidence.measured, rival), rival.film, own,
+          Authority.Act.Overrule).find(unshared).map(rival.tmdbId -> _)) match {
+          case Seq(credited) => Some(credited)
+          case _             => None
+        }
       }
-    }
+  /** Does `listing` itself state the `linked` film's year, or credit its director — the venue's own word for the link? DE
+   *  ScharfrichterKino's "Alpha (dir. Ducournau)", which Cineamo links to her 2025 film, is no 2026 "Alpha" one source
+   *  credits to Shiv Rawail. */
+  private def datesOrCredits(listing: MeasuredListing, linked: Candidate): Boolean =
+    linked.film.year.exists(listing.statedYear.contains) || linked.film.directorCredits.exists(CreditRelation.onePerson(listing.directorCredits, _))
   /** Do `node`'s titles alone name `candidate`'s record exactly? */
   private def exactNamesake(node: EvidenceNode, candidate: Candidate): Boolean =
     pool.relate(node.evidence.titlesOnly.measured, candidate.film).value == "exact"

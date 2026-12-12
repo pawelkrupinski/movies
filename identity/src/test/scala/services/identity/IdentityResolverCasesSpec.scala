@@ -3103,10 +3103,14 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "stand against a single source crediting the newer rival's director where the listing dates the linked film" in {
-    val dated = Seq(KinoMikro, KinoOaza, KinoPalacowe).map(v => fed(listing(v, "Lauras Stern", Some(2004)), "cineamo", "12697m"))
-    val r     = shipped(dated :+ listing(KinoMuza, "Lauras Stern", director = Some("Joya Thome")), laurasStars)
-    withClue(rendered(r, dated))(r.decisionOf(dated.head.key).explanation.exists(_.contains("crediting its director")) shouldBe false)
+  it should "stand against a single source crediting the newer rival's director where the listing dates or credits the linked film" in {
+    // DE ScharfrichterKino's "Alpha (dir. Ducournau)" (what-if 2026-12-12): Cineamo links her 2025 film, one source credits
+    // Shiv Rawail's 2026 "Alpha"; the venue's own credit is the link's
+    Seq(listing(_: Cinema, "Lauras Stern", Some(2004)), listing(_: Cinema, "Lauras Stern", director = Some("Piet De Rycker"))).foreach { billed =>
+      val linked = Seq(KinoMikro, KinoOaza, KinoPalacowe).map(v => fed(billed(v), "cineamo", "12697m"))
+      val r      = shipped(linked :+ listing(KinoMuza, "Lauras Stern", director = Some("Joya Thome")), laurasStars)
+      withClue(rendered(r, linked))(r.decisionOf(linked.head.key).explanation.exists(_.contains("crediting its director")) shouldBe false)
+    }
   }
 
   it should "still be overruled by two sources crediting the rival, as two sources" in {
