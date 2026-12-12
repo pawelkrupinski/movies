@@ -1,6 +1,6 @@
 """THE LIGHT CHECKS (scripts/hooks/pre-push's header says what each guards): the checks that run a lint, a generator's
 drift check or a commit rule over what the push changed, each in seconds -- eslint, jsquality, pyquality, drift,
-snapshot, dashboards, metricalerts, actionlint, shellcheck, newchecks, schedules, allowlists, driftguards, puremove,
+snapshot, dashboards, metricalerts, actionlint, shellcheck, newchecks, schedules, docrefs, allowlists, driftguards, puremove,
 stampcarry, judgements, ios, configquality, nosync, estimates. What every check runs over is pre_push_check's; the
 names that start them are pre_push_registry's."""
 from __future__ import annotations
@@ -302,6 +302,16 @@ def python_report(c: Check, name: str, script: str) -> int:
         c.say.warn(f"{name}: this tree has no {script}: nothing to gate")
         return 0
     return int(c.run([script, "--check", *c.range_args()], out=STDERR) != 0)
+
+
+def docrefs(c: Check) -> int:
+    # the living docs name no missing path (the header's `docrefs`)
+    if not c.need("docrefs", "python3", PYTHON_FIX):
+        return 1
+    if not c.holds("-f", "scripts/ci/doc_refs.py"):
+        c.say.warn("docrefs: this tree has no scripts/ci/doc_refs.py: nothing to check")
+        return 0
+    return c.run(["python3", "scripts/ci/doc_refs.py"])
 
 
 def catalogue(c: Check) -> int:

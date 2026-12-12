@@ -40,6 +40,7 @@ class Tree:
     heavy_rows: bool                   # PREPUSH_HEAVY_ROWS=1
     asked: Set[str]                    # PREPUSH_AFTER_LANDING: the AFTER_LANDING checks asked for by name
     first_line: FirstLine
+    doc_named: Set[str]                # the repository paths the living docs name (doc_refs_scan.mentions)
     exports_metrics: Callable[[str], bool]  # a fleet exporter: it echoes a `# TYPE kinowo_` header
 
 
@@ -117,8 +118,9 @@ BY_PATTERN = (
     ("stampcarry", ("test/resources/identity-stamp-carry.tsv",)),
     ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py", "test/resources/estimate-baseline.tsv",
                    "scripts/ci/baseline_ratchet.py")),
-    # a living doc names no missing path: any path a doc may name added, renamed or deleted, or a doc itself (scripts/ci/doc_refs.py)
-    ("docrefs", ("CLAUDE.md", ".claude/skills/*", "docs/*", "scripts/*", ".github/*", "test/resources/*", "infra/*")),
+    # a living doc names no missing path: a doc itself, or a path a living doc names renamed or deleted (RULES; scripts/ci/doc_refs.py)
+    ("docrefs", ("CLAUDE.md", ".claude/skills/*.md", "docs/*.md", "test/resources/doc-refs-allow.tsv",
+                 "scripts/ci/doc_refs*.py", "scripts/lib/doc_refs_scan.py")),
     ("schedules", (".github/workflows/*", "infra/nix/files/scheduled-workflows.json",
                    "infra/nix/files/scheduled_dispatch.py")),
 )
@@ -134,6 +136,7 @@ RULES: Sequence[Tuple[str, Rule]] = (
     # every file docs/tools.md is rendered from, by the catalogue's own definition of one (a hand list drifted)
     ("catalogue", lambda p, t: tool_catalogue_inputs.is_input(p, t.first_line)),
     ("allowlists", lambda p, t: p in t.allow_lists),
+    ("docrefs", lambda p, t: any(p == n or p.startswith(n + "/") for n in t.doc_named)),
     ("shellcheck", lambda p, t: paths_of.is_shell_path(p, t.first_line)),
     # a shell tool, or an extension-less one that may have been (a migration drops its frozen rows: a fall to record)
     ("shellgate", lambda p, _t: p.endswith((".sh", ".bash")) or paths_of.is_tool_name(p)),

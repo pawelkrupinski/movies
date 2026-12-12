@@ -10,8 +10,9 @@ from __future__ import annotations
 import re
 import sys
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Mapping, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, Sequence, Set, Tuple
 
+import doc_refs_scan
 from pre_push_hook.plan import pre_push_lints as lints
 from pre_push_hook.plan import pre_push_paths as paths_of
 from pre_push_hook.plan import pre_push_plan as planning
@@ -75,7 +76,15 @@ class Checkout:
             corpus_in_basic=planning.is_corpus_in_basic(self.table("../../build.sbt"), local_tests),
             heavy_rows=self.env.get("PREPUSH_HEAVY_ROWS") == "1",
             asked=planning.asked_for(self.env.get("PREPUSH_AFTER_LANDING", "")),
-            first_line=self.first_line, exports_metrics=self.says_metrics)
+            doc_named=self.doc_named(), first_line=self.first_line, exports_metrics=self.says_metrics)
+
+    def doc_named(self) -> Set[str]:
+        """The repository paths the living docs name: a change to one may strand a doc (the `docrefs` check)."""
+        found = [(p, p[len(self.files.path()) + 1:]) for d in ("docs", ".claude/skills") if self.files.is_dir(d)
+                 for p in self.files.under(d)]
+        living = [path for path, relative_path in [*found, (self.files.path("CLAUDE.md"), "CLAUDE.md")]
+                  if doc_refs_scan.is_living(relative_path)]
+        return {named.rstrip("/") for path in living for _, named in doc_refs_scan.mentions(self.files.read_text_or(path, ""))}
 
     def worker_rows(self) -> List[Tuple[str, str]]:
         return units.worker_rows(self.files.read_text_or("build.sbt", ""))

@@ -88,6 +88,7 @@ FIXTURE_FILES: Dict[str, str] = {
     "scripts/run-script-tests": RUNNER,
     "scripts/read-model-snapshot-inputs.sh": SNAPSHOT,
     "README": "the scratch checkout\n",
+    "CLAUDE.md": "A living doc naming `scripts/documented-tool`.\n",
 }
 # a gh answering every gating workflow from $GH_<WORKFLOW> (JSON runs, default none) through the hook's own --jq;
 # GH_FAILS: an API error. `run view` answers $STUB_JOBS (jobs JSON) through --jq.

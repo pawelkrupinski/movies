@@ -17,23 +17,15 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 from typing import Dict, FrozenSet, List, NamedTuple, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
+from doc_refs_scan import is_living, mentions  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
-PREFIXES = ("scripts/", ".github/", "docs/", "test/resources/", "infra/")
-HISTORY_PREFIXES = ("docs/identity-experiments/", "docs/investigations/", "docs/proposals/", "docs/synopsis-resolution/",
-                    "docs/venue-maps/")
-HISTORY_DOCS = frozenset({"docs/agent-workflow-history.md", "docs/design/identity-known-wrongs-and-todos.md",
-                          "docs/white-cinema-investigations.md"})
 ALLOW = "test/resources/doc-refs-allow.tsv"
-SPAN = re.compile(r"`([^`\n]+)`")
-PLACEHOLDER = re.compile(r"[*<>{}$\[\]|=()]|\.\.\.|…")
-TAIL = re.compile(r"(?::\d+(?:-\d+)?|#.*)$")
 MIN_WHY = 20
 
 
@@ -41,26 +33,6 @@ class Finding(NamedTuple):
     doc: str
     line: int
     path: str
-
-
-def is_living(path: str) -> bool:
-    """Whether a tracked file is a doc this check reads (pure)."""
-    if not path.endswith(".md") or path in HISTORY_DOCS or path.startswith(HISTORY_PREFIXES):
-        return False
-    return path == "CLAUDE.md" or path.startswith(".claude/skills/") or (
-        path.startswith("docs/") and (path.count("/") == 1 or path.startswith("docs/design/")))
-
-
-def mentions(text: str) -> List[Tuple[int, str]]:
-    """Each (line, path) a doc's backticks name under a watched prefix, tails cut, placeholders left out (pure)."""
-    found: List[Tuple[int, str]] = []
-    for number, line in enumerate(text.splitlines(), 1):
-        for span in SPAN.findall(line):
-            for token in [] if span.startswith(("~", "/")) else span.split():  # an absolute path is outside the repository
-                path = TAIL.sub("", token.strip(",;:.'\"")).rstrip(",;:.")
-                if path.startswith(PREFIXES) and not PLACEHOLDER.search(path):
-                    found.append((number, path))
-    return found
 
 
 def exists(path: str, tracked: FrozenSet[str], directories: FrozenSet[str]) -> bool:

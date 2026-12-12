@@ -31,7 +31,8 @@ class PlanTest(PlanCase):
 
     def test_nothing_changed_selects_nothing(self):
         self.assertPlans([], [])
-        self.assertPlans([], ["docs/x.md", "README"])
+        self.assertPlans([], ["README"])
+        self.assertPlans(["docrefs"], ["docs/x.md"])  # a doc may name a missing path
 
     def test_the_retired_legacy_switch_runs_the_hook_itself(self):
         legacy = f"{self.checkout}/scripts/hooks/pre-push.sh-legacy"  # retired 2026-11-28 with KINOWO_PRE_PUSH_LEGACY
@@ -70,7 +71,7 @@ class PlanTest(PlanCase):
     def test_a_registry_file_alone_runs_the_sbt_check(self):
         self.assertPlans(["sbt"], ["Dockerfile"])
         # a pattern row selects its spec only when the check runs anyway
-        self.assertPlans([], ["docs/a.md"])
+        self.assertPlans(["docrefs"], ["docs/a.md"])
 
     def test_the_identity_area(self):
         self.assertPlans(["driftguards", "nosync", "sbt", "identity"], ["identity/src/main/scala/A.scala"])
@@ -121,8 +122,13 @@ class PlanTest(PlanCase):
         for module in ("commit_facts", "allow_list_rules", "drift_guard_rules", "retype_rules"):
             self.assertIn("allowlists", self.plan("--plan", [f"scripts/ci/{module}.py"], None), module)
 
+    def test_a_path_a_living_doc_names_runs_the_doc_refs_check(self):
+        # the fixture's CLAUDE.md names scripts/documented-tool: deleting or renaming it strands the doc; a path no doc names selects nothing
+        self.assertIn("docrefs", self.plan("--plan", ["scripts/documented-tool"], None))
+        self.assertNotIn("docrefs", self.plan("--plan", ["scripts/no-doc-names-this-tool"], None))
+
     def test_a_declared_read_runs_the_script_tests(self):
-        self.assertPlans(["scripttests"], ["docs/read-by-a-test.md"])
+        self.assertPlans(["docrefs", "scripttests"], ["docs/read-by-a-test.md"])
 
     def test_several_paths_select_each_check_once_in_run_order(self):
         self.assertPlans(["judgements", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "mobilequality",
