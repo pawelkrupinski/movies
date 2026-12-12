@@ -1,0 +1,5 @@
+@* The title row of the dark admin pages: the heading and the country switcher share one row, and the row carries the
+   heading's old bottom margin so what follows sits where it did. Inside the caller's `<style>`. *@
+@(bottomMargin: String)
+    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: @bottomMargin; }
+    h1 { font-size: 16px; font-weight: 600; color: #fff; }

@@ -5,8 +5,7 @@
 <!DOCTYPE html>
 <html lang="@messages.lang.code">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  @_metaCharsetViewport()
   <title>@film.movie.title@film.movie.releaseYear.map(y => s" ($y)") @messages("film.titleSuffix", city.labels.nominative, city.country.brandName)</title>
   <link rel="canonical" href="@canonicalUrl">
   @_resourceHints()

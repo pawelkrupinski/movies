@@ -23,11 +23,8 @@
     a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
     .venue { color: var(--venue); }
     .film { color: var(--film); }
-    h1 { font-size: 16px; font-weight: 600; color: #fff; }
-    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
-    .sub { color: #666; font-size: 11px; margin-bottom: 18px; }
-    .sub .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #2ecc40; margin-right: 5px; vertical-align: middle; }
-    .sub.stale .dot { background: #c0392b; }
+    @views.html._adminPageHeadStyles("6px")
+    @views.html._adminSubtitleStyles("18px")
     #countries { display: flex; flex-direction: column; gap: 18px; }
     .country { background: var(--panel); border: 1px solid #1f1f1f; border-radius: 6px; padding: 12px; min-width: 0; }
     .country h2 { font-size: 14px; color: #fff; display: flex; gap: 10px; align-items: baseline; }

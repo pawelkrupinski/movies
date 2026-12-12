@@ -29,7 +29,7 @@
   // `_prevVisibleOrder`) off the global scope; the `window.*` entry points
   // below are what `boot.js` `bootView` drives.
   (function () {
-  // ── DOM index ─────────────────────────────────────────────────────────────
+  // ── DOM index ────────────────────────────────────────
 
   let INDEX = null;
 
@@ -94,7 +94,7 @@
     return String(hour).padStart(2, '0') + ':' + twelve[2];
   }
 
-  // ── Master filter ─────────────────────────────────────────────────────────
+  // ── Master filter ────────────────────────────────────────
 
   // Helper: only write style.display when the visibility actually changed —
   // avoids triggering layout when nothing moved. A freshly built node's flag is
@@ -348,152 +348,7 @@
     gridEl.appendChild(frag);
   }
 
-  // ── Expiring showtimes ────────────────────────────────────────────────────
-  //
-  // The page is a snapshot: the server dropped everything already past when it
-  // rendered, but a tab left open through the evening keeps listing screenings
-  // that have since started. A slot stops counting as upcoming at its start + the
-  // 30-min `models.Showtime.Grace` window, resolved in the city's timezone. Its
-  // `.date-group` carries that instant for 00:00 (`data-expires-from`), so an
-  // ordinary slot lapses at that plus its clock time; one the sum would get wrong
-  // (a DST changeover, a past-midnight screening filed under the day before)
-  // carries its own `data-expires`, which wins. See `ShowingsMarkup`.
-  //
-  // The reference clock is the SERVER's render instant carried forward by the
-  // browser's elapsed time — deliberately NOT `Date.now()` on its own. A
-  // visitor's clock can be arbitrarily wrong, and the page-test fixtures render
-  // against a pinned June-2026 `now`, which absolute wall time would expire
-  // wholesale the moment the page loaded. The cost is that a body re-served
-  // from the HTTP cache anchors on its ORIGINAL render and so under-prunes by
-  // the cache age — the safe direction, and never staler than the SSR it
-  // shipped with.
-  // Read off `#view-root` rather than interpolated here: this whole block goes through
-  // the memoising minifier, which keeps one entry per distinct block text — a render
-  // instant inside it made every render a new entry, held for the life of the process.
-  const RENDERED_AT = Number(document.getElementById('view-root').dataset.renderedAt);
-  const BOOT_AT     = Date.now();
-
-  function showtimeNow() { return RENDERED_AT + (Date.now() - BOOT_AT); }
-
-  // Epoch millis at which `badge` lapses, or Infinity when the page cannot say.
-  // `dayFrom` is its `.date-group`'s `data-expires-from`, parsed once per day by
-  // the caller rather than looked up from every pill.
-  function slotExpiresAt(badge, dayFrom) {
-    if (badge.dataset.expires) return parseInt(badge.dataset.expires, 10);
-    const time  = slotTime(badge);
-    const colon = time.indexOf(':');
-    if (isNaN(dayFrom) || colon < 0) return Infinity;
-    return dayFrom + (parseInt(time.slice(0, colon), 10) * 60 + parseInt(time.slice(colon + 1), 10)) * 60000;
-  }
-
-  // Lapsed slots are REMOVED, not hidden: `applyFilters` decides visibility from
-  // the filter state alone, and would happily show a `display:none` badge again
-  // on the next pass. Taking them out of the DOM keeps expiry out of the filter
-  // cascade entirely. One walk, day by day, both prunes and finds the next
-  // lapse among what stays — it runs over every pill each time the page comes
-  // back into view. Returns how many went, and when the next one goes.
-  function sweepExpired(nowMs) {
-    const swept = removeLapsedBadges(nowMs);
-    if (swept.removed > 0) removeEmptyAncestors();
-    return swept;
-  }
-
-  function removeLapsedBadges(nowMs) {
-    let removed = 0, next = Infinity;
-    for (const day of document.querySelectorAll('.date-group')) {
-      const dayFrom = parseInt(day.dataset.expiresFrom, 10);
-      for (const badge of day.querySelectorAll('.badge-time')) {
-        const at = slotExpiresAt(badge, dayFrom);
-        if (at <= nowMs) { badge.remove(); removed++; }
-        else if (at < next) next = at;
-      }
-    }
-    return { removed, next };
-  }
-
-  // Cascade upwards: a cinema with no slots left, a day with no cinemas, and
-  // finally a film with nothing left to show all go with their last child.
-  function removeEmptyAncestors() {
-    for (const cinemaGroup of document.querySelectorAll('.cinema-group[data-cinema]'))
-      if (!cinemaGroup.querySelector('.badge-time')) cinemaGroup.remove();
-    for (const group of document.querySelectorAll('.date-group[data-date]'))
-      if (!group.querySelector('.badge-time')) group.remove();
-    for (const col of document.querySelectorAll('#film-grid .col[data-title]'))
-      if (!col.querySelector('.badge-time')) col.remove();
-  }
-
-  function sweepAndReindex() {
-    const sweep = sweepExpired(showtimeNow());
-    // Before `js/shared/`'s deferred boot there's no INDEX — and none of the
-    // `js/shared/` helpers `applyFilters` calls exist yet either. `bootView` will
-    // index and filter the already-pruned DOM itself a moment later.
-    if (sweep.removed > 0 && INDEX) {
-      // Cards dropped out of the middle of the grid: `buildIndex` renumbers
-      // them and forgets both the applied sort order and every remembered
-      // visibility, so the pass below re-decides the whole grid from scratch.
-      buildIndex();
-      applyFilters();
-    }
-    return sweep;
-  }
-
-  function pruneExpiredShowtimes() { return sweepAndReindex().removed; }
-
-  let _expiryTimer = null;
-
-  // Prune what has lapsed, then wake exactly when the next slot lapses rather
-  // than polling — plus a beat, so a timer that fires a millisecond early can't
-  // re-arm itself in a tight loop.
-  function scheduleExpiryPrune() {
-    clearTimeout(_expiryTimer);
-    _expiryTimer = null;
-    const next = sweepAndReindex().next;
-    if (next === Infinity) return;   // nothing left that can expire
-    // Cap the wait at a day: a page open that long re-checks anyway, and a
-    // stray far-future value can't overflow setTimeout's 32-bit delay (which
-    // would fire it immediately, forever).
-    _expiryTimer = setTimeout(scheduleExpiryPrune, Math.min(next - showtimeNow() + 250, 86400000));
-  }
-
-  // ── Midnight day rollover ─────────────────────────────────────────────────
-  //
-  // Expiry empties the page out slot by slot; midnight refills it. "Today" is
-  // baked into the server render — the day pills, the `date-filter` default,
-  // the bounds `dateBounds()` hands `applyFilters` — and the next day's
-  // showings were never sent for a film that only plays tomorrow. Re-deriving
-  // all of that in place would be a second, divergent copy of what the server
-  // already does, so the page simply reloads into the new day (picking up
-  // whatever the scrapers added since, for free).
-  //
-  // Midnight is the CITY's, not the visitor's: `#view-root[data-next-day]` is
-  // resolved server-side in `city.zoneId`, which also gets the DST-shifted days
-  // right (`atStartOfDay` on a midnight that doesn't exist).
-  let _dayTimer = null;
-
-  function scheduleDayRollover() {
-    clearTimeout(_dayTimer);
-    _dayTimer = null;
-    const remaining = parseInt(document.getElementById('view-root').dataset.nextDay, 10) - showtimeNow();
-    // The reload can't bounce: the fresh render derives its own midnight from
-    // its own clock, so `remaining` comes back a full day. (It only reaches
-    // here already lapsed on a tab restored from the far side of midnight.)
-    if (remaining <= 0) { location.reload(); return; }
-    // A beat past midnight, so the timer can't fire a hair early and reschedule
-    // itself; the day cap keeps a long-open page's delay inside setTimeout's.
-    _dayTimer = setTimeout(scheduleDayRollover, Math.min(remaining + 250, 86400000));
-  }
-
-  function onClockMoved() { scheduleDayRollover(); scheduleExpiryPrune(); }
-
-  // Runs at parse time — ahead of the deferred `js/shared/` — so a page restored
-  // from the bfcache or the HTTP cache is already pruned before it's indexed.
-  onClockMoved();
-  // Background tabs get their timers throttled, and a discarded one loses them
-  // outright, so re-check whenever the page comes back to the user.
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') onClockMoved();
-  });
-  window.addEventListener('pageshow', function (event) { if (event.persisted) onClockMoved(); });
+  @_showtimeExpiryScript()
 
   // Entry points `boot.js` drives at boot (`bootView`).
   window.buildIndex         = buildIndex;

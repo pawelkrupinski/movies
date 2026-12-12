@@ -3,8 +3,7 @@
 <!DOCTYPE html>
 <html lang="@messages.lang.code">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  @_metaCharsetViewport()
   <title>@messages("browse.htmlTitle", heading, city.labels.nominative)</title>
   @_ogTagsApp(city.country)(
     pageTitle       = messages("browse.ogTitle", heading, city.labels.nominative),

@@ -3,16 +3,19 @@ scripts/js_quality_report.py measures it with the files of web/src/main/assets/j
 JS/TS ratchet's limits and baseline). A script is `<script>` or one with an id and no `src` and no non-JS `type`;
 `application/json`, `ld+json` and `speculationrules` blocks are data. Twirl is made readable as JS first: its comments
 (`@* *@`) go, `@@` is `@`, `@if(...)` / `@for(...)` become `if (twirl)`, and each `@expr` / `@{expr}` becomes the name
-`twirl`. A script is `<template path>.script<N>.js`, N counting the template's scripts from 1."""
+`twirl`. A line holding only `@_name()` inside a script is a PARTIAL's JavaScript included there (a script split across
+files stays one measured script). A script is `<template path>.script<N>.js`, N counting the template's scripts from 1."""
 from __future__ import annotations
 
 import os
 import re
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Optional
 
 from seams.tool_files import Files
 
 COMMENTS = re.compile(r"@\*.*?\*@|<!--.*?-->", re.S)
+INCLUDE = re.compile(r"^[ \t]*@(_\w+)\(\)[ \t]*$", re.M)
+SIGNATURE = re.compile(r"^@\(\)[ \t]*\n", re.M)
 SCRIPT = re.compile(r"<script(?P<attributes>\s[^>]*)?>(?P<body>.*?)</script>", re.S)
 NOT_JS_TYPE = re.compile(r"""\btype\s*=\s*["'](?!module|text/javascript)""")
 CONTROL = re.compile(r"@(?:if|for|while|defining|match)\s*\(")
@@ -83,15 +86,27 @@ def neutral(text: str) -> str:
     return "".join(out)
 
 
-def scripts(path: str, text: str) -> Dict[str, str]:
-    """The template's inline scripts: virtual path -> JavaScript."""
+def partial_body(text: str) -> str:
+    """A partial's text without its comments and its `@()` signature: the JavaScript it holds."""
+    return SIGNATURE.sub("", COMMENTS.sub("", text), count=1).lstrip("\n")
+
+
+def included(partial: Optional[str], line: str) -> str:
+    """The JavaScript of a found partial, else the `@name()` line itself."""
+    return line if partial is None else partial_body(partial)
+
+
+def scripts(path: str, text: str, partials: Callable[[str], Optional[str]] = lambda name: None) -> Dict[str, str]:
+    """The template's inline scripts: virtual path -> JavaScript. `partials(name)` is the text of the sibling partial
+    `name`, or None; a script's `@name()` line of a known partial is replaced by its JavaScript."""
     found: Dict[str, str] = {}
     plain = COMMENTS.sub(lambda m: "\n" * m.group(0).count("\n"), text)
     for match in SCRIPT.finditer(plain):
         attributes = match.group("attributes") or ""
         if "src=" in attributes or NOT_JS_TYPE.search(attributes):
             continue
-        found[f"{path}.script{len(found) + 1}.js"] = neutral(match.group("body"))
+        body = INCLUDE.sub(lambda i: included(partials(i.group(1)), i.group(0)), match.group("body"))
+        found[f"{path}.script{len(found) + 1}.js"] = neutral(body)
     return found
 
 
@@ -107,12 +122,20 @@ def template_paths(files: Files, root: str) -> List[str]:
     return [path for path in (os.path.relpath(p, root) for p in files.under(directory)) if holds_templates(path)]
 
 
+def sibling_partials(files: Files, root: str, path: str) -> Callable[[str], Optional[str]]:
+    """The partials of the template `path`'s directory: name -> text, None when there is no such partial."""
+    def read(name: str) -> Optional[str]:
+        partial = os.path.join(root, os.path.dirname(path), f"{name}.scala.html")
+        return files.read_text(partial) if files.is_file(partial) else None
+    return read
+
+
 def materialize(files: Files, root: str, scratch: str) -> int:
     """Every inline script of the checkout `root` written as a file of the directory `scratch`, at its virtual path:
     how many."""
     count = 0
     for path in template_paths(files, root):
-        for virtual, javascript in scripts(path, files.read_text(os.path.join(root, path))).items():
+        for virtual, javascript in scripts(path, files.read_text(os.path.join(root, path)), sibling_partials(files, root, path)).items():
             files.write_text(os.path.join(scratch, virtual), javascript)
             count += 1
     return count

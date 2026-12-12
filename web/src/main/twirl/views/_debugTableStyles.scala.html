@@ -1,0 +1,19 @@
+@* The title, summary line, search box and sortable table skeleton shared by the corpus and read-model debug pages, inside the caller's `<style>`. *@
+@(searchWidth: String)
+@_debugBaseStyles()
+    h1 { font-size: 14px; color: #aad4ff; margin: 0 0 .5rem; }
+    .summary { color: #666; margin-bottom: .5rem; font-size: 11px; }
+    input[type=search] {
+      background: #1a1a2e; border: 1px solid #3a3a6e; color: #eee;
+      padding: .2rem .5rem; border-radius: 4px; font: 12px monospace;
+      width: @searchWidth; margin-bottom: .5rem;
+    }
+    table { border-collapse: collapse; width: 100%; font-size: 11px; }
+    th, td { padding: .35rem .5rem; border-bottom: 1px solid #1a1a2e; vertical-align: middle; text-align: left; white-space: nowrap; }
+    thead th {
+      background: #1a1a2e; color: #aad4ff;
+      position: sticky; top: 0; z-index: 1;
+    }
+    tbody tr.data { cursor: pointer; }
+    tbody tr.data:hover { background: #111120; }
+    tbody tr.data.expanded { background: #1a1a30; }

@@ -3,19 +3,8 @@
 *@
 @()
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font: 13px/1.4 monospace; background: #0d0d0d; color: #ccc; padding: 24px; }
-    /* The title and the country switcher share one row; the row carries the
-       heading's old bottom margin so the sections below sit where they did. */
-    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-    h1 { font-size: 16px; font-weight: 600; color: #fff; }
-    .country-switch, .country-switch-label {
-      margin-left: auto;
-      color: #ffd479; background: #1a1a1a; border: 1px solid #333;
-      padding: .25rem .7rem; border-radius: 3px; font: 12px monospace;
-    }
-    .country-switch { cursor: pointer; }
-    .country-switch:hover { background: #252525; }
+    @_adminBaseStyles()
+    @_adminPageHeadStyles("24px")
     h2 {
       font-size: 11px; font-weight: 600; color: #666; text-transform: uppercase;
       letter-spacing: 1px; margin: 28px 0 10px; padding-bottom: 6px;

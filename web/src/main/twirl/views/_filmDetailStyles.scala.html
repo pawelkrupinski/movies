@@ -158,9 +158,8 @@
     /* Shown only when the visitor's Filtry selection leaves this film with no
        cinema at all — otherwise the Seanse heading sits above a blank gap. */
     .showings-empty { color: #888; font-size: .9rem; margin-top: .8rem; }
-    .cinemas-more {
+    .cinemas-more, .other-cities-trigger {
       display: inline-block;
-      margin-top: .2rem;
       font-size: .75rem;
       color: #66aadd;
       background: rgba(255,255,255,.06);
@@ -169,7 +168,8 @@
       border-radius: 12px;
       cursor: pointer;
     }
-    .cinemas-more:hover { color: #aad4ff; background: rgba(255,255,255,.12); }
+    .cinemas-more { margin-top: .2rem; }
+    .cinemas-more:hover, .other-cities-trigger:hover { color: #aad4ff; background: rgba(255,255,255,.12); }
     .cinema-label { font-size: .8rem; color: #66aadd; margin-bottom: .25rem; }
     .cinema-label-link { color: #66aadd; text-decoration: none; }
     .cinema-label-link:hover { color: #aad4ff; text-decoration: underline; }
@@ -177,17 +177,6 @@
     /* "W innych miastach" trigger — same unobtrusive pill as `.cinemas-more`,
        just below the cinema-link row. */
     .other-cities-row { margin-top: .3rem; }
-    .other-cities-trigger {
-      display: inline-block;
-      font-size: .75rem;
-      color: #66aadd;
-      background: rgba(255,255,255,.06);
-      border: 0;
-      padding: .35em .8em;
-      border-radius: 12px;
-      cursor: pointer;
-    }
-    .other-cities-trigger:hover { color: #aad4ff; background: rgba(255,255,255,.12); }
 
     /* Popup listing this same film's page in every other city currently
        showing it — the same `.modal-dialog` as the login modal, its card

@@ -2,20 +2,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  @_metaCharsetViewport()
   <title>Tasks — @current.brandName</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font: 13px/1.4 monospace; background: #0d0d0d; color: #ccc; padding: 24px; }
-    /* The title and the country switcher share one row; the row carries the
-       heading's old bottom margin so `.sub` below sits where it did. */
-    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
-    h1 { font-size: 16px; font-weight: 600; color: #fff; }
-    .sub { color: #666; font-size: 11px; margin-bottom: 20px; }
-    .sub .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-      background: #2ecc40; margin-right: 5px; vertical-align: middle; }
-    .sub.stale .dot { background: #c0392b; }
+    @_adminBaseStyles()
+    @_adminPageHeadStyles("6px")
+    @_adminSubtitleStyles("20px")
 
     .counts { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
     .pill {
@@ -28,14 +20,9 @@
     .pill.worked_on .n { color: #4aa3df; }
     .pill.deleted .n   { color: #6a9b78; }
 
-    table { width: 100%; border-collapse: collapse; }
-    th {
-      text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
-      color: #666; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid #1a1a1a;
-      position: sticky; top: 0; background: #0d0d0d;
-    }
+    @_adminTableStyles()
+    th { position: sticky; top: 0; background: #0d0d0d; }
     td { padding: 5px 10px; border-bottom: 1px solid #141414; vertical-align: top; }
-    tr:hover td { background: #131313; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .mono { color: #ddd; }
     .muted { color: #666; }

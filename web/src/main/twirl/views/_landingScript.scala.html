@@ -67,7 +67,7 @@
     // "Köln" is indexed as "koln koeln" and found by köln, koln and koeln alike.
     function haystack(s) { return fold(s) + ' ' + foldExpanded(s); }
 
-    // ── Dynamic picker state ──────────────────────────────────────────────
+    // ── Dynamic picker state ────────────────────────────────────────
     //
     // `pickerRegion`/`pickerSubregion` mirror the apps' own two nullable
     // state fields 1:1 (`region`/`subregion` in `CityChoiceScreen.kt` /
@@ -79,7 +79,7 @@
     let pickerRegion = null;
     let pickerSubregion = null;
 
-    // ── The panes ─────────────────────────────────────────────────────────
+    // ── The panes ────────────────────────────────────────
     //
     // One `.picker-pane` per country, all inside `#picker-panes`: the opening
     // country's came with the page, the rest are fetched below and appended,

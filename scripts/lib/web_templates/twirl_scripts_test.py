@@ -28,6 +28,18 @@ class TwirlScriptsTest(unittest.TestCase):
         js = twirl_scripts.scripts(T, '<script>@if(a) { go(); }\nvar m = {@for(c <- cs) {"@c":"@c.u",}};</script>')
         self.assertEqual('if (twirl) { go(); }\nvar m = {"twirl":"twirl",};', js[f"{T}.script1.js"])
 
+    def test_a_partial_line_in_a_script_is_the_partials_javascript(self) -> None:
+        partial = "@* doc *@\n@()\nfunction f() { return 1; }"
+        js = twirl_scripts.scripts(T, "<script>(function () {\n  @_f()\n  @_gone()\n})();</script>", {"_f": partial}.get)
+        self.assertEqual("(function () {\nfunction f() { return 1; }\n  twirl\n})();", js[f"{T}.script1.js"])
+
+    def test_a_checkout_template_includes_the_partial_beside_it(self) -> None:
+        files = tool_files.Files.in_memory()
+        files.write_text("/r/" + T, "<script>\n  @_f()\n</script>")
+        files.write_text("/r/web/src/main/twirl/views/_f.scala.html", "@()\nf()")
+        twirl_scripts.materialize(files, "/r", "/s")
+        self.assertEqual("\nf()\n", files.read_text(f"/s/{T}.script1.js"))
+
     def test_the_templates_of_a_checkout_are_materialized(self) -> None:
         files = tool_files.Files.in_memory()
         files.write_text("/r/" + T, "<script>x()</script>")
