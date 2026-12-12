@@ -192,7 +192,7 @@ filmwebUrl:        —
 cinemaFilmUrls:
   Kino Rialto = https://www.kinorialto.poznan.pl/wydarzenie/?id=157352
 cinemaScrapes:
-  Cinema1 / ANDRE RIEU - NIECH ŻYJE MAASTRICHT! / 2026
+  Cinema1 / ANDRE RIEU - NIECH ŻYJE MAASTRICHT! / —
   Kino Bajka / André Rieu. Niech żyje Maastricht! / —
   Kino Rialto / André Rieu. Niech żyje Maastricht! | Retransmisja letniego koncertu z Maastricht 2026 / 2026
   Świt / André Rieu. Niech żyje Maastricht! Retransmisja letniego koncertu z Maastricht 2026 / —
@@ -435,7 +435,7 @@ cinemaFilmUrls:
 cinemaScrapes:
   Kino Muza / Beavis and Butt-Head / —
 showings:
-  2026-07-09  Kino Muza                     20:15 Sala apollo
+  2026-07-09  Kino Muza                     20:15 Sala apollo NAP
 
 === Bez wyjścia ===
 displayTitle:      Bez wyjścia
@@ -498,7 +498,7 @@ cinemaScrapes:
   Kino Pod Baranami / Bez znieczulenia (Rough Treatment) / —
   Kino za Rogiem Cafe / Bez znieczulenia / —
 showings:
-  2026-10-06  Kino Muza                     20:00 Sala 1
+  2026-10-06  Kino Muza                     20:00 Sala 1 NAP
 
 === Brzezina ===
 displayTitle:      Brzezina
@@ -533,7 +533,7 @@ cinemaScrapes:
   Kino za Rogiem Cafe / Brzezina / —
   Kinoteka / BRZEZINA | WAJDA: re- wizje. Przegląd filmów Andrzeja Wajdy w 100. rocznicę urodzin / —
 showings:
-  2026-07-14  Kino Muza                     20:30 Sala 1
+  2026-07-14  Kino Muza                     20:30 Sala 1 NAP
   2026-07-26  Kino Pałacowe                 16:00 Sala 1 - Kinowa
 
 === Bts world tour 'arirang' in busan: live ===
@@ -757,7 +757,7 @@ cinemaFilmUrls:
 cinemaScrapes:
   Kino Muza / Chainsaw Man – The Movie: Reze Arc / 2025
 showings:
-  2026-07-07  Kino Muza                     18:00 Sala apollo
+  2026-07-07  Kino Muza                     18:00 Sala apollo NAP
 
 === Chojrak tchórzliwy pies ===
 displayTitle:      Chojrak tchórzliwy pies
@@ -784,7 +784,7 @@ cinemaFilmUrls:
 cinemaScrapes:
   Kino Muza / Chojrak tchórzliwy pies / —
 showings:
-  2026-07-08  Kino Muza                     20:00 Sala apollo
+  2026-07-08  Kino Muza                     20:00 Sala apollo NAP
 
 === Chronologia wody ===
 displayTitle:      Chronologia wody
@@ -819,7 +819,7 @@ cinemaScrapes:
   Kino Przedwiośnie / Klub Filmowy Żółty Fotel: Chronologia wody / 2025
 showings:
   2026-06-09  Kino Bułgarska 19             20:20 Sala Dzienniki Motocyklowe
-  2026-06-09  Kino Muza                     15:30 Sala 3
+  2026-06-09  Kino Muza                     15:30 Sala 3 NAP
 
 === Chłopiec na krańcach świata ===
 displayTitle:      Chłopiec na krańcach świata
@@ -1313,7 +1313,7 @@ cinemaScrapes:
   Bałtyk / Wajda: Re-wizje. Człowiek z marmuru / —
   Forum / CZŁOWIEK Z MARMURU / —
   Kino Agrafka / CZŁOWIEK Z MARMURU / 1977
-  Kino Amok / Człowiek z marmuru / —
+  Kino Amok / Człowiek z marmuru / 1977
   Kino Apollo / Cykl „Wajda: re-wizje" - Człowiek z marmuru / Man of Marble (1977) / —
   Kino Atlantic / WAJDA: re-wizje: Człowiek z marmuru / 1977
   Kino Diana / Człowiek z marmuru / —
@@ -1369,7 +1369,7 @@ cinemaScrapes:
   Bałtyk / Wajda: Re-wizje. Człowiek z marmuru / —
   Forum / CZŁOWIEK Z MARMURU / —
   Kino Agrafka / CZŁOWIEK Z MARMURU / 1977
-  Kino Amok / Człowiek z marmuru / —
+  Kino Amok / Człowiek z marmuru / 1977
   Kino Apollo / Cykl „Wajda: re-wizje" - Człowiek z marmuru / Man of Marble (1977) / —
   Kino Atlantic / WAJDA: re-wizje: Człowiek z marmuru / 1977
   Kino Diana / Człowiek z marmuru / —
@@ -1490,7 +1490,7 @@ cinemaScrapes:
   Helios Sosnowiec / Diabeł ubiera się u Prady 2 / —
   Helios Starachowice / Diabeł ubiera się u Prady 2 / 2026
   Helios Łódź / Diabeł ubiera się u Prady 2 / 2026
-  Kino Amok / Diabeł ubiera się u Prady 2 / —
+  Kino Amok / Diabeł ubiera się u Prady 2 / 2026
   Kino Atlantic / Diabeł ubiera się u Prady 2 / 2026
   Kino Echo / Diabeł ubiera się u Prady 2 / —
   Kino GCK / Diabeł ubiera się u Prady 2 / —
@@ -1698,13 +1698,13 @@ cinemaScrapes:
   Kinoteka / Drama / 2026
 showings:
   2026-06-08  Kino Malta Charlie Monroe     18:30 Sala Audrey
-  2026-06-08  Kino Muza                     20:45 Sala 1
+  2026-06-08  Kino Muza                     20:45 Sala 1 NAP
   2026-06-09  Kino Malta Charlie Monroe     20:15 Sala Marilyn
-  2026-06-09  Kino Muza                     18:45 Sala 1
+  2026-06-09  Kino Muza                     18:45 Sala 1 NAP
   2026-06-10  Kino Malta Charlie Monroe     16:30 Sala Audrey
-  2026-06-10  Kino Muza                     21:15 Sala 2
+  2026-06-10  Kino Muza                     21:15 Sala 2 NAP
   2026-06-11  Kino Malta Charlie Monroe     16:25 Sala Marilyn
-  2026-06-11  Kino Muza                     16:15 Sala 2
+  2026-06-11  Kino Muza                     16:15 Sala 2 NAP
 
 === Drugie życie ===
 displayTitle:      Drugie życie
@@ -1790,7 +1790,7 @@ cinemaScrapes:
   Janosik / Drugie życie / —
   Kino 60 Krzeseł / Drugie życie / —
   Kino Agrafka / DRUGIE ŻYCIE / 2025
-  Kino Amok / Drugie życie | przedpremierowo / —
+  Kino Amok / Drugie życie | przedpremierowo / 2025
   Kino Apollo / Drugie życie / —
   Kino Apollo Wałbrzych / Drugie życie / —
   Kino Atlantic / Pora dla Seniora: Drugie życie - pokaz przedpremierowy / 2025
@@ -1841,7 +1841,7 @@ showings:
   2026-06-13  Kino Rialto                   17:15
   2026-06-14  Kino Apollo                   12:30 · 18:00
   2026-06-15  Kino Rialto                   20:45
-  2026-06-17  Kino Muza                     15:00 Sala 1
+  2026-06-17  Kino Muza                     15:00 Sala 1 NAP
   2026-06-19  Kino Apollo                   17:00
   2026-06-20  Kino Apollo                   20:15
   2026-06-21  Kino Apollo                   16:30
@@ -1928,7 +1928,7 @@ cinemaScrapes:
   Janosik / Drugie życie / —
   Kino 60 Krzeseł / Drugie życie / —
   Kino Agrafka / DRUGIE ŻYCIE / 2025
-  Kino Amok / Drugie życie | przedpremierowo / —
+  Kino Amok / Drugie życie | przedpremierowo / 2025
   Kino Apollo / Drugie życie / —
   Kino Apollo Wałbrzych / Drugie życie / —
   Kino Atlantic / Pora dla Seniora: Drugie życie - pokaz przedpremierowy / 2025
@@ -2282,7 +2282,7 @@ cinemaScrapes:
   Helios Łódź / Dzień objawienia / 2026
   Helios Żory / Dzień objawienia / 2026
   Janosik / Dzień Objawienia / —
-  Kino Amok / Dzień objawienia / —
+  Kino Amok / Dzień objawienia / 2026
   Kino Apollo Wałbrzych / Dzień objawienia / —
   Kino Astra / Dzień objawienia / —
   Kino Atlantic / Dzień objawienia / 2026
@@ -2455,7 +2455,7 @@ cinemaScrapes:
   Helios Łódź / Dzień objawienia / 2026
   Helios Żory / Dzień objawienia / 2026
   Janosik / Dzień Objawienia / —
-  Kino Amok / Dzień objawienia / —
+  Kino Amok / Dzień objawienia / 2026
   Kino Apollo Wałbrzych / Dzień objawienia / —
   Kino Astra / Dzień objawienia / —
   Kino Atlantic / Dzień objawienia / 2026
@@ -2566,7 +2566,7 @@ cinemaScrapes:
   Cinema City Arkadia / Erupcja / —
   Cinema City Wroclavia / Erupcja / —
   KINOMUZEUM / Erupcja / 2025
-  Kino Amok / Erupcja / —
+  Kino Amok / Erupcja / 2025
   Kino Kika / ERUPCJA / —
   Kino Kępa / Erupcja / 2025
   Kino Luna / Erupcja / —
@@ -2583,14 +2583,14 @@ cinemaScrapes:
   Kinoteka / Erupcja / 2026
   OKF Iluzja / Erupcja / —
 showings:
-  2026-06-08  Kino Muza                     19:15 Sala 1 · 21:00 Sala 2
+  2026-06-08  Kino Muza                     19:15 Sala 1 NAP · 21:00 Sala 2 NAP
   2026-06-08  Kino Pałacowe                 16:30 Sala 1 - Kinowa
   2026-06-09  Kino Malta Charlie Monroe     15:30 Sala Charlie
-  2026-06-09  Kino Muza                     19:30 Sala 3 · 21:15 Sala 2
+  2026-06-09  Kino Muza                     19:30 Sala 3 NAP · 21:15 Sala 2 NAP
   2026-06-09  Kino Pałacowe                 16:15 Sala 1 - Kinowa
-  2026-06-10  Kino Muza                     18:45 Sala 2
+  2026-06-10  Kino Muza                     18:45 Sala 2 NAP
   2026-06-10  Kino Pałacowe                 16:30 Sala 2 - Audiowizualna
-  2026-06-11  Kino Muza                     21:00 Sala 2
+  2026-06-11  Kino Muza                     21:00 Sala 2 NAP
 
 === Fałszerz stulecia ===
 displayTitle:      Fałszerz stulecia
@@ -2623,7 +2623,7 @@ cinemaScrapes:
   Kino Pod Baranami / Fałszerz stulecia / —
   Kino Żak / Fałszerz stulecia / —
 showings:
-  2026-06-17  Kino Muza                     18:45 Sala 1
+  2026-06-17  Kino Muza                     18:45 Sala 1 NAP
 
 === Filmoczule Dla Edukacji z Odn i WZiSS Ump – 500 mil ===
 displayTitle:      Filmoczule Dla Edukacji z Odn i WZiSS Ump – 500 mil
@@ -2641,10 +2641,10 @@ originalTitle:     —
 imdbRating:        —
 metascore:         —
 rottenTomatoes:    —
-filmwebRating:     —
+filmwebRating:     6.2
 metacriticUrl:     —
 rottenTomatoesUrl: —
-filmwebUrl:        —
+filmwebUrl:        https://www.filmweb.pl/film/500+mil-2026-10117286
 cinemaFilmUrls:
   Kino Muza = https://www.kinomuza.pl/movie/filmoczule-dla-edukacji-z-odn-i-wziss-ump-500-mil/
 cinemaScrapes:
@@ -2653,7 +2653,7 @@ cinemaScrapes:
   Kino Muza / FILMOCZULE DLA EDUKACJI z ODN i WZiSS UMP – 500 mil / 2026
   Kino Spektrum / KINO NA KOZETCE: 500 mil - pokaz przedpremierowy / —
 showings:
-  2026-06-16  Kino Muza                     17:30 Sala 2
+  2026-06-16  Kino Muza                     17:30 Sala 2 NAP
 
 === Filmowe Poranki: Bob Budowniczy, cz. 2 ===
 displayTitle:      Filmowe Poranki: Bob Budowniczy, cz. 2
@@ -2850,7 +2850,7 @@ cinemaScrapes:
   Janosik / Drugie życie / —
   Kino 60 Krzeseł / Drugie życie / —
   Kino Agrafka / DRUGIE ŻYCIE / 2025
-  Kino Amok / Drugie życie | przedpremierowo / —
+  Kino Amok / Drugie życie | przedpremierowo / 2025
   Kino Apollo / Drugie życie / —
   Kino Apollo Wałbrzych / Drugie życie / —
   Kino Atlantic / Pora dla Seniora: Drugie życie - pokaz przedpremierowy / 2025
@@ -2941,7 +2941,7 @@ cinemaScrapes:
   KINOMUZEUM / Ojczyzna / 2026
   Kino 60 Krzeseł / Ojczyzna / —
   Kino Agrafka / OJCZYZNA / 2026
-  Kino Amok / Ojczyzna | przedpremierowo / —
+  Kino Amok / Ojczyzna | przedpremierowo / 2026
   Kino Apollo / Ojczyzna / —
   Kino Apollo Wałbrzych / Ojczyzna / —
   Kino Atlantic / Ojczyzna - pokaz przedpremierowy / 2026
@@ -3022,7 +3022,7 @@ cinemaScrapes:
   Cinema City Silesia / Werdykt / 2025
   Dolnośląskie Centrum Filmowe / Werdykt / 2025
   Gdyńskie Centrum Filmowe / Werdykt / —
-  Kino Amok / Werdykt / —
+  Kino Amok / Werdykt / 2025
   Kino Bajka Kluczbork / Werdykt / —
   Kino Bułgarska 19 / WERDYKT / 2025
   Kino CK Lublin / Werdykt / —
@@ -3109,7 +3109,7 @@ cinemaScrapes:
   Kinoteka / Giulietta i duchy | FEDERICO FELLINI: ciao a tutti / —
 showings:
   2026-07-13  Kino Pałacowe                 20:00 Sala 1 - Kinowa
-  2026-08-18  Kino Muza                     20:30 Sala 1
+  2026-08-18  Kino Muza                     20:30 Sala 1 NAP
 
 === Giulietta I Duchy | przed filmem wykład prof. Marka Hendrykowskiego ===
 displayTitle:      Giulietta I Duchy | przed filmem wykład prof. Marka Hendrykowskiego
@@ -3176,7 +3176,7 @@ cinemaScrapes:
   Kino Pod Baranami / Guru / —
   Kino Żak / Guru | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-12  Kino Muza                     21:00 Sala 1
+  2026-06-12  Kino Muza                     21:00 Sala 1 NAP
 
 === Gwiezdne wojny: Mandalorian i Grogu ===
 displayTitle:      Gwiezdne wojny: Mandalorian i Grogu
@@ -3401,7 +3401,7 @@ cinemaScrapes:
   Świt / Głos z księżyca (1990) / —
 showings:
   2026-07-17  Kino Pałacowe                 18:00 Sala 1 - Kinowa
-  2026-08-25  Kino Muza                     20:30 Sala 1
+  2026-08-25  Kino Muza                     20:30 Sala 1 NAP
 
 === Hamnet ===
 displayTitle:      Hamnet
@@ -3429,10 +3429,10 @@ cinemaScrapes:
   Kino Muza / Hamnet / 2025
   Kino Pod Baranami / Hamnet / —
 showings:
-  2026-06-08  Kino Muza                     18:45 Sala 2
-  2026-06-09  Kino Muza                     19:00 Sala 2
-  2026-06-10  Kino Muza                     14:45 Sala 2
-  2026-06-11  Kino Muza                     19:00 Sala 3
+  2026-06-08  Kino Muza                     18:45 Sala 2 NAP
+  2026-06-09  Kino Muza                     19:00 Sala 2 NAP
+  2026-06-10  Kino Muza                     14:45 Sala 2 NAP
+  2026-06-11  Kino Muza                     19:00 Sala 3 NAP
 
 === John Williams - A Tribute ===
 displayTitle:      John Williams - A Tribute
@@ -3586,7 +3586,7 @@ cinemaScrapes:
   Helios Tczew / K-popowe Łowczynie Demonów: Karaoke / —
   Helios Łódź / K-popowe Łowczynie Demonów: Karaoke / —
   Helios Żory / K-popowe Łowczynie Demonów: Karaoke / —
-  Kino Amok / K-popowe łowczynie demonów | w wersji karaoke / —
+  Kino Amok / K-popowe łowczynie demonów | w wersji karaoke / 2025
   Kino Apollo / K-POPOWE ŁOWCZYNIE DEMONÓW: KARAOKE / —
   Kino Iluzjon / K-popowe łowczynie demonów / 2025
   Kino Lewart / K-popowe łowczynie demonów / —
@@ -3720,7 +3720,7 @@ cinemaScrapes:
   Helios Tczew / K-popowe Łowczynie Demonów: Karaoke / —
   Helios Łódź / K-popowe Łowczynie Demonów: Karaoke / —
   Helios Żory / K-popowe Łowczynie Demonów: Karaoke / —
-  Kino Amok / K-popowe łowczynie demonów | w wersji karaoke / —
+  Kino Amok / K-popowe łowczynie demonów | w wersji karaoke / 2025
   Kino Apollo / K-POPOWE ŁOWCZYNIE DEMONÓW: KARAOKE / —
   Kino Iluzjon / K-popowe łowczynie demonów / 2025
   Kino Lewart / K-popowe łowczynie demonów / —
@@ -3857,7 +3857,7 @@ cinemaScrapes:
   Janosik / Drugie życie / —
   Kino 60 Krzeseł / Drugie życie / —
   Kino Agrafka / DRUGIE ŻYCIE / 2025
-  Kino Amok / Drugie życie | przedpremierowo / —
+  Kino Amok / Drugie życie | przedpremierowo / 2025
   Kino Apollo / Drugie życie / —
   Kino Apollo Wałbrzych / Drugie życie / —
   Kino Atlantic / Pora dla Seniora: Drugie życie - pokaz przedpremierowy / 2025
@@ -3987,7 +3987,7 @@ cinemaScrapes:
   Janosik / Drugie życie / —
   Kino 60 Krzeseł / Drugie życie / —
   Kino Agrafka / DRUGIE ŻYCIE / 2025
-  Kino Amok / Drugie życie | przedpremierowo / —
+  Kino Amok / Drugie życie | przedpremierowo / 2025
   Kino Apollo / Drugie życie / —
   Kino Apollo Wałbrzych / Drugie życie / —
   Kino Atlantic / Pora dla Seniora: Drugie życie - pokaz przedpremierowy / 2025
@@ -4359,7 +4359,7 @@ cinemaScrapes:
   Kino Pod Baranami / Krajobraz po bitwie (Landscape After the Battle) / —
   Kino za Rogiem Cafe / Krajobraz po bitwie / —
 showings:
-  2026-09-01  Kino Muza                     20:30 Sala 1
+  2026-09-01  Kino Muza                     20:30 Sala 1 NAP
 
 === Kronika wypadków miłosnych ===
 displayTitle:      Kronika wypadków miłosnych
@@ -4391,7 +4391,7 @@ cinemaScrapes:
   Kino Wisła / WAJDA: re-wizje: Kronika wypadków miłosnych / 1985
   Kino za Rogiem Cafe / Kronika wypadków miłosnych / —
 showings:
-  2026-08-04  Kino Muza                     20:30 Sala 1
+  2026-08-04  Kino Muza                     20:30 Sala 1 NAP
   2026-08-23  Kino Pałacowe                 16:00 Sala 1 - Kinowa
 
 === Kumotry ===
@@ -4421,7 +4421,7 @@ cinemaScrapes:
   Janosik / Kino Dostępne: Kumotry / —
   KINOMUZEUM / Kumotry / 2025
   Kino 60 Krzeseł / Kumotry / —
-  Kino Amok / Kumotry / —
+  Kino Amok / Kumotry / 2025
   Kino Awangarda 2 / Kumotry / —
   Kino CK Lublin / Kumotry / —
   Kino Fenomen (WDK) / Kumotry / —
@@ -4774,7 +4774,7 @@ cinemaScrapes:
   Kino Pod Baranami / Mi Amor / —
   Kino Żak / Mi Amor | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-14  Kino Muza                     21:00 Sala 1
+  2026-06-14  Kino Muza                     21:00 Sala 1 NAP
 
 === Michael ===
 displayTitle:      Michael
@@ -5084,7 +5084,7 @@ cinemaScrapes:
   Gdyńskie Centrum Filmowe / Milcząca przyjaciółka / —
   KINOMUZEUM / Milcząca przyjaciółka / 2025
   Kino Agrafka / MILCZĄCA PRZYJACIÓŁKA / 2026
-  Kino Amok / Milcząca przyjaciółka / —
+  Kino Amok / Milcząca przyjaciółka / 2025
   Kino Atlantic / Milcząca przyjaciółka / 2025
   Kino Bułgarska 19 / MILCZĄCA PRZYJACIÓŁKA / 2025
   Kino CK Lublin / Filmoterapia z Inspirą: Milcząca przyjaciółka / —
@@ -5117,18 +5117,18 @@ cinemaScrapes:
   Świt / Milcząca przyjaciółka / —
 showings:
   2026-06-08  Kino Bułgarska 19             18:50 Sala Dzienniki Motocyklowe
-  2026-06-08  Kino Muza                     15:00 Sala 1
+  2026-06-08  Kino Muza                     15:00 Sala 1 NAP
   2026-06-08  Kino Pałacowe                 15:45 Sala 2 - Audiowizualna
   2026-06-09  Kino Malta Charlie Monroe     18:00 Sala Audrey
-  2026-06-09  Kino Muza                     16:00 Sala 1
+  2026-06-09  Kino Muza                     16:00 Sala 1 NAP
   2026-06-09  Kino Pałacowe                 17:15 Sala 2 - Audiowizualna · 19:30 Sala 1 - Kinowa
   2026-06-10  Kino Bułgarska 19             17:00 Sala Dzienniki Motocyklowe
   2026-06-10  Kino Malta Charlie Monroe     18:00 Sala Marilyn
-  2026-06-10  Kino Muza                     17:45 Sala 1
+  2026-06-10  Kino Muza                     17:45 Sala 1 NAP
   2026-06-10  Kino Pałacowe                 20:00 Sala 2 - Audiowizualna
   2026-06-11  Kino Bułgarska 19             19:40 Sala Dzienniki Motocyklowe
   2026-06-11  Kino Malta Charlie Monroe     18:00 Sala Audrey
-  2026-06-11  Kino Muza                     14:30 Sala 1 · 18:15 Sala 2
+  2026-06-11  Kino Muza                     14:30 Sala 1 NAP · 18:15 Sala 2 NAP
   2026-06-11  Kino Pałacowe                 15:00 Sala 1 - Kinowa · 19:30 Sala 2 - Audiowizualna
 
 === Minimaraton Superman i Supergirl ===
@@ -5248,7 +5248,7 @@ cinemaScrapes:
   Cinema City Wroclavia / Minionki i straszydła / 2026
   Cinema City Zakopianka / Minionki i straszydła / 2026
   Cinema City Zielona Góra / Minionki i straszydła / 2026
-  Cinema1 / MINIONKI I STRASZYDŁA / 2026
+  Cinema1 / MINIONKI I STRASZYDŁA / —
   Forum / Minionki i straszydła / —
   Helios Aleja Bielany / Minionki i straszydła / —
   Helios Alfa / Minionki i straszydła / —
@@ -5381,7 +5381,7 @@ cinemaScrapes:
   Cinema City Wroclavia / Minionki i straszydła / 2026
   Cinema City Zakopianka / Minionki i straszydła / 2026
   Cinema City Zielona Góra / Minionki i straszydła / 2026
-  Cinema1 / MINIONKI I STRASZYDŁA / 2026
+  Cinema1 / MINIONKI I STRASZYDŁA / —
   Forum / Minionki i straszydła / —
   Helios Aleja Bielany / Minionki i straszydła / —
   Helios Alfa / Minionki i straszydła / —
@@ -5469,9 +5469,9 @@ cinemaScrapes:
   Kino Spektrum / Miłość, która zostaje / —
   Kino na Szekspirowskim / Miłość, która zostaje / —
 showings:
-  2026-06-08  Kino Muza                     19:00 Sala 3
+  2026-06-08  Kino Muza                     19:00 Sala 3 NAP
   2026-06-09  Kino Bułgarska 19             19:40 Sala Thelma & Louise
-  2026-06-10  Kino Muza                     21:00 Sala 3
+  2026-06-10  Kino Muza                     21:00 Sala 3 NAP
 
 === Monterey Pop ===
 displayTitle:      Monterey Pop
@@ -5620,11 +5620,11 @@ cinemaScrapes:
   Kino Pod Baranami / Młodsza siostra / —
   Kino Żak / Młodsza siostra | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-13  Kino Muza                     19:00 Sala 1
+  2026-06-13  Kino Muza                     19:00 Sala 1 NAP
 
 === National Theatre Live: Audiencja ===
 displayTitle:      National Theatre Live: Audiencja
-cinemaTitles:      Audiencja - National Theatre Live 2026 | Audiencja | TEATR W KINIE | National Theatre Live
+cinemaTitles:      Audiencja - National Theatre Live 2026
 runtimeMinutes:    165
 releaseYear:       2026
 countries:         Wielka Brytania
@@ -5664,14 +5664,13 @@ cinemaScrapes:
   Cinema City Wolność / Audiencja - National Theatre Live 2026 / 2026
   Cinema City Wroclavia / Audiencja - National Theatre Live 2026 / 2026
   Cinema City Zielona Góra / Audiencja - National Theatre Live 2026 / 2026
-  Gdyńskie Centrum Filmowe / Audiencja | TEATR W KINIE | National Theatre Live / —
 showings:
   2026-08-15  Cinema City Kinepolis         15:30 Sala 5 2D/NAP
   2026-08-16  Cinema City Kinepolis         15:30 Sala 5 2D/NAP
 
 === National Theatre Live: Niebezpieczne związki ===
 displayTitle:      National Theatre Live: Niebezpieczne związki
-cinemaTitles:      Niebezpieczne związki - National Theatre Live 2026 | Niebezpieczne związki | TEATR W KINIE | National Theatre Live
+cinemaTitles:      Niebezpieczne związki - National Theatre Live 2026
 runtimeMinutes:    150
 releaseYear:       2026
 countries:         Wielka Brytania
@@ -5711,18 +5710,54 @@ cinemaScrapes:
   Cinema City Wolność / Niebezpieczne związki - National Theatre Live 2026 / 2026
   Cinema City Wroclavia / Niebezpieczne związki - National Theatre Live 2026 / 2026
   Cinema City Zielona Góra / Niebezpieczne związki - National Theatre Live 2026 / 2026
-  Gdyńskie Centrum Filmowe / Niebezpieczne związki | TEATR W KINIE | National Theatre Live / —
 showings:
   2026-07-11  Cinema City Kinepolis         15:00 Sala 5 2D/NAP
   2026-07-12  Cinema City Kinepolis         15:00 Sala 5 2D/NAP
 
 === National Theatre Live: Playboy zachodniego świata ===
 displayTitle:      National Theatre Live: Playboy zachodniego świata
-cinemaTitles:      NT Live: Playboy zachodniego świata | Playboy zachodniego świata - National Theatre Live 2026 | Playboy zachodniego świata | TEATR W KINIE | National Theatre Live
+cinemaTitles:      NT Live: Playboy zachodniego świata
+runtimeMinutes:    150
+releaseYear:       —
+countries:         —
+posterUrl:         https://img.helios.pl/pliki/film/nt-live-playboy-zachodniego-swiata/nt-live-playboy-zachodniego-swiata-plakat-21911.jpg
+synopsis.length:   —
+cast:              —
+director:          —
+tmdbId:            —
+imdbId:            —
+originalTitle:     —
+imdbRating:        —
+metascore:         —
+rottenTomatoes:    —
+filmwebRating:     —
+metacriticUrl:     —
+rottenTomatoesUrl: —
+filmwebUrl:        —
+cinemaFilmUrls:
+  Helios Posnania = https://helios.pl/poznan/kino-helios/wydarzenie/nt-live-playboy-zachodniego-swiata-2589
+cinemaScrapes:
+  Helios Alfa / NT Live: Playboy zachodniego świata / —
+  Helios Bielsko-Biała / NT Live: Playboy zachodniego świata / —
+  Helios Blue City / NT Live: Playboy zachodniego świata / —
+  Helios Forum / NT Live: Playboy zachodniego świata / —
+  Helios Katowice / NT Live: Playboy zachodniego świata / —
+  Helios Magnolia Park / NT Live: Playboy zachodniego świata / —
+  Helios Olsztyn / NT Live: Playboy zachodniego świata / —
+  Helios Posnania / NT Live: Playboy zachodniego świata / —
+  Helios Riviera / NT Live: Playboy zachodniego świata / —
+  Helios Solaris / NT Live: Playboy zachodniego świata / —
+  Helios Łódź / NT Live: Playboy zachodniego świata / —
+showings:
+  2026-06-21  Helios Posnania               15:00 2D/NAP
+
+=== National Theatre Live: Playboy zachodniego świata ===
+displayTitle:      National Theatre Live: Playboy zachodniego świata
+cinemaTitles:      Playboy zachodniego świata - National Theatre Live 2026
 runtimeMinutes:    150
 releaseYear:       2026
 countries:         Wielka Brytania
-posterUrl:         https://img.helios.pl/pliki/film/nt-live-playboy-zachodniego-swiata/nt-live-playboy-zachodniego-swiata-plakat-21911.jpg
+posterUrl:         https://www.cinema-city.pl/xmedia-cw/repo/feats/posters/8211S2R.jpg
 synopsis.length:   607
 cast:              Nicola Coughlan, Siobhán McSweeney, Éanna Hardwicke
 director:          Caitríona McLaughlin
@@ -5738,7 +5773,6 @@ rottenTomatoesUrl: —
 filmwebUrl:        —
 cinemaFilmUrls:
   Cinema City Kinepolis = https://www.cinema-city.pl/filmy/playboy-zachodniego-swiata-national-theatre-live-2026/8211s2r
-  Helios Posnania = https://helios.pl/poznan/kino-helios/wydarzenie/nt-live-playboy-zachodniego-swiata-2589
 cinemaScrapes:
   Cinema City / — / —
   Cinema City Arkadia / Playboy zachodniego świata - National Theatre Live 2026 / 2026
@@ -5759,22 +5793,9 @@ cinemaScrapes:
   Cinema City Wolność / Playboy zachodniego świata - National Theatre Live 2026 / 2026
   Cinema City Wroclavia / Playboy zachodniego świata - National Theatre Live 2026 / 2026
   Cinema City Zielona Góra / Playboy zachodniego świata - National Theatre Live 2026 / 2026
-  Gdyńskie Centrum Filmowe / Playboy zachodniego świata | TEATR W KINIE | National Theatre Live / —
-  Helios Alfa / NT Live: Playboy zachodniego świata / —
-  Helios Bielsko-Biała / NT Live: Playboy zachodniego świata / —
-  Helios Blue City / NT Live: Playboy zachodniego świata / —
-  Helios Forum / NT Live: Playboy zachodniego świata / —
-  Helios Katowice / NT Live: Playboy zachodniego świata / —
-  Helios Magnolia Park / NT Live: Playboy zachodniego świata / —
-  Helios Olsztyn / NT Live: Playboy zachodniego świata / —
-  Helios Posnania / NT Live: Playboy zachodniego świata / —
-  Helios Riviera / NT Live: Playboy zachodniego świata / —
-  Helios Solaris / NT Live: Playboy zachodniego świata / —
-  Helios Łódź / NT Live: Playboy zachodniego świata / —
 showings:
   2026-06-20  Cinema City Kinepolis         15:00 Sala 5 2D/NAP
   2026-06-21  Cinema City Kinepolis         15:00 Sala 5 2D/NAP
-  2026-06-21  Helios Posnania               15:00 2D/NAP
 
 === Nie martw się, nic mi nie jest ===
 displayTitle:      Nie martw się, nic mi nie jest
@@ -5830,7 +5851,7 @@ cinemaFilmUrls:
 cinemaScrapes:
   Kino Muza / Niedźwiedzie nie istnieją / 2022
 showings:
-  2026-06-30  Kino Muza                     20:00 Sala 1
+  2026-06-30  Kino Muza                     20:00 Sala 1 NAP
 
 === Niesamowite przygody skarpetek 3. Ale kosmos! ===
 displayTitle:      Niesamowite przygody skarpetek 3. Ale kosmos!
@@ -6036,7 +6057,7 @@ showings:
 
 === Noce Cabirii ===
 displayTitle:      Noce Cabirii
-cinemaTitles:      FEDERICO FELLINI: Ciao a tutti! - Noce Cabirii | FEDERICO FELLINI: ciao a tutti! - Noce Cabirii (1957) | FEDERICO FELLINI: ciao a tutti!: Noce Cabirii | Federico Fellini: NOCE CABIRII | Federico Fellini: ciao a tutti! – Noce Cabirii | Noce Cabirii | Noce Cabirii (1957) | Noce Cabirii (1957) | FEDERICO FELLINI: ciao a tutti! | Noce Cabirii | FEDERICO FELLINI: ciao a tutti!
+cinemaTitles:      FEDERICO FELLINI: Ciao a tutti! - Noce Cabirii | FEDERICO FELLINI: ciao a tutti! | FEDERICO FELLINI: ciao a tutti! - Noce Cabirii (1957) | FEDERICO FELLINI: ciao a tutti!: Noce Cabirii | Federico Fellini: NOCE CABIRII | Federico Fellini: ciao a tutti! – Noce Cabirii | Noce Cabirii | Noce Cabirii (1957) | Noce Cabirii (1957) | FEDERICO FELLINI: ciao a tutti! | Noce Cabirii | FEDERICO FELLINI: ciao a tutti!
 runtimeMinutes:    110
 releaseYear:       1957
 countries:         Włochy, Francja
@@ -6061,6 +6082,7 @@ cinemaScrapes:
   Janosik / FEDERICO FELLINI: ciao a tutti!: Noce Cabirii / —
   KINOkawiarnia Stacja Falenica / Noce Cabirii (1957) / —
   Kino 60 Krzeseł / Noce Cabirii / —
+  Kino Agrafka / FEDERICO FELLINI: ciao a tutti! / 1957
   Kino Kinematograf / Federico Fellini: ciao a tutti! – Noce Cabirii / 1957
   Kino Muza / Noce Cabirii / 1957
   Kino Nowe Horyzonty / Noce Cabirii / 1957
@@ -6076,7 +6098,7 @@ cinemaScrapes:
   Świt / Noce Cabirii (1957) / —
 showings:
   2026-06-20  Kino Pałacowe                 18:00 Sala 1 - Kinowa
-  2026-08-04  Kino Muza                     18:15 Sala 1
+  2026-08-04  Kino Muza                     18:15 Sala 1 NAP
 
 === Nowa fala ===
 displayTitle:      Nowa fala
@@ -6133,7 +6155,7 @@ cinemaScrapes:
   Kino Pod Baranami / Nowa fala / —
   Kino Żak / Nowa Fala | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-12  Kino Muza                     19:00 Sala 1
+  2026-06-12  Kino Muza                     19:00 Sala 1 NAP
 
 === O dziewczynie skaczącej przez czas ===
 displayTitle:      O dziewczynie skaczącej przez czas
@@ -6240,7 +6262,7 @@ cinemaScrapes:
   Teatr Elektryczny / OBCY / —
   Świt / OBCY / —
 showings:
-  2026-06-11  Kino Muza                     19:00 Sala 1
+  2026-06-11  Kino Muza                     19:00 Sala 1 NAP
 
 === Obsesja ===
 displayTitle:      Obsesja
@@ -6406,7 +6428,7 @@ cinemaScrapes:
   KINOMUZEUM / Ojczyzna / 2026
   Kino 60 Krzeseł / Ojczyzna / —
   Kino Agrafka / OJCZYZNA / 2026
-  Kino Amok / Ojczyzna | przedpremierowo / —
+  Kino Amok / Ojczyzna | przedpremierowo / 2026
   Kino Apollo / Ojczyzna / —
   Kino Apollo Wałbrzych / Ojczyzna / —
   Kino Atlantic / Ojczyzna - pokaz przedpremierowy / 2026
@@ -6454,7 +6476,7 @@ cinemaScrapes:
   Wybrzeże / Fatherland / —
   Świt / Ojczyzna / —
 showings:
-  2026-06-11  Kino Muza                     17:15 Sala 1
+  2026-06-11  Kino Muza                     17:15 Sala 1 NAP
   2026-06-14  Kino Apollo                   20:30
   2026-06-14  Kino Rialto                   17:30
   2026-06-19  Kino Apollo                   19:30 · 21:30
@@ -6523,7 +6545,7 @@ cinemaScrapes:
   Helios Łódź / Orły republiki / —
   KINOMUZEUM / Orły republiki / 2025
   Kino 60 Krzeseł / Orły republiki / —
-  Kino Amok / Orły republiki / —
+  Kino Amok / Orły republiki / 2025
   Kino Apollo Wałbrzych / Orły Republiki / —
   Kino Atlantic / Orły Republiki / 2025
   Kino Bułgarska 19 / ORŁY REPUBLIKI / 2025
@@ -6557,13 +6579,13 @@ showings:
   2026-06-08  Helios Posnania               18:00 Sala 4 2D/NAP
   2026-06-08  Kino Bułgarska 19             16:40 Sala Thelma & Louise
   2026-06-08  Kino Malta Charlie Monroe     16:30 Sala Audrey
-  2026-06-08  Kino Muza                     16:30 Sala 2
+  2026-06-08  Kino Muza                     16:30 Sala 2 NAP
   2026-06-09  Kino Bułgarska 19             17:30 Sala Thelma & Louise
-  2026-06-09  Kino Muza                     16:45 Sala 2
+  2026-06-09  Kino Muza                     16:45 Sala 2 NAP
   2026-06-10  Kino Malta Charlie Monroe     18:15 Sala Audrey
-  2026-06-10  Kino Muza                     18:45 Sala 3
+  2026-06-10  Kino Muza                     18:45 Sala 3 NAP
   2026-06-11  Kino Bułgarska 19             17:30 Sala Thelma & Louise
-  2026-06-11  Kino Muza                     21:15 Sala 3
+  2026-06-11  Kino Muza                     21:15 Sala 3 NAP
 
 === Osiem i pół ===
 displayTitle:      Osiem i pół
@@ -6602,7 +6624,7 @@ cinemaScrapes:
   Świt / Osiem i pół (1963) / —
 showings:
   2026-07-05  Kino Pałacowe                 17:00 Sala 1 - Kinowa
-  2026-07-21  Kino Muza                     20:30 Sala 1
+  2026-07-21  Kino Muza                     20:30 Sala 1 NAP
 
 === Ostatnia sesja w Paryżu ===
 displayTitle:      Ostatnia sesja w Paryżu
@@ -6785,7 +6807,7 @@ cinemaFilmUrls:
 cinemaScrapes:
   Kino Muza / Persepolis / 2007
 showings:
-  2026-06-23  Kino Muza                     20:00 Sala 1
+  2026-06-23  Kino Muza                     20:00 Sala 1 NAP
 
 === Pianista ===
 displayTitle:      Pianista
@@ -7560,7 +7582,7 @@ cinemaScrapes:
   Kino Pod Baranami / Poczta głosowa / —
   Kino Żak / Poczta głosowa | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-15  Kino Muza                     17:00 Sala 1
+  2026-06-15  Kino Muza                     17:00 Sala 1 NAP
 
 === Podziemny krąg ===
 displayTitle:      Podziemny krąg
@@ -8389,7 +8411,7 @@ cinemaScrapes:
   Kino Pod Baranami / Przeżyj to sam / —
   Kino Żak / Przeżyj to sam | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-10  Kino Muza                     20:30 Sala 1
+  2026-06-10  Kino Muza                     20:30 Sala 1 NAP
 
 === Przygoda w muzeum ===
 displayTitle:      Przygoda w muzeum
@@ -8664,8 +8686,8 @@ cinemaScrapes:
   Przedwiośnie / Romería / —
 showings:
   2026-06-08  Kino Bułgarska 19             19:00 Sala Thelma & Louise
-  2026-06-08  Kino Muza                     14:30 Sala 3
-  2026-06-10  Kino Muza                     16:30 Sala 3
+  2026-06-08  Kino Muza                     14:30 Sala 3 NAP
+  2026-06-10  Kino Muza                     16:30 Sala 3 NAP
 
 === Rozmowa ===
 displayTitle:      Rozmowa
@@ -8827,7 +8849,7 @@ cinemaFilmUrls:
 cinemaScrapes:
   Kino Muza / Smak wiśni / 1997
 showings:
-  2026-06-16  Kino Muza                     20:00 Sala 1
+  2026-06-16  Kino Muza                     20:00 Sala 1 NAP
 
 === Sny o słoniach ===
 displayTitle:      Sny o słoniach
@@ -9502,7 +9524,7 @@ cinemaScrapes:
   Świt / Słodkie życie (1960) / —
 showings:
   2026-06-28  Kino Pałacowe                 17:00 Sala 1 - Kinowa
-  2026-08-11  Kino Muza                     20:30 Sala 1
+  2026-08-11  Kino Muza                     20:30 Sala 1 NAP
 
 === Słodkie Życie | przed filmem wykład prof. Marka Hendrykowskiego ===
 displayTitle:      Słodkie Życie | przed filmem wykład prof. Marka Hendrykowskiego
@@ -9914,7 +9936,7 @@ cinemaScrapes:
   Cinema City Wroclavia / Toy Story 5 / 2026
   Cinema City Zakopianka / Toy Story 5 / 2026
   Cinema City Zielona Góra / Toy Story 5 / 2026
-  Cinema1 / TOY STORY 5 / 2026
+  Cinema1 / TOY STORY 5 / —
   Forum / Toy Story 5 / —
   Fregata / Toy Story 5 / —
   Helios Aleja Bielany / Toy Story 5 / —
@@ -10075,7 +10097,7 @@ cinemaScrapes:
   Cinema City Wroclavia / Toy Story 5 / 2026
   Cinema City Zakopianka / Toy Story 5 / 2026
   Cinema City Zielona Góra / Toy Story 5 / 2026
-  Cinema1 / TOY STORY 5 / 2026
+  Cinema1 / TOY STORY 5 / —
   Forum / Toy Story 5 / —
   Fregata / Toy Story 5 / —
   Helios Aleja Bielany / Toy Story 5 / —
@@ -10296,7 +10318,7 @@ cinemaScrapes:
   Świt / Wałkonie (1953) / —
 showings:
   2026-06-15  Kino Pałacowe                 18:00 Sala 1 - Kinowa
-  2026-07-28  Kino Muza                     20:30 Sala 1
+  2026-07-28  Kino Muza                     20:30 Sala 1 NAP
 
 === Werdykt ===
 displayTitle:      Werdykt
@@ -10332,7 +10354,7 @@ cinemaScrapes:
   Cinema City Silesia / Werdykt / 2025
   Dolnośląskie Centrum Filmowe / Werdykt / 2025
   Gdyńskie Centrum Filmowe / Werdykt / —
-  Kino Amok / Werdykt / —
+  Kino Amok / Werdykt / 2025
   Kino Bajka Kluczbork / Werdykt / —
   Kino Bułgarska 19 / WERDYKT / 2025
   Kino CK Lublin / Werdykt / —
@@ -10349,17 +10371,17 @@ cinemaScrapes:
   Przedwiośnie / Werdykt / —
   Teatr Ziemi Rybnickiej / Werdykt / 2025
 showings:
-  2026-06-08  Kino Muza                     14:45 Sala 2
+  2026-06-08  Kino Muza                     14:45 Sala 2 NAP
   2026-06-08  Kino Pałacowe                 20:30 Sala 2 - Audiowizualna
-  2026-06-09  Kino Muza                     15:00 Sala 2 · 17:45 Sala 3
+  2026-06-09  Kino Muza                     15:00 Sala 2 NAP · 17:45 Sala 3 NAP
   2026-06-09  Kino Pałacowe                 17:45 Sala 1 - Kinowa
   2026-06-10  Kino Bułgarska 19             19:30 Sala Dzienniki Motocyklowe
   2026-06-10  Kino Malta Charlie Monroe     16:45 Sala Charlie
-  2026-06-10  Kino Muza                     17:00 Sala 2
+  2026-06-10  Kino Muza                     17:00 Sala 2 NAP
   2026-06-10  Kino Pałacowe                 15:45 Sala 1 - Kinowa
-  2026-06-11  Kino Muza                     15:00 Sala 3
+  2026-06-11  Kino Muza                     15:00 Sala 3 NAP
   2026-06-11  Kino Pałacowe                 15:30 Sala 2 - Audiowizualna
-  2026-06-24  Kino Muza                     15:00 Sala 1
+  2026-06-24  Kino Muza                     15:00 Sala 1 NAP
 
 === Wielki Łuk ===
 displayTitle:      Wielki Łuk
@@ -10391,7 +10413,7 @@ cinemaScrapes:
   Kino za Rogiem Cafe / Wielki Łuk / —
   Kino Żak / Wielki łuk | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-14  Kino Muza                     19:00 Sala 1
+  2026-06-14  Kino Muza                     19:00 Sala 1 NAP
 
 === Windą na szafot ===
 displayTitle:      Windą na szafot
@@ -10422,7 +10444,7 @@ cinemaScrapes:
   Kino Pod Baranami / Windą na szafot / —
   Kino Żak / Windą na szafot | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-16  Kino Muza                     18:00 Sala 1
+  2026-06-16  Kino Muza                     18:00 Sala 1 NAP
 
 === Wolność po włosku ===
 displayTitle:      Wolność po włosku
@@ -10457,10 +10479,10 @@ cinemaScrapes:
   Kino Żak / Wolność po włosku / 2025
   Kinoteka / Wolność po włosku | Kino przy herbatce / —
 showings:
-  2026-06-08  Kino Muza                     16:45 Sala 3
-  2026-06-09  Kino Muza                     21:00 Sala 3
-  2026-06-10  Kino Muza                     14:30 Sala 3
-  2026-06-11  Kino Muza                     16:45 Sala 3
+  2026-06-08  Kino Muza                     16:45 Sala 3 NAP
+  2026-06-09  Kino Muza                     21:00 Sala 3 NAP
+  2026-06-10  Kino Muza                     14:30 Sala 3 NAP
+  2026-06-11  Kino Muza                     16:45 Sala 3 NAP
 
 === Wszystkie Głosy Marca Silka ===
 displayTitle:      Wszystkie Głosy Marca Silka
@@ -10487,7 +10509,7 @@ cinemaFilmUrls:
 cinemaScrapes:
   Kino Muza / Wszystkie Głosy Marca Silka / —
 showings:
-  2026-07-09  Kino Muza                     18:00 Sala apollo
+  2026-07-09  Kino Muza                     18:00 Sala apollo NAP
 
 === Wszystko na sprzedaż ===
 displayTitle:      Wszystko na sprzedaż
@@ -10516,7 +10538,7 @@ cinemaScrapes:
   Kino Pod Baranami / Wszystko na sprzedaż (Everything for Sale) / —
   Kino za Rogiem Cafe / Wszystko na sprzedaż / —
 showings:
-  2026-12-01  Kino Muza                     20:30 Sala 1
+  2026-12-01  Kino Muza                     20:30 Sala 1 NAP
 
 === Wypadek fortepianowy ===
 displayTitle:      Wypadek fortepianowy
@@ -10549,7 +10571,7 @@ cinemaScrapes:
   Kino Pod Baranami / Wypadek fortepianowy / —
   Kino Żak / Wypadek fortepianowy | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-13  Kino Muza                     21:00 Sala 1
+  2026-06-13  Kino Muza                     21:00 Sala 1 NAP
 
 === Wędrówka na północ ===
 displayTitle:      Wędrówka na północ
@@ -10582,7 +10604,7 @@ cinemaScrapes:
   Kino Żak / Wędrówka na północ / 2025
   Kinoteatr Rialto / Wędrówka na północ – pokaz specjalny ze spotkaniem | gościni: podróżniczka Zuzanna Puchalska / —
 showings:
-  2026-06-24  Kino Muza                     20:00 Sala 1
+  2026-06-24  Kino Muza                     20:00 Sala 1 NAP
 
 === Władcy Wszechświata ===
 displayTitle:      Władcy Wszechświata
@@ -10732,7 +10754,7 @@ cinemaFilmUrls:
   Kino Pałacowe = http://kinopalacowe.pl/filmy/14519-zaproszenie-przedpremiera/
 cinemaScrapes:
   Centrum 3D Przemyśl / ZAPROSZENIE / —
-  Cinema1 / ZAPROSZENIE / 2026
+  Cinema1 / ZAPROSZENIE / —
   Dolnośląskie Centrum Filmowe / Zaproszenie / 2026
   Kino Atlantic / Kobiecy Dobry Wieczór ze Zwierciadłem - „Zaproszenie” - przedpremiera / 2026
   Kino Bajka / Zaproszenie / —
@@ -10801,7 +10823,7 @@ cinemaScrapes:
   Kinoteka / Zawieście czerwone latarnie / 2026
 showings:
   2026-06-09  Kino Malta Charlie Monroe     16:45 Sala Charlie
-  2026-06-09  Kino Muza                     20:45 Sala 1
+  2026-06-09  Kino Muza                     20:45 Sala 1 NAP
   2026-06-09  Kino Rialto                   18:00
   2026-06-10  Kino Bułgarska 19             19:00 Sala Thelma & Louise
   2026-06-10  Kino Malta Charlie Monroe     20:30 Sala Charlie
@@ -11016,7 +11038,7 @@ cinemaScrapes:
   Kino Pod Baranami / Ziemia obiecana (The Promised Land) / —
   Kino za Rogiem Cafe / Ziemia obiecana / —
 showings:
-  2026-11-03  Kino Muza                     20:00 Sala 1
+  2026-11-03  Kino Muza                     20:00 Sala 1 NAP
 
 === Znaki Pana Śliwki ===
 displayTitle:      Znaki Pana Śliwki
@@ -11045,7 +11067,7 @@ cinemaScrapes:
   Dolnośląskie Centrum Filmowe / Znaki Pana Śliwki / 2025
   Kino 60 Krzeseł / Znaki Pana Śliwki / —
   Kino Agrafka / ZNAKI PANA ŚLIWKI / 2025
-  Kino Amok / Znaki Pana Śliwki / —
+  Kino Amok / Znaki Pana Śliwki / 2025
   Kino IKM / Znaki Pana Śliwki / —
   Kino Kika / ZNAKI PANA ŚLIWKI / —
   Kino Kinematograf / Znaki Pana Śliwki / 2025
@@ -11061,12 +11083,12 @@ cinemaScrapes:
   Kozienicki Dom Kultury / Znaki pana śliwki / —
   Świt Zwoleń / Znaki pana śliwki / —
 showings:
-  2026-06-08  Kino Muza                     17:45 Sala 1 · 21:15 Sala 3
+  2026-06-08  Kino Muza                     17:45 Sala 1 NAP · 21:15 Sala 3 NAP
   2026-06-09  Kino Malta Charlie Monroe     16:40 Sala Audrey
-  2026-06-09  Kino Muza                     14:30 Sala 1
-  2026-06-10  Kino Muza                     15:00 Sala 1
+  2026-06-09  Kino Muza                     14:30 Sala 1 NAP
+  2026-06-10  Kino Muza                     15:00 Sala 1 NAP
   2026-06-11  Kino Malta Charlie Monroe     15:40 Sala Charlie
-  2026-06-11  Kino Muza                     14:45 Sala 2
+  2026-06-11  Kino Muza                     14:45 Sala 2 NAP
 
 === Ścieżki życia ===
 displayTitle:      Ścieżki życia
