@@ -1,4 +1,4 @@
-# Purpose: The landing check: the pre-push hook's checks of an agentctl-queued change, in two shards (rest, sbt: the identity area and the integration rows ride the sbt share since 2026-12-06)
+# Purpose: The landing check: the pre-push hook's checks of an agentctl-queued change, in three shards run at once (rest, sbt, and area: the identity area and the integration rows)
 name: Pre-commit check
 
 # REMOTE CHECKS (agentctl's land queue, ~/bin/AGENTCTL.md "remote checks"; the owner, 2026-10-27): while the laptop is
@@ -67,17 +67,22 @@ jobs:
     # (`check (page)`, the page area alone after all of them, is gone: the page tests run on Main since 2026-11-17.)
     #
     # TWO SHARES OF IT (the owner, 2026-12-04, landing-time item 3: `check (rest)` was the longest row of the landing path,
-    # p50 8.1 min, p90 11.3 min): `check (sbt)` runs the checks that run sbt (the sbt check and the heavy rows after it:
-    # scripts/ci/precommit_share.py SBT_CHECKS, p50 183 s, max 487 s), `check (rest)` every other check (the linters, with the
+    # p50 8.1 min, p90 11.3 min): `check (sbt)` runs the checks that run sbt (the sbt check and the heavy rows after it,
+    # p50 183 s, max 487 s; the heavy rows are the area share's since 2026-12-12, below), `check (rest)` every other check (the linters, with the
     # script self-tests beside them, p50 154 s). The two are complements by construction (PREPUSH_ONLY / PREPUSH_ELSEWHERE:
     # a check runs once, in one of them; precommit_share_test.py's union test), so one matrix names both and the verdict
     # reads both (VERDICT_JOBS); neither stops the other (fail-fast off), as the identity shards did.
+    #
+    # A THIRD SHARE, `area` (the owner, 2026-12-12: "try it and measure"): the identity area and the integration rows
+    # (precommit_share.py AREA_CHECKS) ran in `check (sbt)` after the sbt check -- run 48943040859: 667 + 593 + 97 + 41 s
+    # serial. Beside it, the landing waits for the longer of the two; the area job restores the same build cache and
+    # compiles what its own tests need.
     check:
         name: check (${{ matrix.share }})
         strategy:
             fail-fast: false
             matrix:
-                share: [rest, sbt]
+                share: [rest, sbt, area]
         # the check lane (a gate-red fix's, check/red-<id>, the one served first) and this run's pin (OLDEST FIRST),
         # worked out here; on GitHub's runners 22.04, where Main's heavy rows run (MongoServerVersionParitySpec)
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && fromJSON(format('["{0}","movies-run-{1}"]', startsWith(github.ref, 'refs/heads/check/red-') && 'movies-check-red-fix' || 'movies-check', github.run_id)) || 'ubuntu-22.04' }}

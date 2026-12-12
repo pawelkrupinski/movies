@@ -24,7 +24,8 @@ COPIED = ("scripts/hooks/pre-push", "scripts/hooks/local-tests.txt", "scripts/ho
     if line and not line.startswith("#"))
 
 
-SBT = "sbt identity itrest itidentity e2ecorpus"  # the sbt share's checks (precommit_share.SBT_CHECKS)
+AREA = "identity itrest itidentity e2ecorpus"  # the area share's checks (precommit_share.AREA_CHECKS)
+SBT_AND_AREA = f"sbt {AREA}"  # the checks the rest leaves to the sbt share (SBT_CHECKS) and the area share
 
 
 class PrecommitShareTest(cli_harness.ToolCase):
@@ -76,17 +77,21 @@ class PrecommitShareTest(cli_harness.ToolCase):
         # the owner, 2026-12-06: the identity area, itrest and itidentity run before landing again (the drift guards stay on Main)
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
         self.assertEqual("nosync", self.checks("rest"))
-        self.assertEqual("sbt identity itrest itidentity", self.checks("sbt"))
+        self.assertEqual("sbt", self.checks("sbt"))
+        # the owner, 2026-12-12: the area and the integration rows in a third job, beside the sbt check
+        self.assertEqual("identity itrest itidentity", self.checks("area"))
         self.assertEqual("nosync sbt identity", self.checks("plan"))
         self.assertEqual(f"PREPUSH_MODE=--checks-only PREPUSH_RANGE={self.merge_base()}..HEAD PREPUSH_HEAVY_ROWS=1 "
-                         f"PREPUSH_ELSEWHERE={SBT}", self.env_of("rest"))
+                         f"PREPUSH_ELSEWHERE={SBT_AND_AREA}", self.env_of("rest"))
+        self.assertTrue(self.env_of("sbt").endswith("PREPUSH_HEAVY_ROWS=1 PREPUSH_ONLY=sbt"))
+        self.assertTrue(self.env_of("area").endswith(f"PREPUSH_HEAVY_ROWS=1 PREPUSH_ONLY={AREA}"))
         self.assertTrue(self.env_of("identity").endswith("PREPUSH_ONLY=identity"))
 
     def test_a_batchs_fast_check_is_all_the_rests(self) -> None:
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
-        self.assertEqual("|sbt|", f"{self.checks('rest', 'check/fast-ab12')}|{self.checks('sbt', 'check/fast-ab12')}|"
-                                  f"{self.checks('identity', 'check/fast-ab12')}")
-        self.assertTrue(self.env_of("rest", "check/fast-ab12").endswith(f"PREPUSH_ELSEWHERE={SBT}"))
+        self.assertEqual("|sbt||", f"{self.checks('rest', 'check/fast-ab12')}|{self.checks('sbt', 'check/fast-ab12')}|"
+                                   f"{self.checks('area', 'check/fast-ab12')}|{self.checks('identity', 'check/fast-ab12')}")
+        self.assertTrue(self.env_of("rest", "check/fast-ab12").endswith(f"PREPUSH_ELSEWHERE={SBT_AND_AREA}"))
 
     def test_a_combined_tree_verification_and_its_areas(self) -> None:
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
@@ -94,8 +99,9 @@ class PrecommitShareTest(cli_harness.ToolCase):
         self.git(self.checkout, "update-ref", "refs/remotes/origin/main", "HEAD")
         self.change("worker/src/test/resources/fixture.json")
         verify = f"check/verify-{full}-x"
-        self.assertEqual("|sbt|", f"{self.checks('rest', verify)}|{self.checks('sbt', verify)}|{self.checks('identity', verify)}")
-        self.assertEqual(f"PREPUSH_MODE=--verify-only PREPUSH_RANGE={full}..HEAD PREPUSH_HEAVY_ROWS=1 PREPUSH_ELSEWHERE={SBT}",
+        self.assertEqual("|sbt||", f"{self.checks('rest', verify)}|{self.checks('sbt', verify)}|{self.checks('area', verify)}|"
+                                   f"{self.checks('identity', verify)}")
+        self.assertEqual(f"PREPUSH_MODE=--verify-only PREPUSH_RANGE={full}..HEAD PREPUSH_HEAVY_ROWS=1 PREPUSH_ELSEWHERE={SBT_AND_AREA}",
                          self.env_of("rest", verify))
         self.assertEqual(self.env_of("rest", verify), self.env_of("rest", f"check/red-verify-{full}-x"))
         self.assertEqual(self.env_of("rest", "check/fast-ab12"), self.env_of("rest", "check/red-fast-ab12"))
@@ -116,7 +122,8 @@ class PrecommitShareTest(cli_harness.ToolCase):
 
     def test_a_page_change_has_no_share_of_its_own(self) -> None:
         self.change("web/src/main/twirl/views/x.scala.html")
-        self.assertEqual("jsquality configquality|sbt itrest|", f"{self.checks('rest')}|{self.checks('sbt')}|{self.checks('identity')}")
+        self.assertEqual("jsquality configquality|sbt|itrest|", f"{self.checks('rest')}|{self.checks('sbt')}|{self.checks('area')}|"
+                                                             f"{self.checks('identity')}")
 
     def test_a_docs_change_has_no_identity_or_heavy_share(self) -> None:
         self.change("docs/notes.md")
@@ -132,19 +139,20 @@ class PrecommitShareTest(cli_harness.ToolCase):
         self.assertEqual(0, done.returncode)
         return done.stdout.split()
 
-    def test_the_rest_and_the_sbt_share_run_every_check_once_between_them(self) -> None:
-        # THE UNION (landing-time item 3, 2026-12-04): the two jobs of the landing check together run exactly what the one
+    def test_the_rest_the_sbt_and_the_area_share_run_every_check_once_between_them(self) -> None:
+        # THE UNION (landing-time item 3, 2026-12-04): the jobs of the landing check together run exactly what the one
         # job ran -- no check twice, none left out -- for a change reaching the linters, the scripts, sbt and the heavy rows
-        # (and, since 2026-12-06, the identity area, in the sbt share)
+        # (and, since 2026-12-06, the identity area; since 2026-12-12 both in the area share)
         for path in ("docs/notes.md", "scripts/ci/x.py", "web/src/main/twirl/views/x.scala.html",
                      "worker/src/main/scala/services/movies/A.scala", "identity/src/main/scala/services/identity/Resolver.scala",
                      "build.sbt", "scripts/nosync-report", ".github/workflows/ci.yml"):
             with self.subTest(path=path):
                 self.change(path)
-                rest, sbt = self.checks("rest").split(), self.checks("sbt").split()
-                self.assertEqual([], [c for c in rest if c in sbt], "a check in both shares")
-                self.assertEqual([], [c for c in sbt if c not in SBT.split()], "a share-sbt check that is no sbt check")
-                self.assertEqual(sorted(self.selection()), sorted(rest + sbt))
+                rest, sbt, area = (self.checks(share).split() for share in ("rest", "sbt", "area"))
+                self.assertEqual(len(rest + sbt + area), len(set(rest + sbt + area)), "a check in two shares")
+                self.assertEqual([], [c for c in sbt if c != "sbt"], "a share-sbt check that is no sbt check")
+                self.assertEqual([], [c for c in area if c not in AREA.split()], "a share-area check that is no area check")
+                self.assertEqual(sorted(self.selection()), sorted(rest + sbt + area))
 
     def test_unknown_shares_and_commands_are_refused(self) -> None:
         for what, share in (("checks", "oldrefs"), ("checks", "page"), ("checks", "everything"), ("env", "heavy"),

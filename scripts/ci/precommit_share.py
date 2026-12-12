@@ -5,9 +5,9 @@ and what the hook would run there -- so a job sets up sbt, Node and the tools on
   precommit-share.sh env <share>     the job's hook environment, KEY=VALUE lines for $GITHUB_ENV
   precommit-share.sh checks <share>  the checks the hook runs for <share>, space-separated (none: an empty line)
 
-<share> (SHARES): `sbt` (the checks that run sbt, SBT_CHECKS: the sbt check and the heavy rows), `rest` (every selected check
-but the other shares': the linters and the script self-tests), `identity`, or `plan` (every check of the jobs after it:
-the plan job's). The mode is the branch's: check/fast-<id> is agentctl's batch check (--fast-only: the sbt check and the
+<share> (SHARES): `sbt` (the sbt check, SBT_CHECKS), `area` (the identity area and the heavy rows, AREA_CHECKS: sbt too, in a
+job of their own), `rest` (every selected check but the other shares': the linters and the script self-tests), `identity`,
+or `plan` (every check of the jobs after it: the plan job's). The mode is the branch's: check/fast-<id> is agentctl's batch check (--fast-only: the sbt check and the
 touched files' linters, all in `rest`), check/verify-<full base sha>-<id> a change's combined-tree verification
 (--verify-only, all in `rest` too; its range is `<that sha>..HEAD`, what landed since and the change together),
 check/verifyareas-<full base sha>-<id> the same verification plus the area tests (agentctl's MODULE OVERLAP, the owner
@@ -31,16 +31,21 @@ from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-SHARES = ("rest", "sbt", "identity", "plan")
-# THE SBT SHARE'S CHECKS (the owner, 2026-12-04, landing-time item 3): every check that runs sbt -- the sbt check, the
-# identity area (back before landing 2026-12-06, in this share rather than shards of its own) and the heavy rows that follow -- is the `sbt` job's; `rest` is every other check of the selection, by construction its
-# complement (PREPUSH_ONLY here, PREPUSH_ELSEWHERE there), so a check runs exactly once whatever the hook selects.
+SHARES = ("rest", "sbt", "area", "identity", "plan")
+# THE SBT AND AREA SHARES' CHECKS (the owner, 2026-12-04, landing-time item 3): every check that runs sbt -- the sbt check
+# (the `sbt` job's), the identity area (back before landing 2026-12-06) and the heavy rows (the `area` job's, below) -- runs
+# beside the linters; `rest` is every other check of the selection, by construction the complement of the two
+# (PREPUSH_ONLY there, PREPUSH_ELSEWHERE here), so a check runs exactly once whatever the hook selects.
 # Measured over 24 landing checks: sbt p50 183 s (max 487) against scripttests 154 s beside nosync 65 s + pyquality 52 s
 # before the split ran serially after the other lints (p50 of the hook 252 s).
-SBT_CHECKS = "sbt identity itrest itidentity e2ecorpus"
+SBT_CHECKS = "sbt"
+# THE AREA SHARE (the owner, 2026-12-12: "try it and measure"): the identity area and the heavy rows left the sbt share for
+# a third job beside it. In one job they ran after the sbt check (run 48943040859: sbt 667 s, then identity 593, itrest
+# 97, itidentity 41 = 1401 s); beside it the landing waits for the longer of the two.
+AREA_CHECKS = "identity itrest itidentity e2ecorpus"
 CHECKS_ONLY = "--checks-only"
 HOOK = os.path.join(os.path.dirname(HERE), "hooks", "pre-push")
-USAGE = "usage: precommit-share.sh env|checks rest|sbt|identity|plan"
+USAGE = "usage: precommit-share.sh env|checks rest|sbt|area|identity|plan"
 
 
 class Refused(Exception):
@@ -62,9 +67,9 @@ def share_vars(share: str, mode: str, area_mode: str, range_: str) -> List[Tuple
     """The job's hook environment."""
     found = [("PREPUSH_MODE", area_mode), ("PREPUSH_RANGE", range_)]
     if share == "rest":
-        return found + [("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", SBT_CHECKS)]
-    if share == "sbt":
-        return found + [("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ONLY", SBT_CHECKS)]
+        return found + [("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", f"{SBT_CHECKS} {AREA_CHECKS}")]
+    if share in ("sbt", "area"):
+        return found + [("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ONLY", SBT_CHECKS if share == "sbt" else AREA_CHECKS)]
     return found if share == "plan" else found + [("PREPUSH_ONLY", share)]
 
 
@@ -120,9 +125,10 @@ class Share:
         variables = share_vars(share, mode, area_mode, range_)
         if what == "env":
             return "".join(f"{k}={v}\n" for k, v in variables)
-        # the fast-only and verify-only sets are the sbt check and the linters, the rest's and the sbt share's: nothing
-        # for another share (a verifyareas- round's identity share aside: the area's own checks)
-        if area_mode != CHECKS_ONLY and share not in ("rest", "sbt", "plan"):
+        # the fast-only and verify-only sets are the sbt check and the linters, the rest's and the sbt share's (the area
+        # share's whatever of AREA_CHECKS the mode selects): nothing for another share (a verifyareas- round's identity
+        # share aside: the area's own checks)
+        if area_mode != CHECKS_ONLY and share not in ("rest", "sbt", "area", "plan"):
             return "\n"
         checks = self.listed(variables, area_mode, range_)
         if areas and share == "plan":  # the plan names the area the identity share runs

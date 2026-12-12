@@ -484,7 +484,9 @@ ci-runner since 2026-12-04 (landing-time item 3: `check (rest)` alone was the lo
 are verdict jobs and neither cancels the other. Below, "`check (rest)`" says where a check ran before the split; a heavy
 row now runs in `check (sbt)`. `check (identity k/4)` (the identity area's specs, beside the rest since 2026-11-01, in four
 shards on GitHub's hosted runners since 2026-11-21) and the plan job that created them are gone since 2026-12-03; since
-2026-12-06 the area (with the integration rows and their throwaway MongoDB) runs in `check (sbt)` (stage 1). `check (oldrefs)` is gone (2026-11-21): identity-slice's old-ref compile
+2026-12-06 the area (with the integration rows and their throwaway MongoDB) runs in `check (sbt)` (stage 1), and since
+2026-12-12 in a third job beside it, `check (area)` (`precommit_share.py` AREA_CHECKS; the owner: "try it and measure"):
+in one job they ran after the sbt check (run 48943040859: 667 + 593 + 97 + 41 s). `check (oldrefs)` is gone (2026-11-21): identity-slice's old-ref compile
 runs after landing, on Main. `check (rest)` runs the script self-tests beside its other checks (`scripts/ci/hook-beside.sh`:
 the hook twice at once, since 2026-11-18), the allow-list ratchet over the change's commits (`commit-rules-ci.sh --rules
 allowlists`: the drift guards half is Main's since 2026-12-03) and, after its sbt check, each of Main's heavy rows the

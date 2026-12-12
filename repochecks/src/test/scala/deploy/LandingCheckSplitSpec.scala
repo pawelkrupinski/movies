@@ -55,15 +55,19 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     ci("commit-rules") should include("run: scripts/ci/commit-rules-ci.sh")
   }
 
-  "the landing check" should "run its checks as two shards of one matrix, the sbt share and the rest" in {
+  /** The identity area and the integration rows ran after the sbt check in one job (run 48943040859: 667 + 593 + 97 +
+   *  41 s); since 2026-12-12 (the owner: "try it and measure") they are a third share beside it, `area`. */
+  "the landing check" should "run its checks as three shards of one matrix, the sbt share, the area share and the rest" in {
     val check = jobs("check")
     check should include("name: check (${{ matrix.share }})")
-    check should include("share: [rest, sbt]")
+    check should include("share: [rest, sbt, area]")
     check should include("fail-fast: false")
     check should not include "SHARE: rest"
     check should include("SHARE: ${{ matrix.share }}")
     RepoFile.step(check, "The change's commits keep the allow-list ratchet") should include("if: matrix.share == 'rest'")
-    RepoFile.read("scripts/ci/precommit_share.py") should include("""SBT_CHECKS = "sbt identity itrest itidentity e2ecorpus"""")
+    val share = RepoFile.read("scripts/ci/precommit_share.py")
+    share should include("""SBT_CHECKS = "sbt"""")
+    share should include("""AREA_CHECKS = "identity itrest itidentity e2ecorpus"""")
   }
 
   /** The job sets up sbt, Node and the tools only when the hook would run a check there (the hook's own selection,
@@ -80,8 +84,9 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
    *  their MongoDB; e2e (corpus) needs none, as Main's e2e rows run with none. */
   "the landing check" should "run the heavy row the change can move in the rest's job, with no slot of its own" in {
     jobs.keySet should not contain "heavy"
-    RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", SBT_CHECKS)]""")
-    RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ONLY", SBT_CHECKS)]""")
+    val share = RepoFile.read("scripts/ci/precommit_share.py")
+    share should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", f"{SBT_CHECKS} {AREA_CHECKS}")]""")
+    share should include("""("PREPUSH_ONLY", SBT_CHECKS if share == "sbt" else AREA_CHECKS)""")
     jobs("check").linesIterator.map(_.trim).filter(_.startsWith("MONGODB_URI:")).toSeq shouldBe empty
   }
 
