@@ -240,7 +240,7 @@ class TakesCase(cli_harness.ToolCase):
                    "country\tvenue\trawTitle\tfilm\tverdict\tstate\tscope\tfilmTitle\treason\tjudged\tevidence\n")
         for f in glob.glob(os.path.join(CI, "identity_*.py")) + [
                 os.path.join(CI, n) for n in ("report_fields.py", "harness_aa.py", "gh-release.sh", "release-store-prune.sh",
-                                              "corpus_shape_diff.py")]:
+                                              "corpus_shape_diff.py", "ci_machine.py")]:
             os.makedirs(self.path("job/scripts/ci"), exist_ok=True)
             shutil.copy(f, self.path("job/scripts/ci"))
         for n in ("tool_git.py", "tool_process.py", "seams/tool_files.py", "atomic.py", "identity_tooling/identity_what_if_transient.py"):  # what harness_aa.py, identity_judgements.py and the transient verdict import
