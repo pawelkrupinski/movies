@@ -4,8 +4,6 @@ changed, a `-` row never); a fixture spec opening a path its row does not select
 one opening only what its row selects passes. The trace is lint_reads_trace's own miss logic (T.misses) over a fixture's
 observed reads and a stand-in for `pre-push --lint-plan`; the real run of a spec (sbt, atimes) is lint_reads_trace_test.py's.
 Run: python3 scripts/ci/spec_reads_guard_test.py"""
-import contextlib
-import io
 import os
 import sys
 import tempfile
@@ -55,10 +53,9 @@ class SpecReadsGuardTest(unittest.TestCase):
 
     def run_guard(self, reads: List[str], paths: List[str], registered: List[str] = [SPEC]):
         trace = FakeTrace(self.hook, {SPEC: reads}, registered)
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            code = G.guard(paths, trace)
-        return code, err.getvalue(), trace
+        said: List[str] = []
+        code = G.guard(paths, trace, lambda: 0.0, said.append)
+        return code, "".join(said), trace
 
     def test_a_spec_opening_a_path_its_row_does_not_select_fails_naming_the_path_and_the_row(self):
         code, said, _ = self.run_guard([".github/workflows/a.yml", "docs/notes.md"], [SOURCE])
@@ -89,9 +86,10 @@ class SpecReadsGuardTest(unittest.TestCase):
         self.assertEqual(G.changed_specs(paths, set()), [])
 
     def test_the_selection_is_the_hooks_own_plan_for_a_push_of_the_path_alone(self):
-        os.chdir(os.path.dirname(os.path.dirname(HERE)))  # the registry is read from the root
+        with open(os.path.join(os.path.dirname(os.path.dirname(HERE)), G.REGISTRY)) as f:
+            registry = f.read()
         fixture = "test/resources/fixtures/cineamo/api.cineamo.com/showings.328733c7"
-        got = G.in_process_selections([fixture, "docs/notes.md"])
+        got = G.in_process_selections(registry, [fixture, "docs/notes.md"])
         self.assertIn("scrapers:clients.cineamo.CineamoClientSpec", got[fixture])
         self.assertNotIn("scrapers:clients.cineamo.CineamoClientSpec", got["docs/notes.md"])
 

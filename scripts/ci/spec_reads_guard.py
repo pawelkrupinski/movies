@@ -18,13 +18,14 @@ import io
 import os
 import re
 import sys
-import time
-from typing import Dict, Iterable, List, Protocol, Sequence, Set, Tuple, cast
+from typing import Callable, Dict, Iterable, List, Protocol, Sequence, Set, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from pre_push_hook.plan import pre_push_lints as lints  # noqa: E402  (the hook's own selection, run in-process)
 from pre_push_hook.plan import pre_push_units as units  # noqa: E402
+from seams.tool_clock import SystemClock  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 REGISTRY = "scripts/hooks/lint-registry.tsv"
 SPEC_SOURCE = re.compile(r"^([^/]+)/src/test/scala/(.+Spec)\.scala$")
 
@@ -55,22 +56,19 @@ def miss_lines(misses: Iterable[str]) -> List[str]:
     return out
 
 
-def in_process_selections(paths: Iterable[str], hook: str = "") -> Dict[str, Set[str]]:
+def in_process_selections(registry: str, paths: Iterable[str]) -> Dict[str, Set[str]]:
     """{path: the specs `pre-push --lint-plan` selects for a push of it alone, the manifests in place}, asked of the
-    hook's own Python (lints.lint_plan over the registry) instead of one hook process a path: a spec reading 400 files
-    cost 400 hook starts (63-196 s, the governor's queue included); `hook` is the trace's argument, unused here."""
-    with open(REGISTRY) as f:
-        registry = f.read()
+    hook's own Python (lints.lint_plan over the registry's text) instead of one hook process a path: a spec reading 400
+    files cost 400 hook starts (63-196 s, the governor's queue included)."""
     return {p: set(lints.lint_plan(registry, lints.Push([p], set(units.own_code_modules([p])), True, False))) for p in paths}
 
 
-def load_trace() -> Trace:
-    """lint_reads_trace.py, loaded by path (SPEC_READS_TRACE_UNDER_TEST names another copy)."""
-    path = os.environ.get("SPEC_READS_TRACE_UNDER_TEST") or os.path.join(HERE, "lint_reads_trace.py")
+def load_trace(path: str, registry: str) -> Trace:
+    """lint_reads_trace.py at `path`, its per-path hook questions answered in-process from the registry's text."""
     module = types.ModuleType("lint_reads_trace")
     module.__file__ = path  # the trace finds scripts/lib beside itself
     importlib.machinery.SourceFileLoader("lint_reads_trace", path).exec_module(module)
-    setattr(module, "selections", in_process_selections)  # the trace asks the hook per path: far too slow for a push
+    setattr(module, "selections", lambda paths, _hook="": in_process_selections(registry, paths))
     return cast(Trace, module)
 
 
@@ -82,28 +80,34 @@ def traced(trace: Trace, specs: List[str]) -> Tuple[int, List[str]]:
     return code, [line for line in out.getvalue().splitlines() if "\t" in line and line.split("\t")[1] not in ENVIRONMENT]
 
 
-def guard(paths: Sequence[str], trace: Trace) -> int:
+def verdict(specs: int, misses: List[str], code: int, seconds: float) -> Tuple[int, str]:
+    """(exit status, what to say) of a trace of `specs` specs that took `seconds`, found `misses` and exited `code`."""
+    if misses:
+        return 1, "\n".join([*miss_lines(misses), f"spec-reads: {len(misses)} unselected read(s) in {specs} spec(s), {seconds:.0f} s"])
+    said = "every read selected by its row" if code != 2 else "NOT fully checked: the trace could not see every read here"
+    return 0, f"spec-reads: {specs} spec(s) traced in {seconds:.0f} s, {said}"
+
+
+def guard(paths: Sequence[str], trace: Trace, clock: Callable[[], float], say: Callable[[str], object]) -> int:
     specs = changed_specs(paths, set(trace.registry_specs()))
     if not specs:
         return 0
-    started = time.monotonic()
+    started = clock()
     code, misses = traced(trace, specs)
-    for line in miss_lines(misses):
-        print(line, file=sys.stderr)
-    seconds = time.monotonic() - started
-    if misses:
-        print(f"spec-reads: {len(misses)} unselected read(s) in {len(specs)} spec(s), {seconds:.0f} s", file=sys.stderr)
-        return 1
-    said = "every read selected by its row" if code != 2 else "NOT fully checked: the trace could not see every read here"
-    print(f"spec-reads: {len(specs)} spec(s) traced in {seconds:.0f} s, {said}", file=sys.stderr)
-    return 0
+    status, text = verdict(len(specs), misses, code, clock() - started)
+    say(text + "\n")
+    return status
 
 
 def main(args: List[str]) -> int:
+    """The composition root: the registry's text, the trace beside this file, the clock."""
+    clock, files = SystemClock(), Files.here()
+    registry = files.read_text(REGISTRY)
+    trace = load_trace(os.path.join(HERE, "lint_reads_trace.py"), registry)
     if args[:1] == ["--specs"]:
-        print("\n".join(changed_specs(args[1:], set(load_trace().registry_specs()))))
+        print("\n".join(changed_specs(args[1:], set(trace.registry_specs()))))
         return 0
-    return guard(args, load_trace())
+    return guard(args, trace, clock.monotonic, sys.stderr.write)
 
 
 if __name__ == "__main__":
