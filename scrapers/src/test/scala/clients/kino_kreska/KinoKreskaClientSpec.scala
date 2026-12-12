@@ -88,6 +88,14 @@ class KinoKreskaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     detail.runtimeMinutes.value shouldBe 93
   }
 
+  it should "read the labelled block's genre, age category, subtitles and trailer link — Róża" in {
+    val detail = detailOf("1159/roza")
+    detail.genres shouldBe Seq("Dramat")
+    detail.ageRating shouldBe Some("15+")
+    detail.format shouldBe List("NAP")
+    detail.trailerUrl.value should include("65a_NtXl-sM")
+  }
+
   it should "state only the programme's running time for a compilation of shorts — Klasyka SFR vol. 1" in {
     // https://www.sfr.pl/wydarzenie/1133/klasyka-sfr-vol1 — a list of episodes, then "czas trwania: ok 30 min."
     val detail = detailOf("1133/klasyka-sfr-vol1")

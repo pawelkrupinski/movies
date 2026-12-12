@@ -43,4 +43,11 @@ class KinoDianaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val film = movies.titledLike("chłopiec na krańcach świata")
     film.showtimes.flatMap(_.bookingUrl).exists(_.contains("/Bilety/Sala/")) shouldBe true
   }
+
+  it should "carry the feed card's poster and the version its billed title tags" in {
+    val film = movies.titledLike("chłopiec na krańcach świata")
+    film.posterUrl.value should include("/obrazki/")
+    all(film.showtimes.map(_.format)) should contain("DUB")
+    movies.titledLike("człowiek z marmuru").showtimes.flatMap(_.format) should not contain "DUB"
+  }
 }

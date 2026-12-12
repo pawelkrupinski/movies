@@ -39,10 +39,12 @@ class KinoKikaClient(http: HttpFetch, override val cinema: Cinema) extends Singl
     val html  = HttpRead.page(http, RepertoireUrl)
     val slots = parseDocument(html)
 
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, Some(s.bookingUrl), s.room)) { (title, _, showtimes) =>
+    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, Some(s.bookingUrl), s.room)) { (title, group, showtimes) =>
       CinemaMovie(
         movie     = Movie(tools.TextNormalization.titleCaseIfAllLower(title)),
         cinema    = cinema,
+        posterUrl = group.flatMap(_.posterUrl).headOption,
+        synopsis  = group.flatMap(_.synopsis).headOption,
         showtimes = showtimes
       )
     }
@@ -65,11 +67,13 @@ object KinoKikaClient {
     title:      String,
     dateTime:   LocalDateTime,
     bookingUrl: String,
-    room:       Option[String]
+    room:       Option[String],
+    posterUrl:  Option[String],
+    synopsis:   Option[String]
   )
 
   private[cinemas] def parseDocument(html: String): Seq[RawSlot] = {
-    val document = Jsoup.parse(html)
+    val document = Jsoup.parse(html, BaseUrl)
     document.select("div.repertoire-once").asScala.toSeq.flatMap { row =>
       val classes = row.attr("class")
       val date = DateClassPat.findFirstIn(classes).flatMap(s => TimeValue.of(LocalDate.parse(s)))
@@ -85,6 +89,8 @@ object KinoKikaClient {
       val dateDiv = Option(row.selectFirst("div.date"))
       val timeText = dateDiv.flatMap(d => GodzPat.findFirstMatchIn(d.text)).map(_.group(1))
       val time    = timeText.flatMap(ScrapeClock.parseHHmm)
+      val posterUrl = Option(row.selectFirst("img.list-repertoire-image[src]")).map(_.attr("abs:src")).filter(_.nonEmpty)
+      val synopsis  = Option(row.selectFirst("div.description")).map(_.text.trim).filter(_.nonEmpty)
       val room    = dateDiv.flatMap(d => SalaPat.findFirstMatchIn(d.text)).map(_.group(1))
 
       for {
@@ -92,7 +98,7 @@ object KinoKikaClient {
         t  <- time
         n  <- title
         bu <- bookingUrl
-      } yield RawSlot(n, LocalDateTime.of(d, t), bu, room)
+      } yield RawSlot(n, LocalDateTime.of(d, t), bu, room, posterUrl, synopsis)
     }
   }
 }

@@ -35,4 +35,8 @@ class KinoKarolinkaClientSpec extends AnyFlatSpec with Matchers with OptionValue
     // "XVIII Dni Radzionkowa" is a town festival, not a film.
     movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT)).exists(_.contains("dni radzionkowa")) shouldBe false
   }
+
+  it should "carry the event card's poster" in {
+    movies.find(_.movie.title == "Drzewo Magii").value.posterUrl.value should (startWith("https://karolinka.art.pl/storage/events/") and include("drzewo-magii"))
+  }
 }

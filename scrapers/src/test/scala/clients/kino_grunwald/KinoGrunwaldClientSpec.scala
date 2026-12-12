@@ -37,4 +37,18 @@ class OlsztynekClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "drop screenings before today" in {
     movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).filter(_.isBefore(LocalDate.of(2026, 12, 2))) shouldBe empty
   }
+
+  it should "carry the feed's genres, runtime, age rating, synopsis and version" in {
+    val film = movies.find(_.movie.title == "Hokus. Królestwo magii").value
+    film.movie.genres shouldBe Seq("Animacja", "Familijny", "Fantasy")
+    film.movie.runtimeMinutes shouldBe Some(103)
+    film.ageRating shouldBe Some("7+")
+    film.synopsis.value should startWith("Nieszablonowa nastolatka Billie")
+    film.showtimes.flatMap(_.format).toSet shouldBe Set("DUB")
+  }
+
+  it should "carry a film's trailer where the feed names one, and no age for b.o." in {
+    movies.flatMap(_.trailerUrl) should contain("https://www.youtube.com/watch?v=5FzuCDfSTbw")
+    movies.flatMap(_.ageRating) should not contain "b.o."
+  }
 }

@@ -1,6 +1,5 @@
 package services.cinemas.pl
 
-import java.time.LocalDateTime
 
 import models.*
 import services.cinemas.common.ScraperParse
@@ -25,8 +24,7 @@ class KinoDianaClient(http: HttpFetch, override val cinema: Cinema = KinoDiana)
 
   // The feed IS the listing: a failed fetch fails the scrape (red), not an empty one.
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
-    SlotsToMovies.basic(parseFeed(HttpRead.page(http, FeedUrl)).map { case (title, dateTime, booking) => ScrapedSlot(title, dateTime, booking) },
-      cinema)
+    SlotsToMovies.basic(parseFeed(HttpRead.page(http, FeedUrl)), cinema)
 }
 
 object KinoDianaClient {
@@ -34,9 +32,12 @@ object KinoDianaClient {
   val BaseUrl = "https://biletykinodiana.pl"
   val FeedUrl = TicketManagerFeed.feedUrl(s"$BaseUrl/")
 
-  /** (cleaned title, screening datetime, booking URL) for each screening in the feed. */
-  private[cinemas] def parseFeed(body: String): Seq[(String, LocalDateTime, Option[String])] =
-    TicketManagerFeed.screenings(body, s"$BaseUrl/").map(s => (cleanTitle(s.billedTitle), s.dateTime, s.bookingUrl))
+  /** One slot per screening in the feed: the cleaned title, its booking link, the poster of its card, and the version
+    * its billed title tags ("… - dubbing 2D" -> DUB, 2D). */
+  private[cinemas] def parseFeed(body: String): Seq[ScrapedSlot] =
+    TicketManagerFeed.screenings(body, s"$BaseUrl/").map { s =>
+      ScrapedSlot(cleanTitle(s.billedTitle), s.dateTime, s.bookingUrl, posterUrl = s.posterUrl, format = FormatTags.extractFormatTags(s.billedTitle)._2)
+    }
 
   /** Strip the trailing format tag and sentence-case the ALL-CAPS title so
    *  variants merge and the result reads like the other sources. */

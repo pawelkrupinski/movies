@@ -58,4 +58,8 @@ class KinoKadrTomaszowLubelskiClientSpec extends AnyFlatSpec with Matchers with 
     film.trailerUrl.value should include("youtube.com/watch?v=RG_hCZBwcGU")
     all(film.showtimes.map(_.bookingUrl)) shouldBe None
   }
+
+  it should "carry the age badge off the movie-age span" in {
+    movies.find(_.movie.title == "Mistyczka").value.ageRating shouldBe Some("13+")
+  }
 }

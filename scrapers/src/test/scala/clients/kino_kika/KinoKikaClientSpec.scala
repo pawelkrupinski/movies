@@ -40,4 +40,10 @@ class KinoKikaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     drzewo.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 7, 12, 0))
     drzewo.showtimes.flatMap(_.bookingUrl).head should include("bilety.kinokika.pl")
   }
+
+  it should "carry the listing's poster and synopsis" in {
+    val drzewo = fetched.titledLike("drzewo magii")
+    drzewo.posterUrl shouldBe Some("https://bilety.kinokika.pl/uploads/event//1779796146.jpg")
+    drzewo.synopsis.value should startWith("„Drzewo magii” to spektakularna")
+  }
 }

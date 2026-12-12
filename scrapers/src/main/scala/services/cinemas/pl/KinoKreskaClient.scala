@@ -124,16 +124,29 @@ object KinoKreskaClient {
   /** A `/wydarzenie/<id>/<slug>` page: the venue's credits and synopsis in `div.std-text`
    *  (its "ZOBACZ ZWIASTUN" trailer link dropped), the event's own image beside them. */
   private[cinemas] def parseDetail(document: Document): FilmDetail = {
-    val lines = Option(document.selectFirst("div.std-text")).toSeq.flatMap { text =>
-      val kept = text.clone()
+    val text   = Option(document.selectFirst("div.std-text"))
+    val lines  = text.toSeq.flatMap { block =>
+      val kept = block.clone()
       kept.select("a").remove()
       ScraperParse.blockLinesOf(kept)
     }
-    val prose = lines.filterNot(line => VenueCredits.statesFacts(line) || LabelLine.matches(line) || line == "ZOBACZ ZWIASTUN")
+    val prose  = lines.filterNot(line => VenueCredits.statesFacts(line) || LabelLine.matches(line) || line == "ZOBACZ ZWIASTUN")
+    val trailer = text.flatMap(block => block.select("a[href]").asScala.find(_.text.trim.equalsIgnoreCase("ZOBACZ ZWIASTUN")))
+      .flatMap(link => ScraperParse.canonicalTrailer(link.attr("abs:href")))
     VenueCredits.parse(lines).copy(
-      synopsis  = Some(prose.mkString("\n\n")).filter(_.length > 20),
-      posterUrl = Option(document.selectFirst("img.sticky-image__image")).flatMap(ScrapeImages.largestImageUrl))
+      synopsis   = Some(prose.mkString("\n\n")).filter(_.length > 20),
+      posterUrl  = Option(document.selectFirst("img.sticky-image__image")).flatMap(ScrapeImages.largestImageUrl),
+      genres     = labelled(lines, "gatunek").toSeq.flatMap(ScraperParse.commaItems).map(_.capitalize),
+      ageRating  = labelled(lines, "kategoria wiekowa"),
+      trailerUrl = trailer,
+      format     = labelled(lines, "język").filter(_.toLowerCase.contains("napisy")).map(_ => "NAP").toList)
   }
+
+  /** The value of a "<label>: <value>" line (the label compared lower-cased), empty values none. */
+  private def labelled(lines: Seq[String], label: String): Option[String] =
+    lines.iterator.map(_.split(":", 2)).collectFirst {
+      case Array(name, value) if name.trim.equalsIgnoreCase(label) => value.trim
+    }.filter(_.nonEmpty)
 
   /** "Gatunek: dramat", "kategoria wiekowa: 16+" — a short labelled line, never the synopsis. */
   private val LabelLine = """^[\p{L} ,.]{2,30}:\s*\S.{0,80}$""".r

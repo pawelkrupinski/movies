@@ -65,6 +65,7 @@ object KinoKarolinkaClient {
       title      = title,
       dateTime   = LocalDateTime.of(date, time),
       bookingUrl = Option(card.selectFirst("a[class*=--buy-ticket-button]")).map(_.attr("abs:href")).filter(_.nonEmpty),
-      filmUrl    = Option(card.selectFirst("a[class*=--main-link]")).map(_.attr("abs:href")).filter(_.nonEmpty)
+      filmUrl    = Option(card.selectFirst("a[class*=--main-link]")).map(_.attr("abs:href")).filter(_.nonEmpty),
+      posterUrl  = Option(card.selectFirst("img.img-responsive[src]")).map(_.attr("abs:src")).filter(_.nonEmpty)
     )
 }
