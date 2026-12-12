@@ -51,6 +51,14 @@ class KinoZorzaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     lalka.releaseYear shouldBe Some(2026)
   }
 
+  it should "read each film page's genres, description and YouTube trailer" in {
+    val lalka = FilmPages.detailOf(client, "https://www.kinozorza.pl/film/lalka-polski-2d")
+    lalka.genres shouldBe Seq("Kostiumowy", "Dramat obyczajowy")
+    lalka.synopsis.value should startWith("Warszawa końca XIX wieku")
+    lalka.trailerUrl.value should include("UsmL7HKwVWM")
+    FilmPages.detailOf(client, "https://www.kinozorza.pl/film/klaps---rozwazna-i-romantyczna-napisy-2d").trailerUrl.value should include("wEQvzelodgU")
+  }
+
   it should "pin a concrete screening: Ojczyzna on 2026-06-07 at 12:30" in {
     // On the 07.06 fixture, Ojczyzna screens at 12:30 and 16:15.
     val movies = fetched

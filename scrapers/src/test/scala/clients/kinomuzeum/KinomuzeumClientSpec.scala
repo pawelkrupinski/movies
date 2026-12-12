@@ -51,6 +51,11 @@ class KinomuzeumClientSpec extends AnyFlatSpec with Matchers {
     d.director       shouldBe Seq("Ildiko Enyedi")
   }
 
+  it should "bill a detail page's \"napisy polskie\" language line as NAP, and a Polish-language film as nothing" in {
+    val formats = results.map(_.movie.title).map(detailFor).map(_.format).toSet
+    formats shouldBe Set(List("NAP"), Nil)
+  }
+
   it should "resolve section-header dates and build sklep booking URLs" in {
     byTitle("Milcząca przyjaciółka").showtimes.head shouldBe
       Showtime(

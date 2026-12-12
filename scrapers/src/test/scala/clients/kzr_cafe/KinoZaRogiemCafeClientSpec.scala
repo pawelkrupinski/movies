@@ -52,4 +52,10 @@ class KinoZaRogiemCafeClientSpec extends AnyFlatSpec with Matchers with OptionVa
     val dzik   = movies.find(_.movie.title == "Dzikość").value
     dzik.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 8, 17, 30))
   }
+
+  it should "read the poster off each card's background-image overlay" in {
+    val movies = fetched
+    movies.flatMap(_.posterUrl) should not be empty
+    all(movies.flatMap(_.posterUrl)) should startWith("https://kzrcafe.pl/wp-content/uploads/")
+  }
 }

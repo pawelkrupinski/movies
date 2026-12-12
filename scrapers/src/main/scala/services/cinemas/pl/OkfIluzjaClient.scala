@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
 import tools.{HttpFetch, HttpRead}
@@ -57,7 +57,7 @@ class OkfIluzjaClient(
     SlotsToMovies.fold(slots, _.filmUrl, s => Showtime(s.dateTime, bookingUrl = None), distinctBy = _.dateTime) { (_, group, showtimes) =>
       val head = group.first
       CinemaMovie(
-        movie     = Movie(head.title),
+        movie     = Movie(head.title, releaseYear = head.year, countries = head.countries),
         cinema    = cinema,
         posterUrl = Some(head.posterUrl).filter(_.nonEmpty),
         filmUrl   = Some(head.filmUrl),
@@ -76,7 +76,9 @@ object OkfIluzjaClient {
     title:    String,
     filmUrl:  String,
     posterUrl: String,
-    dateTime: LocalDateTime
+    dateTime: LocalDateTime,
+    countries: Seq[String] = Seq.empty,
+    year:      Option[Int] = None
   )
 
   private[cinemas] def parseDocument(document: org.jsoup.nodes.Document): Seq[RawSlot] =
@@ -95,6 +97,9 @@ object OkfIluzjaClient {
   /** Parse all `div.box` film cards inside one day block. */
   private def parseBoxes(block: org.jsoup.nodes.Element, date: LocalDate): Seq[RawSlot] =
     block.select("div.box").asScala.toSeq.flatMap { box =>
+      // "Szwecja | Francja | Dania, 2025": the countries and the production year, in the title cell's own text
+      val (countries, year) = Option(box.selectFirst("div.right div.d")).map(_.ownText.replace('|', ',').trim)
+        .map(ScraperParse.productionMeta).getOrElse((Nil, None))
       val timeOpt  = Option(box.selectFirst("span.time-f"))
         .flatMap(element => ScrapeClock.parseHHmm(element.text.trim))
       // Title: use the h3's own text only (ownText strips inner <span> labels)
@@ -117,7 +122,7 @@ object OkfIluzjaClient {
 
       (titleOpt, filmUrlOpt, timeOpt) match {
         case (Some(title), Some(filmUrl), Some(time)) =>
-          Seq(RawSlot(title, filmUrl, posterUrl, LocalDateTime.of(date, time)))
+          Seq(RawSlot(title, filmUrl, posterUrl, LocalDateTime.of(date, time), countries, year))
         case _ => Seq.empty
       }
     }

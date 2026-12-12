@@ -71,4 +71,9 @@ class KinoAwangarda2ClientSpec extends AnyFlatSpec with Matchers with OptionValu
     val client = new KinoAwangarda2Client(new FailingHttpFetch(503), LocalDate.of(2026, 6, 21))
     a[HttpStatusException] should be thrownBy client.fetch()
   }
+
+  it should "name each screening's hall from the line's \"sala ...\" tail" in {
+    val rooms = fetched.flatMap(_.showtimes).flatMap(_.room).toSet
+    rooms should contain allOf ("Sala Arte", "Sala Studyjna", "Sala Klubowa")
+  }
 }
