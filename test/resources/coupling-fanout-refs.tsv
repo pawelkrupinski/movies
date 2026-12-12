@@ -712,7 +712,6 @@ services.movies.CaffeineMovieCache	models.StringPool
 services.movies.CaffeineMovieCache	services.movies.CorpusIndex
 services.movies.CaffeineMovieCache	services.movies.CorpusMirror
 services.movies.CaffeineMovieCache	services.movies.EnrichmentRetrigger
-services.movies.CaffeineMovieCache	services.movies.FilmWriteFence
 services.movies.CaffeineMovieCache	services.movies.ListingIntakeMetrics
 services.movies.CaffeineMovieCache	services.movies.MovieChangeFeed
 services.movies.CaffeineMovieCache	services.movies.MovieRepository

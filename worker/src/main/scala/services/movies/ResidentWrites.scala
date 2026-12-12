@@ -10,6 +10,12 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
                                            listingIntakeMetrics: ListingIntakeMetrics) extends Logging {
   import resident.{announce, changed, evict, store, touch}
 
+  /** Run a local write of the row RESIDENT at `key` inside the repository's write fence, so a
+   *  change-stream read taken before it cannot roll it back (see [[FilmWriteFence]]). A key
+   *  with no resident row has nothing a read could roll back — and nothing to write. */
+  def fencingResident[A](key: CacheKey)(write: => A): A =
+    resident.index.idOf(key).fold(write)(repository.writeFence.writing(_)(write))
+
   /** Write the identity projection's row at `key` under `id`, the film's earlier key evicted when it moved. */
   def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
     CacheWrites.heldByAnother(resident.index.idOf(key), id).fold(

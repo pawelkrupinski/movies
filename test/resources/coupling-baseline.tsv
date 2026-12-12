@@ -169,7 +169,7 @@ fanout	services.identityprojection.ProjectionWrite	14
 fanout	services.identitystaging.StagedChanges	10
 fanout	services.identitystaging.StagingSnapshots	12
 fanout	services.lookupfill.StoredTmdbLookups	10
-fanout	services.movies.CaffeineMovieCache	16
+fanout	services.movies.CaffeineMovieCache	15
 fanout	services.movies.MongoScreeningsRepository	13
 fanout	services.movies.MovieChangeStream	14
 datafanout	models.City	61

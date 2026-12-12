@@ -199,7 +199,7 @@ class CaffeineMovieCache(
    *  Caffeine's own lock, so it cannot go through `store`, and need not. */
   private def updateResident[W](key: CacheKey)(compute: MovieRecord => Option[(MovieRecord, W)])(
       persist: (FilmId, MovieRecord, MovieRecord, W) => Boolean): Boolean =
-    withTitleLock(key.cleanTitle) { fencingResident(key) {
+    withTitleLock(key.cleanTitle) { writes.fencingResident(key) {
       val before = new java.util.concurrent.atomic.AtomicReference[MovieRecord]()
       val work   = new java.util.concurrent.atomic.AtomicReference[W]()
       val updated = computeResident(key) { current =>
@@ -240,12 +240,6 @@ class CaffeineMovieCache(
       val written = SlotWrites.slotsWritten(current, sources)(slotOf)
       Option.when(written.nonEmpty)((current.copy(data = current.data ++ written.view.mapValues(residentShape.slot)), written))
     } { (id, prior, updated, written) => writes.writeThrough(key, id, prior, updated, SlotWrites.slotDiff(prior, written)) }
-
-  /** Run a local write of the row RESIDENT at `key` inside the repository's write fence, so a
-   *  change-stream read taken before it cannot roll it back (see [[FilmWriteFence]]). A key
-   *  with no resident row has nothing a read could roll back — and nothing to write. */
-  private def fencingResident[A](key: CacheKey)(write: => A): A =
-    corpusIndex.idOf(key).fold(write)(repository.writeFence.writing(_)(write))
 
   /** Caffeine's `computeIfPresent` on `key`: the value `f` produced, or `None` — metered —
    *  when the key had left the cache by the time it computed. */
