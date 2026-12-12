@@ -377,10 +377,10 @@ trait TestWiring extends WorkerWiring {
     lastRatingRound.clear()
     val handled = new java.util.concurrent.atomic.AtomicInteger(0)
     drainQueue("rating-sync") { task =>
-      ratingHandlerByType.get(task.taskType).foreach { h =>
+      ratingHandlerByType.get(task.taskType).map { h =>
         try { lastRatingRound.add(task -> h.handle(task).toString); handled.incrementAndGet() }
         catch { case e: Exception => lastRatingRound.add(task -> s"threw ${e.getClass.getSimpleName}: ${e.getMessage}"); () }
-      }
+      }.isDefined
     }
     handled.get()
   }
@@ -389,25 +389,36 @@ trait TestWiring extends WorkerWiring {
    *  synchronous stand-in for production's `TaskWorker` pool, each task completed once handled. A
    *  claimant that finds the queue momentarily empty stops; the caller's round loop drains again.
    *
+   *  `handle` answers whether the task was this drain's to work. One it is not (a rating task the detail drain claims) is
+   *  queued again once the claimants stop, for the drain that works it, as production's `TaskWorker` hands every task to
+   *  its own handler: completed unworked, the rating tasks a projection's writes re-ask were lost before the rating drain
+   *  ran (Verify scrape recording #111).
+   *
    *  The detail drain claimed one task at a time on one thread until 2026-10-07: every US pass worked
    *  its few thousand detail tasks as serial round trips, ~23 s of each of the leg's six projections
    *  at under one core (run 37563035752). Under a `SameThreadExecutionBudget` this is one claimant, so
    *  a determinism spec's drains stay strictly serial. */
-  private[tools] def drainQueue(workerPrefix: String)(handle: services.tasks.Task => Unit): Unit = {
+  private[tools] def drainQueue(workerPrefix: String)(handle: services.tasks.Task => Boolean): Unit = {
     // What a claimant threw, rethrown once every claimant has stopped: its thread would otherwise end alone, the join
     // return as if the queue were drained, and its task stay leased on the frozen clock for ever.
     val failure   = new java.util.concurrent.atomic.AtomicReference[Throwable]()
+    val others    = new java.util.concurrent.ConcurrentLinkedQueue[services.tasks.Task]()
     val claimants = (0 until drainClaimants).map { i =>
       val workerId = WorkerId(s"$workerPrefix-$i")
       DedicatedThreads.future(
           AnyThrowable.captured(Iterator.continually(taskQueue.claim(workerId, 5.minutes, clock.instant().plus(TestWiring.DrainHorizon)))
             .takeWhile(_ => failure.get == null).takeWhile(_.isDefined).flatten
-            .foreach { task => handle(task); taskQueue.complete(task.id, workerId) })
+            .foreach { task => if (!handle(task)) others.add(task); taskQueue.complete(task.id, workerId) })
             .left.foreach(t => failure.compareAndSet(null, t): Unit))
     }
     claimants.foreach(Await.result(_, Duration.Inf))
     Option(failure.get).foreach(t => throw t)
+    requeue(others)
   }
+
+  /** `tasks` queued again as they were, stamped now. */
+  private def requeue(tasks: java.util.Collection[services.tasks.Task]): Unit =
+    tasks.forEach(task => { taskQueue.enqueue(task.taskType, task.dedupKey, task.payload, submittedAt = clock.instant()); () })
 
   /** One detail pass — the reaper's tick (capped at its `maxEnqueuePerTick`) and the tasks it
    *  enqueued worked — answering how many it enqueued. */
@@ -418,14 +429,14 @@ trait TestWiring extends WorkerWiring {
     val again = new java.util.concurrent.ConcurrentLinkedQueue[services.tasks.Task]()
     drainQueue("detail-sync") { task =>
       // The page reads a cut-over model asked for its waiting listings run beside the film rows'.
-      val outcome =
-        if (task.taskType == TaskType.EnrichDetails) scala.util.Try(enrichDetailsHandler.handle(task)).toOption
-        else if (task.taskType == TaskType.ReadVenuePage) scala.util.Try(readVenuePageHandler.handle(task)).toOption
+      val handler =
+        if (task.taskType == TaskType.EnrichDetails) Some(enrichDetailsHandler)
+        else if (task.taskType == TaskType.ReadVenuePage) Some(readVenuePageHandler)
         else None
-      outcome.collect { case _: services.tasks.HandlerOutcome.Reschedule => again.add(task) }
-      ()
+      handler.foreach(h => scala.util.Try(h.handle(task)).toOption.collect { case _: services.tasks.HandlerOutcome.Reschedule => again.add(task) })
+      handler.isDefined
     }
-    again.forEach(task => { taskQueue.enqueue(task.taskType, task.dedupKey, task.payload, submittedAt = clock.instant()); () })
+    requeue(again)
     // Every detail has merged; now announce the pages read, against a fully-settled cache.
     Iterator.continually(detailEventBuffer.poll()).takeWhile(_ != null).foreach(eventBus.publish)
     enqueued + again.size

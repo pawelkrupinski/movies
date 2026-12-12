@@ -524,10 +524,21 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     wiring.drainQueue("probe") { _ =>
       together.countDown()
       if (together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) met.set(true)
-      handled.incrementAndGet(); ()
+      handled.incrementAndGet(); true
     }
     handled.get shouldBe 12
     withClue("no two tasks were ever handled at once: ") { met.get shouldBe true }
+  }
+
+  // Every drain claimed EVERY task and completed the ones its handler does not work: the detail pass, which runs first
+  // after a projection, swallowed the rating tasks that projection's writes re-asked (a film's TMDB id arriving re-asks
+  // Rotten Tomatoes and Metacritic), so they never ran on day one and the next day found the answers it should have had:
+  // Verify scrape recording #111's "An Eye For An Eye". Production's TaskWorker hands each task to its own handler.
+  it should "leave a task another drain works on the queue for it" in {
+    val wiring = hermeticWiring(None, new MissingFixtures)
+    wiring.taskQueue.enqueue(models.TaskType.RtRating, "rt-probe", Map.empty, submittedAt = wiring.clock.instant())
+    wiring.enrichDetailsUntilQuiet()
+    wiring.taskQueue.waitingCount(models.TaskType.RtRating) shouldBe 1
   }
 
   it should "answer what the recording holds without refusing anything" in {
