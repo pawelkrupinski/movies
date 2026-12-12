@@ -4,7 +4,8 @@ import scala.concurrent.duration.*
 
 import services.readmodel.ReadModelContentAudit
 import services.sharecards.ShareCardAudit
-import services.tasks.{ClaimedEnqueueReaper, Enqueued, RecheckedAudit, RecheckedAuditWork, TaskWork}
+import services.tasks.{ClaimedEnqueueReaper, RecheckedAudit, RecheckedAuditWork, TaskWork}
+import models.Enqueued
 import models.TaskType
 import settings.{ReadModelAuditSample, ShareCardAuditSample}
 

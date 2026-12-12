@@ -1,6 +1,7 @@
 package services.tasks
 
 
+import models.EnqueueResult
 import java.time.Instant
 
 import scala.concurrent.duration.FiniteDuration

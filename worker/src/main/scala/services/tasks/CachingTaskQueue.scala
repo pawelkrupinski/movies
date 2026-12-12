@@ -7,6 +7,7 @@ import scala.concurrent.duration.*
 
 import com.github.benmanes.caffeine.cache.Cache
 import models.TaskType
+import models.EnqueueResult
 
 /**
  * A [[TaskQueue]] decorator that suppresses redundant `enqueue` round-trips with a

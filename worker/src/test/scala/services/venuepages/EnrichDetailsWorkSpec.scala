@@ -2,7 +2,8 @@ package services.venuepages
 
 import services.movies.ProjectedRows
 
-import services.tasks.{DueWindow, EnqueueResult, HandlerOutcome, InMemoryTaskQueue, Task}
+import services.tasks.{DueWindow, HandlerOutcome, InMemoryTaskQueue, Task}
+import models.EnqueueResult
 import models.FreshnessKind
 import models.TaskType
 
@@ -115,7 +116,7 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
 
     h.handle(task) shouldBe Done
     fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-    bus.published shouldBe Seq(services.events.VenueDetailRead("kino-apollo", "http://ref"))
+    bus.published shouldBe Seq(models.VenueDetailRead("kino-apollo", "http://ref"))
     cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
   }
 

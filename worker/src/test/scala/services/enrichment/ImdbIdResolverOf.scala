@@ -1,6 +1,5 @@
 package services.enrichment
 
-import models.MovieRecord
 import services.movies.MovieCache
 import services.evidence.LatestTitleYear
 import services.resolution.ResolutionCache
@@ -8,12 +7,13 @@ import services.resolution.ResolutionCache
 import java.util.concurrent.ScheduledExecutorService
 import scala.concurrent.ExecutionContextExecutorService
 import scala.concurrent.duration.FiniteDuration
+import models.MovieRecord
 
 /** The IMDb id resolver (on the specs' daemon executors, frozen stopwatch and blocking sleep unless a case passes its own) as the composition root (`ResolutionWiring`) builds it — its ladder's rungs, the recovery over
  *  the cache, the async resolver over that — for the specs, each piece reachable: the bus listener and the drain, a
  *  resolution on the spec's thread (`resolveSync`), and the ladder alone (`lookupId`, a row that need not be cached). */
 final class ImdbIdResolverOf private (val resolver: ImdbIdResolver, recovery: ImdbIdRecovery, ladder: ImdbIdLadder)(using LatestTitleYear) {
-  def onImdbIdMissing: PartialFunction[services.events.DomainEvent, Unit] = resolver.onImdbIdMissing
+  def onImdbIdMissing: PartialFunction[models.DomainEvent, Unit] = resolver.onImdbIdMissing
   def drain(): Unit = resolver.drain()
   def resolveSync(title: String, year: Option[Int], searchTitle: String): Unit = recovery.resolve(title, year, searchTitle)
   def lookupId(searchTitle: String, year: Option[Int], record: MovieRecord = MovieRecord()): Option[String] =

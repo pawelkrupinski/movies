@@ -7,7 +7,7 @@ import scala.util.{Failure, Success, Try}
 
 import play.api.Logging
 import tools.Drainable
-import services.events.{DomainEvent, ImdbIdMissing}
+import models.{DomainEvent, ImdbIdMissing}
 
 /** Whether a failed IMDb-id lookup is asked again later ([[FailedLookups.Retried]]) or left unconcluded ([[FailedLookups.Abandoned]]). */
 enum FailedLookups {

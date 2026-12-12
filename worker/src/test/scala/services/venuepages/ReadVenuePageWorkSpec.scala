@@ -1,13 +1,13 @@
 package services.venuepages
 
-import models.FreshnessKind
 import models.{EnrichmentUptimeService, KinoApollo}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor
 import services.cinemas.FakeDetailEnricher
 import services.cinemas.common.FilmDetail
-import services.events.{RecordingEventBus, VenueDetailRead}
+import services.events.RecordingEventBus
+import models.VenueDetailRead
 import services.freshness.InMemoryFreshnessStore
 import services.tasks.{HandlerOutcome, Task}
 import models.TaskType
@@ -15,6 +15,7 @@ import models.TaskType
 import scala.concurrent.duration.DurationInt
 
 import java.time.{Clock, Instant, ZoneOffset}
+import models.FreshnessKind
 
 /** A cut-over listing's venue page, read by page into venue_pages before any film row holds it. */
 class ReadVenuePageWorkSpec extends AnyFlatSpec with Matchers {

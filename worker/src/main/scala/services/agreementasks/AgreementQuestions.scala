@@ -6,7 +6,8 @@ import java.time.Instant
 import services.identity.*
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.{CatalogueQuestion, PosterAnswers, Question, QuestionSystem}
-import services.tasks.{Enqueued, Task, TaskQueue}
+import services.tasks.{Task, TaskQueue}
+import models.Enqueued
 import models.TaskType
 import tools.{CircuitOpenException, HttpStatusException, UnexpectedBodyException}
 
@@ -53,8 +54,8 @@ object AgreementQuestions {
   /** Where an ask `claimAhead` of the agreement's own moves the task its enqueue `queued`: up to its own place when the
    *  question was queued already (a duplicate) behind it; none for an ask claimed as far [[Behind]] as the queued one is,
    *  or for a task the enqueue added itself. */
-  def raisedTo(queued: services.tasks.EnqueueResult, claimAhead: scala.concurrent.duration.FiniteDuration, now: Instant): Option[Instant] =
-    Option.when(queued == services.tasks.EnqueueResult.Duplicate && claimAhead > -Behind)(now.minusMillis(claimAhead.toMillis))
+  def raisedTo(queued: models.EnqueueResult, claimAhead: scala.concurrent.duration.FiniteDuration, now: Instant): Option[Instant] =
+    Option.when(queued == models.EnqueueResult.Duplicate && claimAhead > -Behind)(now.minusMillis(claimAhead.toMillis))
 
   /** The payload of the [[TaskType.AskQuestion]] task asking `questions`: their ids. */
   def payloadOf(questions: Seq[Question]): Map[String, String] = Map(QuestionsKey -> questions.flatMap(_.id).mkString(Separator))

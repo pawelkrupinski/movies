@@ -8,6 +8,7 @@ import play.api.Logging
 import services.cinemas.common.ChunkedCinemaScraper
 import models.TaskType
 import settings.ScrapeChunkSpread
+import models.EnqueueResult
 
 /**
  * The fan-out of a started chunked run: one `ScrapeChunk` task per key, staggered across the spread

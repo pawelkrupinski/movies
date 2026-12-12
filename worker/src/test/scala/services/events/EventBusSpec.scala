@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.atomic.AtomicInteger
 import scala.collection.mutable
+import models.{DomainEvent, ImdbIdMissing}
 
 class EventBusSpec extends AnyFlatSpec with Matchers {
 

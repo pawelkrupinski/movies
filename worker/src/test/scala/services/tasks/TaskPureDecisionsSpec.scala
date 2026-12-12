@@ -7,6 +7,7 @@ import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.freshness.Freshness
+import models.{EnqueueResult, Enqueued}
 
 /** The pure decisions split out of the task package's mixed methods: each a value in, a value out, no queue, store or clock. */
 class TaskPureDecisionsSpec extends AnyFlatSpec with Matchers {

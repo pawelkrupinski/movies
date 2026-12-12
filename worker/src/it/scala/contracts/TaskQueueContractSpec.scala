@@ -9,7 +9,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import services.movies.InMemoryMovieRepository
-import services.tasks.{EnqueueResult, InMemoryTaskQueue, TaskQueue}
+import services.tasks.{InMemoryTaskQueue, TaskQueue}
+import models.EnqueueResult
 import models.TaskType
 import tools.contracts.Implementations
 import tools.IsolatedMongoDatabase

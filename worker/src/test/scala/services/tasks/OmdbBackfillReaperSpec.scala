@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore}
 
 import scala.concurrent.duration._
+import models.Enqueued
 
 class OmdbBackfillReaperSpec extends AnyFlatSpec with Matchers {
 

@@ -5,6 +5,7 @@ import java.util.concurrent.{ConcurrentHashMap, RejectedExecutionException, Sche
 
 import play.api.Logging
 import tools.ScheduledTick
+import models.Enqueued
 
 /**
  * One deadline per chunked run, at `createdAt + staleAfter`, held in this process as a one-shot timer:

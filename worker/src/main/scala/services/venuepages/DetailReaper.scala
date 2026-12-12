@@ -10,7 +10,7 @@ import play.api.Logging
 import services.cinemas.common.DetailEnricher
 import services.evidence.LatestTitleYear
 import services.movies.MovieCacheReader
-import services.tasks.Enqueued
+import models.Enqueued
 import settings.DetailMaxEnqueuePerTick
 
 /**

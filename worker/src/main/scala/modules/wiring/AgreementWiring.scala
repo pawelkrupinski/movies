@@ -44,7 +44,7 @@ trait AgreementWiring { self: WorkerWiring =>
       file = familyAnswerStore.fileSearch)
   }
   /** The agreement's questions queued as tasks, those inside the wait a failed ask left them held back. */
-  private def enqueueAgreementQuestions(questions: Set[services.identity.vocabulary.Question], now: java.time.Instant): services.tasks.Enqueued =
+  private def enqueueAgreementQuestions(questions: Set[services.identity.vocabulary.Question], now: java.time.Instant): models.Enqueued =
     services.agreementasks.AgreementQuestions.enqueue(taskQueue, questions, identityQuestionMemory, now, agreementQuestionMetrics)
   /** The model's input gate (docs/design/identity-structural-fixes.md, fix 1): a listing's version is taken in once the
    *  questions its own facts put to the families were each attempted once (a poster: hashed, known gone or given up on, a

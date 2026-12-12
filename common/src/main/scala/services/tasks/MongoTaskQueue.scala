@@ -17,6 +17,7 @@ import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFu
 import play.api.Logging
 import services.movies.ChangeStreamReopen
 import models.TaskType
+import models.EnqueueResult
 
 /**
  * Mongo-backed `TaskQueue`, collection `tasks`. Document shape:

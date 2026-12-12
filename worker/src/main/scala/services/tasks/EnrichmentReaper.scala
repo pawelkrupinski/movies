@@ -9,6 +9,7 @@ import services.freshness.FreshnessStore
 import services.movies.MovieCacheReader
 import settings.EnrichmentMaxEnqueuePerTick
 import models.FreshnessKind
+import models.Enqueued
 
 /**
  * Periodically enqueues rating-refresh tasks for stale rows — the queue-based

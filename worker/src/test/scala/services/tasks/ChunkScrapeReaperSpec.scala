@@ -5,7 +5,7 @@ import models.TaskType
 
 import models.{CinemaMovie, Movie, Multikino, Showtime}
 import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper}
-import services.events.TaskFinished
+import models.TaskFinished
 import services.freshness.InMemoryFreshnessStore
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,6 +16,7 @@ import java.time.{Duration, Instant, LocalDateTime}
 import scala.collection.mutable
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
+import models.EnqueueResult
 
 /** The chunked-scrape reaper's timing and its reads of `scrape_runs`. It used to read every
  *  run doc once a minute to find the few runs that had timed out; a run's only time-based

@@ -8,7 +8,8 @@ import scala.concurrent.duration.*
 import models.{CardId, Country, ResolvedMovie}
 import play.api.Logging
 import services.readmodel.ShareCardLedger
-import services.tasks.{EnqueueResult, TaskProducer}
+import services.tasks.TaskProducer
+import models.EnqueueResult
 import models.TaskType
 import tools.Digest
 

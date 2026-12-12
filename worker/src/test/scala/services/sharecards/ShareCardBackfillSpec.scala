@@ -5,7 +5,7 @@ import models.CardId
 import _root_.tools.DedicatedThreads
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.events.TaskFinished
+import models.TaskFinished
 import models.TaskType
 import ShareCardTestKit.*
 

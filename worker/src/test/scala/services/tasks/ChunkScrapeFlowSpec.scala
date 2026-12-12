@@ -6,7 +6,7 @@ import models.TaskType
 
 import services.cinemas.common.{ListingLedger, ListingStructure}
 import models.{CinemaMovie, KinoApollo, Movie, Multikino, Showtime}
-import services.events.TaskFinished
+import models.TaskFinished
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.freshness.InMemoryFreshnessStore
@@ -17,6 +17,7 @@ import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.collection.mutable
 import scala.concurrent.duration._
 import models.EmptyListing
+import models.Enqueued
 
 /**
  * End-to-end of the chunked-scrape mechanism over the real `InMemoryTaskQueue`,

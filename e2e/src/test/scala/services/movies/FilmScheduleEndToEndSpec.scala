@@ -8,7 +8,7 @@ import controllers.{FilmSchedule, MovieControllerService}
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.events.DomainEvent
+import models.DomainEvent
 import tools.{FixpointPass, FixtureTestWiring, ReadModelDerivationCorpus, ReadModelSnapshot}
 
 import java.nio.charset.StandardCharsets

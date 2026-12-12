@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import ShareCardBackfill.Trigger
 import ShareCardMetrics.{CityOutcome, Outcome}
 import ShareCardDrawing.Step
-import services.events.TaskFinished
+import models.TaskFinished
 import services.readmodel.ShareCardRef
 import services.tasks.HandlerOutcome
 import models.TaskType

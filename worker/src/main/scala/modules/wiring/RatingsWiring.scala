@@ -5,7 +5,7 @@ import scala.concurrent.duration.DurationInt
 import services.attempts.{EnrichmentAttemptStore, MongoEnrichmentAttemptStore}
 import services.cadence.{MongoRatingCadenceStore, RatingCadenceStore}
 import services.enrichment.{FilmwebRatings, ImdbRatings, ImdbRowUpdates, MetascoreRatings, MongoOmdbAttemptStore, OmdbAttemptStore, OmdbBackfill, OmdbBackoff, OmdbSearch, RatingColumns, RatingSiteFilms, RottenTomatoesRatings, SiteRatings}
-import services.events.ImdbIdMissing
+import models.ImdbIdMissing
 import models.FreshnessKind
 import services.tasks.{BulkCadenceRecorder, ClaimedEnqueueReaper, EnrichTaskKeys, EnrichmentReaper, OmdbBackfillReaper, RatingEnqueuer, RatingGiveUps, RatingWork, TaskWork}
 import models.TaskType

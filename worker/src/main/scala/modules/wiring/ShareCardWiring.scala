@@ -6,7 +6,8 @@ import scala.concurrent.duration.*
 import services.MongoConnection
 import services.readmodel.ShareCardLedger
 import services.sharecards.*
-import services.tasks.{ClaimedEnqueueReaper, Enqueued, TaskWork}
+import services.tasks.{ClaimedEnqueueReaper, TaskWork}
+import models.Enqueued
 import models.TaskType
 import settings.MongoTuning
 import settings.{ShareCardBackfillMaxBacklog, ShareCardMinimumFree, ShareCardStorageBudget}

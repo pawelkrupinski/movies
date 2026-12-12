@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 import play.api.test.Helpers.*
 import services.auth.KeyedAuthExchangeCodeStore
-import services.tasks.EnqueueResult
+import models.EnqueueResult
 import models.TaskType
 
 import scala.util.{Failure, Success}

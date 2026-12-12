@@ -2,7 +2,8 @@ package services.venuepages
 
 import play.api.Logging
 import services.cinemas.common.{DetailEnricher, PageReader}
-import services.tasks.{EnqueueResult, HandlerOutcome, Task, TaskWork, TaskProducer}
+import services.tasks.{HandlerOutcome, Task, TaskWork, TaskProducer}
+import models.EnqueueResult
 import models.TaskType
 
 /** Asking for a venue page to be read into venue_pages, keyed by the PAGE — for a listing no film row

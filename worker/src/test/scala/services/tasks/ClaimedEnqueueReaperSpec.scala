@@ -9,6 +9,7 @@ import tools.{LogCapture, ManualScheduler, MutableClock, RecordingTickRecorder, 
 
 import java.time.Instant
 import scala.concurrent.duration.*
+import models.Enqueued
 
 class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
 

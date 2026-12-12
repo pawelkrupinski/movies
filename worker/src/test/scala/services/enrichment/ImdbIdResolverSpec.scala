@@ -7,7 +7,8 @@ import tools.SpecClock.given
 import models.{ImdbId, MovieRecord, Multikino, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.events.{ImdbIdMissing, InProcessEventBus}
+import services.events.InProcessEventBus
+import models.ImdbIdMissing
 import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 import tools.{HttpFetch, RoutingHttpFetch}
 import tools.Eventually.eventually

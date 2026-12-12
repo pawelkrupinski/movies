@@ -13,7 +13,8 @@ import clients.HttpTmdbClient
 import models.{Country, MovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.events.{DomainEvent, ImdbIdMissing, InProcessEventBus}
+import services.events.InProcessEventBus
+import models.{DomainEvent, ImdbIdMissing}
 import services.freshness.InMemoryFreshnessStore
 import services.tasks.{DueWindow, RatingSources, InMemoryTaskQueue, RatingEnqueuer, RatingTasks, TaskState}
 import tools.RoutingHttpFetch

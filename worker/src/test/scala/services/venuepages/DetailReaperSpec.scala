@@ -7,7 +7,8 @@ import services.movies.ProjectedRows
 import models.FreshnessKind
 import models.{CacheKey, FilmwebId}
 
-import services.tasks.{ClaimedEnqueueReaper, DueWindow, Enqueued, FailingEnqueueTaskQueue, HandlerOutcome, InMemoryTaskQueue, TaskProducer, TaskState}
+import services.tasks.{ClaimedEnqueueReaper, DueWindow, FailingEnqueueTaskQueue, HandlerOutcome, InMemoryTaskQueue, TaskProducer, TaskState}
+import models.Enqueued
 import models.{CinemaMovie, CinemaShowing, KinoApollo, Movie, MovieRecord, Showtime, SourceData}
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository, MovieCacheReader, HydratedMovieCache}
 import services.cinemas.common.DetailEnricher

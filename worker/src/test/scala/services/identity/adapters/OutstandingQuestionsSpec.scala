@@ -27,7 +27,7 @@ class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
     memory.answered(Seq(answered), clock.instant()); memory.unanswered(Seq(absent), clock.instant()); memory.failed(Seq(failed), clock.instant())
     var open  = Set[Question](lost, answered, absent, failed, Question.FilmRecord(TmdbId(7)))   // a model question is not the reaper's
     val asked = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
-    val reaper = new OutstandingQuestions(() => open, memory, (q, _) => { asked += q; services.tasks.Enqueued(1, 0) }, clock)
+    val reaper = new OutstandingQuestions(() => open, memory, (q, _) => { asked += q; models.Enqueued(1, 0) }, clock)
     reaper.reask().outstanding shouldBe 1
     asked.toSeq shouldBe Seq(Set(lost))                       // the failed find still inside its 5-minute wait
     clock.advance(Duration.ofMinutes(5))
@@ -60,7 +60,7 @@ class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val queue  = new services.tasks.FailingEnqueueTaskQueue
     val reaper = new OutstandingQuestions(() => Set(lost), memory, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), clock)
-    reaper.reask() shouldBe OutstandingQuestions.Reasked(1, services.tasks.Enqueued(added = 0, failed = 1))
+    reaper.reask() shouldBe OutstandingQuestions.Reasked(1, models.Enqueued(added = 0, failed = 1))
     reaper.reask().enqueued.run shouldBe tools.TickRun.Incomplete
     queue.failing.set(false)
     reaper.reask().enqueued.run shouldBe tools.TickRun.Completed

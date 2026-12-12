@@ -9,6 +9,7 @@ import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
 
 import models.TaskType
+import models.EnqueueResult
 
 /**
  * In-memory `TaskQueue` for tests and Mongo-less dev. Mirrors

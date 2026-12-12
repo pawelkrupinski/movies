@@ -9,6 +9,7 @@ import play.api.Logging
 import services.schedule.{AlwaysClaimScheduledRunStore, OccurrenceKey, ScheduledRunStore}
 import tools.Stoppable
 import tools.{ThreadPools, ScheduledTick, TickRecorder, TickRun}
+import models.Enqueued
 
 /**
  * A recurring, cluster-claimed ENQUEUER: every `interval` (first after `initialDelay`) it puts

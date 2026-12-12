@@ -5,7 +5,8 @@ import java.time.{Clock, Instant}
 import scala.concurrent.duration.*
 
 import models.{City, CitySlug}
-import services.tasks.{DueWindow, Enqueued, TaskProducer}
+import services.tasks.{DueWindow, TaskProducer}
+import models.Enqueued
 import models.TaskType
 
 /**

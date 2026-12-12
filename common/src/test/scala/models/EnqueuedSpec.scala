@@ -1,4 +1,4 @@
-package services.tasks
+package models
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

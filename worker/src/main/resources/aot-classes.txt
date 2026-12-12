@@ -5876,8 +5876,12 @@ models.Czestochowa$
 models.DabrowaGornicza$
 models.DolnoslaskieCentrumFilmowe$
 models.DomKulturyLapy$
+models.DomainEvent
 models.Elblag$
 models.EmbeddedYear$
+models.EnqueueResult
+models.EnqueueResult$Added$
+models.EnqueueResult$Duplicate$
 models.EnrichmentAttempt
 models.EnrichmentAttempt$
 models.Filmweb$
@@ -5954,6 +5958,8 @@ models.HeliosTomaszow$
 models.HeliosWolomin$
 models.HeliosZory$
 models.Imdb$
+models.ImdbIdMissing
+models.ImdbIdMissing$
 models.JeleniaGora$
 models.Kalisz$
 models.Katowice$
@@ -6456,6 +6462,8 @@ models.SuccessfulScrape
 models.SuccessfulScrape$
 models.Szczecin$
 models.Tarnow$
+models.TaskFinished
+models.TaskFinished$
 models.TaskType
 models.TaskType$
 models.TaskType$AuditReadModelContent$
@@ -10571,13 +10579,8 @@ services.enrichment.WikidataClient
 services.enrichment.WikidataClient$
 services.enrichment.scraping.JsonLdAggregateRating$
 services.enrichment.scraping.RottenTomatoesScorecard$
-services.events.DomainEvent
 services.events.EventBus
-services.events.ImdbIdMissing
-services.events.ImdbIdMissing$
 services.events.InProcessEventBus
-services.events.TaskFinished
-services.events.TaskFinished$
 services.evidence.FilmEvidence
 services.evidence.FilmEvidence$
 services.evidence.ListingConstraints$
@@ -11305,9 +11308,6 @@ services.tasks.CostSpacedPhaseOffset
 services.tasks.CostSpacedPhaseOffset$
 services.tasks.DueWindow
 services.tasks.DueWindow$
-services.tasks.EnqueueResult
-services.tasks.EnqueueResult$Added$
-services.tasks.EnqueueResult$Duplicate$
 services.tasks.EnrichTaskKeys$
 services.tasks.EnrichmentReaper
 services.tasks.EnrichmentReaper$

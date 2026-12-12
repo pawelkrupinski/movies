@@ -1,7 +1,8 @@
 package tools
 
 import services.freshness.FreshnessStore
-import services.tasks.{DueWindow, EnqueueResult, ForwardingTaskQueue, TaskQueue}
+import services.tasks.{DueWindow, ForwardingTaskQueue, TaskQueue}
+import models.EnqueueResult
 import models.TaskType
 
 import java.time.Instant

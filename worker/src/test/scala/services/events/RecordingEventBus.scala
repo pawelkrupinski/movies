@@ -2,6 +2,7 @@ package services.events
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters._
+import models.DomainEvent
 
 /** An `EventBus` that dispatches nowhere and remembers what was published, so a spec
  *  can assert that a component announced an event (or stayed quiet) without wiring the

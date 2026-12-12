@@ -16,6 +16,7 @@ import org.scalatest.time.{Millis, Span}
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
+import models.EnqueueResult
 
 class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
 

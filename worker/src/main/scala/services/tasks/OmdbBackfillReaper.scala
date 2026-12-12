@@ -7,6 +7,7 @@ import scala.concurrent.duration.*
 import services.schedule.{AlwaysClaimScheduledRunStore, ScheduledRunStore}
 import settings.OmdbBackfillInterval
 import tools.ThreadPools
+import models.Enqueued
 
 /**
  * Hourly, cluster-claimed ENQUEUER for the OMDb identifier backfill. The sweep

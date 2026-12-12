@@ -6,7 +6,8 @@ import tools.SpecTimeouts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.MovieCodecs
-import services.tasks.{EnqueueResult, MongoTaskQueue, WorkerId}
+import services.tasks.{MongoTaskQueue, WorkerId}
+import models.EnqueueResult
 import models.TaskType
 
 import java.time.Instant

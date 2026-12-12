@@ -268,9 +268,12 @@ models.DabrowaGornicza	data
 models.DeploymentOrigins	data
 models.DolnoslaskieCentrumFilmowe	data
 models.DomKulturyLapy	data
+models.DomainEvent	data
 models.Elblag	data
 models.EmbeddedYear	data
 models.EmptyListing	data
+models.EnqueueResult	data
+models.Enqueued	data
 models.EnrichmentAttempt	data
 models.EnrichmentUptimeService	data
 models.FilmId$package	data
@@ -348,6 +351,7 @@ models.HeliosWolomin	data
 models.HeliosZory	data
 models.Imdb	data
 models.ImdbId$package	data
+models.ImdbIdMissing	data
 models.ImdbPersonId$package	data
 models.InstalledBuildSlugs	collaborator
 models.JeleniaGora	data
@@ -852,6 +856,7 @@ models.StringPool	collaborator
 models.SuccessfulScrape	data
 models.Szczecin	data
 models.Tarnow	data
+models.TaskFinished	data
 models.TaskType	data
 models.TeatrAtelier	data
 models.TeatrBoto	data
@@ -881,6 +886,7 @@ models.User	data
 models.UserId$package	data
 models.UserState	data
 models.VenueClock	collaborator
+models.VenueDetailRead	data
 models.VenueTowns	data
 models.VersionTokens	data
 models.Walbrzych	data
@@ -1639,12 +1645,8 @@ services.enrichment.TmdbLessRatingLinks	data
 services.enrichment.WikidataClient	collaborator
 services.enrichment.scraping.JsonLdAggregateRating	data
 services.enrichment.scraping.RottenTomatoesScorecard	data
-services.events.DomainEvent	data
 services.events.EventBus	collaborator
-services.events.ImdbIdMissing	data
 services.events.InProcessEventBus	collaborator
-services.events.TaskFinished	data
-services.events.VenueDetailRead	data
 services.evidence.CinemaSlotReadings	data
 services.evidence.FilmEvidence	collaborator
 services.evidence.LatestTitleYear	data
@@ -2533,8 +2535,6 @@ services.tasks.ClaimedPeriodicTask	collaborator
 services.tasks.CostSpacedPhaseOffset	collaborator
 services.tasks.DueScrapes	collaborator
 services.tasks.DueWindow	collaborator
-services.tasks.EnqueueResult	data
-services.tasks.Enqueued	data
 services.tasks.EnrichTaskKeys	data
 services.tasks.EnrichmentReaper	collaborator
 services.tasks.FailedChunkPlan	collaborator

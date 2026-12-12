@@ -7,6 +7,7 @@ import scala.concurrent.duration.FiniteDuration
 
 import models.TaskType
 import tools.contracts.FailsOnPurpose
+import models.EnqueueResult
 
 /** A [[TaskQueue]] whose enqueues, while [[failing]], come back [[EnqueueResult.Failed]] — the answer `MongoTaskQueue`
  *  gives a write Mongo could not take — and otherwise land on the in-memory store, so a spec can fail a periodic

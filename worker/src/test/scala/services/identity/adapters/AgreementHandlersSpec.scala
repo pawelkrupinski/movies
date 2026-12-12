@@ -63,7 +63,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "raise only a duplicate, and only for an ask claimed ahead of the agreement's own" in {
-    import services.tasks.EnqueueResult
+    import models.EnqueueResult
     val now = clock.instant()
     AgreementQuestions.raisedTo(EnqueueResult.Duplicate, scala.concurrent.duration.Duration.Zero, now) shouldBe Some(now)
     AgreementQuestions.raisedTo(EnqueueResult.Duplicate, -AgreementQuestions.Behind, now) shouldBe None

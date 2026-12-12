@@ -4,6 +4,7 @@ import models.TaskType
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import models.EnqueueResult
 
 class EnrichTaskKeysSpec extends AnyFlatSpec with Matchers {
 

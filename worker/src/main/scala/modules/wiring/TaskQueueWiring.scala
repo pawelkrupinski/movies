@@ -2,7 +2,7 @@ package modules.wiring
 
 import scala.concurrent.duration.DurationLong
 
-import services.events.TaskFinished
+import models.TaskFinished
 import services.freshness.{FreshnessStore, MongoFreshnessStore}
 import services.schedule.{AlwaysClaimScheduledRunStore, MongoScheduledRunStore, ScheduledRunStore}
 import services.tasks.MeteredTaskQueue

@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 
 import models.{CitySlug, Country, ImdbId, TmdbId}
 import services.MongoConnection
-import services.events.ImdbIdMissing
+import models.ImdbIdMissing
 import services.tasks.ScrapeReaper
 import models.TaskType
 import services.metrics.PrometheusExposition

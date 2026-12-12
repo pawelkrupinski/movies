@@ -12,6 +12,7 @@ import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore
 import java.time.Instant
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import models.Enqueued
 
 class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 

@@ -4,7 +4,7 @@ import models.TaskType
 
 import models.{Cinema, CinemaMovie, Movie, Multikino, Showtime}
 import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingLedger}
-import services.events.TaskFinished
+import models.TaskFinished
 import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant}

@@ -168,7 +168,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   }
 
   "the archive replay queue" should "answer a repeat enqueue from production's dedup cache, not the store" in {
-    import services.tasks.EnqueueResult
+    import models.EnqueueResult
     import models.TaskType
     val reachedStore = new java.util.concurrent.atomic.AtomicInteger(0)
     val storage = new FetchOnlyStorage {
@@ -305,7 +305,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     seedUnidentifiedFilm(wiring)
 
     wiring.eventBus.publish(
-      services.events.ImdbIdMissing("Stop Making Sense", None, "Stop Making Sense"))
+      models.ImdbIdMissing("Stop Making Sense", None, "Stop Making Sense"))
     wiring.drainServices()
 
     withClue(s"URLs fetched: ${leaf.urls.mkString(", ")}: ") {
@@ -322,7 +322,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     wiring.drainServices()
 
     wiring.eventBus.publish(
-      services.events.ImdbIdMissing("Stop Making Sense", None, "Stop Making Sense"))
+      models.ImdbIdMissing("Stop Making Sense", None, "Stop Making Sense"))
     wiring.drainServices()
 
     withClue(s"the ladder never reached IMDb; the only URLs fetched were ${leaf.urls.mkString(", ")}: ") {

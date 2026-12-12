@@ -7,7 +7,8 @@ import models.FreshnessKind
 import models.{CacheKey, StoredMovieRecord, TmdbId}
 import models.{MovieRecord, TitleSearch}
 import play.api.Logging
-import services.events.{EventBus, ImdbIdMissing}
+import services.events.EventBus
+import models.ImdbIdMissing
 import services.freshness.FreshnessStore
 import services.identity.vocabulary.Hit
 import services.movies.*

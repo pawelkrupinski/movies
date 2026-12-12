@@ -8,7 +8,8 @@ import clients.{HttpTmdbClient, TmdbClient}
 import models.{Cinema, City, CitySlug}
 import modules.wiring.WorkerWiring
 import services.MongoConnection
-import services.events.{DomainEvent, EventBus}
+import services.events.EventBus
+import models.DomainEvent
 import services.freshness.{FreshnessStore, InMemoryFreshnessStore}
 import services.resolution.{ResolutionCache, UnresolvedPolicy}
 import services.tasks.{ChunkScrapeStore, InMemoryChunkScrapeStore, InMemoryTaskQueue, TaskQueue, TaskWorker}

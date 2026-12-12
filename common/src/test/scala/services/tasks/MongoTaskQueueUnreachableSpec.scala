@@ -8,6 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
+import models.EnqueueResult
 
 /**
  * `MongoTaskQueue` against a Mongo that cannot be reached at all — the one failure

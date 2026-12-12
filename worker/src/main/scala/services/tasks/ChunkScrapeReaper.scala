@@ -9,6 +9,7 @@ import play.api.Logging
 import services.schedule.{AlwaysClaimScheduledRunStore, OccurrenceKey, ScheduledRunStore}
 import tools.Stoppable
 import tools.{PeriodicLoop, ScheduledTick, TickRecorder}
+import models.Enqueued
 
 /**
  * The time-based half of a chunked scrape. The [[ChunkScrapeCoordinator]] reduces a run

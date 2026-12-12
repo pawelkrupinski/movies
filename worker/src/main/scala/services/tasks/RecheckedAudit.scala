@@ -12,6 +12,7 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
 import play.api.Logging
 import models.TaskType
 import settings.AuditSample
+import models.EnqueueResult
 
 /**
  * A RUNTIME INVARIANT, CHECKED BY SAMPLE: every run draws `sampleSize` ids at random, asks `check`

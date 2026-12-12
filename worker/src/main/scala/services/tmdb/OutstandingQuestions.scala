@@ -12,7 +12,7 @@ import services.identity.vocabulary.{Question, QuestionSystem}
  * hands them to `ask` again (`AgreementQuestions.enqueue`, which queues none already queued). Run by a periodic task
  * ([[OutstandingQuestions.Interval]]); a quiet tick, nothing open, reads nothing.
  */
-final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemory, ask: (Set[Question], Instant) => services.tasks.Enqueued,
+final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemory, ask: (Set[Question], Instant) => models.Enqueued,
                                  clock: Clock) {
 
   /** The open questions never attempted, or failed and due again at `now`. */
@@ -25,7 +25,7 @@ final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemo
   def reask(): OutstandingQuestions.Reasked = {
     val now  = clock.instant()
     val lost = outstanding(now)
-    OutstandingQuestions.Reasked(lost.size, if (lost.nonEmpty) ask(lost, now) else services.tasks.Enqueued.Zero)
+    OutstandingQuestions.Reasked(lost.size, if (lost.nonEmpty) ask(lost, now) else models.Enqueued.Zero)
   }
 }
 
@@ -38,8 +38,8 @@ object OutstandingQuestions {
     })
 
   /** One [[OutstandingQuestions.reask]]: `outstanding` questions found, `enqueued` what asking them came to — a run
-   *  whose enqueue failed is not a completed one ([[services.tasks.Enqueued.run]]). */
-  final case class Reasked(outstanding: Int, enqueued: services.tasks.Enqueued)
+   *  whose enqueue failed is not a completed one ([[models.Enqueued.run]]). */
+  final case class Reasked(outstanding: Int, enqueued: models.Enqueued)
 
   /** How often the outstanding questions are asked again: a lost task holds its cluster this long at most. */
   val Interval: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(10, java.util.concurrent.TimeUnit.MINUTES)

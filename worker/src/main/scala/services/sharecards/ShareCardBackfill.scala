@@ -5,9 +5,10 @@ import java.time.{Clock, Instant}
 import models.{CardId, ResolvedMovie}
 import play.api.Logging
 import tools.concurrent.AtomicState
-import services.events.{DomainEvent, TaskFinished}
+import models.{DomainEvent, TaskFinished}
 import services.readmodel.ReadModelReader
-import services.tasks.{EnqueueResult, TaskProducer}
+import services.tasks.TaskProducer
+import models.EnqueueResult
 import models.TaskType
 
 /**

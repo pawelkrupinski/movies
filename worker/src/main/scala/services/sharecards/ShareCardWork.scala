@@ -4,7 +4,7 @@ import models.CardId
 
 import scala.util.chaining.*
 
-import services.events.{DomainEvent, TaskFinished}
+import models.{DomainEvent, TaskFinished}
 import services.tasks.{HandlerOutcome, Task, TaskWork}
 import models.TaskType
 

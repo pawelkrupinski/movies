@@ -12,7 +12,8 @@ import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor
 import services.cinemas.FakeDetailEnricher
 import services.cinemas.common.FilmDetail
-import services.events.{RecordingEventBus, VenueDetailRead}
+import services.events.RecordingEventBus
+import models.VenueDetailRead
 import services.freshness.InMemoryFreshnessStore
 import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer

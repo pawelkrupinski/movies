@@ -11,6 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
 import scala.util.Random
+import models.EnqueueResult
 
 /**
  * The sample-then-re-check scaffolding both runtime-invariant audits run on. What it must get

@@ -6,6 +6,7 @@ import models.TaskType
 
 import java.time.Instant
 import scala.concurrent.duration.FiniteDuration
+import models.EnqueueResult
 
 /** The decorator must meter the real enqueue outcome: a fresh task as `added`,
  *  a collapse onto an active dup as `deduped`. */

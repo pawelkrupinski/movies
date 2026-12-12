@@ -82,7 +82,7 @@ ce	services.cinemas	13
 ce	services.closure	5
 ce	services.config	2
 ce	services.corpus	17
-ce	services.enrichment	12
+ce	services.enrichment	11
 ce	services.events	1
 ce	services.evidence	3
 ce	services.facebook	2
@@ -106,12 +106,12 @@ ce	services.resolution	4
 ce	services.review	10
 ce	services.schedule	1
 ce	services.scrapes	5
-ce	services.sharecards	8
-ce	services.tasks	15
+ce	services.sharecards	7
+ce	services.tasks	14
 ce	services.titles	2
-ce	services.tmdb	12
+ce	services.tmdb	11
 ce	services.users	3
-ce	services.venuepages	11
+ce	services.venuepages	10
 ce	settings	2
 ce	tools	1
 ce	tools.concurrent	0

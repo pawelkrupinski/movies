@@ -6,7 +6,7 @@ import java.time.Instant
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.tasks.EnqueueResult
+import models.EnqueueResult
 
 import ShareCardBackfill.{Answer, BackfillState, Coverage, Sweep, Tracked}
 
