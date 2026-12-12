@@ -63,4 +63,17 @@ class KinoMetalowiecNowaDebaClientSpec extends AnyFlatSpec with Matchers with Op
     a[HttpStatusException] should be thrownBy
       new KinoMetalowiecNowaDebaClient(new FailingHttpFetch(503), KinoMetalowiecNowaDeba, today).fetch()
   }
+
+  // The post as captured on 2026-12-12 (scripts, styles and stylesheet links removed): the sidebar now prints each day
+  // as `<strong>12 grudnia</strong> <strong>(sobota)</strong>`, its weekday after the date. The venue read nothing
+  // from 2026-12-10 on while this schedule listed four films' 16 screenings.
+  "a schedule whose day headers name the weekday" should "still anchor every time to its day" in {
+    val december = new KinoMetalowiecNowaDebaClient(new FakeHttpFetch("kino-metalowiec-nowa-deba-2026-12-12"), KinoMetalowiecNowaDeba, LocalDate.of(2026, 12, 12)).fetch()
+    december.map(_.movie.title).toSet shouldBe Set("Hokus: Królestwo magii", "Pikkuli i świąteczny renifer", "Przepis na święta")
+    december.flatMap(_.showtimes) should have size 16
+    december.find(_.movie.title == "Przepis na święta").value.showtimes.map(_.dateTime) shouldBe Seq(
+      LocalDateTime.of(2026, 12, 12, 20, 0), LocalDateTime.of(2026, 12, 13, 19, 45),
+      LocalDateTime.of(2026, 12, 15, 19, 45), LocalDateTime.of(2026, 12, 16, 19, 45))
+    december.find(_.movie.title == "Hokus: Królestwo magii").value.movie.runtimeMinutes should not be empty
+  }
 }

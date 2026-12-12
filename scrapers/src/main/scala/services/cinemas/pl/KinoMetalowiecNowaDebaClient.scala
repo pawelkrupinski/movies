@@ -18,7 +18,8 @@ import tools.HttpFetch
  * parts that must be joined:
  *
  *   - THE SCHEDULE — a sidebar text widget (`aside p`), one `<br>`-separated run
- *     per day: a `<strong>26 września</strong>` header (no year), then
+ *     per day: a `<strong>26 września</strong>` header (no year; since 2026-12 followed by
+ *     `<strong>(sobota)</strong>`, its weekday), then
  *     `15:30 Asterix i Obelix. Misja Kleopatra` lines. This is the only place a
  *     screening has a TIME, so it alone decides which films and showtimes are
  *     emitted. Some titles link to their Filmweb page
@@ -53,7 +54,7 @@ object KinoMetalowiecNowaDebaClient {
 
   val RepertoireUrl = "https://www.soknowadeba.pl/repertuar-kina-metalowiec/"
 
-  private val DayHeader    = """^(\d{1,2})\s+(\p{L}+)$""".r
+  private val DayHeader    = """^(\d{1,2})\s+(\p{L}+)(?:\s*\(\p{L}+\))?$""".r   // "12 grudnia", or "12 grudnia (sobota)"
   private val Screening    = raw"""^(${ScrapeClock.ClockText})\s+(.+)$$""".r
   private val AgeYears     = """(\d+)\s*\+""".r
   private val YouTubeUrl   = """"youtube_url":"([^"]+)"""".r
