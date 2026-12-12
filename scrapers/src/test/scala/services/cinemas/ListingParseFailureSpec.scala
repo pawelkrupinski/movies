@@ -55,8 +55,8 @@ class ListingParseFailureSpec extends AnyFlatSpec with Matchers {
   }
 
   "KinoJOKClient.parse" should "throw on an unparseable body but read an empty event list as no screenings" in {
-    an[Exception] should be thrownBy KinoJOKClient.parse(ErrorPage, KinoJOK)
-    KinoJOKClient.parse("""{"events":[]}""", KinoJOK) shouldBe empty
+    an[Exception] should be thrownBy KinoJOKClient.parse(ErrorPage, KinoJOK, java.time.LocalDate.of(2026, 12, 12))
+    KinoJOKClient.parse("""{"events":[]}""", KinoJOK, java.time.LocalDate.of(2026, 12, 12)) shouldBe empty
   }
 
   // Filmweb answering with an error page is a Filmweb that is down; a day's page used to

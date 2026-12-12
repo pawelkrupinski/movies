@@ -16,7 +16,10 @@ import tools.{HttpFetch, HttpRead, TimeValue}
  * WordPress site on "The Events Calendar" plugin, with a dedicated `kino`
  * event category — and, usefully, a JSON REST endpoint for it
  * (`wp-json/tribe/events/v1/events?categories=kino`), so no HTML parsing is
- * needed. One request covers the whole [[ScrapeHorizon.MaxDays]] window.
+ * needed. One request covers the whole [[ScrapeHorizon.MaxDays]] window, asked from [[KinoJOKClient.RunLookbackDays]]
+ * before today: the endpoint's `start_date` keeps only events that START on or after it, so a run that began yesterday
+ * would be missing with its remaining days (2026-12-12: every run of the week had started on 12-11, and the venue read
+ * nothing). The days before today are then dropped.
  *
  * Each JSON event is a multi-day RUN at one time of day, not one row per
  * showing — `start_date`/`end_date` span the whole run
@@ -41,7 +44,7 @@ class KinoJOKClient(
   protected def siteUrl: String = KinoJOKClient.EventsPageUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
-    KinoJOKClient.parse(HttpRead.page(http, KinoJOKClient.apiUrl(today, today.plusDays(ScrapeHorizon.MaxDays.toLong))), cinema)
+    KinoJOKClient.parse(HttpRead.page(http, KinoJOKClient.apiUrl(today.minusDays(KinoJOKClient.RunLookbackDays), today.plusDays(ScrapeHorizon.MaxDays.toLong))), cinema, today)
 }
 
 object KinoJOKClient {
@@ -49,17 +52,22 @@ object KinoJOKClient {
   val BaseUrl       = "https://jokjanow.pl"
   val EventsPageUrl = s"$BaseUrl/wydarzenia/kategoria/kino/"
 
+  /** How far before today a run may have begun and still be on: the venue's runs span a weekend (three days), so two
+   *  weeks keeps every run seen with room to spare. */
+  val RunLookbackDays: Long = 14
+
   def apiUrl(from: LocalDate, to: LocalDate): String =
     s"$BaseUrl/wp-json/tribe/events/v1/events?start_date=$from&end_date=$to&categories=kino&per_page=100"
 
   private val DateTimeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
-  def parse(json: String, cinema: Cinema): Seq[CinemaMovie] = {
+  /** The events' showings from `today` on. */
+  def parse(json: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     // A body that isn't JSON (a maintenance page, a proxy's HTML) is a failed read and
     // throws; folded into `{}` it read as a venue with nothing on.
     val root   = Json.parse(json)
     val events = (root \ "events").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-    val slots  = events.flatMap(parseEvent)
+    val slots  = events.flatMap(parseEvent).filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
 
     SlotsToMovies.basic(slots, cinema)
   }
