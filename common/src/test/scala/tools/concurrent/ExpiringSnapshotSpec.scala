@@ -32,6 +32,23 @@ class ExpiringSnapshotSpec extends AnyFlatSpec with Matchers {
     rival.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe Some(7)
   }
 
+  it should "not refresh again when the refresh under way ends between a rival's read and its turn" in {
+    val snapshot = new ExpiringSnapshot[Int]
+    val inside, release = new CountDownLatch(1)
+    val refresher = pool.submit(() => snapshot.get(always) { inside.countDown(); release.await(); Some(7) })
+    inside.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    // The rival reads no value, then the refresh ends (value held, nothing in flight) before the rival's turn: the
+    // interleaving Main #3609 hit by chance, here forced by the rival's staleness check.
+    val rivalSawNothing: Option[Int] => Boolean = seen => {
+      if (seen.isEmpty) {
+        release.countDown()
+        refresher.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+      }
+      seen.isEmpty
+    }
+    snapshot.get(rivalSawNothing)(fail("a rival must not refresh")) shouldBe Some(7)
+  }
+
   it should "keep the last value when a refresh fails, and refresh again past the staleness" in {
     val snapshot = new ExpiringSnapshot[Int]
     snapshot.get(always)(Some(1))
