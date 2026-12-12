@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -104,7 +104,7 @@ object KinoPatriaClient {
       .filter(_.nonEmpty)
     title.filter(_ => showtimes.nonEmpty).map { title =>
       CinemaMovie(
-        movie     = Movie(title, runtimeMinutes = Option(item.selectFirst(".amy-movie-field-duration"))
+        movie     = Movie(title, genres = ScraperParse.genreNames(names("amy_genre")), runtimeMinutes = Option(item.selectFirst(".amy-movie-field-duration"))
           .flatMap(duration => ScrapeRuntime.hoursMinutesRuntime(duration.text))),
         cinema    = cinema,
         posterUrl = Option(item.selectFirst(posterSelector)).flatMap(ScrapeImages.largestImageUrl),

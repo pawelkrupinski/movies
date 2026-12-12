@@ -128,6 +128,15 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
   private def parseHtml(html: String): Seq[CinemaMovie] =
     Jsoup.parse(html).select("#movies .preview").asScala.flatMap(movieOf).toSeq.filter(_.showtimes.nonEmpty)
 
+  /** The second title line under the Polish one, when it names another title. */
+  private def originalTitleOf(preview: Element, rawTitle: Option[String]): Option[String] =
+    Option(preview.selectFirst("span.f-25.text-mgray")).map(_.text.trim)
+      .filter(original => original.nonEmpty && !rawTitle.exists(_.equalsIgnoreCase(original)))
+
+  /** The "napisy" icon of the language symbols marks a subtitled print (NAP). */
+  private def subtitles(preview: Element): List[String] =
+    if (preview.select(".preview-symbols img[alt~=(?i)napisy]").isEmpty) Nil else List("NAP")
+
   private def movieOf(preview: Element): Option[CinemaMovie] = {
     val rawTitle = Option(preview.selectFirst(".preview-title")).map(_.text().trim).filter(_.nonEmpty)
     rawTitle.map(cleanTitle).filter(_.nonEmpty).map { title =>
@@ -138,7 +147,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
         movie     = Movie(title,
           RuntimePat.findFirstMatchIn(infoText).flatMap(m => m.group(1).toIntOption),
           YearPat.findAllMatchIn(infoText).flatMap(m => m.group(1).toIntOption).toSeq.headOption,
-          countries = countries, rawTitle = rawTitle),
+          countries = countries, rawTitle = rawTitle, originalTitle = originalTitleOf(preview, rawTitle)),
         cinema    = KinoMuza,
         // The listing page only carries a landscape-cropped thumbnail; the
         // higher-fidelity portrait poster lives on each film's detail page
@@ -148,7 +157,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
         // portrait on subsequent ticks.
         filmUrl   = Option(preview.selectFirst("a[href*=/movie/]")).map(_.attr("href")),
         director  = director,
-        showtimes = showtimesOf(preview).sortBy(_.dateTime)
+        showtimes = showtimesOf(preview).sortBy(_.dateTime).map(_.copy(format = subtitles(preview)))
       )
     }
   }

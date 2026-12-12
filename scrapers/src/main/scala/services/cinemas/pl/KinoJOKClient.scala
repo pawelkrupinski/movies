@@ -9,7 +9,7 @@ import models.*
 import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.ScrapeDates
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{AgeRating, ListingFacts, ListingLedger, ScraperParse, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingFacts, ListingLedger, ScraperParse, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies, ScrapeRuntime}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
 
@@ -108,7 +108,7 @@ object KinoJOKClient {
       countries = line.map(m => ScraperParse.listItems(m.group(1))).getOrElse(Seq.empty),
       year      = line.flatMap(_.group(2).toIntOption),
       genres    = line.map(m => ScraperParse.genreNames(ScraperParse.commaItems(m.group(3)))).getOrElse(Seq.empty),
-      runtime   = line.flatMap(m => ScraperParse.polishRuntime(m.group(4))),
+      runtime   = line.flatMap(m => ScrapeRuntime.hoursMinutesRuntime(m.group(4))),
       ageRating = AgeRating.polishMinimumAge(text)
     )
   }

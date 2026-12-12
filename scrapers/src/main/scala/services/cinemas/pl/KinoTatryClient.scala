@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
 import services.cinemas.common.{ListingFacts, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
@@ -88,7 +88,7 @@ object KinoTatryClient {
       directors = row("Reżyseria").toSeq.flatMap(ScraperParse.commaItems),
       countries = row("Produkcja").toSeq.flatMap(ScraperParse.commaItems),
       year      = row("Premiera").flatMap(YearPat.findFirstMatchIn).map(_.group(1).toInt),
-      runtime   = row("Czas trwania").flatMap(ScraperParse.polishRuntime),
+      runtime   = row("Czas trwania").flatMap(ScrapeRuntime.hoursMinutesRuntime),
       genres    = ScraperParse.genreNames(row("Gatunek").toSeq.flatMap(ScraperParse.commaItems)),
       ageRating = Option(page.selectFirst("div.circle")).map(_.text.trim).filter(_.matches("""\d{1,2}\+""")),
       synopsis  = Option(page.selectFirst("div.content > p")).map(_.text.trim).filter(_.length > 20)
