@@ -2,23 +2,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  @views.html._metaCharsetViewport()
   <title>Config — Kinowo</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font: 13px/1.4 monospace; background: #0d0d0d; color: #ccc; padding: 24px; }
+    @views.html._adminBaseStyles()
     h1 { font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 6px; }
     .sub { color: #666; font-size: 11px; margin-bottom: 18px; max-width: 760px; }
     .bar { margin-bottom: 14px; display: flex; gap: 10px; align-items: center; }
     #status { color: #777; font-size: 11px; }
     #status.err { color: #c0392b; }
     #status.ok { color: #2ecc40; }
-    table { width: 100%; border-collapse: collapse; }
-    th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
-      color: #666; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid #1a1a1a; }
+    @views.html._adminTableStyles()
     td { padding: 6px 10px; border-bottom: 1px solid #141414; vertical-align: top; }
-    tr:hover td { background: #131313; }
     .mono { color: #ddd; }
     .muted { color: #666; }
     .app { display: inline-block; min-width: 48px; color: #4aa3df; }

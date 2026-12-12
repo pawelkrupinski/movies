@@ -1,0 +1,6 @@
+@* The `.sub` status line (a live/stale dot and a message) under the title of the dark admin pages. Inside the caller's `<style>`. *@
+@(bottomMargin: String)
+    .sub { color: #666; font-size: 11px; margin-bottom: @bottomMargin; }
+    .sub .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: #2ecc40; margin-right: 5px; vertical-align: middle; }
+    .sub.stale .dot { background: #c0392b; }

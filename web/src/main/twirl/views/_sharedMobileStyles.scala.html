@@ -113,9 +113,7 @@
     }
     #film-grid { --bs-gutter-x: min(var(--mobile-scale), 3.5vw); }
     .card-body         { padding: min(var(--mobile-scale), 4vw); }
-    .card-title a      { font-size: calc(.95 * var(--mobile-scale)); }
-    .pill              { font-size: calc(.72 * var(--mobile-scale)); padding: 0 calc(5 * var(--mobile-scale-px)); }
-    .date-label        { font-size: calc(.7 * var(--mobile-scale)); }
+    @_mobileCardTextScale()
     /* Showtime pills (`.badge-time` / `.badge-fmt`) + rating pills
        (`.rating-imdb` / `.rating-meta` / `.rating-fw` / `.rating-rt`)
        are scaled inside their own partials (`_pillStyles`,
@@ -140,25 +138,13 @@
     .panel-section-label{ font-size: calc(.65 * var(--mobile-scale)); }
     .auth-logout-btn    { font-size: calc(.875 * var(--mobile-scale)); }
     .anon-nag-toast     { font-size: calc(.85 * var(--mobile-scale)); }
-    .no-poster          { font-size: calc(.85 * var(--mobile-scale)); }
-    #room-tooltip       { font-size: calc(.68 * var(--mobile-scale)); }
+    @_mobileOverlayTextScale()
 
     /* Compact 28 px control heights for portrait mobile — matches
        the landscape-only block further down so rotating the device
        doesn't shift the row height. Locked in by
        `navbar-orientation-uniformity.spec.ts`. */
-    .navbar .nav-tab,
-    .navbar .nav-tab-login,
-    .navbar .refresh-btn,
-    .navbar .day-pill,
-    .navbar .filter-select,
-    .navbar .search-input,
-    .navbar .auth-menu {
-      height: 28px;
-      min-height: 28px;
-      max-height: 28px;
-      box-sizing: border-box;
-    }
+    @_mobileNavbarControlHeights()
   }
 
   @@media (max-height: 500px) and (orientation: landscape) {
@@ -202,12 +188,9 @@
       padding-right: 8px !important;
     }
     .card-body         { padding: calc(.6 * var(--mobile-scale)); }
-    .card-title a      { font-size: calc(.95 * var(--mobile-scale)); }
-    .pill              { font-size: calc(.72 * var(--mobile-scale)); padding: 0 calc(5 * var(--mobile-scale-px)); }
-    .date-label        { font-size: calc(.7 * var(--mobile-scale)); }
+    @_mobileCardTextScale()
     .cinema-label      { font-size: calc(.65 * var(--mobile-scale)); }
-    .no-poster         { font-size: calc(.85 * var(--mobile-scale)); }
-    #room-tooltip      { font-size: calc(.68 * var(--mobile-scale)); }
+    @_mobileOverlayTextScale()
 
     /* Tighter card gaps — default Bootstrap gutter (1.5 rem) wastes
        horizontal room that narrow landscape phones need for card
@@ -251,18 +234,7 @@
       padding-top:    3px !important;
       padding-bottom: 3px !important;
     }
-    .navbar .nav-tab,
-    .navbar .nav-tab-login,
-    .navbar .refresh-btn,
-    .navbar .day-pill,
-    .navbar .filter-select,
-    .navbar .search-input,
-    .navbar .auth-menu {
-      height: 28px;
-      min-height: 28px;
-      max-height: 28px;
-      box-sizing: border-box;
-    }
+    @_mobileNavbarControlHeights()
   }
 
   /* ── Day carousel (`js/shared/`) ──────────────────────────────────────────────
