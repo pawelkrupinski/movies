@@ -1,15 +1,15 @@
 """title_trace's pure decisions, with no JVM and no disk: what TitleTrace is handed, and a batch's output split by billing."""
 from __future__ import annotations
 
-import os
 import unittest
 
 import title_trace
 from cli import tool_cli
+from seams.tool_files import Files
 
 
 def options(**fields: object) -> title_trace.Options:
-    o = title_trace.Options()
+    o = title_trace.Options(Files.in_memory())
     for name, value in fields.items():
         setattr(o, name, value)
     return o
@@ -41,7 +41,6 @@ class TraceArgsTest(unittest.TestCase):
             options(raw="a", country="pl", refs=["1", "2", "3"]).args_for(False)
 
     def test_trace_args_asks_the_disk_about_the_batch(self) -> None:
-        self.assertEqual(os.path.isfile("/nonexistent/b.tsv"), False)
         with self.assertRaises(tool_cli.Refused):
             options(batch="/nonexistent/b.tsv").trace_args()
 

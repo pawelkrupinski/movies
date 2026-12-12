@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_clock import SystemClock  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 CHECKS_DIR = os.path.join(HERE, "deploy-watch-checks")
 COUNTRIES = ["pl", "de", "uk", "us", "es"]
@@ -70,11 +71,10 @@ def parse_check_line(n: int, line: str) -> Check:
         raise Usage(f"checks line {n}: threshold {threshold!r} is not a number")
 
 
-def load_checks(name_or_path: str) -> list[Check]:
-    path = name_or_path if os.path.exists(name_or_path) else os.path.join(CHECKS_DIR, f"{name_or_path}.tsv")
+def load_checks(files: Files, name_or_path: str) -> list[Check]:
+    path = name_or_path if files.exists(name_or_path) else os.path.join(CHECKS_DIR, f"{name_or_path}.tsv")
     try:
-        with open(path) as f:
-            return parse_checks(f.read())
+        return parse_checks(files.read_text(path))
     except FileNotFoundError:
         raise Usage(f"no checks file {name_or_path} (nor {path})")
 
@@ -154,7 +154,7 @@ Query = Callable[[str], list]
 Sleep = Callable[[float], object]
 
 
-def parse(argv: list[str]) -> tuple[argparse.Namespace, list[Check]] | None:
+def parse(argv: list[str], files: Files) -> tuple[argparse.Namespace, list[Check]] | None:
     """The arguments and the checks they name; None (said on stderr) when they are no usage."""
     p = argparse.ArgumentParser(prog="deploy-watch", add_help=False)
     p.add_argument("--image", required=True)
@@ -167,7 +167,7 @@ def parse(argv: list[str]) -> tuple[argparse.Namespace, list[Check]] | None:
     p.add_argument("--no-rollout", action="store_true")
     try:
         args = p.parse_args(argv)
-        return args, load_checks(args.checks)
+        return args, load_checks(files, args.checks)
     except Usage as e:
         print(f"deploy-watch: {e}", file=sys.stderr)
     except SystemExit:
@@ -273,8 +273,8 @@ def verdict_lines(checks: list[Check], countries: list[str], failed: dict[str, l
     return lines
 
 
-def main(argv: list[str], query: Query, clock: Callable[[], float], sleep: Sleep) -> int:
-    parsed = parse(argv)
+def main(argv: list[str], query: Query, clock: Callable[[], float], sleep: Sleep, files: Files) -> int:
+    parsed = parse(argv, files)
     if parsed is None:
         return 2
     args, checks = parsed
@@ -300,4 +300,4 @@ def print_verdict(checks: list[Check], countries: list[str], tag: str, failed: d
 
 if __name__ == "__main__":
     system = SystemClock()
-    sys.exit(main(sys.argv[1:], partial(prometheus_query, machine.environment()), system.wall, system.sleep))
+    sys.exit(main(sys.argv[1:], partial(prometheus_query, machine.environment()), system.wall, system.sleep, Files.here()))

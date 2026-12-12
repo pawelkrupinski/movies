@@ -37,10 +37,8 @@ scripts/sbt-warm, npx, npm, scripts/ci/install-playwright.sh and node (page_test
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import sys
-import tempfile
 import time
 from dataclasses import dataclass
 from types import FrameType
@@ -50,6 +48,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 PLAYWRIGHT = os.path.join(ROOT, "page-tests-playwright")
 FIXTURE_SERVER = ".github/scripts/fixture-server.sh"
@@ -104,21 +103,22 @@ class PageTests:
     """One run: the fixture server up, the rows `which` selects against it, the server down however it ends."""
 
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], clock: Callable[[], float],
-                 pid: int) -> None:
+                 pid: int, files: Files) -> None:
         self.runner = runner
+        self.files = files
         self.env: Dict[str, str] = dict(env)
         self.clock = clock
         self.pid = pid
         self.sbt_warm = env.get("PAGE_TESTS_SBT_WARM") or "scripts/sbt-warm"
 
     def run(self, which: str) -> int:
-        state = tempfile.mkdtemp()
-        try:
-            self.serve(state)
-            self.prepare(which)
-            return self.rows(which)
-        finally:
-            self.stop(state)
+        with self.files.scratch("page-tests-") as state:
+            try:
+                self.serve(state)
+                self.prepare(which)
+                return self.rows(which)
+            finally:
+                self.stop(state)
 
     def must(self, argv: Sequence[str], cwd: str, env: Optional[Mapping[str, str]] = None) -> None:
         code = self.runner.run(tool_process.Command(argv, env or self.env, cwd=cwd))
@@ -130,8 +130,8 @@ class PageTests:
         serve = f"web/PageTest/runMain tools.FixtureServerMain {state}/port"
         self.must([FIXTURE_SERVER, "launch", state, self.sbt_warm, "--serve", serve], ROOT, owned)
         self.must([FIXTURE_SERVER, "await", state], ROOT)
-        with open(os.path.join(state, "port")) as f:
-            self.env["KINOWO_BASE_URL"] = f"http://127.0.0.1:{f.read().strip()}"
+        port = self.files.read_text(os.path.join(state, "port")).strip()
+        self.env["KINOWO_BASE_URL"] = f"http://127.0.0.1:{port}"
 
     def prepare(self, which: str) -> None:
         """Node's modules once per worktree; on CI the rows' browsers installed and warmed (ON CI, above)."""
@@ -160,7 +160,6 @@ class PageTests:
     def stop(self, state: str) -> None:
         self.runner.run(tool_process.Command([FIXTURE_SERVER, "stop", state], self.env, cwd=ROOT))
         self.runner.run(tool_process.Command([self.sbt_warm, "--stop"], self.env, log=os.devnull, cwd=ROOT))
-        shutil.rmtree(state, ignore_errors=True)
 
 
 def end_on_signal(signum: int, _frame: Optional[FrameType]) -> None:
@@ -183,7 +182,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(signum, end_on_signal)
     try:
-        return PageTests(runner, env, time.monotonic, os.getpid()).run(which)
+        return PageTests(runner, env, time.monotonic, os.getpid(), Files.here()).run(which)
     except Failed as failed:
         return failed.code
 

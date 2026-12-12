@@ -7,13 +7,15 @@ page-tests-local-test.sh case for case; the same cases hold the shell tool and i
 (cli_harness.tool_path)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import unittest
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -235,6 +237,37 @@ class PageTestsLocalTest(cli_harness.ToolCase):
                                        cwd=self.work, stdin=None)
         self.assertEqual(0, done.code, done.output)
         self.assertEqual(([], ["http://127.0.0.1:4321 5 -"] * 3), (self.calls("agentctl"), self.npx_runs()))
+
+
+class StateDirectoryTest(unittest.TestCase):
+    """The fixture server's state directory, through an in-memory Files: the port read from it, then it is gone."""
+
+    def test_the_servers_port_is_read_from_its_state_directory_which_is_removed_after_the_run(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import page_tests_local
+        from seams.tool_files import Files
+        import tool_process
+        files = Files.in_memory()
+        seen: List[Tuple[List[str], Dict[str, str]]] = []
+
+        class Runner:
+            def run(self, command: tool_process.Command) -> int:
+                argv = list(command.argv)
+                seen.append((argv, dict(command.env)))
+                if argv[1:2] == ["launch"]:
+                    files.write_text(os.path.join(argv[2], "port"), "4321\n")
+                return 0
+
+            def capture(self, command: tool_process.Command) -> tool_process.Captured:
+                return tool_process.Captured(0, "", "")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            page_tests_local.PageTests(Runner(), {"PW_WORKERS": "1"}, lambda: 0.0, 7, files).run("webkit")
+        state = next(argv[2] for argv, _ in seen if argv[1:2] == ["launch"])
+        self.assertFalse(files.exists(state))
+        self.assertEqual([argv[:2] for argv, _ in seen if argv[1:2] == ["stop"]], [[".github/scripts/fixture-server.sh", "stop"]])
+        rows: List[Dict[str, str]] = [env for argv, env in seen if "playwright" in argv]
+        self.assertTrue(rows and all(env["KINOWO_BASE_URL"] == "http://127.0.0.1:4321" for env in rows))
 
 
 class PreparePlanTest(unittest.TestCase):

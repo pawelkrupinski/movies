@@ -114,5 +114,39 @@ class VenueReplayTest(cli_harness.ToolCase):
         self.assertEqual(2, self.replay("pl", "kino", "--recording").code, "a flag given last, with no value")
 
 
+class InMemoryFilesTest(unittest.TestCase):
+    """What the tool reads and writes on the disk, through an in-memory Files and a scripted runner."""
+
+    def test_fixtures_name_a_directory_that_is_there(self) -> None:
+        import venue_replay
+        from cli import tool_cli
+        from seams.tool_files import Files
+        files = Files.in_memory()
+        files.make_directories("/work/fx")
+        argv = ["uk", "Venue", "--fixtures", "/work/fx"]
+        self.assertEqual(["--fixtures", "/work/fx"], venue_replay.options(argv, files).passed)
+        with self.assertRaises(tool_cli.UsageError) as refused:
+            venue_replay.options(["uk", "Venue", "--fixtures", "/work/none"], files)
+        self.assertIn("no directory /work/none", str(refused.exception))
+
+    def test_the_prod_mirrors_rows_are_kept_in_the_work_directory(self) -> None:
+        import tool_process
+        import venue_replay
+        from seams.tool_files import Files
+
+        class Runner:
+            def run(self, command: tool_process.Command) -> int:
+                return 0
+
+            def capture(self, command: tool_process.Command) -> tool_process.Captured:
+                return tool_process.Captured(0, "[1, 2]", "")
+
+        files = Files.in_memory()
+        options = venue_replay.options(["uk", "Venue", "--prod"], files)
+        replay = venue_replay.Replay(options, {}, Runner(), "/work/run", files)
+        self.assertEqual(["--prod", "/work/run/prod.json"], replay.prod())
+        self.assertEqual("[1, 2]", files.read_text("/work/run/prod.json"))
+
+
 if __name__ == "__main__":
     unittest.main()

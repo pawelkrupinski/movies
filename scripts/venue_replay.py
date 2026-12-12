@@ -42,9 +42,7 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from typing import List, Mapping
 
@@ -53,6 +51,7 @@ from processes import machine  # noqa: E402
 from identity_tooling.ci import identity_ref_trees  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from processes import tool_python  # noqa: E402
 from processes import tool_shell  # noqa: E402
 
@@ -80,6 +79,7 @@ class Exit(Exception):
 class Options:
     country: str
     venue: str
+    files: Files
     refs: List[str] = field(default_factory=lambda: [])
     run: str = ""
     passed: List[str] = field(default_factory=lambda: [])
@@ -101,7 +101,7 @@ class Options:
         elif flag == "--recording":
             self.run = value
         elif flag == "--fixtures":
-            if not os.path.isdir(value):
+            if not self.files.is_dir(value):
                 raise tool_cli.UsageError(f"no directory {value}")
             self.passed += ["--fixtures", os.path.abspath(value)]
         else:
@@ -109,8 +109,8 @@ class Options:
         return i + 1
 
 
-def options(argv: List[str]) -> Options:
-    o = Options(argv[0].lower(), argv[1])
+def options(argv: List[str], files: Files) -> Options:
+    o = Options(argv[0].lower(), argv[1], files)
     rest = argv[2:]
     i = 0
     while i < len(rest):
@@ -121,8 +121,8 @@ def options(argv: List[str]) -> Options:
 
 
 class Replay:
-    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, work: str) -> None:
-        self.o, self.env, self.runner, self.work = o, env, runner, work
+    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, work: str, files: Files) -> None:
+        self.o, self.env, self.runner, self.work, self.files = o, env, runner, work, files
         self.refs = identity_ref_trees.RefTrees(env, runner, TOOL)
 
     def answer(self, function: str, *args: str) -> str:
@@ -164,8 +164,7 @@ class Replay:
                   "(KINOWO_VENUE_REPLAY_MONGOSH_SECONDS)", file=sys.stderr)
             raise Exit(1)
         path = os.path.join(self.work, "prod.json")
-        with open(path, "w") as f:
-            f.write(read.stdout)
+        self.files.write_text(path, read.stdout)
         return ["--prod", path]
 
     def run_at(self, tree: str, ref: str, recording: str, out: str, printed: str, passed: List[str]) -> int:
@@ -194,8 +193,7 @@ class Replay:
             tree = self.tree_of(ref)
             printed = os.path.join(self.work, f"{i}.txt")
             code = self.run_at(tree, ref, recording, os.path.join(self.work, f"{i}.tsv"), printed, passed)
-            with open(printed, encoding="utf-8", errors="replace") as f:
-                sys.stdout.write(f.read())
+            sys.stdout.write(self.files.read_text(printed, errors="replace"))
             sys.stdout.flush()
             status = code or status
             if code not in (0, 3):
@@ -216,16 +214,15 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if len(argv) < 2:
         sys.stderr.write(usage())
         return 2
-    code, o = tool_cli.parse_call(TOOL, usage(), lambda: options(argv))
+    files = Files.here()
+    code, o = tool_cli.parse_call(TOOL, usage(), lambda: options(argv, files))
     if o is None:
         return code or 0
-    work = tempfile.mkdtemp(prefix="venue-replay.", dir=env.get("TMPDIR") or "/tmp")
-    try:
-        return Replay(o, env, tool_process.SubprocessRunner(), work).replay()
-    except Exit as end:
-        return end.code
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+    with files.scratch("venue-replay.") as work:
+        try:
+            return Replay(o, env, tool_process.SubprocessRunner(), work, files).replay()
+        except Exit as end:
+            return end.code
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ from contextlib import redirect_stderr, redirect_stdout
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import deploy_watch  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 NEW, OLD = "main-20261106132736-9cff742", "main-20261031123203-f32515d"
 ALL = ["pl", "de", "uk", "us", "es"]
@@ -63,15 +64,12 @@ class Fake:
 
 
 def watch(fake, *args, checks=CHECKS):
-    with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as f:
-        f.write(checks)
+    files = Files.in_memory()
+    files.write_text("/work/checks.tsv", checks)
     out, err = io.StringIO(), io.StringIO()
-    try:
-        with redirect_stdout(out), redirect_stderr(err):
-            code = deploy_watch.main(["--image", NEW, "--checks", f.name, *args],
-                                     query=fake.query, clock=fake.clock, sleep=fake.sleep)
-    finally:
-        os.unlink(f.name)
+    with redirect_stdout(out), redirect_stderr(err):
+        code = deploy_watch.main(["--image", NEW, "--checks", "/work/checks.tsv", *args],
+                                 query=fake.query, clock=fake.clock, sleep=fake.sleep, files=files)
     return code, out.getvalue(), err.getvalue()
 
 
@@ -204,8 +202,16 @@ class DeployWatchTest(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIn("operator", err)
 
+    def test_a_checks_name_that_is_no_file_is_said(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = deploy_watch.main(["--image", NEW, "--checks", "nope"], query=Fake([], {}).query,
+                                     clock=lambda: 0.0, sleep=lambda _: None, files=Files.in_memory())
+        self.assertEqual(2, code)
+        self.assertIn("no checks file nope", err.getvalue())
+
     def test_the_named_identity_gate_checks_parse(self):
-        checks = deploy_watch.load_checks("identity-gate")
+        checks = deploy_watch.load_checks(Files.here(), "identity-gate")
         self.assertGreaterEqual(len(checks), 4)
         self.assertTrue(any("held_oldest_seconds" in c.promql for c in checks))
         self.assertTrue(any("promoted_total" in c.promql for c in checks))

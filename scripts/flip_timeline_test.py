@@ -11,11 +11,11 @@ import json
 import os
 import re
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flip_timeline as timeline  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "flip-timeline")
 
@@ -230,7 +230,7 @@ class TitleSearchTest(unittest.TestCase):
             calls.append(" ".join(argv))
             return (0, "") if not argv[0].endswith("freshness") else (0, "uk fresh")
         with contextlib.redirect_stdout(io.StringIO()):
-            timeline.main(["uk", "--title", "(IMAX) Sinners", "--dump", os.devnull], run=run, now=DAY / 1000)
+            timeline.main(["uk", "--title", "(IMAX) Sinners", "--dump", os.devnull], run=run, now=DAY / 1000, files=Files.in_memory())
         self.assertTrue(any('TITLE = "IMAX[^0-9A-Za-z]+Sinners"' in c for c in calls))
         self.assertTrue(any("IMAX[^0-9A-Za-z]+Sinners" in c and "logsql" in c for c in calls))
 
@@ -305,6 +305,19 @@ class EveryReversalTest(unittest.TestCase):
         self.assertIn("| Geister", full)
         self.assertIn("filed late", full)
 
+    def test_tsv_goes_to_the_named_file_or_after_the_table_on_stdout(self):
+        files = Files.in_memory()
+        files.write_text("/work/dump.json", json.dumps(fixture("all-de-geister")))
+        with contextlib.redirect_stdout(io.StringIO()) as named:
+            timeline.main(["de", "--all", "--summary", "--from", "/work/dump.json", "--tsv", "/work/out.tsv"],
+                          run=None, now=0.0, files=files)
+        with contextlib.redirect_stdout(io.StringIO()) as bare:
+            timeline.main(["de", "--all", "--summary", "--from", "/work/dump.json", "--tsv"], run=None, now=0.0, files=files)
+        kept = files.read_text("/work/out.tsv")
+        self.assertEqual(kept.splitlines()[0].split("\t"), list(timeline.TSV_COLUMNS))
+        self.assertNotIn(kept, named.getvalue())
+        self.assertTrue(bare.getvalue().endswith("\n" + kept))
+
     def test_a_take_that_went_back_after_a_day_is_a_new_decision_not_a_reversal(self):
         raw = buddies_lattice()
         raw["history"]["takes"][2]["at"] += 90_000_000
@@ -340,14 +353,14 @@ class EveryReversalTest(unittest.TestCase):
         for take in takes[:3]:
             take["after"]["members"] = [L]
         mirror = FakeMirror(takes, projections=buddies_lattice()["projections"])
-        with tempfile.TemporaryDirectory() as tmp:
-            dump = os.path.join(tmp, "dump.json")
-            with contextlib.redirect_stdout(io.StringIO()) as printed:
-                timeline.main(["de", "--all", "--summary", "--dump", dump], run=mirror, now=DAY / 1000 + 86400)
-            self.assertIn("2 reversal(s) among 453 take change(s)", printed.getvalue())
-            with contextlib.redirect_stdout(io.StringIO()) as again:
-                timeline.main(["de", "--all", "--summary", "--from", dump], run=None, now=0.0)
-            self.assertEqual(again.getvalue(), printed.getvalue())
+        files = Files.in_memory()
+        dump = "/work/dump.json"
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            timeline.main(["de", "--all", "--summary", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+        self.assertIn("2 reversal(s) among 453 take change(s)", printed.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as again:
+            timeline.main(["de", "--all", "--summary", "--from", dump], run=None, now=0.0, files=files)
+        self.assertEqual(again.getvalue(), printed.getvalue())
         self.assertEqual(len(mirror.scripts("takes")), 2)
         self.assertEqual(len(mirror.scripts("all-asks")), 1)
         # each window names the cluster whose poster asks it reads: the reversal's key, members and the films it moved between
@@ -368,14 +381,14 @@ class GatherTest(unittest.TestCase):
         mirror = FakeMirror([dict(t, oid=f"{i:024x}") for i, t in enumerate(history["takes"])], history["siblings"],
                             projections=buddies_lattice()["projections"])
         calls = mirror.calls
-        with tempfile.TemporaryDirectory() as tmp:
-            dump = os.path.join(tmp, "dump.json")
-            with contextlib.redirect_stdout(io.StringIO()) as printed:
-                timeline.main(["de", "--venue", "Lichtblick", "--title", "Buddies", "--dump", dump], run=mirror, now=DAY / 1000 + 86400)
-            self.assertEqual(verdicts(printed.getvalue()), ["SIBLING/POPULATION", "SIBLING/POPULATION"])
-            with contextlib.redirect_stdout(io.StringIO()) as again:
-                timeline.main(["de", "--title", "x", "--from", dump], run=None, now=0.0)
-            self.assertEqual(again.getvalue(), printed.getvalue())
+        files = Files.in_memory()
+        dump = "/work/dump.json"
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            timeline.main(["de", "--venue", "Lichtblick", "--title", "Buddies", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+        self.assertEqual(verdicts(printed.getvalue()), ["SIBLING/POPULATION", "SIBLING/POPULATION"])
+        with contextlib.redirect_stdout(io.StringIO()) as again:
+            timeline.main(["de", "--title", "x", "--from", dump], run=None, now=0.0, files=files)
+        self.assertEqual(again.getvalue(), printed.getvalue())
         self.assertTrue(calls[0][0].endswith("local-mirror/freshness") and "identity_history" in calls[0])
         self.assertIn("kinowo_de_prod_mirror", calls[1][2])
         self.assertIn('TITLE = "Buddies"', calls[1][-1])
@@ -384,12 +397,12 @@ class GatherTest(unittest.TestCase):
     def test_a_countrys_week_of_take_changes_is_read_in_full_not_the_first_400(self):
         # DE keeps 918 take changes a week: an empty-title run read the first 400 and undercounted every class
         mirror = FakeMirror([mirror_take(i, DAY + i * 1000) for i in range(950)])
-        with tempfile.TemporaryDirectory() as tmp:
-            dump = os.path.join(tmp, "dump.json")
-            with contextlib.redirect_stdout(io.StringIO()):
-                timeline.main(["de", "--venue", "Cinema", "--title", "", "--dump", dump], run=mirror, now=DAY / 1000 + 86400)
-            with open(dump, encoding="utf-8") as f:
-                kept = json.load(f)["history"]["takes"]
+        files = Files.in_memory()
+        dump = "/work/dump.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            timeline.main(["de", "--venue", "Cinema", "--title", "", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+        text = files.read_text(dump)
+        kept = json.loads(text)["history"]["takes"]
         self.assertEqual(len(kept), 950)
         self.assertEqual(len({t["id"] for t in kept}), 950)
         self.assertEqual(len(mirror.scripts("takes")), 3)
@@ -397,7 +410,7 @@ class GatherTest(unittest.TestCase):
     def test_takes_changed_in_one_millisecond_are_paged_by_their_id_not_skipped(self):
         mirror = FakeMirror([mirror_take(i, DAY) for i in range(1000)])
         with contextlib.redirect_stdout(io.StringIO()):
-            timeline.main(["de", "--title", "Film", "--dump", os.devnull], run=mirror, now=DAY / 1000 + 86400)
+            timeline.main(["de", "--title", "Film", "--dump", os.devnull], run=mirror, now=DAY / 1000 + 86400, files=Files.in_memory())
         self.assertEqual(len({c for s in mirror.scripts("takes") for c in re.findall(r'AFTER_ID = "(\w*)"', s)}), 3)
 
     def test_a_family_of_300_members_still_reads_its_siblings(self):
@@ -406,12 +419,12 @@ class GatherTest(unittest.TestCase):
         siblings = [{"at": DAY + 5000, "id": m, "members": members[:299]} for m in members[::40]]
         listings = [{"at": DAY + 6000, "id": members[7]}]
         mirror = FakeMirror([mirror_take(1, DAY + 9000, members=members)], siblings, listings=listings)
-        with tempfile.TemporaryDirectory() as tmp:
-            dump = os.path.join(tmp, "dump.json")
-            with contextlib.redirect_stdout(io.StringIO()) as printed:
-                timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400)
-            with open(dump, encoding="utf-8") as f:
-                history = json.load(f)["history"]
+        files = Files.in_memory()
+        dump = "/work/dump.json"
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+        text = files.read_text(dump)
+        history = json.loads(text)["history"]
         self.assertNotIn("over 120", printed.getvalue())
         self.assertEqual({s["id"] for s in history["siblings"]}, set(members[::40]))
         self.assertEqual(history["listings"], listings)
@@ -421,18 +434,18 @@ class GatherTest(unittest.TestCase):
         members = [f"P\x00Cinema {i}\x00Film\x00" for i in range(3)]
         siblings = [{"at": DAY + at, "id": members[1], "members": members[:2 + (at > 3000)]} for at in (1000, 2000, 3000, 4000)]
         mirror = FakeMirror([mirror_take(1, DAY + 9000, members=members)], siblings)
-        with tempfile.TemporaryDirectory() as tmp:
-            dump = os.path.join(tmp, "dump.json")
-            with contextlib.redirect_stdout(io.StringIO()):
-                timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400)
-            with open(dump, encoding="utf-8") as f:
-                self.assertEqual([s["at"] - DAY for s in json.load(f)["history"]["siblings"]], [1000, 3000 + 1000])
+        files = Files.in_memory()
+        dump = "/work/dump.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+        text = files.read_text(dump)
+        self.assertEqual([s["at"] - DAY for s in json.loads(text)["history"]["siblings"]], [1000, 3000 + 1000])
 
     def test_an_unreadable_mirror_is_said_not_guessed(self):
         def run(argv, **_):
             return (2, "no mirror\n") if argv[0].endswith("freshness") else (1, "ssh: no route")
         with contextlib.redirect_stdout(io.StringIO()) as printed:
-            timeline.main(["uk", "--title", "Hay Fever"], run=run, now=DAY / 1000)
+            timeline.main(["uk", "--title", "Hay Fever"], run=run, now=DAY / 1000, files=Files.in_memory())
         out = printed.getvalue()
         self.assertIn("NOTE the mirror is not readable", out)
         self.assertIn("no take change of it kept", out)

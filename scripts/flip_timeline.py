@@ -45,6 +45,7 @@ import sys
 from typing import TextIO
 
 import flip_timeline_outside as outside
+from seams.tool_files import Files
 from flip_timeline_gather import Run, gather, gather_all
 from flip_timeline_model import Json, ask_needle, iso as _iso, merge_logged, parse_projection, title_pattern
 from flip_timeline_render import TSV_COLUMNS, render, render_all
@@ -74,40 +75,36 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-def _read_raw(args: argparse.Namespace, run: Run, now: float) -> Json:
+def _read_raw(args: argparse.Namespace, run: Run, now: float, files: Files) -> Json:
     if args.source:
-        with open(args.source, encoding="utf-8") as f:
-            return json.load(f)
+        return json.loads(files.read_text(args.source))
     gatherer = gather_all if args.all else gather
     raw = gatherer(args, run, now)
     if args.dump:
-        with open(args.dump, "w", encoding="utf-8") as f:
-            json.dump(raw, f, ensure_ascii=False, indent=1)
+        files.write_text(args.dump, json.dumps(raw, ensure_ascii=False, indent=1))
     return raw
 
 
-def _print_all(raw: Json, args: argparse.Namespace) -> None:
-    tsv: TextIO | None = None
-    if args.tsv == "-":
-        tsv = io.StringIO()
-    elif args.tsv:
-        tsv = open(args.tsv, "w", encoding="utf-8")
+def _print_all(raw: Json, args: argparse.Namespace, files: Files) -> None:
+    tsv: TextIO | None = io.StringIO() if args.tsv else None
     sys.stdout.write(render_all(raw, summary=args.summary, tsv=tsv))
-    if isinstance(tsv, io.StringIO):
+    if tsv is None:
+        return
+    if args.tsv == "-":
         sys.stdout.write("\n" + tsv.getvalue())
-    elif tsv:
-        tsv.close()
+    else:
+        files.write_text(args.tsv, tsv.getvalue())
 
 
-def main(argv: list[str], run: Run, now: float) -> int:
+def main(argv: list[str], run: Run, now: float, files: Files) -> int:
     args = parse_args(argv)
-    raw = _read_raw(args, run, now)
+    raw = _read_raw(args, run, now, files)
     if raw.get("all"):
-        _print_all(raw, args)
+        _print_all(raw, args, files)
     else:
         sys.stdout.write(render(raw))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], outside.run_command, outside.wall()))
+    sys.exit(main(sys.argv[1:], outside.run_command, outside.wall(), Files.here()))

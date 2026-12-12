@@ -108,5 +108,30 @@ class MovedKeysTest(unittest.TestCase):
         self.assertEqual(["b", "gone", "new"], title_trace.moved_keys(first, second))
 
 
+class InMemoryFilesTest(unittest.TestCase):
+    """What the tool reads from the disk, through an in-memory Files."""
+
+    def test_a_batchs_traces_are_read_with_undecodable_bytes_replaced(self) -> None:
+        import title_trace
+        from seams.tool_files import Files
+        files = Files.in_memory()
+        files.write_bytes("/work/0.txt", b"### a\nfirst \xff\n### b\nsecond\n")
+        self.assertEqual({"a": ["first \ufffd\n"], "b": ["second\n"]}, title_trace.traces(files, "/work/0.txt"))
+
+    def test_a_batch_names_a_file_that_is_there_and_a_directory_that_is(self) -> None:
+        import title_trace
+        from cli import tool_cli
+        from seams.tool_files import Files
+        files = Files.in_memory()
+        files.write_text("/work/in/batch.txt", "x")
+        options = title_trace.Options(files, batch="/work/in/batch.txt")
+        self.assertEqual(["--batch", "/work/in/batch.txt"], options.trace_args())
+        with self.assertRaises(tool_cli.Refused):
+            title_trace.Options(files, batch="/work/in/other.txt").trace_args()
+        with self.assertRaises(tool_cli.UsageError) as refused:
+            title_trace.absolute_path(files, "--batch", "/work/nope/batch.txt")
+        self.assertIn("no directory /work/nope", str(refused.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

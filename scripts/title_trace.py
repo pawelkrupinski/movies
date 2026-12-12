@@ -27,9 +27,7 @@ from __future__ import annotations
 
 import difflib
 import os
-import shutil
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -45,9 +43,9 @@ TOOL = "title-trace"
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def tool_files() -> List[str]:
+def tool_files(files: Files) -> List[str]:
     """The files dropped into every ref, in the order the cache keys hash them: scripts/title-trace-tool-files.txt."""
-    return tool_file_list.read_listed(Files.here(), os.path.join(REPO, "scripts", "title-trace-tool-files.txt"))
+    return tool_file_list.read_listed(files, os.path.join(REPO, "scripts", "title-trace-tool-files.txt"))
 
 
 def usage() -> str:
@@ -56,6 +54,7 @@ def usage() -> str:
 
 @dataclass
 class Options:
+    files: Files
     raw: str = ""
     country: str = ""
     batch: str = ""
@@ -74,7 +73,7 @@ class Options:
                 self.refs.append(value)
             return i + 1
         if flag == "--batch":
-            self.batch = absolute_path(flag, tool_cli.value_at(argv, i))
+            self.batch = absolute_path(self.files, flag, tool_cli.value_at(argv, i))
             return i + 1
         if flag.startswith("--"):
             raise tool_cli.Refused(f"unknown argument {flag}", with_usage=True)
@@ -85,7 +84,7 @@ class Options:
 
     def trace_args(self) -> List[str]:
         """What TitleTrace is handed; the usage for a call naming no title and country, or no readable batch."""
-        return self.args_for(os.path.isfile(self.batch))
+        return self.args_for(self.files.is_file(self.batch))
 
     def args_for(self, batch_readable: bool) -> List[str]:
         """`trace_args` over the one fact it reads from the disk: whether the batch file is there."""
@@ -102,21 +101,21 @@ class Options:
         return args
 
 
-def absolute_path(flag: str, value: str) -> str:
+def absolute_path(files: Files, flag: str, value: str) -> str:
     """tool-conventions.sh's path_flag: the value made absolute, its directory there."""
     directory = os.path.dirname(value) or "."
-    if not os.path.isdir(directory):
+    if not files.is_dir(directory):
         raise tool_cli.UsageError(f"{flag} {value}: no directory {directory}")
     return os.path.join(os.path.realpath(directory), os.path.basename(value))
 
 
 class Tracer:
-    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
-        self.env, self.runner = env, runner
+    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, files: Files) -> None:
+        self.env, self.runner, self.files = env, runner, files
         self.refs = identity_ref_trees.RefTrees(env, runner, TOOL)
 
     def tree(self, ref: str) -> Optional[str]:
-        return self.refs.tree(ref, tool_files())
+        return self.refs.tree(ref, tool_files(self.files))
 
     def compiles(self, ref: str) -> int:
         tree = self.tree(ref)
@@ -130,8 +129,7 @@ class Tracer:
         return self.refs.run_java(tree, ["services.identity.TitleTrace", *args], stdout=log)
 
     def at_refs(self, refs: List[str], args: Sequence[str], batch: bool) -> int:
-        work = tempfile.mkdtemp(prefix="title-trace.", dir=self.env.get("TMPDIR") or "/tmp")
-        try:
+        with self.files.scratch("title-trace.") as work:
             outputs: List[str] = []
             for i, ref in enumerate(refs):
                 tree = self.tree(ref)
@@ -139,23 +137,22 @@ class Tracer:
                     return 1
                 outputs.append(os.path.join(work, f"{i}.txt"))
                 if self.trace(tree, args, outputs[-1]) != 0:
-                    sys.stdout.write(read(outputs[-1]))
+                    sys.stdout.write(read(self.files, outputs[-1]))
                     return 1
             if len(refs) == 1:
-                sys.stdout.write(read(outputs[0]))
+                sys.stdout.write(read(self.files, outputs[0]))
             elif batch:
-                moved_billings(outputs[0], outputs[1], refs[0], refs[1])
+                moved_billings(self.files, outputs[0], outputs[1], refs[0], refs[1])
             else:
                 self.steps_moved(outputs[0], outputs[1], refs[0], refs[1])
             return 0
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
+
 
     def steps_moved(self, a: str, b: str, ref_a: str, ref_b: str) -> None:
         print(f"=== {ref_a}")
-        sys.stdout.write(read(a))
+        sys.stdout.write(read(self.files, a))
         print()
-        if read(a) == read(b):
+        if read(self.files, a) == read(self.files, b):
             print(f"=== {ref_b}: every step the same")
             return
         print(f"=== {ref_a} → {ref_b}: the steps that moved")
@@ -163,13 +160,12 @@ class Tracer:
         sys.stdout.write("".join(diff.stdout.splitlines(keepends=True)[2:]))
 
 
-def read(path: str) -> str:
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read()
+def read(files: Files, path: str) -> str:
+    return files.read_text(path, errors="replace")
 
 
-def traces(path: str) -> Dict[str, List[str]]:
-    return traces_of(read(path).splitlines(keepends=True))
+def traces(files: Files, path: str) -> Dict[str, List[str]]:
+    return traces_of(read(files, path).splitlines(keepends=True))
 
 
 def traces_of(lines: Sequence[str]) -> Dict[str, List[str]]:
@@ -185,9 +181,9 @@ def traces_of(lines: Sequence[str]) -> Dict[str, List[str]]:
     return out
 
 
-def moved_billings(a_path: str, b_path: str, ref_a: str, ref_b: str) -> None:
+def moved_billings(files: Files, a_path: str, b_path: str, ref_a: str, ref_b: str) -> None:
     """Two refs over a batch: the billings that moved, each with its two traces' diff, and their count."""
-    a, b = traces(a_path), traces(b_path)
+    a, b = traces(files, a_path), traces(files, b_path)
     moved = moved_keys(a, b)
     for k in moved:
         print(f"### {k}")
@@ -200,9 +196,9 @@ def moved_keys(a: "dict[str, list[str]]", b: "dict[str, list[str]]") -> "list[st
     return [k for k in a if a[k] != b.get(k)] + [k for k in b if k not in a]
 
 
-def parsed(argv: List[str]) -> Optional[Tuple[Options, List[str]]]:
+def parsed(argv: List[str], files: Files) -> Optional[Tuple[Options, List[str]]]:
     """The options and what TitleTrace is handed; None when --help printed the usage. Refused or UsageError raised."""
-    o = tool_cli.read_options(Options(), argv, usage(), Options.word)
+    o = tool_cli.read_options(Options(files), argv, usage(), Options.word)
     return None if o is None else (o, o.trace_args())
 
 
@@ -210,13 +206,14 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if not argv:
         sys.stderr.write(usage())
         return 2
-    tracer = Tracer(env, tool_process.SubprocessRunner())
+    files = Files.here()
+    tracer = Tracer(env, tool_process.SubprocessRunner(), files)
     if argv[0] == "--compiles":
         if len(argv) < 2:
             print(f"{TOOL}: --compiles REF", file=sys.stderr)
             return 1
         return tracer.compiles(argv[1])
-    code, call = tool_cli.parse_call(TOOL, usage(), lambda: parsed(argv))
+    code, call = tool_cli.parse_call(TOOL, usage(), lambda: parsed(argv, files))
     if call is None:
         return code or 0
     o, args = call
