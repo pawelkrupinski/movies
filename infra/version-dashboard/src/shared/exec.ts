@@ -53,28 +53,6 @@ export function keepTail(buffer: string, chunk: string, cap: number): string {
   return `[… ${dropped} characters truncated …]\n${body}`;
 }
 
-/** The process groups of every command still running, so a shutdown can end them. */
-const running = new Set<number>();
-
-/**
- * Kill every command this process started that is still running, with everything it started. For a
- * process about to exit: each child is in a process group of its own (see below), so an exit leaves
- * it running -- an autodeploy restart mid-`nix eval` left the old eval beside the new process's.
- */
-export function killRunningCommands(): number {
-  let killed = 0;
-  for (const group of running) {
-    try {
-      process.kill(-group, "SIGKILL");
-      killed++;
-    } catch {
-      // already gone
-    }
-  }
-  running.clear();
-  return killed;
-}
-
 /**
  * Cuts each stream's chunks into complete lines for `onLine`, holding back a stream's unterminated
  * tail until its next chunk or `flush`. One partial-line buffer PER STREAM: shared, an unterminated
@@ -108,7 +86,7 @@ function killProcessGroup(child: ChildProcess): void {
  * Run a command. NEVER THROWS: a process that could not start, exited non-zero or timed out is a
  * result the caller has to look at, which is the point -- nothing here can be swallowed by accident.
  */
-export const spawnExecutor: Executor = (argv, options) =>
+const spawnWith = (running: Set<number>): Executor => (argv, options) =>
   new Promise((resolvePromise) => {
     const [command, ...args] = argv;
     if (!command) {
@@ -159,15 +137,37 @@ export const spawnExecutor: Executor = (argv, options) =>
     child.stdin.end(options.input ?? "");
   });
 
-let executor: Executor = spawnExecutor;
+/** Runs commands, and can end the ones still running. */
+export interface CommandRunner {
+  readonly run: Executor;
+  /**
+   * Kill every command this runner started that is still running, with everything it started. For a
+   * process about to exit: each child is in a process group of its own, so an exit leaves it
+   * running -- an autodeploy restart mid-`nix eval` left the old eval beside the new process's.
+   */
+  readonly killRunning: () => number;
+}
 
-export const runCommand: Executor = (argv, options) => executor(argv, options);
-
-/** Tests only: swap the executor (see test/setup.ts, which installs one that refuses). */
-export function setExecutor(next: Executor): Executor {
-  const previous = executor;
-  executor = next;
-  return previous;
+/** A runner over real processes; the composition root builds one and hands `run` down. */
+export function createCommandRunner(): CommandRunner {
+  /** The process groups of every command still running, so a shutdown can end them. */
+  const running = new Set<number>();
+  return {
+    run: spawnWith(running),
+    killRunning: () => {
+      let killed = 0;
+      for (const group of running) {
+        try {
+          process.kill(-group, "SIGKILL");
+          killed++;
+        } catch {
+          // already gone
+        }
+      }
+      running.clear();
+      return killed;
+    },
+  };
 }
 
 /** Ends this process the orderly way: SIGTERM, so the server drains running work and its supervisor relaunches it. */

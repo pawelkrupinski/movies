@@ -140,7 +140,7 @@ describe("the page", () => {
   it("rebuilds when the Mac wakes and when Refresh is posted", async () => {
     const page = liveWith(oneOk);
     let wake = () => {};
-    const mobile = createMobilePage({ onWake: (listener) => (wake = listener) }, page.live);
+    const mobile = createMobilePage({ onWake: (listener) => (wake = listener) }, page.live, async () => {});
     expect(mobile).toMatchObject({ name: "mobile", path: "/mobile", title: "Mobile releases" });
     wake();
     await vi.advanceTimersByTimeAsync(0);

@@ -19,7 +19,7 @@ export interface HttpRequest {
 
 export type HttpClient = (url: string, init: HttpRequest) => Promise<HttpResponse>;
 
-const fetchClient: HttpClient = async (url, init) => {
+export const fetchClient: HttpClient = async (url, init) => {
   const response = await fetch(url, {
     method: init.method ?? "GET",
     headers: init.headers,
@@ -29,21 +29,15 @@ const fetchClient: HttpClient = async (url, init) => {
   return { status: response.status, headers: response.headers, body: await response.text() };
 };
 
-let client: HttpClient = fetchClient;
-
-/** Every outbound HTTP request goes through here. Throws on a network failure, and an HttpError on
- * any non-2xx the caller did not list in `acceptStatuses` -- it used to hand every status back for
- * the caller to interpret, which is how a failed read gets interpreted as "no data". */
-export const httpRequest: HttpClient = async (url, init) => {
-  const response = await client(url, init);
-  const ok = response.status >= 200 && response.status < 300;
-  if (!ok && !(init.acceptStatuses ?? []).includes(response.status)) throw new HttpError(url, response.status, response.body);
-  return response;
-};
-
-/** Tests only: swap the client (test/setup.ts installs one that refuses). */
-export function setHttpClient(next: HttpClient): HttpClient {
-  const previous = client;
-  client = next;
-  return previous;
+/** Every outbound HTTP request goes through the client this returns, built once at the composition
+ * root over `client`. It throws on a network failure, and an HttpError on any non-2xx the caller did
+ * not list in `acceptStatuses` -- the raw client handed every status back for the caller to
+ * interpret, which is how a failed read gets interpreted as "no data". */
+export function checkedHttp(client: HttpClient = fetchClient): HttpClient {
+  return async (url, init) => {
+    const response = await client(url, init);
+    const ok = response.status >= 200 && response.status < 300;
+    if (!ok && !(init.acceptStatuses ?? []).includes(response.status)) throw new HttpError(url, response.status, response.body);
+    return response;
+  };
 }

@@ -6,7 +6,8 @@ import { autodeploy as autodeployOn, HOST, port, ROOT } from "./shared/config.js
 import { watchOwnBinary } from "./host/binary-watch.js";
 import { systemClock, systemEnvironment, systemEvery, systemExecutable, systemFileExists } from "./host/system.js";
 import { killRunningCommands as killFleetCommands } from "fleetkit/exec";
-import { killRunningCommands, runCommand } from "./shared/exec.js";
+import { createCommandRunner, type Executor } from "./shared/exec.js";
+import { checkedHttp } from "./shared/http.js";
 import { nodeFiles, readTextOrEmpty, watchTree } from "./host/files.js";
 import { drain, isDraining, runningWork } from "./lifecycle.js";
 import { isLocalHost, isOwnOriginWrite } from "./local-host.js";
@@ -112,11 +113,11 @@ function serveHealth(app: FastifyInstance, pages: readonly Page<unknown>[]): voi
 }
 
 /** Watches the checkout for merged changes and restarts onto them (see autodeploy.ts). */
-function watchForMerges(restart: (reason: string) => void): Autodeploy {
+function watchForMerges(restart: (reason: string) => void, run: Executor): Autodeploy {
   return new Autodeploy({
     root: ROOT,
     restart,
-    run: runCommand,
+    run,
     watchFn: watchTree,
     readLock: () => readTextOrEmpty(join(ROOT, "package-lock.json")),
   });
@@ -124,7 +125,8 @@ function watchForMerges(restart: (reason: string) => void): Autodeploy {
 
 async function main(): Promise<void> {
   const listenPort = port(systemEnvironment());
-  const pages = createPages();
+  const commands = createCommandRunner();
+  const pages = createPages(commands.run, checkedHttp());
   const app = Fastify({ logger: { level: "warn" }, forceCloseConnections: true });
   guardRequests(app, listenPort);
   routeAssets(app, await loadAssets(assetSources(pages, ROOT)));
@@ -144,7 +146,7 @@ async function main(): Promise<void> {
     // What is left running is background reading (a roster eval, an ssh probe) nothing waits on:
     // ended here, or each restart leaves one behind beside the next process's own.
     // The fleet page's commands run through fleetkit's executor, the rest through this one.
-    const killed = killRunningCommands() + killFleetCommands();
+    const killed = commands.killRunning() + killFleetCommands();
     if (killed) console.log(`${signal}: killed ${killed} background command(s) still running`);
     await app.close();
     process.exit(0);
@@ -165,7 +167,7 @@ async function main(): Promise<void> {
   for (const page of pages) console.log(`kinowo ${page.title} on http://${HOST}:${listenPort}${page.path}`);
   for (const page of pages) await page.start();
   if (autodeployOn(systemEnvironment())) {
-    autodeploy = watchForMerges((reason) => void shutdown(reason));
+    autodeploy = watchForMerges((reason) => void shutdown(reason), commands.run);
     autodeploy.start();
     console.log(`autodeploy: watching ${ROOT} for merged changes`);
   }

@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { nodeFiles } from "../host/files.js";
 import { systemEnvironment } from "../host/system.js";
+import { createCommandRunner } from "../shared/exec.js";
 import { unlockingWhenLocked, vaultSecrets } from "../app-stores/clients.js";
 import { runSigned, type SignedRun } from "./signing.js";
 
@@ -26,7 +27,7 @@ process.on("SIGTERM", () => {});
 
 const argv = process.argv.slice(2);
 try {
-  process.exitCode = await runSigned(unlockingWhenLocked(vaultSecrets()), argv[0] === "--" ? argv.slice(1) : argv, inheritTerminal, tmpdir(), nodeFiles);
+  process.exitCode = await runSigned(unlockingWhenLocked(vaultSecrets(createCommandRunner().run)), argv[0] === "--" ? argv.slice(1) : argv, inheritTerminal, tmpdir(), nodeFiles);
 } catch (error) {
   console.error(`✗ ${(error as Error).message}`);
   process.exitCode = 1;

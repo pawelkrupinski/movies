@@ -2,11 +2,13 @@
  * One build of the mobile page: ask both stores, then diff each platform's OWN directory from ITS
  * OWN baseline -- the independence is the whole point (see stores.ts).
  */
+import type { Executor } from "../shared/exec.js";
 import { fetchMobileTags, mobileTagSha, releaseCommitFor, unreleasedCommits } from "./git.js";
 import { allPlatformsNetworkFailed, type MobileState, type Platform, type Submitted } from "./model.js";
 import type { StoreState } from "./stores.js";
 
 export interface MobileSources {
+  readonly run: Executor;
   readonly repoDir: string;
   readonly ios: () => Promise<StoreState>;
   readonly android: () => Promise<StoreState>;
@@ -23,23 +25,23 @@ const PLATFORMS = [
  * is the exact submitted build whenever the release tagged it -- and which unreleased commits that
  * build carries.
  */
-async function submittedOf(repoDir: string, subdir: string, baseline: string | null, version: string | null): Promise<Submitted | null> {
-  const commit = await releaseCommitFor(repoDir, version, subdir);
+async function submittedOf(run: Executor, repoDir: string, subdir: string, baseline: string | null, version: string | null): Promise<Submitted | null> {
+  const commit = await releaseCommitFor(run, repoDir, version, subdir);
   if (!commit) return null;
-  const carried = baseline ? await unreleasedCommits(repoDir, baseline, subdir, commit) : [];
+  const carried = baseline ? await unreleasedCommits(run, repoDir, baseline, subdir, commit) : [];
   return { commit, includes: (carried ?? []).map((carriedCommit) => carriedCommit.sha) };
 }
 
-async function platformOf(repoDir: string, name: string, subdir: string, state: StoreState): Promise<Platform> {
+async function platformOf(run: Executor, repoDir: string, name: string, subdir: string, state: StoreState): Promise<Platform> {
   if (state.error !== null) {
     return { name, fetchFailed: true, error: state.error, networkError: state.networkError, ...(state.vaultLocked ? { vaultLocked: true as const } : {}) };
   }
   const version = state.liveVersion;
   // Looked up ONCE: it is both a candidate baseline and, when rejected, what the error names.
-  const tagSha = await mobileTagSha(repoDir, subdir, version);
-  const baseline = await releaseCommitFor(repoDir, version, subdir, tagSha);
-  const commits = baseline ? await unreleasedCommits(repoDir, baseline, subdir) : null;
-  const submitted = state.pending ? await submittedOf(repoDir, subdir, baseline, state.pending.version) : null;
+  const tagSha = await mobileTagSha(run, repoDir, subdir, version);
+  const baseline = await releaseCommitFor(run, repoDir, version, subdir, tagSha);
+  const commits = baseline ? await unreleasedCommits(run, repoDir, baseline, subdir) : null;
+  const submitted = state.pending ? await submittedOf(run, repoDir, subdir, baseline, state.pending.version) : null;
   let error: string | null = null;
   if (version === null) error = "never released to this store yet";
   else if (!baseline && tagSha) {
@@ -61,11 +63,11 @@ async function platformOf(repoDir: string, name: string, subdir: string, state: 
 export async function buildMobile(sources: MobileSources): Promise<MobileState> {
   const started = sources.now();
   // The tag fetch overlaps the two store round trips; it must land before any tag is resolved.
-  const tags = fetchMobileTags(sources.repoDir);
+  const tags = fetchMobileTags(sources.run, sources.repoDir);
   const states = await Promise.all(PLATFORMS.map(({ source }) => sources[source]()));
   await tags;
   const platforms = await Promise.all(
-    PLATFORMS.map(({ name, subdir }, index) => platformOf(sources.repoDir, name, subdir, states[index] as StoreState)),
+    PLATFORMS.map(({ name, subdir }, index) => platformOf(sources.run, sources.repoDir, name, subdir, states[index] as StoreState)),
   );
   return { ready: true, builtAt: started, took: (sources.now() - started) / 1000, platforms, buildError: null };
 }

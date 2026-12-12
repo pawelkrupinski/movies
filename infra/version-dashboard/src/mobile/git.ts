@@ -3,7 +3,7 @@
  * landed in that platform's directory since.
  */
 import { RELEASE_REMOTE } from "../shared/config.js";
-import { runCommand, type CommandResult } from "../shared/exec.js";
+import type { CommandResult, Executor } from "../shared/exec.js";
 import type { Commit } from "./model.js";
 
 const GIT_TIMEOUT_MS = 30_000;
@@ -11,8 +11,8 @@ const GIT_TIMEOUT_MS = 30_000;
  * whole git timeout. */
 const TAG_FETCH_TIMEOUT_MS = 15_000;
 
-async function git(repoDir: string, args: readonly string[], timeoutMs = GIT_TIMEOUT_MS) {
-  return runCommand(["git", ...args], { cwd: repoDir, timeoutMs });
+async function git(run: Executor, repoDir: string, args: readonly string[], timeoutMs = GIT_TIMEOUT_MS) {
+  return run(["git", ...args], { cwd: repoDir, timeoutMs });
 }
 
 /**
@@ -25,8 +25,8 @@ async function git(repoDir: string, args: readonly string[], timeoutMs = GIT_TIM
  *
  * Non-fatal: a failure leaves the tags as they were.
  */
-export async function fetchMobileTags(repoDir: string): Promise<boolean> {
-  const result = await git(repoDir, ["fetch", "--quiet", "--no-tags", RELEASE_REMOTE, "+refs/tags/mobile-*:refs/tags/mobile-*"], TAG_FETCH_TIMEOUT_MS);
+export async function fetchMobileTags(run: Executor, repoDir: string): Promise<boolean> {
+  const result = await git(run, repoDir, ["fetch", "--quiet", "--no-tags", RELEASE_REMOTE, "+refs/tags/mobile-*:refs/tags/mobile-*"], TAG_FETCH_TIMEOUT_MS);
   const why = tagFetchFailure(result);
   if (why) console.error(`mobile dashboard: could not fetch mobile-* tags (${why}); using local tags`);
   return why === null;
@@ -45,9 +45,9 @@ function shaFrom(result: CommandResult): string | null {
 }
 
 /** The commit a `mobile-<platform>-<version>` tag points at, or null if there is no such tag. */
-export async function mobileTagSha(repoDir: string, platform: string, version: string | null): Promise<string | null> {
+export async function mobileTagSha(run: Executor, repoDir: string, platform: string, version: string | null): Promise<string | null> {
   const tag = mobileTagName(platform, version);
-  return tag === null ? null : shaFrom(await git(repoDir, ["rev-parse", "-q", "--verify", `${tag}^{commit}`]));
+  return tag === null ? null : shaFrom(await git(run, repoDir, ["rev-parse", "-q", "--verify", `${tag}^{commit}`]));
 }
 
 /** The `mobile-<platform>-<version>` tag name, or null when either part is missing. */
@@ -57,8 +57,8 @@ export function mobileTagName(platform: string, version: string | null): string 
 
 /** Whether `sha` is HEAD or an ancestor of it -- the precondition `unreleasedCommits`'s
  * `<sha>..HEAD` range silently assumes rather than checks. */
-export async function reachableFromHead(repoDir: string, sha: string): Promise<boolean> {
-  return (await git(repoDir, ["merge-base", "--is-ancestor", sha, "HEAD"])).code === 0;
+export async function reachableFromHead(run: Executor, repoDir: string, sha: string): Promise<boolean> {
+  return (await git(run, repoDir, ["merge-base", "--is-ancestor", sha, "HEAD"])).code === 0;
 }
 
 /** Escaped for git's default (basic) --grep regex, where only these are special. */
@@ -86,6 +86,7 @@ const escapeBasicRegex = (text: string): string => text.replace(/[.*[\]^$\\]/g, 
  * none") so the lookup is not repeated; undefined means "not looked up yet".
  */
 export async function releaseCommitFor(
+  run: Executor,
   repoDir: string,
   version: string | null,
   subdir?: string,
@@ -93,16 +94,16 @@ export async function releaseCommitFor(
 ): Promise<string | null> {
   if (!version) return null;
   if (subdir) {
-    const sha = tagSha === undefined ? await mobileTagSha(repoDir, subdir, version) : tagSha;
-    if (sha && (await reachableFromHead(repoDir, sha))) return sha;
+    const sha = tagSha === undefined ? await mobileTagSha(run, repoDir, subdir, version) : tagSha;
+    if (sha && (await reachableFromHead(run, repoDir, sha))) return sha;
   }
-  return shaFrom(await git(repoDir, ["log", "-1", "--format=%H", `--grep=^Release mobile ${escapeBasicRegex(version)}$`]));
+  return shaFrom(await git(run, repoDir, ["log", "-1", "--format=%H", `--grep=^Release mobile ${escapeBasicRegex(version)}$`]));
 }
 
 /** Commits touching `subdir` since `baseline` up to `until`, newest first. [] when up to date; null
  * when git could not answer -- which the page says, rather than rendering it as "up to date". */
-export async function unreleasedCommits(repoDir: string, baseline: string, subdir: string, until = "HEAD"): Promise<Commit[] | null> {
-  const result = await git(repoDir, ["log", "--format=%H%x1f%h%x1f%ad%x1f%s", "--date=short", `${baseline}..${until}`, "--", subdir]);
+export async function unreleasedCommits(run: Executor, repoDir: string, baseline: string, subdir: string, until = "HEAD"): Promise<Commit[] | null> {
+  const result = await git(run, repoDir, ["log", "--format=%H%x1f%h%x1f%ad%x1f%s", "--date=short", `${baseline}..${until}`, "--", subdir]);
   if (result.code !== 0) return null;
   return result.stdout.split("\n").filter(Boolean).map((line) => {
     const [sha = "", short = "", date = "", ...subject] = line.split("\x1f");

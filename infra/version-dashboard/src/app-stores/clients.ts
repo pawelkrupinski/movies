@@ -6,8 +6,8 @@
 import { createPrivateKey, sign } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { runCommand, type Executor } from "../shared/exec.js";
-import { httpRequest, type HttpRequest } from "../shared/http.js";
+import type { Executor } from "../shared/exec.js";
+import type { HttpClient, HttpRequest } from "../shared/http.js";
 import { explainUnlockFailure } from "../host/binary-watch.js";
 import { systemClock, systemExecutable, systemFileExists } from "../host/system.js";
 import { withNetworkRetries } from "./network.js";
@@ -63,7 +63,7 @@ const UNLOCK_TIMEOUT_MS = 120_000;
  * a release run from a terminal or Claude session uses that session's.
  */
 export function vaultSecrets(
-  exec: Executor = runCommand,
+  exec: Executor,
   bin: string = SECRETS_BIN,
   nodeBinaryGone: () => boolean = () => !systemFileExists(systemExecutable()),
 ): { readonly get: Secrets; readonly unlock: () => Promise<void> } {
@@ -104,8 +104,8 @@ export function unlockingWhenLocked(vault: { readonly get: Secrets; readonly unl
 export type Sleep = (ms: number) => Promise<void>;
 
 /** The parsed JSON answer; null for an empty 2xx body (a 204 relationship PATCH, a Play edit DELETE). */
-async function requestJson(url: string, init: Omit<HttpRequest, "timeoutMs">): Promise<unknown> {
-  const response = await httpRequest(url, { ...init, timeoutMs: REQUEST_TIMEOUT_MS });
+async function requestJson(http: HttpClient, url: string, init: Omit<HttpRequest, "timeoutMs">): Promise<unknown> {
+  const response = await http(url, { ...init, timeoutMs: REQUEST_TIMEOUT_MS });
   return response.body.trim() ? (JSON.parse(response.body) as unknown) : null;
 }
 
@@ -147,14 +147,14 @@ export function retryingReads(asc: AscApi, sleep: Sleep): AscApi {
 }
 
 /** App Store Connect, signing a fresh token per call from the key in the Touch ID vault. */
-export function ascApi(secrets: Secrets = vaultSecrets().get, now: () => number = systemClock): AscApi {
+export function ascApi(secrets: Secrets, http: HttpClient, now: () => number = systemClock): AscApi {
   const send = async (method: HttpMethod, path: string, body?: unknown) => {
     const keyId = await secrets("APP_STORE_KEY_ID");
     const issuerId = await secrets("APP_STORE_ISSUER_ID");
     const pem = await secrets("APP_STORE_KEY_P8");
     const token = ascToken(keyId, issuerId, pem, Math.floor(now() / 1000));
     const { headers, body: payload } = jsonBody(body);
-    return requestJson(`${ASC_BASE}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...headers }, body: payload });
+    return requestJson(http, `${ASC_BASE}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...headers }, body: payload });
   };
   return { get: (path) => send("GET", path), send };
 }
@@ -203,13 +203,13 @@ export function playPayload(method: string, payload: string | undefined): string
 }
 
 /** The Play Developer API through the service account in the Touch ID vault (PLAY_SERVICE_ACCOUNT_JSON). */
-export function playClient(secrets: Secrets = vaultSecrets().get, now: () => number = systemClock): PlayApi {
+export function playClient(secrets: Secrets, http: HttpClient, now: () => number = systemClock): PlayApi {
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
   return {
     async token() {
       const credentials = JSON.parse(await secrets("PLAY_SERVICE_ACCOUNT_JSON")) as PlayCredentials;
       const assertion = playAssertion(credentials, Math.floor(now() / 1000));
-      const answer = (await requestJson(credentials.token_uri, {
+      const answer = (await requestJson(http, credentials.token_uri, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${assertion}`,
@@ -217,10 +217,10 @@ export function playClient(secrets: Secrets = vaultSecrets().get, now: () => num
       if (!answer.access_token) throw new Error("the token endpoint answered without an access_token");
       return answer.access_token;
     },
-    get: (path, token) => requestJson(`${PLAY_BASE}${path}`, { headers: auth(token) }),
+    get: (path, token) => requestJson(http, `${PLAY_BASE}${path}`, { headers: auth(token) }),
     send: (method, path, token, body) => {
       const { headers, body: payload } = jsonBody(body);
-      return requestJson(`${PLAY_BASE}${path}`, { method, headers: { ...auth(token), ...headers }, body: playPayload(method, payload) });
+      return requestJson(http, `${PLAY_BASE}${path}`, { method, headers: { ...auth(token), ...headers }, body: playPayload(method, payload) });
     },
   };
 }

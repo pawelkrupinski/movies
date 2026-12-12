@@ -456,8 +456,6 @@ effect	scripts/unmatched_census.py	2
 effect	scripts/unmatched_census.py:files	7
 effect	scripts/venue_replay.py:files	5
 effect	scripts/zinc_orphans.py:files	2
-state	infra/version-dashboard/src/shared/exec.ts	2
-state	infra/version-dashboard/src/shared/http.ts	1
 mixed	.github/scripts/convergence_bisect.py:Bisect.bisect	4
 mixed	.github/scripts/convergence_bisect.py:Bisect.halve	4
 mixed	.github/scripts/convergence_bisect.py:Bisect.pathspecs	7
@@ -614,8 +612,6 @@ mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	infra/version-dashboard/src/mobile/git.ts:releaseCommitFor	6
-mixed	infra/version-dashboard/src/server.ts:main.shutdown	4
 mixed	infra/version-dashboard/src/server.ts:routePages	4
 mixed	ios/scripts/store_screenshots.py:Simulators.build	4
 mixed	ios/scripts/store_screenshots.py:Simulators.devices	4

@@ -7,7 +7,8 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { REPO_DIR } from "../shared/config.js";
 import { describeFailure } from "../values/failures.js";
-import { processAlive, runCommand } from "../shared/exec.js";
+import { createCommandRunner, processAlive } from "../shared/exec.js";
+import { checkedHttp } from "../shared/http.js";
 import { nodeFiles } from "../host/files.js";
 import { systemClock, systemEnvironment } from "../host/system.js";
 import { ascApi, playClient, secretsFromEnvironmentFirst, vaultSecrets } from "../app-stores/clients.js";
@@ -53,22 +54,24 @@ async function main(): Promise<void> {
 
   // The MAIN checkout, even when this runs from a worktree: android/local.properties is gitignored and
   // lives only there. (Every key -- App Store, Play, the upload keystore -- is in the Touch ID vault.)
+  const { run } = createCommandRunner();
+  const http = checkedHttp();
   const gitCommonDir = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"];
-  const commonDir = await runCommand(gitCommonDir, { timeoutMs: 10_000, cwd: REPO_DIR });
+  const commonDir = await run(gitCommonDir, { timeoutMs: 10_000, cwd: REPO_DIR });
   if (commonDir.code !== 0) throw new Error(describeFailure(gitCommonDir, commonDir));
   const repoDir = dirname(commonDir.stdout.trim());
 
   // Run from the /mobile page, the keys arrive in the environment (see RELEASE_SECRET_NAMES).
-  const secrets = secretsFromEnvironmentFirst(systemEnvironment(), vaultSecrets().get);
+  const secrets = secretsFromEnvironmentFirst(systemEnvironment(), vaultSecrets(run).get);
   const notesDir = values["notes-dir"];
   const stamp = () => new Date(systemClock()).toTimeString().slice(0, 8);
   try {
     await release(
       {
-        asc: ascApi(secrets),
-        play: playClient(secrets),
+        asc: ascApi(secrets, http),
+        play: playClient(secrets, http),
         secrets,
-        run: runCommand,
+        run,
         sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
         log: (line) => console.log(`${stamp()} ${line}`),
         nowSeconds: () => Math.floor(systemClock() / 1000),

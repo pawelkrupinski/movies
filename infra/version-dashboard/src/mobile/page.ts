@@ -7,7 +7,8 @@ import { nodeFiles, nodeRunFiles } from "../host/files.js";
 import { systemClock, systemEnvironment } from "../host/system.js";
 import type { Page } from "../shared/page.js";
 import { buildMobile, type MobileSources } from "./build.js";
-import { restartSelf } from "../shared/exec.js";
+import { restartSelf, type Executor } from "../shared/exec.js";
+import type { HttpClient } from "../shared/http.js";
 import { MobileLive } from "./live.js";
 import type { MobileState } from "./model.js";
 import { detachedProcessesOver, ReleaseRuns } from "./release-run.js";
@@ -17,10 +18,11 @@ import { renderMobile } from "./view.js";
 type WakeSource = { readonly onWake: (listener: () => void) => void };
 
 /** The real sources: this checkout's git, App Store Connect and the Play Developer API. */
-export function mobileSources(repoDir: string = REPO_DIR): MobileSources {
-  const asc = ascApi();
-  const play = playClient();
-  return { repoDir, ios: () => iosReleaseState(asc.get), android: () => androidReleaseState(play), now: systemClock };
+export function mobileSources(run: Executor, http: HttpClient, repoDir: string = REPO_DIR): MobileSources {
+  const secrets = vaultSecrets(run).get;
+  const asc = ascApi(secrets, http);
+  const play = playClient(secrets, http);
+  return { run, repoDir, ios: () => iosReleaseState(asc.get), android: () => androidReleaseState(play), now: systemClock };
 }
 
 /**
@@ -42,7 +44,7 @@ export function releaseEnvironment(home: string, exists: (path: string) => boole
 }
 
 /** The live page over real sources: builds from them, the system clock, SIGTERM to restart. */
-function liveOver(sources: MobileSources): MobileLive {
+export function liveOver(sources: MobileSources): MobileLive {
   return new MobileLive({ build: () => buildMobile(sources), now: systemClock, restart: restartSelf });
 }
 
@@ -61,10 +63,15 @@ function mobileReleaseRuns(live: MobileLive): ReleaseRuns {
   });
 }
 
+/** The production page: real stores and git through `run` and `http`, the vault unlocked through `run`. */
+export function createLiveMobilePage(wake: WakeSource, run: Executor, http: HttpClient): Page<MobileState> & { live: MobileLive } {
+  return createMobilePage(wake, liveOver(mobileSources(run, http)), vaultSecrets(run).unlock);
+}
+
 export function createMobilePage(
   wake: WakeSource,
-  live = liveOver(mobileSources()),
-  unlockVault: () => Promise<void> = vaultSecrets().unlock,
+  live: MobileLive,
+  unlockVault: () => Promise<void>,
   releases: ReleaseRuns = mobileReleaseRuns(live),
 ): Page<MobileState> & { live: MobileLive } {
   // A sleep outlives the 10-minute timer; the page re-reads the stores as soon as the Mac wakes.

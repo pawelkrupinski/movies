@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Autodeploy, describeChanges, isSource, refusal, typeCheckErrors } from "../src/autodeploy.js";
-import { runCommand, setExecutor, type CommandResult, type Executor } from "../src/shared/exec.js";
+import type { CommandResult, Executor } from "../src/shared/exec.js";
 
-let restore: Executor | null = null;
+let run: Executor;
 let ran: string[] = [];
 let results: Record<string, Partial<CommandResult>> = {};
 
@@ -10,15 +10,14 @@ beforeEach(() => {
   vi.useFakeTimers();
   ran = [];
   results = {};
-  restore = setExecutor(async (argv) => {
+  run = async (argv) => {
     const name = (argv[0] ?? "").split("/").pop() ?? "";
     ran.push(`${name} ${argv.slice(1).join(" ")}`.trim());
     return { code: 0, stdout: "", stderr: "", timedOut: false, ...results[name] };
-  });
+  };
 });
 afterEach(() => {
   vi.useRealTimers();
-  if (restore) setExecutor(restore);
 });
 
 function deployer(lock = () => "lock-1") {
@@ -28,7 +27,7 @@ function deployer(lock = () => "lock-1") {
   const autodeploy = new Autodeploy({
     root: "/dash",
     restart: (reason) => restarts.push(reason),
-    run: runCommand,
+    run: (argv, options) => run(argv, options),
     watchFn: (_dir, onChange) => ((notify = onChange), { close: () => {} }),
     readLock: lock,
     settleMs: 2_000,
@@ -92,12 +91,12 @@ describe("autodeploy", () => {
   it("takes a fix that lands while a broken change is still being type-checked", async () => {
     let finishCheck: (result: CommandResult) => void = () => {};
     let checks = 0;
-    setExecutor(async (argv) => {
+    run = async (argv) => {
       ran.push((argv[0] ?? "").split("/").pop() ?? "");
       checks += 1;
       if (checks === 1) return new Promise<CommandResult>((resolve) => (finishCheck = resolve));
       return { code: 0, stdout: "", stderr: "", timedOut: false };
-    });
+    };
     const { restarts, change, settle } = deployer();
     change("src/fleet/view.ts");
     await vi.advanceTimersByTimeAsync(2_000);

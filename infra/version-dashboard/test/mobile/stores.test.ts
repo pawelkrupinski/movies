@@ -1,6 +1,6 @@
 import { generateKeyPairSync, verify } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setHttpClient, type HttpClient, type HttpRequest } from "../../src/shared/http.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { checkedHttp, type HttpClient, type HttpRequest } from "../../src/shared/http.js";
 import { HttpError } from "../../src/values/failures.js";
 import {
   ascApi,
@@ -172,21 +172,19 @@ describe("Android release state", () => {
 });
 
 describe("the real clients, over a fake HTTP client", () => {
-  let restore: HttpClient;
   let requests: { url: string; init: HttpRequest }[];
+  let http: HttpClient;
   beforeEach(() => {
     requests = [];
+    answer({});
   });
-  afterEach(() => {
-    setHttpClient(restore);
-  });
-  const answer = (routes: Record<string, [number, unknown]>) => {
-    restore = setHttpClient(async (url, init) => {
+  function answer(routes: Record<string, [number, unknown]>): void {
+    http = checkedHttp(async (url, init) => {
       requests.push({ url, init });
       const [status, body] = routes[url] ?? [404, { error: "no route" }];
       return { status, headers: new Headers(), body: JSON.stringify(body) };
     });
-  };
+  }
 
   /** A vault holding `values`; every other name, or any name while `locked`, refuses. */
   const vault = (values: Record<string, string>, locked = false): Secrets => async (name) => {
@@ -200,14 +198,14 @@ describe("the real clients, over a fake HTTP client", () => {
   it("signs an App Store Connect request with the key from the vault", async () => {
     answer({ "https://api.appstoreconnect.apple.com/v1/x": [200, { ok: 1 }] });
     const secrets = vault({ APP_STORE_KEY_ID: "KEY1", APP_STORE_ISSUER_ID: "iss", APP_STORE_KEY_P8: ecPem() });
-    expect(await ascApi(secrets, () => NOW_MS).get("/v1/x")).toEqual({ ok: 1 });
+    expect(await ascApi(secrets, http, () => NOW_MS).get("/v1/x")).toEqual({ ok: 1 });
     const token = requests[0]?.init.headers?.Authorization?.replace("Bearer ", "") ?? "";
     expect(decode(token.split(".")[0])).toMatchObject({ kid: "KEY1" });
     expect(decode(token.split(".")[1])).toMatchObject({ iss: "iss", iat: 1_790_000_000 });
   });
 
   it("a locked vault is its own state, not a network error, and says how to unlock it", async () => {
-    const state = await iosReleaseState(ascApi(vault({}, true), () => NOW_MS).get, noSleep);
+    const state = await iosReleaseState(ascApi(vault({}, true), http, () => NOW_MS).get, noSleep);
     expect(requests).toHaveLength(0);
     expect(state).toMatchObject({ networkError: false, vaultLocked: true });
     expect(state.error).toContain("Touch ID");
@@ -216,7 +214,7 @@ describe("the real clients, over a fake HTTP client", () => {
   it("a 401 from Apple is reported, not retried", async () => {
     answer({ "https://api.appstoreconnect.apple.com/v1/apps/6792566321/appStoreVersions?limit=10": [401, { errors: ["NOT_AUTHORIZED"] }] });
     const secrets = vault({ APP_STORE_KEY_ID: "KEY1", APP_STORE_ISSUER_ID: "iss", APP_STORE_KEY_P8: ecPem() });
-    const state = await iosReleaseState(ascApi(secrets, () => NOW_MS).get, noSleep);
+    const state = await iosReleaseState(ascApi(secrets, http, () => NOW_MS).get, noSleep);
     expect(requests).toHaveLength(1);
     expect(state).toMatchObject({ networkError: false });
     expect(state.error).toContain("HTTP 401");
@@ -233,7 +231,7 @@ describe("the real clients, over a fake HTTP client", () => {
       [`${base}/edits`]: [200, { id: "e1" }],
       [`${base}/edits/e1/tracks/production`]: [200, { releases: [{ status: "completed", name: "2.0.9", versionCodes: ["312", "313"] }] }],
     });
-    const state = await androidReleaseState(playClient(secrets, () => NOW_MS), noSleep);
+    const state = await androidReleaseState(playClient(secrets, http, () => NOW_MS), noSleep);
     expect(state).toEqual({ error: null, liveVersion: "2.0.9", liveExtra: "312,313", pending: null });
     expect(requests.map(({ url, init }) => `${init.method ?? "GET"} ${url}`)).toEqual([
       "POST https://oauth2.example/token",
@@ -247,7 +245,7 @@ describe("the real clients, over a fake HTTP client", () => {
   });
 
   it("a locked vault on the Play side is the same unlockable state", async () => {
-    const state = await androidReleaseState(playClient(vault({}, true), () => NOW_MS), noSleep);
+    const state = await androidReleaseState(playClient(vault({}, true), http, () => NOW_MS), noSleep);
     expect(requests).toHaveLength(0);
     expect(state).toMatchObject({ networkError: false, vaultLocked: true });
   });
