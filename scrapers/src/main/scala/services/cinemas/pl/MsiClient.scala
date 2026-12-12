@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue}
-import services.cinemas.common.{ScraperParse, SiteEventId}
+import services.cinemas.common.{AgeRating, ScraperParse, SiteEventId}
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeHorizon, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
@@ -135,7 +135,7 @@ class MsiClient(
   protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = {
     val (found, namesLabelsFeed) = monthSlots()
     val labels = if (labelsWanted(found, namesLabelsFeed, otherVenueLocations)) readLabels() else EventLabels.Empty
-    MsiScraper.toMovies(ownFilmSlots(found, labels, otherVenueLocations), cinema)
+    MsiScraper.toMovies(ownFilmSlots(found, labels, otherVenueLocations).map(labels.describing), cinema)
   }
 
   /** Every month's slots, and whether a month page names the labels feed.
@@ -217,13 +217,30 @@ object MsiClient {
     val events = array(feed \ "filtersForEvent").flatMap(event => (event \ "eventId").asOpt[Long].map(id => SiteEventId(id.toString) -> event))
     EventLabels(
       kinds     = events.map { case (id, event) => id -> labelsOf(event, KindFilters) }.toMap,
-      locations = events.map { case (id, event) => id -> labelsOf(event, Set(LocationFilter)).filter(_.nonEmpty) }.toMap)
+      locations = events.map { case (id, event) => id -> labelsOf(event, Set(LocationFilter)).filter(_.nonEmpty) }.toMap,
+      ages      = events.map { case (id, event) => id -> labelsOf(event, Set(AgeFilter)).flatMap(ageBadge).headOption }.collect { case (id, Some(age)) => id -> age }.toMap,
+      genres    = events.map { case (id, event) => id -> genresOf(labelsOf(event, Set(TypeFilter))) }.toMap)
   }
+
+  /** An age-group label as the badge every PL source shows: "12" is "12+"; "BO" (no restriction) and "nie" (no age) state none. */
+  private def ageBadge(label: String): Option[String] =
+    Option.when(label.trim.matches("""\d{1,2}"""))(label.trim).flatMap(age => AgeRating.normalize(s"$age+"))
+
+  /** The genres a sub-category label names: its comma-separated words that are a known genre ("komedia, familijny");
+   *  the portal also files a kind there ("Film", "Teatr") or "???", which no genre spells. */
+  private def genresOf(labels: Seq[String]): Seq[String] =
+    labels.flatMap(_.split(',')).map(_.trim).filter(word => GenreNames.idOf(word).isDefined)
+      .map(GenreNames.canonical(_, Locale.forLanguageTag("pl"))).distinct
 
   /** What the event-labels feed says of each event, by event id: its `kinds`
    *  (category and sub-category, read by [[isStagedEvent]]) and its `locations`
    *  (the portal's "Lokalizacja" — empty for a single-venue portal). */
-  private[cinemas] case class EventLabels(kinds: Map[SiteEventId, Seq[String]], locations: Map[SiteEventId, Seq[String]])
+  private[cinemas] case class EventLabels(kinds: Map[SiteEventId, Seq[String]], locations: Map[SiteEventId, Seq[String]],
+                                         ages: Map[SiteEventId, String] = Map.empty, genres: Map[SiteEventId, Seq[String]] = Map.empty) {
+    /** `slot` with the age badge and genres its event was filed under. */
+    def describing(slot: MsiScraper.RawSlot): MsiScraper.RawSlot =
+      slot.eventId.fold(slot)(id => slot.copy(ageRating = ages.get(id), genres = genres.getOrElse(id, Nil)))
+  }
   private[cinemas] object EventLabels { val Empty: EventLabels = EventLabels(Map.empty, Map.empty) }
 
   /** Whether the portal's screenings `found` need its event labels: only a portal with screenings is asked, so a
@@ -253,6 +270,8 @@ object MsiClient {
   /** The two filters that say what an event is; the others are its audience, price and location. */
   private val KindFilters    = Set("category-filter", "event-details-type-filter")
   private val LocationFilter = "localization-group-filter"
+  private val AgeFilter      = "age-group-filter"
+  private val TypeFilter     = "event-details-type-filter"
 
   /** Whether an event filed under `labels` is performed on the venue's stage
    *  rather than screened: a label carrying the stage vocabulary

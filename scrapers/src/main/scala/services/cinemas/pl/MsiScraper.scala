@@ -143,7 +143,8 @@ private[cinemas] object MsiScraper {
    *  `event_id`), the key its event-labels feed is read by. */
   private[cinemas] case class RawSlot(title: String, rawTitle: String, dateTime: LocalDateTime,
                                       booking: Option[String], format: List[String],
-                                      meta: FilmMeta = FilmMeta(), eventId: Option[SiteEventId] = None)
+                                      meta: FilmMeta = FilmMeta(), eventId: Option[SiteEventId] = None,
+                                      ageRating: Option[String] = None, genres: Seq[String] = Nil)
 
   private val EventIdPat = """[?&]event_id=(\d+)""".r
 
@@ -366,11 +367,13 @@ private[cinemas] object MsiScraper {
             runtimeMinutes = metas.flatMap(_.runtimeMinutes).headOption,
             releaseYear   = metas.flatMap(_.releaseYear).headOption,
             originalTitle = metas.flatMap(_.originalTitle).headOption,
+            genres        = group.flatMap(_.genres).distinct,
             rawTitle      = group.map(_.rawTitle).headOption
           ),
           cinema    = cinema,
           posterUrl = metas.flatMap(_.posterUrl).headOption,
           synopsis  = metas.flatMap(_.synopsis).headOption,
+          ageRating = group.flatMap(_.ageRating).headOption,
           synopsisExcerpt = metas.flatMap(_.synopsisExcerpt).headOption,
           director  = metas.map(_.director).find(_.nonEmpty).getOrElse(Seq.empty),
           showtimes = showtimes

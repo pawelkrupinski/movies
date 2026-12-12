@@ -531,4 +531,11 @@ class MsiClientSharedPortalSpec extends AnyFlatSpec with Matchers {
         if (url.endsWith("/Repertoire/GetShortEventsWithFilters")) "<html><body>Repertuar</body></html>" else recorded.get(url))
     an[IllegalStateException] should be thrownBy charlie(noLabels, Set("Kino Spójna"))
   }
+
+  // The labels feed files each film's genres as its sub-category ("animacja, familijny") beside the kinds it files
+  // ("Film", "Teatr", "???"), which no genre spells.
+  it should "list the genres a film was filed under" in {
+    unsplit.flatMap(_.movie.genres).toSet should contain allOf ("Animacja", "Familijny", "Komedia")
+    unsplit.filter(_.movie.genres.contains("Familijny")).flatMap(_.movie.genres) should contain ("Animacja")
+  }
 }

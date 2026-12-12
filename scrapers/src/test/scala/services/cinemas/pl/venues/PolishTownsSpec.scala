@@ -118,4 +118,10 @@ class KinoSDKWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.Opt
     rocky.showtimes.flatMap(_.bookingUrl).head should startWith("https://bilety.sdksanok.pl/MSI/Default.aspx?event_id=")
     sanok.map(_.movie.title.toLowerCase(java.util.Locale.ROOT)) should contain("struś pędziwiatr i zemsta kojota")
   }
+
+  // The portal's labels feed files each event's audience ("Odbiorca": a minimum age, "BO" for none).
+  it should "badge a film with the minimum age its event is filed under" in {
+    sanok.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).startsWith("ebenezer scrooge")).value.ageRating shouldBe Some("10+")
+    sanok.flatMap(_.ageRating).distinct should not contain "BO"
+  }
 }
