@@ -53,6 +53,11 @@ def pair_parts(pair: str) -> "tuple[str, str, str, str] | None":
     return (words[0], words[1], words[2], words[3] if len(words) > 3 else "") if len(words) >= 3 else None
 
 
+def pair_line(corpus: str, recorded: str, tree: str, fills: str) -> str:
+    """The pair line `corpus recorded tree [fills]` (no trailing space when there are no fills)."""
+    return f"{corpus} {recorded} {tree}" + (f" {fills}" if fills else "")
+
+
 def leg_exports(corpus: str, tree: str, fills: str, named: bool) -> "list[tuple[str, str]]":
     """The environment a hermetic leg replays from: its corpus run, tree and fills, and the recording's name when asked for."""
     return [("KINOWO_CONVERGENCE_PIN_CORPUS_RUN", corpus), ("KINOWO_CONVERGENCE_TREE_ASSET", tree),
@@ -128,7 +133,7 @@ class Setup(convergence_release.Step):
         # restore fails (restore-enrichment-tree.sh): the pair never names a fill the leg replayed without.
         if not given and not named:
             fills = self.github.captured([FILL, "fills", code, corpus]).stdout.rstrip("\n")
-            pair = f"{corpus} {recorded} {tree}" + (f" {fills}" if fills else "")
+            pair = pair_line(corpus, recorded, tree, fills)
         self.say(f"hermetic leg: corpus from recording run {corpus} ({recorded}), tree {tree}, fills: {fills or 'none'}")
         for name, value in leg_exports(corpus, tree, fills, named):
             self.actions.export(name, value)

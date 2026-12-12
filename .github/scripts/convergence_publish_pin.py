@@ -23,7 +23,7 @@ import shutil
 import sys
 import tempfile
 import time
-from typing import Callable, List, Mapping, Optional, Protocol, Tuple
+from typing import Callable, List, Mapping, Optional, Protocol, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
@@ -89,7 +89,7 @@ class Pin:
         if self.verdict != "success":
             raise Refused(f"recording {self.run}'s verify ended {self.verdict}, not success")
         self.no_finding(code)
-        tree = next((n for n in self.names if re.match(rf"^enrichment-{code}-{self.run}\.tar\.(zst|gz)$", n)), "")
+        tree = pinned_tree(self.names, code, self.run)
         if not tree:
             raise Refused(f"no pinned copy enrichment-{code}-{self.run}.tar.* of recording {self.run} on "
                           f"{self.publish.tag()}")
@@ -134,8 +134,7 @@ class Pin:
             self.publish.say(f"::warning::could not write {MOVES} -- {code}'s move {before} -> {self.run} is not logged")
 
     def findings_files(self, code: str) -> List[str]:
-        return sorted(os.path.join(top, f) for top, _, files in os.walk(self.directory) for f in files
-                      if f.startswith(f"{code}-served-") and f.endswith(".txt"))
+        return served_files(code, list(os.walk(self.directory)))
 
     def no_finding(self, code: str) -> None:
         files = self.findings_files(code)
@@ -187,9 +186,24 @@ class Pin:
             text = self.asset_text(f"prod-latest-{code}.txt")
         except convergence_release.ReadFailed:
             text = ""
-        rows = [line.split() for line in text.splitlines()]
-        recorded = next((r[1] for r in rows if len(r) > 1 and r[0] == self.run), "")
-        return recorded or self.publish.github.created_at(self.run)
+        return recorded_in(text, self.run) or self.publish.github.created_at(self.run)
+
+
+def pinned_tree(names: Sequence[str], code: str, run: str) -> str:
+    """The recording's pinned copy of the country's working tree among the release's asset `names`, or ""."""
+    return next((n for n in names if re.match(rf"^enrichment-{code}-{run}\.tar\.(zst|gz)$", n)), "")
+
+
+def served_files(code: str, walked: Sequence["tuple[str, List[str], List[str]]"]) -> List[str]:
+    """The country's served-corpus findings files of an `os.walk` listing, sorted."""
+    return sorted(os.path.join(top, f) for top, _, files in walked for f in files
+                  if f.startswith(f"{code}-served-") and f.endswith(".txt"))
+
+
+def recorded_in(text: str, run: str) -> str:
+    """The recording's own time prod-latest's `text` (`<run> <time>` lines) gives for `run`, or ""."""
+    rows = [line.split() for line in text.splitlines()]
+    return next((r[1] for r in rows if len(r) > 1 and r[0] == run), "")
 
 
 def read_text(path: str) -> str:

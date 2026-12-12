@@ -70,15 +70,19 @@ class Shuffled:
         argv = self.swift(["test"], "--skip-build", "--filter", exact_pattern(test))
         status = self.runner.run(Command(argv, self.env, log=self.log, closed_stdin=True))
         output = self.files.read_bytes(self.log).decode(errors="replace")
-        executed = executed_count(output)
-        if status == 0 and executed == "1":
-            return True
-        if status == 0:
-            print(f"{NAME}: expected exactly 1 test to run, saw {executed or 'none'}")
-        print(f"FAILED alone: {test}")
-        print("".join(output.splitlines(keepends=True)[-40:]), end="", flush=True)
-        return False
+        passed, said = alone_outcome(status, executed_count(output), test, output)
+        print(said, end="", flush=True)
+        return passed
 
+
+
+def alone_outcome(status: int, executed: Optional[str], test: str, output: str) -> "tuple[bool, str]":
+    """Whether `test` passed alone, and what is said of it: nothing for a pass, else why (when the exit was 0 but not
+    exactly one test ran) and the output's last 40 lines."""
+    if status == 0 and executed == "1":
+        return True, ""
+    why = f"{NAME}: expected exactly 1 test to run, saw {executed or 'none'}\n" if status == 0 else ""
+    return False, f"{why}FAILED alone: {test}\n" + "".join(output.splitlines(keepends=True)[-40:])
 
 
 def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, files: Files, scratch: str) -> int:

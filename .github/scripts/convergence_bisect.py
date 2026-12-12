@@ -59,6 +59,27 @@ def run(argv: Sequence[str], timeout: Optional[float] = None) -> "tuple[int, str
         return 127, ""
 
 
+def pathspecs_of(lines: Sequence[str]) -> List[str]:
+    """The pipeline paths of `convergence-paths.txt`'s lines, as git pathspecs (`dir/**` becomes `dir/`); blanks and
+    comments left out."""
+    kept = [line.rstrip("\n") for line in lines if line.strip() and not line.lstrip().startswith("#")]
+    return [line[:-2] if line.endswith("/**") else line for line in kept]
+
+
+def stop_lines(left: Sequence[str], skips: Sequence[str], described: Sequence[str], replays: str, max_steps: str,
+               budget: str) -> List[str]:
+    """What an unfinished bisection says: the replays spent and the commits (`described`, one per `left`) the first bad
+    one is among. A skipped commit stays listed: the step could not test it, so it may well be the first bad one."""
+    notes = [" — untested (the sample could not run here)" if sha in skips else "" for sha in left]
+    return [f"Stopped after {replays} replay(s) (cap: {max_steps} replays, {budget} min). The first bad commit is one of:",
+            "", *[f"- {line}{note}" for line, note in zip(described, notes)]]
+
+
+def undecided(left: Sequence[str], newest_bad: str) -> bool:
+    """Whether anything but the newest bad commit is still a candidate (none left: that bad one is the first bad)."""
+    return any(sha != newest_bad for sha in left)
+
+
 def date_now() -> int:
     return int(run(["date", "+%s"])[1].strip() or 0)
 
@@ -77,8 +98,7 @@ class Bisect:
         """The pipeline paths, as git pathspecs (`dir/**` becomes `dir/`)."""
         path = self.env.get("CONVERGENCE_PATHS_FILE") or os.path.join(HERE, "../convergence-paths.txt")
         with open(path) as f:
-            lines = [line.rstrip("\n") for line in f if line.strip() and not line.lstrip().startswith("#")]
-        return [line[:-2] if line.endswith("/**") else line for line in lines]
+            return pathspecs_of(f.readlines())
 
     def last_green(self) -> int:
         """1: no run's full leg passed. 2: the runs could not be read -- an outage, not "nothing to bisect from"."""
@@ -196,15 +216,11 @@ class Bisect:
         skips = self.git("for-each-ref", "--format=%(objectname)", "refs/bisect/skip-*")[1].split()
         newest_bad = self.git("rev-parse", "refs/bisect/bad")[1].strip()
         left = self.git("rev-list", "--first-parent", newest_bad, *goods, "--", *specs)[1].split()
-        if not [sha for sha in left if sha != newest_bad]:
+        if not undecided(left, newest_bad):
             self.finish_exact(newest_bad, f"after {replays} bisection replay(s)")
             return
-        self.verdict(f"Stopped after {replays} replay(s) (cap: {self.env.get('MAX_STEPS') or 3} replays,"
-                     f" {self.env.get('BUDGET_MINUTES') or 90} min). The first bad commit is one of:", "")
-        # A skipped commit stays listed: the step could not test it, so it may well be the first bad one.
-        for sha in left:
-            note = " — untested (the sample could not run here)" if sha in skips else ""
-            self.verdict(f"- {self.describe(sha)}{note}")
+        self.verdict(*stop_lines(left, skips, list(map(self.describe, left)), replays, self.env.get("MAX_STEPS") or "3",
+                                 self.env.get("BUDGET_MINUTES") or "90"))
 
     def describe(self, sha: str) -> str:
         return self.git("log", "-1", "--format=`%h` %s (%an)", sha)[1].rstrip("\n")

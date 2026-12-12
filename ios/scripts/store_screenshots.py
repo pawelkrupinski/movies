@@ -112,6 +112,18 @@ def language_args(country: str) -> List[str]:
     return ["-selectedCountryCode", country, "-AppleLanguages", f"({language})", "-AppleLocale", language]
 
 
+def preferred_udid(available: Sequence[Mapping[str, str]], name: str) -> str:
+    """The udid of the simulator named `name`, a booted one preferred; "" when none is named so."""
+    hits = [d for d in available if d.get("name") == name]
+    booted = [d for d in hits if d.get("state") == "Booted"]
+    return (booted or hits)[0]["udid"] if hits else ""
+
+
+def state_of(devices: Sequence[Mapping[str, str]], udid: str) -> str:
+    """The simulator's state in a `simctl list` answer, "" when it is not listed."""
+    return next((d["state"] for d in devices if d.get("udid") == udid), "")
+
+
 class Simulators:
     """simctl, and the devices this run booted (shut down on exit; one already open is reused and left open)."""
 
@@ -141,13 +153,10 @@ class Simulators:
 
     def ensure_device(self, name: str) -> str:
         """The udid of an available simulator named `name`, a booted one preferred; booted if it is not."""
-        hits = [d for d in self.devices("available") if d.get("name") == name]
-        booted = [d for d in hits if d.get("state") == "Booted"]
-        if not hits:
+        udid = preferred_udid(self.devices("available"), name)
+        if not udid:
             raise self.output.die(f"no simulator named '{name}' — install it in Xcode, or set IOS_PHONE / IOS_TABLET.")
-        udid = (booted or hits)[0]["udid"]
-        state = next((d["state"] for d in self.devices() if d.get("udid") == udid), "")
-        if state != "Booted":
+        if state_of(self.devices(), udid) != "Booted":
             self.simctl("boot", udid)
             self.booted.append(udid)
             self.simctl("bootstatus", udid, "-b")
