@@ -35,6 +35,10 @@ class Contract:
             self.assertEqual("Łódź\n", self.f.read_text("a.txt"))
             self.assertEqual("Łódź\n", self.f.read_text(self.f.path("a.txt")))
             self.assertEqual("Łódź\n", self.f.read_text("sub/../a.txt"))
+            self.f.write_bytes("b.txt", b"ok \xff")
+            with self.assertRaises(UnicodeDecodeError):
+                self.f.read_text("b.txt")
+            self.assertEqual("ok \ufffd", self.f.read_text("b.txt", errors="replace"))
 
         def test_an_append_adds_to_the_end_and_makes_the_file_and_its_directories(self) -> None:
             self.f.append_text("log/a.jsonl", "one\n")

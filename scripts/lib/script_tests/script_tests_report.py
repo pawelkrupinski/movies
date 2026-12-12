@@ -82,7 +82,7 @@ def failure_block(status: str, run: str, code: int, lines: Sequence[str], kept: 
 
 
 def read_lines(files: Files, path: str) -> List[str]:
-    return files.read_bytes(path).decode("utf-8", errors="replace").splitlines()
+    return files.read_text(path, errors="replace").splitlines()
 
 
 def read_or_empty(files: Files, path: str) -> str:

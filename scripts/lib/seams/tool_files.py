@@ -5,7 +5,7 @@ base and normalised, text as UTF-8, a missing file told apart, a listing sorted,
 write's directories made); a `Disk` is only the boundary, bytes at absolute paths: `LocalDisk` (atomic.py for a
 replacement) or `InMemoryDisk` (a dict), held alike by tool_files_test.py's contract suite.
 
-  files.read_text(path) -> str                    FileNotFoundError when there is none
+  files.read_text(path, errors="strict") -> str   FileNotFoundError when there is none; errors="replace" for a file that may not be UTF-8
   files.read_text_or(path, default) -> str        `default` when there is none
   files.write_text(path, text)                    its directories made
   files.append_text(path, text)                   at the end of the file, made when absent
@@ -262,8 +262,8 @@ class Files:
     def path(self, *parts: str) -> str:
         return os.path.normpath(os.path.join(self.base, *parts))
 
-    def read_text(self, path: str) -> str:
-        return self.disk.read(self.path(path)).decode("utf-8")
+    def read_text(self, path: str, errors: str = "strict") -> str:
+        return self.disk.read(self.path(path)).decode("utf-8", errors=errors)
 
     def read_bytes(self, path: str) -> bytes:
         return self.disk.read(self.path(path))
