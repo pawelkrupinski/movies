@@ -312,7 +312,9 @@ object EkobiletClient {
       cast           = names(credits.get("obsada")),
       runtimeMinutes = metadata.flatMap(m => Option(m.group(RuntimeGroup))).flatMap(_.toIntOption),
       releaseYear    = metadata.flatMap(m => m.group(YearGroup).toIntOption),
-      countries      = names(metadata.map(_.group(CountriesGroup)).orElse(credits.get("kraj")))
+      countries      = names(metadata.map(_.group(CountriesGroup)).orElse(credits.get("kraj"))),
+      posterUrl      = Option(document.selectFirst("img[src*=/event_template/picture/]")).map(_.attr("src")).filter(_.nonEmpty)
+        .map(src => if (src.startsWith("http")) src else s"$BaseUrl$src")
     )
   }
 

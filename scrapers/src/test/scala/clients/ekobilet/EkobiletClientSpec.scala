@@ -126,6 +126,12 @@ class EkobiletClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     detail.director       shouldBe Seq("Philippe Riche")
   }
 
+  // The detail page shows the event's picture (`event_template/picture/<id>/…`), the film's poster.
+  it should "read the poster off the detail page" in {
+    rejsClient.fetchFilmDetail("https://ekobilet.pl/kinorejs/luna-i-rozgadana-swinka-63624").value.posterUrl shouldBe
+      Some("https://ekobilet.pl/uploads/production/event_template/picture/63624/1787319734595.png")
+  }
+
   it should "read a labelled credits paragraph as credits, not as the synopsis" in {
     // Kino Meduza opens the panel with "Reżyseria: … Obsada: … Kraj: …" (one <p>, <br>-separated
     // labels): stored as the synopsis, the plot after it was lost (CinemaSlotInvariantsSpec).
