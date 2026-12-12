@@ -4,18 +4,19 @@
     python3 scripts/unmatched_census_test.py
 """
 import argparse
+import datetime
 import io
 import json
 import os
 import re
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
-from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unmatched_census  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured  # noqa: E402
 
 
 def listing(venue, title, film, tmdb=None, basis='NoCandidate', showtimes=1, trace=True):
@@ -99,25 +100,42 @@ class CensusTest(unittest.TestCase):
         self.assertEqual(len(first), 2)
 
 
+class ScriptedRunner:
+    """tool_process.Runner answering every capture with one canned dump; the commands asked are kept."""
+
+    def __init__(self, code=0, stdout=''):
+        self.code, self.stdout, self.commands = code, stdout, []
+
+    def run(self, command):
+        return self.capture(command).code
+
+    def capture(self, command):
+        self.commands.append(command)
+        return Captured(self.code, self.stdout, 'boom' if self.code else '')
+
+
 class CommandLineTest(unittest.TestCase):
+    TODAY = datetime.date(2026, 12, 12)
+
     def setUp(self):
-        self.directory = tempfile.mkdtemp()
-        with open(os.path.join(self.directory, 'DE.json'), 'w', encoding='utf-8') as handle:
-            json.dump(DUMP, handle)
-        self.patterns = os.path.join(self.directory, 'patterns.txt')
-        with open(self.patterns, 'w', encoding='utf-8') as handle:
-            handle.write('# comment\n\\bnt live\\b\n')
-        self.verdicts = os.path.join(self.directory, 'verdicts.tsv')
+        self.files = Files.in_memory()
+        self.directory = '/dumps'
+        self.files.write_text('/dumps/DE.json', json.dumps(DUMP))
+        self.patterns = '/patterns.txt'
+        self.files.write_text(self.patterns, '# comment\n\\bnt live\\b\n')
+        self.verdicts = '/verdicts.tsv'
 
     def write_verdicts(self, text):
-        with open(self.verdicts, 'w', encoding='utf-8') as handle:
-            handle.write('\t'.join(unmatched_census.VERDICT_COLUMNS) + '\n' + text)
+        self.files.write_text(self.verdicts, '\t'.join(unmatched_census.VERDICT_COLUMNS) + '\n' + text)
+
+    def main(self, argv, env=None, runner=None):
+        return unmatched_census.main(argv, env or {}, self.TODAY, self.files, runner or ScriptedRunner())
 
     def run_census(self, *extra):
         output = io.StringIO()
         with redirect_stdout(output):
-            unmatched_census.main(['--countries', 'DE', '--from-dump', self.directory, '--event-patterns', self.patterns,
-                                   '--verdicts', self.verdicts, '--watch', os.path.join(self.directory, 'none.tsv')] + list(extra))
+            self.main(['--countries', 'DE', '--from-dump', self.directory, '--event-patterns', self.patterns,
+                       '--verdicts', self.verdicts, '--watch', '/none.tsv'] + list(extra))
         return output.getvalue()
 
     def test_text_and_json_reports_from_a_dump(self):
@@ -129,10 +147,8 @@ class CommandLineTest(unittest.TestCase):
 
     def test_unjudged_clusters_are_written_biggest_first(self):
         self.write_verdicts('')
-        path = os.path.join(self.directory, 'unjudged.tsv')
-        self.run_census('--emit-unjudged', path)
-        with open(path, encoding='utf-8') as handle:
-            rows = handle.read().splitlines()
+        self.run_census('--emit-unjudged', '/unjudged.tsv')
+        rows = self.files.read_text('/unjudged.tsv').splitlines()
         self.assertEqual(rows[0].split('\t')[:3], ['country', 'filmId', 'title'])
         self.assertEqual(rows[1].split('\t')[1], 'f-close')
         self.assertEqual(len(rows), 5)
@@ -145,22 +161,29 @@ class CommandLineTest(unittest.TestCase):
 
     def test_prod_port_is_refused(self):
         with self.assertRaises(SystemExit) as refusal:
-            unmatched_census.main(['--mongo', 'mongodb://host:27017', '--from-dump', self.directory])
+            self.main(['--mongo', 'mongodb://host:27017', '--from-dump', self.directory])
         self.assertIn('refusing :27017', str(refusal.exception))
 
-    def test_the_default_mirror_is_on_the_port_local_mirror_port_names(self):
+    def test_the_default_mirror_is_on_the_port_local_mirror_port_names_and_its_dump_is_kept_under_dump(self):
         self.write_verdicts('')
-        asked = []
-        with mock.patch.dict(os.environ, {'LOCAL_MIRROR_PORT': '28099'}), \
-                mock.patch.object(unmatched_census, 'query_mirror',
-                                  lambda mongo, country, since: asked.append(mongo) or DUMP), redirect_stdout(io.StringIO()):
-            unmatched_census.main(['--countries', 'DE', '--event-patterns', self.patterns, '--verdicts', self.verdicts,
-                                   '--watch', os.path.join(self.directory, 'none.tsv')])
-        self.assertEqual(asked, ['mongodb://127.0.0.1:28099'])
+        runner = ScriptedRunner(stdout=json.dumps(DUMP))
+        with redirect_stdout(io.StringIO()):
+            self.main(['--countries', 'DE', '--event-patterns', self.patterns, '--verdicts', self.verdicts,
+                       '--watch', '/none.tsv', '--dump', '/kept'], {'LOCAL_MIRROR_PORT': '28099'}, runner)
+        command = runner.commands[0]
+        self.assertEqual(command.argv[1], 'mongodb://127.0.0.1:28099')
+        self.assertEqual((command.env['UNMATCHED_CENSUS_SINCE'], json.loads(self.files.read_text('/kept/DE.json'))['screenings']),
+                         ('2026-12-12', 9))
+
+    def test_a_failed_mirror_query_stops_the_run(self):
+        with self.assertRaises(SystemExit) as refusal:
+            unmatched_census.query_mirror('mongodb://m', 'DE', '2026-12-12', {}, ScriptedRunner(code=2))
+        self.assertIn('exited 2', str(refusal.exception))
 
     def test_checked_in_data_files_parse(self):
-        unmatched_census.read_patterns(os.path.join(unmatched_census.DATA, 'event-patterns.txt'))
-        self.assertTrue(unmatched_census.read_verdicts(os.path.join(unmatched_census.DATA, 'verdicts.tsv')))
+        disk = Files.here()
+        unmatched_census.read_patterns(disk, os.path.join(unmatched_census.DATA, 'event-patterns.txt'))
+        self.assertTrue(unmatched_census.read_verdicts(disk, os.path.join(unmatched_census.DATA, 'verdicts.tsv')))
 
 
 class ClusterFilesTest(unittest.TestCase):

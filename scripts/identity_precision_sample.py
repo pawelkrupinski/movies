@@ -49,14 +49,14 @@ import math
 import os
 import random
 import re
-import subprocess
 import sys
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
+import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from identity_judgements import COUNTRIES, label_of, labels_by_country, normalise, read  # noqa: E402
 
@@ -216,15 +216,17 @@ def pooled(per_country, totals):
 
 # ── I/O ─────────────────────────────────────────────────────────────────────────────────────────
 
-def export(cc, now, mirror: "str | None" = None):
-    mirror = mirror or mongo_local.local_mongo_server(machine.environment())
-    out = subprocess.run(["mongosh", "--quiet", f"{mirror}/{mongo_local.mirror_database(cc)}", EXPORT], check=True, capture_output=True,
-                         text=True, env=dict(machine.environment(), NOW=now)).stdout
-    return parse_export(out)
+def export(cc: str, now: str, runner: tool_process.Runner, env: Mapping[str, str], mirror: str) -> List[Take]:
+    done = runner.capture(tool_process.Command(
+        ["mongosh", "--quiet", f"{mirror}/{mongo_local.mirror_database(cc)}", EXPORT], dict(env, NOW=now)))
+    return parse_export(done)
 
 
-def parse_export(text: str) -> List[Take]:
-    return [json.loads(line) for line in text.splitlines() if line.strip()]
+def parse_export(done: tool_process.Captured) -> List[Take]:
+    """The served takes of a finished mongosh export; the run ends on a failed one."""
+    if done.code != 0:
+        raise SystemExit(f"mongosh exited {done.code}: {done.stderr.strip()[-400:]}")
+    return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
 
 
 def cell(value):
@@ -292,8 +294,8 @@ def judge(rows, labels):
     return rows
 
 
-def default_out():
-    return os.path.expanduser(f"~/.cache/movies-precision/{datetime.date.today().isoformat()}")
+def default_out(today: datetime.date) -> str:
+    return os.path.expanduser(f"~/.cache/movies-precision/{today.isoformat()}")
 
 
 def countries_of(text):
@@ -304,25 +306,25 @@ def countries_of(text):
     return ccs
 
 
-def cmd_sample(a, files: Files):
-    if subprocess.run([os.path.join(HERE, "local-mirror", "freshness"), *a.countries, "--quiet"]).returncode != 0:
+def cmd_sample(a: argparse.Namespace, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    if runner.run(tool_process.Command([os.path.join(HERE, "local-mirror", "freshness"), *a.countries, "--quiet"], env)) != 0:
         raise SystemExit("the local prod mirror is not fresh (scripts/local-mirror/freshness): not sampling a stale corpus")
-    os.makedirs(a.out, exist_ok=True)
+    files.make_directories(a.out)
     labels = labels_by_country(read(files, a.judgements))
-    meta = {"seed": a.seed, "n": a.n, "now": a.now, "unit": a.unit, "countries": {}}
+    mirror = mongo_local.local_mongo_server(env)
+    meta: Dict[str, Any] = {"seed": a.seed, "n": a.n, "now": a.now, "unit": a.unit, "countries": {}}
     for cc in a.countries:
-        meta["countries"][cc] = sample_country(a, cc, labels, files)
-    with open(os.path.join(a.out, "sample.json"), "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=1)
+        meta["countries"][cc] = sample_country(a, cc, labels, files, runner, env, mirror)
+    files.write_text(os.path.join(a.out, "sample.json"), json.dumps(meta, indent=1))
     print(f"wrote {a.out}")
 
 
-def sample_country(a: argparse.Namespace, cc: str, labels: Dict[str, Any], files: Files) -> Dict[str, int]:
+def sample_country(a: argparse.Namespace, cc: str, labels: Dict[str, Any], files: Files, runner: tool_process.Runner,
+                   env: Mapping[str, str], mirror: str) -> Dict[str, int]:
     """Draw, judge and write one country's sample (and its population), saying what it drew; the country's counts."""
-    takes = export(cc, a.now)
+    takes = export(cc, a.now, runner, env, mirror)
     takes.sort(key=lambda t: (t["venue"], t["rawTitle"], t["film"]))  # the seed alone decides the draw
-    with open(os.path.join(a.out, f"population-{cc}.jsonl"), "w", encoding="utf-8") as f:
-        f.writelines(json.dumps(t, ensure_ascii=False) + "\n" for t in takes)
+    files.write_text(os.path.join(a.out, f"population-{cc}.jsonl"), "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in takes))
     rows, counts = drawn_sample(takes, a, cc, labels)
     write_sample(files, os.path.join(a.out, f"sample-{cc}.tsv"), rows)
     print(f"{cc}: {len(takes)} served takes, {counts['showtimes']} upcoming showtimes; drew {counts['drawn']}"
@@ -373,28 +375,31 @@ def report_text(meta: Dict[str, Any], samples: Dict[str, List[Row]]) -> str:
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]], now: datetime.datetime, env: Mapping[str, str], files: Files,
+         runner: tool_process.Runner) -> None:
+    """`now`: the clock, read once at the root (UTC); the day's date is its local date."""
+    today = now.astimezone().date()
     p = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("sample")
     s.add_argument("--n", type=int, default=150)
-    s.add_argument("--seed", default=datetime.date.today().isoformat())
+    s.add_argument("--seed", default=today.isoformat())
     s.add_argument("--unit", choices=("showtimes", "billing"), default="showtimes",
                    help="showtimes: a take drawn in proportion to its upcoming showtimes; billing: every served (title, "
                         "film) billing alike, the tail")
-    s.add_argument("--now", default=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    s.add_argument("--now", default=now.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     e = sub.add_parser("estimate")
     for q in (s, e):
         q.add_argument("--countries", default=None)
         q.add_argument("--out", default=None)
         q.add_argument("--judgements", default=JUDGEMENTS)
     a = p.parse_args(argv)
-    a.countries, a.out = countries_of(a.countries), a.out or default_out()
+    a.countries, a.out = countries_of(a.countries), a.out or default_out(today)
     if a.cmd == "sample":
-        cmd_sample(a, Files.here())
+        cmd_sample(a, files, runner, env)
     else:
-        print(report(Files.here(), a.out, a.judgements, a.countries))
+        print(report(files, a.out, a.judgements, a.countries))
 
 
 if __name__ == "__main__":
-    main()
+    main(None, datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc), machine.environment(), Files.here(), tool_process.SubprocessRunner())
