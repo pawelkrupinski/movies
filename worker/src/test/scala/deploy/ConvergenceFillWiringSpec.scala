@@ -217,7 +217,8 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
     val resolve = RepoFile.pythonFunction(".github/scripts/convergence_setup.py", "pair")
     RepoFile.pythonFunction(".github/scripts/convergence_setup.py", "pair_parts") should include("pair.split(None, 3)")
     resolve should include("""[FILL, "fills", code, corpus]""")
-    resolve should include("""pair = f"{corpus} {recorded} {tree}" + (f" {fills}" if fills else "")""")
+    resolve should include("pair = pair_line(corpus, recorded, tree, fills)")
+    RepoFile.pythonFunction(".github/scripts/convergence_setup.py", "pair_line") should include("""f"{corpus} {recorded} {tree}" + (f" {fills}" if fills else "")""")
     RepoFile.pythonFunction(".github/scripts/convergence_setup.py", "leg_exports") should include("""("KINOWO_CONVERGENCE_FILL_ASSETS", fills)""")
     RepoFile.read(".github/scripts/restore_enrichment_tree.py") should include(
       """[os.path.join(HERE, "convergence-fill.sh"), "unpack", self.stage, *fills]""")

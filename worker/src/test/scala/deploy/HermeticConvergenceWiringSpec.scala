@@ -171,7 +171,8 @@ class HermeticConvergenceWiringSpec extends AnyFlatSpec with Matchers {
     RepoFile.pythonFunction(".github/scripts/convergence_publish.py", "boot_completed") should include("boot complete")
     publishFunction("publish_tree") should include("""complete == "true"""")
     // The pinned copy is published only then, and the pin guard pins nothing that has none.
-    publishFunction("verified_pin") should include("""rf"^enrichment-{code}-{self.run}\.tar\.(zst|gz)$"""")
+    RepoFile.pythonFunction(".github/scripts/convergence_publish_pin.py", "pinned_tree") should include("""rf"^enrichment-{code}-{run}\.tar\.(zst|gz)$"""")
+    publishFunction("verified_pin") should include("pinned_tree(self.names, code, self.run)")
     RepoFile.block(leg, "convergence") should include("complete: ${{ inputs.mode == 'record' && steps.suite.outcome != 'cancelled' }}")
   }
 
