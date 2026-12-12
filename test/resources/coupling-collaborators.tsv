@@ -1543,6 +1543,7 @@ services.cinemas.us.RegalVenues	data
 services.cinemas.us.SquarespaceEventsClient	collaborator
 services.cinemas.us.UsChainVenues	data
 services.cinemas.us.UsIndependentVenues	data
+services.cinemas.us.UsWebediaClients	collaborator
 services.closure.ClosureCandidate	data
 services.closure.ClosureDrops	collaborator
 services.closure.ClosureEvidence	data
