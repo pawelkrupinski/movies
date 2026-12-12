@@ -34,6 +34,11 @@ class UnregisteredSpecTest(unittest.TestCase):
         self.assertRegex(lines[0], r"^- scrapers:clients\.amondo\.AmondoClientSpec has no lint-registry row.* \*\*\* FAILED \*\*\*$")
         self.assertEqual("", r.unregistered_detail(""))
 
+    def test_the_registry_step_verdict(self) -> None:
+        self.assertEqual(("PASS", ""), r.registry_verdict(0, ""))
+        self.assertEqual("FAIL", r.registry_verdict(0, "a:B\n")[0])
+        self.assertEqual(("UNCHECKED", ""), r.registry_verdict(1, "a:B\n"))
+
     def test_only_a_spec_or_the_registry_selects_the_check(self) -> None:
         self.assertTrue(r.touches_specs_or_registry("a\nscrapers/src/test/scala/clients/XSpec.scala\n"))
         self.assertTrue(r.touches_specs_or_registry("scripts/hooks/lint-registry.tsv\n"))

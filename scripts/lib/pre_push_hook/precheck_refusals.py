@@ -61,6 +61,12 @@ def unregistered_detail(missing: str) -> str:
                    f"format) *** FAILED ***\n" for spec in missing.split())
 
 
+def registry_verdict(code: int, text: str) -> "tuple[str, str]":
+    """The registry step's (status, detail): FAIL naming each rowless spec, UNCHECKED when the check itself failed, else PASS."""
+    detail = unregistered_detail(text)
+    return ("UNCHECKED", "") if code != 0 else ("FAIL", detail) if detail else ("PASS", "")
+
+
 def selected_tests(listing: str) -> int:
     """How many self-tests a `run-script-tests --list` answer names (a line each: path, tag, reason)."""
     return sum(1 for line in listing.splitlines() if line.strip())

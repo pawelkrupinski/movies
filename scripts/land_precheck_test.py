@@ -55,7 +55,7 @@ FETCH_GITOPS = r'''#!/usr/bin/env bash
 echo "fetch-gitops dest=${KINOWO_GITOPS_DEST:-}" >> "$STUB_LOG"
 [ -z "${GITOPS_FAIL:-}" ] || { echo "could not reach github.com" >&2; exit 1; }
 '''
-STEP = r"^precheck (rebase|rules|gates|compile|ratchets|lints) PASS \([0-9]+ s\)$"
+STEP = r"^precheck (rebase|rules|gates|registry|compile|ratchets|lints) PASS \([0-9]+ s\)$"
 
 
 class LandPrecheckTest(cli_harness.ToolCase):
@@ -385,7 +385,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.script_change()
         done = self.precheck()
         steps = re.findall(r"^precheck (\w+) ", done.stdout, re.M)
-        self.assertEqual(["rebase", "rules", "gates", "compile", "ratchets", "lints", "scripttests", "tree"], steps)
+        self.assertEqual(["rebase", "rules", "gates", "registry", "compile", "ratchets", "lints", "scripttests", "tree"], steps)
 
     def test_a_self_test_run_past_its_bound_is_unchecked(self) -> None:
         self.script_change()
@@ -431,9 +431,9 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.commit_tree(self.checkout, "a spec")
         done = self.precheck()
         self.assertEqual(1, done.code, done.output)
-        self.assertEqual(1, self.count(r"^precheck lints FAIL"))
+        self.assertEqual(1, self.count(r"^precheck registry FAIL"))
         self.assertEqual(1, self.count(r"^    - scrapers:clients\.NewSpec has no lint-registry row.* \*\*\* FAILED \*\*\*$"))
-        self.assertEqual([], self.lint_calls(), "refused before sbt")
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: registry ")
 
     def test_a_change_with_no_spec_or_registry_path_never_asks_the_registry(self) -> None:
         os.chmod(self.write("repo/scripts/hooks/lint-registry-missing", "#!/bin/sh\necho scrapers:clients.NewSpec\n"), 0o755)
