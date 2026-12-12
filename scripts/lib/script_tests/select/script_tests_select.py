@@ -92,7 +92,7 @@ def select(o: Options, bash: str, findings_by: str = "") -> Selection:
     shown = floor_findings(o, git, findings_by, floor.bash_sources(o.root, direct)) if findings_by else []
     selector = selector_for(o, git, floor.bash_sources(o.root, direct) if bash else direct, [t.path for t in every],
                             bool(bash))
-    return Selection([t for t in found if selector.touched(t.path)], shown)
+    return Selection(selector.selected(found), shown)
 
 
 def selector_for(o: Options, git: changes.Git, direct: Sequence[str], tests: Sequence[str],

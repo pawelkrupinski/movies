@@ -16,6 +16,7 @@ PRUNED = ("node_modules", "build", ".build", "target")
 TAG = re.compile(r"^#\s*script-test:\s*(.*)$")
 READS = re.compile(r"^#\s*script-test-reads:\s*(.*)$")
 WIDTH = re.compile(r"^# script-test-width: *([0-9]+)")
+SELECTED_WITH = re.compile(r"^#\s*script-test-selected-with:\s*(.*)$")
 STRESS = re.compile(r"^#\s*script-test-stress:")
 REQUIRES = re.compile(r"^#\s*script-test-requires:\s*(\S+)\s+(\S+)\s*$")
 
@@ -111,15 +112,22 @@ def tests_only(found: Sequence[Found], beside: Dict[str, List[str]]) -> List[Fou
     return [f for f in found if really_a_test(os.path.basename(f.path), f.tag, beside[f.path])]
 
 
-def declared_reads(root: str, paths: Iterable[str]) -> Dict[str, List[str]]:
-    """Each test's declared globs (READS), in its first 40 lines; a test declaring none has no entry."""
+def declared_reads(root: str, paths: Iterable[str], line_shape: "re.Pattern[str]" = READS) -> Dict[str, List[str]]:
+    """Each test's declared globs (READS; or the words of another `line_shape` header line), in its first 40 lines; a test
+    declaring none has no entry."""
     out: Dict[str, List[str]] = {}
     for path in paths:
         for line in header(os.path.join(root, path)):
-            declared = READS.match(line)
+            declared = line_shape.match(line)
             if declared:
                 out.setdefault(path, []).extend(declared.group(1).split())
     return out
+
+
+def declared_siblings(root: str, paths: Iterable[str]) -> Dict[str, List[str]]:
+    """Each test's `# script-test-selected-with: <test>...` siblings, in its first 40 lines: the halves of one spec split to
+    run side by side, selected together so a change selecting either half runs the whole spec, as before the split."""
+    return declared_reads(root, paths, SELECTED_WITH)
 
 
 def declared_width(path: str) -> int:

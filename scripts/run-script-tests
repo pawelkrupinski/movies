@@ -50,6 +50,9 @@
 # `scripttests` check for such a path (`--reads`). An extensionless tool (scripts/hooks/pre-push) is named by its
 # directory and name (`hooks/pre-push`), a test naming it so selected by its edit (pre-push-gate-test.sh, #71-72); an
 # extensionless Python tool is a .py to a declared glob (`*.py` selects the floor lint for infra/bin/fleet-ssh).
+# SELECTED WITH. A spec split to run side by side (pre-push-test.sh and pre-push-area-test.sh, 2026-12-12) names its other
+# half in a `# script-test-selected-with: <test>...` line in its first 40 lines: --changed selects each half whenever it
+# selects either, so the split never runs fewer checks than the one file did.
 # DERIVED READS (14eb62591d: stall-watch.sh changed, and --changed never selected pre-push-tools-test.sh, which runs the
 # hook, which runs the watchdog): a test is also selected by a change to what it names in its code and, one step
 # further, what those name -- each with what it sources or imports, never through another self-test

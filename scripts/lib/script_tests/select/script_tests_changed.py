@@ -9,11 +9,12 @@ script naming another in a line of code (not a comment) is that one's user, as a
 `git` it is handed."""
 from __future__ import annotations
 
+import operator
 import os
 import re
 from typing import Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tuple
 
-from script_tests.select.script_tests_found import declared_reads, glob_matches, header
+from script_tests.select.script_tests_found import Found, declared_reads, declared_siblings, glob_matches, header
 
 SCRIPT = re.compile(r"\.(sh|py)$|(^|/)[^./]+$")
 USES = re.compile(r"^\s*(\.|source)\s|shellcheck\s+source=|^\s*(import|from)\s+[A-Za-z_]")
@@ -215,6 +216,14 @@ def forward(users: Dict[str, Set[str]]) -> Dict[str, Set[str]]:
     return out
 
 
+def with_siblings(found: Sequence[Found], touched: Iterable[str], siblings: Dict[str, List[str]]) -> List[Found]:
+    """Of `found`, the touched tests and every test naming one of them as its sibling: a split spec's halves are selected
+    together."""
+    chosen = set(touched)
+    chosen |= {test for test, named in siblings.items() if chosen & set(named)}
+    return [f for f in found if f.path in chosen]
+
+
 class Derived:
     """THE DERIVED READS of each test: what it names in its code and, one step further, what those name -- a test
     runs its tool, the tool runs the next (pre-push-tools-test.sh -> scripts/hooks/pre-push -> stall-watch.sh) --
@@ -275,6 +284,7 @@ class Selector:
         self.keys = {(dir_of(p), stem(p.rsplit("/", 1)[-1])) for p in changed}
         self.names = {k for k in (name_key(c) for c in changed) if k}
         self.reads = declared_reads(root, tests)
+        self.siblings = declared_siblings(root, tests)
         self.read_paths = as_read(root, changed)
         self.root = root
 
@@ -289,6 +299,10 @@ class Selector:
                 return bool(self.names & names_in(f.read()))
         except OSError:
             return False
+
+    def selected(self, found: Sequence[Found]) -> List[Found]:
+        """Of `found`, the tests touched, and each test a declared sibling of which is (`# script-test-selected-with:`)."""
+        return with_siblings(found, filter(self.touched, map(operator.attrgetter("path"), found)), self.siblings)
 
     def touched(self, test: str) -> bool:
         """The test, its tool, a file whose name it mentions, or one it reads (--readers: a declared glob alone)."""

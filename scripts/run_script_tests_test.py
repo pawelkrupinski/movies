@@ -179,6 +179,32 @@ class ReadsTest(ScriptTestsCase):
         self.assertIn("scripts/stall_watch_test.py", selected)
 
 
+class SelectedWithTest(ScriptTestsCase):
+    """ONE SELECTION FOR A SPLIT SPEC (2026-12-12): pre-push-test.sh's halves run side by side, and a change that selected
+    the one file -- by a name either half mentions, a glob or what either runs -- selects both, never one."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.put("scripts/hooks/plans-test.sh", "# script-test-selected-with: scripts/hooks/areas-test.sh\necho docs/a.md")
+        self.put("scripts/hooks/areas-test.sh", "# script-test-selected-with: scripts/hooks/plans-test.sh\necho docs/b.md")
+        self.put("scripts/hooks/alone-test.sh", "echo docs/b.md")
+        self.put("docs/a.md", "a")
+        self.put("docs/b.md", "b")
+        self.split = self.commit("a split spec")
+
+    def test_a_change_either_half_names_selects_both_halves(self) -> None:
+        self.append("docs/a.md", "# edited")
+        self.assertEqual("scripts/hooks/areas-test.sh scripts/hooks/plans-test.sh", self.listed("--changed", self.split))
+        self.restore("docs/a.md")
+        self.append("docs/b.md", "# edited")
+        self.assertEqual("scripts/hooks/alone-test.sh scripts/hooks/areas-test.sh scripts/hooks/plans-test.sh",
+                         self.listed("--changed", self.split))
+
+    def test_an_edit_of_one_half_selects_the_other(self) -> None:
+        self.append("scripts/hooks/areas-test.sh", "# edited")
+        self.assertEqual("scripts/hooks/areas-test.sh scripts/hooks/plans-test.sh", self.listed("--changed", self.split))
+
+
 class DerivedReadsTest(ScriptTestsCase):
     """THE DERIVED READS (14eb62591d): a test is selected by a change to what it runs and what that runs, with no
     `# script-test-reads:` line -- the test runs the hook, the hook runs the watchdog."""

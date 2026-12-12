@@ -1420,7 +1420,7 @@ mixed	scripts/lib/script_tests/select/script_tests_found.py:discover	5
 mixed	scripts/lib/script_tests/select/script_tests_found.py:header	4
 mixed	scripts/lib/script_tests/select/script_tests_found.py:under	7
 mixed	scripts/lib/script_tests/select/script_tests_select.py:direct_changes	4
-mixed	scripts/lib/script_tests/select/script_tests_select.py:select	9
+mixed	scripts/lib/script_tests/select/script_tests_select.py:select	7
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.attribute	4
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.claim	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.move_aside	3
