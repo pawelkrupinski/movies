@@ -55,36 +55,28 @@ class Exit(BaseException):
         self.code = code
 
 
-def tools_hash(repo: str, files: Sequence[str]) -> str:
+def tools_hash(files: tool_files.Files, repo: str, names: Sequence[str]) -> str:
     """scripts/identity-tools's identity_tools_hash: each file's name and contents (nothing for a missing one), 12 hex."""
     digest = hashlib.sha1()
-    for name in files:
+    for name in names:
         digest.update(name.encode() + b"\n")
         try:
-            with open(os.path.join(repo, name), "rb") as f:
-                digest.update(f.read())
+            digest.update(files.read_bytes(os.path.join(repo, name)))
         except OSError:
             pass
     return digest.hexdigest()[:12]
 
 
-def lines_of(path: str) -> List[str]:
+def lines_of(files: tool_files.Files, path: str) -> List[str]:
     """The file's lines as `read` and `cut` see them: split at newlines only (a key's \\x1e is no line end)."""
-    with open(path, newline="") as f:
-        text = f.read()
-    lines = text.split("\n")
+    lines = files.read_text(path).split("\n")
     return lines[:-1] if lines and lines[-1] == "" else lines
-
-
-def write(path: str, text: str) -> None:
-    with open(path, "w", newline="") as f:
-        f.write(text)
 
 
 class Context:
     def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, clock: Callable[[], float],
-                 sleep: Callable[[float], None]) -> None:
-        self.o, self.env, self.runner, self.clock, self.sleep = o, env, runner, clock, sleep
+                 sleep: Callable[[float], None], files: tool_files.Files) -> None:
+        self.o, self.env, self.runner, self.clock, self.sleep, self.files = o, env, runner, clock, sleep, files
         self.repo = REPO
         self.cache = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(env.get("HOME", ""), ".cache", "kinowo-identity")
         self.started = self.seconds()

@@ -5,19 +5,19 @@ none: no head JVM), the mirror checked unchanged after each side, the fence ling
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
 from identity_what_if_cli_bisect import minute_now
-from identity_what_if_cli_context import Context, Exit, lines_of, write
+from identity_what_if_cli_context import Context, Exit, lines_of
 from identity_what_if_cli_mirror import Mirror
-from identity_what_if_cli_resolve import Resolver, read
+from identity_what_if_cli_resolve import Resolver
 from identity_what_if_cli_country_values import diff_args, same_code_failure, side_is_kept
-from identity_what_if_cli_sides import SideKey, Sides, files_in
+from identity_what_if_cli_sides import SideKey, Sides
 from identity_what_if_cli_verdict import Verdicts, rows_moved
 from identity_tooling import identity_what_if_transient as transient
+from seams import tool_files
 import tool_process  # (scripts/lib, on the path the context put it on)
 
 Starter = Callable[[tool_process.Command], "subprocess.Popen[bytes]"]
@@ -60,9 +60,9 @@ class HeadCompile:
             self.proc = None
 
 
-def families(takes: str) -> List[str]:
+def families(files: tool_files.Files, takes: str) -> List[str]:
     """The families of a side's takes.tsv: its first column, its header aside."""
-    return [line.split("\t")[0] for line in lines_of(takes)[1:]]
+    return [line.split("\t")[0] for line in lines_of(files, takes)[1:]]
 
 
 class Country:
@@ -94,8 +94,8 @@ class Country:
         self.unchanged(gen, "after the base", base_dir, kept)
         base_seconds = self.since(started)
         head_dir = os.path.join(self.change.out, cc)
-        shutil.rmtree(head_dir, ignore_errors=True)
-        os.makedirs(head_dir)
+        self.ctx.files.remove_tree(head_dir)
+        self.ctx.files.make_directories(head_dir)
         selected, whole = self.select(base_dir, head_dir)
         head_started = self.clock()
         self.head_side(snapshot, base_dir, head_dir)
@@ -119,32 +119,31 @@ class Country:
         if base is None:
             return False
         # a head that re-resolved nothing serves the base's transient; a selection's, the base's outside it
-        re_resolved = None if whole else {line.split("\t")[0] for line in lines_of(os.path.join(head_dir, "takes.tsv"))[1:]}
+        re_resolved = None if whole else {line.split("\t")[0] for line in lines_of(self.ctx.files, os.path.join(head_dir, "takes.tsv"))[1:]}
         judged = transient.judge(self.cc, base, head or transient.Side({}, base.served_none), re_resolved if head else set())
         for line in transient.render(judged):
             print(line, flush=True)
-        write(os.path.join(self.change.out, f"transient-{self.cc}.tsv"),
-              "".join("\t".join(row) + "\n" for row in transient.rows(judged)))
+        self.ctx.files.write_text(os.path.join(self.change.out, f"transient-{self.cc}.tsv"),
+                                  "".join("\t".join(row) + "\n" for row in transient.rows(judged)))
         return judged.failed
 
-    @staticmethod
-    def transient_side(directory: str) -> "Optional[transient.Side]":
+    def transient_side(self, directory: str) -> "Optional[transient.Side]":
         """A side's transient files, or None when it wrote none (--model-only, a head that re-resolved nothing): the
         side writes unsteady.tsv beside transient.tsv, so the series' presence says both are there."""
         try:
-            series = lines_of(os.path.join(directory, "transient.tsv"))
+            series = lines_of(self.ctx.files, os.path.join(directory, "transient.tsv"))
         except FileNotFoundError:
             return None
-        return transient.side_of(lines_of(os.path.join(directory, "unsteady.tsv")), series)
+        return transient.side_of(lines_of(self.ctx.files, os.path.join(directory, "unsteady.tsv")), series)
 
     def base_kept(self, snapshot: str) -> bool:
-        return side_is_kept(files_in(os.path.join(self.sides.root(self.cc, self.change.base), snapshot)), self.ctx.o.final)
+        return side_is_kept(self.sides.names(os.path.join(self.sides.root(self.cc, self.change.base), snapshot)), self.ctx.o.final)
 
     def unchanged(self, gen: str, when: str, base_dir: str, kept: bool) -> None:
         """Exit 2 when the mirror changed: a base resolved here off a copy that changed under it is not kept."""
         if not self.mirror.unchanged(self.cc, gen, when):
             if not kept:
-                shutil.rmtree(base_dir, ignore_errors=True)
+                self.ctx.files.remove_tree(base_dir)
             raise Exit(2)
 
     def select(self, base_dir: str, head_dir: str) -> "tuple[str, bool]":
@@ -152,7 +151,7 @@ class Country:
         select, takes = os.path.join(head_dir, "select.txt"), os.path.join(base_dir, "takes.tsv")
         o, change = self.ctx.o, self.change
         if change.all:
-            write(select, "".join(f + "\n" for f in families(takes)))
+            self.ctx.files.write_text(select, "".join(f + "\n" for f in families(self.ctx.files, takes)))
             selected = "selected: ALL (--all)"
         else:
             done = self.ctx.capture(self.ctx.what_if_py(["select", "--repo", self.ctx.repo, "--base", change.base,
@@ -162,19 +161,19 @@ class Country:
             selected = done.stdout.rstrip("\n")
         self.ctx.log(f"{self.cc}: {selected}")
         # a selection of every family is a whole resolve too: what the verdict record says, and the stamp carry reads
-        whole = change.all or o.verify or set(lines_of(select)) == set(families(takes))
+        whole = change.all or o.verify or set(lines_of(self.ctx.files, select)) == set(families(self.ctx.files, takes))
         return selected, whole
 
     def head_side(self, snapshot: str, base_dir: str, head_dir: str) -> None:
         select = os.path.join(head_dir, "select.txt")
-        if os.path.getsize(select) == 0 and not self.ctx.o.verify:
+        if self.ctx.files.size(select) == 0 and not self.ctx.o.verify:
             # nothing to re-resolve: what WhatIfResolve writes for an empty selection, without a compile or a JVM
             self.ctx.log(f"{self.cc}: no family to re-resolve: the head's takes are the base's (no head JVM)")
-            write(os.path.join(head_dir, "takes.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules\n")
-            write(os.path.join(head_dir, "region.tsv"), "selected\tre-resolved\tgroups\trounds\n0\t0\t0\t1\n")
+            self.ctx.files.write_text(os.path.join(head_dir, "takes.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules\n")
+            self.ctx.files.write_text(os.path.join(head_dir, "region.tsv"), "selected\tre-resolved\tgroups\trounds\n0\t0\t0\t1\n")
             if self.ctx.o.final:
-                write(os.path.join(head_dir, "final.tsv"), "key\tfinal\tbasis\n")
-            write(os.path.join(head_dir, "answers.txt"), "\n")
+                self.ctx.files.write_text(os.path.join(head_dir, "final.tsv"), "key\tfinal\tbasis\n")
+            self.ctx.files.write_text(os.path.join(head_dir, "answers.txt"), "\n")
             return
         self.compile.done()
         o = self.ctx.o
@@ -192,21 +191,21 @@ class Country:
         args = diff_args(cc, base_dir, head_dir, change.judgements, os.path.join(out, f"takes-diff-{cc}.tsv"), o.verify,
                          o.json)
         rc = self.ctx.runner.run(tool_process.Command(self.ctx.what_if_py(args), self.ctx.env))
-        moved = self.moved = rows_moved([os.path.join(out, f"takes-diff-{cc}.tsv"),
+        moved = self.moved = rows_moved(self.ctx.files, [os.path.join(out, f"takes-diff-{cc}.tsv"),
                                          os.path.join(out, f"final-diff-{cc}.tsv")])
         failure = same_code_failure(change.same_code, moved, cc, change.head_label, change.base)
         if failure is not None:
             # the base side is dropped whether kept or not: one of the two read other inputs, and a kept one is the suspect
-            shutil.rmtree(base_dir, ignore_errors=True)
+            self.ctx.files.remove_tree(base_dir)
             self.ctx.harness_error(failure)
             raise Exit(2)
         return rc
 
     def summary(self, selected: str, base_dir: str, head_dir: str) -> None:
-        region = lines_of(os.path.join(head_dir, "region.tsv"))
+        region = lines_of(self.ctx.files, os.path.join(head_dir, "region.tsv"))
         f = (region[-1].split("\t") if region else []) + ["", "", "", ""]
         print(f"  {selected}; re-resolved {f[1]} listings in {f[2]} group(s), {f[3]} round(s)")
         for side, name in ((base_dir, "base"), (head_dir, "head")):
-            answers = read(os.path.join(side, "answers.txt"))
+            answers = self.sides.read(os.path.join(side, "answers.txt"))
             if answers:
                 print(f"  answers asked live ({name}): {answers}")

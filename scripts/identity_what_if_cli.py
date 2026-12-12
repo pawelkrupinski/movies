@@ -114,6 +114,7 @@ from typing import Dict, List, NoReturn
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
+from seams import tool_files  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import gate_run  # noqa: E402
 import tool_process  # noqa: E402
@@ -164,12 +165,12 @@ def guarded(ctx: Context) -> int:
         return unchecked(e)
 
 
-def main(argv: List[str], env: Dict[str, str]) -> int:
+def main(argv: List[str], env: Dict[str, str], files: tool_files.Files) -> int:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[attr-defined] # in order with stderr, as the shell's
     if argv[:1] == ["--keep-served"] and len(argv) > 1:
         keep_served(argv[1], env)
     if argv[:1] == ["--stop-served"]:
-        KeptJvms(Context(Options(argv=argv), env, tool_process.SubprocessRunner(), time.time, time.sleep)).stop_all()
+        KeptJvms(Context(Options(argv=argv), env, tool_process.SubprocessRunner(), time.time, time.sleep, files)).stop_all()
         return 0
     try:
         o = parse(argv, env)
@@ -181,8 +182,8 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
         if e.usage:
             print(__doc__ or "", file=sys.stderr)
         return 2
-    return guarded(Context(o, env, tool_process.SubprocessRunner(), time.time, time.sleep))
+    return guarded(Context(o, env, tool_process.SubprocessRunner(), time.time, time.sleep, files))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment())))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), tool_files.Files.here()))

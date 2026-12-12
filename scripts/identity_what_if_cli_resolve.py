@@ -59,14 +59,13 @@ class Resolver:
         others = self.ctx.git("ls-files", "--others", "--exclude-standard", "--", "*.scala", "*.tsv").stdout
         for name in untracked_names(others):
             path = os.path.join(self.ctx.repo, name)
-            with open(path, "rb") as f:
-                text += f"{hashlib.sha1(f.read()).hexdigest()}  {path}\n"
+            text += f"{hashlib.sha1(self.ctx.files.read_bytes(path)).hexdigest()}  {path}\n"
         return hashlib.sha1(text.encode()).hexdigest()[:16]
 
     def resolve(self, tree: str, cc: str, out: str, args: Sequence[str], serve: bool) -> bool:
         """That tree's WhatIfResolve of `cc` into `out`: through its kept JVM, else (or with `serve` off) a JVM of its
         own. False: failed, said."""
-        os.makedirs(out, exist_ok=True)
+        self.ctx.files.make_directories(out)
         if serve:
             code = self.served(tree, cc, out, args)
             if code != 3:
@@ -89,7 +88,7 @@ class Resolver:
         """The request through the tree's kept JVM: 0, 2 failed, 3 when no kept JVM could start."""
         key = hashlib.sha1(f"{tree}\n{self.code_stamp(tree)}\n".encode()).hexdigest()[:16]
         sock = self.kept.path(key, ".sock")
-        os.makedirs(self.kept.dir, exist_ok=True)
+        self.ctx.files.make_directories(self.kept.dir)
         for _ in range(2):
             if not is_socket(sock) or not self.kept.is_kept(read(self.kept.path(key, ".pid"))):
                 code = self.start_kept(tree, key, sock)

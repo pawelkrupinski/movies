@@ -54,6 +54,8 @@ class Disk(Protocol):
 
     def make_directories(self, path: str) -> None: ...
 
+    def claim_directory(self, path: str) -> bool: ...                      # made by this call alone: False when taken or its parent is missing
+
     def kind(self, path: str) -> Optional[str]: ...                        # "file", "directory" or None
 
     def is_link(self, path: str) -> bool: ...                              # a symbolic link; False when there is none
@@ -91,6 +93,13 @@ class LocalDisk:
 
     def make_directories(self, path: str) -> None:
         os.makedirs(path, exist_ok=True)
+
+    def claim_directory(self, path: str) -> bool:
+        try:
+            os.mkdir(path)
+        except OSError:
+            return False
+        return True
 
     def kind(self, path: str) -> Optional[str]:
         return "file" if os.path.isfile(path) else "directory" if os.path.isdir(path) else None
@@ -153,6 +162,12 @@ class InMemoryDisk:
                 raise FileExistsError(path)
             self.directories.add(path)
             path = os.path.dirname(path)
+
+    def claim_directory(self, path: str) -> bool:
+        if self.kind(path) is not None or self.kind(os.path.dirname(path)) != "directory":
+            return False
+        self.directories.add(path)
+        return True
 
     def kind(self, path: str) -> Optional[str]:
         return "file" if path in self.files else "directory" if path in self.directories else None
@@ -367,6 +382,10 @@ class Files:
                 self.copy_tree(os.path.join(source, name), os.path.join(target, name))
             else:
                 self.write_bytes(os.path.join(target, name), self.read_bytes(os.path.join(source, name)))
+
+    def claim_directory(self, path: str) -> bool:
+        """Make `path` (one level: its parent exists) and say whether this call made it: a lock other runs race for."""
+        return self.disk.claim_directory(self.path(path))
 
     def rename(self, source: str, target: str) -> bool:
         try:

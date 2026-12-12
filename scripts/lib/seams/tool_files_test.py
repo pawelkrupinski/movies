@@ -111,6 +111,14 @@ class Contract:
             self.assertFalse(self.f.rename("other", "cache"))
             self.assertEqual(self.f.read_text("other/y"), "y")
 
+        def test_a_directory_is_claimed_by_one_call_alone_and_never_with_a_missing_parent(self) -> None:
+            self.f.make_directories("kept")
+            self.assertTrue(self.f.claim_directory("kept/side.lock"))
+            self.assertFalse(self.f.claim_directory("kept/side.lock"))
+            self.assertFalse(self.f.claim_directory("absent/side.lock"))
+            self.f.write_text("kept/file", "x")
+            self.assertFalse(self.f.claim_directory("kept/file"))
+
         def test_a_file_renamed_onto_a_file_replaces_it_but_never_lands_on_a_directory(self) -> None:
             self.f.write_text("new.tsv", "new")
             self.f.write_text("kept.tsv", "old")

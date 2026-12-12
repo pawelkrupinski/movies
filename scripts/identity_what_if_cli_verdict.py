@@ -17,6 +17,7 @@ from identity_what_if_cli_context import TOOL_FILES, Context, Exit, lines_of, ow
 from processes import machine  # (scripts/lib, too)
 import tool_process  # (scripts/lib, on the path the context put it on)
 from processes import tool_python  # (scripts/lib, too)
+from seams import tool_files  # (scripts/lib, too)
 
 
 def record(ctx: Context, head: str, base: str, cc: str, verdict: str, *more: str) -> None:
@@ -24,16 +25,16 @@ def record(ctx: Context, head: str, base: str, cc: str, verdict: str, *more: str
     ctx.shell("what_if_record_verdict", [head, base, cc, verdict, *more])
 
 
-def rows_moved(files: Sequence[str]) -> int:
+def rows_moved(files: tool_files.Files, paths: Sequence[str]) -> int:
     """The listings the diffs hold, their headers aside; a listing in both the model's and the final diff counts once,
     so the count is the takes diff's own rows (a missing file reads empty)."""
-    return moved_in([lines_if_there(path) for path in files])
+    return moved_in([lines_if_there(files, path) for path in paths])
 
 
-def lines_if_there(path: str) -> List[str]:
+def lines_if_there(files: tool_files.Files, path: str) -> List[str]:
     """The file's lines; none when there is no such file."""
     try:
-        return lines_of(path)
+        return lines_of(files, path)
     except FileNotFoundError:
         return []
 
@@ -51,7 +52,7 @@ class Verdicts:
         self.head = head if head != "." or not ctx.clean_tree() else ctx.git("rev-parse", "HEAD").stdout.strip()
         stamp = datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.publish_args = [self.head, base, ",".join(ctx.o.ccs),
-                             tools_hash(ctx.repo, [*TOOL_FILES, *own_files(ctx.repo)]), f"{stamp}-{ctx.pid}"]
+                             tools_hash(ctx.files, ctx.repo, [*TOOL_FILES, *own_files(ctx.repo)]), f"{stamp}-{ctx.pid}"]
         self.asset = ""
         if self.head != ".":
             done = self.carry("asset-name", self.publish_args)
@@ -65,13 +66,13 @@ class Verdicts:
         `transient-failed` (a listing the head serves more than one value on the way: identity_what_if_transient.py)."""
         if self.head == ".":
             return
-        files = [os.path.join(self.out, f"takes-diff-{cc}.tsv")]
+        diffs = [os.path.join(self.out, f"takes-diff-{cc}.tsv")]
         if self.ctx.o.final:
-            files.append(os.path.join(self.out, f"final-diff-{cc}.tsv"))
+            diffs.append(os.path.join(self.out, f"final-diff-{cc}.tsv"))
         # a diff it did not write counts as unknown, never as none moved
-        moved = str(rows_moved(files)) if all(os.path.isfile(f) for f in files) else "-"
+        moved = str(rows_moved(self.ctx.files, diffs)) if all(self.ctx.files.is_file(f) for f in diffs) else "-"
         mode = f"{'whole' if whole else 'selected'},{'final' if self.ctx.o.final else 'model-only'}"
-        record(self.ctx, self.head, self.base, cc, verdict_of(diff_code, transient_failed), files[0], moved, mode,
+        record(self.ctx, self.head, self.base, cc, verdict_of(diff_code, transient_failed), diffs[0], moved, mode,
                self.asset)
         if not self.asset:
             return

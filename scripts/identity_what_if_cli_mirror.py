@@ -93,14 +93,12 @@ class Mirror:
         return os.path.join(self.root, "kinowo" if cc == "pl" else f"kinowo_{cc}")
 
     def put(self, path: str, expiry: int, kind: str) -> None:
-        with open(path + ".part", "w") as f:
-            f.write(f"{expiry} {kind}\n")
-        os.replace(path + ".part", path)
+        self.ctx.files.replace_text(path, f"{expiry} {kind}\n", 0o644)  # the mode the open() it replaced made
 
     def fence(self, cc: str) -> None:
         """`cc`'s tailer held for this run, after the drain when the mirror is far behind."""
         directory = self.fence_dir(cc)
-        os.makedirs(directory, exist_ok=True)
+        self.ctx.files.make_directories(directory)
         self.other_runs(directory)
         Drain(self, cc, directory).run()
         path = os.path.join(directory, f"what-if-{self.ctx.pid}")
@@ -115,49 +113,27 @@ class Mirror:
         self.fences = []
 
     def relax(self, path: str, now: int) -> None:
-        if is_file(path):
+        if self.ctx.files.is_file(path):
             self.put(path, now + self.linger_minutes * 60, "linger")
 
     def other_runs(self, directory: str) -> List[str]:
         """The live `run` fences in `directory` but this run's, a dead run's and every expired fence removed."""
         now = self.now()
-        names = [self.holder(directory, name, now) for name in fence_names(directory)]
+        fences = sorted(filter(is_fence_name, self.ctx.files.list(directory)))
+        names = [self.holder(directory, name, now) for name in fences]
         return [name for name in names if name]
 
     def holder(self, directory: str, name: str, now: int) -> Optional[str]:
         """`name` when it is another live run's fence; a dead run's and an expired fence removed."""
         path = os.path.join(directory, name)
-        if not is_file(path):
+        if not self.ctx.files.is_file(path):
             return None
-        expiry, kind = parse_fence(first_line(path))
+        expiry, kind = parse_fence(self.ctx.files.read_text_or(path, "").split("\n")[0])
         pid = name[len("what-if-"):]
         fate = fence_fate(is_expired(expiry, now), kind, kind == "linger" or alive(pid), pid == str(self.ctx.pid))
         if fate is FenceFate.REMOVE:
-            remove(path)
+            self.ctx.files.remove(path)
         return name if fate is FenceFate.OTHER_RUN else None
-
-
-def fence_names(directory: str) -> List[str]:
-    return sorted(filter(is_fence_name, os.listdir(directory)))
-
-
-def is_file(path: str) -> bool:
-    return os.path.isfile(path)
-
-
-def first_line(path: str) -> str:
-    try:
-        with open(path) as f:
-            return f.readline()
-    except OSError:
-        return ""
-
-
-def remove(path: str) -> None:
-    try:
-        os.remove(path)
-    except OSError:
-        pass
 
 
 class Drain:

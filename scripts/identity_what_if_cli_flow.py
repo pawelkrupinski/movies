@@ -43,8 +43,8 @@ class WhatIf:
         base = self.commit(o.base)
         head, head_label = self.head()
         out = o.out or os.path.join(self.ctx.repo, "target", "identity-what-if", head_label)
-        os.makedirs(out, exist_ok=True)
-        key = SideKey(tools_hash(self.ctx.repo, TOOL_FILES), "offline" if answers == "offline" else "live")
+        self.ctx.files.make_directories(out)
+        key = SideKey(tools_hash(self.ctx.files, self.ctx.repo, TOOL_FILES), "offline" if answers == "offline" else "live")
         sides = Sides(self.ctx, self.resolver, key, answer_args)
         if o.bisect_good:
             return Bisect(self.ctx, self.mirror, sides, key).run()

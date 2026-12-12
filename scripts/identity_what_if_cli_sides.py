@@ -9,12 +9,11 @@ from __future__ import annotations
 import datetime
 import os
 import random
-import shutil
-from typing import Dict, List
+from typing import List
 
 from identity_what_if_cli_context import Context, Exit, alive
 from processes import machine  # scripts/lib, on the path the context put it on
-from identity_what_if_cli_resolve import Resolver, read
+from identity_what_if_cli_resolve import Resolver
 from identity_what_if_cli_sides_values import LockStep, freshest, is_complete, lock_step, matched
 
 
@@ -42,10 +41,11 @@ class Sides:
         """The newest snapshot moment `sha` was already resolved at for `cc` within --max-age hours, else ""."""
         now = datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc)
         window = datetime.timedelta(hours=float(self.ctx.o.max_age))
-        return freshest(kept_snapshots(self.root(cc, sha)), self.final, now, window)
+        root = self.root(cc, sha)
+        return freshest({name: self.names(os.path.join(root, name)) for name in self.names(root)}, self.final, now, window)
 
     def complete(self, directory: str) -> bool:
-        return is_complete(files_in(directory), self.final)
+        return is_complete(self.names(directory), self.final)
 
     def whole(self, sha: str, cc: str, snapshot: str) -> str:
         """The directory of `sha`'s every family resolved at `snapshot`, resolved here only when it is not kept;
@@ -59,9 +59,9 @@ class Sides:
                 else:
                     self.produce(sha, cc, snapshot, directory)
             finally:
-                shutil.rmtree(directory + ".lock", ignore_errors=True)
+                self.ctx.files.remove_tree(directory + ".lock")
         if not self.answers_ok(directory, sha[:12]):
-            shutil.rmtree(directory, ignore_errors=True)
+            self.ctx.files.remove_tree(directory)
             raise Exit(2)
         return directory
 
@@ -78,21 +78,20 @@ class Sides:
         # a JVM of its own, never a kept one: the side is kept on disk and never asked of that JVM again, which would
         # only have held a JVM slot idle for its 10 minutes (2026-11-15: a what-if queued 390 s behind two such)
         if not self.resolver.resolve(tree, cc, part, args, serve=False) or not self.answers_ok(part, sha[:12]):
-            shutil.rmtree(part, ignore_errors=True)
+            self.ctx.files.remove_tree(part)
             raise Exit(2)
-        shutil.rmtree(directory, ignore_errors=True)
-        os.rename(part, directory)
+        self.ctx.files.remove_tree(directory)
+        self.ctx.files.disk.rename(part, directory)  # raises when it cannot: said as an unchecked failure
 
     def lock(self, directory: str) -> None:
         """`<directory>.lock` held by this run; exit 2 when another kept it past the wait."""
         lock, started, said = directory + ".lock", self.ctx.seconds(), False
-        os.makedirs(os.path.dirname(directory), exist_ok=True)
-        while not made(lock):
-            holder = read(os.path.join(lock, "pid"))
+        self.ctx.files.make_directories(os.path.dirname(directory))
+        while not self.ctx.files.claim_directory(lock):
+            holder = self.read(os.path.join(lock, "pid"))
             step, said = lock_step(dead(holder), self.ctx.seconds() - started, self.lock_wait, said)
             self.at_poll(step, lock, holder)
-        with open(os.path.join(lock, "pid"), "w") as f:
-            f.write(f"{self.ctx.pid}\n")
+        self.ctx.files.write_text(os.path.join(lock, "pid"), f"{self.ctx.pid}\n")
 
     def at_poll(self, step: LockStep, lock: str, holder: str) -> None:
         """One poll of a lock another run holds: break it, give up (exit 2), or wait."""
@@ -105,7 +104,7 @@ class Sides:
 
     def break_lock(self, lock: str, holder: str) -> None:
         self.ctx.log(f"breaking the lock of {os.path.basename(lock[:-len('.lock')])} left by {holder} (no longer running)")
-        shutil.rmtree(lock, ignore_errors=True)
+        self.ctx.files.remove_tree(lock)
 
     def give_up(self, lock: str, holder: str) -> None:
         self.ctx.harness_error(f"{self.ctx.cc}: another what-if (pid {holder or '?'}) has been resolving this "
@@ -119,10 +118,21 @@ class Sides:
                          "read it")
         self.ctx.sleep(self.lock_poll)
 
+    def read(self, path: str) -> str:
+        """`$(cat path 2>/dev/null)`: the file's text without its trailing newlines, "" when there is none."""
+        return self.ctx.files.read_text_or(path, "").rstrip("\n")
+
+    def names(self, directory: str) -> List[str]:
+        """The names in `directory`, none when it is not one."""
+        try:
+            return self.ctx.files.list(directory)
+        except OSError:
+            return []
+
     def answers_ok(self, directory: str, label: str) -> bool:
         """Whether the side's live asks failed within the bound (answers.txt: WhatIfAnswers' `N live request(s) (...;
         F failed) ...`); past it, said."""
-        line = read(os.path.join(directory, "answers.txt"))
+        line = self.read(os.path.join(directory, "answers.txt"))
         failed, asked = matched(r".*; ([0-9]+) failed\).*", line), matched(r"^([0-9]+) live request.*", line)
         if failed <= self.max_failed:
             return True
@@ -131,27 +141,6 @@ class Sides:
             f"{self.max_failed}, KINOWO_WHAT_IF_MAX_FAILED_ASKS): their questions are gaps the side took as pending, "
             "not moves -- the mirror not ready, or a service refusing; the side is not kept")
         return False
-
-
-def made(directory: str) -> bool:
-    try:
-        os.mkdir(directory)
-    except OSError:
-        return False
-    return True
-
-
-def files_in(directory: str) -> List[str]:
-    """The names in `directory`, none when it is not one."""
-    try:
-        return os.listdir(directory)
-    except OSError:
-        return []
-
-
-def kept_snapshots(root: str) -> Dict[str, List[str]]:
-    """Each snapshot directory under `root` with the files it holds."""
-    return {name: files_in(os.path.join(root, name)) for name in files_in(root)}
 
 
 def dead(holder: str) -> bool:
