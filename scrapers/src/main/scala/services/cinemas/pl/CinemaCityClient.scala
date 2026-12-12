@@ -78,6 +78,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   private case class FilmInfo(
     name:           String,
     posterLink:     Option[String],
+    trailerLink:    Option[String],
     filmLink:       Option[String],
     runtimeMinutes: Option[Int],
     releaseYear:    Option[Int]
@@ -108,7 +109,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
           filmUrl     = fi.filmLink,
           showtimes   = showtimes,
           externalIds = Map("cc" -> filmId),
-          trailerUrl  = None)
+          trailerUrl  = fi.trailerLink)
       }
     }
   }
@@ -120,6 +121,8 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
     } yield id -> FilmInfo(
       name           = name,
       posterLink     = (film \ "posterLink").asOpt[String].filter(_.nonEmpty),
+      // the listing's own `videoLink` (a YouTube watch URL on 4875 of 5248 recorded films): the trailer without the page fetch
+      trailerLink    = (film \ "videoLink").asOpt[String].filter(_.nonEmpty).flatMap(ScraperParse.youTubeWatchUrl),
       filmLink       = (film \ "link").asOpt[String].filter(_.nonEmpty),
       runtimeMinutes = (film \ "length").asOpt[Int],
       // releaseYear comes through as a String in the API (`"releaseYear":"2026"`);
@@ -141,13 +144,17 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
 object CinemaCityClient {
 
   /** The screen-feature tokens we display, out of an event's kitchen-sink `attributeIds` (genre, 2d/3d,
-   *  dubbed/subbed, IMAX, seating, age…). */
+   *  dubbed/subbed, IMAX, seating, age…): the picture and version first, then the room's extras the vocabulary
+   *  badges (4DX, ScreenX, Dolby Atmos, the Barco laser projector, VIP). Seating (`recliners`) is no badge. */
   private[pl] def formatOf(attributes: Set[String]): List[String] =
     List(
       Option.when(attributes.contains("imax"))("IMAX"),
       Option.when(attributes.contains("3d"))("3D").orElse(Option.when(attributes.contains("2d"))("2D")),
       Option.when(attributes.contains("dubbed"))("DUB").orElse(Option.when(attributes.contains("subbed"))("NAP"))
-    ).flatten
+    ).flatten ++ RoomExtras.collect { case (attribute, token) if attributes.contains(attribute) => token }
+
+  private val RoomExtras: List[(String, String)] =
+    List("4dx" -> "4DX", "screenx" -> "SCREENX", "dolby-atmos" -> "ATMOS", "laser-barco" -> "LASER", "vip" -> "VIP")
 
   /** The quickbook data-API base. Public so the 1:N `CinemaCityScraper`
    *  wrapper can derive its `scrapeHosts` from the same string the client

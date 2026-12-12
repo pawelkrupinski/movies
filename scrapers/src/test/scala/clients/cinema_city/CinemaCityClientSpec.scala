@@ -405,7 +405,7 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
     val st = byKinepolis("Liga Mistrzów UEFA - Finał").showtimes
     st.size shouldBe 1
     st shouldBe Seq(
-      Showtime(LocalDateTime.of(2026, 5, 30, 17, 45), Some("https://tickets.cinema-city.pl/api/order/1326845?lang=pl"), Some("Sala 6"), List("2D")),
+      Showtime(LocalDateTime.of(2026, 5, 30, 17, 45), Some("https://tickets.cinema-city.pl/api/order/1326845?lang=pl"), Some("Sala 6"), List("2D", "LASER")),
     )
   }
 
@@ -430,10 +430,10 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
     // Direct mapping of the cinema-city.pl "FILM Z DUBBINGIEM / FILM Z NAPISAMI" labels:
     // the Mandalorian event has dubbed-lang-pl variants (DUB) and first-subbed-lang-pl variants (NAP).
     val mando = byKinepolis("Gwiezdne Wojny: Mandalorian i Grogu").showtimes
-    mando.exists(_.format == List("2D", "DUB")) shouldBe true
-    mando.exists(_.format == List("2D", "NAP")) shouldBe true
-    mando.exists(_.format == List("3D", "DUB")) shouldBe true
-    mando.exists(_.format == List("3D", "NAP")) shouldBe true
+    mando.exists(_.format == List("2D", "DUB", "LASER")) shouldBe true
+    mando.exists(_.format == List("2D", "NAP", "LASER")) shouldBe true
+    mando.exists(_.format == List("3D", "DUB", "LASER")) shouldBe true
+    mando.exists(_.format == List("3D", "NAP", "LASER")) shouldBe true
     // Every screening carries one of DUB/NAP — Mandalorian is never shown without a language track tag.
     mando.forall(s => s.format.contains("DUB") || s.format.contains("NAP")) shouldBe true
   }
@@ -670,7 +670,7 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
     val st = byPlaza("Liga Mistrzów UEFA - Finał").showtimes
     st.size shouldBe 1
     st shouldBe Seq(
-      Showtime(LocalDateTime.of(2026, 5, 30, 17, 45), Some("https://tickets.cinema-city.pl/api/order/1326767?lang=pl"), Some("Sala 3"), List("2D")),
+      Showtime(LocalDateTime.of(2026, 5, 30, 17, 45), Some("https://tickets.cinema-city.pl/api/order/1326767?lang=pl"), Some("Sala 3"), List("2D", "LASER")),
     )
   }
 
@@ -678,20 +678,20 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
     val st = byPlaza("Lars jest LOL").showtimes
     st.size shouldBe 1
     st shouldBe Seq(
-      Showtime(LocalDateTime.of(2026, 5, 13, 10, 0), Some("https://tickets.cinema-city.pl/api/order/1437816?lang=pl"), Some("Sala 2"), List("2D", "DUB")),
+      Showtime(LocalDateTime.of(2026, 5, 13, 10, 0), Some("https://tickets.cinema-city.pl/api/order/1437816?lang=pl"), Some("Sala 2"), List("2D", "DUB", "LASER")),
     )
   }
 
   it should "extract 2D / 3D / IMAX / DUB / NAP format combinations on Plaza showtimes" in {
     val formats = plaza.flatMap(_.showtimes).groupBy(_.format).view.mapValues(_.size).toMap
-    formats(List("2D", "NAP"))         shouldBe 304
-    formats(List("2D", "DUB"))         shouldBe 170
+    formats(List("2D", "NAP", "LASER"))      shouldBe 304
+    formats(List("2D", "DUB", "LASER"))      shouldBe 170
     formats(List("IMAX", "2D", "NAP")) shouldBe 49
-    formats(List("3D", "NAP"))         shouldBe 24
+    formats(List("3D", "NAP", "LASER"))      shouldBe 24
     formats(List("IMAX", "3D", "NAP")) shouldBe 11
-    formats(List("2D"))                shouldBe 10  // original-lang-pl: no DUB/NAP tag
+    formats(List("2D", "LASER"))      shouldBe 10  // original-lang-pl: no DUB/NAP tag
     formats(List("IMAX", "3D", "DUB")) shouldBe 6
-    formats(List("3D", "DUB"))         shouldBe 3
+    formats(List("3D", "DUB", "LASER"))      shouldBe 3
   }
 
   // ─── normalizeAuditorium ──────────────────────────────────────────────────

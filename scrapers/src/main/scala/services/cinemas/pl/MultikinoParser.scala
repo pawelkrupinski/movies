@@ -78,6 +78,9 @@ object MultikinoParser {
       // We have no production-year field in this API, so leave it None
       // and let TMDB rank by title alone.
       releaseYear    = None,
+      // ... but the Polish release can never precede the film, so its year bounds the film's from above
+      // (a re-release names the film no later than that year).
+      releaseYearUpperBound = (film \ "releaseDate").asOpt[String].flatMap(date => date.take(4).toIntOption),
       // English/international release title — non-empty on ~5% of films
       // (Cirque du Soleil, opera/concert documents, English-language imports
       // distributed under a Polish title). Empty on Polish releases and
@@ -115,7 +118,9 @@ object MultikinoParser {
     attrs.find(n => n == "2D" || n == "3D"),
     if (attrs.contains("DUBBING"))     Some("DUB")
     else if (attrs.contains("NAPISY")) Some("NAP")
-    else None
+    else None,
+    // the session attribute "Projektor laserowy": a screen format of the badge vocabulary (`LASER`)
+    Option.when(attrs.contains("Projektor laserowy"))("LASER")
   ).flatten
 
   private def absoluteUrl(url: Option[String]): Option[String] =

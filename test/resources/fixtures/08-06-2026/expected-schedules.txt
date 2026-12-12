@@ -49,7 +49,7 @@ cinemaScrapes:
   Cinema City Zielona Góra / 90. urodziny Pavarottiego - Koncert gwiazd z Arena di Verona / 2025
 showings:
   2026-06-17  Cinema City Kinepolis         18:00 Sala 3 2D/NAP
-  2026-06-17  Cinema City Poznań Plaza      18:00 Sala 2 2D/NAP
+  2026-06-17  Cinema City Poznań Plaza      18:00 Sala 2 2D/NAP/LASER
 
 === Aberald Giza "Wentyl" ===
 displayTitle:      Aberald Giza "Wentyl"
@@ -393,16 +393,16 @@ cinemaScrapes:
   Planet Cinema / Backrooms. Bez wyjścia / —
   Wybrzeże / Backrooms bez wyjścia / —
 showings:
-  2026-06-19  Cinema City Kinepolis         12:30 Sala 13 2D/NAP · 15:00 Sala 13 2D/NAP · 16:00 Sala 14 2D/NAP · 17:30 Sala 13 2D/NAP · 18:30 Sala 14 2D/NAP · 20:00 Sala 13 2D/NAP · 21:00 Sala 14 2D/NAP · 22:30 Sala 13 2D/NAP
-  2026-06-19  Cinema City Poznań Plaza      14:30 Sala 8 2D/NAP · 17:00 Sala 8 2D/NAP · 19:30 Sala 8 2D/NAP · 22:00 Sala 8 2D/NAP
+  2026-06-19  Cinema City Kinepolis         12:30 Sala 13 2D/NAP/LASER · 15:00 Sala 13 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 17:30 Sala 13 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:00 Sala 13 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER · 22:30 Sala 13 2D/NAP/LASER
+  2026-06-19  Cinema City Poznań Plaza      14:30 Sala 8 2D/NAP/LASER · 17:00 Sala 8 2D/NAP/LASER · 19:30 Sala 8 2D/NAP/LASER · 22:00 Sala 8 2D/NAP/LASER
   2026-06-19  Helios Posnania               18:45 2D/NAP
   2026-06-19  Kino Pałacowe                 21:00 Sala 1 - Kinowa
-  2026-06-20  Cinema City Kinepolis         12:30 Sala 13 2D/NAP · 15:00 Sala 13 2D/NAP · 16:00 Sala 14 2D/NAP · 17:30 Sala 13 2D/NAP · 18:30 Sala 14 2D/NAP · 20:00 Sala 13 2D/NAP · 21:00 Sala 14 2D/NAP · 22:30 Sala 13 2D/NAP
-  2026-06-20  Cinema City Poznań Plaza      14:30 Sala 8 2D/NAP · 17:00 Sala 8 2D/NAP · 19:30 Sala 8 2D/NAP · 22:00 Sala 8 2D/NAP
+  2026-06-20  Cinema City Kinepolis         12:30 Sala 13 2D/NAP/LASER · 15:00 Sala 13 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 17:30 Sala 13 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:00 Sala 13 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER · 22:30 Sala 13 2D/NAP/LASER
+  2026-06-20  Cinema City Poznań Plaza      14:30 Sala 8 2D/NAP/LASER · 17:00 Sala 8 2D/NAP/LASER · 19:30 Sala 8 2D/NAP/LASER · 22:00 Sala 8 2D/NAP/LASER
   2026-06-20  Helios Posnania               18:45 2D/NAP
   2026-06-20  Kino Pałacowe                 17:00 Sala 2 - Audiowizualna · 20:45 Sala 2 - Audiowizualna
-  2026-06-21  Cinema City Kinepolis         12:30 Sala 13 2D/NAP · 15:00 Sala 13 2D/NAP · 16:00 Sala 14 2D/NAP · 17:30 Sala 13 2D/NAP · 18:30 Sala 14 2D/NAP · 20:00 Sala 13 2D/NAP · 21:00 Sala 14 2D/NAP · 22:30 Sala 13 2D/NAP
-  2026-06-21  Cinema City Poznań Plaza      14:30 Sala 8 2D/NAP · 17:00 Sala 8 2D/NAP · 19:30 Sala 8 2D/NAP · 22:00 Sala 8 2D/NAP
+  2026-06-21  Cinema City Kinepolis         12:30 Sala 13 2D/NAP/LASER · 15:00 Sala 13 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 17:30 Sala 13 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:00 Sala 13 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER · 22:30 Sala 13 2D/NAP/LASER
+  2026-06-21  Cinema City Poznań Plaza      14:30 Sala 8 2D/NAP/LASER · 17:00 Sala 8 2D/NAP/LASER · 19:30 Sala 8 2D/NAP/LASER · 22:00 Sala 8 2D/NAP/LASER
   2026-06-21  Helios Posnania               18:45 2D/NAP
   2026-06-21  Kino Pałacowe                 14:30 Sala 2 - Audiowizualna · 18:30 Sala 2 - Audiowizualna
   2026-06-22  Kino Pałacowe                 20:45 Sala 1 - Kinowa
@@ -599,8 +599,8 @@ cinemaScrapes:
   Helios Sosnowiec / BTS World Tour ‘ARIRANG’ in Busan: Live Viewing / —
   Helios Łódź / BTS World Tour ‘ARIRANG’ in Busan: Live Viewing / —
 showings:
-  2026-06-13  Cinema City Kinepolis         11:45 Sala 6 2D/NAP
-  2026-06-13  Cinema City Poznań Plaza      11:45 Sala 3 2D/NAP
+  2026-06-13  Cinema City Kinepolis         11:45 Sala 6 2D/NAP/LASER
+  2026-06-13  Cinema City Poznań Plaza      11:45 Sala 3 2D/NAP/LASER
 
 === Bts world tour 'arirang' in busan: live viewing (encore) ===
 displayTitle:      Bts world tour 'arirang' in busan: live viewing (encore)
@@ -665,8 +665,8 @@ cinemaScrapes:
   Helios Sosnowiec / BTS World Tour ‘ARIRANG’ in Busan: Live Viewing / —
   Helios Łódź / BTS World Tour ‘ARIRANG’ in Busan: Live Viewing / —
 showings:
-  2026-06-13  Cinema City Kinepolis         15:30 Sala 6 2D/NAP
-  2026-06-13  Cinema City Poznań Plaza      15:30 Sala 3 2D/NAP
+  2026-06-13  Cinema City Kinepolis         15:30 Sala 6 2D/NAP/LASER
+  2026-06-13  Cinema City Poznań Plaza      15:30 Sala 3 2D/NAP/LASER
 
 === BTS World Tour ‘Arirang’ in Busan: Live Viewing ===
 displayTitle:      BTS World Tour ‘Arirang’ in Busan: Live Viewing
@@ -1513,17 +1513,17 @@ cinemaScrapes:
   Kinoteatr Rondo / Diabeł ubiera się u Prady 2 / —
   Kinoteka / Diabeł ubiera się u Prady 2 / 2026
 showings:
-  2026-06-08  Cinema City Kinepolis         16:30 Sala 6 2D/NAP · 18:40 Sala 16 2D/NAP · 19:10 Sala 6 2D/NAP · 21:50 Sala 6 2D/NAP · 21:50 Sala 13 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      15:30 Sala 7 2D/NAP · 18:20 Sala 7 2D/NAP · 21:10 Sala 7 2D/NAP
+  2026-06-08  Cinema City Kinepolis         16:30 Sala 6 2D/NAP/LASER · 18:40 Sala 16 2D/NAP/LASER · 19:10 Sala 6 2D/NAP/LASER · 21:50 Sala 6 2D/NAP/LASER · 21:50 Sala 13 2D/NAP/LASER
+  2026-06-08  Cinema City Poznań Plaza      15:30 Sala 7 2D/NAP/LASER · 18:20 Sala 7 2D/NAP/LASER · 21:10 Sala 7 2D/NAP/LASER
   2026-06-08  Helios Posnania               18:15 Sala 3 2D/NAP · 21:00 Sala 3 2D/NAP
-  2026-06-09  Cinema City Kinepolis         16:30 Sala 6 2D/NAP · 18:40 Sala 16 2D/NAP · 19:10 Sala 6 2D/NAP · 21:50 Sala 6 2D/NAP · 21:50 Sala 13 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      15:30 Sala 7 2D/NAP · 18:20 Sala 7 2D/NAP · 21:10 Sala 7 2D/NAP
+  2026-06-09  Cinema City Kinepolis         16:30 Sala 6 2D/NAP/LASER · 18:40 Sala 16 2D/NAP/LASER · 19:10 Sala 6 2D/NAP/LASER · 21:50 Sala 6 2D/NAP/LASER · 21:50 Sala 13 2D/NAP/LASER
+  2026-06-09  Cinema City Poznań Plaza      15:30 Sala 7 2D/NAP/LASER · 18:20 Sala 7 2D/NAP/LASER · 21:10 Sala 7 2D/NAP/LASER
   2026-06-09  Helios Posnania               18:15 Sala 3 2D/NAP · 21:00 Sala 3 2D/NAP
-  2026-06-10  Cinema City Kinepolis         16:30 Sala 6 2D/NAP · 18:40 Sala 16 2D/NAP · 19:10 Sala 6 2D/NAP · 21:50 Sala 13 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      20:20 Sala 6 2D/NAP
+  2026-06-10  Cinema City Kinepolis         16:30 Sala 6 2D/NAP/LASER · 18:40 Sala 16 2D/NAP/LASER · 19:10 Sala 6 2D/NAP/LASER · 21:50 Sala 13 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      20:20 Sala 6 2D/NAP/LASER
   2026-06-10  Helios Posnania               13:50 Sala 8 2D/NAP
-  2026-06-11  Cinema City Kinepolis         16:30 Sala 6 2D/NAP · 18:40 Sala 16 2D/NAP · 19:10 Sala 6 2D/NAP · 21:30 Sala 16 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      20:20 Sala 6 2D/NAP
+  2026-06-11  Cinema City Kinepolis         16:30 Sala 6 2D/NAP/LASER · 18:40 Sala 16 2D/NAP/LASER · 19:10 Sala 6 2D/NAP/LASER · 21:30 Sala 16 2D/NAP/LASER
+  2026-06-11  Cinema City Poznań Plaza      20:20 Sala 6 2D/NAP/LASER
   2026-06-11  Helios Posnania               13:50 Sala 8 2D/NAP
 
 === DKF Zamek: O dziewczynie skaczącej przez czas ===
@@ -2133,19 +2133,19 @@ cinemaScrapes:
   Piast / DRZEWO MAGII / —
   Pionier / Drzewo magii / —
 showings:
-  2026-06-08  Cinema City Kinepolis         12:00 Sala 13 2D/DUB · 16:00 Sala 1 2D/DUB · 18:40 Sala 8 2D/DUB
-  2026-06-08  Cinema City Poznań Plaza      09:30 Sala 6 2D/DUB · 11:50 Sala 1 2D/DUB · 16:40 Sala 1 2D/DUB
+  2026-06-08  Cinema City Kinepolis         12:00 Sala 13 2D/DUB/LASER · 16:00 Sala 1 2D/DUB/LASER · 18:40 Sala 8 2D/DUB/LASER
+  2026-06-08  Cinema City Poznań Plaza      09:30 Sala 6 2D/DUB/LASER · 11:50 Sala 1 2D/DUB/LASER · 16:40 Sala 1 2D/DUB/LASER
   2026-06-08  Helios Posnania               10:00 Sala 2 2D/DUB · 13:45 Sala 5 - Dream 2D/DUB · 16:30 Sala 6 2D/DUB
-  2026-06-09  Cinema City Kinepolis         10:00 Sala 10 2D/DUB · 10:30 Sala 12 2D/DUB · 12:00 Sala 13 2D/DUB · 16:00 Sala 1 2D/DUB · 18:40 Sala 8 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      10:10 Sala 6 2D/DUB · 11:50 Sala 1 2D/DUB · 16:40 Sala 1 2D/DUB
+  2026-06-09  Cinema City Kinepolis         10:00 Sala 10 2D/DUB/LASER · 10:30 Sala 12 2D/DUB/LASER · 12:00 Sala 13 2D/DUB/LASER · 16:00 Sala 1 2D/DUB/LASER · 18:40 Sala 8 2D/DUB/LASER
+  2026-06-09  Cinema City Poznań Plaza      10:10 Sala 6 2D/DUB/LASER · 11:50 Sala 1 2D/DUB/LASER · 16:40 Sala 1 2D/DUB/LASER
   2026-06-09  Helios Posnania               10:00 Sala 4 2D/DUB · 13:45 Sala 5 - Dream 2D/DUB · 16:30 Sala 6 2D/DUB
   2026-06-09  Kino Bułgarska 19             16:40 Sala Dzienniki Motocyklowe
   2026-06-09  Kino Malta Charlie Monroe     16:10 Sala Marilyn
-  2026-06-10  Cinema City Kinepolis         12:00 Sala 13 2D/DUB · 16:00 Sala 1 2D/DUB · 18:40 Sala 8 2D/DUB
-  2026-06-10  Cinema City Poznań Plaza      10:00 Sala 6 2D/DUB · 11:10 Sala 1 2D/DUB · 16:00 Sala 1 2D/DUB
+  2026-06-10  Cinema City Kinepolis         12:00 Sala 13 2D/DUB/LASER · 16:00 Sala 1 2D/DUB/LASER · 18:40 Sala 8 2D/DUB/LASER
+  2026-06-10  Cinema City Poznań Plaza      10:00 Sala 6 2D/DUB/LASER · 11:10 Sala 1 2D/DUB/LASER · 16:00 Sala 1 2D/DUB/LASER
   2026-06-10  Helios Posnania               11:10 Sala 8 2D/DUB · 13:10 Sala 3 2D/DUB · 15:50 Sala 3 2D/DUB
-  2026-06-11  Cinema City Kinepolis         12:00 Sala 13 2D/DUB · 16:00 Sala 1 2D/DUB · 18:40 Sala 8 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      10:00 Sala 1 2D/DUB · 16:00 Sala 1 2D/DUB
+  2026-06-11  Cinema City Kinepolis         12:00 Sala 13 2D/DUB/LASER · 16:00 Sala 1 2D/DUB/LASER · 18:40 Sala 8 2D/DUB/LASER
+  2026-06-11  Cinema City Poznań Plaza      10:00 Sala 1 2D/DUB/LASER · 16:00 Sala 1 2D/DUB/LASER
   2026-06-11  Helios Posnania               11:10 Sala 2 2D/DUB · 13:10 Sala 3 2D/DUB · 15:50 Sala 3 2D/DUB
   2026-06-11  Kino Bułgarska 19             16:00 Sala Dzienniki Motocyklowe
 
@@ -2330,24 +2330,24 @@ cinemaScrapes:
   Wybrzeże / Dzień objawienia / —
   Świt Zwoleń / Dzień objawienia / —
 showings:
-  2026-06-10  Cinema City Kinepolis         12:10 Sala 14 2D/NAP · 14:10 Sala 12 2D/NAP · 15:20 Sala 14 2D/NAP · 17:20 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 20:30 Sala 12 2D/NAP · 21:40 Sala 14 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP · 13:40 Sala 3 2D/NAP · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP · 20:00 Sala 3 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP · 21:30 Sala 2 2D/NAP
+  2026-06-10  Cinema City Kinepolis         12:10 Sala 14 2D/NAP/LASER · 14:10 Sala 12 2D/NAP/LASER · 15:20 Sala 14 2D/NAP/LASER · 17:20 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:40 Sala 14 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP/LASER · 13:40 Sala 3 2D/NAP/LASER · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 21:30 Sala 2 2D/NAP/LASER
   2026-06-10  Helios Posnania               14:15 Sala 5 - Dream 2D/NAP/ATMOS · 17:30 Sala 5 - Dream 2D/NAP/ATMOS · 20:00 Sala 2 2D/NAP
   2026-06-10  Kino Rialto                   21:15
-  2026-06-11  Cinema City Kinepolis         12:10 Sala 14 2D/NAP · 14:10 Sala 12 2D/NAP · 15:20 Sala 14 2D/NAP · 17:20 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 20:30 Sala 12 2D/NAP · 21:40 Sala 14 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP · 13:40 Sala 3 2D/NAP · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP · 20:00 Sala 3 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP · 21:30 Sala 2 2D/NAP
+  2026-06-11  Cinema City Kinepolis         12:10 Sala 14 2D/NAP/LASER · 14:10 Sala 12 2D/NAP/LASER · 15:20 Sala 14 2D/NAP/LASER · 17:20 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:40 Sala 14 2D/NAP/LASER
+  2026-06-11  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP/LASER · 13:40 Sala 3 2D/NAP/LASER · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 21:30 Sala 2 2D/NAP/LASER
   2026-06-11  Helios Posnania               14:15 Sala 5 - Dream 2D/NAP/ATMOS · 17:30 Sala 5 - Dream 2D/NAP/ATMOS · 20:00 Sala 1 2D/NAP
   2026-06-11  Kino Rialto                   20:45
-  2026-06-12  Cinema City Kinepolis         11:00 Sala 12 2D/NAP · 12:10 Sala 14 2D/NAP · 14:10 Sala 12 2D/NAP · 15:20 Sala 14 2D/NAP · 17:20 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 20:30 Sala 12 2D/NAP · 21:40 Sala 14 2D/NAP
-  2026-06-12  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP · 11:00 Sala IMAX IMAX/2D/NAP · 13:40 Sala 3 2D/NAP · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP · 17:20 Sala IMAX IMAX/2D/NAP · 20:00 Sala 3 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP
+  2026-06-12  Cinema City Kinepolis         11:00 Sala 12 2D/NAP/LASER · 12:10 Sala 14 2D/NAP/LASER · 14:10 Sala 12 2D/NAP/LASER · 15:20 Sala 14 2D/NAP/LASER · 17:20 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:40 Sala 14 2D/NAP/LASER
+  2026-06-12  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP/LASER · 11:00 Sala IMAX IMAX/2D/NAP · 13:40 Sala 3 2D/NAP/LASER · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP/LASER · 17:20 Sala IMAX IMAX/2D/NAP · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP
   2026-06-12  Helios Posnania               14:20 Sala 1 2D/NAP · 17:35 Sala 1 2D/NAP · 19:15 Sala 7 - Dream 2D/NAP/ATMOS · 20:45 Sala 1 2D/NAP
   2026-06-12  Kino Rialto                   18:00
-  2026-06-13  Cinema City Kinepolis         11:00 Sala 12 2D/NAP · 12:10 Sala 14 2D/NAP · 14:10 Sala 12 2D/NAP · 15:20 Sala 14 2D/NAP · 17:20 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 20:30 Sala 12 2D/NAP · 21:40 Sala 14 2D/NAP
-  2026-06-13  Cinema City Poznań Plaza      10:30 Sala 8 2D/NAP · 11:00 Sala IMAX IMAX/2D/NAP · 13:40 Sala 8 2D/NAP · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 8 2D/NAP · 17:20 Sala IMAX IMAX/2D/NAP · 20:00 Sala 8 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP
+  2026-06-13  Cinema City Kinepolis         11:00 Sala 12 2D/NAP/LASER · 12:10 Sala 14 2D/NAP/LASER · 14:10 Sala 12 2D/NAP/LASER · 15:20 Sala 14 2D/NAP/LASER · 17:20 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:40 Sala 14 2D/NAP/LASER
+  2026-06-13  Cinema City Poznań Plaza      10:30 Sala 8 2D/NAP/LASER · 11:00 Sala IMAX IMAX/2D/NAP · 13:40 Sala 8 2D/NAP/LASER · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 8 2D/NAP/LASER · 17:20 Sala IMAX IMAX/2D/NAP · 20:00 Sala 8 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP
   2026-06-13  Helios Posnania               14:15 Sala 7 - Dream 2D/NAP/ATMOS · 17:30 Sala 7 - Dream 2D/NAP/ATMOS · 19:15 Sala 3 2D/NAP · 20:45 Sala 7 - Dream 2D/NAP/ATMOS
   2026-06-13  Kino Rialto                   19:30
-  2026-06-14  Cinema City Kinepolis         12:10 Sala 14 2D/NAP · 14:10 Sala 12 2D/NAP · 15:20 Sala 14 2D/NAP · 17:20 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 20:30 Sala 12 2D/NAP · 21:40 Sala 14 2D/NAP
-  2026-06-14  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP · 11:00 Sala IMAX IMAX/2D/NAP · 13:40 Sala 3 2D/NAP · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP · 17:20 Sala IMAX IMAX/2D/NAP · 20:00 Sala 3 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP
+  2026-06-14  Cinema City Kinepolis         12:10 Sala 14 2D/NAP/LASER · 14:10 Sala 12 2D/NAP/LASER · 15:20 Sala 14 2D/NAP/LASER · 17:20 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:40 Sala 14 2D/NAP/LASER
+  2026-06-14  Cinema City Poznań Plaza      10:30 Sala 3 2D/NAP/LASER · 11:00 Sala IMAX IMAX/2D/NAP · 13:40 Sala 3 2D/NAP/LASER · 14:10 Sala IMAX IMAX/2D/NAP · 16:50 Sala 3 2D/NAP/LASER · 17:20 Sala IMAX IMAX/2D/NAP · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP
   2026-06-14  Helios Posnania               14:15 Sala 1 2D/NAP · 17:30 Sala 1 2D/NAP · 19:15 Sala 7 - Dream 2D/NAP/ATMOS · 20:45 Sala 1 2D/NAP
   2026-06-14  Kino Rialto                   19:15
   2026-06-15  Kino Rialto                   18:00
@@ -2503,11 +2503,11 @@ cinemaScrapes:
   Wybrzeże / Dzień objawienia / —
   Świt Zwoleń / Dzień objawienia / —
 showings:
-  2026-06-10  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB
-  2026-06-12  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB
-  2026-06-13  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB
-  2026-06-14  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB
+  2026-06-10  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
+  2026-06-11  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
+  2026-06-12  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
+  2026-06-13  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
+  2026-06-14  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
 
 === Dzikie z natury ===
 displayTitle:      Dzikie z natury
@@ -3322,17 +3322,17 @@ cinemaScrapes:
   Przedwiośnie / Gwiezdne wojny: Mandalorian i Grogu / —
   Wybrzeże / Mandalorian i grogu / —
 showings:
-  2026-06-08  Cinema City Kinepolis         12:20 Sala 17 2D/DUB · 13:40 Sala 12 2D/DUB · 15:20 Sala 17 2D/NAP · 15:50 Sala 8 2D/DUB · 16:40 Sala 12 2D/DUB · 17:20 Sala 7 2D/NAP · 18:15 Sala 17 2D/NAP · 19:30 Sala 12 2D/NAP · 20:20 Sala 7 2D/NAP · 21:15 Sala 17 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      10:00 Sala 9 2D/DUB · 11:30 Sala IMAX IMAX/3D/DUB · 13:00 Sala 9 2D/DUB · 16:00 Sala 9 2D/NAP · 16:20 Sala 3 2D/DUB · 17:30 Sala IMAX IMAX/3D/NAP · 19:00 Sala 9 2D/NAP · 22:00 Sala 9 2D/NAP
+  2026-06-08  Cinema City Kinepolis         12:20 Sala 17 2D/DUB/LASER · 13:40 Sala 12 2D/DUB/LASER · 15:20 Sala 17 2D/NAP/LASER · 15:50 Sala 8 2D/DUB/LASER · 16:40 Sala 12 2D/DUB/LASER · 17:20 Sala 7 2D/NAP/LASER · 18:15 Sala 17 2D/NAP/LASER · 19:30 Sala 12 2D/NAP/LASER · 20:20 Sala 7 2D/NAP/LASER · 21:15 Sala 17 2D/NAP/LASER
+  2026-06-08  Cinema City Poznań Plaza      10:00 Sala 9 2D/DUB/LASER · 11:30 Sala IMAX IMAX/3D/DUB · 13:00 Sala 9 2D/DUB/LASER · 16:00 Sala 9 2D/NAP/LASER · 16:20 Sala 3 2D/DUB/LASER · 17:30 Sala IMAX IMAX/3D/NAP · 19:00 Sala 9 2D/NAP/LASER · 22:00 Sala 9 2D/NAP/LASER
   2026-06-08  Helios Posnania               10:30 Sala 4 2D/DUB · 11:30 Sala 1 2D/DUB · 14:30 Sala 1 2D/NAP · 17:30 Sala 1 2D/DUB · 18:30 Sala 7 - Dream 2D/DUB/ATMOS · 20:30 Sala 1 2D/NAP · 21:20 Sala 7 - Dream 2D/NAP/ATMOS
-  2026-06-09  Cinema City Kinepolis         12:20 Sala 17 2D/DUB · 13:40 Sala 12 2D/DUB · 15:20 Sala 17 2D/NAP · 15:50 Sala 8 2D/DUB · 16:40 Sala 12 2D/DUB · 17:20 Sala 7 2D/NAP · 18:15 Sala 17 2D/NAP · 19:30 Sala 12 2D/NAP · 20:20 Sala 7 2D/NAP · 21:15 Sala 17 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      09:30 Sala 9 2D/NAP · 11:30 Sala IMAX IMAX/3D/DUB · 13:00 Sala 9 2D/DUB · 16:00 Sala 9 2D/NAP · 16:20 Sala 3 2D/DUB · 17:30 Sala IMAX IMAX/3D/NAP · 19:00 Sala 9 2D/NAP · 22:00 Sala 9 2D/NAP
+  2026-06-09  Cinema City Kinepolis         12:20 Sala 17 2D/DUB/LASER · 13:40 Sala 12 2D/DUB/LASER · 15:20 Sala 17 2D/NAP/LASER · 15:50 Sala 8 2D/DUB/LASER · 16:40 Sala 12 2D/DUB/LASER · 17:20 Sala 7 2D/NAP/LASER · 18:15 Sala 17 2D/NAP/LASER · 19:30 Sala 12 2D/NAP/LASER · 20:20 Sala 7 2D/NAP/LASER · 21:15 Sala 17 2D/NAP/LASER
+  2026-06-09  Cinema City Poznań Plaza      09:30 Sala 9 2D/NAP/LASER · 11:30 Sala IMAX IMAX/3D/DUB · 13:00 Sala 9 2D/DUB/LASER · 16:00 Sala 9 2D/NAP/LASER · 16:20 Sala 3 2D/DUB/LASER · 17:30 Sala IMAX IMAX/3D/NAP · 19:00 Sala 9 2D/NAP/LASER · 22:00 Sala 9 2D/NAP/LASER
   2026-06-09  Helios Posnania               11:30 Sala 1 2D/DUB · 14:30 Sala 1 2D/NAP · 17:30 Sala 1 2D/DUB · 18:30 Sala 7 - Dream 2D/DUB/ATMOS · 20:30 Sala 1 2D/NAP · 21:20 Sala 7 - Dream 2D/NAP/ATMOS
-  2026-06-10  Cinema City Kinepolis         15:50 Sala 8 2D/DUB · 17:20 Sala 7 2D/NAP · 20:20 Sala 7 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      10:00 Sala 9 2D/DUB · 13:00 Sala 9 2D/DUB · 16:00 Sala 9 2D/NAP · 19:00 Sala 9 2D/NAP · 22:00 Sala 9 2D/NAP
+  2026-06-10  Cinema City Kinepolis         15:50 Sala 8 2D/DUB/LASER · 17:20 Sala 7 2D/NAP/LASER · 20:20 Sala 7 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      10:00 Sala 9 2D/DUB/LASER · 13:00 Sala 9 2D/DUB/LASER · 16:00 Sala 9 2D/NAP/LASER · 19:00 Sala 9 2D/NAP/LASER · 22:00 Sala 9 2D/NAP/LASER
   2026-06-10  Helios Posnania               11:20 Sala 5 - Dream 2D/DUB/ATMOS · 18:30 Sala 3 2D/NAP · 20:45 Sala 5 - Dream 2D/NAP/ATMOS
-  2026-06-11  Cinema City Kinepolis         15:50 Sala 8 2D/DUB · 17:20 Sala 7 2D/NAP · 20:20 Sala 7 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      10:00 Sala 9 2D/DUB · 13:00 Sala 9 2D/DUB · 16:00 Sala 9 2D/NAP · 19:00 Sala 9 2D/NAP · 22:00 Sala 9 2D/NAP
+  2026-06-11  Cinema City Kinepolis         15:50 Sala 8 2D/DUB/LASER · 17:20 Sala 7 2D/NAP/LASER · 20:20 Sala 7 2D/NAP/LASER
+  2026-06-11  Cinema City Poznań Plaza      10:00 Sala 9 2D/DUB/LASER · 13:00 Sala 9 2D/DUB/LASER · 16:00 Sala 9 2D/NAP/LASER · 19:00 Sala 9 2D/NAP/LASER · 22:00 Sala 9 2D/NAP/LASER
   2026-06-11  Helios Posnania               11:20 Sala 5 - Dream 2D/DUB/ATMOS · 12:15 Sala 6 2D/NAP · 17:15 Sala 4 2D/DUB · 20:15 Sala 4 2D/NAP · 20:45 Sala 5 - Dream 2D/NAP/ATMOS
 
 === Głos Hind Rajab ===
@@ -3482,7 +3482,7 @@ cinemaScrapes:
   Cinema City Zielona Góra / John Williams - A Tribute / 2026
 showings:
   2026-06-10  Cinema City Kinepolis         18:20 Sala 5 2D
-  2026-06-10  Cinema City Poznań Plaza      17:10 Sala 4 2D
+  2026-06-10  Cinema City Poznań Plaza      17:10 Sala 4 2D/LASER
 
 === K-popowe łowczynie demonów ===
 displayTitle:      K-popowe łowczynie demonów
@@ -3606,17 +3606,17 @@ cinemaScrapes:
   Świt / K-popowe łowczynie demonów / —
   Świt Zwoleń / K-popowe łowczynie demonów: karaoke / —
 showings:
-  2026-06-10  Cinema City Kinepolis         15:10 Sala 11 2D/NAP · 15:40 Sala 17 2D/NAP · 17:30 Sala 11 2D/NAP · 18:00 Sala 17 2D/NAP · 19:50 Sala 11 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP · 18:00 Sala 6 2D/NAP
+  2026-06-10  Cinema City Kinepolis         15:10 Sala 11 2D/NAP/LASER · 15:40 Sala 17 2D/NAP · 17:30 Sala 11 2D/NAP/LASER · 18:00 Sala 17 2D/NAP · 19:50 Sala 11 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP/LASER · 18:00 Sala 6 2D/NAP/LASER
   2026-06-11  Cinema City Kinepolis         15:10 Sala 11 2D/NAP · 15:40 Sala 17 2D/NAP · 17:30 Sala 11 2D/NAP · 18:00 Sala 17 2D/NAP · 19:50 Sala 11 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP · 18:00 Sala 6 2D/NAP
+  2026-06-11  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP/LASER · 18:00 Sala 6 2D/NAP/LASER
   2026-06-12  Cinema City Kinepolis         15:10 Sala 11 2D/NAP · 15:40 Sala 17 2D/NAP · 17:30 Sala 11 2D/NAP · 18:00 Sala 17 2D/NAP · 19:50 Sala 11 2D/NAP
-  2026-06-12  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP · 18:00 Sala 6 2D/NAP
+  2026-06-12  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP/LASER · 18:00 Sala 6 2D/NAP/LASER
   2026-06-13  Cinema City Kinepolis         15:10 Sala 11 2D/NAP · 15:40 Sala 17 2D/NAP · 17:30 Sala 11 2D/NAP · 18:00 Sala 17 2D/NAP · 19:50 Sala 11 2D/NAP
-  2026-06-13  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP · 18:00 Sala 6 2D/NAP
+  2026-06-13  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP/LASER · 18:00 Sala 6 2D/NAP/LASER
   2026-06-13  Kino Rialto                   13:45
   2026-06-14  Cinema City Kinepolis         15:10 Sala 11 2D/NAP · 15:40 Sala 17 2D/NAP · 17:30 Sala 11 2D/NAP · 18:00 Sala 17 2D/NAP · 19:50 Sala 11 2D/NAP
-  2026-06-14  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP · 18:00 Sala 6 2D/NAP
+  2026-06-14  Cinema City Poznań Plaza      15:40 Sala 6 2D/NAP/LASER · 18:00 Sala 6 2D/NAP/LASER
   2026-06-14  Kino Rialto                   13:45
 
 === K-popowe Łowczynie Demonów: Karaoke ===
@@ -4226,9 +4226,9 @@ cinemaScrapes:
   Kino Pałacowe / DKF Zamek: O dziewczynie skaczącej przez czas / 2006
 showings:
   2026-06-13  Cinema City Kinepolis         16:30 Sala 3 2D/NAP
-  2026-06-13  Cinema City Poznań Plaza      16:00 Sala 2 2D/NAP
+  2026-06-13  Cinema City Poznań Plaza      16:00 Sala 2 2D/NAP/LASER
   2026-06-14  Cinema City Kinepolis         16:30 Sala 3 2D/NAP
-  2026-06-14  Cinema City Poznań Plaza      16:00 Sala 2 2D/NAP
+  2026-06-14  Cinema City Poznań Plaza      16:00 Sala 2 2D/NAP/LASER
 
 === Kopnęłabym cię, gdybym mogła ===
 displayTitle:      Kopnęłabym cię, gdybym mogła
@@ -4323,14 +4323,14 @@ cinemaScrapes:
   Kino Nowe Horyzonty / Kosmiczny Mecz 30. Rocznica / 1996
   Koneckie Centrum Kultury / Kosmiczny mecz. 30 rocznica / —
 showings:
-  2026-06-08  Cinema City Kinepolis         17:30 Sala 2 2D/DUB
-  2026-06-08  Cinema City Poznań Plaza      15:50 Sala 2 2D/DUB
-  2026-06-09  Cinema City Kinepolis         17:30 Sala 2 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      15:50 Sala 2 2D/DUB
-  2026-06-10  Cinema City Kinepolis         17:30 Sala 2 2D/DUB
-  2026-06-10  Cinema City Poznań Plaza      14:10 Sala 2 2D/DUB
-  2026-06-11  Cinema City Kinepolis         17:30 Sala 2 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      14:10 Sala 2 2D/DUB
+  2026-06-08  Cinema City Kinepolis         17:30 Sala 2 2D/DUB/LASER
+  2026-06-08  Cinema City Poznań Plaza      15:50 Sala 2 2D/DUB/LASER
+  2026-06-09  Cinema City Kinepolis         17:30 Sala 2 2D/DUB/LASER
+  2026-06-09  Cinema City Poznań Plaza      15:50 Sala 2 2D/DUB/LASER
+  2026-06-10  Cinema City Kinepolis         17:30 Sala 2 2D/DUB/LASER
+  2026-06-10  Cinema City Poznań Plaza      14:10 Sala 2 2D/DUB/LASER
+  2026-06-11  Cinema City Kinepolis         17:30 Sala 2 2D/DUB/LASER
+  2026-06-11  Cinema City Poznań Plaza      14:10 Sala 2 2D/DUB/LASER
 
 === Krajobraz po bitwie ===
 displayTitle:      Krajobraz po bitwie
@@ -4514,10 +4514,10 @@ cinemaScrapes:
   Kino Studyjne Kadr / Kurozając i świątynia świstaka / —
   Kinoteatr Rondo / Kurozając i świątynia Świstaka (2025) / —
 showings:
-  2026-06-08  Cinema City Poznań Plaza      10:00 Sala 4 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      10:00 Sala 4 2D/DUB
+  2026-06-08  Cinema City Poznań Plaza      10:00 Sala 4 2D/DUB/LASER
+  2026-06-09  Cinema City Poznań Plaza      10:00 Sala 4 2D/DUB/LASER
   2026-06-10  Cinema City Poznań Plaza      10:00 Sala 4 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      10:00 Sala 4 2D/DUB
+  2026-06-11  Cinema City Poznań Plaza      10:00 Sala 4 2D/DUB/LASER
 
 === La grazia ===
 displayTitle:      La grazia
@@ -4596,8 +4596,8 @@ cinemaScrapes:
   Cinema City Wroclavia / Ladies Night - Narodziny gwiazdy / 2018
   Cinema City Zielona Góra / Ladies Night - Narodziny gwiazdy / 2018
 showings:
-  2026-06-16  Cinema City Kinepolis         19:00 Sala 15 2D/NAP
-  2026-06-16  Cinema City Poznań Plaza      19:00 Sala 6 2D/NAP
+  2026-06-16  Cinema City Kinepolis         19:00 Sala 15 2D/NAP/LASER
+  2026-06-16  Cinema City Poznań Plaza      19:00 Sala 6 2D/NAP/LASER
 
 === Maraton Horrorów ===
 displayTitle:      Maraton Horrorów
@@ -4650,8 +4650,8 @@ cinemaScrapes:
   Cinema City Wroclavia / Maraton Horrorów / —
   Cinema City Zielona Góra / Maraton Horrorów / —
 showings:
-  2026-06-19  Cinema City Kinepolis         21:00 Sala 15 2D/NAP
-  2026-06-19  Cinema City Poznań Plaza      21:00 Sala 2 2D/NAP
+  2026-06-19  Cinema City Kinepolis         21:00 Sala 15 2D/NAP/LASER
+  2026-06-19  Cinema City Poznań Plaza      21:00 Sala 2 2D/NAP/LASER
 
 === Maraton horrorów ===
 displayTitle:      Maraton horrorów
@@ -4879,17 +4879,17 @@ cinemaScrapes:
   Planet Cinema / Michael / —
   Teatr Elektryczny / Michael / —
 showings:
-  2026-06-08  Cinema City Kinepolis         16:40 Sala 18 2D/NAP · 19:30 Sala 18 2D/NAP · 20:10 Sala 9 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      19:20 Sala 3 2D/NAP · 22:10 Sala 3 2D/NAP
+  2026-06-08  Cinema City Kinepolis         16:40 Sala 18 2D/NAP/LASER · 19:30 Sala 18 2D/NAP/LASER · 20:10 Sala 9 2D/NAP
+  2026-06-08  Cinema City Poznań Plaza      19:20 Sala 3 2D/NAP/LASER · 22:10 Sala 3 2D/NAP/LASER
   2026-06-08  Helios Posnania               15:40 Sala 7 - Dream 2D/NAP/ATMOS · 19:45 Sala 2 2D/NAP
-  2026-06-09  Cinema City Kinepolis         10:00 Sala 11 2D/NAP · 16:40 Sala 18 2D/NAP · 19:30 Sala 18 2D/NAP · 20:10 Sala 9 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      19:20 Sala 3 2D/NAP · 22:10 Sala 3 2D/NAP
+  2026-06-09  Cinema City Kinepolis         10:00 Sala 11 2D/NAP · 16:40 Sala 18 2D/NAP/LASER · 19:30 Sala 18 2D/NAP/LASER · 20:10 Sala 9 2D/NAP
+  2026-06-09  Cinema City Poznań Plaza      19:20 Sala 3 2D/NAP/LASER · 22:10 Sala 3 2D/NAP/LASER
   2026-06-09  Helios Posnania               15:40 Sala 7 - Dream 2D/NAP/ATMOS · 19:45 Sala 2 2D/NAP
-  2026-06-10  Cinema City Kinepolis         16:40 Sala 18 2D/NAP · 19:30 Sala 18 2D/NAP · 20:10 Sala 9 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      18:40 Sala 2 2D/NAP
+  2026-06-10  Cinema City Kinepolis         16:40 Sala 18 2D/NAP/LASER · 19:30 Sala 18 2D/NAP/LASER · 20:10 Sala 9 2D/NAP
+  2026-06-10  Cinema City Poznań Plaza      18:40 Sala 2 2D/NAP/LASER
   2026-06-10  Helios Posnania               14:00 Sala 7 - Dream 2D/NAP/ATMOS · 18:50 Sala 8 2D/NAP
-  2026-06-11  Cinema City Kinepolis         16:40 Sala 18 2D/NAP · 19:30 Sala 18 2D/NAP · 20:10 Sala 9 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      18:40 Sala 2 2D/NAP
+  2026-06-11  Cinema City Kinepolis         16:40 Sala 18 2D/NAP/LASER · 19:30 Sala 18 2D/NAP/LASER · 20:10 Sala 9 2D/NAP
+  2026-06-11  Cinema City Poznań Plaza      18:40 Sala 2 2D/NAP/LASER
   2026-06-11  Helios Posnania               14:10 Sala 7 - Dream 2D/NAP/ATMOS · 19:00 Sala 8 2D/NAP
 
 === Mikey i Nicky ===
@@ -5045,9 +5045,9 @@ cinemaScrapes:
   OKF Iluzja / Milczenie owiec / —
   Planet Cinema / Milczenie owiec / —
 showings:
-  2026-06-12  Cinema City Poznań Plaza      19:00 Sala 7 2D/NAP
-  2026-06-13  Cinema City Poznań Plaza      19:00 Sala 7 2D/NAP
-  2026-06-14  Cinema City Poznań Plaza      19:00 Sala 7 2D/NAP
+  2026-06-12  Cinema City Poznań Plaza      19:00 Sala 7 2D/NAP/LASER
+  2026-06-13  Cinema City Poznań Plaza      19:00 Sala 7 2D/NAP/LASER
+  2026-06-14  Cinema City Poznań Plaza      19:00 Sala 7 2D/NAP/LASER
   2026-06-14  Kino Pałacowe                 18:00 Sala 1 - Kinowa
   2026-06-25  Kino Pałacowe                 20:00 Sala 1 - Kinowa
   2026-06-28  Helios Posnania               15:30 2D/NAP
@@ -5185,8 +5185,8 @@ cinemaScrapes:
   Cinema City Zakopianka / Minimaraton Superman i Supergirl / —
   Cinema City Zielona Góra / Minimaraton Superman i Supergirl / —
 showings:
-  2026-06-26  Cinema City Kinepolis         20:30 Sala 6 2D/NAP · 20:50 Sala 15 2D/NAP
-  2026-06-26  Cinema City Poznań Plaza      20:45 Sala 8 2D/NAP
+  2026-06-26  Cinema City Kinepolis         20:30 Sala 6 2D/NAP · 20:50 Sala 15 2D/NAP/LASER
+  2026-06-26  Cinema City Poznań Plaza      20:45 Sala 8 2D/NAP/LASER
 
 === Minionki i straszydła ===
 displayTitle:      Minionki i straszydła
@@ -5298,29 +5298,29 @@ cinemaScrapes:
   Planet Cinema / Minionki i straszydła / —
   Wybrzeże / Minionki i straszydła / —
 showings:
-  2026-06-26  Cinema City Kinepolis         10:10 Sala 13 2D/DUB · 11:30 Sala 17 2D/DUB · 12:20 Sala 13 2D/DUB · 13:40 Sala 17 2D/DUB · 14:30 Sala 13 2D/DUB · 15:50 Sala 17 2D/DUB · 16:40 Sala 13 2D/DUB · 18:50 Sala 13 2D/DUB
-  2026-06-26  Cinema City Poznań Plaza      10:30 Sala 6 2D/DUB · 11:30 Sala 7 2D/DUB · 12:40 Sala 6 2D/DUB · 13:40 Sala 7 2D/DUB · 14:50 Sala 6 2D/DUB · 15:50 Sala 7 2D/DUB · 17:00 Sala 6 2D/DUB · 19:10 Sala 6 2D/DUB
+  2026-06-26  Cinema City Kinepolis         10:10 Sala 13 2D/DUB/LASER · 11:30 Sala 17 2D/DUB/LASER · 12:20 Sala 13 2D/DUB/LASER · 13:40 Sala 17 2D/DUB/LASER · 14:30 Sala 13 2D/DUB/LASER · 15:50 Sala 17 2D/DUB/LASER · 16:40 Sala 13 2D/DUB/LASER · 18:50 Sala 13 2D/DUB/LASER
+  2026-06-26  Cinema City Poznań Plaza      10:30 Sala 6 2D/DUB/LASER · 11:30 Sala 7 2D/DUB/LASER · 12:40 Sala 6 2D/DUB/LASER · 13:40 Sala 7 2D/DUB/LASER · 14:50 Sala 6 2D/DUB/LASER · 15:50 Sala 7 2D/DUB/LASER · 17:00 Sala 6 2D/DUB/LASER · 19:10 Sala 6 2D/DUB/LASER
   2026-06-26  Helios Posnania               14:30 2D/DUB · 16:45 2D/DUB
-  2026-06-27  Cinema City Kinepolis         10:10 Sala 13 2D/DUB · 11:00 Sala 6 2D/DUB · 11:30 Sala 17 2D/DUB · 12:20 Sala 13 2D/DUB · 13:10 Sala 6 2D/DUB · 13:40 Sala 17 2D/DUB · 14:30 Sala 13 2D/DUB · 15:20 Sala 6 2D/DUB · 15:50 Sala 17 2D/DUB · 16:40 Sala 13 2D/DUB · 18:50 Sala 13 2D/DUB
-  2026-06-27  Cinema City Poznań Plaza      10:30 Sala 6 2D/DUB · 11:30 Sala 7 2D/DUB · 12:40 Sala 6 2D/DUB · 13:40 Sala 7 2D/DUB · 14:50 Sala 6 2D/DUB · 15:50 Sala 7 2D/DUB · 17:00 Sala 6 2D/DUB · 19:10 Sala 6 2D/DUB
+  2026-06-27  Cinema City Kinepolis         10:10 Sala 13 2D/DUB/LASER · 11:00 Sala 6 2D/DUB/LASER · 11:30 Sala 17 2D/DUB/LASER · 12:20 Sala 13 2D/DUB/LASER · 13:10 Sala 6 2D/DUB/LASER · 13:40 Sala 17 2D/DUB/LASER · 14:30 Sala 13 2D/DUB/LASER · 15:20 Sala 6 2D/DUB/LASER · 15:50 Sala 17 2D/DUB/LASER · 16:40 Sala 13 2D/DUB/LASER · 18:50 Sala 13 2D/DUB/LASER
+  2026-06-27  Cinema City Poznań Plaza      10:30 Sala 6 2D/DUB/LASER · 11:30 Sala 7 2D/DUB/LASER · 12:40 Sala 6 2D/DUB/LASER · 13:40 Sala 7 2D/DUB/LASER · 14:50 Sala 6 2D/DUB/LASER · 15:50 Sala 7 2D/DUB/LASER · 17:00 Sala 6 2D/DUB/LASER · 19:10 Sala 6 2D/DUB/LASER
   2026-06-27  Helios Posnania               12:15 2D/DUB · 14:30 2D/DUB
-  2026-06-28  Cinema City Kinepolis         10:10 Sala 13 2D/DUB · 11:00 Sala 6 2D/DUB · 11:30 Sala 17 2D/DUB · 12:20 Sala 13 2D/DUB · 13:10 Sala 6 2D/DUB · 13:40 Sala 17 2D/DUB · 14:30 Sala 13 2D/DUB · 15:20 Sala 6 2D/DUB · 15:50 Sala 17 2D/DUB · 16:40 Sala 13 2D/DUB · 18:50 Sala 13 2D/DUB
-  2026-06-28  Cinema City Poznań Plaza      10:30 Sala 6 2D/DUB · 11:30 Sala 7 2D/DUB · 12:40 Sala 6 2D/DUB · 13:40 Sala 7 2D/DUB · 14:50 Sala 6 2D/DUB · 15:50 Sala 7 2D/DUB · 17:00 Sala 6 2D/DUB · 19:10 Sala 6 2D/DUB
+  2026-06-28  Cinema City Kinepolis         10:10 Sala 13 2D/DUB/LASER · 11:00 Sala 6 2D/DUB/LASER · 11:30 Sala 17 2D/DUB/LASER · 12:20 Sala 13 2D/DUB/LASER · 13:10 Sala 6 2D/DUB/LASER · 13:40 Sala 17 2D/DUB/LASER · 14:30 Sala 13 2D/DUB/LASER · 15:20 Sala 6 2D/DUB/LASER · 15:50 Sala 17 2D/DUB/LASER · 16:40 Sala 13 2D/DUB/LASER · 18:50 Sala 13 2D/DUB/LASER
+  2026-06-28  Cinema City Poznań Plaza      10:30 Sala 6 2D/DUB/LASER · 11:30 Sala 7 2D/DUB/LASER · 12:40 Sala 6 2D/DUB/LASER · 13:40 Sala 7 2D/DUB/LASER · 14:50 Sala 6 2D/DUB/LASER · 15:50 Sala 7 2D/DUB/LASER · 17:00 Sala 6 2D/DUB/LASER · 19:10 Sala 6 2D/DUB/LASER
   2026-06-28  Helios Posnania               12:15 2D/DUB · 14:30 2D/DUB
-  2026-07-01  Cinema City Kinepolis         10:50 Sala 14 2D/DUB · 11:20 Sala 12 2D/DUB · 13:00 Sala 14 2D/DUB · 13:30 Sala 12 2D/DUB · 15:10 Sala 14 2D/DUB · 15:40 Sala 12 2D/DUB · 17:20 Sala 14 2D/DUB · 17:50 Sala 12 2D/DUB · 20:00 Sala 12 2D/DUB
-  2026-07-01  Cinema City Poznań Plaza      10:30 Sala 3 2D/DUB · 11:30 Sala 8 2D/DUB · 12:40 Sala 3 2D/DUB · 13:40 Sala 8 2D/DUB · 14:50 Sala 3 2D/DUB · 15:50 Sala 8 2D/DUB · 17:00 Sala 3 2D/DUB · 18:00 Sala 8 2D/DUB · 19:10 Sala 3 2D/DUB
+  2026-07-01  Cinema City Kinepolis         10:50 Sala 14 2D/DUB/LASER · 11:20 Sala 12 2D/DUB/LASER · 13:00 Sala 14 2D/DUB/LASER · 13:30 Sala 12 2D/DUB/LASER · 15:10 Sala 14 2D/DUB/LASER · 15:40 Sala 12 2D/DUB/LASER · 17:20 Sala 14 2D/DUB/LASER · 17:50 Sala 12 2D/DUB/LASER · 20:00 Sala 12 2D/DUB/LASER
+  2026-07-01  Cinema City Poznań Plaza      10:30 Sala 3 2D/DUB/LASER · 11:30 Sala 8 2D/DUB/LASER · 12:40 Sala 3 2D/DUB/LASER · 13:40 Sala 8 2D/DUB/LASER · 14:50 Sala 3 2D/DUB/LASER · 15:50 Sala 8 2D/DUB/LASER · 17:00 Sala 3 2D/DUB/LASER · 18:00 Sala 8 2D/DUB/LASER · 19:10 Sala 3 2D/DUB/LASER
   2026-07-01  Helios Posnania               16:00 2D/DUB · 17:30 2D/DUB
-  2026-07-02  Cinema City Kinepolis         10:50 Sala 14 2D/DUB · 11:20 Sala 12 2D/DUB · 13:00 Sala 14 2D/DUB · 13:30 Sala 12 2D/DUB · 15:10 Sala 14 2D/DUB · 15:40 Sala 12 2D/DUB · 17:20 Sala 14 2D/DUB · 17:50 Sala 12 2D/DUB · 20:00 Sala 12 2D/DUB
-  2026-07-02  Cinema City Poznań Plaza      10:30 Sala 3 2D/DUB · 11:30 Sala 8 2D/DUB · 12:40 Sala 3 2D/DUB · 13:40 Sala 8 2D/DUB · 14:50 Sala 3 2D/DUB · 15:50 Sala 8 2D/DUB · 17:00 Sala 3 2D/DUB · 18:00 Sala 8 2D/DUB · 19:10 Sala 3 2D/DUB
+  2026-07-02  Cinema City Kinepolis         10:50 Sala 14 2D/DUB/LASER · 11:20 Sala 12 2D/DUB/LASER · 13:00 Sala 14 2D/DUB/LASER · 13:30 Sala 12 2D/DUB/LASER · 15:10 Sala 14 2D/DUB/LASER · 15:40 Sala 12 2D/DUB/LASER · 17:20 Sala 14 2D/DUB/LASER · 17:50 Sala 12 2D/DUB/LASER · 20:00 Sala 12 2D/DUB/LASER
+  2026-07-02  Cinema City Poznań Plaza      10:30 Sala 3 2D/DUB/LASER · 11:30 Sala 8 2D/DUB/LASER · 12:40 Sala 3 2D/DUB/LASER · 13:40 Sala 8 2D/DUB/LASER · 14:50 Sala 3 2D/DUB/LASER · 15:50 Sala 8 2D/DUB/LASER · 17:00 Sala 3 2D/DUB/LASER · 18:00 Sala 8 2D/DUB/LASER · 19:10 Sala 3 2D/DUB/LASER
   2026-07-02  Helios Posnania               16:00 2D/DUB · 17:30 2D/DUB
-  2026-07-03  Cinema City Kinepolis         10:00 Sala 13 2D/DUB · 10:50 Sala 14 2D/DUB · 11:20 Sala 12 2D/DUB · 12:10 Sala 13 2D/DUB · 13:00 Sala 14 2D/DUB · 13:30 Sala 12 2D/DUB · 14:20 Sala 13 2D/DUB · 15:10 Sala 14 2D/DUB · 15:40 Sala 12 2D/DUB · 16:30 Sala 13 2D/DUB · 17:20 Sala 14 2D/DUB · 17:50 Sala 12 2D/DUB · 18:40 Sala 13 2D/DUB · 20:00 Sala 12 2D/DUB
-  2026-07-03  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:30 Sala 3 2D/DUB · 11:30 Sala 8 2D/DUB · 12:10 Sala IMAX IMAX/2D/DUB · 12:40 Sala 3 2D/DUB · 13:40 Sala 8 2D/DUB · 14:20 Sala IMAX IMAX/2D/DUB · 14:50 Sala 3 2D/DUB · 15:50 Sala 8 2D/DUB · 16:30 Sala IMAX IMAX/2D/DUB · 17:00 Sala 3 2D/DUB · 18:00 Sala 8 2D/DUB · 18:40 Sala IMAX IMAX/2D/DUB · 19:10 Sala 3 2D/DUB
+  2026-07-03  Cinema City Kinepolis         10:00 Sala 13 2D/DUB/LASER · 10:50 Sala 14 2D/DUB/LASER · 11:20 Sala 12 2D/DUB/LASER · 12:10 Sala 13 2D/DUB/LASER · 13:00 Sala 14 2D/DUB/LASER · 13:30 Sala 12 2D/DUB/LASER · 14:20 Sala 13 2D/DUB/LASER · 15:10 Sala 14 2D/DUB/LASER · 15:40 Sala 12 2D/DUB/LASER · 16:30 Sala 13 2D/DUB/LASER · 17:20 Sala 14 2D/DUB/LASER · 17:50 Sala 12 2D/DUB/LASER · 18:40 Sala 13 2D/DUB/LASER · 20:00 Sala 12 2D/DUB/LASER
+  2026-07-03  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:30 Sala 3 2D/DUB/LASER · 11:30 Sala 8 2D/DUB/LASER · 12:10 Sala IMAX IMAX/2D/DUB · 12:40 Sala 3 2D/DUB/LASER · 13:40 Sala 8 2D/DUB/LASER · 14:20 Sala IMAX IMAX/2D/DUB · 14:50 Sala 3 2D/DUB/LASER · 15:50 Sala 8 2D/DUB/LASER · 16:30 Sala IMAX IMAX/2D/DUB · 17:00 Sala 3 2D/DUB/LASER · 18:00 Sala 8 2D/DUB/LASER · 18:40 Sala IMAX IMAX/2D/DUB · 19:10 Sala 3 2D/DUB/LASER
   2026-07-03  Helios Posnania               12:15 2D/DUB · 14:30 2D/DUB · 16:45 2D/DUB · 18:15 2D/DUB
-  2026-07-04  Cinema City Kinepolis         10:00 Sala 13 2D/DUB · 10:50 Sala 14 2D/DUB · 11:20 Sala 12 2D/DUB · 12:10 Sala 13 2D/DUB · 13:00 Sala 14 2D/DUB · 13:30 Sala 12 2D/DUB · 14:20 Sala 13 2D/DUB · 15:10 Sala 14 2D/DUB · 15:40 Sala 12 2D/DUB · 16:30 Sala 13 2D/DUB · 17:20 Sala 14 2D/DUB · 17:50 Sala 12 2D/DUB · 18:40 Sala 13 2D/DUB · 20:00 Sala 12 2D/DUB
-  2026-07-04  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:30 Sala 3 2D/DUB · 11:30 Sala 8 2D/DUB · 12:10 Sala IMAX IMAX/2D/DUB · 12:40 Sala 3 2D/DUB · 13:40 Sala 8 2D/DUB · 14:20 Sala IMAX IMAX/2D/DUB · 14:50 Sala 3 2D/DUB · 15:50 Sala 8 2D/DUB · 16:30 Sala IMAX IMAX/2D/DUB · 17:00 Sala 3 2D/DUB · 18:00 Sala 8 2D/DUB · 18:40 Sala IMAX IMAX/2D/DUB · 19:10 Sala 3 2D/DUB
+  2026-07-04  Cinema City Kinepolis         10:00 Sala 13 2D/DUB/LASER · 10:50 Sala 14 2D/DUB/LASER · 11:20 Sala 12 2D/DUB/LASER · 12:10 Sala 13 2D/DUB/LASER · 13:00 Sala 14 2D/DUB/LASER · 13:30 Sala 12 2D/DUB/LASER · 14:20 Sala 13 2D/DUB/LASER · 15:10 Sala 14 2D/DUB/LASER · 15:40 Sala 12 2D/DUB/LASER · 16:30 Sala 13 2D/DUB/LASER · 17:20 Sala 14 2D/DUB/LASER · 17:50 Sala 12 2D/DUB/LASER · 18:40 Sala 13 2D/DUB/LASER · 20:00 Sala 12 2D/DUB/LASER
+  2026-07-04  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:30 Sala 3 2D/DUB/LASER · 11:30 Sala 8 2D/DUB/LASER · 12:10 Sala IMAX IMAX/2D/DUB · 12:40 Sala 3 2D/DUB/LASER · 13:40 Sala 8 2D/DUB/LASER · 14:20 Sala IMAX IMAX/2D/DUB · 14:50 Sala 3 2D/DUB/LASER · 15:50 Sala 8 2D/DUB/LASER · 16:30 Sala IMAX IMAX/2D/DUB · 17:00 Sala 3 2D/DUB/LASER · 18:00 Sala 8 2D/DUB/LASER · 18:40 Sala IMAX IMAX/2D/DUB · 19:10 Sala 3 2D/DUB/LASER
   2026-07-04  Helios Posnania               12:15 2D/DUB · 14:30 2D/DUB · 16:45 2D/DUB · 18:15 2D/DUB
-  2026-07-05  Cinema City Kinepolis         10:00 Sala 13 2D/DUB · 10:50 Sala 14 2D/DUB · 11:20 Sala 12 2D/DUB · 12:10 Sala 13 2D/DUB · 13:00 Sala 14 2D/DUB · 13:30 Sala 12 2D/DUB · 14:20 Sala 13 2D/DUB · 15:10 Sala 14 2D/DUB · 15:40 Sala 12 2D/DUB · 16:30 Sala 13 2D/DUB · 17:20 Sala 14 2D/DUB · 17:50 Sala 12 2D/DUB · 18:40 Sala 13 2D/DUB · 20:00 Sala 12 2D/DUB
-  2026-07-05  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:30 Sala 3 2D/DUB · 11:30 Sala 8 2D/DUB · 12:10 Sala IMAX IMAX/2D/DUB · 12:40 Sala 3 2D/DUB · 13:40 Sala 8 2D/DUB · 14:20 Sala IMAX IMAX/2D/DUB · 14:50 Sala 3 2D/DUB · 15:50 Sala 8 2D/DUB · 16:30 Sala IMAX IMAX/2D/DUB · 17:00 Sala 3 2D/DUB · 18:00 Sala 8 2D/DUB · 18:40 Sala IMAX IMAX/2D/DUB · 19:10 Sala 3 2D/DUB
+  2026-07-05  Cinema City Kinepolis         10:00 Sala 13 2D/DUB/LASER · 10:50 Sala 14 2D/DUB/LASER · 11:20 Sala 12 2D/DUB/LASER · 12:10 Sala 13 2D/DUB/LASER · 13:00 Sala 14 2D/DUB/LASER · 13:30 Sala 12 2D/DUB/LASER · 14:20 Sala 13 2D/DUB/LASER · 15:10 Sala 14 2D/DUB/LASER · 15:40 Sala 12 2D/DUB/LASER · 16:30 Sala 13 2D/DUB/LASER · 17:20 Sala 14 2D/DUB/LASER · 17:50 Sala 12 2D/DUB/LASER · 18:40 Sala 13 2D/DUB/LASER · 20:00 Sala 12 2D/DUB/LASER
+  2026-07-05  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:30 Sala 3 2D/DUB/LASER · 11:30 Sala 8 2D/DUB/LASER · 12:10 Sala IMAX IMAX/2D/DUB · 12:40 Sala 3 2D/DUB/LASER · 13:40 Sala 8 2D/DUB/LASER · 14:20 Sala IMAX IMAX/2D/DUB · 14:50 Sala 3 2D/DUB/LASER · 15:50 Sala 8 2D/DUB/LASER · 16:30 Sala IMAX IMAX/2D/DUB · 17:00 Sala 3 2D/DUB/LASER · 18:00 Sala 8 2D/DUB/LASER · 18:40 Sala IMAX IMAX/2D/DUB · 19:10 Sala 3 2D/DUB/LASER
   2026-07-05  Helios Posnania               12:15 2D/DUB · 14:30 2D/DUB · 16:45 2D/DUB · 18:15 2D/DUB
 
 === Minionki i straszydła ukraiński dubbing ===
@@ -5431,14 +5431,14 @@ cinemaScrapes:
   Planet Cinema / Minionki i straszydła / —
   Wybrzeże / Minionki i straszydła / —
 showings:
-  2026-06-26  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB
-  2026-06-27  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB
-  2026-06-28  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB
-  2026-07-01  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
-  2026-07-02  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
-  2026-07-03  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
-  2026-07-04  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
-  2026-07-05  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
+  2026-06-26  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB/LASER
+  2026-06-27  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB/LASER
+  2026-06-28  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB/LASER
+  2026-07-01  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-07-02  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-07-03  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-07-04  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-07-05  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
 
 === Miłość, która zostaje ===
 displayTitle:      Miłość, która zostaje
@@ -5803,7 +5803,7 @@ cinemaScrapes:
   Cinema City Poznań Plaza / Nie martw się, nic mi nie jest / 2024
   Janosik / Nie martw się, nic mi nie jest / —
 showings:
-  2026-06-10  Cinema City Poznań Plaza      12:45 Sala 7 2D/DUB
+  2026-06-10  Cinema City Poznań Plaza      12:45 Sala 7 2D/DUB/LASER
 
 === Niedźwiedzie nie istnieją ===
 displayTitle:      Niedźwiedzie nie istnieją
@@ -5983,19 +5983,19 @@ cinemaScrapes:
   Wybrzeże / Niesamowite przygody skarpetek 3. Ale kosmos / —
   Świt Zwoleń / Niesamowite przygody skarpetek 3. Ale kosmos! / —
 showings:
-  2026-06-08  Cinema City Kinepolis         09:30 Sala 14 2D/DUB · 12:30 Sala 14 2D/DUB · 16:10 Sala 9 2D/DUB
-  2026-06-08  Cinema City Poznań Plaza      10:50 Sala 2 2D/DUB · 12:30 Sala 2 2D/DUB · 14:10 Sala 2 2D/DUB
+  2026-06-08  Cinema City Kinepolis         09:30 Sala 14 2D/DUB/LASER · 12:30 Sala 14 2D/DUB/LASER · 16:10 Sala 9 2D/DUB
+  2026-06-08  Cinema City Poznań Plaza      10:50 Sala 2 2D/DUB/LASER · 12:30 Sala 2 2D/DUB/LASER · 14:10 Sala 2 2D/DUB/LASER
   2026-06-08  Helios Posnania               11:50 Sala 8 2D/DUB · 13:30 Sala 8 2D/DUB
-  2026-06-09  Cinema City Kinepolis         12:30 Sala 14 2D/DUB · 16:10 Sala 9 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      10:50 Sala 2 2D/DUB · 12:30 Sala 2 2D/DUB · 14:10 Sala 2 2D/DUB
+  2026-06-09  Cinema City Kinepolis         12:30 Sala 14 2D/DUB/LASER · 16:10 Sala 9 2D/DUB
+  2026-06-09  Cinema City Poznań Plaza      10:50 Sala 2 2D/DUB/LASER · 12:30 Sala 2 2D/DUB/LASER · 14:10 Sala 2 2D/DUB/LASER
   2026-06-09  Helios Posnania               11:50 Sala 8 2D/DUB · 13:30 Sala 8 2D/DUB
   2026-06-09  Kino Bułgarska 19             16:30 Sala Thelma & Louise
   2026-06-09  Kino Malta Charlie Monroe     15:55 Sala Audrey
-  2026-06-10  Cinema City Kinepolis         12:10 Sala 16 2D/DUB · 16:10 Sala 9 2D/DUB
-  2026-06-10  Cinema City Poznań Plaza      12:30 Sala 2 2D/DUB
+  2026-06-10  Cinema City Kinepolis         12:10 Sala 16 2D/DUB/LASER · 16:10 Sala 9 2D/DUB
+  2026-06-10  Cinema City Poznań Plaza      12:30 Sala 2 2D/DUB/LASER
   2026-06-10  Helios Posnania               11:30 Sala 3 2D/DUB · 15:40 Sala 1 2D/DUB
-  2026-06-11  Cinema City Kinepolis         12:10 Sala 16 2D/DUB · 16:10 Sala 9 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      10:50 Sala 2 2D/DUB · 12:30 Sala 2 2D/DUB
+  2026-06-11  Cinema City Kinepolis         12:10 Sala 16 2D/DUB/LASER · 16:10 Sala 9 2D/DUB
+  2026-06-11  Cinema City Poznań Plaza      10:50 Sala 2 2D/DUB/LASER · 12:30 Sala 2 2D/DUB/LASER
   2026-06-11  Helios Posnania               12:10 Sala 8 2D/DUB · 15:40 Sala 4 2D/DUB
   2026-06-11  Kino Bułgarska 19             16:30 Sala Thelma & Louise
 
@@ -6032,7 +6032,7 @@ cinemaScrapes:
   Helios Metropolia / Niezwykły chłopak / 2025
   Helios Ostrów Wlkp. / Niezwykły chłopak / —
 showings:
-  2026-06-10  Cinema City Poznań Plaza      10:00 Sala 2 2D/DUB
+  2026-06-10  Cinema City Poznań Plaza      10:00 Sala 2 2D/DUB/LASER
 
 === Noce Cabirii ===
 displayTitle:      Noce Cabirii
@@ -6348,17 +6348,17 @@ cinemaScrapes:
   Kinoteka / Obsesja / 2026
   Max Kino / Obsesja / —
 showings:
-  2026-06-08  Cinema City Kinepolis         14:25 Sala 13 2D/NAP · 16:50 Sala 13 2D/NAP · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP · 21:30 Sala 16 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      12:40 Sala 6 2D/NAP · 15:10 Sala 6 2D/NAP · 17:40 Sala 6 2D/NAP · 20:10 Sala 6 2D/NAP
+  2026-06-08  Cinema City Kinepolis         14:25 Sala 13 2D/NAP/LASER · 16:50 Sala 13 2D/NAP/LASER · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP/LASER · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP/LASER · 21:30 Sala 16 2D/NAP/LASER
+  2026-06-08  Cinema City Poznań Plaza      12:40 Sala 6 2D/NAP/LASER · 15:10 Sala 6 2D/NAP/LASER · 17:40 Sala 6 2D/NAP/LASER · 20:10 Sala 6 2D/NAP/LASER
   2026-06-08  Helios Posnania               14:00 Sala 6 2D/NAP · 19:00 Sala 6 2D/NAP
-  2026-06-09  Cinema City Kinepolis         14:25 Sala 13 2D/NAP · 16:50 Sala 13 2D/NAP · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP · 21:30 Sala 16 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      12:40 Sala 6 2D/NAP · 15:10 Sala 6 2D/NAP · 17:40 Sala 6 2D/NAP · 20:10 Sala 6 2D/NAP
+  2026-06-09  Cinema City Kinepolis         14:25 Sala 13 2D/NAP/LASER · 16:50 Sala 13 2D/NAP/LASER · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP/LASER · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP/LASER · 21:30 Sala 16 2D/NAP/LASER
+  2026-06-09  Cinema City Poznań Plaza      12:40 Sala 6 2D/NAP/LASER · 15:10 Sala 6 2D/NAP/LASER · 17:40 Sala 6 2D/NAP/LASER · 20:10 Sala 6 2D/NAP/LASER
   2026-06-09  Helios Posnania               14:00 Sala 6 2D/NAP · 19:00 Sala 6 2D/NAP
-  2026-06-10  Cinema City Kinepolis         14:25 Sala 13 2D/NAP · 16:50 Sala 13 2D/NAP · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP · 21:30 Sala 16 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      15:10 Sala 7 2D/NAP · 17:40 Sala 7 2D/NAP · 20:10 Sala 7 2D/NAP
+  2026-06-10  Cinema City Kinepolis         14:25 Sala 13 2D/NAP/LASER · 16:50 Sala 13 2D/NAP/LASER · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP/LASER · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP/LASER · 21:30 Sala 16 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      15:10 Sala 7 2D/NAP/LASER · 17:40 Sala 7 2D/NAP/LASER · 20:10 Sala 7 2D/NAP/LASER
   2026-06-10  Helios Posnania               12:40 Sala 2 2D/NAP · 16:10 Sala 6 2D/NAP
-  2026-06-11  Cinema City Kinepolis         14:25 Sala 13 2D/NAP · 16:50 Sala 13 2D/NAP · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP · 21:50 Sala 13 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      12:40 Sala 7 2D/NAP · 15:10 Sala 7 2D/NAP · 17:40 Sala 7 2D/NAP · 20:10 Sala 7 2D/NAP
+  2026-06-11  Cinema City Kinepolis         14:25 Sala 13 2D/NAP/LASER · 16:50 Sala 13 2D/NAP/LASER · 17:10 Sala 4 2D/NAP · 19:20 Sala 13 2D/NAP/LASER · 19:45 Sala 4 2D/NAP · 21:10 Sala 8 2D/NAP/LASER · 21:50 Sala 13 2D/NAP/LASER
+  2026-06-11  Cinema City Poznań Plaza      12:40 Sala 7 2D/NAP/LASER · 15:10 Sala 7 2D/NAP/LASER · 17:40 Sala 7 2D/NAP/LASER · 20:10 Sala 7 2D/NAP/LASER
   2026-06-11  Helios Posnania               12:45 Sala 1 2D/NAP · 21:40 Sala 6 2D/NAP
 
 === Ojczyzna ===
@@ -6748,16 +6748,16 @@ cinemaScrapes:
   Kino Narie / Pasażer / —
 showings:
   2026-06-08  Cinema City Kinepolis         21:40 Sala 3 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      20:20 Sala 2 2D/NAP
+  2026-06-08  Cinema City Poznań Plaza      20:20 Sala 2 2D/NAP/LASER
   2026-06-08  Helios Posnania               21:30 Sala 6 2D/NAP
   2026-06-09  Cinema City Kinepolis         21:40 Sala 3 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      20:20 Sala 2 2D/NAP
+  2026-06-09  Cinema City Poznań Plaza      20:20 Sala 2 2D/NAP/LASER
   2026-06-09  Helios Posnania               21:30 Sala 6 2D/NAP
-  2026-06-10  Cinema City Kinepolis         21:50 Sala 6 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      21:40 Sala 1 2D/NAP
+  2026-06-10  Cinema City Kinepolis         21:50 Sala 6 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      21:40 Sala 1 2D/NAP/LASER
   2026-06-10  Helios Posnania               21:30 Sala 8 2D/NAP
-  2026-06-11  Cinema City Kinepolis         21:50 Sala 6 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      21:40 Sala 1 2D/NAP
+  2026-06-11  Cinema City Kinepolis         21:50 Sala 6 2D/NAP/LASER
+  2026-06-11  Cinema City Poznań Plaza      21:40 Sala 1 2D/NAP/LASER
   2026-06-11  Helios Posnania               21:50 Sala 8 2D/NAP
 
 === Persepolis ===
@@ -7685,19 +7685,19 @@ cinemaScrapes:
   OKF Iluzja / Podziemny krąg / —
   Pionier / Podziemny krąg | DKF / —
 showings:
-  2026-06-08  Cinema City Kinepolis         18:30 Sala 1 2D/NAP · 21:30 Sala 1 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      19:30 Sala 4 2D/NAP
+  2026-06-08  Cinema City Kinepolis         18:30 Sala 1 2D/NAP/LASER · 21:30 Sala 1 2D/NAP/LASER
+  2026-06-08  Cinema City Poznań Plaza      19:30 Sala 4 2D/NAP/LASER
   2026-06-08  Helios Posnania               20:45 Sala 4 2D/NAP
   2026-06-08  Kino Malta Charlie Monroe     20:20 Sala Audrey
-  2026-06-09  Cinema City Kinepolis         18:30 Sala 1 2D/NAP · 21:30 Sala 1 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      19:30 Sala 4 2D/NAP
+  2026-06-09  Cinema City Kinepolis         18:30 Sala 1 2D/NAP/LASER · 21:30 Sala 1 2D/NAP/LASER
+  2026-06-09  Cinema City Poznań Plaza      19:30 Sala 4 2D/NAP/LASER
   2026-06-09  Helios Posnania               18:00 Sala 4 2D/NAP
-  2026-06-10  Cinema City Kinepolis         18:30 Sala 1 2D/NAP · 21:30 Sala 1 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      19:20 Sala 4 2D/NAP
+  2026-06-10  Cinema City Kinepolis         18:30 Sala 1 2D/NAP/LASER · 21:30 Sala 1 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      19:20 Sala 4 2D/NAP/LASER
   2026-06-10  Helios Posnania               21:15 Sala 1 2D/NAP
   2026-06-10  Kino Malta Charlie Monroe     20:20 Sala Audrey
-  2026-06-11  Cinema City Kinepolis         18:30 Sala 1 2D/NAP · 21:30 Sala 1 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      19:20 Sala 4 2D/NAP
+  2026-06-11  Cinema City Kinepolis         18:30 Sala 1 2D/NAP/LASER · 21:30 Sala 1 2D/NAP/LASER
+  2026-06-11  Cinema City Poznań Plaza      19:20 Sala 4 2D/NAP/LASER
   2026-06-11  Helios Posnania               18:30 Sala 3 2D/NAP
   2026-06-11  Kino Malta Charlie Monroe     20:30 Sala Audrey
   2026-06-12  Kino Pałacowe                 21:00 Sala 1 - Kinowa
@@ -8295,10 +8295,10 @@ cinemaScrapes:
   Kino Pod Baranami / Projekt Hail Mary / —
   Kinoteka / Projekt Hail Mary / 2026
 showings:
-  2026-06-08  Cinema City Kinepolis         19:40 Sala 2 2D/NAP
-  2026-06-09  Cinema City Kinepolis         19:40 Sala 2 2D/NAP
-  2026-06-10  Cinema City Kinepolis         19:40 Sala 2 2D/NAP
-  2026-06-11  Cinema City Kinepolis         19:40 Sala 2 2D/NAP
+  2026-06-08  Cinema City Kinepolis         19:40 Sala 2 2D/NAP/LASER
+  2026-06-09  Cinema City Kinepolis         19:40 Sala 2 2D/NAP/LASER
+  2026-06-10  Cinema City Kinepolis         19:40 Sala 2 2D/NAP/LASER
+  2026-06-11  Cinema City Kinepolis         19:40 Sala 2 2D/NAP/LASER
 
 === Prosta historia ===
 displayTitle:      Prosta historia
@@ -8937,14 +8937,14 @@ cinemaScrapes:
   Kino Wawel / Sprawiedliwość owiec / —
   Muza / Sprawiedliwość owiec / —
 showings:
-  2026-06-08  Cinema City Kinepolis         13:40 Sala 16 2D/DUB
-  2026-06-08  Cinema City Poznań Plaza      10:20 Sala 7 2D/DUB · 13:00 Sala 7 2D/DUB
-  2026-06-09  Cinema City Kinepolis         13:40 Sala 16 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      10:20 Sala 7 2D/DUB · 13:00 Sala 7 2D/DUB
-  2026-06-10  Cinema City Kinepolis         13:40 Sala 16 2D/DUB
-  2026-06-10  Cinema City Poznań Plaza      13:00 Sala 6 2D/DUB
-  2026-06-11  Cinema City Kinepolis         13:40 Sala 16 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      10:20 Sala 6 2D/DUB · 13:00 Sala 6 2D/DUB
+  2026-06-08  Cinema City Kinepolis         13:40 Sala 16 2D/DUB/LASER
+  2026-06-08  Cinema City Poznań Plaza      10:20 Sala 7 2D/DUB/LASER · 13:00 Sala 7 2D/DUB/LASER
+  2026-06-09  Cinema City Kinepolis         13:40 Sala 16 2D/DUB/LASER
+  2026-06-09  Cinema City Poznań Plaza      10:20 Sala 7 2D/DUB/LASER · 13:00 Sala 7 2D/DUB/LASER
+  2026-06-10  Cinema City Kinepolis         13:40 Sala 16 2D/DUB/LASER
+  2026-06-10  Cinema City Poznań Plaza      13:00 Sala 6 2D/DUB/LASER
+  2026-06-11  Cinema City Kinepolis         13:40 Sala 16 2D/DUB/LASER
+  2026-06-11  Cinema City Poznań Plaza      10:20 Sala 6 2D/DUB/LASER · 13:00 Sala 6 2D/DUB/LASER
 
 === Straszny film ===
 displayTitle:      Straszny film
@@ -9082,17 +9082,17 @@ cinemaScrapes:
   Planet Cinema / Straszny film / —
   Przedwiośnie / Straszny film / —
 showings:
-  2026-06-08  Cinema City Kinepolis         12:50 Sala 11 2D/NAP · 14:10 Sala 14 2D/DUB · 15:10 Sala 11 2D/DUB · 16:30 Sala 14 2D/NAP · 17:30 Sala 11 2D/NAP · 18:50 Sala 14 2D/NAP · 19:50 Sala 11 2D/NAP · 21:10 Sala 14 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB · 14:00 Sala 8 2D/NAP · 16:20 Sala 8 2D/DUB · 18:40 Sala 8 2D/NAP · 21:00 Sala 8 2D/NAP
+  2026-06-08  Cinema City Kinepolis         12:50 Sala 11 2D/NAP/LASER · 14:10 Sala 14 2D/DUB/LASER · 15:10 Sala 11 2D/DUB/LASER · 16:30 Sala 14 2D/NAP/LASER · 17:30 Sala 11 2D/NAP/LASER · 18:50 Sala 14 2D/NAP/LASER · 19:50 Sala 11 2D/NAP/LASER · 21:10 Sala 14 2D/NAP/LASER
+  2026-06-08  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB/LASER · 14:00 Sala 8 2D/NAP/LASER · 16:20 Sala 8 2D/DUB/LASER · 18:40 Sala 8 2D/NAP/LASER · 21:00 Sala 8 2D/NAP/LASER
   2026-06-08  Helios Posnania               13:00 Sala 4 2D/DUB · 15:15 Sala 8 2D/DUB · 17:45 Sala 8 2D/NAP · 19:30 Sala 5 - Dream 2D/NAP
-  2026-06-09  Cinema City Kinepolis         12:50 Sala 11 2D/NAP · 14:10 Sala 14 2D/DUB · 15:10 Sala 11 2D/DUB · 16:30 Sala 14 2D/NAP · 17:30 Sala 11 2D/NAP · 18:50 Sala 14 2D/NAP · 19:50 Sala 11 2D/NAP · 21:10 Sala 14 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB · 14:00 Sala 8 2D/NAP · 16:20 Sala 8 2D/DUB · 18:40 Sala 8 2D/NAP · 21:00 Sala 8 2D/NAP
+  2026-06-09  Cinema City Kinepolis         12:50 Sala 11 2D/NAP/LASER · 14:10 Sala 14 2D/DUB/LASER · 15:10 Sala 11 2D/DUB/LASER · 16:30 Sala 14 2D/NAP/LASER · 17:30 Sala 11 2D/NAP/LASER · 18:50 Sala 14 2D/NAP/LASER · 19:50 Sala 11 2D/NAP/LASER · 21:10 Sala 14 2D/NAP/LASER
+  2026-06-09  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB/LASER · 14:00 Sala 8 2D/NAP/LASER · 16:20 Sala 8 2D/DUB/LASER · 18:40 Sala 8 2D/NAP/LASER · 21:00 Sala 8 2D/NAP/LASER
   2026-06-09  Helios Posnania               13:00 Sala 4 2D/DUB · 15:15 Sala 8 2D/DUB · 17:45 Sala 8 2D/NAP · 19:30 Sala 5 - Dream 2D/NAP · 21:45 Sala 5 - Dream 2D/NAP
-  2026-06-10  Cinema City Kinepolis         13:20 Sala 17 2D/DUB · 16:20 Sala 3 2D/DUB · 18:50 Sala 3 2D/NAP · 20:20 Sala 17 2D/NAP · 21:20 Sala 3 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB · 14:00 Sala 8 2D/NAP · 16:20 Sala 8 2D/DUB · 18:40 Sala 8 2D/NAP · 21:00 Sala 8 2D/NAP
+  2026-06-10  Cinema City Kinepolis         13:20 Sala 17 2D/DUB/LASER · 16:20 Sala 3 2D/DUB · 18:50 Sala 3 2D/NAP · 20:20 Sala 17 2D/NAP/LASER · 21:20 Sala 3 2D/NAP
+  2026-06-10  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB/LASER · 14:00 Sala 8 2D/NAP/LASER · 16:20 Sala 8 2D/DUB/LASER · 18:40 Sala 8 2D/NAP/LASER · 21:00 Sala 8 2D/NAP/LASER
   2026-06-10  Helios Posnania               10:00 Sala 6 2D/NAP · 11:10 Sala 4 2D/DUB · 13:40 Sala 4 2D/NAP · 16:00 Sala 4 2D/DUB · 18:15 Sala 4 2D/NAP · 20:15 Sala 7 - Dream 2D/NAP · 21:40 Sala 6 2D/NAP
-  2026-06-11  Cinema City Kinepolis         13:20 Sala 17 2D/DUB · 16:20 Sala 3 2D/DUB · 18:50 Sala 3 2D/NAP · 20:20 Sala 17 2D/NAP · 21:20 Sala 3 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB · 14:00 Sala 8 2D/NAP · 16:20 Sala 8 2D/DUB · 18:40 Sala 8 2D/NAP · 21:00 Sala 8 2D/NAP
+  2026-06-11  Cinema City Kinepolis         13:20 Sala 17 2D/DUB/LASER · 16:20 Sala 3 2D/DUB · 18:50 Sala 3 2D/NAP · 20:20 Sala 17 2D/NAP/LASER · 21:20 Sala 3 2D/NAP
+  2026-06-11  Cinema City Poznań Plaza      11:40 Sala 8 2D/DUB/LASER · 14:00 Sala 8 2D/NAP/LASER · 16:20 Sala 8 2D/DUB/LASER · 18:40 Sala 8 2D/NAP/LASER · 21:00 Sala 8 2D/NAP/LASER
   2026-06-11  Helios Posnania               13:40 Sala 2 2D/DUB · 16:00 Sala 2 2D/DUB · 18:15 Sala 2 2D/NAP · 20:15 Sala 7 - Dream 2D/NAP
 
 === Straszny film ukraiński dubbing ===
@@ -9229,10 +9229,10 @@ cinemaScrapes:
   Planet Cinema / Straszny film / —
   Przedwiośnie / Straszny film / —
 showings:
-  2026-06-08  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB
-  2026-06-10  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB
+  2026-06-08  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB/LASER
+  2026-06-09  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB/LASER
+  2026-06-10  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB/LASER
+  2026-06-11  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB/LASER
 
 === Super Mario Galaxy Film ===
 displayTitle:      Super Mario Galaxy Film
@@ -9334,17 +9334,17 @@ cinemaScrapes:
   Kino Sokół / SUPER MARIO GALAXY FILM / —
   Wybrzeże / Super mario galaxy movie / —
 showings:
-  2026-06-08  Cinema City Kinepolis         12:00 Sala 18 2D/DUB · 14:20 Sala 18 2D/DUB
-  2026-06-08  Cinema City Poznań Plaza      11:30 Sala 3 2D/DUB · 13:50 Sala 3 2D/DUB
+  2026-06-08  Cinema City Kinepolis         12:00 Sala 18 2D/DUB/LASER · 14:20 Sala 18 2D/DUB/LASER
+  2026-06-08  Cinema City Poznań Plaza      11:30 Sala 3 2D/DUB/LASER · 13:50 Sala 3 2D/DUB/LASER
   2026-06-08  Helios Posnania               10:00 Sala 3 2D/DUB · 11:40 Sala 6 2D/DUB · 13:15 Sala 7 - Dream 2D/DUB
-  2026-06-09  Cinema City Kinepolis         12:00 Sala 18 2D/DUB · 14:20 Sala 18 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      11:30 Sala 3 2D/DUB · 13:50 Sala 3 2D/DUB
+  2026-06-09  Cinema City Kinepolis         12:00 Sala 18 2D/DUB/LASER · 14:20 Sala 18 2D/DUB/LASER
+  2026-06-09  Cinema City Poznań Plaza      11:30 Sala 3 2D/DUB/LASER · 13:50 Sala 3 2D/DUB/LASER
   2026-06-09  Helios Posnania               11:40 Sala 6 2D/DUB · 13:15 Sala 7 - Dream 2D/DUB
-  2026-06-10  Cinema City Kinepolis         12:00 Sala 18 2D/DUB · 14:20 Sala 18 2D/DUB
-  2026-06-10  Cinema City Poznań Plaza      10:10 Sala 7 2D/DUB
+  2026-06-10  Cinema City Kinepolis         12:00 Sala 18 2D/DUB/LASER · 14:20 Sala 18 2D/DUB/LASER
+  2026-06-10  Cinema City Poznań Plaza      10:10 Sala 7 2D/DUB/LASER
   2026-06-10  Helios Posnania               11:00 Sala 1 2D/DUB · 11:40 Sala 7 - Dream 2D/DUB
-  2026-06-11  Cinema City Kinepolis         12:00 Sala 18 2D/DUB · 14:20 Sala 18 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      10:10 Sala 7 2D/DUB
+  2026-06-11  Cinema City Kinepolis         12:00 Sala 18 2D/DUB/LASER · 14:20 Sala 18 2D/DUB/LASER
+  2026-06-11  Cinema City Poznań Plaza      10:10 Sala 7 2D/DUB/LASER
   2026-06-11  Helios Posnania               11:00 Sala 4 2D/DUB · 11:50 Sala 7 - Dream 2D/DUB
 
 === Supergirl ===
@@ -9454,14 +9454,14 @@ cinemaScrapes:
   Planet Cinema / Supergirl / —
   Świt Zwoleń / Supergirl / —
 showings:
-  2026-06-26  Cinema City Kinepolis         10:30 Sala 12 2D/NAP · 11:00 Sala 14 2D/DUB · 11:30 Sala 11 2D/DUB · 13:00 Sala 12 2D/NAP · 13:30 Sala 14 2D/DUB · 14:00 Sala 11 2D/DUB · 15:30 Sala 12 2D/NAP · 16:00 Sala 14 2D/NAP · 16:30 Sala 11 2D/DUB · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 19:00 Sala 11 2D/DUB · 20:30 Sala 12 2D/NAP · 21:00 Sala 14 2D/NAP
-  2026-06-26  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB · 12:30 Sala 3 2D/NAP · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB · 15:00 Sala 3 2D/NAP · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB · 16:30 Sala 1 3D/DUB · 17:30 Sala 3 2D/NAP · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB · 19:00 Sala 1 2D/DUB · 20:00 Sala 3 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP
+  2026-06-26  Cinema City Kinepolis         10:30 Sala 12 2D/NAP/LASER · 11:00 Sala 14 2D/DUB/LASER · 11:30 Sala 11 2D/DUB/LASER · 13:00 Sala 12 2D/NAP/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 11 2D/DUB/LASER · 15:30 Sala 12 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 16:30 Sala 11 2D/DUB/LASER · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 19:00 Sala 11 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER
+  2026-06-26  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
   2026-06-26  Helios Posnania               17:00 2D/DUB · 18:30 2D/DUB · 19:30 2D/NAP · 21:00 2D/NAP/ATMOS
-  2026-06-27  Cinema City Kinepolis         10:30 Sala 12 2D/NAP · 11:00 Sala 14 2D/DUB · 11:30 Sala 11 2D/DUB · 13:00 Sala 12 2D/NAP · 13:30 Sala 14 2D/DUB · 14:00 Sala 11 2D/DUB · 15:30 Sala 12 2D/NAP · 16:00 Sala 14 2D/NAP · 16:30 Sala 11 2D/DUB · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 19:00 Sala 11 2D/DUB · 20:30 Sala 12 2D/NAP · 21:00 Sala 14 2D/NAP
-  2026-06-27  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB · 12:30 Sala 3 2D/NAP · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB · 15:00 Sala 3 2D/NAP · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB · 16:30 Sala 1 3D/DUB · 17:30 Sala 3 2D/NAP · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB · 19:00 Sala 1 2D/DUB · 20:00 Sala 3 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP
+  2026-06-27  Cinema City Kinepolis         10:30 Sala 12 2D/NAP/LASER · 11:00 Sala 14 2D/DUB/LASER · 11:30 Sala 11 2D/DUB/LASER · 13:00 Sala 12 2D/NAP/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 11 2D/DUB/LASER · 15:30 Sala 12 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 16:30 Sala 11 2D/DUB/LASER · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 19:00 Sala 11 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER
+  2026-06-27  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
   2026-06-27  Helios Posnania               17:00 2D/DUB · 18:30 2D/DUB · 19:30 2D/NAP/ATMOS · 21:00 2D/NAP · 22:00 2D/NAP/ATMOS
-  2026-06-28  Cinema City Kinepolis         10:30 Sala 12 2D/NAP · 11:00 Sala 14 2D/DUB · 11:30 Sala 11 2D/DUB · 13:00 Sala 12 2D/NAP · 13:30 Sala 14 2D/DUB · 14:00 Sala 11 2D/DUB · 15:30 Sala 12 2D/NAP · 16:00 Sala 14 2D/NAP · 16:30 Sala 11 2D/DUB · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP · 18:30 Sala 14 2D/NAP · 19:00 Sala 11 2D/DUB · 20:30 Sala 12 2D/NAP · 21:00 Sala 14 2D/NAP
-  2026-06-28  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB · 12:30 Sala 3 2D/NAP · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB · 15:00 Sala 3 2D/NAP · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB · 16:30 Sala 1 3D/DUB · 17:30 Sala 3 2D/NAP · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB · 19:00 Sala 1 2D/DUB · 20:00 Sala 3 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP
+  2026-06-28  Cinema City Kinepolis         10:30 Sala 12 2D/NAP/LASER · 11:00 Sala 14 2D/DUB/LASER · 11:30 Sala 11 2D/DUB/LASER · 13:00 Sala 12 2D/NAP/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 11 2D/DUB/LASER · 15:30 Sala 12 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 16:30 Sala 11 2D/DUB/LASER · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 19:00 Sala 11 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER
+  2026-06-28  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
   2026-06-28  Helios Posnania               17:00 2D/DUB · 18:30 2D/DUB · 19:30 2D/NAP/ATMOS · 21:00 2D/NAP
 
 === Słodkie życie ===
@@ -9653,9 +9653,9 @@ cinemaScrapes:
   Cinema City Zielona Góra / The Amazing Digital Circus: The Last Act / 2026
 showings:
   2026-06-08  Cinema City Kinepolis         17:00 Sala 3 2D/DUB · 19:20 Sala 3 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      18:00 Sala 2 2D/DUB
+  2026-06-08  Cinema City Poznań Plaza      18:00 Sala 2 2D/DUB/LASER
   2026-06-09  Cinema City Kinepolis         17:00 Sala 3 2D/DUB · 19:20 Sala 3 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      18:00 Sala 2 2D/DUB
+  2026-06-09  Cinema City Poznań Plaza      18:00 Sala 2 2D/DUB/LASER
 
 === To był zwykły przypadek ===
 displayTitle:      To był zwykły przypadek
@@ -9837,17 +9837,17 @@ cinemaScrapes:
   Planet Cinema / Tom i jerry: przygoda w muzeum / —
   Wybrzeże / Tom i jerry: przygoda w muzeum / —
 showings:
-  2026-06-08  Cinema City Kinepolis         12:50 Sala 15 2D/DUB · 17:40 Sala 9 2D/DUB
-  2026-06-08  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB · 14:40 Sala 4 2D/DUB · 17:10 Sala 4 2D/DUB
+  2026-06-08  Cinema City Kinepolis         12:50 Sala 15 2D/DUB/LASER · 17:40 Sala 9 2D/DUB
+  2026-06-08  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB/LASER · 14:40 Sala 4 2D/DUB/LASER · 17:10 Sala 4 2D/DUB/LASER
   2026-06-08  Helios Posnania               11:20 Sala 5 - Dream 2D/DUB · 12:20 Sala 2 2D/DUB · 14:50 Sala 2 2D/DUB · 17:15 Sala 2 2D/DUB
-  2026-06-09  Cinema City Kinepolis         12:50 Sala 15 2D/DUB · 17:40 Sala 9 2D/DUB
-  2026-06-09  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB · 14:40 Sala 4 2D/DUB · 17:10 Sala 4 2D/DUB
+  2026-06-09  Cinema City Kinepolis         12:50 Sala 15 2D/DUB/LASER · 17:40 Sala 9 2D/DUB
+  2026-06-09  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB/LASER · 14:40 Sala 4 2D/DUB/LASER · 17:10 Sala 4 2D/DUB/LASER
   2026-06-09  Helios Posnania               10:00 Sala 2 2D/DUB · 11:20 Sala 5 - Dream 2D/DUB · 12:20 Sala 2 2D/DUB · 14:50 Sala 2 2D/DUB · 17:15 Sala 2 2D/DUB
-  2026-06-10  Cinema City Kinepolis         10:00 Sala 10 2D/DUB · 12:50 Sala 15 2D/DUB · 17:40 Sala 9 2D/DUB
-  2026-06-10  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB · 14:40 Sala 4 2D/DUB
+  2026-06-10  Cinema City Kinepolis         10:00 Sala 10 2D/DUB/LASER · 12:50 Sala 15 2D/DUB/LASER · 17:40 Sala 9 2D/DUB
+  2026-06-10  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB/LASER · 14:40 Sala 4 2D/DUB/LASER
   2026-06-10  Helios Posnania               10:20 Sala 2 2D/DUB · 13:20 Sala 1 2D/DUB · 15:15 Sala 2 2D/DUB · 17:45 Sala 2 2D/DUB
-  2026-06-11  Cinema City Kinepolis         12:50 Sala 15 2D/DUB · 17:40 Sala 9 2D/DUB
-  2026-06-11  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB · 14:40 Sala 4 2D/DUB · 17:00 Sala 4 2D/DUB
+  2026-06-11  Cinema City Kinepolis         12:50 Sala 15 2D/DUB/LASER · 17:40 Sala 9 2D/DUB
+  2026-06-11  Cinema City Poznań Plaza      12:10 Sala 4 2D/DUB/LASER · 14:40 Sala 4 2D/DUB/LASER · 17:00 Sala 4 2D/DUB/LASER
   2026-06-11  Helios Posnania               10:50 Sala 3 2D/DUB · 13:20 Sala 4 2D/DUB · 15:15 Sala 1 2D/DUB · 17:45 Sala 1 2D/DUB
 
 === Toy Story 5 ===
@@ -9997,20 +9997,20 @@ cinemaScrapes:
   Wybrzeże / Toy story 5 / —
   Świt Zwoleń / Toy story 5 / —
 showings:
-  2026-06-17  Cinema City Kinepolis         13:00 Sala 12 2D/DUB · 13:30 Sala 14 2D/DUB · 14:00 Sala 10 2D/DUB · 15:30 Sala 12 2D/DUB · 16:00 Sala 14 2D/DUB · 16:30 Sala 10 2D/DUB · 17:00 Sala 2 2D/NAP · 18:00 Sala 12 2D/DUB · 19:00 Sala 10 2D/DUB · 20:30 Sala 12 2D/NAP
-  2026-06-17  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:20 Sala 3 2D/DUB · 11:10 Sala 1 2D/DUB · 12:50 Sala 3 2D/DUB · 13:40 Sala 1 2D/DUB · 15:20 Sala 3 2D/DUB · 16:10 Sala 1 2D/DUB · 17:50 Sala 3 2D/DUB · 18:40 Sala 1 2D/DUB · 20:20 Sala 3 2D/NAP
+  2026-06-17  Cinema City Kinepolis         13:00 Sala 12 2D/DUB/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 10 2D/DUB/LASER · 15:30 Sala 12 2D/DUB/LASER · 16:00 Sala 14 2D/DUB/LASER · 16:30 Sala 10 2D/DUB/LASER · 17:00 Sala 2 2D/NAP/LASER · 18:00 Sala 12 2D/DUB/LASER · 19:00 Sala 10 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER
+  2026-06-17  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:20 Sala 3 2D/DUB/LASER · 11:10 Sala 1 2D/DUB/LASER · 12:50 Sala 3 2D/DUB/LASER · 13:40 Sala 1 2D/DUB/LASER · 15:20 Sala 3 2D/DUB/LASER · 16:10 Sala 1 2D/DUB/LASER · 17:50 Sala 3 2D/DUB/LASER · 18:40 Sala 1 2D/DUB/LASER · 20:20 Sala 3 2D/NAP/LASER
   2026-06-17  Helios Posnania               16:00 2D/DUB/ATMOS · 17:30 2D/DUB
-  2026-06-18  Cinema City Kinepolis         13:00 Sala 12 2D/DUB · 13:30 Sala 14 2D/DUB · 14:00 Sala 10 2D/DUB · 15:30 Sala 12 2D/DUB · 16:00 Sala 14 2D/DUB · 16:30 Sala 10 2D/DUB · 17:00 Sala 2 2D/NAP · 18:00 Sala 12 2D/DUB · 19:00 Sala 10 2D/DUB · 20:30 Sala 12 2D/NAP
-  2026-06-18  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:20 Sala 3 2D/DUB · 11:10 Sala 1 2D/DUB · 12:50 Sala 3 2D/DUB · 13:40 Sala 1 2D/DUB · 15:20 Sala 3 2D/DUB · 16:10 Sala 1 2D/DUB · 17:50 Sala 3 2D/DUB · 18:40 Sala 1 2D/DUB · 20:20 Sala 3 2D/NAP
+  2026-06-18  Cinema City Kinepolis         13:00 Sala 12 2D/DUB/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 10 2D/DUB/LASER · 15:30 Sala 12 2D/DUB/LASER · 16:00 Sala 14 2D/DUB/LASER · 16:30 Sala 10 2D/DUB/LASER · 17:00 Sala 2 2D/NAP/LASER · 18:00 Sala 12 2D/DUB/LASER · 19:00 Sala 10 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER
+  2026-06-18  Cinema City Poznań Plaza      10:00 Sala IMAX IMAX/2D/DUB · 10:20 Sala 3 2D/DUB/LASER · 11:10 Sala 1 2D/DUB/LASER · 12:50 Sala 3 2D/DUB/LASER · 13:40 Sala 1 2D/DUB/LASER · 15:20 Sala 3 2D/DUB/LASER · 16:10 Sala 1 2D/DUB/LASER · 17:50 Sala 3 2D/DUB/LASER · 18:40 Sala 1 2D/DUB/LASER · 20:20 Sala 3 2D/NAP/LASER
   2026-06-18  Helios Posnania               16:00 2D/DUB/ATMOS · 17:30 2D/DUB
-  2026-06-19  Cinema City Kinepolis         10:30 Sala 12 2D/DUB · 11:00 Sala 15 2D/DUB · 11:30 Sala 10 2D/DUB · 13:00 Sala 12 2D/DUB · 13:30 Sala 15 2D/DUB · 14:00 Sala 10 2D/DUB · 15:30 Sala 12 2D/DUB · 16:30 Sala 10 2D/DUB · 17:00 Sala 2 2D/NAP · 18:00 Sala 12 2D/DUB · 19:00 Sala 10 2D/DUB · 20:30 Sala 12 2D/NAP
-  2026-06-19  Cinema City Poznań Plaza      10:00 Sala 3 2D/DUB · 11:00 Sala 2 2D/DUB · 11:20 Sala IMAX IMAX/2D/DUB · 12:30 Sala 3 2D/DUB · 13:30 Sala 2 2D/DUB · 13:50 Sala IMAX IMAX/2D/DUB · 15:00 Sala 3 2D/DUB · 16:00 Sala 2 2D/DUB · 16:20 Sala IMAX IMAX/2D/DUB · 17:30 Sala 3 2D/DUB · 18:30 Sala 2 2D/DUB · 20:00 Sala 3 2D/NAP
+  2026-06-19  Cinema City Kinepolis         10:30 Sala 12 2D/DUB/LASER · 11:00 Sala 15 2D/DUB/LASER · 11:30 Sala 10 2D/DUB/LASER · 13:00 Sala 12 2D/DUB/LASER · 13:30 Sala 15 2D/DUB/LASER · 14:00 Sala 10 2D/DUB/LASER · 15:30 Sala 12 2D/DUB/LASER · 16:30 Sala 10 2D/DUB/LASER · 17:00 Sala 2 2D/NAP/LASER · 18:00 Sala 12 2D/DUB/LASER · 19:00 Sala 10 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER
+  2026-06-19  Cinema City Poznań Plaza      10:00 Sala 3 2D/DUB/LASER · 11:00 Sala 2 2D/DUB/LASER · 11:20 Sala IMAX IMAX/2D/DUB · 12:30 Sala 3 2D/DUB/LASER · 13:30 Sala 2 2D/DUB/LASER · 13:50 Sala IMAX IMAX/2D/DUB · 15:00 Sala 3 2D/DUB/LASER · 16:00 Sala 2 2D/DUB/LASER · 16:20 Sala IMAX IMAX/2D/DUB · 17:30 Sala 3 2D/DUB/LASER · 18:30 Sala 2 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER
   2026-06-19  Helios Posnania               11:30 2D/DUB · 14:00 2D/DUB · 16:30 2D/DUB · 18:15 2D/DUB/ATMOS
-  2026-06-20  Cinema City Kinepolis         10:30 Sala 12 2D/DUB · 11:00 Sala 15 2D/DUB · 11:30 Sala 10 2D/DUB · 13:00 Sala 12 2D/DUB · 13:30 Sala 15 2D/DUB · 14:00 Sala 10 2D/DUB · 15:30 Sala 12 2D/DUB · 16:30 Sala 10 2D/DUB · 17:00 Sala 2 2D/NAP · 18:00 Sala 12 2D/DUB · 19:00 Sala 10 2D/DUB · 20:30 Sala 12 2D/NAP
-  2026-06-20  Cinema City Poznań Plaza      10:00 Sala 3 2D/DUB · 11:00 Sala 2 2D/DUB · 11:20 Sala IMAX IMAX/2D/DUB · 12:30 Sala 3 2D/DUB · 13:30 Sala 2 2D/DUB · 13:50 Sala IMAX IMAX/2D/DUB · 15:00 Sala 3 2D/DUB · 16:00 Sala 2 2D/DUB · 16:20 Sala IMAX IMAX/2D/DUB · 17:30 Sala 3 2D/DUB · 18:30 Sala 2 2D/DUB · 20:00 Sala 3 2D/NAP
+  2026-06-20  Cinema City Kinepolis         10:30 Sala 12 2D/DUB/LASER · 11:00 Sala 15 2D/DUB/LASER · 11:30 Sala 10 2D/DUB/LASER · 13:00 Sala 12 2D/DUB/LASER · 13:30 Sala 15 2D/DUB/LASER · 14:00 Sala 10 2D/DUB/LASER · 15:30 Sala 12 2D/DUB/LASER · 16:30 Sala 10 2D/DUB/LASER · 17:00 Sala 2 2D/NAP/LASER · 18:00 Sala 12 2D/DUB/LASER · 19:00 Sala 10 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER
+  2026-06-20  Cinema City Poznań Plaza      10:00 Sala 3 2D/DUB/LASER · 11:00 Sala 2 2D/DUB/LASER · 11:20 Sala IMAX IMAX/2D/DUB · 12:30 Sala 3 2D/DUB/LASER · 13:30 Sala 2 2D/DUB/LASER · 13:50 Sala IMAX IMAX/2D/DUB · 15:00 Sala 3 2D/DUB/LASER · 16:00 Sala 2 2D/DUB/LASER · 16:20 Sala IMAX IMAX/2D/DUB · 17:30 Sala 3 2D/DUB/LASER · 18:30 Sala 2 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER
   2026-06-20  Helios Posnania               11:30 2D/DUB · 14:00 2D/DUB · 16:30 2D/DUB · 18:15 2D/DUB/ATMOS
-  2026-06-21  Cinema City Kinepolis         10:30 Sala 12 2D/DUB · 11:00 Sala 15 2D/DUB · 11:30 Sala 10 2D/DUB · 13:00 Sala 12 2D/DUB · 13:30 Sala 15 2D/DUB · 14:00 Sala 10 2D/DUB · 15:30 Sala 12 2D/DUB · 16:30 Sala 10 2D/DUB · 17:00 Sala 2 2D/NAP · 18:00 Sala 12 2D/DUB · 19:00 Sala 10 2D/DUB · 20:30 Sala 12 2D/NAP
-  2026-06-21  Cinema City Poznań Plaza      10:00 Sala 3 2D/DUB · 11:00 Sala 2 2D/DUB · 11:20 Sala IMAX IMAX/2D/DUB · 12:30 Sala 3 2D/DUB · 13:30 Sala 2 2D/DUB · 13:50 Sala IMAX IMAX/2D/DUB · 15:00 Sala 3 2D/DUB · 16:00 Sala 2 2D/DUB · 16:20 Sala IMAX IMAX/2D/DUB · 17:30 Sala 3 2D/DUB · 18:30 Sala 2 2D/DUB · 20:00 Sala 3 2D/NAP
+  2026-06-21  Cinema City Kinepolis         10:30 Sala 12 2D/DUB/LASER · 11:00 Sala 15 2D/DUB/LASER · 11:30 Sala 10 2D/DUB/LASER · 13:00 Sala 12 2D/DUB/LASER · 13:30 Sala 15 2D/DUB/LASER · 14:00 Sala 10 2D/DUB/LASER · 15:30 Sala 12 2D/DUB/LASER · 16:30 Sala 10 2D/DUB/LASER · 17:00 Sala 2 2D/NAP/LASER · 18:00 Sala 12 2D/DUB/LASER · 19:00 Sala 10 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER
+  2026-06-21  Cinema City Poznań Plaza      10:00 Sala 3 2D/DUB/LASER · 11:00 Sala 2 2D/DUB/LASER · 11:20 Sala IMAX IMAX/2D/DUB · 12:30 Sala 3 2D/DUB/LASER · 13:30 Sala 2 2D/DUB/LASER · 13:50 Sala IMAX IMAX/2D/DUB · 15:00 Sala 3 2D/DUB/LASER · 16:00 Sala 2 2D/DUB/LASER · 16:20 Sala IMAX IMAX/2D/DUB · 17:30 Sala 3 2D/DUB/LASER · 18:30 Sala 2 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER
   2026-06-21  Helios Posnania               11:30 2D/DUB · 14:00 2D/DUB · 16:30 2D/DUB · 18:15 2D/DUB/ATMOS
 
 === Toy Story 5 ukraiński dubbing ===
@@ -10158,9 +10158,9 @@ cinemaScrapes:
   Wybrzeże / Toy story 5 / —
   Świt Zwoleń / Toy story 5 / —
 showings:
-  2026-06-19  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
-  2026-06-20  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
-  2026-06-21  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB
+  2026-06-19  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-06-20  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-06-21  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
 
 === Unlimited Show - Nowa Fala ===
 displayTitle:      Unlimited Show - Nowa Fala
@@ -10217,7 +10217,7 @@ cinemaScrapes:
   Kino Pod Baranami / Nowa fala / —
   Kino Żak / Nowa Fala | Przegląd Nowego Kina Francuskiego / —
 showings:
-  2026-06-18  Cinema City Poznań Plaza      19:00 Sala 5 2D/NAP
+  2026-06-18  Cinema City Poznań Plaza      19:00 Sala 5 2D/NAP/LASER
 
 === Wartość sentymentalna ===
 displayTitle:      Wartość sentymentalna
@@ -10695,17 +10695,17 @@ cinemaScrapes:
   Planet Cinema / Władcy wszechświata / —
   Przedwiośnie / Władcy wszechświata / —
 showings:
-  2026-06-08  Cinema City Kinepolis         14:00 Sala 10 2D/NAP · 15:20 Sala 15 2D/NAP · 17:00 Sala 10 2D/DUB · 18:20 Sala 15 2D/NAP · 20:00 Sala 10 2D/NAP · 21:20 Sala 15 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP · 13:30 Sala 5 2D/NAP · 14:30 Sala IMAX IMAX/2D/NAP · 16:30 Sala 5 2D/DUB · 19:30 Sala 5 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP
+  2026-06-08  Cinema City Kinepolis         14:00 Sala 10 2D/NAP/LASER · 15:20 Sala 15 2D/NAP/LASER · 17:00 Sala 10 2D/DUB/LASER · 18:20 Sala 15 2D/NAP/LASER · 20:00 Sala 10 2D/NAP/LASER · 21:20 Sala 15 2D/NAP/LASER
+  2026-06-08  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP/LASER · 13:30 Sala 5 2D/NAP/LASER · 14:30 Sala IMAX IMAX/2D/NAP · 16:30 Sala 5 2D/DUB/LASER · 19:30 Sala 5 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP
   2026-06-08  Helios Posnania               12:00 Sala 3 2D/DUB · 15:00 Sala 3 2D/NAP · 16:20 Sala 5 - Dream 2D/DUB · 20:00 Sala 8 2D/NAP
-  2026-06-09  Cinema City Kinepolis         14:00 Sala 10 2D/NAP · 15:20 Sala 15 2D/NAP · 17:00 Sala 10 2D/DUB · 18:20 Sala 15 2D/NAP · 20:00 Sala 10 2D/NAP · 21:20 Sala 15 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP · 13:30 Sala 5 2D/NAP · 14:30 Sala IMAX IMAX/2D/NAP · 16:30 Sala 5 2D/DUB · 19:30 Sala 5 2D/NAP · 20:30 Sala IMAX IMAX/2D/NAP
+  2026-06-09  Cinema City Kinepolis         14:00 Sala 10 2D/NAP/LASER · 15:20 Sala 15 2D/NAP/LASER · 17:00 Sala 10 2D/DUB/LASER · 18:20 Sala 15 2D/NAP/LASER · 20:00 Sala 10 2D/NAP/LASER · 21:20 Sala 15 2D/NAP/LASER
+  2026-06-09  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP/LASER · 13:30 Sala 5 2D/NAP/LASER · 14:30 Sala IMAX IMAX/2D/NAP · 16:30 Sala 5 2D/DUB/LASER · 19:30 Sala 5 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP
   2026-06-09  Helios Posnania               12:00 Sala 3 2D/DUB · 15:00 Sala 3 2D/NAP · 16:20 Sala 5 - Dream 2D/DUB · 20:00 Sala 8 2D/NAP
-  2026-06-10  Cinema City Kinepolis         14:00 Sala 10 2D/NAP · 15:20 Sala 15 2D/NAP · 17:00 Sala 10 2D/DUB · 18:20 Sala 15 2D/NAP · 20:00 Sala 10 2D/NAP · 21:20 Sala 15 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP · 11:10 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/NAP · 16:30 Sala 5 2D/DUB · 17:20 Sala IMAX IMAX/2D/NAP · 19:30 Sala 5 2D/NAP
+  2026-06-10  Cinema City Kinepolis         14:00 Sala 10 2D/NAP/LASER · 15:20 Sala 15 2D/NAP/LASER · 17:00 Sala 10 2D/DUB/LASER · 18:20 Sala 15 2D/NAP/LASER · 20:00 Sala 10 2D/NAP/LASER · 21:20 Sala 15 2D/NAP/LASER
+  2026-06-10  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP/LASER · 11:10 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/NAP/LASER · 16:30 Sala 5 2D/DUB/LASER · 17:20 Sala IMAX IMAX/2D/NAP · 19:30 Sala 5 2D/NAP/LASER
   2026-06-10  Helios Posnania               13:00 Sala 6 2D/DUB · 17:00 Sala 7 - Dream 2D/DUB · 18:40 Sala 6 2D/NAP · 20:30 Sala 4 2D/NAP
-  2026-06-11  Cinema City Kinepolis         14:00 Sala 10 2D/NAP · 15:20 Sala 15 2D/NAP · 17:00 Sala 10 2D/DUB · 18:20 Sala 15 2D/NAP · 20:00 Sala 10 2D/NAP · 21:20 Sala 15 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP · 11:10 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/NAP · 16:30 Sala 5 2D/DUB · 17:20 Sala IMAX IMAX/2D/NAP · 19:30 Sala 5 2D/NAP
+  2026-06-11  Cinema City Kinepolis         14:00 Sala 10 2D/NAP/LASER · 15:20 Sala 15 2D/NAP/LASER · 17:00 Sala 10 2D/DUB/LASER · 18:20 Sala 15 2D/NAP/LASER · 20:00 Sala 10 2D/NAP/LASER · 21:20 Sala 15 2D/NAP/LASER
+  2026-06-11  Cinema City Poznań Plaza      10:30 Sala 5 2D/NAP/LASER · 11:10 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/NAP/LASER · 16:30 Sala 5 2D/DUB/LASER · 17:20 Sala IMAX IMAX/2D/NAP · 19:30 Sala 5 2D/NAP/LASER
   2026-06-11  Helios Posnania               15:30 Sala 6 2D/DUB · 17:00 Sala 7 - Dream 2D/DUB · 18:45 Sala 6 2D/NAP · 20:30 Sala 2 2D/NAP
 
 === Zaproszenie ===
@@ -10966,24 +10966,24 @@ cinemaScrapes:
   Teatr Ziemi Rybnickiej / Zawodowcy / 2025
   Wybrzeże / Zawodowcy / —
 showings:
-  2026-06-08  Cinema City Kinepolis         16:20 Sala 16 2D/NAP · 18:40 Sala 5 2D/NAP · 21:00 Sala 5 2D/NAP
-  2026-06-08  Cinema City Poznań Plaza      19:10 Sala 1 2D/NAP · 21:30 Sala 1 2D/NAP
+  2026-06-08  Cinema City Kinepolis         16:20 Sala 16 2D/NAP/LASER · 18:40 Sala 5 2D/NAP · 21:00 Sala 5 2D/NAP
+  2026-06-08  Cinema City Poznań Plaza      19:10 Sala 1 2D/NAP/LASER · 21:30 Sala 1 2D/NAP/LASER
   2026-06-08  Helios Posnania               15:30 Sala 4 2D/NAP · 21:45 Sala 5 - Dream 2D/NAP
   2026-06-08  Kino Pałacowe                 18:30 Sala 2 - Audiowizualna
   2026-06-08  Kino Rialto                   18:00
-  2026-06-09  Cinema City Kinepolis         16:20 Sala 16 2D/NAP · 18:40 Sala 5 2D/NAP · 21:00 Sala 5 2D/NAP
-  2026-06-09  Cinema City Poznań Plaza      19:10 Sala 1 2D/NAP · 21:30 Sala 1 2D/NAP
+  2026-06-09  Cinema City Kinepolis         16:20 Sala 16 2D/NAP/LASER · 18:40 Sala 5 2D/NAP · 21:00 Sala 5 2D/NAP
+  2026-06-09  Cinema City Poznań Plaza      19:10 Sala 1 2D/NAP/LASER · 21:30 Sala 1 2D/NAP/LASER
   2026-06-09  Helios Posnania               15:30 Sala 4 2D/NAP · 20:45 Sala 4 2D/NAP
   2026-06-09  Kino Malta Charlie Monroe     20:30 Sala Charlie
   2026-06-09  Kino Pałacowe                 20:00 Sala 2 - Audiowizualna
   2026-06-09  Kino Rialto                   20:30
-  2026-06-10  Cinema City Kinepolis         16:00 Sala 5 2D/NAP · 16:20 Sala 16 2D/NAP · 20:30 Sala 5 2D/NAP
-  2026-06-10  Cinema City Poznań Plaza      16:15 Sala 2 2D/NAP · 22:20 Sala 4 2D/NAP
+  2026-06-10  Cinema City Kinepolis         16:00 Sala 5 2D/NAP · 16:20 Sala 16 2D/NAP/LASER · 20:30 Sala 5 2D/NAP
+  2026-06-10  Cinema City Poznań Plaza      16:15 Sala 2 2D/NAP/LASER · 22:20 Sala 4 2D/NAP/LASER
   2026-06-10  Helios Posnania               21:20 Sala 3 2D/NAP
   2026-06-10  Kino Pałacowe                 18:00 Sala 2 - Audiowizualna
   2026-06-10  Kino Rialto                   16:00
-  2026-06-11  Cinema City Kinepolis         16:20 Sala 16 2D/NAP · 18:40 Sala 5 2D/NAP · 21:00 Sala 5 2D/NAP
-  2026-06-11  Cinema City Poznań Plaza      16:15 Sala 2 2D/NAP · 22:20 Sala 4 2D/NAP
+  2026-06-11  Cinema City Kinepolis         16:20 Sala 16 2D/NAP/LASER · 18:40 Sala 5 2D/NAP · 21:00 Sala 5 2D/NAP
+  2026-06-11  Cinema City Poznań Plaza      16:15 Sala 2 2D/NAP/LASER · 22:20 Sala 4 2D/NAP/LASER
   2026-06-11  Helios Posnania               21:15 Sala 3 2D/NAP
   2026-06-11  Kino Malta Charlie Monroe     17:00 Sala Charlie
   2026-06-11  Kino Pałacowe                 17:30 Sala 2 - Audiowizualna
