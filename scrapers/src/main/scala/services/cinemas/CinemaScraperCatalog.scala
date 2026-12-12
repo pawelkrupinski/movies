@@ -10,7 +10,7 @@ import services.cinemas.common.{CineamoClient, FlicksClient, FlicksMarket, Kinoh
 import services.cinemas.common.{CinemaScraper, FlicksFilmPages, GatsbyBoxOfficeClient, PageReader, WebediaMarket, WebediaShowtimesClient}
 import services.cinemas.de.{ArsenalBerlinClient, GermanFeed, GermanSources, RexSchifferstadtClient}
 import services.cinemas.es.{ArtesieteClient, OcineClient, SpanishOwnSourcesData, TaquillaClient, TaquillaVenue}
-import services.cinemas.us.{AlamoDrafthouseClient, UsChainVenues, UsIndependentVenues}
+import services.cinemas.us.{AlamoDrafthouseClient, UsChainVenues, UsIndependentVenues, UsWebediaClient}
 import services.titles.TitleNormalizer
 import tools.{CachingDetailFetch, HttpFetch, StoredOnlyFetch}
 
@@ -238,9 +238,7 @@ class CinemaScraperCatalog(
   private def alamo(venue: UsChainVenues.AlamoVenue, cinema: Cinema): AlamoDrafthouseClient =
     new AlamoDrafthouseClient(http, alamoDetailHttp, venue.slug, cinema, today = venueClock.today(venue.zoneId))
   private def webedia(baseUrl: String, venue: UsChainVenues.WebediaVenue, cinema: Cinema): GatsbyBoxOfficeClient =
-    new GatsbyBoxOfficeClient(http, baseUrl, venue.theaterId, cinema,
-      timeZone = venue.zoneId, venuePath = Some(venue.venuePath), today = venueClock.today(venue.zoneId),
-      market = services.cinemas.common.GatsbyBoxOfficeParser.Market.Us)
+    UsWebediaClient(http, baseUrl, venue, cinema, venueClock.today(venue.zoneId))
 
   /** The chain-primary scraper for a US venue, or `None` when it stays on Flicks.
    *
