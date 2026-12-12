@@ -92,7 +92,8 @@ object BiletynaClient {
   private val IsoOffset = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
   private case class RawSlot(eventTypes: Seq[String], title: String, dateTime: java.time.LocalDateTime, url: String, poster: Option[String],
-                             runtimeMinutes: Option[Int] = None)
+                             runtimeMinutes: Option[Int] = None,
+                             format: List[String] = Nil)
 
   /** The ticketing default a venue leaves unedited: 53% of films' `duration`s are exactly this
    *  ("Hot Spot", 130 minutes, among them), so it says nothing about the film. */
@@ -135,11 +136,15 @@ object BiletynaClient {
    *  records past the page's cap ([[remainingEvents]]) — merged on the booking
    *  link, so an event both carry counts once. */
   def parse(html: String, cinema: Cinema, more: Seq[JsValue] = Seq.empty): Seq[CinemaMovie] = {
-    val slots = (jsonLdNodes(html).flatMap(parseEvents) ++ more.flatMap(parseFeedEvent))
+    val listed = jsonLdNodes(html).flatMap(parseEvents) ++ more.flatMap(parseFeedEvent)
+    // Only the feed states a screening's format; the place page's copy of the same event takes it from there.
+    val formatByUrl = listed.filter(_.format.nonEmpty).map(s => s.url -> s.format).toMap
+    val slots = listed
       .distinctBy(_.url)
+      .map(s => s.copy(format = formatByUrl.getOrElse(s.url, Nil)))
       .filterNot(isLiveEventType)
 
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, Some(s.url))) { (rawName, group, showtimes) =>
+    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, Some(s.url), format = s.format)) { (rawName, group, showtimes) =>
       val parsed = parseTitle(rawName)
       CinemaMovie(
         movie     = Movie(
@@ -323,8 +328,19 @@ object BiletynaClient {
       dateTime  = dt,
       url       = s"$BiletynaOrigin$film?eid=$eventId#opis",
       // 0 is the feed's "no artwork", not a poster.
-      poster    = (ev \ "thumb_file_id").asOpt[Long].filter(_ > 0).map(id => s"$BiletynaOrigin/file/get/id/$id")
+      poster    = (ev \ "thumb_file_id").asOpt[Long].filter(_ > 0).map(id => s"$BiletynaOrigin/file/get/id/$id"),
+      format    = feedFormat(ev)
     )
+
+  /** The feed's screen format ("2D", "3D") and version ("dubbing", "napisy", "lektor") as the format tokens
+   *  every cinema uses; "0" is the feed's "not stated" and "oryginalny" the original-language track, neither a token. */
+  private def feedFormat(ev: JsValue): List[String] =
+    List(
+      (ev \ "event_movie_format").asOpt[String].filter(_.matches("[23][dD]")).map(_.toUpperCase(java.util.Locale.ROOT)),
+      (ev \ "event_movie_dubbing").asOpt[String].flatMap(VersionByFeedWord.get)
+    ).flatten
+
+  private val VersionByFeedWord = Map("dubbing" -> "DUB", "napisy" -> "NAP", "lektor" -> "LEK")
 }
 
 /** A biletyna hall id — the `h` its place page's `get_filter` names and its

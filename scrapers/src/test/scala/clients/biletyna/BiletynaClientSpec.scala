@@ -271,4 +271,14 @@ class BiletynaClientSpec
     val polonez = new BiletynaClient(new FakeHttpFetch("biletyna-skierniewice"), BiletynaPlacePage("https://biletyna.pl/Skierniewice/Kinoteatr-Polonez"), KinoPolonez).fetch()
     polonez.find(_.movie.title.startsWith("Verity")).value.posterUrl shouldBe None
   }
+
+  // The event feed states each screening's screen format and version ("2D" + "dubbing"); a page-listed event
+  // takes them from the feed record of the same booking link.
+  it should "carry the feed's screen format and version as format tokens" in {
+    val polonez = new BiletynaClient(new FakeHttpFetch("biletyna-skierniewice"), BiletynaPlacePage("https://biletyna.pl/Skierniewice/Kinoteatr-Polonez"), KinoPolonez).fetch()
+    def formats(title: String) = polonez.find(_.movie.title == title).value.showtimes.map(_.format).distinct
+    formats("Tedi i magiczna lampa") should contain(List("2D", "DUB"))
+    formats("Resident Evil") should contain(List("2D", "NAP"))
+    formats("Dzień dziecka księdza Jana Kaczkowskiego") should contain(List("2D"))
+  }
 }
