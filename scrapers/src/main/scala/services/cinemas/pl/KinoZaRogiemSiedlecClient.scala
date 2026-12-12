@@ -7,8 +7,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
-import services.cinemas.common.{PageDetails, FilmDetail, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{PageDetails, FilmDetail, SlotsToMovies, SynopsisProse}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -100,8 +100,13 @@ object KinoZaRogiemSiedlecClient {
   private[cinemas] def parseDetail(html: String): FilmDetail = {
     val description = Option(Jsoup.parse(html, BaseUrl).selectFirst("#tab-description"))
     description.fold(FilmDetail()) { root =>
-      ScraperParse.kinoZaRogiemTerms(root).copy(runtimeMinutes =
-        Option(root.selectFirst("div.taxonomy-czas_trwania")).flatMap(_.ownText.trim.toIntOption).filter(_ > 0))
+      ScraperParse.kinoZaRogiemTerms(root).copy(
+        runtimeMinutes = Option(root.selectFirst("div.taxonomy-czas_trwania")).flatMap(_.ownText.trim.toIntOption).filter(_ > 0),
+        // "Wiek: 7" → "7+"
+        ageRating      = Option(root.selectFirst("div.taxonomy-kategoria_wiekowa a")).map(_.text.trim)
+                           .filter(_.matches("""\d{1,2}""")).flatMap(age => AgeRating.normalize(s"$age+")),
+        synopsis       = Option(root.select("div.entry-content > p").asScala.map(SynopsisProse.cleanSynopsis(_)).filter(_.nonEmpty).mkString("\n\n"))
+                           .filter(_.length > 40))
     }
   }
 

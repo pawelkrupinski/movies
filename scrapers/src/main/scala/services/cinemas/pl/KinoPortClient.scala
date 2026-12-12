@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import play.api.libs.json.{JsValue, Json}
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -97,7 +97,8 @@ class KinoPortClient(
         movie = Movie(
           title          = title,
           runtimeMinutes = group.flatMap(_.runtimeMinutes).headOption,
-          releaseYear    = group.flatMap(_.releaseYear).headOption
+          releaseYear    = group.flatMap(_.releaseYear).headOption,
+          genres         = group.map(_.genres).find(_.nonEmpty).getOrElse(Seq.empty)
         ),
         cinema    = cinema,
         filmUrl   = Some(first.postUrl),
@@ -160,7 +161,8 @@ object KinoPortClient {
     postUrl:        String,
     runtimeMinutes: Option[Int],
     releaseYear:    Option[Int],
-    director:       Seq[String]
+    director:       Seq[String],
+    genres:         Seq[String] = Seq.empty
   )
 
   /** Walk the post body in document order, carrying the month header's year and
@@ -210,7 +212,11 @@ object KinoPortClient {
         runtimeMinutes = meta.collectFirst { case CardRuntimePat(n) => n.toInt },
         releaseYear    = meta.lift(yearAt).map(_.toInt),
         director       = (if (yearAt >= 0) meta.lift(yearAt + 1) else None).toSeq
-          .flatMap(DirectorSeparator.split(_).toSeq).map(_.trim).filter(_.nonEmpty)
+          .flatMap(DirectorSeparator.split(_).toSeq).map(_.trim).filter(_.nonEmpty),
+        // the segment after the director: "familijny / przygodowy / komedia" (a longer note after it is no genre)
+        genres         = ScraperParse.genreNames((if (yearAt >= 0) meta.lift(yearAt + 2) else None)
+          .filter(g => !g.contains('+') && g.split("\\s+").length <= 5).toSeq
+          .flatMap(_.split("/").toSeq).map(_.trim).filter(_.nonEmpty))
       )
     }
   }

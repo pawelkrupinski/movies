@@ -6,6 +6,7 @@ import java.util.Locale
 import scala.jdk.CollectionConverters.*
 
 import models.*
+import services.titles.FormatTags
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
@@ -158,7 +159,12 @@ object MuranowClient {
       // `<div class="youtube-player" data-vid="<id>">`; build the canonical
       // watch URL from the id.
       trailerUrl     = Option(document.selectFirst("div.youtube-player[data-vid]")).map(_.attr("data-vid")).filter(_.nonEmpty)
-                         .flatMap(id => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=$id"))
+                         .flatMap(id => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=$id")),
+      // "16+" ("bez ograniczeń wiekowych" states no age)
+      ageRating      = field(document, "field-movie-age-category").filter(_.matches("""\d{1,2}\+""")),
+      // "francuski - napisy polskie" / "polski dubbing": the version the film is shown in
+      format         = field(document, "field-movie-language").toList
+                         .flatMap(language => FormatTags.formatTokensIn(language.toLowerCase(java.util.Locale.ROOT))).distinct
     )
   }
 }
