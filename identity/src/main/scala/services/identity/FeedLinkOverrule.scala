@@ -51,8 +51,10 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     val overruling = overrulingRelation(listing, film)
     if (pool.candidates.exists(candidate => candidate.tmdbId == film && overrulingSources(listing, own, candidate) > 0)) None
     else {
+      // PROTOTYPE (agreement-gap, not landed): a kept listing still counts against the link it overruled while present
+      // -- retention's "a departure moves nothing" -- though it never keeps a link standing (DE "Eternity", above)
       val rivals = pool.candidates.filter(candidate => candidate.tmdbId != film && overruling(pool.titleRelation(listing, candidate).value))
-        .map(candidate => candidate -> overrulingSources(listing, own, candidate))
+        .map(candidate => candidate -> overrulingSources(listing, own, candidate, Authority.Act.Corroborate))
       overrulingLink(node, id, film, rivals)
     }
   }
@@ -67,8 +69,9 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
   /** The PRESENT sources' say for `candidate` against a link claimed by `own`: a kept listing ([[Listing.kept]]) keeps its
    *  own film's details alive, never a link a present listing's own sources overrule (DE "Eternity": Caligari's kept
    *  Freyne listing backed Cineamo's link). */
-  private def overrulingSources(listing: MeasuredListing, own: String, candidate: Candidate): Int =
-    backing.sources(backingGroups(listing, candidate), candidate.film, own, Authority.Act.Overrule)
+  private def overrulingSources(listing: MeasuredListing, own: String, candidate: Candidate,
+                                act: Authority.Act = Authority.Act.Overrule): Int =
+    backing.sources(backingGroups(listing, candidate), candidate.film, own, act)
   /** The title relations by which a rival of the linked `film` overrules the link. A rival the title names only as one
    *  of its pieces overrules no link to a film it names whole: DE Metropolis's "KIRSCHBLÜTEN - HANAMI", linked to
    *  Dörrie's 2008 film, is not the "Hanami" three venues credit to Denise Fernandes. */

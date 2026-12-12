@@ -89,7 +89,9 @@ private[identity] final class SourceCannotLinks(scoring: CandidateScoring, famil
    *  never join a listing whose own sources say it is another film. DE "Eternity", prod-latest 41265286306: Caligari's
    *  kept kinoheld listing of Freyne's 2025 film joined the bare "Eternity" [2025] Cineamo links to it, which Zazie's and
    *  kinoheld's 2026 entries credit to Meures, and moved 18 venues onto Freyne's film. */
-  def keptBesideOverruled(kept: EvidenceNode, other: EvidenceNode): Boolean =
+  def keptBesideOverruled(kept: EvidenceNode, other: EvidenceNode, keptFilm: Option[models.TmdbId]): Boolean =
     !Authority.may(Authority.of(kept), Authority.Act.JoinOverruled) && Authority.of(other) != Authority.Provenance.Kept &&
-      families.scopeOf(other).overruled(other).isDefined
+      // PROTOTYPE (agreement-gap, not landed): a kept node whose own film IS the rival the overrule names agrees with the
+      // present sources; only one pulling toward another film is kept apart
+      families.scopeOf(other).overruled(other).exists(link => !keptFilm.contains(link.rival))
 }

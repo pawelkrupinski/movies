@@ -87,7 +87,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
       apart.of(first, second),
       Option.when(pair.eitherWay(sources.copiedOriginalJoinsAnotherFilm))(ConstraintEdges.CopiedOriginalApart),
       Option.when(pair.eitherWay(sources.reusedPageDeniesLink))(ConstraintEdges.ReusedPageApart),
-      Option.when(sources.keptBesideOverruled(first, second) || sources.keptBesideOverruled(second, first))(ConstraintEdges.KeptOverruledApart),
+      Option.when(sources.keptBesideOverruled(first, second, firstFilm) || sources.keptBesideOverruled(second, first, secondFilm))(ConstraintEdges.KeptOverruledApart),
       Option.when(sources.linkedApart(first, second))(ConstraintEdges.LinkedApart),
       Option.when(pair.eitherWay((node, _, nodeFilm, otherFilm) => sources.creditDeniesHeld(node, otherFilm, nodeFilm)))(ConstraintEdges.CreditApart)
     ).flatten.filterNot(reason => ablation.disables(RuleId("apart:" + DecisionTrace.id(reason))))
