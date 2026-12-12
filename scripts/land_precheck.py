@@ -40,11 +40,13 @@ Nine steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a F
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
-  scripttests  `scripts/run-script-tests --changed <merge base>` when a changed path lies under scripts/, .github/scripts/,
-          .github/actions/ or a mobile scripts/ (precheck_refusals.SCRIPT_ROOTS): only the self-tests the change selects, in
-          run-script-tests' own governed pool, natively (the floor-bash and Docker legs stay the hook's); a failure names its
-          table rows first (2026-12-09: scripttests was 10 landing reds since 12-04); a change selecting more than
-          PRECHECK_SCRIPTTESTS_MAX (30) tests is left to the landing check, SKIP naming the count. Run after the sbt steps:
+  scripttests  `scripts/run-script-tests --changed <merge base>`: only the self-tests the change selects, in run-script-tests'
+          own governed pool, natively (the floor-bash and Docker legs stay the hook's); a failure names its table rows first
+          (2026-12-09: scripttests was 10 landing reds since 12-04). A change under a script root (precheck_refusals.SCRIPT_ROOTS)
+          selecting at most PRECHECK_SCRIPTTESTS_MAX (30) runs them all; any other selection -- wider, or a change under no
+          script root selecting tests by a name or a declared read -- runs those fitting PRECHECK_SCRIPTTESTS_BUDGET (30 s,
+          predicted from their last PASS), its own tests first, then the quickest, the step line saying how many ran and how
+          many are left to the landing check (scripts/lib/pre_push_hook/precheck_scripttests.py). Run after the sbt steps:
           run-script-tests waits for the governor's own 8-core ticket, and a starved laptop spent the whole 300 s bound on it
           (2026-12-09) before the lints, which have no such wait, could refuse
   tree    last, after whichever steps ran: no tracked file differs, by name or content, from the start of the run -- a check
@@ -59,7 +61,7 @@ Last line: `PRECHECK PASS (<n> s)`, `PRECHECK FAIL: <steps> (<n> s)` or `PRECHEC
 Exit 0 pass, 1 a step refused the change, 2 a step could not run (sbt never came up, a bound ran out): agentctl land
 queues the change anyway then, and the landing check judges it.
 
-Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
+Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_SCRIPTTESTS_BUDGET (30 s), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
 from __future__ import annotations
 
 import hashlib
@@ -78,8 +80,10 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from pre_push_hook.precheck_refusals import (refusal_detail, script_test_detail, touches_script_roots, touches_specs_or_registry,
-                                                  registry_verdict, wide_selection)  # noqa: E402
+from pre_push_hook.precheck_refusals import (refusal_detail, script_test_detail, touches_specs_or_registry,
+                                                  registry_verdict)  # noqa: E402
+from pre_push_hook.precheck_scripttests import Limits, Runs, durations_path, script_test_plan  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = "land-precheck"
 PURPOSE = "The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here"
@@ -209,8 +213,8 @@ def marked(status: str, wanted: str, step: str) -> str:
 
 
 class Precheck:
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], options: Options, tmp: str) -> None:
-        self.runner, self.env, self.options, self.tmp = runner, dict(env), options, tmp
+    def __init__(self, runner: tool_process.Runner, files: Files, env: Mapping[str, str], options: Options, tmp: str) -> None:
+        self.runner, self.files, self.env, self.options, self.tmp = runner, files, dict(env), options, tmp
         self.git = tool_git.Git(runner, env, ".")
         self.started = machine.monotonic()
         self.failed = ""
@@ -219,8 +223,8 @@ class Precheck:
     def seconds(self, since: float) -> int:
         return int(machine.monotonic() - since)
 
-    def report(self, step: str, status: str, since: float, detail: str = "") -> None:
-        print(f"precheck {step} {status} ({self.seconds(since)} s)")
+    def report(self, step: str, status: str, since: float, detail: str = "", note: str = "") -> None:
+        print(f"precheck {step} {status} ({self.seconds(since)} s){': ' + note if note else ''}")
         print(shown_detail(status, detail), end="")
         self.failed += marked(status, "FAIL", step)
         self.unchecked += marked(status, "UNCHECKED", step)
@@ -331,21 +335,22 @@ class Precheck:
         self.judged("compile", code, text, since)
 
     def script_tests(self, merge_base: str, names: str) -> None:
-        """The self-tests of the scripts the change touches (`run-script-tests --changed`: only the tests whose test, tool or
-        read files changed, in its own governed pool), when a changed path lies under a script root. A change selecting more
-        than PRECHECK_SCRIPTTESTS_MAX tests (a widely imported library: 129 tests, 5+ minutes) is left to the landing check,
-        which runs them on ci-runner: here they would end UNCHECKED at the bound, minutes of the laptop's CPU for no verdict."""
+        """The self-tests the change selects (`run-script-tests --changed`: the tests whose test, tool or read files changed,
+        in its own governed pool), as precheck_scripttests plans them: all of a script change's up to
+        PRECHECK_SCRIPTTESTS_MAX, else -- a wider selection, or one under no script root -- those fitting
+        PRECHECK_SCRIPTTESTS_BUDGET, the change's own first, the step line saying how many ran and how many are left to
+        the landing check (until 2026-12-12 such a change ran none, and the landing check met 16 of 21 refusals first)."""
         since = machine.monotonic()
-        if not touches_script_roots(names):
-            return self.report("scripttests", "SKIP", since)
         changed = ["scripts/run-script-tests", "--changed", merge_base]
         code, listing = self.logged("scripttests-list", [*changed, "--list"], self.env, 60)
-        wide = wide_selection(code, listing, int(self.bound("PRECHECK_SCRIPTTESTS_MAX", "30")))
-        if wide:
-            return self.report("scripttests", "SKIP", since, wide)
-        code, text = self.logged("scripttests", changed, self.env, self.bound("PRECHECK_SCRIPTTESTS_SECONDS", "300"))
+        limits = Limits(int(self.bound("PRECHECK_SCRIPTTESTS_MAX", "30")), self.bound("PRECHECK_SCRIPTTESTS_BUDGET", "30"))
+        plan = script_test_plan(code, listing, names, self.files.read_text_or(durations_path(self.env), ""), limits)
+        if plan.runs is Runs.NONE:
+            return self.report("scripttests", "SKIP", since, "", plan.note)
+        code, text = self.logged("scripttests", [*changed, *plan.tests], self.env,
+                                 self.bound("PRECHECK_SCRIPTTESTS_SECONDS", "300"))
         verdict = hook_verdict(code)
-        self.report("scripttests", verdict, since, script_test_detail(verdict, text))
+        self.report("scripttests", verdict, since, script_test_detail(verdict, text), plan.note)
 
     def with_gitops(self) -> Dict[str, str]:
         """The environment the lints run in. The specs reading the GitOps manifests (`@gitops` rows) run only over
@@ -466,7 +471,7 @@ def precheck(argv: Sequence[str], environ: Mapping[str, str]) -> int:
         return 2
     os.chdir(top.strip())
     with tempfile.TemporaryDirectory() as tmp:
-        return Precheck(runner, environ, options, tmp).run()
+        return Precheck(runner, Files.here(), environ, options, tmp).run()
 
 
 def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:

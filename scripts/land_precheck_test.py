@@ -47,7 +47,7 @@ esac
 '''
 RUN_SCRIPT_TESTS = r'''#!/usr/bin/env bash
 echo "run-script-tests $*" >> "$STUB_LOG"
-case "$*" in *--list*) for i in $(seq 1 "${LIST_COUNT:-2}"); do printf 'scripts/t%s-test.sh\t-\t\n' "$i"; done; exit 0 ;; esac
+case "$*" in *--list*) i=1; while [ "$i" -le "${LIST_COUNT:-2}" ]; do printf 'scripts/t%s-test.sh\t-\t\n' "$i"; i=$((i + 1)); done; exit 0 ;; esac
 [ -z "${SCRIPTTESTS_FAIL:-}" ] || { echo "FAIL 3s scripts/x-test.sh"; exit 1; }
 '''
 # infra/bin/fetch-gitops: records the call and where it puts the manifests, fails on $GITOPS_FAIL
@@ -82,7 +82,8 @@ class LandPrecheckTest(cli_harness.ToolCase):
     def precheck(self, *args: str, **env: str) -> cli_harness.Done:
         # the caller's own bounds left out (a precheck run with PRECHECK_SCRIPTTESTS_MAX=200 ran this test with that cap)
         unset: Dict[str, Optional[str]] = {k: None for k in os.environ if k.startswith("PRECHECK_")}
-        done = self.run_tool(*args, env={**unset, "STUB_LOG": self.log, **env}, cwd=self.checkout)
+        durations = {"RUN_SCRIPT_TESTS_DURATIONS": self.path("durations.tsv")}  # never the caller's own cache
+        done = self.run_tool(*args, env={**unset, **durations, "STUB_LOG": self.log, **env}, cwd=self.checkout)
         self.output = done.output
         return done
 
@@ -371,15 +372,21 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, self.count(r"^precheck lints PASS"), "the sbt steps still run")
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: scripttests \([0-9]+ s\)$")
 
-    def test_a_change_selecting_more_self_tests_than_the_cap_leaves_them_to_the_landing_check(self) -> None:
-        self.script_change()
-        done = self.precheck(LIST_COUNT="31")
+    def test_a_change_selecting_more_self_tests_than_the_cap_runs_those_fitting_the_budget_its_own_first(self) -> None:
+        # 2026-12-12: 12 of 7 days' 21 landing-check scripttests refusals were changes past the cap, which ran none here
+        self.script_change("scripts/t31.sh")
+        self.write("durations.tsv", "".join(f"scripts/t{i}-test.sh\t{i}\n" for i in range(1, 31)) + "scripts/t31-test.sh\t3\n")
+        done = self.precheck(LIST_COUNT="31", PRECHECK_SCRIPTTESTS_BUDGET="3")
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual(1, self.count(r"^precheck scripttests SKIP \([0-9]+ s\)$"))
-        self.assertEqual(1, self.count(r"^    31 self-tests selected, past 30: left to the landing check$"))
-        self.assertEqual(1, len(self.log_lines("run-script-tests")), "listed, never run")
+        base = self.git(self.checkout, "merge-base", "origin/main", "HEAD").strip()
+        run = [f"scripts/t{i}-test.sh" for i in (31, 1, 2, 3)]  # its own first, then the quickest, each ending by 3 s
+        self.assertEqual(f"run-script-tests --changed {base} {' '.join(run)}", self.log_lines("run-script-tests")[1])
+        self.assertEqual(1, self.count(r"^precheck scripttests PASS \([0-9]+ s\): 4 of 31 selected self-tests ran within "
+                                       r"the 3 s budget \(own first, then the quickest\), 27 left to the landing check$"))
+        self.reset_log()
         self.assertEqual(0, self.precheck(LIST_COUNT="12", PRECHECK_SCRIPTTESTS_MAX="12").code)
-        self.assertEqual(2, len(self.log_lines("run-script-tests")[1:]), "twelve is within a cap of twelve")
+        self.assertEqual(f"run-script-tests --changed {base}", self.log_lines("run-script-tests")[1],
+                         "twelve is within a cap of twelve: all of them, none named")
 
     def test_the_self_tests_run_after_the_sbt_steps_so_a_governor_wait_never_holds_a_refusal_back(self) -> None:
         self.script_change()
@@ -394,10 +401,17 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(2, done.code, done.output)
         self.assertEqual(1, self.count(r"^precheck scripttests UNCHECKED"))
 
-    def test_a_change_under_no_script_root_runs_no_self_test(self) -> None:
-        done = self.precheck()
-        self.assertEqual([], self.log_lines("run-script-tests"))
-        self.assertEqual(1, self.count(r"^precheck scripttests SKIP"))
+    def test_a_change_under_no_script_root_runs_the_self_tests_it_selects_within_the_budget(self) -> None:
+        # 2026-12-12: 4 of 7 days' 21 landing-check scripttests refusals were spec changes selecting lint-registry-test.sh
+        self.precheck()
+        base = self.git(self.checkout, "merge-base", "origin/main", "HEAD").strip()
+        self.assertEqual(f"run-script-tests --changed {base} scripts/t1-test.sh scripts/t2-test.sh",
+                         self.log_lines("run-script-tests")[1])
+        self.assertEqual(1, self.count(r"^precheck scripttests PASS \([0-9]+ s\): 2 of 2 selected"))
+        self.reset_log()
+        self.precheck(LIST_COUNT="0")
+        self.assertEqual(1, len(self.log_lines("run-script-tests")), "listed, nothing to run")
+        self.assertEqual(1, self.count(r"^precheck scripttests SKIP \([0-9]+ s\)$"))
 
     def test_a_refused_rebase_or_rule_skips_the_self_tests(self) -> None:
         self.script_change()
@@ -528,7 +542,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
             self.assertEqual(0, done.code, done.output)
             self.assertIn("THE FAST PRECHECK", done.stdout)
             self.assertIn("scripts/land-precheck [--base <ref>] [--head <ref>]", done.stdout)
-            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
+            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_SCRIPTTESTS_BUDGET (30 s), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
             self.assertNotIn("set -uo", done.stdout)
 
     def test_an_unknown_argument_is_a_usage_error_2(self) -> None:

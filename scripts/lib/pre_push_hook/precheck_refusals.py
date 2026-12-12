@@ -67,11 +67,6 @@ def registry_verdict(code: int, text: str) -> "tuple[str, str]":
     return ("UNCHECKED", "") if code != 0 else ("FAIL", detail) if detail else ("PASS", "")
 
 
-def selected_tests(listing: str) -> int:
-    """How many self-tests a `run-script-tests --list` answer names (a line each: path, tag, reason)."""
-    return sum(1 for line in listing.splitlines() if line.strip())
-
-
 def ratchet_refusals(lines: Sequence[str]) -> List[str]:
     """One line a refused ratchet entry, `<heading>: <entry>`, the heading alone when it lists none; [] when no
     heading is there."""
@@ -169,13 +164,6 @@ def failed_checks(text: str) -> List[str]:
     the log has none -- so the refusal names the check that refused, which agentctl shows as the reason's first line."""
     names = [m.group(1) for m in map(FAILED_CHECK.match, (line.strip() for line in text.splitlines())) if m]
     return [f"failed checks: {', '.join(dict.fromkeys(names))}"] if names else []
-
-
-def wide_selection(code: int, listing: str, cap: int) -> str:
-    """Why a change's self-tests are left to the landing check: the count of the `--list` answer past `cap`; "" when
-    they run (a list that failed says nothing about the count, the run then reports its own failure)."""
-    count = selected_tests(listing)
-    return f"{count} self-tests selected, past {cap}: left to the landing check" if code == 0 and count > cap else ""
 
 
 def script_test_detail(verdict: str, text: str) -> str:
