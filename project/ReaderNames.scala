@@ -4,8 +4,9 @@ package kinowo.build
  * The names a source may read a file by, for the test-impact selection (`project/TestImpact.scala`): a file is read by
  * a source one of whose STRING LITERALS is one of the file's names.
  *
- *  - [[tokens]]: the names a reader opens ONE file by -- its file name, its stem (a hyphenated one also by each leading
- *    run of two or more of its words), or a directory between its resource root and it.
+ *  - [[tokens]]: the names a reader opens ONE file by -- its repository path (`RepoFile.locate("test/resources/x.json")`),
+ *    its file name, its stem (a hyphenated one also by each leading run of two or more of its words), or a directory
+ *    between its resource root and it.
  *  - [[declaredTrees]]: the trees a source DECLARES it walks, the literals of its `testsupport.SourceTrees(...)` calls:
  *    a path (`worker/src/main`) or a glob ([[globWalks]]: every module's `src/<config>/scala`). A lint that walks `worker/src/main` for a
  *    call (ListingConstraintsRoutingSpec) reads every source under it, which no class dependency records, so a changed
@@ -168,7 +169,7 @@ object ReaderNames {
       if (i == 0 || (i > 0 && path.charAt(i - 1) == '/')) Some(path.substring(i + r.length)) else None
     }.sortBy(_.length).headOption.getOrElse(path)
     val dirs  = under.split('/').toSeq.dropRight(1)
-    (Set(name, under) ++ runs ++ dirs ++ (if (stem.length >= 4) Set(stem) else Set.empty)).filter(_.nonEmpty)
+    (Set(path, name, under) ++ runs ++ dirs ++ (if (stem.length >= 4) Set(stem) else Set.empty)).filter(_.nonEmpty)
   }
 
   /** The names a tree walker reaches `path` by: the path, and each directory above it of two or more segments, with

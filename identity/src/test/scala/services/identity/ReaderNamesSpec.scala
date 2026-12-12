@@ -68,6 +68,13 @@ class ReaderNamesSpec extends AnyFlatSpec with Matchers {
     ReaderNames.tokens("test/resources/fixtures/flicks/x/day.html") should not contain "test/resources/fixtures/flicks"
   }
 
+  "a file's one-file tokens" should "hold its repository path: a reader opening it by that path names it" in {
+    // FilmFormatSpec reads `RepoFile.locate("test/resources/format-token-strip.json")`: by its name or stem alone the file
+    // had no reader, and a change to it ran every identity spec as a resource no literal names (2026-12-12, run 48943040859)
+    ReaderNames.tokens("test/resources/format-token-strip.json") should contain("test/resources/format-token-strip.json")
+    ReaderNames.tokens("common/src/main/resources/title-rules.tsv") should contain("common/src/main/resources/title-rules.tsv")
+  }
+
   "a bookkeeping file" should "be the ratchets' and the build's own tables and the AOT class list, never identity data" in {
     // the coupling and quality baselines and tables, the worker's AOT class list: regenerated or read only by tools
     // outside the identity specs, so a change to one seeds no spec and never falls back to every test (2026-11-19: 46
