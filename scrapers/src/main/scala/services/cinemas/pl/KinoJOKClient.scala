@@ -2,13 +2,15 @@ package services.cinemas.pl
 
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime}
+import java.util.Locale
 
 
 import models.*
 import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.ScrapeDates
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{ListingLedger, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingFacts, ListingLedger, ScraperParse, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
+import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
@@ -74,6 +76,7 @@ object KinoJOKClient {
 
   private def parseEvent(ev: JsObject): Seq[ScrapedSlot] = {
     val title = jsonText(ev \ "title")
+    val text  = descriptionText(ev)
     val url   = (ev \ "url").asOpt[String].filter(_.nonEmpty)
     val range = for {
       startStr <- (ev \ "start_date").asOpt[String]
@@ -86,6 +89,30 @@ object KinoJOKClient {
       t   <- title.toSeq
       dts <- range.toSeq
       dt  <- dts
-    } yield ScrapedSlot(t, dt, filmUrl = url)
+    } yield ScrapedSlot(t, dt, filmUrl = url, posterUrl = (ev \ "image" \ "url").asOpt[String].filter(_.nonEmpty),
+                        format = versionOf(text), facts = factsOf(text))
   }
+
+  /** The tribe-events `description` as text: HTML tags dropped, whitespace collapsed. */
+  private def descriptionText(ev: JsObject): String =
+    jsonText(ev \ "description").map(html => org.jsoup.Jsoup.parse(html).text.replace('\u00a0', ' ')).getOrElse("")
+
+  /** The `(dubbing)` / `(napisy)` note the description prints after the ticket line ("(org.)" is no format). */
+  private def versionOf(text: String): List[String] =
+    VersionNote.findFirstMatchIn(text).flatMap(m => FormatTags.FormatToken.get(m.group(1).toLowerCase(Locale.ROOT))).toList
+
+  /** The age ("od lat 12"; "b/o" states none) and the facts line "USA 2026 Przygodowy, Animacja. 1 godz. 30 min." */
+  private def factsOf(text: String): ListingFacts = {
+    val line = FactsLine.findFirstMatchIn(text)
+    ListingFacts(
+      countries = line.map(m => ScraperParse.listItems(m.group(1))).getOrElse(Seq.empty),
+      year      = line.flatMap(_.group(2).toIntOption),
+      genres    = line.map(m => ScraperParse.genreNames(ScraperParse.commaItems(m.group(3)))).getOrElse(Seq.empty),
+      runtime   = line.flatMap(m => ScraperParse.polishRuntime(m.group(4))),
+      ageRating = AgeRating.polishMinimumAge(text)
+    )
+  }
+
+  private val VersionNote = """\((dubbing|napisy|lektor)\)""".r
+  private val FactsLine   = """(\p{L}[\p{L} ,/]*?)\s+((?:19|20)\d{2})\s+(.+?)\.\s*(\d+\s*godz\.\s*\d+\s*min)""".r
 }

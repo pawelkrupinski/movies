@@ -8,7 +8,7 @@ import scala.math.Ordering.Implicits.infixOrderingOps
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
-import services.cinemas.common.{ScrapeClock, ScrapeImages}
+import services.cinemas.common.{ListingFacts, ScrapeClock, ScrapeImages, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, TimeValue}
 
@@ -77,6 +77,7 @@ object NckfClient {
     val poster = Option(item.selectFirst("div.events-archive__item-image img[src]"))
                    .flatMap(ScrapeImages.largestImageSource)
                    .map(p => if (p.startsWith("http")) p else BaseUrl + p)
+    val genres  = Option(item.selectFirst("input.category-tags[data-tags]")).map(_.attr("data-tags")).toSeq.flatMap(ScraperParse.commaItems)
     val filmUrl = Option(item.selectFirst("a.events-archive__item-url[href]"))
                     .map(_.attr("href")).filter(_.nonEmpty)
                     .map(h => if (h.startsWith("http")) h else BaseUrl + h)
@@ -85,7 +86,7 @@ object NckfClient {
       case None => Seq.empty
       case Some(t) =>
         item.select("div.daty-godz-seansow").asScala.toSeq.flatMap { slot =>
-          parseSlot(slot, t, poster, filmUrl, today)
+          parseSlot(slot, t, poster, filmUrl, ListingFacts(genres = ScraperParse.genreNames(genres)), today)
         }
     }
   }
@@ -97,6 +98,7 @@ object NckfClient {
     title:   String,
     poster:  Option[String],
     filmUrl: Option[String],
+    facts:   ListingFacts,
     today:   LocalDate
   ): Option[ScrapedSlot] = {
     val dateStr = Option(slot.selectFirst("span.daty-godz-seansow__date-full"))
@@ -125,6 +127,6 @@ object NckfClient {
       d  <- TimeValue.of(LocalDate.parse(ds))
       if d >= today
       lt <- ScrapeClock.parseHHmm(hs)
-    } yield ScrapedSlot(title, LocalDateTime.of(d, lt), booking, filmUrl, poster, room)
+    } yield ScrapedSlot(title, LocalDateTime.of(d, lt), booking, filmUrl, poster, room, facts = facts)
   }
 }

@@ -86,6 +86,7 @@ object KinoSDKSanokClient {
   private def parseEvent(card: Element, date: LocalDate): Seq[ScrapedSlot] = {
     val title   = Option(card.selectFirst("div.event-title")).map(_.text.trim).filter(_.nonEmpty)
     val filmUrl = Option(card.selectFirst("a[href*=/details/]")).map(_.attr("abs:href")).filter(_.nonEmpty)
+    val poster  = Option(card.selectFirst("img.img-circle[src]")).map(_.attr("abs:src")).filter(_.nonEmpty)
     title.toSeq.flatMap { t =>
       card.select("ul.repo-event-dates-group li a.badge-circle").asScala.toSeq.flatMap { a =>
         ScrapeClock.parseHHmm(a.text).map { time =>
@@ -93,7 +94,8 @@ object KinoSDKSanokClient {
             title      = t,
             dateTime   = LocalDateTime.of(date, time),
             bookingUrl = Option(a.attr("abs:href")).filter(_.nonEmpty),
-            filmUrl    = filmUrl
+            filmUrl    = filmUrl,
+            posterUrl  = poster
           )
         }
       }

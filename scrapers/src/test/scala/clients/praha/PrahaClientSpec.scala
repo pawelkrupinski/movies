@@ -33,6 +33,7 @@ class PrahaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 10, 20, 30))
     film.showtimes.size should be > 1
     film.filmUrl.value should startWith("https://www.mteatr.pl/pl/")
+    film.posterUrl.value should startWith("https://www.mteatr.pl/uploads/thumbnail/")
   }
 
   it should "read the real stamp on a badged screening, not the badge label" in {

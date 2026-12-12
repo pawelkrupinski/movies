@@ -3,7 +3,7 @@ package services.cinemas
 import org.scalatest.matchers.should.Matchers
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
-import services.cinemas.common.{ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{ListingFacts, ScrapedSlot, SlotsToMovies}
 
 import java.time.LocalDateTime
 
@@ -155,6 +155,19 @@ class SlotsToMoviesSpec extends AnyFlatSpec with Matchers {
   // The plain-listing clients (Nowa Fala, Kijów, Amok, ...) moved onto `basic` from their own folds: each took a film's
   // poster and page as the FIRST its slots carry (a slot without one does not hide a later slot's), and each slot's
   // hall and format onto its showtime. A different pick would silently swap posters across those venues.
+  "basic" should "carry the first facts each field's slots state onto the film's existing Movie and CinemaMovie fields" in {
+    val first  = ListingFacts(genres = Seq("Dramat"), runtime = Some(100), ageRating = Some("12+"), trailerUrl = Some("https://youtu.be/x"))
+    val second = ListingFacts(genres = Seq("Komedia"), runtime = Some(90), directors = Seq("A B"), synopsis = Some("About."), year = Some(2026))
+    val film   = SlotsToMovies.basic(Seq(ScrapedSlot("Film", dt(18), facts = first), ScrapedSlot("Film", dt(20), facts = second)), cinema).head
+    film.movie.genres shouldBe Seq("Dramat")
+    film.movie.runtimeMinutes shouldBe Some(100)
+    film.movie.releaseYear shouldBe Some(2026)
+    film.ageRating shouldBe Some("12+")
+    film.trailerUrl shouldBe Some("https://youtu.be/x")
+    film.director shouldBe Seq("A B")
+    film.synopsis shouldBe Some("About.")
+  }
+
   "basic" should "take a film's poster and page as the first its slots carry, and each slot's room and format" in {
     val out = SlotsToMovies.basic(Seq(
       ScrapedSlot("Dune", dt(18), bookingUrl = Some("b1")),

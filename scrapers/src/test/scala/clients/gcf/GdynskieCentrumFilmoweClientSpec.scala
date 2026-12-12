@@ -51,6 +51,9 @@ class GdynskieCentrumFilmoweClientSpec extends AnyFlatSpec with Matchers with Op
     val movies = fetched
     val diabel = movies.find(_.movie.title == "Diabeł ubiera się u Prady 2").value
     diabel.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 7, 20, 15))
+    diabel.director shouldBe Seq("David Frankel")
+    diabel.movie.runtimeMinutes shouldBe Some(119)
+    diabel.filmUrl shouldBe Some("https://gcf.org.pl/repertuar/diabel-ubiera-sie-u-prady-2")
   }
 
   // The venue bakes the version into the title attribute ("Hopnięci | DUBBING");

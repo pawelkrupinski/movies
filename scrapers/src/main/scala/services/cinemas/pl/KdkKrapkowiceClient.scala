@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{ListingFacts, ListingPageScraper, ScraperParse, ScrapedSlot, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, TimeValue}
 
@@ -58,7 +58,10 @@ object KdkKrapkowiceClient {
                   .map(_.attr("datetime").take(10))
                   .flatMap(d => TimeValue.of(LocalDate.parse(d)))
         time <- Option(item.selectFirst("div.kino-godziny")).flatMap(g => ScrapeClock.parseHHmm(g.text))
-      } yield ScrapedSlot(title, LocalDateTime.of(date, time), format = tokens)
+        genres = Option(item.selectFirst("p.event-text")).map(_.text).toSeq.flatMap(ScraperParse.commaItems)
+        filmUrl = Option(item.selectFirst("p.kino_op2 a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty)
+      } yield ScrapedSlot(title, LocalDateTime.of(date, time), filmUrl = filmUrl, format = tokens,
+                          facts = ListingFacts(genres = ScraperParse.genreNames(genres)))
     }
 
     SlotsToMovies.basic(slots, cinema, distinctBy = s => (s.dateTime, s.format))

@@ -72,7 +72,8 @@ object PrahaClient {
         title    = title,
         dateTime = dateTime,
         filmUrl  = Option(post.selectFirst("a[href]"))
-                     .map(_.attr("abs:href")).filter(_.nonEmpty)
+                     .map(_.attr("abs:href")).filter(_.nonEmpty),
+        posterUrl = Option(post.selectFirst("div.image[data-src]")).map(_.absUrl("data-src")).filter(_.nonEmpty)
       )
     }
 
