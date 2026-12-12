@@ -63,6 +63,7 @@ identity:services.identity.ProvenanceSpec	-	the identity rule sites' provenance 
 identity:services.identity.ReaderNamesSpec	-	the test-impact selection's naming rules, reading the repository's source-tree declarations: identity's unit tests run it (the lint plan runs no identity spec)
 repochecks:deploy.LiveSitesWorkflowSpec	build.sbt .github/workflows/live-sites.yml .github/workflows/ci.yml .github/workflows/main.yml .github/gating-checks.tsv worker/src/it/scala/*
 scrapers:clients.admitone.AdmitOneEventPageSpec	test/resources/fixtures/admitone-events/*
+scrapers:clients.cineamo.CineamoClientSpec	test/resources/fixtures/second-feed-facts/api.cineamo.com/*
 scrapers:clients.glitterfish.GlitterfishFilmPageSpec	test/resources/fixtures/glitterfish/*
 scrapers:clients.tools.ToolMainsSpec	scrapers/src/test/scala/*
 scrapers:clients.wtwcinemas.JacroFilmPageSpec	test/resources/fixtures/reel/reelcinemas.co.uk/burnley/film/* test/resources/fixtures/wtw-cinemas/wtwcinemas.co.uk/*
