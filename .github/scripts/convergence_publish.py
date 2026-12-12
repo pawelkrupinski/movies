@@ -36,7 +36,6 @@ from __future__ import annotations
 import os
 import re
 import sys
-import tempfile
 from typing import List, Optional, Set
 
 # (its own directory is sys.path's first, run as a script; convergence_release puts scripts/lib after it)
@@ -63,8 +62,7 @@ class Publish(convergence_release.Step):
 
     def boot_completed(self, code: str, log: str) -> bool:
         try:
-            with open(log) as f:
-                return any(line.startswith(f"[{code}] boot complete") for line in f)
+            return any(line.startswith(f"[{code}] boot complete") for line in self.files.lines(log))
         except OSError:
             return False
 
@@ -72,7 +70,7 @@ class Publish(convergence_release.Step):
         """Replaces the country's asset IN PLACE: one copy per country, never a history."""
         tag = self.tag()
         archive = f"enrichment-upload/enrichment-{code}.tar.zst"
-        if not os.path.isfile(archive):
+        if not self.files.is_file(archive):
             self.say(f"nothing to publish — no {archive}")
             return 0
         self.ensure_release()
@@ -82,7 +80,7 @@ class Publish(convergence_release.Step):
         run = self.env.get("KINOWO_CONVERGENCE_CORPUS_RUN", "")
         if complete == "true" and run and self.boot_completed(code, log):
             pinned = f"enrichment-{code}-{run}.tar.zst"
-            link(archive, f"enrichment-upload/{pinned}")
+            self.files.link_file(archive, f"enrichment-upload/{pinned}")
             pin = [f"enrichment-upload/{pinned}"]
             self.actions.export("KINOWO_PINNED_TREE", pinned)
         if self.release("upload", tag, archive, *pin, "--clobber") != 0:
@@ -118,9 +116,8 @@ class Publish(convergence_release.Step):
 
     def write_marker(self, marker: str, suffix: str) -> None:
         """`<corpus run> <recorded at>[ <tree>]`, the format of every marker this tool writes."""
-        with open(marker, "w") as f:
-            f.write(f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RUN', '')} "
-                    f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RECORDED_AT', '')}{suffix}\n")
+        self.files.write_text(marker, f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RUN', '')} "
+                                      f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RECORDED_AT', '')}{suffix}\n")
 
     def upload_marker(self, marker: str, consequence: str) -> bool:
         """BOOKKEEPING, never data: a marker that fails to upload (after gh-release.sh's retries) warns and leaves the leg
@@ -151,13 +148,12 @@ class Publish(convergence_release.Step):
         """The runs pruning must keep: the hermetic pair's, prod-latest's and the kept landing recordings. None when a
         marker could not be READ: a keep-list missing the hermetic pair would delete the tree every hermetic leg replays."""
         kept: List[str] = []
-        with tempfile.TemporaryDirectory() as directory:
+        with self.files.scratch("markers-") as directory:
             for marker in (f"hermetic-{code}.txt", f"prod-latest-{code}.txt"):
                 try:
                     if self.github.optional("release", "download", self.tag(), "--pattern", marker, "--dir", directory,
                                             "--clobber", timeout="120"):
-                        with open(os.path.join(directory, marker)) as f:
-                            kept += [line.split(" ")[0] for line in f.read().splitlines()]
+                        kept += [line.split(" ")[0] for line in self.files.read_text(os.path.join(directory, marker)).splitlines()]
                 except convergence_release.ReadFailed:
                     return None
         return kept + self.env.get("KINOWO_KEPT_RECORDINGS", "528 573").split(" ")
@@ -213,13 +209,6 @@ def dead_assets(code: str, names: List[str], takes_release: bool) -> List[str]:
 def tree_runs(code: str, names: List[str]) -> Set[str]:
     """The runs of the country's pinned trees on the release (`grep -oE '[0-9]+'` of each enrichment-<code>-<run>)."""
     return {d for n in names if re.match(rf"^enrichment-{code}-[0-9]+\.tar\.(gz|zst)$", n) for d in re.findall("[0-9]+", n)}
-
-
-def link(source: str, target: str) -> None:
-    """`ln -f`."""
-    if os.path.lexists(target):
-        os.remove(target)
-    os.link(source, target)
 
 
 USAGE = {"dead": convergence_release.Usage(1, 1, "dead <code>"),

@@ -19,15 +19,14 @@ from __future__ import annotations
 import datetime
 import os
 import re
-import shutil
 import sys
-import tempfile
 import time
 from typing import Callable, List, Mapping, Optional, Protocol, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 DOWNLOAD_MOST = 600
 MOVES = "pin-moves.tsv"
@@ -38,6 +37,7 @@ class Releases(Protocol):
     env: Mapping[str, str]
     runner: tool_process.Runner
     github: convergence_release.GitHub
+    files: Files
 
     def tag(self) -> str: ...
 
@@ -105,19 +105,17 @@ class Pin:
 
     def put(self, name: str, text: str) -> None:
         """Write the release asset (staged in the working directory); Exit when the upload failed."""
-        with open(name, "w") as f:
-            f.write(text)
+        self.publish.files.write_text(name, text)
         if self.publish.release("upload", self.publish.tag(), name, "--clobber") != 0:
             raise convergence_release.Exit(1)
 
     def asset_text(self, name: str) -> str:
         """The release asset's text, empty when it is absent; ReadFailed when it could not be read."""
-        with tempfile.TemporaryDirectory() as directory:
+        with self.publish.files.scratch("asset-") as directory:
             if not self.publish.github.optional("release", "download", self.publish.tag(), "--pattern", name, "--dir",
                                                 directory, "--clobber", timeout="120"):
                 return ""
-            with open(os.path.join(directory, name)) as f:
-                return f.read()
+            return self.publish.files.read_text(os.path.join(directory, name))
 
     def pinned_run(self, marker: str) -> str:
         """The run the country's pair is pinned at now (`none`: a first pin, or a marker that could not be read)."""
@@ -134,11 +132,12 @@ class Pin:
             self.publish.say(f"::warning::could not write {MOVES} -- {code}'s move {before} -> {self.run} is not logged")
 
     def findings_files(self, code: str) -> List[str]:
-        return served_files(code, list(os.walk(self.directory)))
+        files = self.publish.files
+        return served_files(code, files.under(self.directory) if files.is_dir(self.directory) else [])
 
     def no_finding(self, code: str) -> None:
         files = self.findings_files(code)
-        alerts, refusal = findings_verdict(code, self.run, self.directory, files, list(map(read_text, files)))
+        alerts, refusal = findings_verdict(code, self.run, self.directory, files, list(map(self.publish.files.read_text, files)))
         list(map(self.publish.say, alerts))
         if refusal is not None:
             raise Refused(refusal)
@@ -150,7 +149,7 @@ class Pin:
             raise Refused(f"the pin's deadline (VERIFIED_PIN_SECONDS={self.seconds}) passed before its corpus was"
                           " archived")
         left = min(left, DOWNLOAD_MOST)
-        with tempfile.TemporaryDirectory() as corpus:
+        with self.publish.files.scratch("corpus-") as corpus:
             # bounded as a whole: gh-optional's own bound is per attempt, and it asks again on a transient answer
             try:
                 present = "present" if self.publish.github.optional(
@@ -165,14 +164,11 @@ class Pin:
     def archived(self, code: str, corpus: str) -> bool:
         archive = self.publish.env.get("RECORDING_ARCHIVE_TAG") or "identity-recordings"
         name = f"scrapes-{code}-{self.run}.tar.gz"
-        if not os.path.isfile(corpus):
+        if not self.publish.files.is_file(corpus):
             self.publish.say(f"::error::no {corpus} to archive as {name} -- the pinned pair stays as it was")
             return False
-        with tempfile.TemporaryDirectory() as staged:
-            try:
-                os.link(corpus, os.path.join(staged, name))
-            except OSError:
-                shutil.copy(corpus, os.path.join(staged, name))
+        with self.publish.files.scratch("staged-") as staged:
+            self.publish.files.link_file(corpus, os.path.join(staged, name))
             if self.publish.release("upload", archive, os.path.join(staged, name), "--clobber") != 0:
                 self.publish.say(f"::error::could not archive {name} to release {archive} -- the pinned pair stays as it"
                                  " was")
@@ -194,21 +190,15 @@ def pinned_tree(names: Sequence[str], code: str, run: str) -> str:
     return next((n for n in names if re.match(rf"^enrichment-{code}-{run}\.tar\.(zst|gz)$", n)), "")
 
 
-def served_files(code: str, walked: Sequence["tuple[str, List[str], List[str]]"]) -> List[str]:
-    """The country's served-corpus findings files of an `os.walk` listing, sorted."""
-    return sorted(os.path.join(top, f) for top, _, files in walked for f in files
-                  if f.startswith(f"{code}-served-") and f.endswith(".txt"))
+def served_files(code: str, paths: Sequence[str]) -> List[str]:
+    """The country's served-corpus findings files among the `paths` of a directory's files, sorted."""
+    return sorted(p for p in paths if os.path.basename(p).startswith(f"{code}-served-") and p.endswith(".txt"))
 
 
 def recorded_in(text: str, run: str) -> str:
     """The recording's own time prod-latest's `text` (`<run> <time>` lines) gives for `run`, or ""."""
     rows = [line.split() for line in text.splitlines()]
     return next((r[1] for r in rows if len(r) > 1 and r[0] == run), "")
-
-
-def read_text(path: str) -> str:
-    with open(path) as f:
-        return f.read()
 
 
 def findings_verdict(code: str, run: str, directory: str, files: List[str], texts: List[str]) -> Tuple[List[str], Optional[str]]:

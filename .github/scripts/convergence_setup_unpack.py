@@ -2,14 +2,13 @@
 moved in, the corpus unpacked, both counted) steps."""
 from __future__ import annotations
 
-import glob
 import os
-import shutil
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -20,6 +19,7 @@ class Corpus:
     def __init__(self, setup: convergence_release.Step) -> None:
         self.setup = setup
         self.env = setup.env
+        self.files = setup.files
         self.github = setup.github
         self.archive_tag = self.env.get("RECORDING_ARCHIVE_TAG") or "identity-recordings"
 
@@ -31,7 +31,7 @@ class Corpus:
         self.setup.runner.run(tool_process.Command(["ls", "-l", f"{ARCHIVE}/"], self.env))
 
     def restore(self, code: str) -> int:
-        os.makedirs(ARCHIVE, exist_ok=True)
+        self.files.make_directories(ARCHIVE)
         pinned = self.env.get("KINOWO_CONVERGENCE_PIN_CORPUS_RUN", "")
         # A recording leg's own run records the corpus itself, in a step after this action: only its provenance
         if pinned and pinned == self.env.get("GITHUB_RUN_ID", ""):
@@ -90,28 +90,29 @@ class Corpus:
             raise
         if present:
             # unpack reads scrapes-<code>.tar.gz and unpacks by the archive's magic, whichever compressor packed it
-            os.replace(sorted(glob.glob(os.path.join(staged, f"scrapes-{code}-{run}.tar.*")))[0],
-                       os.path.join(ARCHIVE, f"scrapes-{code}.tar.gz"))
-            shutil.rmtree(staged, ignore_errors=True)
+            first = next(n for n in self.files.list(staged) if n.startswith(f"scrapes-{code}-{run}.tar."))
+            self.files.disk.rename(self.files.path(staged, first), self.files.path(ARCHIVE, f"scrapes-{code}.tar.gz"))
+            self.files.remove_tree(staged)
             self.setup.say(f"recording run {run}'s corpus from the archive release {self.archive_tag}")
         return present
 
 
 def move_tree_in(setup: convergence_release.Step, stage: str) -> None:
     """Moved in by rename (same filesystem), entry by entry; a directory already present is merged into."""
-    os.makedirs("test/resources/fixtures", exist_ok=True)
-    entries = sorted(os.listdir(stage)) if os.path.isdir(stage) else []
+    files = setup.files
+    files.make_directories("test/resources/fixtures")
+    entries = files.list(stage) if files.is_dir(stage) else []
     for name in entries:
         entry, target = os.path.join(stage, name), os.path.join("test/resources/fixtures", name)
-        if os.path.lexists(target):
+        if files.exists(target) or files.is_link(target):
             setup.run_or_exit(["cp", "-a", f"{entry}/.", f"{target}/"])
         else:
-            shutil.move(entry, target)
+            files.disk.rename(files.path(entry), files.path(target))
 
 
-def named(root: str, suffix: str) -> int:
-    """`find <root> -name '*<suffix>' | wc -l`: files and directories alike."""
-    return sum(1 for _, dirs, files in os.walk(root) for n in dirs + files if n.endswith(suffix))
+def named(files: Files, root: str, suffix: str) -> int:
+    """`find <root> -type f -name '*<suffix>' | wc -l`."""
+    return sum(1 for path in files.walk(files.path(root)) if path.endswith(suffix)) if files.is_dir(root) else 0
 
 
 def unpack(setup: convergence_release.Step, code: str, mode: str) -> int:
@@ -123,7 +124,7 @@ def unpack(setup: convergence_release.Step, code: str, mode: str) -> int:
         return tree
     move_tree_in(setup, os.path.join(setup.env.get("RUNNER_TEMP", ""), "tree-stage/test/resources/fixtures"))
     archive = f"{ARCHIVE}/scrapes-{code}.tar.gz"
-    if os.path.isfile(archive):
+    if setup.files.is_file(archive):
         setup.run_or_exit([os.path.join(HERE, "unpack-fixture-archive.sh"), archive])
         size = setup.runner.capture(tool_process.Command(["du", "-h", archive], setup.env)).stdout.split("\t")[0]
         setup.say(f"restored {archive} ({size})")
@@ -131,11 +132,11 @@ def unpack(setup: convergence_release.Step, code: str, mode: str) -> int:
         setup.say(f"no {archive} — this leg fetches live for it and the recorder captures it next")
     # A MISSING fixture directory is the normal fallback path, not an error: the leg fetches live.
     setup.say(f"fixture files available: "
-              f"{convergence_release.regular_files('test/resources/fixtures/corpus', f'test/resources/fixtures/enrichment-{code}')}")
+              f"{convergence_release.regular_files(setup.files, 'test/resources/fixtures/corpus', f'test/resources/fixtures/enrichment-{code}')}")
     # The REMEMBERED-ANSWER cache apart: a 404 returns nothing to record, so those verdicts live only in
     # `.enrichment-cache`, and a leg without it re-asks every one live (a 22-minute Poland leg against 12): the count
     # on both sides of the artifact hop is what tells "warm" from "silently cold".
-    remembered = named(f"test/resources/fixtures/enrichment-{code}/.enrichment-cache", ".entry")
+    remembered = named(setup.files, f"test/resources/fixtures/enrichment-{code}/.enrichment-cache", ".entry")
     if remembered > 0:
         setup.say(f"remembered enrichment answers restored: {remembered}")
     else:

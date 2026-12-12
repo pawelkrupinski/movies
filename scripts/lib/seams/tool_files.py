@@ -46,6 +46,7 @@ class Disk(Protocol):
 
     def read(self, path: str) -> bytes: ...                                # FileNotFoundError
 
+    def lines(self, path: str, errors: str) -> Iterator[str]: ...          # the text a line at a time, never all held (a log); FileNotFoundError at the first line
     def write(self, path: str, data: bytes) -> None: ...
 
     def append(self, path: str, data: bytes) -> None: ...                  # to the end; the file made when absent
@@ -70,6 +71,7 @@ class Disk(Protocol):
 
     def copy_tree(self, source: str, target: str) -> None: ...             # whole, into `target` (merged), mtimes and links kept
 
+    def link(self, source: str, target: str) -> None: ...                  # `ln -f`: target made to hold source (a hard link, else a copy), FileNotFoundError
     def make_scratch(self, prefix: str) -> str: ...                        # a new empty directory, its absolute path
 
     def remove_tree(self, path: str) -> None: ...                          # a directory and all below it; none: fine
@@ -81,6 +83,10 @@ class LocalDisk:
     def read(self, path: str) -> bytes:
         with open(path, "rb") as f:
             return f.read()
+
+    def lines(self, path: str, errors: str) -> Iterator[str]:
+        with open(path, encoding="utf-8", errors=errors) as f:
+            yield from f
 
     def write(self, path: str, data: bytes) -> None:
         with open(path, "wb") as f:
@@ -124,6 +130,15 @@ class LocalDisk:
     def copy_tree(self, source: str, target: str) -> None:
         shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
 
+    def link(self, source: str, target: str) -> None:
+        """A hard link (no second copy of a large archive); a copy where the two are on different devices."""
+        if os.path.lexists(target):
+            os.remove(target)
+        try:
+            os.link(source, target)
+        except OSError:
+            shutil.copyfile(source, target)
+
     def make_scratch(self, prefix: str) -> str:
         return os.path.realpath(tempfile.mkdtemp(prefix=prefix))
 
@@ -146,6 +161,9 @@ class InMemoryDisk:
         if path not in self.files:
             raise FileNotFoundError(path)
         return self.files[path]
+
+    def lines(self, path: str, errors: str) -> Iterator[str]:
+        yield from self.read(path).decode("utf-8", errors=errors).splitlines(keepends=True)
 
     def write(self, path: str, data: bytes) -> None:
         if os.path.dirname(path) not in self.directories:
@@ -228,6 +246,9 @@ class InMemoryDisk:
             copy = os.path.join(target, path[len(below):])
             self.files[copy], self.stamps[copy] = self.files[path], self.stamps[path]
 
+    def link(self, source: str, target: str) -> None:
+        self.write(target, self.read(source))
+
     def make_scratch(self, prefix: str) -> str:
         self.scratches += 1
         path = f"/scratch/{prefix}{self.scratches}"
@@ -296,6 +317,10 @@ class Files:
     def read_text(self, path: str, errors: str = "strict") -> str:
         return self.disk.read(self.path(path)).decode("utf-8", errors=errors)
 
+    def lines(self, path: str, errors: str = "strict") -> Iterator[str]:
+        """The file's lines, newlines kept, read as they are asked for: a log too large to hold."""
+        return self.disk.lines(self.path(path), errors)
+
     def read_bytes(self, path: str) -> bytes:
         return self.disk.read(self.path(path))
 
@@ -310,6 +335,11 @@ class Files:
 
     def is_link(self, path: str) -> bool:
         return self.disk.is_link(self.path(path))
+
+    def link_file(self, source: str, target: str) -> None:
+        """`ln -f source target`: `target` replaced by a hard link to `source` (a copy across devices), so a large
+        archive uploaded under two names is not held twice."""
+        self.disk.link(self.path(source), self.path(target))
 
     def size(self, path: str) -> int:
         """A file's size in bytes; FileNotFoundError when there is none."""

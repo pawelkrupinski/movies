@@ -4,20 +4,20 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import sys
-import tempfile
 from typing import Iterable, List, Mapping, Optional, Protocol, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 class Release(Protocol):
     """What these steps need of convergence_fill.py's Fill."""
     env: Mapping[str, str]
     runner: tool_process.Runner
+    files: Files
 
     def tag(self) -> str: ...
 
@@ -52,9 +52,8 @@ def count_tabbed(lines: Iterable[str]) -> int:
     return sum(1 for line in lines if "\t" in line)
 
 
-def tabbed(path: str) -> int:
-    with open(path) as f:
-        return count_tabbed(f)
+def tabbed(files: Files, path: str) -> int:
+    return count_tabbed(files.read_text(path).split("\n"))
 
 
 def keys_of(text: str) -> Set[str]:
@@ -62,9 +61,8 @@ def keys_of(text: str) -> Set[str]:
     return {line.split("\t")[0] for line in text.splitlines() if "\t" in line}
 
 
-def refused_keys(path: str) -> Set[str]:
-    with open(path) as f:
-        return keys_of(f.read())
+def refused_keys(files: Files, path: str) -> Set[str]:
+    return keys_of(files.read_text(path))
 
 
 def without_keys(lines: Iterable[str], keys: Set[str]) -> List[str]:
@@ -100,21 +98,18 @@ def skip_refused(fill: Release, out: str, refused: List[str], kept: int) -> None
     """A gap an origin refused is asked again only once `kept` later fills published lists without it -- never every
     run through paid egress."""
     skip = f"{out}.refused"
-    open(skip, "w").close()
+    files = fill.files
+    files.write_text(skip, "")
     for listed in refused:
         if fill.download("release", "download", fill.tag(), "--pattern", listed, "--output", f"{skip}.part", "--clobber",
                          quiet=True):
-            with open(f"{skip}.part") as part, open(skip, "a") as into:
-                into.write(part.read())
-    if os.path.getsize(skip) == 0:
+            files.append_text(skip, files.read_text(f"{skip}.part"))
+    if files.size(skip) == 0:
         return
-    before = tabbed(out)
-    keys = refused_keys(skip)
-    with open(out) as f:
-        kept_lines = without_keys(f, keys)
-    with open(out, "w") as f:
-        f.writelines(kept_lines)
-    sys.stderr.write(f"::notice::skipping {before - tabbed(out)} gap(s) an origin refused in the last {kept} fill(s)\n")
+    before = tabbed(files, out)
+    keys = refused_keys(files, skip)
+    files.write_text(out, "".join(without_keys(files.read_text(out).splitlines(keepends=True), keys)))
+    sys.stderr.write(f"::notice::skipping {before - tabbed(files, out)} gap(s) an origin refused in the last {kept} fill(s)\n")
 
 
 def gaps(fill: Release, code: str, corpus: str, out: str) -> int:
@@ -122,13 +117,13 @@ def gaps(fill: Release, code: str, corpus: str, out: str) -> int:
     newest = newest_of(lists)
     kept = kept_fills(fill.env.get("CONVERGENCE_FILL_REFUSED_KEPT"))
     refused = last_refused(fill.named("refused", code, corpus, "tsv"), kept)
-    open(out, "w").close()
+    fill.files.write_text(out, "")
     # a list that cannot be read is no gaps this time -- the next leg's fill reads it again
     if newest and fill.download("release", "download", fill.tag(), "--pattern", newest, "--output", out, "--clobber",
                                 quiet=True):
-        sys.stderr.write(f"::notice::{newest} lists {tabbed(out)} fetchable gap(s)\n")
+        sys.stderr.write(f"::notice::{newest} lists {tabbed(fill.files, out)} fetchable gap(s)\n")
         skip_refused(fill, out, refused, kept)
-    fill.say(str(tabbed(out)))
+    fill.say(str(tabbed(fill.files, out)))
     return 0
 
 
@@ -163,12 +158,9 @@ def fold(fill: Release, code: str, corpus: str) -> int:
         fill.say(f"pair {code}-{corpus}: {len(laid)} fill(s) since its last fold, at most {at} -- not folded")
         return 0
     name = fold_name(code, corpus, laid[-1])
-    work = tempfile.mkdtemp()
-    try:
+    with fill.files.scratch("fold-") as work:
         if not publish_fold(fill, work, laid, name, code, corpus):
             return 1
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
     fill.say(f"folded {len(laid)} fill(s) of pair {code}-{corpus} into {name}")
     # Everything before the PREVIOUS fold: that fold holds it, and stays for the legs that listed before this one.
     stale = before_fold(names)

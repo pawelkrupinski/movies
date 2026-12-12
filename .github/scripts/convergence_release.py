@@ -88,17 +88,18 @@ class GitHub(tool_github.GitHub):
 
 
 class Step:
-    """One step's collaborators, composed once by its tool: the environment, the runner, its stdout, GitHub, the
-    step commands and the clock."""
+    """One step's collaborators, composed once by its tool: the environment, the runner, its stdout, the clock and the
+    files, with GitHub and the step commands over them."""
 
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, out: TextIO,
-                 clock: Callable[[], datetime.datetime]) -> None:
+                 clock: Callable[[], datetime.datetime], files: Files) -> None:
         self.env = env
         self.runner = runner
         self.out = out
         self.clock = clock
+        self.files = files
         self.github = GitHub(runner, env)
-        self.actions = tool_actions.Actions(env, out, Files.here())
+        self.actions = tool_actions.Actions(env, out, files)
 
     def say(self, line: str) -> None:
         self.out.write(line + "\n")
@@ -136,13 +137,13 @@ def dispatch(step: Step, tool: str, table: Dict[str, Usage], overall: str, argv:
 
 
 def main(step: Type[Step], tool: str, table: Dict[str, Usage], overall: str, argv: List[str]) -> int:
-    """A convergence script's composition point: the environment, the real runner, stdout and the clock."""
+    """A convergence script's composition point: the environment, the real runner, stdout, the clock and the files."""
     composed = step(machine.environment(), tool_process.SubprocessRunner(), sys.stdout,
-                    lambda: datetime.datetime.now(datetime.timezone.utc))
+                    lambda: datetime.datetime.now(datetime.timezone.utc), Files.here())
     return tool_cli.run_main(lambda: dispatch(composed, tool, table, overall, argv))
 
 
-def regular_files(*roots: str) -> int:
+def regular_files(files: Files, *roots: str) -> int:
     """`find <roots> -type f | wc -l`, a missing root none."""
-    return sum(1 for root in roots for top, _, files in os.walk(root) for f in files
-               if os.path.isfile(os.path.join(top, f)) and not os.path.islink(os.path.join(top, f)))
+    return sum(1 for root in roots if files.is_dir(root) for path in files.walk(files.path(root))
+               if not files.is_link(path))

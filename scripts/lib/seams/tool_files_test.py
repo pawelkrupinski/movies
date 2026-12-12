@@ -188,6 +188,21 @@ class Contract:
             with self.assertRaises(FileNotFoundError):
                 self.f.copy_tree("none", "dst/none")
 
+        def test_lines_are_the_texts_lines_with_their_newlines_and_a_missing_file_fails_at_the_first(self) -> None:
+            self.f.write_text("log.txt", "one\ntwo\nlast")
+            self.assertEqual(["one\n", "two\n", "last"], list(self.f.lines("log.txt")))
+            with self.assertRaises(FileNotFoundError):
+                next(self.f.lines("none.txt"))
+
+        def test_a_link_file_holds_the_sources_bytes_replaces_a_target_and_needs_a_source(self) -> None:
+            self.f.write_bytes("a.bin", b"\x00big")
+            self.f.write_bytes("b.bin", b"old")
+            self.f.link_file("a.bin", "b.bin")
+            self.f.link_file("a.bin", "c.bin")
+            self.assertEqual([b"\x00big"] * 3, [self.f.read_bytes(n) for n in ("a.bin", "b.bin", "c.bin")])
+            with self.assertRaises(FileNotFoundError):
+                self.f.link_file("none.bin", "d.bin")
+
         def test_remove_tree_takes_a_directory_with_all_below_it_and_nothing_is_fine(self) -> None:
             self.f.write_text("tree/deep/x.txt", "x")
             self.f.write_text("treehouse/y.txt", "y")

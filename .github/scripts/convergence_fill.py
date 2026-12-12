@@ -32,6 +32,7 @@ A fill it cannot DOWNLOAD or unpack, asked three times, fails `unpack` the same 
 replaying without it would decide its verdict on a pair it never replayed. (convergence_fill_folds.py: gaps and fold)"""
 from __future__ import annotations
 
+import io
 import os
 import re
 import sys
@@ -71,7 +72,7 @@ class Fill(convergence_release.Step):
 
     def quietly(self) -> "Fill":
         """This tool with its own lines set aside, as `"$0" <subcommand> > /dev/null` ran it."""
-        return Fill(self.env, self.runner, open(os.devnull, "w"), self.clock)
+        return Fill(self.env, self.runner, io.StringIO(), self.clock, self.files)
 
     def seconds(self, variable: str, default: int) -> int:
         return int(self.env.get(variable) or default)
@@ -126,8 +127,8 @@ class Fill(convergence_release.Step):
         if not fills:
             return 0
         downloads = f"{stage}.fills"
-        os.makedirs(downloads, exist_ok=True)
-        os.makedirs(stage, exist_ok=True)
+        self.files.make_directories(downloads)
+        self.files.make_directories(stage)
         status = 0
         for fill in fills:
             if self.lay(fill, downloads, stage):
@@ -152,11 +153,11 @@ class Fill(convergence_release.Step):
         return False
 
     def pack(self, directory: str, archive: str) -> int:
-        files = convergence_release.regular_files(directory)
+        files = convergence_release.regular_files(self.files, directory)
         if files == 0:
             self.say("the fill fetched nothing — no archive")
             return 0
-        os.makedirs(os.path.dirname(archive) or ".", exist_ok=True)
+        self.files.make_directories(os.path.dirname(archive) or ".")
         script = 'set -o pipefail; tar -C "$1" -cf - . | zstd -q -T0 -3 -c > "$2"'
         if self.runner.run(tool_process.Command(["bash", "-c", script, "_", directory, archive], self.env)) != 0:
             return 1

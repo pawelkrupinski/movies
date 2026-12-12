@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from typing import List
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,15 +78,14 @@ class Setup(convergence_release.Step):
     def read_pin(self, code: str) -> "tuple[int, str]":
         tag = self.require_release_tag()
         marker = f"hermetic-{code}.txt"
-        with tempfile.TemporaryDirectory() as directory:
+        with self.files.scratch("pin-") as directory:
             try:
                 if not self.github.optional("release", "download", tag, "--pattern", marker, "--dir", directory,
                                             "--clobber"):
                     return 0, ""
             except convergence_release.ReadFailed:
                 return 1, ""
-            with open(os.path.join(directory, marker)) as f:
-                line = f.readline().rstrip("\n")
+            line = (self.files.read_text(os.path.join(directory, marker)).splitlines() or [""])[0]
         if len(line.split()) < 3:
             sys.stderr.write(f"{marker} is malformed: '{line}'\n")
             return 2, ""
@@ -143,10 +141,10 @@ class Setup(convergence_release.Step):
     def pins(self, codes: str) -> int:
         self.require_release_tag()
         pinned: List[str] = []
-        with tempfile.TemporaryDirectory() as directory:
+        with self.files.scratch("pins-") as directory:
             for code in codes.replace(",", " ").split():
                 output = os.path.join(directory, "output")
-                open(output, "w").close()
+                self.files.write_text(output, "")
                 pair = self.pair_alone(code, output, os.path.join(directory, "env"))
                 if pair:
                     pinned.append(f'"{code}":"{pair}"')
@@ -157,13 +155,13 @@ class Setup(convergence_release.Step):
 
     def pair_alone(self, code: str, output: str, env_file: str) -> str:
         """`pair <code> hermetic` with its exports kept apart and its lines on stderr; the pair it named, or ""."""
-        alone = Setup(dict(self.env, GITHUB_OUTPUT=output, GITHUB_ENV=env_file), self.runner, sys.stderr, self.clock)
+        alone = Setup(dict(self.env, GITHUB_OUTPUT=output, GITHUB_ENV=env_file), self.runner, sys.stderr, self.clock,
+                      self.files)
         try:
             alone.pair(code, "hermetic")
         except convergence_release.Exit:
             return ""
-        with open(output) as f:
-            return next((line[len("pair="):].rstrip("\n") for line in f if line.startswith("pair=")), "")
+        return next((line[len("pair="):] for line in self.files.read_text(output).splitlines() if line.startswith("pair=")), "")
 
     def corpus(self, code: str) -> int:
         try:

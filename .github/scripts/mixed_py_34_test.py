@@ -55,8 +55,8 @@ class PinDecisions(unittest.TestCase):
         self.assertEqual("", pin.pinned_tree(names, "uk", "9"))
 
     def test_served_files_are_the_countrys_sorted(self) -> None:
-        walked = [("/d", ["x"], ["pl-served-b.txt", "de-served-a.txt"]), ("/d/x", [], ["pl-served-a.txt", "pl-other.txt"])]
-        self.assertEqual(["/d/pl-served-b.txt", "/d/x/pl-served-a.txt"], pin.served_files("pl", walked))
+        paths = ["/d/pl-served-b.txt", "/d/de-served-a.txt", "/d/x/pl-served-a.txt", "/d/x/pl-other.txt", "/pl-served-d/x.txt"]
+        self.assertEqual(["/d/pl-served-b.txt", "/d/x/pl-served-a.txt"], pin.served_files("pl", paths))
 
     def test_recorded_time_of_the_run_or_nothing(self) -> None:
         text = "8 2026-01-01T00:00:00Z\n9 2026-02-02T00:00:00Z\n9\n"
