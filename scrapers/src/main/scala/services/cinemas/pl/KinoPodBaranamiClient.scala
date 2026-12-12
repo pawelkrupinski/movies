@@ -176,7 +176,9 @@ object KinoPodBaranamiClient {
       releaseYear    = prodYear.orElse(premieraYear),
       originalTitle  = fields.get("tytuł oryginalny").filter(_.nonEmpty),
       countries      = countries,
-      posterUrl      = poster
+      posterUrl      = poster,
+      trailerUrl     = doc.select("iframe[src*=youtube]").asScala.headOption.map(_.attr("src").trim)
+                         .flatMap(ScraperParse.canonicalTrailer)
     )
   }
 }

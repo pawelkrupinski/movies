@@ -109,7 +109,12 @@ class UjazdowskiClient(
         // <p>/<br> paragraph structure (SynopsisProse.blockText).
         synopsis      = Option(document.selectFirst("div.body.max-w")).map(SynopsisProse.cleanSynopsis(_)).filter(_.length > 20),
         originalTitle = UjazdowskiClient.originalTitleOf(document),
-        director      = UjazdowskiClient.programmeOf(document).map(_.director).distinct
+        director      = UjazdowskiClient.programmeOf(document).map(_.director).distinct,
+        trailerUrl    = Option(document.selectFirst("div.video-youtube iframe[src]")).map(_.attr("src").trim)
+                          .map(src => if (src.startsWith("//")) s"https:$src" else src).flatMap(ScraperParse.canonicalTrailer),
+        // the "Język" list's "napisy polskie" entry bills the Polish subtitles
+        format        = if (document.select("div.attr-value-info.event-info li p").asScala
+                              .exists(_.text.trim.equalsIgnoreCase("napisy polskie"))) List("NAP") else Nil
       )
     }
 

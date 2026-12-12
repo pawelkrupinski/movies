@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.{JsObject, JsString, Json}
-import services.cinemas.common.{PageDetails, FilmDetail, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, PageDetails, FilmDetail, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
 
@@ -207,7 +207,8 @@ object ModernEventsCalendarClient {
       countries      = production.toSeq.flatMap(_._1),
       genres         = field("gatunek").toSeq.flatMap(listOf),
       posterUrl      = ScrapeImages.ogImage(document),
-      trailerUrl     = body.flatMap(trailerIn)
+      trailerUrl     = body.flatMap(trailerIn),
+      ageRating      = field("od lat").flatMap(age => AgeRating.polishMinimumAge(s"od lat $age"))
     )
   }
 

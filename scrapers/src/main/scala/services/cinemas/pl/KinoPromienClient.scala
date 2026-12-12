@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper, SynopsisProse}
 import services.cinemas.common.{SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
@@ -34,9 +34,9 @@ import tools.{HttpFetch, HttpRead}
  *      in the past, e.g. a December page seen in January, then roll forward)
  *      and keep only screenings on/after `today`.
  *
- * Synopsis/cast/director/poster are left empty — the detail page's prose body
- * mixes ticket-price and box-office-hours text into the same block, so there's
- * no clean synopsis to lift.
+ * The page's sidebar and hero also state the genres, running time, countries, the Polish release year ("Data wydania":
+ * an upper bound only), the poster and the age; the "OPIS FILMU:" paragraph is the synopsis (the ticket prices and
+ * box-office hours that follow sit in lists of their own). It names no director (its "Scenariusz" is the writer).
  */
 class KinoPromienClient(
   http:        HttpFetch,
@@ -52,20 +52,25 @@ class KinoPromienClient(
     val day        = today
     val detailUrls = filmUrls(HttpRead.page(http, RepertoireUrl))
     val slots = ListingPages.readMore("promien-films", detailUrls, identity)(url => HttpRead.page(http, url)).flatMap { (url, html) =>
-      val (title, dateTimes) = parseDetail(html, day)
-      dateTimes.map(dt => (title, dt, url))
+      val page = parseDetail(html, day)
+      page.dateTimes.map(dt => (page, dt, url))
     }
 
     SlotsToMovies.fold(
-      slots.filter(_._1.nonEmpty),
-      keyOf      = _._1,
+      slots.filter(_._1.title.nonEmpty),
+      keyOf      = _._1.title,
       showtimeOf = { case (_, dt, _) => Showtime(dt, None) },
       distinctBy = _.dateTime
     ) { (title, group, showtimes) =>
+      val page = group.first._1
       CinemaMovie(
-        movie     = Movie(title),
+        movie     = Movie(title, runtimeMinutes = page.runtime, countries = page.countries, genres = page.genres,
+                          releaseYearUpperBound = page.releaseYear),
         cinema    = cinema,
+        posterUrl = page.poster,
         filmUrl   = group.map(_._3).headOption,
+        synopsis  = page.synopsis,
+        ageRating = page.ageRating,
         showtimes = showtimes
       )
     }
@@ -95,18 +100,48 @@ object KinoPromienClient {
       .filter(_.contains("/movie/"))
       .distinct
 
-  /** (film title, screening datetimes) for one detail page. The title is the
-   *  hero heading; the datetimes are every `Seanse:` line expanded to
-   *  day × time, year inferred from `today`, kept only on/after `today`. */
-  private[cinemas] def parseDetail(html: String, today: LocalDate): (String, Seq[LocalDateTime]) = {
+  /** One detail page: the hero heading's title, the screenings (every `Seanse:` line expanded to day × time, year
+   *  inferred from `today`, kept only on/after `today`) and the film facts the page prints. `releaseYear` is the page's
+   *  "Data wydania" (the Polish release, so it only bounds the year from above). */
+  private[cinemas] final case class DetailPage(title: String, dateTimes: Seq[LocalDateTime], runtime: Option[Int],
+      countries: Seq[String], genres: Seq[String], releaseYear: Option[Int], poster: Option[String],
+      synopsis: Option[String], ageRating: Option[String])
+
+  private val AgeYears = """(\d{1,2})\s*lat""".r
+
+  private[cinemas] def parseDetail(html: String, today: LocalDate): DetailPage = {
     val document = Jsoup.parse(html, BaseUrl)
     val title    = titleOf(document)
     val dateTimes = seanseLines(document)
       .flatMap(line => screeningsOf(line, today))
       .filter(!_.toLocalDate.isBefore(today))
       .distinct
-    (title, dateTimes)
+    val facts = factsOf(document)
+    DetailPage(
+      title       = title,
+      dateTimes   = dateTimes,
+      runtime     = Option(document.selectFirst("span.movie-duration")).flatMap(el => ScrapeRuntime.hoursMinutesRuntime(el.text)),
+      countries   = facts.get("produkcja").toSeq.flatMap(ScraperParse.commaItems),
+      genres      = ScraperParse.genreNames(facts.get("gatunek").toSeq.flatMap(ScraperParse.commaItems)),
+      releaseYear = facts.get("data wydania").flatMap(ScraperParse.yearIn),
+      poster      = Option(document.selectFirst("div.item-img img.wp-post-image")).flatMap(ScrapeImages.largestImageUrl),
+      synopsis    = synopsisOf(document),
+      ageRating   = facts.get("ograniczenie wiekowe").flatMap(AgeYears.findFirstMatchIn).flatMap(m => AgeRating.normalize(s"${m.group(1)}+"))
+    )
   }
+
+  /** The sidebar's "Label: value" list, keyed by the lower-cased label. */
+  private def factsOf(document: Document): Map[String, String] =
+    document.select("div.details-wrapper li.common-list").asScala.toSeq.flatMap { item =>
+      Option(item.selectFirst("span")).map(label =>
+        label.text.trim.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> item.ownText.trim)
+    }.filter(_._2.nonEmpty).toMap
+
+  /** The "OPIS FILMU:" paragraph's prose, without its label (the ticket prices that follow sit in their own list). */
+  private def synopsisOf(document: Document): Option[String] =
+    Option(document.selectFirst("div.moview-details-text p:has(strong:containsOwn(OPIS FILMU))")).map { p =>
+      SynopsisProse.cleanSynopsis(p, "strong").trim
+    }.filter(_.nonEmpty)
 
   /** The film title from the detail page's hero heading (`div.moview-info >
    *  h1`, e.g. "Toy Story 5 (2026)"); the page's other `<h1>` is the navbar
