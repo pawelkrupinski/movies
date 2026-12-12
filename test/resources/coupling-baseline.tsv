@@ -55,7 +55,6 @@ module-edge	scrapers->http	1
 module-edge	scrapers->identity	1
 module-edge	web->base	1
 module-edge	web->common	1
-module-edge	web->geodata	1
 module-edge	web->http	1
 module-edge	web->identity	1
 module-edge	worker->base	1
