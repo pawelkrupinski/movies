@@ -4,34 +4,30 @@ slice's agreement takes against a capture's, or a convergence leg's takes at its
 local prod mirror's read (--prod-mirror: its freshness checked against the recording's moment first, never prod)."""
 from __future__ import annotations
 
+import io
 import json
-import os
 import re
 from typing import List, Optional
 
 from identity_slice_cli_context import Context, Exit, cat, say
 import tool_process  # (scripts/lib, on the path the context put it on)
+from seams.tool_files import Files  # (scripts/lib, on the path the context put it on)
 from identity_slice_cli_keys import Keys
 from identity_slice_cli_modes_values import recording_of_inputs, summary_lines, tag_commits
 from identity_slice_cli_run import Slicer
 
 
-def summary(path: str) -> List[str]:
-    with open(path, encoding="utf-8") as f:
-        return summary_lines(f)
+def summary(files: Files, path: str) -> List[str]:
+    return summary_lines(io.StringIO(files.read_text(path), newline=None))
 
 
-def is_file(path: str) -> bool:
-    return os.path.isfile(path)
-
-
-def side_by_side(a: str, b: str, ra: str, rb: str, columns: str) -> None:
+def side_by_side(files: Files, a: str, b: str, ra: str, rb: str, columns: str) -> None:
     """The two refs' outcomes side by side: each cluster's heading, agreement and takes."""
     half = int(columns) // 2 - 2
 
     def fit(s: str) -> str:
         return s if len(s) <= half else s[: half - 1] + "…"
-    left, right = summary(a), summary(b)
+    left, right = summary(files, a), summary(files, b)
     print(f"{fit(ra):<{half}} | {rb}")
     for i in range(max(len(left), len(right))):
         line_left = left[i] if i < len(left) else ""
@@ -39,9 +35,8 @@ def side_by_side(a: str, b: str, ra: str, rb: str, columns: str) -> None:
         print(f"{fit(line_left):<{half}} | {fit(line_right)}")
 
 
-def same_bytes(a: str, b: str) -> bool:
-    with open(a, "rb") as fa, open(b, "rb") as fb:
-        return fa.read() == fb.read()
+def same_bytes(files: Files, a: str, b: str) -> bool:
+    return files.read_bytes(a) == files.read_bytes(b)
 
 
 class Modes:
@@ -51,7 +46,7 @@ class Modes:
     def explain(self) -> int:
         o, ctx = self.ctx.o, self.ctx
         captured = ctx.answer("identity_capture", o.fixture, o.cc)
-        if not is_file(f"{captured}/{o.cc}.json.gz"):
+        if not ctx.files.is_file(f"{captured}/{o.cc}.json.gz"):
             say(f"no capture {captured}/{o.cc}.json.gz")
             return 1
         labels = ctx.answer("identity_judgements", captured)
@@ -60,10 +55,10 @@ class Modes:
             return self.explain_at(ctx.repo, "-", java)
         for i, ref in enumerate(o.refs):
             if self.explain_at(ctx.tree_of(ref), ctx.path(f"{i}.txt"), java) != 0:
-                cat(ctx.path(f"{i}.txt"))
+                cat(ctx.files, ctx.path(f"{i}.txt"))
                 return 1
         if len(o.refs) == 1:
-            cat(ctx.path("0.txt"))
+            cat(ctx.files, ctx.path("0.txt"))
             return 0
         self.compared(o.refs[0], o.refs[1])
         return 0
@@ -75,9 +70,9 @@ class Modes:
     def compared(self, ra: str, rb: str) -> None:
         """The two refs' outcomes side by side, then the traces' diff."""
         a, b = self.ctx.path("0.txt"), self.ctx.path("1.txt")
-        side_by_side(a, b, ra, rb, self.ctx.knob("COLUMNS", "200"))
+        side_by_side(self.ctx.files, a, b, ra, rb, self.ctx.knob("COLUMNS", "200"))
         print()
-        if same_bytes(a, b):
+        if same_bytes(self.ctx.files, a, b):
             print("the two refs' traces are identical")
             return
         print(f"--- {ra}\n+++ {rb}")
@@ -88,11 +83,11 @@ class Modes:
         """The agreement-taken listings: the unmatched-cluster capture's, as this code's agreement takes them over
         prod's filed answers, on the recording the capture was made from -- what no hermetic leg takes."""
         o, ctx = self.ctx.o, self.ctx
-        if o.families == "none" or not is_file(o.families):
+        if o.families == "none" or not ctx.files.is_file(o.families):
             say("--faithfulness capture needs the capture (--families PATH)")
             return 2
         stem = o.families[:-len(".json.gz")] if o.families.endswith(".json.gz") else o.families
-        o.run = o.run or recording_named(stem + ".inputs")
+        o.run = o.run or recording_named(ctx.files, stem + ".inputs")
         if not o.run:
             say(f"no recording named beside {o.families} ({stem}.inputs): name it with --recording")
             return 1
@@ -109,7 +104,7 @@ class Modes:
         o, ctx = self.ctx.o, self.ctx
         diag = f"{ctx.cache}/diagnostics/{o.faith}"
         takes = f"{diag}/{o.cc}-takes/{o.cc}.json.gz"
-        if not is_file(takes) and ctx.shell("identity_locked", [f"diagnostics-{o.faith}-{o.cc}",
+        if not ctx.files.is_file(takes) and ctx.shell("identity_locked", [f"diagnostics-{o.faith}-{o.cc}",
                                                                       "identity_takes_download", o.faith, o.cc, diag]).code:
             return 1
         o.run = o.run or self.pinned_recording()
@@ -152,7 +147,7 @@ class Modes:
         o, ctx = self.ctx.o, self.ctx
         if not o.mirror:
             return
-        recorded = recorded_at(f"{ctx.recording}/corpus/prod-coverage-{o.cc}.json")
+        recorded = recorded_at(ctx.files, f"{ctx.recording}/corpus/prod-coverage-{o.cc}.json")
         ctx.log(f"prod mirror: the local mirror's freshness (recording made {recorded or 'at an unknown time'}):")
         status = ctx.to_stderr([f"{ctx.repo}/scripts/local-mirror/freshness", o.cc, "--quiet", "--max-lag-hours",
                                 ctx.knob("KINOWO_MIRROR_MAX_LAG_HOURS", "6"), "--need",
@@ -188,17 +183,15 @@ class Modes:
             ctx.mirror_args += ["--deployed", deployed]
 
 
-def recording_named(inputs: str) -> str:
+def recording_named(files: Files, inputs: str) -> str:
     try:
-        with open(inputs) as f:
-            return recording_of_inputs(f)
+        return recording_of_inputs(io.StringIO(files.read_text(inputs), newline=None))
     except OSError:
         return ""
 
 
-def recorded_at(coverage: str) -> str:
+def recorded_at(files: Files, coverage: str) -> str:
     try:
-        with open(coverage) as f:
-            return str(json.load(f).get("recordedAt", ""))
+        return str(json.loads(files.read_text(coverage)).get("recordedAt", ""))
     except Exception:  # noqa: BLE001 -- any unreadable coverage is "an unknown time"
         return ""

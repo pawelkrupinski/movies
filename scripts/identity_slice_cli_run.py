@@ -72,7 +72,7 @@ class Slicer:
         cp = self.ctx.classpath(tree)
         if cp is None:
             return False
-        os.makedirs(self.kept.dir, exist_ok=True)
+        self.ctx.files.make_directories(self.kept.dir)
         remove(sock)
         # an edit of this checkout is a new ref key, and each kept JVM holds up to 6 GB: the older state's is stopped
         self.kept.drop_older(key, tree, f"stopped the kept JVM of an older state of {tree}")

@@ -6,7 +6,6 @@ kill, a timeout) exits non-zero too, and was once read as RED."""
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from typing import List, Tuple
@@ -14,26 +13,25 @@ from typing import List, Tuple
 from identity_slice_cli_context import Context, Exit, cat, say
 from identity_slice_cli_drift_values import emitted_slices, last_verdict, mentioned_in
 from processes import tool_python  # (scripts/lib, on the path the context put it on)
+from seams.tool_files import Files  # (scripts/lib, on the path the context put it on)
 
 DRIFT = "scripts.IdentityDrift"
 WALK = "services.identity.PopulationMonotonicitySpec"
 
 
-def verdict_of(path: str) -> str:
+def verdict_of(files: Files, path: str) -> str:
     """The replay's last `## DRIFT VERDICT: ` line's verdict."""
-    with open(path, errors="replace") as f:
-        return last_verdict(f.read())
+    return last_verdict(files.read_text(path, errors="replace"))
 
 
-def mentions(text: str, *paths: str) -> bool:
-    return mentioned_in(text, [text_of(path) for path in paths])
+def mentions(files: Files, text: str, *paths: str) -> bool:
+    return mentioned_in(text, [text_of(files, path) for path in paths])
 
 
-def text_of(path: str) -> str:
+def text_of(files: Files, path: str) -> str:
     """The file's text; none when it cannot be read."""
     try:
-        with open(path, errors="replace") as f:
-            return f.read()
+        return files.read_text(path, errors="replace")
     except OSError:
         return ""
 
@@ -52,8 +50,8 @@ class Drift:
         rc = ctx.java(tree, "-", "-", ["-cp", cp, DRIFT, o.cc, "--recording", ctx.recording, "--families", o.families,
                                        "--labels", o.labels, "--allow", self.allow, "--out", ctx.path("drift")])
         kept = ctx.path(f"drift/drift-{o.cc}.tsv")
-        if o.keep and os.path.isfile(kept):
-            shutil.copyfile(kept, o.keep)
+        if o.keep and ctx.files.is_file(kept):
+            ctx.files.copy_file(kept, o.keep)
         return rc
 
     def emit(self) -> int:
@@ -62,12 +60,11 @@ class Drift:
         if o.refs != ["."]:
             say("--emit-drift-slice cuts with this checkout's code: no --ref")
             return 2
-        cat(ctx.path("0.txt"))
+        cat(ctx.files, ctx.path("0.txt"))
         cp = ctx.classpath(ctx.repo)
         if cp is None:
             return 1
-        with open(ctx.path("0.txt"), errors="replace") as f:
-            dirs = emitted_slices(f.read())
+        dirs = emitted_slices(ctx.files.read_text(ctx.path("0.txt"), errors="replace"))
         for slice_dir in dirs:
             self.closed(cp, slice_dir)
             self.walked(cp, slice_dir)
@@ -84,7 +81,7 @@ class Drift:
         rc = self.teed(["-cp", cp, DRIFT, o.cc, "--slice", slice_dir, "--seeds", seeds, "--allow", self.allow,
                         "--flips-allow", f"{ctx.repo}/test/resources/fixtures/identity-flips-allow.tsv",
                         "--out", ctx.path("drift"), "--widen", "--recording", ctx.recording, "--families", o.families])
-        verdict = verdict_of(ctx.path("drift.out"))
+        verdict = verdict_of(ctx.files, ctx.path("drift.out"))
         if rc == 4:
             ctx.log(f"{slice_dir}: CUT NOT CLOSED (above) -- no faithful cut: do not commit it (git checkout/clean it)")
             raise Exit(1)
@@ -97,7 +94,7 @@ class Drift:
         ctx.log(f"drift slice {slice_dir}: closed, {said}")
 
     def cause(self, rc: int, seeds: str) -> str:
-        if mentions("OutOfMemoryError", self.ctx.path("drift.log"), self.ctx.path("drift.out")):
+        if mentions(self.ctx.files, "OutOfMemoryError", self.ctx.path("drift.log"), self.ctx.path("drift.out")):
             return f"the replay ran out of memory (KINOWO_DRIFT_SLICE_SEEDS={seeds}: fewer seeds or a bigger heap)"
         if rc >= 128:
             return f"the replay was killed or timed out (signal {rc - 128})"
@@ -111,17 +108,19 @@ class Drift:
         ctx = self.ctx
         command = ctx.command("identity_java_slotted_to", ["identity-slice", ctx.repo, "-", ctx.path("drift.log"), *java])
         sys.stdout.flush()
-        with open(ctx.path("drift.out"), "wb") as out:
-            proc = subprocess.Popen(list(command.argv), env=dict(command.env), stdout=subprocess.PIPE)
-            assert proc.stdout is not None
+        proc = subprocess.Popen(list(command.argv), env=dict(command.env), stdout=subprocess.PIPE)
+        assert proc.stdout is not None
+        teed: List[bytes] = []
+        chunk = os.read(proc.stdout.fileno(), 65536)
+        while chunk:
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.buffer.flush()
+            teed.append(chunk)
             chunk = os.read(proc.stdout.fileno(), 65536)
-            while chunk:
-                sys.stdout.buffer.write(chunk)
-                sys.stdout.buffer.flush()
-                out.write(chunk)
-                chunk = os.read(proc.stdout.fileno(), 65536)
-            proc.stdout.close()
-            return proc.wait()
+        proc.stdout.close()
+        code = proc.wait()
+        ctx.files.write_bytes(ctx.path("drift.out"), b"".join(teed))
+        return code
 
     def walked(self, cp: str, slice_dir: str) -> None:
         """THE BACKLOG ROWS THE SLICE NEEDS, filed in the same step (Main #2515: a slice committed with its drift row

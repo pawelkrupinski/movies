@@ -108,13 +108,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import gate_run  # noqa: E402
 import tool_process  # noqa: E402
 from identity_slice_cli_context import REPO, TOOL_FILES, Context, Exit, say  # noqa: E402
 from identity_slice_cli_flow import Flow  # noqa: E402
-from identity_slice_cli_keys import Keys  # noqa: E402
 from identity_slice_cli_options import TOOL, Options, Parser, Usage  # noqa: E402
-from identity_slice_cli_run import KEPT_PATTERN, Slicer  # noqa: E402
+from identity_slice_cli_run import KEPT_PATTERN  # noqa: E402
 
 ME = os.path.realpath(__file__)
 HELP = __doc__ or ""
@@ -156,8 +156,8 @@ def usage(e: Usage) -> int:
     return 2
 
 
-def guarded(o: Options, env: Dict[str, str]) -> int:
-    flow = Flow(Context(o, env, tool_process.SubprocessRunner()), ME)
+def guarded(o: Options, env: Dict[str, str], files: Files) -> int:
+    flow = Flow(Context(o, env, tool_process.SubprocessRunner(), files), ME)
     try:
         return flow.main()
     except Exit as e:
@@ -181,16 +181,16 @@ def helped(first: str) -> int:
     return 2
 
 
-def verb(argv: List[str], env: Dict[str, str]) -> int:
+def verb(argv: List[str], env: Dict[str, str], files: Files) -> int:
     """--compiles REF and --stop-served: no country, no slice."""
-    ctx = Context(Options(), env, tool_process.SubprocessRunner())
+    ctx = Context(Options(), env, tool_process.SubprocessRunner(), files)
     if argv[0] == "--stop-served":
-        Slicer(ctx, Keys(ctx), ME).stop_all()
+        Flow(ctx, ME).slicer.stop_all()
         return 0
     return compiles(argv, ctx)
 
 
-def main(argv: List[str], env: Dict[str, str]) -> int:
+def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[attr-defined] # in order with stderr, as the shell's
     first = argv[0] if argv else ""
     if first in ("-h", "--help", ""):
@@ -199,13 +199,13 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
         keep_served(argv[1] if len(argv) > 1 else "", env)
     tool_cli.raise_on_signals()  # before the runner, whose handler passes a signal on to this one
     if first in ("--compiles", "--stop-served"):
-        return verb(argv, env)
+        return verb(argv, env, files)
     try:
-        o = Parser(env, REPO).parse(argv)
+        o = Parser(env, REPO, files).parse(argv)
     except Usage as e:
         return usage(e)
-    return guarded(o, env)
+    return guarded(o, env, files)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment())))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), Files.here()))

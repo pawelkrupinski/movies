@@ -8,6 +8,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Tuple
 
+from seams.tool_files import Files  # (scripts/lib, on the path the entry point put it on)
+
 TOOL = "identity-slice"
 
 
@@ -69,11 +71,11 @@ def dirname(path: str) -> str:
     return os.path.dirname(stripped).rstrip("/") or ("/" if stripped.startswith("/") else ".")
 
 
-def path_flag(flag: str, value: str, env: Mapping[str, str]) -> str:
+def path_flag(flag: str, value: str, env: Mapping[str, str], files: Files) -> str:
     """A path a tool hands to a JVM, absolute: a directory that is not there is the caller's mistake."""
     directory = dirname(value)
     full = os.path.normpath(os.path.join(logical_cwd(env), directory))
-    if not os.path.isdir(full):
+    if not files.is_dir(full):
         raise usage_error(f"{flag} {value}: no directory {directory}")
     return f"{full}/{os.path.basename(value.rstrip('/')) or '/'}"
 
@@ -104,8 +106,8 @@ SWITCHES: Dict[str, Setter] = {
 
 
 class Parser:
-    def __init__(self, env: Mapping[str, str], repo: str) -> None:
-        self.env, self.repo = env, repo
+    def __init__(self, env: Mapping[str, str], repo: str, files: Files) -> None:
+        self.env, self.repo, self.files = env, repo, files
 
     def parse(self, argv: List[str]) -> Options:
         o = Options()
@@ -136,9 +138,9 @@ class Parser:
         elif flag in PASSED_VALUED:
             o.passed += [flag, value]
         elif flag == "--families":
-            o.families = "none" if value == "none" else path_flag(flag, value, self.env)
+            o.families = "none" if value == "none" else path_flag(flag, value, self.env, self.files)
         else:
-            setattr(o, PATHS[flag], path_flag(flag, value, self.env))
+            setattr(o, PATHS[flag], path_flag(flag, value, self.env, self.files))
 
     def special(self, o: Options, argv: List[str]) -> List[str]:
         flag = argv[0]

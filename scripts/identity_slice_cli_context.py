@@ -44,18 +44,17 @@ def say(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
-def cat(path: str) -> None:
+def cat(files: Files, path: str) -> None:
     """The file onto stdout, as `cat`."""
     sys.stdout.flush()
-    with open(path, "rb") as f:
-        sys.stdout.buffer.write(f.read())
+    sys.stdout.buffer.write(files.read_bytes(path))
     sys.stdout.buffer.flush()
 
 
 class Context:
-    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner,
+    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files,
                  clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep) -> None:
-        self.o, self.runner, self.repo, self.clock, self.sleep = o, runner, REPO, clock, sleep
+        self.o, self.runner, self.files, self.repo, self.clock, self.sleep = o, runner, files, REPO, clock, sleep
         self.env = dict(env, IDENTITY_FILLS=o.fills) if o.fills else env
         self.cache = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(env.get("HOME", ""), ".cache", "kinowo-identity")
         self.work = ""

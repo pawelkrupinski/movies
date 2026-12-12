@@ -46,10 +46,10 @@ class Keys:
             if not path:
                 continue
             try:
-                with open(os.path.join(self.ctx.repo.encode(), path), "rb") as f:
-                    out += sha1(f.read()).encode() + b"  " + path + b"\n"
+                content = self.ctx.files.read_bytes(os.path.join(self.ctx.repo, os.fsdecode(path)))
             except OSError:
-                pass
+                continue
+            out += sha1(content).encode() + b"  " + path + b"\n"
         return out
 
     def untracked(self, *paths: str) -> bytes:
@@ -60,10 +60,11 @@ class Keys:
         out = b""
         for name in TOOL_FILES:
             try:
-                with open(os.path.join(self.ctx.repo, name), "rb") as f:
-                    out += f"{sha1(f.read())}  {name}\n".encode()
+                content = self.ctx.files.read_bytes(os.path.join(self.ctx.repo, name))
             except OSError:
                 print(f"shasum: {name}: No such file or directory", file=sys.stderr, flush=True)
+                continue
+            out += f"{sha1(content)}  {name}\n".encode()
         return out
 
     def code_key(self, ref: str) -> str:
@@ -101,10 +102,7 @@ class Keys:
         o = self.ctx.o
         if o.fresh or o.mirror:
             return ""
-        fam = "none"
-        if os.path.isfile(o.families):
-            with open(o.families, "rb") as f:
-                fam = sha1(f.read())[:8]
+        fam = sha1(self.ctx.files.read_bytes(o.families))[:8] if self.ctx.files.is_file(o.families) else "none"
         return f"{self.ctx.cache}/slice/{run}/results/{code}-{fam}"
 
     @staticmethod

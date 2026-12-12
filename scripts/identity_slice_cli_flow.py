@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import tempfile
 from typing import List
 
 from identity_slice_cli_context import Context, Exit, cat, say
@@ -16,6 +14,7 @@ from identity_slice_cli_modes import Modes
 from identity_slice_cli_options import Usage
 from identity_slice_cli_run import Slicer
 from processes import tool_python  # (scripts/lib, on the path the context put it on)
+from seams.tool_files import Files  # (scripts/lib, on the path the context put it on)
 
 
 def ifs_fields(line: str, n: int) -> List[str]:
@@ -26,10 +25,9 @@ def ifs_fields(line: str, n: int) -> List[str]:
     return head + ["\t".join(rest)] + [""] * (n - 1 - len(head))
 
 
-def takes(path: str) -> List[str]:
+def takes(files: Files, path: str) -> List[str]:
     """`tail -n +2 | cut -f2,5 | sort`: each listing's key and film."""
-    with open(path, errors="replace") as f:
-        rows = f.read().splitlines()[1:]
+    rows = files.read_text(path, errors="replace").splitlines()[1:]
     return sorted("\t".join(r.split("\t")[1:5:3]) if "\t" in r else r for r in rows)
 
 
@@ -44,7 +42,7 @@ class Flow:
         if o.log:
             self.read_log_line()
         self.checked()
-        ctx.work = tempfile.mkdtemp(prefix="identity-slice.", dir=ctx.env.get("TMPDIR") or "/tmp")
+        ctx.work = ctx.files.disk.make_scratch("identity-slice.")
         o.labels = o.labels or f"{ctx.repo}/test/resources/fixtures/identity-judgements.tsv"
         # prod's filed family answers (no recording holds them): this checkout's unmatched-cluster capture unless named
         o.families = o.families or f"{ctx.repo}/test/resources/fixtures/identity-unmatched/{o.cc}.json.gz"
@@ -58,7 +56,7 @@ class Flow:
 
     def clean_up(self) -> None:
         if self.ctx.work:
-            shutil.rmtree(self.ctx.work, ignore_errors=True)
+            self.ctx.files.remove_tree(self.ctx.work)
 
     def read_log_line(self) -> None:
         """A take-change line: its fields name the listing and the build that took it."""
@@ -117,21 +115,21 @@ class Flow:
         if rc == 3:
             ctx.log(f"{ref}: some slices are incomplete (above) — their takes read the missing requests as unknown")
         elif rc != 0:
-            cat(ctx.path(f"{i}.txt"))
+            cat(ctx.files, ctx.path(f"{i}.txt"))
             raise Exit(1)
 
     def shown(self) -> int:
         o, ctx = self.ctx.o, self.ctx
         if o.keep:
-            shutil.copyfile(ctx.path(f"{len(o.refs) - 1}.tsv"), o.keep)
+            ctx.files.copy_file(ctx.path(f"{len(o.refs) - 1}.tsv"), o.keep)
         if len(o.refs) == 1:
             if not o.batch:
-                cat(ctx.path("0.txt"))
+                cat(ctx.files, ctx.path("0.txt"))
             return 0
         if not o.batch:
             for i, ref in enumerate(o.refs):
                 print(f"### {ref}", flush=True)
-                cat(ctx.path(f"{i}.txt"))
+                cat(ctx.files, ctx.path(f"{i}.txt"))
                 print(flush=True)
         return self.diffed(ctx.path("0.tsv"), ctx.path("1.tsv"), o.refs[0], o.refs[1])
 
@@ -143,6 +141,10 @@ class Flow:
         rc = self.slicer.run_at(self.ctx.tree_of(ref), self.keys.sha_of(ref), out, self.ctx.o.passed, os.devnull)
         if rc != 0:
             raise Exit(rc)
+
+    def unmoved(self, base: str) -> bool:
+        """Whether the last probe's takes are the base's."""
+        return takes(self.ctx.files, base) == takes(self.ctx.files, self.ctx.path("probe.tsv"))
 
     def bisected(self) -> int:
         """The first commit of A..B (first parent) whose take of the selected listings differs from A's."""
@@ -161,13 +163,13 @@ class Flow:
         ctx.log(f"bisecting {len(commits)} commit(s) after {start}: the take at {start} is {counts}")
         lo, hi = 0, len(commits) - 1
         self.probe(commits[hi], ctx.path("probe.tsv"))
-        if takes(base) == takes(ctx.path("probe.tsv")):
+        if self.unmoved(base):
             print(f"no commit of {o.bisect} moves the take", flush=True)
             return 0
         while lo < hi:
             mid = (lo + hi) // 2
             self.probe(commits[mid], ctx.path("probe.tsv"))
-            lo, hi = (mid + 1, hi) if takes(base) == takes(ctx.path("probe.tsv")) else (lo, mid)
+            lo, hi = (mid + 1, hi) if self.unmoved(base) else (lo, mid)
         first = commits[lo]
         print(f"first commit moving the take: {ctx.git('log', '-1', '--format=%h %s', first).stdout}", end="", flush=True)
         self.probe(first, ctx.path("first.tsv"))
