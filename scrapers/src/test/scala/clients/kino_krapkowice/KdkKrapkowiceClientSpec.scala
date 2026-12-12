@@ -58,4 +58,10 @@ class KdkKrapkowiceClientSpec extends AnyFlatSpec with Matchers with OptionValue
     val drzewo = movies.titledLike("drzewo magii")
     drzewo.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 16, 17, 0))
   }
+
+  it should "carry the listing's genres and the film's description link" in {
+    val drzewo = movies.find(_.movie.title == "Drzewo magii").value
+    drzewo.movie.genres shouldBe Seq("Familijny", "Fantasy", "Przygodowy")
+    movies.find(_.movie.title == "Gwiezdne wojny: Mandalorian i Grogu").value.filmUrl shouldBe Some("https://tiny.pl/33hfm9vgz")
+  }
 }

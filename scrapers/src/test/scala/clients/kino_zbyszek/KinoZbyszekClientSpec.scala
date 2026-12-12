@@ -46,4 +46,12 @@ class KinoZbyszekClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     film.showtimes.flatMap(_.bookingUrl).foreach(_ should include("biletyna.pl"))
     film.showtimes.flatMap(_.bookingUrl) should not be empty
   }
+
+  it should "carry the calendar entry's age, running time, genres and production countries" in {
+    val film = movies.find(_.movie.title == "Drzewo magii").value
+    film.ageRating shouldBe Some("7+")
+    film.movie.runtimeMinutes shouldBe Some(110)
+    film.movie.genres shouldBe Seq("Familijny")
+    film.movie.countries shouldBe Seq("Wlk. Brytania", "USA", "Francja")
+  }
 }

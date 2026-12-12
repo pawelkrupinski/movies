@@ -32,6 +32,7 @@ class KinoSDKSanokClientSpec extends AnyFlatSpec with Matchers with OptionValues
     // Fixture: "Gwiezdne wojny: Mandalorian i Grogu" screens 2026-06-21 at 16:30.
     val film = movies.find(_.movie.title == "Gwiezdne wojny: Mandalorian i Grogu").value
     film.cinema shouldBe KinoSDK
+    film.posterUrl shouldBe Some("https://bilety.sdksanok.pl/MSI/ImageData.ashx?id=1094&mode=cropresize&width=170&height=240")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 21, 16, 30))
   }
 

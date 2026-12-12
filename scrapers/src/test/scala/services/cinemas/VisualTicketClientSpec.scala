@@ -1,5 +1,6 @@
 package services.cinemas
 
+import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
@@ -12,7 +13,7 @@ import java.time.LocalDate
 /** Fixture-replay spec for [[VisualTicketClient]] against the recorded
   * bilety.palac.art.pl repertoire page (Kino Studyjne Kadr, location-id 2).
   * Recorded: 2026-06-21. */
-class VisualTicketClientSpec extends AnyFlatSpec with Matchers {
+class VisualTicketClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val client = new VisualTicketClient(
     new FakeHttpFetch("kino-kadr"),
@@ -53,5 +54,11 @@ class VisualTicketClientSpec extends AnyFlatSpec with Matchers {
 
   it should "parse at least 10 distinct films" in {
     films.size should be >= 10
+  }
+
+  it should "carry a film's poster and the running time its event line states" in {
+    val film = films.find(_.movie.title == "Bez wyjścia").value
+    film.posterUrl.value should endWith("/uploads/event//Bez wyjścia_plakat_B1_LQ.jpg")
+    film.movie.runtimeMinutes shouldBe Some(139)
   }
 }

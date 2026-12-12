@@ -71,4 +71,23 @@ class KinoJOKClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     found.find(_.movie.title == "Ebenezer Scrooge. Opowieść wigilijna").value.showtimes.map(_.dateTime) shouldBe
       Seq(LocalDateTime.of(2026, 12, 12, 18, 0), LocalDateTime.of(2026, 12, 13, 18, 0))
   }
+
+  it should "read the poster, the facts line and the version note off the event" in {
+    val film = movies.find(_.movie.title == "Minionki i straszydła").value
+    film.posterUrl shouldBe Some("https://jokjanow.pl/wp-content/uploads/2026/08/8239307.10.webp")
+    film.movie.countries shouldBe Seq("USA")
+    film.movie.releaseYear shouldBe Some(2026)
+    film.movie.genres shouldBe Seq("Przygodowy", "Animacja")
+    film.movie.runtimeMinutes shouldBe Some(90)
+    film.ageRating shouldBe None // "b/o"
+    all(film.showtimes.map(_.format)) shouldBe List("DUB")
+  }
+
+  it should "read the age and a genre with a dotted abbreviation" in {
+    val film = movies.find(_.movie.title == "Totalna magia 2").value
+    film.ageRating shouldBe Some("12+")
+    film.movie.genres shouldBe Seq("Fantasy", "Kom. romantyczna")
+    film.movie.runtimeMinutes shouldBe Some(110)
+    all(film.showtimes.map(_.format)) shouldBe List("NAP")
+  }
 }

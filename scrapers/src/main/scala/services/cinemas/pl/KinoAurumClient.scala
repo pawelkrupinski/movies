@@ -1,10 +1,13 @@
 package services.cinemas.pl
 
+import java.util.Locale
+
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScrapeDates
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, ScrapedSlot, SlotsToMovies}
+import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
 
@@ -52,9 +55,22 @@ object KinoAurumClient {
         date  <- (fields \ "data" \ "stringValue").asOpt[String]
         time  <- (fields \ "godzina" \ "stringValue").asOpt[String]
         dt    <- ScrapeDates.parseDateTime(s"$date $time")
-      } yield ScrapedSlot(title, dt)
+      } yield ScrapedSlot(title, dt, room = jsonText(fields \ "sala" \ "stringValue").map(hall), format = formatOf(fields))
     }
 
-    SlotsToMovies.basic(slots, cinema, distinctBy = _.dateTime)
+    SlotsToMovies.basic(slots, cinema, distinctBy = SlotsToMovies.byTimeAndRoom)
+  }
+
+  /** The `typ` labels ("2D", "Dubbing", "Napisy", "Promocja", ...) that are version words, as format tokens. */
+  private def formatOf(fields: JsLookupResult): List[String] =
+    (fields \ "typ" \ "arrayValue" \ "values").asOpt[Seq[JsValue]].getOrElse(Seq.empty)
+      .flatMap(label => jsonText(label \ "stringValue"))
+      .flatMap(label => FormatTags.FormatToken.get(label.toLowerCase(Locale.ROOT))).toList.distinct
+
+  /** The `sala` code ("mala", "duza") as the venue's hall name. */
+  private def hall(code: String): String = code.toLowerCase(Locale.ROOT) match {
+    case "mala" => "Mała sala"
+    case "duza" => "Duża sala"
+    case other  => other
   }
 }

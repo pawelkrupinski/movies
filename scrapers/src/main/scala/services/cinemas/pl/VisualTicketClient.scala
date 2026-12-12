@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingFacts, ListingLedger, OnlyMovieEventsFilter, ScraperParse, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
@@ -93,5 +93,7 @@ object VisualTicketClient {
       rawTitle  = SeansFimowyRe.replaceFirstIn(span.text.trim, "").trim
       if rawTitle.nonEmpty
       bookingUrl = Option(item.selectFirst("a.btn-buy")).map(_.attr("abs:href")).filter(_.nonEmpty)
-    } yield ScrapedSlot(rawTitle, LocalDateTime.of(date, time), bookingUrl)
+      poster     = Option(item.selectFirst("img.event-poster[src]")).map(_.attr("abs:src")).filter(_.nonEmpty)
+      runtime    = ScraperParse.minutesIn(item.select("div.event-info").attr("aria-label"))
+    } yield ScrapedSlot(rawTitle, LocalDateTime.of(date, time), bookingUrl, posterUrl = poster, facts = ListingFacts(runtime = runtime))
 }

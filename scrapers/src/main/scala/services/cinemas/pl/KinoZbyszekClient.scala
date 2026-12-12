@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
-import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingFacts, ListingPageScraper, ScrapedSlot, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -80,7 +80,12 @@ object KinoZbyszekClient {
         bookingUrl = Some(ev.attr("data-ticket").trim).filter(_.nonEmpty),
         filmUrl    = Some(ev.attr("abs:data-link")).filter(_.nonEmpty),
         posterUrl  = Some(ev.attr("data-poster").trim).filter(_.nonEmpty),
-        format     = FormatTags.FormatToken.get(ev.attr("data-soundtrack").trim.toLowerCase(Locale.ROOT)).toList
+        format     = FormatTags.FormatToken.get(ev.attr("data-soundtrack").trim.toLowerCase(Locale.ROOT)).toList,
+        facts      = ListingFacts(
+          countries = ScraperParse.commaItems(ev.attr("data-production")),
+          runtime   = ScraperParse.polishRuntime(ev.attr("data-duration")),
+          genres    = ScraperParse.commaItems(ev.attr("data-genre")),
+          ageRating = AgeRating.normalize(ev.attr("data-age")))
       )
   }
 }

@@ -118,6 +118,14 @@ private[cinemas] object ScraperParse {
   def minutesIn(text: String): Option[Int] =
     MinutesText.findFirstMatchIn(text).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
 
+  private val HoursMinutes = """(\d+)\s*godz\.?\s*(?:(\d+)\s*min)?""".r
+
+  /** A Polish running time, "1 godz. 50 min.", "2 godz.", "95 min." or "95 minut", in minutes; none for no time or 0. */
+  def polishRuntime(text: String): Option[Int] =
+    HoursMinutes.findFirstMatchIn(text)
+      .map(m => m.group(1).toInt * 60 + Option(m.group(2)).fold(0)(_.toInt)).filter(_ > 0)
+      .orElse(minutesIn(text))
+
   // A JSON feed's string field, trimmed; a missing, non-string or blank one as none (JsonScalars.text).
   export JsonScalars.text as jsonText
 

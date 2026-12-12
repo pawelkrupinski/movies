@@ -18,7 +18,8 @@ private[cinemas] final case class ScrapedSlot(
   filmUrl:    Option[String] = None,
   posterUrl:  Option[String] = None,
   room:       Option[String] = None,
-  format:     List[String]   = Nil
+  format:     List[String]   = Nil,
+  facts:      ListingFacts   = ListingFacts()
 )
 
 /** A screening its venue sells by its own booking link, billed in its formats: a client's slot type, folded by its
@@ -52,14 +53,52 @@ private[cinemas] final case class SluggedScreening(
   room:       Option[String] = None
 )
 
-/** The film facts a listing row prints beside its screening (a `reż.` credit line): directors, production countries,
-  * year, runtime -- each optional. */
+/** The film facts a listing row prints beside its screening (a `reż.` credit line, a genre label, an age badge):
+  * each optional, all of them EXISTING [[Movie]] / [[CinemaMovie]] fields (a scrape-side carrier, no model field of
+  * its own). [[ListingFacts.firstStated]] folds one film's rows into the first value each field states. */
 private[cinemas] final case class ListingFacts(
-  directors: Seq[String] = Seq.empty,
-  countries: Seq[String] = Seq.empty,
-  year:      Option[Int] = None,
-  runtime:   Option[Int] = None
+  directors:     Seq[String]    = Seq.empty,
+  countries:     Seq[String]    = Seq.empty,
+  year:          Option[Int]    = None,
+  runtime:       Option[Int]    = None,
+  genres:        Seq[String]    = Seq.empty,
+  ageRating:     Option[String] = None,
+  synopsis:      Option[String] = None,
+  trailerUrl:    Option[String] = None,
+  originalTitle: Option[String] = None,
+  cast:          Seq[String]    = Seq.empty
 )
+
+private[cinemas] object ListingFacts {
+  /** One film's facts from its rows': per field, the first row that states it. */
+  def firstStated(rows: Seq[ListingFacts]): ListingFacts = ListingFacts(
+    directors     = rows.map(_.directors).find(_.nonEmpty).getOrElse(Seq.empty),
+    countries     = rows.map(_.countries).find(_.nonEmpty).getOrElse(Seq.empty),
+    year          = rows.flatMap(_.year).headOption,
+    runtime       = rows.flatMap(_.runtime).headOption,
+    genres        = rows.map(_.genres).find(_.nonEmpty).getOrElse(Seq.empty),
+    ageRating     = rows.flatMap(_.ageRating).headOption,
+    synopsis      = rows.flatMap(_.synopsis).headOption,
+    trailerUrl    = rows.flatMap(_.trailerUrl).headOption,
+    originalTitle = rows.flatMap(_.originalTitle).headOption,
+    cast          = rows.map(_.cast).find(_.nonEmpty).getOrElse(Seq.empty)
+  )
+
+  extension (facts: ListingFacts) {
+    /** The film `title` with the facts' [[Movie]] fields. */
+    def movie(title: String): Movie = Movie(title, runtimeMinutes = facts.runtime, releaseYear = facts.year,
+      countries = facts.countries, genres = facts.genres, originalTitle = facts.originalTitle)
+
+    /** `film` with the facts' [[CinemaMovie]] fields; its own stay where the facts state none. */
+    def onto(film: CinemaMovie): CinemaMovie = film.copy(
+      director   = if (facts.directors.nonEmpty) facts.directors else film.director,
+      cast       = if (facts.cast.nonEmpty) facts.cast else film.cast,
+      synopsis   = facts.synopsis.orElse(film.synopsis),
+      trailerUrl = facts.trailerUrl.orElse(film.trailerUrl),
+      ageRating  = facts.ageRating.orElse(film.ageRating)
+    )
+  }
+}
 
 /** One screening row of a listing that links its film's page, may sell a ticket, and prints the film's
   * [[ListingFacts]]: folded by [[SlotsToMovies.byTitleAndFilmPage]]. */
@@ -196,13 +235,14 @@ private[cinemas] object SlotsToMovies {
     * about it (TMDB enriches the rest downstream). */
   def basic(slots: Seq[ScrapedSlot], cinema: Cinema, distinctBy: Showtime => Any = byTimeAndBooking): Seq[CinemaMovie] =
     fold(slots, _.title, slot => Showtime(slot.dateTime, slot.bookingUrl, slot.room, slot.format), distinctBy) { (title, group, showtimes) =>
-      CinemaMovie(
-        movie     = Movie(title),
+      val facts = ListingFacts.firstStated(group.map(_.facts))
+      facts.onto(CinemaMovie(
+        movie     = facts.movie(title),
         cinema    = cinema,
         posterUrl = group.flatMap(_.posterUrl).headOption,
         filmUrl   = group.flatMap(_.filmUrl).headOption,
         showtimes = showtimes
-      )
+      ))
     }
 
   /** The whole fold for a page of [[FilmPageCard]]s: one film per slug (its first card's title, year and poster, its
@@ -239,14 +279,7 @@ private[cinemas] object SlotsToMovies {
     * and booking link, each of the film's facts the first its rows state. */
   def byTitleAndFilmPage(screenings: Seq[CreditedScreening], cinema: Cinema): Seq[CinemaMovie] =
     fold(screenings, s => (s.title, s.filmUrl), s => Showtime(s.dateTime, s.bookingUrl)) { case ((title, filmUrl), group, showtimes) =>
-      val facts = group.map(_.facts)
-      CinemaMovie(
-        movie     = Movie(title, runtimeMinutes = facts.flatMap(_.runtime).headOption, releaseYear = facts.flatMap(_.year).headOption,
-                          countries = facts.map(_.countries).find(_.nonEmpty).getOrElse(Seq.empty)),
-        cinema    = cinema,
-        filmUrl   = filmUrl,
-        director  = facts.map(_.directors).find(_.nonEmpty).getOrElse(Seq.empty),
-        showtimes = showtimes
-      )
+      val facts = ListingFacts.firstStated(group.map(_.facts))
+      facts.onto(CinemaMovie(movie = facts.movie(title), cinema = cinema, filmUrl = filmUrl, showtimes = showtimes))
     }
 }

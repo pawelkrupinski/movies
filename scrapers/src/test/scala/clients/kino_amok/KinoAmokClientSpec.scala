@@ -27,9 +27,10 @@ class KinoAmokClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private lazy val fetched = client.fetch()
 
   "KinoAmokClient" should "drop the venue's own live evenings, keeping its films" in {
-    // The recorded page with one film retitled as Kino Amok listed a concert evening on 2026-10-02.
+    // The recorded page with one film retitled, and its credit line (director) taken off, as Kino Amok listed a concert
+    // evening on 2026-10-02: an event states no director, a listing that states one with a year is a film whatever its title.
     val evening = "Siesta – Trylogia Afrykańska | Spotkanie autorskie z Marcinem Kydryńskim i koncert muzyki na żywo"
-    val page    = new FakeHttpFetch("kino-amok").get("https://amok.gliwice.pl/repertuar/").replace("Diabeł ubiera się u Prady 2", evening)
+    val page    = new FakeHttpFetch("kino-amok").get("https://amok.gliwice.pl/repertuar/").replace("Diabeł ubiera się u Prady 2", evening).replace("<span>David Frankel</span>", "")
     val titles  = new KinoAmokClient(tools.RoutingHttpFetch.getOnly(Seq("amok.gliwice.pl" -> page)), KinoAmok, LocalDate.of(2026, 6, 7))
       .fetch().map(_.movie.title)
     titles should not be empty
@@ -57,5 +58,16 @@ class KinoAmokClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val slot   = diabel.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 7, 15, 30)).value
     slot.room shouldBe Some("Duża sala")
     slot.bookingUrl.value should include("kup-bilet")
+  }
+
+  it should "carry the listing's genres, director, countries, year, runtime, trailer and film page" in {
+    val diabel = fetched.find(_.movie.title == "Diabeł ubiera się u Prady 2").value
+    diabel.movie.genres shouldBe Seq("Dramat", "Komedia")
+    diabel.director shouldBe Seq("David Frankel")
+    diabel.movie.countries shouldBe Seq("USA")
+    diabel.movie.releaseYear shouldBe Some(2026)
+    diabel.movie.runtimeMinutes shouldBe Some(120)
+    diabel.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=CdoTYdt4GQE")
+    diabel.filmUrl shouldBe Some("https://amok.gliwice.pl/filmy/diabel-ubiera-sie-u-prady-2/")
   }
 }

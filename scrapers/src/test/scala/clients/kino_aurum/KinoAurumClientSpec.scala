@@ -29,4 +29,10 @@ class KinoAurumClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val film = movies.find(_.movie.title == "Dzień objawienia").value
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 12, 17, 30))
   }
+
+  it should "carry the hall and the version tokens of the screening's `sala` and `typ`" in {
+    val show = movies.find(_.movie.title == "Drzewo magii").value.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 1, 17, 30)).value
+    show.room shouldBe Some("Mała sala")
+    show.format shouldBe List("2D", "DUB")
+  }
 }

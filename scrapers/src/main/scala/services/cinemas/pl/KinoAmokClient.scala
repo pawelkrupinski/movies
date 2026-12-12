@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ListingFacts, ListingLedger, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.{SingleSiteScraper, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
@@ -86,7 +86,8 @@ object KinoAmokClient {
       .flatMap(d => Option(d.selectFirst("div")).map(_.text.trim).filter(_.nonEmpty))
       .headOption
 
-    val title = Option(post.selectFirst("div.rep-title a strong")).map(_.text.trim).filter(_.nonEmpty)
+    val title   = Option(post.selectFirst("div.rep-title a strong")).map(_.text.trim).filter(_.nonEmpty)
+    val filmUrl = Option(post.selectFirst("div.rep-title a[href]")).map(_.attr("href").trim).filter(_.nonEmpty)
 
     val booking = Option(post.selectFirst("a.more-link[href]"))
       .map(_.attr("href")).filter(_.contains("kup-bilet"))
@@ -95,7 +96,23 @@ object KinoAmokClient {
     for {
       t    <- title
       lt   <- time
-    } yield ScrapedSlot(t, LocalDateTime.of(date, lt), booking, room = room)
+    } yield ScrapedSlot(t, LocalDateTime.of(date, lt), booking, filmUrl = filmUrl, room = room, facts = facts(post))
+  }
+
+  /** The `div.rep-details` line `<genres> <director(s)> <countries year> <N min.>` and the "zobacz zwiastun" link. */
+  private def facts(post: org.jsoup.nodes.Element): ListingFacts = {
+    val spans                    = post.select("div.rep-details > span").asScala.map(_.text.replace('\u00a0', ' ').trim).filter(_.nonEmpty).toSeq
+    val (production, withoutYear) = spans.partition(ScraperParse.yearIn(_).isDefined)
+    val (runtime, credits)       = withoutYear.partition(_.endsWith("min."))
+    val (countries, year)        = production.headOption.map(ScraperParse.productionMeta).getOrElse((Nil, None))
+    ListingFacts(
+      directors  = credits.lift(1).toSeq.flatMap(ScraperParse.commaItems),
+      countries  = countries,
+      year       = year,
+      runtime    = runtime.headOption.flatMap(ScraperParse.minutesIn),
+      genres     = credits.headOption.toSeq.flatMap(genres => ScraperParse.genreNames(ScraperParse.commaItems(genres))),
+      trailerUrl = Option(post.selectFirst(".rep-zwiastun a.fancybox[href]")).flatMap(a => ScraperParse.canonicalTrailer(a.attr("href")))
+    )
   }
 
   /** "7 czerwca" / "13 stycznia" → LocalDate.

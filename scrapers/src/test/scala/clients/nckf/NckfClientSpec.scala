@@ -33,7 +33,7 @@ class NckfClientSpec extends AnyFlatSpec with Matchers with OptionValues with Ve
   // 09-06-2026 and 10-06-2026; both are in the future relative to today=07-06-2026.
   // The past slot (02-06-2026) must be dropped by the today filter.
   private val sampleHtml = """<!DOCTYPE html><html><body>
-    <div class="events-archive__item cinema active">
+    <div class="events-archive__item cinema active"><input type="hidden" data-tags="wojenny" class="category-tags">
       <div class="events-archive__item-image">
         <img src="/fileadmin/user_upload/fe4.png" alt="Akademia Kina Polskiego: Ostatni etap (1948) + Przy torze kolejowym (1963)">
       </div>
@@ -110,5 +110,9 @@ class NckfClientSpec extends AnyFlatSpec with Matchers with OptionValues with Ve
     val slot = akademia.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 9, 17, 0)).value
     slot.room.value shouldBe "Odeon"
     slot.bookingUrl.value should startWith("https://bilety.ec1lodz.pl/")
+  }
+
+  it should "carry the category tag as the film's genre" in {
+    fetched.find(_.movie.title.startsWith("Akademia Kina Polskiego")).value.movie.genres shouldBe Seq("Wojenny")
   }
 }
