@@ -267,7 +267,6 @@ effect	scripts/gitops_specs.py:files	7
 effect	scripts/identity-stage-works.py:files	2
 effect	scripts/identity-stage-works.py:network	2
 effect	scripts/identity_boot_cost_cli.py:files	4
-effect	scripts/identity_calibrate.py	1
 effect	scripts/identity_calibrate.py:files	4
 effect	scripts/identity_calibrate_extract.py:files	3
 effect	scripts/identity_capture.py:files	5
@@ -299,8 +298,6 @@ effect	scripts/identity_measure_cli_results.py:files	10
 effect	scripts/identity_measure_cli_run.py:files	1
 effect	scripts/identity_measure_local.py	1
 effect	scripts/identity_measure_local.py:files	23
-effect	scripts/identity_precision_sample.py	2
-effect	scripts/identity_precision_sample.py:files	3
 effect	scripts/identity_ratchet_report.py:files	4
 effect	scripts/identity_refit.py:files	3
 effect	scripts/identity_refit_checks.py:files	4
@@ -452,8 +449,6 @@ effect	scripts/tool_catalogue.py:files	11
 effect	scripts/touched_methods.py:files	2
 effect	scripts/touched_tree_fixture.py	1
 effect	scripts/touched_tree_fixture.py:files	12
-effect	scripts/unmatched_census.py	2
-effect	scripts/unmatched_census.py:files	7
 effect	scripts/venue_replay.py:files	5
 effect	scripts/zinc_orphans.py:files	2
 mixed	.github/scripts/convergence_bisect.py:Bisect.bisect	4
@@ -1563,9 +1558,6 @@ mixed	scripts/touched_methods.py:range_lines	4
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.assert_signal_cleans_up	4
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.tools_copy	4
 mixed	scripts/unit_changed.py:Checkout.top	3
-mixed	scripts/unmatched_census.py:read_patterns	5
-mixed	scripts/unmatched_census.py:read_rows	3
-mixed	scripts/unmatched_census.py:watched_rows	4
 mixed	scripts/vault_env.py:ensure_vault_env	3
 mixed	scripts/venue_replay.py:Options.word	8
 mixed	scripts/venue_replay.py:Replay.prod	6
