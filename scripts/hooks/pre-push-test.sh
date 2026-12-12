@@ -48,7 +48,7 @@ check "a recorded fixture runs the snapshot stamp check" "snapshot" \
 check "any Scala source runs the sbt lints" "nosync sbt" "$(plan web/src/main/scala/controllers/Foo.scala)"
 # what a repo-reading self-test declares it reads (run-script-tests' READS) runs the self-tests, which select it: a spec
 # for lint-registry-test.sh, a .py anywhere for python_floor_lint_test.py, a workflow for the workflow lints (#259-263)
-check "a Scala spec runs the self-tests reading every spec, and the sbt lints" "nosync scripttests sbt" "$(plan worker/src/test/scala/tools/FooSpec.scala)"
+check "a Scala spec runs the self-tests reading every spec, and the sbt lints" "nosync scripttests sbt" "$(plan web/src/test/scala/tools/FooSpec.scala)"
 check "a Python file outside the script roots runs the self-tests reading every .py" "catalogue scripttests" "$(plan tools/devpanel/x.py)"
 check "an alerting rule file runs the dashboard tests and the metric-alert lint" "dashboards metricalerts" \
   "$(plan infra/nix/files/monitoring/rules/k3s.rules)"
@@ -163,6 +163,11 @@ check "...a common tool and a common Java source too" "nosync sbt identity|nosyn
 check "...and the testkit's generic helpers, MutableClock and SpecClock" "nosync sbt identity|nosync sbt identity" \
   "$(plan testkit/src/main/scala/tools/MutableClock.scala)|$(plan testkit/src/main/scala/tools/SpecClock.scala)"
 check "...but not a common resource no identity rule names (its readers are found by name)" "" "$(plan common/src/main/resources/genres.tsv)"
+# 2026-12-12: the worker's test doubles outside services/identity/ that the identity specs build on (TestImpact.reach:
+# ProjectedRows for ScopedProjectionEquivalenceSpec, TmdbStoreWrites for IdentityDriftSpec) ran no identity spec
+check "a worker test double the identity specs build on runs the identity area" "nosync scripttests sbt identity|nosync scripttests sbt identity" \
+  "$(plan worker/src/test/scala/services/movies/ProjectedRows.scala)|$(plan worker/src/test/scala/services/tmdb/TmdbStoreWrites.scala)"
+check "...but another module's test tree does not" "nosync scripttests sbt" "$(plan web/src/test/scala/services/movies/ProjectedRows.scala)"
 # AN IDENTITY CHANGE (agentctl's batch-alone rule, `--identity-change`): only a change that can move takes -- the
 # resolver and its worker adapters, the title rules and words and the normalizer applying them, the judgements. The
 # identity AREA runs for more (the specs' own trees, fixtures, common's code): those still batch (2026-11-19).

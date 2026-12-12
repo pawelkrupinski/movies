@@ -170,7 +170,7 @@ before them (2026-11-17, "B1"). The checks:
                 RegisteredCollectionLists and deploy specs) ride the `sbt` check's one sbt run, whenever it runs --
                 the basic tests before every merge (once the merge queue's pre-check list)
   `identity`    (AFTER LANDING since 2026-12-03, above) local-tests.txt's `identity` lines, on a change to the identity paths (pre_push_paths.IDENTITY) or to what the
-                identity specs read by class alone, common's production code and the testkit (is_identity_reach_path): the identity
+                identity specs read by class alone, common's production code, the testkit and the worker's test tree (is_identity_reach_path): the identity
                 specs that run in under 15 min on the laptop (measured there); convergence and the takes measure
                 are main's CI's. FIRST, its `first` line: SLICE ANSWER COVERAGE (scripts/identity-slice-coverage,
                 ~30 s warm, ~2.5 min under load) -- every pinned slice case and drift slice replayed at the pushed code, every request one

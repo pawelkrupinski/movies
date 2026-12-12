@@ -38,7 +38,12 @@ TAKES = (
     "common/src/main/resources/title-rules.tsv", "common/src/main/resources/title-words.tsv",
     "common/src/main/scala/services/titles/rules/*", "common/src/main/scala/services/titles/TitleNormalizer.scala",
     "test/resources/fixtures/identity-judgements.tsv")
-IDENTITY_REACH = ("common/src/main/scala/*", "common/src/main/java/*", "testkit/src/main/scala/*")
+# What the identity specs read by CLASS alone (2026-11-19: common's code and the testkit), the test-impact selection
+# then keeping only the specs whose classes reach the change. The worker's test tree since 2026-12-12: the identity specs
+# build on its doubles and builders outside services/identity/ (ProjectedRows, HydratedMovieCache, RecordingEventBus,
+# InMemoryScheduledRunStore, TmdbStoreWrites, ...; the compiler's record, TestImpact.reach), and a change to one ran
+# none of them before landing.
+IDENTITY_REACH = ("common/src/main/scala/*", "common/src/main/java/*", "testkit/src/main/scala/*", "worker/src/test/*")
 DRIFT = ("worker/src/main/*", "worker/src/test/scala/scripts/IdentityDrift*",
          "worker/src/test/scala/scripts/IdentityLiveDrift*", "scripts/ci/identity-drift-check*",
          "scripts/ci/identity_drift_check*", "scripts/ci/commit_rules*", "scripts/ci/commit_facts.py",

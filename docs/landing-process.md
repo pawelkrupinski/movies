@@ -397,7 +397,8 @@ changes are verified and pushed TOGETHER (`~/bin/AGENTCTL.md`, "THE PUSH BATCH")
    `services/identity/` doubles and its two normalizers, `test/resources/fixtures/{corpus,drift-slices}/`) -- or on
    what the identity specs read by class alone (`is_identity_reach_path`, 2026-11-19: common's production code
    `common/src/main/{scala,java}/`, models and tools, and the testkit's generic helpers `testkit/src/main/scala/`,
-   MutableClock, SpecClock) -- selects `identity`, and `sbt` with it (so the basic tests run). The test-impact selection then narrows the area to the
+   MutableClock, SpecClock; 2026-12-12: the worker's test tree `worker/src/test/`, whose doubles outside
+   `services/identity/` -- ProjectedRows, TmdbStoreWrites, ... -- the identity specs build on) -- selects `identity`, and `sbt` with it (so the basic tests run). The test-impact selection then narrows the area to the
    specs the change reaches; one reaching none runs nothing, not even the slice coverage. The page
    paths (`web/src/main/assets/`, `web/src/main/twirl/`, `web/src/page/`) select `sbt` only: no `page` area since
    2026-11-17. The hook no longer asks for an identity-landing-check LANDABLE.
