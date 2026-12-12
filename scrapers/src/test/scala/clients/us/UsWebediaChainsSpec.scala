@@ -48,7 +48,8 @@ class UsWebediaChainsSpec extends AnyFlatSpec with Matchers with OptionValues {
     fixtures: HttpFetch, baseUrl: String, theaterId: String, cinema: Cinema,
     timeZone: String, venuePath: Option[String] = None, today: LocalDate = Today
   ) = new GatsbyBoxOfficeClient(fixtures, baseUrl, BoxOfficeTheaterId(theaterId), cinema,
-    timeZone = java.time.ZoneId.of(timeZone), venuePath = venuePath, today = today)
+    timeZone = java.time.ZoneId.of(timeZone), venuePath = venuePath, today = today,
+    release = GatsbyBoxOfficeParser.BrandRelease.UpperBound)   // as CinemaScraperCatalog wires the US brands
 
   private def showcase(today: LocalDate = Today) =
     client(new FakeHttpFetch("showcase-us"), GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, "X0C11",
@@ -140,16 +141,31 @@ class UsWebediaChainsSpec extends AnyFlatSpec with Matchers with OptionValues {
       "Showtime.Accessibility.AudioDescription")) shouldBe List("2D")
   }
 
-  it should "leave runtime, synopsis, cast and director to TMDB, as the UK brands do" in {
-    // The platform's static query declares these fields but populates none of
-    // them — measured 0/89 on Showcase US and 0/184 on Landmark, matching the
-    // UK brands exactly. Worth pinning: if a US deployment HAD populated them,
-    // the shared parser would have been silently dropping real data.
-    all(showcaseFilms.map(_.synopsis)) shouldBe None
+  it should "take runtime, synopsis, cast and director from the details request, never the static query" in {
+    // The platform's static query declares these fields but populates none of them (0/89 on Showcase
+    // US, 0/184 on Landmark), as on the UK brands: Landmark, recorded with no `movies?ids=` answer,
+    // keeps them bare; Showcase's recorded answer (61 ids, two batches) fills them.
     all(landmarkFilms.map(_.synopsis)) shouldBe None
-    all((showcaseFilms ++ landmarkFilms).map(_.movie.runtimeMinutes)) shouldBe None
-    (showcaseFilms ++ landmarkFilms).flatMap(_.cast) shouldBe empty
-    (showcaseFilms ++ landmarkFilms).flatMap(_.director) shouldBe empty
+    all(landmarkFilms.map(_.movie.runtimeMinutes)) shouldBe None
+    (landmarkFilms.flatMap(_.cast) ++ landmarkFilms.flatMap(_.director)) shouldBe empty
+    val harry = showcaseFilms.find(_.movie.title.startsWith("Harry Potter and the Sorcerer")).value
+    harry.movie.runtimeMinutes.value shouldBe 152
+    harry.synopsis should not be empty
+    harry.cast should not be empty
+    harry.director should not be empty
+  }
+
+  it should "read the brand's release date as an upper bound on the year, never as the year" in {
+    // `release` is the brand's own date (2001-11-16 for the original "Harry Potter", 2026-08-21 for "Mutiny").
+    val harry = showcaseFilms.find(_.movie.title.startsWith("Harry Potter and the Sorcerer")).value
+    harry.movie.releaseYearUpperBound.value shouldBe 2001
+    harry.movie.releaseYear shouldBe None
+    showcaseFilms.count(_.movie.releaseYearUpperBound.isDefined) should be > 40
+    all(landmarkFilms.map(_.movie.releaseYearUpperBound)) shouldBe None
+    // A brand left on the default (the UK ones) reads none of it, from the same answers.
+    val unread = new GatsbyBoxOfficeClient(new FakeHttpFetch("showcase-us"), GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, BoxOfficeTheaterId("X0C11"),
+      LegacyPlace, timeZone = java.time.ZoneId.of("America/New_York"), today = Today).fetch()
+    all(unread.map(_.movie.releaseYearUpperBound)) shouldBe None
   }
 
   it should "resolve every scheduled id against the catalogue" in {

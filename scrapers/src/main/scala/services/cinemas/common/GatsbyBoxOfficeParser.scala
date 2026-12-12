@@ -46,7 +46,13 @@ object GatsbyBoxOfficeParser {
    *  list of theatres and keys the reply by id, even though we only ever ask for one). `baseUrl` turns the catalogue's
    *  site-relative `path` into the absolute film-page URL. `ageRatings` are the certificates the brand's rating system
    *  speaks: BBFC for the UK brands, MPA for the US. */
-  final case class Venue(theaterId: BoxOfficeTheaterId, cinema: Cinema, baseUrl: String, ageRatings: Set[String] = BbfcCertificates)
+  final case class Venue(theaterId: BoxOfficeTheaterId, cinema: Cinema, baseUrl: String, ageRatings: Set[String] = BbfcCertificates,
+                         release: BrandRelease = BrandRelease.Ignored)
+
+  /** What a brand's `release` date is made of. It is the brand's own release date (a re-release's too: 2026-10-16 for Hammer's 1958
+   *  "Dracula (4K Restoration)"), never a production year, so where a market reads it, it bounds the year from above and never
+   *  states it. `Ignored` leaves it unread (the UK brands, whose scrape decisions are not this one's). */
+  enum BrandRelease { case Ignored, UpperBound }
 
   /** Join the venue's schedule against the chain's film catalogue. */
   def parse(scheduleJson: String, catalogueJson: String, venue: Venue, details: Map[SiteFilmId, FilmDetails] = Map.empty): Seq[CinemaMovie] = {
@@ -70,9 +76,9 @@ object GatsbyBoxOfficeParser {
   /** What the platform's `movies?ids=` endpoint knows of a film and its static catalogue query does
    *  not select: the credits and running time the site renders client-side. `release` is the brand's
    *  RELEASE date — 2026-10-16 for Hammer's 1958 "Dracula (4K Restoration)" — never a production
-   *  year, so it is not read. */
+   *  year: `releaseYear` is its year, for a venue whose [[BrandRelease]] reads it as an upper bound. */
   final case class FilmDetails(directors: Seq[String], runtimeMinutes: Option[Int], cast: Seq[String], synopsis: Option[String],
-                               certificate: Option[String] = None)
+                               certificate: Option[String] = None, releaseYear: Option[Int] = None)
 
   /** The certificates a UK brand's `certificate` field can legitimately hold (BBFC). Whitelisted,
    *  not passed through, so a vendor value we don't recognise (a rating-pending placeholder, a
@@ -98,7 +104,8 @@ object GatsbyBoxOfficeParser {
       runtimeMinutes = (n \ "runtime").asOpt[Int].filter(_ > 0).map(_ / 60),
       cast           = names("casting"),
       synopsis       = jsonText(n \ "synopsis"),
-      certificate    = (n \ "certificate").asOpt[String].map(_.trim.toUpperCase(Locale.ROOT)).filter(_.nonEmpty))
+      certificate    = (n \ "certificate").asOpt[String].map(_.trim.toUpperCase(Locale.ROOT)).filter(_.nonEmpty),
+      releaseYear    = ScraperParse.premiereYear((n \ "release").asOpt[String]))
   }
 
   /** `data.allMovie.nodes[]` keyed by the same numeric id the schedule uses.
@@ -237,13 +244,17 @@ object GatsbyBoxOfficeParser {
     venue:     Venue,
     details:   Option[FilmDetails]
   ): CinemaMovie = {
-    val Venue(_, cinema, baseUrl, ageRatings) = venue
+    val Venue(_, cinema, baseUrl, ageRatings, release) = venue
     CinemaMovie(
       movie = Movie(
         title          = film.title,
         runtimeMinutes = details.flatMap(_.runtimeMinutes),
         genres         = film.genres,
-        originalTitle  = film.originalTitle
+        originalTitle  = film.originalTitle,
+        releaseYearUpperBound = release match {
+          case BrandRelease.UpperBound => details.flatMap(_.releaseYear)
+          case BrandRelease.Ignored    => None
+        }
       ),
       cinema      = cinema,
       posterUrl   = film.posterUrl,
