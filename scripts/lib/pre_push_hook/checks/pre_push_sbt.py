@@ -54,6 +54,17 @@ def unselected_reads(c: Check) -> bool:
     return bool(misses.strip("\n"))
 
 
+def traced_reads(c: Check) -> bool:
+    """...AND, RUN, OPENS NOTHING ITS ROW DOES NOT SELECT (scripts/ci/spec_reads_guard.py): the registered specs whose source
+    the push changes are traced by their access times (~10-20 s a spec, none when no registered spec changed), after the
+    sbt run has compiled them, under a governor ticket; True when one opened a path its row misses (said) or the
+    check failed."""
+    if not c.holds("-f", "scripts/ci/spec_reads_guard.py") or skipped(c, "specreads"):
+        return False
+    return c.run([f"{c.text('root')}/scripts/gov-run", "--job", "spec-reads", "--mem", "3", "--",
+                  "python3", "-B", "scripts/ci/spec_reads_guard.py", *c.changed()], out=STDERR) != 0
+
+
 def fetch_gitops(c: Check) -> bool:
     """The specs reading the GitOps manifests join the lints once infra/bin/fetch-gitops has put them in this checkout
     (PREPUSH_GITOPS=1 from here on); False when the fetch failed: the manifests are STALE and the push BLOCKED (said),
@@ -292,4 +303,4 @@ def whole_sbt(c: Check) -> int:
         c.say.warn("sbt: the compile failed, so the coupling and quality reports and the tests did not run; fix the "
                    "compile first (no ratchet could judge anything)")
         return 1
-    return worst([int(not ran), int(not fresh), judged(c, coupling, quality)])
+    return worst([int(not ran), int(not fresh), judged(c, coupling, quality), int(ran and traced_reads(c))])
