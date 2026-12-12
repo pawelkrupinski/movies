@@ -4,8 +4,7 @@
 <!DOCTYPE html>
 <html lang="@messages.lang.code">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  @_metaCharsetViewport()
   <title>@pageTitle</title>
   @* Anti-FOUC: hide #film-grid until `js/shared/` has run its first filter pass
      (see the `grid-cloak` rule in _sharedStyles). Added synchronously in the

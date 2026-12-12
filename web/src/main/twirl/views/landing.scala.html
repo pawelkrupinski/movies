@@ -63,8 +63,7 @@
 <!DOCTYPE html>
 <html lang="@messages.lang.code">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  @_metaCharsetViewport()
   @if(isApex) {
     <title>@messages("landing.apexTitle", models.DeploymentOrigins.apexBrandName)</title>
     @_ogTagsApp(deployment)(

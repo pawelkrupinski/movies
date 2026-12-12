@@ -6,27 +6,10 @@
   <meta charset="UTF-8">
   <title>Debug</title>
   <style>
-    * { box-sizing: border-box; }
-    body { font: 12px/1.4 monospace; background: #0d0d0d; color: #ccc; padding: 1rem; margin: 0; }
-    h1 { font-size: 14px; color: #aad4ff; margin: 0 0 .5rem; }
-    .summary { color: #666; margin-bottom: .5rem; font-size: 11px; }
-    input[type=search] {
-      background: #1a1a2e; border: 1px solid #3a3a6e; color: #eee;
-      padding: .2rem .5rem; border-radius: 4px; font: 12px monospace;
-      width: 300px; margin-bottom: .5rem;
-    }
-    table { border-collapse: collapse; width: 100%; font-size: 11px; }
-    th, td { padding: .35rem .5rem; border-bottom: 1px solid #1a1a2e; vertical-align: middle; text-align: left; white-space: nowrap; }
-    thead th {
-      background: #1a1a2e; color: #aad4ff; cursor: pointer;
-      -webkit-user-select: none; user-select: none;
-      position: sticky; top: 0; z-index: 1;
-    }
+    @_debugTableStyles("300px")
+    thead th { cursor: pointer; -webkit-user-select: none; user-select: none; }
     thead th:hover { background: #252540; }
     thead th .arrow { color: #666; font-size: 9px; margin-left: 3px; }
-    tbody tr.data { cursor: pointer; }
-    tbody tr.data:hover { background: #111120; }
-    tbody tr.data.expanded { background: #1a1a30; }
     .title { max-width: 32ch; overflow: hidden; text-overflow: ellipsis; }
     .title a { color: #ccc; }
     .title a:hover { color: #aad4ff; }
@@ -107,10 +90,7 @@
     .showday-times {
       display: flex; flex-wrap: wrap; gap: .3rem;
     }
-    .showtime {
-      background: #1a1a2e; border: 1px solid #2a2a3e; border-radius: 3px;
-      padding: 0 .4rem; color: #ccc; font-variant-numeric: tabular-nums;
-    }
+    @_debugShowtimeStyles()
     .showtime .room   { color: #777; font-size: 9px; margin-left: .2rem; }
     .showtime .format { color: #669fcc; font-size: 9px; margin-left: .2rem; }
     .showtime a { color: #ccc; }
