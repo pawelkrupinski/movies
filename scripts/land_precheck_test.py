@@ -80,7 +80,9 @@ class LandPrecheckTest(cli_harness.ToolCase):
         open(self.log, "w").close()
 
     def precheck(self, *args: str, **env: str) -> cli_harness.Done:
-        done = self.run_tool(*args, env={"STUB_LOG": self.log, **env}, cwd=self.checkout)
+        # the caller's own bounds left out (a precheck run with PRECHECK_SCRIPTTESTS_MAX=200 ran this test with that cap)
+        unset: Dict[str, Optional[str]] = {k: None for k in os.environ if k.startswith("PRECHECK_")}
+        done = self.run_tool(*args, env={**unset, "STUB_LOG": self.log, **env}, cwd=self.checkout)
         self.output = done.output
         return done
 
