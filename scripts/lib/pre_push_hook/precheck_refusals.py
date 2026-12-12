@@ -45,6 +45,22 @@ def touches_script_roots(names: str) -> bool:
     return any(line.startswith(SCRIPT_ROOTS) for line in names.splitlines())
 
 
+SPEC_OR_REGISTRY = re.compile(r"(/src/test/scala/.*Spec\.scala|^scripts/hooks/lint-registry(\.tsv|-missing)|^scripts/ci/lint_registry_reads\.py)$")
+
+
+def touches_specs_or_registry(names: str) -> bool:
+    """Whether a changed path (a line of `names`) is a Scala spec or the lint registry's own table or readers: the
+    paths a rowless repo-reading spec can come from."""
+    return any(SPEC_OR_REGISTRY.search(line) for line in names.splitlines())
+
+
+def unregistered_detail(missing: str) -> str:
+    """What `scripts/hooks/lint-registry-missing` printed (`<module>:<package.Spec>`, a line each) as refusal lines, each in
+    the scalatest shape agentctl names a failing test by (`- <name> *** FAILED ***`); "" when it printed none."""
+    return "".join(f"- {spec} has no lint-registry row: add one to scripts/hooks/lint-registry.tsv (its header has the "
+                   f"format) *** FAILED ***\n" for spec in missing.split())
+
+
 def selected_tests(listing: str) -> int:
     """How many self-tests a `run-script-tests --list` answer names (a line each: path, tag, reason)."""
     return sum(1 for line in listing.splitlines() if line.strip())

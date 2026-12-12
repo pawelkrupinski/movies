@@ -424,6 +424,22 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, self.count(r"^precheck lints SKIP \([0-9]+ s\)$"))
         self.assertEqual([], self.log_lines("sbt-warm"))
 
+    def test_a_new_spec_with_no_lint_registry_row_is_refused_naming_it_in_the_shape_agentctl_reads(self) -> None:
+        """AmondoClientSpec (2026-12-12): no registry row, the lints passed, the landing check's sbt step refused it."""
+        os.chmod(self.write("repo/scripts/hooks/lint-registry-missing", "#!/bin/sh\necho scrapers:clients.NewSpec\n"), 0o755)
+        self.write("repo/scrapers/src/test/scala/clients/NewSpec.scala", "class NewSpec\n")
+        self.commit_tree(self.checkout, "a spec")
+        done = self.precheck()
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck lints FAIL"))
+        self.assertEqual(1, self.count(r"^    - scrapers:clients\.NewSpec has no lint-registry row.* \*\*\* FAILED \*\*\*$"))
+        self.assertEqual([], self.lint_calls(), "refused before sbt")
+
+    def test_a_change_with_no_spec_or_registry_path_never_asks_the_registry(self) -> None:
+        os.chmod(self.write("repo/scripts/hooks/lint-registry-missing", "#!/bin/sh\necho scrapers:clients.NewSpec\n"), 0o755)
+        done = self.precheck()
+        self.assertEqual(0, done.code, done.output)
+
     # the rebase dry run
     def conflicting_change(self) -> str:
         self.git(self.checkout, "checkout", "-q", "-b", "other", "origin/main")

@@ -15,13 +15,21 @@ from pre_push_hook.plan.pre_push_repo import into
 RUNNER = "scripts/run-script-tests"
 SHOWN = 80
 PASSED = re.compile(r"^PASS|✓")
+FAILED_ROW = re.compile(r"^\s*(?:FAIL|POLLUTE|STALLED|TIMEOUT)\s+\d+s\s+\S+")
 FLOOR_FIX = "scripts/floor-bash --install"
 
 
+def failure_lines(log: Sequence[str]) -> List[str]:
+    """The log without its PASS rows, the first 80 lines, the table's failing rows (`FAIL 9s scripts/x-test.sh`, the shape
+    agentctl's verdict names a failing self-test by) FIRST: a long failure block ahead of them cut them off, and the
+    landing check said "scripttests (no failing test named)"."""
+    lines = [line for line in log if not PASSED.search(line)]
+    rows = [line for line in lines if FAILED_ROW.match(line)]
+    return (rows + [line for line in lines if not FAILED_ROW.match(line)])[:SHOWN]
+
+
 def shown_failures(c: Check, log: str) -> None:
-    """`grep -v '^PASS\\|✓' log | head -80 >&2`."""
-    lines = [line for line in c.log_text(log) if not PASSED.search(line)]
-    c.shown(lines[:SHOWN])
+    c.shown(failure_lines(c.log_text(log)))
 
 
 def last_line(c: Check, log: str) -> str:

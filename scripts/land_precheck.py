@@ -35,7 +35,8 @@ Eight steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a 
           plus the incremental compile of the production code the change touched: minutes cold, so past
           PRECHECK_RATCHET_SECONDS it is UNCHECKED and the landing check decides, as for the lints). 2026-12-03: three
           lanes met their ratchet failures only as a landing check's `check (rest): sbt` rejection 1-2 h after queueing
-  lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
+  lints   first, when a spec or the registry changed, scripts/hooks/lint-registry-missing (~2 s): a repo-reading spec with no
+          row is a FAIL naming it; then the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
   scripttests  `scripts/run-script-tests --changed <merge base>` when a changed path lies under scripts/, .github/scripts/,
@@ -76,7 +77,8 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from pre_push_hook.precheck_refusals import refusal_detail, script_test_detail, touches_script_roots, wide_selection  # noqa: E402
+from pre_push_hook.precheck_refusals import (refusal_detail, script_test_detail, touches_script_roots, touches_specs_or_registry,
+                                                  unregistered_detail, wide_selection)  # noqa: E402
 
 TOOL = "land-precheck"
 PURPOSE = "The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here"
@@ -359,8 +361,13 @@ class Precheck:
         return env
 
     def lints(self, names: str) -> None:
-        """The registry's selection for the pushed paths, in the checkout's kept sbt server."""
+        """The registry's selection for the pushed paths, in the checkout's kept sbt server -- after the registry's own
+        check, seconds: a repo-reading spec with no row selects no lint, so the lints alone pass it and the landing check's
+        sbt step refused it (AmondoClientSpec, 2026-12-12: "sbt (no failing test named)")."""
         since = machine.monotonic()
+        rowless = self.rowless_specs(names)
+        if rowless:
+            return self.report("lints", "FAIL", since, rowless)
         env = self.with_gitops()
         planned = self.plan_of("--lint-plan", names, env)
         if not planned:
@@ -370,6 +377,15 @@ class Precheck:
         code, text = self.logged("lints", ["scripts/sbt-warm", lint_command(planned)], env,
                                  self.bound("PRECHECK_LINT_SECONDS", "300"))
         self.judged("lints", code, text, since)
+
+    def rowless_specs(self, names: str) -> str:
+        """The refusal lines of the repo-reading specs the lint registry has no row for ("" when none, or no spec or registry
+        path changed): scripts/hooks/lint-registry-missing, the check the hook's sbt step and lint-registry-test.sh share."""
+        checker = "scripts/hooks/lint-registry-missing"
+        if not touches_specs_or_registry(names) or not os.path.isfile(checker):
+            return ""
+        code, text = self.logged("registry", [checker], self.env, self.bound("PRECHECK_RULES_SECONDS", "300"))
+        return unregistered_detail(text) if code == 0 else ""
 
     def skip_refused(self, steps: Sequence[str]) -> None:
         for step in steps:

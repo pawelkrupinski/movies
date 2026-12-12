@@ -27,6 +27,19 @@ RATCHET_LOG = f"""    WARN frozen-rows: 2 frozen ratchet row(s) in 1 file(s) thi
 """
 
 
+class UnregisteredSpecTest(unittest.TestCase):
+    def test_each_rowless_spec_is_a_scalatest_failure_line_agentctl_names_a_test_by(self) -> None:
+        lines = r.unregistered_detail("scrapers:clients.amondo.AmondoClientSpec\nworker:deploy.XSpec\n").splitlines()
+        self.assertEqual(2, len(lines))
+        self.assertRegex(lines[0], r"^- scrapers:clients\.amondo\.AmondoClientSpec has no lint-registry row.* \*\*\* FAILED \*\*\*$")
+        self.assertEqual("", r.unregistered_detail(""))
+
+    def test_only_a_spec_or_the_registry_selects_the_check(self) -> None:
+        self.assertTrue(r.touches_specs_or_registry("a\nscrapers/src/test/scala/clients/XSpec.scala\n"))
+        self.assertTrue(r.touches_specs_or_registry("scripts/hooks/lint-registry.tsv\n"))
+        self.assertFalse(r.touches_specs_or_registry("worker/src/main/scala/A.scala\nscripts/x.py\n"))
+
+
 class RefusalDetailTest(unittest.TestCase):
     def test_a_ratchet_refusal_names_each_entry_with_its_kind_and_key_before_anything_else(self) -> None:
         lines = r.refusal_detail(RATCHET_LOG).splitlines()
