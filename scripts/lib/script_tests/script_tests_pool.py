@@ -17,6 +17,7 @@ from typing import Callable, Dict, List, MutableMapping, Optional, Sequence
 from processes import machine
 from processes import tool_python
 from script_tests.select.script_tests_found import declared_width
+from seams.tool_files import Files
 
 TAIL = 60
 CASE = ("✗", "FAIL: ", "ERROR: ")

@@ -117,8 +117,8 @@ class FloorTest(unittest.TestCase):
 
 
 class SelectTest(unittest.TestCase):
-    def options(self, files: Files, **given: str) -> Options:
-        return Options(files, root=ROOT, roots=["scripts"], **given)
+    def options(self, files: Files, tag: str = "") -> Options:
+        return Options(files, root=ROOT, roots=["scripts"], tag=tag)
 
     def test_by_default_the_untagged_tests_and_a_tag_asks_for_its_own(self) -> None:
         files = checkout()
