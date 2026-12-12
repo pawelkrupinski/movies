@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse, SiteEventId, SiteFilmId}
+import services.cinemas.common.{AgeRating, ListingLedger, ScrapeClock, ScraperParse, SiteEventId, SiteFilmId}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, SingleSiteScraper, DayChunks, PageDetails, FilmDetail, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
@@ -45,7 +45,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
   private val FilmIdPat   = """op\.s\?id=(\d+)""".r
 
   private case class RawSlot(filmId: SiteFilmId, title: String, eventId: SiteEventId,
-                             dateTime: LocalDateTime, bookingUrl: String)
+                             dateTime: LocalDateTime, bookingUrl: String, format: List[String])
 
   private def dayUrl(date: LocalDate): String =
     s"$BaseUrl/rep.json?dzien=${date.format(DayFmt)}&forwardback=$Forwardback"
@@ -87,7 +87,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
   private def moviesFrom(slots: Seq[RawSlot]): Seq[CinemaMovie] =
     slots.groupBy(_.filmId).toSeq.flatMap { case (filmId, group @ (primary +: _)) =>
       val showtimes  = group.distinctBy(_.eventId).sortBy(_.dateTime)
-                         .map(s => Showtime(s.dateTime, Some(s.bookingUrl), None, Nil))
+                         .map(s => Showtime(s.dateTime, Some(s.bookingUrl), None, s.format))
       if (showtimes.isEmpty) None
       // No listing poster on purpose: the `span.ilustr` background-image is a
       // gallery still (`glw_…_mini.jpg`), not the film poster. We leave it None
@@ -122,17 +122,29 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
       a       <- Option(card.selectFirst("a.tyt[href^=\"op.s?id=\"]")).orElse(Option(card.selectFirst("a[href^=\"op.s?id=\"]"))).toSeq
       filmId  <- FilmIdPat.findFirstMatchIn(a.attr("href")).map(_.group(1)).toSeq
       title    = a.text.trim if title.nonEmpty
-      slot    <- card.select("div.seanserep a.xseans[href]").asScala.toSeq
+      row     <- card.select("div.seanserep").asScala.toSeq
+      format   = NoweHoryzontyClient.versionOf(row)
+      slot    <- row.select("a.xseans[href]").asScala.toSeq
       href     = slot.attr("href")
       eventId <- NoweHoryzontyClient.EventIdPat.findFirstMatchIn(href).map(_.group(1))
       time    <- ScrapeClock.parseHHmm(slot.text.trim)
-    } yield RawSlot(SiteFilmId(filmId), title, SiteEventId(eventId), date.atTime(time), if (href.startsWith("http")) href else s"$BaseUrl/$href")
+    } yield RawSlot(SiteFilmId(filmId), title, SiteEventId(eventId), date.atTime(time), if (href.startsWith("http")) href else s"$BaseUrl/$href", format)
 }
 
 object NoweHoryzontyClient {
 
+  /** The version label opening a screening row: `<span class='labe napisy wersja'>` (Polish subtitles) or `dubbing`; the
+   *  other labels (a talk, a children's session, English-only subtitles) bill no version. */
+  private def versionOf(row: org.jsoup.nodes.Element): List[String] =
+    row.select("span.labe").asScala.toList.flatMap(_.classNames.asScala).collect {
+      case "napisy" | "polskieiangielskienapisy" => "NAP"
+      case "dubbing"                             => "DUB"
+    }.distinct
+
   private val EventIdPat = """eventId=(\d+)""".r
 
+  // "gatunek: dramat, komedia<br>kategoria wiekowa: 12+" in the credit heading
+  private val AgeInHeading = """(?i)kategoria wiekowa:\s*(\d{1,2})\+""".r
   private val RuntimePat = """(\d+)""".r
   private val YearPat    = """\b((?:19|20)\d{2})\b""".r
 
@@ -188,7 +200,11 @@ object NoweHoryzontyClient {
     val synopsis = Option(document.selectFirst("div.txt.wciecia.opisf")).map(synopsisProse).filter(_.length > 20)
     val poster   = Option(document.selectFirst("div.plakat img[src]")).map(_.attr("src"))
                     .filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else s"https://www.kinonh.pl/${u.stripPrefix("/")}")
-    FilmDetail(synopsis = synopsis, director = director, runtimeMinutes = runtime, releaseYear = year, originalTitle = original,
-      countries = countries, genres = genres, posterUrl = poster)
+    val cast      = crrow(document, "obsada").toSeq.flatMap(ScraperParse.commaItems)
+    val ageRating = AgeRating.normalize(document.select("h4").asScala.map(_.text).flatMap(AgeInHeading.findFirstMatchIn).map(_.group(1) + "+").headOption)
+    val trailer   = document.select("div[data-video-typ=youtube][data-video-link]").asScala.map(_.attr("data-video-link").trim)
+                      .find(_.nonEmpty).flatMap(id => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=$id"))
+    FilmDetail(synopsis = synopsis, director = director, cast = cast, runtimeMinutes = runtime, releaseYear = year, originalTitle = original,
+      countries = countries, genres = genres, posterUrl = poster, ageRating = ageRating, trailerUrl = trailer)
   }
 }

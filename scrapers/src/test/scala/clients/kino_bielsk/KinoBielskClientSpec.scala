@@ -39,4 +39,10 @@ class BielskDomKulturyClientSpec extends AnyFlatSpec with Matchers with OptionVa
   it should "drop a closed session reserved for a school group, not open to the public" in {
     movies.flatMap(_.showtimes.map(_.dateTime)) should not contain LocalDateTime.of(2026, 10, 7, 8, 0)
   }
+
+  it should "read a club row's 115' runtime, an own row's \"2 h 42 min.\" runtime and the club's \"od 12 r.ż.\" age" in {
+    movies.find(_.movie.title == "Sekretne życie Waltera Mitty").value.movie.runtimeMinutes shouldBe Some(115)
+    movies.find(_.movie.title == "Lalka").value.movie.runtimeMinutes shouldBe Some(162)
+    movies.flatMap(_.ageRating) should contain ("12+")
+  }
 }

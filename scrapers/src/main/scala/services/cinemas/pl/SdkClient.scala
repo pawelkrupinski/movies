@@ -11,6 +11,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
+import services.titles.FormatTags
 import services.cinemas.common.{SingleSiteScraper, ListingPages}
 import tools.{HttpFetch, HttpRead}
 
@@ -43,7 +44,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
 
     def showtimeOf(item: Item) = {
       val page = details.getOrElse(item.detailUrl, None)
-      Showtime(item.dateTime, page.flatMap(booking), page.flatMap(room), Nil)
+      Showtime(item.dateTime, page.flatMap(booking), page.flatMap(room), page.toList.flatMap(versionOf))
     }
     SlotsToMovies.fold(items, _.title, showtimeOf, order = SlotsToMovies.MovieOrder.asGrouped) { (title, group, showtimes) =>
       val primary = group.first
@@ -51,13 +52,16 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
       CinemaMovie(
         movie     = Movie(title = title, runtimeMinutes = d.flatMap(metaLi(_, "czas trwania").flatMap(intIn)),
                           releaseYear = d.flatMap(metaLi(_, "rok produkcji").flatMap(yearIn)),
-                          countries = d.toSeq.flatMap(metaLi(_, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems))),
+                          countries = d.toSeq.flatMap(metaLi(_, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems)),
+                          genres = ScraperParse.genreNames(d.toSeq.flatMap(metaLi(_, "gatunek").toSeq.flatMap(ScraperParse.commaItems)))),
         cinema    = cinema,
         posterUrl = primary.poster,
         filmUrl   = Some(primary.detailUrl),
         synopsis  = d.flatMap(x => Option(x.selectFirst("div.item-fulltext")).orElse(Option(x.selectFirst("div.com-content-article__body"))))
                       .map(SynopsisProse.blockText(_).trim).filter(_.length > 20),
         director  = d.toSeq.flatMap(metaLi(_, "reżyseria").toSeq.flatMap(ScraperParse.commaItems)),
+        cast      = d.toSeq.flatMap(metaLi(_, "występują").toSeq.flatMap(ScraperParse.commaItems)),
+        ageRating = d.flatMap(ageOf),
         showtimes = showtimes
       )
     }
@@ -93,6 +97,16 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   private def room(document: org.jsoup.nodes.Document): Option[String] =
     document.select("dl.event-details dd").asScala.find(element => Option(element.selectFirst("span.text-muted")).isDefined)
       .flatMap(d => Option(d.selectFirst("span.text-muted"))).map(_.text.trim).filter(_.nonEmpty)
+
+  /** "Wersja językowa: polski dubbing" → DUB (a page's one language line bills its screening). */
+  private def versionOf(document: org.jsoup.nodes.Document): List[String] =
+    metaLi(document, "wersja językowa").toList.flatMap(v => FormatTags.formatTokensIn(v.toLowerCase(Locale.ROOT))).distinct
+
+  /** The "Wiek:" detail's value when it is a number ("18+"); "Dorośli" states none. */
+  private def ageOf(document: org.jsoup.nodes.Document): Option[String] =
+    document.select("dd span.text-muted").asScala.find(_.text.trim.startsWith("Wiek"))
+      .flatMap(label => Option(label.nextElementSibling)).map(_.text.trim)
+      .filter(_.matches("""\d{1,2}\+"""))
 
   private def metaLi(document: org.jsoup.nodes.Document, label: String): Option[String] =
     document.select("li").asScala.find(_.text.toLowerCase(Locale.ROOT).startsWith(label))

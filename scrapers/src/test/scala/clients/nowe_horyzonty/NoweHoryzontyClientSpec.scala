@@ -103,7 +103,7 @@ class NoweHoryzontyClientSpec extends AnyFlatSpec with Matchers with _root_.clie
       Showtime(
         LocalDateTime.of(2026, 6, 6, 21, 30),
         Some("https://www.kinonh.pl/bilet.s?eventId=194204&forwardback=https://www.kinonh.pl/program.s"),
-        None, Nil
+        None, List("NAP")
       )
   }
 
@@ -174,5 +174,17 @@ class NoweHoryzontyClientSpec extends AnyFlatSpec with Matchers with _root_.clie
     dormant.fetch() shouldBe empty
     // Exactly the stop rule's worth of probes — not two years of them.
     asked.size shouldBe ScrapeHorizon.MaxEmptyDays
+  }
+
+  it should "bill each screening row's version label: Polish subtitles NAP, dubbing DUB, a talk or children's tag nothing" in {
+    val formats = results.flatMap(_.showtimes).map(_.format).toSet
+    formats shouldBe Set(Nil, List("NAP"), List("DUB"))
+  }
+
+  it should "read the cast, age category and YouTube trailer off the film pages" in {
+    val details = results.flatMap(m => scala.util.Try(detailFor(m.movie.title)).toOption)
+    details.flatMap(_.cast) should contain ("Michael Keaton")
+    details.flatMap(_.ageRating).toSet should contain allOf ("12+", "16+")
+    detailFor("Obsesja").trailerUrl.getOrElse("") should startWith ("https://www.youtube.com/watch?v=")
   }
 }

@@ -41,8 +41,8 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
 
   /** What a detail page contributes: the authoritative Seans schedule plus the
    *  director(s) and production year read off the `reż. …` credits line. */
-  private case class Detail(seans: Seq[Segment], director: Seq[String], year: Option[Int])
-  private object Detail { val empty = Detail(Seq.empty, Seq.empty, None) }
+  private case class Detail(seans: Seq[Segment], director: Seq[String], year: Option[Int], cast: Seq[String], runtime: Option[Int])
+  private object Detail { val empty = Detail(Seq.empty, Seq.empty, None, Seq.empty, None) }
 
   protected def siteUrl: String = ListingUrl
 
@@ -77,11 +77,12 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
         .sortBy(_.dateTime)
 
       Option.when(sorted.nonEmpty)(CinemaMovie(
-        movie     = Movie(c.title, releaseYear = detail.year),
+        movie     = Movie(c.title, runtimeMinutes = detail.runtime, releaseYear = detail.year),
         cinema    = cinema,
         posterUrl = c.poster,
         filmUrl   = Some(c.detailUrl),
         director  = detail.director,
+        cast      = detail.cast,
         showtimes = sorted
       ))
     }.sortBy(_.movie.title)
@@ -141,7 +142,8 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
     // `text()` decodes the `&nbsp;` after "reż." to a plain space, so the
     // credits parser sees "reż. <name>" regardless of the source entity.
     val (director, year) = parseCredits(document.text())
-    Detail(seans, director, year)
+    val credits = document.text()
+    Detail(seans, director, year, parseCast(credits), parseRuntime(credits))
   }
 
   /** "13 – 16 lipca o 17:45" / "24 lipca o 20:00" → a Segment, or None. */
@@ -185,6 +187,17 @@ object KinoZakClient {
     """reż\.\s*([^–,]+?)(?=\s*(?:–|\s-\s|,|obsada|$))""".r
   /** A standalone four-digit production year (1900s/2000s). */
   private val ProductionYear = """(?<!\d)((?:19|20)\d{2})(?!\d)""".r
+
+  /** Cast after "obsada:" up to the next en-dash or spaced hyphen. */
+  private val CastAfterObsada = """obsada:\s*([^–]+?)(?=\s*(?:–|\s-\s|$))""".r
+  private val RuntimeMin      = """(?<!\d)(\d{2,3})\s*min\.""".r
+
+  def parseCast(text: String): Seq[String] =
+    CastAfterObsada.findFirstMatchIn(text).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1)))
+
+  /** The credits line's running time ("… – 2025 – 115 min."), read after the director like the year is. */
+  def parseRuntime(text: String): Option[Int] =
+    DirectorAfterRez.findFirstMatchIn(text).flatMap(m => RuntimeMin.findFirstMatchIn(text.substring(m.end))).map(_.group(1).toInt)
 
   /** Pull the director list and production year out of a detail page's plain
    *  text (the `reż. <name> – … – <year> – … min.` credits line). Pure so it's

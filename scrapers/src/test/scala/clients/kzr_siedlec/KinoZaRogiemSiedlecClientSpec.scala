@@ -61,6 +61,8 @@ class KinoZaRogiemSiedlecClientSpec extends AnyFlatSpec with Matchers with Optio
     detail.releaseYear shouldBe Some(2024)
     detail.countries shouldBe Seq("Czechy")
     detail.runtimeMinutes shouldBe Some(80)
+    detail.ageRating shouldBe Some("7+")
+    detail.synopsis.value should startWith("Dzielny król Mikołaj pragnie zdobyć serce")
   }
 
   it should "resolve a poster from the lazy-loaded `data-src`, not the placeholder `src`" in {
