@@ -100,7 +100,7 @@ class Bilety24EventPageCreditsSpec extends AnyFlatSpec with Matchers with Option
     // https://www.bilety24.pl/kino/1499-baranek-shaun-i-kudlata-bestia-166285?id=1000101
     val detail = detailOf(KinoBaltyk, "1499-baranek-shaun-i-kudlata-bestia-166285")
     detail.synopsis.value should include("W wieczór Halloween")
-    detail.copy(synopsis = None, posterUrl = None) shouldBe FilmDetail()
+    detail.copy(synopsis = None, posterUrl = None, trailerUrl = None) shouldBe FilmDetail()
   }
 
   it should "take no poster from bilety24's image placeholder — MOK Centrum, Zawiercie" in {
@@ -114,6 +114,13 @@ class Bilety24EventPageCreditsSpec extends AnyFlatSpec with Matchers with Option
   private def subdomainEvent(file: String, cinema: Cinema, baseUrl: String): CinemaMovie = {
     val html = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file)), "UTF-8")
     Bilety24Client.parseEvent(html, cinema, baseUrl, SiteEventId("1"), titleNormalizer).value
+  }
+
+  it should "carry the page's embedded YouTube trailer, and none where the page embeds none" in {
+    // The event page embeds `<section class="... youtube"><iframe src="https://www.youtube.com/embed/<id>?controls=1">`.
+    detailOf(KinoMCKGrybow, "1321-everest-druga-strona-165815").trailerUrl.value shouldBe "https://www.youtube.com/watch?v=WPuVaSuvS94"
+    detailOf(KinoHel, "1255-asterix-i-obelix-misja-kleopatra-2d-dubbing-166003").trailerUrl.value shouldBe "https://www.youtube.com/watch?v=ijCq-a4gDSI"
+    detailOf(KinoSwiatowid, "1503-ars-independent-festival-konkurs-czarny-kon-filmu-gradiva-164478").trailerUrl shouldBe None
   }
 
   "A bilety24 subdomain event page" should "carry its labelled credits onto the listing — Kinoteatr Rialto" in {

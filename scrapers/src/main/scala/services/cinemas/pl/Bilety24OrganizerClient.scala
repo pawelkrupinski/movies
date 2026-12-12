@@ -5,7 +5,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
 import services.titles.rules.TitleRuleKey
@@ -178,6 +178,8 @@ object Bilety24OrganizerClient {
     val description = Option(document.selectFirst("div.description"))
     val synopsis = description.map(SynopsisProse.cleanSynopsis(_, "a", "p", "em")).filter(_.length > 20)
     val credits  = description.map(d => VenueCredits.parseBlock(d)).getOrElse(FilmDetail())
-    credits.copy(synopsis = synopsis, posterUrl = ScrapeImages.ogImage(document))
+    // The page embeds the film's trailer as a YouTube iframe in its `section.youtube`.
+    val trailer  = Option(document.selectFirst("section.youtube iframe[src]")).map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer)
+    credits.copy(synopsis = synopsis, posterUrl = ScrapeImages.ogImage(document), trailerUrl = trailer)
   }
 }
