@@ -26,8 +26,12 @@ import services.identity.vocabulary.Denial
  *
  * A kept listing keeps the family deciding as if it were present (retention's purpose: the take reads the same input
  * while its title is billed, so a departure moves nothing), so it backs, corroborates and withdraws as it did; it never
- * makes a present listing's own link lose to the rest (DE "Eternity", 871125cf7). A feed's copied facts count once per
- * feed toward an overrule ([[VenueBacking.sources]]).
+ * makes a present listing's own link lose to the rest (DE "Eternity", 871125cf7). Backing the RIVAL of an overruled link
+ * is corroborating that rival, which a kept listing does: it still counts toward the overrule it held while present, and
+ * a kept node held to that very rival is not kept apart from the overruled one (DE "Lauras Stern", 2026-12-12,
+ * docs/design/kept-backs-overrule-rival.md); the "overrule" column is the link's standing
+ * against its rivals, the present sources' alone. A feed's copied facts count once per feed toward an overrule
+ * ([[VenueBacking.sources]]).
  *
  * The WITHDRAWAL rows ([[spares]]): a sibling's denial of a film withdraws a member's own match of it unless the member's
  * own statement answers that very denial -- its banner billing the record's house when the denial is another house's

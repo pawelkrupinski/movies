@@ -49,10 +49,12 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     // whose claim the link is: the node's present listings' -- a kept one sharing its evidence is no claim of the link's
     val own     = SourceReliability.claimOf(node.listings.find(Authority.of(_) != Authority.Provenance.Kept).getOrElse(node.first))
     val overruling = overrulingRelation(listing, film)
-    if (pool.candidates.exists(candidate => candidate.tmdbId == film && overrulingSources(listing, own, candidate) > 0)) None
+    if (pool.candidates.exists(candidate => candidate.tmdbId == film && overrulingSources(listing, own, candidate, Authority.Act.Overrule) > 0)) None
     else {
+      // a kept listing still counts against the link it overruled while present -- retention's "a departure moves
+      // nothing" (DE "Lauras Stern", drift seed 33) -- though it never keeps a link standing (DE "Eternity", above)
       val rivals = pool.candidates.filter(candidate => candidate.tmdbId != film && overruling(pool.titleRelation(listing, candidate).value))
-        .map(candidate => candidate -> overrulingSources(listing, own, candidate))
+        .map(candidate => candidate -> overrulingSources(listing, own, candidate, Authority.Act.Corroborate))
       overrulingLink(node, id, film, rivals)
     }
   }
@@ -64,11 +66,14 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
       .orElse(currentRelease(node, film, rivals.collect { case (rival, count) if count > 0 => rival })
         .map { case (rival, venues) => FeedLink(id, film, rival, 1, venues) })
       .orElse(titledRival(node, film).map(rival => FeedLink(id, film, rival, FeedLink.TitledRival)))
-  /** The PRESENT sources' say for `candidate` against a link claimed by `own`: a kept listing ([[Listing.kept]]) keeps its
-   *  own film's details alive, never a link a present listing's own sources overrule (DE "Eternity": Caligari's kept
-   *  Freyne listing backed Cineamo's link). */
-  private def overrulingSources(listing: MeasuredListing, own: String, candidate: Candidate): Int =
-    backing.sources(backingGroups(listing, candidate), candidate.film, own, Authority.Act.Overrule)
+  /** The sources' say for `candidate` against a link claimed by `own`, as `act` admits them. To keep the link standing
+   *  (`Overrule`) only the PRESENT sources count: a kept listing ([[Listing.kept]]) keeps its own film's details alive,
+   *  never a link a present listing's own sources overrule (DE "Eternity": Caligari's kept Freyne listing backed
+   *  Cineamo's link). To overrule it toward a rival (`Corroborate`) a kept listing counts too: its venue's departure
+   *  moves nothing (DE "Lauras Stern": Thalia's kept listing of the 2004 film held Cinema 64's link overruled while
+   *  Movie Magic's scrape was away, else the link to the 2021 film stood and the three venues flipped). */
+  private def overrulingSources(listing: MeasuredListing, own: String, candidate: Candidate, act: Authority.Act): Int =
+    backing.sources(backingGroups(listing, candidate), candidate.film, own, act)
   /** The title relations by which a rival of the linked `film` overrules the link. A rival the title names only as one
    *  of its pieces overrules no link to a film it names whole: DE Metropolis's "KIRSCHBLÜTEN - HANAMI", linked to
    *  Dörrie's 2008 film, is not the "Hanami" three venues credit to Denise Fernandes. */

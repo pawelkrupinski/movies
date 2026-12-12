@@ -11,7 +11,7 @@ import services.identity.measures.{Listing, Resolution}
 
 /**
  * A kept listing ([[Listing.kept]], [[ListingRetention]]) never joins a present listing whose feed link the PRESENT
- * sources overrule toward another film, nor counts toward that overrule (the owner, 2026-11-01, "B"; DE "Eternity"),
+ * sources overrule toward another film than its own, nor keeps that link standing (the owner, 2026-11-01, "B"; DE "Eternity"),
  * on every seed: however many venues the feed links, however many entries credit the other film, whatever the kept
  * listing states, and whichever order the model is told -- the incremental model deciding as a whole resolve does.
  */
@@ -58,5 +58,34 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
       c.all.flatMap(l => Option.when(incremental.get(l.key).flatten != r.decisionOf(l.key).film)(s"seed $seed: ${l.venue} ${incremental.get(l.key)} vs ${r.decisionOf(l.key).film}"))
     }
     apart shouldBe empty
+  }
+
+  // DE "Lauras Stern", drift seed 33 (2026-12-12): one venue's scrape away, the rival's present sources fell below the
+  // overrule and the link stood; the kept listing of the rival counts toward the overrule it held while present, and is
+  // not kept apart from the node its link is overruled toward its own film. The gap never serves the linked film (R1).
+  private def gapCase(seed: Long): Case = {
+    val random = new Random(seed)
+    val linked = Linked.take(1 + random.nextInt(Linked.size)).map(v =>
+      fed(listing(v, "Eternity", Option.when(random.nextBoolean())(2025)), "cineamo", "1259102m"))
+    val (present, away) = if (random.nextBoolean()) (Eternities.ofMeures(0), Eternities.ofMeures(1)) else (Eternities.ofMeures(1), Eternities.ofMeures(0))
+    Case(linked, Seq(present), ListingRetention.kept(away))
+  }
+
+  "a kept listing of the film a feed link's overrule names" should "keep the link overruled while its venue is away: never the linked film, on every seed" in {
+    val wrong = (1L to 32L).flatMap { seed =>
+      val c = gapCase(seed)
+      val r = whole(c.all)
+      c.linked.flatMap(l => Option.when(r.decisionOf(l.key).film.contains(1259102))(s"seed $seed: ${l.venue} took 1259102\n${c.all.map(x => r.decisionOf(x.key).render).distinct.mkString("\n")}"))
+    }
+    wrong shouldBe empty
+  }
+
+  it should "leave the linked listings on the rival the present sources and the kept one back, on every seed" in {
+    val moved = (1L to 32L).flatMap { seed =>
+      val c = gapCase(seed)
+      val r = whole(c.all)
+      c.linked.flatMap(l => Option.unless(r.decisionOf(l.key).film.contains(1769681))(s"seed $seed: ${l.venue} took ${r.decisionOf(l.key).film}"))
+    }
+    moved shouldBe empty
   }
 }

@@ -84,12 +84,14 @@ private[identity] final class SourceCannotLinks(scoring: CandidateScoring, famil
             (IdentityMeasures.ownAgreement(s.measures)._1("year") || IdentityMeasures.runtimeGap(s.measures).exists(_ <= YearRuntimeMeasures.RuntimeBand))))
     }
 
-  /** Is `kept` a node of kept listings alone ([[Listing.kept]]) and `other` one whose feed link the present sources
-   *  overrule toward another film ([[FamilyScope.overruled]])? The kept facts keep their own film's details alive; they
+  /** Is `kept` a node of kept listings alone ([[Listing.kept]]), held to `keptFilm`, and `other` one whose feed link the
+   *  present sources overrule toward a film other than `keptFilm` ([[FamilyScope.overruled]])? The kept facts keep their own film's details alive; they
    *  never join a listing whose own sources say it is another film. DE "Eternity", prod-latest 41265286306: Caligari's
    *  kept kinoheld listing of Freyne's 2025 film joined the bare "Eternity" [2025] Cineamo links to it, which Zazie's and
-   *  kinoheld's 2026 entries credit to Meures, and moved 18 venues onto Freyne's film. */
-  def keptBesideOverruled(kept: EvidenceNode, other: EvidenceNode): Boolean =
+   *  kinoheld's 2026 entries credit to Meures, and moved 18 venues onto Freyne's film. A kept node held to the very rival
+   *  the overrule names agrees with the present sources and is not kept apart (DE "Lauras Stern": Thalia's kept listing
+   *  of the 2004 film beside Cinema 64's link overruled toward it). */
+  def keptBesideOverruled(kept: EvidenceNode, other: EvidenceNode, keptFilm: Option[TmdbId]): Boolean =
     !Authority.may(Authority.of(kept), Authority.Act.JoinOverruled) && Authority.of(other) != Authority.Provenance.Kept &&
-      families.scopeOf(other).overruled(other).isDefined
+      families.scopeOf(other).overruled(other).exists(link => !keptFilm.contains(link.rival))
 }
