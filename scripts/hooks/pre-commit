@@ -27,8 +27,14 @@ Bypass on purpose: ALLOW_ROOT_COMMIT=1 git commit ...  (or --no-verify)
 # the generated lists a commit in a worktree carries: the script that writes each, its arguments, the list it writes.
 # .github/convergence-paths.txt's generated block follows the workflows being committed, so a helper a leg starts to
 # run is listed with it; .github/gating-checks.tsv's job rows follow the gate workflows.
+# The .txt lists scripts/ci/path_list_imports.py keeps follow the imports of the tools they name, one row a list (its
+# block in main.yml is written by hand with --write: `git add` here would stage another edit's main.yml hunks; its
+# self-test, selected by any scripts/ change, refuses a stale one at the push).
 GENERATED = (("scripts/ci/convergence_paths.py", ("--write",), ".github/convergence-paths.txt"),
-             ("scripts/ci/gating_checks.py", ("sync",), ".github/gating-checks.tsv"))
+             ("scripts/ci/gating_checks.py", ("sync",), ".github/gating-checks.tsv"),
+             ("scripts/ci/path_list_imports.py", ("--write", ".github/harness-aa-paths.txt"), ".github/harness-aa-paths.txt"),
+             ("scripts/ci/path_list_imports.py", ("--write", ".github/identity-drift-paths.txt"),
+              ".github/identity-drift-paths.txt"))
 
 
 @dataclass(frozen=True)

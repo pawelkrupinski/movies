@@ -13,7 +13,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "scripts", "lib"))
 import path_list_imports as pli  # noqa: E402
-from seams.tool_files import Files  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 TXT = ".github/some-paths.txt"
 YML = ".github/workflows/w.yml"
@@ -79,6 +79,15 @@ class Generate(unittest.TestCase):
         self.assertEqual(pli.wanted(files, TXT), (want, want))
         files.write_text("scripts/ci/deeper.py", "import prose\n")
         self.assertIn("scripts/ci/prose.py", block(pli.wanted(files, TXT)[1]), "a new import is listed")
+
+
+class Repository(unittest.TestCase):
+    def test_every_list_s_block_is_current(self):
+        files = Files(LocalDisk(), REPO)
+        for path in pli.LISTS:
+            with self.subTest(path):
+                text, want = pli.wanted(files, path)
+                self.assertEqual(text, want, f"run: python3 scripts/ci/path_list_imports.py --write {path}")
 
 
 if __name__ == "__main__":

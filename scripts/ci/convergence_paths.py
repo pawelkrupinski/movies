@@ -50,9 +50,21 @@ EXCLUSION = re.compile(r"!((?:\.github|scripts)/[\w./*-]*[\w*])")
 
 
 def named(text: str) -> tuple[list[str], list[str]]:
-    """PURE: (references, exclusion wildcards) a file's text names, comment lines aside."""
-    lines = [l for l in text.splitlines() if not l.strip().startswith("#")]
+    """PURE: (references, exclusion wildcards) a file's text names, comment lines and generated blocks aside."""
+    lines = [l for l in outside_generated(text.splitlines()) if not l.strip().startswith("#")]
     return [r for line in lines for r in REFERENCE.findall(line)], [r for line in lines for r in EXCLUSION.findall(line)]
+
+
+def outside_generated(lines: list[str]) -> list[str]:
+    """PURE: the lines outside another list's GENERATED block (scripts/ci/path_list_imports.py's: what its hand entries
+    import, derived data -- the hand entries are followed here, their imports with them, and the block's own names would
+    only add the prose of every module it lists)."""
+    kept: list[str] = []
+    inside = False
+    for line in lines:
+        inside = (inside or line.strip().startswith("# BEGIN GENERATED")) and not line.strip().startswith("# END GENERATED")
+        kept += [] if inside else [line]
+    return kept
 
 
 def split_wildcards(refs: list[str], globs_count: bool) -> tuple[list[str], list[str]]:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Purpose: Keep the generated block of each hand-written path list: every module its listed Python tools import, transitively
 """THE IMPORTS OF A HAND-WRITTEN PATH LIST, GENERATED: a list of the paths that decide whether a check runs names its
 Python tools by hand, and what they IMPORT -- a scripts/ci helper split out, a scripts/lib module -- rots out of it as
 the code moves: a change to such a module ran no check (2026-12-12: main.yml's old-ref compile gate missed 34 modules
@@ -68,30 +69,45 @@ def block_span(lines: Sequence[str]) -> Tuple[int, int, int]:
     return begin, end, len(lines[begin]) - len(lines[begin].lstrip())
 
 
+def indent_of(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def extent(lines: Sequence[str], start: int, step: int, inside: Callable[[str], bool]) -> int:
+    """PURE: the furthest index from `start`, stepping by `step`, whose lines are all `inside`."""
+    at = start
+    while 0 <= at + step < len(lines) and inside(lines[at + step]):
+        at += step
+    return at
+
+
 def hand_entries(lines: Sequence[str]) -> List[str]:
-    """PURE: the entries outside the block, among the lines indented at least like it around it (a whole .txt list)."""
+    """PURE: the entries outside the block, among the lines around it indented at least like it (a whole .txt list)."""
     begin, end, indent = block_span(lines)
     if begin < 0:
         return [e for e in map(entry, lines) if e]
-    deep = lambda l: not l.strip() or len(l) - len(l.lstrip()) >= indent  # noqa: E731
-    top = begin
-    while top > 0 and deep(lines[top - 1]):
-        top -= 1
-    bottom = end
-    while bottom + 1 < len(lines) and deep(lines[bottom + 1]) and lines[bottom + 1].strip():
-        bottom += 1
-    return [e for e in map(entry, [*lines[top:begin], *lines[end + 1:bottom + 1]]) if e]
+    inside = lambda line: not line.strip() or indent_of(line) >= indent  # noqa: E731
+    around = [*lines[extent(lines, begin, -1, inside):begin], *lines[end + 1:extent(lines, end, 1, inside) + 1]]
+    return [e for e in map(entry, around) if e]
+
+
+def named_files(pattern: str, exists: Callable[[str], bool], listed: Callable[[str], List[str]]) -> List[str]:
+    """The files an exact entry or a `*` family (expanded in its directory) names."""
+    if "*" not in pattern:
+        return [pattern] if exists(pattern) else []
+    directory, name = os.path.split(pattern)
+    return [f"{directory}/{n}" for n in listed(directory) if fnmatch.fnmatchcase(n, name)]
+
+
+def names_files(pattern: str) -> bool:
+    """PURE: whether an entry names files (not an exclusion, nor a directory: its own files are covered, no root)."""
+    return not (pattern.startswith("!") or pattern.endswith("/") or pattern.endswith("/**"))
 
 
 def roots(entries: Sequence[str], exists: Callable[[str], bool], listed: Callable[[str], List[str]]) -> List[str]:
-    """The files the plain, non-directory entries name (a `*` family expanded in its directory), the excluded aside."""
-    named: List[str] = []
-    for e in entries:
-        if e.startswith("!") or e.endswith("/") or e.endswith("/**"):
-            continue
-        family = [f"{os.path.dirname(e)}/{n}" for n in listed(os.path.dirname(e)) if fnmatch.fnmatchcase(n, os.path.basename(e))]
-        named += family if "*" in e else [e] if exists(e) else []
-    return sorted(p for p in set(named) if covered(p, entries) and not p.endswith("_test.py"))
+    """The files the entries name, the excluded and the tests aside."""
+    named = {p for e in entries if names_files(e) for p in named_files(e, exists, listed)}
+    return sorted(p for p in named if covered(p, entries) and not p.endswith("_test.py"))
 
 
 def generated(entries: Sequence[str], read: Callable[[str], str], exists: Callable[[str], bool],
