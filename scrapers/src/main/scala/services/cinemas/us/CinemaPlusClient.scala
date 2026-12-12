@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
@@ -146,8 +146,9 @@ object CinemaPlusClient {
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
       val card = group.first.card
       CinemaMovie(
-        movie     = Movie(title = title),
+        movie     = Movie(title = title, runtimeMinutes = runtimeOf(card), genres = credited(card, "Genre:")),
         cinema    = cinema,
+        trailerUrl = trailerOf(card),
         posterUrl = Option(card.selectFirst("img[src]")).flatMap(ScrapeImages.largestImageUrl),
         filmUrl   = Option(card.selectFirst("h3 a")).map(_.absUrl("href")).filter(_.nonEmpty),
         synopsis  = Option(card.selectFirst("div.text-sm > div > div")).map(_.text.trim).filter(_.nonEmpty),
@@ -157,6 +158,19 @@ object CinemaPlusClient {
         ageRating = Option(card.selectFirst("div.rounded-xs")).map(_.text.trim).filter(_.nonEmpty)
       )
     }
+
+  /** "1h45m" off the poster's overlay; a film the platform has no running time for shows "0h0m", which is none. */
+  private def runtimeOf(card: Element): Option[Int] =
+    Option(card.selectFirst("a div.flex-1")).map(_.text.trim).collect { case HoursMinutes(h, m) => ScrapeRuntime.minutesOf(h, m) }.filter(_ > 0)
+
+  private val HoursMinutes = """(?i)(?:(\d+)h)?\s*(?:(\d+)m)?""".r
+
+  private val TrailerUrl = """youtube_url:\s*'([^']+)'""".r
+
+  /** The YouTube link the card's trailer button hands the page's modal (`toggle-trailer-modal`). */
+  private def trailerOf(card: Element): Option[String] =
+    card.select("button").asScala.flatMap(_.attributes.asScala).filter(_.getKey.startsWith("@click")).map(_.getValue).flatMap(TrailerUrl.findFirstMatchIn(_).map(_.group(1)))
+      .flatMap(ScraperParse.canonicalTrailer).headOption
 
   /** The names on the card's "Cast: a, b" / "Director: c" line. */
   private def credited(card: Element, prefix: String): Seq[String] =

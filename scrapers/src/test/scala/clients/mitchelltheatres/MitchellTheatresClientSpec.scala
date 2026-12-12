@@ -55,6 +55,16 @@ class MitchellTheatresClientSpec extends AnyFlatSpec with Matchers with OptionVa
     ebenezer.movie.runtimeMinutes.value shouldBe 115
   }
 
+  it should "read the genre, the opening year as an upper bound only, and the synopsis as plain text" in {
+    val films = scrape()
+    val hunger = films.find(_.movie.title == "The Hunger Games: Sunrise On The Reaping").value
+    hunger.movie.genres shouldBe Seq("Science Fiction")
+    hunger.movie.releaseYearUpperBound.value shouldBe 2026
+    hunger.movie.releaseYear shouldBe None
+    hunger.synopsis.value should startWith ("From acclaimed director Francis Lawrence")
+    hunger.synopsis.value should not include "<div>"
+  }
+
   it should "drop the days before today, and a film with none left" in {
     val later = scrape(on = LocalDate.of(2026, 11, 20))
     later.firstDay shouldBe LocalDate.of(2026, 11, 20)

@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
-import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime}
+import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
 import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
@@ -77,10 +77,11 @@ object MitchellTheatresClient {
     page.select("div.showtimespage div.veeziMovie[data-title]").asScala.toSeq.flatMap { block =>
       val showtimes = showtimesOf(block).filterNot(_.dateTime.toLocalDate.isBefore(from))
       Option.when(showtimes.nonEmpty)(CinemaMovie(
-        movie     = Movie(title = block.attr("data-title").trim, runtimeMinutes = runtimeOf(block)),
+        movie     = Movie(title = block.attr("data-title").trim, runtimeMinutes = runtimeOf(block), genres = labelled(block, "Genre:").toSeq,
+                      releaseYearUpperBound = ScraperParse.premiereYear(Some(block.attr("data-opening")))),
         cinema    = cinema,
         posterUrl = Option(block.selectFirst("img.moviePoster")).flatMap(ScrapeImages.largestImageUrl),
-        synopsis  = labelled(block, "Plot Summary:"),
+        synopsis  = labelled(block, "Plot Summary:").map(markup => Jsoup.parse(markup).text.trim).filter(_.nonEmpty),
         showtimes = showtimes,
         trailerUrl = Option(block.selectFirst(".reveal-modal a[href*=youtube.com/watch]")).map(_.absUrl("href")).filter(_.nonEmpty),
         ageRating = Option(block.selectFirst("td.movietitle img.ratings")).map(_.attr("title").stripPrefix("MPAA Rating:").trim)

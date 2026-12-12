@@ -59,6 +59,18 @@ class CinemaPlusClientSpec extends AnyFlatSpec with Matchers with OptionValues w
     badman.ageRating.value shouldBe "PG-13"
   }
 
+  it should "carry the running time, genre and trailer the card offers, and no running time for the platform's 0h0m" in {
+    val badman = scrape("/acme-theater-riverton", Acme).loneElement
+    badman.movie.runtimeMinutes.value shouldBe 105
+    badman.movie.genres shouldBe Seq("Action")
+    badman.trailerUrl.value shouldBe "https://www.youtube.com/watch?v=3hwFBZ6475g"
+    val gem = scrape("/gem-theater-riverton", Gem)
+    gem.map(_.movie.runtimeMinutes) should contain (None)
+    gem.flatMap(_.movie.runtimeMinutes) should not contain 0
+    gem.flatMap(_.movie.genres) should not be empty
+    gem.flatMap(_.trailerUrl) should not be empty
+  }
+
   it should "not read a seating class as a presentation format" in {
     val all = (scrape("/acme-theater-riverton", Acme) ++ scrape("/gem-theater-riverton", Gem)).flatMap(_.showtimes)
     all.flatMap(_.format) shouldBe empty
