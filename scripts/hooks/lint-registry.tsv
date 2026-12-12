@@ -65,6 +65,7 @@ repochecks:deploy.LiveSitesWorkflowSpec	build.sbt .github/workflows/live-sites.y
 scrapers:clients.admitone.AdmitOneEventPageSpec	test/resources/fixtures/admitone-events/*
 scrapers:clients.cineamo.CineamoClientSpec	test/resources/fixtures/second-feed-facts/api.cineamo.com/*
 scrapers:clients.glitterfish.GlitterfishFilmPageSpec	test/resources/fixtures/glitterfish/*
+scrapers:clients.kino_jok.KinoJOKClientSpec	test/resources/fixtures/kino-jok-runs/*
 scrapers:clients.tools.ToolMainsSpec	scrapers/src/test/scala/*
 scrapers:clients.wtwcinemas.JacroFilmPageSpec	test/resources/fixtures/reel/reelcinemas.co.uk/burnley/film/* test/resources/fixtures/wtw-cinemas/wtwcinemas.co.uk/*
 scrapers:services.cinemas.FilmwebCinemaIdResolverSpec	-	a parser spec reading its captured fixtures by name, no lint: scrapers' unit tests run it
