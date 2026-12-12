@@ -57,15 +57,19 @@ check "a plain commit is never refused" "a plain commit while queued" "$(subject
 # THE COST of a plain commit, with the hook against without it: CPU time, the commits' and every process they start. Wall time
 # read the host's load, not the hook (Tool self-tests #1005: 1390 ms against 200 beside seven other tests on a busy runner, the
 # whole of this test 2 s on a quiet one). What CPU time cannot see is a wait, and agentctl is the hook's one slow call: never asked.
+# The bound is a RATIO to the machine's own cost of the hook's floor, one Python start a commit (pre-commit is Python), measured
+# in the same moment: an absolute millisecond bound sat on the runner's speed (precommit-check #3774: 1090 ms against 64 on
+# ci-runner's Linux, where the quiet cost of ten is 210 ms in the CI image, 410 on a Mac). The hook is about
+# 3 Python starts of CPU a commit (Python 7.6 ms, importing machine 10 ms, amend-guard + ps 5 ms: Linux image, 2026-12-12; the
+# hook alone 3x the bare starts on a Mac, 5-6x in the 2-CPU image beside 8 tests and 2 burners, 24 runs 0 failed);
+# 15 refuses a heavy step in every commit and the next check sees agentctl asked.
 ten_commits() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do echo "$i" >> "$repo/a.txt"; scratch_git "$repo" commit -qam "t$i"; done; }
-cpu_ms() { local TIMEFORMAT='%3U %3S'; { time ten_commits > /dev/null 2>&1; } 2>&1 | tr -d ',.' | awk '{ print $1 + $2 }'; }
+ten_starts() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do python3 -c pass; done; }
+cpu_ms() { local TIMEFORMAT='%3U %3S'; { time "$1" > /dev/null 2>&1; } 2>&1 | tr -d ',.' | awk '{ print $1 + $2 }'; }
 printf '#!/bin/sh\necho asked >> "%s/asked.txt"\n' "$testroot" > "$testroot/agentctl"
-with="$(cpu_ms)"; scratch_git "$repo" config core.hooksPath /dev/null; without="$(cpu_ms)"
-echo "  10 plain commits: ${with} ms of CPU with the hook, ${without} ms without"
-# The hook is two Python starts a commit (pre-commit, amend-guard): ~50 ms of CPU on a Mac, ~103 on ci-runner's Linux
-# (precommit-check #3774: 1090 against 64), so the old 1 s bound for ten sat on Linux's own cost and failed a landing.
-# 2 s still refuses what it guards against -- a heavy step in every commit -- and the next check sees agentctl asked.
-check "10 plain commits cost under 2 s of CPU more with the hook" 1 "$([ $((with - without)) -lt 2000 ] && echo 1 || echo 0)"
+starts="$(cpu_ms ten_starts)"; with="$(cpu_ms ten_commits)"; scratch_git "$repo" config core.hooksPath /dev/null; without="$(cpu_ms ten_commits)"
+echo "  10 plain commits: ${with} ms of CPU with the hook, ${without} ms without; 10 bare Python starts ${starts} ms"
+check "10 plain commits cost under 15 Python starts of CPU more with the hook" 1 "$([ $((with - without)) -lt $((starts * 15)) ] && echo 1 || echo 0)"
 check "...and ask the landing queue nothing" no "$([ -e "$testroot/asked.txt" ] && echo yes || echo no)"
 
 if [ "$fails" -ne 0 ]; then echo "amend-guard: $fails failed"; exit 1; fi
