@@ -1339,7 +1339,7 @@ cinemaScrapes:
   Kino za Rogiem Cafe / Człowiek z marmuru / —
   Kino ŚDK / Re- wizje iv. przegląd filmów andrzeja wajdy - człowiek z marmuru / —
   Kinoteka / CZŁOWIEK Z MARMURU | WAJDA: re- wizje. Przegląd filmów Andrzeja Wajdy w 100. rocznicę urodzin / —
-  OKF Iluzja / CZŁOWIEK Z MARMURU / MAN OF MARBLE / —
+  OKF Iluzja / CZŁOWIEK Z MARMURU / MAN OF MARBLE / 1977
 showings:
   2026-06-14  Kino Apollo                   15:00
 
@@ -1395,7 +1395,7 @@ cinemaScrapes:
   Kino za Rogiem Cafe / Człowiek z marmuru / —
   Kino ŚDK / Re- wizje iv. przegląd filmów andrzeja wajdy - człowiek z marmuru / —
   Kinoteka / CZŁOWIEK Z MARMURU | WAJDA: re- wizje. Przegląd filmów Andrzeja Wajdy w 100. rocznicę urodzin / —
-  OKF Iluzja / CZŁOWIEK Z MARMURU / MAN OF MARBLE / —
+  OKF Iluzja / CZŁOWIEK Z MARMURU / MAN OF MARBLE / 1977
 showings:
   2026-06-30  Kino Malta Charlie Monroe     15:30 Sala Audrey
 
@@ -1830,7 +1830,7 @@ cinemaScrapes:
   Kinoteatr Rialto / Drugie życie / —
   Kinoteka / Drugie życie / 2026
   Klaps / Drugie życie / —
-  OKF Iluzja / Drugie życie / —
+  OKF Iluzja / Drugie życie / 2025
   Piast / DRUGIE ŻYCIE / —
   Planet Cinema / Drugie życie- kino dla seniorów / —
   Wybrzeże / Drugie życie / —
@@ -1968,7 +1968,7 @@ cinemaScrapes:
   Kinoteatr Rialto / Drugie życie / —
   Kinoteka / Drugie życie / 2026
   Klaps / Drugie życie / —
-  OKF Iluzja / Drugie życie / —
+  OKF Iluzja / Drugie życie / 2025
   Piast / DRUGIE ŻYCIE / —
   Planet Cinema / Drugie życie- kino dla seniorów / —
   Wybrzeże / Drugie życie / —
@@ -2129,7 +2129,7 @@ cinemaScrapes:
   Kinoteatr Rondo / Drzewo magii / —
   Klaps / Drzewo magii / —
   Muza / Drzewo magii / —
-  OKF Iluzja / Drzewo magii / —
+  OKF Iluzja / Drzewo magii / 2025
   Piast / DRZEWO MAGII / —
   Pionier / Drzewo magii / —
 showings:
@@ -2581,7 +2581,7 @@ cinemaScrapes:
   Kino Studyjne Kadr / Erupcja / —
   Kino U-jazdowski / Erupcja / 2025
   Kinoteka / Erupcja / 2026
-  OKF Iluzja / Erupcja / —
+  OKF Iluzja / Erupcja / 2026
 showings:
   2026-06-08  Kino Muza                     19:15 Sala 1 NAP · 21:00 Sala 2 NAP
   2026-06-08  Kino Pałacowe                 16:30 Sala 1 - Kinowa
@@ -2890,7 +2890,7 @@ cinemaScrapes:
   Kinoteatr Rialto / Drugie życie / —
   Kinoteka / Drugie życie / 2026
   Klaps / Drugie życie / —
-  OKF Iluzja / Drugie życie / —
+  OKF Iluzja / Drugie życie / 2025
   Piast / DRUGIE ŻYCIE / —
   Planet Cinema / Drugie życie- kino dla seniorów / —
   Wybrzeże / Drugie życie / —
@@ -3035,7 +3035,7 @@ cinemaScrapes:
   Kino Przedwiośnie / Spotkania Filmowe: Werdykt / 2025
   Kino Rialto / Filmowy Klub Seniora: WERDYKT / 2025
   Kino Spektrum / Werdykt / —
-  OKF Iluzja / Werdykt. / —
+  OKF Iluzja / Werdykt. / 2025
   Przedwiośnie / Werdykt / —
   Teatr Ziemi Rybnickiej / Werdykt / 2025
 showings:
@@ -3897,7 +3897,7 @@ cinemaScrapes:
   Kinoteatr Rialto / Drugie życie / —
   Kinoteka / Drugie życie / 2026
   Klaps / Drugie życie / —
-  OKF Iluzja / Drugie życie / —
+  OKF Iluzja / Drugie życie / 2025
   Piast / DRUGIE ŻYCIE / —
   Planet Cinema / Drugie życie- kino dla seniorów / —
   Wybrzeże / Drugie życie / —
@@ -4027,7 +4027,7 @@ cinemaScrapes:
   Kinoteatr Rialto / Drugie życie / —
   Kinoteka / Drugie życie / 2026
   Klaps / Drugie życie / —
-  OKF Iluzja / Drugie życie / —
+  OKF Iluzja / Drugie życie / 2025
   Piast / DRUGIE ŻYCIE / —
   Planet Cinema / Drugie życie- kino dla seniorów / —
   Wybrzeże / Drugie życie / —
@@ -4126,7 +4126,7 @@ releaseYear:       1988
 countries:         Polska, ZSRR
 posterUrl:         https://www.kinonh.pl/pliki/wgrane/image/fotosy/2026/ZAPOWIEDZI/KLATWA_DOLINY_WEZY_Z_AUTORSKA_NARRACJA_LONY/plak1at_KLATWA_DOLINY_WEZY_AUTORSKA_NARRACJA_LONA_plakat.jpg_x_standa.jpg
 synopsis.length:   462
-cast:              Krzysztof Kolberger, Ewa Sałacka, Roman Wilhelmi, Lan Bich, Zygmunt Bielawski, Henryk Bista, Zbigniew Lesień
+cast:              Roman Wilhelmi, Krzysztof Kolberger, Henryk Bista, Leon Niemczyk, Ewa Sałacka, Lan Bich, Zygmunt Bielawski
 director:          Marek Piestrak
 tmdbId:            81324
 imdbId:            tt0095456
@@ -4436,7 +4436,7 @@ cinemaScrapes:
   Kino U-jazdowski / Kumotry / 2025
   Kinoteka / Kumotry (uroczysta premiera + spotkanie z twórcami) / —
   Kozienicki Dom Kultury / Kumotry / —
-  OKF Iluzja / Kumotry / —
+  OKF Iluzja / Kumotry / 2025
 showings:
   2026-06-12  Kino Pałacowe                 18:00 Sala 1 - Kinowa
 
@@ -5042,7 +5042,7 @@ cinemaScrapes:
   Kino Wisła / Milczenie owiec - pokazy specjalne / 1991
   Kino Zamek / Milczenie owiec / —
   KinoPort / Milczenie owiec / 1991
-  OKF Iluzja / Milczenie owiec / —
+  OKF Iluzja / Milczenie owiec / 1991
   Planet Cinema / Milczenie owiec / —
 showings:
   2026-06-12  Cinema City Poznań Plaza      19:00 Sala 7 2D/NAP/LASER
@@ -6073,7 +6073,7 @@ cinemaScrapes:
   Kino za Rogiem Cafe / Noce Cabirii / —
   Kinoteatr Rialto / FEDERICO FELLINI: Ciao a tutti! - Noce Cabirii / —
   Kinoteka / Noce Cabirii | FEDERICO FELLINI: ciao a tutti! / —
-  OKF Iluzja / Noce Cabirii / —
+  OKF Iluzja / Noce Cabirii / 1957
   Świt / Noce Cabirii (1957) / —
 showings:
   2026-06-20  Kino Pałacowe                 18:00 Sala 1 - Kinowa
@@ -6552,7 +6552,7 @@ cinemaScrapes:
   Kino Praha / Orły republiki / —
   Kino Sfinks / ORŁY REPUBLIKI / —
   Kino Zamek / Orły republiki / —
-  OKF Iluzja / Orły Republiki / —
+  OKF Iluzja / Orły Republiki / 2025
   Teatr Ziemi Rybnickiej / Orły Republiki / 2025
 showings:
   2026-06-08  Helios Posnania               18:00 Sala 4 2D/NAP
@@ -7066,7 +7066,7 @@ releaseYear:       2001
 countries:         Kanada, USA, Wielka Brytania
 posterUrl:         https://kinopalacowe.pl/media/gallery/lg/WEB_Plakat_kwadrat_wXtTJ1e.jpg
 synopsis.length:   1362
-cast:              Jake Gyllenhaal, Jena Malone, James Duval, Drew Barrymore, Beth Grant
+cast:              Jake Gyllenhaal, Jena Malone, Patrick Swayze, Drew Barrymore, Maggie Gyllenhaal
 director:          Richard Kelly
 tmdbId:            141
 imdbId:            tt0246578
@@ -7683,7 +7683,7 @@ cinemaScrapes:
   Kino Wisła / Podziemny krąg - zrekonstruowana wersja / 1999
   KinoGram / Classy Monday - Podziemny krąg / 1999
   Kinoteka / Podziemny krąg / 2026
-  OKF Iluzja / Podziemny krąg / —
+  OKF Iluzja / Podziemny krąg / 1999
   Pionier / Podziemny krąg | DKF / —
 showings:
   2026-06-08  Cinema City Kinepolis         18:30 Sala 1 2D/NAP/LASER · 21:30 Sala 1 2D/NAP/LASER
@@ -8336,7 +8336,7 @@ releaseYear:       2000
 countries:         USA
 posterUrl:         https://kinopalacowe.pl/media/gallery/lg/grafika_Przeklenstwa_niewinnosci.png
 synopsis.length:   473
-cast:              Kirsten Dunst, Josh Hartnett, James Woods, Kathleen Turner, Michael Paré
+cast:              Kirsten Dunst, Leslie Hayma, Hanna R. Hall, A.J. Cook, Chelse Swain, Josh Hartnett, James Woods, Kathleen Turner
 director:          Sofia Coppola
 tmdbId:            1443
 imdbId:            tt0159097
@@ -8867,7 +8867,7 @@ cinemaScrapes:
   Kino Praha / Sny o słoniach / —
   Kino Spektrum / Sny o słoniach / —
   Kino U-jazdowski / Sny o słoniach / 2025
-  OKF Iluzja / Sny o słoniach / —
+  OKF Iluzja / Sny o słoniach / 2025
 showings:
   2026-06-19  Kino Apollo                   15:00
   2026-06-20  Kino Apollo                   14:00
@@ -10293,7 +10293,7 @@ cinemaScrapes:
   Kino Wisła / FEDERICO FELLINI: ciao a tutti! - Wałkonie (1953) / 1953
   Kinoteatr Rialto / FEDERICO FELLINI: Ciao a tutti! - Wałkonie + spotkanie z Francescą Fabbri Fellini / —
   Kinoteka / Wałkonie | FEDERICO FELLINI: ciao a tutti! / —
-  OKF Iluzja / Wałkonie / —
+  OKF Iluzja / Wałkonie / 1953
   Świt / Wałkonie (1953) / —
 showings:
   2026-06-15  Kino Pałacowe                 18:00 Sala 1 - Kinowa
@@ -10346,7 +10346,7 @@ cinemaScrapes:
   Kino Przedwiośnie / Spotkania Filmowe: Werdykt / 2025
   Kino Rialto / Filmowy Klub Seniora: WERDYKT / 2025
   Kino Spektrum / Werdykt / —
-  OKF Iluzja / Werdykt. / —
+  OKF Iluzja / Werdykt. / 2025
   Przedwiośnie / Werdykt / —
   Teatr Ziemi Rybnickiej / Werdykt / 2025
 showings:
