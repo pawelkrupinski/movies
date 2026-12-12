@@ -40,6 +40,38 @@ class Files(unittest.TestCase):
         self.assertIsNotNone(ci_machine.which("sh"))
         self.assertIsNone(ci_machine.which("no-such-program-anywhere"))
 
+    def test_lines_stream_a_file_with_their_newlines_and_the_encoding_asked(self) -> None:
+        with ci_machine.scratch() as directory:
+            path = os.path.join(directory, "c.jsonl")
+            ci_machine.write_text(path, '{"t": "é"}\n\n{"t": "b"}', encoding="utf-8")
+            self.assertEqual(list(ci_machine.lines(path, encoding="utf-8")), ['{"t": "é"}\n', "\n", '{"t": "b"}'])
+
+    def test_append_text_takes_an_encoding(self) -> None:
+        with ci_machine.scratch() as directory:
+            path = os.path.join(directory, "d.txt")
+            ci_machine.append_text(path, "é", encoding="utf-8")
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), "é".encode("utf-8"))
+
+    def test_which_looks_on_the_path_it_is_given(self) -> None:
+        with ci_machine.scratch() as directory:
+            tool = os.path.join(directory, "tool-here")
+            ci_machine.write_text(tool, "#!/bin/sh\n")
+            self.assertIsNone(ci_machine.which("tool-here", path=directory))
+            os.chmod(tool, 0o755)
+            self.assertEqual(ci_machine.which("tool-here", path=directory), tool)
+            self.assertTrue(ci_machine.is_executable(tool))
+            self.assertFalse(ci_machine.is_executable(os.path.join(directory, "absent")))
+
+    def test_run_gives_the_child_exactly_the_environment_named(self) -> None:
+        done = ci_machine.run(["/usr/bin/env"], env={"ONLY": "this"}, stdout=ci_machine.PIPE)
+        self.assertEqual(done.stdout, "ONLY=this\n")
+
+    def test_run_folds_stderr_into_stdout_or_drops_it(self) -> None:
+        argv = ["/bin/sh", "-c", "echo out; echo err >&2"]
+        self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT).stdout, "out\nerr\n")
+        self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL).stdout, "out\n")
+
 
 if __name__ == "__main__":
     unittest.main()

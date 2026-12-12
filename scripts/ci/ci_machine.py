@@ -17,6 +17,8 @@ import time
 from typing import Callable, Generator, Mapping, MutableMapping, Optional, Sequence
 
 PIPE = subprocess.PIPE
+DEVNULL = subprocess.DEVNULL
+STDOUT = subprocess.STDOUT
 
 
 def environment() -> MutableMapping[str, str]:
@@ -34,11 +36,13 @@ def today() -> datetime.date:
 def run(argv: Sequence[str], capture_output: bool = False, check: bool = False,
         timeout: Optional[float] = None, stdout: Optional[int] = None,
         input_text: Optional[str] = None, cwd: Optional[str] = None,
-        extra_env: Optional[Mapping[str, str]] = None) -> "subprocess.CompletedProcess[str]":
-    """subprocess.run with the keywords the tools use; the output is text."""
+        extra_env: Optional[Mapping[str, str]] = None, stderr: Optional[int] = None,
+        env: Optional[Mapping[str, str]] = None) -> "subprocess.CompletedProcess[str]":
+    """subprocess.run with the keywords the tools use; the output is text. `env` is the child's whole environment,
+    `extra_env` what is added to this process's own."""
     return subprocess.run(list(argv), capture_output=capture_output, text=True, check=check, timeout=timeout,
-                          stdout=stdout, input=input_text, cwd=cwd,
-                          env={**os.environ, **extra_env} if extra_env else None)
+                          stdout=stdout, stderr=stderr, input=input_text, cwd=cwd,
+                          env=dict(env) if env is not None else {**os.environ, **extra_env} if extra_env else None)
 
 
 def stream_lines(argv: Sequence[str], on_line: Callable[[str], None]) -> int:
@@ -59,9 +63,13 @@ def glob(pattern: str) -> "list[str]":
     return sorted(globbing.glob(pattern))
 
 
-def which(program: str) -> Optional[str]:
-    """Where `program` is on this process's PATH, or None."""
-    return shutil.which(program)
+def which(program: str, path: Optional[str] = None) -> Optional[str]:
+    """Where `program` is on `path` (this process's PATH when None), or None."""
+    return shutil.which(program, path=path)
+
+
+def is_executable(path: str) -> bool:
+    return os.access(path, os.X_OK)
 
 
 def is_file(path: str) -> bool:
@@ -78,13 +86,19 @@ def read_text(path: str, encoding: Optional[str] = None, errors: Optional[str] =
         return f.read()
 
 
+def lines(path: str, encoding: Optional[str] = None) -> Generator[str]:
+    """A text file a line at a time (newlines kept, as iterating open(path) gives them): a large export is never held."""
+    with open(path, encoding=encoding) as f:
+        yield from f
+
+
 def write_text(path: str, text: str, encoding: Optional[str] = None) -> None:
     with open(path, "w", encoding=encoding) as f:
         f.write(text)
 
 
-def append_text(path: str, text: str) -> None:
-    with open(path, "a") as f:
+def append_text(path: str, text: str, encoding: Optional[str] = None) -> None:
+    with open(path, "a", encoding=encoding) as f:
         f.write(text)
 
 

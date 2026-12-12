@@ -23,6 +23,8 @@ import sys
 import urllib.parse
 from typing import TYPE_CHECKING, Callable, Dict, Iterator, List, Sequence, Tuple
 
+import ci_machine
+
 if TYPE_CHECKING:  # the adapters are imported where they are built (main): shard_tests.py imports this module for read_rows alone
     import tool_git
     from seams import tool_http
@@ -47,8 +49,7 @@ def parse_rows(text: str) -> Dict[str, float]:
 
 def read_rows(path: str) -> Dict[str, float]:
     """The weights file at `path` (shard_tests.py's reader; a refresh reads its `--current` through Files)."""
-    with open(path, encoding="utf-8") as fh:
-        return parse_rows(fh.read())
+    return parse_rows(ci_machine.read_text(path, encoding="utf-8"))
 
 
 def medians(samples, min_runs):

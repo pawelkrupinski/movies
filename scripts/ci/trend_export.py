@@ -16,6 +16,7 @@ from typing import Callable, Dict, List, Sequence, Tuple, TextIO
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import atomic  # noqa: E402
 
+import ci_machine  # noqa: E402
 from trend_events import commit_change, events_of, post_events
 from trend_github import GitHub, job_windows, record_of
 from trend_measures import run_window, saturation
@@ -28,8 +29,7 @@ Post = Callable[[str, List[Record]], None]
 
 def load_state(path: str) -> State:
     try:
-        with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+        return json.loads(ci_machine.read_text(path, encoding="utf-8"))
     except (OSError, ValueError):
         return {"done": {}}
 

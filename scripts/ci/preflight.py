@@ -18,8 +18,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
-import subprocess
 import sys
 from typing import List, Mapping, Optional, Tuple
 import ci_machine  # noqa: E402
@@ -51,10 +49,10 @@ class Preflight:
             print(f"secret {name}: present", flush=True)
 
     def sdkmanager(self) -> Optional[str]:
-        found = shutil.which("sdkmanager", path=self.env.get("PATH"))
+        found = ci_machine.which("sdkmanager", path=self.env.get("PATH"))
         sdk = self.env.get("ANDROID_SDK_ROOT") or self.env.get("ANDROID_HOME") or ""
         beside = os.path.join(sdk, "cmdline-tools", "latest", "bin", "sdkmanager")
-        if not found and sdk and os.access(beside, os.X_OK):
+        if not found and sdk and ci_machine.is_executable(beside):
             return beside
         return found
 
@@ -65,8 +63,8 @@ class Preflight:
             return
         # "y" to reviewing the unaccepted licences and "n" to each, so every one is NAMED ("1/6: License
         # android-googletv-license:") and none is accepted by this check.
-        said = subprocess.run([sdkmanager, "--licenses"], input="y\n" + "n\n" * 100, env=dict(self.env), text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
+        said = ci_machine.run([sdkmanager, "--licenses"], input_text="y\n" + "n\n" * 100, env=self.env,
+                              stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT).stdout
         lines, problems = licence_lines(said)
         print("\n".join(lines), flush=True)
         self.problems += problems

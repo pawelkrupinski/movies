@@ -20,7 +20,6 @@ from __future__ import annotations
 import os
 import platform
 import re
-import subprocess
 import sys
 from typing import Callable, Dict, Mapping, Optional, Sequence
 import ci_machine  # noqa: E402
@@ -44,8 +43,8 @@ def device_problems(state: str, booted: str) -> list[str]:
 def captured(argv: Sequence[str], merged: bool = False) -> str:
     """`argv`'s stdout (with its stderr when `merged`, else stderr dropped), as `$( )` gives it; "" if it cannot run."""
     try:
-        stderr = subprocess.STDOUT if merged else subprocess.DEVNULL
-        done = subprocess.run(list(argv), stdout=subprocess.PIPE, stderr=stderr, text=True)
+        stderr = ci_machine.STDOUT if merged else ci_machine.DEVNULL
+        done = ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=stderr)
     except OSError:
         return ""
     return done.stdout.rstrip("\n")
@@ -53,7 +52,7 @@ def captured(argv: Sequence[str], merged: bool = False) -> str:
 
 def succeeds(argv: Sequence[str]) -> bool:
     try:
-        return subprocess.run(list(argv), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        return ci_machine.run(argv, stdout=ci_machine.DEVNULL, stderr=ci_machine.DEVNULL).returncode == 0
     except OSError:
         return False
 

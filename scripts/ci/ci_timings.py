@@ -332,8 +332,8 @@ class GitHub:
         self.repo = repo
 
     def json(self, path: str, paginate: bool = True) -> List[Any]:
-        out = subprocess.run(["gh", "api"] + (["--paginate"] if paginate else []) + ["repos/%s/%s" % (self.repo, path)],
-                             check=True, capture_output=True, text=True, timeout=GH_TIMEOUT_SECONDS).stdout
+        out = ci_machine.run(["gh", "api"] + (["--paginate"] if paginate else []) + ["repos/%s/%s" % (self.repo, path)],
+                             check=True, capture_output=True, timeout=GH_TIMEOUT_SECONDS).stdout
         # --paginate concatenates one JSON document per page.
         decoder, index = json.JSONDecoder(), 0
         documents: List[Any] = []
@@ -368,8 +368,8 @@ class GitHub:
     def log(self, job_id: Any) -> str:
         # sbt colours its output, and `gh` refuses to print escape sequences unless told to.
         try:
-            done = subprocess.run(["gh", "api", "--allow-escape-sequences", "repos/%s/actions/jobs/%s/logs" % (self.repo, job_id)],
-                                  capture_output=True, text=True, timeout=GH_TIMEOUT_SECONDS)
+            done = ci_machine.run(["gh", "api", "--allow-escape-sequences", "repos/%s/actions/jobs/%s/logs" % (self.repo, job_id)],
+                                  capture_output=True, timeout=GH_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
             return ""
         return done.stdout if done.returncode == 0 else ""
@@ -402,9 +402,8 @@ def handle(github: GitHub, run: Record, pusher: Optional[Pusher], out: TextIO = 
     report(run, jobs, out)
     summary = ci_machine.environment().get("GITHUB_STEP_SUMMARY")
     if summary:
-        with open(summary, "a", encoding="utf-8") as handle_:
-            handle_.write(summary_markdown(run, jobs))
-            handle_.write(run_metrics.leg_summary(record))
+        ci_machine.append_text(summary, summary_markdown(run, jobs), encoding="utf-8")
+        ci_machine.append_text(summary, run_metrics.leg_summary(record), encoding="utf-8")
     try:
         ready = ready_at(run, github.recent_runs(run["head_branch"])) if run.get("head_branch") else None
     except Exception as error:  # noqa: BLE001 -- see the header: never fail the job

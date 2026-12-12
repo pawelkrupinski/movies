@@ -19,6 +19,8 @@ import re
 import unicodedata
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Set, Tuple, TypedDict
 
+import ci_machine
+
 Json = Dict[str, Any]   # one line of an export, as json.loads reads it
 
 
@@ -93,10 +95,9 @@ def person(s: Optional[str]) -> str:
 
 
 def jsonl(path: str) -> Iterator[Json]:
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            if line.strip():
-                yield json.loads(line)
+    for line in ci_machine.lines(path, encoding="utf-8"):
+        if line.strip():
+            yield json.loads(line)
 
 
 def _film_record(f: Json) -> Optional[Tuple[int, Film]]:

@@ -24,6 +24,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 import shard_weights  # noqa: E402
 
 LINE = re.compile(r"^(?P<cmd>(?:\w+/)?(?:Test/)?testOnly)\s+(?P<classes>.*?)(?P<args>\s+--(?:\s.*)?)?$")
@@ -48,7 +49,7 @@ def read_weights(path):
         return weights
     if "/" not in path:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"shard-weights-{path}.tsv")
-        if not os.path.exists(path):
+        if not ci_machine.exists(path):
             return weights
     return shard_weights.read_rows(path)
 

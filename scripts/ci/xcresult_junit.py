@@ -18,8 +18,7 @@ from typing import Any, Dict, List
 
 def load_tree(argv):
     if len(argv) == 3 and argv[1] == "--json":
-        with open(argv[2], encoding="utf-8") as f:
-            return json.load(f)
+        return json.loads(ci_machine.read_text(argv[2], encoding="utf-8"))
     if len(argv) == 2:
         out = ci_machine.run(
             ["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", argv[1]],

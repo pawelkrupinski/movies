@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import sys
 from typing import List, Mapping, Sequence, Tuple
 import ci_machine  # noqa: E402
@@ -53,7 +52,7 @@ def probe(url: str, *headers: str) -> Tuple[str, str]:
         argv = ["curl", "-sS", "--max-time", "20", "--retry", "2", "--retry-all-errors", "-o", body, "-w",
                 "%{http_code}", *headers, url]
         try:
-            status = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.strip()
+            status = ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL).stdout.strip()
         except OSError:
             status = ""
         text = ""

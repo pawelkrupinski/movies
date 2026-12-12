@@ -65,7 +65,7 @@ def real_sbt(path: str) -> Optional[str]:
     """The first `sbt` on PATH that is not this guard's."""
     for directory in path.split(os.pathsep):
         candidate = os.path.join(directory, "sbt")
-        if directory and os.path.isfile(candidate) and os.access(candidate, os.X_OK) \
+        if directory and ci_machine.is_file(candidate) and ci_machine.is_executable(candidate) \
                 and os.path.realpath(directory) != GUARD_DIR:
             return candidate
     return None
