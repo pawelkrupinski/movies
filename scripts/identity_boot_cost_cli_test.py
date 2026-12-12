@@ -173,7 +173,7 @@ class ClasspathInMemoryTest(unittest.TestCase):
     def test_a_log_with_bytes_that_are_not_utf8_is_read_with_replacement(self) -> None:
         files = Files.in_memory()
         files.disk.write("/log", b"ok \xff\n")
-        self.assertEqual("ok \ufffd\n", cost.read(files, "/log"))
+        self.assertEqual("ok \ufffd\n", cost.tail(files, "/log", 5))
 
 
 if __name__ == "__main__":

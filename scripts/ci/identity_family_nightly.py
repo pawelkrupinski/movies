@@ -167,7 +167,7 @@ class Walk:
     def report(self, walked: int) -> Optional[List[str]]:
         """The report's `## ` lines; None (said, the log's tail shown) when the walk wrote no verdict."""
         log = os.path.join(self.night.out, "sbt.log")
-        lines = self.files.read_bytes(log).decode(errors="replace").splitlines()
+        lines = self.files.read_text(log, errors="replace").splitlines()
         kept = report_lines(lines)
         self.files.write_text(os.path.join(self.night.out, "report.txt"), "".join(line + "\n" for line in kept))
         flips = os.path.join(self.night.out, f"family-flips-{self.night.cc}.tsv")

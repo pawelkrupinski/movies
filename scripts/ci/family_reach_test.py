@@ -5,6 +5,8 @@ and a commit is priced by the reached families' walks.
 
     python3 scripts/ci/family_reach_test.py
 """
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -49,6 +51,23 @@ class ReachTest(unittest.TestCase):
         self.assertEqual(family_reach.price(walks, ["accept:sole-*"]), (1, 10.0, 3, 45.0))
         self.assertEqual(family_reach.price(walks, ["*"]), (3, 45.0, 3, 45.0))
         self.assertEqual(family_reach.price(walks, []), (0, 0, 3, 45.0))
+
+
+class PriceCommandTest(unittest.TestCase):
+    def test_the_reach_file_is_read_through_files(self):
+        walks = os.path.join(tempfile.mkdtemp(), "walks.tsv")
+        with open(walks, "w", encoding="utf-8") as f:
+            f.write("family\tseconds\trules\na\t10\taccept:sole-work\nb\t30\tpooled:no-film\n")
+        files = Files.in_memory()
+        files.write_text("reach.txt", "accept:sole-*\n\n")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = family_reach.main(["price", "--walks", walks, "--reach", "reach.txt"], files)
+        self.assertEqual((0, "price: 1 of 2 families, 10 of 40 s of walking\n"), (code, said.getvalue()))
+
+    def test_a_missing_reach_file_is_exit_2(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(2, family_reach.main(["price", "--walks", "w", "--reach", "absent.txt"], Files.in_memory()))
 
 
 if __name__ == "__main__":

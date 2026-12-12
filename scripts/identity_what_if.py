@@ -75,13 +75,12 @@ def run_select(args, files: Files):
     else:
         keys, picked, _ = select(rows, patterns)
         line = f"selected: {picked} of {families} families, {len(keys)} listings (rules {' '.join(sorted(patterns))})"
-    with open(args.out, "w", encoding="utf-8") as f:
-        f.writelines(k + "\n" for k in keys)
+    files.write_text(args.out, "".join(k + "\n" for k in keys))
     print(line)
     return 0
 
 
-def main(argv=None):
+def main(argv, files: Files):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("select")
@@ -111,11 +110,10 @@ def main(argv=None):
     if args.command == "take":
         print(side_take(args.side, args.listing))
         return 0
-    files = Files.here()
     if args.command == "reaches":
         return run_reaches(args, files)
     return run_select(args, files) if args.command == "select" else run_diff(args, files)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], Files.here()))

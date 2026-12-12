@@ -102,10 +102,10 @@ class BaseWalk:
         argv = [*java, "services.identity.PopulationMonotonicitySpec", *(f"{FIXTURES}/{name}" for name in todo)]
         code = tool_process.SubprocessRunner().run(tool_process.Command(argv, self.env, log=out, stderr_log=err, cwd=ROOT))
         if code != 0:
-            sys.stderr.write("".join(self.files.read_bytes(err).decode(errors="replace").splitlines(keepends=True)[-20:]))
+            sys.stderr.write("".join(self.files.read_text(err, errors="replace").splitlines(keepends=True)[-20:]))
             say("the base's walk failed: judged on the known rows alone")
             return
-        walked = lines_of(self.files.read_bytes(out).decode(errors="replace"))
+        walked = lines_of(self.files.read_text(out, errors="replace"))
         for name, part in walked_parts(walked, todo):
             self.keep(name, part)
 

@@ -50,7 +50,7 @@ class Stop(Exception):
 
 def tail(files: Files, path: str, n: int = 40) -> str:
     try:
-        return "".join(io.StringIO(files.read_bytes(path).decode(errors="replace"), newline=None).readlines()[-n:])
+        return "".join(io.StringIO(files.read_text(path, errors="replace"), newline=None).readlines()[-n:])
     except OSError:
         return ""
 
@@ -113,7 +113,7 @@ class Replayer:
         if not kept:
             return
         for report in self.matching(to, "hs_err_pid*.log"):
-            died = identity_jvm.crash_summary(self.files.read_bytes(os.path.join(to, report)).decode(errors="replace"))
+            died = identity_jvm.crash_summary(self.files.read_text(os.path.join(to, report), errors="replace"))
             print(f"identity drift ({self.cc}): the JVM crashed (exit {self.code}) {died or 'in an unnamed frame'}; "
                   f"kept:{kept} in {to}", file=sys.stderr, flush=True)
 

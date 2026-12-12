@@ -20,32 +20,38 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
 import sys
 from collections import Counter
 from itertools import combinations
-from typing import Dict, List, Tuple
+from typing import Dict, List, Mapping, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from code_tools.production_scala import PRODUCTION_MODULES, is_production  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
 
 
-def read_files(path: str) -> Dict[str, Tuple[int, int]]:
+def read_files(files: Files, path: str) -> Dict[str, Tuple[int, int]]:
     out = {}
-    with open(path) as f:
-        for line in f:
-            if line.strip():
-                name, lines, cognitive = line.rstrip("\n").split("\t")
-                out[name] = (int(lines), int(cognitive))
+    for line in files.read_text(path).splitlines():
+        if line.strip():
+            name, lines, cognitive = line.split("\t")
+            out[name] = (int(lines), int(cognitive))
     return out
 
 
-def history(since: str) -> List[Dict[str, int]]:
-    """Each non-merge commit since `since`: its production sources and the lines added + deleted in each."""
-    log = subprocess.run(["git", "log", f"--since={since}", "--no-merges", "--no-renames", "--format=%x00", "--numstat",
-                          "--", *[f"{m}/src/main" for m in PRODUCTION_MODULES]],
-                         check=True, capture_output=True, text=True).stdout
-    return commits_of(log)
+def log_command(env: Mapping[str, str], since: str) -> Command:
+    """Each non-merge commit since `since`, its production sources and the lines added + deleted in each."""
+    return Command(["git", "log", f"--since={since}", "--no-merges", "--no-renames", "--format=%x00", "--numstat",
+                    "--", *[f"{m}/src/main" for m in PRODUCTION_MODULES]], env)
+
+
+def history(log: Captured) -> List[Dict[str, int]]:
+    """The commits of a finished `log_command`; ValueError when git failed."""
+    if log.code != 0:
+        raise ValueError(f"git log failed ({log.code}): {log.stderr.strip()}")
+    return commits_of(log.stdout)
 
 
 def commits_of(log: str) -> List[Dict[str, int]]:
@@ -110,7 +116,7 @@ def report(files, commits, since, top, pairs, min_shared, max_files) -> List[str
     return out
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files, runner: Runner) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--files", required=True)
     parser.add_argument("--since", default="90 days ago")
@@ -120,9 +126,9 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--max-commit-files", type=int, default=40)
     args = parser.parse_args(argv)
     try:
-        lines = report(read_files(args.files), history(args.since), args.since, args.top, args.pairs, args.min_shared,
+        lines = report(read_files(files, args.files), history(runner.capture(log_command(env, args.since))), args.since, args.top, args.pairs, args.min_shared,
                        args.max_commit_files)
-    except (OSError, ValueError, subprocess.CalledProcessError) as e:
+    except (OSError, ValueError) as e:
         print(f"hotspots: {e}", file=sys.stderr)
         return 2
     print("\n".join(lines))
@@ -130,4 +136,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], machine.environment(), Files.here(), SubprocessRunner()))

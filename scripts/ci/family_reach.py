@@ -75,7 +75,7 @@ def price(walks, patterns):
     return len(hit), sum(float(w["seconds"].replace(",", ".")) for w in hit), len(walks), every
 
 
-def main(argv=None):
+def main(argv, files: Files):
     p = argparse.ArgumentParser(description="the family check's reach")
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("reach")
@@ -89,13 +89,11 @@ def main(argv=None):
     a = p.parse_args(argv)
     try:
         if a.cmd == "reach":
-            patterns, why = reach(a.repo, a.base, a.head, Files.here())
-            with open(a.out, "w", encoding="utf-8") as f:
-                f.writelines(x + "\n" for x in patterns)
+            patterns, why = reach(a.repo, a.base, a.head, files)
+            files.write_text(a.out, "".join(x + "\n" for x in patterns))
             print(f"reach: {'ALL' if '*' in patterns else len(patterns)} ({why})")
         else:
-            with open(a.reach, encoding="utf-8") as f:
-                patterns = [x.strip() for x in f if x.strip()]
+            patterns = [x.strip() for x in files.read_text(a.reach).splitlines() if x.strip()]
             n, seconds, total, every = price(read_walks(a.walks), patterns)
             print(f"price: {n} of {total} families, {seconds:.0f} of {every:.0f} s of walking")
     except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as e:
@@ -105,4 +103,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], Files.here()))

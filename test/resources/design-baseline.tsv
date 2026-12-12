@@ -143,18 +143,12 @@ effect	scripts/ci/drift_explorer.py:files	2
 effect	scripts/ci/drift_seeds.py	2
 effect	scripts/ci/drift_seeds.py:files	8
 effect	scripts/ci/family_flips_report.py:files	4
-effect	scripts/ci/family_reach.py:files	2
 effect	scripts/ci/family_shards.py:files	2
 effect	scripts/ci/gating_checks.py	1
 effect	scripts/ci/gating_checks.py:files	6
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/grafana_otlp.py:network	2
-effect	scripts/ci/harness_aa.py:files	3
 effect	scripts/ci/header_tsv.py:files	3
-effect	scripts/ci/hotspots.py	1
-effect	scripts/ci/hotspots.py:files	1
-effect	scripts/ci/identity_ci_staleness.py	1
-effect	scripts/ci/identity_ci_staleness.py:files	1
 effect	scripts/ci/identity_drift_check.py	2
 effect	scripts/ci/identity_drift_check_replay.py	1
 effect	scripts/ci/identity_drift_check_replay.py:files	2
@@ -208,7 +202,6 @@ effect	scripts/ci/sbt_guard.py:files	1
 effect	scripts/ci/shard_tests.py:files	1
 effect	scripts/ci/shard_weights.py:files	1
 effect	scripts/ci/shell_py_progress.py	1
-effect	scripts/ci/shell_py_progress.py:files	1
 effect	scripts/ci/start_mongo_replset.py	1
 effect	scripts/ci/start_mongo_replset.py:files	4
 effect	scripts/ci/stress_races.py	1
@@ -308,7 +301,6 @@ effect	scripts/identity_stamp_carry_published.py:files	9
 effect	scripts/identity_stamp_carry_ranges.py:files	2
 effect	scripts/identity_stamp_carry_rows.py:files	6
 effect	scripts/identity_tool_fixture.py:files	1
-effect	scripts/identity_what_if.py:files	1
 effect	scripts/identity_what_if_cli.py	1
 effect	scripts/identity_what_if_cli_context.py:files	3
 effect	scripts/identity_what_if_cli_country.py:files	4
@@ -733,14 +725,8 @@ mixed	scripts/ci/gh_bounded.py:gh	6
 mixed	scripts/ci/grafana_otlp.py:sent	3
 mixed	scripts/ci/harness_aa.py:_run	5
 mixed	scripts/ci/harness_aa.py:decide	6
-mixed	scripts/ci/harness_aa.py:moved	4
-mixed	scripts/ci/harness_aa.py:prefixes	4
-mixed	scripts/ci/harness_aa.py:takes	5
-mixed	scripts/ci/harness_aa.py:takes_of	3
 mixed	scripts/ci/header_tsv.py:read	3
 mixed	scripts/ci/header_tsv.py:write	3
-mixed	scripts/ci/hotspots.py:read_files	3
-mixed	scripts/ci/identity_ci_staleness.py:Pipeline._pathspecs	6
 mixed	scripts/ci/identity_drift_check.py:Check.explore	3
 mixed	scripts/ci/identity_drift_check.py:Check.judged	8
 mixed	scripts/ci/identity_drift_check.py:Check.run	4
@@ -876,7 +862,6 @@ mixed	scripts/ci/scheduled_failure_issue.py:gh	4
 mixed	scripts/ci/shard_tests.py:read_weights	4
 mixed	scripts/ci/shell_py_progress.py:Tree.__init__	3
 mixed	scripts/ci/shell_py_progress.py:cat_files	3
-mixed	scripts/ci/shell_py_progress.py:read_tools	4
 mixed	scripts/ci/start_mongo_replset.py:Starter.__init__	10
 mixed	scripts/ci/start_mongo_replset.py:Starter.container_exited	5
 mixed	scripts/ci/start_mongo_replset.py:Starter.data_directory	7
@@ -1139,7 +1124,6 @@ mixed	scripts/identity_stamp_carry_rows.py:range_verdict	7
 mixed	scripts/identity_stamp_carry_rows.py:what_if_steps	5
 mixed	scripts/identity_stamp_carry_rows.py:write_rows	8
 mixed	scripts/identity_tool_fixture.py:tool_repo	3
-mixed	scripts/identity_what_if.py:run_select	6
 mixed	scripts/identity_what_if_cli_bisect.py:Bisect.run	8
 mixed	scripts/identity_what_if_cli_context.py:lines_of	3
 mixed	scripts/identity_what_if_cli_context.py:tools_hash	3

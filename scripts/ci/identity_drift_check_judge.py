@@ -81,11 +81,8 @@ class Judge:
     def path(self, *parts: str) -> str:
         return os.path.join(self.out, *parts)
 
-    def read(self, path: str) -> str:
-        return self.files.read_bytes(path).decode(errors="replace")
-
     def how(self, seed: str) -> str:
-        return self.read(self.path("base", f"how-{seed}.txt")).strip()
+        return self.files.read_text(self.path("base", f"how-{seed}.txt"), errors="replace").strip()
 
     def python(self, script: str, args: List[str], log: str, append: bool = False) -> int:
         command = ["python3", os.path.join(self.root, "scripts/ci", script), *args]
@@ -116,9 +113,9 @@ class Judge:
             if code == 1:
                 harness.append(s)
             elif code != 0:
-                sys.stdout.write(self.read(report))
+                sys.stdout.write(self.files.read_text(report, errors="replace"))
                 return self.no_verdict(f"identity drift ({self.cc}): the scenarios of seed {s} could not be read")
-        text = self.read(report)
+        text = self.files.read_text(report, errors="replace")
         sys.stdout.write(scenario_lines(text))
         return self.harness_error(harness, text) if harness else 0
 
@@ -135,14 +132,14 @@ class Judge:
     # ── the differential ────────────────────────────────────────────────────────────────────
 
     def seed_diff(self, seed: str, result: Differential) -> int:
-        base = self.read(self.path("base", f"base-{seed}.txt")).strip()
+        base = self.files.read_text(self.path("base", f"base-{seed}.txt"), errors="replace").strip()
         side, said = diff_side(self.how(seed), base, self.path("base", f"flips-{seed}.tsv"))
         log = self.path(f"diff-{seed}.txt")
         code = self.diff_run(seed, side, said, log)
         if code > 1:
-            sys.stdout.write(self.read(log))
+            sys.stdout.write(self.files.read_text(log, errors="replace"))
             return self.no_verdict(f"identity drift ({self.cc}): the differential of seed {seed} could not be read")
-        lines = self.read(log).rstrip("\n").split("\n")
+        lines = self.files.read_text(log, errors="replace").rstrip("\n").split("\n")
         self.files.append_text(self.path("diff.txt"), "".join(line + "\n" for line in lines[:-1]))
         result.add(seed, *diff_counts(lines[-1]))
         return 0
@@ -164,7 +161,7 @@ class Judge:
         for s in seeds:
             if self.seed_diff(s, result):
                 return 2, result
-        sys.stdout.write(self.read(self.path("diff.txt")))
+        sys.stdout.write(self.files.read_text(self.path("diff.txt"), errors="replace"))
         self.files.write_text(self.path("seed"), result.seed_lines())
         notice = result.backlog_notice(seed_said)
         if notice is not None:
@@ -182,10 +179,13 @@ class Judge:
         judged = " ".join(result.red) or seed_said
         repro = self.reproducer(judged.replace(" ", ","))
         self.files.write_text(self.path("reproduce.txt"), repro + "\n")
+        verdict = self.files.read_text(self.path("verdict.txt"), errors="replace")
+        diff = self.files.read_text(self.path("diff.txt"), errors="replace")
+        report = self.files.read_text(self.path("report.txt"), errors="replace")
         self.actions.summary(
             f"### identity drift ({self.cc}, seed(s) {seed_said}): incremental vs whole, and the flips the change adds "
-            f"over its base\n**{self.read(self.path('verdict.txt')).rstrip()}**\n```\n{self.read(self.path('diff.txt'))}```\n"
-            f"<details><summary>the head's full report</summary>\n\n```\n{self.read(self.path('report.txt'))}```\n</details>\n")
+            f"over its base\n**{verdict.rstrip()}**\n```\n{diff}```\n"
+            f"<details><summary>the head's full report</summary>\n\n```\n{report}```\n</details>\n")
         if open_divergences + in_between + result.new > 0:
             print(f"identity drift ({self.cc}): red on seed(s) {judged} -- reproduce: {repro}", flush=True)
             self.actions.summary(f"**red on seed(s) {judged}** -- reproduce: `{repro}`\n")

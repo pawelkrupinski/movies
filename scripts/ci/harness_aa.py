@@ -40,20 +40,21 @@ Tested by harness_aa_test.py.
 from __future__ import annotations
 
 import csv
+import io
 import json
 import os
-import pathlib
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 PATHS = ".github/harness-aa-paths.txt"
 
 
-def prefixes(path: str) -> list[str]:
-    with open(path) as f:
-        return [line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")]
+def prefixes(files: Files, path: str) -> list[str]:
+    lines = files.read_text(path).splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")]
 
 
 def range_base(head: str, since: str, since_is_ancestor: bool) -> str:
@@ -66,7 +67,7 @@ def watched_hits(diff_stdout: str, watched: list[str]) -> list[str]:
     return sorted(p for p in diff_stdout.split("\n") if p and any(p.startswith(w) for w in watched))
 
 
-def decide(head: str, since: str, paths_file: str) -> int:
+def decide(files: Files, head: str, since: str, paths_file: str) -> int:
     ancestor = bool(since) and tool_git.Git.here().ok("merge-base", "--is-ancestor", since, head, quiet=True)
     base = range_base(head, since, ancestor)
     if since and not ancestor:
@@ -76,7 +77,7 @@ def decide(head: str, since: str, paths_file: str) -> int:
     if diff.code != 0:
         print(f"harness-aa: could not diff {base}..{head}: {diff.stderr.strip()}", file=sys.stderr)
         return 2
-    watched = prefixes(paths_file)
+    watched = prefixes(files, paths_file)
     hit = watched_hits(diff.stdout, watched)
     print(f"harness-aa={'true' if hit else 'false'}")
     print(f"harness-aa-paths={' '.join(hit)}")
@@ -89,9 +90,9 @@ def since(run_id: int, runs: list[dict]) -> str:
     return max(earlier, key=lambda r: int(r["databaseId"]))["headSha"] if earlier else ""
 
 
-def judge(cc: str, code: int, verdict_file: str) -> int:
+def judge(files: Files, cc: str, code: int, verdict_file: str) -> int:
     try:
-        verdict = pathlib.Path(verdict_file).read_text().strip()
+        verdict = files.read_text(verdict_file).strip()
     except OSError:
         verdict = ""
     line, rc = judgement(cc, code, verdict)
@@ -113,13 +114,13 @@ def judgement(cc: str, code: int, verdict: str) -> tuple[str, int]:
     return f"::error title={title}::the drift check could not run (exit {code}): nothing was judged", 2
 
 
-def takes_of(side: str, cc: str) -> tuple[dict, dict]:
+def takes_of(files: Files, side: str, cc: str) -> tuple[dict, dict]:
     """A side's takes: the model's {listing key: film} and the final {(country, venue, raw title): (status, film)}."""
-    with open(os.path.join(side, f"decisions-{cc}.jsonl")) as f:
-        model = {d["key"]: d.get("film") for d in map(json.loads, filter(str.strip, f))}
-    with open(os.path.join(side, "ratchet-takes.tsv")) as f:
-        final = {(r["country"], r["venue"], r["rawTitle"]): (r.get("status"), r.get("film"))
-                 for r in csv.DictReader(f, delimiter="\t")}
+    decisions = files.read_text(os.path.join(side, f"decisions-{cc}.jsonl")).splitlines()
+    model = {d["key"]: d.get("film") for d in map(json.loads, filter(str.strip, decisions))}
+    ratchet = io.StringIO(files.read_text(os.path.join(side, "ratchet-takes.tsv")), newline="")
+    final = {(r["country"], r["venue"], r["rawTitle"]): (r.get("status"), r.get("film"))
+             for r in csv.DictReader(ratchet, delimiter="\t")}
     return model, final
 
 
@@ -127,18 +128,18 @@ def differing(a: dict, b: dict) -> list:
     return sorted((k for k in a.keys() | b.keys() if a.get(k, "absent") != b.get(k, "absent")), key=str)
 
 
-def takes_differences(a: str, b: str, cc: str) -> tuple[list, list] | None:
+def takes_differences(files: Files, a: str, b: str, cc: str) -> tuple[list, list] | None:
     """The listings whose model take and whose final take differ between the sides; None when a side cannot be read."""
     try:
-        (am, af), (bm, bf) = takes_of(a, cc), takes_of(b, cc)
+        (am, af), (bm, bf) = takes_of(files, a, cc), takes_of(files, b, cc)
     except (OSError, ValueError, KeyError):
         return None
     return differing(am, bm), differing(af, bf)
 
 
-def takes(cc: str, a: str, b: str) -> int:
+def takes(files: Files, cc: str, a: str, b: str) -> int:
     title = f"harness A/A ({cc})"
-    found = takes_differences(a, b, cc)
+    found = takes_differences(files, a, b, cc)
     if found is None:
         print(f"::error title={title}::a side's takes could not be read ({a}, {b}): nothing was judged")
         return 2
@@ -153,8 +154,8 @@ def takes(cc: str, a: str, b: str) -> int:
     return 1
 
 
-def moved(cc: str, a: str, b: str) -> int:
-    found = takes_differences(a, b, cc)
+def moved(files: Files, cc: str, a: str, b: str) -> int:
+    found = takes_differences(files, a, b, cc)
     print("unknown" if found is None else "moved" if found[0] or found[1] else "unmoved")
     return 0
 
@@ -173,20 +174,20 @@ def _options(rest: list[str]) -> dict[str, str]:
     return opts
 
 
-def _run(command: str, opts: dict[str, str]) -> int:
+def _run(command: str, opts: dict[str, str], files: Files) -> int:
     if command == "decide":
-        return decide(opts["head"], opts.get("since", ""), opts.get("paths", PATHS))
+        return decide(files, opts["head"], opts.get("since", ""), opts.get("paths", PATHS))
     if command == "since":
         print(since(int(opts["run-id"]), json.load(sys.stdin)))
         return 0
     if command == "takes":
-        return takes(opts["cc"], opts["a"], opts["b"])
+        return takes(files, opts["cc"], opts["a"], opts["b"])
     if command == "moved":
-        return moved(opts["cc"], opts["a"], opts["b"])
-    return judge(opts["cc"], int(opts["code"]), opts["verdict"])
+        return moved(files, opts["cc"], opts["a"], opts["b"])
+    return judge(files, opts["cc"], int(opts["code"]), opts["verdict"])
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], files: Files) -> int:
     usage = DOCSTRING.split("usage: ", 1)[1].split("Tested by", 1)[0]
     if not argv or argv[0] not in ("decide", "since", "judge", "takes", "moved"):
         print(f"usage: {usage}", file=sys.stderr)
@@ -197,11 +198,11 @@ def main(argv: list[str]) -> int:
         print(f"harness-aa: unknown argument {str(e)!r}", file=sys.stderr)
         return 2
     try:
-        return _run(argv[0], opts)
+        return _run(argv[0], opts, files)
     except (KeyError, ValueError) as e:
         print(f"harness-aa: missing or bad argument {e}\nusage: {usage}", file=sys.stderr)
         return 2
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

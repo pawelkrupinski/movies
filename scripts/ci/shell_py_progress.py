@@ -28,6 +28,7 @@ from typing import Collection, Dict, List, Mapping, Optional, Sequence, Tuple
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOLS = os.path.join(ROOT, "scripts", "shell-py-progress", "migrate-tools.tsv")
 START = "674883d11"
@@ -140,14 +141,13 @@ def state(tree: Tree, tool: Tool) -> str:
     return "left"
 
 
-def read_tools(path: str) -> List[Tool]:
+def read_tools(files: Files, path: str) -> List[Tool]:
     tools: List[Tool] = []
-    with open(path) as f:
-        for line in f:
-            if line.startswith("#") or not line.strip():
-                continue
-            cells = line.rstrip("\n").split("\t") + ["", ""]
-            tools.append(Tool(int(cells[0]), cells[1], cells[2]))
+    for line in files.read_text(path).splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        cells = line.split("\t") + ["", ""]
+        tools.append(Tool(int(cells[0]), cells[1], cells[2]))
     return tools
 
 
@@ -196,12 +196,12 @@ def options(argv: Optional[Sequence[str]]) -> argparse.Namespace:
         raise SystemExit(0 if stop.code == 0 else 64)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str], files: Files) -> int:
     args = options(argv)
     if not args.no_fetch:
         tool_git.Git.here(args.repo).call("fetch", "-q", "origin")
     start, now = Tree(args.repo, args.start), Tree(args.repo, args.rev)
-    tools = read_tools(args.tools)
+    tools = read_tools(files, args.tools)
     out = [f"START {args.start} ({tool_git.Git.here(args.repo).text('log', '-1', '--format=%cs', args.start).strip()}), "
            f"NOW {args.rev} ({tool_git.Git.here(args.repo).text('log', '-1', '--format=%h %cs', args.rev).strip()})"]
     out += render_tools(now, statuses(now, [Tree(args.repo, q) for q in args.queued], tools), len(tools))
@@ -211,4 +211,4 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], Files.here()))

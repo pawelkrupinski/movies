@@ -76,7 +76,7 @@ class Gate:
         with self.files.scratch("infra-check-") as scratch:
             log = os.path.join(scratch, "out")
             code = self.runner.run(Command(argv, self.env, log=log, cwd=self.where(cwd)))
-            return code, self.files.read_bytes(log).decode(errors="replace")
+            return code, self.files.read_text(log, errors="replace")
 
     def stdout_of(self, argv: Sequence[str]) -> Tuple[int, str]:
         """`out="$(cmd 2>/dev/null)"`: stdout, trailing newlines dropped."""

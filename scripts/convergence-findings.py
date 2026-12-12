@@ -97,7 +97,7 @@ def first_named(logs: List[List[str]]) -> List[str]:
 
 
 def read_log(files: Files, path: str) -> List[str]:
-    return list(io.StringIO(files.read_bytes(path).decode("utf-8", errors="replace"), newline=None))
+    return list(io.StringIO(files.read_text(path, errors="replace"), newline=None))
 
 
 if __name__ == "__main__":

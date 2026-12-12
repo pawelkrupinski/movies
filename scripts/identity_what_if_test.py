@@ -164,12 +164,26 @@ class AttributeTest(unittest.TestCase):
         self.assertIsNone(patterns)
         self.assertIn("reaches the agreement stage's agree", why)
 
+    def test_select_writes_the_picked_keys_into_a_directory_it_makes(self):
+        self.repo.edit(ACC, "val cut = 3", "val cut = 4")
+        self.repo.commit("cut")
+        takes_path = os.path.join(self.repo.root, "takes.tsv")
+        with open(takes_path, "w", encoding="utf-8") as f:
+            f.write("key\tvenue\trawTitle\tfamily\ttake\trules\nA|Hen\tA\tHen\tA|Hen\ttmdb:1\taccept:sole-work\n"
+                    "C|Lalka\tC\tLalka\tC|Lalka\ttmdb:5\taccept:exact-top-hit\n")
+        out = os.path.join(self.tmp.name, "made", "keys.txt")
+        with redirect_stdout(io.StringIO()):
+            w.main(["select", "--repo", self.repo.root, "--base", self.repo.base, "--head", self.repo.git("rev-parse", "HEAD"),
+                    "--takes", takes_path, "--out", out, "--roots", os.path.join(self.repo.root, "roots.tsv")], Files.here())
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual("A|Hen\n", f.read())
+
     def test_reaches_answers_from_the_code_alone_before_any_side_resolves(self):
         def reaches():
             out = io.StringIO()
             with redirect_stdout(out):
                 w.main(["reaches", "--repo", self.repo.root, "--base", self.repo.base, "--head", self.repo.git("rev-parse", "HEAD"),
-                        "--roots", os.path.join(self.repo.root, "roots.tsv")])
+                        "--roots", os.path.join(self.repo.root, "roots.tsv")], Files.here())
             return out.getvalue().strip()
         self.repo.write("docs/notes.md", "more notes\n")
         self.repo.commit("inert")
@@ -329,7 +343,7 @@ class FinalStageTest(unittest.TestCase):
             out = io.StringIO()
             tsv = os.path.join(root, "takes-diff-de.tsv")
             with redirect_stdout(out):
-                rc = w.main(["diff", "--cc", "de", "--base", base, "--head", head, "--judgements", judgements, "--tsv", tsv])
+                rc = w.main(["diff", "--cc", "de", "--base", base, "--head", head, "--judgements", judgements, "--tsv", tsv], Files.here())
             self.assertEqual(rc, 0)
             text = out.getvalue()
             self.assertIn("== de model: 2 listings, 1 re-resolved at the head; 0 take(s) moved", text)

@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import shell_py_progress as progress  # noqa: E402
 from harness import cli_harness  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 SHELL_TOOL = "#!/usr/bin/env bash\nset -euo pipefail\necho one\necho two\necho three\necho four\necho five\necho six\n"
 FORWARDER = '#!/bin/sh\n# the tool is its .py\nexec python3 "$(dirname "$0")/thin.py" "$@"\n'
@@ -27,6 +28,16 @@ class TreeReadsTest(unittest.TestCase):
 
     def test_the_texts_are_those_read_in_the_paths_order(self) -> None:
         self.assertEqual({"b": "2", "a": "1"}, progress.texts_of(["b", "a", "c"], {"a": "1", "b": "2"}))
+
+
+class ReadToolsTest(unittest.TestCase):
+    def test_the_tools_table_skips_comments_and_blanks_and_pads_a_short_row(self) -> None:
+        files = Files.in_memory()
+        files.write_text("tools.tsv", TOOLS + "\n7\tscripts/last.sh\n")
+        tools = progress.read_tools(files, "tools.tsv")
+        self.assertEqual(7, len(tools))
+        self.assertEqual(progress.Tool(6, "scripts/old-name", "scripts/new-name"), tools[5])
+        self.assertEqual(progress.Tool(7, "scripts/last.sh", ""), tools[6])
 
 
 class ShellPyProgressTest(cli_harness.ToolCase):

@@ -155,19 +155,18 @@ def recording_verdict(runs: Sequence[Run], limits: Limits) -> Tuple[str, str]:
 class Pipeline:
     """The newest first-parent commit touching the convergence paths (None when none does)."""
 
-    def __init__(self, git: tool_git.Git, paths_file: str) -> None:
+    def __init__(self, git: tool_git.Git, files: Files, paths_file: str) -> None:
         self.git = git
         self.sha = ""
         self.time = 0
         self.read = True
-        self._find(self._pathspecs(paths_file))
+        self._find(self._pathspecs(files, paths_file))
 
     @staticmethod
-    def _pathspecs(paths_file: str) -> List[str]:
+    def _pathspecs(files: Files, paths_file: str) -> List[str]:
         """`dir/**` is git's `dir/`; any other entry is an exact path."""
         try:
-            with open(paths_file) as f:
-                lines = f.read().splitlines()
+            lines = files.read_text(paths_file).splitlines()
         except OSError:
             return []
         entries = (re.sub(r"\s*#.*", "", line).strip() for line in lines)
@@ -264,16 +263,16 @@ class Staleness:
         self.unrun(label, workflow, text)
 
 
-def main(env: Mapping[str, str], out: TextIO) -> int:
+def main(env: Mapping[str, str], out: TextIO, files: Files, wall: Callable[[], float]) -> int:
     runner = tool_process.SubprocessRunner()
-    actions = tool_actions.Actions(env, out, Files.here())
+    actions = tool_actions.Actions(env, out, files)
     verdicts = Verdicts(actions)
-    limits = Limits(int(env.get("NOW") or datetime.datetime.now(datetime.timezone.utc).timestamp()),
+    limits = Limits(int(env.get("NOW") or wall()),
                     float(env.get("CONVERGENCE_RED_HOURS", "6")), float(env.get("CONVERGENCE_UNRUN_HOURS", "3")),
                     float(env.get("RECORDING_STALE_HOURS", "36")), float(env.get("PIN_STALE_HOURS", "240")))
     git = tool_git.Git(runner, env, os.getcwd())
     paths = env.get("CONVERGENCE_PATHS_FILE") or os.path.join(os.path.dirname(HERE), "..", ".github", "convergence-paths.txt")
-    check = Staleness(tool_github.GitHub(runner, env), git, verdicts, limits, Pipeline(git, paths))
+    check = Staleness(tool_github.GitHub(runner, env), git, verdicts, limits, Pipeline(git, files, paths))
     recording = env.get("RECORDING_WORKFLOW", "record-scrape-fixtures.yml")
     recording_text = check.listed("recording-stale", recording)
     check.gating("convergence", env.get("CONVERGENCE_WORKFLOW", "identity-model-convergence.yml"))
@@ -285,4 +284,4 @@ def main(env: Mapping[str, str], out: TextIO) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(ci_machine.environment(), sys.stdout))
+    sys.exit(main(ci_machine.environment(), sys.stdout, Files.here(), ci_machine.wall))

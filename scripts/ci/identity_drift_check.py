@@ -115,7 +115,7 @@ class Check:
     def read(self, path: str) -> str:
         """The file's text, "" when it cannot be read."""
         try:
-            return self.files.read_bytes(path).decode(errors="replace")
+            return self.files.read_text(path, errors="replace")
         except OSError:
             return ""
 

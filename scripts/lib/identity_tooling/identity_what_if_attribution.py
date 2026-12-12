@@ -275,7 +275,7 @@ def changes_between(files: Files, repo: str, base: str, head: str) -> List[Chang
         text = tool_git.Git.here(repo).text("diff", "-U0", "--no-color", "--no-ext-diff", base)
         for path in tool_git.Git.here(repo).text("ls-files", "--others", "--exclude-standard").splitlines():
             if path.endswith(".scala") or not inert_path(path):
-                added = files.read_bytes(os.path.join(repo, path)).decode("utf-8", errors="replace")
+                added = files.read_text(os.path.join(repo, path), errors="replace")
                 text += f"\ndiff --git a/{path} b/{path}\n@@ -0,0 +1 @@\n" + "".join("+" + l for l in added.splitlines(True))
         return hunks(text)
     return hunks(tool_git.Git.here(repo).text("diff", "-U0", "--no-color", "--no-ext-diff", base, head))

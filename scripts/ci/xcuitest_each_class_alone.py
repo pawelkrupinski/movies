@@ -51,14 +51,10 @@ PROJECT = ["-project", "ios/Kinowo.xcodeproj", "-scheme", "Kinowo"]
 DEFAULT_APP = "build/dd/Build/Products/Debug-iphonesimulator/Kinowo.app"
 
 
-def text_of(files: Files, path: str) -> str:
-    return files.read_bytes(path).decode("utf-8", errors="replace")
-
-
 def classes_in(files: Files, directory: str) -> List[str]:
     found: set[str] = set()
     for swift in files.list(directory, ".swift") if files.is_dir(directory) else []:
-        found.update(CLASS_DECLARATION.findall(text_of(files, f"{directory}/{swift}")))
+        found.update(CLASS_DECLARATION.findall(files.read_text(f"{directory}/{swift}", errors="replace")))
     return sorted(found)
 
 
@@ -118,7 +114,7 @@ class EachClassAlone:
             print(f"{name} FAILED alone after {since(started)}s", flush=True)
             self.runner.run(Command([sys.executable, str(HERE / "xcresult_annotations.py"), "--level", "error",
                                      f"build/alone/{name}.xcresult"], self.env))
-            print("".join(text_of(self.files, log).splitlines(keepends=True)[-80:]), end="")
+            print("".join(self.files.read_text(log, errors="replace").splitlines(keepends=True)[-80:]), end="")
         print("::endgroup::", flush=True)
         return passed
 

@@ -74,13 +74,9 @@ def parsed(argv: List[str]) -> Optional[Options]:
     return o
 
 
-def read(files: Files, path: str) -> str:
-    return files.read_bytes(path).decode("utf-8", errors="replace")
-
-
 def tail(files: Files, path: str, lines: int) -> str:
     """`tail -n <lines>`: the file's last lines, as they end."""
-    return "".join(read(files, path).splitlines(keepends=True)[-lines:])
+    return "".join(files.read_text(path, errors="replace").splitlines(keepends=True)[-lines:])
 
 
 class BootCost:
@@ -99,7 +95,8 @@ class BootCost:
         sbt = self.env.get("KINOWO_BOOT_COST_SBT") or os.path.join(ROOT, "scripts", "sbt-warm")
         self.logged([sbt, "worker/Test/compile", "export worker/Test/fullClasspath"], "sbt.log",
                     "sbt worker/Test/compile failed")
-        exported = [line for line in read(self.files, os.path.join(self.out, "sbt.log")).splitlines() if line.startswith("/")]
+        log = self.files.read_text(os.path.join(self.out, "sbt.log"), errors="replace")
+        exported = [line for line in log.splitlines() if line.startswith("/")]
         if not exported:
             raise NoVerdict(f"no classpath in sbt's export (log: {self.out}/sbt.log)")
         return exported[-1]
