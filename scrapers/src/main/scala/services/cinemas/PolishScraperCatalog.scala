@@ -56,7 +56,7 @@ final class PolishScraperCatalog(
 
   /** Where every biletyna venue reads its films' pages: one platform-wide cache, keyed by the film page's URL, so a film is
    *  fetched once per TTL however many venues show it (over the residential egress the venue pages need). */
-  private val biletynaFilmPagesHttp: HttpFetch = chainDetailCache(BiletynaFilmPages.DetailGroup, bnFetch, BiletynaFilmPages.DetailTtl)
+  private val biletynaFilmPagesHttp: HttpFetch = chainDetailCache(BiletynaFilmPage.DetailGroup, bnFetch, BiletynaFilmPages.DetailTtl)
 
   /** The market-wide page readers: biletyna's film pages, read whichever venue's listing links one. */
   val pageReaders: Seq[PageReader] = Seq(new BiletynaFilmPages(biletynaFilmPagesHttp))

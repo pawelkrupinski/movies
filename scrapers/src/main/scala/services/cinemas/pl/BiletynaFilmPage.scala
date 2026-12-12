@@ -2,8 +2,8 @@ package services.cinemas.pl
 
 import org.jsoup.Jsoup
 import play.api.libs.json.JsValue
-import services.cinemas.common.{FilmDetail, ScraperParse}
-import tools.JsonLdNodes
+import services.cinemas.common.{DetailFetchOutcome, FilmDetail, ScraperParse}
+import tools.{HttpFetch, JsonLdNodes}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -13,6 +13,12 @@ import tools.Whitespace.collapsedSpaces
  * country or age rating (checked 2026-12-12 on three pages), and its review and events lists are not film facts.
  */
 object BiletynaFilmPage {
+  val DetailGroup = "biletyna"
+  val Prefix      = "https://biletyna.pl/film/"
+
+  /** One film's page read through `pages` and parsed: none on a transient failure (retried), a page the site no longer
+   *  has is a 404 that escapes, so the film is stamped gone ([[DetailFetchOutcome.page]]). */
+  def read(pages: HttpFetch, ref: String): Option[FilmDetail] = DetailFetchOutcome.page(pages, ref).map(parse)
 
   def parse(html: String): FilmDetail =
     JsonLdNodes.of(html).ofType("PerformingGroup").headOption.fold(FilmDetail())(group =>

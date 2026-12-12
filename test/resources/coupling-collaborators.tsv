@@ -1175,6 +1175,8 @@ services.cinemas.pl.Bilety24OrganizerClient	collaborator
 services.cinemas.pl.Bilety24SubdomainClient	collaborator
 services.cinemas.pl.BiletynaClient	collaborator
 services.cinemas.pl.BiletynaClient$package	data
+services.cinemas.pl.BiletynaFilmPage	data
+services.cinemas.pl.BiletynaFilmPages	collaborator
 services.cinemas.pl.BiletynaNationalFeed	collaborator
 services.cinemas.pl.BokClient	collaborator
 services.cinemas.pl.CharlieMonroeClient	collaborator

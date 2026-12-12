@@ -61,7 +61,7 @@ class BiletynaFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "share one detail group with every biletyna venue, and its page reader own every film page" in {
     val client = new BiletynaClient(new ScriptedByUrlHttpFetch(_ => ""), BiletynaPlacePage("https://biletyna.pl/Zyrardow/Kino-Len"), KinoLen)
-    client.detailGroup shouldBe BiletynaFilmPages.DetailGroup
+    client.detailGroup shouldBe BiletynaFilmPage.DetailGroup
     client.pagesSharedAcrossVenues shouldBe true
     new BiletynaFilmPages(new ScriptedByUrlHttpFetch(_ => "")).sharesPage(Lalka) shouldBe true
   }

@@ -53,7 +53,7 @@ import tools.{HttpFetch, HttpRead, TimeValue}
  *                `https://biletyna.pl/Gdansk/Kino-Kameralne-Cafe`.
  * @parameter cinema  The [[Cinema]] source tag attached to every [[CinemaMovie]].
  * @parameter detailHttp  The film pages' fetch (`http` when none): in production the catalogue's shared detail cache over the same
- *                egress, so a film's page is read once per TTL for every biletyna venue ([[BiletynaFilmPages]]).
+ *                egress, so a film's page is read once per TTL for every biletyna venue ([[BiletynaFilmPage]]).
  */
 class BiletynaClient(http: HttpFetch, page: BiletynaPlacePage, override val cinema: Cinema,
                      // The hall this page lists, where a venue has a page per hall
@@ -76,13 +76,12 @@ class BiletynaClient(http: HttpFetch, page: BiletynaPlacePage, override val cine
   // ── deferred detail: the film page's synopsis, poster and trailer, which neither the place page nor the feed carries ──
 
   /** One group for the platform: a film page is the same page at every venue ([[BiletynaFilmPage]]). */
-  override val detailGroup: String = BiletynaFilmPages.DetailGroup
+  override val detailGroup: String = BiletynaFilmPage.DetailGroup
   override def pagesSharedAcrossVenues: Boolean = true
   /** One /uptime row for the platform's film pages, not one per venue. */
   override def enrichmentServiceOverride: Option[String] = Some("Biletyna Enrichment")
-  private val filmPages = new BiletynaFilmPages(detailHttp.getOrElse(http))
   /** `ref` is the listing's `filmUrl`: the film page itself, without the event's `eid`. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] = filmPages.fetchFilmDetail(ref)
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] = BiletynaFilmPage.read(detailHttp.getOrElse(http), ref)
 
   private def fromNationalFeed: Option[Seq[CinemaMovie]] =
     nationalFeed.flatMap { feed =>
