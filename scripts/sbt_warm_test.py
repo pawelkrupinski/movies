@@ -111,7 +111,9 @@ class SeedSourcesTest(SbtWarmCase):
         stale = self.worktree("stale")
         self.warm(stale, "--seed")
         self.assertEqual("newest", self.text(stale + "/worker/target/scala-3.x/zinc/from"))
-        # compiled once its HEAD moved, it is a build of that HEAD again
+        # compiled once its HEAD moved, it is a build of that HEAD again (the seeded checkout gone: a plain `cp -R`, on
+        # Linux, gave its copy a fresh mtime, and its name sorts after old's)
+        self.git(self.main, "worktree", "remove", "--force", stale)
         self.put(built, "old\n")
         fresh = self.worktree("fresh")
         self.warm(fresh, "--seed")

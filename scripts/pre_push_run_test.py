@@ -446,7 +446,8 @@ class SbtTest(PushCase):
         second test JVM: a module's lint specs join its basic line instead."""
         head = self.change("a Dockerfile", {"Dockerfile": "FROM x", "scripts/hooks/local-tests.txt":
                                             LOCAL_TESTS + "basic sbt worker/testOnly lint.*\n"})
-        done = self.hook("--range", f"{self.base}..{head}", env={"PREPUSH_SKIP": "redgate"})
+        # local-tests.txt selects the script tests and shellcheck too: this case asks only for the sbt run
+        done = self.hook("--range", f"{self.base}..{head}", env={"PREPUSH_SKIP": "redgate scripttests shellcheck"})
         self.assertEqual(0, done.code, done.output)
         called = self.fakes.calls("sbt")[0]
         self.assertIn("worker/testOnly lint.*", called)
