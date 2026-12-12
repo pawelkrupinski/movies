@@ -113,6 +113,22 @@ class NosyncMeasureTest(unittest.TestCase):
                                         ("common/src/test/scala/A.scala", "a/src/it/scala/A.scala", "x/src/main/java/A.java",
                                          "worker/src/main/scala/A.scala")])
 
+    def test_rows_blank_each_file_once_for_every_kind(self) -> None:
+        calls: list = []
+        real = measure.blanked
+        measure.blanked = lambda text: calls.append(text) or real(text)
+        try:
+            rows = measure.rows({"a/src/main/scala/A.scala": "x.synchronized { Thread.sleep(1) } // wait()\n",
+                                 "b/B.kt": 'val s = "synchronized"\n'})
+        finally:
+            measure.blanked = real
+        self.assertEqual([("sync-use", "a/src/main/scala/A.scala", 1), ("sleep-use", "a/src/main/scala/A.scala", 1)], rows)
+        self.assertEqual(2, len(calls), "one blanking a file, not one a kind")
+
+    def test_blanking_keeps_what_opens_no_comment_or_literal_and_newlines(self) -> None:
+        self.assertEqual("a / b  ' c\n   \n  \n        \n x",
+                         measure.blanked("a / b  ' c\n'y'\n\"q\n/* \"\" */\n x"))
+
     def test_every_jvm_suffix_is_held(self) -> None:
         self.assertEqual([True, True, True, True, False], [measure.holds(p) for p in ("a.scala", "a.kt", "a.kts", "a.java", "a.py")])
 
