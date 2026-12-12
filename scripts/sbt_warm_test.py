@@ -101,6 +101,22 @@ class SeedSourcesTest(SbtWarmCase):
         self.assertEqual(["Kept.class", "Kept.tasty"], sorted(os.listdir(seeded + "tools")))
         self.assertTrue(os.path.exists(seeded + "logback.xml"))
 
+    def test_a_worktree_built_before_its_head_moved_is_no_seed_source(self) -> None:
+        # 2026-12-12: the root checkout, fast-forwarded to main's newest commit and compiled six days before, won the
+        # seed over the cache, and the lane compiled every module cold
+        old = self.path("old")
+        built = old + "/worker/target/scala-3.x/zinc/from"
+        os.utime(built, (os.path.getmtime(built) - 3600,) * 2)
+        self.git(old, "checkout", "-q", "--detach", self.head)
+        stale = self.worktree("stale")
+        self.warm(stale, "--seed")
+        self.assertEqual("newest", self.text(stale + "/worker/target/scala-3.x/zinc/from"))
+        # compiled once its HEAD moved, it is a build of that HEAD again
+        self.put(built, "old\n")
+        fresh = self.worktree("fresh")
+        self.warm(fresh, "--seed")
+        self.assertEqual("old", self.text(fresh + "/worker/target/scala-3.x/zinc/from"))
+
     def test_a_seed_leaves_no_active_json_naming_the_sources_server(self) -> None:
         idle = self.worktree("idle")
         self.warm(idle, "--seed")

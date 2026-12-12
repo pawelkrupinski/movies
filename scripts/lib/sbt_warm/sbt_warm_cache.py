@@ -9,9 +9,10 @@ import os
 import shutil
 import subprocess
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from processes import machine
+from seams.tool_files import Files
 from tool_git import Git
 
 ZINC_ORPHANS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "zinc_orphans.py")
@@ -96,10 +97,25 @@ def wanted(name: str, cached: bool) -> bool:
     return "." not in name if cached else not name.endswith(".part")
 
 
+def built_at_head(head: Optional[str], zinc_times: Sequence[Optional[float]], moved_at: Optional[float]) -> Optional[str]:
+    """The commit a worktree's build is of: its HEAD, when it compiled after HEAD last moved; else None, no seed source.
+    A cache entry and a ref tree are builds of their commit; a worktree's is of whatever its tree held when it last
+    compiled, which its HEAD does not say: the root checkout, fast-forwarded every half hour and compiled six days
+    before, won every seed until its commit's cache entry came, and a lane seeded from it compiled every module cold
+    (2026-12-12: 336 s for a 15-spec lint run, 30 s seeded from the cache entry of the same commit). A reflog that
+    cannot be read keeps the HEAD."""
+    built_at = max((t for t in zinc_times if t is not None), default=None)
+    if head is None or built_at is None:
+        return None
+    return head if moved_at is None or built_at >= moved_at else None
+
+
 class Builds:
     def __init__(self, places: Places, git: Callable[[str], Git], env: Mapping[str, str],
-                 say: Callable[[str], None], pid: int, monotonic: Callable[[], float] = machine.monotonic) -> None:
+                 say: Callable[[str], None], pid: int, files: Files,
+                 monotonic: Callable[[], float] = machine.monotonic) -> None:
         self.places, self.git, self.env, self.say, self.pid, self.monotonic = places, git, env, say, pid, monotonic
+        self.files = files
         self.here = git(places.root)
 
     def candidates(self) -> List[str]:
@@ -118,7 +134,21 @@ class Builds:
             return os.path.basename(directory), 0
         if directory.startswith(self.places.cache + os.sep):
             return os.path.basename(directory), 1
-        return line(self.git(directory), "rev-parse", "-q", "--verify", "HEAD"), 0
+        return self.worktree_build(directory), 0
+
+    def worktree_build(self, directory: str) -> Optional[str]:
+        """The commit a worktree's build is of (built_at_head): its HEAD, its newest Zinc state's time, its reflog's."""
+        git = self.git(directory)
+        return built_at_head(line(git, "rev-parse", "-q", "--verify", "HEAD"),
+                             [self.mtime(p) for p in under(directory, "*/target/scala-*/*zinc/*")],
+                             self.mtime(line(git, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD")))
+
+    def mtime(self, path: Optional[str]) -> Optional[float]:
+        """When `path` was last modified; None when there is no such file (or no path)."""
+        try:
+            return self.files.mtime(path or "")
+        except OSError:
+            return None
 
     def source(self) -> Optional[str]:
         """The newest local build of a commit this checkout's HEAD contains (the nearest; a cache entry wins a tie)."""
