@@ -48,16 +48,16 @@ class ListTest(PushCase):
     """PREPUSH_LIST=1: the checks a range runs, after every rule the range brings."""
 
     def test_a_range_runs_what_its_paths_select(self):
-        head = self.change("docs and ios", {"docs/a.md": "x", "ios/A.swift": "x"})
+        head = self.change("notes and ios", {"notes/a.txt": "x", "ios/A.swift": "x"})
         self.assertEqual(["mobilequality", "ios"], self.listed("--range", f"{self.base}..{head}"))
 
     def test_nothing_selected_nothing_listed(self):
-        head = self.change("docs", {"docs/a.md": "x"})
+        head = self.change("notes", {"notes/a.txt": "x"})
         done = self.hook("--range", f"{self.base}..{head}")
         self.assertEqual((0, ""), (done.code, done.stdout), done.output)
 
     def test_a_fixes_red_trailer_brings_the_drift_guards(self):
-        head = self.change("a fix\n\nFixes-Red: 123", {"docs/a.md": "x"})
+        head = self.change("a fix\n\nFixes-Red: 123", {"notes/a.txt": "x"})
         self.assertEqual(["driftguards"], self.listed("--checks-only", f"{self.base}..{head}"))
 
     def test_a_landing_dry_run_runs_the_identity_area_and_the_integration_rows(self):
