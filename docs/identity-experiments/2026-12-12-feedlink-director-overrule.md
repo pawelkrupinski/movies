@@ -21,10 +21,13 @@
   namesakes: the operator's pick between them is a coin's toss a credit settles -- DE Metro-Kino's "Billie", linked
   to the 2020 "Billie - Legende des Jazz", judged right, would otherwise move to Sheri Hagen's 2026 "Billie" that one
   Hansa Kino listing credits), and the node's own listing must neither date the linked film (as the current-release
-  rule asks: Melodie's "Spider-Man" [2002]) nor credit its director. The last came from the first what-if
+  rule asks: Melodie's "Spider-Man" [2002]) nor credit any director of its own. The last came from the first what-if
   (2026-12-12, prod mirror, all five countries): its one move was a right->wrong, DE ScharfrichterKino's
   "Alpha (dir. Ducournau)", which Cineamo links to her 2025 film. One source credits Shiv Rawail's 2026 "Alpha", and
-  the rule took it although the venue's own title credits Ducournau. Exactly one rival must qualify.
+  the rule took it although the venue's own title credits Ducournau. A first guard, asking the venue's credit to be
+  the linked film's director, did not hold: "Ducournau" alone is no same-person credit of "Julia Ducournau", and the
+  second what-if moved the same take. Any director the venue credits now keeps the link (a bare listing is the
+  case the rule is for). Exactly one rival must qualify.
 - **An existing test changed meaning:** `IdentityResolverCasesSpec` "stand while a single source contradicts it" (Karla)
   had its one source credit the 2025 film's director exactly -- precisely the shape this rule now overrules on. Its
   source now states the year and running time only, which still stands as one claim against another.
