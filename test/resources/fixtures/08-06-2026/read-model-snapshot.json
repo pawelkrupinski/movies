@@ -2750,7 +2750,7 @@
     "_id" : "f1fd6bf686658a90",
     "title" : "David",
     "posterUrl" : "https://www.novekino.pl/multimedia/david/plakat.jpg",
-    "fallbackPosterUrls" : [ "https://movies.helios.pl/images/davidplakat.jpg", "https://image.tmdb.org/t/p/w500/7jly1vzfLgQh7xYhuT2swHU8Hmd.jpg", "https://m.media-amazon.com/images/M/MV5BODczZDkzMDgtYzRjMi00YWNkLWJhNzMtNGNiMzQxNzE1ZDc3XkEyXkFqcGc@._V1_.jpg" ],
+    "fallbackPosterUrls" : [ "https://movies.helios.pl/images/davidplakat.jpg", "https://ekobilet.pl/uploads/production/event_template/picture/62672/1779255997288.png", "https://image.tmdb.org/t/p/w500/7jly1vzfLgQh7xYhuT2swHU8Hmd.jpg", "https://m.media-amazon.com/images/M/MV5BODczZDkzMDgtYzRjMi00YWNkLWJhNzMtNGNiMzQxNzE1ZDc3XkEyXkFqcGc@._V1_.jpg" ],
     "runtimeMinutes" : 90,
     "releaseYear" : 2025,
     "genres" : [ "Animacja", "Dramat", "Familijny", "Historyczny" ],
@@ -2779,7 +2779,7 @@
     "title" : "DKF Kropka dla dzieci: David",
     "originalTitle" : "David",
     "posterUrl" : "https://www.novekino.pl/multimedia/david/plakat.jpg",
-    "fallbackPosterUrls" : [ "https://movies.helios.pl/images/davidplakat.jpg", "https://image.tmdb.org/t/p/w500/7jly1vzfLgQh7xYhuT2swHU8Hmd.jpg", "https://m.media-amazon.com/images/M/MV5BODczZDkzMDgtYzRjMi00YWNkLWJhNzMtNGNiMzQxNzE1ZDc3XkEyXkFqcGc@._V1_.jpg" ],
+    "fallbackPosterUrls" : [ "https://movies.helios.pl/images/davidplakat.jpg", "https://ekobilet.pl/uploads/production/event_template/picture/62672/1779255997288.png", "https://image.tmdb.org/t/p/w500/7jly1vzfLgQh7xYhuT2swHU8Hmd.jpg", "https://m.media-amazon.com/images/M/MV5BODczZDkzMDgtYzRjMi00YWNkLWJhNzMtNGNiMzQxNzE1ZDc3XkEyXkFqcGc@._V1_.jpg" ],
     "runtimeMinutes" : 90,
     "releaseYear" : 2025,
     "genres" : [ "Animacja", "Dramat", "Familijny", "Historyczny" ],
@@ -3465,7 +3465,7 @@
     "title" : "Kokuho",
     "originalTitle" : "国宝",
     "posterUrl" : "https://medstore.kinoteka.pl/KokuhoPlakatPLONLINELQ.jpg",
-    "fallbackPosterUrls" : [ "https://image.tmdb.org/t/p/w500/mHzok6x9rd8dGdUxuhRXX9R7Qqy.jpg", "https://m.media-amazon.com/images/M/MV5BMzIzNzZlMGItMzg3OC00MmI0LWE4NGEtNzQwZDczOGI0NGIwXkEyXkFqcGc@._V1_.jpg" ],
+    "fallbackPosterUrls" : [ "https://ekobilet.pl/uploads/production/event_template/picture/62723/1779537686147.png", "https://image.tmdb.org/t/p/w500/mHzok6x9rd8dGdUxuhRXX9R7Qqy.jpg", "https://m.media-amazon.com/images/M/MV5BMzIzNzZlMGItMzg3OC00MmI0LWE4NGEtNzQwZDczOGI0NGIwXkEyXkFqcGc@._V1_.jpg" ],
     "runtimeMinutes" : 175,
     "releaseYear" : 2025,
     "genres" : [ "Dramat" ],
@@ -9001,7 +9001,7 @@
     "title" : "Kopnęłabym cię, gdybym mogła",
     "originalTitle" : "If I Had Legs I'd Kick You",
     "posterUrl" : "https://sdk.waw.pl/images/wydarzenia/06-2026/Kopnelabym_OW.jpg",
-    "fallbackPosterUrls" : [ "https://biletyna.pl/file/get/id/335811", "https://image.tmdb.org/t/p/w500/7HlgL8DkEBs9lsQ0WhARCBeLeEb.jpg", "https://m.media-amazon.com/images/M/MV5BMGRlMjIzMDctNzNkMS00MzEwLTlhZWEtM2FjYmE1ZmFjMzZlXkEyXkFqcGc@._V1_.jpg" ],
+    "fallbackPosterUrls" : [ "https://biletyna.pl/file/get/id/335811", "https://ekobilet.pl/uploads/production/event_template/picture/62222/newphoto.jpeg", "https://image.tmdb.org/t/p/w500/7HlgL8DkEBs9lsQ0WhARCBeLeEb.jpg", "https://m.media-amazon.com/images/M/MV5BMGRlMjIzMDctNzNkMS00MzEwLTlhZWEtM2FjYmE1ZmFjMzZlXkEyXkFqcGc@._V1_.jpg" ],
     "runtimeMinutes" : 113,
     "releaseYear" : 2025,
     "genres" : [ "Dramat" ],
@@ -21708,7 +21708,7 @@
     "title" : "Miłość w czasach apokalipsy",
     "originalTitle" : "Amour Apocalypse",
     "posterUrl" : "https://promkultury.pl/wp-content/uploads/2026/05/strona.jpg",
-    "fallbackPosterUrls" : [ "https://bilety.kinospektrum.pl/uploads/event//1777906389.jpg", "https://bilety.ck105.koszalin.pl/MSI/ImageData.ashx?id=2644&mode=thumb", "https://image.bilety24.pl/nf_repertoire_cinema_medium/dealer-default/1375/milosc-w-czasach-apo-plakat-1080x1920.jpg", "https://image.tmdb.org/t/p/w500/n080aOVyCnXQ6p0HHoSybubwcwy.jpg", "https://m.media-amazon.com/images/M/MV5BYzMzMmRmMDUtZDk0ZS00ZmQ2LWFhODItM2ZiY2JiMTRhZmMxXkEyXkFqcGc@._V1_.jpg" ],
+    "fallbackPosterUrls" : [ "https://bilety.kinospektrum.pl/uploads/event//1777906389.jpg", "https://bilety.ck105.koszalin.pl/MSI/ImageData.ashx?id=2644&mode=thumb", "https://ekobilet.pl/uploads/production/event_template/picture/62793/newphoto.jpeg", "https://image.tmdb.org/t/p/w500/n080aOVyCnXQ6p0HHoSybubwcwy.jpg", "https://m.media-amazon.com/images/M/MV5BYzMzMmRmMDUtZDk0ZS00ZmQ2LWFhODItM2ZiY2JiMTRhZmMxXkEyXkFqcGc@._V1_.jpg" ],
     "runtimeMinutes" : 100,
     "releaseYear" : 2025,
     "genres" : [ "Komedia", "Romans", "Dramat" ],
@@ -21738,7 +21738,7 @@
     "title" : "Dkf - Miłość w czasach apokalipsy",
     "originalTitle" : "Amour Apocalypse",
     "posterUrl" : "https://promkultury.pl/wp-content/uploads/2026/05/strona.jpg",
-    "fallbackPosterUrls" : [ "https://bilety.kinospektrum.pl/uploads/event//1777906389.jpg", "https://bilety.ck105.koszalin.pl/MSI/ImageData.ashx?id=2644&mode=thumb", "https://image.bilety24.pl/nf_repertoire_cinema_medium/dealer-default/1375/milosc-w-czasach-apo-plakat-1080x1920.jpg", "https://image.tmdb.org/t/p/w500/n080aOVyCnXQ6p0HHoSybubwcwy.jpg", "https://m.media-amazon.com/images/M/MV5BYzMzMmRmMDUtZDk0ZS00ZmQ2LWFhODItM2ZiY2JiMTRhZmMxXkEyXkFqcGc@._V1_.jpg" ],
+    "fallbackPosterUrls" : [ "https://bilety.kinospektrum.pl/uploads/event//1777906389.jpg", "https://bilety.ck105.koszalin.pl/MSI/ImageData.ashx?id=2644&mode=thumb", "https://ekobilet.pl/uploads/production/event_template/picture/62793/newphoto.jpeg", "https://image.tmdb.org/t/p/w500/n080aOVyCnXQ6p0HHoSybubwcwy.jpg", "https://m.media-amazon.com/images/M/MV5BYzMzMmRmMDUtZDk0ZS00ZmQ2LWFhODItM2ZiY2JiMTRhZmMxXkEyXkFqcGc@._V1_.jpg" ],
     "runtimeMinutes" : 100,
     "releaseYear" : 2025,
     "genres" : [ "Komedia", "Romans", "Dramat" ],
@@ -21766,7 +21766,7 @@
     "title" : "Szminka movie: miłość w czasach apokalipsy",
     "originalTitle" : "Amour Apocalypse",
     "posterUrl" : "https://promkultury.pl/wp-content/uploads/2026/05/strona.jpg",
-    "fallbackPosterUrls" : [ "https://bilety.kinospektrum.pl/uploads/event//1777906389.jpg", "https://bilety.ck105.koszalin.pl/MSI/ImageData.ashx?id=2644&mode=thumb", "https://image.bilety24.pl/nf_repertoire_cinema_medium/dealer-default/1375/milosc-w-czasach-apo-plakat-1080x1920.jpg", "https://image.tmdb.org/t/p/w500/n080aOVyCnXQ6p0HHoSybubwcwy.jpg", "https://m.media-amazon.com/images/M/MV5BYzMzMmRmMDUtZDk0ZS00ZmQ2LWFhODItM2ZiY2JiMTRhZmMxXkEyXkFqcGc@._V1_.jpg" ],
+    "fallbackPosterUrls" : [ "https://bilety.kinospektrum.pl/uploads/event//1777906389.jpg", "https://bilety.ck105.koszalin.pl/MSI/ImageData.ashx?id=2644&mode=thumb", "https://ekobilet.pl/uploads/production/event_template/picture/62793/newphoto.jpeg", "https://image.tmdb.org/t/p/w500/n080aOVyCnXQ6p0HHoSybubwcwy.jpg", "https://m.media-amazon.com/images/M/MV5BYzMzMmRmMDUtZDk0ZS00ZmQ2LWFhODItM2ZiY2JiMTRhZmMxXkEyXkFqcGc@._V1_.jpg" ],
     "runtimeMinutes" : 100,
     "releaseYear" : 2025,
     "genres" : [ "Komedia", "Romans", "Dramat" ],
@@ -22122,7 +22122,7 @@
     "_id" : "fe23e41bedb2d7a2",
     "title" : "Maryja. Matka papieża",
     "posterUrl" : "https://www.novekino.pl/multimedia/maryja_matka_papieza/plakat.jpg",
-    "fallbackPosterUrls" : [ "https://kinobajka.pl/wp-content/uploads/2026/02/8226192.10.webp", "https://movies.helios.pl/images/MaryjaMatkaPapiezaplakat.jpg", "https://image.tmdb.org/t/p/w500/oobYj3aeb4HvHcxn5JmkCHqk3AV.jpg" ],
+    "fallbackPosterUrls" : [ "https://kinobajka.pl/wp-content/uploads/2026/02/8226192.10.webp", "https://movies.helios.pl/images/MaryjaMatkaPapiezaplakat.jpg", "https://ekobilet.pl/uploads/production/event_template/picture/62633/1778837018618.png", "https://image.tmdb.org/t/p/w500/oobYj3aeb4HvHcxn5JmkCHqk3AV.jpg" ],
     "runtimeMinutes" : 81,
     "releaseYear" : 2026,
     "genres" : [ "Dokumentalny", "Historyczny", "Fantasy" ],
@@ -34075,39 +34075,39 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-23T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704089#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-24T13:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704090#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-25T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704091#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-28T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704092#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-29T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704093#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-30T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704094#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-31T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704095#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-11-04T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704096#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-11-05T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Supermocni?eid=704097#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Supermocni?eid=704089#opis\u0000Supermocni" ]
   }, {
@@ -36830,11 +36830,11 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-30T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/W-sercu-dziczy?eid=707280#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-31T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/W-sercu-dziczy?eid=707281#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/W-sercu-dziczy?eid=707280#opis\u0000W sercu dziczy" ]
   }, {
@@ -37690,23 +37690,23 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=694459#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-28T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=694460#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-29T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=694461#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-30T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=694462#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-01T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Folwark-zwierzecy?eid=684509#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Folwark-zwierzecy?eid=694459#opis\u0000Folwark zwierzęcy" ]
   }, {
@@ -39594,7 +39594,7 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-21T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Do-utraty-tchu?eid=704079#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Do-utraty-tchu?eid=704079#opis\u0000Do utraty tchu" ]
   }, {
@@ -42383,15 +42383,15 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Niebo-nad-Normandia?eid=695033#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-27T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Niebo-nad-Normandia?eid=695034#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-30T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Niebo-nad-Normandia?eid=695035#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Niebo-nad-Normandia?eid=695033#opis\u0000Niebo nad Normandią" ]
   }, {
@@ -76272,7 +76272,7 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-01T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Vivaldi-i-ja?eid=707689#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Vivaldi-i-ja?eid=707689#opis\u0000Vivaldi i ja" ]
   }, {
@@ -76322,23 +76322,23 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-14T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704071#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-15T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704072#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-17T21:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704073#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-18T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704074#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-22T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Resident-Evil?eid=704075#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Resident-Evil?eid=704071#opis\u0000Resident Evil" ]
   }, {
@@ -76374,7 +76374,7 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-08T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=707690#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=707690#opis\u0000Powiedz mi, co czujesz" ]
   }, {
@@ -76386,15 +76386,15 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-01T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704049#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-08T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704050#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-09T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704051#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Powiedz-mi-co-czujesz?eid=704049#opis\u0000Powiedz mi, co czujesz" ]
   }, {
@@ -77090,55 +77090,55 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-16T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707225#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-17T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707226#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-18T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707227#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-20T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707228#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-21T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707229#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-23T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707231#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-25T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707232#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-26T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707233#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-27T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707234#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-28T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707235#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-29T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707236#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-30T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707237#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-31T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707238#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Baranek-Shaun-i-kudlata-bestia?eid=707225#opis\u0000Baranek Shaun i kudłata bestia" ]
   }, {
@@ -93418,11 +93418,11 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma?eid=695859#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-28T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma?eid=695860#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Milosc-smierc-i-dojrzewanie-w-Camp-Miasma?eid=695859#opis\u0000Miłość, śmierć i dojrzewanie w Camp Miasma" ]
   }, {
@@ -93538,11 +93538,11 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-30T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU?eid=707277#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-31T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU?eid=707279#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/EGON-SCHIELE-POZA-TABU?eid=707277#opis\u0000EGON SCHIELE. POZA TABU" ]
   }, {
@@ -95170,23 +95170,23 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-16T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Roza-2026?eid=707656#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-18T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Roza-2026?eid=707705#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-19T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Roza-2026?eid=707709#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-20T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Roza-2026?eid=707707#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-21T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Roza-2026?eid=707708#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Roza-2026?eid=707656#opis\u0000Róża (2026)" ]
   }, {
@@ -119831,11 +119831,11 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T16:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695851#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-09-27T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695852#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Mistyczka?eid=695851#opis\u0000Mistyczka" ]
   }, {
@@ -119847,11 +119847,11 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695036#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-09-27T14:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Mistyczka?eid=695037#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Mistyczka?eid=695036#opis\u0000Mistyczka" ]
   }, {
@@ -146855,23 +146855,23 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699566#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-27T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699567#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-28T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699568#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-29T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699569#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-30T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Totalna-magia-2?eid=699570#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Totalna-magia-2?eid=699566#opis\u0000Totalna magia 2" ]
   }, {
@@ -147827,7 +147827,7 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-15T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Ostatni-konsjerz?eid=707710#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Ostatni-konsjerz?eid=707710#opis\u0000Ostatni konsjerż" ]
   }, {
@@ -148960,11 +148960,11 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T18:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Tony?eid=695030#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-27T18:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Tony?eid=695031#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Tony?eid=695030#opis\u0000Tony" ]
   }, {
@@ -149357,11 +149357,11 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T18:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Orlando-1992?eid=695855#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-27T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Orlando-1992?eid=695856#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Orlando-1992?eid=695855#opis\u0000Orlando (1992)" ]
   }, {
@@ -149933,7 +149933,7 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-15T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Pasazer-Andrzej-Munk?eid=707713#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Pasazer-Andrzej-Munk?eid=707713#opis\u0000Pasażer Andrzej Munk" ]
   }, {
@@ -150030,19 +150030,19 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-17T16:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Bez-konca?eid=707240#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-18T16:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Bez-konca?eid=707252#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-20T16:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Bez-konca?eid=707253#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-21T16:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Bez-konca?eid=707254#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Bez-konca?eid=707240#opis\u0000Bez końca" ]
   }, {
@@ -158995,39 +158995,39 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-23T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704080#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-23T20:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704081#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-28T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704082#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-28T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704083#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-29T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704084#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-29T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704085#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-30T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704086#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-30T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704087#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-31T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704088#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Jak-zyc-zeby-nie-zwariowac?eid=704080#opis\u0000Jak żyć, żeby nie zwariować" ]
   }, {
@@ -159383,63 +159383,63 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-02T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704052#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-03T10:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704053#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-03T12:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704054#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-04T10:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704055#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-04T12:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704056#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-07T13:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704057#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-08T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704058#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-09T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704059#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-11T10:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704060#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-11T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704061#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-14T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704062#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-15T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704063#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-18T13:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704064#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-21T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704065#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-22T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=704066#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Zapomniana-wyspa?eid=704052#opis\u0000Zapomniana wyspa" ]
   }, {
@@ -159451,51 +159451,51 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-02T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701713#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-04T10:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701714#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-04T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701715#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-05T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701716#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-06T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701717#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-07T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701718#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-09T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701720#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-11T10:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701719#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-11T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701721#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-12T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701722#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-13T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701723#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-14T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Zapomniana-wyspa?eid=701724#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Zapomniana-wyspa?eid=701713#opis\u0000Zapomniana wyspa" ]
   }, {
@@ -165170,15 +165170,15 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-27T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700506#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-30T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700507#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-01T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700508#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Podrecznik-dla-superbohaterow?eid=700506#opis\u0000Podręcznik dla superbohaterów" ]
   }, {
@@ -165742,27 +165742,27 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-09T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707691#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-10T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707694#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-11T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707695#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-12T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707701#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-13T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707696#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-14T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=707697#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/OBCY?eid=707691#opis\u0000OBCY" ]
   }, {
@@ -165774,19 +165774,19 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=694465#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-27T18:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=694466#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-28T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=694467#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-09-29T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/OBCY?eid=694468#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/OBCY?eid=694465#opis\u0000OBCY" ]
   }, {
@@ -166995,23 +166995,23 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-23T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707257#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-25T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707268#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-26T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707269#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-27T17:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707270#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     }, {
       "dateTime" : "2026-10-28T18:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Gorzkie-swieta?eid=707271#opis",
-      "format" : [ ]
+      "format" : [ "2D", "NAP" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Gorzkie-swieta?eid=707257#opis\u0000Gorzkie święta" ]
   }, {
@@ -182307,19 +182307,19 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-03T14:30:00",
       "bookingUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704067#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-04T14:30:00",
       "bookingUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704068#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-07T12:00:00",
       "bookingUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704069#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-18T15:30:00",
       "bookingUrl" : "https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704070#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/DZIEN-DZIECKA-KSIEDZA-JANA-KACZKOWSKIEGO?eid=704067#opis\u0000Dzień dziecka księdza Jana Kaczkowskiego" ]
   }, {
@@ -182331,103 +182331,103 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-30T16:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=695861#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-09-30T19:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=695862#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-01T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707648#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-02T19:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707660#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-04T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707671#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-04T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707672#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-05T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707652#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-05T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707653#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-06T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707673#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-06T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707674#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-07T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707675#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-07T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707676#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-08T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707654#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-09T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707677#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-10T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707678#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-11T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707679#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-12T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707655#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-13T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707680#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-14T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707681#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-16T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707682#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-17T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707683#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-18T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707684#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-19T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707657#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-20T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707685#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-21T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707686#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Świt\u0000https://biletyna.pl/film/Lalka-2026?eid=695861#opis\u0000Lalka (2026)" ]
   }, {
@@ -182439,79 +182439,79 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-30T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700312#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-01T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700313#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-02T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700314#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-03T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700315#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-03T19:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700316#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-04T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700317#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-04T19:15:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700318#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-07T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700319#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-08T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700320#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-09T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700321#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-10T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700322#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-11T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700323#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-14T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700324#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-15T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700325#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-18T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700326#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-22T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700327#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-23T17:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700328#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-24T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700329#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-25T19:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=700330#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Lalka-2026?eid=700312#opis\u0000Lalka (2026)" ]
   }, {
@@ -182523,159 +182523,159 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-30T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=694471#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-09-30T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=694472#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-01T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707139#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-01T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707148#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-02T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707140#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-02T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707150#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-03T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707141#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-03T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707152#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-04T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707142#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-04T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707153#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-05T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707143#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-05T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707154#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-06T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707144#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-06T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707155#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-07T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707146#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-07T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707156#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-08T18:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=684487#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-09T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707166#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-09T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707167#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-10T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707168#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-10T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707169#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-11T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707170#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-11T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707171#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-12T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707172#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-12T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707165#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-13T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=699385#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-13T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707158#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-14T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707159#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-15T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707160#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-16T19:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707161#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-17T18:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707162#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-18T18:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707163#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-20T18:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707164#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-21T18:45:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707173#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-22T18:30:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707192#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-23T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707194#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-25T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707195#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-26T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707196#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     }, {
       "dateTime" : "2026-10-27T20:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Lalka-2026?eid=707197#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Lalka-2026?eid=694471#opis\u0000Lalka (2026)" ]
   }, {
@@ -182994,51 +182994,51 @@
     "showtimes" : [ {
       "dateTime" : "2026-10-02T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707208#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-03T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707210#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-04T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707211#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-05T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707212#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-06T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707213#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-07T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707214#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-09T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707215#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-10T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707216#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-11T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707217#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-12T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707218#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-14T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707219#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-10-15T17:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707220#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Teatr Elektryczny\u0000https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=707208#opis\u0000Tedi i magiczna lampa" ]
   }, {
@@ -183050,23 +183050,23 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-26T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699548#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-27T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699549#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-28T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699550#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-29T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699551#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     }, {
       "dateTime" : "2026-09-30T15:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699552#opis",
-      "format" : [ ]
+      "format" : [ "2D", "DUB" ]
     } ],
     "listingKeys" : [ "N\u0000Kino MOK\u0000https://biletyna.pl/film/Tedi-i-magiczna-lampa?eid=699548#opis\u0000Tedi i magiczna lampa" ]
   }, {
@@ -183794,7 +183794,7 @@
     "showtimes" : [ {
       "dateTime" : "2026-09-27T16:00:00",
       "bookingUrl" : "https://biletyna.pl/film/Dom-Dobry?eid=703207#opis",
-      "format" : [ ]
+      "format" : [ "2D" ]
     } ],
     "listingKeys" : [ "N\u0000Kinoteatr Rondo\u0000https://biletyna.pl/film/Dom-Dobry?eid=703207#opis\u0000Dom Dobry" ]
   }, {
