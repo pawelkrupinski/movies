@@ -50,9 +50,9 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 - [design/indy-feed-link-trust.md](design/indy-feed-link-trust.md) — the UK Indy venues' TMDB link stands unless the
   venue's own year, director or running time contradicts it (`Trust.StandsUnlessContradicted`): meaning, why only
   Indy, the measurement, Nuisance Bear and the risk (2026-12-06).
-- [design/kept-backs-overrule-rival.md](design/kept-backs-overrule-rival.md) — a kept listing counts toward overruling a
-  feed link to its rival, and is not kept apart from a node overruled toward its own film: DE "Lauras Stern", the
-  measure (2026-12-12).
+- [design/kept-backs-overrule-rival.md](design/kept-backs-overrule-rival.md) — a kept billing of the title tops up a
+  feed link's overrule a present source starts: DE "Lauras Stern", the forms measured, and why the what-if and the CI
+  measure disagreed on kept listings (2026-12-12).
 - [design/identity-model-memory.md](design/identity-model-memory.md) — what the identity model holds per candidate film
   and node (MAT over the 2026-12-07 dumps), the cuts ranked by MB per complexity, and the take-neutral stages landed
   (a film's cast in one array; resident records lean).
