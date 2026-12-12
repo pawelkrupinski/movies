@@ -122,11 +122,24 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
    *  (`namesBeside`). */
   private def titleLink(first: EvidenceNode, second: EvidenceNode): Option[(Int, String)] =
     links.tier(first, second).filter { case (tier, _) => tier != 4 ||
-      (segmentOf(first, second) && !namesBeside(second, first.evidence.cleanTitle)) ||
-      (segmentOf(second, first) && !namesBeside(first, second.evidence.cleanTitle)) }
+      (segmentOf(first, second) && !namesBeside(second, first.evidence.cleanTitle) && !namesakes(first)) ||
+      (segmentOf(second, first) && !namesBeside(first, second.evidence.cleanTitle) && !namesakes(second)) }
+
+  /** Does `whole`, publishing nothing but its title, name two films exactly -- two takeable candidates titled as it is
+   *  (their own, original or alternative title)? Its title is then no evidence for the decorated sibling's film over its namesake's,
+   *  and the segment must not decide between them for it: DE Astor's bare "Die Unbestechlichen" (Pakula's 1976 film,
+   *  the 2005 one, De Palma's 1987 "The Untouchables") went with Cineplex Hamm's "The Untouchables - Die Unbestechlichen"
+   *  until ZOO PALAST's credited 1976 billing arrived, and back (drift seed 615). */
+  private def namesakes(whole: EvidenceNode): Boolean =
+    !whole.evidence.measured.publishesAFact &&
+      families.scoredOf(whole).filter(s => s.takeable && s.category("title").exists(ConstraintEdges.ExactTitles))
+        .map(_.candidate.tmdbId).distinct.sizeIs >= 2
 }
 
 private[identity] object ConstraintEdges {
+  /** The title relations under which a title IS one of a film's titles, whole: its own, its original, or one TMDB files it under. */
+  private val ExactTitles = Set("exact", "original", "alternative")
+
   /** Two nodes sharing a block key, with the film each holds (accepted or voted). */
   private final case class Pair(first: EvidenceNode, second: EvidenceNode, firstFilm: Option[TmdbId], secondFilm: Option[TmdbId]) {
     def sameFilm: Boolean = firstFilm.isDefined && firstFilm == secondFilm
