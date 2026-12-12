@@ -59,10 +59,18 @@ class TaquillaClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
     doomsday.movie.runtimeMinutes.value shouldBe 165
     doomsday.synopsis.value should startWith ("Primera de las dos películas")
     doomsday.filmUrl.value shouldBe "https://www.taquilla.com/entradas/vengadores-doomsday"
-    doomsday.externalIds shouldBe Map("taquilla" -> "7481722")
+    // The catalogue row's IMDb title id rides along as a catalogue id the identity model maps to TMDB.
+    doomsday.externalIds shouldBe Map("taquilla" -> "7481722", "imdb" -> "tt21357150")
     doomsday.posterUrl.value should startWith ("https://")
     // "PDC" is a certificate still pending: none, not "PDC".
     doomsday.ageRating shouldBe None
+  }
+
+  it should "keep the opening date of a film with no production year as an upper bound only" in {
+    val coyote = film("Coyote vs. Acme")
+    coyote.movie.releaseYear shouldBe None
+    coyote.movie.releaseYearUpperBound.value shouldBe 2026
+    coyote.externalIds("imdb") shouldBe "tt1756855"
   }
 
   it should "book at the chain's own ticketing page, and read its version off the link" in {

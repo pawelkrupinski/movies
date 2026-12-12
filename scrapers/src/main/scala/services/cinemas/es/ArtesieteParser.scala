@@ -58,6 +58,8 @@ object ArtesieteParser {
         runtimeMinutes = field(first, "Duracion").flatMap(_.toIntOption).filter(_ > 0),
         genres         = field(first, "NombreGenero").toSeq,
         originalTitle  = field(first, "TituloOriginal").filterNot(_.equalsIgnoreCase(title)),
+        // `FechaEstreno` is the Spanish opening, a re-release's included (Vengadores: Endgame: 2026): an upper bound only.
+        releaseYearUpperBound = ScraperParse.premiereYear(field(first, "FechaEstreno")),
       ),
       cinema      = cinema,
       posterUrl   = field(first, "Cartel").map(file => s"$baseUrl/Posters/$file"),

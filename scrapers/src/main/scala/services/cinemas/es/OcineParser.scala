@@ -75,6 +75,8 @@ object OcineParser {
         runtimeMinutes = field(root, "durada").flatMap(_.toIntOption).filter(_ > 0),
         genres         = field(root, "genereComercial").toSeq,
         originalTitle  = field(root, "titolOriginal").filterNot(_.equalsIgnoreCase(title)),
+        // `dataEstrena` is the opening at this chain, a re-release's included: an upper bound only.
+        releaseYearUpperBound = ScraperParse.premiereYear(field(root, "dataEstrena")),
         rawTitle       = Option.when(title != rawTitle)(rawTitle),
       )
       CinemaMovie(

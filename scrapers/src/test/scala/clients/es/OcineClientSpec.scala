@@ -59,6 +59,10 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues with _
     odyssey.synopsis should not be empty
     odyssey.filmUrl.value shouldBe "https://tickets.ocinegirona.es/#/DetallPelicula/10311"
     odyssey.externalIds shouldBe Map("ocine" -> "10311")
+    // `dataEstrena` dates the opening at the chain, never the film: an upper bound, no release year.
+    odyssey.movie.releaseYear shouldBe None
+    odyssey.movie.releaseYearUpperBound.value shouldBe 2026
+    film("Cronos").movie.releaseYearUpperBound shouldBe None   // no opening date stated
     // The payload's poster is an inline JPEG, not a URL.
     odyssey.posterUrl shouldBe None
   }

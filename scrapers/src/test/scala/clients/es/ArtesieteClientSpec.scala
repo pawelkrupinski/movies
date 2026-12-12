@@ -53,6 +53,10 @@ class ArtesieteClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
     doomsday.posterUrl.value shouldBe "https://latorre.artesiete.es/Posters/avengersdoomsday.jpg"
     doomsday.externalIds shouldBe Map("artesiete" -> "15900")
     doomsday.ageRating shouldBe None   // "Pendiente de Calificacion"
+    // `FechaEstreno` is the Spanish opening, a re-release's too: an upper bound, never the film's year.
+    doomsday.movie.releaseYear shouldBe None
+    doomsday.movie.releaseYearUpperBound.value shouldBe 2026
+    film("VENGADORES: ENDGAME").movie.releaseYearUpperBound.value shouldBe 2026
   }
 
   it should "tag an original-version session with its version" in {

@@ -7,6 +7,7 @@ import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.es.SpanishFeedText.{certificate, field, fold}
+import services.identity.vocabulary.CatalogueSources
 import tools.TimeValue
 
 /**
@@ -61,16 +62,19 @@ object TaquillaParser {
     }.distinctBy(s => (s.dateTime, s.bookingUrl)).sortBy(_.dateTime)
 
     def meta(key: String): Option[String] = info.flatMap(field(_, key)).filterNot(_ == "0")
+    val releaseYear = meta("date_published").flatMap(_.take(4).toIntOption)
     Option.when(showtimes.nonEmpty) {
       CinemaMovie(
         movie = Movie(
           title          = title,
           runtimeMinutes = meta("duration").flatMap(_.toIntOption).filter(_ > 0),
-          releaseYear    = meta("date_published").flatMap(_.take(4).toIntOption),
+          releaseYear    = releaseYear,
           countries      = list(meta("country_of_origin")),
           genres         = list(meta("genres")),
           originalTitle  = meta("original_title").filterNot(_.equalsIgnoreCase(title)),
           rawTitle       = Option.when(title != rawTitle)(rawTitle),
+          // `first_release` is the opening in Spain, a re-release's included: an upper bound, where no year is stated.
+          releaseYearUpperBound = ScraperParse.premiereYear(meta("first_release")).filter(_ => releaseYear.isEmpty),
         ),
         cinema      = cinema,
         posterUrl   = field(first, "entity_img_url"),
@@ -79,7 +83,7 @@ object TaquillaParser {
         cast        = list(meta("actors")),
         director    = list(meta("director")),
         showtimes   = showtimes,
-        externalIds = Map("taquilla" -> id.toString),
+        externalIds = Map("taquilla" -> id.toString) ++ meta("imdb_id").filter(ImdbTitle.matches).map(CatalogueSources.Imdb -> _),
         trailerUrl  = meta("trailer"),
         ageRating   = meta("content_rating").flatMap(certificate),
       )
@@ -99,6 +103,8 @@ object TaquillaParser {
       Showtime(LocalDateTime.of(date, time), sellLink.orElse(field(s, "sminprice_url")), None,
         formatTokens(field(s, "sname").getOrElse("") + linked, title))
     }
+  /** The IMDb title id Taquilla's catalogue row states (50 of 53 recorded films): the catalogue take maps it to TMDB. */
+  private val ImdbTitle = """tt\d+""".r
   private val LinkLanguage = """[?&]language=([A-Za-z.]+)""".r
 
   /** The markers the session's name adds to the film's — "VOSE Clayface",

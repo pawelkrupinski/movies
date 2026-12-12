@@ -124,6 +124,11 @@ private[cinemas] object ScraperParse {
   /** The JSON `text` holds; `None` when it is no JSON at all (an error page, a changed endpoint). */
   def json(text: String): Option[JsValue] = JsonText.parsed(text)
 
+  /** The year of a feed's premiere or opening date ("2026-09-18", "2026-09-18T00:00:00Z"). It dates an event, never the
+   *  film (a re-release or advance sale carries its own date), so a client stores it as `releaseYearUpperBound`, and only
+   *  where the feed states no production year. */
+  def premiereYear(raw: Option[String]): Option[Int] = raw.flatMap(_.take(4).toIntOption).filter(_ > 1800)
+
   /** The day of an ISO local date-time (`2026-08-30T11:10:00`) or, failing that, of the date its first ten characters
     * print; `None` for neither. */
   def isoDay(text: String): Option[LocalDate] =
