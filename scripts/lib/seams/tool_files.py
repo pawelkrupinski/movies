@@ -31,6 +31,7 @@ Real-filesystem INTEGRATION tests stay where the filesystem IS the behaviour (at
 lock files, the CLI black-box harness): this seam is for a tool's own reads and writes."""
 from __future__ import annotations
 
+import errno
 import io
 import os
 import shutil
@@ -69,6 +70,7 @@ class Disk(Protocol):
 
     def rename(self, source: str, target: str) -> None: ...                # OSError; never onto a filled directory
 
+    def move(self, source: str, target: str) -> None: ...                  # as `mv`: a rename, a copy then removal across devices; OSError
     def copy_tree(self, source: str, target: str) -> None: ...             # whole, into `target` (merged), mtimes and links kept
 
     def link(self, source: str, target: str) -> None: ...                  # `ln -f`: target made to hold source (a hard link, else a copy), FileNotFoundError
@@ -127,6 +129,9 @@ class LocalDisk:
     def rename(self, source: str, target: str) -> None:
         os.rename(source, target)
 
+    def move(self, source: str, target: str) -> None:
+        shutil.move(source, target)
+
     def copy_tree(self, source: str, target: str) -> None:
         shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
 
@@ -136,7 +141,9 @@ class LocalDisk:
             os.remove(target)
         try:
             os.link(source, target)
-        except OSError:
+        except OSError as refused:
+            if refused.errno != errno.EXDEV:
+                raise
             shutil.copyfile(source, target)
 
     def make_scratch(self, prefix: str) -> str:
@@ -234,6 +241,9 @@ class InMemoryDisk:
         self.files = {moved(p, source, target): data for p, data in self.files.items()}
         self.stamps = {moved(p, source, target): when for p, when in self.stamps.items()}
         self.directories = {moved(p, source, target) for p in self.directories}
+
+    def move(self, source: str, target: str) -> None:
+        self.rename(source, target)
 
     def copy_tree(self, source: str, target: str) -> None:
         if source not in self.directories:
@@ -335,6 +345,10 @@ class Files:
 
     def is_link(self, path: str) -> bool:
         return self.disk.is_link(self.path(path))
+
+    def move(self, source: str, target: str) -> None:
+        """`mv source target`: renamed, or copied and removed where the two are on different devices."""
+        self.disk.move(self.path(source), self.path(target))
 
     def link_file(self, source: str, target: str) -> None:
         """`ln -f source target`: `target` replaced by a hard link to `source` (a copy across devices), so a large

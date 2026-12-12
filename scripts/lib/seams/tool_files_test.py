@@ -6,11 +6,13 @@ sorted and filtered, `under` walks every file, a removal of nothing is fine unle
 against the base. Each disk's own boundary (the real one's atomic temporary, the in-memory one's clock) beside it."""
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from seams import tool_files  # noqa: E402
@@ -188,6 +190,16 @@ class Contract:
             with self.assertRaises(FileNotFoundError):
                 self.f.copy_tree("none", "dst/none")
 
+        def test_a_move_takes_a_file_or_a_directory_whole_and_the_source_is_gone(self) -> None:
+            self.f.write_text("src/a.txt", "a")
+            self.f.write_text("dir/deep/b.txt", "b")
+            self.f.move("src/a.txt", "dst-a.txt")
+            self.f.move("dir", "dst-dir")
+            self.assertEqual(("a", "b"), (self.f.read_text("dst-a.txt"), self.f.read_text("dst-dir/deep/b.txt")))
+            self.assertFalse(self.f.exists("src/a.txt") or self.f.exists("dir"))
+            with self.assertRaises(OSError):
+                self.f.move("none", "elsewhere")
+
         def test_lines_are_the_texts_lines_with_their_newlines_and_a_missing_file_fails_at_the_first(self) -> None:
             self.f.write_text("log.txt", "one\ntwo\nlast")
             self.assertEqual(["one\n", "two\n", "last"], list(self.f.lines("log.txt")))
@@ -252,6 +264,24 @@ class LocalDiskContractTest(Contract.FilesContract):
         with self.f.scratch("real-") as scratch:
             self.assertEqual(os.path.realpath(scratch), scratch)
             self.assertNotIn("tmp-link", scratch)
+
+    def test_a_link_file_is_a_hard_link_on_one_device_and_a_copy_only_on_exdev(self) -> None:
+        self.f.write_text("a.bin", "big")
+        self.f.link_file("a.bin", "b.bin")
+        self.assertEqual(os.stat(self.f.path("a.bin")).st_ino, os.stat(self.f.path("b.bin")).st_ino)
+        crossing = OSError(errno.EXDEV, "cross-device")
+        with mock.patch("os.link", side_effect=crossing):
+            self.f.link_file("a.bin", "c.bin")
+        self.assertNotEqual(os.stat(self.f.path("a.bin")).st_ino, os.stat(self.f.path("c.bin")).st_ino)
+        self.assertEqual("big", self.f.read_text("c.bin"))
+        with mock.patch("os.link", side_effect=OSError(errno.EPERM, "refused")), self.assertRaises(OSError):
+            self.f.link_file("a.bin", "d.bin")
+
+    def test_a_move_across_devices_copies_then_removes(self) -> None:
+        self.f.write_text("src/a.txt", "a")
+        with mock.patch("os.rename", side_effect=OSError(errno.EXDEV, "cross-device")):
+            self.f.move("src/a.txt", "dst.txt")
+        self.assertEqual(("a", False), (self.f.read_text("dst.txt"), self.f.exists("src/a.txt")))
 
     def test_a_replacement_keeps_its_mode(self) -> None:
         self.f.replace_text("run.sh", "#!/bin/sh\n", mode=0o755)

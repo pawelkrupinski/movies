@@ -2,6 +2,7 @@
 folded into one past CONVERGENCE_FILL_FOLD_AT), over the fill tool's own release reads and writes."""
 from __future__ import annotations
 
+import io
 import os
 import re
 import sys
@@ -52,8 +53,13 @@ def count_tabbed(lines: Iterable[str]) -> int:
     return sum(1 for line in lines if "\t" in line)
 
 
+def file_lines(files: Files, path: str) -> List[str]:
+    """The file's lines as `open(path)` iterates them: universal newlines, each ending in "\n"."""
+    return list(io.TextIOWrapper(io.BytesIO(files.read_bytes(path)), encoding="utf-8"))
+
+
 def tabbed(files: Files, path: str) -> int:
-    return count_tabbed(files.read_text(path).split("\n"))
+    return count_tabbed(file_lines(files, path))
 
 
 def keys_of(text: str) -> Set[str]:
@@ -108,7 +114,7 @@ def skip_refused(fill: Release, out: str, refused: List[str], kept: int) -> None
         return
     before = tabbed(files, out)
     keys = refused_keys(files, skip)
-    files.write_text(out, "".join(without_keys(files.read_text(out).splitlines(keepends=True), keys)))
+    files.write_text(out, "".join(without_keys(file_lines(files, out), keys)))
     sys.stderr.write(f"::notice::skipping {before - tabbed(files, out)} gap(s) an origin refused in the last {kept} fill(s)\n")
 
 

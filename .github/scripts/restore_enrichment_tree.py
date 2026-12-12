@@ -85,8 +85,8 @@ class Restore:
         if status == 0:
             # Both spellings of the working tree only in the moment between a first zstd publish and its deleting the
             # gzip it replaced: the zstd one is the newer.
-            if self.files.list(self.archives, ".tar.zst"):
-                for gzip in self.files.list(self.archives, ".tar.gz"):
+            if self.archived(".tar.zst"):
+                for gzip in self.archived(".tar.gz"):
                     self.files.remove(os.path.join(self.archives, gzip))
             print(f"enrichment tree {self.asset} from release {tag}", flush=True)
             return None
@@ -123,14 +123,22 @@ class Restore:
         ended = self.fetched(tag)
         return self.unpacked_first() if ended is None else ended
 
+    def archived(self, suffix: str = "") -> List[str]:
+        """The archives' names ending in `suffix`, as glob's `*` lists them: no dotfiles."""
+        return visible(self.files.list(self.archives, suffix))
+
     def unpacked_first(self) -> int:
         """The first archive fetched, unpacked; none fetched is a live fetch for this leg."""
-        trees = self.files.list(self.archives)
+        trees = self.archived()
         if not trees:
             print(f"no enrichment capture found for {self.code} — this leg fetches live and publishes the result",
                   flush=True)
             return 0
         return self.unpacked(os.path.join(self.archives, trees[0]))
+
+
+def visible(names: List[str]) -> List[str]:
+    return [name for name in names if not name.startswith(".")]
 
 
 def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:

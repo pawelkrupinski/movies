@@ -107,12 +107,15 @@ def move_tree_in(setup: convergence_release.Step, stage: str) -> None:
         if files.exists(target) or files.is_link(target):
             setup.run_or_exit(["cp", "-a", f"{entry}/.", f"{target}/"])
         else:
-            files.disk.rename(files.path(entry), files.path(target))
+            files.move(entry, target)
 
 
 def named(files: Files, root: str, suffix: str) -> int:
-    """`find <root> -type f -name '*<suffix>' | wc -l`."""
-    return sum(1 for path in files.walk(files.path(root)) if path.endswith(suffix)) if files.is_dir(root) else 0
+    """`find <root> -name '*<suffix>' | wc -l`: files and directories alike (a linked directory counted, never entered)."""
+    if not files.is_dir(root):
+        return 0
+    below = [os.path.join(root, name) for name in files.list(root)]
+    return sum(p.endswith(suffix) + (named(files, p, suffix) if not files.is_link(p) else 0) for p in below)
 
 
 def unpack(setup: convergence_release.Step, code: str, mode: str) -> int:

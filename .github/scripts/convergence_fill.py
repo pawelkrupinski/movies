@@ -32,7 +32,6 @@ A fill it cannot DOWNLOAD or unpack, asked three times, fails `unpack` the same 
 replaying without it would decide its verdict on a pair it never replayed. (convergence_fill_folds.py: gaps and fold)"""
 from __future__ import annotations
 
-import io
 import os
 import re
 import sys
@@ -72,7 +71,7 @@ class Fill(convergence_release.Step):
 
     def quietly(self) -> "Fill":
         """This tool with its own lines set aside, as `"$0" <subcommand> > /dev/null` ran it."""
-        return Fill(self.env, self.runner, io.StringIO(), self.clock, self.files)
+        return Fill(self.env, self.runner, convergence_release.Discard(), self.clock, self.files)
 
     def seconds(self, variable: str, default: int) -> int:
         return int(self.env.get(variable) or default)

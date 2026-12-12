@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime
 import io
 import os
+import pathlib
 import sys
 import unittest
 from typing import List, Optional
@@ -73,6 +74,56 @@ class FillFilesTest(unittest.TestCase):
         fill.quietly().say("set aside")
         fill.say("kept")
         self.assertEqual("kept\n", fill.out.getvalue())  # type: ignore[attr-defined]
+
+
+class ParityTest(unittest.TestCase):
+    """The rewrites kept to what the code they replaced did, against that code on a real file."""
+
+    GAPS = "a\tGET\r\nb\tGET\nc\t\rGET\rd\tGET\n\xe9\tGET\nno-tab\r\n"
+
+    def test_the_refused_gap_rewrite_and_count_are_byte_identical_to_the_open_based_original(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "gaps.tsv")
+            with open(path, "wb") as f:
+                f.write(self.GAPS.encode("utf-8"))
+            keys = {"a", "\xe9"}
+            with open(path) as f:  # the original: universal newlines, lines kept as iterated
+                old_count = folds.count_tabbed(f)
+            with open(path) as f:
+                old_kept = folds.without_keys(f, keys)
+            with open(path, "w") as f:
+                f.writelines(old_kept)
+            old_bytes = pathlib.Path(path).read_bytes()
+            with open(path, "wb") as f:
+                f.write(self.GAPS.encode("utf-8"))
+            files = Files.here()
+            self.assertEqual(old_count, folds.tabbed(files, path))
+            files.write_text(path, "".join(folds.without_keys(folds.file_lines(files, path), keys)))
+            self.assertEqual(old_bytes, pathlib.Path(path).read_bytes())
+
+    def test_named_counts_files_and_directories_alike_and_enters_no_link(self) -> None:
+        files = Files.in_memory()
+        files.write_text("cache/one.entry", "")
+        files.write_text("cache/deep.entry/inner.entry", "")
+        files.write_text("cache/linked/x.entry", "")
+        assert isinstance(files.disk, InMemoryDisk)
+        files.disk.links.add(files.path("cache/linked"))
+        files.write_text("cache/other.txt", "")
+        self.assertEqual(3, convergence_setup_unpack.named(files, "cache", ".entry"))
+
+    def test_a_dotfile_among_the_archives_is_no_archive(self) -> None:
+        files = Files.in_memory()
+        files.write_text("stage.archive/.hidden.tar.zst", "")
+        files.write_text("stage.archive/enrichment-us.tar.gz", "")
+        restore = restore_enrichment_tree.Restore("us", "record", "stage", {}, ScriptedRunner(), files)
+        self.assertEqual(([], ["enrichment-us.tar.gz"]), (restore.archived(".tar.zst"), restore.archived()))
+
+    def test_the_quiet_fill_keeps_none_of_what_it_says(self) -> None:
+        quiet = fill_of(Files.in_memory()).quietly()
+        quiet.say("lots of fill output")
+        self.assertFalse(hasattr(quiet.out, "getvalue"))
+        self.assertIsInstance(quiet.out, convergence_release.Discard)
 
 
 class FakeRelease:

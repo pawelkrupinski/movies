@@ -4,6 +4,7 @@ recording time. gh's own messages go to stderr as they came; a candidate for scr
 from __future__ import annotations
 
 import datetime
+import io
 import os
 import sys
 from typing import Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, TextIO, Type
@@ -20,6 +21,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 GH_OPTIONAL = os.path.join(ROOT, "scripts/ci/gh-optional.sh")
 GH_RELEASE = os.path.join(ROOT, "scripts/ci/gh-release.sh")
 TOOL_CONVENTIONS = os.path.join(ROOT, "scripts/tool-conventions")  # a release write, retried on GitHub's transient answers
+
+
+class Discard(io.TextIOBase):
+    """A stdout that keeps nothing: what `> /dev/null` was, no file opened and no output held."""
+
+    def write(self, text: str) -> int:
+        return len(text)
 
 
 class Exit(Exception):
