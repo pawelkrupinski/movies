@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import unittest
 
@@ -449,6 +450,18 @@ class GatherTest(unittest.TestCase):
         out = printed.getvalue()
         self.assertIn("NOTE the mirror is not readable", out)
         self.assertIn("no take change of it kept", out)
+
+
+class LauncherTest(unittest.TestCase):
+    def test_the_launcher_runs_a_dump_under_isolated_python_and_finds_its_sibling_modules(self):
+        # scripts/flip-timeline runs `python3 -I`, which drops this directory and scripts/lib from sys.path; --help
+        # is answered by the shell before python starts, so a dump is replayed instead.
+        here = os.path.dirname(os.path.abspath(__file__))
+        dump = os.path.join(FIXTURES, "all-de-geister.json")
+        done = subprocess.run([os.path.join(here, "flip-timeline"), "de", "--all", "--summary", "--from", dump],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertIn("all reversals", done.stdout)
 
 
 if __name__ == "__main__":

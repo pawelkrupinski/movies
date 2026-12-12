@@ -41,15 +41,19 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import sys
 from typing import TextIO
 
-import flip_timeline_outside as outside
-from seams.tool_files import Files
-from flip_timeline_gather import Run, gather, gather_all
-from flip_timeline_model import Json, ask_needle, iso as _iso, merge_logged, parse_projection, title_pattern
-from flip_timeline_render import TSV_COLUMNS, render, render_all
-from flip_timeline_reversals import CLASSES, analyse_all
+# The launcher runs `python3 -I`, which puts neither this directory nor scripts/lib on sys.path: this module does.
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
+import flip_timeline_outside as outside  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from flip_timeline_gather import Run, gather, gather_all  # noqa: E402
+from flip_timeline_model import Json, ask_needle, iso as _iso, merge_logged, parse_projection, title_pattern  # noqa: E402
+from flip_timeline_render import TSV_COLUMNS, render, render_all  # noqa: E402
+from flip_timeline_reversals import CLASSES, analyse_all  # noqa: E402
 
 __all__ = ["CLASSES", "TSV_COLUMNS", "_iso", "analyse_all", "ask_needle", "main", "merge_logged", "parse_args", "parse_projection",
            "render", "render_all", "title_pattern"]
