@@ -71,8 +71,15 @@ class SupervisionTest(MirrorCase):
         self.start(KINOWO_MIRROR_STALENESS_TIMEOUT="1")
         self.until_tailing()
         self.assertEqual(1, len(self.lines("kinowo: staleness check could not run (exit 124) — tailing anyway")))
-        self.until("the hung check was left running", lambda: gone(int(str(self.mongosh_calls("staleness")[0]["pid"]))))
+        self.until("the hung check was left running", lambda: not self.staleness_checks_running())
         self.assertEqual([], self.mongosh_calls("seed"))
+
+    def staleness_checks_running(self) -> list[str]:
+        """This case's fake mongosh still running a staleness check, read off the process table, not mongosh.log: the cut
+        off can TERM the fake before it logs its call, its start slow on a loaded runner (Tool self-tests 48671604796:
+        no staleness line to read a pid from, the daemon's exit 124 said)."""
+        table = subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout
+        return [line for line in table.splitlines() if self.fakes.bin in line and "staleness.js" in line]
 
     @unittest.skipUnless(NODE, "no node")
     def test_a_what_if_fence_in_force_holds_the_reseed_audit_of_its_database_alone(self) -> None:
