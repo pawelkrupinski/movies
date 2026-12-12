@@ -16,16 +16,18 @@ import re
 import sys
 from typing import Any, Dict, List
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
+
 DEFINITION = r"(?:(?:final|sealed|abstract|case|implicit|open|private(?:\[\w+\])?|protected(?:\[\w+\])?|override|inline|transparent|lazy)\s+)*"
 
 
-def read_rows(path):
+def read_rows(files: Files, path: str):
     rows = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            if line.strip():
-                kind, verdict, name, module, source = line.rstrip("\n").split("\t")
-                rows.append({"kind": kind, "verdict": verdict, "name": name, "module": module, "source": source})
+    for line in files.read_text(path).splitlines():
+        if line.strip():
+            kind, verdict, name, module, source = line.split("\t")
+            rows.append({"kind": kind, "verdict": verdict, "name": name, "module": module, "source": source})
     return rows
 
 
@@ -65,17 +67,16 @@ def size(row, text):
     return 0
 
 
-def source_text(path: str) -> str:
+def source_text(files: Files, path: str) -> str:
     """The source's text, "" when it cannot be read."""
     try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
+        return files.read_text(path)
     except OSError:
         return ""
 
 
-def ranked(rows: List[Dict[str, Any]], root: str) -> List[Dict[str, Any]]:
-    texts = {row["source"]: source_text(os.path.join(root, row["source"])) for row in rows}
+def ranked(files: Files, rows: List[Dict[str, Any]], root: str) -> List[Dict[str, Any]]:
+    texts = {row["source"]: source_text(files, os.path.join(root, row["source"])) for row in rows}
     return ranked_by_size(rows, texts)
 
 
@@ -108,14 +109,14 @@ def report(rows):
     return out
 
 
-def main(argv):
+def main(argv, files: Files):
     parser = argparse.ArgumentParser(prog="dead_code.py")
     parser.add_argument("rows")
     parser.add_argument("--root", default=".")
     args = parser.parse_args(argv)
-    print("\n".join(report(ranked(read_rows(args.rows), args.root))))
+    print("\n".join(report(ranked(files, read_rows(files, args.rows), args.root))))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

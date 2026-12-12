@@ -22,6 +22,7 @@ import ios_compile_check  # noqa: E402
 import ios_release  # noqa: E402
 import mongo_grants  # noqa: E402
 import scalafix_organize  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import touched_methods  # noqa: E402
 
 
@@ -138,7 +139,7 @@ class DeadCodeRankingTest(unittest.TestCase):
         self.assertEqual(3, big["lines"])
 
     def test_a_source_that_cannot_be_read_is_empty(self) -> None:
-        self.assertEqual("", dead_code.source_text("/no/such/source.scala"))
+        self.assertEqual("", dead_code.source_text(Files.in_memory(), "/no/such/source.scala"))
 
 
 if __name__ == "__main__":

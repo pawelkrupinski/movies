@@ -13,7 +13,11 @@ import unittest
 from typing import List
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import identity_boot_cost_cli as cost  # noqa: E402
+import tool_process  # noqa: E402
 from harness import cli_harness  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ROOT = cli_harness.ROOT
 CLASSPATH = "/cp/worker-test-classes:/cp/scala-library.jar"
@@ -135,6 +139,41 @@ class IdentityBootCostCliTest(cli_harness.ToolCase):
                                  if line.startswith("THE IDENTITY BOOT-COST CHECK")]), done.stdout)
         self.assertIn("Exit 0 within the baseline (or updated); 1 a phase's bytes a family rose past the tolerance; "
                       "2 the measure failed.", done.stdout.splitlines())
+
+
+class LoggingRunner:
+    """A runner whose one command exits `code` after writing `log_text` to its log, on the in-memory disk."""
+
+    def __init__(self, files: Files, code: int, log_text: str) -> None:
+        self.files, self.code, self.log_text = files, code, log_text
+
+    def run(self, command: tool_process.Command) -> int:
+        self.files.write_text(command.log or "", self.log_text)
+        return self.code
+
+    def capture(self, command: tool_process.Command) -> tool_process.Captured:
+        raise AssertionError("the boot-cost classpath step only runs")
+
+
+class ClasspathInMemoryTest(unittest.TestCase):
+    def test_the_classpath_is_the_last_absolute_line_of_sbts_log(self) -> None:
+        files = Files.in_memory()
+        files.make_directories("/out")
+        runner = LoggingRunner(files, 0, "[info] compiling\n/cp/old\n/cp/worker-test-classes\n")
+        self.assertEqual("/cp/worker-test-classes", cost.BootCost({}, runner, files, "/out").classpath())
+
+    def test_a_failed_step_names_its_log_and_shows_its_tail(self) -> None:
+        files = Files.in_memory()
+        files.make_directories("/out")
+        runner = LoggingRunner(files, 1, "".join(f"line {n}\n" for n in range(40)))
+        with self.assertRaises(cost.NoVerdict) as raised:
+            cost.BootCost({}, runner, files, "/out").classpath()
+        self.assertIn("(log: /out/sbt.log)", str(raised.exception))
+
+    def test_a_log_with_bytes_that_are_not_utf8_is_read_with_replacement(self) -> None:
+        files = Files.in_memory()
+        files.disk.write("/log", b"ok \xff\n")
+        self.assertEqual("ok \ufffd\n", cost.read(files, "/log"))
 
 
 if __name__ == "__main__":

@@ -32,6 +32,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "ci"))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from seams.tool_files import Files  # noqa: E402
 from recording_diff_compare import (  # noqa: E402
     compare_corpus as compare_corpus, compare_origins as compare_origins, field_values, fold, health, load_corpus as load_corpus, Manifest,
     pair_listings, same_field, venues_of)
@@ -274,18 +276,15 @@ def _names(items, limit):
     return ", ".join(items[:limit]) + (f", … {len(items) - limit} more" if len(items) > limit else "") if items else "—"
 
 
-def _coverage(directory, cc):
+def _coverage(files: Files, directory, cc):
     path = os.path.join(directory, "corpus", f"prod-coverage-{cc}.json")
-    if not os.path.isfile(path):
-        return {}
-    with open(path) as handle:
-        return json.load(handle)
+    return json.loads(files.read_text(path)) if files.is_file(path) else {}
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv):
+def main(argv, files: Files):
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("cc")
     parser.add_argument("dir_a")
@@ -300,20 +299,20 @@ def main(argv):
     parser.add_argument("--label-b", default="B")
     args = parser.parse_args(argv)
 
-    corpora = [load_corpus(os.path.join(d, "corpus"), args.cc) for d in (args.dir_a, args.dir_b)]
+    corpora = [load_corpus(files, os.path.join(d, "corpus"), args.cc) for d in (args.dir_a, args.dir_b)]
     manifests = []
     for directory, since, label in ((args.dir_a, args.since_a, args.label_a), (args.dir_b, args.since_b, args.label_b)):
         tree = os.path.join(directory, f"enrichment-{args.cc}")
-        if since and os.path.isdir(tree):
+        if since and files.is_dir(tree):
             cache = os.path.join(args.health_cache, f"{label}-{args.cc}.json") if args.health_cache else None
-            manifests.append(health(tree, since, cache))
+            manifests.append(health(files, tree, since, cache))
         else:
             manifests.append(None)
-    coverage = (_coverage(args.dir_a, args.cc), _coverage(args.dir_b, args.cc))
+    coverage = (_coverage(files, args.dir_a, args.cc), _coverage(files, args.dir_b, args.cc))
     sys.stdout.write(report(args.cc, corpora[0], corpora[1], manifests[0], manifests[1], args.venue, args.limit,
                             coverage if any(coverage) else None, (args.label_a, args.label_b), args.title))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

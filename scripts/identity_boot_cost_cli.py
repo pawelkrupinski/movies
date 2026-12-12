@@ -22,9 +22,7 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import List, Mapping, Optional
 
@@ -32,6 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from processes import tool_python  # noqa: E402
 
 TOOL = "identity-boot-cost"
@@ -75,25 +74,24 @@ def parsed(argv: List[str]) -> Optional[Options]:
     return o
 
 
-def read(path: str) -> str:
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read()
+def read(files: Files, path: str) -> str:
+    return files.read_bytes(path).decode("utf-8", errors="replace")
 
 
-def tail(path: str, lines: int) -> str:
+def tail(files: Files, path: str, lines: int) -> str:
     """`tail -n <lines>`: the file's last lines, as they end."""
-    return "".join(read(path).splitlines(keepends=True)[-lines:])
+    return "".join(read(files, path).splitlines(keepends=True)[-lines:])
 
 
 class BootCost:
-    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, out: str) -> None:
-        self.env, self.runner, self.out = env, runner, out
+    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, files: Files, out: str) -> None:
+        self.env, self.runner, self.files, self.out = env, runner, files, out
 
     def logged(self, argv: List[str], log: str, failed: str) -> None:
         """`argv` from the checkout, its output in `log`; NoVerdict, the log's tail shown, when it failed."""
         path = os.path.join(self.out, log)
         if self.runner.run(tool_process.Command(argv, self.env, log=path, cwd=ROOT)) != 0:
-            sys.stderr.write(tail(path, 30))
+            sys.stderr.write(tail(self.files, path, 30))
             raise NoVerdict(f"{failed} (log: {path})")
 
     def classpath(self) -> str:
@@ -101,7 +99,7 @@ class BootCost:
         sbt = self.env.get("KINOWO_BOOT_COST_SBT") or os.path.join(ROOT, "scripts", "sbt-warm")
         self.logged([sbt, "worker/Test/compile", "export worker/Test/fullClasspath"], "sbt.log",
                     "sbt worker/Test/compile failed")
-        exported = [line for line in read(os.path.join(self.out, "sbt.log")).splitlines() if line.startswith("/")]
+        exported = [line for line in read(self.files, os.path.join(self.out, "sbt.log")).splitlines() if line.startswith("/")]
         if not exported:
             raise NoVerdict(f"no classpath in sbt's export (log: {self.out}/sbt.log)")
         return exported[-1]
@@ -113,7 +111,7 @@ class BootCost:
         self.logged([os.path.join(ROOT, "scripts", "gov-run"), "--job", TOOL, "--cores", "1", "--mem", "3", "--",
                      java, *JVM_FLAGS, "-cp", self.classpath(), "scripts.IdentityBootCost", rows, o.runs], "jvm.log",
                     "the measure failed")
-        sys.stdout.write(tail(os.path.join(self.out, "jvm.log"), 1))
+        sys.stdout.write(tail(self.files, os.path.join(self.out, "jvm.log"), 1))
         sys.stdout.flush()
         baseline = (self.env.get("KINOWO_BOOT_COST_BASELINE")
                     or os.path.join(ROOT, "test", "resources", "identity-boot-cost-baseline.tsv"))
@@ -128,26 +126,25 @@ def own_checkout(runner: tool_process.Runner, env: Mapping[str, str]) -> bool:
     return runner.run(tool_process.Command(guard, env)) == 0
 
 
-def checked(o: Options, env: Mapping[str, str], runner: tool_process.Runner) -> int:
-    out = o.out or tempfile.mkdtemp(dir=env.get("TMPDIR") or None)
+def checked(o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files) -> int:
     try:
-        os.makedirs(out, exist_ok=True)
-        return BootCost(env, runner, os.path.abspath(out)).measure(o)
+        if o.out:
+            files.make_directories(o.out)
+            return BootCost(env, runner, files, os.path.abspath(o.out)).measure(o)
+        with files.scratch("boot-cost-") as out:  # removed when the measure ends, whatever it said
+            return BootCost(env, runner, files, out).measure(o)
     except NoVerdict as e:
         print(f"{TOOL}: {e}", file=sys.stderr)
         return 2
-    finally:
-        if not o.out:
-            shutil.rmtree(out, ignore_errors=True)
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
     runner = tool_process.SubprocessRunner()
     if not own_checkout(runner, env):
         return 2
     code, o = tool_cli.parse_call(TOOL, "", lambda: parsed(argv))
-    return checked(o, env, runner) if o is not None else code or 0
+    return checked(o, env, runner, files) if o is not None else code or 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment()))
+    sys.exit(main(sys.argv[1:], machine.environment(), Files.here()))

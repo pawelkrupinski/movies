@@ -15,6 +15,7 @@ sys.path.insert(0, HERE)
 import touched_methods  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from harness.cli_harness import scratch_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 GENRES = "scrapers/src/main/scala/services/cinemas/Genres.scala"
@@ -124,35 +125,32 @@ class CoverageTest(unittest.TestCase):
 
 
 class MutationTest(unittest.TestCase):
-    def report(self, d, mutants):
-        path = os.path.join(d, "report.json")
-        with open(path, "w") as f:
-            json.dump({"projectRoot": "/repo/scrapers", "files": {"src/main/scala/services/cinemas/Genres.scala": {
+    def report(self, files, mutants):
+        files.write_text("/out/report.json", json.dumps({
+            "projectRoot": "/repo/scrapers", "files": {"src/main/scala/services/cinemas/Genres.scala": {
                 "mutants": [{"mutatorName": m, "replacement": r, "status": s, "location": {"start": {"line": line}}}
-                            for line, m, r, s in mutants]}}}, f)
-        return path
+                            for line, m, r, s in mutants]}}}))
+        return files
 
     def test_each_method_counts_its_mutants_and_names_every_survivor(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = self.report(d, [(5, "StringLiteral", '""', "Killed"), (5, "MethodExpression", "_.trim", "Survived"),
-                                   (8, "MethodExpression", "toUpperCase", "NoCoverage"), (9, "X", "y", "Timeout"),
-                                   (9, "X", "z", "CompileError"), (12, "StringLiteral", '""', "Survived")])
-            by_method, outside = touched_methods.mutation_rows(SPANS, touched_methods.read_reports([path]), ["/repo"])
-            self.assertEqual(outside, 1)
-            parse, label = by_method[GENRES + ":Genres.parse"], by_method[GENRES + ":Genres.label"]
-            self.assertEqual((parse["Killed"], parse["Survived"], parse["NoCoverage"]), (1, 1, 0))
-            self.assertEqual((label["Killed"], label["NoCoverage"], label["Other"]), (1, 1, 1))
-            report = touched_methods.mutation_report(SPANS, by_method, outside)
-            self.assertIn("4 mutants: 2 killed, 1 survived, 1 not covered (50.0% killed)", report[0])
-            self.assertIn("1 more in the touched files outside the touched methods", report[0])
-            self.assertIn(f"- {GENRES}:5 [Survived] MethodExpression: `_.trim`  (Genres.parse)", report)
-            self.assertIn(f"- {GENRES}:8 [NoCoverage] MethodExpression: `toUpperCase`  (Genres.label)", report)
+        files = self.report(Files.in_memory(), [(5, "StringLiteral", '""', "Killed"), (5, "MethodExpression", "_.trim", "Survived"),
+                                                (8, "MethodExpression", "toUpperCase", "NoCoverage"), (9, "X", "y", "Timeout"),
+                                                (9, "X", "z", "CompileError"), (12, "StringLiteral", '""', "Survived")])
+        by_method, outside = touched_methods.mutation_rows(SPANS, touched_methods.read_reports(files, ["/out/report.json"]), ["/repo"])
+        self.assertEqual(outside, 1)
+        parse, label = by_method[GENRES + ":Genres.parse"], by_method[GENRES + ":Genres.label"]
+        self.assertEqual((parse["Killed"], parse["Survived"], parse["NoCoverage"]), (1, 1, 0))
+        self.assertEqual((label["Killed"], label["NoCoverage"], label["Other"]), (1, 1, 1))
+        report = touched_methods.mutation_report(SPANS, by_method, outside)
+        self.assertIn("4 mutants: 2 killed, 1 survived, 1 not covered (50.0% killed)", report[0])
+        self.assertIn("1 more in the touched files outside the touched methods", report[0])
+        self.assertIn(f"- {GENRES}:5 [Survived] MethodExpression: `_.trim`  (Genres.parse)", report)
+        self.assertIn(f"- {GENRES}:8 [NoCoverage] MethodExpression: `toUpperCase`  (Genres.label)", report)
 
     def test_a_run_with_every_mutant_killed_says_so(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = self.report(d, [(5, "StringLiteral", '""', "Killed")])
-            report = touched_methods.mutation_report(SPANS, *touched_methods.mutation_rows(SPANS, touched_methods.read_reports([path]), ["/repo"]))
-            self.assertIn("## no surviving mutant", report)
+        files = self.report(Files.in_memory(), [(5, "StringLiteral", '""', "Killed")])
+        report = touched_methods.mutation_report(SPANS, *touched_methods.mutation_rows(SPANS, touched_methods.read_reports(files, ["/out/report.json"]), ["/repo"]))
+        self.assertIn("## no surviving mutant", report)
 
 
 class MutationRowsInMemoryTest(unittest.TestCase):

@@ -12,6 +12,7 @@ from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple, c
 import recording_health  # noqa: E402  (scripts/ci/recording_health.py)
 from recording_health import Manifest, OriginCounts  # noqa: E402
 from title_markers import marker_spellings  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from title_respelling import respelling, strip_accents  # noqa: E402
 
 Entry = Dict[str, Any]      # one scrape entry of a venue's films
@@ -21,9 +22,8 @@ DETAIL_BEFORE, DETAIL_AFTER, DETAIL_MIN = 0.5, 0.1, 3
 ORIGIN_SHARE_MOVE = 0.2      # a refusal share that moved this much between the runs is reported
 
 
-def load_corpus(corpus_dir: str, cc: str) -> Corpus:
-    with gzip.open(os.path.join(corpus_dir, f"cinema-scrapes-{cc}.json.gz"), "rt", encoding="utf-8") as handle:
-        return json.load(handle)
+def load_corpus(files: Files, corpus_dir: str, cc: str) -> Corpus:
+    return json.loads(gzip.decompress(files.read_bytes(os.path.join(corpus_dir, f"cinema-scrapes-{cc}.json.gz"))).decode("utf-8"))
 
 
 def listing_title(entry: Entry) -> str:
@@ -214,15 +214,11 @@ def compare_origins(a: Manifest, b: Manifest) -> List[Dict[str, Any]]:
     return sorted(out, key=lambda m: (m["verdict"] not in ("refusing", "gone"), m["origin"]))
 
 
-def health(tree: str, since: Any, cache: Optional[str] = None) -> Manifest:
+def health(files: Files, tree: str, since: Any, cache: Optional[str] = None) -> Manifest:
     """The tree's per-origin manifest, kept in `cache` (a JSON path) once computed: a tree is never re-recorded."""
-    if cache and os.path.isfile(cache):
-        with open(cache) as handle:
-            return json.load(handle)
+    if cache and files.is_file(cache):
+        return json.loads(files.read_text(cache))
     manifest = recording_health.manifest(tree, recording_health.since(str(since)))
     if cache:
-        os.makedirs(os.path.dirname(cache), exist_ok=True)
-        with open(cache + ".part", "w") as handle:
-            json.dump(manifest, handle)
-        os.replace(cache + ".part", cache)
+        files.replace_text(cache, json.dumps(manifest))
     return manifest

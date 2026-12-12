@@ -41,6 +41,7 @@ from processes import machine  # noqa: E402
 import identity_impact_check_tree as tree_module  # noqa: E402
 import identity_impact_check_modes as modes  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 say = tree_module.say
 
@@ -56,40 +57,41 @@ def arguments(argv: List[str]) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def proof(c: tree_module.Checkout, a: argparse.Namespace, out: str) -> modes.Outcome:
+def proof(c: tree_module.Checkout, a: argparse.Namespace, out: str, files: Files) -> modes.Outcome:
     c.prepare(a.ref if a.mode == "replay" else c.head())
-    os.makedirs(out, exist_ok=True)
+    files.make_directories(out)
     if a.mode == "replay":
         return modes.replay(c, out, a.n, a.ref, a.start)
     only = {name for name in str(a.only).split(",") if name}
     return (modes.mutations if a.mode == "mutations" else modes.hook)(c, out, only)
 
 
-def results(outcome: modes.Outcome, table: str, appended: bool) -> None:
+def results(outcome: modes.Outcome, table: str, appended: bool, files: Files) -> None:
     """The rows into <tree>.results/<mode>.tsv (appended to a resumed replay's) and on stdout, each under its header."""
-    with open(table, "a" if appended else "w", encoding="utf-8") as fh:
-        if not appended:
-            fh.write("\t".join(outcome.header) + "\n")
-        fh.writelines("\t".join(r) + "\n" for r in outcome.rows)
+    lines = "".join("\t".join(r) + "\n" for r in outcome.rows)
+    if appended:
+        files.append_text(table, lines)
+    else:
+        files.write_text(table, "\t".join(outcome.header) + "\n" + lines)
     print("\t".join(outcome.header))
     for r in outcome.rows:
         print("\t".join(r))
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     a = arguments(argv)
     out = a.tree + ".results"  # beside the checkout: a reset cleans its untracked files
     try:
-        outcome = proof(tree_module.Checkout(tool_process.SubprocessRunner(), machine.environment(), REPO, a.tree), a, out)
+        outcome = proof(tree_module.Checkout(tool_process.SubprocessRunner(), machine.environment(), REPO, a.tree), a, out, files)
     except (RuntimeError, OSError) as e:
         say(f"could not be made: {e}")
         return 2
     table = os.path.join(out, f"{a.mode}.tsv")
-    results(outcome, table, bool(a.start))
+    results(outcome, table, bool(a.start), files)
     unsound = outcome.unsound
     say(f"{'UNSOUND: ' + ', '.join(unsound) if unsound else 'SOUND'} ({len(outcome.rows)} {a.mode}; {table})")
     return 1 if unsound else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

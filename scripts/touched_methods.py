@@ -30,6 +30,7 @@ Span = Tuple[str, str, int, int]
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from code_tools.production_scala import is_production  # noqa: E402
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -75,9 +76,8 @@ def spans_of(rows: Iterable[str]) -> List[Span]:
     return spans
 
 
-def read_spans(path: str) -> List[Span]:
-    with open(path, encoding="utf-8") as f:
-        return spans_of(f)
+def read_spans(files: Files, path: str) -> List[Span]:
+    return spans_of(files.read_text(path).splitlines())
 
 
 def touched(spans, lines):
@@ -186,13 +186,9 @@ def file_mutants(report: Dict[str, Any], roots: Sequence[str]) -> Iterator[Tuple
             yield path, mutant
 
 
-def read_reports(paths: Sequence[str]) -> List[Dict[str, Any]]:
+def read_reports(files: Files, paths: Sequence[str]) -> List[Dict[str, Any]]:
     """The Stryker JSON reports at `paths`."""
-    reports: List[Dict[str, Any]] = []
-    for path in paths:
-        with open(path, encoding="utf-8") as f:
-            reports.append(json.load(f))
-    return reports
+    return [json.loads(files.read_text(path)) for path in paths]
 
 
 def mutation_rows(spans, reports, roots):
@@ -243,7 +239,7 @@ def _mutation_header(touched_methods: int, total: Dict[str, int], outside: int) 
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv):
+def main(argv, files: Files):
     parser = argparse.ArgumentParser(prog="touched_methods.py", description=DOCSTRING.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     paths = sub.add_parser("paths")
@@ -268,19 +264,19 @@ def main(argv):
     if args.command == "paths":
         print("\n".join(changed_paths(args.repo, args.base, args.head)))
     elif args.command == "touched":
-        hit, loose = touched(read_spans(args.spans), range_lines(args.repo, args.base, args.head))
+        hit, loose = touched(read_spans(files, args.spans), range_lines(args.repo, args.base, args.head))
         for span in hit:
             print("\t".join(map(str, span)))
         for path, lines in loose.items():
             print(f"touched_methods: {path}: lines {','.join(map(str, lines))} changed in no method", file=sys.stderr)
     elif args.command == "coverage":
-        spans = read_spans(args.touched)
+        spans = read_spans(files, args.touched)
         print("\n".join(coverage_report(spans, coverage_rows(spans, args.xml, args.root), args.below)))
     elif args.command == "mutation":
-        spans = read_spans(args.touched)
-        print("\n".join(mutation_report(spans, *mutation_rows(spans, read_reports(args.report), args.root))))
+        spans = read_spans(files, args.touched)
+        print("\n".join(mutation_report(spans, *mutation_rows(spans, read_reports(files, args.report), args.root))))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

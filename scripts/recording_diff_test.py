@@ -6,13 +6,14 @@
 import gzip
 import json
 import os
-import pathlib
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import recording_diff as diff  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 def film(title, raw=None, **fields):
@@ -151,21 +152,27 @@ class OriginsTest(unittest.TestCase):
 
 class ReportTest(unittest.TestCase):
     def test_report_names_the_data_changes_and_filters_by_venue(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            for run, films in (("A", [film("Lieblingsmenschen - Die  Freundschaft"), film("Old")]),
-                               ("B", [film("Lieblingsmenschen - Die Freundschaft"), film("Sneak Over")])):
-                (root / run / "corpus").mkdir(parents=True)
-                with gzip.open(root / run / "corpus" / "cinema-scrapes-de.json.gz", "wt") as out:
-                    json.dump([venue("Astor HafenCity", *films), venue("Other", film("Z"))], out)
-            out = diff.report("de", diff.load_corpus(root / "A" / "corpus", "de"),
-                              diff.load_corpus(root / "B" / "corpus", "de"), None, None, venue_filter="hafencity")
-            self.assertIn("RE-SPELLED (whitespace)", out)
-            self.assertIn("Lieblingsmenschen - Die  Freundschaft", out)
-            self.assertIn("+ Sneak Over", out)
-            self.assertIn("- Old", out)
-            self.assertNotIn("Other", out)
-            self.assertIn("sneak over", out)
+        files = Files.in_memory()
+        for run, films in (("A", [film("Lieblingsmenschen - Die  Freundschaft"), film("Old")]),
+                           ("B", [film("Lieblingsmenschen - Die Freundschaft"), film("Sneak Over")])):
+            files.make_directories(f"/{run}/corpus")
+            files.disk.write(f"/{run}/corpus/cinema-scrapes-de.json.gz",
+                             gzip.compress(json.dumps([venue("Astor HafenCity", *films), venue("Other", film("Z"))]).encode()))
+        out = diff.report("de", diff.load_corpus(files, "/A/corpus", "de"),
+                          diff.load_corpus(files, "/B/corpus", "de"), None, None, venue_filter="hafencity")
+        self.assertIn("RE-SPELLED (whitespace)", out)
+        self.assertIn("Lieblingsmenschen - Die  Freundschaft", out)
+        self.assertIn("+ Sneak Over", out)
+        self.assertIn("- Old", out)
+        self.assertNotIn("Other", out)
+        self.assertIn("sneak over", out)
+
+    def test_a_manifest_is_kept_in_its_cache_and_read_back_without_the_tree(self):
+        files = Files.in_memory()
+        with tempfile.TemporaryDirectory() as empty_tree:
+            made = diff.health(files, empty_tree, "2026-10-14", "/cache/deeper/A-de.json")
+        self.assertTrue(files.is_file("/cache/deeper/A-de.json"))
+        self.assertEqual(made, diff.health(files, "/no/such/tree", "2026-10-14", "/cache/deeper/A-de.json"))
 
     def test_a_listing_billed_alike_in_both_says_the_data_did_not_move(self):
         title = "Lieblingsmenschen - Die außergewöhnliche  Freundschaft von A"
