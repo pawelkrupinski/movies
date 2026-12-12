@@ -6,7 +6,7 @@ watchdog, was never selected). A script names a script it runs or sources in its
 watch`, `exec python3 "$(dirname "$0")/stall_watch.py"`, `os.path.join(ROOT, "scripts/hooks/pre-push")` -- so every
 script naming another in a line of code (not a comment) is that one's user, as a source or an import makes it. A
 `# script-test-reads:` line stays, for what no name says (every workflow, every .py). Files and git only, through the
-`git` it is handed."""
+`Files` and `git` it is handed."""
 from __future__ import annotations
 
 import operator
@@ -14,6 +14,7 @@ import os
 import re
 from typing import Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tuple
 
+from seams.tool_files import Files
 from script_tests.select.script_tests_found import Found, declared_reads, declared_siblings, glob_matches, header
 
 SCRIPT = re.compile(r"\.(sh|py)$|(^|/)[^./]+$")
@@ -31,10 +32,9 @@ class Git(Protocol):
     def __call__(self, args: Sequence[str]) -> Tuple[int, str]: ...
 
 
-def lines_of(path: str) -> List[str]:
+def lines_of(files: Files, path: str) -> List[str]:
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read().splitlines()
+        return files.read_bytes(path).decode("utf-8", errors="replace").splitlines()
     except OSError:
         return []
 
@@ -91,12 +91,12 @@ def add(users: Dict[str, Set[str]], used: Iterable[str], user: str) -> None:
         users.setdefault(u, set()).add(user)
 
 
-def source_users(root: str, index: Index) -> Dict[str, Set[str]]:
+def source_users(files: Files, root: str, index: Index) -> Dict[str, Set[str]]:
     """file -> the scripts sourcing or importing it (bash `. f` / `source f` / `# shellcheck source=f`; Python
     `import m` / `from m import`)."""
     users: Dict[str, Set[str]] = {}
     for importer in sorted(index.paths):
-        for line in lines_of(os.path.join(root, importer)):
+        for line in lines_of(files, os.path.join(root, importer)):
             if USES.search(line):
                 add(users, used_by(index, importer, line), importer)
     return users
@@ -137,11 +137,11 @@ def named_beside(index: Index, user: str, line: str) -> List[str]:
     return [p for p in beside if p in index.paths and p != user]
 
 
-def run_users(root: str, index: Index) -> Dict[str, Set[str]]:
+def run_users(files: Files, root: str, index: Index) -> Dict[str, Set[str]]:
     """THE DERIVED READS: file -> the scripts naming it in a line of code (what runs or sources it)."""
     users: Dict[str, Set[str]] = {}
     for user in sorted(index.paths):
-        for line in lines_of(os.path.join(root, user)):
+        for line in lines_of(files, os.path.join(root, user)):
             if not line.lstrip().startswith("#"):
                 add(users, named_in_code(index, user, line), user)
     return users
@@ -194,14 +194,14 @@ def names_in(text: str) -> Set[str]:
     return out
 
 
-def as_read(root: str, paths: Sequence[str]) -> List[str]:
+def as_read(files: Files, root: str, paths: Sequence[str]) -> List[str]:
     """The paths as a declared glob sees them: each, and an extensionless Python tool as a .py too (0544a8f758)."""
     out: List[str] = []
     for path in paths:
         out.append(path)
         name = path.rsplit("/", 1)[-1]
-        if "." not in name and os.path.isfile(os.path.join(root, path)):
-            first = header(os.path.join(root, path), 1)
+        if "." not in name and files.is_file(os.path.join(root, path)):
+            first = header(files, os.path.join(root, path), 1)
             if first and re.match(r"^#!.*python", first[0]):
                 out.append(path + ".py")
     return out
@@ -237,9 +237,9 @@ class Derived:
     DEPTH = 2
     HUB_TESTS = 12
 
-    def __init__(self, root: str, index: Index, tests: Sequence[str]) -> None:
-        self.sources = forward(source_users(root, index))
-        self.names = forward(run_users(root, index))
+    def __init__(self, files: Files, root: str, index: Index, tests: Sequence[str]) -> None:
+        self.sources = forward(source_users(files, root, index))
+        self.names = forward(run_users(files, root, index))
         self.tests = set(tests)
         self.hubs = self.find_hubs(tests)
 
@@ -278,15 +278,15 @@ class Derived:
 class Selector:
     """Whether a --changed run selects a test, over the paths the change reaches."""
 
-    def __init__(self, root: str, tests: Sequence[str], changed: Sequence[str], floor_scope: bool = False,
+    def __init__(self, files: Files, root: str, tests: Sequence[str], changed: Sequence[str], floor_scope: bool = False,
                  readers: bool = False, derived: Optional[Derived] = None) -> None:
         self.changed, self.floor_scope, self.readers, self.derived = set(changed), floor_scope, readers, derived
         self.keys = {(dir_of(p), stem(p.rsplit("/", 1)[-1])) for p in changed}
         self.names = {k for k in (name_key(c) for c in changed) if k}
-        self.reads = declared_reads(root, tests)
-        self.siblings = declared_siblings(root, tests)
-        self.read_paths = as_read(root, changed)
-        self.root = root
+        self.reads = declared_reads(files, root, tests)
+        self.siblings = declared_siblings(files, root, tests)
+        self.read_paths = as_read(files, root, changed)
+        self.files, self.root = files, root
 
     def reads_changed(self, test: str) -> bool:
         return any(glob_matches(p, g) for g in self.reads.get(test, []) for p in self.read_paths)
@@ -294,11 +294,7 @@ class Selector:
     def names_changed(self, test: str) -> bool:
         if not self.names:
             return False
-        try:
-            with open(os.path.join(self.root, test), encoding="utf-8", errors="replace") as f:
-                return bool(self.names & names_in(f.read()))
-        except OSError:
-            return False
+        return bool(self.names & names_in("\n".join(lines_of(self.files, os.path.join(self.root, test)))))
 
     def selected(self, found: Sequence[Found]) -> List[Found]:
         """Of `found`, the tests touched, and each test a declared sibling of which is (`# script-test-selected-with:`)."""

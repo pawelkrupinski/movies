@@ -53,7 +53,6 @@ from __future__ import annotations
 
 import datetime
 import os
-import shutil
 import sys
 from typing import Dict, List, Sequence
 
@@ -64,6 +63,7 @@ from processes import machine  # noqa: E402
 import identity_calibrate_extract  # noqa: E402
 from identity_tooling.ci import identity_jvm  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 from processes import tool_python  # noqa: E402
 from mongo import prod_tunnel  # noqa: E402
 
@@ -83,8 +83,12 @@ class Missing(Exception):
 
 
 class Calibration:
-    def __init__(self, env: Dict[str, str], runner: tool_process.Runner, today: str) -> None:
-        self.env, self.runner, self.today = env, runner, today
+    def __init__(self, env: Dict[str, str], runner: tool_process.Runner, today: str, files: Files) -> None:
+        self.env, self.runner, self.today, self.files = env, runner, today, files  # `files`: based at the checkout
+
+    def run(self, argv: Sequence[str], env: Dict[str, str]) -> int:
+        """One command, in the checkout (its relative paths -- scripts/, target/ -- are the checkout's)."""
+        return self.runner.run(tool_process.Command(argv, env, cwd=ROOT))
 
     def value(self, name: str, default: str = "") -> str:
         return self.env.get(name) or default
@@ -101,19 +105,19 @@ class Calibration:
     def sbt(self, heap: str, words: Sequence[str], env: Dict[str, str]) -> int:
         """One batch sbt, en-US, its command the words as one argument."""
         argv = [*identity_jvm.SBT, f"-J-Xmx{heap}", "-batch", " ".join(words)]
-        return self.runner.run(tool_process.Command(argv, env))
+        return self.run(argv, env)
 
     def refit(self) -> int:
         report = self.value("REPORT", DEFAULT_REPORT)
         argv = ["scripts/identity-refit", "--skip-checks", "--report", f"{report}/refit-report.md",
                 *self.flag("--relearn", "RELEARN")]
-        return self.runner.run(tool_process.Command(argv, self.env))
+        return self.run(argv, self.env)
 
     def unified(self, corpora: str, fixtures: str, takes_only: bool) -> int:
         """The unified rows re-emitted, the takes checked in, and (not for --takes) the rows and their refit."""
         report = self.value("REPORT", DEFAULT_REPORT)
         out = f"{report}/unified"
-        os.makedirs(out, exist_ok=True)
+        self.files.make_directories(out)
         env = {**self.env, "KINOWO_IDENTITY_FULL": self.value("COUNTRIES", "pl,uk,de,es,us"),
                "KINOWO_IDENTITY_CORPUS_DIR": corpora, "KINOWO_FIXTURE_ROOT": fixtures}
         for name in ("FAMILY_SEED", "POSTER_CACHE"):
@@ -122,12 +126,16 @@ class Calibration:
         emitted = self.sbt("12g", ["worker/IntegrationTest/runMain integration.IdentityUnifiedDataset", "--out", out], env)
         if emitted != 0:
             return emitted
-        shutil.copyfile(f"{out}/takes.tsv.gz", f"{UNIFIED}/takes.tsv.gz")
+        self.check_in(out, "takes")
         if takes_only:
             return 0
-        shutil.copyfile(f"{out}/training.tsv.gz", f"{UNIFIED}/training.tsv.gz")
+        self.check_in(out, "training")
         return self.sbt("8g", ["worker/Test/runMain scripts.IdentityUnifiedFit", "--report", f"{report}/unified-report.md"],
                         self.env)
+
+    def check_in(self, out: str, name: str) -> None:
+        """The emitted `<name>.tsv.gz` copied whole over the checked-in one."""
+        self.files.write_bytes(f"{UNIFIED}/{name}.tsv.gz", self.files.read_bytes(f"{out}/{name}.tsv.gz"))
 
     def decorations(self, corpora: str, fixtures: str) -> int:
         version = self.value("VERSION", f"decorations-{self.today}")
@@ -150,7 +158,7 @@ class Calibration:
         reads = tool_python.isolated(identity_calibrate_extract.__file__, prod, python=sys.executable)
         argv, env = prod_tunnel.run_command(sys.executable, TAG, identity_calibrate_extract.URI, self.env["MONGODB_URI"],
                                             reads, self.env)
-        return self.runner.run(tool_process.Command(argv, env))
+        return self.run(argv, env)
 
     def calibrate(self, inputs: List[str]) -> int:
         return self.sbt("12g", ["worker/Test/runMain scripts.IdentityCalibrate", *inputs,
@@ -180,19 +188,20 @@ class Calibration:
         return self.calibrate(inputs)
 
 
-def main(argv: List[str], env: Dict[str, str], now: datetime.datetime) -> int:
-    """`now`: the clock, read once at the root; the day the versions are named by, unless $TODAY says otherwise."""
+def main(argv: List[str], env: Dict[str, str], now: datetime.datetime, files: Files) -> int:
+    """`now`: the clock, read once at the root; the day the versions are named by, unless $TODAY says otherwise.
+    `files`: the disk, based at the checkout, where every relative path of the run is."""
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
-    os.chdir(ROOT)
     today = env.get("TODAY") or now.strftime("%Y-%m-%d")
     try:
-        return Calibration(env, tool_process.SubprocessRunner(), today).main(argv)
+        return Calibration(env, tool_process.SubprocessRunner(), today, files).main(argv)
     except Missing as missing:
         print(f"{TAG}: {missing}", file=sys.stderr)
         return 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment()), datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc)))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc),
+                  Files(LocalDisk(), ROOT)))

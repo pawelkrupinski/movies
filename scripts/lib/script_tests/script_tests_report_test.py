@@ -11,12 +11,13 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from script_tests.script_tests_pool import TAIL, Result, shell_status  # noqa: E402
 from script_tests.script_tests_run import failed_status, summary_lines, whole_number  # noqa: E402
-from script_tests.script_tests_report import (Report, failure_block, keep_times, merged_times,  # noqa: E402
-                                              parsed_times, recorded)
+from script_tests.script_tests_report import (Report, failure_block, keep_times, longest_first,  # noqa: E402
+                                              merged_times, parsed_times, read_lines, recorded)
+from seams.tool_files import Files  # noqa: E402
 
 
-def report(stress: int = 0) -> Report:
-    return Report(["a_test.py", "b-test.sh"], ["", " (run 2/2)"], ["b-test.sh"], "/logs", stress, lambda: "stamp")
+def report(stress: int = 0, files: Files = Files.in_memory(), log_dir: str = "/logs") -> Report:
+    return Report(["a_test.py", "b-test.sh"], ["", " (run 2/2)"], ["b-test.sh"], log_dir, stress, lambda: "stamp", files)
 
 
 class CountedTest(unittest.TestCase):
@@ -60,14 +61,34 @@ class DurationsTest(unittest.TestCase):
         self.assertEqual(merged_times("a\t3\nb\t4\n", {"b": 9, "c": 1}), "b\t9\nc\t1\na\t3\n")
 
     def test_the_cache_kept_and_read_back(self) -> None:
-        with tempfile.TemporaryDirectory() as scratch:
-            durations = os.path.join(scratch, "cache", "durations.tsv")
-            self.assertEqual(recorded(durations), {})
-            keep_times(durations, {"a": 3})
-            keep_times(durations, {})
-            keep_times(durations, {"b": 5})
-            self.assertEqual(recorded(durations), {"b": 5, "a": 3})
-            self.assertEqual(os.listdir(os.path.dirname(durations)), ["durations.tsv"])
+        files = Files.in_memory()
+        durations = "/cache/durations.tsv"
+        self.assertEqual(recorded(files, durations), {})
+        keep_times(files, durations, {"a": 3})
+        keep_times(files, durations, {})
+        keep_times(files, durations, {"b": 5})
+        self.assertEqual(recorded(files, durations), {"b": 5, "a": 3})
+        self.assertEqual(files.list("/cache"), ["durations.tsv"])
+
+    def test_the_slowest_run_first_and_one_with_no_record_before_them_all_the_larger_file_first(self) -> None:
+        files = Files.in_memory()
+        files.write_text("/cache/durations.tsv", "slow_test.py\t30\nquick_test.py\t2\n")
+        files.write_text("/root/big_test.py", "x" * 50)
+        files.write_text("/root/small_test.py", "x")
+        self.assertEqual(["big_test.py", "small_test.py", "slow_test.py", "quick_test.py"],
+                         longest_first(files, "/root", ["quick_test.py", "small_test.py", "slow_test.py", "big_test.py"],
+                                       "/cache/durations.tsv"))
+
+
+class FailureLogTest(unittest.TestCase):
+    def test_a_failing_runs_block_reads_its_log_from_the_disk_it_is_given(self) -> None:
+        files = Files.in_memory()
+        files.write_bytes("/scratch/0.log", b"one\r\ntw\xffo\n")
+        self.assertEqual(["one", "tw\ufffdo"], read_lines(files, "/scratch/0.log"))
+        with tempfile.TemporaryDirectory() as kept:  # the kept copy is the real disk's (shutil), so it is made in a scratch
+            r = report(files=files, log_dir=kept)
+            r.add(0, Result(code=1, seconds=2), "/scratch/0.log")
+        self.assertIn("    tw\ufffdo", r.failures)
 
 
 class SummaryTest(unittest.TestCase):

@@ -13,12 +13,13 @@ from typing import Callable, Dict, List, MutableMapping, Optional, Protocol, Seq
 from governor import gov_queue
 from processes import machine
 from script_tests.select.script_tests_found import declared_requirement, declared_width
+from seams.tool_files import Files
 from script_tests.script_tests_pool import Plan, Pool, Tools, Widening
 from script_tests.script_tests_report import Report, floor_block, heavy_hint, keep_times, longest_first
 from script_tests.select.script_tests_tree import Attribution, Leftovers, Window, tree_state
 
 from script_tests.select.script_tests_changed import Git
-def provision(root: str, tests: Sequence[str], venv_tool: str,
+def provision(files: Files, root: str, tests: Sequence[str], venv_tool: str,
               run: Callable[[Sequence[str]], Tuple[int, str]]) -> Tuple[Dict[str, str], List[str]]:
     """THE PYTHON PACKAGES A SELF-TEST NEEDS: a test saying `# script-test-requires: <requirements.txt> <module>` runs
     under a python3 that imports <module> -- CI's own when it does already, else the pinned venv scripts/python-venv
@@ -28,7 +29,7 @@ def provision(root: str, tests: Sequence[str], venv_tool: str,
     bins: Dict[str, str] = {}
     refusals: List[str] = []
     for path in tests:
-        need = declared_requirement(os.path.join(root, path))
+        need = declared_requirement(files, os.path.join(root, path))
         if need is None:
             continue
         code, out = run([venv_tool, os.path.join(root, need.requirements), need.module])
@@ -104,13 +105,13 @@ def queue_seconds(env: MutableMapping[str, str]) -> float:
         return 30.0
 
 
-def govern(gate: Optional[Gate], env: MutableMapping[str, str], root: str, jobs: int, tests: Sequence[str]) -> Width:
+def govern(files: Files, gate: Optional[Gate], env: MutableMapping[str, str], root: str, jobs: int, tests: Sequence[str]) -> Width:
     """THE GOVERNED FAN-OUT's width for min(--jobs, tests): each test then runs one core of the ticket (its declared
     width when the run's own ticket counts it), and sees no ticket of the run's."""
     want = min(jobs, len(tests))
     if want < 1 or gate is None or not gate.governs():
         return Width(jobs)
-    widths = [declared_width(os.path.join(root, t)) for t in tests]
+    widths = [declared_width(files, os.path.join(root, t)) for t in tests]
     extra = sum(w - 1 for w in widths)
     if want + extra > cores():
         extra = 0
@@ -172,7 +173,7 @@ class Run:
         self.s, self.pool, self.git, self.sleep = s, pool, git, sleep
         plan = pool.plan
         self.report = Report(plan.paths, plan.runs, plan.floor_tests, s.log_dir, s.stress,
-                             lambda: machine.local_text("%Y%m%d-%H%M%S", machine.wall()))
+                             lambda: machine.local_text("%Y%m%d-%H%M%S", machine.wall()), pool.files)
 
     def tree_check_on(self) -> bool:
         root = self.pool.plan.root
@@ -196,7 +197,7 @@ class Run:
             burner.wait()
         if checked:
             self.attribute(before)
-        keep_times(self.s.durations, self.report.seconds)
+        keep_times(self.pool.files, self.s.durations, self.report.seconds)
         return self.summary(tests, changed, heavy, findings, started)
 
     def attribute(self, before: Sequence[str]) -> None:
@@ -242,9 +243,9 @@ def say_unclaimed(left: Leftovers, paths: Sequence[str]) -> None:
         print(f"    {line}   (running then: {''.join(paths[c] + ' ' for c in candidates)})")
 
 
-def plan_run(root: str, scratch: str, selected: Sequence[str], s: Settings, width: Width) -> Tuple[Plan, int]:
+def plan_run(files: Files, root: str, scratch: str, selected: Sequence[str], s: Settings, width: Width) -> Tuple[Plan, int]:
     """The plan of a run (the longest first, STRESS's copies) and how many tests it runs."""
-    ordered = longest_first(root, selected, s.durations)
+    ordered = longest_first(files, root, selected, s.durations)
     paths, runs = expanded(ordered, s.stress)
     jobs = width.jobs if not s.stress or s.jobs_given else len(paths)
     return Plan(root, scratch, paths, runs, jobs, s.timeout, s.stall, test_width=width.test_width,

@@ -10,8 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-import atomic
-
+from seams.tool_files import Files
 from script_tests.script_tests_pool import TAIL, Result, failing_cases, kept_log
 
 FIELD3 = re.compile(r"^\s*\S+\s+\S+(.*)$")
@@ -25,6 +24,7 @@ class Report:
     log_dir: str
     stress: int
     stamp: Callable[[], str]
+    files: Files  # where the failing runs' logs are read
     rows: List[str] = field(default_factory=lambda: [])
     failures: List[str] = field(default_factory=lambda: [])
     seconds: Dict[str, int] = field(default_factory=lambda: {})
@@ -37,7 +37,7 @@ class Report:
         if self.counted(index, result):
             return
         kept = kept_log(log, self.log_dir, path, self.stamp())
-        self.failures += failure_block(status, path + self.runs[index], result.code, read_lines(log), kept)
+        self.failures += failure_block(status, path + self.runs[index], result.code, read_lines(self.files, log), kept)
 
     def counted(self, index: int, result: Result) -> bool:
         """The run's row added: a PASS's time recorded (not under STRESS), a failure counted; whether it passed."""
@@ -81,15 +81,13 @@ def failure_block(status: str, run: str, code: int, lines: Sequence[str], kept: 
     return block + ([f"    (whole log: {kept})"] if kept else [])
 
 
-def read_lines(path: str) -> List[str]:
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read().splitlines()
+def read_lines(files: Files, path: str) -> List[str]:
+    return files.read_bytes(path).decode("utf-8", errors="replace").splitlines()
 
 
-def read_or_empty(path: str) -> str:
+def read_or_empty(files: Files, path: str) -> str:
     try:
-        with open(path) as f:
-            return f.read()
+        return files.read_text(path)
     except OSError:
         return ""
 
@@ -100,18 +98,18 @@ def parsed_times(text: str) -> Dict[str, int]:
     return {path: int(secs) for path, _, secs in rows if secs.isdigit()}
 
 
-def recorded(durations: str) -> Dict[str, int]:
-    return parsed_times(read_or_empty(durations))
+def recorded(files: Files, durations: str) -> Dict[str, int]:
+    return parsed_times(read_or_empty(files, durations))
 
 
-def longest_first(root: str, paths: Sequence[str], durations: str) -> List[str]:
+def longest_first(files: Files, root: str, paths: Sequence[str], durations: str) -> List[str]:
     """The slowest (by its last PASS) first; one with no record before them all, the larger file first."""
-    secs = recorded(durations)
+    secs = recorded(files, durations)
 
     def key(path: str) -> Tuple[int, int, bytes]:
         if path in secs:
             return (1, -secs[path], path.encode())
-        return (0, -os.path.getsize(os.path.join(root, path)), path.encode())
+        return (0, -files.size(os.path.join(root, path)), path.encode())
     return sorted(paths, key=key)
 
 
@@ -122,11 +120,11 @@ def merged_times(cached: str, seconds: Dict[str, int]) -> str:
     return "".join(row + "\n" for row in rows)
 
 
-def keep_times(durations: str, seconds: Dict[str, int]) -> None:
+def keep_times(files: Files, durations: str, seconds: Dict[str, int]) -> None:
     """This run's times kept (none: the cache untouched): written aside and renamed in; a failing write is no error."""
     if seconds:
         with contextlib.suppress(OSError):
-            atomic.write_text(durations, merged_times(read_or_empty(durations), seconds))
+            files.replace_text(durations, merged_times(read_or_empty(files, durations), seconds))
 
 
 def floor_block(findings: Sequence[str], bash: str) -> List[str]:

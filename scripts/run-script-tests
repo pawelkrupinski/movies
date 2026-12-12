@@ -161,6 +161,7 @@ from script_tests import script_tests_linux as linux  # noqa: E402
 from script_tests.script_tests_pool import Pool  # noqa: E402
 from script_tests.script_tests_run import Plan, Run, Settings, Width, govern, plan_run, provision, tools, widening  # noqa: E402
 from cli.tool_cli import header_usage  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ROOTS = "scripts .github/scripts .github/actions android/scripts ios/scripts infra/bin infra/nix/bin infra/nix/files data"
 # The oldest python3 every Python tool runs on: macOS's /usr/bin/python3 (3.9). scripts/ci/python_floor_lint.py holds
@@ -193,9 +194,9 @@ def usage() -> str:
     return header_usage(os.path.realpath(__file__))
 
 
-def parse(argv: Sequence[str]) -> Optional[Options]:
+def parse(argv: Sequence[str], files: Files) -> Optional[Options]:
     """The options, None for --help (printed)."""
-    o = Options(root=os.path.dirname(HERE), roots=[str(r) for r in ROOTS.split()], constructs=os.path.join(HERE, "floor-constructs.tsv"))
+    o = Options(files, root=os.path.dirname(HERE), roots=[str(r) for r in ROOTS.split()], constructs=os.path.join(HERE, "floor-constructs.tsv"))
     i = 0
     while i < len(argv):
         if argv[i] in ("-h", "--help"):
@@ -284,7 +285,7 @@ def too_old_python(tests: Sequence[Found]) -> bool:
 def unprovided(o: Options, env: MutableMapping[str, str], tests: Sequence[str], bins: Dict[str, str]) -> bool:
     """Whether a package a test requires cannot be had (said, the run refused); else `bins` has each test's python."""
     venv_tool = env.get("RUN_SCRIPT_TESTS_PYTHON_VENV", os.path.join(HERE, "python-venv"))
-    found, refusals = provision(o.root, tests, venv_tool, lambda argv: machine.captured(argv, env=env))
+    found, refusals = provision(o.files, o.root, tests, venv_tool, lambda argv: machine.captured(argv, env=env))
     bins.update(found)
     if refusals:
         say("\n".join(refusals))
@@ -305,7 +306,7 @@ def run_on_linux(o: Options, s: Settings, env: MutableMapping[str, str], scratch
         return 0
     gate = compose_gate(env, lambda: o.root, say)
     try:
-        return run_in_container(o, s, env, scratch, tests, govern(gate, env, o.root, s.jobs, tests))
+        return run_in_container(o, s, env, scratch, tests, govern(o.files, gate, env, o.root, s.jobs, tests))
     finally:
         gate.release()
 
@@ -385,8 +386,8 @@ def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: st
     tests = [t.path for t in chosen.tests]
     gate = compose_gate(env, lambda: o.root, say)
     try:
-        width = govern(gate, env, o.root, s.jobs, tests)
-        planned = plan_run(o.root, scratch, tests, s, width)
+        width = govern(o.files, gate, env, o.root, s.jobs, tests)
+        planned = plan_run(o.files, o.root, scratch, tests, s, width)
         planned[0].python_bins = bins
         return run_planned(o, s, env, scratch, scope, chosen, planned, gate)
     finally:
@@ -397,8 +398,8 @@ def run_planned(o: Options, s: Settings, env: MutableMapping[str, str], scratch:
                 chosen: Selection, planned: Tuple[Plan, int], gate: JvmGate) -> int:
     plan, count = planned
     plan.floor_tests, plan.floor_bin = scope.tests, scope.bin
-    pool = Pool(plan, dict(env), tools(LIB, HERE), time.sleep, widening=widening(gate, plan))
-    heavy = [p for p in plan.paths[:count] if concurrency_heavy(os.path.join(o.root, p))]
+    pool = Pool(plan, dict(env), tools(LIB, HERE), time.sleep, o.files, widening=widening(gate, plan))
+    heavy = [p for p in plan.paths[:count] if concurrency_heavy(o.files, os.path.join(o.root, p))]
     return Run(s, pool, git_in(o.root), time.sleep).run(count, bool(o.changed), heavy, chosen.findings)
 
 
@@ -412,23 +413,23 @@ def prepared(env: MutableMapping[str, str]) -> bool:
     return tree_check
 
 
-def print_reads(root: str) -> int:
-    globs = declared_reads(root, [t.path for t in discover(root, ROOTS.split())])
+def print_reads(files: Files, root: str) -> int:
+    globs = declared_reads(files, root, [t.path for t in discover(files, root, ROOTS.split())])
     print("".join(g + "\n" for g in sorted({g for gs in globs.values() for g in gs}, key=lambda g: g.encode())), end="")
     return 0
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     env = machine.environment()
     tree_check = prepared(env)
     scratch = ""
     try:
-        o = parse(argv)
+        o = parse(argv, files)
         if o is None:
             return 0
         os.chdir(o.root)
         if o.reads:
-            return print_reads(o.root)
+            return print_reads(o.files, o.root)
         scratch = tempfile.mkdtemp(prefix="run-script-tests.")
         return run(o, env, scratch, tree_check)
     except Usage as e:
@@ -443,4 +444,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

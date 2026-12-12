@@ -2,7 +2,7 @@
 touches (a .sh, or an extensionless file with a bash shebang) parsed by the floor bash (`-n`), and its ADDED lines held
 to the constructs bash 3.2 lacks (scripts/floor-constructs.tsv: an ERE and what to say, a row; a line's comment is no
 code), each finding a `FLOOR <file>:<line>: <construct>` row. A file whose first 40 lines say `# bash-floor: <why>`
-names them as DATA: parsed, its lines never held. Files, and git and the floor bash through the commands handed in."""
+names them as DATA: parsed, its lines never held. Files, and git and the floor bash through the `Files` and commands handed in."""
 from __future__ import annotations
 
 import os
@@ -12,6 +12,7 @@ from typing import Callable, Iterable, List, Pattern, Protocol, Sequence, Tuple
 
 from script_tests.select.script_tests_changed import Git
 from script_tests.select.script_tests_found import header
+from seams.tool_files import Files
 
 BASH_SHEBANG = re.compile(r"^#!.*[/ ]bash(\s|$)")
 DATA_MARK = re.compile(r"^#\s*bash-floor:")
@@ -30,10 +31,9 @@ class Construct:
     why: str
 
 
-def constructs(table: str) -> List[Construct]:
+def constructs(files: Files, table: str) -> List[Construct]:
     """The table's rows, each ERE read as Python's (`[[:space:]]` its one POSIX class)."""
-    with open(table, encoding="utf-8") as f:
-        return construct_rows(f.read())
+    return construct_rows(files.read_text(table))
 
 
 def construct_rows(text: str) -> List[Construct]:
@@ -47,10 +47,10 @@ def construct_rows(text: str) -> List[Construct]:
     return out
 
 
-def bash_sources(root: str, paths: Iterable[str]) -> List[str]:
+def bash_sources(files: Files, root: str, paths: Iterable[str]) -> List[str]:
     """Those of `paths` that are bash: a .sh, or an extensionless file with a bash shebang."""
-    return [path for path in paths if os.path.isfile(os.path.join(root, path))
-            and is_bash_named(path.rsplit("/", 1)[-1], lambda: header(os.path.join(root, path), 1))]
+    return [path for path in paths if files.is_file(os.path.join(root, path))
+            and is_bash_named(path.rsplit("/", 1)[-1], lambda: header(files, os.path.join(root, path), 1))]
 
 
 def is_bash_named(name: str, head: Callable[[], Sequence[str]]) -> bool:
@@ -110,11 +110,11 @@ def unparsed(parse: Parse, files: Sequence[str]) -> List[str]:
     return out
 
 
-def findings(root: str, parse: Parse, git: Git, base: str, files: Sequence[str],
+def findings(files: Files, root: str, parse: Parse, git: Git, base: str, paths: Sequence[str],
              table: Sequence[Construct]) -> List[str]:
-    """A `FLOOR` row for each thing the floor bash cannot run."""
-    out = unparsed(parse, files)
-    held = [p for p in files if not any(DATA_MARK.match(line) for line in header(os.path.join(root, p)))]
+    """A `FLOOR` row for each thing the floor bash cannot run in the bash files `paths`."""
+    out = unparsed(parse, paths)
+    held = [p for p in paths if not any(DATA_MARK.match(line) for line in header(files, os.path.join(root, p)))]
     for path, line, text in added_lines(git, base, held):
         hit = next((c for c in table if c.pattern.search(code_of(text))), None)
         if hit:
