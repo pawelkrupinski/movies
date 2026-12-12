@@ -323,7 +323,7 @@ def push(payload: Dict[str, Any], url: Optional[str], token: Optional[str],
     return grafana_otlp.post(payload, url, token, opener)
 
 
-# Every network call is bounded (scripts/tool-conventions.sh `bounded`): a hung API never holds the run's last job.
+# Every network call is bounded (scripts/tool-conventions `bounded`): a hung API never holds the run's last job.
 GH_TIMEOUT_SECONDS = 120
 
 
