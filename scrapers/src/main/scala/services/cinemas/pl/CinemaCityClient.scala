@@ -154,7 +154,7 @@ object CinemaCityClient {
     ).flatten ++ RoomExtras.collect { case (attribute, token) if attributes.contains(attribute) => token }
 
   private val RoomExtras: List[(String, String)] =
-    List("4dx" -> "4DX", "screenx" -> "SCREENX", "dolby-atmos" -> "ATMOS", "laser-barco" -> "LASER", "vip" -> "VIP")
+    List(("4dx", "4DX"), ("screenx", "SCREENX"), ("dolby-atmos", "ATMOS"), ("laser-barco", "LASER"), ("vip", "VIP"))
 
   /** The quickbook data-API base. Public so the 1:N `CinemaCityScraper`
    *  wrapper can derive its `scrapeHosts` from the same string the client
