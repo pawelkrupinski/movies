@@ -20,10 +20,20 @@ echo 'lazy val root = project' > "$work/repo/build.sbt"
 scratch_git "$work/repo" add -A
 key() { (cd "$work/repo" && "$script" "$1"); }
 
-e2e=$(key e2e) convergence=$(key convergence)
+e2e=$(key e2e) convergence=$(key convergence) precheck=$(key precheck)
 check "a hash, of sha256's length" "${#e2e}" 64
 check "the same tree hashes the same" "$(key e2e)" "$e2e"
 check "two sets are two keys" "$([ "$e2e" != "$convergence" ] && echo distinct)" distinct
+
+mkdir -p "$work/repo/worker/src/it/scala" "$work/repo/web/src/page/scala"
+echo 'object I' > "$work/repo/worker/src/it/scala/I.scala" && scratch_git "$work/repo" add -A
+check "an it source moves the precheck key: a landing check compiles every it suite" \
+  "$([ "$(key precheck)" != "$precheck" ] && echo moved)" moved
+check "...and neither the e2e nor the convergence key" "$(key e2e) $(key convergence)" "$e2e $convergence"
+precheck=$(key precheck)
+echo 'object P' > "$work/repo/web/src/page/scala/P.scala" && scratch_git "$work/repo" add -A
+check "a page source moves the precheck key" "$([ "$(key precheck)" != "$precheck" ] && echo moved)" moved
+check "...and neither the e2e nor the convergence key" "$(key e2e) $(key convergence)" "$e2e $convergence"
 
 echo y > "$work/repo/README" && scratch_git "$work/repo" add README
 check "a file neither set names moves neither key" "$(key e2e) $(key convergence)" "$e2e $convergence"

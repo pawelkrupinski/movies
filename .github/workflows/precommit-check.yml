@@ -123,12 +123,18 @@ jobs:
               env:
                   MONGO_MAJORITY_JOURNAL: 'false'
             # sbt, the JDK and main's landing-check build cache, restored only: a check's tree is no main build to save
+            # Off git's index, once (scripts/ci/sbt-sources-key.sh): a hashFiles key is evaluated again by the cache's
+            # post step over the built tree, past hashFiles' 120 s on a busy ci-runner (run 48992996532).
+            - name: Key the sbt build cache
+              id: sbt-key
+              if: steps.share.outputs.checks != ''
+              run: echo "precheck=$(scripts/ci/sbt-sources-key.sh precheck)" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/setup-sbt-build
               if: steps.share.outputs.checks != ''
               with:
                   target-cache-restore-only: 'true'
                   # main's newest complete build (precheck-build-cache.yml); the shared family only before its first
-                  target-cache-key: sbt-target-precheck-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/plugins.sbt', '**/src/main/**/*.scala', '**/src/test/**/*.scala', '**/src/fixtures/**/*.scala', '**/src/it/**/*.scala', '**/src/page/**/*.scala', 'web/src/main/resources/**') }}
+                  target-cache-key: sbt-target-precheck-${{ runner.os }}-${{ steps.sbt-key.outputs.precheck }}
                   target-cache-restore-keys: |
                       sbt-target-precheck-${{ runner.os }}-
                       sbt-target-${{ runner.os }}-

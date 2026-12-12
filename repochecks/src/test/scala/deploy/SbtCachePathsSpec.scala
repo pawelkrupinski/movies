@@ -78,6 +78,20 @@ class SbtCachePathsSpec extends AnyFlatSpec with Matchers {
     RepoFile.read("scripts/ci/sbt-sources-key.sh") should include("git ls-files -s")
   }
 
+  /** The landing check's build cache key, as a `hashFiles` input, was evaluated again by the cache's post step over a
+   *  workspace the build had just filled with target trees: on a busy ci-runner that walk passed hashFiles' 120 s and
+   *  failed the job after a good build (run 48992996532). So the job saving it and every job restoring it key off git's
+   *  index, once, with one script -- a key computed two ways would silently restore nothing. */
+  "the landing check's build cache key" should "come from git's index in the job that saves it and every job restoring it" in {
+    val keyed = Seq(".github/workflows/precheck-build-cache.yml", ".github/workflows/precommit-check.yml").map(RepoFile.read)
+    keyed.foreach { file =>
+      file should include("scripts/ci/sbt-sources-key.sh precheck")
+      file.linesIterator.filter(_.contains("target-cache-key: sbt-target-precheck-")).toSeq should not be empty
+      file.linesIterator.filter(_.contains("target-cache-key: sbt-target-precheck-"))
+        .foreach(_.trim shouldBe "target-cache-key: sbt-target-precheck-${{ runner.os }}-${{ steps.sbt-key.outputs.precheck }}")
+    }
+  }
+
   /** Main dispatches the legs once `ci` is done, its e2e job included, which compiles what a leg compiles (e2e/Test)
    *  for the same commit -- where the newest convergence entry is an older commit's, and every leg recompiled the
    *  difference: 20-72 s in each of 14 suite jobs (run 38599662543). So a leg restores that exact entry first, named
