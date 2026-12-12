@@ -11,6 +11,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages}
+import services.cinemas.common.{ListingFacts, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -52,18 +53,17 @@ class KinoTatryClient(
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     // The homepage IS the listing: a failed fetch fails the scrape (red), not an empty one.
     val cards = parseHomepage(HttpRead.page(http, HomepageUrl), today, cinema)
-    // A detail page carries only the release year: one that fails drops no film.
-    val years = ListingPages.readEnrichment("kino-tatry-detail", cards.flatMap(_.filmUrl).distinct, identity, timeout = 1.minute) { url =>
-      yearOf(HttpRead.page(http, url))
+    // A detail page only adds facts: one that fails drops no film.
+    val details = ListingPages.readEnrichment("kino-tatry-detail", cards.flatMap(_.filmUrl).distinct, identity, timeout = 1.minute) { url =>
+      detailFacts(HttpRead.page(http, url))
     }
-    withYears(cards, years.flatMap((url, attempt) => attempt.toOption.map(url -> _)).toMap)
+    withDetails(cards, details.flatMap((url, attempt) => attempt.toOption.map(url -> _)).toMap)
   }
 
-  /** The homepage's `cards`, each with the release year its detail page states. */
-  private def withYears(cards: Seq[CinemaMovie], yearByUrl: Map[String, Option[Int]]): Seq[CinemaMovie] =
+  /** The homepage's `cards`, each with the facts its detail page states. */
+  private def withDetails(cards: Seq[CinemaMovie], factsByUrl: Map[String, ListingFacts]): Seq[CinemaMovie] =
     cards.map { card =>
-      val year = card.filmUrl.flatMap(yearByUrl.getOrElse(_, None))
-      card.copy(movie = card.movie.copy(releaseYear = year))
+      card.filmUrl.flatMap(factsByUrl.get).fold(card)(facts => facts.onto(card.copy(movie = facts.movie(card.movie.title))))
     }
 }
 
@@ -73,17 +73,28 @@ object KinoTatryClient {
   val HomepageUrl = s"$BaseUrl/"
 
   private val TimePat    = raw"""(${ScrapeClock.ClockText})""".r
-  private val YearPat    = """Premiera\D{0,12}(\d{4})""".r
+  private val YearPat    = """(\d{4})""".r
 
   /** The release year mined from a `/repertuar/<slug>/` detail page's
    *  `Premiera</strong>YYYY` line, if present. */
-  private[cinemas] def yearOf(html: String): Option[Int] =
-    YearPat.findFirstMatchIn(html).map(_.group(1).toInt)
+  /** The film page's facts: its `<li><strong>label</strong>value</li>` rows (genres, "Premiera" year, running time,
+    * director, countries), the age circle and the first paragraph of the description. */
+  private[cinemas] def detailFacts(html: String): ListingFacts = {
+    val page = Jsoup.parse(html, BaseUrl)
+    def row(label: String): Option[String] =
+      page.select("li:has(> strong)").asScala.find(_.selectFirst("strong").text.trim == label)
+        .map(li => li.text.stripPrefix(label).trim).filter(_.nonEmpty)
+    ListingFacts(
+      directors = row("Reżyseria").toSeq.flatMap(ScraperParse.commaItems),
+      countries = row("Produkcja").toSeq.flatMap(ScraperParse.commaItems),
+      year      = row("Premiera").flatMap(YearPat.findFirstMatchIn).map(_.group(1).toInt),
+      runtime   = row("Czas trwania").flatMap(ScraperParse.polishRuntime),
+      genres    = ScraperParse.genreNames(row("Gatunek").toSeq.flatMap(ScraperParse.commaItems)),
+      ageRating = Option(page.selectFirst("div.circle")).map(_.text.trim).filter(_.matches("""\d{1,2}\+""")),
+      synopsis  = Option(page.selectFirst("div.content > p")).map(_.text.trim).filter(_.length > 20)
+    )
+  }
 
-  /** Parse the homepage repertoire carousel into `CinemaMovie`s. Each
-   *  `h3.title-article` heading anchors one film card; its showtimes, detail
-   *  link and poster are read from that card. Films with no future-dated
-   *  `harmonogram-list` entry yield no showtimes and are dropped. */
   private[cinemas] def parseHomepage(html: String, today: LocalDate, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
     document.select("h3.title-article").asScala.toSeq.flatMap { heading =>

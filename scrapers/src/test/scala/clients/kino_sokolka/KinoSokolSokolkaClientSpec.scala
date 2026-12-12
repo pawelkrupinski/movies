@@ -43,4 +43,10 @@ class KinoSokolSokolkaClientSpec extends AnyFlatSpec with Matchers with OptionVa
     val showing = film.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 23, 16, 0)).value
     showing.format should contain allOf ("2D", "DUB")
   }
+
+  it should "carry the 'Od N lat' label as the age and the detail page's description as the synopsis" in {
+    val film = movies.titledLike("diabeł ubiera się u prady")
+    film.ageRating shouldBe Some("15+")
+    film.synopsis.value should startWith("Miranda Priestly")
+  }
 }

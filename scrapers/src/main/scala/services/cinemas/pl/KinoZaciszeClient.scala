@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, SingleSiteScraper}
-import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies}
+import services.cinemas.common.{ListingFacts, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
@@ -60,7 +60,8 @@ object KinoZaciszeClient {
     dateTime:  LocalDateTime,
     booking:   Option[String],
     filmUrl:   Option[String],
-    poster:    Option[String]
+    poster:    Option[String],
+    facts:     ListingFacts
   )
 
   def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
@@ -70,14 +71,15 @@ object KinoZaciszeClient {
       .flatMap(parseDay)
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (_, group, showtimes) =>
-      val head = group.first
-      CinemaMovie(
-        movie     = Movie(title = head.title, releaseYear = head.year),
+      val head  = group.first
+      val facts = ListingFacts.firstStated(group.map(_.facts))
+      facts.onto(CinemaMovie(
+        movie     = facts.movie(head.title).copy(releaseYear = head.year),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
         filmUrl   = group.flatMap(_.filmUrl).headOption,
         showtimes = showtimes
-      )
+      ))
     }
   }
 
@@ -103,6 +105,11 @@ object KinoZaciszeClient {
       val filmUrl = Option(block.selectFirst(".col-md-2 a[href], a.arrow-button"))
         .map(_.attr("abs:href")).filter(_.nonEmpty)
       val poster = Option(block.selectFirst("img[src]")).flatMap(ScrapeImages.largestImageUrl)
+      val facts  = ListingFacts(
+        genres   = ScraperParse.genreNames(Option(block.selectFirst("span.title")).toSeq.flatMap(el => ScraperParse.listItems(el.text))
+                     .filter(_.split("\\s+").length <= 3)),   // a cycle's name ("Przegląd filmów ...") is no genre
+        runtime  = Option(block.selectFirst("div.running-time")).flatMap(el => ScraperParse.minutesIn(el.text)),
+        synopsis = Option(block.selectFirst("span.description")).map(_.text.trim).filter(_.length > 20))
 
       block.select("ul.show-times span.time").asScala.toSeq.flatMap { span =>
         for {
@@ -114,7 +121,8 @@ object KinoZaciszeClient {
           dateTime = dt,
           booking  = OnClickUrl.findFirstMatchIn(span.attr("onclick")).map(_.group(1)),
           filmUrl  = filmUrl,
-          poster   = poster
+          poster   = poster,
+          facts    = facts
         )
       }
     }
