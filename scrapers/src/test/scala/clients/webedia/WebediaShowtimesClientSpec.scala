@@ -49,6 +49,12 @@ class WebediaShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
     vaiana.director should contain("Thomas Kail")
   }
 
+  it should "carry the billed cast in rank order and the production countries" in {
+    val vaiana = page.films.find(_.title == "Vaiana").value
+    vaiana.cast.take(3) shouldBe Seq("Catherine Laga'aia", "Dwayne Johnson", "Rena Owen")
+    vaiana.countries shouldBe Seq("USA")
+  }
+
   it should "carry the German FSK certificate verbatim off the first release that has one" in {
     // Single-release films: the code is right there.
     page.films.find(_.title == "Vaiana").value.ageRating.value shouldBe "FSK 6"

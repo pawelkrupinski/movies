@@ -73,6 +73,10 @@ object CineamoClient {
     /** The film's GERMAN premiere (`premiereDate`), not its year: Rope (1948) premiered in Germany in 1963. */
     premiere:       Option[LocalDate],
     trailerUrl:     Option[String],
+    /** The venue's own poster for an event it made content for (`posterImageUrl`); a catalogue film carries none. */
+    posterUrl:      Option[String],
+    /** The FSK age (`ageRating`, "18") of an event the venue made content for, as "FSK 18". */
+    ageRating:      Option[String],
     dateTime:       LocalDateTime,
     bookingUrl:     Option[String],
     format:         List[String]
@@ -103,6 +107,8 @@ object CineamoClient {
         runtimeMinutes = (content \ "duration").asOpt[Int].filter(_ > 0),
         premiere       = jsonText(content \ "premiereDate").flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
         trailerUrl     = jsonText(content \ "trailerUrl"),
+        posterUrl      = jsonText(content \ "posterImageUrl"),
+        ageRating      = jsonText(content \ "ageRating").flatMap(age => AgeRating.normalize(s"FSK $age")),
         dateTime       = instant.atZone(Zone).toLocalDateTime,
         bookingUrl     = jsonText(js \ "onlineTicketUrl"),
         format         = (formatTokens(js) ++ billedFormat).distinct
@@ -150,7 +156,9 @@ object CineamoClient {
           cinema      = cinema,
           showtimes   = showtimes,
           externalIds = same.flatMap(_.catalogueId).headOption.map(CatalogueSource -> _.value).toMap,
-          trailerUrl  = same.first.trailerUrl
+          trailerUrl  = same.first.trailerUrl,
+          posterUrl   = same.flatMap(_.posterUrl).headOption,
+          ageRating   = same.flatMap(_.ageRating).headOption
         )
     }
 

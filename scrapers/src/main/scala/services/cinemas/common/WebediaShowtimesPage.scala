@@ -25,7 +25,9 @@ object WebediaShowtimesPage {
     year:           Option[Int],
     runtimeMinutes: Option[Int],
     genres:         Seq[String],
+    countries:      Seq[String],
     director:       Seq[String],
+    cast:           Seq[String],
     posterUrl:      Option[String],
     synopsis:       Option[String],
     ageRating:      Option[String],
@@ -58,7 +60,10 @@ object WebediaShowtimesPage {
       runtimeMinutes = (movie \ "runtime").asOpt[String].flatMap(parseRuntime(_, market)),
       genres         = (movie \ "genres").asOpt[Seq[JsValue]].getOrElse(Nil)
         .flatMap(g => jsonText(g \ "translate")),
+      countries      = (movie \ "countries").asOpt[Seq[JsValue]].getOrElse(Nil)
+        .flatMap(c => jsonText(c \ "localizedName").orElse(jsonText(c \ "name"))).distinct,
       director       = parseDirectors(movie \ "credits"),
+      cast           = parseCast(movie \ "cast" \ "nodes"),
       posterUrl      = jsonText(movie \ "poster" \ "url"),
       // `synopsisFull` is HTML (`<p class="bo-p">…</p>` per paragraph), not prose —
       // flatten it, keeping the paragraph breaks, or the tags render as visible text.
@@ -75,6 +80,15 @@ object WebediaShowtimesPage {
       showtimes      = parseShowtimes(js \ "showtimes", market)
     )
   }
+
+  /** The billed cast off `cast.nodes[]`, in `rank` order, "First Last" (either part may be absent). */
+  private def parseCast(nodes: JsLookupResult): Seq[String] =
+    nodes.asOpt[Seq[JsValue]].getOrElse(Nil)
+      .sortBy(n => (n \ "rank").asOpt[Int].getOrElse(Int.MaxValue))
+      .flatMap(n => personName(n \ "actor")).distinct
+
+  private def personName(person: JsLookupResult): Option[String] =
+    Option(s"${jsonText(person \ "firstName").getOrElse("")} ${jsonText(person \ "lastName").getOrElse("")}".trim).filter(_.nonEmpty)
 
   /** Director names off `credits[]` — every credit whose `position.name` is
    *  DIRECTOR, "First Last" (either part may be absent). */

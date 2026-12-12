@@ -140,6 +140,7 @@ class WebediaShowtimesClient(
         runtimeMinutes = raw.runtimeMinutes,
         releaseYear    = raw.year,
         genres         = raw.genres,
+        countries      = raw.countries,
         // Carry the international title only when it differs from the German one —
         // for German films the site echoes the same string there.
         originalTitle  = raw.originalTitle.filter(_ != raw.title)
@@ -150,6 +151,7 @@ class WebediaShowtimesClient(
       // no filmUrl: no stable public film-page URL is derivable from the JSON
       synopsis    = raw.synopsis,
       director    = raw.director,
+      cast        = raw.cast,
       showtimes   = showtimes,
       externalIds = Map("webedia" -> raw.internalId.value)
     )

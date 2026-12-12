@@ -144,4 +144,20 @@ class CineamoClientSpec extends AnyFlatSpec with Matchers {
     tokens("""{"isOriginalLanguage":true,"originalLanguage":"deu"}""") shouldBe Nil
     tokens("""{"isOriginalLanguage":false,"originalLanguage":"eng","isImax":true}""") shouldBe List("IMAX")
   }
+
+  // A venue's own event (Altrheinaue, a nature film Cineamo has content for) carries the venue's poster, which the
+  // catalogue films lack; the FSK age of an own event ("18") reads as the German certificate.
+  "CineamoClient.parsePage" should "keep the venue's own poster and FSK age of an event it made content for" in {
+    val body = clients.tools.FixtureFile.read("test/resources/fixtures/second-feed-facts/api.cineamo.com/showings.5f24d5d2")
+    val altrheinaue = CineamoClient.parsePage(body).showings.find(_.title.startsWith("Altrheinaue")).get
+    altrheinaue.posterUrl shouldBe Some("https://cdn.cineamo.com/content-poster-image/9e88ee48-dd74-4596-aac8-adfac7ff58d2")
+    val sneak = CineamoClient.parsePage(clients.tools.FixtureFile.read(
+      "test/resources/fixtures/second-feed-facts/api.cineamo.com/showings.5f24d5d4")).showings.find(_.title == "Sneak Preview").get
+    sneak.ageRating shouldBe Some("FSK 18")
+    // the page, cut to one (its recording is page 17 of 25), through the client: the poster reaches the film
+    val onePage = body.replaceAll("\"_page_count\":\\s*25", "\"_page_count\":1")
+    val fetched = new CineamoClient(new GetOnlyHttpFetch { def get(url: String): String = onePage },
+      venues("Babylon (Mitte)"), new GermanCinema("x", "x"), today = Today).fetch()
+    fetched.titled("Altrheinaue - Wilde Seele des Rheins").posterUrl shouldBe altrheinaue.posterUrl
+  }
 }
