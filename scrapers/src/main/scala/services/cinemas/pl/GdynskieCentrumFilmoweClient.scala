@@ -7,8 +7,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeRuntime}
-import services.cinemas.common.{ListingFacts, ScraperParse, SingleSiteScraper, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates}
+import services.cinemas.common.{SingleSiteScraper, ScrapedSlot, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -87,9 +87,6 @@ object GdynskieCentrumFilmoweClient {
       .filter(_.nonEmpty)
 
     val filmUrl = Option(filmDiv.selectFirst("div.box-item-content > a[href]")).map(_.absUrl("href")).filter(_.nonEmpty)
-    val facts   = ListingFacts(
-      directors = Option(filmDiv.selectFirst("div.sub-text")).map(_.text.trim.stripPrefix("reż:").trim).toSeq.flatMap(ScraperParse.commaItems),
-      runtime   = Option(filmDiv.selectFirst("div.details-time")).flatMap(el => ScrapeRuntime.hoursMinutesRuntime(el.text)))
 
     titleTags match {
       case None    => Seq.empty
@@ -105,7 +102,7 @@ object GdynskieCentrumFilmoweClient {
             val hourStr = a.attr("data-hour").trim
             val booking = Option(a.attr("href")).filter(u => u.nonEmpty && u != "#")
             parseDateTime(dateStr, hourStr).map { dt =>
-              ScrapedSlot(t, dt, booking, filmUrl = filmUrl, posterUrl = poster, room = hall, format = fmt, facts = facts)
+              ScrapedSlot(t, dt, booking, filmUrl = filmUrl, posterUrl = poster, room = hall, format = fmt)
             }
           }
         }

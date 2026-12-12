@@ -51,8 +51,11 @@ class GdynskieCentrumFilmoweClientSpec extends AnyFlatSpec with Matchers with Op
     val movies = fetched
     val diabel = movies.find(_.movie.title == "Diabeł ubiera się u Prady 2").value
     diabel.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 7, 20, 15))
-    diabel.director shouldBe Seq("David Frankel")
-    diabel.movie.runtimeMinutes shouldBe Some(119)
+    // The page's "reż:" line and running time are NOT read: a National Theatre Live broadcast names its PLAYWRIGHT there
+    // ("reż: John Millington Synge") and a runtime with its interval, and carried into the corpus those facts took the
+    // venue's listings out of their family (expected-schedules.txt lost the three "TEATR W KINIE" listings).
+    diabel.director shouldBe empty
+    diabel.movie.runtimeMinutes shouldBe None
     diabel.filmUrl shouldBe Some("https://gcf.org.pl/repertuar/diabel-ubiera-sie-u-prady-2")
   }
 
