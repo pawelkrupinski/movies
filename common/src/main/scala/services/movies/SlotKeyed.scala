@@ -6,7 +6,6 @@ import java.time.Instant
 
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, ExecutionContext, Future}
-import scala.reflect.ClassTag
 
 import org.mongodb.scala.bson.conversions.Bson
 import org.mongodb.scala.model.{Aggregates, Filters, Projections}
@@ -96,7 +95,7 @@ trait SlotKeyedRows {
  * @param collectionName the collection watched, which names its resume token too.
  * @param filmIdOf       the film a changed row belongs to.
  */
-trait WatchedSlotKeyedRows[Dto: ClassTag](
+trait WatchedSlotKeyedRows[Dto](
   collectionName: String,
   filmIdOf:       Dto => FilmId,
   resumeTokens:   ResumeTokenStore,

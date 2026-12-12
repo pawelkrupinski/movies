@@ -4,7 +4,6 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import scala.concurrent.Await
 import scala.concurrent.duration.*
-import scala.reflect.ClassTag
 import scala.util.control.NonFatal
 import scala.util.{Failure, Success, Try}
 
@@ -94,18 +93,18 @@ class MongoReadModelRepository(
   // `paging.batchSize` valid films. Keyset advances on the raw `_id` (always present), so a
   // skipped doc still moves the scan forward. Matches the change-stream apply path, which
   // already swallows per-doc decode failures.
-  private def pagedFindAll[A: ClassTag](coll: Option[MongoCollection[A]], label: String): tools.ReadOutcome[Seq[A]] = {
+  private def pagedFindAll[A](coll: Option[MongoCollection[A]], label: String): tools.ReadOutcome[Seq[A]] = {
     val buf = Vector.newBuilder[A]
     pagedForeach(coll, label)(buf += _).collected(buf.result())
   }
 
   /** Every document of `coll`, decoded and handed to `f` one keyset page at a time — never the
    *  whole collection at once — plus whether the scan reached the end. */
-  private def pagedForeach[A: ClassTag](coll: Option[MongoCollection[A]], label: String,
+  private def pagedForeach[A](coll: Option[MongoCollection[A]], label: String,
                                         projection: Option[org.bson.conversions.Bson] = None)(f: A => Unit): tools.ScanOutcome =
     coll match {
       case Some(c) =>
-        val codec = ReadModelCodecs.registry.get(implicitly[ClassTag[A]].runtimeClass.asInstanceOf[Class[A]])
+        val codec = ReadModelCodecs.registry.get(c.documentClass)
         rawPages(c, label, projection, "scan incomplete")(batch => decodeTolerant(batch, codec, label, c.namespace.getCollectionName).foreach(f))
       case None => tools.ScanOutcome.complete
     }
@@ -319,11 +318,11 @@ class MongoReadModelRepository(
    *  A document the codec refuses is SKIPPED and counted, never the end of the stream — see
    *  [[services.movies.ChangeEventDecoder]]: decoded inside the driver, one such document
    *  ended the cursor, and every later write waited on the periodic reload. */
-  private def watch[T: ClassTag](coll: MongoCollection[T], onUpsert: T => Unit, onDelete: String => Unit, label: String,
+  private def watch[T](coll: MongoCollection[T], onUpsert: T => Unit, onDelete: String => Unit, label: String,
                                  from: Option[StreamCheckpoint], pipeline: Seq[org.bson.conversions.Bson]): StreamSubscription = {
     val subRef = new AtomicReference[Subscription]()
     val alive  = new AtomicBoolean(true)
-    val decoder = services.movies.ChangeEventDecoder.of[T](label, coll.codecRegistry, decodeFailures, stopwatch)
+    val decoder = services.movies.ChangeEventDecoder.of[T](label, coll.documentClass, coll.codecRegistry, decodeFailures, stopwatch)
     val stream = coll.watch[org.bson.BsonDocument](pipeline).fullDocument(FullDocument.UPDATE_LOOKUP)
     from.fold(stream)(checkpoint => stream.startAtOperationTime(new BsonTimestamp(checkpoint.value)))
       .subscribe(new Observer[ChangeStreamDocument[org.bson.BsonDocument]] {

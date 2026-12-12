@@ -1,6 +1,5 @@
 package services.movies
 
-import scala.reflect.ClassTag
 import scala.util.control.NonFatal
 
 import com.mongodb.client.model.changestream.ChangeStreamDocument
@@ -85,9 +84,9 @@ object ChangeEventDecoder {
 
   private[movies] val LogIntervalNanos: Long = 60L * 1000 * 1000 * 1000
 
-  /** The decoder for `T` out of the registry the collection itself decodes with. */
-  def of[T: ClassTag](collection: String, registry: CodecRegistry, failures: DecodeFailureMetrics, stopwatch: tools.Stopwatch): ChangeEventDecoder[T] =
-    new ChangeEventDecoder(collection, registry.get(implicitly[ClassTag[T]].runtimeClass.asInstanceOf[Class[T]]), failures, stopwatch)
+  /** The decoder for `documentClass` out of the registry the collection itself decodes with. */
+  def of[T](collection: String, documentClass: Class[T], registry: CodecRegistry, failures: DecodeFailureMetrics, stopwatch: tools.Stopwatch): ChangeEventDecoder[T] =
+    new ChangeEventDecoder(collection, registry.get(documentClass), failures, stopwatch)
 
   private def idOf(raw: BsonDocument): String =
     Option(raw.get("_id")).map(v => if (v.isString) v.asString.getValue else v.toString).getOrElse("<none>")

@@ -216,7 +216,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     clock               = clock,
     liveness            = ChangeStreamLiveness.opened(clock, Some(new tools.MonotonicStampSequence(clock))),
     rereadRetryMillis   = rereadRetryMillis,
-    postImages          = ChangeEventDecoder.of[StoredMovieDto](ChangeStreamLiveness.Movies, MovieCodecs.registry, decodeFailures, new _root_.tools.Stopwatch(() => 0L)),
+    postImages          = ChangeEventDecoder.of[StoredMovieDto](ChangeStreamLiveness.Movies, classOf[StoredMovieDto], MovieCodecs.registry, decodeFailures, new _root_.tools.Stopwatch(() => 0L)),
     debounce            = debounce,
     readVenues          = readVenues,
     debounceScheduler   = debounceScheduler.fold(() => tools.DaemonExecutors.scheduler("movie-change-debounce"))(timer => () => timer),

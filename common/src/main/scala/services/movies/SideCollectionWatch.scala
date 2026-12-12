@@ -4,7 +4,6 @@ import models.FilmId
 
 import java.util.concurrent.atomic.AtomicReference
 
-import scala.reflect.ClassTag
 
 import com.mongodb.client.model.changestream.ChangeStreamDocument
 import org.bson.BsonDocument
@@ -43,7 +42,7 @@ import tools.ChangeStreamCallback
  *
  * Requires a replica set (a single-node RS counts), like the `movies` stream.
  */
-final class SideCollectionWatch[Dto: ClassTag](
+final class SideCollectionWatch[Dto](
   name:        String,
   collection:  MongoCollection[Dto],
   filmIdOf:    Dto => FilmId,
@@ -68,7 +67,7 @@ final class SideCollectionWatch[Dto: ClassTag](
 
   /** One watch's cursor, reopened on its backoff for as long as the watch lasts. */
   private final class Cursor(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand) {
-    private val decoder = ChangeEventDecoder.of[Dto](name, collection.codecRegistry, decodeFailures, stopwatch)
+    private val decoder = ChangeEventDecoder.of[Dto](name, collection.documentClass, collection.codecRegistry, decodeFailures, stopwatch)
     // The events this cursor has delivered and not yet had applied: the position moves only past
     // a contiguous run of applied ones — see [[ChangeStreamResumeToken.acknowledgements]].
     private val acknowledge = resumeToken.acknowledgements()
