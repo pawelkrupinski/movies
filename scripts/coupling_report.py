@@ -54,13 +54,13 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from coupling_report_values import markdown_task, split_check_args  # noqa: E402
 
 TOOL = "coupling-report"
@@ -104,10 +104,10 @@ def read_split(o: Options, argv: List[str], i: int) -> int:
     return i - 1
 
 
-def read_simulate(o: Options, argv: List[str], i: int) -> int:
-    if i + 1 >= len(argv) or not os.path.isfile(argv[i + 1]):
+def read_simulate(o: Options, argv: List[str], i: int, files: Files) -> int:
+    if i + 1 >= len(argv) or not files.is_file(argv[i + 1]):
         raise Usage("--simulate <moves.tsv> (an existing file)")
-    o.simulate = os.path.abspath(argv[i + 1])
+    o.simulate = files.path(argv[i + 1])
     return i + 1
 
 
@@ -115,7 +115,7 @@ FLAGS = {"--update": "update", "--exemption-slack": "slack"}
 VALUES = {"--out": "out", "--base": "base"}
 
 
-def options(argv: List[str]) -> Optional[Options]:
+def options(argv: List[str], files: Files) -> Optional[Options]:
     """The options; None when --help asked for the header (printed)."""
     o = Options()
     i = 0
@@ -130,7 +130,7 @@ def options(argv: List[str]) -> Optional[Options]:
             setattr(o, VALUES[word], value(argv, i))
             i += 1
         elif word == "--simulate":
-            i = read_simulate(o, argv, i)
+            i = read_simulate(o, argv, i, files)
         elif word == "--check-split":
             i = read_split(o, argv, i)
         else:
@@ -140,7 +140,8 @@ def options(argv: List[str]) -> Optional[Options]:
 
 
 class CouplingReport:
-    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, out: str) -> None:
+    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, out: str, files: Files) -> None:
+        self.files = files
         self.o = o
         self.env = env
         self.runner = runner
@@ -156,10 +157,9 @@ class CouplingReport:
         log = os.path.join(self.out, "sbt.log")
         code = self.runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), task], self.env,
                                                     log=log, cwd=ROOT))
-        if code == 0 and os.path.isfile(written) and os.path.getsize(written) > 0:
+        if code == 0 and self.files.is_file(written) and self.files.size(written) > 0:
             return True
-        with open(log, errors="replace") as f:
-            sys.stderr.write("".join(f.readlines()[-30:]))
+        sys.stderr.write("".join(self.files.read_text(log, errors="replace").splitlines(keepends=True)[-30:]))
         print(f"{TOOL}: sbt {task.split(' ')[0]} failed (log: {log})", file=sys.stderr)
         return False
 
@@ -168,8 +168,7 @@ class CouplingReport:
         md, task = markdown_task(self.o.simulate, self.out)
         if not self.sbt(task, md):
             return 2
-        with open(md, errors="replace") as f:
-            sys.stdout.write(f.read())
+        sys.stdout.write(self.files.read_text(md, errors="replace"))
         return 0
 
     def report(self) -> int:
@@ -183,8 +182,7 @@ class CouplingReport:
 
     def check(self, files: List[str]) -> int:
         rows, report, edges, fanouts, collaborators = files[0], files[1], files[2], files[3], files[4]
-        with open(report, errors="replace") as f:
-            sys.stdout.write(f.read() + "\n")
+        sys.stdout.write(self.files.read_text(report, errors="replace") + "\n")
         code = self.ratchet("check", "--current", rows, "--edges", edges, "--fanouts", fanouts, "--collaborators", collaborators)
         return self.update(rows, fanouts, collaborators) if self.o.update else code
 
@@ -196,8 +194,7 @@ class CouplingReport:
         refs = self.runner.capture(tool_process.Command(
             ["python3", RATCHET, "refs", "--current", rows, "--fanouts", fanouts], self.env, cwd=ROOT))
         sys.stderr.write(refs.stderr)
-        with open(os.path.join(ROOT, "test", "resources", "coupling-fanout-refs.tsv"), "w") as f:
-            f.write(refs.stdout)
+        self.files.write_text(os.path.join(ROOT, "test", "resources", "coupling-fanout-refs.tsv"), refs.stdout)
         if refs.code != 0:
             return refs.code
         print(f"{TOOL}: wrote test/resources/coupling-baseline.tsv, coupling-fanout-refs.tsv and coupling-collaborators.tsv -- a rise is committed "
@@ -205,13 +202,13 @@ class CouplingReport:
         return code
 
     def main(self) -> int:
-        os.makedirs(self.out, exist_ok=True)
+        self.files.make_directories(self.out)
         if self.o.simulate or self.o.slack:
             return self.task_markdown()
         return self.report()
 
 
-def main() -> int:
+def main(argv: List[str], files: Files) -> int:
     runner = tool_process.SubprocessRunner()
     env = dict(machine.environment())
     own = runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "own-checkout"),
@@ -219,17 +216,17 @@ def main() -> int:
     if own != 0:
         return 2
     try:
-        o = options(sys.argv[1:])
+        o = options(argv, files)
     except Usage as e:
         print(f"{TOOL}: {e}", file=sys.stderr)
         return 2
     if o is None:
         return 0
     if o.out:
-        return CouplingReport(o, env, runner, os.path.join(ROOT, o.out)).main()
-    with tempfile.TemporaryDirectory(prefix=f"{TOOL}.", dir=env.get("TMPDIR") or None) as out:
-        return CouplingReport(o, env, runner, out).main()
+        return CouplingReport(o, env, runner, os.path.join(ROOT, o.out), files).main()
+    with files.scratch(f"{TOOL}.") as out:
+        return CouplingReport(o, env, runner, out, files).main()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], Files.here()))

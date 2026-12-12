@@ -2,7 +2,7 @@
 this clone, reset between steps (its ignored build output kept warm), its own scripts/sbt-warm server running the
 selection (`identityImpact`) and the identity set's tests, whose JUnit reports say which classes failed.
 
-  Checkout(runner, env, repo, tree)
+  Checkout(runner, env, repo, tree, files)
     .prepare(at)                   the tree detached at `at`, clean but for the ignored build output
     .lay_tooling()                 the selection's tooling, as the clone has it, over an older commit (uncommitted)
     .select(base, head, out)       a Selection of base..head (head None: the working tree)
@@ -50,7 +50,8 @@ class Selection:
 
 
 class Checkout:
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], repo: str, tree: str) -> None:
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], repo: str, tree: str, files: Files) -> None:
+        self.files = files
         self.runner = runner
         self.env = env
         self.repo = repo

@@ -43,9 +43,7 @@ import gzip
 import json
 import os
 import re
-import shutil
 import sys
-import tempfile
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -56,6 +54,7 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
 from cli import tool_countries  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
@@ -126,11 +125,10 @@ class Venue:
     titles: List[str]
 
 
-def matching(corpus: str, venue: str, title: str) -> List[Venue]:
+def matching(files: Files, corpus: str, venue: str, title: str) -> List[Venue]:
     """The corpus's venues (_id) matching `venue`, each with its raw titles matching `title`, as identity-slice's
     selectors match."""
-    with gzip.open(corpus, "rt", encoding="utf-8") as f:
-        scrapes: List[Dict[str, Any]] = json.load(f)
+    scrapes: List[Dict[str, Any]] = json.loads(gzip.decompress(files.read_bytes(corpus)).decode("utf-8"))
     found: List[Venue] = []
     for s in scrapes:
         if fold(venue) in fold(s.get("_id")):
@@ -139,10 +137,9 @@ def matching(corpus: str, venue: str, title: str) -> List[Venue]:
     return found
 
 
-def recorded_at(path: str) -> str:
+def recorded_at(files: Files, path: str) -> str:
     try:
-        with open(path, encoding="utf-8") as f:
-            return str(json.load(f).get("recordedAt", ""))
+        return str(json.loads(files.read_text(path)).get("recordedAt", ""))
     except Exception:
         return ""
 
@@ -162,7 +159,7 @@ class Mirror:
 
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], cc: str, wanted: bool) -> None:
         self.runner, self.env = runner, env
-        self.usable = wanted and shutil.which("mongosh", path=env.get("PATH")) is not None
+        self.usable = wanted and machine.on_path("mongosh", env.get("PATH", os.defpath)) is not None
         self.url = f"{mongo_local.local_mongo_server(env)}/{mongo_local.mirror_database(cc)}"
 
     def _eval(self, script: str, env: Mapping[str, str]) -> Optional[str]:
@@ -304,9 +301,9 @@ class RecordingWait:
 
 
 class Repro:
-    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner,
+    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files,
                  clock: Callable[[], float] = time.monotonic) -> None:
-        self.o, self.runner, self.clock = o, runner, clock
+        self.o, self.runner, self.files, self.clock = o, runner, files, clock
         self.env = {**env, "IDENTITY_TOOL": TOOL}
         self.github = tool_github.GitHub(runner, self.env, env.get("KINOWO_GH") or "gh")
         self.mirror = Mirror(runner, self.env, o.cc, o.mirror)
@@ -346,10 +343,10 @@ class Repro:
         """The one listing (venue|title) the recording holds, else the verdict why not."""
         corpus = os.path.join(fixtures, "corpus", f"cinema-scrapes-{self.o.cc}.json.gz")
         try:
-            venues = matching(corpus, self.o.venue, self.o.title)
+            venues = matching(self.files, corpus, self.o.venue, self.o.title)
         except Exception:
             raise Verdict("FAILED", f"could not read {corpus}", 1) from None
-        at = recorded_at(os.path.join(fixtures, "corpus", f"prod-coverage-{self.o.cc}.json"))
+        at = recorded_at(self.files, os.path.join(fixtures, "corpus", f"prod-coverage-{self.o.cc}.json"))
         log(f"recording {run} ({self.o.cc}, recorded {at or 'at an unknown time'})")
         listings = [(v.id, t) for v in venues for t in v.titles]
         if not listings:
@@ -368,17 +365,16 @@ class Repro:
         args += ["--prod-mirror", self.o.cc] if self.mirror.answers() else []
         args += ["--emit-case"] if self.o.emit else []
         slicer = self.env.get("IDENTITY_REPRO_SLICE") or os.path.join(os.path.dirname(HERE), "scripts", "identity-slice")
-        with tempfile.TemporaryDirectory(prefix=f"{TOOL}.") as scratch:
+        with self.files.scratch(f"{TOOL}.") as scratch:
             out = os.path.join(scratch, "slice.log")
             rc = self.runner.run(tool_process.Command([slicer, *args], self.env, log=out, tee=True))
-            with open(out, encoding="utf-8", errors="replace") as f:
-                said = f.read()
+            said = self.files.read_text(out, errors="replace")
         if rc != 0:
             return Verdict("FAILED", f"identity-slice {' '.join(args)} exited {rc} (above)", 1)
         return judged(said, run, key, self.o.emit)
 
 
-def main(argv: List[str], env: Dict[str, str]) -> int:
+def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
     try:
         o = parse(argv)
     except Usage as e:
@@ -392,7 +388,7 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
             print("--wait waits for tonight's recording: it goes with --recording prod-latest only", file=sys.stderr)
             return 2
         # the slice's output passed through on stderr (`| tee log >&2`): the verdict alone on stdout
-        verdict = Repro(o, env, tool_process.SubprocessRunner(stdout=sys.stderr.buffer)).main()
+        verdict = Repro(o, env, tool_process.SubprocessRunner(stdout=sys.stderr.buffer), files).main()
     except Verdict as v:
         verdict = v
     print(f"{verdict.name}: {o.cc} | {o.venue} | {o.title} — {verdict.why}", flush=True)
@@ -403,4 +399,4 @@ if __name__ == "__main__":
     if sys.argv[1:2] in (["-h"], ["--help"]):
         print(__doc__)
         sys.exit(0)
-    sys.exit(main(sys.argv[1:], dict(machine.environment())))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), Files.here()))

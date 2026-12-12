@@ -82,7 +82,7 @@ def main(argv: List[str], files: Files) -> int:
     a = arguments(argv)
     out = a.tree + ".results"  # beside the checkout: a reset cleans its untracked files
     try:
-        outcome = proof(tree_module.Checkout(tool_process.SubprocessRunner(), machine.environment(), REPO, a.tree), a, out, files)
+        outcome = proof(tree_module.Checkout(tool_process.SubprocessRunner(), machine.environment(), REPO, a.tree, files), a, out, files)
     except (RuntimeError, OSError) as e:
         say(f"could not be made: {e}")
         return 2

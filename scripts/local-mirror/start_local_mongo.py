@@ -110,16 +110,15 @@ def dbpath_state(files: Files, dbpath: str) -> DbPath:
     return DbPath(os.path.islink(dbpath), files.is_dir(dbpath))  # is_dir follows the link: a dangling one is not
 
 
-def config(prefix: str, port: str) -> str:
+def config(files: Files, prefix: str, port: str) -> str:
     """Our config is the source of truth: loopback, our port, single-node replica set. `brew services` launches
     `mongod --config <it>`, so writing it here (default is a standalone on 27017) is what makes change streams work and
     keeps us off the prod tunnel's 27017. Its path."""
     conf, dbpath, logpath = f"{prefix}/etc/mongod.conf", dbpath_of(prefix), f"{prefix}/var/log/mongodb/mongo.log"
-    os.makedirs(dbpath, exist_ok=True)
-    os.makedirs(os.path.dirname(logpath), exist_ok=True)
-    with open(conf, "w") as f:
-        f.write(f"systemLog:\n  destination: file\n  path: {logpath}\n  logAppend: true\nstorage:\n  dbPath: {dbpath}\n"
-                f"net:\n  bindIp: 127.0.0.1\n  port: {port}\nreplication:\n  replSetName: rs0\n")
+    files.make_directories(dbpath)
+    files.make_directories(os.path.dirname(logpath))
+    files.write_text(conf, f"systemLog:\n  destination: file\n  path: {logpath}\n  logAppend: true\nstorage:\n  dbPath: {dbpath}\n"
+                           f"net:\n  bindIp: 127.0.0.1\n  port: {port}\nreplication:\n  replSetName: rs0\n")
     return conf
 
 
@@ -199,14 +198,14 @@ def main() -> int:
     prefix = (output(["brew", "--prefix"], quiet=False) or "").strip()
     if not prefix:
         return 1
-    clock, dbpath = SystemClock(), dbpath_of(prefix)
+    clock, dbpath, files = SystemClock(), dbpath_of(prefix), Files.here()
     limit = float(machine.environment().get("LOCAL_MONGO_MOUNT_WAIT_SECONDS", MOUNT_WAIT_SECONDS))
-    if not wait_for_mount(lambda: dbpath_state(Files.here(), dbpath), clock, limit, said):
+    if not wait_for_mount(lambda: dbpath_state(files, dbpath), clock, limit, said):
         target = os.readlink(dbpath) if os.path.islink(dbpath) else dbpath
         said(f"{dbpath} -> {target} is not there after {limit:.0f}s: refusing to start mongod on an empty data dir",
              error=True)
         return 1
-    conf = config(prefix, port)
+    conf = config(files, prefix, port)
     mongo = LocalMongo(prefix, port, clock)
     return mongo.primary(mongo.started(installed_formula(), conf))
 

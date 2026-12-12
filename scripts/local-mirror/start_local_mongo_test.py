@@ -199,6 +199,14 @@ class DbPathGuardTest(unittest.TestCase):
         self.assertEqual("wait", decide(state(True, False), 299, 300))
         self.assertEqual("fail", decide(state(True, False), 300, 300))
 
+    def test_the_config_is_written_with_its_data_and_log_directories_made(self) -> None:
+        from seams.tool_files import Files
+        files = Files.in_memory()
+        conf = self.module.config(files, "/opt/brew", "28999")
+        self.assertEqual("/opt/brew/etc/mongod.conf", conf)
+        self.assertIn("  dbPath: /opt/brew/var/mongodb\nnet:\n  bindIp: 127.0.0.1\n  port: 28999\n", files.read_text(conf))
+        self.assertTrue(files.is_dir("/opt/brew/var/mongodb") and files.is_dir("/opt/brew/var/log/mongodb"))
+
     def test_waits_for_the_target_printing_each_check_then_starts(self) -> None:
         from seams.tool_clock import ManualClock
         from seams.tool_files import Files

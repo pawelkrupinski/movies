@@ -58,6 +58,7 @@ import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
 from mongo import prod_tunnel  # noqa: E402
 import vault_env  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 TAG = "[identity-capture]"
 FAMILY = "KINOWO_IDENTITY_FAMILY_URI"
@@ -92,8 +93,9 @@ def values_of(argv: List[str]) -> List[str]:
 
 
 class Capture:
-    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner) -> None:
+    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files) -> None:
         self.o, self.env, self.runner = o, env, runner
+        self.files = files
         self.reads_prod = not o.dry and not o.fill and not env.get(FAMILY) and not env.get("KINOWO_IDENTITY_FAMILY_SEED")
         self.work = ""
 
@@ -132,17 +134,14 @@ class Capture:
         if compiled != 0:
             return self.failed(log, "sbt failed to compile the integration classpath (log above)")
         line = tool_shell.identity_capture(self.runner, self.env, "identity-capture", "classpath-line", [log]).stdout.strip()
-        with open(os.path.join(self.work, "classpath"), "w") as f:
-            f.write(line + "\n" if line else "")
+        self.files.write_text(os.path.join(self.work, "classpath"), line + "\n" if line else "")
         classes = [entry for entry in line.split(":") if CAPTURE_CLASSES.search(entry)]
-        if not classes or not os.path.isfile(os.path.join(classes[0], "scripts", "IdentityCapture.class")):
+        if not classes or not self.files.is_file(os.path.join(classes[0], "scripts", "IdentityCapture.class")):
             return self.failed(log, "no classpath holding scripts.IdentityCapture in sbt's output (log above)")
         return line
 
-    @staticmethod
-    def failed(log: str, why: str) -> None:
-        with open(log, errors="replace") as f:
-            sys.stderr.write(f.read())
+    def failed(self, log: str, why: str) -> None:
+        sys.stderr.write(self.files.read_text(log, errors="replace"))
         print(f"{TAG} {why}", file=sys.stderr)
 
     def capture(self, classpath: str) -> int:
@@ -157,21 +156,22 @@ class Capture:
     def main(self, argv: List[str]) -> int:
         if not self.secrets(argv):
             return 2
-        self.work = os.path.abspath(self.env.get("KINOWO_IDENTITY_CAPTURE_WORK") or "target/identity-capture")
-        os.makedirs(self.work, exist_ok=True)
+        self.work = self.files.path(self.env.get("KINOWO_IDENTITY_CAPTURE_WORK") or "target/identity-capture")
+        self.files.make_directories(self.work)
         self.newest()
         classpath = self.classpath()
         return 1 if classpath is None else self.capture(classpath)
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     o = options(argv)
     if o.help:
         print(__doc__)
         return 0
+    env, runner = dict(machine.environment()), tool_process.SubprocessRunner()
     os.chdir(ROOT)
-    return Capture(o, dict(machine.environment()), tool_process.SubprocessRunner()).main(argv)
+    return Capture(o, env, runner, files).main(argv)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files(LocalDisk(), ROOT)))

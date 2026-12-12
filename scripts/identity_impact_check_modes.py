@@ -128,20 +128,18 @@ def hook_plan(c: Checkout, prefix: str) -> Tuple[Optional[str], List[str]]:
     """(summary, sbt lines) of the hook's identity area at the tree's HEAD~1..HEAD (PREPUSH_IDENTITY_PLAN); no summary
     when the change is no identity path to the hook (is_identity_path): no area run."""
     log, plan_file, hook_tmp = f"{prefix}.hook.log", f"{prefix}.hook.plan", f"{prefix}.hook-tmp"
-    os.makedirs(hook_tmp, exist_ok=True)
+    c.files.make_directories(hook_tmp)
     env = {**c.env, "TMPDIR": hook_tmp, "PREPUSH_ONLY": "identity", "PREPUSH_IDENTITY_PLAN": plan_file,
            "PREPUSH_SKIP": "eslint lintspecs"}
-    if os.path.exists(plan_file):
-        os.remove(plan_file)
+    c.files.remove(plan_file)
     rc = c.runner.run(tool_process.Command(
         ["scripts/hooks/pre-push", "--checks-only", "HEAD~1..HEAD"], env, log=log, cwd=c.tree,
         closed_stdin=True))
     if rc != 0:
         raise RuntimeError(f"the hook failed (exit {rc}): {log}")
-    if not os.path.exists(plan_file):
+    if not c.files.exists(plan_file):
         return None, []
-    with open(plan_file, encoding="utf-8") as fh:
-        return parse_plan(fh.read())
+    return parse_plan(c.files.read_text(plan_file))
 
 
 def parse_plan(text: str) -> Tuple[Optional[str], List[str]]:

@@ -28,10 +28,8 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import signal
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from typing import Dict, List, Mapping, Optional
 
@@ -43,6 +41,7 @@ import ci_wait  # noqa: E402
 from cli import tool_cli  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
@@ -122,25 +121,25 @@ def take(o: Options, arg: str, rest: List[str]) -> bool:
 say = tool_cli.say_as(TOOL)
 
 
-def collect(jobs: str, out: str) -> bool:
+def collect(files: Files, jobs: str, out: str) -> bool:
     """identity-run.yml's jobs each upload an identity-run-<shard> artifact (gh run download --pattern puts each in a
     directory of its own): laid into one `out`, the one-job run's layout again. Whether there was any."""
-    os.makedirs(out, exist_ok=True)
+    files.make_directories(out)
     found = False
-    for name in sorted(os.listdir(jobs)):
+    for name in files.list(jobs):
         artifact = os.path.join(jobs, name)
-        if name.startswith("identity-run") and os.path.isdir(artifact):
-            shutil.copytree(artifact, out, dirs_exist_ok=True)
+        if name.startswith("identity-run") and files.is_dir(artifact):
+            files.copy_tree(artifact, out)
             found = True
     return found
 
 
 class CiRun:
-    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner) -> None:
-        self.o, self.env, self.runner = o, env, runner
+    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files) -> None:
+        self.o, self.env, self.runner, self.files = o, env, runner, files
         self.gh_timeout = float(env.get("IDENTITY_CI_RUN_GH_TIMEOUT") or 90)
         self.github = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
-        self.git = tool_git.Git(runner, env, os.getcwd())
+        self.git = tool_git.Git(runner, env, files.base)
         dispatcher = tool_dispatch.Dispatcher(self.github, tool_dispatch.Settings.of(env, self.gh_timeout))
         self.ci = identity_dispatch.MeasureCi(runner, env, self.git, dispatcher)
         self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
@@ -229,23 +228,23 @@ class CiRun:
             say(f"could not delete {self.branch}: git push {self.remote} --delete {self.branch}")
 
     def lay(self, run: str) -> None:
-        top = (self.git.out("rev-parse", "--show-toplevel", quiet=True) or os.getcwd()).strip()
+        top = (self.git.out("rev-parse", "--show-toplevel", quiet=True) or self.files.base).strip()
         out = self.o.out or os.path.join(top, "target", TOOL, run)
-        with tempfile.TemporaryDirectory(prefix=f"{TOOL}.", dir=self.env.get("TMPDIR") or None) as jobs:
+        with self.files.scratch(f"{TOOL}.") as jobs:
             if not tool_shell.download_run(self.runner, self.env, self.gh_timeout, run, "identity-run*", jobs):
                 raise Die(f"could not download run {run}'s identity-run artifacts")
-            if not collect(jobs, out):
+            if not collect(self.files, jobs, out):
                 raise Die(f"run {run} left no identity-run artifact")
         say(f"output in {out}")
 
 
-def main(argv: List[str], env: Dict[str, str]) -> int:
+def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
     try:
         o = parse(argv)
         if o is None:
             return 0
         signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))  # unwinds, so the branch is deleted
-        return CiRun(o, env, tool_process.SubprocessRunner()).main()
+        return CiRun(o, env, tool_process.SubprocessRunner(), files).main()
     except UsageError as e:
         say(str(e))
         say(f"see {TOOL} --help")
@@ -257,4 +256,4 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment())))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), Files.here()))

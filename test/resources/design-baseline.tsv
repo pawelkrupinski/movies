@@ -232,7 +232,6 @@ effect	scripts/claude-hooks/unbounded-poll-guard:files	2
 effect	scripts/convergence_local.py	1
 effect	scripts/convergence_local.py:files	8
 effect	scripts/convergence_local.py:network	1
-effect	scripts/coupling_report.py:files	8
 effect	scripts/deploy_watch.py	1
 effect	scripts/design-rules/design_check.py:files	3
 effect	scripts/design-rules/exemptions.py:files	2
@@ -247,10 +246,8 @@ effect	scripts/flip_timeline_outside.py	1
 effect	scripts/gitops_specs.py:files	7
 effect	scripts/identity-stage-works.py:files	2
 effect	scripts/identity-stage-works.py:network	2
-effect	scripts/identity_capture.py:files	5
-effect	scripts/identity_ci_run.py:files	5
+effect	scripts/identity_capture.py:files	1
 effect	scripts/identity_fetch_recording.py:files	13
-effect	scripts/identity_impact_check_modes.py:files	5
 effect	scripts/identity_impact_check_mutations.py:files	4
 effect	scripts/identity_impact_check_tree.py:files	10
 effect	scripts/identity_judge_cards.py	1
@@ -270,7 +267,6 @@ effect	scripts/identity_measure_local.py	1
 effect	scripts/identity_measure_local.py:files	23
 effect	scripts/identity_ratchet_report.py:files	4
 effect	scripts/identity_refit.py:files	1
-effect	scripts/identity_repro.py:files	4
 effect	scripts/identity_rule_ablation.py	2
 effect	scripts/identity_rule_ablation.py:files	1
 effect	scripts/identity_slice_cli_context.py:files	1
@@ -363,7 +359,6 @@ effect	scripts/local-mirror/mirror_upkeep.py:files	4
 effect	scripts/local-mirror/service.py	3
 effect	scripts/local-mirror/service.py:files	6
 effect	scripts/local-mirror/start_local_mongo.py	1
-effect	scripts/local-mirror/start_local_mongo.py:files	3
 effect	scripts/ops/dumpheap.py	2
 effect	scripts/ops/dumpheap.py:files	5
 effect	scripts/ops/dumpheap.py:network	1
@@ -927,8 +922,6 @@ mixed	scripts/coupling_report.py:CouplingReport.main	3
 mixed	scripts/coupling_report.py:CouplingReport.report	4
 mixed	scripts/coupling_report.py:CouplingReport.sbt	4
 mixed	scripts/coupling_report.py:CouplingReport.update	3
-mixed	scripts/coupling_report.py:options	8
-mixed	scripts/coupling_report.py:read_simulate	3
 mixed	scripts/deploy_watch.py:prometheus_query	4
 mixed	scripts/design-rules/design_check.py:ratchet	4
 mixed	scripts/design-rules/extractors.py:by_language	3
@@ -967,9 +960,6 @@ mixed	scripts/identity_calibrate_extract.py:extract	3
 mixed	scripts/identity_capture.py:Capture.classpath	7
 mixed	scripts/identity_capture.py:Capture.main	3
 mixed	scripts/identity_ci_run.py:CiRun.__init__	4
-mixed	scripts/identity_ci_run.py:CiRun.lay	6
-mixed	scripts/identity_ci_run.py:CiRun.main	6
-mixed	scripts/identity_ci_run.py:collect	4
 mixed	scripts/identity_drift_ci_baseline.py:Poll.progress	3
 mixed	scripts/identity_drift_ci_baseline.py:Poll.until_ended	6
 mixed	scripts/identity_fetch_recording.py:Fetch.corpus	4
@@ -979,7 +969,6 @@ mixed	scripts/identity_fetch_recording.py:Fetch.main	4
 mixed	scripts/identity_fetch_recording.py:Fetch.overlay	3
 mixed	scripts/identity_fetch_recording.py:Fetch.tree	7
 mixed	scripts/identity_fetch_recording.py:move	3
-mixed	scripts/identity_impact_check_modes.py:hook_plan	4
 mixed	scripts/identity_impact_check_modes.py:hook_row	6
 mixed	scripts/identity_impact_check_mutations.py:judgement_pl	4
 mixed	scripts/identity_impact_check_tree.py:Checkout.area	4
@@ -1030,7 +1019,6 @@ mixed	scripts/identity_refit.py:Refit.measure	4
 mixed	scripts/identity_refit_checks.py:Checks.hard_clusters	3
 mixed	scripts/identity_refit_checks.py:Checks.run	3
 mixed	scripts/identity_repro.py:Mirror.scrapes	5
-mixed	scripts/identity_repro.py:Repro.listing	8
 mixed	scripts/identity_repro.py:Repro.main	4
 mixed	scripts/identity_repro.py:Repro.sliced	6
 mixed	scripts/identity_rule_ablation.py:end_group	3
@@ -1441,4 +1429,5 @@ mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8
 mixed	scripts/wait_for.py:first_match	3
 fanout	scripts/design-rules/design_check.py	10
+fanout	scripts/identity_ci_run.py	10
 distance	scripts/ci	0.4
