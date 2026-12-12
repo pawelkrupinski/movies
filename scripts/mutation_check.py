@@ -31,13 +31,13 @@ one governor ticket (scripts/gov-run --job mutation-check).
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
 from code_tools import touched_tree  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from code_tools.touched_tree import CommandLine, Failed, TouchedTree, quoted  # noqa: E402
 
 TOOL = "mutation-check"
@@ -73,13 +73,13 @@ def mutated(tree: TouchedTree, line: CommandLine, module: str, notes: List[str])
     print(f"{TOOL}: {module} -- {len(files)} source(s) mutated, {len(specs)} spec(s) run", flush=True)
     log = tree.at(f"stryker-{module}.log")
     reports = os.path.join(tree.tree, "target", "stryker4s-report")
-    shutil.rmtree(reports, ignore_errors=True)
+    tree.files.remove_tree(reports)
     rc = tree.governed(TOOL, 4, 6, log, settings(module, files, specs, line.flags["--concurrency"]))
-    report = newest_report(reports)
+    report = newest_report(tree.files, reports)
     if rc != 0 or report is None:
         tree.fail_with_log(log, 30, f"{module}: Stryker failed (exit {rc}; log: {log})")
     kept = tree.at(f"report-{module}.json")
-    shutil.copy(report, kept)
+    tree.files.copy_file(report, kept)
     return kept
 
 
@@ -115,10 +115,10 @@ def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrenc
             f"{module}/stryker"]
 
 
-def newest_report(reports: str) -> Optional[str]:
-    found = sorted(os.path.join(directory, "report.json") for directory, _, files in os.walk(reports)
-                   if "report.json" in files)
-    return found[-1] if found else None
+def newest_report(files: Files, reports: str) -> Optional[str]:
+    """The last (by path) `report.json` under `reports`, None when there is none or no directory."""
+    found = files.under(reports) if files.is_dir(reports) else []
+    return next((p for p in reversed(found) if os.path.basename(p) == "report.json"), None)
 
 
 def checked(line: CommandLine) -> CommandLine:

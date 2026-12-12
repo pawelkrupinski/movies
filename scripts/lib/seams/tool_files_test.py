@@ -134,6 +134,14 @@ class Contract:
             self.assertEqual(b"\x00\xfe", self.f.read_bytes("a/b/x.gz"))
             self.assertFalse(any(self.f.is_link(p) for p in ("a/b/x.gz", "a", "none")))
 
+        def test_a_file_is_copied_whole_with_its_directories_and_the_source_stays(self) -> None:
+            self.f.write_bytes("a/report.json", b"\x00{\xff}")
+            self.f.copy_file("a/report.json", "kept/deep/report-x.json")
+            self.assertEqual(b"\x00{\xff}", self.f.read_bytes("kept/deep/report-x.json"))
+            self.assertEqual(b"\x00{\xff}", self.f.read_bytes("a/report.json"))
+            with self.assertRaises(FileNotFoundError):
+                self.f.copy_file("none.json", "kept/none.json")
+
         def test_a_scratch_directory_is_new_empty_and_gone_with_its_contents_after_the_block(self) -> None:
             with self.f.scratch("proof-") as one, self.f.scratch("proof-") as two:
                 self.assertNotEqual(one, two)

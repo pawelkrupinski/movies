@@ -28,6 +28,9 @@ import pathlib
 import sys
 import zipfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
+
 BASE = b"${BASE}/"
 SUFFIXES = (".class", ".tasty")
 
@@ -95,29 +98,27 @@ def unowned(checkout: pathlib.Path):
                 yield classes
 
 
-def stray_path(root: str, name: str, here: "set[str]") -> "str | None":
-    """The path of a .class/.tasty file named <name> in <root> whose class is not in <here>, else None."""
-    if not name.endswith(SUFFIXES):
+def stray_path(path: str, here: "set[str]") -> "str | None":
+    """<path> when it is a .class/.tasty file whose class is not in <here>, else None."""
+    if not path.endswith(SUFFIXES):
         return None
-    path = os.path.join(root, name)
-    cls = path if name.endswith(".class") else path[: -len(".tasty")] + ".class"
+    cls = path if path.endswith(".class") else path[: -len(".tasty")] + ".class"
     return None if os.path.normpath(cls) in here else path
 
 
-def stray_paths(walked: "list[tuple[str, list[str], list[str]]]", here: "set[str]") -> "list[str]":
-    """The .class/.tasty files of an `os.walk` listing whose class is not in <here>."""
-    found = (stray_path(root, f, here) for root, _, files in walked for f in files)
-    return [path for path in found if path is not None]
+def stray_paths(listed: "list[str]", here: "set[str]") -> "list[str]":
+    """The .class/.tasty files of a file listing whose class is not in <here>."""
+    return [path for path in (stray_path(p, here) for p in listed) if path is not None]
 
 
-def strays(classes: pathlib.Path, here: "set[str]") -> "list[str]":
+def strays(files: Files, classes: pathlib.Path, here: "set[str]") -> "list[str]":
     """The .class/.tasty files under <classes> whose class is not in <here>."""
-    return stray_paths(list(os.walk(classes)), here)
+    return stray_paths(files.under(str(classes)) if files.is_dir(str(classes)) else [], here)
 
 
-def remove_files(paths: "list[str]") -> None:
+def remove_files(files: Files, paths: "list[str]") -> None:
     for path in paths:
-        os.remove(path)
+        files.remove(path, missing_ok=False)
 
 
 def readable_products(analysis: pathlib.Path, classes: pathlib.Path) -> "set[str] | None":
@@ -136,14 +137,14 @@ def products_here(listed: "set[str]", classes: pathlib.Path, checkout: pathlib.P
     return here if any(p.startswith(str(classes) + os.sep) for p in here) else None
 
 
-def doomed_directories(checkout: pathlib.Path) -> "list[tuple[pathlib.Path, list[str]]]":
+def doomed_directories(files: Files, checkout: pathlib.Path) -> "list[tuple[pathlib.Path, list[str]]]":
     """Every classes directory of <checkout> with the files no build of it produced."""
-    doomed = [(classes, strays(classes, set())) for classes in unowned(checkout)]
+    doomed = [(classes, strays(files, classes, set())) for classes in unowned(checkout)]
     for analysis, classes in analyses(checkout):
         listed = readable_products(analysis, classes) if classes.is_dir() else None
         here = None if listed is None else products_here(listed, classes, checkout)
         if here is not None:
-            doomed.append((classes, strays(classes, here)))
+            doomed.append((classes, strays(files, classes, here)))
     return doomed
 
 
@@ -157,16 +158,16 @@ def prune_plan(doomed: "list[tuple[pathlib.Path, list[str]]]", checkout: pathlib
     return ([] if dry_run else [gone for _, gone in stray]), notes
 
 
-def prune(checkout: pathlib.Path, dry_run: bool) -> int:
-    doomed = doomed_directories(checkout)
+def prune(files: Files, checkout: pathlib.Path, dry_run: bool) -> int:
+    doomed = doomed_directories(files, checkout)
     removals, notes = prune_plan(doomed, checkout, dry_run)
     for gone in removals:
-        remove_files(gone)
+        remove_files(files, gone)
     print("".join(f"{note}\n" for note in notes), end="", file=sys.stderr)
     return sum(len(gone) for _, gone in doomed)
 
 
-def main(argv) -> int:
+def main(argv, files: Files) -> int:
     dry_run = "--dry-run" in argv
     checkouts = [a for a in argv if a != "--dry-run"]
     if not checkouts:
@@ -179,9 +180,9 @@ def main(argv) -> int:
             print(f"zinc-orphans: no checkout at {c}", file=sys.stderr)
             status = 2
             continue
-        prune(p, dry_run)
+        prune(files, p, dry_run)
     return status
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

@@ -273,6 +273,10 @@ class Files:
         self.disk.make_directories(os.path.dirname(full))
         self.disk.write(full, data)
 
+    def copy_file(self, source: str, target: str) -> None:
+        """`source`'s bytes whole into `target` (its directories made): a report kept beside the others."""
+        self.write_bytes(target, self.read_bytes(source))
+
     def is_link(self, path: str) -> bool:
         return self.disk.is_link(self.path(path))
 

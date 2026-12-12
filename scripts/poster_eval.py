@@ -74,19 +74,19 @@ def _evaluate(args: argparse.Namespace, countries: List[str], meta: Meta, arrays
            {k: (v[0][keep], v[1][keep], v[2][keep]) for k, v in results.items()}, variant)
 
 
-def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock) -> None:
+def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock, files: Files) -> None:
     args, countries = _parse(argv, env)
-    os.makedirs(args.cache, exist_ok=True)
+    files.make_directories(args.cache)
     started = clock.wall()
     meta, arrays = dataset(args.cache, countries, args.refresh, env, clock)
-    rows = read_judgements(Files.here(), args.judgements)
+    rows = read_judgements(files, args.judgements)
     if args.command == "coverage":
         coverage(meta, rows)
     else:
         _evaluate(args, countries, meta, arrays, rows,
-                  Images(args.cache, SubprocessRunner(), Files.here(), env), TmdbLists(args.cache))
+                  Images(args.cache, SubprocessRunner(), files, env), TmdbLists(args.cache))
     log(f"poster-eval: {clock.wall() - started:.1f}s")
 
 
 if __name__ == "__main__":
-    main(None, machine.environment(), SystemClock())
+    main(None, machine.environment(), SystemClock(), Files.here())

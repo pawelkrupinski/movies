@@ -26,13 +26,13 @@ one governor ticket (scripts/gov-run --job coverage-touched).
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from typing import List, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
 from code_tools import touched_tree  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from code_tools.touched_tree import CommandLine, TouchedTree  # noqa: E402
 
 TOOL = "coverage-touched"
@@ -69,18 +69,17 @@ def kept_reports(tree: TouchedTree, modules: Sequence[str]) -> List[str]:
     """`--xml <report>` for each instrumented module's scoverage.xml, each also kept as out/scoverage-<module>.xml."""
     found: List[str] = []
     for module in modules:
-        report = scoverage_xml(os.path.join(tree.tree, module, "target"))
+        report = scoverage_xml(tree.files, os.path.join(tree.tree, module, "target"))
         if report is not None:
             found += ["--xml", report]
-            shutil.copy(report, tree.at(f"scoverage-{module}.xml"))
+            tree.files.copy_file(report, tree.at(f"scoverage-{module}.xml"))
     return found
 
 
-def scoverage_xml(target: str) -> Optional[str]:
-    for directory, _, files in sorted(os.walk(target)):
-        if os.path.basename(directory) == "scoverage-report" and "scoverage.xml" in files:
-            return os.path.join(directory, "scoverage.xml")
-    return None
+def scoverage_xml(files: Files, target: str) -> Optional[str]:
+    """The first (by path) `scoverage-report/scoverage.xml` under `target`, None when there is none or no target."""
+    found = files.under(target) if files.is_dir(target) else []
+    return next((p for p in found if p.endswith(os.sep + os.path.join("scoverage-report", "scoverage.xml"))), None)
 
 
 def notes(tree: TouchedTree, runs: Sequence[str], tests_rc: int) -> List[str]:

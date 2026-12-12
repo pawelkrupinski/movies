@@ -110,5 +110,28 @@ class PrunePlanTest(unittest.TestCase):
         self.assertEqual(notes, ["zinc-orphans: would remove 2 class file(s) no build of a/classes produced"])
 
 
+class StraysTest(unittest.TestCase):
+    """What is a stray and what removal does, over an in-memory checkout."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, str(SCRIPT.parent))
+        sys.path.insert(0, str(SCRIPT.parent / "lib"))
+        from seams.tool_files import Files
+        self.files = Files.in_memory("/")
+        for name in ("a/Kept.class", "a/Kept.tasty", "a/Orphan.class", "a/Orphan.tasty", "a/app.conf"):
+            self.files.write_text(f"/c/classes/{name}", "x")
+
+    def test_a_tasty_file_follows_its_class_and_other_files_are_never_strays(self) -> None:
+        import zinc_orphans
+        found = zinc_orphans.strays(self.files, pathlib.Path("/c/classes"), {"/c/classes/a/Kept.class"})
+        self.assertEqual(["/c/classes/a/Orphan.class", "/c/classes/a/Orphan.tasty"], found)
+
+    def test_a_missing_classes_directory_has_none_and_removal_takes_the_files_listed(self) -> None:
+        import zinc_orphans
+        self.assertEqual([], zinc_orphans.strays(self.files, pathlib.Path("/none"), set()))
+        zinc_orphans.remove_files(self.files, ["/c/classes/a/Orphan.class"])
+        self.assertEqual(["Kept.class", "Kept.tasty", "Orphan.tasty", "app.conf"], self.files.list("/c/classes/a"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -38,11 +38,9 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from typing import List, Mapping, NoReturn
 
@@ -51,7 +49,7 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from code_tools import pinned_npm_tools  # noqa: E402
 from web_templates import twirl_scripts  # noqa: E402
-from seams import tool_files  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 
 TOOLS = os.path.join(HERE, "js-quality")
@@ -70,6 +68,7 @@ class Refused(Exception):
 
 @dataclass
 class Options:
+    files: Files
     root: str = os.path.dirname(HERE)
     out: str = ""
     args: List[str] = field(default_factory=lambda: [])
@@ -84,8 +83,8 @@ def value(argv: List[str], i: int) -> str:
     return argv[i + 1]
 
 
-def directory(path: str) -> str:
-    if not os.path.isdir(path):
+def directory(files: Files, path: str) -> str:
+    if not files.is_dir(path):
         raise Refused(1, f"js-quality-report: no directory {path}")
     return os.path.abspath(path)
 
@@ -94,7 +93,7 @@ def read_word(o: Options, argv: List[str], i: int) -> int:
     """`argv[i]` (and its value) read into `o`: the index of the last word taken."""
     word = argv[i]
     if word == "--root":
-        o.root = directory(value(argv, i))
+        o.root = directory(o.files, value(argv, i))
     elif word == "--out":
         o.out = value(argv, i)
     elif word in ("--area", "--areas"):
@@ -112,32 +111,32 @@ def read_word(o: Options, argv: List[str], i: int) -> int:
     return i + 1
 
 
-def lock_key() -> str:
+def lock_key(files: Files) -> str:
     """`cat package.json package-lock.json | git hash-object --stdin`'s first 16 digits: the shell tool's key, so an
     existing install is found where it is."""
     data = b""
     for name in MANIFESTS:
-        with open(os.path.join(TOOLS, name), "rb") as f:
-            data += f.read()
+        data += files.read_bytes(os.path.join(TOOLS, name))
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()[:16]
 
 
-def tools_dir(env: Mapping[str, str]) -> str:
+def tools_dir(files: Files, env: Mapping[str, str]) -> str:
     """The pinned tools' home: keyed by the manifest and its lock, so a bump installs beside the old set, never over
     it."""
-    return os.path.join(pinned_npm_tools.cache_root(env), "js-quality", lock_key())
+    return os.path.join(pinned_npm_tools.cache_root(env), "js-quality", lock_key(files))
 
 
 def has_eslint(installed: str) -> bool:
-    return os.access(os.path.join(installed, "node_modules", ".bin", "eslint"), os.X_OK)
+    return machine.is_executable(os.path.join(installed, "node_modules", ".bin", "eslint"))
 
 
 def ensure_tools(installed: str, env: Mapping[str, str]) -> None:
-    if shutil.which("node") is None:
+    search = env.get("PATH", os.defpath)
+    if machine.on_path("node", search) is None:
         raise Refused(2, "js-quality-report: node is not installed")
     if has_eslint(installed):
         return
-    if shutil.which("npm") is None:
+    if machine.on_path("npm", search) is None:
         raise Refused(2, "js-quality-report: npm is not installed (needed once, to install the tools)")
     print(f"js-quality-report: installing the tools (npm ci in {installed})", file=sys.stderr)
     try:
@@ -165,7 +164,7 @@ def measure_production(o: Options, out: str, env: Mapping[str, str]) -> int:
                 "--areas", os.path.join(TOOLS, "ratchet-areas.tsv")]
         return subprocess.run(node, env=env, stdout=subprocess.DEVNULL).returncode
 
-    return measure(o.root, out) or twirl_scripts.measure(tool_files.Files.here(), o.root, measure,
+    return measure(o.root, out) or twirl_scripts.measure(o.files, o.root, measure,
                                                           os.path.join(os.path.abspath(out), "over-limit.tsv"))
 
 
@@ -185,15 +184,15 @@ def ended(signum: int, _frame: object) -> NoReturn:
     sys.exit(128 + signum)  # through the finally that removes a scratch --out
 
 
-def run(argv: List[str]) -> int:
-    o = Options()
+def run(argv: List[str], files: Files) -> int:
+    o = Options(files)
     i = 0
     while i < len(argv):
         if argv[i] in ("-h", "--help"):
             print("Purpose: " + (__doc__ or ""), end="")
             return 0
         i = read_word(o, argv, i) + 1
-    installed = tools_dir(machine.environment())
+    installed = tools_dir(files, machine.environment())
     if o.print_tools:
         print(installed)
         return 0
@@ -201,16 +200,13 @@ def run(argv: List[str]) -> int:
     if o.out:
         return report(o, o.out, node_env(installed))
     signal.signal(signal.SIGTERM, ended)
-    out = tempfile.mkdtemp()
-    try:
+    with files.scratch() as out:
         return report(o, out, node_env(installed))
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
 
 
 def main() -> int:
     try:
-        return run(sys.argv[1:])
+        return run(sys.argv[1:], Files.here())
     except Refused as e:
         if e.line:
             print(e.line, file=sys.stderr)

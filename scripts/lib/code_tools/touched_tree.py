@@ -51,6 +51,7 @@ from typing import Callable, Dict, List, NoReturn, Optional, Sequence, Tuple
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # run as a script: scripts/lib is not there
 from cli import tool_cli  # noqa: E402
 from processes import tool_python  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner, capture_loudly  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -119,7 +120,7 @@ def main(tool: str, argv: List[str], usage: str, defaults: Dict[str, str],
         if line is None:
             return 0
         check(line)
-        tree = TouchedTree(tool, runner, dict(os.environ))
+        tree = TouchedTree(tool, runner, dict(os.environ), Files.here())
         try:
             tree.open(line.range, line.keep)
             return measure(tree, line)
@@ -137,6 +138,7 @@ class TouchedTree:
     tool: str
     runner: Runner
     env: Dict[str, str]
+    files: Files
     tools: str = TOOLS
     repo: str = ""
     base: str = ""

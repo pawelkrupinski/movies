@@ -25,13 +25,12 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import sys
-import tempfile
 from typing import List, Mapping, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
 
@@ -56,27 +55,28 @@ def short(text: str) -> str:
 
 
 class Coverage:
-    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, slices: List[str], work: str) -> None:
-        self.env, self.runner, self.slices, self.work = env, runner, slices, work
+    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, slices: List[str], work: str,
+                 files: Files) -> None:
+        self.env, self.runner, self.slices, self.work, self.files = env, runner, slices, work, files
         self.sbt = env.get("IDENTITY_SLICE_COVERAGE_SBT") or os.path.join(HERE, "sbt-warm")
         self.report = os.path.join(work, "report")
         self.log = os.path.join(work, "sbt.log")
 
     def run(self, *more: str) -> int:
         """The tool in the checkout's sbt: its own lines in the report, sbt's in the log. 0, 1, or 2 (it did not run)."""
-        open(self.report, "w").close()
+        self.files.write_text(self.report, "")
         command = " ".join(["worker/Test/runMain scripts.IdentitySliceCoverage", *self.slices, "--report", self.report,
                             *more])
         rc = self.runner.run(tool_process.Command([self.sbt, command], self.env, log=self.log, cwd=REPO))
         # the tool's first line is its tally: none means it never ran (a compile failure, sbt itself)
-        if not TALLY.search(read(self.report)):
-            sys.stderr.write("".join(read(self.log).splitlines(keepends=True)[-40:]))
+        if not TALLY.search(read(self.files, self.report)):
+            sys.stderr.write("".join(read(self.files, self.log).splitlines(keepends=True)[-40:]))
             say(f"the coverage did not run (sbt exit {rc}) -- no verdict")
             return 2
         return 0 if rc == 0 else 1
 
     def shown(self) -> None:
-        sys.stdout.write(short(read(self.report)))
+        sys.stdout.write(short(read(self.files, self.report)))
         sys.stdout.flush()
 
     def repin(self) -> int:
@@ -89,7 +89,7 @@ class Coverage:
             self.shown()
             say("nothing to re-pin")
             return 0
-        if os.path.exists(needs):
+        if self.files.exists(needs):
             self.lay_out(needs)
         rc = self.run("--repin", "--recordings", os.path.join(self.identity_cache(), "recordings"))
         if rc != 2:
@@ -97,7 +97,7 @@ class Coverage:
         return rc
 
     def lay_out(self, needs: str) -> None:
-        for line in read(needs).splitlines():
+        for line in read(self.files, needs).splitlines():
             key, _, cc = line.partition("\t")
             if not key or self.identity("identity_recording_cached", key, cc, quiet=True) == 0:
                 continue
@@ -118,10 +118,9 @@ class Coverage:
         return self.env.get("KINOWO_IDENTITY_CACHE") or os.path.expanduser("~/.cache/kinowo-identity")
 
 
-def read(path: str) -> str:
+def read(files: Files, path: str) -> str:
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read()
+        return files.read_text(path, errors="replace")
     except OSError:
         return ""
 
@@ -146,22 +145,19 @@ def parsed(argv: List[str]) -> Optional[List[str]]:
     return [repin, *(slices or [s for root in ROOTS for s in ("--slices", os.path.join(REPO, root))])]
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
     call = parsed(argv)
     if call is None:
         return 0
-    work = tempfile.mkdtemp(prefix=f"{TOOL}.", dir=env.get("TMPDIR") or None)
-    try:
-        coverage = Coverage(env, tool_process.SubprocessRunner(), call[1:], work)
+    with files.scratch(f"{TOOL}.") as work:
+        coverage = Coverage(env, tool_process.SubprocessRunner(), call[1:], work, files)
         if call[0] == "1":
             return coverage.repin()
         rc = coverage.run()
         if rc != 2:
             coverage.shown()
         return rc
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment()))
+    sys.exit(main(sys.argv[1:], machine.environment(), Files.here()))
