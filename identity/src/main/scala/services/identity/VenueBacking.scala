@@ -56,6 +56,17 @@ final class VenueBacking(groups: Map[String, Seq[(String, MeasuredListing)]]) {
    *  present sources overrule a present listing's link is theirs to say. */
   def sources(titleGroups: Seq[String], f: Film, ownSource: String, act: Authority.Act = Authority.Act.Corroborate): Int =
     countedBut(titleGroups, f, act, Read.Source, ownSource, ownSource)
+  /** The director credits of the SOURCES of `titleGroups` other than `ownSource` whose own facts back `f`, each naming
+   *  one of its directors EXACTLY — the same words in any order ([[services.titles.PersonKey]]), no spelling's slip: what
+   *  a single source must state for a newer film to overrule a feed's link to an older namesake (`FeedLinkOverrule`).
+   *  Asked only of a rival one source backs against such a link, so read straight off the groups. */
+  def exactDirectorCredits(titleGroups: Seq[String], f: Film, ownSource: String, act: Authority.Act): Seq[String] =
+    f.directorCredits.fold(Seq.empty[String]) { credits =>
+      titleGroups.distinct.flatMap(groups.getOrElse(_, Nil)).collect {
+        case (backer, l) if Authority.counts(backer, act) && Backer.source(backer) != ownSource && VenueBacking.backsFilm(l, f) =>
+          l.directorCredits.names.filter(name => credits.keys(services.titles.PersonKey.of(name)))
+      }.flatten.distinct
+    }
 
   private enum Read { case Origin, Source }
   // Each group's backers of a film counted for `act`, read as origins or sources, once per group, film and act: every

@@ -19,7 +19,11 @@ import services.identity.vocabulary.CatalogueId
  *  credit to Antoine Fuqua. The node is then read on its titles alone
  *  ([[Evidence.titlesOnly]]) and the linked film is denied it; a link another source confirms, or one only a single
  *  source contradicts, stands (DE "Kohlhiesels Töchter": Cineamo's 1962 film at one venue, kinoheld's 1920 one at
- *  another — two films, each named once) — but for a current release that source bills at more venues than the link,
+ *  another — two films, each named once) — but for a NEWER film whose director that source credits exactly, the linked
+ *  older film not crediting that director ([[director]]): a credit names the film, not a namesake. DE "Lauras Stern",
+ *  which Cineamo links at four venues to the 2004 film (12697m), is the 2021 film Joya Thome directed wherever a listing
+ *  credits her; two such listings overruled the link, one did not, and the take flipped 2004 <-> 2021 as one came and
+ *  went (drift seed 33, 2026-12-12) — and for a current release that source bills at more venues than the link,
  *  [[ReleaseVenues]] at least, against an older linked film ([[venues]]): the operator's pick is then an old namesake of
  *  the film opening that month. DE Werkstattkino's "CAMOUFLAGE", linked to the 2001 comedy (56085m) with its original
  *  title copied, is Gibalenko's 2026 film that Filmstarts' one entry dates and credits at three venues; it took the
@@ -39,11 +43,13 @@ import services.identity.vocabulary.CatalogueId
  *  A link that stands unless contradicted ([[SourceReliability.Trust.StandsUnlessContradicted]]: an Indy venue's) is never
  *  overruled by the sources backing a rival, only by the titled rival above or by the venue's own fact against the linked
  *  film (`venueFact`: its year, director or running time — [[FeedLink.contradiction]]). */
-private[identity] final case class FeedLink(id: CatalogueId, film: TmdbId, rival: TmdbId, sources: Int, venues: Int = 0, venueFact: Option[String] = None) {
+private[identity] final case class FeedLink(id: CatalogueId, film: TmdbId, rival: TmdbId, sources: Int, venues: Int = 0,
+                                            venueFact: Option[String] = None, director: Option[String] = None) {
   private def because: String =
     if (sources == FeedLink.TitledRival) s"its title names $rival exactly and $film not at all"
     else if (venues > 0) s"$sources other source(s) back $rival, a current release, at $venues venues against an older film's link"
-    else s"$sources other source(s) back $rival"
+    else director.fold(s"$sources other source(s) back $rival")(name =>
+      s"$sources other source(s) back $rival, the newer film, crediting its director $name, whom the older $film does not credit")
   /** What the decision's explanation says of it. */
   def explanation: String = venueFact.fold(
     s"feed ${id.source} ${id.id} links $film, overruled: $because and none backs $film — its copied facts set aside")(fact =>

@@ -3018,8 +3018,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stand while a single source contradicts it" in {
-    // one entry stating another film is one claim against another: two films, each named once (DE "Kohlhiesels Töchter")
-    val other = fed(karlaStated(KinoMuza), "webedia", "1000023315")
+    // one entry stating another film is one claim against another: two films, each named once (DE "Kohlhiesels Töchter").
+    // Its year and running time, not its director: one exact credit of a newer namesake's director overrules (Lauras Stern below)
+    val other = fed(listing(KinoMuza, "Karla", Some(2025), runtime = Some(104)), "webedia", "1000023315")
     val r = shipped(cineamoKarla :+ other, karlaFilms)
     withClue(r.decisionOf(cineamoKarla.head.key).render) {
       r.decisionOf(cineamoKarla.head.key).film shouldBe Some(9695)
@@ -3063,6 +3064,54 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       val r = shipped(linked +: filmstartsCamouflage(2026), camouflageFilms)
       withClue(r.decisionOf(linked.key).render)(r.decisionOf(linked.key).explanation.exists(_.contains("overruled")) shouldBe false)
     }
+  }
+
+  // DE "Lauras Stern", drift seed 33 (explorer run 48729679313, 2026-12-11): Cineamo links the bare listings to the 2004
+  // film (12697m); Joya Thome's listings credit her, the 2021 film's director. Two of them overruled the link, one did not:
+  // as one came and went the take flipped 2004 <-> 2021. One source's exact credit of the newer film's director now does.
+  private val laurasStars  = Seq(F(12697, "Lauras Stern", 2004, "Piet De Rycker", 77, 2.4, original = Some("Laura's Star")),
+    F(903746, "Lauras Stern", 2021, "Joya Thome", 77, 2.6, original = Some("Laura's Star")))
+  private val cineamoLaura = Seq(KinoMikro, KinoOaza, KinoPalacowe).map(v => fed(listing(v, "Lauras Stern"), "cineamo", "12697m"))
+  private def lauraOverrule(credited: Seq[Listing], films: Seq[F] = laurasStars): (Resolution, String) = {
+    val r = shipped(cineamoLaura ++ credited, films)
+    (r, rendered(r, cineamoLaura ++ credited))
+  }
+  private def overruled(r: Resolution) = r.decisionOf(cineamoLaura.head.key).explanation.exists(_.contains("cineamo 12697m links 12697, overruled"))
+
+  it should "be overruled by a single source crediting the newer rival's director exactly, the linked older film not" in {
+    val (r, clue) = lauraOverrule(Seq(listing(KinoMuza, "Lauras Stern", director = Some("Joya Thome"))))
+    withClue(clue) {
+      cineamoLaura.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(903746))
+      r.decisionOf(cineamoLaura.head.key).explanation.exists(line => overruled(r) && line.contains("crediting its director Joya Thome")) shouldBe true
+    }
+  }
+
+  it should "stand against a single source dating the newer rival, or crediting its director in another spelling" in {
+    // a year names every film of that year; "Joya Tome" is her by a transliteration's slip, not exactly: one claim against another
+    Seq(listing(KinoMuza, "Lauras Stern", Some(2021)), listing(KinoMuza, "Lauras Stern", director = Some("Joya Tome"))).foreach { other =>
+      val (r, clue) = lauraOverrule(Seq(other))
+      withClue(clue)(overruled(r) shouldBe false)
+    }
+  }
+
+  it should "stand against a single source crediting an older rival's director, or the director the linked film shares" in {
+    val olderRival = laurasStars.map(f => if (f.id == 903746) f.copy(year = 2001) else f)
+    val sharedBoth = laurasStars.map(f => if (f.id == 12697) f.copy(director = "Joya Thome") else f)
+    Seq(olderRival, sharedBoth).foreach { films =>
+      val (r, clue) = lauraOverrule(Seq(listing(KinoMuza, "Lauras Stern", director = Some("Joya Thome"))), films)
+      withClue(clue)(overruled(r) shouldBe false)
+    }
+  }
+
+  it should "stand against a single source crediting the newer rival's director where the listing dates the linked film" in {
+    val dated = Seq(KinoMikro, KinoOaza, KinoPalacowe).map(v => fed(listing(v, "Lauras Stern", Some(2004)), "cineamo", "12697m"))
+    val r     = shipped(dated :+ listing(KinoMuza, "Lauras Stern", director = Some("Joya Thome")), laurasStars)
+    withClue(rendered(r, dated))(r.decisionOf(dated.head.key).explanation.exists(_.contains("crediting its director")) shouldBe false)
+  }
+
+  it should "still be overruled by two sources crediting the rival, as two sources" in {
+    val (r, clue) = lauraOverrule(Seq(KinoMuza, Helios).map(v => listing(v, "Lauras Stern", director = Some("Joya Thome"))))
+    withClue(clue)(r.decisionOf(cineamoLaura.head.key).explanation.exists(line => overruled(r) && line.contains("2 other source(s) back 903746 and")) shouldBe true)
   }
 
   it should "stand where the title names the linked film whole and the others' film only as one of its pieces" in {

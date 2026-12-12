@@ -3,7 +3,7 @@ package services.identity
 import models.TmdbId
 import scala.collection.mutable
 
-import services.identity.measures.{Candidate, Evidence, EvidenceNode, IdentityMeasures, MeasuredListing, SourceReliability}
+import services.identity.measures.{Candidate, CreditRelation, Evidence, EvidenceNode, IdentityMeasures, MeasuredListing, SourceReliability}
 import services.identity.vocabulary.{CatalogueId, NodeId, ScreeningDays}
 
 /** A family's feed links ([[FeedLink]]) read against its pool ([[FamilyScope]]): the TMDB film a node's TMDB-keyed feed
@@ -53,17 +53,42 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     else {
       val rivals = pool.candidates.filter(candidate => candidate.tmdbId != film && overruling(pool.titleRelation(listing, candidate).value))
         .map(candidate => candidate -> overrulingSources(listing, own, candidate))
-      overrulingLink(node, id, film, rivals)
+      overrulingLink(node, id, film, rivals, own)
     }
   }
   /** The link of `node` to `film` overruled: by the rival most sources back, past [[FeedLink.OverrulingSources]], else by
-   *  a current release among the backed rivals, else by the one rival the titles alone name. */
-  private def overrulingLink(node: EvidenceNode, id: CatalogueId, film: TmdbId, rivals: Seq[(Candidate, Int)]): Option[FeedLink] =
+   *  a current release among the backed rivals, else by a newer rival whose director its one source credits, else by the
+   *  one rival the titles alone name. */
+  private def overrulingLink(node: EvidenceNode, id: CatalogueId, film: TmdbId, rivals: Seq[(Candidate, Int)], own: String): Option[FeedLink] =
     rivals.filter(_._2 >= FeedLink.OverrulingSources).sortBy { case (rival, count) => (-count, rival.tmdbId) }.headOption
       .map { case (rival, count) => FeedLink(id, film, rival.tmdbId, count) }
       .orElse(currentRelease(node, film, rivals.collect { case (rival, count) if count > 0 => rival })
         .map { case (rival, venues) => FeedLink(id, film, rival, 1, venues) })
+      .orElse(creditedRival(node, own, film, rivals.collect { case (rival, 1) => rival })
+        .map { case (rival, director) => FeedLink(id, film, rival, 1, director = Some(director)) })
       .orElse(titledRival(node, film).map(rival => FeedLink(id, film, rival, FeedLink.TitledRival)))
+  /** The one NEWER namesake of the linked older `film` among `single` (the rivals one source backs) whose director that
+   *  source credits exactly ([[VenueBacking.exactDirectorCredits]]), the linked film's record crediting no such director
+   *  (an unknown one shares it) — with the director credited. Between two records `node`'s titles alone both name exactly
+   *  the operator's pick is a coin's toss a credit settles: DE "Lauras Stern", which Cineamo links to the 2004 film
+   *  (12697m), is the 2021 film wherever a listing credits Joya Thome. Never where the titles name the linked record
+   *  otherwise (DE Metro-Kino's "Billie", linked to the 2020 "Billie - Legende des Jazz", is no 2026 "Billie" Hansa Kino
+   *  credits to Sheri Hagen) or the listing dates the linked film; a rival only dated, credited in another spelling,
+   *  older than the link or sharing its director stays one claim against another ([[FeedLink]]). */
+  private def creditedRival(node: EvidenceNode, own: String, film: TmdbId, single: Seq[Candidate]): Option[(TmdbId, String)] =
+    pool.candidates.find(_.tmdbId == film).filter(linked => exactNamesake(node, linked) &&
+        !linked.film.year.exists(node.evidence.statedYear.contains)).flatMap { linked =>
+      def newerNamesake(rival: Candidate) = rival.film.year.exists(year => linked.film.year.exists(year > _)) && exactNamesake(node, rival)
+      def unshared(name: String) = linked.film.directorCredits.exists(credits => !CreditRelation.onePerson(new CreditRelation.Credits(Seq(name)), credits))
+      single.filter(newerNamesake).flatMap(rival => backing.exactDirectorCredits(backingGroups(node.evidence.measured, rival), rival.film, own,
+        Authority.Act.Overrule).find(unshared).map(rival.tmdbId -> _)) match {
+        case Seq(credited) => Some(credited)
+        case _             => None
+      }
+    }
+  /** Do `node`'s titles alone name `candidate`'s record exactly? */
+  private def exactNamesake(node: EvidenceNode, candidate: Candidate): Boolean =
+    pool.relate(node.evidence.titlesOnly.measured, candidate.film).value == "exact"
   /** The PRESENT sources' say for `candidate` against a link claimed by `own`: a kept listing ([[Listing.kept]]) keeps its
    *  own film's details alive, never a link a present listing's own sources overrule (DE "Eternity": Caligari's kept
    *  Freyne listing backed Cineamo's link). */
