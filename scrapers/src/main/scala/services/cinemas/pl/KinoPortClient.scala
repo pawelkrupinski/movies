@@ -213,13 +213,16 @@ object KinoPortClient {
         releaseYear    = meta.lift(yearAt).map(_.toInt),
         director       = (if (yearAt >= 0) meta.lift(yearAt + 1) else None).toSeq
           .flatMap(DirectorSeparator.split(_).toSeq).map(_.trim).filter(_.nonEmpty),
-        // the segment after the director: "familijny / przygodowy / komedia" (a longer note after it is no genre)
-        genres         = ScraperParse.genreNames((if (yearAt >= 0) meta.lift(yearAt + 2) else None)
-          .filter(g => !g.contains('+') && g.split("\\s+").length <= 5).toSeq
-          .flatMap(_.split("/").toSeq).map(_.trim).filter(_.nonEmpty))
+        genres         = cardGenres(meta, yearAt)
       )
     }
   }
+
+  /** The meta segment after the director: "familijny / przygodowy / komedia" (a longer note after it is no genre). */
+  private def cardGenres(meta: Seq[String], yearAt: Int): Seq[String] =
+    ScraperParse.genreNames(Option.when(yearAt >= 0)(meta.lift(yearAt + 2)).flatten
+      .filter(g => !g.contains('+') && g.split("\\s+").length <= 5).toSeq
+      .flatMap(_.split("/").toSeq).map(_.trim).filter(_.nonEmpty))
 
   private def parseHeadingRun(body: Element, postUrl: String, today: LocalDate): Seq[RawSlot] = {
     var year: Int                 = today.getYear
