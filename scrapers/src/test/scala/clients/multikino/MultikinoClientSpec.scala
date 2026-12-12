@@ -599,10 +599,10 @@ class MultikinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.
     val st = byTitle("John Williams - A Tribute").showtimes
     st.size shouldBe 4
     st shouldBe Seq(
-      Showtime(LocalDateTime.of(2026, 6, 6,  15, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/98855"), Some("Sala 3"), List("2D", "LASER")),
-      Showtime(LocalDateTime.of(2026, 6, 16, 18, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/93217"), Some("Sala 3"), List("2D", "LASER")),
-      Showtime(LocalDateTime.of(2026, 7, 22, 18, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/93218"), Some("Sala 3"), List("2D", "LASER")),
-      Showtime(LocalDateTime.of(2026, 8, 29, 15, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/93219"), Some("Sala 1"), List("2D", "LASER")),
+      Showtime(LocalDateTime.of(2026, 6, 6,  15, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/98855"), Some("Sala 3"), List("2D")),
+      Showtime(LocalDateTime.of(2026, 6, 16, 18, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/93217"), Some("Sala 3"), List("2D")),
+      Showtime(LocalDateTime.of(2026, 7, 22, 18, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/93218"), Some("Sala 3"), List("2D")),
+      Showtime(LocalDateTime.of(2026, 8, 29, 15, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002683/93219"), Some("Sala 1"), List("2D")),
     )
   }
 
@@ -610,7 +610,7 @@ class MultikinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.
     val st = byTitle("Cirque du Soleil: Kooza").showtimes
     st.size shouldBe 1
     st shouldBe Seq(
-      Showtime(LocalDateTime.of(2026, 7, 16, 18, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002648/91260"), Some("Sala 1"), List("2D", "LASER")),
+      Showtime(LocalDateTime.of(2026, 7, 16, 18, 0), Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002648/91260"), Some("Sala 1"), List("2D")),
     )
   }
 
@@ -624,10 +624,11 @@ class MultikinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.
     showtimes.count(_.format.contains("NAP")) shouldBe 402
   }
 
-  it should "badge every session of the fixture with the LASER screen format of its \"Projektor laserowy\" attribute" in {
+  it should "not badge the \"Projektor laserowy\" attribute every one of the fixture's 667 sessions carries" in {
     val showtimes = results.flatMap(_.showtimes)
-    showtimes.count(_.format.contains("LASER")) shouldBe 667
-    byTitle("Cirque du Soleil: Kooza").showtimes.map(_.format) shouldBe Seq(List("2D", "LASER"))
+    showtimes.size shouldBe 667
+    showtimes.count(_.format.contains("LASER")) shouldBe 0
+    byTitle("Cirque du Soleil: Kooza").showtimes.map(_.format) shouldBe Seq(List("2D"))
   }
 
   it should "bound each film's year by its Polish release date (never read as the production year)" in {
@@ -641,8 +642,8 @@ class MultikinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.
     // every screening should carry one or the other.
     val mk2 = byTitle("Mortal Kombat 2").showtimes
     mk2                                                                shouldNot be (empty)
-    mk2.exists(_.format == List("2D", "DUB", "LASER"))                          shouldBe true
-    mk2.exists(_.format == List("2D", "NAP", "LASER"))                          shouldBe true
+    mk2.exists(_.format == List("2D", "DUB"))                          shouldBe true
+    mk2.exists(_.format == List("2D", "NAP"))                          shouldBe true
     mk2.forall(s => s.format.contains("DUB") || s.format.contains("NAP")) shouldBe true
   }
 
@@ -702,6 +703,6 @@ class MultikinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.
     film.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 4, 17, 0)) shouldBe Some(Showtime(
       LocalDateTime.of(2026, 6, 4, 17, 0),
       Some("https://www.multikino.pl/rezerwacja-biletow/podsumowanie/0011/HO00002732/97229"),
-      Some("Sala 6"), List("2D", "DUB", "LASER")))
+      Some("Sala 6"), List("2D", "DUB")))
   }
 }

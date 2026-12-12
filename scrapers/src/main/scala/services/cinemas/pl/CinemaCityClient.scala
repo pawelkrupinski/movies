@@ -144,13 +144,13 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
 object CinemaCityClient {
 
   /** The screen-feature tokens we display, out of an event's kitchen-sink `attributeIds` (genre, 2d/3d,
-   *  dubbed/subbed, IMAX, seating, age…): the picture and version first, then the room's extras the vocabulary
-   *  badges (4DX, ScreenX, Dolby Atmos, the Barco laser projector, VIP). Seating (`recliners`) is no badge. */
+   *  dubbed/subbed, IMAX, seating, age…): the picture and version first (a Ukrainian dub, `dubbed-lang-uk`, is `DUB-UA`,
+   *  never the Polish `DUB`), then the room's extras the vocabulary badges (4DX, ScreenX, Dolby Atmos, the Barco laser projector, VIP). Seating (`recliners`) is no badge. */
   private[pl] def formatOf(attributes: Set[String]): List[String] =
     List(
       Option.when(attributes.contains("imax"))("IMAX"),
       Option.when(attributes.contains("3d"))("3D").orElse(Option.when(attributes.contains("2d"))("2D")),
-      Option.when(attributes.contains("dubbed"))("DUB").orElse(Option.when(attributes.contains("subbed"))("NAP"))
+      Option.when(attributes.contains("dubbed"))(if (attributes.contains("dubbed-lang-uk")) "DUB-UA" else "DUB").orElse(Option.when(attributes.contains("subbed"))("NAP"))
     ).flatten ++ RoomExtras.collect { case (attribute, token) if attributes.contains(attribute) => token }
 
   private val RoomExtras: List[(String, String)] =

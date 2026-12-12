@@ -685,7 +685,8 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
   it should "extract 2D / 3D / IMAX / DUB / NAP format combinations on Plaza showtimes" in {
     val formats = plaza.flatMap(_.showtimes).groupBy(_.format).view.mapValues(_.size).toMap
     formats(List("2D", "NAP", "LASER"))      shouldBe 304
-    formats(List("2D", "DUB", "LASER"))      shouldBe 170
+    formats(List("2D", "DUB", "LASER"))      shouldBe 147
+    formats(List("2D", "DUB-UA", "LASER"))   shouldBe 23  // dubbed-lang-uk: a Ukrainian dub, its own token
     formats(List("IMAX", "2D", "NAP")) shouldBe 49
     formats(List("3D", "NAP", "LASER"))      shouldBe 24
     formats(List("IMAX", "3D", "NAP")) shouldBe 11

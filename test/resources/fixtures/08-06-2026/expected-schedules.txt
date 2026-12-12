@@ -2503,11 +2503,11 @@ cinemaScrapes:
   Wybrzeże / Dzień objawienia / —
   Świt Zwoleń / Dzień objawienia / —
 showings:
-  2026-06-10  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
-  2026-06-11  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
-  2026-06-12  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
-  2026-06-13  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
-  2026-06-14  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB/LASER
+  2026-06-10  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB-UA/LASER
+  2026-06-11  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB-UA/LASER
+  2026-06-12  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB-UA/LASER
+  2026-06-13  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB-UA/LASER
+  2026-06-14  Cinema City Poznań Plaza      18:30 Sala 1 2D/DUB-UA/LASER
 
 === Dzikie z natury ===
 displayTitle:      Dzikie z natury
@@ -5431,14 +5431,14 @@ cinemaScrapes:
   Planet Cinema / Minionki i straszydła / —
   Wybrzeże / Minionki i straszydła / —
 showings:
-  2026-06-26  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB/LASER
-  2026-06-27  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB/LASER
-  2026-06-28  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB/LASER
-  2026-07-01  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
-  2026-07-02  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
-  2026-07-03  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
-  2026-07-04  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
-  2026-07-05  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-06-26  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB-UA/LASER
+  2026-06-27  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB-UA/LASER
+  2026-06-28  Cinema City Poznań Plaza      14:30 Sala 2 2D/DUB-UA/LASER
+  2026-07-01  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
+  2026-07-02  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
+  2026-07-03  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
+  2026-07-04  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
+  2026-07-05  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
 
 === Miłość, która zostaje ===
 displayTitle:      Miłość, która zostaje
@@ -9229,10 +9229,10 @@ cinemaScrapes:
   Planet Cinema / Straszny film / —
   Przedwiośnie / Straszny film / —
 showings:
-  2026-06-08  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB/LASER
-  2026-06-09  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB/LASER
-  2026-06-10  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB/LASER
-  2026-06-11  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB/LASER
+  2026-06-08  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB-UA/LASER
+  2026-06-09  Cinema City Poznań Plaza      14:20 Sala 1 2D/DUB-UA/LASER
+  2026-06-10  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB-UA/LASER
+  2026-06-11  Cinema City Poznań Plaza      13:40 Sala 1 2D/DUB-UA/LASER
 
 === Super Mario Galaxy Film ===
 displayTitle:      Super Mario Galaxy Film
@@ -9455,13 +9455,13 @@ cinemaScrapes:
   Świt Zwoleń / Supergirl / —
 showings:
   2026-06-26  Cinema City Kinepolis         10:30 Sala 12 2D/NAP/LASER · 11:00 Sala 14 2D/DUB/LASER · 11:30 Sala 11 2D/DUB/LASER · 13:00 Sala 12 2D/NAP/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 11 2D/DUB/LASER · 15:30 Sala 12 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 16:30 Sala 11 2D/DUB/LASER · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 19:00 Sala 11 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER
-  2026-06-26  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
+  2026-06-26  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB-UA/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
   2026-06-26  Helios Posnania               17:00 2D/DUB · 18:30 2D/DUB · 19:30 2D/NAP · 21:00 2D/NAP/ATMOS
   2026-06-27  Cinema City Kinepolis         10:30 Sala 12 2D/NAP/LASER · 11:00 Sala 14 2D/DUB/LASER · 11:30 Sala 11 2D/DUB/LASER · 13:00 Sala 12 2D/NAP/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 11 2D/DUB/LASER · 15:30 Sala 12 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 16:30 Sala 11 2D/DUB/LASER · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 19:00 Sala 11 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER
-  2026-06-27  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
+  2026-06-27  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB-UA/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
   2026-06-27  Helios Posnania               17:00 2D/DUB · 18:30 2D/DUB · 19:30 2D/NAP/ATMOS · 21:00 2D/NAP · 22:00 2D/NAP/ATMOS
   2026-06-28  Cinema City Kinepolis         10:30 Sala 12 2D/NAP/LASER · 11:00 Sala 14 2D/DUB/LASER · 11:30 Sala 11 2D/DUB/LASER · 13:00 Sala 12 2D/NAP/LASER · 13:30 Sala 14 2D/DUB/LASER · 14:00 Sala 11 2D/DUB/LASER · 15:30 Sala 12 2D/NAP/LASER · 16:00 Sala 14 2D/NAP/LASER · 16:30 Sala 11 2D/DUB/LASER · 17:00 Sala 4 3D/DUB · 18:00 Sala 12 2D/NAP/LASER · 18:30 Sala 14 2D/NAP/LASER · 19:00 Sala 11 2D/DUB/LASER · 20:30 Sala 12 2D/NAP/LASER · 21:00 Sala 14 2D/NAP/LASER
-  2026-06-28  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
+  2026-06-28  Cinema City Poznań Plaza      10:00 Sala 3 2D/NAP/LASER · 10:30 Sala IMAX IMAX/2D/DUB · 11:00 Sala 5 2D/DUB/LASER · 12:30 Sala 3 2D/NAP/LASER · 13:00 Sala IMAX IMAX/2D/NAP · 13:30 Sala 5 2D/DUB/LASER · 15:00 Sala 3 2D/NAP/LASER · 15:30 Sala IMAX IMAX/2D/DUB · 16:00 Sala 5 2D/DUB/LASER · 16:30 Sala 1 3D/DUB/LASER · 17:30 Sala 3 2D/NAP/LASER · 18:00 Sala IMAX IMAX/2D/NAP · 18:30 Sala 5 2D/DUB/LASER · 19:00 Sala 1 2D/DUB-UA/LASER · 20:00 Sala 3 2D/NAP/LASER · 20:30 Sala IMAX IMAX/2D/NAP · 22:30 Sala 3 2D/NAP/LASER
   2026-06-28  Helios Posnania               17:00 2D/DUB · 18:30 2D/DUB · 19:30 2D/NAP/ATMOS · 21:00 2D/NAP
 
 === Słodkie życie ===
@@ -10158,9 +10158,9 @@ cinemaScrapes:
   Wybrzeże / Toy story 5 / —
   Świt Zwoleń / Toy story 5 / —
 showings:
-  2026-06-19  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
-  2026-06-20  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
-  2026-06-21  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB/LASER
+  2026-06-19  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
+  2026-06-20  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
+  2026-06-21  Cinema City Poznań Plaza      15:30 Sala 1 2D/DUB-UA/LASER
 
 === Unlimited Show - Nowa Fala ===
 displayTitle:      Unlimited Show - Nowa Fala

@@ -24,6 +24,10 @@
     { "name": "IMAX 2D beside IMAX 3D keeps the 3D",
       "formats": ["IMAX NAP", "IMAX 3D NAP"], "strip": ["IMAX", "NAP"] },
     { "name": "a 3D motion-seat slot keeps the 2D on the plain ones",
-      "formats": ["4DE 3D NAP", "2D NAP"], "strip": ["NAP"] }
+      "formats": ["4DE 3D NAP", "2D NAP"], "strip": ["NAP"] },
+    { "name": "a Ukrainian dub is its own token: beside the Polish DUB neither version is common, the shared 2D drops",
+      "formats": ["2D DUB", "2D DUB-UA", "2D DUB"], "strip": ["2D"] },
+    { "name": "room badges (4DX, SCREENX, ATMOS, LASER, VIP) separate their slots from plain ones and stay on their pills",
+      "formats": ["2D NAP", "2D NAP 4DX", "2D NAP SCREENX", "2D NAP ATMOS", "2D NAP LASER", "2D NAP VIP"], "strip": ["2D", "NAP"] }
   ]
 }

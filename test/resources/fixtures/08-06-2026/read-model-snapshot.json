@@ -75357,17 +75357,17 @@
       "dateTime" : "2026-06-19T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481986?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-20T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482206?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-21T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482207?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bydgoszcz\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75380,17 +75380,17 @@
       "dateTime" : "2026-06-19T14:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481392?lang=pl",
       "room" : "Sala 14 - Lorenz",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-20T14:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481462?lang=pl",
       "room" : "Sala 14 - Lorenz",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-21T14:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481463?lang=pl",
       "room" : "Sala 14 - Lorenz",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bonarka\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75403,17 +75403,17 @@
       "dateTime" : "2026-06-19T15:10:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481261?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-20T15:10:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481327?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-21T15:10:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481328?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Kazimierz\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75426,17 +75426,17 @@
       "dateTime" : "2026-06-19T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482074?lang=pl",
       "room" : "Sala 6 McDonalds",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-20T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482199?lang=pl",
       "room" : "Sala 6 McDonalds",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-21T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482200?lang=pl",
       "room" : "Sala 6 McDonalds",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Manufaktura\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75449,17 +75449,17 @@
       "dateTime" : "2026-06-19T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482360?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-20T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482381?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-21T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482382?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Lublin Plaza\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75472,17 +75472,17 @@
       "dateTime" : "2026-06-19T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481388?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-20T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481506?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-21T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481507?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Poznań Plaza\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75495,17 +75495,17 @@
       "dateTime" : "2026-06-19T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482439?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-20T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482468?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-21T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482469?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Janki\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75518,17 +75518,17 @@
       "dateTime" : "2026-06-19T13:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481938?lang=pl",
       "room" : "Sala 4 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-20T13:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482027?lang=pl",
       "room" : "Sala 4 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-21T13:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482028?lang=pl",
       "room" : "Sala 4 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Arkadia\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75541,17 +75541,17 @@
       "dateTime" : "2026-06-19T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482120?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-20T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482142?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-21T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482143?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Galeria Północna\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75564,17 +75564,17 @@
       "dateTime" : "2026-06-19T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482776?lang=pl",
       "room" : "Sala 2 - Lotto",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-20T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482781?lang=pl",
       "room" : "Sala 2 - Lotto",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-21T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482782?lang=pl",
       "room" : "Sala 2 - Lotto",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Mokotów\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75587,17 +75587,17 @@
       "dateTime" : "2026-06-19T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482411?lang=pl",
       "room" : "Sala 11 BNP PARIBAS",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-20T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482484?lang=pl",
       "room" : "Sala 11 BNP PARIBAS",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-21T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482485?lang=pl",
       "room" : "Sala 11 BNP PARIBAS",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Wroclavia\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -75610,17 +75610,17 @@
       "dateTime" : "2026-06-19T13:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481541?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-20T13:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481621?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-21T13:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1481622?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Zielona Góra\u0000https://www.cinema-city.pl/filmy/toy-story-5-ukrainski-dubbing/7784d2r1\u0000Toy Story 5 ukraiński dubbing" ]
   }, {
@@ -105799,22 +105799,22 @@
       "dateTime" : "2026-06-08T14:15:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490909?lang=pl",
       "room" : "Sala 12",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-09T14:15:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490910?lang=pl",
       "room" : "Sala 12",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-10T14:15:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490911?lang=pl",
       "room" : "Sala 12",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T14:15:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490912?lang=pl",
       "room" : "Sala 12",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bydgoszcz\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -105827,22 +105827,22 @@
       "dateTime" : "2026-06-08T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490712?lang=pl",
       "room" : "Sala 16 - Tic Tac",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-09T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490713?lang=pl",
       "room" : "Sala 16 - Tic Tac",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-10T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490714?lang=pl",
       "room" : "Sala 16 - Tic Tac",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1490441?lang=pl",
       "room" : "Sala 15 - Enova365",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bonarka\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -105855,17 +105855,17 @@
       "dateTime" : "2026-06-08T19:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1491615?lang=pl",
       "room" : "Sala 10 - Crédit Agricole",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-09T19:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1491616?lang=pl",
       "room" : "Sala 10 - Crédit Agricole",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T17:50:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1491618?lang=pl",
       "room" : "Sala 10 - Crédit Agricole",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Kazimierz\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -105878,22 +105878,22 @@
       "dateTime" : "2026-06-08T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496748?lang=pl",
       "room" : "Sala 11 Sizeer",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-09T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496749?lang=pl",
       "room" : "Sala 11 Sizeer",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-10T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496751?lang=pl",
       "room" : "Sala 11 Sizeer",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496752?lang=pl",
       "room" : "Sala 11 Sizeer",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Manufaktura\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -105906,22 +105906,22 @@
       "dateTime" : "2026-06-08T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1492316?lang=pl",
       "room" : "Sala 6",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-09T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1492317?lang=pl",
       "room" : "Sala 6",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-10T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1492318?lang=pl",
       "room" : "Sala 6",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1492319?lang=pl",
       "room" : "Sala 6",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Lublin Plaza\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -105934,22 +105934,22 @@
       "dateTime" : "2026-06-08T14:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1491878?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-09T14:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1491874?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-10T13:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1491834?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T13:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1491828?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Poznań Plaza\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -105962,22 +105962,22 @@
       "dateTime" : "2026-06-08T19:50:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1494807?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-09T19:50:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1494896?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-10T21:10:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1494939?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T21:10:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1495002?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Janki\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -105990,42 +105990,42 @@
       "dateTime" : "2026-06-08T16:50:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1493163?lang=pl",
       "room" : "Sala 10 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-08T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1488375?lang=pl",
       "room" : "Sala 2 - Lotto",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-09T16:50:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1493164?lang=pl",
       "room" : "Sala 10 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-09T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1488376?lang=pl",
       "room" : "Sala 2 - Lotto",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-10T16:50:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1493165?lang=pl",
       "room" : "Sala 10 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-10T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1488377?lang=pl",
       "room" : "Sala 2 - Lotto",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T16:50:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1493166?lang=pl",
       "room" : "Sala 10 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1488378?lang=pl",
       "room" : "Sala 2 - Lotto",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Mokotów\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -106038,22 +106038,22 @@
       "dateTime" : "2026-06-08T17:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1486939?lang=pl",
       "room" : "Sala 6 Costa",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-09T17:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1486940?lang=pl",
       "room" : "Sala 6 Costa",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-10T17:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1486941?lang=pl",
       "room" : "Sala 6 Costa",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T17:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1486942?lang=pl",
       "room" : "Sala 6 Costa",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Wroclavia\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -106066,22 +106066,22 @@
       "dateTime" : "2026-06-08T16:15:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496155?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-09T16:15:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496156?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-10T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496187?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1496201?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Zielona Góra\u0000https://www.cinema-city.pl/filmy/straszny-film-ukrainski-dubbing/8117s2r1\u0000Straszny film ukraiński dubbing" ]
   }, {
@@ -137679,7 +137679,7 @@
       "dateTime" : "2026-06-26T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497850?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-26T20:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497860?lang=pl",
@@ -137764,7 +137764,7 @@
       "dateTime" : "2026-06-27T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497851?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T20:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497861?lang=pl",
@@ -137849,7 +137849,7 @@
       "dateTime" : "2026-06-28T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497796?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T20:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497831?lang=pl",
@@ -137977,7 +137977,7 @@
       "dateTime" : "2026-06-26T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497373?lang=pl",
       "room" : "Sala 4",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-26T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497363?lang=pl",
@@ -138037,7 +138037,7 @@
       "dateTime" : "2026-06-27T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497452?lang=pl",
       "room" : "Sala 4",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497444?lang=pl",
@@ -138097,7 +138097,7 @@
       "dateTime" : "2026-06-28T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497453?lang=pl",
       "room" : "Sala 4",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497445?lang=pl",
@@ -139939,7 +139939,7 @@
       "dateTime" : "2026-06-26T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498196?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-26T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498192?lang=pl",
@@ -139999,7 +139999,7 @@
       "dateTime" : "2026-06-27T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498259?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498257?lang=pl",
@@ -140059,7 +140059,7 @@
       "dateTime" : "2026-06-28T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498260?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498258?lang=pl",
@@ -141617,17 +141617,17 @@
       "dateTime" : "2026-06-26T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497223?lang=pl",
       "room" : "Sala 10",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497225?lang=pl",
       "room" : "Sala 10",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497227?lang=pl",
       "room" : "Sala 10",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bydgoszcz\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141640,17 +141640,17 @@
       "dateTime" : "2026-06-26T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497753?lang=pl",
       "room" : "Sala 20",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497757?lang=pl",
       "room" : "Sala 20",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497758?lang=pl",
       "room" : "Sala 20",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bonarka\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141663,17 +141663,17 @@
       "dateTime" : "2026-06-26T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497923?lang=pl",
       "room" : "Sala 10 - Crédit Agricole",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497946?lang=pl",
       "room" : "Sala 10 - Crédit Agricole",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497947?lang=pl",
       "room" : "Sala 10 - Crédit Agricole",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Kazimierz\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141686,17 +141686,17 @@
       "dateTime" : "2026-06-26T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498344?lang=pl",
       "room" : "Sala 10 Familijne",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498368?lang=pl",
       "room" : "Sala 10 Familijne",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498369?lang=pl",
       "room" : "Sala 10 Familijne",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Manufaktura\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141709,17 +141709,17 @@
       "dateTime" : "2026-06-26T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497475?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497635?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497636?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Lublin Plaza\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141732,17 +141732,17 @@
       "dateTime" : "2026-06-26T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497122?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497365?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497647?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Arkadia\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141755,17 +141755,17 @@
       "dateTime" : "2026-06-26T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497968?lang=pl",
       "room" : "Sala 12 - Familijne",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498039?lang=pl",
       "room" : "Sala 12 - Familijne",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498040?lang=pl",
       "room" : "Sala 12 - Familijne",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Mokotów\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141778,17 +141778,17 @@
       "dateTime" : "2026-06-26T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497328?lang=pl",
       "room" : "Sala 6 Costa",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497331?lang=pl",
       "room" : "Sala 6 Costa",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T16:40:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1497333?lang=pl",
       "room" : "Sala 6 Costa",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Wroclavia\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -141801,17 +141801,17 @@
       "dateTime" : "2026-06-26T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498088?lang=pl",
       "room" : "Sala 7 McDonalds",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498089?lang=pl",
       "room" : "Sala 7 McDonalds",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1498090?lang=pl",
       "room" : "Sala 7 McDonalds",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Zielona Góra\u0000https://www.cinema-city.pl/filmy/supergirl-ukrainski-dubbing/7871s2r1\u0000Supergirl ukraiński dubbing" ]
   }, {
@@ -181745,22 +181745,22 @@
       "dateTime" : "2026-06-10T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480333?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480350?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-12T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480416?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-14T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480417?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bydgoszcz\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -181773,27 +181773,27 @@
       "dateTime" : "2026-06-10T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480203?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480234?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-12T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480290?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-13T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480297?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-14T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480298?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bonarka\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -181806,27 +181806,27 @@
       "dateTime" : "2026-06-10T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479545?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479561?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-12T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479593?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-13T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479622?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-14T19:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479623?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Kazimierz\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -181839,27 +181839,27 @@
       "dateTime" : "2026-06-10T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479975?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480022?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-12T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480057?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-13T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480089?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-14T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480105?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Manufaktura\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -181872,27 +181872,27 @@
       "dateTime" : "2026-06-10T18:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480355?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T18:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480364?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-12T18:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480371?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-13T18:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480382?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-14T18:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480383?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Lublin Plaza\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -181905,27 +181905,27 @@
       "dateTime" : "2026-06-10T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479661?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479737?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-12T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479784?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-13T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479802?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-14T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479873?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Poznań Plaza\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -181938,27 +181938,27 @@
       "dateTime" : "2026-06-10T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479924?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479938?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-12T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479973?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-13T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479987?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-14T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479988?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Janki\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -181971,27 +181971,27 @@
       "dateTime" : "2026-06-10T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479592?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479609?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-12T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479725?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-13T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479726?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-14T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479728?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Mokotów\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -182004,27 +182004,27 @@
       "dateTime" : "2026-06-10T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480157?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-11T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480158?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-12T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480221?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-13T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480222?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-14T18:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480223?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Wroclavia\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -182037,27 +182037,27 @@
       "dateTime" : "2026-06-10T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479967?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-11T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479883?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-12T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1479991?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-13T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480060?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-14T18:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1480098?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Zielona Góra\u0000https://www.cinema-city.pl/filmy/dzien-objawienia-ukrainski-dubbing/7913s2r1\u0000Dzień objawienia ukraiński dubbing" ]
   }, {
@@ -202666,42 +202666,42 @@
       "dateTime" : "2026-06-26T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485428?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485475?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485476?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-01T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485497?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-02T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485510?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-03T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485527?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-04T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485528?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-05T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485529?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bydgoszcz\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -202714,42 +202714,42 @@
       "dateTime" : "2026-06-26T17:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483173?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T17:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483365?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T17:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483399?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-01T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483407?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-02T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483439?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-03T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483552?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-04T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483582?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-05T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483583?lang=pl",
       "room" : "Sala 9 - T-Mobile",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Bonarka\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -202762,42 +202762,42 @@
       "dateTime" : "2026-06-26T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482955?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482989?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1482990?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-01T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483001?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-02T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483117?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-03T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483270?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-04T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483278?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-05T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483285?lang=pl",
       "room" : "Sala 3 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Kazimierz\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -202810,42 +202810,42 @@
       "dateTime" : "2026-06-26T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485179?lang=pl",
       "room" : "Sala 6 McDonalds",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485213?lang=pl",
       "room" : "Sala 6 McDonalds",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485214?lang=pl",
       "room" : "Sala 6 McDonalds",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-01T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485315?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-02T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485331?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-03T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485337?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-04T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485361?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-05T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485362?lang=pl",
       "room" : "Sala 5 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Manufaktura\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -202858,32 +202858,32 @@
       "dateTime" : "2026-06-26T15:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484531?lang=pl",
       "room" : "Sala 6",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-01T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484584?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-02T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484596?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-03T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484629?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-04T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484630?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-05T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484631?lang=pl",
       "room" : "Sala 7",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Lublin Plaza\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -202896,42 +202896,42 @@
       "dateTime" : "2026-06-26T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485091?lang=pl",
       "room" : "Sala 2",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485108?lang=pl",
       "room" : "Sala 2",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T14:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485109?lang=pl",
       "room" : "Sala 2",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-01T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485111?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-02T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485130?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-03T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485178?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-04T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485274?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-05T15:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485275?lang=pl",
       "room" : "Sala 1",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Poznań Plaza\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -202944,42 +202944,42 @@
       "dateTime" : "2026-06-26T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485675?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485676?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T16:30:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485677?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-01T15:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485074?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-02T15:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485089?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-03T15:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484771?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-04T15:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484772?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-05T15:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484773?lang=pl",
       "room" : "Sala 8",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Janki\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -202992,42 +202992,42 @@
       "dateTime" : "2026-06-26T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483813?lang=pl",
       "room" : "Sala 4 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484028?lang=pl",
       "room" : "Sala 4 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484029?lang=pl",
       "room" : "Sala 4 - Familijne",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-01T16:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484116?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-02T16:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484134?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-03T16:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484172?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-04T16:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484216?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-05T16:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484217?lang=pl",
       "room" : "Sala 3 - Ben and Jerrys",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Arkadia\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -203040,42 +203040,42 @@
       "dateTime" : "2026-06-26T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484454?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484455?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484459?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-01T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484495?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-02T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484506?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-03T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484552?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-04T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484574?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-05T15:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484575?lang=pl",
       "room" : "Sala 9",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Galeria Północna\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -203088,42 +203088,42 @@
       "dateTime" : "2026-06-26T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484984?lang=pl",
       "room" : "Sala 11 - Magnum",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485007?lang=pl",
       "room" : "Sala 11 - Magnum",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485008?lang=pl",
       "room" : "Sala 11 - Magnum",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-01T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485044?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-02T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485066?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-03T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485226?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-04T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485272?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-05T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485273?lang=pl",
       "room" : "Sala 9 - OSHEE",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Mokotów\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -203136,42 +203136,42 @@
       "dateTime" : "2026-06-26T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483604?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-27T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483606?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-06-28T17:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483607?lang=pl",
       "room" : "Sala 2 Credit Agricole",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-01T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483694?lang=pl",
       "room" : "Sala 5 Oshee",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-02T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1483695?lang=pl",
       "room" : "Sala 5 Oshee",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-03T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484075?lang=pl",
       "room" : "Sala 5 Oshee",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-04T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484078?lang=pl",
       "room" : "Sala 5 Oshee",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     }, {
       "dateTime" : "2026-07-05T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1484080?lang=pl",
       "room" : "Sala 5 Oshee",
-      "format" : [ "2D", "DUB", "LASER" ]
+      "format" : [ "2D", "DUB-UA", "LASER" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Wroclavia\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {
@@ -203184,42 +203184,42 @@
       "dateTime" : "2026-06-26T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485578?lang=pl",
       "room" : "Sala 8 T-mobile",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-27T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485592?lang=pl",
       "room" : "Sala 8 T-mobile",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-06-28T14:00:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485602?lang=pl",
       "room" : "Sala 8 T-mobile",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-01T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485633?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-02T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485643?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-03T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485644?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-04T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485654?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     }, {
       "dateTime" : "2026-07-05T16:20:00",
       "bookingUrl" : "https://tickets.cinema-city.pl/api/order/1485655?lang=pl",
       "room" : "Sala 9 Motorola",
-      "format" : [ "2D", "DUB" ]
+      "format" : [ "2D", "DUB-UA" ]
     } ],
     "listingKeys" : [ "N\u0000Cinema City Zielona Góra\u0000https://www.cinema-city.pl/filmy/minionki-i-straszydla-ukrainski-dubbing/8023d2r1\u0000Minionki i straszydła ukraiński dubbing" ]
   }, {

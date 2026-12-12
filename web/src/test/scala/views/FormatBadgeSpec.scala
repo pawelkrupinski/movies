@@ -101,6 +101,16 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
     html should include ("""<span class="badge-fmt">DUB</span>""")
   }
 
+  it should "badge a Ukrainian dub as its own DUB-UA beside the Polish DUB, and the room badges beside the plain slot" in {
+    val dubs = views.html._filmCards(Seq(schedule(twoSlots(List("2D", "DUB"), List("2D", "DUB-UA"))))).body
+    dubs should include ("""<span class="badge-fmt">DUB</span>""")
+    dubs should include ("""<span class="badge-fmt">DUB-UA</span>""")
+    Seq("4DX", "SCREENX", "ATMOS", "LASER", "VIP").foreach { room =>
+      val html = views.html._filmCards(Seq(schedule(twoSlots(List("2D", "NAP"), List("2D", "NAP", room))))).body
+      withClue(s"$room: ")(html should include (s"""<span class="badge-fmt">$room</span>"""))
+    }
+  }
+
   it should "keep the version on BOTH cinemas when neither is mixed but the film is" in {
     // Multikino screens it only dubbed, Helios only subtitled. Each cinema on
     // its own says nothing; the card is exactly what a visitor is choosing

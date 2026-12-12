@@ -118,9 +118,9 @@ object MultikinoParser {
     attrs.find(n => n == "2D" || n == "3D"),
     if (attrs.contains("DUBBING"))     Some("DUB")
     else if (attrs.contains("NAPISY")) Some("NAP")
-    else None,
-    // the session attribute "Projektor laserowy": a screen format of the badge vocabulary (`LASER`)
-    Option.when(attrs.contains("Projektor laserowy"))("LASER")
+    else None
+    // "Projektor laserowy" is deliberately NOT a badge (owner, 2026-12-12): every one of the fixture's 667 sessions
+    // carries it, and a badge on all screenings tells a visitor nothing (Cinema City's LASER, ~37% of its sessions, does).
   ).flatten
 
   private def absoluteUrl(url: Option[String]): Option[String] =

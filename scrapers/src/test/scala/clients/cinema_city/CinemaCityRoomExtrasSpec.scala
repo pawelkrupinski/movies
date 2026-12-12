@@ -44,4 +44,11 @@ class CinemaCityRoomExtrasSpec extends AnyFlatSpec with Matchers {
     kinepolis("Mortal Kombat II").trailerUrl shouldBe Some("https://www.youtube.com/watch?v=WHcGYSc64eY")
     kinepolis("Athiradi").trailerUrl shouldBe None
   }
+
+  it should "give a Ukrainian dub (dubbed-lang-uk) its own DUB-UA token, never the Polish DUB" in {
+    val supergirl = formatsOf("1069", "2026-06-27", "Supergirl")
+    supergirl should contain(List("2D", "DUB-UA"))
+    supergirl should contain(List("2D", "DUB"))
+    supergirl.filter(_.contains("DUB-UA")).flatten should not contain "DUB"
+  }
 }

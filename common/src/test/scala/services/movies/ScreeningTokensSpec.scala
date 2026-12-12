@@ -49,6 +49,11 @@ class ScreeningTokensSpec extends AnyFlatSpec with Matchers {
     one("oryginalny") shouldBe List("ORG")
   }
 
+  it should "keep a Ukrainian dub its own token, distinct from the Polish DUB" in {
+    one("DUB-UA") shouldBe List("DUB-UA")
+    ScreeningTokens.isBadge("DUB-UA") shouldBe true
+  }
+
   // The three things a badge is for. Each of these was live in production.
   "a screening attribute" should "survive as its vocabulary token" in {
     val formats = Seq("2D", "3D", "IMAX", "4DX", "SCREENX", "LASER", "PLF", "HDR",

@@ -160,6 +160,9 @@ object ScreeningTokens extends Logging {
     "dub" -> List("DUB"), "dubb" -> List("DUB"), "dubbing" -> List("DUB"), "dubbingpl" -> List("DUB"), "dubbed" -> List("DUB"),
     // (the voice-over labels are NOT here — their token is the country's own,
     // see `VoiceoverLabels` above)
+    // A Ukrainian-language dub (Cinema City's `dubbed-lang-uk`): its own token, so the Polish `DUB` filter and badge never
+    // claim it, and a visitor wanting it can find it.
+    "dubua" -> List("DUB-UA"),
     "org" -> List("ORG"), "oryginalny" -> List("ORG"),
     "sub" -> List("SUB"), "subbed" -> List("SUB"), "subtitled" -> List("SUB"), "subtitles" -> List("SUB"),
     // The market abbreviations the Webedia clients emit, kept verbatim: each is
