@@ -41,6 +41,11 @@ class FlicksFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
     parsed("pans-labyrinth").countries shouldBe Seq("Mexico", "Spain", "USA")
   }
 
+  it should "read the hero's classification as the age rating, none where the hero states none" in {
+    parsed("shiva-re-release").ageRating.value shouldBe "NR"
+    parsed("a-night-at-the-opera").ageRating shouldBe None
+  }
+
   it should "state no original title: no Flicks page carries one" in {
     parsed("pans-labyrinth").originalTitle shouldBe None
   }

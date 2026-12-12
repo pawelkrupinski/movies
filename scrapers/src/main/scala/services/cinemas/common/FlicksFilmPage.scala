@@ -17,7 +17,8 @@ import tools.JsonLdNodes
  *
  * They come from the page's schema.org `Movie` block (`<script type="application/ld+json">`): `dateCreated`
  * (the year), `director[]`, `actor[]`, `countryOfOrigin` ("Mexico, Spain, USA"), `genre[]`, `description`,
- * `duration` ("T1H36M"). The hero line ("1935 • 96mins") states the same year and runtime and stands in where
+ * `duration` ("T1H36M"). The hero's classification label (`.movie-hero-v6__classification`, "NR") is the age
+ * rating, read as the day card's own is. The hero line ("1935 • 96mins") states the same year and runtime and stands in where
  * the block is missing. The poster is the hero's own (`.movie-hero-v6__poster img`): the page's og:image is
  * the film's BACKDROP, so it is taken only where [[ScrapeImages.ogImage]] admits it and it is a poster.
  *
@@ -49,7 +50,8 @@ object FlicksFilmPage extends SlimmedPage {
       countries      = text("countryOfOrigin").toSeq.flatMap(ScraperParse.commaItems),
       genres         = names("genre"),
       posterUrl      = heroPoster(document).orElse(ScrapeImages.ogImage(document).filter(_.contains(PosterPath))),
-      trailerUrl     = movie.flatMap(m => jsonText(m \ "trailer" \ "url"))
+      trailerUrl     = movie.flatMap(m => jsonText(m \ "trailer" \ "url")),
+      ageRating      = Option(document.selectFirst(".movie-hero-v6__classification")).map(_.text).flatMap(AgeRating.normalize)
     )
   }
 
