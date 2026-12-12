@@ -16,6 +16,7 @@ import sys
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 import convergence_slots  # noqa: E402
 import drift_seeds  # noqa: E402
 import gh_bounded  # noqa: E402
@@ -264,8 +265,7 @@ def leg_rows_text(workflow_text: str) -> str:
 
 
 def cmd_costs(run_ids: List[str]) -> int:
-    with open(os.path.join(ROOT, WORKFLOW)) as f:
-        codes = dict(countries(f.read()))
+    codes = dict(countries(ci_machine.read_text(os.path.join(ROOT, WORKFLOW))))
     runs: List[List[Dict[str, Any]]] = []
     for run in run_ids:
         out = gh_bounded.gh(["api", "--paginate", f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs?per_page=100",
@@ -276,8 +276,7 @@ def cmd_costs(run_ids: List[str]) -> int:
 
 
 def cmd_plan(drift_twice: bool) -> int:
-    with open(os.path.join(ROOT, WORKFLOW)) as f:
-        rows = matrix_rows(f.read())
+    rows = matrix_rows(ci_machine.read_text(os.path.join(ROOT, WORKFLOW)))
     plans = main_plan(rows, {"drift-twice": "true" if drift_twice else "false"})
     for suite, shares in plans.items():
         print(f"{suite}:")

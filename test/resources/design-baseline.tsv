@@ -111,13 +111,8 @@ effect	scripts/ci/ci_timings.py:files	1
 effect	scripts/ci/ci_trends.py	2
 effect	scripts/ci/close_mongo_tunnel.py:network	1
 effect	scripts/ci/convergence_forge.py	1
-effect	scripts/ci/convergence_forge.py:files	3
 effect	scripts/ci/convergence_paths.py:files	5
-effect	scripts/ci/convergence_preflight.py:files	2
 effect	scripts/ci/convergence_reuse.py	1
-effect	scripts/ci/convergence_reuse.py:files	4
-effect	scripts/ci/convergence_rows.py:files	2
-effect	scripts/ci/convergence_slots.py:files	2
 effect	scripts/ci/corpus_shape_diff.py:files	3
 effect	scripts/ci/countries_disagree.py	1
 effect	scripts/ci/countries_disagree.py:files	2
@@ -160,7 +155,6 @@ effect	scripts/ci/mirror_pinned_images.py:files	1
 effect	scripts/ci/mongo-ping.py:network	1
 effect	scripts/ci/no_network.py	1
 effect	scripts/ci/order_preflight.py	1
-effect	scripts/ci/order_preflight.py:files	4
 effect	scripts/ci/population_walk_base.py	1
 effect	scripts/ci/population_walk_base.py:files	1
 effect	scripts/ci/population_walk_diff.py	1
@@ -176,7 +170,6 @@ effect	scripts/ci/quality_ratchet.py:files	1
 effect	scripts/ci/ratchet_diff.py:files	1
 effect	scripts/ci/recording_health.py:files	7
 effect	scripts/ci/recording_preflight.py	1
-effect	scripts/ci/recording_preflight.py:files	3
 effect	scripts/ci/retype_rules.py	1
 effect	scripts/ci/reusable_workflow_inputs.py:files	2
 effect	scripts/ci/runner_cache.py	1
@@ -577,8 +570,6 @@ mixed	scripts/ci/convergence_forge.py:statuses	6
 mixed	scripts/ci/convergence_forge.py:takes_child	7
 mixed	scripts/ci/convergence_paths.py:referenced_by	6
 mixed	scripts/ci/convergence_paths.py:run_by_workflows	3
-mixed	scripts/ci/convergence_preflight.py:Preflight.check	5
-mixed	scripts/ci/convergence_preflight.py:Preflight.pinned	4
 mixed	scripts/ci/convergence_reuse.py:_announce_reuse	3
 mixed	scripts/ci/convergence_reuse.py:_cmd_judge	4
 mixed	scripts/ci/convergence_reuse.py:_leg_matrix_of	4
@@ -714,7 +705,7 @@ mixed	scripts/ci/order_preflight.py:Preflight.java_is	6
 mixed	scripts/ci/order_preflight.py:Preflight.linux_tools	3
 mixed	scripts/ci/order_preflight.py:Preflight.macos_tools	5
 mixed	scripts/ci/order_preflight.py:Preflight.scala	3
-mixed	scripts/ci/order_preflight.py:Preflight.verdict	6
+mixed	scripts/ci/order_preflight.py:Preflight.verdict	4
 mixed	scripts/ci/order_preflight.py:captured	3
 mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
 mixed	scripts/ci/population_walk_base.py:BaseWalk.cached	6

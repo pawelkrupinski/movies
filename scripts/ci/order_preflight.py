@@ -20,7 +20,6 @@ from __future__ import annotations
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 from typing import Callable, Dict, Mapping, Optional, Sequence
@@ -78,7 +77,7 @@ class Preflight:
         print(f"preflight ({self.leg}): {what}", flush=True)
 
     def have(self, tool: str) -> bool:
-        if shutil.which(tool):
+        if ci_machine.which(tool):
             return True
         self.fail(f"`{tool}` is not on PATH")
         return False
@@ -101,7 +100,7 @@ class Preflight:
         if "GNU" in version or "coreutils" in version:
             self.ok(f"{tool} is GNU's")
         else:
-            self.fail(f"`{tool}` is not GNU's ({shutil.which(tool)}): a BSD tool on a Linux leg")
+            self.fail(f"`{tool}` is not GNU's ({ci_machine.which(tool)}): a BSD tool on a Linux leg")
 
     def linux_tools(self) -> None:
         for tool in ("sed", "date", "timeout"):
@@ -178,14 +177,18 @@ class Preflight:
         if self.leg in NETWORKED:
             probe = captured([os.path.join(HERE, "no-network"), "--probe"], merged=True)
             print(f"::notice title=Runner preflight::network for the tests: {probe}", flush=True)
-        with open(self.env.get("GITHUB_OUTPUT") or os.devnull, "a") as output:
-            output.write(f"preflight={'failed' if self.bad else 'ok'}\n")
+        self.append("GITHUB_OUTPUT", f"preflight={'failed' if self.bad else 'ok'}\n")
         if not self.bad:
             return 0
-        with open(self.env.get("GITHUB_STEP_SUMMARY") or os.devnull, "a") as summary:
-            summary.write(f"### Runner preflight ({self.leg}) FAILED: the runner, not the tests -- nothing of the leg "
-                          "ran\n")
+        self.append("GITHUB_STEP_SUMMARY", f"### Runner preflight ({self.leg}) FAILED: the runner, not the tests -- nothing "
+                                           "of the leg ran\n")
         return 1
+
+    def append(self, variable: str, text: str) -> None:
+        """Appends to the file the environment names in `variable`; unset or empty (the old /dev/null) writes nothing."""
+        path = self.env.get(variable)
+        if path:
+            ci_machine.append_text(path, text)
 
 
 CHECKS: Dict[str, Callable[[Preflight], Optional[int]]] = {

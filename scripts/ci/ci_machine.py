@@ -5,13 +5,16 @@ every other tool receives them from its `main()` and this module is the single a
 not there."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import glob as globbing
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
-from typing import Callable, Mapping, MutableMapping, Optional, Sequence
+from typing import Callable, Generator, Mapping, MutableMapping, Optional, Sequence
 
 PIPE = subprocess.PIPE
 
@@ -54,6 +57,42 @@ def sleep(seconds: float) -> None:
 def glob(pattern: str) -> "list[str]":
     """The paths matching a shell pattern, sorted."""
     return sorted(globbing.glob(pattern))
+
+
+def which(program: str) -> Optional[str]:
+    """Where `program` is on this process's PATH, or None."""
+    return shutil.which(program)
+
+
+def is_file(path: str) -> bool:
+    return os.path.isfile(path)
+
+
+def exists(path: str) -> bool:
+    return os.path.exists(path)
+
+
+def read_text(path: str, encoding: Optional[str] = None, errors: Optional[str] = None) -> str:
+    """A text file's whole content, as open(path) reads it (the locale's encoding unless one is named)."""
+    with open(path, encoding=encoding, errors=errors) as f:
+        return f.read()
+
+
+def write_text(path: str, text: str, encoding: Optional[str] = None) -> None:
+    with open(path, "w", encoding=encoding) as f:
+        f.write(text)
+
+
+def append_text(path: str, text: str) -> None:
+    with open(path, "a") as f:
+        f.write(text)
+
+
+@contextlib.contextmanager
+def scratch() -> Generator[str]:
+    """A temporary directory, removed with its contents when the block ends."""
+    with tempfile.TemporaryDirectory() as directory:
+        yield directory
 
 
 def available_bytes(path: str) -> int:

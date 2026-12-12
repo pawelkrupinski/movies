@@ -21,15 +21,16 @@ scripts/ci/convergence-preflight.sh; tested by convergence_preflight_test.py bes
 from __future__ import annotations
 
 import fnmatch
+import io
 import os
 import sys
-import tempfile
 from typing import Dict, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 USAGE = "usage: convergence-preflight.sh <codes> [recording run]"
 READ, ABSENT, FAILED = 0, 3, 1  # an artifacts listing: read, the forge answered the run does not exist, any other failure
@@ -59,10 +60,11 @@ def verdict(problems: int, recording: str, codes: str) -> tuple[str, int]:
 
 
 class Preflight:
-    def __init__(self, gh: tool_github.GitHub, env: Mapping[str, str], work: str) -> None:
+    def __init__(self, gh: tool_github.GitHub, env: Mapping[str, str], work: str, files: Files) -> None:
         self.gh = gh
         self.env = env
         self.work = work
+        self.files = files
         self.tag = env.get("FIXTURE_RELEASE_TAG") or "convergence-fixtures"
         self.problems = 0
         self.assets: List[str] = []
@@ -159,8 +161,8 @@ class Preflight:
                        "replays nothing else. Record one: gh workflow run \"Record scrape fixtures\" --ref main")
             return
         try:
-            with open(os.path.join(self.work, "pins", f"hermetic-{code}.txt")) as f:
-                first = f.read().split("\n")[0]
+            pin = self.files.read_text(os.path.join(self.work, "pins", f"hermetic-{code}.txt"))
+            first = io.StringIO(pin, newline=None).read().split("\n")[0]  # open()'s universal newlines: a CRLF pin
         except OSError:
             first = ""
         pair = pair_of(first)
@@ -191,9 +193,10 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if not argv or not argv[0]:
         print(f"convergence-preflight.sh: 1: {USAGE}", file=sys.stderr)
         return 1
-    with tempfile.TemporaryDirectory() as work:
+    files = Files.here()
+    with files.scratch("convergence-preflight-") as work:
         gh = tool_github.GitHub(tool_process.SubprocessRunner(), env)
-        return Preflight(gh, env, work).check(argv[0], argv[1] if len(argv) > 1 else "")
+        return Preflight(gh, env, work, files).check(argv[0], argv[1] if len(argv) > 1 else "")
 
 
 if __name__ == "__main__":

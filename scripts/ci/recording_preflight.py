@@ -31,7 +31,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from typing import List, Mapping, Sequence, Tuple
 import ci_machine  # noqa: E402
 
@@ -49,7 +48,7 @@ def say(line: str) -> None:
 def probe(url: str, *headers: str) -> Tuple[str, str]:
     """(http status, the WHOLE body without its newlines): status 000 when there was no answer. The whole body: OMDb
     puts "Response" last, after the plot and the ratings, and a record cut at 400 bytes read as no record."""
-    with tempfile.TemporaryDirectory() as scratch:
+    with ci_machine.scratch() as scratch:
         body = os.path.join(scratch, "body")
         argv = ["curl", "-sS", "--max-time", "20", "--retry", "2", "--retry-all-errors", "-o", body, "-w",
                 "%{http_code}", *headers, url]
@@ -58,9 +57,8 @@ def probe(url: str, *headers: str) -> Tuple[str, str]:
         except OSError:
             status = ""
         text = ""
-        if os.path.exists(body):
-            with open(body, errors="replace") as f:
-                text = f.read().replace("\n", "")
+        if ci_machine.exists(body):
+            text = ci_machine.read_text(body, errors="replace").replace("\n", "")
     return status or "000", text
 
 

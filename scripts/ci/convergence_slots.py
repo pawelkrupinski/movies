@@ -28,6 +28,7 @@ import datetime
 import os
 import statistics
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -147,17 +148,15 @@ def parse_costs(text: str) -> Costs:
 
 
 def read_costs(path: str = COSTS_FILE) -> Costs:
-    with open(path, encoding="utf-8") as f:
-        return parse_costs(f.read())
+    return parse_costs(ci_machine.read_text(path, encoding="utf-8"))
 
 
 def write_costs(path: str, costs: Mapping[Tuple[str, str], Tuple[float, int]], runs: List[str]) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("# Each convergence row's median job minutes (setup and post-steps included) over main's runs "
-                f"{', '.join(runs)};\n# scripts/ci/convergence_rows.py `costs` writes it, `plan` reads it.\n")
-        f.write("code\tphase\tminutes\truns\n")
-        for (code, phase), (minutes, n) in sorted(costs.items()):
-            f.write(f"{code}\t{phase}\t{minutes:.1f}\t{n}\n")
+    lines = ["# Each convergence row's median job minutes (setup and post-steps included) over main's runs "
+             f"{', '.join(runs)};\n# scripts/ci/convergence_rows.py `costs` writes it, `plan` reads it.\n",
+             "code\tphase\tminutes\truns\n"]
+    lines += [f"{code}\t{phase}\t{minutes:.1f}\t{n}\n" for (code, phase), (minutes, n) in sorted(costs.items())]
+    ci_machine.write_text(path, "".join(lines), encoding="utf-8")
 
 
 def _at(text: str) -> datetime.datetime:

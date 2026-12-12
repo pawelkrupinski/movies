@@ -10,7 +10,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -139,7 +138,7 @@ def run_jobs(run_id: str) -> List[Status]:
 
 def run_facts(run_id: str) -> Optional[Dict[str, Any]]:
     """The run's facts artifact, or None when it has none (a run from before them); a failed read is Unproven."""
-    with tempfile.TemporaryDirectory() as tmp:
+    with ci_machine.scratch() as tmp:
         res = tool_github.GitHub.here().call(["run", "download", str(run_id), "-n", FACTS_ARTIFACT, "-D", tmp],
                                              GH_SECONDS, quiet=True)
         if res.code != 0:
@@ -147,10 +146,9 @@ def run_facts(run_id: str) -> Optional[Dict[str, Any]]:
                 return None
             raise Unproven(f"gh run download {run_id}: {res.stderr.strip()[:200]}")
         path = os.path.join(tmp, FACTS_NAME)
-        if not os.path.isfile(path):
+        if not ci_machine.is_file(path):
             return None
-        with open(path) as f:
-            return json.load(f)
+        return json.loads(ci_machine.read_text(path))
 
 
 def statuses(sha: str, cache: StatusCache) -> List[Status]:

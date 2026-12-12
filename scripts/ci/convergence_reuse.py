@@ -164,15 +164,13 @@ def pairs(workflow_text: str) -> Dict[str, str]:
 
 
 def read_json(path: str) -> Any:
-    with open(path) as f:
-        return json.load(f)
+    return json.loads(ci_machine.read_text(path))
 
 
 def summary(lines: List[str]) -> None:
     path = ci_machine.environment().get("GITHUB_STEP_SUMMARY")
     if path:
-        with open(path, "a") as f:
-            f.write("\n".join(lines) + "\n")
+        ci_machine.append_text(path, "\n".join(lines) + "\n")
 
 
 def suite_of(opts: Optional[Mapping[str, str]] = None) -> str:
@@ -201,8 +199,7 @@ def cmd_inputs(_: Opts) -> int:
     summary([f"Takes-drift seeds this run: each country's seed group {inputs['drift-groups'] or '(every group)'}, {pinned} "
              f"(run #{ci_machine.environment().get('GITHUB_RUN_NUMBER', '?')}; scripts/ci/drift_seeds.py)"])
     if ci_machine.environment().get("LEG_INPUTS_FILE"):
-        with open(ci_machine.environment()["LEG_INPUTS_FILE"], "w") as f:
-            json.dump(inputs, f, sort_keys=True)
+        ci_machine.write_text(ci_machine.environment()["LEG_INPUTS_FILE"], json.dumps(inputs, sort_keys=True))
     return 0
 
 
@@ -238,8 +235,7 @@ def _leg_matrix_of(rows: List[Row], suite: str) -> Matrix:
 
 
 def _workflow_leg_rows() -> str:
-    with open(os.path.join(ROOT, WORKFLOW)) as f:
-        return leg_rows_text(f.read())
+    return leg_rows_text(ci_machine.read_text(os.path.join(ROOT, WORKFLOW)))
 
 
 def cmd_legs(opts: Opts) -> int:
