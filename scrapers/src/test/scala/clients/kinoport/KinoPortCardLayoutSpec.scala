@@ -40,6 +40,12 @@ class KinoPortCardLayoutSpec extends AnyFlatSpec with Matchers with _root_.clien
     m.director shouldBe Seq("Andrzej Wajda")
   }
 
+  it should "read the genres after the director, split on slashes, and none from a trailing note" in {
+    byTitle("Człowiek z marmuru").movie.genres shouldBe Seq("Dramat")
+    byTitle("Miłość, śmierć i dojrzewanie w Camp Miasma").movie.genres shouldBe Seq("Czarna Komedia", "Horror")
+    byTitle("Frances Ha").movie.genres shouldBe empty
+  }
+
   it should "read year and director when the meta line has no runtime" in {
     val m = byTitle("Frances Ha")
     m.movie.runtimeMinutes shouldBe None

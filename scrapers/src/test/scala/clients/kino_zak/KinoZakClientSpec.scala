@@ -71,6 +71,13 @@ class KinoZakClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     latarnie.movie.releaseYear shouldBe Some(1991)
   }
 
+  it should "read the cast and the running time off the credits line of the detail page" in {
+    val romeria = movies.find(_.movie.title == "Romería").value
+    romeria.cast shouldBe Seq("Tristán Ulloa", "José Ángel Egido")
+    romeria.movie.runtimeMinutes shouldBe Some(115)
+    movies.find(_.movie.title == "Zawieście czerwone latarnie").value.movie.runtimeMinutes shouldBe Some(125)
+  }
+
   it should "never let a parsed director carry a digit or the word obsada" in {
     val directors = movies.flatMap(_.director)
     directors should not be empty

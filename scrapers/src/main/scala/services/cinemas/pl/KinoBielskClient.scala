@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.ScraperParse
+import services.cinemas.common.{AgeRating, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.{HttpFetch, TimeValue}
 
@@ -57,7 +57,11 @@ object KinoBielskClient {
   // the venue's own "Title, Year, Country, genre, runtime." info line.
   private val OwnTitle = """^(.+?)(?:,|\s*-\s*)""".r
 
-  private case class RawSlot(title: String, dateTime: LocalDateTime, year: Option[Int])
+  // A club row's "115'" runtime and its "od 12 r.ż." age.
+  private val PrimeRuntime = """(\d{2,3})'""".r
+  private val ClubAge      = """(?i)\bod\s*(\d{1,2})\s*r\.?\s*ż""".r
+
+  private case class RawSlot(title: String, dateTime: LocalDateTime, year: Option[Int], runtime: Option[Int], ageRating: Option[String])
 
   def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
@@ -65,12 +69,21 @@ object KinoBielskClient {
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>
       CinemaMovie(
-        movie     = Movie(title, releaseYear = group.first.year),
+        movie     = Movie(title, releaseYear = group.first.year, runtimeMinutes = group.flatMap(_.runtime).headOption),
         cinema    = cinema,
+        ageRating = group.flatMap(_.ageRating).headOption,
         showtimes = showtimes
       )
     }
   }
+
+  /** A club row's `115'`, or an own row's last segment ("…, 2 h 42 min."). */
+  private def runtimeOf(info: String): Option[Int] =
+    PrimeRuntime.findFirstMatchIn(info).map(_.group(1).toInt)
+      .orElse(if (KlubFilmowyTitle.findFirstIn(info).isEmpty) info.split(",").lastOption.flatMap(ScrapeRuntime.hoursMinutesRuntime) else None)
+
+  private def ageOf(info: String): Option[String] =
+    ClubAge.findFirstMatchIn(info).flatMap(m => AgeRating.normalize(s"${m.group(1)}+"))
 
   private def parseScreening(block: Element): Option[RawSlot] = {
     val infoBold = block.select("b").asScala.toSeq.lift(1).map(_.text.trim)
@@ -85,7 +98,7 @@ object KinoBielskClient {
         case Some(m) => (m.group(1), ScraperParse.productionMeta(info)._2)
         case None    => (OwnTitle.findFirstMatchIn(info).map(_.group(1)).getOrElse(info), ScraperParse.productionMeta(info)._2)
       }
-      RawSlot(title.trim, dateTime, year)
+      RawSlot(title.trim, dateTime, year, runtimeOf(info), ageOf(info))
     }
   }
 }

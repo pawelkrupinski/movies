@@ -174,4 +174,12 @@ class KinoZamekClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     override def get(url: String): String =
       if (url == KinoZamekClient.ListingUrl) html else super.get(url)
   }
+
+  it should "read a film page's cast, and leave its production line unread" in {
+    val casablanca = season.find(_.movie.title == "Casablanca").value
+    casablanca.cast shouldBe Seq("Humphrey Bogart", "Ingrid Bergman")
+    // "USA 1942 (102 min.)" stays unread: a year and running time joined "Wenecja. Awangarda bez granic" to another 2022 film
+    casablanca.movie.releaseYear shouldBe None
+    season.find(_.movie.title.startsWith("Wenecja")).value.movie.releaseYear shouldBe None
+  }
 }

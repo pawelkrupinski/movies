@@ -130,6 +130,8 @@ object KinoZamekClient {
   /** `12-06-2026` inside the comma-separated `p.event-details` list. */
   private val EventDetailsDate = """(\d{2})-(\d{2})-(\d{4})""".r
 
+  private val CastLine = """(?i)^Obsada\s*:\s*(.+)$""".r
+
   private val DirectorLine = """(?i)^Re[żz]yseria\s*:\s*(.+)$""".r
 
   /** The event pages linked from the kino category listing.
@@ -173,6 +175,7 @@ object KinoZamekClient {
           cinema    = cinema,
           filmUrl   = Some(url),
           director  = group.flatMap(_.director).distinct,
+          cast      = group.map(_.cast).find(_.nonEmpty).getOrElse(Seq.empty),
           // The castle sells at the box office and through the portal that went
           // dark, so there is no per-screening booking link to carry.
           showtimes = showtimes
@@ -200,7 +203,7 @@ object KinoZamekClient {
             time  <- ScrapeClock.clockAt(matched, 3)
             date  <- resolveDate(matched.group(1).toInt, month, dated, today)
             if !date.isBefore(today)
-          } yield Screening(date, time, heading, directorAfter(paragraphs, index))
+          } yield Screening(date, time, heading, directorAfter(paragraphs, index), castAfter(paragraphs, index))
         case None =>
           if (paragraph.isHeading) heading = Some(paragraph.text)
           None
@@ -209,7 +212,7 @@ object KinoZamekClient {
   }
 
   private case class Paragraph(text: String, isHeading: Boolean)
-  private case class Screening(date: LocalDate, time: LocalTime, heading: Option[String], director: Seq[String])
+  private case class Screening(date: LocalDate, time: LocalTime, heading: Option[String], director: Seq[String], cast: Seq[String])
 
   /** The site bolds the line that introduces a screening. Bold ALONE is the
     * marker — deliberately not the 14pt span the cycle pages also carry, because
@@ -228,6 +231,16 @@ object KinoZamekClient {
     paragraphs.drop(index + 1)
       .takeWhile(p => ScreeningLine.findFirstMatchIn(p.text).isEmpty)
       .collectFirst { case Paragraph(DirectorLine(names), _) => names }
+      .toSeq
+      .flatMap(ScraperParse.commaItems)
+
+  /** The `Obsada:` line of the same block, as [[directorAfter]] finds the director. The block's "USA 1942 (102 min.)" line is
+    * left unread on purpose: carried, a venue's year and running time joined the umbrella "Wenecja" film to another
+    * 2022 / 90 min film of the same director (expected-schedules.txt). */
+  private def castAfter(paragraphs: Seq[Paragraph], index: Int): Seq[String] =
+    paragraphs.drop(index + 1)
+      .takeWhile(p => ScreeningLine.findFirstMatchIn(p.text).isEmpty)
+      .collectFirst { case Paragraph(CastLine(names), _) => names }
       .toSeq
       .flatMap(ScraperParse.commaItems)
 

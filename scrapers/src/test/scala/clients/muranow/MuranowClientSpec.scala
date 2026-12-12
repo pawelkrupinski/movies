@@ -89,4 +89,10 @@ class MuranowClientSpec extends AnyFlatSpec with Matchers with _root_.clients.to
     synopses.exists(_.contains("Bohaterem \"Przechodnia\" jest")) shouldBe true
     synopses.foreach(_ should not include "reż. Andrzej Titkow, Polska, 1984, 36 min")
   }
+
+  it should "read the detail page's age category and its language line as NAP" in {
+    val guru = MuranowClient.parseDetail(FixtureFile.read("test/resources/fixtures/kino-muranow/kinomuranow.pl/film/guru.html"))
+    guru.ageRating shouldBe Some("16+")
+    guru.format shouldBe List("NAP")
+  }
 }
