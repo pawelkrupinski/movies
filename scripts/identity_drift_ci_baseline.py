@@ -14,6 +14,7 @@ import drift_seeds  # noqa: E402
 import identity_drift_ci_runs as runs_  # noqa: E402
 from cli import tool_countries  # noqa: E402
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 from identity_drift_ci_runs import Row, say  # noqa: E402
 from cli.tool_cli import UsageError  # noqa: E402
@@ -135,8 +136,9 @@ class Poll:
     $KINOWO_PROGRESS_FILE touched, so the pre-push hook's no-progress watchdog sees it alive."""
 
     def __init__(self, reads: runs_.Runs, run: str, expected: List[str], clock: Callable[[], float], started: float,
-                 env: Mapping[str, str], sleep: Callable[[float], None] = time.sleep) -> None:
+                 env: Mapping[str, str], files: Files, sleep: Callable[[float], None] = time.sleep) -> None:
         self.reads, self.run, self.expected, self.clock, self.started, self.env = reads, run, expected, clock, started, env
+        self.files = files
         self.sleep = sleep
         self.unread = 0
 
@@ -183,7 +185,6 @@ class Poll:
         path = self.env.get("KINOWO_PROGRESS_FILE")
         if path:
             try:
-                with open(path, "a") as f:
-                    f.write(f"{int(machine.wall())}\n")
+                self.files.append_text(path, f"{int(machine.wall())}\n")
             except OSError:
                 pass

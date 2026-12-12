@@ -23,12 +23,14 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
-from typing import Any, List, Tuple
+from functools import partial
+from typing import Any, Callable, List, Mapping, Tuple
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")]
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from tool_process import TIMED_OUT, Command, Runner, SubprocessRunner  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES_TSV = os.path.join(REPO, "common/src/main/resources/title-rules.tsv")
@@ -36,8 +38,8 @@ INVENTORY = os.path.join(REPO, "docs/investigations/2026-10-22-rule-consolidatio
 PROMETHEUS = "http://10.20.0.11:9090/api/v1/query"
 
 
-def monitoring_host() -> str:
-    return machine.environment().get("RULE_FIRING_MONITORING_HOST", "monitoring-1")
+def monitoring_host(env: Mapping[str, str]) -> str:
+    return env.get("RULE_FIRING_MONITORING_HOST", "monitoring-1")
 
 
 def title_rules(text):
@@ -122,24 +124,23 @@ def class_lines(cls: str, members: List[Tuple[Any, ...]]) -> List[str]:
     return lines
 
 
-def ask(query):
+def ask(runner: Runner, host: str, query: str) -> str:
     # BatchMode: a passphrase / Touch ID prompt fails at once instead of hanging; curl -f fails on an HTTP error
     # (a plain -s swallowed it into an empty answer) and --max-time bounds the query inside the ssh timeout.
-    command = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", monitoring_host(),
+    command = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
                f"curl -sf --max-time 30 {PROMETHEUS} --data-urlencode {shlex.quote('query=' + query)}"]
-    try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=120)
-    except subprocess.TimeoutExpired:
-        raise RuntimeError(f"ssh {monitoring_host()} timed out after 120 s")
-    if done.returncode != 0:
-        raise RuntimeError(f"ssh {monitoring_host()} failed: {done.stderr.strip()[:300]}")
+    done = runner.capture(Command(command, {}, timeout=120))
+    if done.code == TIMED_OUT:
+        raise RuntimeError(f"ssh {host} timed out after 120 s")
+    if done.code != 0:
+        raise RuntimeError(f"ssh {host} failed: {done.stderr.strip()[:300]}")
     return done.stdout
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv, ask=ask, read=lambda path: open(path, encoding="utf-8").read()):
+def main(argv, ask: Callable[[str], str], files: Files):
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("--window", default="7d")
     parser.add_argument("--country", default="")
@@ -153,7 +154,7 @@ def main(argv, ask=ask, read=lambda path: open(path, encoding="utf-8").read()):
         print(f"rule-firing-prod: Prometheus counted no listing over {args.window}: the counter is not deployed yet, or the "
               "window is shorter than a whole-corpus projection", file=sys.stderr)
         return 2
-    rows = classify(title_rules(read(RULES_TSV)), inventory(read(INVENTORY)), prod)
+    rows = classify(title_rules(files.read_text(RULES_TSV)), inventory(files.read_text(INVENTORY)), prod)
     if args.tsv:
         print("class\trule\tkind\tseason\tprod\trecordings")
         for row in rows:
@@ -165,4 +166,4 @@ def main(argv, ask=ask, read=lambda path: open(path, encoding="utf-8").read()):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], partial(ask, SubprocessRunner(), monitoring_host(machine.environment())), Files.here()))

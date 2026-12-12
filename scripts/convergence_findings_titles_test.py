@@ -5,9 +5,12 @@ from __future__ import annotations
 import importlib.machinery
 import importlib.util
 import os
+import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from seams.tool_files import Files  # noqa: E402
 _loader = importlib.machinery.SourceFileLoader("convergence_findings", os.path.join(HERE, "convergence-findings.py"))
 _spec = importlib.util.spec_from_loader(_loader.name, _loader)
 assert _spec is not None
@@ -29,15 +32,11 @@ class FirstNamedTest(unittest.TestCase):
 
 
 class DistinctTitlesTest(unittest.TestCase):
-    def test_the_logs_are_read_from_disk_in_order(self) -> None:
-        import tempfile
-        with tempfile.TemporaryDirectory() as root:
-            paths = []
-            for index, line in enumerate((SPLIT % "Dune", SPLIT % "Alien")):
-                paths.append(os.path.join(root, f"{index}.log"))
-                with open(paths[-1], "w") as f:
-                    f.write(line + "\n")
-            self.assertEqual(["Dune", "Alien"], findings.distinct_titles(paths))
+    def test_the_logs_are_read_in_order_and_a_bad_byte_is_replaced(self) -> None:
+        files = Files.in_memory()
+        files.write_text("0.log", (SPLIT % "Dune") + "\r\n")
+        files.disk.write(files.path("1.log"), (SPLIT % "Alien").encode() + b"\xff\n")
+        self.assertEqual(["Dune", "Alien"], findings.distinct_titles(files, ["0.log", "1.log"]))
 
 
 if __name__ == "__main__":
