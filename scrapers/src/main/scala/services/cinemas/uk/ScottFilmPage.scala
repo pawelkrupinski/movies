@@ -1,16 +1,32 @@
 package services.cinemas.uk
 
+import scala.jdk.CollectionConverters.*
+
 import org.jsoup.Jsoup
-import services.cinemas.common.FilmDetail
+import services.cinemas.common.{FilmDetail, ScraperParse}
+import tools.Whitespace.collapsedSpaces
 
 /**
- * Pure parser for a film's page on a Scott Cinemas site (`<town>.scottcinemas.co.uk/film/<slug>`, captured 2026-12-04).
- * The page is the film's showings again under the site's chrome: its synopsis is the listing's own cut text and it names no
- * director, cast, genre or year. What it adds is the trailer, in the `og:video` meta (a YouTube embed URL) a film with a
- * trailer carries. The page answers the same for a film at any of the chain's venues.
+ * Pure parser for a film's page on a Scott Cinemas site (`<town>.scottcinemas.co.uk/film/<slug>`; the site as rebuilt on
+ * 2026-12-09, captured 2026-12-12). Beside the film's showings it states what the listing lacks: the whole synopsis
+ * (`p.film-overview`), the running time and the genres (`p.film-meta`'s items: "109 mins", "Adventure, Animation"), the cast
+ * and the director (`dl.film-people`), and the trailer, in the `og:video` meta (a YouTube embed URL) a film with a trailer
+ * carries. It names no year, country or original title. The page answers the same for a film at any of the chain's venues.
  */
 object ScottFilmPage {
 
-  def parse(html: String): FilmDetail =
-    FilmDetail(trailerUrl = Option(Jsoup.parse(html).selectFirst("meta[property=og:video]")).map(_.attr("content").trim).filter(_.nonEmpty))
+  private val Minutes = """(\d+)\s*mins?""".r
+
+  def parse(html: String): FilmDetail = {
+    val page   = Jsoup.parse(html)
+    val meta   = page.select("p.film-meta span.meta-item").asScala.toSeq.map(_.text.collapsedSpaces).filter(_.nonEmpty)
+    val people = page.select("dl.film-people dt").asScala.toSeq.flatMap(dt => Option(dt.nextElementSibling).filter(_.tagName == "dd").map(dt.text.trim -> _.text.collapsedSpaces)).toMap
+    FilmDetail(
+      synopsis       = Option(page.selectFirst("p.film-overview")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
+      cast           = people.get("Starring").toSeq.flatMap(ScraperParse.commaItems),
+      director       = people.get("Director").toSeq.flatMap(ScraperParse.commaItems),
+      runtimeMinutes = meta.collectFirst { case Minutes(minutes) => minutes.toIntOption }.flatten.filter(_ > 0),
+      genres         = meta.filterNot(Minutes.matches).flatMap(ScraperParse.commaItems),
+      trailerUrl     = Option(page.selectFirst("meta[property=og:video]")).map(_.attr("content").trim).filter(_.nonEmpty))
+  }
 }
