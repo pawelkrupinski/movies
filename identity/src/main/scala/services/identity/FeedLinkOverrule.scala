@@ -52,7 +52,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     if (pool.candidates.exists(candidate => candidate.tmdbId == film && overrulingSources(listing, own, candidate) > 0)) None
     else {
       val rivals = pool.candidates.filter(candidate => candidate.tmdbId != film && overruling(pool.titleRelation(listing, candidate).value))
-        .map(candidate => candidate -> overrulingSources(listing, own, candidate))
+        .map(candidate => candidate -> withKept(overrulingSources(listing, own, candidate), keptOwnTitle(listing, own, candidate)))
       overrulingLink(node, id, film, rivals)
     }
   }
@@ -64,11 +64,22 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
       .orElse(currentRelease(node, film, rivals.collect { case (rival, count) if count > 0 => rival })
         .map { case (rival, venues) => FeedLink(id, film, rival, 1, venues) })
       .orElse(titledRival(node, film).map(rival => FeedLink(id, film, rival, FeedLink.TitledRival)))
-  /** The PRESENT sources' say for `candidate` against a link claimed by `own`: a kept listing ([[Listing.kept]]) keeps its
-   *  own film's details alive, never a link a present listing's own sources overrule (DE "Eternity": Caligari's kept
-   *  Freyne listing backed Cineamo's link). */
+  /** The PRESENT sources' say for `candidate` against a link claimed by `own`: a kept listing ([[Listing.kept]]) keeps
+   *  its own film's details alive, never a link a present listing's own sources overrule (DE "Eternity": Caligari's
+   *  kept Freyne listing backed Cineamo's link). */
   private def overrulingSources(listing: MeasuredListing, own: String, candidate: Candidate): Int =
     backing.sources(backingGroups(listing, candidate), candidate.film, own, Authority.Act.Overrule)
+  /** The sources billing the listing's OWN title that back `candidate`, a kept listing ([[Listing.kept]]) among them
+   *  ([[withKept]]): a kept billing of the very title still counts against the link it overruled while present --
+   *  retention's "a departure moves nothing" (DE "Lauras Stern", drift seed 33: Movie Magic's kept listing held Cinema
+   *  64's Cineamo link overruled while its scrape was away; without it the link stood and three venues flipped). */
+  private def keptOwnTitle(listing: MeasuredListing, own: String, candidate: Candidate): Int =
+    backing.sources(IdentityMeasures.titleGroups(listing), candidate.film, own, Authority.Act.Corroborate)
+  /** The sources overruling a link toward a rival: the `present` ones, topped up by the title's kept billings
+   *  (`counted`) only where a present source already backs the rival. A kept listing stands in for a venue whose
+   *  scrape is away; it never starts an overrule alone, nor keeps a link standing (above). Measured 2026-12-12: kept
+   *  billings starting overrules alone cost 18 DE "DUNE: PART THREE" listings their take on the pinned recording. */
+  private def withKept(present: Int, counted: Int): Int = if (present > 0) math.max(present, counted) else present
   /** The title relations by which a rival of the linked `film` overrules the link. A rival the title names only as one
    *  of its pieces overrules no link to a film it names whole: DE Metropolis's "KIRSCHBLÜTEN - HANAMI", linked to
    *  Dörrie's 2008 film, is not the "Hanami" three venues credit to Denise Fernandes. */
