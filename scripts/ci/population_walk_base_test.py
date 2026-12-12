@@ -17,6 +17,8 @@ from typing import Dict, List, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                 "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
+import population_walk_base  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/ci/population_walk_base.py", "scripts/ci/population-walk-diff")
 SLICE = "drift-slices/pl/a"
@@ -138,6 +140,38 @@ class PopulationWalkBaseTest(cli_harness.ToolCase):
         self.assertIn("1 candidate slice(s), 1 the change brings, 0 cached for base", done.stderr)
         self.assertEqual([], self.java_runs())
         self.assertIn("the change brings the slice or its known rows", done.stdout)
+
+
+class KeptRowsTest(unittest.TestCase):
+    """The kept-rows cache over the in-memory Files: a kept slice is read, a failed walk is not kept."""
+
+    class Walk(population_walk_base.BaseWalk):
+        def key_of(self, name: str) -> str:
+            return f"cache/{name}.txt"
+
+    def walk(self, files: Files) -> "KeptRowsTest.Walk":
+        return self.Walk({}, files, "d", "sha", [])
+
+    def test_a_kept_slice_is_appended_and_left_out_of_what_remains_to_walk(self) -> None:
+        files = Files.in_memory()
+        files.write_text("cache/a.txt", "a\trow\n")
+        walk = self.walk(files)
+        self.assertEqual(["b"], walk.cached(["a", "b"]))
+        self.assertEqual("a\trow\n", files.read_text("d/base-rows.txt"))
+
+    def test_an_empty_kept_file_is_walked_again(self) -> None:
+        files = Files.in_memory()
+        files.write_text("cache/a.txt", "")
+        self.assertEqual(["a"], self.walk(files).cached(["a"]))
+
+    def test_a_walked_slice_is_kept_and_a_failed_one_is_not(self) -> None:
+        files = Files.in_memory()
+        walk = self.walk(files)
+        walk.keep("a", ["a\trow"])
+        walk.keep("b", ["# b: FAILED boom"])
+        self.assertEqual("a\trow\n", files.read_text("cache/a.txt"))
+        self.assertFalse(files.exists("cache/b.txt"))
+        self.assertEqual("a\trow\n# b: FAILED boom\n", files.read_text("d/base-rows.txt"))
 
 
 if __name__ == "__main__":

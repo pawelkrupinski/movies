@@ -11,6 +11,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import population_walk_diff as t  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "population_walk_diff.py")
 SLICE = "drift-slices/uk/poole-hen-0a1b2c3d"
@@ -303,6 +304,43 @@ class Brought(unittest.TestCase):
 
     def test_differential(self):
         self.assertEqual(t.differential([1, 2, 3], [3, 4]), ([1, 2], [4], [3]))
+
+
+class InMemoryFilesTest(unittest.TestCase):
+    """The tool's file reads and writes over the in-memory Files: no disk."""
+
+    def test_candidates_are_read_from_the_tsv_files_of_the_directory_only(self):
+        files = Files.in_memory()
+        files.write_text("c/a.tsv", "slice\tde-1\nhead\tv\tT\tline\nknown\tw\tU\tnote\n")
+        files.write_text("c/ignored.txt", "slice\tother\n")
+        self.assertEqual({"de-1": {"head": {("v", "T"): "line"}, "known": {("w", "U"): "note"}}},
+                         t.read_candidates(files, "c"))
+        self.assertEqual({}, t.read_candidates(files, "missing"))
+
+    def test_a_base_walk_file_is_read_and_none_walked_when_absent(self):
+        files = Files.in_memory()
+        files.write_text("base.txt", "# a: ok\na\tv\tT\tshape: path\n")
+        self.assertEqual(({"a": {("v", "T"): "shape: path"}}, {}), t.read_base(files, "base.txt"))
+        self.assertEqual(({}, {}), t.read_base(files, "none.txt"))
+
+    def test_struck_listings_read_the_fixture_and_none_without_it(self):
+        files = Files.in_memory()
+        self.assertEqual(set(), t.struck_listings(files, "repo"))
+        files.write_text(f"repo/{t.FIXTURES}/identity-flips-struck.tsv", "country\tvenue\ttitle\nuk\tv\tT\tx\n")
+        self.assertEqual({("uk", "v", "T")}, t.struck_listings(files, "repo"))
+
+    def test_file_rows_appends_each_missing_row_once_after_a_newline(self):
+        files = Files.in_memory()
+        files.write_text("b.tsv", "population\tuk\t\tS\tv\tT\t\td\to\tn")
+        rows = ["population\tuk\t\tS\tv\tT\t\td\to\tn", "population\tuk\t\tS\tw\tU\t\td\to\tn"]
+        self.assertEqual(rows[1:], t.file_rows(files, "b.tsv", rows))
+        self.assertEqual(rows[0] + "\n" + rows[1] + "\n", files.read_text("b.tsv"))
+
+    def test_a_slice_directory_has_files_only_when_something_is_under_it(self):
+        files = Files.in_memory()
+        files.write_text("s/x/slice.json", "{}")
+        self.assertTrue(t._has_files(files, "s"))
+        self.assertFalse(t._has_files(files, "gone"))
 
 
 class CandidateOfTest(unittest.TestCase):

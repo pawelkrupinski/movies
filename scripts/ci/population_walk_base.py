@@ -28,6 +28,7 @@ import ci_machine  # noqa: E402
 from identity_tooling.ci import identity_ref_trees  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from processes import tool_python  # noqa: E402
 
 JUDGE = os.path.join("scripts", "ci", "population_walk_diff.py")
@@ -53,8 +54,8 @@ def lines_of(text: str) -> List[str]:
 
 
 class BaseWalk:
-    def __init__(self, env: Mapping[str, str], directory: str, sha: str, brought: List[str]) -> None:
-        self.env, self.dir, self.sha, self.brought = env, directory, sha, brought
+    def __init__(self, env: Mapping[str, str], files: Files, directory: str, sha: str, brought: List[str]) -> None:
+        self.env, self.files, self.dir, self.sha, self.brought = env, files, directory, sha, brought
         cache = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-identity")
         self.cache = os.path.join(cache, "population-walk", sha)
         self.rows = os.path.join(directory, "base-rows.txt")
@@ -67,8 +68,7 @@ class BaseWalk:
         return os.path.join(self.cache, f"{name.replace('/', '_')}-{tree[:12]}.txt") if tree else ""
 
     def append_rows(self, text: str) -> None:
-        with open(self.rows, "a") as f:
-            f.write(text)
+        self.files.append_text(self.rows, text)
 
     def cached(self, slices: List[str]) -> List[str]:
         """The slices with no kept rows (the kept ones' rows appended, the slices the change brings left out)."""
@@ -77,9 +77,8 @@ class BaseWalk:
             if name in self.brought:
                 continue
             kept = self.key_of(name)
-            if kept and os.path.exists(kept) and os.path.getsize(kept) > 0:
-                with open(kept) as f:
-                    self.append_rows(f.read())
+            if kept and self.files.is_file(kept) and self.files.size(kept) > 0:
+                self.append_rows(self.files.read_text(kept))
             else:
                 todo.append(name)
         return todo
@@ -103,12 +102,10 @@ class BaseWalk:
         argv = [*java, "services.identity.PopulationMonotonicitySpec", *(f"{FIXTURES}/{name}" for name in todo)]
         code = tool_process.SubprocessRunner().run(tool_process.Command(argv, self.env, log=out, stderr_log=err, cwd=ROOT))
         if code != 0:
-            with open(err, errors="replace") as f:
-                sys.stderr.write("".join(f.readlines()[-20:]))
+            sys.stderr.write("".join(self.files.read_bytes(err).decode(errors="replace").splitlines(keepends=True)[-20:]))
             say("the base's walk failed: judged on the known rows alone")
             return
-        with open(out, errors="replace") as f:
-            walked = lines_of(f.read())
+        walked = lines_of(self.files.read_bytes(out).decode(errors="replace"))
         for name, part in walked_parts(walked, todo):
             self.keep(name, part)
 
@@ -120,10 +117,7 @@ class BaseWalk:
         kept = self.key_of(name)
         # a failed walk is not kept: the next push tries again
         if kept and not any(ln.startswith(f"# {name}: FAILED") for ln in part):
-            os.makedirs(self.cache, exist_ok=True)
-            with open(kept + ".part", "w") as f:
-                f.write(text)
-            os.replace(kept + ".part", kept)
+            self.files.replace_text(kept, text)
 
 
 def walked_parts(walked: List[str], todo: List[str]) -> List[Tuple[str, List[str]]]:
@@ -136,7 +130,7 @@ def captured_slices(directory: str) -> List[str]:
     return lines_of(done.stdout)
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
     if len(argv) < 2:
         print(f"population-walk-diff: {len(argv) + 1}: {'candidates dir' if not argv else 'base ref'}", file=sys.stderr)
         return 1
@@ -152,11 +146,10 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if judge("brought", directory, sha, stdout=brought_file) != 0:
         say("the slices the change brings could not be read: judged on the known rows alone")
         return judge("judge", directory, "/dev/null")
-    with open(brought_file) as f:
-        brought = lines_of(f.read())
-    walk = BaseWalk(env, directory, sha, brought)
-    os.makedirs(walk.cache, exist_ok=True)
-    open(walk.rows, "w").close()
+    brought = lines_of(files.read_text(brought_file))
+    walk = BaseWalk(env, files, directory, sha, brought)
+    files.make_directories(walk.cache)
+    files.write_text(walk.rows, "")
     todo = walk.cached(slices)
     say(f"{len(slices)} candidate slice(s), {len(brought)} the change brings, "
         f"{len(slices) - len(brought) - len(todo)} cached for base {sha[:9]}")
@@ -168,4 +161,4 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], ci_machine.environment()))
+    sys.exit(main(sys.argv[1:], ci_machine.environment(), Files.here()))

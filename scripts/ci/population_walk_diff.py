@@ -42,6 +42,7 @@ Usage: population_walk_diff.py judge <candidates dir> <base rows file> [--brough
 """
 
 import datetime
+import io
 import os
 import re
 import sys
@@ -49,6 +50,7 @@ from typing import Collection, Dict, Iterable, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 T = TypeVar("T")
 FIXTURES = "test/resources/fixtures"
@@ -82,30 +84,26 @@ def candidate_of(lines: Iterable[str]) -> Tuple[Optional[str], Flips, Flips]:
     return slice_name, head, known
 
 
-def _lines(path: str) -> List[str]:
-    with open(path, encoding="utf-8") as fh:
-        return list(fh)
+def _lines(files: Files, path: str) -> List[str]:
+    """The file's lines, newlines kept, read as open() reads text (universal newlines)."""
+    return list(io.StringIO(files.read_text(path), newline=None))
 
 
-def _sorted_entries(directory: str) -> List[str]:
-    return sorted(os.listdir(directory)) if os.path.isdir(directory) else []
-
-
-def read_candidates(directory: str) -> Dict[str, Candidate]:
+def read_candidates(files: Files, directory: str) -> Dict[str, Candidate]:
     """{slice: {"head": {(venue, title): line}, "known": {(venue, title): note}}} of every candidate file."""
     out: Dict[str, Candidate] = {}
-    for name in (n for n in _sorted_entries(directory) if n.endswith(".tsv")):
-        slice_name, head, known = candidate_of(_lines(os.path.join(directory, name)))
+    for name in (files.list(directory, ".tsv") if files.is_dir(directory) else []):
+        slice_name, head, known = candidate_of(_lines(files, os.path.join(directory, name)))
         if slice_name:
             out[slice_name] = {"head": head, "known": known}
     return out
 
 
-def read_base(path: str) -> Tuple[Dict[str, Flips], Dict[str, str]]:
+def read_base(files: Files, path: str) -> Tuple[Dict[str, Flips], Dict[str, str]]:
     """The base's walk file, parsed (`parse_base`); nothing walked when there is none."""
-    if not os.path.exists(path):
+    if not files.exists(path):
         return {}, {}
-    return parse_base(_lines(path))
+    return parse_base(_lines(files, path))
 
 
 def parse_base(lines: Iterable[str]) -> Tuple[Dict[str, Flips], Dict[str, str]]:
@@ -157,24 +155,23 @@ def population_rows(text: Optional[str]) -> Dict[str, List[Key]]:
     return {k: sorted(v) for k, v in out.items()}
 
 
-def _working_rows(cwd: str) -> Dict[str, List[Key]]:
+def _working_rows(files: Files, cwd: str) -> Dict[str, List[Key]]:
     try:
-        with open(os.path.join(cwd, BACKLOG), encoding="utf-8") as fh:
-            return population_rows(fh.read())
+        return population_rows(files.read_text(os.path.join(cwd, BACKLOG)))
     except FileNotFoundError:
         return {}
 
 
-def _rows_at(base: str, cwd: str) -> Tuple[Dict[str, List[Key]], Dict[str, List[Key]]]:
+def _rows_at(files: Files, base: str, cwd: str) -> Tuple[Dict[str, List[Key]], Dict[str, List[Key]]]:
     """The backlog's `population` rows at `base` and in the working tree."""
     shown = tool_git.Git.here(cwd).out("show", f"{base}:{BACKLOG}", quiet=True)
-    return population_rows(shown), _working_rows(cwd)
+    return population_rows(shown), _working_rows(files, cwd)
 
 
-def brought(candidates: Collection[str], base: str, cwd: str = ".") -> List[str]:
+def brought(files: Files, candidates: Collection[str], base: str, cwd: str = ".") -> List[str]:
     """The candidate slices the change brings against `base` (the working tree's side): data that differ (a new or
     edited slice, an untracked file in it) or `population` rows of it the backlog added or removed."""
-    base_rows, head_rows = _rows_at(base, cwd)
+    base_rows, head_rows = _rows_at(files, base, cwd)
     git = tool_git.Git.here(cwd)
     return slices_brought([(name, _data_differs(git, base, name)) for name in sorted(candidates)], base_rows, head_rows)
 
@@ -205,7 +202,7 @@ def slice_of(path: str) -> Optional[str]:
     return None
 
 
-def changed_slices(base: str, cwd: str = ".") -> List[str]:
+def changed_slices(files: Files, base: str, cwd: str = ".") -> List[str]:
     """Every committed slice the change brings against `base` (the working tree's side), as `brought` reads one: its
     files differ or are untracked, or its `population` rows changed -- the slices on disk only (a deleted one walks no
     more)."""
@@ -213,13 +210,13 @@ def changed_slices(base: str, cwd: str = ".") -> List[str]:
     git = tool_git.Git.here(cwd)
     paths = git.lines("diff", "--name-only", "--no-renames", base, "--", *roots)
     paths += git.lines("ls-files", "--others", "--exclude-standard", "--", *roots)
-    base_rows, head_rows = _rows_at(base, cwd)
-    return list(filter(lambda name: _has_files(os.path.join(cwd, FIXTURES, name)),
+    base_rows, head_rows = _rows_at(files, base, cwd)
+    return list(filter(lambda name: _has_files(files, os.path.join(cwd, FIXTURES, name)),
                        slices_changed(paths, base_rows, head_rows)))
 
 
-def _has_files(root: str) -> bool:
-    return any(files for _, _, files in os.walk(root))
+def _has_files(files: Files, root: str) -> bool:
+    return files.is_dir(root) and bool(files.under(root))
 
 
 def slices_changed(paths: Iterable[str], base_rows: Mapping[str, List[Key]],
@@ -230,11 +227,10 @@ def slices_changed(paths: Iterable[str], base_rows: Mapping[str, List[Key]],
     return sorted(n for n in names if n)
 
 
-def struck_listings(cwd: str = ".") -> Set[Tuple[str, ...]]:
+def struck_listings(files: Files, cwd: str = ".") -> Set[Tuple[str, ...]]:
     """(country, venue, raw title) of every struck flip (identity-flips-struck.tsv): they pass in any slice."""
     try:
-        with open(os.path.join(cwd, FIXTURES, "identity-flips-struck.tsv"), encoding="utf-8") as fh:
-            return struck_from(fh)
+        return struck_from(_lines(files, os.path.join(cwd, FIXTURES, "identity-flips-struck.tsv")))
     except FileNotFoundError:
         return set()
 
@@ -267,12 +263,12 @@ def _parse_walk(lines: Iterable[str]) -> Tuple[Dict[str, Flips], List[str], List
     return walked, failed, breaches
 
 
-def judge_walk(lines: Iterable[str], today: str, cwd: str = ".") -> Tuple[List[str], List[str]]:
+def judge_walk(files: Files, lines: Iterable[str], today: str, cwd: str = ".") -> Tuple[List[str], List[str]]:
     """(refusals, notes) of PopulationMonotonicitySpec.main's walk of some slices, judged on the working tree's known
     rows alone -- what main's spec does with them: a flip no `population` row names (a struck listing's aside), a known
     row whose listing no longer flips, a rule contract breach and a walk that failed each refuse."""
-    _, known_rows = _rows_at("HEAD", cwd)
-    return judged_walk(_parse_walk(lines), known_rows, struck_listings(cwd), today)
+    _, known_rows = _rows_at(files, "HEAD", cwd)
+    return judged_walk(_parse_walk(lines), known_rows, struck_listings(files, cwd), today)
 
 
 def judged_walk(walk: Tuple[Dict[str, Flips], List[str], List[str]], known_rows: Dict[str, List[Key]],
@@ -392,14 +388,12 @@ def appended(text: str, added: Sequence[str]) -> str:
     return ("" if text.endswith("\n") or not text else "\n") + "".join(f"{r}\n" for r in added)
 
 
-def file_rows(backlog: str, new_rows: Sequence[str]) -> List[str]:
+def file_rows(files: Files, backlog: str, new_rows: Sequence[str]) -> List[str]:
     """Append to `backlog` each row whose (kind, slice, venue, raw title) no row of it holds; the rows appended."""
-    with open(backlog, encoding="utf-8") as fh:
-        text = fh.read()
+    text = files.read_text(backlog)
     added = rows_to_add(text, new_rows)
     if added:
-        with open(backlog, "a", encoding="utf-8") as fh:
-            fh.write(appended(text, added))
+        files.append_text(backlog, appended(text, added))
     return added
 
 
@@ -412,24 +406,24 @@ def _print_names(names: Collection[str]) -> int:
     return 0
 
 
-def _slices_command(argv: List[str], _today: str) -> int:
-    return _print_names(sorted(read_candidates(argv[1])))
+def _slices_command(argv: List[str], _today: str, files: Files) -> int:
+    return _print_names(sorted(read_candidates(files, argv[1])))
 
 
-def _brought_command(argv: List[str], _today: str) -> int:
-    return _print_names(brought(read_candidates(argv[1]), argv[2]))
+def _brought_command(argv: List[str], _today: str, files: Files) -> int:
+    return _print_names(brought(files, read_candidates(files, argv[1]), argv[2]))
 
 
-def _changed_slices_command(argv: List[str], _today: str) -> int:
-    return _print_names(changed_slices(argv[1]))
+def _changed_slices_command(argv: List[str], _today: str, files: Files) -> int:
+    return _print_names(changed_slices(files, argv[1]))
 
 
 def _verdict_line(refusals: List[str], clean: str) -> str:
     return f"REFUSED, {len(refusals)} row(s)" if refusals else clean
 
 
-def _judge_walk_command(argv: List[str], today: str) -> int:
-    refusals, notes = judge_walk(_lines(argv[1]), today)
+def _judge_walk_command(argv: List[str], today: str, files: Files) -> int:
+    refusals, notes = judge_walk(files, _lines(files, argv[1]), today)
     for line in notes + refusals:
         print(f"population walk: {line}")
     print(f"population walk: {len(notes)} slice(s) the change brings, judged on the known rows: "
@@ -437,12 +431,12 @@ def _judge_walk_command(argv: List[str], today: str) -> int:
     return 1 if refusals else 0
 
 
-def _rows_command(argv: List[str], today: str) -> int:
+def _rows_command(argv: List[str], today: str, files: Files) -> int:
     """`rows` over stdin, first seen `today` unless `--first-seen` says otherwise."""
     opts = dict(zip(argv[1::2], argv[2::2]))
     out, failed = rows(sys.stdin, opts.get("--first-seen", today), opts.get("--owner", "identity"))
     if "--into" in opts and not failed:
-        out = file_rows(opts["--into"], out)
+        out = file_rows(files, opts["--into"], out)
     for r in out:
         print(r)
     for f in failed:
@@ -450,10 +444,10 @@ def _rows_command(argv: List[str], today: str) -> int:
     return 1 if failed else 0
 
 
-def _judge_files(candidates_dir: str, base_rows: str, brought_file: Optional[str], today: str) -> int:
-    candidates = read_candidates(candidates_dir)
-    walked, failed = read_base(base_rows)
-    listed = {ln.strip() for ln in (_lines(brought_file) if brought_file else []) if ln.strip()}
+def _judge_files(files: Files, candidates_dir: str, base_rows: str, brought_file: Optional[str], today: str) -> int:
+    candidates = read_candidates(files, candidates_dir)
+    walked, failed = read_base(files, base_rows)
+    listed = {ln.strip() for ln in (_lines(files, brought_file) if brought_file else []) if ln.strip()}
     refusals, notes = judge(candidates, walked, failed, today, listed)
     for line in notes + refusals:
         print(f"population walk: {line}")
@@ -461,13 +455,13 @@ def _judge_files(candidates_dir: str, base_rows: str, brought_file: Optional[str
     return 1 if refusals else 0
 
 
-def _judge_command(argv: List[str], today: str) -> int:
+def _judge_command(argv: List[str], today: str, files: Files) -> int:
     brought_file = None
     if len(argv) == 5 and argv[3] == "--brought":
         brought_file, argv = argv[4], argv[:3]
     if len(argv) != 3:
         return _usage()
-    return _judge_files(argv[1], argv[2], brought_file, today)
+    return _judge_files(files, argv[1], argv[2], brought_file, today)
 
 
 def _usage() -> int:
@@ -485,13 +479,13 @@ COMMANDS = {
 }
 
 
-def main(argv: List[str], today: str) -> int:
+def main(argv: List[str], today: str, files: Files) -> int:
     if argv and argv[0] in COMMANDS:
         arity, handler = COMMANDS[argv[0]]
         if arity is None or len(argv) == arity:
-            return handler(argv, today)
-    return _judge_command(argv, today) if argv[:1] == ["judge"] else _usage()
+            return handler(argv, today, files)
+    return _judge_command(argv, today, files) if argv[:1] == ["judge"] else _usage()
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], datetime.date.today().isoformat()))
+    sys.exit(main(sys.argv[1:], datetime.date.today().isoformat(), Files.here()))

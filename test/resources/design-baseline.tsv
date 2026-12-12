@@ -191,9 +191,8 @@ effect	scripts/ci/no_network.py	1
 effect	scripts/ci/order_preflight.py	1
 effect	scripts/ci/order_preflight.py:files	4
 effect	scripts/ci/population_walk_base.py	1
-effect	scripts/ci/population_walk_base.py:files	12
+effect	scripts/ci/population_walk_base.py:files	1
 effect	scripts/ci/population_walk_diff.py	1
-effect	scripts/ci/population_walk_diff.py:files	9
 effect	scripts/ci/precommit_share.py	2
 effect	scripts/ci/preflight.py	1
 effect	scripts/ci/preflight.py:files	1
@@ -876,11 +875,7 @@ mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
 mixed	scripts/ci/population_walk_base.py:BaseWalk.cached	6
 mixed	scripts/ci/population_walk_base.py:BaseWalk.keep	5
 mixed	scripts/ci/population_walk_base.py:BaseWalk.walk	5
-mixed	scripts/ci/population_walk_diff.py:_judge_command	4
-mixed	scripts/ci/population_walk_diff.py:_judge_files	6
 mixed	scripts/ci/population_walk_diff.py:_judge_walk_command	3
-mixed	scripts/ci/population_walk_diff.py:_rows_command	6
-mixed	scripts/ci/population_walk_diff.py:read_candidates	5
 mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6
 mixed	scripts/ci/pull_pinned_image.py:Docker.call	4
 mixed	scripts/ci/pull_pinned_image.py:Puller.from_docker_hub	4
