@@ -29,8 +29,9 @@ def unregistered(c: Check) -> bool:
     if code != 0:
         return True
     for spec in out.split():
-        c.say.warn(f"{spec} has no lint-registry row: add one to scripts/hooks/lint-registry.tsv (its header has the "
-                   "format)")
+        # scalatest's failing-test line shape (`- <name> *** FAILED ***`): agentctl's refusal names the spec from it
+        c.say.warn(f"- {spec} has no lint-registry row: add one to scripts/hooks/lint-registry.tsv (its header has the "
+                   "format) *** FAILED ***")
     return bool(out.split())
 
 
@@ -48,7 +49,8 @@ def unselected_reads(c: Check) -> bool:
         return True
     for miss in nonempty(misses.rstrip("\n")):
         spec, _, line = miss.partition("\t")
-        c.say.warn(f"{spec} reads {line}, which its lint-registry row does not select: add the path's glob to its row")
+        c.say.warn(f"- {spec} reads {line}, which its lint-registry row does not select: add the path's glob to its row "
+                   "*** FAILED ***")
     return bool(misses.strip("\n"))
 
 

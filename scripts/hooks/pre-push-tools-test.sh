@@ -100,6 +100,9 @@ mkdir -p "$grepo/scripts/hooks"
 printf 'worker:deploy.OtherWiringSpec\t@code\n' > "$grepo/scripts/hooks/lint-registry.tsv"
 check "a push adding a deploy spec with no lint-registry row: the sbt check BLOCKS, naming it" "1 1" \
   "$(tool_push worker/src/test/scala/deploy/NewWiringSpec.scala sbt PATH="$gate/sbt:$PATH") $(grep -c 'worker:deploy.NewWiringSpec has no lint-registry row' "$gate/err")"
+# ...in scalatest's failing-test shape (agentctl's hookoutput.FAIL_TEST), so a refused landing names the spec
+check "...its line a failing test's: \`- <spec> ... *** FAILED ***\`" "1" \
+  "$(grep -cE '(^|[[:space:]])-[[:space:]]+worker:deploy\.NewWiringSpec has no lint-registry row.* \*\*\* FAILED \*\*\*' "$gate/err")"
 printf 'worker:deploy.NewWiringSpec\t@code\n' >> "$grepo/scripts/hooks/lint-registry.tsv"
 check "...its row in place, nothing said of it" "0" \
   "$(tool_push worker/src/test/scala/deploy/NewWiringSpec.scala sbt PATH="$gate/sbt:$PATH" >/dev/null; grep -c 'has no lint-registry row' "$gate/err")"
@@ -123,6 +126,8 @@ printf 'class ReadsWiringSpec { val f = "data/rows.tsv" }\n' > "$grepo/worker/sr
 printf 'worker:deploy.NewWiringSpec\t@code\nworker:deploy.ReadsWiringSpec\t@code\n' > "$grepo/scripts/hooks/lint-registry.tsv"
 check "a push of a spec whose row misses a path it reads: the sbt check BLOCKS, naming the spec and the path" "1 1" \
   "$(tool_push worker/src/test/scala/deploy/ReadsWiringSpec.scala sbt PATH="$gate/sbt:$PATH") $(grep -c 'worker:deploy.ReadsWiringSpec reads data/rows.tsv' "$gate/err")"
+check "...its line a failing test's: \`- <spec> reads <path> ... *** FAILED ***\`" "1" \
+  "$(grep -cE '(^|[[:space:]])-[[:space:]]+worker:deploy\.ReadsWiringSpec reads data/rows\.tsv.* \*\*\* FAILED \*\*\*' "$gate/err")"
 printf 'worker:deploy.NewWiringSpec\t@code\nworker:deploy.ReadsWiringSpec\t@code data/*\n' > "$grepo/scripts/hooks/lint-registry.tsv"
 check "...its row naming the path, nothing said of it" "0" \
   "$(tool_push worker/src/test/scala/deploy/ReadsWiringSpec.scala sbt PATH="$gate/sbt:$PATH" >/dev/null; grep -c 'ReadsWiringSpec reads' "$gate/err")"
