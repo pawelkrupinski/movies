@@ -50,23 +50,23 @@ from identity_what_if_takes import diff as diff, read_takes, render as render, r
 ROOTS = os.path.join(HERE, "identity-what-if-roots.tsv")
 
 
-def reach(args):
+def reach(args, files: Files):
     """The rule-id patterns the change can move (None: every family, with why; empty: none) -- the code alone decides
     them, never the base's takes."""
-    changes = changes_between(args.repo, args.base, args.head)
-    return attribute(changes, Sources(args.repo, args.base, args.head), read_roots(args.roots))
+    changes = changes_between(files, args.repo, args.base, args.head)
+    return attribute(changes, Sources(args.repo, args.base, args.head, files), read_roots(files, args.roots))
 
 
-def run_reaches(args):
+def run_reaches(args, files: Files):
     """`none` when no change reaches a take (the head need not be compiled or resolved), `all`, or `rules`."""
-    patterns, _ = reach(args)
+    patterns, _ = reach(args, files)
     print("all" if patterns is None else "rules" if patterns else "none")
     return 0
 
 
-def run_select(args):
+def run_select(args, files: Files):
     rows = read_takes(args.takes)
-    patterns, why = reach(args)
+    patterns, why = reach(args, files)
     families = len({r["family"] for r in rows})
     if patterns is None:
         keys, line = [r["key"] for r in rows], f"selected: ALL {families} families ({why})"
@@ -111,9 +111,10 @@ def main(argv=None):
     if args.command == "take":
         print(side_take(args.side, args.listing))
         return 0
+    files = Files.here()
     if args.command == "reaches":
-        return run_reaches(args)
-    return run_select(args) if args.command == "select" else run_diff(args, Files.here())
+        return run_reaches(args, files)
+    return run_select(args, files) if args.command == "select" else run_diff(args, files)
 
 
 if __name__ == "__main__":

@@ -111,7 +111,7 @@ class OverFilesTest(unittest.TestCase):
         for name in ("new-2.tsv", "new-1.tsv", "flips-uk.tsv", "new-3.txt"):
             files.write_text(f"/out/{name}", "")
         def made(out: str) -> judge.Judge:
-            return judge.Judge("/r", "uk", out, {}, tool_process.SubprocessRunner(), tool_actions.Actions({}, io.StringIO()), files)
+            return judge.Judge("/r", "uk", out, {}, tool_process.SubprocessRunner(), tool_actions.Actions({}, io.StringIO(), files), files)
 
         self.assertEqual(["/out/new-1.tsv", "/out/new-2.tsv"], made("/out").new_flips())
         self.assertEqual([], made("/nowhere").new_flips())

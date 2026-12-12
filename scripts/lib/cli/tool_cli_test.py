@@ -5,12 +5,12 @@ from __future__ import annotations
 import io
 import os
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cli import tool_cli  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 class SayTest(unittest.TestCase):
@@ -26,12 +26,10 @@ class SayTest(unittest.TestCase):
 class HelpAskedTest(unittest.TestCase):
     def asked(self, argv):
         out = io.StringIO()
-        with tempfile.TemporaryDirectory() as directory:
-            tool = os.path.join(directory, "tool")
-            with open(tool, "w") as f:
-                f.write("#!/bin/sh\n# Purpose: does it\n# More words.\n\nset -e\n")
-            with redirect_stdout(out):
-                return tool_cli.help_asked(argv, tool), out.getvalue()
+        files = Files.in_memory()
+        files.write_text("/tool", "#!/bin/sh\n# Purpose: does it\n# More words.\n\nset -e\n")
+        with redirect_stdout(out):
+            return tool_cli.help_asked(argv, "/tool", files), out.getvalue()
 
     def test_a_first_word_of_dash_h_or_help_prints_the_header_as_the_usage(self) -> None:
         for flag in ("-h", "--help"):

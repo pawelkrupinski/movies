@@ -6,17 +6,17 @@ from __future__ import annotations
 import io
 import os
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cli import tool_actions  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 class ActionsTest(unittest.TestCase):
     def test_workflow_commands(self) -> None:
         out = io.StringIO()
-        actions = tool_actions.Actions({}, out)
+        actions = tool_actions.Actions({}, out, Files.in_memory())
         actions.annotate("error", "Order verdict (swift)", "REGRESSION")
         actions.group("control pass")
         actions.end_group()
@@ -24,21 +24,17 @@ class ActionsTest(unittest.TestCase):
                          out.getvalue())
 
     def test_outputs_and_summaries_append_and_go_nowhere_off_actions(self) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            output, summary = os.path.join(d, "output"), os.path.join(d, "summary")
-            actions = tool_actions.Actions({"GITHUB_OUTPUT": output, "GITHUB_STEP_SUMMARY": summary}, io.StringIO())
-            actions.output("verdict", "pass")
-            actions.output("seed", "42")
-            actions.summary("### one\n")
-            tool_actions.Actions({"GITHUB_ENV": os.path.join(d, "env")}, io.StringIO()).export("RUN", "42")
-            with open(os.path.join(d, "env")) as f:
-                self.assertEqual("RUN=42\n", f.read())
-            with open(output) as f:
-                self.assertEqual("verdict=pass\nseed=42\n", f.read())
-            with open(summary) as f:
-                self.assertEqual("### one\n", f.read())
-            tool_actions.Actions({"GITHUB_OUTPUT": ""}, io.StringIO()).output("x", "y")
-            self.assertEqual(["env", "output", "summary"], sorted(os.listdir(d)))
+        files = Files.in_memory()
+        actions = tool_actions.Actions({"GITHUB_OUTPUT": "/o/output", "GITHUB_STEP_SUMMARY": "/o/summary"}, io.StringIO(), files)
+        actions.output("verdict", "pass")
+        actions.output("seed", "42")
+        actions.summary("### one\n")
+        tool_actions.Actions({"GITHUB_ENV": "/o/env"}, io.StringIO(), files).export("RUN", "42")
+        self.assertEqual("RUN=42\n", files.read_text("/o/env"))
+        self.assertEqual("verdict=pass\nseed=42\n", files.read_text("/o/output"))
+        self.assertEqual("### one\n", files.read_text("/o/summary"))
+        tool_actions.Actions({"GITHUB_OUTPUT": ""}, io.StringIO(), files).output("x", "y")
+        self.assertEqual(["env", "output", "summary"], files.list("/o"))
 
 
 if __name__ == "__main__":

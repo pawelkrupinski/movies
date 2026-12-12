@@ -18,6 +18,7 @@ from code_tools import scalafix_tree, touched_tree  # noqa: E402
 from governor import jvm_memory  # noqa: E402
 from identity_tooling.ci import identity_dispatch, identity_kept_jvms  # noqa: E402
 from sbt_warm import sbt_warm_client  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 INFRA = os.path.join(os.path.dirname(os.path.dirname(LIB)), "infra")
@@ -42,6 +43,15 @@ class BiggestOfTest(unittest.TestCase):
     def test_the_three_biggest_by_resident_memory_named_by_their_command(self) -> None:
         text = "  100 11 /bin/a\n  4194304 22 /usr/bin/big\n  not 33 junk\n  2097152 44 /x/mid\n  9 55\n  300 66 /s\n"
         self.assertEqual("big 4.0 GB (pid 22), mid 2.0 GB (pid 44), s 0.0 GB (pid 66)", jvm_memory.biggest_of(text))
+
+
+class HoldersTest(unittest.TestCase):
+    def test_the_pids_written_in_the_slot_files_in_slot_order_a_missing_or_empty_slot_passed_over(self) -> None:
+        files = Files.in_memory()
+        files.write_text("/slots/1.flock", "4242\n")
+        files.write_text("/slots/3.flock", "")
+        files.write_text("/slots/4.flock", "77")
+        self.assertEqual(["4242", "77"], jvm_memory.holders(files, "/slots", 4))
 
 
 class LastLinesTest(unittest.TestCase):

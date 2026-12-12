@@ -172,6 +172,16 @@ class IdentityToolsTest(unittest.TestCase):
         self.assertEqual(filled.key("500"), reordered.key("500"))
         self.assertTrue(re.match(r"^.*/recordings/500-fills-\d+/pair/test/resources/fixtures$", filled.fixtures("500")))
 
+    def test_a_recording_is_laid_out_when_its_corpus_and_enrichment_are_there_the_corpus_alone_when_asked(self) -> None:
+        files = Files.in_memory()
+        recordings = Recordings(Context(self.env, "/repo", files), Locks(self.context()))
+        self.assertFalse(recordings.recorded("/f", "pl"))
+        files.write_text("/f/corpus/cinema-scrapes-pl.json.gz", "x")
+        self.assertTrue(recordings.recorded("/f", "pl", "corpus"))
+        self.assertFalse(recordings.recorded("/f", "pl"))
+        files.write_text("/f/enrichment-pl/a", "x")
+        self.assertTrue(recordings.recorded("/f", "pl"))
+
 
 class NearestTreeTest(unittest.TestCase):
     def test_the_closest_tree_wins_and_the_first_of_a_tie_keeps_it(self) -> None:

@@ -40,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import ci_machine  # noqa: E402
 from cli import tool_actions  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_git  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
@@ -265,7 +266,8 @@ class Staleness:
 
 def main(env: Mapping[str, str], out: TextIO) -> int:
     runner = tool_process.SubprocessRunner()
-    verdicts = Verdicts(tool_actions.Actions(env, out))
+    actions = tool_actions.Actions(env, out, Files.here())
+    verdicts = Verdicts(actions)
     limits = Limits(int(env.get("NOW") or datetime.datetime.now(datetime.timezone.utc).timestamp()),
                     float(env.get("CONVERGENCE_RED_HOURS", "6")), float(env.get("CONVERGENCE_UNRUN_HOURS", "3")),
                     float(env.get("RECORDING_STALE_HOURS", "36")), float(env.get("PIN_STALE_HOURS", "240")))
@@ -278,7 +280,7 @@ def main(env: Mapping[str, str], out: TextIO) -> int:
     check.gating("takes", env.get("TAKES_WORKFLOW", "identity-takes.yml"))
     check.judged("recording-stale", recording, recording_text, recording_verdict)
     check.pins(env.get("FIXTURE_RELEASE_TAG") or "convergence-fixtures")
-    tool_actions.Actions(env, out).output("overdue", "true" if verdicts.stale else "false")
+    actions.output("overdue", "true" if verdicts.stale else "false")
     return 1 if verdicts.broken else 0
 
 

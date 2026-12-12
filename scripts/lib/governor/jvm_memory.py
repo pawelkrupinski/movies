@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Callable, List, MutableMapping, Optional, Protocol, Tuple
 
 from processes import machine
+from seams.tool_files import Files
 
 
 class Slots(Protocol):
@@ -150,12 +151,11 @@ class MemoryGate:
                 f"{free}): waiting for other JVMs to finish before starting one ({how})")
 
 
-def holders(slot_dir: str, slots: int) -> List[str]:
+def holders(files: Files, slot_dir: str, slots: int) -> List[str]:
     found: List[str] = []
     for n in range(1, slots + 1):
         try:
-            with open(os.path.join(slot_dir, f"{n}.flock")) as f:
-                pid = f.read().strip()
+            pid = files.read_text(os.path.join(slot_dir, f"{n}.flock")).strip()
         except OSError:
             continue
         if pid:
@@ -185,12 +185,12 @@ def holder_label(args: str) -> str:
 class SlotWait:
     """The wait for one of KINOWO_JVM_SLOTS slots (the JVM gate jvm_slot_take's loop, after the memory gate)."""
 
-    def __init__(self, memory: MemoryGate, slot_dir: str) -> None:
-        self.memory, self.slot_dir = memory, slot_dir
+    def __init__(self, memory: MemoryGate, slot_dir: str, files: Files) -> None:
+        self.memory, self.slot_dir, self.files = memory, slot_dir, files
         self.env, self.say = memory.env, memory.say
 
     def named(self, slots: int) -> str:
-        return "; ".join(f"pid {p} ({holder_what(p)})" for p in holders(self.slot_dir, slots))
+        return "; ".join(f"pid {p} ({holder_what(p)})" for p in holders(self.files, self.slot_dir, slots))
 
     def wait(self, label: str, gate: Slots) -> None:
         slots, limit = int(self.env.get("KINOWO_JVM_SLOTS", "4")), int(self.memory.number("KINOWO_JVM_SLOT_MAX_WAIT", "1800"))
@@ -212,7 +212,7 @@ class SlotWait:
         """Every slot busy, within KINOWO_JVM_SLOT_MAX_WAIT: said once, then every status period."""
         if waited >= limit:
             return
-        held = ",".join(holders(self.slot_dir, slots))
+        held = ",".join(holders(self.files, self.slot_dir, slots))
         if not said:
             self.say(f"[{label}] all {slots} JVM slots busy (KINOWO_JVM_SLOTS; holders: {held}): waiting (up to {limit}s, "
                      "longer while memory is short)")

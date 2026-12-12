@@ -199,7 +199,7 @@ def find(system_bash: str, directory: str) -> Optional[str]:
 
 def main(argv: Sequence[str]) -> int:
     env = machine.environment()
-    if tool_cli.help_asked(argv, __file__):
+    if tool_cli.help_asked(argv, __file__, Files(LocalDisk(), "/")):
         return 0
     if argv not in ([], ["--install"]):
         sys.stderr.write(f"floor-bash: unknown argument {argv[0]}\n")

@@ -148,11 +148,12 @@ from sbt_warm.sbt_warm_servers import Checkout, Procs, Servers, read  # noqa: E4
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 import tool_git  # noqa: E402
 from cli.tool_cli import UsageError, header_usage  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 def usage() -> str:
     """The header above, as tool-conventions.sh's usage_from_header prints a shell tool's."""
-    return header_usage(os.path.realpath(__file__))
+    return header_usage(Files.here(), os.path.realpath(__file__))
 
 
 def say_to_stderr(stamped: bool, now: Callable[[], datetime.datetime]) -> Callable[[str], None]:

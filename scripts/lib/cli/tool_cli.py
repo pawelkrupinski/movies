@@ -22,13 +22,14 @@ import sys
 from types import FrameType
 from typing import Callable, List, Optional, Sequence, Tuple, TypeVar
 
+from seams.tool_files import Files
+
 EX_USAGE = 64
 T = TypeVar("T")
 
 
-def header_usage(path: str) -> str:
-    with open(path) as f:
-        return usage_of(f.read())
+def header_usage(files: Files, path: str) -> str:
+    return usage_of(files.read_text(path))
 
 
 def usage_of(source: str) -> str:
@@ -39,11 +40,11 @@ def usage_of(source: str) -> str:
     return "\n".join(text[1:] if text and text[0] == "" else text) + "\n"
 
 
-def help_asked(argv: Sequence[str], tool_file: str) -> bool:
+def help_asked(argv: Sequence[str], tool_file: str, files: Files) -> bool:
     """Whether the command line is -h or --help as its first word: the tool's header comment printed as its usage."""
     asked = argv[:1] in (["-h"], ["--help"])
     if asked:
-        sys.stdout.write(header_usage(os.path.abspath(tool_file)))
+        sys.stdout.write(header_usage(files, os.path.abspath(tool_file)))
     return asked
 
 

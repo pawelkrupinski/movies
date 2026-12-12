@@ -158,7 +158,7 @@ def serve(request: Request, python: str, env: Mapping[str, str]) -> int:
 
 def main(argv: Sequence[str]) -> int:
     env = machine.environment()
-    if tool_cli.help_asked(argv, __file__):
+    if tool_cli.help_asked(argv, __file__, Files.here()):
         return 0
     try:
         request = parse(argv, env, Files.here().is_file(argv[0]) if argv else False)

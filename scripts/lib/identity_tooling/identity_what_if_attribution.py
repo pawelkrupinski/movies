@@ -11,6 +11,7 @@ import subprocess
 from typing import Collection, Dict, List, Optional, Sequence, Set, Tuple
 
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 IDENTITY_SOURCES = "identity/src/main/scala/"
 WORKER_SOURCES = "worker/src/main/scala/"
@@ -112,8 +113,8 @@ def hunks(diff_text: str) -> List[Change]:
 class Sources:
     """The identity sources at the base and the head, read once: what the caller walk greps."""
 
-    def __init__(self, repo: str, base: str, head: str) -> None:
-        self.repo, self.sides = repo, {"-": base, "+": head}
+    def __init__(self, repo: str, base: str, head: str, disk: Files) -> None:
+        self.repo, self.sides, self.disk = repo, {"-": base, "+": head}, disk
         self.cache = {}
 
     def files(self, side: str, roots: Sequence[str] = (IDENTITY_SOURCES,)) -> List[str]:
@@ -130,8 +131,7 @@ class Sources:
             ref = self.sides[side]
             try:
                 if ref == ".":
-                    with open(os.path.join(self.repo, path), encoding="utf-8") as f:
-                        text = f.read()
+                    text = self.disk.read_text(os.path.join(self.repo, path))
                 else:
                     text = tool_git.Git.here(self.repo).text("show", f"{ref}:{path}")
             except (OSError, subprocess.CalledProcessError):
@@ -170,15 +170,14 @@ def qualified(path: str, holder: str) -> str:
     return holder if path.startswith(IDENTITY_SOURCES) else "worker:" + holder
 
 
-def read_roots(path: str) -> Roots:
+def read_roots(files: Files, path: str) -> Roots:
     """{definition: [rule-id patterns]} of the roots file (`#` comments; columns definition, patterns, why)."""
     roots = {}
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            if not line.strip() or line.startswith("#") or line.startswith("definition\t"):
-                continue
-            cols = line.rstrip("\n").split("\t")
-            roots[cols[0]] = cols[1].split()
+    for line in files.read_text(path).splitlines():
+        if not line.strip() or line.startswith("#") or line.startswith("definition\t"):
+            continue
+        cols = line.split("\t")
+        roots[cols[0]] = cols[1].split()
     return roots
 
 
@@ -271,12 +270,12 @@ def select(rows: Sequence[Dict[str, str]], patterns: Collection[str]) -> Tuple[L
     return sorted(r["key"] for f in picked for r in families[f]), len(picked), len(families)
 
 
-def changes_between(repo: str, base: str, head: str) -> List[Change]:
+def changes_between(files: Files, repo: str, base: str, head: str) -> List[Change]:
     if head == ".":
         text = tool_git.Git.here(repo).text("diff", "-U0", "--no-color", "--no-ext-diff", base)
         for path in tool_git.Git.here(repo).text("ls-files", "--others", "--exclude-standard").splitlines():
             if path.endswith(".scala") or not inert_path(path):
-                with open(os.path.join(repo, path), encoding="utf-8", errors="replace") as f:
-                    text += f"\ndiff --git a/{path} b/{path}\n@@ -0,0 +1 @@\n" + "".join("+" + l for l in f.read().splitlines(True))
+                added = files.read_bytes(os.path.join(repo, path)).decode("utf-8", errors="replace")
+                text += f"\ndiff --git a/{path} b/{path}\n@@ -0,0 +1 @@\n" + "".join("+" + l for l in added.splitlines(True))
         return hunks(text)
     return hunks(tool_git.Git.here(repo).text("diff", "-U0", "--no-color", "--no-ext-diff", base, head))

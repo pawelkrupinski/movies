@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
 from processes import machine  # noqa: E402
 from cli import tool_actions  # noqa: E402
 from cli import tool_cli  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -97,7 +98,7 @@ class Step:
         self.out = out
         self.clock = clock
         self.github = GitHub(runner, env)
-        self.actions = tool_actions.Actions(env, out)
+        self.actions = tool_actions.Actions(env, out, Files.here())
 
     def say(self, line: str) -> None:
         self.out.write(line + "\n")

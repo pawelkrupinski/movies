@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from typing import Mapping, TextIO
 
+from seams.tool_files import Files
+
 
 class Actions:
-    def __init__(self, env: Mapping[str, str], out: TextIO) -> None:
+    def __init__(self, env: Mapping[str, str], out: TextIO, files: Files) -> None:
         self.env = env
         self.out = out
+        self.files = files
 
     def annotate(self, level: str, title: str, message: str) -> None:
         """`level` is error, warning or notice."""
@@ -39,5 +42,4 @@ class Actions:
     def _append(self, variable: str, text: str) -> None:
         path = self.env.get(variable, "")
         if path:
-            with open(path, "a") as f:
-                f.write(text)
+            self.files.append_text(path, text)

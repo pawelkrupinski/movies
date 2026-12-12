@@ -161,6 +161,7 @@ from script_tests import script_tests_linux as linux  # noqa: E402
 from script_tests.script_tests_pool import Pool  # noqa: E402
 from script_tests.script_tests_run import Plan, Run, Settings, Width, govern, plan_run, provision, tools, widening  # noqa: E402
 from cli.tool_cli import header_usage  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ROOTS = "scripts .github/scripts .github/actions android/scripts ios/scripts infra/bin infra/nix/bin infra/nix/files data"
 # The oldest python3 every Python tool runs on: macOS's /usr/bin/python3 (3.9). scripts/ci/python_floor_lint.py holds
@@ -190,7 +191,7 @@ class Usage(Exception):
 
 
 def usage() -> str:
-    return header_usage(os.path.realpath(__file__))
+    return header_usage(Files.here(), os.path.realpath(__file__))
 
 
 def parse(argv: Sequence[str]) -> Optional[Options]:

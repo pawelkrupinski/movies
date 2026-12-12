@@ -205,7 +205,7 @@ def dispatch(legs: Legs, argv: List[str]) -> int:
 def main(argv: List[str]) -> int:
     """The composition point: the checkout, the environment, the real runner and step commands."""
     root = os.path.dirname(os.path.dirname(HERE))
-    legs = Legs(root, ci_machine.environment(), tool_process.SubprocessRunner(), tool_actions.Actions(ci_machine.environment(), sys.stdout), Files.here())
+    legs = Legs(root, ci_machine.environment(), tool_process.SubprocessRunner(), tool_actions.Actions(ci_machine.environment(), sys.stdout, Files.here()), Files.here())
     return tool_cli.run_main(lambda: dispatch(legs, argv))
 
 

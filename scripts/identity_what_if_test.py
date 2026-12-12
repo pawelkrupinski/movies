@@ -90,8 +90,9 @@ class Repo:
 
     def attribute(self, head="HEAD"):
         head_ref = "." if head == "." else self.git("rev-parse", head)
-        return w.attribute(w.changes_between(self.root, self.base, head_ref), w.Sources(self.root, self.base, head_ref),
-                           w.read_roots(os.path.join(self.root, "roots.tsv")))
+        files = Files.here()
+        return w.attribute(w.changes_between(files, self.root, self.base, head_ref), w.Sources(self.root, self.base, head_ref, files),
+                           w.read_roots(files, os.path.join(self.root, "roots.tsv")))
 
 
 ACC = "identity/src/main/scala/services/identity/AcceptanceRules.scala"
@@ -190,6 +191,13 @@ class AttributeTest(unittest.TestCase):
         patterns, why = self.repo.attribute(".")
         self.assertIsNone(patterns)
         self.assertIn("outside the identity model's sources", why)
+
+
+class ReadRootsTest(unittest.TestCase):
+    def test_the_roots_file_maps_each_definition_to_its_rule_patterns_comments_and_the_header_passed_over(self):
+        files = Files.in_memory()
+        files.write_text("/roots.tsv", "# why\ndefinition\tpatterns\twhy\n\nrule\ta:* b:x\tits roots\nother\tc\tmore\n")
+        self.assertEqual({"rule": ["a:*", "b:x"], "other": ["c"]}, w.read_roots(files, "/roots.tsv"))
 
 
 class DiffPathTest(unittest.TestCase):

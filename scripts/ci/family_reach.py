@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import header_tsv  # noqa: E402
 from identity_tooling import identity_what_if_attribution as attribution  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 # the what-if's rule roots (scripts/identity_what_if.py select reads the same file)
 ROOTS = os.path.join(os.path.dirname(HERE), "identity-what-if-roots.tsv")
@@ -47,13 +48,13 @@ CHECK_TOOLS = (
 )
 
 
-def reach(repo, base, head):
+def reach(repo, base, head, files: Files):
     """(patterns, why): `['*']` for ALL, `[]` for none."""
-    changes = attribution.changes_between(repo, base, head)
+    changes = attribution.changes_between(files, repo, base, head)
     tools = sorted({path for path, *_ in changes if path in CHECK_TOOLS})
     if tools:
         return ["*"], f"the family check's own tools changed ({' '.join(tools)})"
-    patterns, why = attribution.attribute(changes, attribution.Sources(repo, base, head), attribution.read_roots(ROOTS))
+    patterns, why = attribution.attribute(changes, attribution.Sources(repo, base, head, files), attribution.read_roots(files, ROOTS))
     if patterns is None:
         return ["*"], why
     if not patterns:
@@ -88,7 +89,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     try:
         if a.cmd == "reach":
-            patterns, why = reach(a.repo, a.base, a.head)
+            patterns, why = reach(a.repo, a.base, a.head, Files.here())
             with open(a.out, "w", encoding="utf-8") as f:
                 f.writelines(x + "\n" for x in patterns)
             print(f"reach: {'ALL' if '*' in patterns else len(patterns)} ({why})")

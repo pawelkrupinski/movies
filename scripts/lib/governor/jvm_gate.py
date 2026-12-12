@@ -483,4 +483,4 @@ def compose_gate(env: MutableMapping[str, str], root: Callable[[], str], say: Ca
     governor = Governor(host, SubprocessCommands())
     memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system)
     slots = slot_directory(env, home, cache)
-    return JvmGate(host, governor, memory, SlotWait(memory, slots), slots)
+    return JvmGate(host, governor, memory, SlotWait(memory, slots, LOCAL_FILES), slots)

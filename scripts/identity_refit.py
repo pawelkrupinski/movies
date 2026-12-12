@@ -48,6 +48,7 @@ from processes import machine  # noqa: E402
 from identity_tooling.ci import identity_jvm  # noqa: E402
 import identity_refit_checks  # noqa: E402
 from cli import tool_actions  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
@@ -183,7 +184,7 @@ class Refit:
         measured = self.measure(classpath)
         if measured != 0 or self.o.shard:
             return measured
-        tool_actions.Actions(self.env, sys.stdout).summary(identity_refit_checks.text(self.o.report))
+        tool_actions.Actions(self.env, sys.stdout, Files.here()).summary(identity_refit_checks.text(self.o.report))
         if self.git.ok("diff", "--quiet", "--", WEIGHTS):
             log(f"nothing kept: identity-weights.json unchanged, no checks to run. Report: {self.o.report}")
             return 0

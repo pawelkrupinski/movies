@@ -346,7 +346,7 @@ def main(argv: List[str]) -> int:
     out = os.path.abspath(argv[1])
     root = os.path.dirname(os.path.dirname(HERE))
     return Check(argv[0], out, root, os.environ, tool_process.SubprocessRunner(), replay_.SubprocessProcesses(),
-                 tool_actions.Actions(os.environ, sys.stdout), files).run()
+                 tool_actions.Actions(os.environ, sys.stdout, files), files).run()
 
 
 if __name__ == "__main__":

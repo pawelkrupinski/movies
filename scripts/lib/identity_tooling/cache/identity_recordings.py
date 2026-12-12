@@ -51,11 +51,11 @@ class Recordings:
     def fixtures(self, run: str) -> str:
         return os.path.join(self.ctx.cache, "recordings", self.key(run), "pair", "test", "resources", "fixtures")
 
-    @staticmethod
-    def recorded(fixtures: str, cc: str, what: str = "") -> bool:
+    def recorded(self, fixtures: str, cc: str, what: str = "") -> bool:
         """Whether the recording is laid out: the corpus is laid out last."""
-        return os.path.isfile(os.path.join(fixtures, "corpus", f"cinema-scrapes-{cc}.json.gz")) and (
-            what == "corpus" or os.path.isdir(os.path.join(fixtures, f"enrichment-{cc}")))
+        files = self.ctx.files
+        return files.is_file(os.path.join(fixtures, "corpus", f"cinema-scrapes-{cc}.json.gz")) and (
+            what == "corpus" or files.is_dir(os.path.join(fixtures, f"enrichment-{cc}")))
 
     def recording(self, run: str, cc: str, what: str = "") -> str:
         fixtures = self.fixtures(run)
