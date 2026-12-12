@@ -90,16 +90,28 @@ def folded(lines: Sequence[str], named: Sequence[str]) -> List[str]:
     out = list(named)
     apart: List[str] = []
     for line in lines:
-        lint = TEST_ONLY.match(line)
-        at = next((i for i, b in enumerate(out) if lint and joins(lint.group(1), lint.group(2).split(), b)), None)
-        if lint is None or at is None:
+        at = basic_line_for(line, out)
+        if at is None:
             apart.append(line)
-            continue
-        args = out[at].split(" ", 1)[1].split()
-        includes = [a for a in args if not a.startswith("-")]
-        added = [s for s in lint.group(2).split() if not any(fnmatchcase(s, p) for p in includes)]
-        out[at] = f"{lint.group(1)}/testOnly " + " ".join(includes + added + [a for a in args if a.startswith("-")])
+        else:
+            out[at] = joined(out[at], line)
     return apart + out
+
+
+def basic_line_for(line: str, named: Sequence[str]) -> Optional[int]:
+    """Where in `named` the lint line `line` joins (`joins`), None when it stays apart."""
+    lint = TEST_ONLY.match(line)
+    if lint is None:
+        return None
+    return next((i for i, basic in enumerate(named) if joins(lint.group(1), lint.group(2).split(), basic)), None)
+
+
+def joined(basic: str, line: str) -> str:
+    """`basic` (`<module>/testOnly <includes> -<excludes>`) running the lint line's specs its includes do not select too."""
+    module, args = basic.split("/", 1)[0], basic.split(" ", 1)[1].split()
+    includes = [a for a in args if not a.startswith("-")]
+    added = [s for s in line.split(" ", 1)[1].split() if not any(fnmatchcase(s, p) for p in includes)]
+    return f"{module}/testOnly " + " ".join(includes + added + [a for a in args if a.startswith("-")])
 
 
 def joins(module: str, specs: Sequence[str], basic: str) -> bool:
