@@ -10,10 +10,10 @@ expected-matches.tsv is the ratchet's output, regenerated from the judgements)."
 from __future__ import annotations
 
 import os
-import tempfile
 from typing import Dict, List, Optional, Tuple
 
 from cli import tool_countries
+from seams import tool_files
 import tool_process
 from identity_measure_cli_context import HERE, Context
 from identity_measure_cli_path_values import (PathMatch, footprint_countries, holds_countries, lines_of, names_recording,
@@ -24,21 +24,20 @@ MATCHES = os.path.join(os.path.dirname(HERE), ".github", "actions", "changed-pat
 class TakePaths:
     def __init__(self, c: Context) -> None:
         self.c = c
-        self.files: Dict[str, Optional[str]] = {}
+        self.written: Dict[str, Optional[str]] = {}
 
     def patterns(self, ref: str) -> Optional[str]:
         """The take-moving patterns at `ref`, as a file (matches.sh's dialect); None when it has no convergence paths."""
-        if ref not in self.files:
-            self.files[ref] = self._write(ref)
-        return self.files[ref]
+        if ref not in self.written:
+            self.written[ref] = self._write(ref)
+        return self.written[ref]
 
     def _write(self, ref: str) -> Optional[str]:
         text = patterns_text(self.c.git.out("show", f"{ref}:.github/convergence-paths.txt", quiet=True))
         if text is None:
             return None
-        handle, path = tempfile.mkstemp(dir=self.c.scratch)
-        with os.fdopen(handle, "w") as f:
-            f.write(text)
+        path = os.path.join(self.c.scratch_dir(), "patterns")
+        self.c.files.write_text(path, text)
         return path
 
     def matches(self, patterns: str, paths: List[str]) -> PathMatch:
@@ -68,10 +67,10 @@ class TakePaths:
 
     def store(self, base: str, head: str, run: str, dispatched: int) -> None:
         """The run answers this change from this base, written whole."""
-        downloaded = os.path.isfile(self.c.measured(run, "downloaded"))
+        downloaded = self.c.files.is_file(self.c.measured(run, "downloaded"))
         change = self.storable_change(base, head, downloaded)
         if change:
-            write_entry(os.path.join(self.reuse_root(), change), base, f"{run}\t{head}\t{dispatched}\n")
+            write_entry(self.c.files, os.path.join(self.reuse_root(), change), base, f"{run}\t{head}\t{dispatched}\n")
 
     def storable_change(self, base: str, head: str, downloaded: bool) -> str:
         """The change id a downloaded run can answer, "" when it answers nothing."""
@@ -85,12 +84,12 @@ class TakePaths:
         if not patterns or not change:
             return None
         directory = os.path.join(self.reuse_root(), change)
-        return self.first_answer(directory, stored_bases(directory), base, head, patterns)
+        return self.first_answer(directory, stored_bases(self.c.files, directory), base, head, patterns)
 
     def first_answer(self, directory: str, bases: List[str], base: str, head: str, patterns: str) -> Optional[Tuple[str, str]]:
         """(run, stored base) of the newest stored measurement (`bases`, newest first) that answers base..head."""
         for b0 in bases:
-            stored = read_entry(os.path.join(directory, b0))
+            stored = read_entry(self.c.files, os.path.join(directory, b0))
             if stored and self.answers(b0, stored, base, head, patterns):
                 return stored[0], b0
         return None
@@ -107,10 +106,10 @@ class TakePaths:
     def holds_every_country(self, run: str) -> bool:
         """The run measured every country asked, over the pinned pair (a named recording answers nothing else)."""
         artifacts = self.c.measured(run, "artifacts")
-        if not os.path.isfile(self.c.measured(run, "downloaded")):
+        if not self.c.files.is_file(self.c.measured(run, "downloaded")):
             return False
-        directories = artifact_directories(artifacts)
-        named = list(map(lambda d: named_recording(os.path.join(artifacts, d, "recording.txt")), directories))
+        directories = artifact_directories(self.c.files, artifacts)
+        named = list(map(lambda d: named_recording(self.c.files, os.path.join(artifacts, d, "recording.txt")), directories))
         return holds_countries(self.c.state.countries, set(directories), named)
 
     def unmoved(self, a: str, b: str, patterns: str) -> bool:
@@ -129,39 +128,33 @@ class TakePaths:
         return footprint_countries(done.code, done.stdout)
 
 
-def write_entry(directory: str, base: str, text: str) -> None:
+def write_entry(files: tool_files.Files, directory: str, base: str, text: str) -> None:
     """A stored measurement, written whole under its base's name."""
-    os.makedirs(directory, exist_ok=True)
-    handle, part = tempfile.mkstemp(prefix=f".{base}.", dir=directory)
-    with os.fdopen(handle, "w") as f:
-        f.write(text)
-    os.replace(part, os.path.join(directory, base))
+    files.replace_text(os.path.join(directory, base), text)
 
 
-def stored_bases(directory: str) -> List[str]:
+def stored_bases(files: tool_files.Files, directory: str) -> List[str]:
     """The bases stored under a change, newest first; none when it has no directory."""
-    if not os.path.isdir(directory):
+    if not files.is_dir(directory):
         return []
-    return sorted(visible(os.listdir(directory)), key=lambda e: os.path.getmtime(os.path.join(directory, e)), reverse=True)
+    return sorted(visible(files.list(directory)), key=lambda e: files.mtime(os.path.join(directory, e)), reverse=True)
 
 
-def artifact_directories(artifacts: str) -> List[str]:
+def artifact_directories(files: tool_files.Files, artifacts: str) -> List[str]:
     """The directories a run's artifacts hold (the countries' takes, each with its recording note), sorted."""
     try:
-        names = sorted(os.listdir(artifacts))
+        names = files.list(artifacts)
     except OSError:
         return []
-    return list(filter(lambda d: os.path.isdir(os.path.join(artifacts, d)), names))
+    return list(filter(lambda d: files.is_dir(os.path.join(artifacts, d)), names))
 
 
-def read_entry(path: str) -> Optional[Tuple[str, str, int]]:
-    with open(path) as f:
-        return parse_entry(f.readline())
+def read_entry(files: tool_files.Files, path: str) -> Optional[Tuple[str, str, int]]:
+    return parse_entry(files.read_text(path).partition("\n")[0])
 
 
-def named_recording(path: str) -> bool:
+def named_recording(files: tool_files.Files, path: str) -> bool:
     try:
-        with open(path) as f:
-            return names_recording(f)
+        return names_recording(files.read_text(path).splitlines())
     except OSError:
         return False

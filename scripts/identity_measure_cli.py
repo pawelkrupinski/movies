@@ -148,7 +148,6 @@ from __future__ import annotations
 import os
 import signal
 import sys
-import tempfile
 import time
 from types import FrameType
 from typing import Dict, List, Optional
@@ -156,6 +155,7 @@ from typing import Dict, List, Optional
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
+from seams import tool_files  # noqa: E402
 import identity_measure_cli_options as options_  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
@@ -171,9 +171,9 @@ def interrupted(_signum: int, _frame: Optional[FrameType]) -> None:
     raise Interrupted()
 
 
-def measured(o: options_.Options, env: Dict[str, str]) -> int:
-    with tempfile.TemporaryDirectory(prefix="identity-measure.", dir=env.get("TMPDIR") or None) as scratch:
-        tool = Measure(Context(o, env, tool_process.SubprocessRunner(), scratch, time.monotonic, time.time))
+def measured(o: options_.Options, env: Dict[str, str], files: tool_files.Files) -> int:
+    with files.scratch("identity-measure.") as scratch:
+        tool = Measure(Context(o, env, tool_process.SubprocessRunner(), scratch, time.monotonic, time.time, files))
         try:
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, interrupted)
@@ -189,14 +189,14 @@ def measured(o: options_.Options, env: Dict[str, str]) -> int:
             tool.clean_up()
 
 
-def main(argv: List[str], env: Dict[str, str]) -> int:
+def main(argv: List[str], env: Dict[str, str], files: tool_files.Files) -> int:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[attr-defined] # in order with stderr, as the shell tool wrote
     try:
         o = options_.parse(argv, __doc__ or "")
-        return 0 if o is None else measured(o, env)
+        return 0 if o is None else measured(o, env, files)
     except options_.UsageError as e:
         return tool_cli.usage_failed(TOOL, e)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment())))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), tool_files.Files.here()))

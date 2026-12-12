@@ -4,14 +4,13 @@ into, or read, the same directory at once), its takes rows' conclusions, the cla
 judgements (or the checkout's, for --run), and where its time went."""
 from __future__ import annotations
 
-import glob
 import json
 import os
 import shlex
-import shutil
 from typing import List, Optional
 
 from processes import tool_shell
+from seams import tool_files
 from identity_measure_cli_context import JUDGEMENTS, TAKES_ROW_JQ, Context, Die, say
 from identity_measure_cli_collect_values import (JudgementsFrom, first_line_or_none, judgements_source, phases_text,
                                                  takes_conclusions, timings_report)
@@ -48,7 +47,7 @@ class Collector:
         judgements, committed or not (--run re-classifies an older run with the judgements made since)."""
         scratch = self.c.scratch_dir()
         rows, judgements, table = (os.path.join(scratch, n) for n in ("rows.json", "identity-judgements.tsv", "table.txt"))
-        os.makedirs(self.c.measured(run), exist_ok=True)
+        self.c.files.make_directories(self.c.measured(run))
         url = self.run_url(run)
         self.write_rows(run, rows)
         if not self.download(run):
@@ -73,8 +72,7 @@ class Collector:
                           TAKES_ROW_JQ + '(.jobs // [])[] | (.name | takes_country) as $c | [$c, .conclusion] | @tsv'])
         if jobs is None:
             raise Die(f"could not read run {run}'s jobs")
-        with open(rows, "w") as f:
-            json.dump(takes_conclusions(jobs), f)
+        self.c.files.write_text(rows, json.dumps(takes_conclusions(jobs)))
 
     def download(self, run: str) -> bool:
         script = DOWNLOAD.format(cache=shlex.quote(self.c.measured(run)), timeout=int(self.c.gh_timeout), run=run,
@@ -83,8 +81,8 @@ class Collector:
 
     def judgements(self, commit: str, path: str, checkout: bool) -> None:
         own = self.own_judgements()
-        if judgements_source(checkout, os.path.isfile(own)) is JudgementsFrom.CHECKOUT:
-            shutil.copyfile(own, path)
+        if judgements_source(checkout, self.c.files.is_file(own)) is JudgementsFrom.CHECKOUT:
+            self.c.files.copy_file(own, path)
             say(f"classifying with this checkout's judgements ({own})")
         else:
             self.committed_judgements(commit, path)
@@ -103,7 +101,7 @@ class Collector:
         if times is None:
             say(f"run {run}: could not read its timings")
             return
-        say_lines(timings_report(run, times, phase_lines(dl)))
+        say_lines(timings_report(run, times, phase_lines(self.c.files, dl)))
 
 
 def say_lines(lines: List[str]) -> None:
@@ -111,16 +109,17 @@ def say_lines(lines: List[str]) -> None:
         say(line)
 
 
-def phase_lines(dl: str) -> List[str]:
-    return [phases_line(path) for path in sorted(glob.glob(os.path.join(dl, "identity-takes-*", "timings.tsv")))]
+def takes_files(files: tool_files.Files, root: str, name: str) -> List[str]:
+    """The `name` file of each `identity-takes-*` directory under `root` that holds one, sorted by path."""
+    found = (os.path.join(root, d, name) for d in files.list(root) if d.startswith("identity-takes-")) if files.is_dir(root) else ()
+    return [path for path in found if files.is_file(path)]
 
 
-def phases_line(path: str) -> str:
-    with open(path) as f:
-        return phases_text(os.path.basename(os.path.dirname(path)), f.read())
+def phase_lines(files: tool_files.Files, dl: str) -> List[str]:
+    return [phases_text(os.path.basename(os.path.dirname(path)), files.read_text(path)) for path in takes_files(files, dl, "timings.tsv")]
 
 
 def first_base(c: Context, run: str) -> Optional[str]:
     """The base a run's takes rows resolved, from its first artifact's base.txt."""
-    paths = sorted(glob.glob(c.measured(run, "artifacts", "identity-takes-*", "base.txt")))
-    return first_line_or_none(read_stripped(paths[0])) if paths else None
+    paths = takes_files(c.files, c.measured(run, "artifacts"), "base.txt")
+    return first_line_or_none(read_stripped(c.files, paths[0])) if paths else None

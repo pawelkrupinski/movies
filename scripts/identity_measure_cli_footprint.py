@@ -14,6 +14,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import tool_process
 from processes import tool_python
+from seams import tool_files
 from identity_measure_cli_context import HERE, Context, say
 from identity_measure_cli_footprint_values import (Channel, Emission, Readings, cached_trace_name, check_report,
                                                    find_trace_asset, missing_trace_message, tree_key, unmoved_files,
@@ -102,7 +103,7 @@ class Footprint:
 
     def given_trace(self, cc: str, given: str) -> Optional[str]:
         path = os.path.join(given, f"{cc}.jsonl.gz")
-        if not usable_file(path):
+        if not usable_file(self.c.files, path):
             say(f"footprint: no {path} -- the full measure")
             return None
         say(f"footprint: {cc}'s base readings: {path} (--traces: you vouch they are {self.c.state.base[:9]}'s)")
@@ -155,7 +156,7 @@ class Footprint:
         return trace
 
     def cached_or_downloaded(self, asset: str, trace: str) -> bool:
-        return usable_file(trace) or self.download(asset, trace)
+        return usable_file(self.c.files, trace) or self.download(asset, trace)
 
     def download(self, asset: str, trace: str) -> bool:
         part = trace + ".part.gz"
@@ -164,15 +165,12 @@ class Footprint:
         except OSError:
             return False
         finally:
-            remove_if_present(part)
-            remove_if_present(trace + ".part")
+            self.c.files.remove(part)
 
     def unpack(self, asset: str, part: str, trace: str) -> bool:
         if not self.c.github.download(self.release, asset, part, 1800):
             return False
-        with gzip.open(part) as packed, open(trace + ".part", "wb") as f:
-            f.write(packed.read())
-        os.replace(trace + ".part", trace)
+        self.c.files.replace_bytes(trace, gzip.decompress(self.c.files.read_bytes(part)))
         return True
 
     def check_command(self) -> Optional[List[str]]:
@@ -195,7 +193,7 @@ class Footprint:
         checked."""
         differ, log = os.path.join(out, f"differ-{cc}.tsv"), os.path.join(out, f"check-{cc}.txt")
         rc = self.c.runner.run(tool_process.Command([*check, "--out", differ, trace], self.c.env, log=log))
-        report = check_report(cc, rc, read_text(log), read_text(differ), differ)
+        report = check_report(cc, rc, read_lenient(self.c.files, log), read_lenient(self.c.files, differ), differ)
         for emission in report.emissions:
             emit(emission)
         return report.readings
@@ -203,40 +201,33 @@ class Footprint:
     def unmoved(self, countries: List[str], out: str) -> int:
         """No take can move: the measure's own table, every footprint country unmoved."""
         s = self.c.state
-        write_files(out, unmoved_files(s.base, countries))
+        write_files(self.c.files, out, unmoved_files(s.base, countries))
         judgements, rows, table = (os.path.join(out, "identity-judgements.tsv"), os.path.join(out, "rows.json"),
                                    os.path.join(out, "table.txt"))
         self.c.judgements_into(s.commit, judgements)
         say(f"footprint: proved in {self.spent()}s")
         self.c.say_commit_and_base()
-        with open(rows, "w") as f:
-            json.dump(unmoved_rows(countries), f)
+        self.c.files.write_text(rows, json.dumps(unmoved_rows(countries)))
         rc = self.c.classify(out, judgements, rows, table, ["--kind", "footprint"])
         self.results.store("footprint", rc, "footprint", table)
         return rc
 
 
-def usable_file(path: str) -> bool:
-    return os.path.isfile(path) and os.path.getsize(path) > 0
+def usable_file(files: tool_files.Files, path: str) -> bool:
+    return files.is_file(path) and files.size(path) > 0
 
 
-def remove_if_present(path: str) -> None:
-    if os.path.exists(path):
-        os.remove(path)
-
-
-def read_text(path: str) -> str:
-    if not os.path.exists(path):
+def read_lenient(files: tool_files.Files, path: str) -> str:
+    """The file's text, undecodable bytes replaced; nothing when there is none."""
+    try:
+        return files.read_text(path, errors="replace")
+    except FileNotFoundError:
         return ""
-    with open(path, errors="replace") as f:
-        return f.read()
 
 
-def write_files(out: str, files: Dict[str, str]) -> None:
-    for name, content in files.items():
-        os.makedirs(os.path.join(out, os.path.dirname(name)), exist_ok=True)
-        with open(os.path.join(out, name), "w") as f:
-            f.write(content)
+def write_files(files: tool_files.Files, out: str, contents: Dict[str, str]) -> None:
+    for name, content in contents.items():
+        files.write_text(os.path.join(out, name), content)
 
 
 def emit(emission: Emission) -> None:

@@ -320,10 +320,14 @@ class Files:
         self.disk.make_directories(os.path.dirname(full))
         self.disk.append(full, text.encode("utf-8"))
 
-    def replace_text(self, path: str, text: str, mode: Optional[int] = None) -> None:
+    def replace_bytes(self, path: str, data: bytes, mode: Optional[int] = None) -> None:
+        """`data` as the whole file or not at all (its directories made): a cache entry no reader sees half written."""
         full = self.path(path)
         self.disk.make_directories(os.path.dirname(full))
-        self.disk.replace(full, text.encode("utf-8"), mode)
+        self.disk.replace(full, data, mode)
+
+    def replace_text(self, path: str, text: str, mode: Optional[int] = None) -> None:
+        self.replace_bytes(path, text.encode("utf-8"), mode)
 
     def copy_script(self, source: str, target: str) -> None:
         """`source`'s text whole into `target` (its directories made): executable when it starts with a shebang."""

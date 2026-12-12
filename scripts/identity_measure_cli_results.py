@@ -4,9 +4,8 @@ countries, the measure mode and THE TOOLING HASH (the blobs of the measure's own
 repeat request with the same key answered from it in seconds."""
 from __future__ import annotations
 
-import glob
+import fnmatch
 import hashlib
-import itertools
 import json
 import os
 from typing import Any, List, Optional
@@ -30,26 +29,28 @@ TOOLING = ["scripts/identity-measure", "scripts/identity-tools", "scripts/identi
 TOOLING_GLOBS = ["scripts/ci/identity_takes_check*.py"]
 
 
-def blob(path: str) -> str:
+def blob(files: tool_files.Files, path: str) -> str:
     """git hash-object's id of the file."""
-    with open(path, "rb") as f:
-        data = f.read()
+    data = files.read_bytes(path)
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-def globbed_tooling() -> List[str]:
+def globbed_tooling(files: tool_files.Files) -> List[str]:
     """What the tooling globs match in this checkout."""
-    return list(itertools.chain.from_iterable(glob.glob(os.path.join(ROOT, g)) for g in TOOLING_GLOBS))
+    found: List[str] = []
+    for pattern in TOOLING_GLOBS:
+        directory = os.path.join(ROOT, os.path.dirname(pattern))
+        found += [os.path.join(directory, n) for n in files.list(directory) if fnmatch.fnmatch(n, os.path.basename(pattern))]
+    return found
 
 
-def tooling_paths() -> List[str]:
+def tooling_paths(files: tool_files.Files) -> List[str]:
     """The files the tooling hash covers in this checkout."""
-    return tooling_files(tooling_closure.own_files(tool_files.Files.here(), ROOT, ENTRIES, TOOLING), globbed_tooling(), ROOT)
+    return tooling_files(tooling_closure.own_files(files, ROOT, ENTRIES, TOOLING), globbed_tooling(files), ROOT)
 
 
-def tooling_hash() -> str:
-    found = tooling_paths()
-    return listing_digest([(f, blob(os.path.join(ROOT, f))) for f in found])
+def tooling_hash(files: tool_files.Files) -> str:
+    return listing_digest([(f, blob(files, os.path.join(ROOT, f))) for f in tooling_paths(files)])
 
 
 class Results:
@@ -61,7 +62,7 @@ class Results:
     def key(self, mode: str) -> str:
         s = self.c.state
         text = (f"head={s.commit} base={s.base} recording={s.recording or 'pinned'} countries={s.countries} "
-                f"mode={mode} tooling={tooling_hash()}")
+                f"mode={mode} tooling={tooling_hash(self.c.files)}")
         return f"measure-result-{hashlib.sha256(text.encode()).hexdigest()[:32]}.json"
 
     def lookup(self, mode: str) -> Optional[int]:
@@ -93,9 +94,7 @@ class Results:
         print(stored.get("table") or "", end="", flush=True)
         # the cross-country follow-up reads the countries that moved beside the run, as after a measurement
         self.cached_run = f"cached-{run}"
-        os.makedirs(self.c.measured(self.cached_run), exist_ok=True)
-        with open(self.c.measured(self.cached_run, "moved"), "w") as f:
-            f.write(moved_line(stored))
+        self.c.files.write_text(self.c.measured(self.cached_run, "moved"), moved_line(stored))
         return int(stored["verdict"])
 
     def download(self, name: str) -> Any:
@@ -104,8 +103,7 @@ class Results:
                                       self.c.gh_timeout):
             return None
         try:
-            with open(target) as f:
-                return json.load(f)
+            return json.loads(self.c.files.read_text(target))
         except (OSError, ValueError):
             return None
 
@@ -115,23 +113,21 @@ class Results:
     def store_as(self, name: str, verdict: int, run: str, table: str, moved: str = "") -> None:
         """Best effort, said when it fails."""
         o, s = self.c.o, self.c.state
-        if not stores(caching(o.no_cache, o.no_store, o.json), verdict, table, table_bytes(table)):
+        if not stores(caching(o.no_cache, o.no_store, o.json), verdict, table, table_bytes(self.c.files, table)):
             return
-        with open(table) as f:
-            text = f.read()
+        text = self.c.files.read_text(table)
         record = {"key": name, "head": s.commit, "base": s.base, "recording": s.recording or "pinned",
                   "countries": s.countries, "verdict": verdict, "run": run, "stored_at": int(self.c.now()),
-                  "moved": read_stripped(moved), "table": text, "transient": self.transient(run)}
+                  "moved": read_stripped(self.c.files, moved), "table": text, "transient": self.transient(run)}
         path = os.path.join(self.c.scratch_dir(), name)
-        with open(path, "w") as f:
-            json.dump(record, f)
+        self.c.files.write_text(path, json.dumps(record))
         say(store_message(self.c.github.succeeds(["release", "upload", self.release, path, "--clobber"], 300), name,
                           self.release))
 
     def transient(self, run: str) -> Any:
         """The run's transient numbers per country (identity_measure.py --transient-out), {} when it wrote none."""
         try:
-            return json.loads(read_stripped(self.c.measured(run, "transient")) or "{}")
+            return json.loads(read_stripped(self.c.files, self.c.measured(run, "transient")) or "{}")
         except ValueError:
             return {}
 
@@ -140,20 +136,17 @@ class Results:
         o, s = self.c.o, self.c.state
         if not caching(o.no_cache, o.no_store, o.json):
             return
-        os.makedirs(self.c.measured(run), exist_ok=True)
         fields: List[str] = [self.key(mode), s.commit, s.base, s.recording or "pinned", s.countries]
-        with open(self.c.measured(run, "result-key"), "w") as f:
-            f.write(result_key_line(fields))
+        self.c.files.write_text(self.c.measured(run, "result-key"), result_key_line(fields))
 
 
-def table_bytes(table: str) -> int:
+def table_bytes(files: tool_files.Files, table: str) -> int:
     """The size of the table file, 0 when none is named."""
-    return os.path.getsize(table) if table else 0
+    return files.size(table) if table else 0
 
 
-def read_stripped(path: str) -> str:
+def read_stripped(files: tool_files.Files, path: str) -> str:
     try:
-        with open(path) as f:
-            return f.read().rstrip("\n")
+        return files.read_text(path).rstrip("\n")
     except OSError:
         return ""

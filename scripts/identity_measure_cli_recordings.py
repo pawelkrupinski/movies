@@ -90,7 +90,7 @@ class Recordings:
         LANDABLE and two or more countries moved."""
         if verdict != 0 or self.c.o.recordings != "auto":
             return verdict
-        moved = read_stripped(self.c.measured(run, "moved"))
+        moved = read_stripped(self.c.files, self.c.measured(run, "moved"))
         if "," not in moved:
             return 0
         say(f"CROSS-COUNTRY: takes moved in {moved} -- measuring the other recordings for them (--one-recording skips this)")
@@ -109,8 +109,7 @@ class Recordings:
         worst = 0
         for (run, _), log, code in zip(jobs, logs, codes):
             print(f"\n── recording {run} ──")
-            with open(log) as f:
-                sys.stdout.write(f.read())
+            sys.stdout.write(self.c.files.read_text(log))
             worst = worse(worst, code)
         sys.stdout.flush()
         return worst

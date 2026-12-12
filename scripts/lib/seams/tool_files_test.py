@@ -66,6 +66,12 @@ class Contract:
             self.assertTrue(self.f.is_dir("a/b") and self.f.is_file("a/b/c.txt") and self.f.is_file("d/e.txt"))
             self.assertFalse(self.f.is_file("a/b") or self.f.is_dir("a/b/c.txt") or self.f.exists("nowhere"))
 
+        def test_replaced_bytes_are_the_whole_file_in_a_directory_made_for_them(self) -> None:
+            self.f.replace_bytes("cache/trace.gz", b"\x1f\x8b one")
+            self.f.replace_bytes("cache/trace.gz", b"\x1f\x8b two")
+            self.assertEqual(b"\x1f\x8b two", self.f.read_bytes("cache/trace.gz"))
+            self.assertEqual(["trace.gz"], self.f.list("cache"))
+
         def test_a_replacement_is_whole_and_a_block_that_raises_leaves_the_old_file(self) -> None:
             self.f.replace_text("state.json", "old")
             self.f.replace_text("state.json", "new")

@@ -75,8 +75,7 @@ class Measure:
         patterns = self.paths.patterns("HEAD")
         if patterns is None:
             raise Die("HEAD has no .github/convergence-paths.txt")
-        with open(patterns) as f:
-            sys.stdout.write(f.read())
+        sys.stdout.write(self.c.files.read_text(patterns))
         return 0
 
     def commit(self) -> str:

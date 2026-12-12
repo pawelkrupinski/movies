@@ -88,7 +88,7 @@ class RealToolsClosureTest(unittest.TestCase):
         self.assertEqual([], [p for p in keyed if p.endswith("_test.py")])
 
     def test_the_measure_hash_covers_the_lib_and_ci_modules_it_imports_and_of_the_what_if_only_its_transient_judge(self) -> None:
-        keyed = measure.tooling_paths()
+        keyed = measure.tooling_paths(tool_files.Files.here())
         for path in ("scripts/identity_measure_cli_results.py", "scripts/ci/identity_judgements.py", "scripts/ci/identity_takes.py",
                      "scripts/ci/identity_impact.py", "scripts/lib/identity_tooling/identity_measure_refs.py",
                      "scripts/lib/vcs/tool_github.py", "scripts/ci/identity_takes_check_paths.py"):
@@ -98,7 +98,7 @@ class RealToolsClosureTest(unittest.TestCase):
         self.assertEqual([], [p for p in keyed if p.endswith("_test.py")])
 
     def test_neither_hash_covers_a_lib_module_the_tools_never_import(self) -> None:
-        for keyed in (what_if.own_files(REPO), measure.tooling_paths()):
+        for keyed in (what_if.own_files(REPO), measure.tooling_paths(tool_files.Files.here())):
             self.assertNotIn("scripts/lib/web_templates/twirl_scripts.py", keyed)
 
 

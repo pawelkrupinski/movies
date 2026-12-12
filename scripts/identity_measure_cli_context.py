@@ -15,6 +15,7 @@ from vcs import tool_github  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_python  # noqa: E402
+from seams import tool_files  # noqa: E402
 from processes import tool_shell  # noqa: E402
 from identity_measure_cli_options import Options  # noqa: E402
 
@@ -66,8 +67,9 @@ class State:
 
 class Context:
     def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, scratch: str,
-                 clock: Callable[[], float], now: Callable[[], float]) -> None:
+                 clock: Callable[[], float], now: Callable[[], float], files: tool_files.Files) -> None:
         self.o, self.env, self.runner, self.scratch, self.clock, self.now = o, env, runner, scratch, clock, now
+        self.files = files
         self.gh_timeout = float(env.get("IDENTITY_MEASURE_GH_TIMEOUT") or 90)
         self.poll = int(env.get("IDENTITY_MEASURE_POLL") or 30)
         self.github = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
@@ -90,7 +92,7 @@ class Context:
     def scratch_dir(self) -> str:
         self.scratches += 1
         path = os.path.join(self.scratch, str(self.scratches))
-        os.makedirs(path)
+        self.files.make_directories(path)
         return path
 
     def oneline(self, commit: str) -> str:
@@ -125,8 +127,7 @@ class Context:
         text = self.git.out("show", spec, quiet=True)
         if text is None:
             return False
-        with open(path, "w") as f:
-            f.write(text)
+        self.files.write_text(path, text)
         return True
 
     def classify(self, directory: str, judgements: str, rows: str, table: str, more: List[str]) -> int:
@@ -138,6 +139,5 @@ class Context:
         sys.stdout.write(done.stdout)
         sys.stdout.flush()
         sys.stderr.write(done.stderr)
-        with open(table, "w") as f:
-            f.write(done.stdout)
+        self.files.write_text(table, done.stdout)
         return done.code

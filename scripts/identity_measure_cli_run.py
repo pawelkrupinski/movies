@@ -4,7 +4,6 @@ it measured a commit this clone has, its verdict stored under a --no-wait dispat
 deleted."""
 from __future__ import annotations
 
-import os
 from datetime import datetime
 from typing import Optional
 
@@ -51,7 +50,7 @@ class CollectRun:
         return verdict
 
     def say_cross_country(self, run: str, sha: str, base: str) -> None:
-        moved = read_stripped(self.c.measured(run, "moved"))
+        moved = read_stripped(self.c.files, self.c.measured(run, "moved"))
         if "," in moved:
             say(f"CROSS-COUNTRY: takes moved in {moved} -- before landing, measure the other recordings too (THE "
                 "RECORDINGS):")
@@ -92,11 +91,11 @@ class CollectRun:
         judgements."""
         c, s = self.c, self.c.state
         key_file = c.measured(run, "result-key")
-        if not (os.path.isfile(key_file) and os.path.getsize(key_file)) or not s.collected_judgements:
+        if not (c.files.is_file(key_file) and c.files.size(key_file)) or not s.collected_judgements:
             return
-        key, s.commit, s.base, s.recording, s.countries = result_key_fields(read_stripped(key_file))
+        key, s.commit, s.base, s.recording, s.countries = result_key_fields(read_stripped(c.files, key_file))
         own = (c.git.out("rev-parse", "-q", "--verify", f"{s.commit}:{JUDGEMENTS}", quiet=True) or "").strip()
-        if blob(s.collected_judgements) == own:
+        if blob(c.files, s.collected_judgements) == own:
             self.results.store_as(key, verdict, run, s.collected_table, c.measured(run, "moved"))
         else:
             say(f"cache: not stored -- classified with this checkout's judgements, not {s.commit[:9]}'s")
