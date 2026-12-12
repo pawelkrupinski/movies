@@ -140,16 +140,24 @@ class WidthTest(ScriptTestsCase):
     def test_wide_tests_share_the_grant_as_a_budget_not_a_reservation(self) -> None:
         """2026-11-27: a 7-core grant, wide tests' extra 6 -- the pool was ONE wide for 13 minutes. Granted 5 cores
         with two 3-wide tests: they never run together (6 > 5), the one core beside one wide test is used, and the
-        rest run beside each other."""
+        rest run beside each other.
+
+        The pool runs the larger files first: w1 alone (w2 does not fit beside it), then w2, p1 and p2 together (5
+        cores), then p3 and p4 as places free. Those three MEET: each stays until all three have started (bounded), so
+        their overlap is the pool's doing, not the host's start latency -- a one-second sleep each read a test started
+        late on a loaded runner as never beside the others (Tool self-tests 48859104337: (4, 2)). Every body is the
+        same text, so the sizes, and with them the order, stay the pool's own."""
         log = self.path("held")
-        body = 'echo "+${AGENTCTL_GOV_WIDTH}" >> "$HELD"; sleep 1; echo "-${AGENTCTL_GOV_WIDTH}" >> "$HELD"'
+        body = ('echo "+${AGENTCTL_GOV_WIDTH}" >> "$HELD"; case "$0" in *w2-test.sh|*p1-test.sh|*p2-test.sh) '
+                'echo met >> "$MET"; for _ in $(seq 1 300); do [ "$(grep -c met "$MET")" -ge 3 ] && break; sleep 0.1; '
+                'done;; esac; echo "-${AGENTCTL_GOV_WIDTH}" >> "$HELD"')
         for n in (1, 2):
             self.put(f"scripts/budget/w{n}-test.sh", f"# script-test-width: 3\n{body}")
         for n in (1, 2, 3, 4):
             self.put(f"scripts/budget/p{n}-test.sh", body)
         done = self.runner("scripts/budget", env=self.governed(self.agentctl, {
             "GOV_FEATURES": "admit cores route width grant", "GOV_GRANT": "5", "HELD": log, "CORES": "16",
-            "PATH": self.path("cores-bin") + os.pathsep + self.env()["PATH"]}))
+            "MET": self.path("met"), "PATH": self.path("cores-bin") + os.pathsep + self.env()["PATH"]}))
         self.assertEqual(0, done.code, done.output)
         self.assertIn("6 script test(s), 6 at a time, within 5 cores", done.stdout)
         held, peak, tests, most = 0, 0, 0, 0
