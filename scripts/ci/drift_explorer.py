@@ -37,6 +37,7 @@ from itertools import chain
 from typing import Iterable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 import drift_seeds  # noqa: E402
 import header_tsv  # noqa: E402
 
@@ -88,8 +89,7 @@ def flip_rows(path: str, text: str) -> list[list[str]]:
 
 
 def _flip_rows(path: str) -> list[list[str]]:
-    with open(path, newline="", encoding="utf-8") as f:
-        return flip_rows(path, f.read())
+    return flip_rows(path, ci_machine.read_text(path, encoding="utf-8"))
 
 
 def lowest_seed_rows(have: set[tuple[str, str, str]], flips: Iterable[list[str]], date: str, ref: str) -> list[list[str]]:
@@ -140,8 +140,7 @@ def file(asset: str, backlog: str, seeds: str, owner: str) -> list[str]:
         drift_seeds.add(key[0], int(r["seed"]), f"explorer: {key[1]} \"{key[2]}\"", r.get("firstSeen", ""), path=seeds)
         filed.append(f"filed {key[0]} {r['seed']} {key[1]} | {key[2]}")
     if rows:
-        with open(backlog, "a", encoding="utf-8") as f:
-            f.write("".join("\t".join(clean(c) for c in row) + "\n" for row in rows))
+        ci_machine.append_text(backlog, "".join("\t".join(clean(c) for c in row) + "\n" for row in rows), encoding="utf-8")
     return filed
 
 

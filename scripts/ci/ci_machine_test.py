@@ -46,6 +46,15 @@ class Files(unittest.TestCase):
             ci_machine.write_text(path, '{"t": "é"}\n\n{"t": "b"}', encoding="utf-8")
             self.assertEqual(list(ci_machine.lines(path, encoding="utf-8")), ['{"t": "é"}\n', "\n", '{"t": "b"}'])
 
+    def test_read_bytes_is_the_whole_file_unchanged(self) -> None:
+        with ci_machine.scratch() as directory:
+            path = os.path.join(directory, "e.bin")
+            with open(path, "wb") as f:
+                f.write(b"#!/x\r\n\xff\x00")
+            self.assertEqual(ci_machine.read_bytes(path), b"#!/x\r\n\xff\x00")
+            with self.assertRaises(FileNotFoundError):
+                ci_machine.read_bytes(os.path.join(directory, "absent"))
+
     def test_append_text_takes_an_encoding(self) -> None:
         with ci_machine.scratch() as directory:
             path = os.path.join(directory, "d.txt")

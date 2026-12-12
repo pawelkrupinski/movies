@@ -8,13 +8,15 @@ Usage: reusable_workflow_inputs.py [workflow dir]   (default: this repository's 
 problem, exits 1 on any. A value that is one whole `${{ }}` expression is typed by GitHub when it runs and passes, unless
 the expression is a quoted literal; a literal is typed as YAML types it."""
 
-import glob
 import os
 import re
 import sys
 from typing import Any, Dict, List
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
+
 LOCAL_CALL = re.compile(r"^\./\.github/workflows/([\w.-]+\.ya?ml)$")
 WHOLE_EXPRESSION = re.compile(r"^\$\{\{(.*)}}$", re.S)
 QUOTED = re.compile(r"""^\s*(?:'(?:[^']|'')*'|"[^"]*")\s*$""")
@@ -22,8 +24,7 @@ NUMBER = re.compile(r"^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$")
 
 
 def read(path):
-    with open(path) as f:
-        return f.read()
+    return ci_machine.read_text(path)
 
 
 # What a line holds that hides a `#`, or is one: an expression `${{ }}`, a quoted string (to the line's end when never
@@ -158,7 +159,7 @@ def _call_problems(where: str, callee: str, texts: Dict[str, str], given: Dict[s
 
 
 def _workflow_texts(workflow_dir: str) -> Dict[str, str]:
-    return {os.path.basename(p): read(p) for p in sorted(glob.glob(os.path.join(workflow_dir, "*.y*ml")))}
+    return {os.path.basename(p): read(p) for p in ci_machine.glob(os.path.join(workflow_dir, "*.y*ml"))}
 
 
 def problems(workflow_dir: str) -> List[str]:

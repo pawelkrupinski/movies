@@ -23,7 +23,6 @@ import io
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tokenize
@@ -60,8 +59,7 @@ def _python_by_name(name: str) -> ByName:
 def _first_line(root: str, path: str) -> bytes:
     """The file's first line, empty where it cannot be read."""
     try:
-        with open(os.path.join(root, path), "rb") as f:
-            return f.readline()
+        return ci_machine.read_bytes(os.path.join(root, path)).partition(b"\n")[0]
     except OSError:
         return b""
 
@@ -121,7 +119,7 @@ def floor_interpreter(floor):
     """An interpreter at the floor, or None: this one, $PYTHON_FLOOR_INTERPRETER, python<M.N> on the PATH, /usr/bin/python3."""
     if tuple(sys.version_info[:2]) == tuple(floor):
         return sys.executable
-    candidates = [ci_machine.environment().get("PYTHON_FLOOR_INTERPRETER"), shutil.which(f"python{floor[0]}.{floor[1]}"), "/usr/bin/python3"]
+    candidates = [ci_machine.environment().get("PYTHON_FLOOR_INTERPRETER"), ci_machine.which(f"python{floor[0]}.{floor[1]}"), "/usr/bin/python3"]
     return next((c for c in candidates if c and is_floor(c, floor)), None)
 
 

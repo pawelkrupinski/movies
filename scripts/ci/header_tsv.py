@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import csv
 import os
+import sys
 from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 
 
 def table(lines: Iterable[str]) -> Tuple[List[str], List[Dict[str, str]]]:
@@ -26,10 +30,9 @@ def rows(lines: Iterable[str]) -> List[Dict[str, str]]:
 
 
 def read(path: str, missing_ok: bool = False) -> List[Dict[str, str]]:
-    if missing_ok and not os.path.exists(path):
+    if missing_ok and not ci_machine.exists(path):
         return []
-    with open(path, newline="", encoding="utf-8") as f:
-        return rows(f)
+    return rows(ci_machine.lines(path, encoding="utf-8"))
 
 
 def cell(value: object) -> str:
@@ -37,7 +40,5 @@ def cell(value: object) -> str:
 
 
 def write(path: str, columns: Sequence[str], table: Iterable[Mapping[str, object]]) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\t".join(columns) + "\n")
-        for row in table:
-            f.write("\t".join(cell(row.get(c, "")) for c in columns) + "\n")
+    ci_machine.write_text(path, "\t".join(columns) + "\n"
+                          + "".join("\t".join(cell(row.get(c, "")) for c in columns) + "\n" for row in table), encoding="utf-8")

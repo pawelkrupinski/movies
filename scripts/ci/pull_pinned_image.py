@@ -94,8 +94,7 @@ def pin_in(text: str, name: str, pins: str) -> Pin:
 
 
 def read_pin(pins: str, name: str) -> Pin:
-    with open(pins) as f:
-        return pin_in(f.read(), name, pins)
+    return pin_in(ci_machine.read_text(pins), name, pins)
 
 
 def say(line: str) -> None:

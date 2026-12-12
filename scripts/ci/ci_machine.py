@@ -86,6 +86,12 @@ def read_text(path: str, encoding: Optional[str] = None, errors: Optional[str] =
         return f.read()
 
 
+def read_bytes(path: str) -> bytes:
+    """A file's whole content as bytes."""
+    with open(path, "rb") as f:
+        return f.read()
+
+
 def lines(path: str, encoding: Optional[str] = None) -> Generator[str]:
     """A text file a line at a time (newlines kept, as iterating open(path) gives them): a large export is never held."""
     with open(path, encoding=encoding) as f:

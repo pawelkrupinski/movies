@@ -3,11 +3,12 @@
 runs here over an in-memory ci_machine, so none reaches the disk itself."""
 from __future__ import annotations
 
+import fnmatch
 import os
 import sys
 import unittest
 from contextlib import AbstractContextManager
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, List, Optional
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,7 +16,14 @@ import ci_machine  # noqa: E402
 import coupling_rows  # noqa: E402
 import gating_checks  # noqa: E402
 import js_quality_ratchet  # noqa: E402
+import ci_http_calls  # noqa: E402
+import corpus_shape_diff  # noqa: E402
+import drift_explorer  # noqa: E402
+import header_tsv  # noqa: E402
+import mirror_pinned_images  # noqa: E402
+import pull_pinned_image  # noqa: E402
 import python_floor_lint  # noqa: E402
+import reusable_workflow_inputs  # noqa: E402
 
 
 class InMemoryMachine:
@@ -35,8 +43,21 @@ class InMemoryMachine:
     def exists(self, path: str) -> bool:
         return path in self.files
 
+    def read_bytes(self, path: str) -> bytes:
+        return self.read_text(path).encode("utf-8")
+
+    def lines(self, path: str, encoding: Optional[str] = None) -> Iterator[str]:
+        return iter(self.read_text(path).splitlines(keepends=True))
+
+    def append_text(self, path: str, text: str, encoding: Optional[str] = None) -> None:
+        self.files[path] = self.files.get(path, "") + text
+
+    def glob(self, pattern: str) -> List[str]:
+        return sorted(p for p in self.files if fnmatch.fnmatch(p, pattern))
+
     def patched(self) -> AbstractContextManager[Any]:
-        return mock.patch.multiple(ci_machine, read_text=self.read_text, write_text=self.write_text, exists=self.exists)
+        return mock.patch.multiple(ci_machine, read_text=self.read_text, write_text=self.write_text, exists=self.exists,
+                                   read_bytes=self.read_bytes, lines=self.lines, append_text=self.append_text, glob=self.glob)
 
 
 class ReadsThroughTheMachine(unittest.TestCase):
@@ -68,6 +89,49 @@ class ReadsThroughTheMachine(unittest.TestCase):
         machine = InMemoryMachine({os.path.join("root", python_floor_lint.RUNNER): 'x\nPythonFloor="3.9"\n'})
         with machine.patched():
             self.assertEqual((3, 9), python_floor_lint.floor_of("root"))
+
+    def test_python_floor_first_line_is_read_in_memory(self) -> None:
+        machine = InMemoryMachine({os.path.join("root", "tool"): "#!/usr/bin/env python3\nprint(1)\n"})
+        with machine.patched():
+            self.assertTrue(python_floor_lint._is_python_file("root", "tool"))  # pyright: ignore[reportPrivateUsage]
+            self.assertEqual(b"", python_floor_lint._first_line("root", "absent"))  # pyright: ignore[reportPrivateUsage]
+
+    def test_header_tsv_reads_and_writes_in_memory(self) -> None:
+        machine = InMemoryMachine({})
+        with machine.patched():
+            self.assertEqual([], header_tsv.read("t.tsv", missing_ok=True))
+            header_tsv.write("t.tsv", ["a", "b"], [{"a": "x\ty", "b": 2}])
+            self.assertEqual("a\tb\nx y\t2\n", machine.files["t.tsv"])
+            self.assertEqual([{"a": "x y", "b": "2"}], header_tsv.read("t.tsv"))
+
+    def test_reusable_workflow_inputs_reads_the_workflow_directory_in_memory(self) -> None:
+        machine = InMemoryMachine({"wf/a.yml": "on:\n  push:\njobs:\n  j:\n    runs-on: x\n", "wf/notes.txt": "skip"})
+        with machine.patched():
+            self.assertEqual(["a.yml"], list(reusable_workflow_inputs._workflow_texts("wf")))  # pyright: ignore[reportPrivateUsage]
+
+    def test_pinned_image_tools_read_the_pins_in_memory(self) -> None:
+        machine = InMemoryMachine({"pins.tsv": "# c\nbase\timg@sha256:aa\tmirror\n"})
+        with machine.patched():
+            self.assertEqual(("base", "img@sha256:aa", "mirror"), mirror_pinned_images.rows("pins.tsv")[0])
+            self.assertEqual(pull_pinned_image.Pin("img@sha256:aa", "mirror"), pull_pinned_image.read_pin("pins.tsv", "base"))
+
+    def test_http_calls_read_every_tsv_and_append_the_summary_in_memory(self) -> None:
+        header = "service\tphase\toutcome\tcount\n"
+        machine = InMemoryMachine({"d/1.tsv": header + "tmdb\tp\tok\t2\n", "d/2.tsv": header + "tmdb\tp\tok\t3\n"})
+        with machine.patched():
+            self.assertEqual({("tmdb", "p", "ok"): 5}, ci_http_calls.read("d"))
+
+    def test_corpus_shape_diff_reads_specs_and_appends_summary_in_memory(self) -> None:
+        machine = InMemoryMachine({"b/corpus-shape-recorded-pl-s.txt": "k\tv\tl\twhat\n"})
+        with machine.patched():
+            self.assertEqual(["s"], list(corpus_shape_diff.specs_of("b", "pl")))
+            self.assertEqual(["k\tv\tl\twhat"], corpus_shape_diff._lines_of("b/corpus-shape-recorded-pl-s.txt"))  # pyright: ignore[reportPrivateUsage]
+
+    def test_drift_explorer_reads_the_flips_in_memory(self) -> None:
+        text = "\t".join(drift_explorer.FLIP_COLUMNS) + "\npl\t7\tx\ty\n"
+        machine = InMemoryMachine({"flips.tsv": text})
+        with machine.patched():
+            self.assertEqual(drift_explorer.flip_rows("flips.tsv", text), drift_explorer._flip_rows("flips.tsv"))  # pyright: ignore[reportPrivateUsage]
 
 
 if __name__ == "__main__":

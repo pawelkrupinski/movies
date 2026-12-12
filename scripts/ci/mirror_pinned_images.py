@@ -76,8 +76,7 @@ def pin_rows(text: str) -> List[Tuple[str, str, str]]:
 
 def rows(pins: str) -> List[Tuple[str, str, str]]:
     """The pin rows of the file `pins`."""
-    with open(pins) as f:
-        return pin_rows(f.read())
+    return pin_rows(ci_machine.read_text(pins))
 
 
 class Mirror:

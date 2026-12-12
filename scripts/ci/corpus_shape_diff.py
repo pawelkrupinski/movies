@@ -25,12 +25,12 @@ specs did not run): no verdict. A spec only the head has (one the change brings)
 from __future__ import annotations
 
 import argparse
-import glob
 import os
 import sys
 from typing import Iterator
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 from report_fields import cell  # noqa: E402
 
 
@@ -38,12 +38,11 @@ def specs_of(directory, cc):
     """{spec: path} of every corpus-shape file `directory` holds for `cc`'s recorded corpus -- each spec writes its own,
     findings or none, so a spec absent from it did not run there."""
     prefix = f"corpus-shape-recorded-{cc}-"
-    return {os.path.basename(p)[len(prefix):-len(".txt")]: p for p in glob.glob(os.path.join(directory, prefix + "*.txt"))}
+    return {os.path.basename(p)[len(prefix):-len(".txt")]: p for p in ci_machine.glob(os.path.join(directory, prefix + "*.txt"))}
 
 
 def _lines_of(path: str) -> list[str]:
-    with open(path, encoding="utf-8") as f:
-        return f.read().splitlines()
+    return ci_machine.read_text(path, encoding="utf-8").splitlines()
 
 
 def _spec_findings(spec: str, lines: list[str]) -> Iterator[tuple[tuple[str, str, str, str], str]]:
@@ -138,8 +137,7 @@ def main(argv=None):
     text, md = render(a.cc, found, a.base_name, a.head_name)
     print(text)
     if a.summary:
-        with open(a.summary, "a", encoding="utf-8") as f:
-            f.write(md)
+        ci_machine.append_text(a.summary, md, encoding="utf-8")
     return 1 if found["new"] else 0
 
 

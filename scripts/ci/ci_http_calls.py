@@ -22,7 +22,6 @@ Test: python3 scripts/ci/ci_http_calls_test.py
 """
 import argparse
 import csv
-import glob
 import os
 import sys
 from typing import Dict, Iterable, Mapping, Tuple
@@ -50,9 +49,8 @@ def totals_of(rows: Iterable[Mapping[str, str]]) -> Dict[Tuple[str, str, str], i
 def read(directory):
     """{(service, phase, outcome): count} over every process's TSV."""
     rows = []
-    for path in sorted(glob.glob(os.path.join(directory, "*.tsv"))):
-        with open(path, encoding="utf-8") as handle:
-            rows += csv.DictReader(handle, delimiter="\t")
+    for path in ci_machine.glob(os.path.join(directory, "*.tsv")):
+        rows += csv.DictReader(ci_machine.lines(path, encoding="utf-8"), delimiter="\t")
     return totals_of(rows)
 
 
@@ -113,8 +111,7 @@ def main(argv=None, out=sys.stdout):
     print(markdown, file=out)
     summary = ci_machine.environment().get("GITHUB_STEP_SUMMARY")
     if summary:
-        with open(summary, "a", encoding="utf-8") as handle:
-            handle.write(markdown)
+        ci_machine.append_text(summary, markdown, encoding="utf-8")
     if args.push:
         payload = otlp_payload(totals, args.country, args.row, args.run_id, args.workflow)
         print(push(payload, ci_machine.environment().get("GRAFANA_URL"), ci_machine.environment().get("GRAFANA_ANNOTATION_TOKEN")), file=out)
