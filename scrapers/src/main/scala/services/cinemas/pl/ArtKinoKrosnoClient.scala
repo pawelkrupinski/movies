@@ -85,7 +85,7 @@ object ArtKinoKrosnoClient {
         case text: TextNode =>
           ScrapeClock.parseHHmm(text.text).foreach(time => { pending = Some(time); versionOpen = false })
           if (versionOpen) versionNote.findFirstMatchIn(text.text).foreach { note =>
-            slots.update(slots.size - 1, slots.last.copy(format = FormatTags.formatTokensIn(note.group(1))))
+            slots.lastOption.foreach(last => slots.update(slots.size - 1, last.copy(format = FormatTags.formatTokensIn(note.group(1)))))
             versionOpen = false
           }
         case link: Element if link.tagName == "a" && link.attr("href").contains("wydarzenie") =>
