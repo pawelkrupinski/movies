@@ -35,14 +35,20 @@ class Cinema1ClientSpec extends AnyFlatSpec with Matchers {
     results.map(_.cinema).toSet shouldBe Set(Cinema1Gdansk)
   }
 
-  it should "read title, runtime, year, countries, genres, poster, cast and director off /movie/{id}" in {
+  it should "read title, runtime, year bound, countries, genres, poster, cast and director off /movie/{id}" in {
     val m = byTitle("MARSUPILAMI")
     m.movie.runtimeMinutes shouldBe Some(99)
-    m.movie.releaseYear    shouldBe Some(2026)
+    m.movie.releaseYear    shouldBe None   // the page states no production year: its Polish premiere date only bounds one
+    m.movie.releaseYearUpperBound shouldBe Some(2026)
     m.movie.countries      shouldBe Seq("France")
     m.movie.genres         shouldBe Seq("Familijny", "Komedia")
     m.posterUrl            shouldBe Some("https://medstore.cinemaone.pl/MARSUPILAMIplakatB1net.jpg")
     m.cast                 shouldBe Seq("Gérard Jugnot", "Didier Bourdon", "Paco Boisson")
+  }
+
+  it should "carry the film's original title where the page states one" in {
+    byTitle("NIEBO NAD NORMANDIĄ").movie.originalTitle shouldBe Some("Pressure")
+    byTitle("MARSUPILAMI").movie.originalTitle shouldBe None
   }
 
   it should "split a multi-country co-production into one Movie.countries entry per country" in {

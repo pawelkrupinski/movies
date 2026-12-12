@@ -42,6 +42,7 @@ class CyfroweKinoClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     film.movie.title should not include "15.06"
     film.movie.title.toLowerCase(java.util.Locale.ROOT) should not include "napisy"
     film.movie.title.toLowerCase(java.util.Locale.ROOT) should not include "dkf"
+    film.movie.runtimeMinutes shouldBe Some(90)   // "01 h 30 min"
   }
 
   it should "carry a poster for every film" in {

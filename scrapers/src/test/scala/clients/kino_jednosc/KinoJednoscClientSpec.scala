@@ -31,4 +31,15 @@ class KinoJednoscClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     val film = movies.titledLike("władcy wszechświata")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 12, 17, 15))
   }
+
+  it should "read genres, countries, age, runtime, synopsis and trailer off the film page's info rows" in {
+    val film = movies.titledLike("skarpetek")
+    film.movie.genres shouldBe Seq("Animacja", "Dla dzieci")
+    film.movie.countries shouldBe Seq("Polska", "Portugalia")
+    film.movie.runtimeMinutes shouldBe Some(55)
+    film.ageRating shouldBe None   // "Od lat: b.o."
+    film.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=rlbMGC8txgQ")
+    film.synopsis.value should startWith("Najbardziej odlotowi bohaterowie")
+    movies.titledLike("objawienia").ageRating.isDefined shouldBe true
+  }
 }

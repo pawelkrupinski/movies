@@ -71,7 +71,8 @@ class Cinema1Client(
       distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.asGrouped) { (movieId, _, showtimes) =>
       movieById.getOrElse(movieId, None).map { m =>
         CinemaMovie(
-          movie     = Movie(m.title, m.runtimeMinutes, m.releaseYear, countries = m.countries, genres = m.genres),
+          movie     = Movie(m.title, m.runtimeMinutes, m.releaseYear, countries = m.countries, genres = m.genres,
+                          originalTitle = m.originalTitle, releaseYearUpperBound = m.premiereYear),
           cinema    = cinema,
           posterUrl = m.posters.headOption,
           synopsis  = m.synopsis,
@@ -105,7 +106,8 @@ object Cinema1Client {
   private[cinemas] case class MovieInfo(
     title: String, synopsis: Option[String], cast: Seq[String], director: Seq[String],
     runtimeMinutes: Option[Int], releaseYear: Option[Int], countries: Seq[String],
-    genres: Seq[String], posters: Seq[String], ageRating: Option[String])
+    genres: Seq[String], posters: Seq[String], ageRating: Option[String],
+    originalTitle: Option[String], premiereYear: Option[Int])
 
   /** One screening → a `RawScreening`, or `None` on a malformed entry (missing
    *  id/movieId/screenId, or an unparseable `screeningTimeFrom`) — dropped
@@ -155,10 +157,9 @@ object Cinema1Client {
       cast           = splitNames((j \ "filmCast").asOpt[String]),
       director       = splitNames((j \ "director").asOpt[String]),
       runtimeMinutes = (j \ "duration").asOpt[Int].filter(_ > 0),
-      // `yearOfProduction` is populated only occasionally; the Polish
-      // premiere date's year is a reliable fallback when it's blank.
-      releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => y.toIntOption)
-                         .orElse((j \ "premiereDate").asOpt[String].flatMap(d => TimeValue.of(OffsetDateTime.parse(d).getYear))),
+      // `yearOfProduction` is populated only occasionally; the Polish premiere date is a distribution date,
+      // never the film's year, so it bounds the year (`premiereYear`) instead.
+      releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => y.toIntOption),
       // A co-production ("UK, France, The United States of America") is one
       // comma-joined string with a stray leading space; split into one
       // Movie.countries entry per country, matching every other scraper.
@@ -168,7 +169,9 @@ object Cinema1Client {
       posters        = (j \ "posters").asOpt[Seq[String]].getOrElse(Seq.empty).filter(_.nonEmpty),
       ageRating      = AgeRating.normalizeDroppingNoRestriction(
                          (j \ "ratings").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-                           .flatMap(r => (r \ "value").asOpt[String]).headOption)
+                           .flatMap(r => (r \ "value").asOpt[String]).headOption),
+      originalTitle  = jsonText(j \ "originalTitle").filterNot(_.equalsIgnoreCase(t)),
+      premiereYear   = ScraperParse.premiereYear(jsonText(j \ "premiereDate"))
     )
 
   private def splitNames(raw: Option[String]): Seq[String] =

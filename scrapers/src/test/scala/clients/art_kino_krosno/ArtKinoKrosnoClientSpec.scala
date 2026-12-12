@@ -48,6 +48,11 @@ class ArtKinoKrosnoClientSpec extends AnyFlatSpec with Matchers with OptionValue
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 8, 2, 13, 45))
   }
 
+  it should "read the '/2D dubbing/' and '/napisy/' notes after a title as the screening's version tokens" in {
+    movies.find(_.movie.title == "Pucio").value.showtimes.find(_.dateTime == LocalDateTime.of(2026, 8, 2, 13, 45)).value.format shouldBe List("2D", "DUB")
+    movies.find(_.movie.title == "Ojczyzna").value.showtimes.find(_.dateTime == LocalDateTime.of(2026, 8, 5, 17, 45)).value.format shouldBe List("NAP")
+  }
+
   it should "pin a concrete screening run" in {
     val film = movies.find(_.movie.title == "Zaproszenie").value
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 8, 7, 19, 15))

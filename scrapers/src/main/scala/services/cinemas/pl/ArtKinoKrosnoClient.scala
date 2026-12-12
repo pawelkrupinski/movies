@@ -11,6 +11,7 @@ import org.jsoup.nodes.{Element, Node, TextNode}
 import org.jsoup.select.NodeVisitor
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
+import services.titles.FormatTags
 import tools.{HttpFetch, TimeValue}
 
 /**
@@ -71,14 +72,22 @@ object ArtKinoKrosnoClient {
    *  buried several spans deeper (`<span><span>13:45 -</span> <a>PUCIO</a></span>`).
    *  A time is CONSUMED by the anchor it pairs with, so an anchor with no time
    *  of its own yields nothing rather than borrowing the previous line's. */
+  // The "/2D dubbing/" or "/napisy/" note after a title.
+  private val versionNote = """^\s*/([^/]+)/\s*$""".r
+
   private def slotsIn(p: Element, date: LocalDate): Seq[ScrapedSlot] = {
-    val slots            = Seq.newBuilder[ScrapedSlot]
+    val slots            = scala.collection.mutable.ListBuffer.empty[ScrapedSlot]
     var pending: Option[LocalTime] = None
+    var versionOpen      = false   // the "/2D dubbing/" note follows its title link
 
     p.traverse(new NodeVisitor {
       def head(node: Node, depth: Int): Unit = node match {
         case text: TextNode =>
-          ScrapeClock.parseHHmm(text.text).foreach(time => pending = Some(time))
+          ScrapeClock.parseHHmm(text.text).foreach(time => { pending = Some(time); versionOpen = false })
+          if (versionOpen) versionNote.findFirstMatchIn(text.text).foreach { note =>
+            slots.update(slots.size - 1, slots.last.copy(format = FormatTags.formatTokensIn(note.group(1))))
+            versionOpen = false
+          }
         case link: Element if link.tagName == "a" && link.attr("href").contains("wydarzenie") =>
           val title = ScraperParse.sentenceCase(link.text.trim)
           for {
@@ -88,12 +97,13 @@ object ArtKinoKrosnoClient {
             val page = Option(link.attr("abs:href")).filter(_.nonEmpty)
             slots += ScrapedSlot(title, dt, bookingUrl = page, filmUrl = page)
             pending = None
+            versionOpen = true
           }
         case _ => ()
       }
     })
 
-    slots.result()
+    slots.toList
   }
 
   /** The screening date from the `<p>`'s `font-size: x-large` header span,

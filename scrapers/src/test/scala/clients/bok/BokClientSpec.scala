@@ -49,7 +49,14 @@ class BokClientSpec extends AnyFlatSpec with Matchers {
     val m = naBokuByT("Drzewo magii") // "Drzewo magii | PREMIERA" with the promo tag dropped
     m.movie.runtimeMinutes shouldBe Some(110)
     m.showtimes.head shouldBe
-      Showtime(LocalDateTime.of(2026, 6, 7, 15, 30), Some("https://iframe17.biletyna.pl/event/view/id/665164"), None, Nil)
+      Showtime(LocalDateTime.of(2026, 6, 7, 15, 30), Some("https://iframe17.biletyna.pl/event/view/id/665164"), None, List("DUB"))
+  }
+
+  it should "read the age and the trailer off the detail page, and the version beside the age onto each showtime" in {
+    naBokuByT("Drzewo magii").ageRating shouldBe Some("7+")
+    naBokuByT("Drzewo magii").trailerUrl.isDefined shouldBe true
+    naBokuByT("Zawodowcy").ageRating shouldBe Some("15+")
+    all(naBokuByT("Zawodowcy").showtimes.map(_.format)) shouldBe List("NAP")
   }
 
   it should "keep the recurring-programme banner so distinct films don't collapse onto it" in {

@@ -118,6 +118,16 @@ class IksorisBookingClientSpec extends AnyFlatSpec with Matchers with OptionValu
     bck.find(_.movie.title == "Lalka").value.movie.genres shouldBe Seq("Dramat", "Romans")
   }
 
+  it should "carry the age rating the description states and the Filmweb id the title's link ends in" in {
+    val buntownik = bck.find(_.movie.title == "Buntownik").value
+    buntownik.ageRating shouldBe Some("15+")
+    buntownik.externalIds shouldBe Map("filmweb" -> "10078982")
+    bck.find(_.movie.title == "Lalka").value.ageRating shouldBe Some("13+")
+    val rieu = bck.find(_.movie.title.startsWith("André Rieu")).value
+    rieu.ageRating shouldBe None
+    rieu.externalIds shouldBe empty
+  }
+
   it should "take the production year from the title's Filmweb link slug, and none from a non-Filmweb link" in {
     bck.find(_.movie.title == "Lalka").value.movie.releaseYear.value shouldBe 2026
     bck.find(_.movie.title == "Buntownik").value.movie.releaseYear.value shouldBe 2026

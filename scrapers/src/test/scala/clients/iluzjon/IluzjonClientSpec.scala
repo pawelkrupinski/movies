@@ -53,7 +53,12 @@ class IluzjonClientSpec extends AnyFlatSpec with Matchers with _root_.clients.to
       Showtime(
         LocalDateTime.of(2026, 6, 5, 15, 30),
         Some("https://bilety.iluzjon.fn.org.pl/MSI/default.aspx?event_id=21750&typetran=1&returnlink=http://www.iluzjon.fn.org.pl/"),
-        Some("Stolica"), Nil
+        Some("Stolica"), List("4K", "NAP")
       )
+  }
+
+  it should "read the recommended age off a family screening's notes" in {
+    byTitle("Niezwykły chłopak").ageRating shouldBe Some("9+")
+    byTitle("Zawieście czerwone latarnie").ageRating shouldBe None
   }
 }
