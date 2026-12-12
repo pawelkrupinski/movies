@@ -17,6 +17,8 @@ replacement) or `InMemoryDisk` (a dict), held alike by tool_files_test.py's cont
   files.under(directory) -> [path]                every file below it, sorted (`os.walk`)
   files.remove(path, missing_ok=True)
   files.read_bytes(path) -> bytes / files.size(path) -> int
+  files.write_bytes(path, data)                   its directories made (a binary file: a copy of a .gz, an image)
+  files.is_link(path)                             a symbolic link (to a file or a directory); `under` never follows one
   with files.scratch(prefix) as directory:        a new empty directory, removed with all below it after the block
   files.mtime(path) -> float                      seconds since the epoch; FileNotFoundError when there is none
   files.remove_tree(path)                         a directory and all below it; nothing there is fine
@@ -53,6 +55,8 @@ class Disk(Protocol):
     def make_directories(self, path: str) -> None: ...
 
     def kind(self, path: str) -> Optional[str]: ...                        # "file", "directory" or None
+
+    def is_link(self, path: str) -> bool: ...                              # a symbolic link; False when there is none
 
     def names(self, directory: str) -> List[str]: ...                      # FileNotFoundError; any order
 
@@ -91,6 +95,9 @@ class LocalDisk:
     def kind(self, path: str) -> Optional[str]:
         return "file" if os.path.isfile(path) else "directory" if os.path.isdir(path) else None
 
+    def is_link(self, path: str) -> bool:
+        return os.path.islink(path)
+
     def names(self, directory: str) -> List[str]:
         return os.listdir(directory)
 
@@ -118,6 +125,7 @@ class InMemoryDisk:
         self.files: Dict[str, bytes] = {}
         self.stamps: Dict[str, float] = {}
         self.directories: Set[str] = {os.sep}
+        self.links: Set[str] = set()  # the paths that are symbolic links (a test marks one: the disk makes none itself)
         self.scratches = 0
 
     def read(self, path: str) -> bytes:
@@ -149,6 +157,9 @@ class InMemoryDisk:
     def kind(self, path: str) -> Optional[str]:
         return "file" if path in self.files else "directory" if path in self.directories else None
 
+    def is_link(self, path: str) -> bool:
+        return path in self.links
+
     def names(self, directory: str) -> List[str]:
         if directory not in self.directories:
             raise FileNotFoundError(directory)
@@ -159,6 +170,7 @@ class InMemoryDisk:
         if path not in self.files:
             raise FileNotFoundError(path)
         del self.files[path], self.stamps[path]
+        self.links.discard(path)
 
     def mtime(self, path: str) -> float:
         if path not in self.stamps:
@@ -256,6 +268,14 @@ class Files:
     def read_bytes(self, path: str) -> bytes:
         return self.disk.read(self.path(path))
 
+    def write_bytes(self, path: str, data: bytes) -> None:
+        full = self.path(path)
+        self.disk.make_directories(os.path.dirname(full))
+        self.disk.write(full, data)
+
+    def is_link(self, path: str) -> bool:
+        return self.disk.is_link(self.path(path))
+
     def size(self, path: str) -> int:
         """A file's size in bytes; FileNotFoundError when there is none."""
         return len(self.disk.read(self.path(path)))
@@ -313,7 +333,8 @@ class Files:
         for name in self.disk.names(directory):
             full = os.path.join(directory, name)
             if self.disk.kind(full) == "directory":
-                yield from self.walk(full)
+                if not self.disk.is_link(full):  # as os.walk: a link to a directory is never followed
+                    yield from self.walk(full)
             else:
                 yield full
 

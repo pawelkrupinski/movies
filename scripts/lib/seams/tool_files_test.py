@@ -124,6 +124,12 @@ class Contract:
             with self.assertRaises(FileNotFoundError):
                 self.f.size("none.txt")
 
+        def test_bytes_are_written_whole_with_their_directories_and_no_path_is_a_link_by_itself(self) -> None:
+            self.f.write_bytes("a/b/x.gz", b"\x1f\x8b\x00\xff")
+            self.f.write_bytes("a/b/x.gz", b"\x00\xfe")
+            self.assertEqual(b"\x00\xfe", self.f.read_bytes("a/b/x.gz"))
+            self.assertFalse(any(self.f.is_link(p) for p in ("a/b/x.gz", "a", "none")))
+
         def test_a_scratch_directory_is_new_empty_and_gone_with_its_contents_after_the_block(self) -> None:
             with self.f.scratch("proof-") as one, self.f.scratch("proof-") as two:
                 self.assertNotEqual(one, two)
@@ -163,6 +169,13 @@ class LocalDiskContractTest(Contract.FilesContract):
         self.assertTrue(os.access(f.path("c/a.py"), os.X_OK))
         self.assertFalse(os.access(f.path("c/b.txt"), os.X_OK))
 
+    def test_a_link_is_told_apart_and_under_never_follows_a_linked_directory(self) -> None:
+        self.f.write_text("real/x.txt", "x")
+        os.symlink(self.f.path("real/x.txt"), self.f.path("file-link"))
+        os.symlink(self.f.path("real"), self.f.path("dir-link"))
+        self.assertEqual([True, True, False], [self.f.is_link(p) for p in ("file-link", "dir-link", "real")])
+        self.assertEqual([self.f.path("file-link"), self.f.path("real/x.txt")], self.f.under("."))
+
     def test_a_replacement_keeps_its_mode(self) -> None:
         self.f.replace_text("run.sh", "#!/bin/sh\n", mode=0o755)
         self.assertEqual(0o755, os.stat(os.path.join(self.directory, "run.sh")).st_mode & 0o777)
@@ -179,6 +192,17 @@ class InMemoryDiskContractTest(Contract.FilesContract):
         self.assertEqual(100.0, self.f.mtime("a.txt"))
         self.f.replace_text("a.txt", "y")
         self.assertEqual(250.0, self.f.mtime("a.txt"))
+
+    def test_a_link_is_told_apart_and_under_never_follows_a_linked_directory(self) -> None:
+        self.f.write_text("real/x.txt", "x")
+        self.f.write_text("file-link", "x")
+        self.f.make_directories("dir-link")
+        assert isinstance(self.f.disk, tool_files.InMemoryDisk)
+        self.f.disk.links.update({self.f.path("file-link"), self.f.path("dir-link")})
+        self.assertEqual([True, True, False], [self.f.is_link(p) for p in ("file-link", "dir-link", "real")])
+        self.assertEqual([self.f.path("file-link"), self.f.path("real/x.txt")], self.f.under("."))
+        self.f.remove("file-link")
+        self.assertFalse(self.f.is_link("file-link"))
 
     def test_a_write_into_no_directory_or_over_one_fails_as_the_disk_would(self) -> None:
         disk = tool_files.InMemoryDisk()
