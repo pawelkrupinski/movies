@@ -38,7 +38,7 @@ object ZachodniopomorskieVenues {
       biletyna(KinoChDKChoszczno, "https://biletyna.pl/Choszczno/Choszczenski-Dom-Kultury"),   // Choszczno
       biletyna(KinoDOKDrawno, "https://biletyna.pl/Drawno/Drawienski-Osrodek-Kultury"),   // Drawno
       biletyna(KinoMGOKRecz, "https://biletyna.pl/Recz/Miejsko-Gminny-Osrodek-Kultury"),   // Recz
-      msi(KinoWolnoscSzczecinek, "https://bilety.sapik.pl"),   // Szczecinek
+      msi(KinoWolnoscSzczecinek, "http://bilety.sapik.pl"),    // Szczecinek: its TLS leaf expired 2026-12-11; plain http serves the same month page
     )
   }
 

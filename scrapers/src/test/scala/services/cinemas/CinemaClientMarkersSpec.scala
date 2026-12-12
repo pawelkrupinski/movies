@@ -151,6 +151,14 @@ class CinemaClientMarkersSpec extends AnyFlatSpec with Matchers {
     sourceUrls("Kino Grażyna") shouldBe "http://bilety.kinostrzelin.pl"
   }
 
+  it should "reach Kino Wolność (Szczecinek) over plain HTTP, whose TLS certificate expired 2026-12-11" in {
+    // And again: bilety.sapik.pl's Certum OV leaf expired on 2026-12-11 15:31 UTC, and
+    // the venue went onto the Filmweb fallback that evening. Plain HTTP serves the MSI
+    // month page (2026-12-12: identical to the `https -k` fetch); only the bare root
+    // 302s to https, and the client never asks for it. Pinned because the scheme IS the fix.
+    sourceUrls("Kino Wolność") shouldBe "http://bilety.sapik.pl"
+  }
+
   it should "omit a venue whose scraper has no stable public page (Multikino is slug-only)" in {
     // MultikinoClient stores only the 4-digit id, which maps to no public URL.
     sourceUrls.get("Multikino Stary Browar") shouldBe None
