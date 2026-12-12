@@ -1,13 +1,15 @@
 package services.cinemas.pl
 
 import java.time.{LocalDate, LocalDateTime}
+import java.util.Locale
 
 
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
-import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
+import services.cinemas.common.{ListingFacts, ListingPageScraper, ScraperParse, SlotsToMovies}
+import services.titles.FormatTags
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, TimeValue}
@@ -61,15 +63,15 @@ class KinoBajkaClient(http: HttpFetch, override val cinema: Cinema, titles: Titl
       }
     }
 
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, group, showtimes) =>
+    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format), SlotsToMovies.byTimeBookingAndFormat) { (title, group, showtimes) =>
       val head = group.first
-      CinemaMovie(
-        movie     = Movie(title, runtimeMinutes = head.runtime),
+      head.facts.onto(CinemaMovie(
+        movie     = head.facts.movie(title),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
         filmUrl   = group.flatMap(_.filmUrl).headOption,
         showtimes = showtimes
-      )
+      ))
     }
   }
 }
@@ -87,7 +89,8 @@ object KinoBajkaClient {
     booking:  Option[String],
     poster:   Option[String],
     filmUrl:  Option[String],
-    runtime:  Option[Int]
+    format:   List[String],
+    facts:    ListingFacts
   )
 
   private def dayDate(id: String): Option[LocalDate] =
@@ -99,13 +102,17 @@ object KinoBajkaClient {
                     .map(t => titles.cinemaClean(TitleRuleKey("kino-bajka"), t.trim)).filter(_.nonEmpty)
     val filmUrl = (film \ "u").asOpt[String].filter(_.nonEmpty)
     val poster  = (film \ "p").asOpt[String].filter(_.nonEmpty).map(ResizedPoster.fullSize)
-    val runtime = (film \ "m").asOpt[String]
-                    .flatMap(ScrapeRuntime.runtimeMinutesIn)
+    val caption = (film \ "m").asOpt[String].map(_.split("·").iterator.map(_.trim).toSeq).getOrElse(Seq.empty)
+    val format  = caption.lift(1).toSeq.flatMap(_.split("/")).flatMap(word => FormatTags.FormatToken.get(word.trim.toLowerCase(Locale.ROOT))).toList
+    val facts   = ListingFacts(
+      runtime   = caption.lastOption.flatMap(ScrapeRuntime.runtimeMinutesIn),
+      genres    = caption.headOption.filterNot(_.contains(" min")).toSeq.flatMap(g => ScraperParse.genreNames(ScraperParse.commaItems(g))),
+      ageRating = (film \ "w").asOpt[String].flatMap(_.toIntOption).filter(_ > 0).map(age => s"$age+"))
 
     title.toSeq.flatMap { t =>
       (film \ "s").asOpt[Seq[JsObject]].getOrElse(Seq.empty).flatMap { slot =>
         (slot \ "g").asOpt[String].flatMap(ScrapeClock.parseHHmm).map { lt =>
-          RawSlot(t, LocalDateTime.of(date, lt), booking, poster, filmUrl, runtime)
+          RawSlot(t, LocalDateTime.of(date, lt), booking, poster, filmUrl, format, facts)
         }
       }
     }

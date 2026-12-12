@@ -118,9 +118,9 @@ private[cinemas] object ScraperParse {
   def minutesIn(text: String): Option[Int] =
     MinutesText.findFirstMatchIn(text).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
 
-  private val HoursMinutes = """(\d+)\s*godz\.?\s*(?:(\d+)\s*min)?""".r
+  private val HoursMinutes = """(\d+)\s*(?:godz\.?|h)\s*(?:(\d+)\s*min)?""".r
 
-  /** A Polish running time, "1 godz. 50 min.", "2 godz.", "95 min." or "95 minut", in minutes; none for no time or 0. */
+  /** A Polish running time, "1 godz. 50 min.", "01 h 30 min", "2 godz.", "95 min." or "95 minut", in minutes; none for no time or 0. */
   def polishRuntime(text: String): Option[Int] =
     HoursMinutes.findFirstMatchIn(text)
       .map(m => m.group(1).toInt * 60 + Option(m.group(2)).fold(0)(_.toInt)).filter(_ > 0)
@@ -216,6 +216,12 @@ private[cinemas] object ScraperParse {
    *  only year signal; `None` for any other link. */
   def filmwebSlugYear(url: String): Option[Int] =
     FilmwebSlugYear.findFirstMatchIn(url).map(_.group(1).toInt)
+
+  private val FilmwebSlugId = """filmweb\.pl/film/.+-(\d+)/?$""".r
+
+  /** The Filmweb film id a film link's slug ends in — `filmweb.pl/film/Mistyczka-2026-10125135` → 10125135. */
+  def filmwebSlugId(url: String): Option[String] =
+    FilmwebSlugId.findFirstMatchIn(url).map(_.group(1))
 
   /** Canonical `https://www.youtube.com/watch?v=<id>` form for a YouTube
     * embed / watch / `youtu.be` URL; Vimeo URLs pass through unchanged for the

@@ -13,6 +13,7 @@ import services.cinemas.common.CinemaScraper
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.titles.FormatTags
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -74,7 +75,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
    *  film's detail page (`details`) files under its date and time on the `movieshow-list` blocks. */
   private def movies(showings: Seq[DayShowing], details: Map[String, Option[Document]], today: LocalDate): Seq[CinemaMovie] = {
     val bookings = details.map((slug, detail) => slug -> detail.toSeq.flatMap(detailBookings(_, today)).toMap)
-    SlotsToMovies.foldBlocks(showings, _.slug, s => s.dateTimes.map(dt => Showtime(dt, bookings(s.slug).get(dt))),
+    SlotsToMovies.foldBlocks(showings, _.slug, s => s.dateTimes.map(dt => Showtime(dt, bookings(s.slug).get(dt), None, versionOf(details(s.slug)))),
       distinctBy = _.dateTime, order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
       buildMovie(slug, group, details(slug), showtimes)
     }
@@ -83,6 +84,10 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
   /** The day tabs: "Dziś" → today (the bare `/<prefix>` URL), then a week of
    *  `/<prefix>,ts:<epoch-seconds>` links whose timestamp is local midnight of
    *  the day. Falls back to today-only if the calendar markup is missing. */
+  /** The version the film page's age row names beside the age ("Ograniczenie wiekowe: 5+ Dubbing"): DUB / NAP / LEK. */
+  private def versionOf(detail: Option[Document]): List[String] =
+    detail.flatMap(metaRow(_, "ograniczenie wiekowe")).toList.flatMap(FormatTags.formatTokensIn)
+
   private def dayLinks(listing: String, today: LocalDate): List[(LocalDate, String)] = {
     val document  = Jsoup.parse(listing)
     val tabs = document.select("div.calendar-submenu-week a.day[href]").asScala.toList
@@ -136,6 +141,8 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
         synopsis  = detail.flatMap(d => Option(d.selectFirst("meta[name=description]")).map(_.attr("content").trim).filter(_.length > 20)),
         cast      = cast,
         director  = director,
+        trailerUrl = detail.flatMap(d => Option(d.selectFirst("p.tukiembed-youtube iframe[src]"))).flatMap(f => ScraperParse.canonicalTrailer(f.attr("src"))),
+        ageRating  = detail.flatMap(metaRow(_, "ograniczenie wiekowe")).flatMap(BokClient.AgeRatingBadge.findFirstIn),
         showtimes = showtimes
       )
     }
@@ -163,6 +170,8 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
 }
 
 object BokClient {
+  private val AgeRatingBadge = """\d{1,2}\+""".r
+
   private val DatePat = """(\d{1,2})\.(\d{1,2})""".r
   private val TimestampPat   = """ts:(\d+)""".r
   // BoK piles two kinds of `|`-delimited decoration onto a title:

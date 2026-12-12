@@ -8,7 +8,7 @@ import models.*
 import models.CountryNames
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{CreditedScreening, ListingFacts, ListingPageScraper, SlotsToMovies, ScrapeClock, ScrapeDates}
+import services.cinemas.common.{CreditedScreening, ListingFacts, ListingPageScraper, ScraperParse, SlotsToMovies, ScrapeClock, ScrapeDates}
 import tools.HttpFetch
 
 /**
@@ -59,17 +59,24 @@ object KinoAgrafkaClient {
    *  country. The year is the first 4-digit token anywhere in the tail. */
   private val DirectoryMarker = "reż."
 
+  // The running time after the year ("91’", "108'", "134‘"): minutes and an apostrophe-like mark.
+  private val RuntimePat = """(\d{2,3})\s*['’‘′]""".r
+
   private[cinemas] def parseMeta(cellText: String): ListingFacts = {
     val index = cellText.indexOf(DirectoryMarker)
     if (index < 0) ListingFacts()
     else {
-      val tail = cellText.substring(index + DirectoryMarker.length)
-      val directors = tail.split(",").iterator.map(_.trim)
-        .takeWhile(seg => !seg.exists(_.isDigit) && !seg.contains("/") && !CountryNames.isPolish(seg))
-        .flatMap(_.split(";")).map(_.trim)   // some films join co-directors with ';'
-        .filter(_.nonEmpty).toSeq
-      val year = YearPat.findFirstMatchIn(tail).map(_.matched.toInt)
-      ListingFacts(directors, year = year)
+      val segments  = cellText.substring(index + DirectoryMarker.length).split(",").iterator.map(_.trim).toSeq
+      val credited  = segments.takeWhile(seg => !seg.exists(_.isDigit) && !seg.contains("/") && !CountryNames.isPolish(seg))
+      val tail      = segments.drop(credited.size).mkString(",")
+      val year      = YearPat.findFirstMatchIn(tail)
+      val countries = ScraperParse.listItems(year.fold(tail.takeWhile(!_.isDigit))(m => tail.take(m.start)))
+      ListingFacts(
+        directors = credited.flatMap(_.split(";")).map(_.trim).filter(_.nonEmpty),   // some films join co-directors with ';'
+        countries = countries,
+        year      = year.map(_.matched.toInt),
+        runtime   = RuntimePat.findFirstMatchIn(year.fold(tail)(m => tail.drop(m.end))).flatMap(_.group(1).toIntOption)
+      )
     }
   }
 

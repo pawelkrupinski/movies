@@ -57,7 +57,7 @@ object CyfroweKinoClient {
       showtimes = parseShowtimes(item).map(_.copy(format = versionOf(rawTitle)))
       if showtimes.nonEmpty
     } yield CinemaMovie(
-      movie     = Movie(title),
+      movie     = Movie(title, runtimeMinutes = Option(item.selectFirst(".amy-movie-field-duration")).flatMap(el => ScraperParse.polishRuntime(el.text))),
       cinema    = cinema,
       posterUrl = Option(item.selectFirst(".amy-movie-item-poster img"))
                     .flatMap(img => if (img.hasAttr("data-src")) ScrapeImages.imageUrl(img, "data-src") else ScrapeImages.largestImageUrl(img)),

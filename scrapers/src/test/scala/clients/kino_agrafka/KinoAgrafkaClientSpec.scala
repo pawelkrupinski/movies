@@ -42,12 +42,16 @@ class KinoAgrafkaClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     val film = fetched.find(_.movie.title == "MILCZĄCA PRZYJACIÓŁKA").value
     film.director shouldBe Seq("Ildiko Enyedi")
     film.movie.releaseYear shouldBe Some(2026)
+    film.movie.countries shouldBe Seq("Niemcy", "Węgry", "Francja", "Chiny")
+    film.movie.runtimeMinutes shouldBe Some(147)
   }
 
   it should "parse multiple comma-separated directors, stopping before the country/year block" in {
     val film = fetched.find(_.movie.title == "ZNAKI PANA ŚLIWKI").value
     film.director shouldBe Seq("Urszula Morga", "Bartosz Mikołajczyk")
     film.movie.releaseYear shouldBe Some(2025)
+    film.movie.countries shouldBe Seq("Polska")
+    film.movie.runtimeMinutes shouldBe Some(72)
   }
 
   // A country whose name carries no digit ("Polska", "Wlk. Brytania") sits in

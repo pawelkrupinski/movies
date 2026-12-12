@@ -50,6 +50,17 @@ class KinoBajkaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     slot.bookingUrl.value shouldBe "https://bajka-lublin.biletpro24.pl/BiletPro24/reservation/screenings"
   }
 
+  it should "read the genres, the version tokens and the age off the caption and the film's `w`" in {
+    val movies   = new KinoBajkaClient(http, KinoBajka, titles = titleNormalizer).fetch()
+    val minionki = movies.titledLike("minionki")
+    minionki.movie.genres shouldBe Seq("Animacja", "Familijny", "Przygodowy")
+    all(minionki.showtimes.map(_.format)) shouldBe List("DUB", "2D")
+    minionki.ageRating shouldBe None
+    val zaproszenie = movies.titledLike("zaproszenie")
+    zaproszenie.ageRating shouldBe Some("15+")
+    all(zaproszenie.showtimes.map(_.format)) shouldBe List("NAP", "2D")
+  }
+
   it should "merge a film's screenings across days into one CinemaMovie" in {
     val movies = new KinoBajkaClient(http, KinoBajka, titles = titleNormalizer).fetch()
 

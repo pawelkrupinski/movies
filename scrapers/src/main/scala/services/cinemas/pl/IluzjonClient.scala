@@ -10,6 +10,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SiteFilmId}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
+import services.titles.FormatTags
 import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
@@ -35,10 +36,12 @@ class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
   private val BaseUrl     = "https://www.iluzjon.fn.org.pl"
   private val ListingUrl  = s"$BaseUrl/repertuar.html"
   private val FilmIdPat   = """filmy/info/(\d+)/""".r
+  private val RecommendedAge = """(?i)wiek:\s*(\d{1,2}\+)""".r   // "Rekomendowany wiek: 7+"
   private val TimeTitlePat = raw"""^${ScrapeClock.ClockParts}\s*-\s*(.+)$$""".r
 
   private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, room: Option[String],
-                             booking: Option[String], poster: Option[String], detailPath: String)
+                             booking: Option[String], poster: Option[String], detailPath: String,
+                             format: List[String], age: Option[String])
 
   protected def siteUrl: String = BaseUrl
 
@@ -52,14 +55,15 @@ class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
       case h3 if h3.tagName == "h3" => IluzjonClient.parseDate(h3.text, today)
     }(rowSlot)
 
-    SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, s.booking, s.room, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
+    SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, s.booking, s.room, s.format), SlotsToMovies.byTimeBookingAndFormat, SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
       val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title),
         cinema    = cinema,
         posterUrl = primary.poster,
         filmUrl   = Some(primary.detailPath),
-        showtimes = showtimes
+        showtimes = showtimes,
+        ageRating = group.flatMap(_.age).headOption
       )
     }
   }
@@ -86,7 +90,9 @@ class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
         val booking = Option(row.selectFirst("div.info-add a[href*=bilety.iluzjon]")).map(_.attr("href")).filter(_.nonEmpty)
         val poster  = Option(row.selectFirst("div.image img[src]")).flatMap(ScrapeImages.largestImageSource).map(ScraperParse.onSite(BaseUrl))
         val detailP = ScraperParse.onSite(BaseUrl)(href.takeWhile(_ != '?'))
-        RawSlot(SiteFilmId(filmId), title, date.atTime(t), room, booking, poster, detailP)
+        val notes   = row.select("div.info-add").text
+        RawSlot(SiteFilmId(filmId), title, date.atTime(t), room, booking, poster, detailP,
+                FormatTags.formatTokensIn(notes), RecommendedAge.findFirstMatchIn(notes).map(_.group(1)))
       }
     }
 }

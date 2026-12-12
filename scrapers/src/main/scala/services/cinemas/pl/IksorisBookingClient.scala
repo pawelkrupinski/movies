@@ -86,7 +86,7 @@ object IksorisBookingClient {
   // "Polska, 90 min, od lat 13, Dramat / Biograficzny" — countries before the
   // runtime; after it, an optional age rating and then the genres.
   private val TermsDescPat = """^(.*?)\s*(\d+)\s*min\b\s*,?\s*(.*)$""".r
-  private val AgeRatingPat = """^od\s+lat\s+\d+\s*,?\s*(.*)$""".r
+  private val AgeRatingPat = """^od\s+lat\s+(\d+)\s*,?\s*(.*)$""".r
 
   private case class RawSlot(
     title:     String,
@@ -97,7 +97,9 @@ object IksorisBookingClient {
     format:    List[String],
     poster:    Option[String],
     year:      Option[Int]    = None,
-    genres:    Seq[String]    = Seq.empty
+    genres:    Seq[String]    = Seq.empty,
+    age:       Option[String] = None,
+    filmwebId: Option[String] = None
   ) extends BookedScreening
 
   def parse(html: String, page: IksorisBookingPage, cinema: Cinema): Seq[CinemaMovie] = {
@@ -111,7 +113,9 @@ object IksorisBookingClient {
                           countries = head.countries, genres = head.genres),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
-        showtimes = showtimes
+        showtimes = showtimes,
+        externalIds = group.flatMap(_.filmwebId).headOption.map("filmweb" -> _).toMap,
+        ageRating   = group.flatMap(_.age).headOption
       )
     }
   }
@@ -187,16 +191,17 @@ object IksorisBookingClient {
       block <- Option(show.selectFirst(".title-block"))
       title <- Some(block.text.trim).filter(_.nonEmpty)
     } yield {
-      val (countries, runtime, genres) = Option(show.selectFirst(".description-block")).map(_.text.trim) match {
+      val (countries, runtime, age, genres) = Option(show.selectFirst(".description-block")).map(_.text.trim) match {
         case Some(TermsDescPat(countriesPart, minutes, rest)) =>
-          val genres = rest match {
-            case AgeRatingPat(genrePart) => commaList(genrePart)
-            case _                       => Seq.empty
+          val (age, genres) = rest match {
+            case AgeRatingPat(years, genrePart) => (Some(s"$years+"), commaList(genrePart))
+            case _                              => (None, Seq.empty)   // free text (a concert's blurb), not a genre list
           }
-          (commaList(countriesPart), minutes.toIntOption, genres)
-        case _ => (Seq.empty, None, Seq.empty)
+          (commaList(countriesPart), minutes.toIntOption, age, genres)
+        case _ => (Seq.empty, None, None, Seq.empty)
       }
-      val tags = show.select(".event-tag").asScala.toSeq.map(_.text.trim)
+      val tags     = show.select(".event-tag").asScala.toSeq.map(_.text.trim)
+      val filmLink = Option(block.selectFirst("a[href]")).map(_.attr("href"))
       RawSlot(
         title     = title,
         dateTime  = LocalDateTime.of(date, time),
@@ -205,8 +210,10 @@ object IksorisBookingClient {
         countries = countries,
         format    = FormatTags.formatTokensIn(tags.mkString(" ")),
         poster    = None,
-        year      = Option(block.selectFirst("a[href]")).flatMap(a => ScraperParse.filmwebSlugYear(a.attr("href"))),
-        genres    = genres
+        year      = filmLink.flatMap(ScraperParse.filmwebSlugYear),
+        genres    = genres,
+        age       = age,
+        filmwebId = filmLink.flatMap(ScraperParse.filmwebSlugId)
       )
     }
 }
