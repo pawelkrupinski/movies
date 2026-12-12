@@ -389,10 +389,11 @@ trait TestWiring extends WorkerWiring {
    *  synchronous stand-in for production's `TaskWorker` pool, each task completed once handled. A
    *  claimant that finds the queue momentarily empty stops; the caller's round loop drains again.
    *
-   *  `handle` answers whether the task was this drain's to work. One it is not (a rating task the detail drain claims) is
-   *  queued again once the claimants stop, for the drain that works it, as production's `TaskWorker` hands every task to
-   *  its own handler: completed unworked, the rating tasks a projection's writes re-ask were lost before the rating drain
-   *  ran (Verify scrape recording #111).
+   *  `handle` answers whether the task was this drain's to work. One it is not, but another drain works ([[drainedTypes]]:
+   *  a rating task the detail drain claims), is queued again once the claimants stop, for that drain, as production's
+   *  `TaskWorker` hands every task to its own handler: completed unworked, the rating tasks a projection's writes re-ask
+   *  were lost before the rating drain ran (Verify scrape recording #111). A task no drain here works is completed, as
+   *  before: queued again it would only come back on every pass.
    *
    *  The detail drain claimed one task at a time on one thread until 2026-10-07: every US pass worked
    *  its few thousand detail tasks as serial round trips, ~23 s of each of the leg's six projections
@@ -413,8 +414,12 @@ trait TestWiring extends WorkerWiring {
     }
     claimants.foreach(Await.result(_, Duration.Inf))
     Option(failure.get).foreach(t => throw t)
+    others.removeIf(task => !drainedTypes(task.taskType))
     requeue(others)
   }
+
+  /** The task types a harness drain works: the detail pass's and the rating phase's. */
+  private lazy val drainedTypes: Set[TaskType] = ratingHandlerByType.keySet ++ Set(TaskType.EnrichDetails, TaskType.ReadVenuePage)
 
   /** `tasks` queued again as they were, stamped now. */
   private def requeue(tasks: java.util.Collection[services.tasks.Task]): Unit =
