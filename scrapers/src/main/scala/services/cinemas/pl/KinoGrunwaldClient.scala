@@ -55,7 +55,7 @@ object KinoGrunwaldClient {
   /** "Dubbing PL" -> DUB, "Napisy PL" -> NAP; "PL" / "Polski" name no version, and a film billed in both ("Dubbing /
     * Napisy PL") says nothing about one screening. */
   private[pl] def versionFormat(version: String): List[String] = {
-    val lower = version.toLowerCase
+    val lower = version.toLowerCase(java.util.Locale.ROOT)
     (lower.contains("dubbing"), lower.contains("napisy")) match {
       case (true, false) => List("DUB")
       case (false, true) => List("NAP")

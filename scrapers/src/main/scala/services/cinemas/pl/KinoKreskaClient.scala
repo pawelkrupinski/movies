@@ -139,7 +139,7 @@ object KinoKreskaClient {
       genres     = labelled(lines, "gatunek").toSeq.flatMap(ScraperParse.commaItems).map(_.capitalize),
       ageRating  = labelled(lines, "kategoria wiekowa"),
       trailerUrl = trailer,
-      format     = labelled(lines, "język").filter(_.toLowerCase.contains("napisy")).map(_ => "NAP").toList)
+      format     = labelled(lines, "język").filter(_.toLowerCase(java.util.Locale.ROOT).contains("napisy")).map(_ => "NAP").toList)
   }
 
   /** The value of a "<label>: <value>" line (the label compared lower-cased), empty values none. */
