@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 from dataclasses import dataclass, field
 from typing import List, Tuple
 
@@ -13,14 +12,14 @@ import drift_seeds
 import identity_drift_ci_runs as runs_
 from identity_drift_ci_runs import Row, open_findings
 from cli import tool_countries
+from seams.tool_files import Files
 
 REPORT_LINE = re.compile(r"^## |^  [0-9]+ listing|^      ")
 
 
-def text(path: str, otherwise: str) -> str:
+def text(files: Files, path: str, otherwise: str) -> str:
     try:
-        with open(path) as f:
-            return f.read().rstrip("\n")
+        return files.read_text(path).rstrip("\n")
     except OSError:
         return otherwise
 
@@ -48,15 +47,16 @@ class Request:
 
 
 class Verdict:
-    def __init__(self, reads: runs_.Runs, request: Request) -> None:
+    def __init__(self, reads: runs_.Runs, request: Request, files: Files) -> None:
         self.reads = reads
         self.r = request
+        self.files = files
         self.base_rows: List[Tuple[Row, str]] = []
         self.tally = Tally()
 
     def collect(self) -> None:
-        shutil.rmtree(self.r.out, ignore_errors=True)
-        os.makedirs(self.r.out)
+        self.files.remove_tree(self.r.out)
+        self.files.make_directories(self.r.out)
         if not self.reads.download(self.r.run, self.r.out):
             runs_.say(f"could not download run {self.r.run}'s identity-drift artifacts (each row's verdict still stands)")
         for run in self.r.base_ids:
@@ -64,7 +64,7 @@ class Verdict:
             if rows is None:
                 runs_.say(f"could not read baseline run {run}'s jobs")
             self.base_rows += [(row, run) for row in rows or []]
-            shutil.copytree(self.reads.base(run), os.path.join(self.r.out, f"base-{run}"))
+            self.files.copy_tree(self.reads.base(run), os.path.join(self.r.out, f"base-{run}"))
 
     def was_open(self, name: str, artifact: str) -> str:
         """The baseline's open findings for the row: 0 where its job passed, its verdict's count where it failed,
@@ -73,8 +73,8 @@ class Verdict:
         if not found:
             return ""
         row, run = found[0]
-        return "0" if row.conclusion == "success" else open_findings(os.path.join(self.r.out, f"base-{run}", artifact,
-                                                                                    "verdict.txt"))
+        return "0" if row.conclusion == "success" else open_findings(
+            self.files, os.path.join(self.r.out, f"base-{run}", artifact, "verdict.txt"))
 
     def judge(self, rows: List[Row]) -> int:
         for row in requested_rows(rows, self.r.expected):
@@ -93,18 +93,17 @@ class Verdict:
         elif row.conclusion != "success":
             self.tally.unjudged.append(f"{row.name} ({row.conclusion})")
         if self.r.base_ids and row.conclusion in ("success", "failure"):
-            now = "0" if row.conclusion == "success" else open_findings(verdict)
+            now = "0" if row.conclusion == "success" else open_findings(self.files, verdict)
             self._held(row, now, self.was_open(row.name, artifact))
 
-    @staticmethod
-    def _said(row: Row, directory: str) -> str:
+    def _said(self, row: Row, directory: str) -> str:
         """The row's verdict, reproducer and report lines printed: its verdict.txt's path."""
         verdict = os.path.join(directory, "verdict.txt")
-        print(f"{row.name} [seed {text(os.path.join(directory, 'seed'), '?')}]: {row.conclusion} -- "
-              f"{text(verdict, 'no verdict.txt')}")
-        if row.conclusion == "failure" and os.path.isfile(os.path.join(directory, "reproduce.txt")):
-            print(f"    reproduce: {text(os.path.join(directory, 'reproduce.txt'), '')}")
-        report = text(os.path.join(directory, "report.txt"), "")
+        print(f"{row.name} [seed {text(self.files, os.path.join(directory, 'seed'), '?')}]: {row.conclusion} -- "
+              f"{text(self.files, verdict, 'no verdict.txt')}")
+        if row.conclusion == "failure" and self.files.is_file(os.path.join(directory, "reproduce.txt")):
+            print(f"    reproduce: {text(self.files, os.path.join(directory, 'reproduce.txt'), '')}")
+        report = text(self.files, os.path.join(directory, "report.txt"), "")
         for line in [line for line in report.split("\n") if REPORT_LINE.match(line)][:40]:
             print(f"    {line}")
         return verdict

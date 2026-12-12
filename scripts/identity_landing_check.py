@@ -61,7 +61,6 @@ from __future__ import annotations
 
 import enum
 import os
-import shutil
 import sys
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
@@ -73,6 +72,7 @@ import identity_landing_check_sbt as sbt  # noqa: E402
 import identity_landing_check_verdict as verdict  # noqa: E402
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -162,7 +162,7 @@ class Change:
     paths: tool_process.Captured  # `git diff --name-only --no-renames base commit`
 
 
-def resolve(o: Options, git: tool_git.Git, env: Mapping[str, str]) -> Change:
+def resolve(o: Options, git: tool_git.Git, env: Mapping[str, str], files: Files) -> Change:
     """The commit and its base, the out directory made afresh, both said."""
     commit = git.out("rev-parse", "--verify", "-q", f"{o.ref}^{{commit}}", quiet=True)
     if commit is None:
@@ -177,8 +177,8 @@ def resolve(o: Options, git: tool_git.Git, env: Mapping[str, str]) -> Change:
     base = resolved.rstrip("\n")
     top = (git.out("rev-parse", "--show-toplevel") or "").rstrip("\n")
     out = env.get("IDENTITY_LANDING_OUT") or f"{top}/target/identity-landing-check/{commit[:12]}"
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(out, exist_ok=True)
+    files.remove_tree(out)
+    files.make_directories(out)
     say_commits(git, commit, base)
     return Change(commit, base, top, out, git.call("diff", "--name-only", "--no-renames", base, commit))
 
@@ -235,8 +235,9 @@ class Checks:
     """The spec groups, the measure and the drift group, run side by side, each a command by path whose output lands
     under the change's out directory."""
 
-    def __init__(self, o: Options, change: Change, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
-        self.o, self.change, self.runner, self.env = o, change, runner, env
+    def __init__(self, o: Options, change: Change, runner: tool_process.Runner, env: Mapping[str, str],
+                 files: Files) -> None:
+        self.o, self.change, self.runner, self.env, self.files = o, change, runner, env, files
 
     def tool(self, variable: str, name: str) -> str:
         return self.env.get(variable) or os.path.join(HERE, name)
@@ -249,7 +250,7 @@ class Checks:
     def group(self, name: str, command: str) -> None:
         """Its sbt output in <out>/<name>/sbt.log, its exit in <out>/<name>/exit (0 passed, 1 failed, 2 not run)."""
         folder = os.path.join(self.change.out, name)
-        os.makedirs(folder, exist_ok=True)
+        self.files.make_directories(folder)
         log = os.path.join(folder, "sbt.log")
         if self.o.local and name == "it":
             self.logged([os.path.join(HERE, "it-local.sh"), command], log, cwd=self.change.top)
@@ -260,12 +261,12 @@ class Checks:
             self.logged([self.tool("IDENTITY_LANDING_CI_RUN", "identity-ci-run"), "--head", self.change.commit,
                          "--out", run, "--", command], os.path.join(folder, "ci-run.log"))
             # the artifact's sbt.log (identity-run.yml tees it); a run that never made one is no answer
-            if os.path.isfile(os.path.join(run, "sbt.log")):
-                shutil.copyfile(os.path.join(run, "sbt.log"), log)
+            if self.files.is_file(os.path.join(run, "sbt.log")):
+                self.files.write_bytes(log, self.files.read_bytes(os.path.join(run, "sbt.log")))
         # THE SBT LOG DECIDES, not the run's conclusion: the run's tail (its timings job) fails now and then and turns
         # a run whose every spec passed red (runs 1635, 1641, 1642 on 2026-10-23)
-        with open(os.path.join(folder, "exit"), "w") as f:
-            f.write(f"{sbt.verdict(log) if os.path.isfile(log) else 2}\n")
+        self.files.write_text(os.path.join(folder, "exit"),
+                              f"{sbt.verdict(self.files, log) if self.files.is_file(log) else 2}\n")
 
     def measure_flags(self) -> List[str]:
         flags = ["--head", self.change.commit, "--base", self.change.base, f"--{self.o.mode}"]
@@ -317,18 +318,18 @@ class Checks:
         return pool.submit(job)
 
 
-def check(argv: List[str], runner: tool_process.Runner, env: Mapping[str, str]) -> int:
+def check(argv: List[str], runner: tool_process.Runner, env: Mapping[str, str], files: Files) -> int:
     o = parse(argv)
     if o is None:
         return 0
     git = tool_git.Git(runner, env, ".")
-    change = resolve(o, git, env)
+    change = resolve(o, git, env, files)
     groups = groups_of(change, runner, env)
     if o.local and o.specs and (git.out("rev-parse", "HEAD") or "").rstrip("\n") != change.commit:
         raise Die(f"--local tests the working tree: check out {change.commit[:9]} first (or run on CI, without --local)")
     drift = drift_wanted(o, change, runner, env)
-    measure_rc, drift_rc = Checks(o, change, runner, env).run(groups, drift)
-    return verdict.Verdict(change.commit, change.base, change.out).of(
+    measure_rc, drift_rc = Checks(o, change, runner, env, files).run(groups, drift)
+    return verdict.Verdict(change.commit, change.base, change.out, files).of(
         measure_rc, drift_rc, [name for name, _ in groups] if o.specs else None)
 
 
@@ -337,7 +338,7 @@ def main() -> int:
     env = {**machine.environment(), "KINOWO_IDENTITY_CACHE": machine.environment().get("KINOWO_IDENTITY_CACHE")
            or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-identity")}
     try:
-        return check(sys.argv[1:], tool_process.SubprocessRunner(), env)
+        return check(sys.argv[1:], tool_process.SubprocessRunner(), env, Files.here())
     except Usage as e:
         print(f"{TOOL}: {e}\n{TOOL}: see {TOOL} --help", file=sys.stderr)
         return 2

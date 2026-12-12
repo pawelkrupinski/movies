@@ -38,7 +38,6 @@ from __future__ import annotations
 import os
 import re
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence
 
@@ -95,11 +94,11 @@ def usage() -> str:
 
 
 class Refit:
-    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner) -> None:
-        self.o, self.env, self.runner = o, env, runner
+    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files) -> None:
+        self.o, self.env, self.runner, self.files = o, env, runner, files
         self.ci = bool(env.get("CI"))
         self.git = tool_git.Git(runner, env, ".")
-        self.checks = identity_refit_checks.Checks(runner, env, self.git, self.sbt_run)
+        self.checks = identity_refit_checks.Checks(runner, env, self.git, self.sbt_run, files)
 
     def sbt_run(self, commands: Sequence[str], log_path: Optional[str] = None) -> int:
         """sbt: through scripts/sbt-warm locally, plain batch sbt in CI; its output into `log_path` when given."""
@@ -127,9 +126,10 @@ class Refit:
         else:
             log("unit-testing the refit")
             commands.insert(0, "worker/testOnly scripts.IdentityRefitSpec")
-        with tempfile.NamedTemporaryFile(prefix="identity-refit-sbt.", mode="r", errors="replace") as out:
-            exported = self.sbt_run(commands, out.name)
-            lines = out.read().splitlines()
+        with self.files.scratch("identity-refit-sbt.") as scratch:
+            sbt_log = os.path.join(scratch, "sbt.log")
+            exported = self.sbt_run(commands, sbt_log)
+            lines = self.files.read_text_or(sbt_log, "").splitlines()
         if exported != 0:
             return die_with(lines[-60:], "the refit's spec failed (above): its proposals are not trusted")
         for line in lines:
@@ -176,7 +176,7 @@ class Refit:
             print(f"{TOOL}: {why}", file=sys.stderr)
             return 1
         self.o.threads = self.o.threads or str(os.cpu_count() or 1)
-        os.makedirs(os.path.dirname(self.o.report) or ".", exist_ok=True)
+        self.files.make_directories(os.path.dirname(self.o.report) or ".")
         self.say_tmdb()
         classpath = self.classpath()
         if classpath is None:
@@ -184,7 +184,7 @@ class Refit:
         measured = self.measure(classpath)
         if measured != 0 or self.o.shard:
             return measured
-        tool_actions.Actions(self.env, sys.stdout, Files.here()).summary(identity_refit_checks.text(self.o.report))
+        tool_actions.Actions(self.env, sys.stdout, self.files).summary(self.files.read_text(self.o.report, errors="replace"))
         if self.git.ok("diff", "--quiet", "--", WEIGHTS):
             log(f"nothing kept: identity-weights.json unchanged, no checks to run. Report: {self.o.report}")
             return 0
@@ -217,7 +217,7 @@ def main(argv: List[str]) -> int:
     if o is None:
         return code or 0
     os.chdir(ROOT)
-    return Refit(o, dict(machine.environment()), tool_process.SubprocessRunner()).main()
+    return Refit(o, dict(machine.environment()), tool_process.SubprocessRunner(), Files.here()).main()
 
 
 if __name__ == "__main__":

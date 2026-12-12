@@ -61,7 +61,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 import time
 from typing import Callable, Dict, List, Mapping, Optional
 
@@ -73,6 +72,7 @@ import identity_drift_ci_baseline as baseline_  # noqa: E402
 import identity_drift_ci_options as options_  # noqa: E402
 import identity_drift_ci_runs as runs_  # noqa: E402
 import identity_drift_ci_verdict as verdict_  # noqa: E402
+import identity_drift_ci_wiring as wiring_  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from identity_drift_ci_runs import say  # noqa: E402
@@ -86,11 +86,11 @@ class Die(Exception):
 
 
 class DriftCi:
-    def __init__(self, o: options_.Options, env: Mapping[str, str], runner: tool_process.Runner, base_root: str,
+    def __init__(self, o: options_.Options, env: Mapping[str, str], runner: tool_process.Runner, baselines: Files,
                  files: Files, clock: Callable[[], float] = time.monotonic) -> None:
         self.o, self.env, self.runner, self.clock, self.files = o, env, runner, clock, files
         self.timeout = float(env.get("IDENTITY_DRIFT_GH_TIMEOUT") or 90)
-        wiring = runs_.Wiring(runner, env, self.timeout, base_root, WORKFLOW)
+        wiring = wiring_.Wiring(runner, env, self.timeout, baselines, WORKFLOW)
         self.reads, self.dispatcher, self.git, self.ci = wiring.reads, wiring.dispatcher, wiring.git, wiring.ci
         self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
         self.branch = ""
@@ -118,7 +118,7 @@ class DriftCi:
         out = self.o.out or os.path.join(top.strip() if top else os.getcwd(), "target", TOOL, self.o.run)
         request = verdict_.Request(self.o.run, out, expected, base.ids, base.label, self.o.against, self.o.for_red,
                                    int(self.clock() - self.started) // 60)
-        judged = verdict_.Verdict(self.reads, request)
+        judged = verdict_.Verdict(self.reads, request, self.files)
         judged.collect()
         return judged.judge(rows)
 
@@ -209,8 +209,8 @@ def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
         o = options_.parse(argv, __doc__ or "")
         if o is None:
             return 0
-        with tempfile.TemporaryDirectory(prefix="identity-drift-ci.", dir=env.get("TMPDIR") or None) as base_root:
-            tool = DriftCi(o, env, tool_process.SubprocessRunner(), base_root, files)
+        with files.scratch("identity-drift-ci.") as base_root:
+            tool = DriftCi(o, env, tool_process.SubprocessRunner(), Files(files.disk, base_root), files)
             try:
                 return tool.main()
             except (Die, baseline_.Unread) as e:

@@ -15,9 +15,14 @@ whose header came before it; else the newest failed suite's header above it."""
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
+import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Sequence, Set, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 FAILED_COMMAND = re.compile(r"\[error\] (Total time|Failed tests:|Error during tests:|.*Compilation failed)"
@@ -36,16 +41,15 @@ DETAIL_LINES = 40  # a failure's detail and location are read from at most this 
 WORDED_ALIKE = 40  # two failures whose test names start with this many characters alike are one suite's
 
 
-def lines_of(log: str) -> List[str]:
+def lines_of(files: Files, log: str) -> List[str]:
     """The log's lines, colours dropped."""
-    with open(log, "rb") as f:
-        text = ANSI.sub("", f.read().decode(errors="replace"))
+    text = ANSI.sub("", files.read_text(log, errors="replace"))
     lines = text.split("\n")
     return lines[:-1] if lines and lines[-1] == "" else lines
 
 
-def verdict(log: str) -> int:
-    lines = lines_of(log)
+def verdict(files: Files, log: str) -> int:
+    lines = lines_of(files, log)
     if any(FAILED_COMMAND.search(line) for line in lines):
         return 1
     return 0 if any(SUCCEEDED.search(line) for line in lines) else 2
@@ -127,8 +131,8 @@ class Reading:
             failure.location = located.group(1)
 
 
-def failures(log: str) -> List[str]:
-    return failures_in(lines_of(log))
+def failures(files: Files, log: str) -> List[str]:
+    return failures_in(lines_of(files, log))
 
 
 def failures_in(lines: Sequence[str]) -> List[str]:

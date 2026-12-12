@@ -6,12 +6,12 @@ the films the whole-corpus read model moved appended to the report. A red check 
 from __future__ import annotations
 
 import datetime
-import os
 import re
 import sys
 from typing import Callable, List, Mapping, Optional, Sequence
 
 from processes import machine
+from seams.tool_files import Files
 import tool_git
 import tool_process
 
@@ -29,19 +29,10 @@ def log(line: str) -> None:
     print(f"[identity-refit {now}] {line}", file=sys.stderr, flush=True)
 
 
-def text(path: str) -> str:
-    with open(path, errors="replace") as f:
-        return f.read()
-
-
-def append(path: str, content: str) -> None:
-    with open(path, "a") as f:
-        f.write(content)
-
-
 class Checks:
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], git: tool_git.Git, sbt_run: SbtRun) -> None:
-        self.runner, self.env, self.git, self.sbt_run = runner, env, git, sbt_run
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], git: tool_git.Git, sbt_run: SbtRun,
+                 files: Files) -> None:
+        self.runner, self.env, self.git, self.sbt_run, self.files = runner, env, git, sbt_run, files
 
     def hard_clusters(self) -> int:
         if self.env.get("MONGODB_URI"):
@@ -56,8 +47,7 @@ class Checks:
     def regenerated(self, files: Sequence[str], spec: str) -> int:
         """`files` deleted and written again by `spec`, which then runs once more over them: they must be stable."""
         for path in files:
-            if os.path.exists(path):
-                os.remove(path)
+            self.files.remove(path)
         self.sbt_run([spec])
         return self.sbt_run([spec])
 
@@ -81,7 +71,7 @@ class Checks:
             lambda: log("regenerating the whole-corpus snapshots"),
             lambda: self.regenerated([SCHEDULES, f"{FIXTURES}/read-model-snapshot.json"],
                                      "e2e/Test/testOnly services.movies.FilmScheduleEndToEndSpec"),
-            lambda: append(report, self.moved_films()),
+            lambda: self.files.append_text(report, self.moved_films()),
             lambda: log("regenerating the page snapshots"),
             lambda: self.regenerated(PAGES, "web/PageTest/testOnly views.PageSnapshotSpec"),
         ]

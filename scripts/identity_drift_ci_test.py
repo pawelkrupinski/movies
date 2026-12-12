@@ -19,6 +19,7 @@ from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/identity_drift_ci.py", "scripts/identity-drift-ci")
 RECORDED_JOBS = os.path.join(cli_harness.ROOT, "scripts/ci/testdata/github-drift-run-41250027249-jobs.json")
@@ -280,15 +281,60 @@ class OpenFindingsTest(unittest.TestCase):
     def test_the_values_served_in_between_count_and_a_verdict_from_before_them_reads_alike(self) -> None:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from identity_drift_ci_runs import open_findings
-        with tempfile.TemporaryDirectory() as directory:
-            verdict = os.path.join(directory, "verdict.txt")
-            for line, found in (("1 divergence(s) from a whole resolve, 2 value(s) served in between on the way to a settled "
-                                 "take, and 3 flip(s) on the way the change adds over its base, beyond the allow-lists; 4 "
-                                 "pre-existing (backlog) flip(s) not failed -- seed(s) 1", "6"),
-                                ("1 divergence(s) from a whole resolve and 3 flip(s) on the way, beyond the allow-lists", "4")):
-                with open(verdict, "w") as f:
-                    f.write(line + "\n")
-                self.assertEqual(found, open_findings(verdict))
+        files = Files.in_memory()
+        for line, found in (("1 divergence(s) from a whole resolve, 2 value(s) served in between on the way to a settled "
+                             "take, and 3 flip(s) on the way the change adds over its base, beyond the allow-lists; 4 "
+                             "pre-existing (backlog) flip(s) not failed -- seed(s) 1", "6"),
+                            ("1 divergence(s) from a whole resolve and 3 flip(s) on the way, beyond the allow-lists", "4")):
+            files.write_text("/d/verdict.txt", line + "\n")
+            self.assertEqual(found, open_findings(files, "/d/verdict.txt"))
+        self.assertEqual("", open_findings(files, "/d/none.txt"))
+
+
+class BaselineFilesTest(unittest.TestCase):
+    """The baseline run's artifacts and the verdict's reads, through in-memory files: downloaded once, the seed read
+    off the artifact, the baseline copied beside the run's own, an unread verdict file told apart."""
+
+    def reads(self, files: Files) -> Any:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import identity_drift_ci_runs as runs
+
+        class Offline(runs.Runs):
+            def __init__(self) -> None:
+                self.downloads: list[str] = []
+                self.baselines = Files(files.disk, "/bases")
+
+            def download(self, run: str, directory: str) -> bool:
+                self.downloads.append(run)
+                files.write_text(f"{directory}/identity-drift-de-takes-drift/seed", "7,9\nmore\n")
+                return True
+
+        return Offline()
+
+    def test_a_baseline_is_downloaded_once_and_its_seed_read_off_the_artifact(self) -> None:
+        files = Files.in_memory()
+        reads = self.reads(files)
+        self.assertEqual("/bases/base-5", reads.base("5"))
+        self.assertEqual("/bases/base-5", reads.base("5"))
+        self.assertEqual(["5"], reads.downloads)
+        self.assertEqual("7,9", reads.artifact_seed("5", "de"))
+        self.assertEqual("", reads.artifact_seed("5", "uk"))
+
+    def test_collecting_copies_the_baseline_beside_the_run_and_clears_what_was_there(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import identity_drift_ci_verdict as verdict
+        import identity_drift_ci_runs as runs
+        files = Files.in_memory()
+        files.write_text("/out/stale.txt", "left from before")
+        reads = self.reads(files)
+        reads.drift_jobs = lambda run: [runs.Row("takes-drift (de)", "completed", "failure")]  # no gh here
+        judged = verdict.Verdict(reads, verdict.Request("9", "/out", [], ["5"], "main", "", "", 1), files)
+        judged.collect()
+        self.assertFalse(files.exists("/out/stale.txt"))
+        self.assertEqual("7,9\nmore\n", files.read_text("/out/base-5/identity-drift-de-takes-drift/seed"))
+        self.assertEqual("none", verdict.text(files, "/out/none.txt", "none"))
+        self.assertEqual("7,9\nmore", verdict.text(files, "/out/base-5/identity-drift-de-takes-drift/seed", ""))
+
 
 class RequestedRowsTest(unittest.TestCase):
     def rows(self):

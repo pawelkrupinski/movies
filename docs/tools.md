@@ -347,7 +347,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
 | `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 9 tools | wait_for_test.py | KEEP |
 
-## Identity (280)
+## Identity (281)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -482,7 +482,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity-calibrate.sh` | Regenerate the identity resolver's calibrated evidence model from data | `scripts/identity-calibrate.sh` | wf identity-decorations; 4 tools | identity_calibrate_test.py | KEEP |
 | `scripts/identity-capture.sh` | Re-capture the unmatched-cluster fixture (test/resources/fixtures/identity-unmatched/<cc>.json.gz) in one command | `scripts/identity-capture.sh` | wf identity-capture; 2 tools | identity_capture_test.py | KEEP |
 | `scripts/identity-ci-run` | Any sbt command over a cached recording, on CI (identity-run.yml), off the laptop (a name for identity_ci_run.py) | `scripts/identity-ci-run` | wf identity-run; agentctl; skill CLAUDE.md, identity-investigation; 8 tools | identity_ci_run_test.py | KEEP |
-| `scripts/identity-drift-ci` | The pre-land drift check: a commit's takes-drift rows, run on CI before landing (a name for identity_drift_ci.py) | `scripts/identity-drift-ci` | wf country-convergence-leg, identity-model-convergence, identity-takes; hook pre-push; agentctl; 11 tools | identity_drift_ci_test.py | KEEP |
+| `scripts/identity-drift-ci` | The pre-land drift check: a commit's takes-drift rows, run on CI before landing (a name for identity_drift_ci.py) | `scripts/identity-drift-ci` | wf country-convergence-leg, identity-model-convergence, identity-takes; hook pre-push; agentctl; 12 tools | identity_drift_ci_test.py | KEEP |
 | `scripts/identity-explain` | An alias of `scripts/identity-slice <cc> --explain …` (see its --help): why a listing of the unmatched-cluster capture took (or did not take) its film | `scripts/identity-explain` | skill identity-investigation; 4 tools | identity-explain-test.sh | KEEP |
 | `scripts/identity-fetch-recording.sh` | Lay out one "Record scrape fixtures" run's recording beside the checkout, not in it — each country's scrape corpus | `scripts/identity-fetch-recording.sh` | wf archive-recording, identity-decorations, identity-live-drift +2; 7 tools | identity_fetch_recording_test.py | KEEP |
 | `scripts/identity-impact-check` | The proof of the identity test-impact selection (scripts/ci/identity_impact.py): mutations, the hook's own selection, a replay of history | `scripts/identity-impact-check` | hook pre-push; 4 tools | identity_impact_check_test.py | - |
@@ -511,11 +511,12 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_calibrate_extract.py` | The production snapshot identity-calibrate.sh --extract-prod reads, READ-ONLY, from every country database. | `imported` | 1 tool | - | Python |
 | `scripts/identity_capture.py` | Re-capture the unmatched-cluster fixture (test/resources/fixtures/identity-unmatched/<cc>.json.gz) | `scripts/identity_capture.py` | 8 tools | identity_capture_test.py | Python |
 | `scripts/identity_ci_run.py` | ANY sbt COMMAND OVER A CACHED RECORDING, ON CI: .github/workflows/identity-run.yml at a commit of yours, off the laptop | `scripts/identity_ci_run.py` | 1 tool | identity_ci_run_test.py | Python |
-| `scripts/identity_drift_ci.py` | THE PRE-LAND DRIFT CHECK: a commit's `takes-drift (<country>)` rows -- "Check that the incremental state ends | `scripts/identity_drift_ci.py` | 5 tools | identity_drift_ci_test.py | Python |
+| `scripts/identity_drift_ci.py` | THE PRE-LAND DRIFT CHECK: a commit's `takes-drift (<country>)` rows -- "Check that the incremental state ends | `scripts/identity_drift_ci.py` | 6 tools | identity_drift_ci_test.py | Python |
 | `scripts/identity_drift_ci_baseline.py` | identity-drift-ci's baseline and its wait (scripts/identity_drift_ci.py): with --for-red, the rows a red run failed -- | `imported` | 1 tool | - | Python |
 | `scripts/identity_drift_ci_options.py` | identity-drift-ci's command line (scripts/identity_drift_ci.py, whose header is the usage): the options, checked -- | `imported` | 1 tool | - | Python |
-| `scripts/identity_drift_ci_runs.py` | identity-drift-ci's reads of a run (scripts/identity_drift_ci.py): its takes-drift rows and the seed group each | `imported` | 4 tools | - | Python |
+| `scripts/identity_drift_ci_runs.py` | identity-drift-ci's reads of a run (scripts/identity_drift_ci.py): its takes-drift rows and the seed group each | `imported` | 5 tools | - | Python |
 | `scripts/identity_drift_ci_verdict.py` | identity-drift-ci's verdict (scripts/identity_drift_ci.py): each requested row's own verdict, with its report's lines, | `imported` | 1 tool | - | Python |
+| `scripts/identity_drift_ci_wiring.py` | identity-drift-ci's live collaborators (scripts/identity_drift_ci.py), built once from the runner and the environment. | `imported` | 1 tool | - | Python |
 | `scripts/identity_fetch_recording.py` | Lay out ONE "Record scrape fixtures" run's recording beside the checkout, not in it — each | `scripts/identity_fetch_recording.py` | 1 tool | identity_fetch_recording_test.py | Python |
 | `scripts/identity_impact_check.py` | THE PROOF OF THE IDENTITY TEST-IMPACT SELECTION (scripts/ci/identity_impact.py, project/TestImpact.scala): that it | `python3 scripts/identity_impact_check.py` | 4 tools | identity_impact_check_test.py | Python |
 | `scripts/identity_impact_check_modes.py` | THE THREE PROOFS scripts/identity_impact_check.py makes (its header says what each proves): `mutations`, `hook` and | `imported` | 1 tool | - | Python |
@@ -549,7 +550,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_ratchet_findings.py` | THE RATCHET'S FINDINGS as scripts/identity_ratchet_report.py reads and prints them: one row a take, the columns of | `imported` | 1 tool | - | Python |
 | `scripts/identity_ratchet_report.py` | The unmatched-cluster ratchet's findings as a clean table — WRONG / UNJUDGED / MOVED / LOST / NEW takes, each with | `imported` | 2 tools | identity_ratchet_report_test.py | Python |
 | `scripts/identity_refit.py` | The weekly identity rule refit, whole -- the one script `.github/workflows/identity-refit.yml` runs and a local run | `scripts/identity_refit.py` | 2 tools | identity_refit_test.py | Python |
-| `scripts/identity_refit_checks.py` | The checks a calibration change answers to, step 3 of scripts/identity-refit (identity_refit.py), run only when the | `imported` | 1 tool | - | Python |
+| `scripts/identity_refit_checks.py` | The checks a calibration change answers to, step 3 of scripts/identity-refit (identity_refit.py), run only when the | `imported` | 1 tool | identity_refit_checks_test.py | Python |
 | `scripts/identity_repro.py` | Turn a PRODUCTION listing — one a regression alert, a drift-check line or the user names — into a slice case on the | `scripts/identity_repro.py` | 1 tool | identity_repro_test.py | Python |
 | `scripts/identity_rule_ablation.py` | RULE ABLATION: which identity and title rules move takes when switched off, over recorded corpora. | `python3 scripts/identity_rule_ablation.py` | wf identity-rule-ablation; 3 tools | identity_rule_ablation_test.py | Python |
 | `scripts/identity_rule_ablation_values.py` | THE VALUES of scripts/identity_rule_ablation.py: how its input files read, how a progress line shows, how an sbt run is | `imported` | 1 tool | - | Python |
@@ -982,10 +983,10 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 89 tools | tool_git_test.py | Python |
-| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 137 tools | tool_process_test.py | Python |
+| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 138 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 16 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 11 tools | tool_dispatch_test.py | Python |
-| `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 28 tools | tool_github_test.py | Python |
+| `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 29 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | skill CLAUDE.md; 2 tools | twirl_scripts_test.py | Python |
 | `scripts/linux-tree-slots.py` | choose where run-script-tests --linux keeps its tree slots and remove the idle ones; prints the base | `scripts/linux-tree-slots.py` | 2 tools | linux_tree_slots_test.py | Python |
 | `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 3 tools | linux_tree_sync_test.py | Python |

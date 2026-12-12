@@ -11,6 +11,7 @@ import re
 from typing import Callable, List, NamedTuple, Optional, cast
 
 import identity_landing_check_sbt as sbt
+from seams.tool_files import Files
 
 NOT_LANDABLE_HINT = ("a take moved wrong or a right one was lost: the measure's table, {out}/measure.txt "
                      "(scripts/identity-slice --explain its listings)")
@@ -28,27 +29,26 @@ def group_outcome(rc: str, found: List[str]) -> str:
     return "failed"
 
 
-def lines(path: str) -> List[str]:
+def lines(files: Files, path: str) -> List[str]:
     """The file's lines as sed and grep read them ([] when it is missing)."""
     try:
-        with open(path, "rb") as f:
-            text = f.read().decode(errors="replace")
+        text = files.read_text(path, errors="replace")
     except OSError:
         return []
     split = text.split("\n")
     return split[:-1] if split and split[-1] == "" else split
 
 
-def last_line(path: str) -> str:
+def last_line(files: Files, path: str) -> str:
     """`tail -1`."""
-    found = lines(path)
+    found = lines(files, path)
     return found[-1] if found else ""
 
 
-def why_not(log: str, tool: str) -> str:
+def why_not(files: Files, log: str, tool: str) -> str:
     """": <the tool's last word on why it stopped>" (e.g. identity-ci-run's "could not push measure/…: remote rejected
     (unable to migrate objects to permanent storage)"), or "" when the log has none."""
-    said = [line for line in lines(log) if line.startswith(f"{tool}: ")]
+    said = [line for line in lines(files, log) if line.startswith(f"{tool}: ")]
     return f": {said[-1][len(tool) + 2:]}" if said else ""
 
 
@@ -101,8 +101,8 @@ def drift_report(rc: int, said: str, out: str, why: Callable[[str], str]) -> Rep
 
 
 class Verdict:
-    def __init__(self, commit: str, base: str, out: str) -> None:
-        self.commit, self.base, self.out = commit, base, out
+    def __init__(self, commit: str, base: str, out: str, files: Files) -> None:
+        self.commit, self.base, self.out, self.files = commit, base, out, files
         self.blocked: List[str] = []
         self.unknown: List[str] = []
 
@@ -119,7 +119,7 @@ class Verdict:
         return self.final()
 
     def measure(self, rc: int) -> None:
-        text = lines(os.path.join(self.out, "measure.txt"))
+        text = lines(self.files, os.path.join(self.out, "measure.txt"))
         log = os.path.join(self.out, "measure.log")
         if rc == 0:
             said = next((line for line in text if re.match(r"(LANDABLE|NOT LANDABLE)", line)), "")
@@ -128,7 +128,7 @@ class Verdict:
             print("  measure     NOT LANDABLE")
             self.blocked.append(f"measure\tNOT LANDABLE: {measure_reasons(text)}\t"
                                 + NOT_LANDABLE_HINT.format(out=self.out))
-        elif rc == 3 and "STILL RUNNING" in "\n".join(lines(log)):
+        elif rc == 3 and "STILL RUNNING" in "\n".join(lines(self.files, log)):
             print(f"  measure     still running at --timeout, left running: collect with identity-measure --run <id> "
                   f"({log})")
             self.unknown.append("measure")
@@ -137,20 +137,20 @@ class Verdict:
             self.blocked.append("measure\t--footprint-only could not answer\trun without --footprint-only for the full "
                                 "measure")
         else:
-            print(f"  measure     could not measure{why_not(log, 'identity-measure')} ({log})")
+            print(f"  measure     could not measure{why_not(self.files, log, 'identity-measure')} ({log})")
             self.unknown.append("measure")
 
     def drift(self, rc: int) -> None:
-        said = last_line(os.path.join(self.out, "drift.txt"))
-        self.add(drift_report(rc, said, self.out, lambda log: why_not(log, "identity-drift-ci")))
+        said = last_line(self.files, os.path.join(self.out, "drift.txt"))
+        self.add(drift_report(rc, said, self.out, lambda log: why_not(self.files, log, "identity-drift-ci")))
 
     def group(self, name: str) -> None:
         folder = os.path.join(self.out, name)
         exit_file = os.path.join(folder, "exit")
-        rc = "\n".join(lines(exit_file)).rstrip("\n") if os.path.isfile(exit_file) else "2"  # `$(cat exit || echo 2)`
+        rc = "\n".join(lines(self.files, exit_file)).rstrip("\n") if self.files.is_file(exit_file) else "2"  # `$(cat exit || echo 2)`
         log = os.path.join(folder, "sbt.log")
-        found = sbt.failures(log) if os.path.isfile(log) else []
-        self.add(group_report(name, group_outcome(rc, found), folder, found, lambda log: why_not(log, "identity-ci-run")))
+        found = sbt.failures(self.files, log) if self.files.is_file(log) else []
+        self.add(group_report(name, group_outcome(rc, found), folder, found, lambda log: why_not(self.files, log, "identity-ci-run")))
 
     def add(self, report: Report) -> None:
         print(report.line)

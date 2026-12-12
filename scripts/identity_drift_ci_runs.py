@@ -15,11 +15,9 @@ sys.path.insert(0, os.path.join(HERE, "ci"))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 import convergence_reuse  # noqa: E402
 import drift_seeds  # noqa: E402
-from identity_tooling.ci import identity_dispatch  # noqa: E402
 from cli import tool_cli  # noqa: E402
-from vcs import tool_dispatch  # noqa: E402
-import tool_git  # noqa: E402
 from vcs import tool_github  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
 
@@ -41,13 +39,13 @@ class Row:
 
 class Runs:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], gh: tool_github.GitHub,
-                 timeout: float, base_root: str, workflow: str) -> None:
+                 timeout: float, baselines: Files, workflow: str) -> None:
         self.workflow = workflow  # the workflow whose runs these are
         self.runner = runner
         self.env = env
         self.gh = gh
         self.timeout = timeout
-        self.base_root = base_root
+        self.baselines = baselines  # the files, based at the directory the baseline runs' artifacts are downloaded into
 
     def drift_jobs(self, run: str) -> Optional[List[Row]]:
         """Each takes-drift row of the run (none yet: an empty list); None when its jobs cannot be read."""
@@ -74,9 +72,9 @@ class Runs:
 
     def base(self, run: str) -> str:
         """The baseline run's artifacts, downloaded once: their directory."""
-        directory = os.path.join(self.base_root, f"base-{run}")
-        if not os.path.isdir(directory):
-            os.makedirs(directory)
+        directory = self.baselines.path(f"base-{run}")
+        if not self.baselines.is_dir(directory):
+            self.baselines.make_directories(directory)
             if not self.download(run, directory):
                 say(f"could not download run {run}'s identity-drift artifacts")
         return directory
@@ -84,18 +82,16 @@ class Runs:
     def artifact_seed(self, run: str, code: str) -> str:
         """The seeds (`S1,S2`) the run's takes-drift row for `code` replayed: its artifact's `seed` file; empty when none."""
         path = os.path.join(self.base(run), f"identity-drift-{code}-{drift_seeds.ROW_PHASE}", "seed")
-        if not os.path.isfile(path):
+        if not self.baselines.is_file(path):
             return ""
-        with open(path) as f:
-            return f.read().split("\n", 1)[0].strip()
+        return self.baselines.read_text(path).split("\n", 1)[0].strip()
 
 
-def open_findings(verdict: str) -> str:
+def open_findings(files: Files, verdict: str) -> str:
     """Divergences, values served in between and flips beyond the allow-lists (identity-drift-check's verdict line);
     empty when unreadable."""
     try:
-        with open(verdict) as f:
-            lines = f.read().splitlines()
+        lines = files.read_text(verdict).splitlines()
     except OSError:
         return ""
     for line in lines:
@@ -103,16 +99,3 @@ def open_findings(verdict: str) -> str:
         if found:
             return str(sum(map(int, found.groups(default="0"))))
     return ""
-
-
-class Wiring:
-    """The drift check's live collaborators, built once from the runner and the environment: gh and the run reads
-    through it, the dispatcher, git in the working directory and the measure CI that pushes and dispatches."""
-
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], timeout: float, base_root: str,
-                 workflow: str) -> None:
-        gh = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
-        self.reads = Runs(runner, env, gh, timeout, base_root, workflow)
-        self.dispatcher = tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env, timeout))
-        self.git = tool_git.Git(runner, env, os.getcwd())
-        self.ci = identity_dispatch.MeasureCi(runner, env, self.git, self.dispatcher)
