@@ -18,6 +18,7 @@ import lint_reads_trace as T  # noqa: E402
 import spec_reads_guard as G  # noqa: E402
 import spec_reads_isolation as isolation  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 
 SPEC = "worker:deploy.FixtureSpec"
 SOURCE = "worker/src/test/scala/deploy/FixtureSpec.scala"
@@ -151,24 +152,19 @@ class CloneTest(unittest.TestCase):
         self.assertEqual(clone.calls[-1], ("remove", "/scratch"))
 
 
-class RealCloneTest(unittest.TestCase):
+class RealCloneTest(ScratchRepositoryCase):
     def test_a_read_of_the_checkout_never_moves_the_clones_access_time(self):
         """The point of the clone: a concurrent step reading the checkout leaves the clone's atimes alone."""
-        with tempfile.TemporaryDirectory() as base:
-            root, dest = os.path.join(base, "root"), os.path.join(base, "clone")
-            os.makedirs(root)
-            subprocess.run(["git", "init", "-q", root], check=True)
-            with open(os.path.join(root, "a.txt"), "w") as f:
-                f.write("a\n")
-            subprocess.run(["git", "-C", root, "add", "a.txt"], check=True)
-            clone = isolation.TreeClone()
-            if clone.copy(root, dest, clone.tracked(root)):
-                self.skipTest("this filesystem cannot clone files")
-            old = 946684800 * 10**9
-            for p in (os.path.join(root, "a.txt"), os.path.join(dest, "a.txt")):
-                os.utime(p, ns=(old, os.stat(p).st_mtime_ns))
-            subprocess.run(["cat", os.path.join(root, "a.txt")], stdout=subprocess.DEVNULL, check=True)
-            self.assertEqual(os.stat(os.path.join(dest, "a.txt")).st_atime_ns, old)
+        self.commit({"a.txt": "a\n"}, "base")
+        dest = os.path.join(self.dir.name, "clone")
+        clone = isolation.TreeClone()
+        if clone.copy(self.repo, dest, clone.tracked(self.repo)):
+            self.skipTest("this filesystem cannot clone files")
+        old = 946684800 * 10**9
+        for p in (os.path.join(self.repo, "a.txt"), os.path.join(dest, "a.txt")):
+            os.utime(p, ns=(old, os.stat(p).st_mtime_ns))
+        subprocess.run(["cat", os.path.join(self.repo, "a.txt")], stdout=subprocess.DEVNULL, check=True)
+        self.assertEqual(os.stat(os.path.join(dest, "a.txt")).st_atime_ns, old)
 
 
 if __name__ == "__main__":
