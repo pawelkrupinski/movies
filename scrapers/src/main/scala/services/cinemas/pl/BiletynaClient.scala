@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import play.api.Logging
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, FilmDetail, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.JsonLdNodes
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -19,8 +19,8 @@ import tools.{HttpFetch, HttpRead, TimeValue}
  * venue's place page (`biletyna.pl/<City>/<Venue>`) is server-rendered and
  * carries a single `<script type="application/ld+json">` block: a schema.org
  * `Place` whose `events` array lists the programme (up to the cap below), one
- * `ScreeningEvent` per screening. Everything we need is in it — no per-film
- * detail fetch:
+ * `ScreeningEvent` per screening. Everything the listing needs is in it; the
+ * film's synopsis and trailer come from its page, read once per film for the platform ([[BiletynaFilmPage]]):
  *   - `name`      → film title (some venues publish a descriptive
  *                   `„Title" | reżyseria: Director | Country Year` form; see
  *                   [[BiletynaClient.parseTitle]])
@@ -52,6 +52,8 @@ import tools.{HttpFetch, HttpRead, TimeValue}
  * @parameter page    The venue's biletyna place page, e.g.
  *                `https://biletyna.pl/Gdansk/Kino-Kameralne-Cafe`.
  * @parameter cinema  The [[Cinema]] source tag attached to every [[CinemaMovie]].
+ * @parameter detailHttp  The film pages' fetch (`http` when none): in production the catalogue's shared detail cache over the same
+ *                egress, so a film's page is read once per TTL for every biletyna venue ([[BiletynaFilmPages]]).
  */
 class BiletynaClient(http: HttpFetch, page: BiletynaPlacePage, override val cinema: Cinema,
                      // The hall this page lists, where a venue has a page per hall
@@ -60,8 +62,9 @@ class BiletynaClient(http: HttpFetch, page: BiletynaPlacePage, override val cine
                      // The shared national event feed ([[BiletynaNationalFeed]]); a
                      // venue it lists is read from it, one it doesn't — or every
                      // venue while it fails — off the place page as before.
-                     nationalFeed: Option[BiletynaNationalFeed] = None)
-    extends CinemaScraper with OnlyMovieEventsFilter with Logging {
+                     nationalFeed: Option[BiletynaNationalFeed] = None,
+                     detailHttp: Option[HttpFetch] = None)
+    extends CinemaScraper with OnlyMovieEventsFilter with DetailEnricher with Logging {
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(page.url)
   override def sourceUrl: Option[String] = Some(page.url)
@@ -69,6 +72,17 @@ class BiletynaClient(http: HttpFetch, page: BiletynaPlacePage, override val cine
   protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] =
     fromNationalFeed.getOrElse(fromPlacePage())
       .map(m => m.copy(showtimes = m.showtimes.map(_.copy(room = room))))
+
+  // ── deferred detail: the film page's synopsis, poster and trailer, which neither the place page nor the feed carries ──
+
+  /** One group for the platform: a film page is the same page at every venue ([[BiletynaFilmPage]]). */
+  override val detailGroup: String = BiletynaFilmPages.DetailGroup
+  override def pagesSharedAcrossVenues: Boolean = true
+  /** One /uptime row for the platform's film pages, not one per venue. */
+  override def enrichmentServiceOverride: Option[String] = Some("Biletyna Enrichment")
+  private val filmPages = new BiletynaFilmPages(detailHttp.getOrElse(http))
+  /** `ref` is the listing's `filmUrl`: the film page itself, without the event's `eid`. */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] = filmPages.fetchFilmDetail(ref)
 
   private def fromNationalFeed: Option[Seq[CinemaMovie]] =
     nationalFeed.flatMap { feed =>
@@ -157,7 +171,8 @@ object BiletynaClient {
         ),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
-        filmUrl   = group.map(_.url).headOption,
+        // The film's one page, not the event's booking link: the page is read once for every venue showing the film.
+        filmUrl   = group.map(s => BiletynaFilmPage.pageOf(s.url)).headOption,
         director  = parsed.directors,
         showtimes = showtimes
       )

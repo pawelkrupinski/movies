@@ -110,11 +110,11 @@ class CinemaScraperCatalog(
   val cinemaCloudFilmPages: HttpFetch = chainDetailCache("cinemacloud", egress.direct, CinemaCloudClient.DetailTtl)
   /** Every market-wide page reader ([[services.cinemas.common.PageReaders]]): each Flicks market's film pages read
    *  through `flicksPages` -- the worker's [[flicksStoredPages]], which never fetches; a replay its recording -- and
-   *  Picturehouse's through its chain cache. Registered whatever venue reads what: a listing recorded or kept while its
+   *  Picturehouse's through its chain cache, Biletyna's through its platform cache. Registered whatever venue reads what: a listing recorded or kept while its
    *  venue read Flicks keeps its page's facts after every venue of the market moved off Flicks. */
   def pageReaders(flicksPages: HttpFetch): Seq[PageReader] =
-    FlicksMarket.all.map(market => new FlicksFilmPages(market, flicksPages, venueClock.today(market.zoneId))) :+
-      new PicturehouseFilmPages(picturehouseFilmPages)
+    (FlicksMarket.all.map(market => new FlicksFilmPages(market, flicksPages, venueClock.today(market.zoneId))) :+
+      new PicturehouseFilmPages(picturehouseFilmPages)) ++ poland.pageReaders
 
   /** The UK's hand-wired venues. */
   val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks, picturehouseFilmPages, glitterfishFilmPages, scottFilmPages, cinemaCloudFilmPages)
