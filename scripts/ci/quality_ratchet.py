@@ -62,6 +62,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
+import ci_machine  # noqa: E402
 from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
@@ -221,11 +222,6 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _read(path: str) -> str:
-    with open(path) as f:
-        return f.read()
-
-
 def excepted(table_text: str) -> Set[Tuple[str, str]]:
     """The keys the mixed exceptions table holds (`<kind><TAB><key><TAB>...`, a row of a kind the measure holds as an exception): its own, not the baseline's."""
     cells = [line.split("\t") for line in table_text.splitlines() if line.strip() and not line.startswith("#")]
@@ -284,7 +280,7 @@ def _run(args: argparse.Namespace, rows_text: str, exceptions_text: str) -> int:
 def _read_or_empty(path: str) -> str:
     """A file's text, "" when there is none (a checkout before the exceptions table)."""
     try:
-        return _read(path)
+        return ci_machine.read_text(path)
     except FileNotFoundError:
         return ""
 
@@ -292,7 +288,7 @@ def _read_or_empty(path: str) -> str:
 def main(argv: List[str]) -> int:
     args = _parse_args(argv)
     try:
-        return _run(args, _read(args.current), _read_or_empty(MIXED_EXCEPTIONS))
+        return _run(args, ci_machine.read_text(args.current), _read_or_empty(MIXED_EXCEPTIONS))
     except (OSError, ValueError, subprocess.CalledProcessError) as e:
         print(f"quality_ratchet: {e}", file=sys.stderr)
         return 2

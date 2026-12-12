@@ -97,7 +97,6 @@ effect	scripts/agent_procs_watchers.py:files	3
 effect	scripts/agent_time.py	2
 effect	scripts/agent_time.py:files	7
 effect	scripts/ci/allow_list_rules.py	1
-effect	scripts/ci/allow_list_rules.py:files	1
 effect	scripts/ci/archive_recording.py:files	8
 effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/build_image.py:files	4
@@ -116,8 +115,6 @@ effect	scripts/ci/countries_disagree.py	1
 effect	scripts/ci/countries_disagree.py:files	2
 effect	scripts/ci/coupling_ratchet.py:files	4
 effect	scripts/ci/coupling_renames.py	1
-effect	scripts/ci/coupling_rows.py	1
-effect	scripts/ci/coupling_rows.py:files	5
 effect	scripts/ci/coupling_splits.py:files	3
 effect	scripts/ci/coupling_verdicts.py:files	6
 effect	scripts/ci/darwin_sampler.py:files	3
@@ -128,8 +125,6 @@ effect	scripts/ci/drift_seeds.py	2
 effect	scripts/ci/drift_seeds.py:files	8
 effect	scripts/ci/family_flips_report.py:files	4
 effect	scripts/ci/family_shards.py:files	2
-effect	scripts/ci/gating_checks.py	1
-effect	scripts/ci/gating_checks.py:files	6
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/grafana_otlp.py:network	2
 effect	scripts/ci/header_tsv.py:files	3
@@ -143,7 +138,6 @@ effect	scripts/ci/identity_live_drift.py	1
 effect	scripts/ci/identity_live_drift.py:files	2
 effect	scripts/ci/job_metrics.py:files	16
 effect	scripts/ci/job_metrics.py:network	1
-effect	scripts/ci/js_quality_ratchet.py:files	1
 effect	scripts/ci/lint_per_file_check.py:files	9
 effect	scripts/ci/lint_reads_trace.py	2
 effect	scripts/ci/lint_reads_trace.py:files	17
@@ -157,11 +151,8 @@ effect	scripts/ci/population_walk_diff.py	1
 effect	scripts/ci/precommit_share.py	2
 effect	scripts/ci/pull_pinned_image.py	2
 effect	scripts/ci/pull_pinned_image.py:files	1
-effect	scripts/ci/py_quality_ratchet.py:files	1
 effect	scripts/ci/python_floor_lint.py	1
-effect	scripts/ci/python_floor_lint.py:files	4
-effect	scripts/ci/quality_ratchet.py:files	1
-effect	scripts/ci/ratchet_diff.py:files	1
+effect	scripts/ci/python_floor_lint.py:files	2
 effect	scripts/ci/recording_health.py:files	7
 effect	scripts/ci/retype_rules.py	1
 effect	scripts/ci/reusable_workflow_inputs.py:files	2

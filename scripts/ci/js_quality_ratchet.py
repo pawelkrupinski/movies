@@ -29,6 +29,7 @@ from typing import Dict, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
+import ci_machine  # noqa: E402
 
 BASELINE = "test/resources/js-quality-baseline.tsv"
 AREAS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "js-quality", "ratchet-areas.tsv")
@@ -54,8 +55,7 @@ HINT = ("Split the function or file, extract the clone, cut the dependency -- or
 
 
 def production_paths(areas_file: str = AREAS) -> Tuple[str, ...]:
-    with open(areas_file) as f:
-        lines = [line.split("\t") for line in f.read().splitlines() if line.strip() and not line.startswith("#")]
+    lines = [line.split("\t") for line in ci_machine.read_text(areas_file).splitlines() if line.strip() and not line.startswith("#")]
     return tuple(p.rstrip("/") + "/" for parts in lines for p in parts[2].split())
 
 

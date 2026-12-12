@@ -80,8 +80,7 @@ def parse_rows(text: str, path: str) -> list[Row]:
 
 
 def load(path: str) -> list[Row]:
-    with open(path) as f:
-        return parse_rows(f.read(), path)
+    return parse_rows(ci_machine.read_text(path), path)
 
 
 def rendered(text: str, rows: list[Row]) -> str:
@@ -92,10 +91,7 @@ def rendered(text: str, rows: list[Row]) -> str:
 
 
 def save(path: str, rows: list[Row]) -> None:
-    with open(path) as f:
-        text = rendered(f.read(), rows)
-    with open(path, "w") as f:
-        f.write(text)
+    ci_machine.write_text(path, rendered(ci_machine.read_text(path), rows))
 
 
 def is_proven(row: Row) -> bool:
@@ -148,7 +144,7 @@ def glob_of(template: str) -> str:
 
 def workflow_globs(root: str, file: str, seen: frozenset[str] = frozenset()) -> list[str]:
     """Every job-name glob a run of `file` shows: its own jobs and, for a reusable call, the called workflow's."""
-    text = open(os.path.join(root, ".github/workflows", file)).read()
+    text = ci_machine.read_text(os.path.join(root, ".github/workflows", file))
     globs = []
     for _key, name, body in yaml_jobs(text):
         globs.append(glob_of(name))
@@ -166,7 +162,7 @@ def gate_files_in(text: str) -> list[str]:
 
 def hook_gate_files(root: str) -> list[str]:
     try:
-        text = open(os.path.join(root, GATE)).read()
+        text = ci_machine.read_text(os.path.join(root, GATE))
     except OSError:
         return list(GATE_WORKFLOWS)
     return gate_files_in(text)
@@ -278,8 +274,7 @@ def report_only(rows: list[Row], file: str, jobs: list[Row]) -> tuple[bool, str]
 
 
 def run_jobs(run: str) -> list[Row]:
-    out = subprocess.run(["gh", "run", "view", run, "--json", "jobs"],
-                         check=True, capture_output=True, text=True, timeout=60).stdout
+    out = ci_machine.run(["gh", "run", "view", run, "--json", "jobs"], check=True, capture_output=True, timeout=60).stdout
     return json.loads(out).get("jobs", [])
 
 
@@ -348,7 +343,7 @@ def _parse(argv: list[str]) -> Optional[tuple[str, dict[str, str]]]:
 
 
 def _git_user(root: str) -> str:
-    return subprocess.run(["git", "-C", root, "config", "user.name"], capture_output=True, text=True).stdout.strip()
+    return ci_machine.run(["git", "-C", root, "config", "user.name"], capture_output=True).stdout.strip()
 
 
 def _default_owner(root: str, env: Mapping[str, str]) -> str:
@@ -375,8 +370,7 @@ def _jobs_of(args: dict[str, str]) -> list[Row]:
     """The jobs of the run: the `--jobs-json` file's, else the `--run`'s read through gh."""
     if "--jobs-json" not in args:
         return run_jobs(args["--run"])
-    with open(args["--jobs-json"]) as f:
-        return json.load(f).get("jobs", [])
+    return json.loads(ci_machine.read_text(args["--jobs-json"])).get("jobs", [])
 
 
 def _prove_command(rows: list[Row], file: str, jobs: list[Row], args: dict[str, str]) -> int:

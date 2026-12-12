@@ -12,6 +12,7 @@ import re
 import subprocess
 from typing import Any
 
+import ci_machine
 import tool_git
 from commit_facts import SLICES, Commit, Opts, at
 
@@ -37,8 +38,7 @@ def rows(text: str) -> list[str]:
 
 def registered(registry: str) -> list[str]:
     try:
-        with open(registry) as f:
-            return registry_paths(f.read())
+        return registry_paths(ci_machine.read_text(registry))
     except OSError:
         return []
 

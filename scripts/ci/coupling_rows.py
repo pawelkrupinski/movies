@@ -3,11 +3,10 @@ couplingReport measures and the baseline holds, their limits, the layer table, t
 measured, the reference sets, and the baseline `update` writes (each frozen distance row followed by its ceiling)."""
 from __future__ import annotations
 
-import os
-import subprocess
 from typing import AbstractSet, Dict, List, Mapping, Optional, Set, Tuple, TypeVar
 
 import baseline_ratchet
+import ci_machine
 
 BASELINE_PATH = "test/resources/coupling-baseline.tsv"
 LAYERS_PATH = "test/resources/coupling-layers.tsv"
@@ -129,8 +128,7 @@ def read_fanouts(path: str) -> Optional[Fanouts]:
     without one."""
     if not path:
         return None
-    with open(path) as f:
-        return parse_fanouts(f.read())
+    return parse_fanouts(ci_machine.read_text(path))
 
 
 def parse_fanouts(text: str) -> Fanouts:
@@ -207,14 +205,11 @@ def sides_from(text: Optional[str], staged: List[Optional[str]]) -> List[Rows]:
 
 
 def _text_if_present(path: str) -> Optional[str]:
-    if not os.path.exists(path):
-        return None
-    with open(path) as f:
-        return f.read()
+    return ci_machine.read_text(path) if ci_machine.exists(path) else None
 
 
 def _stage_text(path: str, stage: int) -> Optional[str]:
-    found = subprocess.run(["git", "show", f":{stage}:{path}"], capture_output=True, text=True)
+    found = ci_machine.run(["git", "show", f":{stage}:{path}"], capture_output=True)
     return found.stdout if found.returncode == 0 else None
 
 
@@ -226,10 +221,8 @@ def sides_of(path: str) -> List[Rows]:
 
 def update(current_path: str, baseline_path: str) -> Tuple[List[Rows], Rows]:
     """Write the baseline from the measured rows: the baselines it replaced (`sides_of`) and the rows it wrote."""
-    with open(current_path) as f:
-        measured = f.read()
+    measured = ci_machine.read_text(current_path)
     sides = sides_of(baseline_path)
     text = with_ceilings(measured, sides)
-    with open(baseline_path, "w") as f:
-        f.write(text)
+    ci_machine.write_text(baseline_path, text)
     return sides, parse(text)

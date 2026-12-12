@@ -44,6 +44,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import baseline_ratchet  # noqa: E402
+import ci_machine  # noqa: E402
 import coupling_ratchet  # noqa: E402
 import js_quality_ratchet  # noqa: E402
 import ratchet_specs  # noqa: E402
@@ -160,14 +161,9 @@ def measured_rows(texts: Dict[str, str], production: Callable[[], Tuple[str, ...
     return measured
 
 
-def _read_text(path: str) -> str:
-    with open(path) as f:
-        return f.read()
-
-
 def _measured_rows(files: Dict[str, str]) -> Dict[str, Dict[Tuple[str, str], Any]]:
     """{family: the rows the measure wrote to the given files} (family -> its file; "" for none)."""
-    texts = {family: _read_text(path) for family, path in files.items() if path}
+    texts = {family: ci_machine.read_text(path) for family, path in files.items() if path}
     return measured_rows(texts, js_quality_ratchet.production_paths)
 
 

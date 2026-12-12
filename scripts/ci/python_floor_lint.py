@@ -38,8 +38,7 @@ RUNNER = "scripts/run-script-tests"
 
 def floor_of(root):
     """The (major, minor) the runner states as `PythonFloor="M.N"`."""
-    with open(os.path.join(root, RUNNER), encoding="utf-8") as f:
-        found = re.search(r'^PythonFloor="(\d+)\.(\d+)"', f.read(), re.M)
+    found = re.search(r'^PythonFloor="(\d+)\.(\d+)"', ci_machine.read_text(os.path.join(root, RUNNER), encoding="utf-8"), re.M)
     if not found:
         raise SystemExit(f"{RUNNER} states no PythonFloor=\"M.N\"")
     return int(found.group(1)), int(found.group(2))
@@ -233,8 +232,7 @@ def main(argv):
                 for path, line, msg in floor_syntax(interpreter, root, paths)]
     for path in paths:
         try:
-            with open(os.path.join(root, path), encoding="utf-8") as f:
-                source = f.read()
+            source = ci_machine.read_text(os.path.join(root, path), encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
         bad += [f"{path}:{line}: {what}" for line, what in findings_in(source, floor, syntax=interpreter is None)]

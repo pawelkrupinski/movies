@@ -34,6 +34,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
+import ci_machine  # noqa: E402
 
 BASELINE = "test/resources/py-quality-baseline.tsv"
 DEBT = "pyright"          # strict pyright's annotation debt per file: frozen rows, only falling, a rise under `Typing:`
@@ -113,8 +114,7 @@ def main(argv: List[str]) -> int:
               " (no row admits one past a limit) would silently not apply", file=sys.stderr)
         return 2
     try:
-        with open(args.migrated, encoding="utf-8") as f:
-            files = {line.strip() for line in f if line.strip()}
+        files = {line.strip() for line in ci_machine.lines(args.migrated, encoding="utf-8") if line.strip()}
     except OSError as e:
         print(f"py quality: {e}", file=sys.stderr)
         return 2
