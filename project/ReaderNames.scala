@@ -130,13 +130,22 @@ object ReaderNames {
   val Bookkeeping: Set[String] = Set("test/resources/coupling-baseline.tsv", "test/resources/coupling-fanout-refs.tsv",
     "test/resources/coupling-exemptions.tsv", "test/resources/coupling-layers.tsv", "test/resources/complexity-baseline.tsv",
     "test/resources/length-baseline.tsv", "test/resources/duplication-baseline.tsv", "worker/src/main/resources/aot-classes.txt",
-    "test/resources/identity-boot-cost-baseline.tsv")
+    "test/resources/identity-boot-cost-baseline.tsv",
+    // tables the quality module reads (QualityReport, DataTables) and no spec names, whose names are not of a ratchet shape
+    "test/resources/coupling-collaborators.tsv", "test/resources/quality-data-tables.tsv")
 
   /** The what-if records the stamp carry's rows stand on (scripts/identity_stamp_carry.py's VERDICTS): read by that
    *  tool alone, never by a spec or the build. */
   val BookkeepingTrees: Seq[String] = Seq("test/resources/identity-what-if-verdicts/")
 
-  def isBookkeeping(path: String): Boolean = Bookkeeping(path) || BookkeepingTrees.exists(path.startsWith)
+  /** The ratchets' tables by SHAPE (2026-12-12), so a new one needs no entry here: a file directly under `test/resources/`
+   *  named `<ratchet>-baseline.tsv` (a frozen measure), `-exceptions.tsv`, `-exemptions.tsv` or `-keeps.tsv` (its reviewed
+   *  exceptions). The pushes' ratchets read them (scripts/ci, the quality module, the build), no identity spec: one pushed
+   *  beside identity code was "a resource no literal names" and ran every identity test. */
+  private val RatchetTable = "test/resources/[^/]+-(baseline|exceptions|exemptions|keeps)\\.tsv".r.pattern
+
+  def isBookkeeping(path: String): Boolean =
+    Bookkeeping(path) || RatchetTable.matcher(path).matches || BookkeepingTrees.exists(path.startsWith)
 
   /** What a change to `path` changes, as a spec can read it: `path` itself, but for a file only the BUILD reads, what the
    *  build makes of it -- the stamp carry table ([[StampCarry.Table]]) is read into each stamp's `<stamp>-version.txt`,

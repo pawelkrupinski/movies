@@ -76,6 +76,14 @@ class ReaderNamesSpec extends AnyFlatSpec with Matchers {
       "test/resources/coupling-layers.tsv", "test/resources/complexity-baseline.tsv", "test/resources/length-baseline.tsv",
       "test/resources/duplication-baseline.tsv", "worker/src/main/resources/aot-classes.txt")
       .filterNot(ReaderNames.isBookkeeping) shouldBe empty
+    // the ratchets' other tables: by their shape (-baseline / -exceptions / -exemptions / -keeps) and the two named ones
+    Seq("test/resources/scala-mixed-exceptions.tsv", "test/resources/design-baseline.tsv", "test/resources/py-quality-baseline.tsv",
+      "test/resources/design-exemptions.tsv", "test/resources/shell-keeps.tsv", "test/resources/sleep-exceptions.tsv",
+      "test/resources/coupling-collaborators.tsv", "test/resources/quality-data-tables.tsv").filterNot(ReaderNames.isBookkeeping) shouldBe empty
+    // data a spec reads is no table of the shape: a fixture of the same suffix, a nested one, a file that is not a table
+    Seq("test/resources/fixtures/corpus/x-baseline.tsv", "test/resources/fixtures/identity-judgements.tsv",
+      "test/resources/title-words.tsv", "test/resources/baseline.tsv", "test/resources/expected-schedules.txt")
+      .filter(ReaderNames.isBookkeeping) shouldBe empty
     Seq("test/resources/fixtures/identity-judgements.tsv", "test/resources/fixtures/identity-unmatched/expected-matches.tsv",
       "common/src/main/resources/title-rules.tsv", "test/resources/fixtures/corpus/hard-clusters-seeds.tsv",
       "test/resources/expected-schedules.txt", "worker/src/main/resources/aot-classes.txt.bak")
