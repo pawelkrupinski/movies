@@ -63,8 +63,10 @@ check "...said, and its server stopped" "1 stopped" "$(grep -c 'did not become P
 
 # ONE BUILDER PER target/ (2026-11-20): it-local.sh's own sbt and the checkout's kept sbt-warm server compiled the same
 # classes at once, and an itAll failed only because worker/Test was compiling in the other. In a scratch checkout of the
-# scripts, the stub sbt "builds" for a while -- as the server's client (`--client`) or as it-local's own sbt -- and
-# says so: a build starting while another is under way is an OVERLAP.
+# scripts, the stub sbt "builds" -- as the server's client (`--client`) or as it-local's own sbt -- and says so: a build
+# starting while another is under way is an OVERLAP. A build lasts until the spec RELEASES it, once the other side has
+# said it waits: a build of a fixed 3 s ended before a caller started late on a loaded runner, which then never waited
+# and never said so (Tool self-tests 48671604796, "...said").
 . "$REPO_ROOT/scripts/scratch-git.sh"
 tree="$SCRATCH/tree"; scratch_repo "$tree"
 mkdir -p "$tree/scripts/lib" "$tree/worker/target/scala-3.x" "$tree/project/target"
@@ -84,7 +86,7 @@ who=it-local; [ "\${1:-}" = --client ] && who=server
 mkdir "$BUILDS.building" 2>/dev/null || echo "OVERLAP \$who" >> "$BUILDS"
 echo "start \$who" >> "$BUILDS"
 touch "$BUILDS.\$who-started"
-sleep "\${STUB_BUILD_SECONDS:-3}"
+for _ in \$(seq 1 $((SPEC_WAIT_BOUND * 10))); do [ -f "$BUILDS.release" ] && break; sleep 0.1; done
 echo "end \$who" >> "$BUILDS"
 rmdir "$BUILDS.building" 2>/dev/null
 exit 0
@@ -97,7 +99,9 @@ builds() { tr '\n' ' ' < "$BUILDS" | sed 's/ $//'; }
 rm -f "$BUILDS"*
 warm_compile & warm=$!
 wait_until "the server's build started" '[ -f "$BUILDS.server-started" ]'
-it_local; it_code=$?; wait "$warm"; warm_code=$?
+it_local & itl=$!
+wait_until "it-local's sbt waiting for the server's build" 'grep -q "waits for it to end" "$SCRATCH/it.out"'
+touch "$BUILDS.release"; wait "$itl"; it_code=$?; wait "$warm"; warm_code=$?
 check "it-local.sh while the kept server compiles: its own sbt waits for that build to end, then builds" \
   "0 0 start server end server start it-local end it-local" "$it_code $warm_code $(builds)"
 check "...said" "1" "$(grep -c 'waits for it to end' "$SCRATCH/it.out")"
@@ -105,7 +109,9 @@ check "...said" "1" "$(grep -c 'waits for it to end' "$SCRATCH/it.out")"
 rm -f "$BUILDS"*
 it_local & itl=$!
 wait_until "it-local's build started" '[ -f "$BUILDS.it-local-started" ]'
-warm_compile; warm_code=$?; wait "$itl"; it_code=$?
+warm_compile & warm=$!
+wait_until "the server call waiting for it-local's build" 'grep -q "exclusively (scripts/it-local.sh" "$SCRATCH/warm.out"'
+touch "$BUILDS.release"; wait "$warm"; warm_code=$?; wait "$itl"; it_code=$?
 check "a server call while it-local.sh's sbt builds: it waits for that build to end, then builds" \
   "0 0 start it-local end it-local start server end server" "$it_code $warm_code $(builds)"
 check "...said, naming it" "1" "$(grep -c 'exclusively (scripts/it-local.sh' "$SCRATCH/warm.out")"
