@@ -74,6 +74,7 @@ import identity_drift_ci_options as options_  # noqa: E402
 import identity_drift_ci_runs as runs_  # noqa: E402
 import identity_drift_ci_verdict as verdict_  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from identity_drift_ci_runs import say  # noqa: E402
 
 TOOL = "identity-drift-ci"
@@ -86,8 +87,8 @@ class Die(Exception):
 
 class DriftCi:
     def __init__(self, o: options_.Options, env: Mapping[str, str], runner: tool_process.Runner, base_root: str,
-                 clock: Callable[[], float] = time.monotonic) -> None:
-        self.o, self.env, self.runner, self.clock = o, env, runner, clock
+                 files: Files, clock: Callable[[], float] = time.monotonic) -> None:
+        self.o, self.env, self.runner, self.clock, self.files = o, env, runner, clock, files
         self.timeout = float(env.get("IDENTITY_DRIFT_GH_TIMEOUT") or 90)
         wiring = runs_.Wiring(runner, env, self.timeout, base_root, WORKFLOW)
         self.reads, self.dispatcher, self.git, self.ci = wiring.reads, wiring.dispatcher, wiring.git, wiring.ci
@@ -189,7 +190,7 @@ class DriftCi:
 
     def wait(self, expected: List[str]) -> Optional[List[runs_.Row]]:
         """Until every expected drift row has ended (or the run has): its rows; None past --timeout (said)."""
-        poll = baseline_.Poll(self.reads, self.o.run, expected, self.clock, self.started, self.env)
+        poll = baseline_.Poll(self.reads, self.o.run, expected, self.clock, self.started, self.env, self.files)
         return poll.until_ended(self.timeout_minutes())
 
     def timeout_minutes(self) -> int:
@@ -202,14 +203,14 @@ class DriftCi:
         return minutes
 
 
-def main(argv: List[str], env: Dict[str, str]) -> int:
+def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[attr-defined] # in order with stderr, as the shell tool wrote
     try:
         o = options_.parse(argv, __doc__ or "")
         if o is None:
             return 0
         with tempfile.TemporaryDirectory(prefix="identity-drift-ci.", dir=env.get("TMPDIR") or None) as base_root:
-            tool = DriftCi(o, env, tool_process.SubprocessRunner(), base_root)
+            tool = DriftCi(o, env, tool_process.SubprocessRunner(), base_root, files)
             try:
                 return tool.main()
             except (Die, baseline_.Unread) as e:
@@ -220,4 +221,4 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment())))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), Files.here()))

@@ -24,9 +24,14 @@ The last two are the order-dependence report ("SCREENINGS differ" / "RENDERED RO
 differ"). A RE-DIVERTED entry and a screening key name only the sanitized key; it is emitted as-is and matches the
 fixture's listings by containment.
 """
+import io
+import os
 import re
 import sys
 from typing import List
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SPLIT = re.compile(r"Mixed-film split(?: deferred for|:) '([^']+)'")
@@ -67,19 +72,19 @@ def titles(line: str):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv):
+def main(argv, files: Files):
     if len(argv) < 3:
         sys.stderr.write(DOCSTRING)
         return 2
     code, logs = argv[1].lower(), argv[2:]
-    for title in distinct_titles(logs):
+    for title in distinct_titles(files, logs):
         print(f"{code}\t{title}")
     return 0
 
 
-def distinct_titles(logs: List[str]) -> List[str]:
+def distinct_titles(files: Files, logs: List[str]) -> List[str]:
     """Every title the logs name, once, in the order first named."""
-    return first_named([read_log(path) for path in logs])
+    return first_named([read_log(files, path) for path in logs])
 
 
 def first_named(logs: List[List[str]]) -> List[str]:
@@ -91,10 +96,9 @@ def first_named(logs: List[List[str]]) -> List[str]:
     return seen
 
 
-def read_log(path: str) -> List[str]:
-    with open(path, encoding="utf-8", errors="replace") as log:
-        return list(log)
+def read_log(files: Files, path: str) -> List[str]:
+    return list(io.StringIO(files.read_bytes(path).decode("utf-8", errors="replace"), newline=None))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main(sys.argv, Files.here()))

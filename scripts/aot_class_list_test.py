@@ -3,6 +3,8 @@
 
     python3 scripts/aot_class_list_test.py
 """
+import importlib.util
+from importlib.machinery import SourceFileLoader
 import pathlib
 import subprocess
 import sys
@@ -10,6 +12,8 @@ import tempfile
 import unittest
 
 SCRIPT = pathlib.Path(__file__).with_name("aot-class-list.py")
+sys.path.insert(0, str(SCRIPT.parent / "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 
 def run(dump: pathlib.Path):
@@ -25,6 +29,18 @@ class TruncatedDumpTest(unittest.TestCase):
                 result = run(dump)   # used to loop on read(1) == b'' forever: TimeoutExpired
                 self.assertNotEqual(result.returncode, 0, name)
                 self.assertIn("truncated", result.stderr, name)
+
+
+class KeptNamesTest(unittest.TestCase):
+    def test_a_keep_file_is_read_through_files(self):
+        loader = SourceFileLoader("aot_class_list", str(SCRIPT))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec is not None
+        module = importlib.util.module_from_spec(spec)
+        loader.exec_module(module)
+        files = Files.in_memory()
+        files.write_text("keep.txt", "# c\n\na.b.C\n")
+        self.assertEqual(module.kept_names(files, "keep.txt"), {"a/b/C"})
 
 
 if __name__ == "__main__":

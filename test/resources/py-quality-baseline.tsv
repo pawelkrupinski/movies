@@ -88,6 +88,6 @@ pyright	scripts/ml-identity/cross_country_experiment.py	18
 pyright	scripts/ops/dumpheap.py	13
 pyright	scripts/poster_hash.py	13
 pyright	scripts/recording_diff.py	17
-pyright	scripts/rule_firing_prod.py	39
+pyright	scripts/rule_firing_prod.py	33
 pyright	scripts/touched_methods.py	55
 pyright	scripts/zinc_orphans.py	2

@@ -110,7 +110,6 @@ effect	scripts/agent_procs_watchers.py	1
 effect	scripts/agent_procs_watchers.py:files	3
 effect	scripts/agent_time.py	2
 effect	scripts/agent_time.py:files	7
-effect	scripts/aot-class-list.py:files	1
 effect	scripts/ci/allow_list_rules.py	1
 effect	scripts/ci/allow_list_rules.py:files	1
 effect	scripts/ci/archive_recording.py:files	8
@@ -243,7 +242,6 @@ effect	scripts/claude-hooks/root-checkout-guard	1
 effect	scripts/claude-hooks/root-checkout-guard:files	7
 effect	scripts/claude-hooks/unbounded-poll-guard	1
 effect	scripts/claude-hooks/unbounded-poll-guard:files	2
-effect	scripts/convergence-findings.py:files	1
 effect	scripts/convergence_local.py	1
 effect	scripts/convergence_local.py:files	8
 effect	scripts/convergence_local.py:network	1
@@ -272,7 +270,6 @@ effect	scripts/identity_calibrate_extract.py:files	3
 effect	scripts/identity_capture.py:files	5
 effect	scripts/identity_ci_run.py:files	5
 effect	scripts/identity_drift_ci.py:files	1
-effect	scripts/identity_drift_ci_baseline.py:files	1
 effect	scripts/identity_drift_ci_runs.py:files	5
 effect	scripts/identity_drift_ci_verdict.py:files	5
 effect	scripts/identity_fetch_recording.py:files	13
@@ -428,8 +425,6 @@ effect	scripts/recording_diff.py:files	3
 effect	scripts/recording_diff_compare.py:files	5
 effect	scripts/reset_corpus.py	1
 effect	scripts/restore_country_corpus.py:files	12
-effect	scripts/rule_firing_prod.py	1
-effect	scripts/rule_firing_prod.py:files	1
 effect	scripts/run-script-tests:files	6
 effect	scripts/run_script_tests_fixture.py:files	3
 effect	scripts/sbt-warm:files	6

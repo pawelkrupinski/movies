@@ -18,8 +18,11 @@ country with no dump still gets its own. A class the list lacks still loads norm
 (the `jvm_classes_archived_loaded` gauge against `jvm_classes_currently_loaded` shows how many). Dumps: POST /heapdump, or an OOM's in
 /data/heapdumps (docs/heap-dumps.md).
 """
-import gzip, re, struct, sys, zipfile
+import gzip, os, re, struct, sys, zipfile
 from typing import IO, Any, Callable, Iterable, Iterator, List, Optional, Set, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
+from seams.tool_files import Files  # noqa: E402
 
 HIDDEN = re.compile(r'\$\$Lambda|LambdaForm\$|/0x[0-9a-f]+|\+0x|\$Proxy\d|jdk/internal/reflect/Generated|HiddenClass')
 
@@ -82,9 +85,8 @@ def packaged_classes(jar, prefix):
         return {n[:-len('.class')] for n in z.namelist()
                 if n.endswith('.class') and n.startswith(path_prefix) and not n.startswith('META-INF/')}
 
-def kept_names(path: str) -> Set[str]:
-    with open(path) as kept:
-        return kept_in(kept)
+def kept_names(files: Files, path: str) -> Set[str]:
+    return kept_in(files.read_text(path).splitlines())
 
 
 def kept_in(lines: Iterable[str]) -> Set[str]:
@@ -92,11 +94,11 @@ def kept_in(lines: Iterable[str]) -> Set[str]:
     return {line.strip().replace('.', '/') for line in lines if line.strip() and not line.startswith('#')}
 
 
-def main(argv: List[str]) -> None:
+def main(argv: List[str], files: Files) -> None:
     arguments: List[str] = argv
     names: Set[str] = set()
     if arguments[:1] == ['--keep']:
-        names |= kept_names(arguments[1])
+        names |= kept_names(files, arguments[1])
         arguments = arguments[2:]
     while arguments[:1] == ['--package']:
         jar, prefix = arguments[1].rsplit(':', 1)
@@ -111,4 +113,4 @@ def main(argv: List[str]) -> None:
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    main(sys.argv[1:], Files.here())
