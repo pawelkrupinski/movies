@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from typing import Dict, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -198,6 +199,13 @@ class ClasspathCacheTest(unittest.TestCase):
 
 
 class RealCloneTest(ScratchRepositoryCase):
+    def test_a_system_without_clonefile_cannot_clone_and_says_so(self):
+        """Linux has no clonefile: the clone is refused (the guard says it could not trace), never a crash."""
+        self.commit({"a.txt": "a\n"}, "base")
+        with unittest.mock.patch("ctypes.CDLL", return_value=object()):
+            said = isolation.TreeClone().copy(self.repo, os.path.join(self.dir.name, "clone"), ["a.txt"])
+        self.assertIn("could not clone a.txt", said)
+
     def test_the_files_are_cloned_side_by_side_and_all_of_them(self):
         """25,600 clones one at a time are 6-10 s of kernel work: slices of them run on a few threads."""
         self.commit({f"d{i % 5}/f{i}.txt": f"{i}\n" for i in range(40)}, "base")

@@ -30,8 +30,9 @@ class TreeClone:
         return os.path.join(os.path.dirname(os.path.abspath(root)), f".spec-reads-{os.getpid()}")
 
     def clone_file(self, source: str, target: str) -> bool:
-        """One file cloned, its own inode; whether it was."""
-        return ctypes.CDLL(None, use_errno=True).clonefile(source.encode(), target.encode(), 0) == 0
+        """One file cloned, its own inode; whether it was (False where the system has no clonefile: Linux)."""
+        clonefile = getattr(ctypes.CDLL(None, use_errno=True), "clonefile", None)
+        return clonefile is not None and clonefile(source.encode(), target.encode(), 0) == 0
 
     def clone_slice(self, root: str, dest: str, files: List[str]) -> str:
         """`files` cloned in turn; "" when all were, else why not (the first that could not be)."""
