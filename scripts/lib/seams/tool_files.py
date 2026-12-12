@@ -31,7 +31,6 @@ Real-filesystem INTEGRATION tests stay where the filesystem IS the behaviour (at
 lock files, the CLI black-box harness): this seam is for a tool's own reads and writes."""
 from __future__ import annotations
 
-import errno
 import io
 import os
 import shutil
@@ -141,9 +140,7 @@ class LocalDisk:
             os.remove(target)
         try:
             os.link(source, target)
-        except OSError as refused:
-            if refused.errno != errno.EXDEV:
-                raise
+        except OSError:  # across devices, or a filesystem that allows no hard link (EXDEV, EPERM, ENOTSUP)
             shutil.copyfile(source, target)
 
     def make_scratch(self, prefix: str) -> str:

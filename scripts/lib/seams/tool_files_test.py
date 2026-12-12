@@ -265,7 +265,7 @@ class LocalDiskContractTest(Contract.FilesContract):
             self.assertEqual(os.path.realpath(scratch), scratch)
             self.assertNotIn("tmp-link", scratch)
 
-    def test_a_link_file_is_a_hard_link_on_one_device_and_a_copy_only_on_exdev(self) -> None:
+    def test_a_link_file_is_a_hard_link_on_one_device_and_a_copy_when_the_link_is_refused(self) -> None:
         self.f.write_text("a.bin", "big")
         self.f.link_file("a.bin", "b.bin")
         self.assertEqual(os.stat(self.f.path("a.bin")).st_ino, os.stat(self.f.path("b.bin")).st_ino)
@@ -274,8 +274,10 @@ class LocalDiskContractTest(Contract.FilesContract):
             self.f.link_file("a.bin", "c.bin")
         self.assertNotEqual(os.stat(self.f.path("a.bin")).st_ino, os.stat(self.f.path("c.bin")).st_ino)
         self.assertEqual("big", self.f.read_text("c.bin"))
-        with mock.patch("os.link", side_effect=OSError(errno.EPERM, "refused")), self.assertRaises(OSError):
+        with mock.patch("os.link", side_effect=OSError(errno.EPERM, "refused")):
             self.f.link_file("a.bin", "d.bin")
+        self.assertEqual(("big", False), (self.f.read_text("d.bin"),
+                                          os.stat(self.f.path("a.bin")).st_ino == os.stat(self.f.path("d.bin")).st_ino))
 
     def test_a_move_across_devices_copies_then_removes(self) -> None:
         self.f.write_text("src/a.txt", "a")
