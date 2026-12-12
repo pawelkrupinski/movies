@@ -212,6 +212,14 @@ class LocalDiskContractTest(Contract.FilesContract):
         self.assertEqual([True, True, False], [self.f.is_link(p) for p in ("file-link", "dir-link", "real")])
         self.assertEqual([self.f.path("file-link"), self.f.path("real/x.txt")], self.f.under("."))
 
+    def test_a_scratch_directory_is_named_by_its_real_path_even_under_a_linked_temporary_directory(self) -> None:
+        os.symlink(self.directory, os.path.join(self.directory, "tmp-link"))
+        self.addCleanup(setattr, tempfile, "tempdir", tempfile.tempdir)
+        tempfile.tempdir = os.path.join(self.directory, "tmp-link")
+        with self.f.scratch("real-") as scratch:
+            self.assertEqual(os.path.realpath(scratch), scratch)
+            self.assertNotIn("tmp-link", scratch)
+
     def test_a_replacement_keeps_its_mode(self) -> None:
         self.f.replace_text("run.sh", "#!/bin/sh\n", mode=0o755)
         self.assertEqual(0o755, os.stat(os.path.join(self.directory, "run.sh")).st_mode & 0o777)

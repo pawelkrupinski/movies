@@ -4,17 +4,18 @@ in-memory files (the black-box suites, identity_measure_cli_test.py and _reuse_t
 directories)."""
 from __future__ import annotations
 
+import gzip
 import io
 import os
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from typing import Dict
+from typing import Dict, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from identity_measure_cli_context import Context  # noqa: E402
 from identity_measure_cli_collect import first_base, phase_lines, takes_files  # noqa: E402
-from identity_measure_cli_footprint import read_lenient, usable_file, write_files  # noqa: E402
+from identity_measure_cli_footprint import Footprint, read_lenient, usable_file, write_files  # noqa: E402
 from identity_measure_cli_options import Options  # noqa: E402
 from identity_measure_cli_paths import (TakePaths, artifact_directories, named_recording, read_entry, stored_bases,  # noqa: E402
                                         write_entry)
@@ -162,6 +163,43 @@ class FootprintFilesTest(unittest.TestCase):
     def test_the_proved_files_are_written_under_the_output_directory_with_their_directories(self) -> None:
         write_files(self.files, "/out", {"base.txt": "b", "pl/rows.tsv": "r"})
         self.assertEqual(["b", "r"], [self.files.read_text("/out/base.txt"), self.files.read_text("/out/pl/rows.tsv")])
+
+
+class DownloadingGithub:
+    """A GitHub whose download writes `payload` (None: fails) into the in-memory files at the asked path."""
+
+    def __init__(self, files: Files, payload: Optional[bytes]) -> None:
+        self.files, self.payload = files, payload
+
+    def download(self, release: str, asset: str, dest: str, timeout: float) -> bool:
+        if self.payload is None:
+            return False
+        self.files.write_bytes(dest, self.payload)
+        return True
+
+
+class TraceDownloadTest(unittest.TestCase):
+    """The footprint's trace cache: one layer of the asset's gzip unpacked in memory, written whole, no part files."""
+
+    def footprint(self, payload: Optional[bytes]) -> Tuple[Footprint, Files]:
+        files = Files.in_memory()
+        ctx = context(files)
+        ctx.github = DownloadingGithub(files, payload)  # type: ignore[assignment]
+        return Footprint(ctx, TakePaths(ctx), Results(ctx)), files
+
+    def test_a_downloaded_trace_is_the_assets_gzip_layer_unpacked_and_leaves_no_part_file_behind(self) -> None:
+        inner = gzip.compress(b'{"reading": 1}\n')  # the cached trace is itself a .jsonl.gz
+        tool, files = self.footprint(gzip.compress(inner))
+        self.assertTrue(tool.download("takes-trace-pl-x-p1.gz", "/cache/pl.jsonl.gz"))
+        self.assertEqual(inner, files.read_bytes("/cache/pl.jsonl.gz"))
+        self.assertEqual(["pl.jsonl.gz"], files.list("/cache"))
+
+    def test_a_failed_or_truncated_download_leaves_no_trace_and_no_part_file(self) -> None:
+        for payload in (None, gzip.compress(b"whole")[:-8]):
+            tool, files = self.footprint(payload)
+            self.assertFalse(tool.download("takes-trace-pl-x-p1.gz", "/cache/pl.jsonl.gz"))
+            self.assertFalse(files.exists("/cache/pl.jsonl.gz"))
+            self.assertEqual([], files.list("/cache") if files.is_dir("/cache") else [])
 
 
 if __name__ == "__main__":

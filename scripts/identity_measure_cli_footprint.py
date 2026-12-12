@@ -162,7 +162,7 @@ class Footprint:
         part = trace + ".part.gz"
         try:
             return self.unpack(asset, part, trace)
-        except OSError:
+        except (OSError, EOFError):  # a truncated gzip is a failed download, not a crash
             return False
         finally:
             self.c.files.remove(part)
