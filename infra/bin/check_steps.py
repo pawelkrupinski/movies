@@ -3,14 +3,13 @@ each one checks: its comment in SCRIPTS and the script's own header). Each print
 the shell gate did."""
 from __future__ import annotations
 
-import glob
 import os
 import re
-import shutil
 from dataclasses import dataclass
 from typing import Callable, Dict, List
 
 from check_gate import Gate, indented, lines, ok_count, tail
+from processes import machine  # (check_gate puts scripts/lib on sys.path)
 
 PLIST_LOAD = 'import plistlib,sys; plistlib.load(open(sys.argv[1],"rb"))'
 TESTS_PASSED = re.compile(r"Tests +[0-9]+ passed")
@@ -38,8 +37,9 @@ def terraform_validate(gate: Gate) -> None:
 def plist_syntax(gate: Gate) -> None:
     """XML FORBIDS A DOUBLE HYPHEN INSIDE A COMMENT: launchctl rejects such a plist whole, so the agent never runs."""
     gate.step("plist syntax")
-    for plist in sorted(glob.glob(os.path.join(gate.cwd, "version-dashboard", "*.plist"))):
-        name = os.path.relpath(plist, gate.cwd)
+    folder = os.path.join(gate.cwd, "version-dashboard")
+    for plist in gate.files.list(folder, ".plist") if gate.files.is_dir(folder) else []:
+        name = os.path.join("version-dashboard", plist)
         if gate.run(["python3", "-c", PLIST_LOAD, name]) == 0:
             gate.say(f"  ok  {name}")
         else:
@@ -50,7 +50,7 @@ def dashboard(gate: Gate) -> None:
     """THE DASHBOARD IS NOT COVERED BY ANY OTHER CHECK HERE (TypeScript outside the flake). Skips, saying so, when npm
     or the dependencies are missing."""
     gate.step("version-dashboard lint + tests")
-    if not shutil.which("npm", path=gate.env.get("PATH")):
+    if not machine.on_path("npm", gate.env.get("PATH", os.defpath)):
         gate.say("  skipped: no npm on PATH")
     elif not dependencies(gate):
         gate.say("  skipped: version-dashboard dependencies are not installed and npm ci failed")
@@ -60,9 +60,9 @@ def dashboard(gate: Gate) -> None:
 
 def dependencies(gate: Gate) -> bool:
     folder = os.path.join(gate.cwd, "version-dashboard")
-    if os.path.isdir(os.path.join(folder, "node_modules")):
+    if gate.files.is_dir(os.path.join(folder, "node_modules")):
         return True
-    return os.path.isdir(folder) and gate.silently(["npm", "ci", "--silent"], cwd="version-dashboard") == 0
+    return gate.files.is_dir(folder) and gate.silently(["npm", "ci", "--silent"], cwd="version-dashboard") == 0
 
 
 def lint_and_test(gate: Gate) -> None:
@@ -95,7 +95,7 @@ class Script:
 def run_script(gate: Gate, script: Script) -> None:
     gate.step(script.step)
     path = f"test/{script.script}"
-    if script.missing != "runs" and not os.path.isfile(os.path.join(gate.cwd, path)):
+    if script.missing != "runs" and not gate.files.is_file(os.path.join(gate.cwd, path)):
         if script.missing == "said":
             gate.fail(f"  FAILED {path} is missing")
         return

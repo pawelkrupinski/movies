@@ -18,7 +18,6 @@ from __future__ import annotations
 import os
 import re
 import sys
-import tempfile
 from typing import List, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,8 +45,9 @@ def executed_count(log: str) -> Optional[str]:
 
 
 class Shuffled:
-    def __init__(self, runner: Runner, env: Mapping[str, str], package: str, scratch: str) -> None:
+    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files, package: str, scratch: str) -> None:
         self.runner = runner
+        self.files = files
         self.env = env
         self.package = package
         self.log = os.path.join(scratch, "case.log")
@@ -69,8 +69,7 @@ class Shuffled:
         matches nothing ("No matching test cases were run"), so a case the pattern misses would pass unrun."""
         argv = self.swift(["test"], "--skip-build", "--filter", exact_pattern(test))
         status = self.runner.run(Command(argv, self.env, log=self.log, closed_stdin=True))
-        with open(self.log, errors="replace") as f:
-            output = f.read()
+        output = self.files.read_bytes(self.log).decode(errors="replace")
         executed = executed_count(output)
         if status == 0 and executed == "1":
             return True
@@ -82,12 +81,12 @@ class Shuffled:
 
 
 
-def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, scratch: str) -> int:
+def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, files: Files, scratch: str) -> int:
     if not argv or not argv[0]:
         print(f"usage: {NAME}.sh <seed>", file=sys.stderr)
         return 1
     seed = argv[0]
-    shuffled = Shuffled(runner, env, os.path.dirname(HERE), scratch)
+    shuffled = Shuffled(runner, env, files, os.path.dirname(HERE), scratch)
     tests = shuffled.listed()
     if tests is None:
         return 1
@@ -98,12 +97,13 @@ def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, scratch: st
     print(f"{NAME}: seed {seed} — {len(ordered)} cases, each alone — reproduce with ios/scripts/{NAME}.sh {seed}",
           flush=True)
     failed = [test for test in ordered if not shuffled.passes_alone(test)]
-    return shuffle_report(NAME, "cases", seed, len(ordered), failed, env, Files.here())
+    return shuffle_report(NAME, "cases", seed, len(ordered), failed, env, files)
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as scratch:
-        return run(sys.argv[1:], machine.environment(), SubprocessRunner(), scratch)
+    files = Files.here()
+    with files.scratch(f"{NAME}-") as scratch:
+        return run(sys.argv[1:], machine.environment(), SubprocessRunner(), files, scratch)
 
 
 if __name__ == "__main__":

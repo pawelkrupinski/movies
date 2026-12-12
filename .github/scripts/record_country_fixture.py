@@ -37,6 +37,7 @@ from typing import Dict, List, Mapping, Optional, TextIO
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "scripts", "lib")]
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 import vault_env  # noqa: E402
 
@@ -60,9 +61,10 @@ def start_refusal(env: Mapping[str, str]) -> str:
 
 
 class Recording:
-    def __init__(self, root: str, env: Mapping[str, str], runner: tool_process.Runner, out: TextIO,
+    def __init__(self, root: str, env: Mapping[str, str], runner: tool_process.Runner, files: Files, out: TextIO,
                  err: TextIO) -> None:
         self.root = root
+        self.files = files
         self.env: Dict[str, str] = dict(env)
         self.runner = runner
         self.out = out
@@ -104,11 +106,11 @@ class Recording:
     def verified(self, relative: str) -> Optional[int]:
         """How many files the capture holds, said; None (failed) when it holds none or there is no capture at all."""
         directory = os.path.join(self.root, relative)
-        if not os.path.isdir(directory):
+        if not self.files.is_dir(directory):
             self.err.write(f"find: {relative}: No such file or directory\n")
             return None
-        count = sum(len(files) for _, _, files in os.walk(directory))
-        self.say(f"Captured {count} fixture files into {relative} ({capture_date(directory)})")
+        count = len(self.files.under(directory))
+        self.say(f"Captured {count} fixture files into {relative} ({capture_date(self.files, directory)})")
         if count == 0:
             self.error("Recorder produced no fixture files — refusing to treat this as a successful capture.")
             return None
@@ -127,11 +129,10 @@ class Recording:
         return 0
 
 
-def capture_date(directory: str) -> str:
+def capture_date(files: Files, directory: str) -> str:
     """The capture's CAPTURE_DATE, its lines joined by spaces (each newline one), "" when there is none."""
     try:
-        with open(os.path.join(directory, "CAPTURE_DATE")) as f:
-            return f.read().replace("\n", " ")
+        return files.read_text(os.path.join(directory, "CAPTURE_DATE")).replace("\n", " ")
     except OSError:
         return ""
 
@@ -141,7 +142,8 @@ def main(argv: List[str]) -> int:
     run`, naming only the missing keys. A CI runner has every key set (and no `secrets` CLI), so nothing happens there;
     anything still missing is refused by the check in `run` either way."""
     vault_env.exec_under_vault(REQUIRED, [sys.executable, os.path.abspath(__file__), *argv])
-    recording = Recording(ROOT, machine.environment(), tool_process.SubprocessRunner(), sys.stdout, sys.stderr)
+    recording = Recording(ROOT, machine.environment(), tool_process.SubprocessRunner(), Files.here(),
+                          sys.stdout, sys.stderr)
     return recording.run(argv[0] if argv else "")
 
 

@@ -43,23 +43,25 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Mapping, Optional
 
 from check_gate import Gate, SubprocessRunner, nix_bin  # (check_gate puts scripts/lib on sys.path)
+from processes import machine
+from seams.tool_files import Files
 import check_hosts
 import check_steps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def nix_on_path() -> bool:
-    """nix from PATH or its install location (bin/nix_path.py), its bin directory put first on PATH; not found is a
-    FAILED check naming the fix, never a skip."""
-    found = nix_bin(SubprocessRunner(), os.environ)
+def with_nix(env: Mapping[str, str], infra: str) -> Optional[Mapping[str, str]]:
+    """`env` with nix from PATH or its install location (bin/nix_path.py) first on PATH; None when not found, which
+    is a FAILED check naming the fix, never a skip."""
+    found = nix_bin(SubprocessRunner(), env, infra)
     if found is None:
         print("FAILED -- the nix eval steps below cannot run", file=sys.stderr)
-        return False
-    os.environ["PATH"] = found + ":" + os.environ.get("PATH", "")
-    return True
+        return None
+    return {**env, "PATH": found + ":" + env.get("PATH", "")}
 
 
 def run_all(gate: Gate) -> None:
@@ -77,12 +79,12 @@ def run_all(gate: Gate) -> None:
     check_hosts.replica_set_origin(gate)
 
 
-def main() -> int:
+def main(env: Mapping[str, str], files: Files) -> int:
     infra = os.path.dirname(HERE)
-    os.chdir(infra)
-    if not nix_on_path():
+    with_nix_path = with_nix(env, infra)
+    if with_nix_path is None:
         return 1
-    gate = Gate(SubprocessRunner(), os.environ, infra)
+    gate = Gate(SubprocessRunner(), with_nix_path, infra, files)
     run_all(gate)
     if gate.failed:
         gate.say("\n\033[1;31minfra/bin/check: FAILED\033[0m")
@@ -92,4 +94,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(machine.environment(), Files.here()))

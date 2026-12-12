@@ -5,19 +5,20 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from typing import List, Mapping, Optional, Sequence, TextIO, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                 "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 __all__ = ["Gate", "SubprocessRunner", "nix_bin"]
 
 
-def nix_bin(runner: Runner, env: Mapping[str, str]) -> Optional[str]:
-    """nix's bin directory as bin/nix_path.py finds it, or None (its reason already on stderr)."""
-    found = runner.capture(Command(["python3", "bin/nix_path.py"], env))
+def nix_bin(runner: Runner, env: Mapping[str, str], infra: str) -> Optional[str]:
+    """nix's bin directory as bin/nix_path.py (of the infra/ directory `infra`) finds it, or None (its reason already
+    on stderr)."""
+    found = runner.capture(Command(["python3", "bin/nix_path.py"], env, cwd=infra))
     if found.code != 0:
         sys.stderr.write(found.stderr)
         sys.stderr.flush()
@@ -46,8 +47,8 @@ def ok_count(text: str, anchored: bool = True) -> int:
 class Gate:
     """Runs a step's commands and prints its lines; `failed` once any step has failed."""
 
-    def __init__(self, runner: Runner, env: Mapping[str, str], cwd: str, out: TextIO = sys.stdout) -> None:
-        self.runner, self.env, self.cwd, self.out = runner, dict(env), cwd, out
+    def __init__(self, runner: Runner, env: Mapping[str, str], cwd: str, files: Files, out: TextIO = sys.stdout) -> None:
+        self.runner, self.env, self.cwd, self.files, self.out = runner, dict(env), cwd, files, out
         self.failed = False
 
     def step(self, name: str) -> None:
@@ -72,11 +73,10 @@ class Gate:
 
     def output(self, argv: Sequence[str], cwd: str = "") -> Tuple[int, str]:
         """`out="$(cmd 2>&1)"`, its trailing newlines kept (the caller joins outputs, then drops them)."""
-        with tempfile.TemporaryDirectory(prefix="infra-check-") as scratch:
+        with self.files.scratch("infra-check-") as scratch:
             log = os.path.join(scratch, "out")
             code = self.runner.run(Command(argv, self.env, log=log, cwd=self.where(cwd)))
-            with open(log, "rb") as f:
-                return code, f.read().decode(errors="replace")
+            return code, self.files.read_bytes(log).decode(errors="replace")
 
     def stdout_of(self, argv: Sequence[str]) -> Tuple[int, str]:
         """`out="$(cmd 2>/dev/null)"`: stdout, trailing newlines dropped."""

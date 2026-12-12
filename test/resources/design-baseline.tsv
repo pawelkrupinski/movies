@@ -34,7 +34,6 @@ effect	.github/scripts/convergence_release.py	1
 effect	.github/scripts/convergence_release.py:files	2
 effect	.github/scripts/convergence_setup.py:files	5
 effect	.github/scripts/convergence_setup_unpack.py:files	10
-effect	.github/scripts/record_country_fixture.py:files	3
 effect	.github/scripts/restore_enrichment_tree.py	1
 effect	.github/scripts/restore_enrichment_tree.py:files	6
 effect	android/scripts/devtest_shuffled.py:files	6
@@ -58,10 +57,6 @@ effect	infra/bin/backtest_replay.py:files	8
 effect	infra/bin/backtest_replay.py:network	1
 effect	infra/bin/backtest_rules.py:files	2
 effect	infra/bin/backtest_run.py:files	2
-effect	infra/bin/check.py	1
-effect	infra/bin/check.py:files	1
-effect	infra/bin/check_gate.py:files	2
-effect	infra/bin/check_steps.py:files	5
 effect	infra/bin/cloudflare_ci_edge_allow.py	2
 effect	infra/bin/cloudflare_ci_edge_allow.py:network	2
 effect	infra/bin/deploy	3
@@ -100,7 +95,6 @@ effect	infra/nix/files/synthetic_probe_targets.py	3
 effect	infra/nix/files/synthetic_probe_targets.py:files	9
 effect	ios/scripts/store_screenshots.py	1
 effect	ios/scripts/store_screenshots.py:files	6
-effect	ios/scripts/swift_test_shuffled.py:files	2
 effect	scripts/adopt_ci_budgets.py:files	7
 effect	scripts/agent-procs	2
 effect	scripts/agent-procs:files	1
@@ -472,7 +466,6 @@ mixed	.github/scripts/convergence_setup_unpack.py:unpack	6
 mixed	.github/scripts/kick_convergence.py:Kick.dispatch	4
 mixed	.github/scripts/kick_convergence.py:Kick.suite	6
 mixed	.github/scripts/record_country_fixture.py:Recording.run	4
-mixed	.github/scripts/record_country_fixture.py:Recording.verified	4
 mixed	.github/scripts/record_country_fixture.py:Recording.zipped	3
 mixed	.github/scripts/restore_enrichment_tree.py:Restore.fetched	6
 mixed	.github/scripts/restore_enrichment_tree.py:Restore.unpacked	4
@@ -517,9 +510,6 @@ mixed	infra/bin/backtest_run.py:_save	3
 mixed	infra/bin/backtest_run.py:_selection	6
 mixed	infra/bin/backtest_run.py:run_backtest	6
 mixed	infra/bin/check_steps.py:dashboard	3
-mixed	infra/bin/check_steps.py:dependencies	3
-mixed	infra/bin/check_steps.py:plist_syntax	3
-mixed	infra/bin/check_steps.py:run_script	6
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.access_rule	3
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.api	5
 mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.change	3
@@ -592,7 +582,6 @@ mixed	ios/scripts/store_screenshots.py:Simulators.shoot	6
 mixed	ios/scripts/store_screenshots.py:Simulators.stale	9
 mixed	ios/scripts/swift_test_shuffled.py:Shuffled.listed	3
 mixed	ios/scripts/swift_test_shuffled.py:Shuffled.passes_alone	5
-mixed	ios/scripts/swift_test_shuffled.py:run	6
 mixed	scripts/agent-procs:kill_target	7
 mixed	scripts/agent-procs:list_command	4
 mixed	scripts/agent-procs:print_orphans	4
