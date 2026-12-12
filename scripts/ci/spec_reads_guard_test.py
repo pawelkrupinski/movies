@@ -107,8 +107,11 @@ class SpecReadsGuardTest(unittest.TestCase):
 
 class FakeClone:
     """isolation.TreeClone over a recorded script: what it was asked, in order."""
-    def __init__(self, failed: str = ""):
-        self.failed, self.calls = failed, []
+    def __init__(self, failed: str = "", can: bool = True):
+        self.failed, self.calls, self.can = failed, [], can
+
+    def available(self) -> bool:
+        return self.can
 
     def tracked(self, root: str) -> List[str]:
         return ["worker/src/test/resources/a.txt", "worker/src/main/resources/m.txt", "docs/x.md"]
@@ -196,6 +199,18 @@ class ClasspathCacheTest(unittest.TestCase):
         self.assertEqual(G.build_key(tracked, "/r", files), key)
         files.write_text("/r/project/Dep.scala", "changed")
         self.assertNotEqual(G.build_key(tracked, "/r", files), key)
+
+
+class NoCloneTest(unittest.TestCase):
+    def test_a_platform_that_cannot_clone_skips_said_and_never_refuses(self):
+        """ci-runner is Linux: the hook treats any non-zero exit as a failure, so no-clone must be exit 0 and a SKIPPED line."""
+        clone, trace = FakeClone(can=False), FakeTrace("", {SPEC: ["docs/unlisted.md"]}, [SPEC])
+        said: List[str] = []
+        files = Files.in_memory("/work")
+        code = G.guard([SOURCE], trace, lambda specs: G.trace_in_clone(trace, specs, "/repo", clone, files, "/cache"),
+                       lambda: 0.0, said.append)
+        self.assertEqual((code, clone.calls, trace.traced), (0, [], []))
+        self.assertIn("SKIPPED 1 spec(s)", "".join(said))
 
 
 class RealCloneTest(ScratchRepositoryCase):

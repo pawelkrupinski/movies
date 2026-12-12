@@ -20,6 +20,10 @@ class TreeClone:
     """The isolated tree's doing: the tracked files, a scratch beside the checkout, the clone, the working directory,
     the removal."""
 
+    def available(self) -> bool:
+        """Whether this system can clone a file (macOS APFS's clonefile; Linux has none: the guard skips there, said)."""
+        return getattr(ctypes.CDLL(None, use_errno=True), "clonefile", None) is not None
+
     def tracked(self, root: str) -> List[str]:
         """The tracked files on disk, repo-relative."""
         out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout

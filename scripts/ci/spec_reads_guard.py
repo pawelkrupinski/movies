@@ -53,6 +53,7 @@ ENVIRONMENT = ("scripts/sbt-warm", "scripts/gov-run", "scripts/gov_run.py")
 
 class Clone(Protocol):
     """isolation.TreeClone: the isolated tree's doing."""
+    def available(self) -> bool: ...
     def tracked(self, root: str) -> List[str]: ...
     def scratch(self, root: str) -> str: ...
     def copy(self, root: str, dest: str, files: List[str]) -> str: ...
@@ -106,8 +107,10 @@ def verdict(specs: int, misses: List[str], code: int, seconds: float) -> Tuple[i
     """(exit status, what to say) of a trace of `specs` specs that took `seconds`, found `misses` and exited `code`."""
     if misses:
         return 1, "\n".join([*miss_lines(misses), f"spec-reads: {len(misses)} unselected read(s) in {specs} spec(s), {seconds:.0f} s"])
-    said = "every read selected by its row" if code != 2 else "NOT fully checked: the trace could not see every read here"
-    return 0, f"spec-reads: {specs} spec(s) traced in {seconds:.0f} s, {said}"
+    if code == 2:
+        return 0, (f"spec-reads: SKIPPED {specs} spec(s): this machine cannot trace them (no clonefile, or atimes that do not "
+                   "move; Linux CI): never a refusal, and the local precheck on macOS still runs the guard")
+    return 0, f"spec-reads: {specs} spec(s) traced in {seconds:.0f} s, every read selected by its row"
 
 
 def test_resource_dirs(tracked: Iterable[str]) -> List[str]:
@@ -156,6 +159,8 @@ def cached_classpaths(trace: Trace, modules: List[str], root: str, key: str, fil
 def trace_in_clone(trace: Trace, specs: List[str], root: str, clone: Clone, files: Files, cache: str) -> Tuple[int, List[str]]:
     """The specs traced in a clone of the tree, made, entered and removed here; (2, []) with `cannot` said when the clone
     cannot be made."""
+    if not clone.available():
+        return 2, []
     tracked = clone.tracked(root)
     dest = clone.scratch(root)
     try:
