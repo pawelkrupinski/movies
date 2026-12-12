@@ -8,13 +8,13 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import doc_refs as refs  # noqa: E402
+from harness import cli_harness  # noqa: E402
 
 TRACKED = ["scripts/real-tool", "docs/landing-process.md", "test/resources/a.tsv"]
 
@@ -62,25 +62,23 @@ class AllowRows(unittest.TestCase):
         self.assertEqual((set(), 2), (pairs, len(complaints)))
 
 
-class Checkout(unittest.TestCase):
+class Checkout(cli_harness.ToolCase):
     def test_the_tool_exits_by_what_git_tracks(self) -> None:
-        with tempfile.TemporaryDirectory() as root:
-            def git(*args: str) -> None:
-                subprocess.run(["git", "-C", root, "-c", "user.email=a@b", "-c", "user.name=a", *args], check=True,
-                               capture_output=True)
-            os.makedirs(os.path.join(root, "scripts"))
-            for name, text in (("CLAUDE.md", "`scripts/tool`\n"), ("scripts/tool", "x\n")):
-                with open(os.path.join(root, name), "w", encoding="utf-8") as out:
-                    out.write(text)
-            git("init", "-q")
-            git("add", ".")
-            ran = lambda: subprocess.run([sys.executable, "-B", os.path.join(HERE, "doc_refs.py"), "--root", root],
-                                         capture_output=True, text=True)
-            self.assertEqual(0, ran().returncode)
-            git("rm", "-q", "-f", "scripts/tool")
-            done = ran()
-            self.assertEqual(1, done.returncode)
-            self.assertIn("CLAUDE.md:1: `scripts/tool` is not a tracked path", done.stdout)
+        root = self.repo("repo", "-b", "main")
+        os.makedirs(os.path.join(root, "scripts"))
+        for name, text in (("CLAUDE.md", "`scripts/tool`\n"), ("scripts/tool", "x\n")):
+            with open(os.path.join(root, name), "w", encoding="utf-8") as out:
+                out.write(text)
+        self.commit_tree(root, "a doc and its tool")
+
+        def run() -> "subprocess.CompletedProcess[str]":
+            return subprocess.run([sys.executable, "-B", os.path.join(HERE, "doc_refs.py"), "--root", root],
+                                  capture_output=True, text=True, check=False)
+        self.assertEqual(0, run().returncode)
+        self.git(root, "rm", "-q", "-f", "scripts/tool")
+        done = run()
+        self.assertEqual(1, done.returncode)
+        self.assertIn("CLAUDE.md:1: `scripts/tool` is not a tracked path", done.stdout)
 
 
 if __name__ == "__main__":
