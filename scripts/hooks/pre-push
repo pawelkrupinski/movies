@@ -79,8 +79,9 @@ before them (2026-11-17, "B1"). The checks:
                 ones listed at lint_plan that boot a server -- those reading the GitOps manifests too, once
                 infra/bin/fetch-gitops has put them in place (GitHub unreachable: the push BLOCKED, never
                 checked against stale manifests); `lintspecs` skips just those -- and, AFTER that run has compiled the
-                specs, THE SPEC READS GUARD (scripts/ci/spec_reads_guard.py; `specreads` skips it): each registered spec whose
-                own source the push changes is run twice with its files' access times watched (scripts/ci/lint_reads_trace.py),
+                specs, THE SPEC READS GUARD (scripts/ci/spec_reads_guard.py; no skip of its own): each registered spec whose
+                own source the push changes is run twice in an ISOLATED CLONE of the tracked tree (copy-on-write, ~6 s; no other step can
+                move its access times) with its files' access times watched (scripts/ci/lint_reads_trace.py),
                 and a path it opens at RUN time (a host folder a fake builds, a logback-test.xml) that its row does not select
                 is refused, naming the row -- the static check above sees only literals; ~10-20 s a spec, none when no
                 registered spec changed, under a governor ticket (`spec-reads`); an unobservable filesystem warns -- and,

@@ -6,15 +6,18 @@ observed reads and a stand-in for `pre-push --lint-plan`; the real run of a spec
 Run: python3 scripts/ci/spec_reads_guard_test.py"""
 import os
 import sys
+import subprocess
 import tempfile
 import unittest
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 os.environ.setdefault("KINOWO_GOVERNOR", "0")
 import lint_reads_trace as T  # noqa: E402
 import spec_reads_guard as G  # noqa: E402
+import spec_reads_isolation as isolation  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 SPEC = "worker:deploy.FixtureSpec"
 SOURCE = "worker/src/test/scala/deploy/FixtureSpec.scala"
@@ -34,8 +37,12 @@ class FakeTrace:
     def registry_specs(self) -> List[str]:
         return self.registered
 
-    def main(self, specs: List[str]) -> int:
-        self.traced = specs
+    def classpaths(self, modules: List[str], given: Optional[str]) -> Dict[str, str]:
+        return {m: f"/repo/{m}/target/classes" for m in modules}
+
+    def main(self, args: List[str]) -> int:
+        self.traced = args
+        specs = args[2:] if args[:1] == ["--classpaths"] else args
         found = T.misses({s: self.reads[s] for s in specs}, self.hook)
         for line in found:
             print(line)
@@ -54,7 +61,7 @@ class SpecReadsGuardTest(unittest.TestCase):
     def run_guard(self, reads: List[str], paths: List[str], registered: List[str] = [SPEC]):
         trace = FakeTrace(self.hook, {SPEC: reads}, registered)
         said: List[str] = []
-        code = G.guard(paths, trace, lambda: 0.0, said.append)
+        code = G.guard(paths, trace, lambda specs: G.traced(trace, specs), lambda: 0.0, said.append)
         return code, "".join(said), trace
 
     def test_a_spec_opening_a_path_its_row_does_not_select_fails_naming_the_path_and_the_row(self):
@@ -92,6 +99,76 @@ class SpecReadsGuardTest(unittest.TestCase):
         got = G.in_process_selections(registry, [fixture, "docs/notes.md"])
         self.assertIn("scrapers:clients.cineamo.CineamoClientSpec", got[fixture])
         self.assertNotIn("scrapers:clients.cineamo.CineamoClientSpec", got["docs/notes.md"])
+
+
+class FakeClone:
+    """isolation.TreeClone over a recorded script: what it was asked, in order."""
+    def __init__(self, failed: str = ""):
+        self.failed, self.calls = failed, []
+
+    def tracked(self, root: str) -> List[str]:
+        return ["worker/src/test/resources/a.txt", "worker/src/main/resources/m.txt", "docs/x.md"]
+
+    def scratch(self, root: str) -> str:
+        return "/scratch"
+
+    def copy(self, root: str, dest: str, files: List[str]) -> str:
+        self.calls.append(("copy", dest))
+        return self.failed
+
+    def enter(self, path: str) -> str:
+        self.calls.append(("enter", path))
+        return "/repo"
+
+    def remove(self, path: str) -> None:
+        self.calls.append(("remove", path))
+
+
+class CloneTest(unittest.TestCase):
+    def test_a_clone_serves_the_test_resources_ahead_of_the_classpath_and_never_the_main_ones(self):
+        self.assertEqual(G.test_resource_dirs(["worker/src/test/resources/a.txt", "worker/src/main/resources/m.txt",
+                                               "web/src/page/resources/b/c.js", "x/y.md"]),
+                         ["web/src/page/resources", "worker/src/test/resources"])
+        text = G.classpath_text({"worker": "/cp", "web": "/web-cp"}, "/s", ["web/src/page/resources", "worker/src/test/resources"])
+        self.assertEqual(text, "worker\t/s/worker/src/test/resources:/cp\nweb\t/s/web/src/page/resources:/web-cp\n")
+
+    def run_in_clone(self, clone: FakeClone, trace: FakeTrace):
+        files = Files.in_memory("/work")
+        files.make_directories("/scratch")
+        return G.trace_in_clone(trace, [SPEC], "/repo", clone, files), files
+
+    def test_the_spec_is_traced_inside_the_clone_which_is_left_and_removed_after(self):
+        clone, trace = FakeClone(), FakeTrace("", {SPEC: []}, [SPEC])
+        (code, misses), files = self.run_in_clone(clone, trace)
+        self.assertEqual((code, misses, trace.traced), (0, [], ["--classpaths", "/scratch/classpaths.tsv", SPEC]))
+        self.assertEqual(clone.calls, [("copy", "/scratch"), ("enter", "/scratch"), ("enter", "/repo"), ("remove", "/scratch")])
+        self.assertIn("/scratch/worker/src/test/resources:", files.read_text("/scratch/classpaths.tsv"))
+
+    def test_a_clone_that_cannot_be_made_traces_nothing_and_is_removed(self):
+        clone, trace = FakeClone("no clone"), FakeTrace("", {SPEC: []}, [SPEC])
+        (code, misses), _ = self.run_in_clone(clone, trace)
+        self.assertEqual((code, misses, trace.traced), (2, [], []))
+        self.assertEqual(clone.calls[-1], ("remove", "/scratch"))
+
+
+class RealCloneTest(unittest.TestCase):
+    def test_a_read_of_the_checkout_never_moves_the_clones_access_time(self):
+        """The point of the clone: a concurrent step reading the checkout leaves the clone's atimes alone."""
+        with tempfile.TemporaryDirectory() as base:
+            root, dest = os.path.join(base, "root"), os.path.join(base, "clone")
+            os.makedirs(root)
+            subprocess.run(["git", "init", "-q", root], check=True)
+            with open(os.path.join(root, "a.txt"), "w") as f:
+                f.write("a\n")
+            subprocess.run(["git", "-C", root, "add", "a.txt"], check=True)
+            clone = isolation.TreeClone()
+            if clone.copy(root, dest, clone.tracked(root)):
+                self.skipTest("this filesystem cannot clone files")
+            old = 946684800 * 10**9
+            for p in (os.path.join(root, "a.txt"), os.path.join(dest, "a.txt")):
+                os.utime(p, ns=(old, os.stat(p).st_mtime_ns))
+            subprocess.run(["cat", os.path.join(root, "a.txt")], stdout=subprocess.DEVNULL, check=True)
+            self.assertEqual(os.stat(os.path.join(dest, "a.txt")).st_atime_ns, old)
 
 
 if __name__ == "__main__":

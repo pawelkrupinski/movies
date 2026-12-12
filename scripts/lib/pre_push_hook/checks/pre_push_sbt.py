@@ -59,7 +59,7 @@ def traced_reads(c: Check) -> bool:
     the push changes are traced by their access times (~10-20 s a spec, none when no registered spec changed), after the
     sbt run has compiled them, under a governor ticket; True when one opened a path its row misses (said) or the
     check failed."""
-    if not c.holds("-f", "scripts/ci/spec_reads_guard.py") or skipped(c, "specreads"):
+    if not c.holds("-f", "scripts/ci/spec_reads_guard.py"):
         return False
     return c.run([f"{c.text('root')}/scripts/gov-run", "--job", "spec-reads", "--mem", "3", "--",
                   "python3", "-B", "scripts/ci/spec_reads_guard.py", *c.changed()], out=STDERR) != 0
