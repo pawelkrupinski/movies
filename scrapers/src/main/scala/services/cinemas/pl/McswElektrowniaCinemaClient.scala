@@ -76,7 +76,7 @@ class McswElektrowniaCinemaClient(
       (_, group, showtimes) =>
         val head = group.first
         CinemaMovie(
-          movie     = Movie(head.displayTitle, releaseYear = head.parts.year, countries = head.parts.countries,
+          movie     = Movie(head.displayTitle, runtimeMinutes = group.flatMap(_.runtime).headOption, releaseYear = head.parts.year, countries = head.parts.countries,
             genres = head.parts.genres),
           cinema    = cinema,
           posterUrl = head.posterUrl,
@@ -92,6 +92,7 @@ object McswElektrowniaCinemaClient {
   val BaseUrl    = "https://kino.mcswelektrownia.pl"
   val BookingBase = BaseUrl
 
+  private val Runtime = """(?i)^czas:\s*(\d{1,3})\s*min.*""".r
   private val DateFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
   def dayUrl(date: LocalDate): String =
@@ -104,7 +105,8 @@ object McswElektrowniaCinemaClient {
     normTitle:    String,  // lowercased key for cross-day grouping
     posterUrl:    Option[String],
     dateTime:     LocalDateTime,
-    eventPath:    String   // e.g. "/MSI/Default.aspx?event_id=14125&typetran=0&..."
+    eventPath:    String,  // e.g. "/MSI/Default.aspx?event_id=14125&typetran=0&..."
+    runtime:      Option[Int] = None
   )
 
   /** What one composite title says: the film's title, and what its tail and catalogue code state. */
@@ -192,13 +194,16 @@ object McswElektrowniaCinemaClient {
         // Each `li[event-filter]` is one screening slot; the anchor carries the
         // time as its visible text and the booking path as href.  The list is
         // rendered twice (desktop + mobile), so deduplicate by (eventPath, timeStr).
+        // "czas: 99 min." in the block's more-info list
+        val runtime = block.select("ul.movies-movie__single__moreinfo li").asScala.map(_.text).collectFirst { case Runtime(m) => m.toInt }
+
         val seenKeys = collection.mutable.Set.empty[(String, String)]
         block.select("li[event-filter] a[href^=\"/MSI/Default.aspx?event_id=\"]").asScala.toSeq.flatMap { anchor =>
           val timeStr  = anchor.text.trim
           val timeOpt  = ScrapeClock.parseHHmm(timeStr)
           val path     = anchor.attr("href").trim
           val key      = (path, timeStr)
-          timeOpt.filter(_ => seenKeys.add(key)).toSeq.map(time => RawSlot(displayTitle, parts, normTitle, posterUrl, LocalDateTime.of(date, time), path))
+          timeOpt.filter(_ => seenKeys.add(key)).toSeq.map(time => RawSlot(displayTitle, parts, normTitle, posterUrl, LocalDateTime.of(date, time), path, runtime))
         }
       }
     }

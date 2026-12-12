@@ -142,4 +142,10 @@ class KinoIskraClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     listed.map(_.movie.title) should contain("Stand-up: Avengers")
     reads.complete shouldBe true
   }
+
+  it should "read the trailer button's YouTube link off a film's record" in {
+    val trailers = movies.flatMap(_.trailerUrl)
+    trailers should not be empty
+    all(trailers) should include("youtube.com")
+  }
 }

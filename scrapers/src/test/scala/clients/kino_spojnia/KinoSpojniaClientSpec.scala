@@ -59,4 +59,11 @@ class KinoSpojniaClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     // Every showtime dates into the captured June–July 2026 window.
     movies.flatMap(_.showtimes).map(_.dateTime.getYear).toSet shouldBe Set(2026)
   }
+
+  it should "read the badges beside the title: the film's age and the screening's version" in {
+    val film = movies.find(_.movie.title == "Gwiezdne wojny: Mandalorian i Grogu").value
+    film.ageRating.value should fullyMatch regex """\d{1,2}\+"""
+    movies.flatMap(_.showtimes).flatMap(_.format).toSet should contain allOf ("2D", "DUB", "NAP")
+    movies.flatMap(_.ageRating).toSet should contain allOf ("7+", "12+", "15+")
+  }
 }

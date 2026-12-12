@@ -63,4 +63,10 @@ class SckStargardClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     val film = movies.find(_.movie.title == "Toy Story 5").value
     film.posterUrl.value should (startWith("https://sck.stargard.pl/wp-content/uploads") and endWith(".jpeg"))
   }
+
+  it should "carry the film's genres and its own page link" in {
+    val film = movies.find(_.movie.title == "Toy Story 5").value
+    film.movie.genres shouldBe Seq("Animacja", "Familijny", "Komedia")
+    film.filmUrl.value shouldBe "https://sck.stargard.pl/filmy/toy-story-5/"
+  }
 }

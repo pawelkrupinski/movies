@@ -64,4 +64,11 @@ class KinoRomaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     services.identity.measures.Listing.of(KinoRoma, film, services.titles.TitleNormalizer.forCountry(models.Country.Poland)).poster shouldBe
       Some("https://www.kinoroma.zabrze.pl/app/assets/movie/zieS_6XO_LtKn5uQL0krgB7Hlrd5.jpg")
   }
+
+  it should "read the poster box's category cell as the film's genres" in {
+    val movies = fetched
+    val genres = movies.flatMap(_.movie.genres).toSet
+    genres should contain allOf ("Animacja", "Dramat", "Obyczajowy")
+    movies.filter(_.movie.genres.nonEmpty) should not be empty
+  }
 }

@@ -57,4 +57,12 @@ class KinoSpektrumClientSpec extends AnyFlatSpec with Matchers with OptionValues
     // "Zimna wojna" carries `…fa-history"></i> <i>88''</i>` → 88 minutes.
     movies.find(_.movie.title == "Zimna wojna").value.movie.runtimeMinutes shouldBe Some(88)
   }
+
+  it should "carry a film's description as its synopsis, never one the site cut off" in {
+    val movies = new KinoSpektrumClient(http, KinoSpektrum).fetch()
+    movies.find(_.movie.title == "Zimna wojna").value.synopsis.value should not be empty
+    movies.flatMap(_.synopsis) should not be empty
+    all(movies.flatMap(_.synopsis)) should not endWith "..."
+    all(movies.flatMap(_.synopsis).map(_.toLowerCase)) should not include "reżyseria:"
+  }
 }

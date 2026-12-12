@@ -45,6 +45,10 @@ class KinoMarzenieClientSpec extends AnyFlatSpec with Matchers with OptionValues
     film.movie.genres shouldBe Seq("BIOGRAFICZNY", "DRAMAT")
   }
 
+  it should "read the 'AGE+ LAT' tail of the metadata line as the film's age rating" in {
+    movies.find(_.movie.title == "MISTYCZKA").value.ageRating.value shouldBe "12+"
+  }
+
   it should "tag a subtitled showtime NAP off its sibling format div" in {
     val film = movies.find(_.movie.title == "OBCY").value
     val slot = film.showtimes.find(_.dateTime == LocalDateTime.of(2026, 9, 23, 20, 15)).value
@@ -75,6 +79,7 @@ class KinoMarzenieClientSpec extends AnyFlatSpec with Matchers with OptionValues
     detail.releaseYear shouldBe Some(1980)
     detail.runtimeMinutes shouldBe Some(97)
     detail.countries shouldBe Seq("Polska")
+    detail.synopsis.value should startWith("Marta spotyka w USA sławnego dyrygenta")
   }
 
   it should "expose the film's own detail page as filmUrl" in {
