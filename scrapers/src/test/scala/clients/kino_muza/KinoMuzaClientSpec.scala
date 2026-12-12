@@ -648,12 +648,12 @@ class KinoMuzaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.t
     val st = byTitle("Znaki Pana Śliwki").showtimes
     st.size shouldBe 6
     st shouldBe Seq(
-      Showtime(LocalDateTime.of(2026, 5, 18, 19, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927847#total"), Some("Sala 3"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 19, 14, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927860#total"), Some("Sala 1"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 19, 18, 0),  Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927863#total"), Some("Sala 3"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 20, 17, 0),  Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927876#total"), Some("Sala 3"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 21, 14, 45), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927968#total"), Some("Sala 1"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 21, 19, 45), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927979#total"), Some("Sala 2"), Nil),
+      Showtime(LocalDateTime.of(2026, 5, 18, 19, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927847#total"), Some("Sala 3"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 19, 14, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927860#total"), Some("Sala 1"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 19, 18, 0),  Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927863#total"), Some("Sala 3"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 20, 17, 0),  Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927876#total"), Some("Sala 3"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 21, 14, 45), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927968#total"), Some("Sala 1"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 21, 19, 45), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927979#total"), Some("Sala 2"), List("NAP")),
     )
   }
 
@@ -695,11 +695,11 @@ class KinoMuzaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.t
     val st = byTitle("Drama").showtimes
     st.size shouldBe 5
     st shouldBe Seq(
-      Showtime(LocalDateTime.of(2026, 5, 18, 14, 30), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927835#total"), Some("Sala 2"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 18, 20, 30), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927834#total"), Some("Sala 1"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 19, 20, 30), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927868#total"), Some("Sala 2"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 20, 21, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927870#total"), Some("Sala 1"), Nil),
-      Showtime(LocalDateTime.of(2026, 5, 21, 21, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927980#total"), Some("Sala 2"), Nil),
+      Showtime(LocalDateTime.of(2026, 5, 18, 14, 30), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927835#total"), Some("Sala 2"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 18, 20, 30), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927834#total"), Some("Sala 1"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 19, 20, 30), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927868#total"), Some("Sala 2"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 20, 21, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927870#total"), Some("Sala 1"), List("NAP")),
+      Showtime(LocalDateTime.of(2026, 5, 21, 21, 15), Some("https://estradapoznan.bilety24.pl/kup-bilety/?id=927980#total"), Some("Sala 2"), List("NAP")),
     )
   }
 
@@ -779,5 +779,13 @@ class KinoMuzaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.t
     noCredit.find(_.movie.title.startsWith("Beavis")).map(_.movie.countries) shouldBe Some(Seq("USA"))
     noCredit.find(_.movie.title.startsWith("Chojrak")).map(_.movie.countries) shouldBe Some(Seq.empty)
     corpus.flatMap(_.director).filter(_.matches(".*\\d.*")) shouldBe empty
+  }
+
+  it should "carry the second title line as the original title when it names another title, and the subtitles icon as NAP" in {
+    val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+    byTitle("Bez końca").movie.originalTitle shouldBe Some("Closure")
+    byTitle("Barbara Forever").movie.originalTitle shouldBe None   // the same title repeated
+    byTitle("Hamnet").movie.originalTitle shouldBe None             // no second line
+    all(byTitle("Barbara Forever").showtimes.map(_.format)) shouldBe List("NAP")
   }
 }

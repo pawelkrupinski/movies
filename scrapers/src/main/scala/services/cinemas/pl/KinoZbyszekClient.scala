@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.{AgeRating, ListingFacts, ListingPageScraper, ScrapedSlot, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
@@ -83,7 +83,7 @@ object KinoZbyszekClient {
         format     = FormatTags.FormatToken.get(ev.attr("data-soundtrack").trim.toLowerCase(Locale.ROOT)).toList,
         facts      = ListingFacts(
           countries = ScraperParse.commaItems(ev.attr("data-production")),
-          runtime   = ScraperParse.polishRuntime(ev.attr("data-duration")),
+          runtime   = ScrapeRuntime.hoursMinutesRuntime(ev.attr("data-duration")),
           genres    = ScraperParse.commaItems(ev.attr("data-genre")),
           ageRating = AgeRating.normalize(ev.attr("data-age")))
       )

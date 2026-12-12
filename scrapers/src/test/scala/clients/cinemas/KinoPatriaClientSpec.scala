@@ -53,6 +53,11 @@ class KinoPatriaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     film.showtimes.flatMap(_.bookingUrl) shouldBe empty
   }
 
+  it should "carry the card's genre" in {
+    movies.find(_.movie.title == "Backrooms. Bez wyjścia").value.movie.genres shouldBe Seq("Horror")
+    movies.find(_.movie.title == "Toy Story 5").value.movie.genres shouldBe Seq("Animacja", "Komedia", "Familijny")
+  }
+
   it should "include 'Toy Story 5' with two daily showtimes (15:00 and 17:00) for Jun 21-27" in {
     val film = movies.find(_.movie.title == "Toy Story 5").value
     // 7 dates × 2 times = 14 showtimes

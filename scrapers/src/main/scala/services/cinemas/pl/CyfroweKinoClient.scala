@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingPageScraper, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingPageScraper, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
@@ -57,7 +57,7 @@ object CyfroweKinoClient {
       showtimes = parseShowtimes(item).map(_.copy(format = versionOf(rawTitle)))
       if showtimes.nonEmpty
     } yield CinemaMovie(
-      movie     = Movie(title, runtimeMinutes = Option(item.selectFirst(".amy-movie-field-duration")).flatMap(el => ScraperParse.polishRuntime(el.text))),
+      movie     = Movie(title, runtimeMinutes = Option(item.selectFirst(".amy-movie-field-duration")).flatMap(el => ScrapeRuntime.hoursMinutesRuntime(el.text))),
       cinema    = cinema,
       posterUrl = Option(item.selectFirst(".amy-movie-item-poster img"))
                     .flatMap(img => if (img.hasAttr("data-src")) ScrapeImages.imageUrl(img, "data-src") else ScrapeImages.largestImageUrl(img)),
