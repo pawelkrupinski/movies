@@ -8,7 +8,10 @@ import ctypes
 import os
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from typing import List
+
+from governor.tool_pool import governed_workers
 
 CLONE_FAILED = "could not clone {path} (a clone needs the checkout's own volume, APFS)"
 
@@ -26,20 +29,24 @@ class TreeClone:
         """Where the clone goes: beside the checkout (the same volume: a clone cannot cross one)."""
         return os.path.join(os.path.dirname(os.path.abspath(root)), f".spec-reads-{os.getpid()}")
 
+    def clone_file(self, source: str, target: str) -> bool:
+        """One file cloned, its own inode; whether it was."""
+        return ctypes.CDLL(None, use_errno=True).clonefile(source.encode(), target.encode(), 0) == 0
+
+    def clone_slice(self, root: str, dest: str, files: List[str]) -> str:
+        """`files` cloned in turn; "" when all were, else why not (the first that could not be)."""
+        return next((CLONE_FAILED.format(path=f) for f in files if not self.clone_file(os.path.join(root, f), os.path.join(dest, f))), "")
+
     def copy(self, root: str, dest: str, files: List[str]) -> str:
         """Each of `files` of `root` cloned to `dest`, and the checkout's `.git` pointer for `git ls-files`; "" when all
-        were cloned, else why not (the first file that could not be)."""
-        clonefile = ctypes.CDLL(None, use_errno=True).clonefile
-        made = set()
-        for f in [*files, ".git"]:
-            target = os.path.join(dest, f)
-            parent = os.path.dirname(target)
-            if parent not in made:
-                os.makedirs(parent, exist_ok=True)
-                made.add(parent)
-            if clonefile(os.path.join(root, f).encode(), target.encode(), 0) != 0:
-                return CLONE_FAILED.format(path=f)
-        return ""
+        were cloned, else why not. The clones are the kernel's work (6-10 s for 25,600 files one at a time): a governed
+        few slices of them run side by side (the ticket's width, one when ungoverned)."""
+        everything = [*files, ".git"]
+        for directory in sorted({os.path.dirname(os.path.join(dest, f)) for f in everything}):
+            os.makedirs(directory, exist_ok=True)
+        with governed_workers("spec-reads", 4) as width, ThreadPoolExecutor(width) as pool:
+            slices = [everything[i::width] for i in range(width)]
+            return next((why for why in pool.map(lambda part: self.clone_slice(root, dest, part), slices) if why), "")
 
     def enter(self, path: str) -> str:
         """Make `path` the working directory; the one left."""

@@ -8,6 +8,7 @@ import os
 import sys
 import subprocess
 import tempfile
+import threading
 import unittest
 from typing import Dict, List, Optional
 
@@ -33,13 +34,14 @@ done
 class FakeTrace:
     """lint_reads_trace's registry and miss logic, the spec's run replaced by the reads a fixture says it opened."""
     def __init__(self, hook: str, reads: Dict[str, List[str]], registered: List[str]):
-        self.hook, self.reads, self.registered, self.traced = hook, reads, registered, []
+        self.hook, self.reads, self.registered, self.traced, self.exported = hook, reads, registered, [], []
 
     def registry_specs(self) -> List[str]:
         return self.registered
 
     def classpaths(self, modules: List[str], given: Optional[str]) -> Dict[str, str]:
-        return {m: f"/repo/{m}/target/classes" for m in modules}
+        self.exported.append(modules)
+        return {m: f"/repo/{m}/target/classes:/jars/{m}.jar" for m in modules}
 
     def main(self, args: List[str]) -> int:
         self.traced = args
@@ -136,7 +138,7 @@ class CloneTest(unittest.TestCase):
     def run_in_clone(self, clone: FakeClone, trace: FakeTrace):
         files = Files.in_memory("/work")
         files.make_directories("/scratch")
-        return G.trace_in_clone(trace, [SPEC], "/repo", clone, files), files
+        return G.trace_in_clone(trace, [SPEC], "/repo", clone, files, "/cache"), files
 
     def test_the_spec_is_traced_inside_the_clone_which_is_left_and_removed_after(self):
         clone, trace = FakeClone(), FakeTrace("", {SPEC: []}, [SPEC])
@@ -152,7 +154,69 @@ class CloneTest(unittest.TestCase):
         self.assertEqual(clone.calls[-1], ("remove", "/scratch"))
 
 
+class ClasspathCacheTest(unittest.TestCase):
+    """The Test classpaths kept per build, so no landing asks the warm sbt server (4-21 s) for what the last one knew."""
+    def setUp(self) -> None:
+        self.files = Files.in_memory("/work")
+        for path in ("/repo/worker/target/classes", "/jars/worker.jar", "/other/worker/target/classes"):
+            self.files.make_directories(path)
+        self.trace = FakeTrace("", {}, [])
+
+    def classpaths(self, root: str = "/repo", key: str = "k1") -> Dict[str, str]:
+        return G.cached_classpaths(self.trace, ["worker"], root, key, self.files, "/cache")
+
+    def test_a_kept_classpath_is_not_asked_of_sbt_again(self):
+        first = self.classpaths()
+        self.assertEqual((self.classpaths(), self.trace.exported), (first, [["worker"]]))
+
+    def test_another_build_asks_again(self):
+        self.classpaths()
+        self.classpaths(key="k2")
+        self.assertEqual(self.trace.exported, [["worker"], ["worker"]])
+
+    def test_another_checkout_of_the_same_build_gets_its_own_paths_from_the_kept_one(self):
+        self.classpaths()
+        self.assertEqual(self.classpaths(root="/other"), {"worker": "/other/worker/target/classes:/jars/worker.jar"})
+        self.assertEqual(self.trace.exported, [["worker"]])
+
+    def test_a_kept_classpath_naming_a_path_that_is_gone_is_asked_again(self):
+        self.classpaths()
+        self.files.disk.remove_tree("/jars/worker.jar")
+        self.classpaths()
+        self.assertEqual(len(self.trace.exported), 2)
+
+    def test_the_key_is_the_digest_of_the_build_definition_files_alone(self):
+        files = Files.in_memory("/work")
+        for path, text in (("/r/build.sbt", "a"), ("/r/project/Dep.scala", "b"), ("/r/docs/x.md", "c")):
+            files.write_text(path, text)
+        tracked = ["build.sbt", "project/Dep.scala", "docs/x.md"]
+        key = G.build_key(tracked, "/r", files)
+        files.write_text("/r/docs/x.md", "changed")
+        self.assertEqual(G.build_key(tracked, "/r", files), key)
+        files.write_text("/r/project/Dep.scala", "changed")
+        self.assertNotEqual(G.build_key(tracked, "/r", files), key)
+
+
 class RealCloneTest(ScratchRepositoryCase):
+    def test_the_files_are_cloned_side_by_side_and_all_of_them(self):
+        """25,600 clones one at a time are 6-10 s of kernel work: slices of them run on a few threads."""
+        self.commit({f"d{i % 5}/f{i}.txt": f"{i}\n" for i in range(40)}, "base")
+        threads = set()
+
+        class Recording(isolation.TreeClone):
+            def clone_file(self, source: str, target: str) -> bool:
+                threads.add(threading.get_ident())
+                return super().clone_file(source, target)
+
+        dest = os.path.join(self.dir.name, "clone")
+        os.environ["AGENTCTL_GOV_WIDTH"] = "4"
+        self.addCleanup(os.environ.pop, "AGENTCTL_GOV_WIDTH", None)
+        clone = Recording()
+        if clone.copy(self.repo, dest, clone.tracked(self.repo)):
+            self.skipTest("this filesystem cannot clone files")
+        self.assertGreater(len(threads), 1)
+        self.assertTrue(all(os.path.isfile(os.path.join(dest, f"d{i % 5}/f{i}.txt")) for i in range(40)))
+
     def test_a_read_of_the_checkout_never_moves_the_clones_access_time(self):
         """The point of the clone: a concurrent step reading the checkout leaves the clone's atimes alone."""
         self.commit({"a.txt": "a\n"}, "base")

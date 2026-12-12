@@ -17,6 +17,7 @@ step of the hook (lints, script tests, other sbt work) opened, and a "rerun when
 runs in a CLONE of the tracked tree (scripts/ci/spec_reads_isolation.py: copy-on-write, ~6 s, own inodes) with the test
 resources of the clone ahead of the classpath's own: only the spec's process can move an atime there."""
 import contextlib
+import hashlib
 import importlib.machinery
 import types
 import io
@@ -33,6 +34,10 @@ from seams.tool_clock import SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import spec_reads_isolation as isolation  # noqa: E402
 REGISTRY = "scripts/hooks/lint-registry.tsv"
+# what resolves a module's Test classpath: the build's own definition files
+BUILD_FILE = re.compile(r"^(build\.sbt|project/[^/]+\.(sbt|scala|properties))$")
+ROOT_MARK = "{ROOT}"
+CLASSPATH_CACHE = "~/.cache/kinowo-spec-reads"
 SPEC_SOURCE = re.compile(r"^([^/]+)/src/test/scala/(.+Spec)\.scala$")
 
 
@@ -125,7 +130,30 @@ def classpath_text(classpaths: Dict[str, str], dest: str, resource_dirs: Iterabl
     return "".join(f"{m}\t{in_clone(cp, dest, [d for d in dirs if d.startswith(m + '/')])}\n" for m, cp in classpaths.items())
 
 
-def trace_in_clone(trace: Trace, specs: List[str], root: str, clone: Clone, files: Files) -> Tuple[int, List[str]]:
+def build_key(tracked: Iterable[str], root: str, files: Files) -> str:
+    """The digest of the build's definition files (what fixes every module's Test classpath), named by path."""
+    digest = hashlib.sha256()
+    for path in sorted(p for p in tracked if BUILD_FILE.match(p)):
+        digest.update(path.encode() + b"\0" + files.read_bytes(os.path.join(root, path)))
+    return digest.hexdigest()[:20]
+
+
+def cached_classpaths(trace: Trace, modules: List[str], root: str, key: str, files: Files, cache: str) -> Dict[str, str]:
+    """{module: Test classpath}, each kept under the build's `key` with this checkout's path as ROOT_MARK (the sbt export
+    that asked a warm server for them cost 4-21 s a landing, 2026-12-12): a kept one serves another checkout of the same
+    build, and only while every entry of it exists here; the rest are asked of the trace and kept."""
+    found: Dict[str, str] = {}
+    for module in modules:
+        kept = files.read_text_or(f"{cache}/{key}-{module}.cp", "").replace(ROOT_MARK, root)
+        if kept and all(files.exists(entry) for entry in kept.split(":")):
+            found[module] = kept
+    asked = trace.classpaths([m for m in modules if m not in found], None) if len(found) < len(modules) else {}
+    for module, classpath in asked.items():
+        files.write_text(f"{cache}/{key}-{module}.cp", classpath.replace(root, ROOT_MARK))
+    return {**found, **asked}
+
+
+def trace_in_clone(trace: Trace, specs: List[str], root: str, clone: Clone, files: Files, cache: str) -> Tuple[int, List[str]]:
     """The specs traced in a clone of the tree, made, entered and removed here; (2, []) with `cannot` said when the clone
     cannot be made."""
     tracked = clone.tracked(root)
@@ -134,7 +162,8 @@ def trace_in_clone(trace: Trace, specs: List[str], root: str, clone: Clone, file
         failed = clone.copy(root, dest, tracked)
         if failed:
             return 2, []
-        classpaths = trace.classpaths(sorted({s.split(":", 1)[0] for s in specs}), None)
+        classpaths = cached_classpaths(trace, sorted({s.split(":", 1)[0] for s in specs}), root, build_key(tracked, root, files),
+                                       files, cache)
         listing = f"{dest}/classpaths.tsv"
         files.write_text(listing, classpath_text(classpaths, dest, test_resource_dirs(tracked)))
         left = clone.enter(dest)
@@ -166,7 +195,7 @@ def main(args: List[str]) -> int:
         print("\n".join(changed_specs(args[1:], set(trace.registry_specs()))))
         return 0
     clone = isolation.TreeClone()
-    return guard(args, trace, lambda specs: trace_in_clone(trace, specs, root, clone, files), clock.monotonic, sys.stderr.write)
+    return guard(args, trace, lambda specs: trace_in_clone(trace, specs, root, clone, files, os.path.expanduser(CLASSPATH_CACHE)), clock.monotonic, sys.stderr.write)
 
 
 if __name__ == "__main__":
