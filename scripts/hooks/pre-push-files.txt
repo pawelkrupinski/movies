@@ -4,7 +4,6 @@
 scripts/pre_push.py
 scripts/lib/pre_push_hook/plan/pre_push_paths.py
 scripts/lib/pre_push_hook/plan/pre_push_plan.py
-scripts/lib/doc_refs_scan.py
 scripts/lib/tool_catalogue_inputs.py
 scripts/lib/pre_push_hook/plan/pre_push_units.py
 scripts/lib/pre_push_hook/plan/pre_push_lints.py

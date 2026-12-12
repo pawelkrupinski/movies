@@ -40,7 +40,7 @@ class Tree:
     heavy_rows: bool                   # PREPUSH_HEAVY_ROWS=1
     asked: Set[str]                    # PREPUSH_AFTER_LANDING: the AFTER_LANDING checks asked for by name
     first_line: FirstLine
-    doc_named: Set[str]                # the repository paths the living docs name (doc_refs_scan.mentions)
+    doc_named: Set[str]                # the repository paths the living docs name (pre_push_paths.mentions)
     exports_metrics: Callable[[str], bool]  # a fleet exporter: it echoes a `# TYPE kinowo_` header
 
 
@@ -120,7 +120,7 @@ BY_PATTERN = (
                    "scripts/ci/baseline_ratchet.py")),
     # a living doc names no missing path: a doc itself, or a path a living doc names renamed or deleted (RULES; scripts/ci/doc_refs.py)
     ("docrefs", ("CLAUDE.md", ".claude/skills/*.md", "docs/*.md", "test/resources/doc-refs-allow.tsv",
-                 "scripts/ci/doc_refs*.py", "scripts/lib/doc_refs_scan.py")),
+                 "scripts/ci/doc_refs*.py", "scripts/lib/pre_push_hook/plan/pre_push_paths.py")),
     ("schedules", (".github/workflows/*", "infra/nix/files/scheduled-workflows.json",
                    "infra/nix/files/scheduled_dispatch.py")),
 )

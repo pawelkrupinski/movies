@@ -22,7 +22,7 @@ from typing import Dict, FrozenSet, List, NamedTuple, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
-from doc_refs_scan import is_living, mentions  # noqa: E402
+from pre_push_hook.plan.pre_push_paths import is_living, mentions  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 ALLOW = "test/resources/doc-refs-allow.tsv"

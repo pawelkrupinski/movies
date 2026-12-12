@@ -12,7 +12,6 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Sequence, Set, Tuple
 
-import doc_refs_scan
 from pre_push_hook.plan import pre_push_lints as lints
 from pre_push_hook.plan import pre_push_paths as paths_of
 from pre_push_hook.plan import pre_push_plan as planning
@@ -83,8 +82,8 @@ class Checkout:
         found = [(p, p[len(self.files.path()) + 1:]) for d in ("docs", ".claude/skills") if self.files.is_dir(d)
                  for p in self.files.under(d)]
         living = [path for path, relative_path in [*found, (self.files.path("CLAUDE.md"), "CLAUDE.md")]
-                  if doc_refs_scan.is_living(relative_path)]
-        return {named.rstrip("/") for path in living for _, named in doc_refs_scan.mentions(self.files.read_text_or(path, ""))}
+                  if paths_of.is_living(relative_path)]
+        return {named.rstrip("/") for path in living for _, named in paths_of.mentions(self.files.read_text_or(path, ""))}
 
     def worker_rows(self) -> List[Tuple[str, str]]:
         return units.worker_rows(self.files.read_text_or("build.sbt", ""))
