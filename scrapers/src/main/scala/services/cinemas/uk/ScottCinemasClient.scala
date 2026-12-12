@@ -8,9 +8,9 @@ import tools.HttpFetch
 
 /**
  * One cinema of Scott Cinemas, read off its own site (`data/uk/roster.json` primary `scottCinemas`, the venue's origin
- * `https://<town>.scottcinemas.co.uk`). The venue's `/nowshowing` page ends with an "All Films / Advance Booking" panel
- * that lists EVERY screening on sale, day by day, to the end of the booking window (about three weeks: 2026-12-23 at
- * four venues, 12-24 at Sidmouth, 2026-12-03). So a venue is ONE request ([[ScottCinemasParser]]), never one per day;
+ * `https://<town>.scottcinemas.co.uk`). The venue's `/nowshowing` page ends with an "All films / Advance booking" panel
+ * that lists EVERY screening on sale, day by day, to the end of the booking window (three weeks for films, months for
+ * event cinema: 2027-08-29 at Exmouth, 2026-12-12). So a venue is ONE request ([[ScottCinemasParser]]), never one per day;
  * its coming-soon page lists only films with nothing on sale yet ("tickets go on sale some weeks in advance").
  *
  * flicks.co.uk, these venues' only source until now, is retired (it answers every route 403). A failure throws, the scrape

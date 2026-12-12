@@ -15,14 +15,14 @@ import services.cinemas.uk.{ScottCinemasClient, ScottCinemasParser, ScottFilmPag
 import scala.jdk.CollectionConverters.*
 
 /**
- * Replays a REAL captured page of Scott Cinemas Exmouth (`exmouth.scottcinemas.co.uk/nowshowing`, 2026-12-03 at 23:10: the
- * showings section only, the head, menus, footer and the cookie notice removed and leading whitespace dropped, nothing else
- * altered). NEVER hits the network.
+ * Replays a REAL captured page of Scott Cinemas Exmouth (`exmouth.scottcinemas.co.uk/nowshowing`, 2026-12-12 at 08:00, the
+ * site as rebuilt on 2026-12-09: the "What's on" section only, the head, menus, carousel, footer and icons' `svg`s removed and
+ * leading whitespace dropped, nothing else altered). NEVER hits the network.
  */
 class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
-  private val at    = Instant.parse("2026-12-03T23:10:00Z")
-  private val today = LocalDate.of(2026, 12, 3)
+  private val at    = Instant.parse("2026-12-12T08:00:00Z")
+  private val today = LocalDate.of(2026, 12, 12)
   private val site  = "https://exmouth.scottcinemas.co.uk"
   private val venue = UkRoster("SavoyScottCinemasExmouth")
 
@@ -39,43 +39,45 @@ class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   it should "reach the screenings on sale months past the three weeks the day panels show" in {
-    days.min shouldBe today.plusDays(1)   // every performance of today has passed at 23:10
+    days.min shouldBe today
     days.max shouldBe LocalDate.of(2027, 8, 29)
     days.count(_.isAfter(LocalDate.of(2026, 12, 31))) should be > 5
     days.foreach(ScrapeHorizon.includes(today)(_) shouldBe true)
-    val gaming = films.find(_.movie.title.startsWith("RBO 26-27: SWAN LAKE")).value
-    gaming.showtimes.map(_.dateTime.toLocalDate.getYear).distinct shouldBe Seq(2027)
+    films should have size 28
+    films.flatMap(_.showtimes) should have size 101
+    val ballet = films.find(_.movie.title.startsWith("RBO 26-27: SWAN LAKE")).value
+    ballet.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2027, 4, 22, 19, 15))   // British Summer Time: the venue's clock
   }
 
   it should "give each film once, with every screening of every day, its room, booking page and formats" in {
     films.map(_.movie.title).distinct should have size films.size
     val dune = films.find(_.movie.title == "Dune: Part Three").value
     dune.showtimes should have size 18
-    dune.movie.runtimeMinutes shouldBe Some(151)
     dune.ageRating shouldBe Some("12A")
     dune.posterUrl.value should startWith ("https://www.scottcinemas.co.uk/media/films/")
     val first = dune.showtimes.minBy(_.dateTime)
-    first.dateTime.toLocalDate shouldBe LocalDate.of(2026, 12, 15)
+    first.dateTime shouldBe LocalDateTime.of(2026, 12, 15, 19, 0)
     first.room.value should startWith ("Screen ")
     first.bookingUrl.value should startWith (s"$site/book-now/dune-part-three/")
     val formats = films.flatMap(_.showtimes).flatMap(_.format).distinct
     formats should contain ("Subtitled")
     formats should contain ("AD")
     formats.toSet.subsetOf(Set("Subtitled", "AD", "ATMOS")) shouldBe true
+    films.find(_.movie.title == "Hexed").value.showtimes.map(_.dateTime).min shouldBe LocalDateTime.of(2026, 12, 12, 13, 45)
   }
 
-  it should "leave out a passed performance and list a sold-out one without its booking page" in {
-    val hexed = films.find(_.movie.title == "Hexed").value
-    hexed.showtimes.map(_.dateTime).min should be >= LocalDateTime.of(2026, 12, 4, 0, 0)   // today's 13:00 and 17:30 have passed
-    val soldOut = films.flatMap(_.showtimes).filter(_.bookingUrl.isEmpty)
-    soldOut should not be empty
-    soldOut.foreach(_.room should not be empty)
+  it should "list a sold-out performance without its booking page" in {
+    val nutcracker = films.find(_.movie.title == "RBO 26-27: THE NUTCRACKER").value
+    nutcracker.showtimes.map(s => (s.dateTime, s.bookingUrl, s.room)) shouldBe Seq((LocalDateTime.of(2026, 12, 13, 14, 0), None, Some("Screen 2")))
+    films.flatMap(_.showtimes).count(_.bookingUrl.isEmpty) shouldBe 1
   }
 
   it should "keep a synopsis the site cut short for matching only" in {
     val hexed = films.find(_.movie.title == "Hexed").value
     hexed.synopsis shouldBe None
     hexed.synopsisExcerpt.value should startWith ("An impulsive and unconventional teenage girl")
+    hexed.posterUrl shouldBe Some("https://www.scottcinemas.co.uk/media/films/4921/yy8pf5z2NyuEFG5gCXPM7gjLkcm.jpg")
+    hexed.ageRating shouldBe Some("PG")
   }
 
   it should "refuse a page that is no longer the Scott Cinemas template" in {
@@ -87,11 +89,17 @@ class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues
     films.flatMap(_.filmUrl).foreach(_ should startWith (s"$site/film/"))
   }
 
-  it should "read the trailer off a film's page (the og:video of a REAL capture of exmouth.scottcinemas.co.uk/film/hexed, 2026-12-04, head only), one request" in {
+  it should "read the trailer, runtime, genres, synopsis, cast and director off a film's page (a REAL capture of exmouth.scottcinemas.co.uk/film/hexed, 2026-12-12: its head's meta and the film's details, the performances, chrome and scripts removed), one request" in {
     val pageAsked = new ConcurrentLinkedQueue[String]
     val http      = new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = { pageAsked.add(url); super.get(url) } }
     new ScottCinemasClient(http, site, venue, () => at, http).fetchDetail(s"$site/film/hexed") match {
-      case DetailFetchOutcome.Fetched(detail) => detail shouldBe FilmDetail(trailerUrl = Some("https://www.youtube.com/embed/mtC4sjABZNw"))
+      case DetailFetchOutcome.Fetched(detail) => detail shouldBe FilmDetail(
+          synopsis       = Some("An impulsive and unconventional teenage girl named Billie discovers secret magical abilities which, once unleashed, hurtle her into a spectacle-filled journey out of suburbia and into a vast witch realm called Hexe. Forced to team up with her cautious mother, Alice, they uncover family mysteries that could change the world of witches forever."),
+          cast           = Seq("Hailee Steinfeld", "Rashida Jones", "Tracey Ullman", "Stephen Fry", "Jodie Foster", "Walton Goggins", "Alan Tudyk", "Emilie-Claire Barlow"),
+          director       = Seq("Jason Hand", "Fawn Veerasunthorn"),
+          runtimeMinutes = Some(109),
+          genres         = Seq("Adventure", "Animation", "Family", "Fantasy"),
+          trailerUrl     = Some("https://www.youtube.com/embed/mtC4sjABZNw"))
       case other                              => fail(s"expected the page, got $other")
     }
     pageAsked.asScala.toSeq shouldBe Seq(s"$site/film/hexed")
