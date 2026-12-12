@@ -8,7 +8,8 @@ over their rows. Run as a light check (pre_push_checks.Processes); its lines are
 from __future__ import annotations
 
 import re
-from typing import List, Optional, Tuple
+from fnmatch import fnmatchcase
+from typing import List, Optional, Sequence, Tuple
 
 from pre_push_hook.checks.pre_push_area import (fetched, impact_all, last_line, local_test_lines, need_jvm, nonempty, selected, selection, summary,
                            test_impact)
@@ -76,6 +77,38 @@ def lint_lines(lints: List[str]) -> List[str]:
         if named:
             out.append(f"{module}/Test/testOnly {' '.join(named)}")
     return out
+
+
+TEST_ONLY = re.compile(r"^([^/ ]+)/(?:Test/)?testOnly ([^-].*)$")
+
+
+def folded(lines: Sequence[str], named: Sequence[str]) -> List[str]:
+    """THE LINT LINES FOLDED INTO THE BASIC SET'S: a module's lint specs join the basic set's `<module>/testOnly` line,
+    less those its patterns already select, so no spec runs twice and the module forks one test JVM, not two (the
+    basic set's `repochecks/testOnly deploy.*` ran every selected deploy lint a second time, 2026-12-12). A lint line
+    stays apart when the basic line passes options (` -- `) or excludes (`-X`) one of its specs."""
+    out = list(named)
+    apart: List[str] = []
+    for line in lines:
+        lint = TEST_ONLY.match(line)
+        at = next((i for i, b in enumerate(out) if lint and joins(lint.group(1), lint.group(2).split(), b)), None)
+        if lint is None or at is None:
+            apart.append(line)
+            continue
+        args = out[at].split(" ", 1)[1].split()
+        includes = [a for a in args if not a.startswith("-")]
+        added = [s for s in lint.group(2).split() if not any(fnmatchcase(s, p) for p in includes)]
+        out[at] = f"{lint.group(1)}/testOnly " + " ".join(includes + added + [a for a in args if a.startswith("-")])
+    return apart + out
+
+
+def joins(module: str, specs: Sequence[str], basic: str) -> bool:
+    """Whether `basic` is `module`'s plain testOnly line (no options) that excludes none of `specs`."""
+    line = TEST_ONLY.match(basic)
+    if line is None or line.group(1) != module or " -- " in basic or "/Test/" in basic:
+        return False
+    excluded = [a[1:] for a in line.group(2).split() if a.startswith("-")]
+    return not any(fnmatchcase(s, p) for s in specs for p in excluded)
 
 
 def verify_units(c: Check, lints: List[str]) -> List[str]:
@@ -156,9 +189,8 @@ def sbt_lines(c: Check) -> Tuple[List[str], List[str]]:
     """The one sbt run's compiles, and its lint specs, basic (or fast) set and --verify-only's unit tests."""
     compiles = selection(c, "--compile-plan", c.changed()).split()
     lints = nonempty(selection(c, "--lint-plan", c.changed()))
-    tests = lint_lines(lints)
     named = [line for line in local_test_lines(c, "fast" if c.text("fast_only") else "basic", "sbt") if line]
-    tests += nonempty(selection(c, "--without-unfetched-gitops", named))
+    tests = folded(lint_lines(lints), nonempty(selection(c, "--without-unfetched-gitops", named)))
     return compiles, tests + (verify_units(c, lints) if c.text("verify_only") else [])
 
 

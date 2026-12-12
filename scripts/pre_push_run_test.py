@@ -17,7 +17,7 @@ import unittest
 from typing import List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from pre_push_fixture import GREEN, RED, PushCase, lines, plain  # noqa: E402
+from pre_push_fixture import GREEN, LOCAL_TESTS, RED, PushCase, lines, plain  # noqa: E402
 from harness.cli_harness import Done  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
@@ -440,6 +440,17 @@ class SbtTest(PushCase):
                            "e2e/testOnly services.movies.FilmScheduleEndToEndSpec",
                            "repochecks/testOnly deploy.* -deploy.GitopsSpec"]], self.fakes.calls("sbt"))
         self.assertRegex(done.stdout, r"sbt ok " + SECONDS)
+
+    def test_a_lint_the_basic_set_already_selects_runs_once(self):
+        """2026-12-12: the basic set's `repochecks/testOnly deploy.*` ran every selected deploy lint a second time, in a
+        second test JVM: a module's lint specs join its basic line instead."""
+        head = self.change("a Dockerfile", {"Dockerfile": "FROM x", "scripts/hooks/local-tests.txt":
+                                            LOCAL_TESTS + "basic sbt worker/testOnly lint.*\n"})
+        done = self.hook("--range", f"{self.base}..{head}", env={"PREPUSH_SKIP": "redgate"})
+        self.assertEqual(0, done.code, done.output)
+        called = self.fakes.calls("sbt")[0]
+        self.assertIn("worker/testOnly lint.*", called)
+        self.assertNotIn("worker/Test/testOnly lint.DockerSpec", called)
 
     def test_a_test_config_compiled_first(self):
         head = self.change("a web spec", {"web/src/it/scala/ASpec.scala": "x"})
