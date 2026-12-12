@@ -99,7 +99,7 @@ object IksorisBookingClient {
     year:      Option[Int]    = None,
     genres:    Seq[String]    = Seq.empty,
     age:       Option[String] = None,
-    filmwebId: Option[String] = None
+    filmwebLink: Option[String] = None
   ) extends BookedScreening
 
   def parse(html: String, page: IksorisBookingPage, cinema: Cinema): Seq[CinemaMovie] = {
@@ -114,7 +114,7 @@ object IksorisBookingClient {
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
         showtimes = showtimes,
-        externalIds = group.flatMap(_.filmwebId).headOption.map("filmweb" -> _).toMap,
+        externalIds = group.flatMap(_.filmwebLink).flatMap(ScraperParse.filmwebSlugId).headOption.map("filmweb" -> _).toMap,
         ageRating   = group.flatMap(_.age).headOption
       )
     }
@@ -213,7 +213,7 @@ object IksorisBookingClient {
         year      = filmLink.flatMap(ScraperParse.filmwebSlugYear),
         genres    = genres,
         age       = age,
-        filmwebId = filmLink.flatMap(ScraperParse.filmwebSlugId)
+        filmwebLink = filmLink
       )
     }
 }

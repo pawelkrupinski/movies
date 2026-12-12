@@ -81,13 +81,13 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
     }
   }
 
-  /** The day tabs: "Dziś" → today (the bare `/<prefix>` URL), then a week of
-   *  `/<prefix>,ts:<epoch-seconds>` links whose timestamp is local midnight of
-   *  the day. Falls back to today-only if the calendar markup is missing. */
   /** The version the film page's age row names beside the age ("Ograniczenie wiekowe: 5+ Dubbing"): DUB / NAP / LEK. */
   private def versionOf(detail: Option[Document]): List[String] =
     detail.flatMap(metaRow(_, "ograniczenie wiekowe")).toList.flatMap(FormatTags.formatTokensIn)
 
+  /** The day tabs: "Dziś" → today (the bare `/<prefix>` URL), then a week of
+   *  `/<prefix>,ts:<epoch-seconds>` links whose timestamp is local midnight of
+   *  the day. Falls back to today-only if the calendar markup is missing. */
   private def dayLinks(listing: String, today: LocalDate): List[(LocalDate, String)] = {
     val document  = Jsoup.parse(listing)
     val tabs = document.select("div.calendar-submenu-week a.day[href]").asScala.toList

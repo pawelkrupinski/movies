@@ -75,8 +75,6 @@ object KinoTatryClient {
   private val TimePat    = raw"""(${ScrapeClock.ClockText})""".r
   private val YearPat    = """(\d{4})""".r
 
-  /** The release year mined from a `/repertuar/<slug>/` detail page's
-   *  `Premiera</strong>YYYY` line, if present. */
   /** The film page's facts: its `<li><strong>label</strong>value</li>` rows (genres, "Premiera" year, running time,
     * director, countries), the age circle and the first paragraph of the description. */
   private[cinemas] def detailFacts(html: String): ListingFacts = {

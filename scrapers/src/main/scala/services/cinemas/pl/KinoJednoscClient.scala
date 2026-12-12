@@ -68,9 +68,6 @@ object KinoJednoscClient {
       } yield (title, url)
     }
 
-  /** Discrete showtimes off a film detail page. Each `div.available-item`
-   *  repeats its date/time inside a `.on-hover` block, so take the first
-   *  `span.date`/`span.time` (document order = the outer pair). */
   /** One film page: its screenings and the facts its info rows ("Gatunek", "Produkcja", "Od lat", "Czas trwania"), its
     * description and its trailer modal state. */
   private[cinemas] case class FilmPage(facts: ListingFacts, showtimes: Seq[Showtime])
@@ -95,6 +92,9 @@ object KinoJednoscClient {
                      .flatMap(frame => ScraperParse.canonicalTrailer(Option(frame.attr("data-litespeed-src")).filter(_.nonEmpty).getOrElse(frame.attr("src"))))
     )
 
+  /** Discrete showtimes off a film detail page. Each `div.available-item`
+   *  repeats its date/time inside a `.on-hover` block, so take the first
+   *  `span.date`/`span.time` (document order = the outer pair). */
   private def showtimesOf(page: Document): Seq[Showtime] =
     page.select("div.available-item").asScala.toSeq.flatMap { item =>
       for {
