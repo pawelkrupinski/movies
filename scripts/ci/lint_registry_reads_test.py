@@ -9,7 +9,6 @@ import sys
 import unittest
 from typing import Dict, List, Set
 
-os.environ.setdefault("KINOWO_GOVERNOR", "0")  # the pool of misses() asks no governor for a width here
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import lint_registry_reads as lrr  # noqa: E402
@@ -81,6 +80,18 @@ class MissesTest(unittest.TestCase):
         repo, _ = lay_out({"worker/src/test/scala/scripts/ThingSpec.scala": 'read("infra/nix/files/host.json")',
                            "infra/nix/files/host.json": "{}", "reg.tsv": f"{SPEC}\t-\n"})
         self.assertEqual([], lrr.misses("reg.tsv", set(), repo, nothing_ignored, lambda p: set()))
+
+    def test_the_hook_selection_is_its_lint_plan_for_a_one_path_push_with_the_manifests_in_place(self) -> None:
+        registry = ("worker:tools.StandingSpec\t*\nrepochecks:deploy.HostSpec\tinfra/nix/files/*\n"
+                    "repochecks:deploy.GitopsSpec\tinfra/nix/* @gitops\nweb:views.OwnSpec\t-\n")
+        selected = lrr.hook_selection(registry, {})
+        self.assertEqual({"worker:tools.StandingSpec", "repochecks:deploy.HostSpec", "repochecks:deploy.GitopsSpec"},
+                         selected("infra/nix/files/host.json"))
+        self.assertEqual({"worker:tools.StandingSpec"}, selected("docs/x.md"))
+        self.assertEqual({"worker:tools.StandingSpec", "repochecks:deploy.HostSpec", "repochecks:deploy.GitopsSpec"},
+                         selected("repochecks/src/test/scala/deploy/Helper.scala"), "its module's own code, never a '-' row")
+        skipping = lrr.hook_selection(registry, {"PREPUSH_SKIP": "x lintspecs"})
+        self.assertEqual({"worker:tools.StandingSpec"}, skipping("infra/nix/files/host.json"))
 
     def test_a_spec_reading_an_artefact_without_a_row_is_rowless(self) -> None:
         repo, _ = lay_out({"worker/src/test/scala/scripts/ThingSpec.scala": 'read("infra/nix/files/host.json")',

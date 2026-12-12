@@ -37,7 +37,7 @@ def unregistered(c: Check) -> bool:
 
 def unselected_reads(c: Check) -> bool:
     """...AND ITS ROW SELECTS IT FOR EVERY PATH IT READS (Tool self-tests #194): over every row on a push of the
-    registry or its readers (~8 s), over the pushed specs' rows else; True when a read is unselected (said) or the
+    registry or its readers (~1 s), over the pushed specs' rows else; True when a read is unselected (said) or the
     check failed."""
     changed = c.changed()
     if not any(SPEC_OR_REGISTRY.search(p) for p in changed) or not c.holds("-f", "scripts/ci/lint_registry_reads.py"):

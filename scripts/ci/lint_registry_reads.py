@@ -5,7 +5,8 @@ Default: the registry rows that miss a path their spec reads. Each registered sp
 reads of the repository (`reads`, below: a spec reading tools/devpanel/scripts/devpanel.py with a row that never
 selected on tools/ turned Main red, 2026-11-06; one reading the Dockerfile, a path with no slash, was never seen at
 all, Main #2547/#2550). A push carrying that path is put to the hook itself (`pre-push --lint-plan`, the GitOps
-manifests in place), so `*`, `@code`, `@gitops`, globs and a spec's own code are judged by the one implementation. A
+manifests in place: its own lint plan, pre_push_lints.lint_plan, asked in this process), so `*`, `@code`, `@gitops`,
+globs and a spec's own code are judged by the one implementation. A
 directory is probed by one file of each extension under it (a spec scanning it reads the kinds it scans): one selecting
 probe is enough. A path git ignores is never probed: no push carries it. What a spec opens through a name no literal
 gives (a file a workflow names, a walk's files) the dynamic half sees: scripts/ci/lint_reads_trace.py runs the spec.
@@ -29,15 +30,14 @@ import bisect
 import os
 import re
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from tool_git import Git, shared_runner  # noqa: E402
-from governor.tool_pool import governed_workers  # noqa: E402  (THE GOVERNED FAN-OUT: the hook runs under a governor ticket)
-from tool_process import Command, Runner  # noqa: E402
+from tool_git import Git  # noqa: E402
+from pre_push_hook.plan import pre_push_lints as lints  # noqa: E402
+from pre_push_hook.plan.pre_push_units import own_code_modules  # noqa: E402
 
 LITERAL = re.compile(r'"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+/?)"')
 ROOT_LITERAL = re.compile(r'"([A-Za-z0-9_.-]+)"')
@@ -46,7 +46,7 @@ RESOURCE_CALL = re.compile(r'\b(?:getResourceAsStream|getResource|fromResource)\
 # a spec that opens a checked-in file at all, by whatever name: it has a row, declared by hand where no literal says
 OPENER = re.compile(r'\b(?:getResourceAsStream|getResource|fromResource)\(|\bRepoFile\.')
 EXTENSION = re.compile(r"\.[A-Za-z]{1,6}")  # a file kind; a dated or numbered suffix is no kind
-HOOK = "scripts/hooks/pre-push"
+HOOK_REGISTRY = "scripts/hooks/lint-registry.tsv"  # the table beside the hook, which its --lint-plan reads
 SPEC_PATH = re.compile(r"^([^/]+)/src/test/scala/(.+Spec)\.scala$")
 
 
@@ -139,12 +139,13 @@ def git_ignored(git: Git) -> Callable[[List[str]], Set[str]]:
     return lambda paths: set(git.call("check-ignore", "--stdin", quiet=True, input="\n".join(paths) + "\n").stdout.split("\n"))
 
 
-def hook_selection(runner: Runner, env: Mapping[str, str]) -> Callable[[str], Set[str]]:
-    """The specs the hook selects for a push of one path (`pre-push --lint-plan`, the GitOps manifests in place)."""
-    def selected(path: str) -> Set[str]:
-        done = runner.capture(Command([HOOK, "--lint-plan"], {**env, "PREPUSH_GITOPS": "1"}, input=path + "\n"))
-        return set(done.stdout.split())
-    return selected
+def hook_selection(hook_registry: str, env: Mapping[str, str]) -> Callable[[str], Set[str]]:
+    """The specs the hook selects for a push of one path: what `pre-push --lint-plan` answers with the GitOps manifests
+    in place (PREPUSH_GITOPS=1), from the hook's own registry text, asked of its plan code in this process. A hook
+    process a probe cost ~0.3 s of CPU each, 689 probes 20-45 s of lint-registry-test.sh's run (2026-12-12)."""
+    lintspecs_skipped = "lintspecs" in env.get("PREPUSH_SKIP", "").split()
+    return lambda path: set(lints.lint_plan(hook_registry, lints.Push([path], set(own_code_modules([path])), True,
+                                                                      lintspecs_skipped)))
 
 
 def _wanted(registry: str, only: Set[str], repo: Repo, ignored_of: Callable[[List[str]], Set[str]]
@@ -163,9 +164,8 @@ def _wanted(registry: str, only: Set[str], repo: Repo, ignored_of: Callable[[Lis
 
 
 def _selections(paths: List[str], selected_specs: Callable[[str], Set[str]]) -> Dict[str, Set[str]]:
-    """{path: the specs selecting it}, asked over a governed pool."""
-    with governed_workers("lint-plan", 8) as width, ThreadPoolExecutor(max_workers=width) as pool:
-        return dict(zip(paths, pool.map(selected_specs, paths)))
+    """{path: the specs selecting it}."""
+    return {path: selected_specs(path) for path in paths}
 
 
 def misses(registry: str, only: Set[str], repo: Repo, ignored_of: Callable[[List[str]], Set[str]],
@@ -242,7 +242,7 @@ def main(args: List[str]) -> int:
     if (args[0] if args else "") not in MODES:
         print(__doc__, file=sys.stderr)
         return 2
-    selected = hook_selection(shared_runner(), machine.environment())
+    selected = hook_selection(files.read_text_or(HOOK_REGISTRY, ""), machine.environment())
     repo = Repo(git.lines("ls-files"), files)
     print("".join(line + "\n" for line in report(args, registry, repo, git_ignored(git), selected)), end="")
     return 0
