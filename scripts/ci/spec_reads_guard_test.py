@@ -71,6 +71,10 @@ class SpecReadsGuardTest(unittest.TestCase):
         self.assertEqual((code, trace.traced), (0, [SPEC]))
         self.assertIn("every read selected", said)
 
+    def test_what_the_environment_opens_is_no_spec_read(self):
+        code, _, _ = self.run_guard([".github/workflows/a.yml", "scripts/sbt-warm"], [SOURCE])
+        self.assertEqual(code, 0)
+
     def test_no_registered_spec_changed_traces_nothing(self):
         code, _, trace = self.run_guard(["docs/notes.md"], ["scripts/tool.py", "worker/src/main/scala/A.scala", SOURCE],
                                         registered=[])
@@ -83,6 +87,13 @@ class SpecReadsGuardTest(unittest.TestCase):
         self.assertEqual(G.changed_specs(paths, registered), ["web:a.b.OtherSpec", SPEC])
         self.assertEqual(G.changed_specs(paths, {SPEC}), [SPEC])
         self.assertEqual(G.changed_specs(paths, set()), [])
+
+    def test_the_selection_is_the_hooks_own_plan_for_a_push_of_the_path_alone(self):
+        os.chdir(os.path.dirname(os.path.dirname(HERE)))  # the registry is read from the root
+        fixture = "test/resources/fixtures/cineamo/api.cineamo.com/showings.328733c7"
+        got = G.in_process_selections([fixture, "docs/notes.md"])
+        self.assertIn("scrapers:clients.cineamo.CineamoClientSpec", got[fixture])
+        self.assertNotIn("scrapers:clients.cineamo.CineamoClientSpec", got["docs/notes.md"])
 
 
 if __name__ == "__main__":

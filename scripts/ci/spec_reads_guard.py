@@ -19,9 +19,12 @@ import os
 import re
 import sys
 import time
-from typing import Iterable, List, Protocol, Sequence, Set, Tuple, cast
+from typing import Dict, Iterable, List, Protocol, Sequence, Set, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+from pre_push_hook.plan import pre_push_lints as lints  # noqa: E402  (the hook's own selection, run in-process)
+from pre_push_hook.plan import pre_push_units as units  # noqa: E402
 REGISTRY = "scripts/hooks/lint-registry.tsv"
 SPEC_SOURCE = re.compile(r"^([^/]+)/src/test/scala/(.+Spec)\.scala$")
 
@@ -30,6 +33,10 @@ def changed_specs(paths: Iterable[str], registered: Set[str]) -> List[str]:
     """The registered specs (`<module>:<package.Spec>`) whose own source is among `paths`, sorted."""
     named = {f"{m.group(1)}:{m.group(2)}".replace("/", ".") for m in map(SPEC_SOURCE.match, paths) if m}
     return sorted(named & registered)
+
+
+# what the ENVIRONMENT opens while a spec runs (the kept sbt server's keeper, the governor's launcher): no spec's read
+ENVIRONMENT = ("scripts/sbt-warm", "scripts/gov-run", "scripts/gov_run.py")
 
 
 class Trace(Protocol):
@@ -48,12 +55,22 @@ def miss_lines(misses: Iterable[str]) -> List[str]:
     return out
 
 
+def in_process_selections(paths: Iterable[str], hook: str = "") -> Dict[str, Set[str]]:
+    """{path: the specs `pre-push --lint-plan` selects for a push of it alone, the manifests in place}, asked of the
+    hook's own Python (lints.lint_plan over the registry) instead of one hook process a path: a spec reading 400 files
+    cost 400 hook starts (63-196 s, the governor's queue included); `hook` is the trace's argument, unused here."""
+    with open(REGISTRY) as f:
+        registry = f.read()
+    return {p: set(lints.lint_plan(registry, lints.Push([p], set(units.own_code_modules([p])), True, False))) for p in paths}
+
+
 def load_trace() -> Trace:
     """lint_reads_trace.py, loaded by path (SPEC_READS_TRACE_UNDER_TEST names another copy)."""
     path = os.environ.get("SPEC_READS_TRACE_UNDER_TEST") or os.path.join(HERE, "lint_reads_trace.py")
     module = types.ModuleType("lint_reads_trace")
     module.__file__ = path  # the trace finds scripts/lib beside itself
     importlib.machinery.SourceFileLoader("lint_reads_trace", path).exec_module(module)
+    setattr(module, "selections", in_process_selections)  # the trace asks the hook per path: far too slow for a push
     return cast(Trace, module)
 
 
@@ -62,7 +79,7 @@ def traced(trace: Trace, specs: List[str]) -> Tuple[int, List[str]]:
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         code = trace.main(specs)
-    return code, [line for line in out.getvalue().splitlines() if "\t" in line]
+    return code, [line for line in out.getvalue().splitlines() if "\t" in line and line.split("\t")[1] not in ENVIRONMENT]
 
 
 def guard(paths: Sequence[str], trace: Trace) -> int:
@@ -77,7 +94,7 @@ def guard(paths: Sequence[str], trace: Trace) -> int:
     if misses:
         print(f"spec-reads: {len(misses)} unselected read(s) in {len(specs)} spec(s), {seconds:.0f} s", file=sys.stderr)
         return 1
-    said = "every read selected by its row" if code == 0 else "NOT fully checked: the trace could not see every read here"
+    said = "every read selected by its row" if code != 2 else "NOT fully checked: the trace could not see every read here"
     print(f"spec-reads: {len(specs)} spec(s) traced in {seconds:.0f} s, {said}", file=sys.stderr)
     return 0
 
