@@ -24,15 +24,15 @@ class ResultsTest(unittest.TestCase):
         files = Files.in_memory()
         files.make_directories("/cache/impact-check.results")
         with contextlib.redirect_stdout(io.StringIO()):
-            check.results(modes.Outcome(("sha", "verdict"), [("a1", "SOUND")]), TABLE, False, files)
+            check.results(modes.Outcome(["sha", "verdict"], [["a1", "SOUND"]]), TABLE, False, files)
         self.assertEqual("sha\tverdict\na1\tSOUND\n", files.read_text(TABLE))
 
     def test_a_resumed_replay_appends_rows_under_the_old_header(self) -> None:
         files = Files.in_memory()
         files.make_directories("/cache/impact-check.results")
         with contextlib.redirect_stdout(io.StringIO()):
-            check.results(modes.Outcome(("sha", "verdict"), [("a1", "SOUND")]), TABLE, False, files)
-            check.results(modes.Outcome(("sha", "verdict"), [("b2", "SOUND")]), TABLE, True, files)
+            check.results(modes.Outcome(["sha", "verdict"], [["a1", "SOUND"]]), TABLE, False, files)
+            check.results(modes.Outcome(["sha", "verdict"], [["b2", "SOUND"]]), TABLE, True, files)
         self.assertEqual("sha\tverdict\na1\tSOUND\nb2\tSOUND\n", files.read_text(TABLE))
 
 

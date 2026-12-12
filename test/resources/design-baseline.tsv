@@ -247,7 +247,6 @@ effect	scripts/convergence_local.py:files	8
 effect	scripts/convergence_local.py:network	1
 effect	scripts/coupling_report.py:files	8
 effect	scripts/coverage_touched.py:files	2
-effect	scripts/dead_code.py:files	2
 effect	scripts/deploy_watch.py	1
 effect	scripts/deploy_watch.py:files	2
 effect	scripts/design-rules/design_check.py:files	3
@@ -264,14 +263,12 @@ effect	scripts/flip_timeline_outside.py	1
 effect	scripts/gitops_specs.py:files	7
 effect	scripts/identity-stage-works.py:files	2
 effect	scripts/identity-stage-works.py:network	2
-effect	scripts/identity_boot_cost_cli.py:files	4
 effect	scripts/identity_capture.py:files	5
 effect	scripts/identity_ci_run.py:files	5
 effect	scripts/identity_drift_ci.py:files	1
 effect	scripts/identity_drift_ci_runs.py:files	5
 effect	scripts/identity_drift_ci_verdict.py:files	5
 effect	scripts/identity_fetch_recording.py:files	13
-effect	scripts/identity_impact_check.py:files	2
 effect	scripts/identity_impact_check_modes.py:files	5
 effect	scripts/identity_impact_check_mutations.py:files	4
 effect	scripts/identity_impact_check_tree.py:files	10
@@ -414,8 +411,6 @@ effect	scripts/py-quality/report.py	1
 effect	scripts/py-quality/report.py:files	8
 effect	scripts/ratchet_diff_cli.py	1
 effect	scripts/ratchet_diff_cli.py:files	5
-effect	scripts/recording_diff.py:files	3
-effect	scripts/recording_diff_compare.py:files	5
 effect	scripts/reset_corpus.py	1
 effect	scripts/restore_country_corpus.py:files	12
 effect	scripts/run-script-tests:files	6
@@ -429,7 +424,6 @@ effect	scripts/stall_watch.py:files	6
 effect	scripts/title_trace.py:files	5
 effect	scripts/tool_catalogue.py	1
 effect	scripts/tool_catalogue.py:files	11
-effect	scripts/touched_methods.py:files	2
 effect	scripts/touched_tree_fixture.py	1
 effect	scripts/touched_tree_fixture.py:files	12
 effect	scripts/venue_replay.py:files	5
@@ -982,7 +976,6 @@ mixed	scripts/coupling_report.py:read_simulate	3
 mixed	scripts/coverage_touched.py:kept_reports	3
 mixed	scripts/coverage_touched.py:measure	5
 mixed	scripts/coverage_touched.py:scoverage_xml	4
-mixed	scripts/dead_code.py:read_rows	3
 mixed	scripts/deploy_watch.py:load_checks	3
 mixed	scripts/deploy_watch.py:parse	3
 mixed	scripts/deploy_watch.py:prometheus_query	4
@@ -1019,7 +1012,6 @@ mixed	scripts/gitops_specs.py:manifests_run	4
 mixed	scripts/hooks/pre-commit:first_failure	3
 mixed	scripts/identity_boot_cost_cli.py:BootCost.classpath	5
 mixed	scripts/identity_boot_cost_cli.py:BootCost.measure	4
-mixed	scripts/identity_boot_cost_cli.py:checked	5
 mixed	scripts/identity_calibrate.py:Calibration.main	8
 mixed	scripts/identity_calibrate.py:Calibration.unified	5
 mixed	scripts/identity_calibrate_extract.py:extract	3
@@ -1043,8 +1035,6 @@ mixed	scripts/identity_fetch_recording.py:Fetch.main	4
 mixed	scripts/identity_fetch_recording.py:Fetch.overlay	3
 mixed	scripts/identity_fetch_recording.py:Fetch.tree	7
 mixed	scripts/identity_fetch_recording.py:move	3
-mixed	scripts/identity_impact_check.py:proof	6
-mixed	scripts/identity_impact_check.py:results	5
 mixed	scripts/identity_impact_check_modes.py:hook_plan	4
 mixed	scripts/identity_impact_check_modes.py:hook_row	6
 mixed	scripts/identity_impact_check_mutations.py:judgement_pl	4
@@ -1453,7 +1443,6 @@ mixed	scripts/ratchet_diff_cli.py:guard_checkout	4
 mixed	scripts/ratchet_diff_cli.py:measured_rows	5
 mixed	scripts/ratchet_diff_cli.py:run	6
 mixed	scripts/ratchet_explain.py:run	3
-mixed	scripts/recording_diff_compare.py:health	4
 mixed	scripts/reset_corpus.py:Reset.__init__	3
 mixed	scripts/reset_corpus.py:Reset.reset	3
 mixed	scripts/reset_corpus.py:Reset.run	8
