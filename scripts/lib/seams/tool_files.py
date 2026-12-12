@@ -355,6 +355,15 @@ class Files:
     def make_directories(self, path: str) -> None:
         self.disk.make_directories(self.path(path))
 
+    def copy_tree(self, source: str, target: str) -> None:
+        """A directory and all below it copied into `target` (made, empty directories too), as shutil.copytree does."""
+        self.make_directories(target)
+        for name in self.list(source):
+            if self.is_dir(os.path.join(source, name)):
+                self.copy_tree(os.path.join(source, name), os.path.join(target, name))
+            else:
+                self.write_bytes(os.path.join(target, name), self.read_bytes(os.path.join(source, name)))
+
     def rename(self, source: str, target: str) -> bool:
         try:
             self.disk.rename(self.path(source), self.path(target))

@@ -141,6 +141,16 @@ class Contract:
                 self.f.write_text(f"{one}/deep/x.txt", "x")
             self.assertFalse(self.f.exists(one) or self.f.exists(two))
 
+        def test_a_tree_is_copied_whole_with_its_empty_directories_and_the_source_stays(self) -> None:
+            self.f.write_bytes("src/a.bin", b"\x00\xff")
+            self.f.write_text("src/deep/b.txt", "b")
+            self.f.make_directories("src/empty")
+            self.f.copy_tree("src", "dst/copy")
+            self.assertEqual(b"\x00\xff", self.f.read_bytes("dst/copy/a.bin"))
+            self.assertEqual("b", self.f.read_text("dst/copy/deep/b.txt"))
+            self.assertTrue(self.f.is_dir("dst/copy/empty"))
+            self.assertEqual("b", self.f.read_text("src/deep/b.txt"))
+
         def test_remove_tree_takes_a_directory_with_all_below_it_and_nothing_is_fine(self) -> None:
             self.f.write_text("tree/deep/x.txt", "x")
             self.f.write_text("treehouse/y.txt", "y")
