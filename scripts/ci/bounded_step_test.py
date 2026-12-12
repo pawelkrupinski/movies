@@ -170,14 +170,19 @@ class TimedOutStepTest(StepCase):
     def test_a_daemon_that_leaves_the_group_while_the_reap_runs_is_ended_too(self):
         # One look at the marks, taken at the TERM, misses what is mid-exec then or starts a moment later (Tool
         # self-tests #2866): the step's shell answers TERM by starting one a second later, after that first look and
-        # before the group is gone; its later TERMs are a no-op and its waits carry no mark.
-        body = (f"trap \"trap : TERM; env -u BOUNDED_STEP sleep 1; setsid bash -c '{FOREVER}' '{self.work}' & "
-                f"echo \\$! > '{self.path('child')}'; env -u BOUNDED_STEP sleep 0.5; exit 0\" TERM\n"
+        # before the group is gone; its later TERMs are a no-op and its waits carry no mark. The waits IGNORE TERM
+        # (`trap '' TERM`, which their processes inherit), not only drop the mark: between its fork and its exec, `env -u`
+        # still carries the step's mark, the reap's TERM ended it there, and the runner's errexit (`bash -e`) ended the
+        # trap at that 143 before it started the daemon (9 in 40 runs at 2 CPUs, the precheck's #48861076101). The daemon
+        # is started with TERM caught again (`trap : TERM`), so it ends at the reap's TERM, its default.
+        body = (f"trap \"trap '' TERM; env -u BOUNDED_STEP sleep 1; trap : TERM; setsid bash -c '{FOREVER}' '{self.work}' & "
+                f"echo \\$! > '{self.path('child')}'; trap '' TERM; env -u BOUNDED_STEP sleep 0.5; exit 0\" TERM\n"
                 f"echo started > '{self.path('late')}'; sleep 86400 & wait $!")
         self.start_step(self.step(body))
         self.wait_for(lambda: os.path.exists(self.path("late")) and len(self.records()) == 1, "the late step started")
         self.assertEqual(0, self.reap().code)
-        self.assertTrue(os.path.exists(self.path("child")) and self.gone(int(self.read("child").strip())))
+        self.assertTrue(os.path.exists(self.path("child")), "the step's TERM trap never started its daemon")
+        self.assertTrue(self.gone(int(self.read("child").strip())), "the daemon outlived the reap")
 
 
 class SignalledStepTest(StepCase):
