@@ -442,7 +442,8 @@ test.describe('/movie detail page', { tag: '@agnostic' }, () => {
     expect(errors).toEqual([]);
   });
   // A showtime tag says only what separates that slot from the rest of the
-  // film's card — a screen format and a language version alike. Six pills all
+  // film's card — a screen format and a language version alike; a slot naming
+  // no dimension is 2D, so it never keeps `2D` on its neighbours' pills. Six pills all
   // saying `2D DUB` distinguish nothing, so a film shown only dubbed here has
   // bare times; the moment two slots differ — two times, two cinemas or two
   // days — the version is what tells them apart and stays on every pill.
@@ -452,6 +453,7 @@ test.describe('/movie detail page', { tag: '@agnostic' }, () => {
 
     const { wrong, versionsDropped, versionsShown, mixedFilms } = await page.evaluate(() => {
       const VERSIONS = new Set(['NAP', 'DUB', 'LEK', 'ORG']);
+      const DIMENSIONS = new Set(['2D', '3D']);
       const wrong: string[] = [];
       let versionsDropped = 0;
       let versionsShown = 0;
@@ -462,8 +464,11 @@ test.describe('/movie detail page', { tag: '@agnostic' }, () => {
           .map((b) => (b.getAttribute('data-format') || '').split(' ').filter(Boolean))
           .filter((f) => f.length > 0);
         if (formats.length === 0) continue;
-        // The tokens EVERY slot of this film carries — what a pill may drop.
-        const common = formats.reduce((acc, f) => acc.filter((t) => f.includes(t)));
+        // The tokens EVERY slot of this film carries — what a pill may drop. A
+        // slot naming no dimension counts as 2D (FilmFormat.tokensToStrip, the
+        // apps' FormatTokenFilter): `NAP` beside `2D NAP` shares the 2D.
+        const withDimension = (f: string[]) => (f.some((t) => DIMENSIONS.has(t)) ? f : [...f, '2D']);
+        const common = formats.map(withDimension).reduce((acc, f) => acc.filter((t) => f.includes(t)));
         const filmVersions = new Set(formats.flatMap((f) => f.filter((t) => VERSIONS.has(t))));
         if (filmVersions.size > 1) mixedFilms++;
         for (const badge of badges) {
