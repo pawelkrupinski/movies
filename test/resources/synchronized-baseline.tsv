@@ -19,7 +19,6 @@ lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
 thread-new	common/src/main/scala/tools/DaemonExecutors.scala	3
 thread-new	common/src/main/scala/tools/TempDirectories.scala	1
-thread-new	itkit/src/main/scala/tools/ConcurrentInstances.scala	1
 thread-new	project/Warmup.scala	1
 thread-new	testkit/src/main/scala/tools/DedicatedThreads.scala	1
 thread-new	testkit/src/main/scala/tools/ThreadLeaks.scala	1

@@ -5,6 +5,7 @@ import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue, CyclicBar
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
+import scala.util.Try
 
 import com.mongodb.event.{CommandFailedEvent, CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import org.mongodb.scala.{MongoClient, MongoDatabase}
@@ -112,16 +113,18 @@ object ConcurrentInstances {
     val delays   = ops.map(_ => round.fold(0L)(r => (r.random.nextDouble() * maxJitter.toNanos).toLong))
     val barrier  = new CyclicBarrier(ops.size)
     val outcomes = Array.fill[Either[Throwable, A]](ops.size)(Left(new IllegalStateException(s"did not finish within $joinTimeout")))
-    val threads = ops.zip(delays).zipWithIndex.map { case ((op, delay), i) =>
-      // A raw thread per racer, released together by the barrier: the race is the thing this helper builds.
-      Thread.ofPlatform().daemon().name(s"race-${round.fold(0)(_.number)}-$i").start(() => {
-        barrier.await()
-        if (delay > 0) LockSupport.parkNanos(delay)
-        outcomes(i) = AnyThrowable.captured(op())   // a fatal error too: the race's caller reports it
-      })
-    }
-    val deadline = System.nanoTime() + joinTimeout.toNanos
-    threads.foreach(t => t.join(math.max(1L, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()))))
+    val pool = DaemonExecutors.virtualThreadExecutor(s"race-${round.fold(0)(_.number)}")   // one thread per racer, all released by the barrier
+    try {
+      val racers = ops.zip(delays).zipWithIndex.map { case ((op, delay), i) =>
+        pool.submit[Unit](() => {
+          barrier.await()
+          if (delay > 0) LockSupport.parkNanos(delay)
+          outcomes(i) = AnyThrowable.captured(op())   // a fatal error too: the race's caller reports it
+        })
+      }
+      val deadline = System.nanoTime() + joinTimeout.toNanos
+      racers.foreach(f => Try(f.get(math.max(1L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)))   // a timeout leaves that op's default Left
+    } finally pool.shutdownNow()
     outcomes.toSeq
   }
 

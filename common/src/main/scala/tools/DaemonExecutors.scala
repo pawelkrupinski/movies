@@ -124,6 +124,7 @@ object DaemonExecutors {
     }
   }
 
+  // A ThreadFactory must build a Thread: the factory below is the executor's, not a hand-managed thread.
   private[tools] def virtualThreadExecutor(name: String): ExecutorService =
     failingWaiters(Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name(s"$name-", 0L).factory()))
 
