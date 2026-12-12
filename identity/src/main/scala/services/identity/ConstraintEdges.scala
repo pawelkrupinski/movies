@@ -101,7 +101,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
       // One chain lists them under one catalogue id: its one film, whatever each venue calls it (a feed's id, only
       // where their titles agree: `catalogueKey`).
       Option.when(sharesCatalogueId(first, second))((2, ConstraintEdges.SameCatalogueId)),
-      titleLink(first, second),
+      titleLink(pair),
       // One house's relay of one work in one season, however each venue spells the house beside the work: what no title
       // form says when no record joins them (UK "Opéra De Paris Ballet - La Bayadère", "La Bayadère (Opéra de Paris)").
       Option.when(oneRelay(first, second) && !holdsAnotherHousesRecord(first, secondFilm) && !holdsAnotherHousesRecord(second, firstFilm))(
@@ -120,20 +120,30 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
    *  reach it. Whole segments only — "Zärtlich kreist die Faust" has no delimiter before "Faust" — and the ambiguity
    *  rule leaves a spelling whose segment names two films apart, as it does one whose rest names a film of its own
    *  (`namesBeside`). */
-  private def titleLink(first: EvidenceNode, second: EvidenceNode): Option[(Int, String)] =
+  private def titleLink(pair: ConstraintEdges.Pair): Option[(Int, String)] = {
+    import pair.{first, second}
     links.tier(first, second).filter { case (tier, _) => tier != 4 ||
-      (segmentOf(first, second) && !namesBeside(second, first.evidence.cleanTitle) && !namesakes(first)) ||
-      (segmentOf(second, first) && !namesBeside(first, second.evidence.cleanTitle) && !namesakes(second)) }
+      (segmentOf(first, second) && !namesBeside(second, first.evidence.cleanTitle) && !namesakes(first, filmOf(second, pair.secondFilm))) ||
+      (segmentOf(second, first) && !namesBeside(first, second.evidence.cleanTitle) && !namesakes(second, filmOf(first, pair.firstFilm))) }
+  }
+
+  /** The film `node` holds (accepted or voted), else its best takeable candidate. */
+  private def filmOf(node: EvidenceNode, held: Option[TmdbId]): Option[TmdbId] =
+    held.orElse(families.scoredOf(node).find(_.takeable).map(_.candidate.tmdbId))
 
   /** Does `whole`, publishing nothing but its title, name two films exactly -- two takeable candidates titled as it is
-   *  (their own, original or alternative title)? Its title is then no evidence for the decorated sibling's film over its namesake's,
-   *  and the segment must not decide between them for it: DE Astor's bare "Die Unbestechlichen" (Pakula's 1976 film,
-   *  the 2005 one, De Palma's 1987 "The Untouchables") went with Cineplex Hamm's "The Untouchables - Die Unbestechlichen"
-   *  until ZOO PALAST's credited 1976 billing arrived, and back (drift seed 615). */
-  private def namesakes(whole: EvidenceNode): Boolean =
-    !whole.evidence.measured.publishesAFact &&
-      families.scoredOf(whole).filter(s => s.takeable && s.category("title").exists(ConstraintEdges.ExactTitles))
-        .map(_.candidate.tmdbId).distinct.sizeIs >= 2
+   *  (their own, original or alternative title) -- and does its own search rank first another film than the decorated
+   *  sibling's (`siblingFilm`)? Its title is then no evidence for the sibling's film over its namesake's, and the segment
+   *  must not decide between them for it: DE Astor's bare "Die Unbestechlichen" (rank 1 Pakula's 1976 film, De Palma's 1987
+   *  "The Untouchables" under its German title) went with Cineplex Hamm's "The Untouchables - Die Unbestechlichen" until
+   *  ZOO PALAST's credited 1976 billing arrived, and back (drift seed 615). A bare title whose search ranks the sibling's
+   *  film first still joins it. */
+  private def namesakes(whole: EvidenceNode, siblingFilm: Option[TmdbId]): Boolean =
+    !whole.evidence.measured.publishesAFact && {
+      val scored = families.scoredOf(whole)
+      val named = scored.filter(s => s.takeable && s.category("title").exists(ConstraintEdges.ExactTitles)).map(_.candidate.tmdbId).distinct
+      named.sizeIs >= 2 && scored.find(_.rank.contains(1)).map(_.candidate.tmdbId).exists(first => !siblingFilm.contains(first))
+    }
 }
 
 private[identity] object ConstraintEdges {
