@@ -67,8 +67,20 @@ object WixEventsClient {
   def parse(html: String, postcode: String, zone: ZoneId, cinema: Cinema): Seq[CinemaMovie] = {
     val slots = scheduledEvents(html).filter(e => (e \ "location" \ "fullAddress" \ "postalCode").asOpt[String].contains(postcode))
       .flatMap(slot(_, zone))
-    SlotsToMovies.basic(slots, cinema)
+    SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.start, bookingUrl = None))((title, group, showtimes) =>
+      movie(title, group.flatMap(_.facts).headOption.getOrElse(WixFilmLine.Empty), group.flatMap(_.posterUrl).headOption, cinema, showtimes))
   }
+
+  private def movie(title: String, facts: WixFilmLine, posterUrl: Option[String], cinema: Cinema, showtimes: Seq[Showtime]): CinemaMovie =
+    CinemaMovie(
+      movie     = Movie(title, runtimeMinutes = facts.runtimeMinutes, releaseYear = facts.year, genres = facts.genres, countries = facts.countries),
+      cinema    = cinema,
+      posterUrl = posterUrl,
+      director  = facts.directors,
+      showtimes = showtimes)
+
+  /** One event, its facts read off the description's credit line and its poster off `mainImage`. */
+  private final case class Slot(title: String, start: LocalDateTime, posterUrl: Option[String], facts: Option[WixFilmLine])
 
   /** An event's start: its `scheduling.config.startDate`, a UTC instant, read in the venue's zone and cut to the minute (a hall's editor
    *  can leave seconds in it, 19:00:22). None for an event with no date yet (`scheduleTbd`) or no readable start. */
@@ -80,10 +92,11 @@ object WixEventsClient {
     } yield LocalDateTime.ofInstant(start, zone).truncatedTo(ChronoUnit.MINUTES)
   }
 
-  private def slot(event: JsValue, zone: ZoneId): Option[ScrapedSlot] =
+  private def slot(event: JsValue, zone: ZoneId): Option[Slot] =
     for {
       raw   <- (event \ "title").asOpt[String]
       title  = filmTitle(raw) if title.nonEmpty
       start <- startOf(event, zone)
-    } yield ScrapedSlot(title, start)
+    } yield Slot(title, start, ScraperParse.jsonText(event \ "mainImage" \ "url"),
+      (event \ "description").asOpt[String].flatMap(WixFilmLine.parse))
 }

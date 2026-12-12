@@ -6,7 +6,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.WixEventsClient
+import services.cinemas.common.{WixEventsClient, WixFilmLine}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -33,6 +33,30 @@ class WixEventsClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       "Der Heimatlose"                 -> Seq(LocalDateTime.of(2026, 11, 25, 20, 0)),
     )
     movies.map(_.cinema).toSet shouldBe Set(steinhaus)
+  }
+
+  it should "read genre, countries, year, runtime and director off the description's credit line" in {
+    val byTitle = movies.map(m => m.movie.title -> m).toMap
+    val kleines = byTitle("Nur ein kleines bisschen Glück")
+    (kleines.movie.genres, kleines.movie.countries, kleines.movie.releaseYear, kleines.movie.runtimeMinutes, kleines.director) shouldBe
+      ((Seq("Tragikomödie"), Seq("Frankreich"), Some(2025), Some(104), Seq("Pascal Elbé")))
+    // no production year on the line, and a credit without its "R.:" label
+    val vaterland = byTitle("Vaterland").movie
+    (vaterland.countries, vaterland.releaseYear, vaterland.runtimeMinutes) shouldBe ((Seq("Polen", "Deutschland", "Frankreich"), None, Some(82)))
+    byTitle("Spaziergang nach Syrakus").director shouldBe Seq("Lars Jessen")
+    byTitle("A Sad And A Beautiful World").movie.countries shouldBe Seq("Libanon", "Deutschland")
+  }
+
+  it should "carry the event's image as the poster and nothing invented for a talk evening without a credit line" in {
+    val byTitle = movies.map(m => m.movie.title -> m).toMap
+    byTitle("Vaterland").posterUrl.value should startWith("https://static.wixstatic.com/media/")
+    val talk = byTitle("Vier Minus Drei")
+    (talk.movie.runtimeMinutes, talk.movie.genres, talk.director) shouldBe ((None, Nil, Nil))
+  }
+
+  it should "read three-letter country codes as countries" in {
+    WixFilmLine.parse("Familiendrama / DE, NOR, DK, SWE / 2025 / 132 Min. / R.: Joachim Trier").value.countries shouldBe
+      Seq("Deutschland", "Norwegen", "Dänemark", "Schweden")
   }
 
   it should "leave out a partner's evenings on the same list" in {
