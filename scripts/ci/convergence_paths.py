@@ -5,8 +5,12 @@
 only for them, convergence-bisect.sh bisects only over them, convergence_reuse.py keys a reuse by them). Its hand-written
 part lists the sources, the data the legs read and the directories of whole actions. Its GENERATED block lists every
 other repository file the convergence workflows run -- each `uses: ./...` and every `.github/...` or `scripts/...` path
-they name, transitively, and every repository module a Python file among them IMPORTS, transitively
-(harness/sandbox_closure.py's import graph; an imported module's own prose names nothing) -- so a new helper a leg runs
+their runnable text names, transitively, and every repository module a Python file among them IMPORTS, transitively
+(harness/sandbox_closure.py's import graph). Runnable text is a workflow's steps, a shell script's code and a Python
+file's path or command string literals (a bare sibling file name too, and the .py a shell launcher execs); prose is
+no read site -- comments, a YAML `description:`, a Python docstring, an f-string, a sentence mentioning a path -- so
+a telemetry or hint mention widens nothing (2026-12-12: 133 listed paths read only in prose, 6 of 200 commits ran a
+convergence run for them) -- so a new helper a leg runs
 is listed the moment it is referenced or imported, not after a red Main (#2877, run 4452: one omission; the list was
 edited in 8 commits in a week by hand; 2026-12-12: 23 imported modules missing, a change to one dispatched nothing).
 
@@ -17,6 +21,7 @@ Tested by convergence_paths_test.py.
 """
 from __future__ import annotations
 
+import ast
 import glob
 import os
 import re
@@ -49,10 +54,50 @@ REFERENCE = re.compile(r"(?<!!)(?:\./)?((?:\.github|scripts)/[\w./*-]*[\w*])")  
 EXCLUSION = re.compile(r"!((?:\.github|scripts)/[\w./*-]*[\w*])")
 
 
-def named(text: str) -> tuple[list[str], list[str]]:
-    """PURE: (references, exclusion wildcards) a file's text names, comment lines and generated blocks aside."""
-    lines = [l for l in outside_generated(text.splitlines()) if not l.strip().startswith("#")]
+def named(text: str, path: str = "") -> tuple[list[str], list[str]]:
+    """PURE: (references, exclusion wildcards) a file's runnable text names. Prose is no reference: comment lines,
+    generated blocks, a YAML `description:`, a Python docstring or comment name what a reader may run, not what a leg runs."""
+    body = python_strings(text) if is_python(text, path) else "\n".join(outside_descriptions(outside_generated(text.splitlines())))
+    lines = [l for l in body.splitlines() if not l.strip().startswith("#")]
     return [r for line in lines for r in REFERENCE.findall(line)], [r for line in lines for r in EXCLUSION.findall(line)]
+
+
+def is_python(text: str, path: str = "") -> bool:
+    return path.endswith(".py") or (text.startswith("#!") and "python" in text.splitlines()[0])
+
+
+COMMAND_START = re.compile(r"^(?:(?:python3?|bash|sh)\s+)?(?:\./)?(?:\.github|scripts)/")
+
+
+def python_strings(text: str) -> str:
+    """PURE: the string literals of a Python file's code that are a path or a command (`"scripts/ci/x.sh"`,
+    `"python3 scripts/x.py"`), one a line: the explicit read and exec sites. Never its docstrings, comments, f-strings
+    nor a sentence that merely mentions a path (a log line, a hint): an unparsable file keeps its whole text."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return text
+    skipped = {id(n.body[0].value) for n in ast.walk(tree)
+               if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+               and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+    skipped |= {id(c) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for c in ast.walk(n)}
+    literals = [n.value.strip() for n in ast.walk(tree)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skipped]
+    return "\n".join(l for l in literals if COMMAND_START.match(l) or re.fullmatch(r"[\w-]+\.(?:py|sh)", l))
+
+
+def outside_descriptions(lines: list[str]) -> list[str]:
+    """PURE: the lines of a workflow or action less its `description:` values (an input's or an action's prose, with its
+    folded continuation lines)."""
+    kept: list[str] = []
+    indent = -1
+    for line in lines:
+        depth = len(line) - len(line.lstrip())
+        if indent >= 0 and (not line.strip() or depth > indent):
+            continue
+        indent = depth if line.strip().startswith("description:") else -1
+        kept += [] if indent >= 0 else [line]
+    return kept
 
 
 def outside_generated(lines: list[str]) -> list[str]:
@@ -87,11 +132,30 @@ def referenced_by(root: str, path: str) -> set[str]:
         text = read(root, path)
     except OSError:
         return set()
-    refs, out = named(text)
+    refs, out = named(text, path)
     plain, wild = split_wildcards(refs, path.endswith(".yml"))
     excluded = {m for pattern in out for m in matching(root, pattern)}
     found = {c for ref in plain for c in candidates(ref) if is_file(root, c)}
-    return found | {m for pattern in wild for m in matching(root, pattern)} - excluded
+    return found | {m for pattern in wild for m in matching(root, pattern)} - excluded | launched_by(root, path, text) | sibling_strings(root, path, text)
+
+
+def sibling_strings(root: str, path: str, text: str) -> set[str]:
+    """A Python tool's string literal that is a bare file name beside it (`os.path.join(HERE, "hang_guard.py")`): the
+    script it runs."""
+    if not is_python(text, path):
+        return set()
+    beside = os.path.join(os.path.dirname(path), "")
+    return {beside + m for m in re.findall(r"^[\w-]+\.(?:py|sh)$", python_strings(text), re.M) if is_file(root, beside + m)}
+
+
+def launched_by(root: str, path: str, text: str) -> set[str]:
+    """The Python tool a shell launcher execs by its bare file name (`exec python3 "$(dirname "$0")/tool_cli.py"`): it
+    sits beside the launcher, and the launcher runs it though no path with a directory names it."""
+    if not text.startswith("#!") or "python" in text.splitlines()[0]:
+        return set()
+    beside = os.path.join(os.path.dirname(path), "")
+    return {beside + m for line in text.splitlines() if not line.strip().startswith("#") and "exec" in line
+            for m in re.findall(r"[\w-]+\.py\b", line) if is_file(root, beside + m)}
 
 
 def read(root: str, path: str) -> str:
@@ -108,16 +172,18 @@ def matching(root: str, pattern: str) -> set[str]:
 
 
 def run_by_workflows(root: str) -> set[str]:
+    """Every file the workflows run: what runnable text names and what Python files import, each round's finds followed
+    in turn (an imported module's own string literals run scripts too, its prose names nothing)."""
     seen: set[str] = set(ROOTS)
     frontier: set[str] = set(ROOTS)
     while frontier:
         nxt: set[str] = set()
         for f in frontier - AFTER_THE_VERDICT - READ_AS_DATA - NAMES_IN_PROSE:
             nxt |= referenced_by(root, f)
-        frontier = nxt - seen
+        nxt |= imported_by(lambda p: read(root, p), lambda p: is_file(root, p), frontier - AFTER_THE_VERDICT)
+        frontier = nxt - seen - AFTER_THE_VERDICT
         seen |= frontier
-    ran = seen - AFTER_THE_VERDICT
-    return ran | imported_by(lambda p: read(root, p), lambda p: is_file(root, p), ran)
+    return seen - AFTER_THE_VERDICT - READ_AS_DATA
 
 
 def imported_by(read_text: Callable[[str], str], exists: Callable[[str], bool], paths: Iterable[str]) -> set[str]:
