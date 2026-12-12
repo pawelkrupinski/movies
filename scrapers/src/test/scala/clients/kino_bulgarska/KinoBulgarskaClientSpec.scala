@@ -5,7 +5,7 @@ import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.common.{DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.DetailFetchOutcome
 import services.cinemas.pl.KinoBulgarskaClient
 
 import java.time.LocalDateTime
@@ -247,6 +247,11 @@ class KinoBulgarskaClientSpec extends AnyFlatSpec with Matchers with _root_.clie
       .getOrElse(fail("no detail for Miłość w czasach apokalipsy")).trailerUrl shouldBe Some("https://www.youtube.com/watch?v=QCxhy4UO5pc")
   }
 
+  it should "read the detail page's whole synopsis, below the credit line" in {
+    val detail = client.fetchFilmDetail(byTitle("Chronologia wody").filmUrl.getOrElse(fail("no filmUrl"))).getOrElse(fail("no detail"))
+    detail.synopsis.getOrElse(fail("no synopsis")) should (startWith("Wychowana w środowisku rozdartym przemocą") and endWith("kobiety i dziewczęta."))
+  }
+
   it should "report a trailer-less detail page as fetched, not failed" in {
     // Absolwent (1967) is a repertory classic: its page loads fine and simply
     // carries no trailer embed. Calling that a failure left the film unstamped,
@@ -254,7 +259,10 @@ class KinoBulgarskaClientSpec extends AnyFlatSpec with Matchers with _root_.clie
     // against 56 successes in the 24h before this fix, all of them this one
     // title, holding Bulgarska's /uptime row red and pushing every other
     // failure out of the bucket's 10-error cap.
-    client.fetchDetail("http://kinobulgarska19.pl/filmy/absolwent") shouldBe DetailFetchOutcome.Fetched(FilmDetail())
+    client.fetchDetail("http://kinobulgarska19.pl/filmy/absolwent") match {
+      case DetailFetchOutcome.Fetched(detail) => detail.trailerUrl shouldBe None
+      case other                              => fail(s"expected a fetched detail, got $other")
+    }
   }
 
   it should "keep an unreachable detail page a retryable failure" in {

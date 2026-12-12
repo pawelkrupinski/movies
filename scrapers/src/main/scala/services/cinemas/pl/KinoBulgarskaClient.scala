@@ -72,7 +72,13 @@ class KinoBulgarskaClient(http: HttpFetch, today: => LocalDate) extends SingleSi
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(html => FilmDetail(trailerUrl = parseTrailer(html)))
+    DetailFetchOutcome.page(http, ref).map(html => FilmDetail(trailerUrl = parseTrailer(html), synopsis = parseSynopsis(html)))
+
+  /** The film page's own prose: the paragraph(s) of its first `<article>` below the `movie-meta` credit line (the
+    * listing's paragraph for the same film is cut short with an ellipsis). */
+  def parseSynopsis(html: String): Option[String] =
+    Option(Jsoup.parse(html).selectFirst("article")).map(_.select("> p:not(.movie-meta)").asScala.map(_.text.trim).filter(_.nonEmpty).mkString("\n\n"))
+      .filter(_.length > 20)
 
   /** Trailer URL parsed from a Bulgarska film page. Returns the canonical
    *  `youtube.com/watch?v=ID` form when the iframe holds a YouTube video;

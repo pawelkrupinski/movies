@@ -61,4 +61,8 @@ class KinoSlezaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     polish should not be empty
   }
 
+
+  it should "carry the trailer link of a film's heading" in {
+    movies.flatMap(_.trailerUrl) should contain("https://www.youtube.com/watch?v=CdoTYdt4GQE")
+  }
 }

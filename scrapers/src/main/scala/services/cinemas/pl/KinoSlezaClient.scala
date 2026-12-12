@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingPageScraper, ScrapeClock, ScrapeImages}
+import services.cinemas.common.{ListingPageScraper, ScrapeClock, ScrapeImages, ScraperParse}
 import services.titles.FormatTags
 import tools.HttpFetch
 import tools.TimeValue
@@ -55,6 +55,7 @@ object KinoSlezaClient {
       movie     = Movie(title, genres = genresOf(movie)),
       cinema    = cinema,
       posterUrl = Option(movie.selectFirst("figure.movie-img img")).flatMap(ScrapeImages.largestImageUrl),
+      trailerUrl = Option(movie.selectFirst("span.trailer a[href]")).map(_.attr("abs:href")).flatMap(ScraperParse.canonicalTrailer),
       synopsis  = Option(movie.selectFirst("span.description")).map(_.text.trim).filter(_.length > 20),
       showtimes = showtimes
     )

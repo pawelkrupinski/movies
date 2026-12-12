@@ -74,6 +74,12 @@ class AmondoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.too
     detail.runtimeMinutes shouldBe Some(148)
   }
 
+  it should "read the certificate badge and the venobox trailer link of a film page" in {
+    val detail = AmondoClient.parseDetail(FixtureFile.read("test/resources/fixtures/kino-amondo/kinoamondo.pl/movies/aftersun"))
+    detail.ageRating shouldBe Some("15")
+    detail.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=wOCwr17kDfk")
+  }
+
   private def recordedDetail(slug: String): FilmDetail = AmondoClient.parseDetail(
     FixtureFile.read(s"test/resources/fixtures/amondo-detail/$slug"))
 

@@ -46,4 +46,8 @@ class KinoScenaKulturaClientSpec extends AnyFlatSpec with Matchers with OptionVa
     val film = movies.find(_.movie.title == "Dzień objawienia").value
     film.movie.runtimeMinutes shouldBe Some(124)
   }
+
+  it should "read the age badge off the same line" in {
+    movies.find(_.movie.title == "Dzień objawienia").value.ageRating shouldBe Some("12+")
+  }
 }

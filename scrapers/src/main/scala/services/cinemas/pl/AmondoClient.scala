@@ -126,6 +126,9 @@ object AmondoClient {
     FilmDetail(
       runtimeMinutes = infoLi(document, "czas trwania").flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
       releaseYear    = year,
+      ageRating      = Option(document.selectFirst("span.certificate")).map(_.text.trim).filter(_.nonEmpty),
+      trailerUrl     = Option(document.selectFirst("a.venobox[href]")).map(_.attr("href"))
+                         .flatMap(ScraperParse.canonicalTrailer),
       countries      = countries,
       director       = infoLi(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
       // The plot lives in `div.filmPosterSection__plot`, but the DOM varies:

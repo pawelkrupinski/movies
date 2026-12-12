@@ -51,4 +51,8 @@ class KinoSokolStrzyzowClientSpec extends AnyFlatSpec with Matchers with OptionV
       "Dzień dziecka księdza Jana Kaczkowskiego", "Toy Story 5", "Mistyczka"
     )
   }
+
+  it should "carry the 'od N lat' badge as the age rating" in {
+    movies.find(_.movie.title == "Księga pustyni").value.ageRating shouldBe Some("10+")
+  }
 }

@@ -50,7 +50,7 @@ object KinoSokolStrzyzowClient {
   val BaseUrl       = "https://dksokol.eu"
   val RepertoireUrl = s"$BaseUrl/kino/"
 
-  private val AgePat     = """(?i)^\s*od\s+\d""".r
+  private val AgePat     = """(?i)^\s*od\s+(\d+)""".r
 
   def parse(html: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
     Jsoup.parse(html, BaseUrl).select("article.screening").asScala.toSeq.flatMap(parseArticle(_, cinema, today))
@@ -59,6 +59,7 @@ object KinoSokolStrzyzowClient {
     val titleElement = Option(article.selectFirst(".screening-info h3 a"))
     val badges  = article.select(".screening-meta-badges span").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
     val runtime = badges.flatMap(ScrapeRuntime.runtimeMinutesIn).headOption
+    val ageRating = badges.flatMap(b => AgePat.findFirstMatchIn(b).map(m => s"${m.group(1)}+")).headOption
     val genres  = badges.filterNot(b => ScrapeRuntime.runtimeMinutesIn(b).isDefined || AgePat.findFirstIn(b).isDefined)
 
     val showtimes = article.select(".screening-terms li").asScala.toSeq.flatMap { li =>
@@ -83,6 +84,7 @@ object KinoSokolStrzyzowClient {
       cinema    = cinema,
       posterUrl = Option(article.selectFirst(".screening-poster img[src]")).flatMap(ScrapeImages.largestImageUrl),
       filmUrl   = Option(titleAnchor.attr("abs:href")).filter(_.nonEmpty),
+      ageRating = ageRating,
       synopsis  = Option(article.selectFirst(".screening-excerpt")).map(_.text.trim).filter(_.nonEmpty),
       showtimes = showtimes
     )

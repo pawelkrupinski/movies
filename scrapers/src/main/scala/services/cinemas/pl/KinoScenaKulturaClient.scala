@@ -56,7 +56,8 @@ object KinoScenaKulturaClient {
     posterUrl: Option[String],
     synopsis:  Option[String],
     genres:    Seq[String],
-    runtime:   Option[Int]
+    runtime:   Option[Int],
+    ageRating: Option[String]
   )
 
   def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
@@ -74,6 +75,7 @@ object KinoScenaKulturaClient {
                           genres = group.flatMap(_.genres).distinct),
         cinema    = cinema,
         posterUrl = group.flatMap(_.posterUrl).headOption,
+        ageRating = group.flatMap(_.ageRating).headOption,
         synopsis  = group.flatMap(_.synopsis).headOption,
         showtimes = showtimes
       )
@@ -91,7 +93,8 @@ object KinoScenaKulturaClient {
       posterUrl = Option(block.selectFirst("div.event-img img")).flatMap(ScrapeImages.largestImageUrl),
       synopsis  = Option(block.selectFirst("div.event-desc")).map(SynopsisProse.blockText(_).trim).filter(_.length > 20),
       genres    = genresOf(block),
-      runtime   = runtimeOf(block)
+      runtime   = runtimeOf(block),
+      ageRating = ageOf(block)
     )
 
   /** The local `LocalDateTime` from a `(yyyy, MM, dd, HH, mm)` match. */
@@ -108,6 +111,13 @@ object KinoScenaKulturaClient {
       .flatMap(_.split("\\|").headOption)
       .flatMap(_.split(",").map(_.trim))
       .filter(_.nonEmpty)
+
+  private val AgeBadge = """^\d{1,2}\+$""".r
+
+  /** The "12+" segment of the attribute line ("Thriller, Sci-Fi | 12+ | 124 min."). */
+  private def ageOf(block: Element): Option[String] =
+    Option(block.selectFirst("div.event-attribute")).map(_.text).toSeq
+      .flatMap(_.split("\\|")).map(_.trim).find(AgeBadge.matches)
 
   /** Runtime in minutes from the "… | 124 min." tail of the attribute line. */
   private def runtimeOf(block: Element): Option[Int] =
