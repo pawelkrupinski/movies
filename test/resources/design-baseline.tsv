@@ -712,7 +712,7 @@ mixed	scripts/ci/convergence_forge.py:same_tree	5
 mixed	scripts/ci/convergence_forge.py:source_base	6
 mixed	scripts/ci/convergence_forge.py:statuses	6
 mixed	scripts/ci/convergence_forge.py:takes_child	7
-mixed	scripts/ci/convergence_paths.py:referenced_by	9
+mixed	scripts/ci/convergence_paths.py:referenced_by	6
 mixed	scripts/ci/convergence_paths.py:run_by_workflows	3
 mixed	scripts/ci/convergence_preflight.py:Preflight.check	5
 mixed	scripts/ci/convergence_preflight.py:Preflight.pinned	4

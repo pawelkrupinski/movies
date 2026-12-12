@@ -150,7 +150,11 @@ def referenced_by(root: str, path: str) -> set[str]:
 
 def globbed(root: str, wild: list[str], excluded_patterns: list[str]) -> set[str]:
     """The files the wildcard references match, less those the exclusion patterns match."""
-    return {m for pattern in wild for m in matching(root, pattern)} - {m for pattern in excluded_patterns for m in matching(root, pattern)}
+    return matched(root, wild) - matched(root, excluded_patterns)
+
+
+def matched(root: str, patterns: list[str]) -> set[str]:
+    return set().union(*(matching(root, pattern) for pattern in patterns))
 
 
 def beside_names(path: str, text: str) -> set[str]:
