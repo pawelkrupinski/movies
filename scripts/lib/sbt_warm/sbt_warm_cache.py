@@ -110,6 +110,15 @@ def built_at_head(head: Optional[str], zinc_times: Sequence[Optional[float]], mo
     return head if moved_at is None or built_at >= moved_at else None
 
 
+def named_build(directory: str, places: Places) -> Optional[Tuple[str, int]]:
+    """A ref tree's or a cache entry's commit (its directory's name), and 1 for a cache entry; None for a worktree."""
+    if directory.startswith(places.refs + os.sep):
+        return os.path.basename(directory), 0
+    if directory.startswith(places.cache + os.sep):
+        return os.path.basename(directory), 1
+    return None
+
+
 class Builds:
     def __init__(self, places: Places, git: Callable[[str], Git], env: Mapping[str, str],
                  say: Callable[[str], None], pid: int, files: Files,
@@ -130,11 +139,7 @@ class Builds:
 
     def commit_of(self, directory: str) -> Tuple[Optional[str], int]:
         """The commit a build stands on, and 1 for a cache entry."""
-        if directory.startswith(self.places.refs + os.sep):
-            return os.path.basename(directory), 0
-        if directory.startswith(self.places.cache + os.sep):
-            return os.path.basename(directory), 1
-        return self.worktree_build(directory), 0
+        return named_build(directory, self.places) or (self.worktree_build(directory), 0)
 
     def worktree_build(self, directory: str) -> Optional[str]:
         """The commit a worktree's build is of (built_at_head): its HEAD, its newest Zinc state's time, its reflog's."""
@@ -144,7 +149,8 @@ class Builds:
                              self.mtime(line(git, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD")))
 
     def mtime(self, path: Optional[str]) -> Optional[float]:
-        """When `path` was last modified; None when there is no such file (or no path)."""
+        """When `path` was last modified; None when there is no such file. No path (a git that cannot name its reflog,
+        which cannot name its HEAD either: no seed source whatever this says) reads the filesystem root's."""
         try:
             return self.files.mtime(path or "")
         except OSError:

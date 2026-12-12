@@ -145,7 +145,7 @@ from sbt_warm.sbt_warm_cache import Builds, Places  # noqa: E402
 from sbt_warm.sbt_warm_call import Call, Tools  # noqa: E402
 from sbt_warm.sbt_warm_keeper import Keeper, KeeperSettings  # noqa: E402
 from sbt_warm.sbt_warm_servers import Checkout, Procs, Servers, read  # noqa: E402
-from seams.tool_files import LocalDisk  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 import tool_git  # noqa: E402
 from cli.tool_cli import UsageError, header_usage  # noqa: E402
 
@@ -188,7 +188,7 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     runner = tool_git.shared_runner()
     places = Places(root, os.path.join(env["KINOWO_IDENTITY_CACHE"], "refs"),
                     env.get("KINOWO_SBT_CACHE") or os.path.join(home, ".cache/sbt-movies-cache"))
-    builds = Builds(places, lambda where: tool_git.Git(runner, env, where), env, log, os.getpid(), LocalDisk())
+    builds = Builds(places, lambda where: tool_git.Git(runner, env, where), env, log, os.getpid(), Files(LocalDisk(), "/"))
     return Tools(checkout, env, servers, builds, gate, log, SELF, time.sleep)
 
 
