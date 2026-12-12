@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{FilmPageCard, ListingPageScraper, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages}
+import services.cinemas.common.{FilmPageCard, ListingPageScraper, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.HttpFetch
 
 /**
@@ -61,12 +61,15 @@ object KinoRomaClient {
       val year      = Option(box.selectFirst("div.year")).map(_.text.trim)
                         .flatMap(t => YearPat.findFirstMatchIn(t).map(_.matched.toInt))
 
+      // "Dramat , Obyczajowy" / "gangsterski, dramat, komedia" in the poster box's category cell
+      val genres = ScraperParse.genreNames(Option(box.selectFirst("div.category")).map(_.text).toSeq.flatMap(ScraperParse.commaItems))
+
       for {
         t    <- title
         slug <- filmSlug
         date <- parseDate(dateText, today)
         time <- ScrapeClock.parseHHmm(hourText)
-      } yield FilmPageCard(t, slug, LocalDateTime.of(date, time), posterUrl, year)
+      } yield FilmPageCard(t, slug, LocalDateTime.of(date, time), posterUrl, year, genres)
     }
 
   /** "DD.MM" → LocalDate; if the date would be more than 60 days in the past,

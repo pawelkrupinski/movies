@@ -152,4 +152,9 @@ class KinoStudioClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     KinoStudioClient.firstContent(Iterator(scala.util.Failure(gone), scala.util.Success("<html></html>"))) shouldBe scala.util.Failure(gone)
     KinoStudioClient.firstContent(Iterator(scala.util.Success("<html></html>"))).failed.get shouldBe an[IllegalStateException]
   }
+
+  it should "read the ZOBACZ ZWIASTUN link under a film's synopsis as its trailer" in {
+    film("Drugie życie").trailerUrl.value should include("VCx2NCBexzE")
+    movies.flatMap(_.trailerUrl) should have size 14
+  }
 }

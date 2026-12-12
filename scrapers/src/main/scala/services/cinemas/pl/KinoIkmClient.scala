@@ -48,7 +48,7 @@ class KinoIkmClient(
     val posters = posterIndex(document)
     val slots   = document.select("div.screeningtable div.schedulerow").asScala.toSeq.flatMap(parseRow)
 
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, group, showtimes) =>
+    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, format = s.format)) { (title, group, showtimes) =>
       CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,
@@ -78,8 +78,9 @@ class KinoIkmClient(
     (title, date, time) match {
       case (Some(t), Some(d), Some(tm)) =>
         val booking   = Option(row.selectFirst("div.ttime a[href]")).map(_.attr("href")).filter(_.nonEmpty)
-        val directors = Option(row.selectFirst("div.ttitle h4")).map(_.text).toSeq.flatMap(KinoIkmClient.parseDirectors)
-        Some(KinoIkmClient.RawSlot(t, LocalDateTime.of(d, tm), booking, url, directors))
+        val note      = Option(row.selectFirst("div.ttitle h4")).map(_.text)
+        val directors = note.toSeq.flatMap(KinoIkmClient.parseDirectors)
+        Some(KinoIkmClient.RawSlot(t, LocalDateTime.of(d, tm), booking, url, directors, note.toList.flatMap(KinoIkmClient.versionOf)))
       case _ => None
     }
   }
@@ -111,11 +112,18 @@ object KinoIkmClient {
     DirectorPat.findFirstMatchIn(h4).map(_.group(1).trim).toSeq
       .flatMap(ScraperParse.commaItems)
 
+  // "napisy: polskie" is the Polish subtitle track; "napisy rozszerzone" is an accessibility note, no version.
+  private val PolishSubtitles = """(?i)napisy:\s*polskie""".r
+
+  /** The version the `.ttitle h4` note bills: NAP for "napisy: polskie". */
+  def versionOf(h4: String): List[String] = if (PolishSubtitles.findFirstIn(h4).isDefined) List("NAP") else Nil
+
   private[cinemas] case class RawSlot(
     title:     String,
     dateTime:  LocalDateTime,
     booking:   Option[String],
     filmUrl:   Option[String],
-    directors: Seq[String]
+    directors: Seq[String],
+    format:    List[String]
   )
 }

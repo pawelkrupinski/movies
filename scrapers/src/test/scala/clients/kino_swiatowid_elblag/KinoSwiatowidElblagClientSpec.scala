@@ -119,4 +119,9 @@ class KinoSwiatowidElblagClientSpec extends AnyFlatSpec with Matchers with Optio
     client.planChunks() shouldBe empty
     asked.size shouldBe ScrapeHorizon.MaxEmptyDays
   }
+
+  it should "read the card's trailing age tag as the age rating" in {
+    movies.find(_.movie.title == "Obcy").value.ageRating.value should fullyMatch regex """\d{1,2}\+"""
+    movies.flatMap(_.ageRating).toSet should contain allOf ("12+", "13+")
+  }
 }

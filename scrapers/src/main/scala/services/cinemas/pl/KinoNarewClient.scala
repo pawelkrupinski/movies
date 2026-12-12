@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
@@ -53,7 +53,8 @@ object KinoNarewClient {
   // "godz. 17.00/2D/dubbing" — the hour/minute separator is a literal dot.
   private val GodzTime  = raw"""godz\.?\s*${ScrapeClock.ClockPartsDotted}""".r
 
-  private case class RawSlot(movie: Movie, dateTime: java.time.LocalDateTime, format: List[String], synopsis: Option[String])
+  private case class RawSlot(movie: Movie, dateTime: java.time.LocalDateTime, format: List[String], synopsis: Option[String],
+                             poster: Option[String], ageRating: Option[String], trailerUrl: Option[String])
 
   def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
@@ -61,7 +62,8 @@ object KinoNarewClient {
     val slots = blocks.flatMap(parseFilm)
 
     SlotsToMovies.fold(slots, _.movie.title, s => Showtime(s.dateTime, None, format = s.format)) { (_, group, showtimes) =>
-      CinemaMovie(movie = group.first.movie, cinema = cinema, synopsis = group.first.synopsis, showtimes = showtimes)
+      CinemaMovie(movie = group.first.movie, cinema = cinema, synopsis = group.first.synopsis, posterUrl = group.first.poster,
+        ageRating = group.first.ageRating, trailerUrl = group.first.trailerUrl, showtimes = showtimes)
     }
   }
 
@@ -100,8 +102,13 @@ object KinoNarewClient {
         val synopsisIndex = paragraphs.indexWhere(_.text.trim.equalsIgnoreCase("O filmie:"))
         val synopsis = if (synopsisIndex >= 0) paragraphs.lift(synopsisIndex + 1).map(_.text.trim).filter(_.nonEmpty) else None
 
+        // the poster and the YouTube trailer sit in the column beside the info column
+        val poster     = Option(block.selectFirst("figure.wp-block-image img[data-src]")).map(_.attr("abs:data-src")).filter(_.nonEmpty)
+        val trailerUrl = Option(block.selectFirst("iframe[src*=youtube]")).map(_.attr("abs:src")).flatMap(ScraperParse.canonicalTrailer)
+        val ageRating  = fields.get("od lat").flatMap(age => AgeRating.polishMinimumAge(s"od lat $age"))
+
         ranges.flatMap { case (from, to) => ScrapeDates.dailyRange(from, to, t) }
-          .map(dt => RawSlot(Movie(title, runtime, year, countries = countries, genres = genres), dt, format, synopsis))
+          .map(dt => RawSlot(Movie(title, runtime, year, countries = countries, genres = genres), dt, format, synopsis, poster, ageRating, trailerUrl))
       case _ => Seq.empty
     }
   }

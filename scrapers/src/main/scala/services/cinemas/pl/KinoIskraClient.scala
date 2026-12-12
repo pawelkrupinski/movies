@@ -89,7 +89,8 @@ class KinoIskraClient(
         cast      = record.cast,
         director  = record.director,
         showtimes = showtimes,
-        ageRating = record.ageRating
+        ageRating = record.ageRating,
+        trailerUrl = record.trailerUrl
       )
     }
     val (events, kept) = films.partition(NonMovieEventClassifier.isLiveEvent)
@@ -122,7 +123,8 @@ object KinoIskraClient {
     cast:      Seq[String]    = Seq.empty,
     ageRating: Option[String] = None,
     poster:    Option[String] = None,
-    synopsis:  Option[String] = None
+    synopsis:  Option[String] = None,
+    trailerUrl: Option[String] = None
   ) {
     /** This record, with each field it lacks taken from `other` — two versions
      *  of one film (dubbed / subtitled) are two records of the same film. */
@@ -135,7 +137,8 @@ object KinoIskraClient {
       cast      = if (cast.nonEmpty) cast else other.cast,
       ageRating = ageRating.orElse(other.ageRating),
       poster    = poster.orElse(other.poster),
-      synopsis  = synopsis.orElse(other.synopsis)
+      synopsis  = synopsis.orElse(other.synopsis),
+      trailerUrl = trailerUrl.orElse(other.trailerUrl)
     )
   }
 
@@ -178,7 +181,8 @@ object KinoIskraClient {
       cast      = labelled(lines, "Obsada").toSeq.flatMap(names),
       ageRating = labelled(lines, "Od lat").map(_.trim).filter(_.nonEmpty).flatMap(age => AgeRating.normalize(s"$age+")),
       poster    = Option(document.selectFirst("img.poster-to-zoom")).flatMap(ScrapeImages.largestImageUrl),
-      synopsis  = synopsisOf(document)
+      synopsis  = synopsisOf(document),
+      trailerUrl = Option(document.selectFirst("i#trailer-button[data-trailer-url]")).map(_.attr("data-trailer-url")).flatMap(ScraperParse.canonicalTrailer)
     )
   }
 
