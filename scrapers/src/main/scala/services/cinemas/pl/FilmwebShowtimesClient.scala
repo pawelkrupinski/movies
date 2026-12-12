@@ -227,8 +227,9 @@ object FilmwebShowtimesClient {
   def posterUrlFor(posterPath: String): String =
     PosterBase + posterPath.replace("$", "3")
 
+  /** The screen format first ("3D" where Filmweb flags the seance; it states no "2D"), then the language version. */
   private def formatTokens(js: JsValue): List[String] =
-    VersionTokens.collect { case (field, token) if (js \ field).asOpt[String].exists(_.nonEmpty) => token }.toList
+    Option.when((js \ "3D").asOpt[Boolean].contains(true))("3D").toList ++ VersionTokens.collect { case (field, token) if (js \ field).asOpt[String].exists(_.nonEmpty) => token }.toList
 
   private def hourToTime(token: String): Option[LocalTime] =
     HourPat.findFirstMatchIn(token).flatMap(ScrapeClock.clockAt(_, 1))

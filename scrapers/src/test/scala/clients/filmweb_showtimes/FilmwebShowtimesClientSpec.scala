@@ -53,6 +53,14 @@ class FilmwebShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
     showtimes.flatMap(_.format).toSet should contain allOf ("DUB", "NAP")
   }
 
+  // A seance Filmweb flags `3D` (film 10046150, 7 June 13:40-19:40, dubbed) is a 3D screening.
+  it should "carry the 3D flag of a seance as the 3D format token, before its version" in {
+    val threeD = fetched.flatMap(_.showtimes).filter(_.format.contains("3D"))
+    threeD should not be empty
+    all(threeD.map(_.format)) shouldBe List("3D", "DUB")
+    fetched.flatMap(_.showtimes).filterNot(_.format.contains("3D")).flatMap(_.format) should not contain "3D"
+  }
+
   it should "pin a concrete (title, dateTime) from the capture" in {
     val movies = fetched
 
