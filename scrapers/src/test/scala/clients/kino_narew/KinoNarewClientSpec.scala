@@ -41,4 +41,11 @@ class PultuskClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     dates should contain allOf (LocalDateTime.of(2026, 10, 6, 17, 0), LocalDateTime.of(2026, 10, 14, 17, 0))
     dates should not contain LocalDateTime.of(2026, 10, 8, 17, 0) // the gap day between the two ranges
   }
+
+  it should "carry a film's age, poster and YouTube trailer from the page" in {
+    val film = movies.find(_.movie.title == "Marsupilami").value
+    film.ageRating.value shouldBe "7+"
+    film.posterUrl.value should startWith("https://mckispultusk.pl/wp-content/uploads/2026/08/8257863.3.jpg")
+    film.trailerUrl.value should include("w59kEXh-RFE")
+  }
 }

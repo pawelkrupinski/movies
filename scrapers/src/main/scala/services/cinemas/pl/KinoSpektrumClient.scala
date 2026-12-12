@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingPageScraper, SlotsToMovies, ScrapeImages}
+import services.cinemas.common.{ListingPageScraper, SlotsToMovies, ScrapeImages, SynopsisProse}
 import tools.HttpFetch
 import tools.TimeValue
 
@@ -48,6 +48,7 @@ class KinoSpektrumClient(http: HttpFetch, override val cinema: Cinema) extends L
         movie     = Movie(title, runtimeMinutes = group.flatMap(_.runtime).headOption),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
+        synopsis  = group.flatMap(_.synopsis).headOption,
         director  = group.map(_.director).find(_.nonEmpty).getOrElse(Seq.empty),
         showtimes = showtimes
       )
@@ -81,7 +82,8 @@ object KinoSpektrumClient {
     poster:   Option[String],
     room:     Option[String],
     director: Seq[String],
-    runtime:  Option[Int]
+    runtime:  Option[Int],
+    synopsis: Option[String]
   )
 
   /** Runtime (minutes) from the `<i>NN''</i>` sibling of the `fa-history` icon. */
@@ -100,6 +102,14 @@ object KinoSpektrumClient {
       .map(_.trim.stripSuffix(".").trim)
       .filter(_.nonEmpty)
 
+  // The credit lines the description may append after its prose.
+  private val CreditLabel = """(?iu)\s*(?:reżyseria|scenariusz|obsada)\s*:.*""".r
+
+  /** The description's prose before any credit line; a text the site cut with "..." is no synopsis. */
+  private[cinemas] def parseSynopsis(item: Element): Option[String] =
+    Option(item.selectFirst("div.description")).map(d => CreditLabel.replaceFirstIn(SynopsisProse.cleanSynopsis(d), "").trim)
+      .filter(text => text.length > 40 && !text.endsWith("...") && !text.endsWith("…"))
+
   private def parseEvent(item: Element): Option[RawSlot] = {
     val link     = Option(item.selectFirst("div.title a[href]"))
     val href     = link.map(_.attr("href")).filter(_.nonEmpty)
@@ -112,7 +122,7 @@ object KinoSpektrumClient {
           .flatMap(ScrapeImages.largestImageSource).map(absolute)
         val room    = Option(item.selectFirst("i.fa-map-marker-alt"))
           .flatMap(i => Option(i.nextSibling)).map(_.toString.trim).filter(_.nonEmpty)
-        Some(RawSlot(t, dt, booking, poster, room, parseDirector(item), parseRuntime(item)))
+        Some(RawSlot(t, dt, booking, poster, room, parseDirector(item), parseRuntime(item), parseSynopsis(item)))
       case _ => None
     }
   }

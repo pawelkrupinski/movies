@@ -48,4 +48,11 @@ class KinoIkmClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val slot = drama.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 9, 16, 30)).value
     slot.bookingUrl.value should startWith("https://bilety.ikm.gda.pl/rezerwacja/")
   }
+
+  it should "bill a row's \"napisy: polskie\" note as the NAP version, and only that note" in {
+    val movies  = new KinoIkmClient(http, KinoIkm, today).fetch()
+    val formats = movies.flatMap(_.showtimes).map(_.format).toSet
+    formats shouldBe Set(List("NAP"), Nil)
+    movies.filter(_.showtimes.exists(_.format == List("NAP"))).flatMap(_.director) should contain("Tarik Saleh")
+  }
 }

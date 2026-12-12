@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, SingleSiteScraper, AgeRating}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
@@ -93,7 +93,7 @@ object KinoSwiatowidElblagClient {
 
   private def parseMovieCard(card: Element, day: LocalDate, cinema: Cinema): Option[CinemaMovie] = {
     val descriptions = card.select("p.movie-card__description").asScala.toSeq
-    val (genres, runtime) = descriptions.headOption.map(_.text.trim).flatMap(metaOf).getOrElse((Seq.empty, None))
+    val (genres, runtime, ageRating) = descriptions.headOption.map(_.text.trim).flatMap(metaOf).getOrElse((Seq.empty, None, None))
     val format = descriptions.lift(1).map(_.text).toSeq.flatMap(FormatTags.formatTokensIn).distinct.toList
 
     val showtimes = card.select("ul.movie-card__showtimes a[href]").asScala.toSeq.flatMap { link =>
@@ -108,21 +108,22 @@ object KinoSwiatowidElblagClient {
     } yield CinemaMovie(
       movie     = Movie(title, runtimeMinutes = runtime, genres = genres),
       cinema    = cinema,
+      ageRating = ageRating,
       posterUrl = Option(card.selectFirst("div.movie-card__thumbnail img[src]")).flatMap(ScrapeImages.largestImageUrl),
       filmUrl   = Option(card.selectFirst("div.movie-card__thumbnail a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
       showtimes = showtimes.sortBy(_.dateTime)
     )
   }
 
-  /** Genres and runtime out of the "dramat , kryminał - 122 min - 15+" line.
+  /** Genres, runtime and age out of the "dramat , kryminał - 122 min - 15+" line.
     * Silently yields nothing (not a thrown error) for the rare card whose
     * description doesn't carry a runtime — the film still gets a `CinemaMovie`
     * with empty genres, just not runtime-less parsing noise. */
-  private def metaOf(text: String): Option[(Seq[String], Option[Int])] =
+  private def metaOf(text: String): Option[(Seq[String], Option[Int], Option[String])] =
     text match {
-      case MetaPat(genresPart, runtimeDigits, _) =>
+      case MetaPat(genresPart, runtimeDigits, age) =>
         val genres = ScraperParse.commaItems(genresPart)
-        Some((genres, runtimeDigits.toIntOption))
+        Some((genres, runtimeDigits.toIntOption, AgeRating.normalize(age.trim).filter(_.matches("""\d{1,2}\+"""))))
       case _ => None
     }
 }

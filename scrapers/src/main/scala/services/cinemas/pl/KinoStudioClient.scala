@@ -113,7 +113,8 @@ object KinoStudioClient {
     poster:   Option[String]  = None,
     title:    Option[String]  = None,
     meta:     FilmMeta        = FilmMeta(),
-    synopsis: Option[String]  = None
+    synopsis: Option[String]  = None,
+    trailer:  Option[String]  = None
   ) {
     def showtimes: Seq[LocalDateTime] =
       (for { d <- dates; t <- times } yield LocalDateTime.of(d, t)).distinct.sorted
@@ -148,6 +149,7 @@ object KinoStudioClient {
         posterUrl = block.poster,
         filmUrl   = Some(RepertoireUrl),
         synopsis  = block.synopsis,
+        trailerUrl = block.trailer,
         cast      = meta.cast,
         director  = meta.director,
         showtimes = block.showtimes.map(dt => Showtime(dt, None)).sortBy(_.dateTime)
@@ -190,6 +192,7 @@ object KinoStudioClient {
         case "h1" | "h2" => scan.edit(_.copy(title = Some(el.text.trim).filter(_.nonEmpty)))
         case "h3"        => dateHeading(scan, el, today)
         case "p"         => scan.edit(paragraph(_, el))
+        case "h4"        => scan.edit(trailerLink(_, el))
         case _           => scan
       }
     }
@@ -205,6 +208,11 @@ object KinoStudioClient {
     }
     dated.edit(_.copy(times = Seq.empty))
   }
+
+  /** The `<h4>` "ZOBACZ ZWIASTUN" link under a film's synopsis: its YouTube trailer. */
+  private def trailerLink(block: FilmBlock, el: Element): FilmBlock =
+    block.copy(trailer = block.trailer.orElse(
+      Option(el.selectFirst("a[href]")).map(_.attr("abs:href")).flatMap(ScraperParse.canonicalTrailer)))
 
   /** A `<p>`: the "godziny seansów:" times line, the metadata block, or the
    *  first synopsis paragraph (em-wrapped prose) — whichever it is first. */

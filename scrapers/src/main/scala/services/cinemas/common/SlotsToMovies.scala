@@ -38,7 +38,8 @@ private[cinemas] final case class FilmPageCard(
   filmSlug:  String,
   dateTime:  LocalDateTime,
   posterUrl: Option[String] = None,
-  year:      Option[Int]    = None
+  year:      Option[Int]    = None,
+  genres:    Seq[String]    = Seq.empty
 )
 
 /** One screening of a listing that keys its films by their page's slug and prints each film's genres beside it, with
@@ -251,7 +252,7 @@ private[cinemas] object SlotsToMovies {
     fold(cards, _.filmSlug, card => Showtime(card.dateTime, bookingUrl = None), distinctBy = _.dateTime) { (slug, group, showtimes) =>
       val head = group.first
       CinemaMovie(
-        movie     = Movie(head.title, releaseYear = head.year),
+        movie     = Movie(head.title, releaseYear = head.year, genres = group.map(_.genres).find(_.nonEmpty).getOrElse(Seq.empty)),
         cinema    = cinema,
         posterUrl = head.posterUrl,
         filmUrl   = Some(filmUrlOf(slug)),

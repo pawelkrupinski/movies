@@ -6,7 +6,8 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScraperParse}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScraperParse}
+import services.titles.FormatTags
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.{HttpFetch, TimeValue}
 
@@ -67,7 +68,9 @@ object KinoSpojniaClient {
     dateTime: LocalDateTime,
     booking:  Option[String],
     filmUrl:  Option[String],
-    meta:     GrayMeta
+    meta:     GrayMeta,
+    format:   List[String],
+    age:      Option[String]
   )
 
   private[cinemas] def parseGrayMeta(line: String): GrayMeta = {
@@ -96,6 +99,7 @@ object KinoSpojniaClient {
         bookElement   = Option(t.selectFirst("a.kupbilet"))
         date    <- bookElement.flatMap(b => BookingDatePat.findFirstMatchIn(b.attr("href")))
                      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
+        badges  = t.select("span.dopisek span.repertuarbox").asScala.toSeq.map(_.attr("title"))
       } yield RawSlot(
         title    = title,
         dateTime = LocalDateTime.of(date, time),
@@ -104,11 +108,15 @@ object KinoSpojniaClient {
         // Gray metadata line e.g. "135', USA, 2026, Sci-fi" → runtime, countries,
         // release year, genres.
         meta     = Option(t.selectFirst("div[style*=808080]"))
-                     .map(d => parseGrayMeta(d.text)).getOrElse(GrayMeta())
+                     .map(d => parseGrayMeta(d.text)).getOrElse(GrayMeta()),
+        // The badges beside the title: "seans 2D", "dubbing", "napisy" bill the screening, "od 12 lat" the film
+        // ("bez ograniczeń wiekowych" states no age).
+        format   = FormatTags.formatTokensIn(badges.mkString(" ")).distinct.toList,
+        age      = badges.flatMap(AgeRating.polishMinimumAge).headOption
       )
     }
 
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, group, showtimes) =>
+    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, format = s.format)) { (title, group, showtimes) =>
       val metas = group.map(_.meta)
       CinemaMovie(
         movie     = Movie(
@@ -119,6 +127,7 @@ object KinoSpojniaClient {
           genres         = metas.map(_.genres).find(_.nonEmpty).getOrElse(Seq.empty)
         ),
         cinema    = cinema,
+        ageRating = group.flatMap(_.age).headOption,
         filmUrl   = group.flatMap(_.filmUrl).headOption,
         showtimes = showtimes
       )

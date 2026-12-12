@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ScrapeDates, ScrapeImages}
-import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{ListingFacts, ListingPageScraper, ScrapedSlot, ScraperParse, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -73,6 +73,9 @@ object SckStargardClient {
         .distinct
         .toList
 
+      val genres  = ScraperParse.genreNames(wrapper.select("div.movie-type span.movie-type").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty))
+      val filmUrl = Option(wrapper.selectFirst("div.movie-permalink a[href], div.movie-poster a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty)
+
       wrapper.select(".movie-seances a[data-seance_link]").asScala.toSeq.flatMap { anchor =>
         ScrapeDates.parseDateTime(anchor.attr("data-seance_link")).map { dt =>
           ScrapedSlot(
@@ -80,7 +83,9 @@ object SckStargardClient {
             dateTime   = dt,
             bookingUrl = Option(anchor.attr("abs:href")).filter(_.nonEmpty),
             posterUrl  = poster,
-            format     = format
+            format     = format,
+            filmUrl    = filmUrl,
+            facts      = ListingFacts(genres = genres)
           )
         }
       }

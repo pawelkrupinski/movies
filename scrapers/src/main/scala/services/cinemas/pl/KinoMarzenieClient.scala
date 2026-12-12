@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ChunkedCinemaScraper, DayChunks, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
@@ -97,6 +97,7 @@ class KinoMarzenieClient(
         cinema    = cinema,
         posterUrl = head.poster,
         filmUrl   = head.filmUrl,
+        ageRating = group.flatMap(_.age).headOption,
         showtimes = showtimes
       )
     }
@@ -126,12 +127,14 @@ object KinoMarzenieClient {
 
   /** The film page's `li > span.color-3 "label:"` + value-span facts. */
   private[cinemas] def parseDetail(html: String): FilmDetail = {
-    val fields = Jsoup.parse(html, BaseUrl).select("ul.list-unstyled li").asScala.toSeq.flatMap { item =>
+    val document = Jsoup.parse(html, BaseUrl)
+    val fields = document.select("ul.list-unstyled li").asScala.toSeq.flatMap { item =>
       Option(item.selectFirst("span.color-3")).flatMap(label => Option(label.nextElementSibling).map(value =>
         label.text.trim.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value.text.trim))
     }.toMap
     def names(label: String) = fields.get(label).toSeq.flatMap(ScraperParse.commaItems)
     FilmDetail(
+      synopsis       = Option(document.selectFirst("meta[name=description]")).map(_.attr("content").trim).filter(_.nonEmpty),
       director       = names("reżyseria"),
       cast           = names("obsada"),
       countries      = names("produkcja"),
@@ -139,8 +142,11 @@ object KinoMarzenieClient {
       releaseYear    = fields.get("premiera").flatMap(ScraperParse.yearIn))
   }
 
+  // the listing's "| 12+ LAT" tail
+  private val AgePat = """\d{1,2}\+""".r
+
   private case class RawSlot(title: String, genres: Seq[String], poster: Option[String],
-                              filmUrl: Option[String], showtime: Showtime)
+                              filmUrl: Option[String], age: Option[String], showtime: Showtime)
 
   private def parseDay(html: String, date: LocalDate): Seq[RawSlot] =
     Jsoup.parse(html, BaseUrl).select("div.row.item").asScala.toSeq.flatMap(parseFilmBlock(_, date))
@@ -156,11 +162,14 @@ object KinoMarzenieClient {
         .flatMap(_.split(",").map(_.trim))
         .filter(_.nonEmpty)
 
+      val age = Option(block.selectFirst("span.d-block.color-3.small")).map(_.text).flatMap(_.split("\\|").lift(1))
+        .flatMap(AgePat.findFirstMatchIn).flatMap(m => AgeRating.normalize(m.group(0)))
+
       block.select("a.btn.btn-outline-primary[href]").asScala.toSeq.flatMap { a =>
         ScrapeClock.parseHHmm(a.text).map { time =>
           val format = Option(a.parent).flatMap(p => Option(p.selectFirst("div.d-flex.flex-wrap")))
             .map(_.text).toSeq.flatMap(FormatTags.formatTokensIn).distinct.toList
-          RawSlot(t, genres, poster, filmUrl,
+          RawSlot(t, genres, poster, filmUrl, age,
             Showtime(date.atTime(time), Option(a.attr("abs:href")).filter(_.nonEmpty), format = format))
         }
       }

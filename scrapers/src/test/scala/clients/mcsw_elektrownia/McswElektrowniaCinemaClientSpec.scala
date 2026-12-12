@@ -102,4 +102,10 @@ class McswElektrowniaCinemaClientSpec extends AnyFlatSpec with Matchers with Opt
     // The walk ends on the stop rule, not on a guess at the programme's length.
     asked.size shouldBe 17 + ScrapeHorizon.MaxEmptyDays
   }
+
+  it should "read the block's \"czas: N min.\" line as the film's runtime" in {
+    val movies = fetched
+    movies.flatMap(_.movie.runtimeMinutes) should not be empty
+    movies.find(_.movie.title == "DRZEWO MAGII").value.movie.runtimeMinutes.value should (be > 60 and be < 200)
+  }
 }
