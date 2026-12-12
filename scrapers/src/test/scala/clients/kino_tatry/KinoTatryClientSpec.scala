@@ -50,6 +50,16 @@ class KinoTatryClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       "PIANISTA"      -> Some(2002))
   }
 
+  it should "read the film page's genres, running time, director, countries, age and description" in {
+    val nagi = fetchAsOf(LocalDate.of(2026, 6, 8)).find(_.movie.title == "NAGI INSTYNKT").value
+    nagi.movie.genres shouldBe Seq("Thriller", "Erotyk")
+    nagi.movie.runtimeMinutes shouldBe Some(129)
+    nagi.director shouldBe Seq("Paul Verhoeven")
+    nagi.movie.countries shouldBe Seq("USA", "Wielka Brytania", "Francja")
+    nagi.ageRating shouldBe Some("18+")
+    nagi.synopsis.value should startWith("Detektyw Nick Curran")
+  }
+
   it should "drop a film whose only screening is in the past" in {
     // As of 21/06, the three homepage cards are all dated 21/06 → all kept.
     fetchAsOf(LocalDate.of(2026, 6, 21)).map(_.movie.title) shouldBe

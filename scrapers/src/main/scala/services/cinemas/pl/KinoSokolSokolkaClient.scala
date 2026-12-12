@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingFacts, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies, SynopsisProse}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
 
@@ -48,13 +48,16 @@ class KinoSokolSokolkaClient(http: HttpFetch, override val cinema: Cinema = Kino
     val series = parseGrid(HttpRead.page(http, RepertoireUrl))
     val urls   = series.map(_.detailUrl).distinct
 
-    val timeByUrl = ListingPages.readMore("kino-sokolka", urls, identity[String], timeout = 1.minute) { url =>
-      Option(HttpRead.page(http, url)).flatMap(parseStartTime)
+    val detailByUrl = ListingPages.readMore("kino-sokolka", urls, identity[String], timeout = 1.minute) { url =>
+      Option(HttpRead.page(http, url)).map(parseDetail)
     }.toMap
 
     val slots = series.flatMap { s =>
-      timeByUrl.get(s.detailUrl).flatten.toSeq.flatMap { time =>
-        s.dates.map(date => ScrapedSlot(s.title, LocalDateTime.of(date, time), Some(s.detailUrl), Some(s.detailUrl), format = s.format))
+      detailByUrl.get(s.detailUrl).flatten.toSeq.flatMap { detail =>
+        detail.time.toSeq.flatMap { time =>
+          s.dates.map(date => ScrapedSlot(s.title, LocalDateTime.of(date, time), Some(s.detailUrl), Some(s.detailUrl), format = s.format,
+                                          facts = ListingFacts(ageRating = s.ageRating, synopsis = detail.synopsis)))
+        }
       }
     }
 
@@ -72,7 +75,7 @@ object KinoSokolSokolkaClient {
 
   /** One screening series off the grid: a single detail page run across one or
    *  more calendar dates, all sharing the labels and (detail-page) time. */
-  private case class Series(title: String, dates: Seq[LocalDate], detailUrl: String, format: List[String])
+  private case class Series(title: String, dates: Seq[LocalDate], detailUrl: String, format: List[String], ageRating: Option[String])
 
   /**
    * Collapse the calendar grid into one [[Series]] per detail page. A series'
@@ -82,7 +85,7 @@ object KinoSokolSokolkaClient {
   private def parseGrid(html: String): Seq[Series] = {
     val document = Jsoup.parse(html, BaseUrl)
 
-    case class Cell(date: LocalDate, title: String, url: String, format: List[String])
+    case class Cell(date: LocalDate, title: String, url: String, format: List[String], ageRating: Option[String])
 
     val cells = document.select("dt.mec-calendar-day[data-mec-cell]").asScala.toSeq.flatMap { cell =>
       val date = CellDate.findFirstMatchIn(cell.attr("data-mec-cell"))
@@ -92,14 +95,14 @@ object KinoSokolSokolkaClient {
           for {
             title <- Option(a.selectFirst("h4.mec-event-title")).map(_.text.trim).filter(_.nonEmpty)
             url   <- Option(a.attr("abs:href")).filter(_.nonEmpty)
-          } yield Cell(d, title, url, formatTokens(a))
+          } yield Cell(d, title, url, formatTokens(a), ageOf(a))
         }
       }
     }
 
     cells.groupBy(_.url).toSeq.flatMap { case (url, group) =>
       group.headOption.map(first =>
-        Series(first.title, group.map(_.date).distinct.sorted, url, first.format))
+        Series(first.title, group.map(_.date).distinct.sorted, url, first.format, first.ageRating))
     }
   }
 
@@ -111,12 +114,18 @@ object KinoSokolSokolkaClient {
       .flatMap(l => FormatTags.FormatToken.get(l.text.trim.toLowerCase(Locale.ROOT)))
       .distinct
 
-  /** The screening start time off a MEC detail page. The "Godzina" row renders
-   *  `<abbr class="mec-events-abbr">18:00 - 19:50</abbr>`; we keep the first
-   *  `HH:mm` (the start). `None` when the row is absent or unparseable. */
-  private def parseStartTime(html: String): Option[LocalTime] =
-    Jsoup.parse(html, BaseUrl)
-      .select("abbr.mec-events-abbr").asScala
-      .flatMap(el => ScrapeClock.parseHHmm(el.text))
-      .headOption
+  /** The "Od N lat" label MEC stamps on a screening, as the minimum age "N+". */
+  private def ageOf(anchor: Element): Option[String] =
+    anchor.select("span.mec-label-normal").asScala.iterator.flatMap(l => AgeRating.polishMinimumAge(l.text)).nextOption()
+
+  /** What a MEC detail page tells: the screening start time ("Godzina" row, `<abbr class="mec-events-abbr">18:00 - 19:50`,
+   *  its first `HH:mm`; `None` when absent) and the film's description. */
+  private case class Detail(time: Option[LocalTime], synopsis: Option[String])
+
+  private def parseDetail(html: String): Detail = {
+    val page = Jsoup.parse(html, BaseUrl)
+    Detail(
+      time     = page.select("abbr.mec-events-abbr").asScala.flatMap(el => ScrapeClock.parseHHmm(el.text)).headOption,
+      synopsis = Option(page.selectFirst("div.mec-single-event-description")).map(SynopsisProse.blockText(_).trim).filter(_.length > 20))
+  }
 }

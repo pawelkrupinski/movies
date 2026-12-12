@@ -38,6 +38,8 @@ object KinoSokolBrzozowClient {
   // showings were indistinguishable on the badge.
   def parse(html: String, cinema: Cinema): Seq[CinemaMovie] =
     WpTheatreEvents.parse(html, BaseUrl, cinema) { (card, slot) =>
-      slot.copy(format = Option(card.selectFirst(".wp_theatre_event_venue")).map(_.text).map(FormatTags.formatTokensIn).getOrElse(Nil))
+      slot.copy(
+        format    = Option(card.selectFirst(".wp_theatre_event_venue")).map(_.text).map(FormatTags.formatTokensIn).getOrElse(Nil),
+        posterUrl = Option(card.selectFirst("figure img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty).map(ResizedPoster.fullSize))
     }
 }

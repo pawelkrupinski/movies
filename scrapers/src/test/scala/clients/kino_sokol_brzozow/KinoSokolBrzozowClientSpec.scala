@@ -41,4 +41,10 @@ class KinoSokolBrzozowClientSpec extends AnyFlatSpec with Matchers with OptionVa
     val subtitled = movies.titledLike("objawienia")
     all(subtitled.showtimes.map(_.format)) shouldBe List("2D", "NAP")
   }
+
+  it should "read each film's poster at full size, not the listing's 150x150 WordPress copy" in {
+    val posters = movies.flatMap(_.posterUrl)
+    posters should not be empty
+    posters.filter(models.ResizedPoster.isSmall) shouldBe empty
+  }
 }
