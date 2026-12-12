@@ -180,13 +180,13 @@ class Calibration:
         return self.calibrate(inputs)
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], env: Dict[str, str], now: datetime.datetime) -> int:
+    """`now`: the clock, read once at the root; the day the versions are named by, unless $TODAY says otherwise."""
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
     os.chdir(ROOT)
-    env = dict(machine.environment())
-    today = env.get("TODAY") or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    today = env.get("TODAY") or now.strftime("%Y-%m-%d")
     try:
         return Calibration(env, tool_process.SubprocessRunner(), today).main(argv)
     except Missing as missing:
@@ -195,4 +195,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc)))

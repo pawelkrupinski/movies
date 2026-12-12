@@ -77,7 +77,7 @@ pyright	scripts/deploy_watch.py	15
 pyright	scripts/identity-stage-works.py	2
 pyright	scripts/identity_boot_cost.py	12
 pyright	scripts/identity_measure.py	33
-pyright	scripts/identity_precision_sample.py	68
+pyright	scripts/identity_precision_sample.py	60
 pyright	scripts/identity_rule_ablation.py	114
 pyright	scripts/identity_slice_diff.py	11
 pyright	scripts/identity_what_if.py	8
