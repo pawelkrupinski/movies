@@ -41,6 +41,8 @@ CHECKS: Dict[str, Light] = {
     "shellgate": light.shellgate,
     # the owner, 2026-12-06: a new estimate with no probe is refused
     "estimates": lambda c: light.python_report(c, "estimates", "scripts/ci/estimate_lint.py"),
+    # the owner's living docs name no missing path: scripts/ci/doc_refs.py (the header's `docrefs`)
+    "docrefs": light.python_tool("docrefs", "scripts/ci/doc_refs.py"),
     "scripttests": scripttests.scripttests,
     "sbt": sbt.sbt,
     "identity": area.identity,

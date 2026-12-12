@@ -14,7 +14,7 @@ from pre_push_hook.plan import pre_push_paths as paths_of
 from pre_push_hook.plan.pre_push_paths import FirstLine, matches
 
 ORDER = ("judgements", "allowlists", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "pyquality",
-         "mobilequality", "configquality", "nosync", "shellgate", "estimates", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
+         "mobilequality", "configquality", "nosync", "shellgate", "estimates", "docrefs", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
          "flipbacklog", "stampcarry", "identity", "ios")
 # BACK BEFORE LANDING (the owner, 2026-12-06): identity, itidentity, itrest and eslint were moved to Main on 2026-12-03 and
 # are selected again -- a week of `analyze --type check --verdict` caught 4.2 (identity), 1.3 (itidentity), 2.2 (itrest) and
@@ -117,6 +117,8 @@ BY_PATTERN = (
     ("stampcarry", ("test/resources/identity-stamp-carry.tsv",)),
     ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py", "test/resources/estimate-baseline.tsv",
                    "scripts/ci/baseline_ratchet.py")),
+    # a living doc names no missing path: any path a doc may name added, renamed or deleted, or a doc itself (scripts/ci/doc_refs.py)
+    ("docrefs", ("CLAUDE.md", ".claude/skills/*", "docs/*", "scripts/*", ".github/*", "test/resources/*", "infra/*")),
     ("schedules", (".github/workflows/*", "infra/nix/files/scheduled-workflows.json",
                    "infra/nix/files/scheduled_dispatch.py")),
 )

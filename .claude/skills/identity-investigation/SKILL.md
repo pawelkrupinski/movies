@@ -183,7 +183,7 @@ take, or the corpus), `--recording RUN --head REF` (a CI recording through CI's 
   printed as `WHAT-IF SKIPPED` -- name it in your report.
 
 - **One snapshot, two codes.** `services.identity.WhatIfResolve` (this checkout's copy, with its tool files —
-  `WhatIfAnswers`, `scripts/StageAnswers`, `tools/MemoLookups`, `tools/KeptJvm` — dropped into each ref's tree under the
+  `WhatIfAnswers`, `scripts.StageAnswers`, `tools/MemoLookups`, `tools/KeptJvm` — dropped into each ref's tree under the
   shared cache, `identity_tree`) replays the mirror's `identity_history` to `--at` (listings, venue pages, TMDB store,
   family answers) and resolves every family against the corpus's context. The base is KEPT per (base sha, tool files,
   answers mode, snapshot) under `$KINOWO_IDENTITY_CACHE/what-if/`; without `--at` a rerun takes the newest kept snapshot

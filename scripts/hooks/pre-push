@@ -205,6 +205,11 @@ before them (2026-11-17, "B1"). The checks:
                 estimate lines ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines, frozen in
                 test/resources/estimate-baseline.tsv: a new one is refused, a fall must be recorded -- CHECKABLE ESTIMATES
                 (the owner, 2026-12-03, refused 2026-12-06; CLAUDE.md, "Design rules": the probe command, its measured base)
+  `docrefs`     scripts/ci/doc_refs.py (about 0.3 s), on a change to CLAUDE.md, a skill, docs/, or any path under scripts/, .github/,
+                test/resources/ or infra/ (a rename or deletion strands the docs naming it): every backticked path beginning
+                `scripts/`, `.github/`, `docs/`, `test/resources/` or `infra/` in CLAUDE.md, docs/*.md, docs/design/ and the
+                skills is a tracked file or the directory of one; history docs are not read, a deliberate mention is a
+                row (with its why) of test/resources/doc-refs-allow.tsv
   `schedules`   infra/nix/files/scheduled_dispatch.py check, on a change to a workflow or the external scheduler's
                 generated schedule: monitoring-1's dispatch timers are generated from the workflows' own crons
                 (scheduled-workflows.json), and every covered workflow treats the scheduler's repository_dispatch as

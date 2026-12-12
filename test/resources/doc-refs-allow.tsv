@@ -1,0 +1,6 @@
+# DOC REFERENCES THAT NAME NO TRACKED PATH ON PURPOSE (scripts/ci/doc_refs.py; the pre-push `docrefs` check). One row per (living doc, path):
+#   <doc><TAB><path><TAB><why this mention is deliberate, 20+ characters>
+docs/adding-a-country.md	docs/restoring-a-country.md	names the doc this one was merged from, in a note that it is gone
+docs/design/ratchet-unification.md	scripts/ci/design_trailers.py	the stage table lists the tool this stage retired
+docs/landing-process.md	scripts/x-test.sh	a placeholder test path in the example of a failing-run line
+docs/landing-process.md	infra/kubernetes/	the hook's production-path list, copied verbatim; the directory itself is no longer tracked
