@@ -66,6 +66,7 @@ def is_python(text: str, path: str = "") -> bool:
     return path.endswith(".py") or (text.startswith("#!") and "python" in text.splitlines()[0])
 
 
+BARE_NAME = re.compile(r"[\w-]+\.(?:py|sh)")
 COMMAND_START = re.compile(r"^(?:(?:python3?|bash|sh)\s+)?(?:\./)?(?:\.github|scripts)/")
 
 
@@ -77,13 +78,22 @@ def python_strings(text: str) -> str:
         tree = ast.parse(text)
     except SyntaxError:
         return text
-    skipped = {id(n.body[0].value) for n in ast.walk(tree)
-               if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-               and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
-    skipped |= {id(c) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for c in ast.walk(n)}
+    prose = docstring_ids(tree) | fstring_ids(tree)
     literals = [n.value.strip() for n in ast.walk(tree)
-                if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skipped]
-    return "\n".join(l for l in literals if COMMAND_START.match(l) or re.fullmatch(r"[\w-]+\.(?:py|sh)", l))
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose]
+    return "\n".join(l for l in literals if COMMAND_START.match(l) or BARE_NAME.fullmatch(l))
+
+
+def docstring_ids(tree: ast.AST) -> set[int]:
+    """PURE: the identity of every module, class and function docstring node."""
+    owners = [n for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+    firsts = [n.body[0].value for n in owners if n.body and isinstance(n.body[0], ast.Expr)]
+    return {id(v) for v in firsts if isinstance(v, ast.Constant)}
+
+
+def fstring_ids(tree: ast.AST) -> set[int]:
+    """PURE: the identity of every node inside an f-string (a message, never a run command)."""
+    return {id(c) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for c in ast.walk(n)}
 
 
 def outside_descriptions(lines: list[str]) -> list[str]:
@@ -136,26 +146,21 @@ def referenced_by(root: str, path: str) -> set[str]:
     plain, wild = split_wildcards(refs, path.endswith(".yml"))
     excluded = {m for pattern in out for m in matching(root, pattern)}
     found = {c for ref in plain for c in candidates(ref) if is_file(root, c)}
-    return found | {m for pattern in wild for m in matching(root, pattern)} - excluded | launched_by(root, path, text) | sibling_strings(root, path, text)
+    return found | {m for pattern in wild for m in matching(root, pattern)} - excluded | {b for b in beside_names(path, text) if is_file(root, b)}
 
 
-def sibling_strings(root: str, path: str, text: str) -> set[str]:
-    """A Python tool's string literal that is a bare file name beside it (`os.path.join(HERE, "hang_guard.py")`): the
-    script it runs."""
-    if not is_python(text, path):
-        return set()
+def beside_names(path: str, text: str) -> set[str]:
+    """PURE: the files beside `path` it runs by their bare name: a Python tool's string literal (`os.path.join(HERE,
+    "hang_guard.py")`) or the .py a shell launcher execs (`exec python3 "$(dirname "$0")/tool_cli.py"`)."""
     beside = os.path.join(os.path.dirname(path), "")
-    return {beside + m for m in re.findall(r"^[\w-]+\.(?:py|sh)$", python_strings(text), re.M) if is_file(root, beside + m)}
-
-
-def launched_by(root: str, path: str, text: str) -> set[str]:
-    """The Python tool a shell launcher execs by its bare file name (`exec python3 "$(dirname "$0")/tool_cli.py"`): it
-    sits beside the launcher, and the launcher runs it though no path with a directory names it."""
-    if not text.startswith("#!") or "python" in text.splitlines()[0]:
-        return set()
-    beside = os.path.join(os.path.dirname(path), "")
-    return {beside + m for line in text.splitlines() if not line.strip().startswith("#") and "exec" in line
-            for m in re.findall(r"[\w-]+\.py\b", line) if is_file(root, beside + m)}
+    if is_python(text, path):
+        names = {l for l in python_strings(text).splitlines() if BARE_NAME.fullmatch(l)}
+    elif text.startswith("#!"):
+        names = {m for line in text.splitlines() if "exec" in line and not line.strip().startswith("#")
+                 for m in re.findall(r"[\w-]+\.py\b", line)}
+    else:
+        names = set()
+    return {beside + n for n in names}
 
 
 def read(root: str, path: str) -> str:

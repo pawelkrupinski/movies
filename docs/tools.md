@@ -137,7 +137,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/gh_bounded.py` | GH, BOUNDED, for the CI tools a sparse checkout runs (scripts/ci, stdlib only: those jobs check out no scripts/lib, | `imported` | 4 tools | gh_bounded_test.py | Python |
 | `scripts/ci/grafana_otlp.py` | METRICS TO GRAFANA OVER OTLP, the one way the CI reporters push them (scripts/ci; the sparse checkouts that run them | `imported` | 5 tools | grafana_otlp_test.py | Python |
 | `scripts/ci/grow_hard_clusters.py` | GROW THE HARD-CLUSTER FIXTURE FROM A LEG'S FINDINGS (.github/actions/hard-clusters-ratchet, "Grow the hard-cluster fixture | `python3 scripts/ci/grow_hard_clusters.py` | 1 tool | grow_hard_clusters_test.py | Python |
-| `scripts/ci/hang_guard.py` | End a suite that has stopped doing anything (no CPU for 20 minutes), after writing its threads down | `python3 scripts/ci/hang_guard.py` | 1 tool | hang_guard_test.py | Python |
+| `scripts/ci/hang_guard.py` | End a suite that has stopped doing anything (no CPU for 20 minutes), after writing its threads down | `python3 scripts/ci/hang_guard.py` | 2 tools | hang_guard_test.py | Python |
 | `scripts/ci/harness_aa.py` | THE DRIFT HARNESS'S A/A SELF-TEST (identity-and-convergence review 2026-11-06, P5; the owner approved it). | `scripts/ci/harness_aa.py` | wf country-convergence-leg, identity-takes; 8 tools | harness_aa_test.py | Python |
 | `scripts/ci/header_tsv.py` | A TSV WITH A HEADER, the one way the CI tools read and write one (scripts/ci; the sparse checkouts that run them | `imported` | 6 tools | header_tsv_test.py | Python |
 | `scripts/ci/hook-beside.sh` | One check beside the rest (.github/workflows/precommit-check.yml's `check (rest)`; a name for hook_beside.py) | `scripts/ci/hook-beside.sh` | wf precommit-check; 2 tools | hook_beside_test.py | KEEP |
@@ -917,7 +917,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/cli/hook_event.py` | THE HOOK EVENT the claude-hooks read: the JSON Claude Code writes on a hook's stdin, read for a bounded time. | `imported` | 8 tools | hook_event_test.py | Python |
 | `scripts/lib/cli/shell_words.py` | THE SHELL READER the claude-hooks share: a Bash command as words and operators, the way the shell splits it. | `imported` | 5 tools | shell_words_test.py | Python |
 | `scripts/lib/cli/tool_actions.py` | GITHUB ACTIONS' WORKFLOW COMMANDS, the one way the Python tools speak to a step (scripts/lib): an annotation | `imported` | 7 tools | tool_actions_test.py | Python |
-| `scripts/lib/cli/tool_cli.py` | THE COMMAND LINE CONVENTIONS the Python tools share (scripts/lib; tool-conventions.sh's `die` and usage exits): a | `imported` | wf main; 35 tools | tool_cli_test.py | Python |
+| `scripts/lib/cli/tool_cli.py` | THE COMMAND LINE CONVENTIONS the Python tools share (scripts/lib; tool-conventions.sh's `die` and usage exits): a | `imported` | wf main; 36 tools | tool_cli_test.py | Python |
 | `scripts/lib/cli/tool_conventions.py` | WHAT EVERY BASH TOOL SHARED, THE DECISIONS (scripts/lib; scripts/tool-conventions is the command that runs them, the | `imported` | wf main; 2 tools | - | Python |
 | `scripts/lib/cli/tool_countries.py` | THE COUNTRIES every tool loops over, in one order, and the country flag (scripts/lib; tool-conventions.sh's | `imported` | wf main; 18 tools | - | Python |
 | `scripts/lib/code_tools/clone_groups.py` | THE CLONE GROUPS, over any language's tokens (what the quality measures share: scripts/py-quality/clones.py splits | `imported` | 4 tools | - | Python |
