@@ -4,17 +4,18 @@
     python3 scripts/identity_precision_sample_test.py
 """
 import collections
+import datetime
 import os
 import random
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity_precision_sample as ps  # noqa: E402
 from identity_judgements import HEADER  # noqa: E402
 from seams.tool_files import Files as DiskFiles  # noqa: E402
+from tool_process import Captured  # noqa: E402
 
 
 def takes(*showtimes):
@@ -118,15 +119,44 @@ class Estimate(unittest.TestCase):
         self.assertAlmostEqual(pool["high"], ps.wilson(0, 300)[1], places=6)
 
 
+class ScriptedRunner:
+    """tool_process.Runner answering each command with the next scripted (code, stdout); every command recorded."""
+
+    def __init__(self, *answers):
+        self.answers, self.commands = list(answers), []
+
+    def run(self, command):
+        return self.capture(command).code
+
+    def capture(self, command):
+        self.commands.append(command)
+        code, stdout = self.answers.pop(0)
+        return Captured(code, stdout, "")
+
+
 class Files(unittest.TestCase):
     def test_export_reads_the_mirror_on_the_port_local_mirror_port_names(self):
-        calls = []
-        def run(command, **_):
-            calls.append(command)
-            return mock.Mock(stdout='{"venue": "Kino"}\n')
-        with mock.patch.dict(os.environ, {"LOCAL_MIRROR_PORT": "28099"}), mock.patch.object(ps.subprocess, "run", run):
-            self.assertEqual(ps.export("de", "2026-11-25"), [{"venue": "Kino"}])
-        self.assertEqual(calls[0][2], "mongodb://127.0.0.1:28099/kinowo_de_prod_mirror")
+        runner = ScriptedRunner((0, '{"venue": "Kino"}\n'))
+        self.assertEqual(ps.export("de", "2026-11-25", runner, {}, "mongodb://127.0.0.1:28099"), [{"venue": "Kino"}])
+        self.assertEqual(runner.commands[0].argv[2], "mongodb://127.0.0.1:28099/kinowo_de_prod_mirror")
+        self.assertEqual(runner.commands[0].env["NOW"], "2026-11-25")
+
+    def test_a_failed_export_stops_the_run(self):
+        with self.assertRaises(SystemExit):
+            ps.export("de", "2026-11-25", ScriptedRunner((1, "")), {}, "mongodb://m")
+
+    def test_sampling_writes_the_population_and_the_sample_through_files_and_refuses_a_stale_mirror(self):
+        files = DiskFiles.in_memory()
+        files.write_text("/j.tsv", HEADER)
+        runner = ScriptedRunner((0, ""), (0, '{"venue": "Kino", "rawTitle": "T", "film": "tmdb:1", "showtimes": 3}\n'))
+        now = datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc)
+        ps.main(["sample", "--n", "1", "--countries", "pl", "--out", "/out", "--judgements", "/j.tsv"], now, {"LOCAL_MIRROR_PORT": "28099"}, files, runner)
+        self.assertEqual(runner.commands[1].argv[2], "mongodb://127.0.0.1:28099/kinowo_prod_mirror")
+        self.assertIn("showtimes", files.read_text("/out/sample.json"))
+        self.assertTrue(files.read_text("/out/population-pl.jsonl").startswith('{"venue": "Kino"'))
+        self.assertIn('"now": "2026-12-12T10:00:00Z"', files.read_text("/out/sample.json"))
+        with self.assertRaises(SystemExit):
+            ps.main(["sample", "--countries", "pl", "--out", "/o2", "--judgements", "/j.tsv"], now, {}, files, ScriptedRunner((1, "")))
 
     def test_a_sample_round_trips_through_its_tsv_line_breaks_and_tabs_aside(self):
         take = {"venue": "Kino", "rawTitle": "Lalka", "film": "tmdb:1", "showtimes": 7, "basis": "OwnMatch",

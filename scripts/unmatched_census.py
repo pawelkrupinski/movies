@@ -28,18 +28,20 @@ import argparse
 import collections
 import csv
 import datetime
+import io
 import json
 import os
 import random
 import re
-import subprocess
 import sys
-from typing import Any, Dict, Iterable, List, Optional, Pattern, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Pattern, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'lib'))
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+import tool_process  # noqa: E402
 
 Json = Dict[str, Any]  # a cluster, a dump, a census result, a verdict row: the census's JSON-shaped records
 DATA = os.path.join(HERE, 'unmatched-census')
@@ -58,18 +60,20 @@ def listing_title(listing_key: str) -> str:
     return parts[2] if parts[0] == 'P' else parts[-1]
 
 
-def query_mirror(mongo: str, country: str, since: str) -> Json:
-    environment = dict(machine.environment(), UNMATCHED_CENSUS_DATABASE=mongo_local.mirror_database(country), UNMATCHED_CENSUS_SINCE=since)
+def query_mirror(mongo: str, country: str, since: str, env: Mapping[str, str], runner: tool_process.Runner) -> Json:
+    environment = dict(env, UNMATCHED_CENSUS_DATABASE=mongo_local.mirror_database(country), UNMATCHED_CENSUS_SINCE=since)
     command = [os.path.join(HERE, 'local-mirror', 'mongosh-at.sh'), mongo, '--quiet', '--file',
                os.path.join(DATA, 'query.js')]
-    return json.loads(subprocess.run(command, env=environment, capture_output=True, text=True, check=True).stdout)
+    done = runner.capture(tool_process.Command(command, environment))
+    if done.code != 0:
+        sys.exit('the mirror query for %s exited %d: %s' % (country, done.code, done.stderr.strip()[-400:]))
+    return json.loads(done.stdout)
 
 
-def read_rows(path: str) -> List[List[str]]:
-    if not path or not os.path.exists(path):
+def read_rows(files: Files, path: str) -> List[List[str]]:
+    if not path or not files.exists(path):
         return []
-    with open(path, encoding='utf-8', newline='') as handle:
-        return data_rows(csv.reader(handle, delimiter='\t'))
+    return data_rows(csv.reader(io.StringIO(files.read_text(path), newline=''), delimiter='\t'))
 
 
 def data_rows(rows: Iterable[List[str]]) -> List[List[str]]:
@@ -77,15 +81,14 @@ def data_rows(rows: Iterable[List[str]]) -> List[List[str]]:
     return [row for row in rows if row and row[0].strip() and not row[0].startswith('#')]
 
 
-def read_patterns(path: str) -> List[Pattern[str]]:
+def read_patterns(files: Files, path: str) -> List[Pattern[str]]:
     if not path:
         return []
-    with open(path, encoding='utf-8') as handle:
-        return [re.compile(line.rstrip('\n'), re.I) for line in handle if line.strip() and not line.startswith('#')]
+    return [re.compile(line.rstrip('\n'), re.I) for line in io.StringIO(files.read_text(path), newline=None) if line.strip() and not line.startswith('#')]
 
 
-def read_verdicts(path: str) -> List[Json]:
-    return judged_verdicts(read_rows(path), path)
+def read_verdicts(files: Files, path: str) -> List[Json]:
+    return judged_verdicts(read_rows(files, path), path)
 
 
 def judged_verdicts(rows: Iterable[List[str]], path: str) -> List[Json]:
@@ -244,9 +247,10 @@ def cluster_table(country_clusters: List[Tuple[str, Json]]) -> List[List[Any]]:
     return [header] + rows
 
 
-def write_clusters(path: str, country_clusters: List[Tuple[str, Json]]) -> None:
-    with open(path, 'w', encoding='utf-8', newline='') as handle:
-        csv.writer(handle, delimiter='\t', lineterminator='\n').writerows(cluster_table(country_clusters))
+def write_clusters(files: Files, path: str, country_clusters: List[Tuple[str, Json]]) -> None:
+    text = io.StringIO(newline='')
+    csv.writer(text, delimiter='\t', lineterminator='\n').writerows(cluster_table(country_clusters))
+    files.write_text(path, text.getvalue())
 
 
 def basis_lines(results: Dict[str, Json]) -> List[str]:
@@ -300,40 +304,29 @@ def render(since: str, results: Dict[str, Json]) -> str:
     return '\n'.join(lines + basis_lines(results) + event_lines(results) + verdict_lines(results) + watch_lines(results))
 
 
-def read_dump(arguments: argparse.Namespace, country: str) -> Json:
+def read_dump(files: Files, arguments: argparse.Namespace, country: str, env: Mapping[str, str], runner: tool_process.Runner) -> Json:
     """The country's listings: the dump file asked for, else the mirror."""
     if not arguments.from_dump:
-        return query_mirror(arguments.mongo, country, arguments.since)
-    with open(os.path.join(arguments.from_dump, country + '.json'), encoding='utf-8') as handle:
-        return json.load(handle)
+        return query_mirror(arguments.mongo, country, arguments.since, env, runner)
+    return json.loads(files.read_text(os.path.join(arguments.from_dump, country + '.json')))
 
 
-def write_dump(directory: Optional[str], country: str, dump: Json) -> None:
+def write_dump(files: Files, directory: Optional[str], country: str, dump: Json) -> None:
     """The country's listings written to DIR/<cc>.json, when --dump asked."""
-    if not directory:
-        return
-    os.makedirs(directory, exist_ok=True)
-    with open(os.path.join(directory, country + '.json'), 'w', encoding='utf-8') as handle:
-        json.dump(dump, handle, ensure_ascii=False)
+    if directory:
+        files.write_text(os.path.join(directory, country + '.json'), json.dumps(dump, ensure_ascii=False))
 
 
-def census_of(arguments: argparse.Namespace, country: str, patterns: Sequence[Pattern[str]], verdicts: List[Json],
-              watch: List[Tuple[str, str]]) -> Json:
-    dump = read_dump(arguments, country)
-    write_dump(arguments.dump, country, dump)
-    return census(country, dump, patterns, verdicts, watch)
-
-
-def watched_rows(path: str) -> List[Tuple[str, str]]:
+def watched_rows(files: Files, path: str) -> List[Tuple[str, str]]:
     """(country, title) of each watched title of the TSV."""
-    return [(row[0].upper(), row[1]) for row in read_rows(path) if len(row) > 1 and row[0] != 'country']
+    return [(row[0].upper(), row[1]) for row in read_rows(files, path) if len(row) > 1 and row[0] != 'country']
 
 
-def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
+def parse_arguments(argv: Optional[Sequence[str]], env: Mapping[str, str], today: datetime.date) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--countries', default=','.join(COUNTRIES))
-    parser.add_argument('--since', default=datetime.date.today().isoformat())
-    parser.add_argument('--mongo', default=mongo_local.local_mongo_server(machine.environment()), help='the local prod mirror; :27017 is refused')
+    parser.add_argument('--since', default=today.isoformat())
+    parser.add_argument('--mongo', default=mongo_local.local_mongo_server(env), help='the local prod mirror; :27017 is refused')
     parser.add_argument('--event-patterns', default=os.path.join(DATA, 'event-patterns.txt'))
     parser.add_argument('--watch', default=os.path.join(DATA, 'watch.tsv'))
     parser.add_argument('--verdicts', default=os.path.join(DATA, 'verdicts.tsv'))
@@ -360,24 +353,33 @@ def cluster_files(arguments: argparse.Namespace, results: Dict[str, Json]) -> Tu
     return files, bool(arguments.emit_sample and not arguments.sample_out)
 
 
-def emit_clusters(arguments: argparse.Namespace, results: Dict[str, Json]) -> bool:
+def emit_clusters(files: Files, arguments: argparse.Namespace, results: Dict[str, Json]) -> bool:
     """The unjudged clusters and the sample asked for, as TSV; whether the sample went to stdout, ending the run."""
-    files, ends_run = cluster_files(arguments, results)
-    for path, rows in files:
-        write_clusters(path, rows)
+    wanted, ends_run = cluster_files(arguments, results)
+    for path, rows in wanted:
+        write_clusters(files, path, rows)
     return ends_run
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    arguments = parse_arguments(argv)
+def dump_of(files: Files, arguments: argparse.Namespace, country: str, env: Mapping[str, str], runner: tool_process.Runner) -> Json:
+    """The country's listings, kept under --dump as they are read."""
+    dump = read_dump(files, arguments, country, env, runner)
+    write_dump(files, arguments.dump, country, dump)
+    return dump
+
+
+def main(argv: Optional[Sequence[str]], env: Mapping[str, str], today: datetime.date, files: Files,
+         runner: tool_process.Runner) -> int:
+    arguments = parse_arguments(argv, env, today)
     if re.search(r':27017\b', arguments.mongo):
         sys.exit('refusing :27017 (prod); the census reads the local mirror on :28017')
     countries = [country.strip().upper() for country in arguments.countries.split(',') if country.strip()]
-    patterns = read_patterns(arguments.event_patterns)
-    verdicts = read_verdicts(arguments.verdicts)
-    watch = watched_rows(arguments.watch)
-    results = {country: census_of(arguments, country, patterns, verdicts, watch) for country in countries}
-    if emit_clusters(arguments, results):
+    patterns = read_patterns(files, arguments.event_patterns)
+    verdicts = read_verdicts(files, arguments.verdicts)
+    watch = watched_rows(files, arguments.watch)
+    results = {country: census(country, dump_of(files, arguments, country, env, runner), patterns, verdicts, watch)
+               for country in countries}
+    if emit_clusters(files, arguments, results):
         return 0
     for result in results.values():
         result.pop('unjudged')
@@ -387,4 +389,4 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(None, machine.environment(), datetime.date.fromtimestamp(machine.wall()), Files.here(), tool_process.SubprocessRunner()))
