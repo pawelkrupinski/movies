@@ -8,4 +8,3 @@
 limit	file-lines	500
 limit	copies	0
 limit	clone-tokens	50
-copies	web/src/main/twirl/views/_sharedMobileStyles.scala.html|web/src/main/twirl/views/browse.scala.html	2
