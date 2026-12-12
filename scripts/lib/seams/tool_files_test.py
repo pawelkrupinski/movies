@@ -27,6 +27,9 @@ class Contract:
         def files(self) -> Files:
             raise NotImplementedError
 
+        def age(self, path: str, stamp: float) -> None:
+            raise NotImplementedError  # the file's modification time set to `stamp`
+
         def setUp(self) -> None:
             self.f = self.files()
 
@@ -57,6 +60,8 @@ class Contract:
             with self.assertRaises(FileNotFoundError):
                 self.f.read_text("none.txt")
             self.assertEqual("fallback", self.f.read_text_or("none.txt", "fallback"))
+            self.f.write_bytes("odd.txt", b"ok \xff")
+            self.assertEqual("ok \ufffd", self.f.read_text_or("odd.txt", "", "replace"))
             with self.assertRaises(FileNotFoundError):
                 self.f.mtime("none.txt")
 
@@ -173,6 +178,16 @@ class Contract:
             self.assertTrue(self.f.is_dir("dst/copy/empty"))
             self.assertEqual("b", self.f.read_text("src/deep/b.txt"))
 
+        def test_a_copied_tree_keeps_each_files_modification_time_and_merges_into_what_is_there(self) -> None:
+            self.f.write_text("src/old.txt", "old")
+            self.age("src/old.txt", 1_000.0)
+            self.f.write_text("dst/keep.txt", "kept")
+            self.f.copy_tree("src", "dst")
+            self.assertEqual(1_000.0, self.f.mtime("dst/old.txt"))
+            self.assertEqual("kept", self.f.read_text("dst/keep.txt"))
+            with self.assertRaises(FileNotFoundError):
+                self.f.copy_tree("none", "dst/none")
+
         def test_remove_tree_takes_a_directory_with_all_below_it_and_nothing_is_fine(self) -> None:
             self.f.write_text("tree/deep/x.txt", "x")
             self.f.write_text("treehouse/y.txt", "y")
@@ -191,6 +206,9 @@ class LocalDiskContractTest(Contract.FilesContract):
         self.directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.directory)
         return Files(tool_files.LocalDisk(), self.directory)
+
+    def age(self, path: str, stamp: float) -> None:
+        os.utime(self.f.path(path), (stamp, stamp))
 
     def test_its_mtime_is_the_files_own(self) -> None:
         self.f.write_text("a.txt", "x")
@@ -229,6 +247,10 @@ class InMemoryDiskContractTest(Contract.FilesContract):
     def files(self) -> Files:
         self.clock = [100.0]
         return Files.in_memory("/work", now=lambda: self.clock[0])
+
+    def age(self, path: str, stamp: float) -> None:
+        assert isinstance(self.f.disk, tool_files.InMemoryDisk)
+        self.f.disk.stamps[self.f.path(path)] = stamp
 
     def test_its_mtime_is_the_injected_clocks_at_the_write(self) -> None:
         self.f.write_text("a.txt", "x")

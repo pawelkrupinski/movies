@@ -68,6 +68,8 @@ class Disk(Protocol):
 
     def rename(self, source: str, target: str) -> None: ...                # OSError; never onto a filled directory
 
+    def copy_tree(self, source: str, target: str) -> None: ...             # whole, into `target` (merged), mtimes and links kept
+
     def make_scratch(self, prefix: str) -> str: ...                        # a new empty directory, its absolute path
 
     def remove_tree(self, path: str) -> None: ...                          # a directory and all below it; none: fine
@@ -118,6 +120,9 @@ class LocalDisk:
 
     def rename(self, source: str, target: str) -> None:
         os.rename(source, target)
+
+    def copy_tree(self, source: str, target: str) -> None:
+        shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
 
     def make_scratch(self, prefix: str) -> str:
         return os.path.realpath(tempfile.mkdtemp(prefix=prefix))
@@ -212,6 +217,17 @@ class InMemoryDisk:
         self.stamps = {moved(p, source, target): when for p, when in self.stamps.items()}
         self.directories = {moved(p, source, target) for p in self.directories}
 
+    def copy_tree(self, source: str, target: str) -> None:
+        if source not in self.directories:
+            raise FileNotFoundError(source)
+        self.make_directories(target)
+        below = source + os.sep
+        for directory in sorted(d for d in self.directories if d.startswith(below)):
+            self.directories.add(os.path.join(target, directory[len(below):]))
+        for path in [p for p in self.files if p.startswith(below)]:
+            copy = os.path.join(target, path[len(below):])
+            self.files[copy], self.stamps[copy] = self.files[path], self.stamps[path]
+
     def make_scratch(self, prefix: str) -> str:
         self.scratches += 1
         path = f"/scratch/{prefix}{self.scratches}"
@@ -303,9 +319,9 @@ class Files:
         """`with files.scratch() as directory:` a new empty directory, removed with all below it when the block ends."""
         return Scratch(self.disk, prefix)
 
-    def read_text_or(self, path: str, default: str) -> str:
+    def read_text_or(self, path: str, default: str, errors: str = "strict") -> str:
         try:
-            return self.read_text(path)
+            return self.read_text(path, errors)
         except FileNotFoundError:
             return default
 
@@ -379,13 +395,9 @@ class Files:
         self.disk.make_directories(self.path(path))
 
     def copy_tree(self, source: str, target: str) -> None:
-        """A directory and all below it copied into `target` (made, empty directories too), as shutil.copytree does."""
-        self.make_directories(target)
-        for name in self.list(source):
-            if self.is_dir(os.path.join(source, name)):
-                self.copy_tree(os.path.join(source, name), os.path.join(target, name))
-            else:
-                self.write_bytes(os.path.join(target, name), self.read_bytes(os.path.join(source, name)))
+        """A directory and all below it copied into `target` (made, empty directories too, merged into what is there),
+        as shutil.copytree does: modification times and symbolic links kept."""
+        self.disk.copy_tree(self.path(source), self.path(target))
 
     def claim_directory(self, path: str) -> bool:
         """Make `path` (one level: its parent exists) and say whether this call made it: a lock other runs race for."""

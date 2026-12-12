@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import datetime
 import os
-import shutil
 from typing import Callable, List, Optional
 
 import identity_takes_check_context as ctx_module
@@ -48,13 +47,13 @@ class Gate:
     def ask(self) -> None:
         if not self.asked:
             return
-        os.makedirs(self.ctx.path("gate"), exist_ok=True)
+        self.ctx.files.make_directories(self.ctx.path("gate"))
         trace = self.base_trace()
         command = self.ctx.env.get("TAKES_SKIP_GATE_CMD") or os.path.join(self.ctx.here, "scripts/ci/takes_skip_gate.py")
         done = self.ctx.runner.capture(tool_process.Command(
             [command, self.s.base, self.ctx.head, trace, "--", os.path.join(self.ctx.here, "scripts/ci/takes-skip-proof.sh")],
             self.ctx.with_env({"TAKES_SKIP_MODE": self.mode}), timeout=self.ctx.seconds("TAKES_SKIP_GATE_TIMEOUT", "1200")))
-        ctx_module.write(self.ctx.path("gate", "reasons.txt"), done.stderr)
+        self.ctx.files.write_text(self.ctx.path("gate", "reasons.txt"), done.stderr)
         answer = done.stdout.split("\n") + [""]
         if answer[0] == "SKIP":
             self.answer, self.line = "SKIP", answer[1]
@@ -67,7 +66,7 @@ class Gate:
         trace = self.ctx.path("gate", "base-trace.jsonl.gz")
         exact = self.s.keys.exact_trace(self.s.base)
         if not exact or not self.s.store.fetch(exact, trace):
-            runs.remove(trace)
+            self.ctx.files.remove(trace)
         return trace
 
     def enforce(self) -> None:
@@ -143,12 +142,12 @@ class Verdict:
 
     def close(self) -> None:
         """The part, then the lines the check said along the way, become the verdict."""
-        with open(self.part, "a") as f:
-            f.write(ctx_module.read(self.ctx.path("verdict.txt")))
-        shutil.move(self.part, self.ctx.path("verdict.txt"))
+        files, verdict = self.ctx.files, self.ctx.path("verdict.txt")
+        files.append_text(self.part, files.read_text_or(verdict, "", "replace"))
+        files.disk.rename(files.path(self.part), files.path(verdict))
 
     def aa(self) -> int:
-        ctx_module.write(self.part, "")
+        self.ctx.files.write_text(self.part, "")
         if self.s.final != 0:
             self.ctx.tee(f"::error title=harness A/A ({self.ctx.cc})::a side's final takes could not be replayed "
                          f"({self.ctx.out}/*/ratchet-takes.tsv.log): nothing was judged", self.part)
@@ -160,7 +159,7 @@ class Verdict:
         return code
 
     def judge(self, refresh: Callable[[], None]) -> None:
-        ctx_module.write(self.part, "")
+        self.ctx.files.write_text(self.part, "")
         cc = self.ctx.cc
         if self.s.takes_moves:
             self.s.model = self.diff_takes(self.ctx.path("base", f"decisions-{cc}.jsonl"),
@@ -184,7 +183,7 @@ class Verdict:
 
     def judge_transient(self) -> int:
         """THE TRANSIENT: 1 when the head newly serves a listing more than one value on the way; 0 otherwise, or unjudged."""
-        judged = transient.judged_texts(self.ctx.cc, *(ctx_module.read(self.ctx.path(side, runs.TRANSIENT)) for side in ("base", "head")))
+        judged = transient.judged_texts(self.ctx.cc, *(self.ctx.files.read_text_or(self.ctx.path(side, runs.TRANSIENT), "", "replace") for side in ("base", "head")))
         for line in transient.verdict_lines(judged, f"::error::{self.ctx.label}: "):
             self.ctx.tee(line, self.part)
         return int(bool(judged and judged.failed))
@@ -236,6 +235,6 @@ def refresh_marker(ctx: Context) -> None:
         return
     marker = os.path.join(ctx.temp, f"takes-full-{ctx.cc}.txt")
     now = datetime.datetime.fromtimestamp(ctx.clock(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    ctx_module.write(marker, f"{ctx.head} {now}\n")
+    ctx.files.write_text(marker, f"{ctx.head} {now}\n")
     ctx.runner.capture(tool_process.Command([os.path.join(ctx.here, "scripts/ci/gh-release.sh"), "upload", store, marker,
                                              "--clobber"], ctx.env))

@@ -193,7 +193,7 @@ class Footprint:
         checked."""
         differ, log = os.path.join(out, f"differ-{cc}.tsv"), os.path.join(out, f"check-{cc}.txt")
         rc = self.c.runner.run(tool_process.Command([*check, "--out", differ, trace], self.c.env, log=log))
-        report = check_report(cc, rc, read_lenient(self.c.files, log), read_lenient(self.c.files, differ), differ)
+        report = check_report(cc, rc, self.c.files.read_text_or(log, "", "replace"), self.c.files.read_text_or(differ, "", "replace"), differ)
         for emission in report.emissions:
             emit(emission)
         return report.readings
@@ -215,14 +215,6 @@ class Footprint:
 
 def usable_file(files: tool_files.Files, path: str) -> bool:
     return files.is_file(path) and files.size(path) > 0
-
-
-def read_lenient(files: tool_files.Files, path: str) -> str:
-    """The file's text, undecodable bytes replaced; nothing when there is none."""
-    try:
-        return files.read_text(path, errors="replace")
-    except FileNotFoundError:
-        return ""
 
 
 def write_files(files: tool_files.Files, out: str, contents: Dict[str, str]) -> None:

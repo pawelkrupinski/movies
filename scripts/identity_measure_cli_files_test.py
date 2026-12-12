@@ -15,7 +15,7 @@ from typing import Dict, Optional, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from identity_measure_cli_context import Context  # noqa: E402
 from identity_measure_cli_collect import first_base, phase_lines, takes_files  # noqa: E402
-from identity_measure_cli_footprint import Footprint, read_lenient, usable_file, write_files  # noqa: E402
+from identity_measure_cli_footprint import Footprint, usable_file, write_files  # noqa: E402
 from identity_measure_cli_options import Options  # noqa: E402
 from identity_measure_cli_paths import (TakePaths, artifact_directories, named_recording, read_entry, stored_bases,  # noqa: E402
                                         write_entry)
@@ -154,11 +154,6 @@ class FootprintFilesTest(unittest.TestCase):
         self.assertFalse(usable_file(self.files, "/t/pl.gz"))
         self.files.write_bytes("/t/pl.gz", b"x")
         self.assertTrue(usable_file(self.files, "/t/pl.gz"))
-
-    def test_a_log_is_read_with_undecodable_bytes_replaced_and_a_missing_one_as_nothing(self) -> None:
-        self.files.write_bytes("/o/log", b"ok \xff")
-        self.assertEqual("ok �", read_lenient(self.files, "/o/log"))
-        self.assertEqual("", read_lenient(self.files, "/o/none"))
 
     def test_the_proved_files_are_written_under_the_output_directory_with_their_directories(self) -> None:
         write_files(self.files, "/out", {"base.txt": "b", "pl/rows.tsv": "r"})

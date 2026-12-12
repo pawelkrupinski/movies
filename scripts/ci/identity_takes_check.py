@@ -33,9 +33,7 @@ which the leg posts as an `error` status and fails on: a check that cannot compu
 from __future__ import annotations
 
 import os
-import shutil
 import sys
-import tempfile
 from typing import List, Mapping
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +45,7 @@ import identity_takes_check_sides as sides  # noqa: E402
 import identity_takes_check_store as store_module  # noqa: E402
 import identity_takes_check_verdict as verdict_module  # noqa: E402
 import ci_machine  # noqa: E402
+from seams import tool_files  # noqa: E402
 
 Context = ctx_module.Context
 
@@ -54,11 +53,11 @@ Context = ctx_module.Context
 def start(ctx: Context, aa: bool) -> str:
     """The base, named (base.txt, recording.txt) and fetched."""
     base = base_module.resolve(ctx, aa)
-    ctx_module.write(ctx.path("base.txt"), base + "\n")
+    ctx.files.write_text(ctx.path("base.txt"), base + "\n")
     named = ctx.env.get("KINOWO_CONVERGENCE_NAMED_RECORDING", "")
     # which recording the takes are over: scripts/identity-measure reuses only a pinned one's run for a later measurement
     recording = f"named {named}" if named else f"pinned {ctx.env.get('KINOWO_CONVERGENCE_PIN_CORPUS_RUN', '')}"
-    ctx_module.write(ctx.path("recording.txt"), recording + "\n")
+    ctx.files.write_text(ctx.path("recording.txt"), recording + "\n")
     ctx.say(f"{ctx.label}: base {base}, head {ctx.head}")
     base_module.fetch(ctx, base)
     return base
@@ -75,11 +74,11 @@ def state_of(ctx: Context, base: str, aa: bool, side: str, takes: bool, shape: b
     # an earlier run that ended before removing its base checkouts left them registered: the directories go, and so
     # does their registration (a missing but registered worktree refuses the next `git worktree add`)
     for directory in (state.tree, state.final_tree, state.traces):
-        shutil.rmtree(directory, ignore_errors=True)
-    os.makedirs(state.traces)
+        ctx.files.remove_tree(directory)
+    ctx.files.make_directories(state.traces)
     ctx.git.ok("worktree", "prune")
-    ctx_module.write(ctx.path("verdict.txt"), "")
-    ctx_module.write(ctx.path("timings.tsv"), "phase\tseconds\thow\n")
+    ctx.files.write_text(ctx.path("verdict.txt"), "")
+    ctx.files.write_text(ctx.path("timings.tsv"), "phase\tseconds\thow\n")
     return state
 
 
@@ -87,7 +86,7 @@ def nothing_moved(ctx: Context, base: str) -> int:
     line = (f"{ctx.label}: no identity code changed since {base}, nor a corpus-shape check or allowlist -- nothing can "
             "have moved")
     ctx.say(line)
-    ctx_module.write(ctx.path("verdict.txt"), line + "\n")
+    ctx.files.write_text(ctx.path("verdict.txt"), line + "\n")
     return 0
 
 
@@ -104,7 +103,7 @@ def check(ctx: Context, aa: bool, side: str) -> int:
     gate.ask()
     if state.takes_moves:
         for name in ("head", "base"):
-            os.makedirs(ctx.path(name), exist_ok=True)
+            ctx.files.make_directories(ctx.path(name))
         if side != "head":  # beside a base row, its final takes are that row's (awaited after the session)
             base_side.final_reused_or_started()
     head = head_module.Head(ctx, state, base_side)
@@ -152,15 +151,15 @@ def aa_of(env: Mapping[str, str]) -> bool:
     return env.get("TAKES_AA", "") in ("true", "1")
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: tool_files.Files) -> int:
     """The composition point: the environment, the working checkout, the real runner, gh and git."""
     if len(argv) < 2:
         print("usage: identity_takes_check.py <cc> <out dir>", file=sys.stderr)
         return 1
     cc, env = argv[0], dict(ci_machine.environment())
-    os.makedirs(argv[1], exist_ok=True)
-    own = "" if env.get("RUNNER_TEMP") else tempfile.mkdtemp()  # outside Actions: one of this run's own, removed at exit
-    ctx = ctx_module.live(cc, os.path.abspath(argv[1]), env, own)
+    files.make_directories(argv[1])
+    own = "" if env.get("RUNNER_TEMP") else files.disk.make_scratch("identity-takes.")  # outside Actions: this run's own, removed at exit
+    ctx = ctx_module.live(cc, os.path.abspath(argv[1]), env, own, files)
     git = ctx.git
     try:
         return check(ctx, aa_of(env), side_of(env, cc))
@@ -168,9 +167,9 @@ def main(argv: List[str]) -> int:
         return stop.code
     finally:
         if own:
-            shutil.rmtree(own, ignore_errors=True)
+            files.remove_tree(own)
             git.ok("worktree", "prune", quiet=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], tool_files.Files.here()))

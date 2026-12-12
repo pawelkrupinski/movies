@@ -6,7 +6,6 @@ alone, for the takes row (TAKES_SIDE=head) that waits for it."""
 from __future__ import annotations
 
 import os
-import shutil
 import tarfile
 from dataclasses import dataclass
 from typing import Callable, List, Optional
@@ -14,6 +13,7 @@ from typing import Callable, List, Optional
 import identity_takes_check_context as ctx_module
 import identity_takes_check_runs as runs
 import identity_takes_check_store as store_module
+from seams import tool_files
 
 Context = ctx_module.Context
 
@@ -108,13 +108,13 @@ class Base:
         self.checkout(self.s.tree)
         spec = os.path.join(self.s.tree, "e2e/src/test/scala/services/movies/CorpusShapeSpec.scala")
         found = self.ctx.path("base", "shape")
-        if "corpus-shape-" not in ctx_module.read(spec):
+        if "corpus-shape-" not in self.ctx.files.read_text_or(spec, "", "replace"):
             self.ctx.verdict(f"{self.ctx.label}: the base predates the corpus-shape findings files -- the head's are "
                              "reported, not judged")
-            os.makedirs(found, exist_ok=True)
-            for name in listing(self.ctx.path("head", "shape")):
+            self.ctx.files.make_directories(found)
+            for name in listing(self.ctx.files, self.ctx.path("head", "shape")):
                 if name.endswith(".txt"):
-                    shutil.copy(self.ctx.path("head", "shape", name), found)
+                    self.ctx.files.copy_file(self.ctx.path("head", "shape", name), os.path.join(found, name))
             return
         if not runs.shape_run(self.ctx, self.s.tree, found):
             self.s.shape = 2
@@ -126,7 +126,7 @@ class Base:
     def shape_stored(self, fetch: Callable[[str, str, str], bool]) -> bool:
         if not fetch(self.shape_asset(), self.ctx.path("base", "shape.tar"), "the base corpus-shape findings"):
             return False
-        unpack(self.ctx.path("base", "shape.tar"), self.ctx.path("base", "shape"))
+        unpack(self.ctx.files, self.ctx.path("base", "shape.tar"), self.ctx.path("base", "shape"))
         return True
 
     def row(self) -> int:
@@ -135,7 +135,7 @@ class Base:
             self.ctx.say(f"{self.ctx.label}: no store (TAKES_STORE empty, or a fill laid unpublished) -- the takes row "
                          "resolves the base itself")
             return 0
-        os.makedirs(self.ctx.path("base"), exist_ok=True)
+        self.ctx.files.make_directories(self.ctx.path("base"))
         if self.s.takes_moves:
             self.final_reused_or_started()
             self.resolve_had(self.s.store.reused)
@@ -152,8 +152,8 @@ class Base:
         return 0 if self.s.final == 0 and self.s.shape == 0 else 2
 
 
-def listing(directory: str) -> List[str]:
-    return sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+def listing(files: tool_files.Files, directory: str) -> List[str]:
+    return sorted(files.list(directory)) if files.is_dir(directory) else []
 
 
 def pack(directory: str, tar: str) -> None:
@@ -161,13 +161,13 @@ def pack(directory: str, tar: str) -> None:
         out.add(directory, arcname=".")
 
 
-def unpack(tar: str, directory: str) -> None:
-    os.makedirs(directory, exist_ok=True)
+def unpack(files: tool_files.Files, tar: str, directory: str) -> None:
+    files.make_directories(directory)
     with tarfile.open(tar) as packed:
         packed.extractall(directory)
 
 
 def remove_worktrees(ctx: Context, *directories: str) -> None:
     for directory in directories:
-        if os.path.isdir(directory):
+        if ctx.files.is_dir(directory):
             ctx.git.ok("worktree", "remove", "--force", directory)

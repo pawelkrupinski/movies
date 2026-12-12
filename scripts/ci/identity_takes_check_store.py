@@ -15,7 +15,6 @@ import enum
 import gzip
 import hashlib
 import os
-import shutil
 from typing import Callable, Iterable, Optional, Tuple
 
 import identity_takes_check_context as ctx_module
@@ -61,9 +60,8 @@ class Keys:
         data = lines(self.code_of(sha), self.ctx.cc)
         for suffix in (".json.gz", ".inputs"):
             path = self.ctx.fixtures("identity-unmatched", self.ctx.cc + suffix)
-            if os.path.isfile(path):
-                with open(path, "rb") as f:
-                    data += f.read()
+            if self.ctx.files.is_file(path):
+                data += self.ctx.files.read_bytes(path)
         return sha256(data)
 
     def shape(self, sha: str) -> str:
@@ -138,7 +136,7 @@ class Store:
     def keep(self, path: str, asset: str, base: bool = False) -> None:
         """Store a result, never failing the check."""
         on_main = self.ctx.env.get("GITHUB_REF", "") == "refs/heads/main"
-        if not (self.store and asset and (base or on_main) and ctx_module.nonempty(path)):
+        if not (self.store and asset and (base or on_main) and ctx_module.nonempty(self.ctx.files, path)):
             return
         self.release()
         kind = asset[len("takes-"):].split("-", 1)[0]
@@ -152,8 +150,7 @@ class Store:
     def upload(self, path: str, asset: str) -> bool:
         packed = os.path.join(self.ctx.temp, asset)
         try:
-            with open(path, "rb") as plain, gzip.open(packed, "wb") as out:
-                shutil.copyfileobj(plain, out)
+            self.ctx.files.write_bytes(packed, gzip.compress(self.ctx.files.read_bytes(path)))
         except OSError:
             return False
         done = self.ctx.runner.capture(tool_process.Command(
@@ -173,7 +170,7 @@ class Store:
 
     def keep_present(self, path: str, asset: str, base: bool) -> None:
         """A companion stored when the side wrote one."""
-        if os.path.isfile(path):
+        if self.ctx.files.is_file(path):
             self.keep(path, asset, base)
 
     def keep_final(self, side: str, sha: str, base: bool = False) -> None:
@@ -188,20 +185,17 @@ class Store:
         spot, an absent transient says the side predates it)."""
         for kind, name in COMPANIONS:
             path = self.ctx.path(side, name)
-            remove(path)
+            self.ctx.files.remove(path)
             if not self.fetch(self.keys.asset(kind, self.keys.capture(sha)), path):
-                remove(path)
+                self.ctx.files.remove(path)
 
     def keep_trace(self, traces: str, side: str, sha: str, base: bool = False) -> None:
         """Both of a side's traces, as one gzip stream, stored -- one alone proves nothing."""
         parts = [os.path.join(traces, f"{side}-{kind}.jsonl.gz") for kind in ("model", "final")]
-        if not all(ctx_module.nonempty(p) for p in parts):
+        if not all(ctx_module.nonempty(self.ctx.files, p) for p in parts):
             return
         joined = os.path.join(traces, f"{side}.jsonl.gz")
-        with open(joined, "wb") as out:
-            for part in parts:
-                with open(part, "rb") as f:
-                    out.write(f.read())
+        self.ctx.files.write_bytes(joined, b"".join(self.ctx.files.read_bytes(part) for part in parts))
         self.keep(joined, self.keys.trace(sha), base)
         self.keep(joined, self.keys.exact_trace(sha), base)
 
@@ -262,11 +256,6 @@ class BaseRowWait:
         self.ctx.say(f"{self.ctx.label}: {self.what} {rest}")
 
 
-def remove(path: str) -> None:
-    if os.path.exists(path):
-        os.remove(path)
-
-
 Fetcher = Callable[[str, str, str], bool]
 
 
@@ -284,6 +273,6 @@ def moves(ctx: Context, base: str, aa: bool) -> Tuple[bool, bool]:
 def store_named(ctx: Context, aa: bool) -> Tuple[str, str]:
     """(the store, the fill laid): a fill laid but never published names nothing a later run could match -- such a
     row neither reuses nor stores -- and THE A/A makes both sides here, neither fetched nor kept."""
-    laid = ctx_module.read(os.path.join(ctx.temp, "laid-fill")).rstrip("\n")
+    laid = ctx.files.read_text_or(os.path.join(ctx.temp, "laid-fill"), "", "replace").rstrip("\n")
     store = "" if laid == "unpublished" or aa else ctx.env.get("TAKES_STORE", "")
     return store, laid

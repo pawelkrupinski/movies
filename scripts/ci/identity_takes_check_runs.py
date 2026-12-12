@@ -9,10 +9,8 @@ recording), seeded with the head's compiled classes so zinc compiles only what d
 BACKGROUND, in a checkout of its own (two sbt runs in one checkout compile into one target), beside the session."""
 from __future__ import annotations
 
-import glob
 import os
 import re
-import shutil
 import threading
 from typing import Callable, List
 
@@ -31,9 +29,9 @@ TRANSIENT = "ratchet-transient.tsv"
 SHOWN = re.compile(r"\[full-|error|Total time")
 
 
-def traced(tool_source: str, trace: str) -> str:
+def traced(ctx: Context, tool_source: str, trace: str) -> str:
     """` --trace <file>` when the tool takes one (a base from before it does not) and a file is named."""
-    return f" --trace {trace}" if trace and '"trace"' in ctx_module.read(tool_source) else ""
+    return f" --trace {trace}" if trace and '"trace"' in ctx.files.read_text_or(tool_source, "", "replace") else ""
 
 
 def corpus(ctx: Context) -> str:
@@ -44,9 +42,9 @@ def dump(ctx: Context, checkout: str, out: str, trace: str = "") -> bool:
     """The resolve of one checkout over the recording: its exit and its decisions both say it ran."""
     heap = ctx.setting("HEAP", "6g")
     log = out + ".log"
-    if os.path.isfile(os.path.join(checkout, RESOLVE_TOOL)):
+    if ctx.files.is_file(os.path.join(checkout, RESOLVE_TOOL)):
         command = RESOLVE.format(out=out, cc=ctx.cc, corpus=corpus(ctx), fixtures=ctx.fixtures()) + traced(
-            os.path.join(checkout, RESOLVE_TOOL), trace)
+            ctx, os.path.join(checkout, RESOLVE_TOOL), trace)
         env = dict(ctx.env)
     else:
         command = "worker/IntegrationTest/testOnly integration.IdentityResolveDumpIntegrationSpec"
@@ -57,9 +55,9 @@ def dump(ctx: Context, checkout: str, out: str, trace: str = "") -> bool:
         ctx.sbt(f"-J-Xmx{heap}", *identity_jvm.crash_report_options(crash), command), env, log=log, cwd=checkout))
     show(ctx, log, SHOWN)
     if status != 0:
-        ctx.say(resolve_failed(ctx.label, status, log, crash, ctx_module.read(crash)))
+        ctx.say(resolve_failed(ctx.label, status, log, crash, ctx.files.read_text_or(crash, "", "replace")))
         return False
-    return ctx_module.nonempty(os.path.join(out, f"decisions-{ctx.cc}.jsonl"))
+    return ctx_module.nonempty(ctx.files, os.path.join(out, f"decisions-{ctx.cc}.jsonl"))
 
 
 def resolve_failed(label: str, status: int, log: str, crash: str, crash_text: str) -> str:
@@ -70,7 +68,7 @@ def resolve_failed(label: str, status: int, log: str, crash: str, crash_text: st
 
 
 def show(ctx: Context, log: str, pattern: "re.Pattern[str]") -> None:
-    for line in ctx_module.read(log).splitlines():
+    for line in ctx.files.read_text_or(log, "", "replace").splitlines():
         if pattern.search(line):
             ctx.say(line)
 
@@ -84,13 +82,13 @@ def ratchet(ctx: Context, checkout: str, out_file: str, trace: str, say: Callabl
     """The final takes replayed in <checkout>, copied to <out_file> (its capture gaps beside it): whether they were."""
     target = os.path.join(checkout, "target/identity-unmatched")
     for name in ("ratchet-takes.tsv", "capture-gaps.tsv", TRANSIENT):
-        remove(os.path.join(target, name))
-    os.makedirs(os.path.dirname(out_file), exist_ok=True)
+        ctx.files.remove(os.path.join(target, name))
+    ctx.files.make_directories(os.path.dirname(out_file))
     tool = os.path.join(checkout, RATCHET_TOOL)
     heap = ctx.setting("TAKES_RATCHET_HEAP", "3g")
     log = out_file + ".log"
-    if os.path.isfile(tool):
-        scope = ratchet_scope(ctx_module.read(tool), ctx.cc) + traced(tool, trace)
+    if ctx.files.is_file(tool):
+        scope = ratchet_scope(ctx.files.read_text_or(tool, "", "replace"), ctx.cc) + traced(ctx, tool, trace)
         # unforked, whatever the base's build says: a forked tool in worker/ misses the repo-relative judgements (run 195)
         status = ctx.runner.run(tool_process.Command(
             ["sbt", f"-J-Xmx{heap}", "set worker / Test / run / fork := false", "set worker / Test / runMain / fork := false",
@@ -103,27 +101,34 @@ def ratchet(ctx: Context, checkout: str, out_file: str, trace: str, say: Callabl
         ctx.runner.run(tool_process.Command(["sbt", f"-J-Xmx{heap}", "worker/Test/testOnly services.identity.UnmatchedClustersRatchetSpec"],
                                             ctx.with_env({"KINOWO_RATCHET_CAPTURE_GAPS_UNKNOWN": "1"}), log=log, cwd=checkout))
     for name in ("capture-gaps.tsv", TRANSIENT):
-        copy(os.path.join(target, name), os.path.join(os.path.dirname(out_file), name))
-    return copy(os.path.join(target, "ratchet-takes.tsv"), out_file)
+        copy(ctx, os.path.join(target, name), os.path.join(os.path.dirname(out_file), name))
+    return copy(ctx, os.path.join(target, "ratchet-takes.tsv"), out_file)
 
 
 def shape_found(ctx: Context, checkout: str, out: str) -> bool:
     """The findings a shape run in <checkout> wrote, copied into <out>: whether there were any."""
-    os.makedirs(out, exist_ok=True)
+    ctx.files.make_directories(out)
     found = findings(ctx, checkout)
     for path in found:
-        shutil.copy(path, out)
+        ctx.files.copy_file(path, os.path.join(out, os.path.basename(path)))
     return bool(found)
 
 
 def findings(ctx: Context, checkout: str) -> List[str]:
-    return sorted(glob.glob(os.path.join(checkout, f"target/convergence-diagnostics/corpus-shape-recorded-{ctx.cc}-*.txt")))
+    return sorted(files_named(ctx, os.path.join(checkout, "target/convergence-diagnostics"),
+                              f"corpus-shape-recorded-{ctx.cc}-", ".txt"))
+
+
+def files_named(ctx: Context, directory: str, prefix: str, suffix: str) -> List[str]:
+    """The files of <directory> named <prefix>*<suffix>, as paths; none when it is no directory."""
+    listed = ctx.files.list(directory) if ctx.files.is_dir(directory) else []
+    return [os.path.join(directory, name) for name in listed if name.startswith(prefix) and name.endswith(suffix)]
 
 
 def shape_run(ctx: Context, checkout: str, out: str) -> bool:
     for path in findings(ctx, checkout):
-        os.remove(path)
-    os.makedirs(out, exist_ok=True)
+        ctx.files.remove(path)
+    ctx.files.make_directories(out)
     ctx.runner.run(tool_process.Command(
         ctx.sbt(f"-J-Xmx{ctx.setting('HEAP', '6g')}", ctx.env.get("SHAPE_COMMAND", "")),
         ctx.with_env({"KINOWO_IDENTITY_CORPUS_DIR": corpus(ctx)}), log=out + ".log", cwd=checkout))
@@ -133,39 +138,41 @@ def shape_run(ctx: Context, checkout: str, out: str) -> bool:
 def checkout(ctx: Context, directory: str, sha: str) -> bool:
     """<sha> checked out in a worktree at <directory>, once, seeded with the head's compiled classes and zinc state
     (the sbt-target-cache's paths: classes and analysis, no jars)."""
-    if os.path.isdir(directory):
+    if ctx.files.is_dir(directory):
         return True
     if not ctx.git.ok("worktree", "add", "-q", "--detach", directory, sha):
         return False
     targets = ["project/target", "project/project/target"] + [
-        os.path.relpath(p, ctx.here) for p in sorted(glob.glob(os.path.join(ctx.here, "*/target/scala-*")))]
+        os.path.join(module, "target", scala) for module in sorted(ctx.files.list(ctx.here))
+        for scala in compiled_in(ctx, os.path.join(ctx.here, module, "target"))]
     for relative in targets:
         source = os.path.join(ctx.here, relative)
-        if os.path.isdir(source):
-            shutil.copytree(source, os.path.join(directory, relative), symlinks=True, dirs_exist_ok=True)
+        if ctx.files.is_dir(source):
+            ctx.files.copy_tree(source, os.path.join(directory, relative))
     return True
+
+
+def compiled_in(ctx: Context, target: str) -> List[str]:
+    """The `scala-*` directories of a module's target; none when it has no target."""
+    return sorted(n for n in ctx.files.list(target) if n.startswith("scala-")) if ctx.files.is_dir(target) else []
 
 
 def copy_captures(ctx: Context, directory: str) -> None:
     """The head's capture copied into another checkout: a base's final takes read the head's capture, one input."""
     target = os.path.join(directory, "test/resources/fixtures/identity-unmatched")
-    for path in glob.glob(ctx.fixtures("identity-unmatched", "*.json.gz")) + glob.glob(ctx.fixtures("identity-unmatched",
-                                                                                                   "*.inputs")):
-        if os.path.isdir(target):
-            shutil.copy(path, target)
+    if not ctx.files.is_dir(target):
+        return
+    for path in [*files_named(ctx, ctx.fixtures("identity-unmatched"), "", ".json.gz"),
+                 *files_named(ctx, ctx.fixtures("identity-unmatched"), "", ".inputs")]:
+        ctx.files.copy_file(path, os.path.join(target, os.path.basename(path)))
 
 
-def copy(source: str, dest: str) -> bool:
+def copy(ctx: Context, source: str, dest: str) -> bool:
     try:
-        shutil.copy(source, dest)
+        ctx.files.copy_file(source, dest)
     except OSError:
         return False
     return True
-
-
-def remove(path: str) -> None:
-    if os.path.exists(path):
-        os.remove(path)
 
 
 class Replay:

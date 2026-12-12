@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 from typing import List, Optional
 
 import identity_takes_check_context as ctx_module
@@ -48,7 +47,7 @@ class Head:
 
     def stored(self) -> None:
         """THE HEAD'S OWN RESULTS, fetched when stored."""
-        os.makedirs(self.ctx.path("head"), exist_ok=True)
+        self.ctx.files.make_directories(self.ctx.path("head"))
         store = self.s.store
         if self.s.takes_moves:
             if store.reused(self.asset("final"), self.ctx.path("head", "ratchet-takes.tsv"), "the head final takes"):
@@ -61,8 +60,8 @@ class Head:
                 self.ctx.say(f"{self.ctx.label}: head resolve reused from {decisions}")
         if self.s.shape_moves and store.reused(self.asset("shape"), self.ctx.path("head", "shape.tar"),
                                                "the head corpus-shape findings"):
-            shutil.rmtree(self.ctx.path("head", "shape"), ignore_errors=True)
-            sides.unpack(self.ctx.path("head", "shape.tar"), self.ctx.path("head", "shape"))
+            self.ctx.files.remove_tree(self.ctx.path("head", "shape"))
+            sides.unpack(self.ctx.files, self.ctx.path("head", "shape.tar"), self.ctx.path("head", "shape"))
             self.shape_reused = True
             self.ctx.say(f"{self.ctx.label}: head corpus-shape findings reused")
 
@@ -70,7 +69,7 @@ class Head:
         """The head's final takes in a checkout of its own, beside the session (they read only code and capture)."""
         if not self.s.takes_moves or self.final_reused:
             return
-        shutil.rmtree(self.final_tree, ignore_errors=True)
+        self.ctx.files.remove_tree(self.final_tree)
         self.ctx.git.ok("worktree", "prune")
         if not runs.checkout(self.ctx, self.final_tree, self.ctx.head):
             self.ctx.say(f"::warning::{self.ctx.label}: could not check the head out for its final takes")
@@ -97,7 +96,7 @@ class Head:
                                       fixtures=self.ctx.fixtures())
         population = (f" --population {self.ctx.setting('TAKES_POPULATION_CHAINS', '4')} --population-seconds "
                       f"{self.ctx.setting('TAKES_POPULATION_SECONDS', '300')}")
-        return resolve + population + runs.traced(os.path.join(self.ctx.here, runs.RESOLVE_TOOL),
+        return resolve + population + runs.traced(self.ctx, os.path.join(self.ctx.here, runs.RESOLVE_TOOL),
                                                   os.path.join(self.s.traces, "head-model.jsonl.gz"))
 
     def session_heap(self) -> str:
@@ -124,7 +123,7 @@ class Head:
             self.ctx.sbt(f"-J-Xmx{self.session_heap()}", *commands),
             self.ctx.with_env({"KINOWO_IDENTITY_CORPUS_DIR": runs.corpus(self.ctx)}), log=log, cwd=self.ctx.here))
         runs.show(self.ctx, log, SESSION_SHOWN)
-        self.took, population = session_readings(ctx_module.read(log))
+        self.took, population = session_readings(self.ctx.files.read_text_or(log, "", "replace"))
         self.ctx.say(f"{self.ctx.label}: the head's session ran {' '.join(self.names)} in {self.ctx.elapsed()}s "
                      f"(sbt exit {self.session})")
         for line in population:  # report only: families whose take returns to a value it left
@@ -133,9 +132,9 @@ class Head:
     def clear_here(self) -> None:
         """What an earlier session left in the checkout, gone: its outputs say this one ran."""
         for name in ("ratchet-takes.tsv", "capture-gaps.tsv"):
-            runs.remove(os.path.join(self.ctx.here, "target/identity-unmatched", name))
+            self.ctx.files.remove(os.path.join(self.ctx.here, "target/identity-unmatched", name))
         for path in runs.findings(self.ctx, self.ctx.here):
-            os.remove(path)
+            self.ctx.files.remove(path)
 
     def took_by(self, name: str) -> Optional[int]:
         """The seconds the session's <name> command took; None when it did not run (or not to success)."""
@@ -149,7 +148,7 @@ class Head:
         elif self.replay is not None:
             replay, self.replay = self.replay, None
             ok = replay.finish(self.ctx)
-            if ok and ctx_module.nonempty(self.ctx.path("head", "ratchet-takes.tsv")):
+            if ok and ctx_module.nonempty(self.ctx.files, self.ctx.path("head", "ratchet-takes.tsv")):
                 self.ctx.timing("head-final", "replayed", int(self.ctx.clock() - replay.started))
                 self.s.store.keep_final("head", self.ctx.head)
             else:
@@ -159,7 +158,7 @@ class Head:
         secs = self.took_by("resolve")
         if self.resolve_reused:
             self.ctx.timing("head-resolve", "reused", 0)
-        elif secs is not None and ctx_module.nonempty(self.ctx.path("head", f"decisions-{self.ctx.cc}.jsonl")):
+        elif secs is not None and ctx_module.nonempty(self.ctx.files, self.ctx.path("head", f"decisions-{self.ctx.cc}.jsonl")):
             self.ctx.timing("head-resolve", "resolved", secs)
             self.s.store.keep(self.ctx.path("head", f"decisions-{self.ctx.cc}.jsonl"), self.asset("decisions"))
             self.s.store.keep_trace(self.s.traces, "head", self.ctx.head)
@@ -191,7 +190,7 @@ class Head:
         shaped = 0
         if not self.shape_reused:
             runs.shape_found(self.ctx, self.ctx.here, self.ctx.path("head", "shape"))
-        if not sides.listing(self.ctx.path("head", "shape")):
+        if not sides.listing(self.ctx.files, self.ctx.path("head", "shape")):
             self.s.shape = 2
         else:
             if self.shape_reused:
@@ -212,7 +211,7 @@ class Head:
 
 def gaps_of(ctx: Context, side: str) -> None:
     """This country's gaps the side's final takes read as unknown, said with what they were (up to 400 characters)."""
-    rows = [line.split("\t") for line in ctx_module.read(ctx.path(side, "capture-gaps.tsv")).splitlines()[1:]]
+    rows = [line.split("\t") for line in ctx.files.read_text_or(ctx.path(side, "capture-gaps.tsv"), "", "replace").splitlines()[1:]]
     mine = [r for r in rows if r and r[0] == ctx.cc]
     if not mine:
         return

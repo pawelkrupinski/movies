@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 from typing import List, Optional, Tuple
 
 import identity_takes_check_context as ctx_module
@@ -151,7 +150,7 @@ class LocalHistory:
         if url is None:
             return None
         history = os.path.join(self.ctx.temp, "takes-history.git")
-        shutil.rmtree(history, ignore_errors=True)
+        self.ctx.files.remove_tree(history)
         made = self.ctx.git.ok("init", "-q", "--bare", history)
         if made:
             left = self.within(self.ctx.seconds("IDENTITY_TAKES_DOWNLOAD_TIMEOUT", "600"))
