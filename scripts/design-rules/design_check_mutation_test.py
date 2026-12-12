@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# script-test-width: 3 (node-heavy: its JS extractor / report.js bursts of short-lived node processes; run-script-tests counts the extra cores)
+# script-test-width: 3 (its mutants run 3 at a time, each a node-heavy design_check_test.py run: run-script-tests counts the extra cores)
 """THE GENERAL RULE CORE FAILS CLOSED, proved by mutation (takes_skip_gate_mutation_test.py's model): each mutant below
 is the core (scripts/design-rules/) with ONE rule taken out, and design_check_test.py must FAIL against every one -- a
 rule whose removal no test notices could silently stop holding a language. A mutant is applied by exact text; a mutant
@@ -13,12 +13,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from typing import Dict, Mapping, Tuple
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, List, Mapping, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(SCRIPTS, "lib"))
 from code_tools import js_quality_tools  # noqa: E402
+from governor.tool_pool import governed_workers  # noqa: E402  (THE GOVERNED FAN-OUT: the mutants' pool under a governor ticket)
 from harness import mutant_verdict  # noqa: E402
 import tool_git  # noqa: E402
 TEST = os.path.join(HERE, "design_check_test.py")
@@ -125,20 +127,27 @@ def run_test(core: str, environ: Mapping[str, str] = os.environ) -> Tuple[int, s
     return done.returncode, done.stdout + done.stderr
 
 
+def mutant_run(name: str) -> Tuple[int, str]:
+    """design_check_test.py's run (-f: its first failure ends it) against a scratch core with the mutant `name` applied."""
+    path, old, new = MUTANTS[name]
+    with tempfile.TemporaryDirectory() as root:
+        core = scratch_core(root)
+        mutate(core, path, old, new)
+        return run_test(core)
+
+
 class DesignCheckMutationTest(unittest.TestCase):
     def test_the_core_test_fails_against_every_mutant(self) -> None:
-        survivors = []
         js_here = js_quality_tools.ready(os.path.join(SCRIPTS, "js-quality-report"), tool_git.shared_runner(), os.environ)
-        for name, (path, old, new) in MUTANTS.items():
-            if path.endswith(".js") and not js_here:
-                continue  # only the JS extractor's test catches it, and that test needs the JS tools (skipped here)
-            with tempfile.TemporaryDirectory() as root:
-                core = scratch_core(root)
-                mutate(core, path, old, new)
-                rc, out = run_test(core)
-                # a run that skipped its JS leg (node, npm gone when the child looked) is no verdict, never a survivor
-                if mutant_verdict.survived(name, rc, out, skips_allowed=not js_here):
-                    survivors.append(name)
+        # only the JS extractor's test catches a .js mutant, and that test needs the JS tools (skipped here without them)
+        names: List[str] = [name for name, (path, _, _) in MUTANTS.items() if js_here or not path.endswith(".js")]
+        # each mutant's run is independent (a scratch core of its own): 3 at a time, as the width line above charges --
+        # one after another they took 316 s, past the precheck's 300 s scripttests bound (2026-12-12)
+        with governed_workers("mutation-tests", 3) as width, ThreadPoolExecutor(max_workers=width) as pool:
+            results = dict(zip(names, pool.map(mutant_run, names)))
+        # a run that skipped its JS leg (node, npm gone when the child looked) is no verdict, never a survivor
+        survivors = [name for name, (rc, out) in results.items()
+                     if mutant_verdict.survived(name, rc, out, skips_allowed=not js_here)]
         self.assertEqual([], survivors, "mutants design_check_test.py does not catch")
 
     def test_a_run_whose_js_leg_was_skipped_is_no_verdict_not_a_survivor(self) -> None:
@@ -154,6 +163,8 @@ class DesignCheckMutationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as bin_dir:
             os.symlink(sys.executable, os.path.join(bin_dir, "python3"))
             os.symlink(shutil.which("git") or "/usr/bin/git", os.path.join(bin_dir, "git"))
+            # scripts/jvm-gate, which sizes the mutants' pool, finds its own directory with dirname
+            os.symlink(shutil.which("dirname") or "/usr/bin/dirname", os.path.join(bin_dir, "dirname"))
             done = subprocess.run([sys.executable, __file__, "DesignCheckMutationTest.test_the_core_test_fails_against_every_mutant"],
                                   env={**os.environ, "PATH": bin_dir}, capture_output=True, text=True, timeout=600)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
