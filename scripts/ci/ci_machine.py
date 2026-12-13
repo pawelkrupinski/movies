@@ -29,6 +29,10 @@ def wall() -> float:
     return time.time()
 
 
+def monotonic() -> float:
+    return time.monotonic()
+
+
 def today() -> datetime.date:
     return datetime.date.today()
 

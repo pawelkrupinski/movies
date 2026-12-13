@@ -20,7 +20,7 @@ def gh(args: List[str], input: Optional[str] = None, cwd: Optional[str] = None, 
     argv = [ci_machine.environment().get("KINOWO_GH") or "gh", *args]
     timeout = LIMIT if timeout is None else timeout
     try:
-        done = subprocess.run(argv, input=input, capture_output=capture, text=True, cwd=cwd, timeout=timeout)
+        done = ci_machine.run(argv, capture_output=capture, input_text=input, cwd=cwd, timeout=timeout)
     except subprocess.TimeoutExpired as e:
         raise subprocess.CalledProcessError(TIMED_OUT, argv, "", f"gh timed out after {timeout:g}s") from e
     if done.returncode != 0:

@@ -44,7 +44,7 @@ pyright	scripts/ci/family_reach.py	15
 pyright	scripts/ci/family_shards.py	8
 pyright	scripts/ci/harness_aa.py	14
 pyright	scripts/ci/hotspots.py	19
-pyright	scripts/ci/identity_findings_report.py	94
+pyright	scripts/ci/identity_findings_report.py	93
 pyright	scripts/ci/identity_judgements_lint.py	60
 pyright	scripts/ci/identity_live_drift.py	29
 pyright	scripts/ci/identity_takes.py	19

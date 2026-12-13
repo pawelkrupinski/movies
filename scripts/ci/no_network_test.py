@@ -9,9 +9,12 @@ import os
 import platform
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
+import no_network  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/ci/no_network.py", "scripts/ci/no-network")
 
@@ -86,6 +89,14 @@ class NoNetworkTest(cli_harness.ToolCase):
         else:
             self.assertEqual("proxy", self.mode())
         self.assertEqual(1, self.run_tool("--", "true", env={"NO_NETWORK_MODE": "sandbox"}).code)
+
+
+class QuietThroughTheMachine(unittest.TestCase):
+    """A probe's exit status through ci_machine.run: no process of the test's own."""
+
+    def test_a_probe_is_its_exit_status_and_a_missing_command_is_a_no(self) -> None:
+        with mock.patch.object(no_network.ci_machine, "run", side_effect=[SimpleNamespace(returncode=0), SimpleNamespace(returncode=1), OSError]):
+            self.assertEqual([True, False, False], [no_network.quiet(["probe"]) for _ in range(3)])
 
 
 if __name__ == "__main__":

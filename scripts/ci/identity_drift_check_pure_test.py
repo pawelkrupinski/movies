@@ -3,13 +3,22 @@
 seed's base stores and what the explorer says."""
 from __future__ import annotations
 
+import contextlib
+import datetime
+import io
 import os
 import sys
 import unittest
+from typing import List
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import identity_drift_check as check  # noqa: E402
+import tool_process  # noqa: E402
+from cli import tool_actions  # noqa: E402
+from seams.tool_clock import ManualClock  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 LOG = "noise\n## de: 5 divergence(s), 2 allow-listed\n  3 listing(s)\n      row\n## de flips: 4, 1 known\nbuild noise\n"
 
@@ -40,6 +49,32 @@ class DriftCheckPureTest(unittest.TestCase):
         out = "film\tvenue\tx\tseed\nA\tV\t-\t7\n"
         self.assertEqual(["      explored: A | V [seed 7] -- not in the backlog"], check.explored_lines(out))
         self.assertEqual([], check.explored_lines("film\tvenue\n"))
+
+
+class ScriptedRunner:
+    """Answers every capture with an explorer that found nothing; keeps the commands."""
+
+    def __init__(self) -> None:
+        self.argvs: List[List[str]] = []
+
+    def capture(self, command: tool_process.Command) -> tool_process.Captured:
+        self.argvs.append(list(command.argv))
+        return tool_process.Captured(0, "film\tvenue\tx\tseed\n", "")
+
+    def run(self, command: tool_process.Command) -> int:
+        return 0
+
+
+class DriftCheckClockTest(unittest.TestCase):
+    def test_the_explorer_is_dated_by_the_injected_clock(self) -> None:
+        files, runner = Files.in_memory(), ScriptedRunner()
+        drift = check.Check("pl", "/out", "/repo", {}, runner, mock.Mock(), tool_actions.Actions({}, io.StringIO(), files), files,
+                            ManualClock(wall=datetime.datetime(2026, 12, 13, 23, 59, tzinfo=datetime.timezone.utc).timestamp()))
+        drift.seed_said = "1"
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(0, drift.explore())
+        explorer = runner.argvs[0]
+        self.assertEqual("2026-12-13", explorer[explorer.index("--date") + 1])
 
 
 if __name__ == "__main__":

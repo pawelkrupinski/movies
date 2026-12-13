@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import os
 import platform
-import subprocess
 import sys
 from typing import Callable, List, NoReturn, Optional
 import ci_machine  # noqa: E402
@@ -49,7 +48,7 @@ class ModeError(Exception):
 
 def quiet(argv: List[str]) -> bool:
     try:
-        return subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        return ci_machine.run(argv, stdout=ci_machine.DEVNULL, stderr=ci_machine.DEVNULL).returncode == 0
     except OSError:
         return False
 

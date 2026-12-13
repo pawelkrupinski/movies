@@ -22,13 +22,14 @@ Tested by convergence_paths_test.py.
 from __future__ import annotations
 
 import ast
-import glob
 import os
 import re
 import sys
 from collections.abc import Callable, Iterable
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+import ci_machine  # noqa: E402
 from harness import sandbox_closure  # noqa: E402
 
 PATHS = ".github/convergence-paths.txt"
@@ -172,16 +173,15 @@ def beside_names(path: str, text: str) -> set[str]:
 
 
 def read(root: str, path: str) -> str:
-    with open(os.path.join(root, path), encoding="utf-8") as f:
-        return f.read()
+    return ci_machine.read_text(os.path.join(root, path), encoding="utf-8")
 
 
 def is_file(root: str, rel: str) -> bool:
-    return os.path.isfile(os.path.join(root, rel))
+    return ci_machine.is_file(os.path.join(root, rel))
 
 
 def matching(root: str, pattern: str) -> set[str]:
-    return {os.path.relpath(m, root) for m in glob.glob(os.path.join(root, pattern))}
+    return {os.path.relpath(m, root) for m in ci_machine.glob(os.path.join(root, pattern))}
 
 
 def run_by_workflows(root: str) -> set[str]:
@@ -240,8 +240,7 @@ def _write(path: str, text: str, hand: list[str], want: list[str]) -> int:
     """`--write`: the generated block rewritten, said when it moved."""
     new = render(hand, want)
     if new != text:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(new)
+        ci_machine.write_text(path, new, encoding="utf-8")
         print(f"{PATHS}: generated block rewritten ({len(want)} path(s))")
     return 0
 
@@ -262,8 +261,7 @@ def _check(text: str, hand: list[str], current: list[str], want: list[str]) -> i
 def main(argv: list[str]) -> int:
     root = argv[argv.index("--root") + 1] if "--root" in argv else "."
     path = os.path.join(root, PATHS)
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+    text = ci_machine.read_text(path, encoding="utf-8")
     hand, current = split(text)
     want = generated(root, hand)
     if "--write" in argv:

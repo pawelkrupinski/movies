@@ -203,10 +203,9 @@ def pair_of(code: str) -> str:
     setup = os.path.join(ROOT, ".github/scripts/convergence-setup.sh")
     fill = os.path.join(ROOT, ".github/scripts/convergence-fill.sh")
     try:
-        pin = subprocess.run(["bash", setup, "pinned", code], capture_output=True, text=True, check=True,
-                             timeout=GH_SECONDS).stdout.strip()
+        pin = ci_machine.run(["bash", setup, "pinned", code], capture_output=True, check=True, timeout=GH_SECONDS).stdout.strip()
         corpus = pin.split()[0] if pin else ""
-        fills = subprocess.run(["bash", fill, "fills", code, corpus], capture_output=True, text=True, check=True,
+        fills = ci_machine.run(["bash", fill, "fills", code, corpus], capture_output=True, check=True,
                                timeout=GH_SECONDS).stdout.split() if corpus else []
     except (OSError, subprocess.SubprocessError) as e:
         raise Unproven(f"could not read {code}'s pair: {e}")

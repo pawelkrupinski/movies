@@ -19,10 +19,9 @@ still gone at the deadline fails naming it; any other failure is the command's v
 Stdlib only: the publish jobs check out .github and scripts/ci, nothing else. Tested by wait_out_registry_outage_test.py."""
 from __future__ import annotations
 
+import datetime
 import re
-import subprocess
 import sys
-import time
 from typing import Callable, List, Optional, Tuple
 import ci_machine  # noqa: E402
 
@@ -33,7 +32,7 @@ SERVING = ("200", "401")
 
 def run(command: List[str]) -> Tuple[int, str]:
     """The command's exit status and what it said (stdout and stderr, merged), echoed as it ends."""
-    done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    done = ci_machine.run(command, stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT)
     sys.stdout.write(done.stdout or "")
     sys.stdout.flush()
     return done.returncode, done.stdout or ""
@@ -49,26 +48,26 @@ def lost_registry(host: str, said: str) -> Optional[str]:
 
 
 def probe(host: str) -> str:
-    done = subprocess.run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
-                           f"https://{host}/v2/"], capture_output=True, text=True)
+    done = ci_machine.run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
+                           f"https://{host}/v2/"], capture_output=True)
     return (done.stdout or "").strip() or "000"
 
 
 def wait_for(host: str, lost: str, limit: float, poll: float) -> Tuple[str, float]:
     """Probe until the registry serves or `limit` seconds pass: (its last answer, seconds waited)."""
-    started = time.monotonic()
+    started = ci_machine.monotonic()
     while True:
         answer = probe(host)
-        waited = time.monotonic() - started
+        waited = ci_machine.monotonic() - started
         if answer in SERVING or waited >= limit:
             return answer, waited
         print(f"lost {host} ({lost}): it answers {answer}, waiting for it ({waited:.0f} s of {limit:.0f} s)", flush=True)
-        time.sleep(poll)
+        ci_machine.sleep(poll)
 
 
 def why_gone(wall: float) -> str:
     """The reason to give for the outage, by the UTC time of day `wall` (epoch seconds) it was met at."""
-    hhmm = time.strftime("%H%M", time.gmtime(wall))
+    hhmm = datetime.datetime.fromtimestamp(wall, datetime.timezone.utc).strftime("%H%M")
     if "0400" <= hhmm < "0420":
         return "the image registry was stopped by its daily 04:00 UTC registry-prune (infra/nix/modules/roles/registry.nix)"
     return "the image registry was down or restarting (a host switch on k3s-worker-1, or its daily prune)"

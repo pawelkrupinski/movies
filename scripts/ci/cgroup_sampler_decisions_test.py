@@ -6,6 +6,8 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cgroup_sampler as cs  # noqa: E402
@@ -84,6 +86,14 @@ class Decisions(unittest.TestCase):
         self.assertEqual(8192, cs.page_size("8192", 4096))
         self.assertEqual(4096, cs.page_size("", 4096))
         self.assertEqual(4096, cs.page_size("0", 4096))
+
+    def test_free_disk_is_the_machine_runners_df_and_empty_when_df_cannot_run(self) -> None:
+        machine = cs.Machine("/proc", {"GITHUB_WORKSPACE": "/data"})
+        with mock.patch.object(cs.ci_machine, "run", return_value=SimpleNamespace(stdout="Filesystem 1K used avail cap\n/dev/x 9 9 77 5% /\n")) as run:
+            self.assertEqual("77", machine.free_kb())
+        self.assertEqual(["df", "-kP", "/data"], run.call_args.args[0])
+        with mock.patch.object(cs.ci_machine, "run", side_effect=OSError):
+            self.assertEqual("", machine.free_kb())
 
 
 if __name__ == "__main__":

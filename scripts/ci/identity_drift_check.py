@@ -70,12 +70,14 @@ from typing import List, Mapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+import ci_machine  # noqa: E402
 import identity_drift_check_base as base_  # noqa: E402
 import identity_drift_check_judge as judge_  # noqa: E402
 import identity_drift_check_replay as replay_  # noqa: E402
 import identity_drift_check_store as store_  # noqa: E402
 from cli import tool_actions  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 SUMMARY = re.compile(r"^## [a-z]+: ")
@@ -95,8 +97,8 @@ def seeds_of(env: Mapping[str, str]) -> List[str]:
 
 class Check:
     def __init__(self, cc: str, out: str, root: str, env: Mapping[str, str], runner: tool_process.Runner,
-                 processes: replay_.Processes, actions: tool_actions.Actions, files: Files) -> None:
-        self.cc, self.out, self.root, self.env, self.actions, self.files = cc, out, root, env, actions, files
+                 processes: replay_.Processes, actions: tool_actions.Actions, files: Files, clock: Clock) -> None:
+        self.cc, self.out, self.root, self.env, self.actions, self.files, self.clock = cc, out, root, env, actions, files, clock
         self.heap = env.get("HEAP") or "6g"
         self.fixtures = os.path.join(root, "test/resources/fixtures")
         self.keys = store_.Keys(root, cc, runner, env, files)
@@ -240,7 +242,7 @@ class Check:
         target = self.path(f"explore-{self.cc}.tsv")
         done = tool_process.capture_loudly(self.keys.runner, tool_process.Command(
             ["python3", os.path.join(self.root, "scripts/ci/drift_explorer.py"), "new-flips", "--backlog",
-             f"{self.fixtures}/identity-flip-backlog.tsv", "--date", datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+             f"{self.fixtures}/identity-flip-backlog.tsv", "--date", datetime.datetime.fromtimestamp(self.clock.wall(), datetime.timezone.utc).strftime("%Y-%m-%d"),
              "--ref", self.env.get("DRIFT_EXPLORE_REF", ""), self.path(f"flips-{self.cc}.tsv")], self.env))
         self.files.write_text(target, done.stdout)
         if done.code != 0:
@@ -345,8 +347,9 @@ def main(argv: List[str]) -> int:
     files.make_directories(argv[1])
     out = os.path.abspath(argv[1])
     root = os.path.dirname(os.path.dirname(HERE))
-    return Check(argv[0], out, root, os.environ, tool_process.SubprocessRunner(), replay_.SubprocessProcesses(),
-                 tool_actions.Actions(os.environ, sys.stdout, files), files).run()
+    env = ci_machine.environment()
+    return Check(argv[0], out, root, env, tool_process.SubprocessRunner(), replay_.SubprocessProcesses(),
+                 tool_actions.Actions(env, sys.stdout, files), files, SystemClock()).run()
 
 
 if __name__ == "__main__":

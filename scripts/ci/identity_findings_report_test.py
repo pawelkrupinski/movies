@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """identity_findings_report.py: one issue per country, updated in place, closed when empty, red past the age limit."""
 
+import datetime
 import json
 import os
 import sys
@@ -137,16 +138,22 @@ class FindingsReportTest(unittest.TestCase):
         self.assertEqual(2, self.run_report(self.recording("a", self.RED), "2026-10-14"))
         self.assertEqual(["OPEN", "OPEN"], [fake.state(cc) for cc in ("pl", "de")])
 
+    def test_without_a_today_the_machine_clock_dates_the_first_sighting(self):
+        with mock.patch.object(r.ci_machine, "wall", return_value=datetime.datetime(2026, 10, 14, 23, 59, tzinfo=datetime.timezone.utc).timestamp()):
+            self.assertEqual(0, r.main(["--run", "1", "--countries", "pl", "--judgements", self.judgements(), "--diagnostics",
+                                        self.recording("a", self.RED), "--repo", "o/r", "--assignee", "owner"], self.gh, self.files))
+        self.assertIn("first seen 2026-10-14", self.gh.body("pl"))
+
     def test_the_issue_is_updated_in_place_keeping_first_seen_and_a_finding_past_three_days_is_overdue_not_red(self):
         red = self.recording("a", self.RED)
         self.run_report(red, "2026-10-14")
         self.assertEqual(0, self.run_report(red, "2026-10-17"))  # 3 days: within the limit
         self.assertEqual(3, len(self.gh.issues))  # updated in place, never a second issue
         # 4 days: overdue -- a task in the issue and the report job's output, never a red run
-        with tempfile.NamedTemporaryFile("r", suffix=".out") as out:
-            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": out.name}):
-                self.assertEqual(0, self.run_report(red, "2026-10-18"))
-            self.assertEqual("overdue=true\n", out.read())
+        output = self.files.path(self.dir, "github.out")  # the job's output file, in memory: the report appends through Files
+        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": output}):
+            self.assertEqual(0, self.run_report(red, "2026-10-18"))
+        self.assertEqual("overdue=true\n", self.files.read_text(output))
         self.assertIn("### ⏰ KF Ambasada: Diabły", self.gh.body("pl"))
         self.assertIn("first seen 2026-10-14 (4 d)", self.gh.body("pl"))
 
@@ -218,7 +225,7 @@ class FindingsReportTest(unittest.TestCase):
             def no_artifact(args, stdin=None):
                 raise r.subprocess.CalledProcessError(1, args, stderr="no artifact")
 
-            self.assertEqual(os.listdir(r.download(2, "pl", work, no_artifact)), [])
+            self.assertEqual(os.listdir(r.download(Files.here(), 2, "pl", work, no_artifact)), [])
 
             def unpacks(args, stdin=None):
                 target = args[args.index("--dir") + 1]
@@ -227,7 +234,7 @@ class FindingsReportTest(unittest.TestCase):
                 with open(os.path.join(target, "pl-suspect-unjudged.txt"), "w") as f:
                     f.write(NOC)
 
-            with open(os.path.join(r.download(3, "pl", work, unpacks), "pl-suspect-unjudged.txt")) as f:
+            with open(os.path.join(r.download(Files.here(), 3, "pl", work, unpacks), "pl-suspect-unjudged.txt")) as f:
                 self.assertEqual(f.read(), NOC)
 
     def test_a_body_too_long_for_github_lists_the_rest_one_line_each(self):

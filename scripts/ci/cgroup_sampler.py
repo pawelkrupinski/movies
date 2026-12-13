@@ -30,9 +30,7 @@ import functools
 import glob
 import os
 import re
-import subprocess
 import sys
-import time
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 import ci_machine  # noqa: E402
 
@@ -164,8 +162,7 @@ class Machine:
 
     def free_kb(self) -> str:
         try:
-            done = subprocess.run(["df", "-kP", df_target(self.env)], stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, text=True)
+            done = ci_machine.run(["df", "-kP", df_target(self.env)], stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL)
         except OSError:
             return ""
         return df_free_column(done.stdout)
@@ -320,7 +317,7 @@ class Sampler:
         attempt(self.headers)
         while True:
             attempt(functools.partial(self.sample, page))
-            time.sleep(every)
+            ci_machine.sleep(every)
 
     def report(self) -> None:
         self.report_memory()

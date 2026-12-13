@@ -48,7 +48,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -348,13 +347,13 @@ def report(files: Files, countries, run, directory_of, judgements_path, today, m
     return overdue_total, read, unwritten
 
 
-def download(run, cc, work, run_gh):
+def download(files: Files, run, cc, work, run_gh):
     """The row's diagnostics artifact of `run`, unpacked under `work`; the directory (empty when there is none). Emptied
     first: a `--work` reused from an earlier run would otherwise refuse to unpack ("file exists") and leave that run's
     files to be reported as this one's."""
-    target = os.path.join(work, cc)
-    shutil.rmtree(target, ignore_errors=True)
-    os.makedirs(target)
+    target = files.path(work, cc)
+    files.remove_tree(target)
+    files.make_directories(target)
     try:
         run_gh(["run", "download", str(run), "--name", f"convergence-diagnostics-{cc}-convergence", "--dir", target])
     except subprocess.CalledProcessError as e:
@@ -392,7 +391,7 @@ def _parser() -> argparse.ArgumentParser:
 def _report_run(a: argparse.Namespace, today: datetime.date, run_gh: Any, files: Files) -> Tuple[int, int, int]:
     """(overdue, countries read, issues unwritten) of reporting run `a.run`'s findings."""
     def directory_of(cc: str) -> str:
-        return os.path.join(a.diagnostics, cc) if a.diagnostics else download(a.run, cc, a.work, run_gh)
+        return os.path.join(a.diagnostics, cc) if a.diagnostics else download(files, a.run, cc, a.work, run_gh)
     disagreeing = countries_disagree.read_found(files, a.countries_disagree, a.judgements) if a.countries_disagree else []
     return report(files, [c for c in a.countries.split(",") if c], a.run, directory_of, a.judgements, today,
                   a.max_age_days, f"{a.server}/{a.repo}/actions/runs/{a.run}", run_gh, a.assignee, a.dry_run,
@@ -406,14 +405,13 @@ def main(argv, run_gh, files: Files):
         print("::error::no completed Record scrape fixtures run to report")
         return 2
     print(f"reporting the findings of recording run {a.run}")
-    today = datetime.date.fromisoformat(a.today) if a.today else datetime.datetime.now(datetime.timezone.utc).date()
+    today = datetime.date.fromisoformat(a.today) if a.today else datetime.datetime.fromtimestamp(ci_machine.wall(), datetime.timezone.utc).date()
     overdue, read, unwritten = _report_run(a, today, run_gh, files)
     if read == 0:
         print(f"::error::run {a.run} left no country's findings -- nothing was reported")
         return 2
     if ci_machine.environment().get("GITHUB_OUTPUT"):
-        with open(ci_machine.environment()["GITHUB_OUTPUT"], "a") as out:
-            out.write(f"overdue={'true' if overdue else 'false'}\n")
+        files.append_text(ci_machine.environment()["GITHUB_OUTPUT"], f"overdue={'true' if overdue else 'false'}\n")
     return 2 if unwritten else 0
 
 

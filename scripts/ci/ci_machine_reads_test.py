@@ -17,7 +17,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
+import convergence_paths  # noqa: E402
 import convergence_reuse  # noqa: E402
+import gh_bounded  # noqa: E402
+import wait_out_registry_outage  # noqa: E402
+import convergence_forge  # noqa: E402
 import coupling_ratchet  # noqa: E402
 import coupling_renames  # noqa: E402
 import coupling_rows  # noqa: E402
@@ -214,6 +218,36 @@ class ReadsThroughTheMachine(unittest.TestCase):
                 contextlib.redirect_stdout(found):
             convergence_reuse.cmd_find({"sha": "s"})  # pyright: ignore[reportArgumentType]
         self.assertEqual("7\n", found.getvalue())
+
+    def test_convergence_paths_follow_references_and_write_the_block_in_memory(self) -> None:
+        machine = InMemoryMachine({"r/.github/workflows/w.yml": "run: scripts/ci/tool.sh && scripts/ci/w*.sh\n", "r/scripts/ci/tool.sh": "#!/bin/sh\n",
+                                   "r/scripts/ci/wide.sh": "#!/bin/sh\n", "r/.github/convergence-paths.txt": "# hand\n"})
+        with machine.patched():
+            self.assertEqual({"scripts/ci/tool.sh", "scripts/ci/wide.sh"}, convergence_paths.referenced_by("r", ".github/workflows/w.yml"))
+            self.assertEqual(0, convergence_paths.main(["--root", "r", "--write"]))
+        self.assertIn("# hand\n", machine.files["r/.github/convergence-paths.txt"])
+        self.assertIn(convergence_paths.BEGIN, machine.files["r/.github/convergence-paths.txt"])
+
+    def test_gh_runs_through_the_machine_with_its_input_cwd_and_bound(self) -> None:
+        done = SimpleNamespace(stdout="out", returncode=0, stderr="")
+        with mock.patch.object(ci_machine, "run", return_value=done) as run:
+            self.assertEqual("out", gh_bounded.gh(["api"], input="in", cwd="d", timeout=5))
+        run.assert_called_once_with(["gh", "api"], capture_output=True, input_text="in", cwd="d", timeout=5)
+
+    def test_registry_wait_probes_and_sleeps_through_the_machine(self) -> None:
+        answers = [SimpleNamespace(stdout="503\n"), SimpleNamespace(stdout="200\n")]
+        with mock.patch.object(ci_machine, "run", side_effect=answers), mock.patch.object(ci_machine, "sleep") as sleep, \
+                mock.patch.object(ci_machine, "monotonic", side_effect=[0.0, 1.0, 2.0, 9.0]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual("200", wait_out_registry_outage.wait_for("h", "lost", 600.0, 7.0)[0])
+        sleep.assert_called_once_with(7.0)
+
+    def test_the_convergence_pair_is_read_through_the_machine_runner(self) -> None:
+        pin = SimpleNamespace(stdout="corpus-1 extra\n")
+        fills = SimpleNamespace(stdout="b a\n")
+        with mock.patch.object(ci_machine, "run", side_effect=[pin, fills]) as run:
+            self.assertEqual("corpus-1 extra a b", convergence_forge.pair_of("pl"))
+        self.assertEqual(["fills", "pl", "corpus-1"], run.call_args_list[1].args[0][2:])
 
 
 if __name__ == "__main__":

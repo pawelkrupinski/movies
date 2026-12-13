@@ -100,14 +100,12 @@ effect	scripts/ci/allow_list_rules.py	1
 effect	scripts/ci/archive_recording.py:files	8
 effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/build_image.py:files	4
-effect	scripts/ci/cgroup_sampler.py	2
+effect	scripts/ci/cgroup_sampler.py	1
 effect	scripts/ci/cgroup_sampler.py:files	11
 effect	scripts/ci/check-security-headers.py:network	4
 effect	scripts/ci/ci_row_scope.py:files	5
 effect	scripts/ci/ci_trends.py	2
 effect	scripts/ci/close_mongo_tunnel.py:network	1
-effect	scripts/ci/convergence_forge.py	1
-effect	scripts/ci/convergence_paths.py:files	5
 effect	scripts/ci/countries_disagree.py	1
 effect	scripts/ci/countries_disagree.py:files	2
 effect	scripts/ci/coupling_splits.py:files	2
@@ -120,12 +118,9 @@ effect	scripts/ci/family_flips_report.py:files	4
 effect	scripts/ci/family_shards.py:files	2
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/grafana_otlp.py:network	2
-effect	scripts/ci/identity_drift_check.py	2
 effect	scripts/ci/identity_drift_check_replay.py	1
 effect	scripts/ci/identity_drift_check_replay.py:files	2
 effect	scripts/ci/identity_family_nightly.py:files	4
-effect	scripts/ci/identity_findings_report.py	1
-effect	scripts/ci/identity_findings_report.py:files	3
 effect	scripts/ci/identity_live_drift.py	1
 effect	scripts/ci/job_metrics.py:files	16
 effect	scripts/ci/job_metrics.py:network	1
@@ -154,7 +149,6 @@ effect	scripts/ci/trend_github.py	2
 effect	scripts/ci/trend_github.py:network	2
 effect	scripts/ci/wait_for_mongo_tunnel.py	2
 effect	scripts/ci/wait_for_mongo_tunnel.py:files	8
-effect	scripts/ci/wait_out_registry_outage.py	2
 effect	scripts/ci/xcuitest_each_class_alone.py	1
 effect	scripts/ci_sbt.py	1
 effect	scripts/ci_sbt.py:files	7
@@ -609,7 +603,6 @@ mixed	scripts/ci/identity_drift_check_store.py:Store.keep	6
 mixed	scripts/ci/identity_family_nightly.py:Cache.fetch	3
 mixed	scripts/ci/identity_family_nightly.py:Cache.keep	3
 mixed	scripts/ci/identity_family_nightly.py:Walk.reach_argument	5
-mixed	scripts/ci/identity_findings_report.py:download	3
 mixed	scripts/ci/identity_judgements_lint.py:slice_replay.replay	7
 mixed	scripts/ci/identity_takes_check_base.py:LocalHistory.base	3
 mixed	scripts/ci/identity_takes_check_base.py:LocalHistory.fetch	3
