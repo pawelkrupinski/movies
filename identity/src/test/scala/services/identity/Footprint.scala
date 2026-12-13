@@ -11,6 +11,11 @@ object Footprint {
   /** What `second`, a record equal to `first`, holds beyond it, in bytes. */
   def beside(first: AnyRef, second: AnyRef): Long = of(first, second).totalSize - of(first).totalSize
 
+  /** How many instances of `kind` `roots` hold beyond what `others` reach: a difference of two totals taken in one parse
+   *  each, never a layout's `subtract`, which keys objects by ADDRESS (a collection between two layouts moves them). */
+  def instancesBeside(roots: Seq[AnyRef], others: Seq[AnyRef], kind: Class[?]): Long =
+    of(roots ++ others*).getClassCounts.count(kind) - of(others*).getClassCounts.count(kind)
+
   /** The small values ([[services.identity.measures.RecordValues]]) two equal records hold as two instances: the names of
    *  the fields whose values are equal but not one -- a country list by its codes. */
   def unsharedSmallValues(a: services.identity.measures.Film, b: services.identity.measures.Film): Seq[String] =

@@ -63,13 +63,15 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
 
   /** What the corpus holds beside its node evidence, after every event of `seed`'s sequence, and the films it holds a
    *  candidate of: its records, their candidates and its indexes. */
-  private def heldBesideEvidence(seed: Long): (org.openjdk.jol.info.GraphLayout, LiveCorpus, FillingLookups, Set[Int]) = {
+  private def heldBesideEvidence(seed: Long): (Class[?] => Long, LiveCorpus, FillingLookups, Set[Int]) = {
     val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val live    = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     random.events.foreach(take(live, _, lookups))
     val evidence = random.held.values.flatMap(live.evidenceOf).toSeq
-    val layout   = Footprint.of(live).subtract(Footprint.of((Seq[AnyRef](normalizer, PinConstraints(Nil), TitleDecorations.None) ++ evidence)*))
+    val evidenceRoots = Seq[AnyRef](normalizer, PinConstraints(Nil), TitleDecorations.None) ++ evidence
+    // instances of a class the corpus holds beyond its evidence: a difference of two totals, never a layout's address-keyed `subtract`
+    val layout = (kind: Class[?]) => Footprint.instancesBeside(Seq(live), evidenceRoots, kind)
     (layout, live, lookups, lookups.namedFilms.filter(live.candidate(_).isDefined).map(_.value))
   }
 
@@ -110,9 +112,9 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       val retitled = films.count(id => live.candidate(TmdbId(id)).map(_.film.alternativeTitles) !=
         lookups.film(TmdbId(id)).answered.flatten.map(_.alternativeTitles).orElse(live.candidate(TmdbId(id)).map(_ => Nil)))
       Seq(
-        Option.when(layout.getClassCounts.count(titleForm) > 0)(s"seed $seed: ${layout.getClassCounts.count(titleForm)} title forms held on records"),
-        Option.when(layout.getClassCounts.count(candidate) > films.size + retitled)(
-          s"seed $seed: ${layout.getClassCounts.count(candidate)} candidates held of ${films.size} films, $retitled retitled")
+        Option.when(layout(titleForm) > 0)(s"seed $seed: ${layout(titleForm)} title forms held on records"),
+        Option.when(layout(candidate) > films.size + retitled)(
+          s"seed $seed: ${layout(candidate)} candidates held of ${films.size} films, $retitled retitled")
       ).flatten
     } shouldBe empty
   }
@@ -157,9 +159,9 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       val hits    = heldField[LiveCorpus.FilmMap[Map[CandidateQuery, Hit]]](live, "bestHits")
       val recorded = hits.collect { case (id, byQuery) if records.get(id).exists(_.answered.flatten.isDefined) => byQuery.values }.flatten.toSeq
       val films    = records.values.flatMap(_.answered.flatten).toSeq
-      val beside   = Footprint.of(recorded*).subtract(Footprint.of(films*))
-      Seq(classOf[String], classOf[Some[?]]).flatMap(kind => Option.when(beside.getClassCounts.count(kind) > 0)(
-        s"seed $seed: ${beside.getClassCounts.count(kind)} ${kind.getSimpleName}s held by ${recorded.size} hits beside their records"))
+      val beside   = (kind: Class[?]) => Footprint.instancesBeside(recorded, films, kind)
+      Seq(classOf[String], classOf[Some[?]]).flatMap(kind => Option.when(beside(kind) > 0)(
+        s"seed $seed: ${beside(kind)} ${kind.getSimpleName}s held by ${recorded.size} hits beside their records"))
     } shouldBe empty
   }
 }
