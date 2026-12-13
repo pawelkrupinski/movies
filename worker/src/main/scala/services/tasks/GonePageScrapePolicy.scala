@@ -39,7 +39,7 @@ final class GonePageScrapePolicy(archive: ScrapeArchiveReader) extends Logging {
    *  issue) when it is broken past that. */
   def reportScrapeFailure(cinema: Cinema, failure: Exception, startedAt: Instant, elapsedMillis: Long): Unit =
     if (ScrapeErrors.isTransientHttpError(failure) || readWithin(cinema, BrokenFor, startedAt))
-      logger.warn(s"Failed to refresh ${cinema.displayName} after ${elapsedMillis}ms: ${failure.getMessage}")
+      logger.warn(s"Failed to refresh ${cinema.displayName} after ${elapsedMillis}ms: ${tools.FailureText.of(failure)}")
     else
       logger.error(s"Failed to refresh ${cinema.displayName} after ${elapsedMillis}ms", failure)
 

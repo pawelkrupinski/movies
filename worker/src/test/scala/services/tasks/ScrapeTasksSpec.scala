@@ -340,15 +340,27 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   // minutes filed a Sentry ERROR, and the next scrape was fine and stayed fine. An ERROR is a page to
   // act on; a parser that read the venue within the last day is a hiccup, so it is a WARN, and a
   // venue broken for a day (or never read at all) still files one, with its stack.
-  private def levelOfParseFailure(lastSuccess: Option[Instant]): Seq[ch.qos.logback.classic.Level] = {
-    val scraper = new StubCinemaScraper(Multikino, throw new IllegalArgumentException("requirement failed: no '#Detail'"))
+  private def levelOfParseFailure(lastSuccess: Option[Instant]): Seq[ch.qos.logback.classic.Level] =
+    scrapeFailureLogged(new IllegalArgumentException("requirement failed: no '#Detail'"), lastSuccess).map(_.getLevel)
+
+  /** What a plain scrape failing with `failure` logs at WARN and above, the venue last read at `lastSuccess`. */
+  private def scrapeFailureLogged(failure: => Exception, lastSuccess: Option[Instant]): Seq[ch.qos.logback.classic.spi.ILoggingEvent] = {
+    val scraper = new StubCinemaScraper(Multikino, throw failure)
     val archive = new InMemoryScrapeArchiveRepository
     lastSuccess.foreach(at => archive.record(ScrapeAttempt(Multikino, None, at, listingComplete = true, films = movieAt(Multikino))))
     val h = ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), freshRunner(),
       new InMemoryFreshnessStore, clock = specClock, scrapeArchive = archive)
     tools.LogCapture.thisThread(classOf[GonePageScrapePolicy].getName, Some(ch.qos.logback.classic.Level.WARN)) {
       h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
-    }.map(_.getLevel)
+    }
+  }
+
+  // 46 prod WARNs a week read "Failed to refresh Kino Astra after 4786ms: null" (2026-12-06..13): an exception with
+  // no message hid what failed. The line names it as the archive records it, its class when it says nothing.
+  it should "name a failure that has no message by its class in the WARN line" in {
+    scrapeFailureLogged(new NullPointerException(), Some(specClock.instant().minusSeconds(3600)))
+      .map(_.getFormattedMessage.replaceAll("after \\d+ms", "after Nms")) shouldBe
+      Seq(s"Failed to refresh ${Multikino.displayName} after Nms: java.lang.NullPointerException")
   }
 
   it should "log a parse failure at WARN, not ERROR, when the venue scraped fine within the last day" in {
