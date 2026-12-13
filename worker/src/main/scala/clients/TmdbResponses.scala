@@ -1,6 +1,6 @@
 package clients
 
-import models.{TmdbId, TmdbPersonId}
+import models.{ImdbId, TmdbId, TmdbPersonId, WikidataId}
 import java.util.Locale
 
 import play.api.libs.json.*
@@ -11,6 +11,7 @@ import play.api.libs.json.*
  * by construction what the client would have made of the body. Pure — no HTTP, no key.
  */
 object TmdbResponses {
+  import TmdbWire.*
 
   /** A title search's results, most popular first. */
   def popularFirst(body: String): Seq[TmdbClient.SearchResult] =
@@ -18,64 +19,78 @@ object TmdbResponses {
 
   /** A title search's results in TMDB's OWN order. */
   def rankedResults(body: String): Seq[TmdbClient.SearchResult] =
-    (Json.parse(body) \ "results").asOpt[JsArray].map(movieArray).getOrElse(Seq.empty)
+    Json.parse(body).as[Page[FilmRow]].results.flatMap(searchResult(_, withOverview = true))
 
   /** A person search's people, those TMDB knows for directing first, in its order otherwise. */
   def personCandidates(body: String): Seq[TmdbPersonId] = {
-    val rows = arrayAt(Json.parse(body) \ "results")
-    val (directing, others) = rows.partition(r => (r \ "known_for_department").asOpt[String].contains("Directing"))
-    (directing ++ others).flatMap(r => (r \ "id").asOpt[Int].map(TmdbPersonId(_))).distinct
+    val (directing, others) = Json.parse(body).as[Page[IdRow]].results.partition(_.knownForDepartment.contains("Directing"))
+    (directing ++ others).flatMap(_.id.map(TmdbPersonId(_))).distinct
   }
 
   /** A change list's page: the films (or people) TMDB edited in the window, and how many pages it has. */
   def changedIds(body: String): (Seq[TmdbId], Int) = {
-    val js = Json.parse(body)
-    (arrayAt(js \ "results").flatMap(r => (r \ "id").asOpt[Int].map(TmdbId(_))),
-      (js \ "total_pages").asOpt[Int].getOrElse(1))
+    val page = Json.parse(body).as[Page[IdRow]]
+    (page.results.flatMap(_.id.map(TmdbId(_))), page.totalPages.getOrElse(1))
   }
 
   /** One film's edits in the window, a [[TmdbClient.MovieEdit]] per changed key. */
   def movieEdits(body: String): Seq[TmdbClient.MovieEdit] =
-    arrayAt(Json.parse(body) \ "changes").flatMap { change =>
-      (change \ "key").asOpt[String].map { key =>
-        val items  = (change \ "items").asOpt[Seq[JsValue]].getOrElse(Nil)
-        val values = items.flatMap(i => Seq(i \ "value", i \ "original_value").flatMap(_.toOption))
-        TmdbClient.MovieEdit(key, items.flatMap(i => (i \ "iso_639_1").asOpt[String]).filter(_.nonEmpty).toSet,
-          values.flatMap(v => (v \ "job").asOpt[String]).toSet,
-          values.flatMap(v => (v \ "person_id").asOpt[Int].map(TmdbPersonId(_)).zip((v \ "department").asOpt[String])).distinct)
+    Json.parse(body).as[Changes].changes.flatMap { change =>
+      change.key.map { key =>
+        val values = change.items.flatMap(i => Seq(i.value, i.originalValue).flatten)
+        TmdbClient.MovieEdit(key, change.items.flatMap(_.language).filter(_.nonEmpty).toSet,
+          values.flatMap(_.job).toSet,
+          values.flatMap(v => v.personId.map(TmdbPersonId(_)).zip(v.department)).distinct)
       }
     }
 
   /** A person's films credited in `department` (crew), once each, in TMDB's order. */
   def creditsIn(body: String, department: String): Seq[TmdbClient.SearchResult] =
-    arrayAt(Json.parse(body) \ "crew")
-      .filter(c => (c \ "department").asOpt[String].contains(department))
-      .flatMap(searchResult(_, withOverview = false))
+    Json.parse(body).as[PersonCredits].crew
+      .filter(_.department.contains(department))
+      .flatMap(c => searchResult(c.film, withOverview = false))
       .distinctBy(_.id)
 
   /** A find-by-external-id's films, most popular first. */
   def findMovieResults(body: String): Seq[TmdbClient.SearchResult] =
-    (Json.parse(body) \ "movie_results").asOpt[JsArray]
-      .map(movieArray).getOrElse(Seq.empty).sortBy(-_.popularity)
-
-  private def movieArray(array: JsArray): Seq[TmdbClient.SearchResult] =
-    array.value.toSeq.flatMap(searchResult(_, withOverview = true))
+    Json.parse(body).as[Find].movieResults.flatMap(searchResult(_, withOverview = true)).sortBy(-_.popularity)
 
   /** One film row of a search, a find or a person's credits — those carry no overview. */
-  private def searchResult(js: JsValue, withOverview: Boolean): Option[TmdbClient.SearchResult] =
-    (js \ "id").asOpt[Int].map(TmdbId(_)).map { id =>
+  private def searchResult(row: FilmRow, withOverview: Boolean): Option[TmdbClient.SearchResult] =
+    row.id.map(TmdbId(_)).map { id =>
       TmdbClient.SearchResult(
         id            = id,
-        title         = (js \ "title").asOpt[String].getOrElse(""),
-        originalTitle = (js \ "original_title").asOpt[String],
-        releaseYear   = TmdbJson.releaseYear(js),
-        popularity    = (js \ "popularity").asOpt[Double].getOrElse(0.0),
-        overview      = if (withOverview) (js \ "overview").asOpt[String].filter(_.nonEmpty) else None
+        title         = row.title.getOrElse(""),
+        originalTitle = row.originalTitle,
+        releaseYear   = TmdbJson.releaseYear(row.releaseDate),
+        popularity    = row.popularity.getOrElse(0.0),
+        overview      = if (withOverview) row.overview.filter(_.nonEmpty) else None
       )
     }
 
-  /** The array at `at`, or none. */
-  def arrayAt(at: JsLookupResult): Seq[JsValue] = at.asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
+  /** Every person id credited anywhere on a movie's `/credits` crew. */
+  def crewPersonIds(body: String): Set[TmdbPersonId] =
+    Json.parse(body).as[MovieCredits].crew.flatMap(_.id.map(TmdbPersonId(_))).toSet
+
+  /** The Director-job names of a movie's `/credits`, both the localised and the native-script one. */
+  def directorNames(body: String): Set[String] =
+    Json.parse(body).as[MovieCredits].crew
+      .filter(_.job.exists(TmdbJson.Director.contains))
+      .flatMap(c => Seq(c.name, c.originalName).flatten)
+      .filter(_.nonEmpty)
+      .toSet
+
+  /** A movie's `/external_ids`: the IMDb and Wikidata ids it carries, each only when it has its id's prefix. */
+  def externalIds(body: String): TmdbClient.ExternalIds = {
+    val wire = Json.parse(body).as[ExternalIds]
+    TmdbClient.ExternalIds(
+      imdbId     = wire.imdbId.filter(_.startsWith("tt")).map(ImdbId(_)),
+      wikidataId = wire.wikidataId.filter(_.startsWith("Q")).map(WikidataId(_)))
+  }
+
+  /** A movie's production-language original title, from `/movie/{id}` asked without a language. */
+  def originalTitle(body: String): Option[String] =
+    Json.parse(body).as[Movie].originalTitle.filter(_.nonEmpty)
 
   /** The `certification` for `country` (ISO-3166-1, e.g. "GB"/"DE"/"PL") from a
    *  release-dates block: the matching `results[].iso_3166_1` entry's first non-blank
@@ -87,25 +102,27 @@ object TmdbResponses {
    *  `/movie/{id}/release_dates` body and the `release_dates` value appended to a detail
    *  response are the same `{id, results[]}` shape. */
   def certificationFor(js: JsValue, country: String): Option[String] =
-    arrayAt(js \ "results")
-      .find(r => (r \ "iso_3166_1").asOpt[String].contains(country))
-      .flatMap(r => arrayAt(r \ "release_dates")
-        .flatMap(rd => (rd \ "certification").asOpt[String]).map(_.trim).find(_.nonEmpty))
+    certificationIn(js.as[ReleaseDates], country)
+
+  private def certificationIn(block: ReleaseDates, country: String): Option[String] =
+    block.results
+      .find(_.country.contains(country))
+      .flatMap(_.releaseDates.flatMap(_.certification).map(_.trim).find(_.nonEmpty))
 
   /** `/movie/{id}?language=en-US&append_to_response=alternative_titles` → the English title, year
    *  and US release title the ratings resolve their URLs by. */
   def details(js: JsValue): TmdbClient.Details = {
+    val movie = js.as[Movie]
     // Prefer the "untyped" US alt-title (an actual release title) over
     // ones tagged as "alternative spelling" / "working title" / "informal".
-    val usAltTitles = arrayAt(js \ "alternative_titles" \ "titles")
-      .filter(t => (t \ "iso_3166_1").asOpt[String].contains("US"))
+    val usAltTitles = movie.alternativeTitles.toSeq.flatMap(_.titles).filter(_.country.contains("US"))
     val usTitle = usAltTitles
-      .find(t => (t \ "type").asOpt[String].forall(_.isEmpty))
+      .find(_.kind.forall(_.isEmpty))
       .orElse(usAltTitles.headOption)
-      .flatMap(t => (t \ "title").asOpt[String].filter(_.nonEmpty))
+      .flatMap(_.title.filter(_.nonEmpty))
     TmdbClient.Details(
-      englishTitle = (js \ "title").asOpt[String].filter(_.nonEmpty),
-      releaseYear  = TmdbJson.releaseYear(js),
+      englishTitle = movie.title.filter(_.nonEmpty),
+      releaseYear  = TmdbJson.releaseYear(movie.releaseDate),
       usTitle      = usTitle
     )
   }
@@ -114,27 +131,24 @@ object TmdbResponses {
    *  fields, in `language`. `poster` is the best portrait poster `/images` offered, if any; without one
    *  the record's own `poster_path` stands. */
   def fullDetails(js: JsValue, language: Locale, poster: Option[String]): TmdbClient.FullDetails = {
-    val crew = arrayAt(js \ "credits" \ "crew")
-    val cast = arrayAt(js \ "credits" \ "cast")
-    val directors = TmdbJson.crewWith(crew, TmdbJson.Director)
-      .flatMap(c => (c \ "name").asOpt[String]).filter(_.nonEmpty)
+    val movie = js.as[Movie]
+    val credits = movie.credits.getOrElse(MovieCredits(Nil, Nil))
+    val directors = credits.crew.filter(_.job.exists(TmdbJson.Director.contains)).flatMap(_.name).filter(_.nonEmpty)
     // Writers too: a venue prints the writer as often as the director ("Drzewo
     // magii" is directed by Ben Gregor and written by Simon Farnaby), and the
     // verdict on a candidate asks whether the credited name is on the CREW.
-    val writers = crew
-      .filter(c => (c \ "job").asOpt[String].exists(TmdbClient.WritingJobs.contains))
-      .flatMap(c => (c \ "name").asOpt[String]).filter(_.nonEmpty).distinct
-    val topCast = cast
-      .sortBy(c => (c \ "order").asOpt[Int].getOrElse(Int.MaxValue))
-      .flatMap(c => (c \ "name").asOpt[String]).filter(_.nonEmpty)
+    val writers = credits.crew
+      .filter(_.job.exists(TmdbClient.WritingJobs.contains))
+      .flatMap(_.name).filter(_.nonEmpty).distinct
+    val topCast = credits.cast
+      .sortBy(_.order.getOrElse(Int.MaxValue))
+      .flatMap(_.name).filter(_.nonEmpty)
       .take(MaxCastNames)
-    val countries = arrayAt(js \ "production_countries")
-      .flatMap(c => (c \ "name").asOpt[String]).filter(_.nonEmpty)
+    val countries = movie.productionCountries.flatMap(_.name).filter(_.nonEmpty)
     // Deployment-language genre names. TMDB returns the `genres` field
     // pre-localised in the requested language ("Dramat"/"Drama") —
     // no separate id→name lookup needed.
-    val genres = arrayAt(js \ "genres")
-      .flatMap(g => (g \ "name").asOpt[String]).filter(_.nonEmpty)
+    val genres = movie.genres.flatMap(_.name).filter(_.nonEmpty)
       .map(models.GenreNames.canonical(_, language)).distinct
     // Per-country age rating (BBFC "12A", FSK "16", …) out of the APPENDED
     // `release_dates` block, selecting the DEPLOYMENT country's certification. A
@@ -144,19 +158,19 @@ object TmdbResponses {
     // venue, since only the three big chains label a certificate. Best-effort: a
     // body without the block yields None. Verbatim — TMDB's own label for that country.
     val ageRating = Option(language.getCountry).filter(_.nonEmpty).flatMap(country =>
-      (js \ "release_dates").toOption.flatMap(certificationFor(_, country)))
+      movie.releaseDates.flatMap(certificationIn(_, country)))
     TmdbClient.FullDetails(
-      title         = (js \ "title").asOpt[String].filter(_.nonEmpty),
-      originalTitle = (js \ "original_title").asOpt[String].filter(_.nonEmpty),
-      synopsis      = (js \ "overview").asOpt[String].filter(_.nonEmpty),
+      title         = movie.title.filter(_.nonEmpty),
+      originalTitle = movie.originalTitle.filter(_.nonEmpty),
+      synopsis      = movie.overview.filter(_.nonEmpty),
       director      = directors,
       writers       = writers,
       cast          = topCast,
-      runtimeMinutes= (js \ "runtime").asOpt[Int].filter(_ > 0),
-      releaseYear   = TmdbJson.releaseYear(js),
+      runtimeMinutes= movie.runtime.filter(_ > 0),
+      releaseYear   = TmdbJson.releaseYear(movie.releaseDate),
       countries     = countries,
       genres        = genres,
-      posterUrl     = poster.orElse((js \ "poster_path").asOpt[String].filter(_.nonEmpty).map(p => s"${TmdbClient.PosterBase}$p")),
+      posterUrl     = poster.orElse(movie.posterPath.filter(_.nonEmpty).map(p => s"${TmdbClient.PosterBase}$p")),
       ageRating     = ageRating
     )
   }
@@ -167,19 +181,18 @@ object TmdbResponses {
 
   /** `/movie/{id}/images` → its poster variants, each with its language, shape and votes. */
   def posters(body: String): Seq[TmdbClient.PosterImage] =
-    arrayAt(Json.parse(body) \ "posters")
-      .flatMap { js =>
-        (js \ "file_path").asOpt[String].filter(_.nonEmpty).map { fp =>
-          TmdbClient.PosterImage(
-            filePath    = fp,
-            language    = (js \ "iso_639_1").asOpt[String].filter(_.nonEmpty),
-            aspectRatio = (js \ "aspect_ratio").asOpt[Double].getOrElse(0.0),
-            voteAverage = (js \ "vote_average").asOpt[Double].getOrElse(0.0),
-            width       = (js \ "width").asOpt[Int].getOrElse(0),
-            voteCount   = (js \ "vote_count").asOpt[Int].getOrElse(0)
-          )
-        }
+    Json.parse(body).as[Images].posters.flatMap { row =>
+      row.filePath.filter(_.nonEmpty).map { fp =>
+        TmdbClient.PosterImage(
+          filePath    = fp,
+          language    = row.language.filter(_.nonEmpty),
+          aspectRatio = row.aspectRatio.getOrElse(0.0),
+          voteAverage = row.voteAverage.getOrElse(0.0),
+          width       = row.width.getOrElse(0),
+          voteCount   = row.voteCount.getOrElse(0)
+        )
       }
+    }
 
   /** Pick the best *portrait* poster URL from a `/images` poster set,
    *  preferring artwork tagged with the DEPLOYMENT's language. Drops

@@ -1,6 +1,6 @@
 package clients
 
-import models.{ImdbId, TmdbId, TmdbPersonId, WikidataId}
+import models.{ImdbId, TmdbId, TmdbPersonId}
 import java.util.Locale
 
 import _root_.tools.{HttpFetch, HttpStatusException}
@@ -148,11 +148,7 @@ class HttpTmdbClient(
    *  [[WikidataClient]] can harvest the remaining film-database ids. */
   def externalIds(tmdbId: TmdbId): TmdbClient.ExternalIds = authHeader.map { auth =>
     val body = httpGet(s"$ApiBase/movie/$tmdbId/external_ids${apiKeyParameter("?")}", auth)
-    val js   = Json.parse(body)
-    TmdbClient.ExternalIds(
-      imdbId     = (js \ "imdb_id").asOpt[String].filter(_.startsWith("tt")).map(ImdbId(_)),
-      wikidataId = (js \ "wikidata_id").asOpt[String].filter(_.startsWith("Q")).map(WikidataId(_))
-    )
+    TmdbResponses.externalIds(body)
   }.getOrElse(TmdbClient.ExternalIds(None, None))
 
   /** Reverse lookup: find a TMDB movie record by its IMDB id. Used when the
@@ -173,7 +169,7 @@ class HttpTmdbClient(
    */
   def originalTitle(tmdbId: TmdbId): Option[String] = authHeader.flatMap { auth =>
     val body = httpGet(s"$ApiBase/movie/$tmdbId${apiKeyParameter("?")}", auth)
-    (Json.parse(body) \ "original_title").asOpt[String].filter(_.nonEmpty)
+    TmdbResponses.originalTitle(body)
   }
 
 
@@ -226,9 +222,7 @@ class HttpTmdbClient(
    *  TMDB has no credits; THROWS when the call fails — a failed read is not "nobody". */
   def crewIds(tmdbId: TmdbId): Set[TmdbPersonId] = authHeader.map { auth =>
     val body = orEmptyWhenUnknown(httpGet(s"$ApiBase/movie/$tmdbId/credits${apiKeyParameter("?")}", auth))
-    TmdbResponses.arrayAt(Json.parse(body) \ "crew")
-      .flatMap(c => (c \ "id").asOpt[Int].map(TmdbPersonId(_)))
-      .toSet
+    TmdbResponses.crewPersonIds(body)
   }.getOrElse(Set.empty)
 
   /** Director name(s) credited on a TMDB movie. Empty when TMDB has no
@@ -238,15 +232,9 @@ class HttpTmdbClient(
    *  Grizzly Falls 1999 and the 2026 Helgestad document) the directors disagree. */
   def directorsFor(tmdbId: TmdbId): Set[String] = authHeader.map { auth =>
     val body = orEmptyWhenUnknown(httpGet(s"$ApiBase/movie/$tmdbId/credits${apiKeyParameter("?")}", auth))
-    TmdbJson.crewWith(TmdbResponses.arrayAt(Json.parse(body) \ "crew"), TmdbJson.Director)
-      .flatMap { c =>
-        // Include both the localised `name` and the native-script `original_name`
-        // so that cinemas reporting a director in their native script (e.g. "张钢"
-        // for a Chinese director TMDB lists as "Gang Zhang") still match.
-        Seq("name", "original_name").flatMap(f => (c \ f).asOpt[String])
-      }
-      .filter(_.nonEmpty)
-      .toSet
+    // Both the localised `name` and the native-script `original_name`, so that cinemas reporting a director in
+    // their native script (e.g. "张钢" for a Chinese director TMDB lists as "Gang Zhang") still match.
+    TmdbResponses.directorNames(body)
   }.getOrElse(Set.empty)
 
   /** One TMDB `/movie/{id}?language=<deployment>&append_to_response=credits,release_dates`
