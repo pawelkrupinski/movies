@@ -4,7 +4,7 @@ import java.time.{LocalDate, LocalDateTime}
 
 
 import org.jsoup.Jsoup
-import play.api.libs.json.{JsArray, Json}
+import play.api.libs.json.Json
 import services.cinemas.common.{ScrapeClock, ScrapeImages}
 import tools.TimeValue
 
@@ -34,14 +34,12 @@ object TicketManagerFeed {
    *  skipped. Anything but an array — an error object, an HTML page — is no
    *  programme, and throws rather than landing as an empty one. */
   def screenings(body: String, siteRoot: String): Seq[Screening] = {
-    val records = Json.parse(body) match {
-      case array: JsArray => array.value.toSeq
-      case other          => throw new IllegalStateException(s"$siteRoot feed is not an array: ${other.toString.take(120)}")
-    }
+    val records = Json.parse(body).validate[Seq[TicketManagerWire.Record]](using TicketManagerWire.feedReads).getOrElse(
+      throw new IllegalStateException(s"$siteRoot feed is not an array: ${body.take(120)}"))
     records.flatMap { record =>
-      val fragment = Jsoup.parseBodyFragment((record \ "title").asOpt[String].getOrElse(""), siteRoot)
+      val fragment = Jsoup.parseBodyFragment(record.title.getOrElse(""), siteRoot)
       for {
-        day   <- (record \ "date").asOpt[String].flatMap(stamp => TimeValue.of(LocalDate.parse(stamp.take(10))))
+        day   <- record.date.flatMap(stamp => TimeValue.of(LocalDate.parse(stamp.take(10))))
         title <- Option(fragment.selectFirst("p.event-title")).map(_.text.trim).filter(_.nonEmpty)
         hour  <- Option(fragment.selectFirst("p.event-hour")).flatMap(p => ScreeningHour.findFirstMatchIn(p.text))
         time  <- ScrapeClock.parseHHmm(hour.group(1).replace('.', ':'))

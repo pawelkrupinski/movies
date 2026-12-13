@@ -7,8 +7,7 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.{JsValue, Json}
-import services.cinemas.common.ScraperParse.jsonText
+import play.api.libs.json.Json
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -99,7 +98,7 @@ object IksorisCalendarClient {
    *  calendar at all (`{"status":"error"}`) throws: read as a month without
    *  screenings, this month's would turn a failed scrape into a white one. */
   private[pl] def scheduledDays(calendarJson: String): Seq[LocalDate] = {
-    val html = (Json.parse(calendarJson) \ "kalendarzHtml").asOpt[String].getOrElse(
+    val html = Json.parse(calendarJson).as[IksorisWire.Calendar].html.getOrElse(
       throw new IllegalStateException(s"iKsoris calendar reply carries no kalendarzHtml: ${calendarJson.take(200)}"))
     Jsoup.parse(html).select("button.kalendarz-terminow-dzien.dzien-z-terminami[data-day]").asScala.toSeq
       .flatMap(button => TimeValue.of(LocalDate.parse(button.attr("data-day")))).distinct
@@ -107,11 +106,11 @@ object IksorisCalendarClient {
 
   /** A day reply's showings; a reply without its `data` array throws — the
    *  calendar marked this day as scheduled, so "no data" is a failed read. */
-  private[pl] def dayShowings(dayJson: String): Seq[JsValue] =
-    (Json.parse(dayJson) \ "data").asOpt[Seq[JsValue]].getOrElse(
+  private[pl] def dayShowings(dayJson: String): Seq[IksorisWire.Showing] =
+    Json.parse(dayJson).as[IksorisWire.Day].showings.getOrElse(
       throw new IllegalStateException(s"iKsoris day reply carries no data: ${dayJson.take(200)}"))
 
-  def parse(days: Seq[Seq[JsValue]], cinema: Cinema): Seq[CinemaMovie] = {
+  def parse(days: Seq[Seq[IksorisWire.Showing]], cinema: Cinema): Seq[CinemaMovie] = {
     val slots = days.flatten.flatMap(showing)
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format)) { (title, group, showtimes) =>
       CinemaMovie(
@@ -123,20 +122,18 @@ object IksorisCalendarClient {
     }
   }
 
-  private def showing(js: JsValue): Option[RawSlot] = {
-    def field(key: String) = jsonText(js \ key)
+  private def showing(js: IksorisWire.Showing): Option[RawSlot] =
     for {
-      rawTitle        <- field("wydarzenie")
+      rawTitle        <- js.title
       (title, format) <- Some(FormatTags.extractFormatTags(CycleSuffix.replaceFirstIn(rawTitle, ""))).filter(_._1.nonEmpty)
-      dateTime        <- field("czas").collect { case WhenPat(date, time) =>
+      dateTime        <- js.when.collect { case WhenPat(date, time) =>
                            ScrapeClock.parseHHmm(time).map(LocalDateTime.of(LocalDate.parse(date), _)) }.flatten
     } yield RawSlot(
       title    = title,
       rawTitle = rawTitle,
       dateTime = dateTime,
-      booking  = field("terminUrl").filter(_ != "#"),
-      format   = (format ++ field("jezyk").toList.flatMap(FormatTags.formatTokensIn)).distinct,
-      synopsis = field("wydarzenieOpis").map(_.replace("\r\n", "\n").replaceAll("\n{3,}", "\n\n"))
+      booking  = js.bookingUrl.filter(_ != "#"),
+      format   = (format ++ js.language.toList.flatMap(FormatTags.formatTokensIn)).distinct,
+      synopsis = js.synopsis.map(_.replace("\r\n", "\n").replaceAll("\n{3,}", "\n\n"))
     )
-  }
 }

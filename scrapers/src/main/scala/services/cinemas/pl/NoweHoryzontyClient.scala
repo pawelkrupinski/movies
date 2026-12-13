@@ -111,7 +111,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
 
   /** Pull the `lista` HTML blob out of a `rep.json` response. */
   private def listaHtml(body: String): Option[String] =
-    (Json.parse(body) \ "lista").asOpt[String].filter(_.trim.nonEmpty)   // not JSON: a failed read, thrown
+    Json.parse(body).as[NoweHoryzontyWire.Day].lista.filter(_.trim.nonEmpty)   // not JSON: a failed read, thrown
 
   /** Parse one day's `lista` blob: each `div.boks` is a film, its
    *  `div.seanserep a.xseans` anchors are that day's slots. The date is the

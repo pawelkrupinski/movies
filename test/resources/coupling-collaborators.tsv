@@ -1215,6 +1215,7 @@ services.cinemas.pl.IksorisBookingPage	data
 services.cinemas.pl.IksorisCalendarClient	collaborator
 services.cinemas.pl.IksorisOrigin$package	data
 services.cinemas.pl.IksorisRepertoireClient	collaborator
+services.cinemas.pl.IksorisWire	data
 services.cinemas.pl.IluzjonClient	collaborator
 services.cinemas.pl.KdkKrapkowiceClient	collaborator
 services.cinemas.pl.KinematografLodzClient	collaborator
@@ -1307,6 +1308,7 @@ services.cinemas.pl.KinotekaClient	collaborator
 services.cinemas.pl.McswElektrowniaCinemaClient	collaborator
 services.cinemas.pl.ModernEventsCalendarClient	collaborator
 services.cinemas.pl.ModernEventsCalendarPage	data
+services.cinemas.pl.ModernEventsWire	data
 services.cinemas.pl.MsiClient	collaborator
 services.cinemas.pl.MsiScraper	collaborator
 services.cinemas.pl.MultikinoCinemaId$package	data
@@ -1316,6 +1318,7 @@ services.cinemas.pl.MuranowClient	collaborator
 services.cinemas.pl.NckfClient	collaborator
 services.cinemas.pl.NoveKinoClient	collaborator
 services.cinemas.pl.NoweHoryzontyClient	collaborator
+services.cinemas.pl.NoweHoryzontyWire	data
 services.cinemas.pl.OkfIluzjaClient	collaborator
 services.cinemas.pl.PionierClient	collaborator
 services.cinemas.pl.PolishScraperKit	collaborator
@@ -1331,6 +1334,7 @@ services.cinemas.pl.SystemBiletowyClient	collaborator
 services.cinemas.pl.SystemBiletowyClient$package	data
 services.cinemas.pl.TeatrZiemiRybnickiejClient	collaborator
 services.cinemas.pl.TicketManagerFeed	data
+services.cinemas.pl.TicketManagerWire	data
 services.cinemas.pl.UjazdowskiClient	collaborator
 services.cinemas.pl.VisualTicketClient	collaborator
 services.cinemas.pl.VisualTicketLocationId$package	data

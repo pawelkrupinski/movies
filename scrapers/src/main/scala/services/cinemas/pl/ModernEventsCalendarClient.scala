@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import play.api.libs.json.{JsObject, JsString, Json}
+import play.api.libs.json.Json
 import services.cinemas.common.{AgeRating, PageDetails, FilmDetail, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -129,7 +129,7 @@ object ModernEventsCalendarClient {
   /** The HTML fragments of a `mec_<skin>_load_month` answer, joined — which
    *  field carries the day lists differs by skin, and the others hold none. */
   private def monthFragments(json: String): String =
-    Json.parse(json).asOpt[JsObject].toSeq.flatMap(_.values).collect { case JsString(fragment) => fragment }.mkString("\n")
+    Json.parse(json).asOpt[ModernEventsWire.Month].toSeq.flatMap(_.fragments).mkString("\n")
 
   private def slotsIn(html: String): Seq[Slot] =
     Jsoup.parse(html).select("article.mec-event-article").asScala.toSeq.flatMap(slotOf)
