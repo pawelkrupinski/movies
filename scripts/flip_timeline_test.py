@@ -13,7 +13,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -176,8 +175,8 @@ class FakeMirror:
     def scripts(self, marker):
         return [c[-1] for c in self.calls if c[0] == "mongosh" and f"// {marker}\n" in c[-1]]
 
-    def __call__(self, argv, stdin="", **_):
-        argv = argv + [stdin] if stdin else argv   # a mongosh script comes on stdin: kept as the call's last word
+    def __call__(self, argv, script="", **_):
+        argv = argv + [script] if script else argv   # a mongosh script comes on stdin: kept as the call's last word
         self.calls.append(argv)
         text = " ".join(argv)
         if argv[0].endswith("freshness"):
@@ -230,8 +229,8 @@ class TitleSearchTest(unittest.TestCase):
     def test_the_search_the_mirror_and_the_logs_get_is_that_pattern(self):
         calls = []
 
-        def run(argv, stdin="", **_):
-            calls.append(" ".join(argv + [stdin]))
+        def run(argv, script="", **_):
+            calls.append(" ".join(argv + [script]))
             return (0, "") if not argv[0].endswith("freshness") else (0, "uk fresh")
         with contextlib.redirect_stdout(io.StringIO()):
             timeline.main(["uk", "--title", "(IMAX) Sinners", "--dump", os.devnull], run=run, now=DAY / 1000, files=Files.in_memory())
@@ -461,18 +460,18 @@ class MirrorScriptTest(unittest.TestCase):
         # with "[Errno 7] Argument list too long" and 934 reversals were left UNCLASSIFIED
         import flip_timeline_gather as gather
         import flip_timeline_outside as outside
-        with tempfile.TemporaryDirectory() as bin_dir:
+        files = Files.here()
+        with files.scratch("flip-timeline-test-") as bin_dir:
             fake = os.path.join(bin_dir, "mongosh")
-            with open(fake, "w") as script:
-                script.write('#!/bin/sh\nwc -c | tr -d " "\n')     # answers the script's length, read from its stdin
+            files.write_text(fake, '#!/bin/sh\nfor word; do script=$word; done\nwc -c < "$script" | tr -d " "\n')   # the length of the script its last word names
             os.chmod(fake, 0o755)
             path = os.environ["PATH"]
             os.environ["PATH"] = bin_dir + os.pathsep + path
             try:
                 header = "const IDS = " + json.dumps([f"P\x00Cinema {i}\x00Film {i}\x00" for i in range(120000)]) + ";\n"
                 raw = {"notes": []}
-                args = argparse.Namespace(cc="uk")
-                got = gather._mongo(outside.run_command, raw, args, header, "// siblings\nprint(1);\n")
+                run = outside.scripted(outside.run_command, files)
+                got = gather._mongo(run, raw, argparse.Namespace(cc="uk"), header, "// siblings\nprint(1);\n")
             finally:
                 os.environ["PATH"] = path
         self.assertEqual((got, raw["notes"]), (len((header + "// siblings\nprint(1);\n").encode()), []))

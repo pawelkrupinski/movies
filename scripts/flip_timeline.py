@@ -111,4 +111,5 @@ def main(argv: list[str], run: Run, now: float, files: Files) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], outside.run_command, outside.wall(), Files.here()))
+    files = Files.here()
+    sys.exit(main(sys.argv[1:], outside.scripted(outside.run_command, files), outside.wall(), files))

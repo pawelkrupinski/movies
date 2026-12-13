@@ -49,8 +49,7 @@ def _header(args: argparse.Namespace, since: float, **extra: Any) -> str:
 
 def _mongo(run: Run, raw: Json, args: argparse.Namespace, header: str, query: str) -> Any:
     """One mirror script's JSON answer, or None (said in raw's notes) when it did not answer."""
-    # The script on stdin, never as an argument: a window's member ids make it megabytes, past the argument limit (E2BIG)
-    _, text = run(["mongosh", "--quiet", outside.mirror_url(args.cc), "--file", "/dev/stdin"], stdin=header + query)
+    _, text = run(["mongosh", "--quiet", outside.mirror_url(args.cc), "--file", outside.SCRIPT], script=header + query)
     try:
         return json.loads(text.strip().splitlines()[-1])
     except (ValueError, IndexError):
