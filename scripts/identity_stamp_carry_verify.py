@@ -5,30 +5,31 @@ Imported by identity_stamp_carry.py, which has put scripts/, scripts/lib and scr
 from __future__ import annotations
 
 import sys
+from identity_stamp_carry_context import Context  # noqa: E402
 from identity_stamp_carry_proof import STAMPS, Row, covered, proven_range, stamps_into, table_at  # noqa: E402
 from identity_stamp_carry_published import diff_id  # noqa: E402
 from identity_stamp_carry_transfer import transfer_refusals  # noqa: E402  (THE REBASE TRANSFER)
 from identity_stamp_carry_ranges import RANGES, cited_range  # noqa: E402  (THE QUEUE REWRITES)
-from pure_move_check import Undecidable  # noqa: E402
+from pure_move_git import Undecidable  # noqa: E402
 
 
-def row_refusals(r: Row, old: str, new: str, proofs: dict[tuple[str, str, str], tuple[set[str], list[str]]],
+def row_refusals(ctx: Context, r: Row, old: str, new: str, proofs: dict[tuple[str, str, str], tuple[set[str], list[str]]],
                  stamps: dict[str, dict[str, str]]) -> list[str]:
     """Why the added row `r` does not hold in the push old..new, proven where the push holds its range: the cited one,
     or the one the queue's picks rewrote it into (THE QUEUE REWRITES). `proofs` and `stamps` are shared by its rows."""
     label = f"{r.stamp} {r.digest[:12]} ({r.proof} {r.base[:12]}..{r.head[:12]})"
     if r.stamp not in STAMPS:
         return [f"{label}: no stamp {r.stamp}"]
-    found = cited_range(r.base, r.head, old, new)
+    found = cited_range(ctx, r.base, r.head, old, new)
     if found is None:
         return [f"{label}: it cites {r.head[:12]}, which is not in the pushed history, and no pushed range is its diff "
                 f"({RANGES} has no row of it, or the rebase changed what the range changes)"]
     base, head = found
     try:
-        why = proof_refusals(r, base, head, new, proofs) or transfer_refusals_at(r, base, head, new, stamps)
+        why = proof_refusals(ctx, r, base, head, new, proofs) or transfer_refusals_at(ctx, r, base, head, new, stamps)
         if why:
             return [f"{label}: {w}" for w in why]
-        stamps_into(stamps, [base, head])
+        stamps_into(ctx, stamps, [base, head])
     except Undecidable as e:
         return [f"{label}: {e}"]
     why = digest_refusals(r, base, head, stamps)
@@ -37,30 +38,30 @@ def row_refusals(r: Row, old: str, new: str, proofs: dict[tuple[str, str, str], 
     return [f"{label}: {w}" for w in why]
 
 
-def proof_refusals(r: Row, base: str, head: str, new: str,
+def proof_refusals(ctx: Context, r: Row, base: str, head: str, new: str,
                    proofs: dict[tuple[str, str, str], tuple[set[str], list[str]]]) -> list[str]:
     """Why r's proof, run again over base..head (once a push), does not carry r's stamp."""
     key = (r.proof, base, head)
     if key not in proofs:
-        proofs[key] = covered(*key, at=new, record=(r.head, r.base))
+        proofs[key] = covered(ctx, *key, at=new, record=(r.head, r.base))
     carried, why = proofs[key]
     if not carried:
         return why
     return [] if r.stamp in carried else [f"a {r.proof} proof does not carry {r.stamp}"]
 
 
-def transfer_refusals_at(r: Row, base: str, head: str, new: str, stamps: dict[str, dict[str, str]]) -> list[str]:
+def transfer_refusals_at(ctx: Context, r: Row, base: str, head: str, new: str, stamps: dict[str, dict[str, str]]) -> list[str]:
     """THE REBASE TRANSFER, held again: a what-if row's proof is of the range its run was of (the lane's commits before
     land's rebase, or the ones the row cites before the queue's picks), and stands for the pushed base..head only with the
     same patch and every stamp's digest equal at the two bases, each made here by the build. A pure-move row needs none:
     its proof was run again on the pushed commits themselves."""
     if r.proof != "what-if":
         return []
-    ran_base, _, recorded = proven_range(base, head, new, (r.head, r.base))
+    ran_base, _, recorded = proven_range(ctx, base, head, new, (r.head, r.base))
     if ran_base == base:
         return []
-    stamps_into(stamps, [ran_base, base])
-    return transfer_refusals(recorded, diff_id(base, head), stamps[ran_base], stamps[base])
+    stamps_into(ctx, stamps, [ran_base, base])
+    return transfer_refusals(recorded, diff_id(ctx, base, head), stamps[ran_base], stamps[base])
 
 
 def digest_refusals(r: Row, base: str, head: str, stamps: dict[str, dict[str, str]]) -> list[str]:
@@ -73,21 +74,21 @@ def digest_refusals(r: Row, base: str, head: str, stamps: dict[str, dict[str, st
     return refusals
 
 
-def added_rows(old: str, new: str) -> tuple[list[Row], list[str]]:
+def added_rows(ctx: Context, old: str, new: str) -> tuple[list[Row], list[str]]:
     """The rows the push adds to the table, and the refusals of a digest the table carries twice."""
-    before = {r.line() for r in table_at(old)}
-    after = table_at(new)
+    before = {r.line() for r in table_at(ctx, old)}
+    after = table_at(ctx, new)
     twice = sorted({f"{r.stamp} {r.digest[:12]}" for r in after if sum(1 for o in after if (o.stamp, o.digest) == (r.stamp, r.digest)) > 1})
     return [r for r in after if r.line() not in before], [f"one digest carried twice: {t}" for t in twice]
 
 
-def verify(rng: str) -> int:
+def verify(ctx: Context, rng: str) -> int:
     old, new = rng.split("..", 1)
-    added, refusals = added_rows(old, new)
+    added, refusals = added_rows(ctx, old, new)
     proofs: dict[tuple[str, str, str], tuple[set[str], list[str]]] = {}
     stamps: dict[str, dict[str, str]] = {}
     for r in added:
-        refusals += row_refusals(r, old, new, proofs, stamps)
+        refusals += row_refusals(ctx, r, old, new, proofs, stamps)
     if refusals:
         for w in refusals:
             print(f"stampcarry: REFUSED {w}", file=sys.stderr)

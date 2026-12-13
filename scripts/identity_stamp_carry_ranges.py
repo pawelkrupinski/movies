@@ -18,9 +18,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from identity_stamp_carry_published import diff_id, read_text  # noqa: E402  (the one patch-id of a range)
-from pure_move_check import git  # noqa: E402
-import tool_git  # noqa: E402
+from identity_stamp_carry_context import Context  # noqa: E402  (what the ranges read and write, made once by main)
+from identity_stamp_carry_published import diff_id  # noqa: E402  (the one patch-id of a range)
 
 RANGES = "test/resources/identity-stamp-carry-ranges.tsv"
 
@@ -33,16 +32,15 @@ RANGES_HEADER = """# THE CARRY ROWS' RANGES (scripts/identity_stamp_carry_ranges
 """
 
 
-def write_ranges(path: str, ranges: set[tuple[str, str]]) -> str:
+def write_ranges(ctx: Context, path: str, ranges: set[tuple[str, str]]) -> str:
     """Appends each (base, head) of `ranges` that `path` lacks: the file to commit beside the table."""
-    held = read_ranges(read_text(path))
+    held = read_ranges(ctx.text_of(path))
     lines: list[str] = []
     for base, head in sorted(ranges - set(held)):
-        count = git("rev-list", "--count", "--first-parent", f"{base}..{head}").strip()
-        lines.append(f"{base}\t{head}\t{count}\t{diff_id(base, head)}\n")
-    with open(path, "a") as f:
-        f.write(RANGES_HEADER if not os.path.isfile(path) or not os.path.getsize(path) else "")
-        f.writelines(lines)
+        count = ctx.git_text("rev-list", "--count", "--first-parent", f"{base}..{head}").strip()
+        lines.append(f"{base}\t{head}\t{count}\t{diff_id(ctx, base, head)}\n")
+    empty = not ctx.files.is_file(path) or not ctx.files.size(path)
+    ctx.files.append_text(path, (RANGES_HEADER if empty else "") + "".join(lines))
     return path
 
 
@@ -56,18 +54,18 @@ def read_ranges(text: str) -> dict[tuple[str, str], tuple[int, str]]:
     return out
 
 
-def cited_range(base: str, head: str, old: str, new: str) -> tuple[str, str] | None:
+def cited_range(ctx: Context, base: str, head: str, old: str, new: str) -> tuple[str, str] | None:
     """Where the pushed history old..new holds the cited range base..head: itself when `new` holds its head, else the
     newest first-parent pair h~count..h of old..new whose diff has the range's patch-id (RANGES at `new`); None when
     none has."""
-    if tool_git.Git.here().ok("merge-base", "--is-ancestor", head, new, quiet=True):
+    if ctx.git.ok("merge-base", "--is-ancestor", head, new, quiet=True):
         return base, head
-    count, patch_id = read_ranges(git("show", f"{new}:{RANGES}", ok=(0, 128))).get((base, head), (0, ""))
+    count, patch_id = read_ranges(ctx.git_text("show", f"{new}:{RANGES}", ok=(0, 128))).get((base, head), (0, ""))
     if not count or not patch_id:
         return None
-    for tip in git("rev-list", "--first-parent", f"{old}..{new}").split():
-        start = git("rev-parse", "-q", "--verify", f"{tip}~{count}^{{commit}}", ok=(0, 1, 128)).strip()
-        if start and diff_id(start, tip) == patch_id:
+    for tip in ctx.git_text("rev-list", "--first-parent", f"{old}..{new}").split():
+        start = ctx.git_text("rev-parse", "-q", "--verify", f"{tip}~{count}^{{commit}}", ok=(0, 1, 128)).strip()
+        if start and diff_id(ctx, start, tip) == patch_id:
             return start, tip
     return None
 

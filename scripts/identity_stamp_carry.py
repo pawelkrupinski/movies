@@ -61,21 +61,22 @@ import os
 import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib"), os.path.join(HERE, "ci")]  # its own modules, tool_python, drift_guard_rules
+from identity_stamp_carry_context import Context  # noqa: E402
 from identity_stamp_carry_published import asset_name, diff_id, publish  # noqa: E402
 from identity_stamp_carry_proof import TABLE, Refused, covered, sha_of, stamps_of  # noqa: E402
 from identity_stamp_carry_rows import DIGESTED_MODULES as DIGESTED_MODULES  # noqa: E402,F401  (the stamps' modules, its test's)
 from identity_stamp_carry_rows import STAMP_BUILD_FILES as STAMP_BUILD_FILES  # noqa: E402,F401
 from identity_stamp_carry_rows import auto, carry_rows, write_rows  # noqa: E402
 from identity_stamp_carry_verify import verify  # noqa: E402
-from pure_move_check import Undecidable  # noqa: E402
+from pure_move_git import Undecidable  # noqa: E402
 
 
-def propose(rng: str, proof: str | None, table: str) -> int:
-    base, head = (sha_of(r) for r in rng.split("..", 1))
+def propose(ctx: Context, rng: str, proof: str | None, table: str) -> int:
+    base, head = (sha_of(ctx, r) for r in rng.split("..", 1))
     kinds = [proof] if proof else ["pure-move", "what-if"]
     carried, refusals, proven = set(), [], ""
     for kind in kinds:
-        carried, why = covered(kind, base, head)
+        carried, why = covered(ctx, kind, base, head)
         if carried:
             proven = kind
             break
@@ -85,9 +86,9 @@ def propose(rng: str, proof: str | None, table: str) -> int:
         for w in refusals:
             print(f"  {w}", file=sys.stderr)
         return 1
-    before, after = stamps_of(base), stamps_of(head)
-    new = carry_rows(proven, base, head, carried, before, after, table)
-    write_rows(table, new)
+    before, after = stamps_of(ctx, base), stamps_of(ctx, head)
+    new = carry_rows(ctx, proven, base, head, carried, before, after, table)
+    write_rows(ctx, table, new)
     return 0
 
 
@@ -105,32 +106,32 @@ def options(rest: list[str]) -> tuple[str | None, str] | None:
     return proof, table
 
 
-def asset_command(argv: list[str]) -> int:
+def asset_command(ctx: Context, argv: list[str]) -> int:
     """identity-what-if's `asset-name` / `publish <head> <base> <countries> <tools hash> <run id>`."""
     head, base, *rest = argv[1:]
     if argv[0] == "publish":
-        return publish(head, base, *rest)
-    print(asset_name(head, base, diff_id(base, head), *rest))
+        return publish(ctx, head, base, *rest)
+    print(asset_name(head, base, diff_id(ctx, base, head), *rest))
     return 0
 
 
-def command(argv: list[str]) -> int:
+def command(ctx: Context, argv: list[str]) -> int:
     if argv[0] == "verify":
-        return verify(argv[1])
+        return verify(ctx, argv[1])
     if argv[0] == "auto":
-        return auto(argv[1], TABLE, commit="--no-commit" not in argv[2:])
+        return auto(ctx, argv[1], TABLE, commit="--no-commit" not in argv[2:])
     parsed = options(argv[2:])
-    return 2 if parsed is None else propose(argv[1], *parsed)
+    return 2 if parsed is None else propose(ctx, argv[1], *parsed)
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], ctx: Context) -> int:
     if argv[:1] in (["asset-name"], ["publish"]) and len(argv) == 6:
-        return asset_command(argv)
+        return asset_command(ctx, argv)
     if len(argv) < 2 or argv[0] not in ("propose", "verify", "auto") or ".." not in argv[1]:
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        return command(argv)
+        return command(ctx, argv)
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 1
@@ -140,4 +141,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Context.here()))

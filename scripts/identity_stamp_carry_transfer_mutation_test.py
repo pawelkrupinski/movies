@@ -41,8 +41,8 @@ WIRING: dict[str, tuple[str, str, str, str]] = {
     "auto never asks": ("scripts/identity_stamp_carry_rows.py", "    if carried and found != (base, head):",
                         "    if False:", "test_auto_never_carries_a_rebase_over_a_main_that_moved_any_stamps_input"),
     "verify never asks": ("scripts/identity_stamp_carry_verify.py",
-                          "proof_refusals(r, base, head, new, proofs) or transfer_refusals_at(r, base, head, new, stamps)",
-                          "proof_refusals(r, base, head, new, proofs)",
+                          "proof_refusals(ctx, r, base, head, new, proofs) or transfer_refusals_at(ctx, r, base, head, new, stamps)",
+                          "proof_refusals(ctx, r, base, head, new, proofs)",
                           "test_a_what_if_carry_the_queue_rebases_over_a_main_that_moved_any_stamps_input_is_refused"),
 }
 

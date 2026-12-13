@@ -11,14 +11,10 @@ import json
 import os
 import re
 import sys
-import tempfile
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pure_move_check import git  # noqa: E402  (the one git a proof reads)
-from processes import machine  # noqa: E402
-import tool_git  # noqa: E402
-from vcs import tool_github  # noqa: E402
+from identity_stamp_carry_context import Context  # noqa: E402  (what the publisher reads and runs, made once by main)
 import tool_process  # noqa: E402
 
 # the what-if records a what-if row stands on, committed with it (<head>-<base>.tsv, scripts/identity-tools's format)
@@ -26,26 +22,22 @@ VERDICTS = "test/resources/identity-what-if-verdicts"
 COUNTRIES = ("pl", "de", "uk", "es", "us")  # a what-if row needs a verdict of each
 
 
-def identity_cache() -> str:
+def identity_cache(env: Mapping[str, str]) -> str:
     """The cache every identity tool shares (tool-conventions.sh's KINOWO_IDENTITY_CACHE)."""
-    return machine.environment().get("KINOWO_IDENTITY_CACHE") or os.path.expanduser("~/.cache/kinowo-identity")
+    return env.get("KINOWO_IDENTITY_CACHE") or os.path.expanduser("~/.cache/kinowo-identity")
 
 
-def cached_verdict(head: str, base: str) -> str:
+def cached_verdict(ctx: Context, head: str, base: str) -> str:
     """identity-what-if's record under (head, base) on THIS machine (scripts/identity-tools's what_if_record_verdict), "" for
     none: what `propose` and `auto` read, and copy beside the rows they write (VERDICTS)."""
-    path = os.path.join(identity_cache(), "what-if-verdicts", f"{head}-{base}.tsv")
-    if not os.path.isfile(path):
-        return ""
-    with open(path) as f:
-        return f.read()
+    return ctx.text_of(os.path.join(identity_cache(ctx.env), "what-if-verdicts", f"{head}-{base}.tsv"))
 
 
-def diff_id(base: str, head: str) -> str:
+def diff_id(ctx: Context, base: str, head: str) -> str:
     """The stable patch-id of base..head's whole diff (`git patch-id --stable`): the same for a change rebased onto a main
     that moved elsewhere, another for any other diff; "" for an empty one."""
-    diff = git("diff", "--binary", base, head)
-    patch_id = tool_git.Git.here().call("patch-id", "--stable", input=diff, quiet=True).stdout
+    diff = ctx.git_text("diff", "--binary", base, head)
+    patch_id = ctx.git.call("patch-id", "--stable", input=diff, quiet=True).stdout
     return patch_id.split()[0] if patch_id.strip() else ""
 
 
@@ -57,14 +49,14 @@ def verdict_path(head: str, base: str) -> str:
 ASSET = re.compile(r"what-if-verdict-[0-9a-f]{32}\.json")
 
 
-def release() -> str:
-    return machine.environment().get("KINOWO_WHAT_IF_RELEASE") or "identity-what-if-verdicts"
+def release(ctx: Context) -> str:
+    return ctx.env.get("KINOWO_WHAT_IF_RELEASE") or "identity-what-if-verdicts"
 
 
-def gh(*args: str, timeout: int = 120) -> tool_process.Captured:
+def gh(ctx: Context, *args: str, timeout: int = 120) -> tool_process.Captured:
     """gh against the repository (KINOWO_GH: a test's fake, the seam), bounded; a hung or missing gh is a failed call."""
-    repository = machine.environment().get("KINOWO_REPO") or "pawelkrupinski/movies"
-    return tool_github.GitHub.here().call([*args, "-R", repository], timeout, quiet=True)
+    repository = ctx.env.get("KINOWO_REPO") or "pawelkrupinski/movies"
+    return ctx.github.call([*args, "-R", repository], timeout, quiet=True)
 
 
 UPLOAD_TRIES = 3  # the upload and its two retries
@@ -91,8 +83,8 @@ def upload_retrying(upload: Callable[[], tool_process.Captured], sleep: Callable
     return done
 
 
-def publish_backoff() -> float:
-    return float(machine.environment().get("KINOWO_WHAT_IF_PUBLISH_BACKOFF_SECONDS") or 2)
+def publish_backoff(env: Mapping[str, str]) -> float:
+    return float(env.get("KINOWO_WHAT_IF_PUBLISH_BACKOFF_SECONDS") or 2)
 
 
 def asset_name(head: str, base: str, patch_id: str, countries: str, tools: str, run: str) -> str:
@@ -103,13 +95,6 @@ def asset_name(head: str, base: str, patch_id: str, countries: str, tools: str, 
 def moved_rows(text: str) -> int:
     """The rows of a takes diff, as identity-what-if counts them (`grep -cv '^country'`)."""
     return sum(1 for line in text.splitlines() if not line.startswith("country"))
-
-
-def read_text(path: str) -> str:
-    if not path or not os.path.isfile(path):
-        return ""
-    with open(path) as f:
-        return f.read()
 
 
 def diff_paths(takes: str, mode: str) -> dict[str, str]:
@@ -130,65 +115,64 @@ def lines_diff_paths(lines: list[str]) -> dict[str, dict[str, str]]:
     return {fields[0]: diff_paths(fields[3], fields[5]) for fields in (line.split("\t") for line in lines)}
 
 
-def publish(head: str, base: str, countries: str, tools: str, run: str) -> int:
+def publish(ctx: Context, head: str, base: str, countries: str, tools: str, run: str) -> int:
     """identity-what-if's step after each country it records: its run's asset, re-uploaded whole (only this run writes
     it: the key holds the run's id) with every line it recorded so far and the takes diffs they name."""
-    patch_id = diff_id(base, head)
+    patch_id = diff_id(ctx, base, head)
     name = asset_name(head, base, patch_id, countries, tools, run)
-    lines = run_lines(cached_verdict(head, base), name)
-    diffs = {cc: {kind: read_text(path) for kind, path in paths.items()} for cc, paths in lines_diff_paths(lines).items()}
+    lines = run_lines(cached_verdict(ctx, head, base), name)
+    diffs = {cc: {kind: ctx.text_of(path) for kind, path in paths.items()} for cc, paths in lines_diff_paths(lines).items()}
     body = {"name": name, "head": head, "base": base, "patch_id": patch_id, "countries": countries, "tools": tools,
             "run": run, "lines": lines, "diffs": diffs}
-    with tempfile.TemporaryDirectory() as tmp:
+    with ctx.files.scratch() as tmp:
         path = os.path.join(tmp, name)
-        with open(path, "w") as f:
-            json.dump(body, f, indent=1, sort_keys=True)
-        def upload() -> tool_process.Captured:
-            return gh("release", "upload", release(), path, "--clobber")
+        ctx.files.write_text(path, json.dumps(body, indent=1, sort_keys=True))
 
-        done = upload_retrying(upload, machine.sleep, publish_backoff())
+        def upload() -> tool_process.Captured:
+            return gh(ctx, "release", "upload", release(ctx), path, "--clobber")
+
+        done = upload_retrying(upload, ctx.sleep, publish_backoff(ctx.env))
         if done.code != 0 and "not found" in (done.stderr + done.stdout).lower():
-            gh("release", "create", release(), "--prerelease", "--title", "Identity what-if verdicts (rolling)", "--notes",
+            gh(ctx, "release", "create", release(ctx), "--prerelease", "--title", "Identity what-if verdicts (rolling)", "--notes",
                "Each scripts/identity-what-if run's verdict and takes diffs: what scripts/identity-stamp-carry verify "
                "checks a committed what-if verdict against.")
-            done = upload_retrying(upload, machine.sleep, publish_backoff())
+            done = upload_retrying(upload, ctx.sleep, publish_backoff(ctx.env))
     if done.code != 0:
-        print(f"could not publish {name} on release {release()}: {(done.stderr or done.stdout).strip()[-300:]} -- a stamp "
+        print(f"could not publish {name} on release {release(ctx)}: {(done.stderr or done.stdout).strip()[-300:]} -- a stamp "
               "carry refuses this verdict until it is published (run the what-if again)", file=sys.stderr)
         return 1
-    print(f"published {name} on release {release()} ({len(lines)} verdict(s))")
+    print(f"published {name} on release {release(ctx)} ({len(lines)} verdict(s))")
     return 0
 
 
-def fetch_asset(name: str, wanted: str) -> dict[str, Any] | None:
+def fetch_asset(ctx: Context, name: str, wanted: str) -> dict[str, Any] | None:
     """The published asset `name`: the identity cache's copy when it holds the line `wanted` (an asset grows while its run
     publishes), else gh's, kept in the cache; None when gh has none it can read."""
-    cache = os.path.join(identity_cache(), "what-if-assets")
+    cache = os.path.join(identity_cache(ctx.env), "what-if-assets")
     kept = os.path.join(cache, name)
 
     def read() -> dict[str, Any] | None:
         try:
-            with open(kept) as f:
-                return json.load(f)
+            return json.loads(ctx.files.read_text(kept))
         except (OSError, ValueError):
             return None
 
     body = read()
     if body is not None and wanted in body.get("lines", []):
         return body
-    os.makedirs(cache, exist_ok=True)
-    if gh("release", "download", release(), "-p", name, "-O", kept + ".part", "--clobber").code != 0:
+    ctx.files.disk.make_directories(ctx.files.path(cache))
+    if gh(ctx, "release", "download", release(ctx), "-p", name, "-O", kept + ".part", "--clobber").code != 0:
         return None
-    os.replace(kept + ".part", kept)
+    ctx.files.disk.rename(ctx.files.path(kept + ".part"), ctx.files.path(kept))  # os.replace: a rename replaces a file
     return read()
 
 
-def what_if_verdicts(head: str, base: str, at: str | None = None) -> dict[str, list[str]]:
+def what_if_verdicts(ctx: Context, head: str, base: str, at: str | None = None) -> dict[str, list[str]]:
     """Each country's newest line of the what-if record under (head, base) -- cc, verdict, finished, takes diff, moved,
     mode: this machine's own record, or, `at` a commit, the record committed there beside the rows (what `verify` reads,
     so the hook proves a row alike on the laptop and on ci-runner, where no what-if ever ran). The committed record of a
     row is named by the range the row cites, whatever the queue's picks made of its shas."""
-    text = cached_verdict(head, base) if at is None else git("show", f"{at}:{verdict_path(head, base)}", ok=(0, 128))
+    text = cached_verdict(ctx, head, base) if at is None else ctx.git_text("show", f"{at}:{verdict_path(head, base)}", ok=(0, 128))
     return newest_by_country(text)
 
 
