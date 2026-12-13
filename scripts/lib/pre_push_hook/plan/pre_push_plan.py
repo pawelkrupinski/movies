@@ -181,8 +181,14 @@ def plan(changed: Sequence[str], tree: Tree) -> List[str]:
     return selected
 
 
+# The repo-root `test/resources` files an integration spec (or the testkit / itkit helper it calls) opens: the recorded
+# fixtures tree and the retry-classification table (testkit's RetryClassificationTable). Every other file there is
+# read by unit specs and the ratchet tools only -- the baselines, exemptions and rule tables (the owner, 2026-12-13:
+# `itrest` was selected for design-baseline.tsv alone, 147 s of runner time a Python-only landing). A spec newly
+# reading another file adds it here; pre_push_plan_test.py scans the integration sources for such a name.
+IT_RESOURCES = ("test/resources/fixtures/*", "test/resources/retry-classification.json")
 IT_REST = ("*/src/main/*", "*/src/it/*", "*/src/test/*", "*/src/fixtures/*", "build.sbt", "project/*", "conf/*",
-           "test/resources/*")
+           *IT_RESOURCES)
 IT_IDENTITY = ("build.sbt", "project/*", "test/resources/fixtures/*", "common/src/main/*", "base/src/main/*",
                "worker/src/main/*", "worker/src/it/scala/HardCluster*")
 

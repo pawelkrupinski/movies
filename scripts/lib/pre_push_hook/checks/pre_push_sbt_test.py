@@ -9,6 +9,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from pre_push_hook.checks.pre_push_sbt import folded  # noqa: E402
 
+LOCAL_TESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), *[os.pardir] * 3, "hooks", "local-tests.txt")
+
 BASIC = ["Test/compile", "e2e/testOnly services.movies.FilmScheduleEndToEndSpec",
          "worker/testOnly tools.DocCommentPlacementSpec deploy.*", "repochecks/testOnly deploy.*"]
 
@@ -37,6 +39,14 @@ class FoldedTest(unittest.TestCase):
         self.assertEqual(["repochecks/testOnly deploy.* tools.XSpec -deploy.GitopsSpec"],
                          folded(["repochecks/Test/testOnly deploy.ASpec tools.XSpec"],
                                 ["repochecks/testOnly deploy.* -deploy.GitopsSpec"]))
+
+    def test_the_real_basic_set_leaves_fork_death_to_the_lint_registry(self) -> None:
+        """ForkDeathSpec boots a whole `sbt -batch test` (44 s): the basic deploy line excludes it, the lint line stays apart."""
+        basic = [line.split(" sbt ", 1)[1] for line in open(LOCAL_TESTS).read().splitlines()
+                 if line.startswith("basic sbt ")]
+        lint = "repochecks/Test/testOnly deploy.ForkDeathSpec"
+        ran = [line for line in folded([lint], basic) if "deploy.ForkDeathSpec" in line.replace("-deploy.ForkDeathSpec", "")]
+        self.assertEqual([lint], ran)
 
 
 if __name__ == "__main__":
