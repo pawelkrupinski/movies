@@ -212,8 +212,6 @@ effect	scripts/lib/vcs/gh_download.py:files	12
 effect	scripts/lib/vcs/tool_dispatch.py	1
 effect	scripts/lib/vcs/tool_github.py	1
 effect	scripts/lib/vcs/tool_github.py:files	5
-effect	scripts/linux-tree-slots.py	2
-effect	scripts/linux-tree-slots.py:files	1
 effect	scripts/linux-tree-sync.py	2
 effect	scripts/linux-tree-sync.py:files	16
 effect	scripts/listing_history.py	1

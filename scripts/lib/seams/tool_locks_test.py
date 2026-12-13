@@ -14,7 +14,7 @@ import unittest
 from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from seams.tool_locks import InMemoryLockTable, KernelLockFiles, LockTable, Locks  # noqa: E402
+from seams.tool_locks import InMemoryLockTable, KernelLockFiles, LockTable, Locks, held_now  # noqa: E402
 
 
 class Contract:
@@ -103,6 +103,17 @@ class KernelLocksTest(Contract.LocksContract):
         self.assertEqual("True", waiter.stdout.readline().strip())
         waiter.stdin.close()
         waiter.wait(timeout=30)
+
+    def test_held_now_says_whether_the_block_holds_the_lock_and_gives_it_back_after(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = os.path.join(directory.name, "slot-0.lock")
+        with held_now(path) as first:
+            with held_now(path) as second:  # another open file description of the same file: refused, never waited for
+                self.assertEqual((True, False), (first, second))
+        with held_now(path) as again:
+            self.assertTrue(again)
+        self.assertEqual("", open(path).read(), "the probe writes nothing")
 
     @staticmethod
     def first_line_within(child: "subprocess.Popen[str]", seconds: float) -> Optional[str]:

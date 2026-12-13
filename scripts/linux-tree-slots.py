@@ -8,16 +8,15 @@ The base is tree_slots.chosen_base (the cache volume when mounted, else <home>/.
 slot -- of the base and of the retired home base -- is removed under its own flock, so a run holding it is never hit
 (the lock file's mtime is its last use, touched by script_tests_linux.Slot). This is the tool's one edge: the clock,
 the mount table, the files; the decisions are tree_slots'."""
-import fcntl
 import os
 import sys
-import time
 from typing import Dict, List, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from processes import machine  # noqa: E402
 from script_tests import tree_slots  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from seams.tool_locks import flock_now  # noqa: E402
+from seams.tool_locks import held_now  # noqa: E402
 
 
 def used_slots(files: Files, bases: Sequence[str], slots: int) -> Dict[str, float]:
@@ -27,19 +26,19 @@ def used_slots(files: Files, bases: Sequence[str], slots: int) -> Dict[str, floa
 
 
 def remove_unless_held(files: Files, tree: str) -> None:
-    with open(tree + ".lock", "a") as lock:  # the lock's own descriptor: the flock lives and dies with it
-        if flock_now(lock.fileno(), fcntl.LOCK_EX):
+    with held_now(tree + ".lock") as held:  # the lock's own descriptor: the flock lives and dies with the block
+        if held:
             files.remove_tree(tree)
             print(f"run-script-tests: removed the idle Linux tree {tree}", file=sys.stderr)
 
 
 def main(argv: List[str]) -> None:
     home, slots = argv[1], int(argv[2])
-    env = os.environ
+    env = machine.environment()
     volume = env.get("RUN_SCRIPT_TESTS_LINUX_VOLUME") or tree_slots.CACHE_VOLUME
     base = tree_slots.chosen_base(env, home, os.path.ismount(volume))
     files = Files.here()
-    for tree in tree_slots.idle_slots(used_slots(files, [base, *tree_slots.retired_bases(base, home)], slots), time.time()):
+    for tree in tree_slots.idle_slots(used_slots(files, [base, *tree_slots.retired_bases(base, home)], slots), machine.wall()):
         remove_unless_held(files, tree)
     print(base)
 

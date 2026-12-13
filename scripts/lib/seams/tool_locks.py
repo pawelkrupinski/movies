@@ -12,12 +12,14 @@ tool_locks_test.py's contract suite.
 The kernel lock itself (the JVM gate's THE LOCKS, which governor/jvm_gate.py uses and re-exports):
   FileLock(path, fd).take(pid[, wait]) / .give()   a kernel lock on `path`, held on `fd` (any free one when None); `wait`: for a busy one
   lock_busy(path)                          whether some process holds `path`'s lock
+  held_now(path)                           a `with` that says whether it now holds `path`'s lock, for the block
   flock_now(fd, mode) / write_pid(path, pid)"""
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
-from typing import Callable, Dict, Optional, Protocol, Set
+from typing import Callable, Dict, Generator, Optional, Protocol, Set
 
 Release = Callable[[], None]
 
@@ -29,6 +31,14 @@ def flock_now(fd: int, mode: int) -> bool:
     except OSError:
         return False
     return True
+
+
+@contextlib.contextmanager
+def held_now(path: str) -> Generator[bool]:
+    """Whether this block holds `path`'s kernel lock exclusively (never waiting; the file made when absent, its mtime
+    untouched by the probe). The lock's own descriptor lives and dies with the block."""
+    with open(path, "a") as lock:
+        yield flock_now(lock.fileno(), fcntl.LOCK_EX)
 
 
 def flock_wait(fd: int) -> None:
