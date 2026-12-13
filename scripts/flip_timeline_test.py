@@ -5,6 +5,7 @@ the local mirror, VictoriaLogs projection and take-change lines; scripts/testdat
 
     python3 scripts/flip_timeline_test.py
 """
+import argparse
 import contextlib
 import io
 import json
@@ -12,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -174,7 +176,8 @@ class FakeMirror:
     def scripts(self, marker):
         return [c[-1] for c in self.calls if c[0] == "mongosh" and f"// {marker}\n" in c[-1]]
 
-    def __call__(self, argv, **_):
+    def __call__(self, argv, stdin=None, **_):
+        argv = argv + [stdin] if stdin is not None else argv   # a mongosh script comes on stdin: kept as the call's last word
         self.calls.append(argv)
         text = " ".join(argv)
         if argv[0].endswith("freshness"):
@@ -227,8 +230,8 @@ class TitleSearchTest(unittest.TestCase):
     def test_the_search_the_mirror_and_the_logs_get_is_that_pattern(self):
         calls = []
 
-        def run(argv, **_):
-            calls.append(" ".join(argv))
+        def run(argv, stdin=None, **_):
+            calls.append(" ".join(argv + ([stdin] if stdin is not None else [])))
             return (0, "") if not argv[0].endswith("freshness") else (0, "uk fresh")
         with contextlib.redirect_stdout(io.StringIO()):
             timeline.main(["uk", "--title", "(IMAX) Sinners", "--dump", os.devnull], run=run, now=DAY / 1000, files=Files.in_memory())
@@ -450,6 +453,29 @@ class GatherTest(unittest.TestCase):
         out = printed.getvalue()
         self.assertIn("NOTE the mirror is not readable", out)
         self.assertIn("no take change of it kept", out)
+
+
+class MirrorScriptTest(unittest.TestCase):
+    def test_a_mirror_script_past_the_argument_limit_is_read_not_dropped(self):
+        # UK --all, 2026-12-13: a window's member ids made the mongosh script megabytes long, passed as `--eval` it failed
+        # with "[Errno 7] Argument list too long" and 934 reversals were left UNCLASSIFIED
+        import flip_timeline_gather as gather
+        import flip_timeline_outside as outside
+        with tempfile.TemporaryDirectory() as bin_dir:
+            fake = os.path.join(bin_dir, "mongosh")
+            with open(fake, "w") as script:
+                script.write('#!/bin/sh\nwc -c | tr -d " "\n')     # answers the script's length, read from its stdin
+            os.chmod(fake, 0o755)
+            path = os.environ["PATH"]
+            os.environ["PATH"] = bin_dir + os.pathsep + path
+            try:
+                header = "const IDS = " + json.dumps([f"P\x00Cinema {i}\x00Film {i}\x00" for i in range(120000)]) + ";\n"
+                raw = {"notes": []}
+                args = argparse.Namespace(cc="uk")
+                got = gather._mongo(outside.run_command, raw, args, header, "// siblings\nprint(1);\n")
+            finally:
+                os.environ["PATH"] = path
+        self.assertEqual((got, raw["notes"]), (len((header + "// siblings\nprint(1);\n").encode()), []))
 
 
 class LauncherTest(unittest.TestCase):

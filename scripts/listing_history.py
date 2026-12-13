@@ -113,9 +113,9 @@ def deploy_of(change, known):
 
 # The report
 
-def run_command(argv, timeout=900):
+def run_command(argv, timeout=900, stdin=None):
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, input=stdin)
     except (OSError, subprocess.TimeoutExpired) as error:
         return 1, str(error)
     return done.returncode, done.stdout + (done.stderr if done.returncode else "")

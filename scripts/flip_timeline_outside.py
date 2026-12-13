@@ -3,7 +3,7 @@ real annotations, for the flip_timeline modules: listing_history itself carries 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import cast
+from typing import Protocol, cast
 
 import listing_history as _history
 from listing_history_changes import timestamp_of  # annotated at its source
@@ -15,7 +15,10 @@ PROMETHEUS = cast(str, _history.PROMETHEUS)
 MIRROR = cast(str, _history.MIRROR)
 LOG_LIMIT = cast(int, _history.LOG_LIMIT)
 
-Run = Callable[[list[str]], tuple[int, str]]
+class Run(Protocol):
+    """A command's (exit status, output); `stdin`, what it reads on its standard input."""
+    def __call__(self, argv: list[str], stdin: str | None = None) -> tuple[int, str]: ...
+
 
 timestamp = timestamp_of
 fold = cast(Callable[[str], str], getattr(_history, "fold"))
