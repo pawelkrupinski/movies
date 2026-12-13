@@ -38,6 +38,7 @@ import scala.jdk.CollectionConverters.*
  *
  *   swallowed-error / partial-call / boolean-parameter / parameters  the safety rows (SafetyRows, Safety)
  *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
+ *   hand-json   a source's JSON read by hand -- lookups, node matches, raw decodes, kept parses (HandJson), limit 0
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]] [--construction <construction sites>]
@@ -88,7 +89,7 @@ object QualityReport {
     val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
-      SafetyRows.rows(measurement) ++ TypedIds.rows(measurement.stringIds) ++
+      SafetyRows.rows(measurement) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
       construction.toSeq.flatMap(ConstructionIo.rows))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
@@ -96,7 +97,7 @@ object QualityReport {
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
     options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++
-      TypedIds.explained(measurement.stringIds) ++
+      TypedIds.explained(measurement.stringIds) ++ HandJson.explained(measurement.handJson) ++
       construction.toSeq.flatMap(ConstructionIo.explained)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
@@ -133,9 +134,10 @@ object QualityReport {
     }.sortBy(_.path)
 
   /** What one parse of every source measures: each source's methods (keyed), constructors (keyed `<Owner.Class>.this`)
-   *  partial calls and string ids. */
+   *  partial calls, string ids and hand-parsed JSON. */
   final case class Measurement(methods: Map[String, Seq[Measured]], constructors: Map[String, Seq[(String, Safety.Constructor)]],
-                               partialCalls: Map[String, Seq[Safety.Finding]], stringIds: Map[String, Seq[Safety.Finding]])
+                               partialCalls: Map[String, Seq[Safety.Finding]], stringIds: Map[String, Seq[Safety.Finding]],
+                               handJson: Map[String, Seq[Safety.Finding]])
 
   /** Each source's methods, keyed; a source scalameta cannot parse fails the measure, naming it (a source left out
    *  would be a hole in the ratchet). */
@@ -150,11 +152,12 @@ object QualityReport {
     val data   = dataTypes ++ parsed.flatMap { case (_, tree) => Safety.dataAliases(tree, dataTypes) }
     val measuredTrees = parsed.par { case (path, tree) =>
       path -> (keyed(path, MethodMeasures.methods(tree)), keyedConstructors(path, Safety.constructors(tree, data)), Safety.partialCalls(tree),
-        TypedIds.of(tree))
+        TypedIds.of(tree), HandJson.of(tree))
     }
     val measured = measuredTrees
     Measurement(measured.map { case (path, each) => path -> each._1 }.toMap, measured.map { case (path, each) => path -> each._2 }.toMap,
-      measured.map { case (path, each) => path -> each._3 }.toMap, measured.map { case (path, each) => path -> each._4 }.toMap)
+      measured.map { case (path, each) => path -> each._3 }.toMap, measured.map { case (path, each) => path -> each._4 }.toMap,
+      measured.map { case (path, each) => path -> each._5 }.toMap)
   }
 
   /** `<path>:<Owner.Class>.this`, a class's second constructor `#2`, ... in source order. */

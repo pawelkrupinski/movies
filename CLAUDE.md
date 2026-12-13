@@ -339,6 +339,27 @@ only falls -- no trailer raises it: a new id takes its type, or a file whose who
 DTO, a codec) is a dated `string-id` row of `scala-mixed-exceptions.tsv`, keyed by its source, under `Design: <why>`. Typing a
 parameter types its callers and callees in the same change. `scripts/ratchet-explain string-id <path>` lists each id a row counts.
 
+**JSON is decoded into classes** (the owner, 2026-12-13: "I want all json to be mapped to classes and then used"; "make it a
+rule and convert"; production Scala, `quality.HandJson`). Every JSON input is decoded with play-json into a case class and used as
+that value; nothing walks it by hand. **Always a transition step:** the JSON decodes into WIRE case classes (DTOs) mirroring the
+response (`Json.reads`, or a `(__ \ "x").read[T]` combinator `Reads` where a field is renamed or loosely typed), and a separate
+pure function maps the DTOs to domain objects. The one exception: a domain type may be decoded straight into when that bends it
+to nothing -- no extra field, wire name, wrapper level or loosened type on it to fit the input, its `Reads` doing the renaming and
+flattening itself; that case is left to review, not measured. Messy third-party JSON is tolerated by the DTO: `Option` fields and
+defaults, never by reading it by hand. Good: `final case class FilmDto(title: String, year: Option[Int] = None)` with
+`Json.reads[FilmDto]`, `Json.parse(body).as[Seq[FilmDto]].map(FilmDto.toFilm)`. Bad: `(js \ "title").as[String]`,
+`case JsObject(fields) =>`, `js.as[JsArray].value.map(...)`, a `Json.parse(body)` kept as a `JsValue`. **Add tests if needed
+when migrating** (the owner, 2026-12-13): a converted reader has (1) a spec replaying its recorded fixture, written against the
+old code first when none exists; (2) an equivalence proof that the decoded domain values are unchanged; (3) a decode test for
+each new `Reads` -- a real fixture decodes, and one with an optional field absent still decodes. COUNTED per source by the
+pre-push `sbt` quality step into `test/resources/scala-hand-json-baseline.tsv` (`hand-json`), by the syntax: a lookup on a value
+(`js \ "x"`, `js \\ "x"`, `js \ 0`; a path rooted at `__` / `JsPath` is a `Reads` and never counts), a node match (`case
+JsObject(..)` / `JsArray` / `JsString` / `JsNumber` / `JsBoolean`, `x: JsObject`) or a raw decode (`.as` / `.asOpt` / `.validate`
+into `JsValue`, `JsObject`, `Seq[JsValue]`, ...) outside a `Reads` (inside one it is a lenient scalar's), and a `Json.parse`
+not decoded at once into a class. `.fields` / `.value` are not JSON by their syntax and count at the raw decode or match
+reaching them; writes (`Json.obj`, `JsObject(...)` built) are not measured. Frozen 2026-12-13, only falling, a new source's
+limit 0: NO trailer and no exception row admits a rise. `scripts/ratchet-explain hand-json <path>` lists each instance a row counts.
+
 **Extract repeated patterns at two uses, not three.** A multi-line shape written a second time — a fake repository
 inside every spec, a regex + `replaceAll` chain in two parsers, a "load fixture and feed through this client" helper,
 a worker-pool scaffold, a `NFD → strip diacritics → ł→l → lowercase` chain, a JSON-LD-block idiom — gets extracted

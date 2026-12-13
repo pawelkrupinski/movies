@@ -113,6 +113,7 @@ before them (2026-11-17, "B1"). The checks:
                 project/MixedEffects.scala) to scala-mixed-baseline.tsv, and its SAFETY rows (quality.Safety:
                 swallowed errors, partial calls, Boolean parameters, more than 6 parameters) to
                 scala-safety-baseline.tsv, and its STRING IDS (quality.TypedIds) to scala-typed-ids-baseline.tsv,
+                and its HAND-PARSED JSON (quality.HandJson) to scala-hand-json-baseline.tsv,
                 which no trailer raises either; a baseline grows only in a commit
                 carrying its trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`, `Design: <why>`;
                 scripts/quality-report --update writes them; falls need no trailer); the declared data tables

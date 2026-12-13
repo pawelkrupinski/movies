@@ -13,6 +13,7 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
   swallowed-error | boolean-parameter | parameters <path>:<Owner.method>, partial-call <path>
                                      each instance counted: where, and what it is (quality.Safety)
   string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (quality.TypedIds)
+  hand-json <path>                   each JSON read by hand: where, and how (quality.HandJson)
   construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
   fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
   datafanout <class>                 the data types counted
@@ -43,16 +44,17 @@ from seams.tool_files import Files  # noqa: E402
 TOOL = "ratchet-explain"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
-QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id",)
+QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id", "hand-json")
 COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
 # each measure: its tool, and the baseline and exception tables its rows are held to
 MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv"),
             "coupling": ("coupling-report", "test/resources/coupling-baseline.tsv", "test/resources/coupling-exemptions.tsv")}
 SAFETY_BASELINE = "test/resources/scala-safety-baseline.tsv"  # the safety kinds' baseline (their exceptions: the quality table)
 TYPED_IDS_BASELINE = "test/resources/scala-typed-ids-baseline.tsv"  # string-id's baseline (its exceptions: the quality table)
-FINDING_KINDS = SAFETY_KINDS + ("string-id",)  # the kinds explained by their findings
+HAND_JSON_BASELINE = "test/resources/scala-hand-json-baseline.tsv"  # hand-json's baseline (no exceptions)
+FINDING_KINDS = SAFETY_KINDS + ("string-id", "hand-json")  # the kinds explained by their findings
 # a kind held to a baseline of its own, not its measure's
-BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TYPED_IDS_BASELINE,
+BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TYPED_IDS_BASELINE, "hand-json": HAND_JSON_BASELINE,
              "construction-io": "test/resources/scala-construction-baseline.tsv"}
 
 

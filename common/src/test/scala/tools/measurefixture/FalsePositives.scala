@@ -144,3 +144,26 @@ object Records {
     def sum: Int = a + b + c + d + e + f + g + h
   }
 }
+
+/** 2026-12-13, the hand-parsed JSON (quality.HandJson; the owner: "I want all json to be mapped to classes and then used"): a
+ *  `Reads` is the mapping -- a macro's, a `(__ \ "a")` path's, a lenient scalar's node match inside one -- and a parse decoded
+ *  at once into a class is its use; a lookup on a value, a node match outside a `Reads` and a parse kept as a JsValue read
+ *  JSON by hand. */
+object HandParsedJson {
+  import play.api.libs.json.{__, JsObject, JsString, JsNumber, JsValue, Json, Reads}
+  final case class Pair(a: Int, b: Option[String])
+  def macroReads: Reads[Pair] = Json.reads[Pair] // must not count: hand-json
+  def pathReads: Reads[Int] = (__ \ "a").read[Int] // must not count: hand-json
+  def lenient: Reads[Int] = Reads { // must not count: hand-json
+    case JsString(s) => s.toIntOption.fold[play.api.libs.json.JsResult[Int]](play.api.libs.json.JsError("not a number"))(play.api.libs.json.JsSuccess(_))
+    case JsNumber(n) => play.api.libs.json.JsSuccess(n.toInt)
+    case _           => play.api.libs.json.JsError("not a number")
+  }
+  def decoded(text: String): Pair = Json.parse(text).as[Pair](using macroReads) // must not count: hand-json
+  def lookedUp(js: JsValue): Int = (js \ "a").as[Int] // must count: hand-json
+  def matched(js: JsValue): Int = js match { // must count: hand-json
+    case JsObject(fields) => fields.size
+    case _                => 0
+  }
+  def kept(text: String): Int = Json.parse(text).as[JsObject].fields.size // must count: hand-json
+}

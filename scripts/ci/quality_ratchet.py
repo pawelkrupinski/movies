@@ -21,6 +21,8 @@
 #                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
 #   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
 #                (quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
+#   hand-json    hand-json of a source: its JSON read by hand  test/resources/scala-hand-json-baseline.tsv  (none, no exception)
+#                (quality.HandJson: CLAUDE.md, "JSON is decoded into classes"); only falls
 #   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
 #                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
 #                "No IO at construction")
@@ -69,6 +71,7 @@ UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 ID_KINDS = ("string-id",)
+JSON_KINDS = ("hand-json",)
 EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS
 
 
@@ -183,6 +186,21 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " only at the wire edge (a codec, a controller's path, a repository's BSON) -- or keep a wire shape as a dated row of"
             " scala-mixed-exceptions.tsv (`Design: <why>`).",
             unadmitted=ID_KINDS),
+    Ratchet("hand-json", "test/resources/scala-hand-json-baseline.tsv", "Design", JSON_KINDS,
+            """# THE SCALA HAND-JSON BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production source reading JSON by hand on 2026-12-13 (quality.HandJson; CLAUDE.md, "JSON is decoded into classes";
+# the owner: "I want all json to be mapped to classes and then used"), frozen to be converted:
+#   limit      hand-json 0: a source without a row reads no JSON by hand
+#   hand-json  <path>, its lookups on a value (`js \\ "x"`, `js \\\\ "x"`, `js \\ 0`), node matches (`case JsObject(...)`,
+#              `x: JsArray`) and raw decodes (`.as[JsObject]`, `.asOpt[Seq[JsValue]]`) outside a Reads, and parses not
+#              decoded at once (`Json.parse(s)` kept as a JsValue); `(__ \\ "x").read[T]`, `Json.reads[T]` and a lenient
+#              scalar Reads' node match are the mapping and never count
+# A row may only fall (--update records it, no trailer); NO trailer and NO exception row adds or raises one: decode the
+# input into a case class (a wire DTO, `Json.reads` or a `(__ \\ "x")` Reads) and use that value.""",
+            "Decode it: a wire case class with `Json.reads` (or a `(__ \\ \"x\").read[T]` Reads where a field is renamed or"
+            " loosely typed; Option fields and defaults for what the source may leave out), `.as` / `.validate` into it, and a pure"
+            " function mapping it to the domain (CLAUDE.md, \"JSON is decoded into classes\").",
+            unadmitted=JSON_KINDS),
     Ratchet("construction", "test/resources/scala-construction-baseline.tsv", "Design", ("construction-io",),
             """# THE SCALA CONSTRUCTION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production type (*/src/main of a deployed module) that reaches IO while it is built -- its constructor, an object's

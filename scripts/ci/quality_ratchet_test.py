@@ -24,6 +24,7 @@ DUPLICATION = "test/resources/duplication-baseline.tsv"
 MIXED = "test/resources/scala-mixed-baseline.tsv"
 SAFETY = "test/resources/scala-safety-baseline.tsv"
 TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
+HAND_JSON = "test/resources/scala-hand-json-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
 
@@ -55,6 +56,8 @@ limit\tboolean-parameter\t0
 limit\tparameters\t6
 limit\tstring-id\t0
 string-id\ta/src/main/scala/A.scala\t5
+limit\thand-json\t0
+hand-json\ta/src/main/scala/A.scala\t4
 limit\tconstruction-io\t0
 construction-io\ta/src/main/scala/A.scala:A$\t2
 limit\ttest-copies\t0
@@ -73,7 +76,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -402,6 +405,18 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(grown, "B.scala", rng=f"{self.base}..{head}")
         fell = rows("string-id\ta/src/main/scala/A.scala\t2", drop=("string-id\ta/",))
         head = self.commit({TYPED_IDS: fell}, "type the film ids")
+        self.assert_passes(fell, rng=f"{head}~1..{head}")
+
+    def test_hand_json_added_or_raised_is_refused_whatever_the_trailer_a_fall_is_recorded(self):
+        """The hand-json baseline (the owner, 2026-12-13) only falls: a new source's limit is 0, a frozen source never rises,
+        and no trailer admits either -- the JSON is decoded into a case class instead."""
+        added = rows("hand-json\ta/src/main/scala/B.scala\t1")
+        head = self.commit({HAND_JSON: added}, "a hand-read field\n\nDesign: no trailer admits it")
+        self.assert_fails(added, "B.scala", rng=f"{self.base}..{head}")
+        raised = rows("hand-json\ta/src/main/scala/A.scala\t5", drop=("hand-json\ta/",))
+        self.assert_fails(raised, "hand-json a/src/main/scala/A.scala: 5, past its baseline 4")
+        fell = rows("hand-json\ta/src/main/scala/A.scala\t1", drop=("hand-json\ta/",))
+        head = self.commit({HAND_JSON: fell}, "decode the film page into its wire class")
         self.assert_passes(fell, rng=f"{head}~1..{head}")
 
     def test_another_ratchets_trailer_does_not_count(self):

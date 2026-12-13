@@ -65,12 +65,10 @@ object TypedIds {
   }
 
   /** The `string-id` rows: limit 0, and a source's count. */
-  def rows(stringIds: Map[String, Seq[Safety.Finding]]): Seq[String] =
-    "limit\tstring-id\t0" +: stringIds.toSeq.filter(_._2.nonEmpty).sortBy(_._1).map { case (path, found) => s"string-id\t$path\t${found.size}" }
+  def rows(stringIds: Map[String, Seq[Safety.Finding]]): Seq[String] = SafetyRows.perSource("string-id", stringIds)
 
   /** One line an instance: why its row counts (scripts/ratchet-explain). */
-  def explained(stringIds: Map[String, Seq[Safety.Finding]]): Seq[String] =
-    stringIds.toSeq.sortBy(_._1).flatMap { case (path, found) => found.map(f => s"string-id\t$path\tfinding\t$path:${f.line}\t${f.what}") }
+  def explained(stringIds: Map[String, Seq[Safety.Finding]]): Seq[String] = SafetyRows.perSourceExplained("string-id", stringIds)
 
   private def overriding(mods: Seq[Mod]): Boolean = mods.exists(_.is[Mod.Override])
 
