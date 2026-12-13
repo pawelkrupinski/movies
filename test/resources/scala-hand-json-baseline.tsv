@@ -41,13 +41,8 @@ hand-json	scrapers/src/main/scala/services/cinemas/pl/FilmwebShowtimesClient.sca
 hand-json	scrapers/src/main/scala/services/cinemas/pl/HeliosNuxt.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala	23
 hand-json	scrapers/src/main/scala/services/cinemas/pl/IksorisCalendarClient.scala	6
-hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoAurumClient.scala	17
 hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoBajkaBlonieClient.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoBajkaClient.scala	12
 hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoCentrumCswClient.scala	7
-hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoGramClient.scala	21
-hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoGrunwaldClient.scala	13
-hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoJOKClient.scala	10
 hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoKreskaClient.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/pl/KinoPortClient.scala	5
 hand-json	scrapers/src/main/scala/services/cinemas/pl/ModernEventsCalendarClient.scala	3

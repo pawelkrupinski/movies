@@ -1221,9 +1221,11 @@ services.cinemas.pl.KinoAgrafkaClient	collaborator
 services.cinemas.pl.KinoAmokClient	collaborator
 services.cinemas.pl.KinoApolloClient	collaborator
 services.cinemas.pl.KinoAurumClient	collaborator
+services.cinemas.pl.KinoAurumWire	data
 services.cinemas.pl.KinoAwangarda2Client	collaborator
 services.cinemas.pl.KinoBajkaBlonieClient	collaborator
 services.cinemas.pl.KinoBajkaClient	collaborator
+services.cinemas.pl.KinoBajkaWire	data
 services.cinemas.pl.KinoBielskClient	collaborator
 services.cinemas.pl.KinoBulgarskaClient	collaborator
 services.cinemas.pl.KinoCentrum3DPrzemyslClient	collaborator
@@ -1236,11 +1238,14 @@ services.cinemas.pl.KinoFenomenClient	collaborator
 services.cinemas.pl.KinoForumClient	collaborator
 services.cinemas.pl.KinoGrajfkaClient	collaborator
 services.cinemas.pl.KinoGramClient	collaborator
+services.cinemas.pl.KinoGramWire	data
 services.cinemas.pl.KinoGrunwaldClient	collaborator
+services.cinemas.pl.KinoGrunwaldWire	data
 services.cinemas.pl.KinoGwiazdaKetrzynClient	collaborator
 services.cinemas.pl.KinoIkmClient	collaborator
 services.cinemas.pl.KinoIskraClient	collaborator
 services.cinemas.pl.KinoJOKClient	collaborator
+services.cinemas.pl.KinoJOKWire	data
 services.cinemas.pl.KinoJednoscClient	collaborator
 services.cinemas.pl.KinoKadrTomaszowLubelskiClient	collaborator
 services.cinemas.pl.KinoKarolinkaClient	collaborator

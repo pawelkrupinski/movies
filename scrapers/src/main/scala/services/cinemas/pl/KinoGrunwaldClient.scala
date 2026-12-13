@@ -5,8 +5,7 @@ import java.time.temporal.TemporalAdjusters
 
 
 import models.*
-import play.api.libs.json.*
-import services.cinemas.common.{ListingLedger, ScraperParse, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, SiteFilmId, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
@@ -24,7 +23,7 @@ class KinoGrunwaldClient(http: HttpFetch, override val cinema: Cinema = KinoGrun
   protected def siteUrl: String = KinoGrunwaldClient.PageUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
-    HttpRead.jsonObject(http, KinoGrunwaldClient.FeedUrl)(feed => ReadOutcome.Answered(KinoGrunwaldClient.parse(feed, cinema, today))).required
+    HttpRead.jsonObject(http, KinoGrunwaldClient.FeedUrl)(feed => ReadOutcome.Answered(KinoGrunwaldClient.parse(feed.as[KinoGrunwaldWire.Feed], cinema, today))).required
 }
 
 object KinoGrunwaldClient {
@@ -41,16 +40,14 @@ object KinoGrunwaldClient {
     synopsis: Option[String], trailer: Option[String], format: List[String]
   )
 
-  private def filmOf(movie: JsObject, title: String): Film = {
-    def text(key: String) = ScraperParse.jsonText(movie \ key)
+  private def filmOf(movie: KinoGrunwaldWire.Movie, title: String): Film =
     Film(
-      title, text("poster"),
-      text("genre").toSeq.flatMap(_.split("/")).map(_.trim).filter(_.nonEmpty),
-      (movie \ "duration").asOpt[Int].filter(_ > 0),
-      text("ageRating").filterNot(_.equalsIgnoreCase("b.o.")),
-      text("description"), text("trailerUrl"), text("version").toList.flatMap(versionFormat)
+      title, movie.poster,
+      movie.genre.toSeq.flatMap(_.split("/")).map(_.trim).filter(_.nonEmpty),
+      movie.duration.filter(_ > 0),
+      movie.ageRating.filterNot(_.equalsIgnoreCase("b.o.")),
+      movie.description, movie.trailerUrl, movie.version.toList.flatMap(versionFormat)
     )
-  }
 
   /** "Dubbing PL" -> DUB, "Napisy PL" -> NAP; "PL" / "Polski" name no version, and a film billed in both ("Dubbing /
     * Napisy PL") says nothing about one screening. */
@@ -63,14 +60,11 @@ object KinoGrunwaldClient {
     }
   }
 
-  def parse(feed: JsObject, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val films = (feed \ "movies").asOpt[Seq[JsObject]].getOrElse(Nil).flatMap { movie =>
-      for (id <- (movie \ "id").asOpt[String]; title <- (movie \ "title").asOpt[String].map(_.trim).filter(_.nonEmpty))
-        yield id -> filmOf(movie, title)
-    }.toMap
-    val draftWeeks = (feed \ "draftWeeks").asOpt[Seq[String]].getOrElse(Nil).flatMap(day => TimeValue.of(LocalDate.parse(day))).toSet
-    val slots = (feed \ "screenings").asOpt[Seq[JsObject]].getOrElse(Nil)
-      .filterNot(screening => (screening \ "draft").asOpt[Boolean].contains(true))
+  def parse(feed: KinoGrunwaldWire.Feed, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+    val films = feed.movies.flatMap(movie => for (id <- movie.id; title <- movie.title) yield id -> filmOf(movie, title)).toMap
+    val draftWeeks = feed.draftWeeks.flatMap(day => TimeValue.of(LocalDate.parse(day))).toSet
+    val slots = feed.screenings
+      .filterNot(_.draft)
       .flatMap(screening => slotOf(screening, films))
       .filter(slot => !slot.dateTime.toLocalDate.isBefore(today) && !draftWeeks.contains(cinemaWeekFriday(slot.dateTime.toLocalDate)))
     val described = films.values.map(film => film.title -> film).toMap
@@ -84,11 +78,11 @@ object KinoGrunwaldClient {
     }
   }
 
-  private def slotOf(screening: JsObject, films: Map[String, Film]): Option[ScrapedSlot] =
+  private def slotOf(screening: KinoGrunwaldWire.Screening, films: Map[SiteFilmId, Film]): Option[ScrapedSlot] =
     for {
-      film <- (screening \ "movieId").asOpt[String].flatMap(films.get)
-      date <- (screening \ "date").asOpt[String].flatMap(day => TimeValue.of(LocalDate.parse(day)))
-      time <- (screening \ "time").asOpt[String].flatMap(clock => TimeValue.of(LocalTime.parse(clock)))
+      film <- screening.movieId.flatMap(films.get)
+      date <- screening.date.flatMap(day => TimeValue.of(LocalDate.parse(day)))
+      time <- screening.time.flatMap(clock => TimeValue.of(LocalTime.parse(clock)))
     } yield ScrapedSlot(film.title, LocalDateTime.of(date, time), posterUrl = film.poster, format = film.format)
 
   /** The Friday that opens the cinema week holding `day`: the venue plays Friday to Tuesday and

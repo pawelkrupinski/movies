@@ -5,7 +5,6 @@ import java.util.Locale
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScrapeDates
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, ScrapedSlot, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
@@ -45,27 +44,21 @@ object KinoAurumClient {
 
   def parse(json: String, cinema: Cinema): Seq[CinemaMovie] = {
     // A body that is not JSON throws rather than reading as a venue with no documents.
-    val documents = (Json.parse(json) \ "documents")
-      .asOpt[Seq[JsValue]].getOrElse(Seq.empty)
-
-    val slots = documents.flatMap { document =>
-      val fields = document \ "fields"
+    val slots = Json.parse(json).as[KinoAurumWire.Collection].documents.flatMap { document =>
       for {
-        title <- jsonText(fields \ "film_tytul" \ "stringValue")
-        date  <- (fields \ "data" \ "stringValue").asOpt[String]
-        time  <- (fields \ "godzina" \ "stringValue").asOpt[String]
+        title <- document.title
+        date  <- document.date
+        time  <- document.time
         dt    <- ScrapeDates.parseDateTime(s"$date $time")
-      } yield ScrapedSlot(title, dt, room = jsonText(fields \ "sala" \ "stringValue").map(hall), format = formatOf(fields))
+      } yield ScrapedSlot(title, dt, room = document.hall.map(hall), format = formatOf(document.types))
     }
 
     SlotsToMovies.basic(slots, cinema, distinctBy = SlotsToMovies.byTimeAndRoom)
   }
 
   /** The `typ` labels ("2D", "Dubbing", "Napisy", "Promocja", ...) that are version words, as format tokens. */
-  private def formatOf(fields: JsLookupResult): List[String] =
-    (fields \ "typ" \ "arrayValue" \ "values").asOpt[Seq[JsValue]].getOrElse(Seq.empty)
-      .flatMap(label => jsonText(label \ "stringValue"))
-      .flatMap(label => FormatTags.FormatToken.get(label.toLowerCase(Locale.ROOT))).toList.distinct
+  private def formatOf(labels: Seq[String]): List[String] =
+    labels.flatMap(label => FormatTags.FormatToken.get(label.toLowerCase(Locale.ROOT))).toList.distinct
 
   /** The `sala` code ("mala", "duza") as the venue's hall name. */
   private def hall(code: String): String = code.toLowerCase(Locale.ROOT) match {

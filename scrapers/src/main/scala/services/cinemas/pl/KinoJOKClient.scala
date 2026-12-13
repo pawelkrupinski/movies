@@ -6,9 +6,8 @@ import java.util.Locale
 
 
 import models.*
-import play.api.libs.json.{JsObject, Json}
+import play.api.libs.json.Json
 import services.cinemas.common.ScrapeDates
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{AgeRating, ListingFacts, ListingLedger, ScraperParse, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies, ScrapeRuntime}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -67,35 +66,33 @@ object KinoJOKClient {
   def parse(json: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     // A body that isn't JSON (a maintenance page, a proxy's HTML) is a failed read and
     // throws; folded into `{}` it read as a venue with nothing on.
-    val root   = Json.parse(json)
-    val events = (root \ "events").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-    val slots  = events.flatMap(parseEvent).filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
+    val slots = Json.parse(json).as[KinoJOKWire.Answer].events.flatMap(parseEvent)
+      .filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
 
     SlotsToMovies.basic(slots, cinema)
   }
 
-  private def parseEvent(ev: JsObject): Seq[ScrapedSlot] = {
-    val title = jsonText(ev \ "title")
+  private def parseEvent(ev: KinoJOKWire.Event): Seq[ScrapedSlot] = {
     val text  = descriptionText(ev)
-    val url   = (ev \ "url").asOpt[String].filter(_.nonEmpty)
+    val url   = ev.url.filter(_.nonEmpty)
     val range = for {
-      startStr <- (ev \ "start_date").asOpt[String]
-      endStr   <- (ev \ "end_date").asOpt[String]
+      startStr <- ev.startDate
+      endStr   <- ev.endDate
       start    <- TimeValue.of(LocalDateTime.parse(startStr, DateTimeFmt))
       end      <- TimeValue.of(LocalDateTime.parse(endStr, DateTimeFmt))
     } yield ScrapeDates.dailyRange(start.toLocalDate, end.toLocalDate, start.toLocalTime)
 
     for {
-      t   <- title.toSeq
+      t   <- ev.title.toSeq
       dts <- range.toSeq
       dt  <- dts
-    } yield ScrapedSlot(t, dt, filmUrl = url, posterUrl = (ev \ "image" \ "url").asOpt[String].filter(_.nonEmpty),
+    } yield ScrapedSlot(t, dt, filmUrl = url, posterUrl = ev.imageUrl.filter(_.nonEmpty),
                         format = versionOf(text), facts = factsOf(text))
   }
 
   /** The tribe-events `description` as text: HTML tags dropped, whitespace collapsed. */
-  private def descriptionText(ev: JsObject): String =
-    jsonText(ev \ "description").map(html => org.jsoup.Jsoup.parse(html).text.replace('\u00a0', ' ')).getOrElse("")
+  private def descriptionText(ev: KinoJOKWire.Event): String =
+    ev.description.map(html => org.jsoup.Jsoup.parse(html).text.replace('\u00a0', ' ')).getOrElse("")
 
   /** The `(dubbing)` / `(napisy)` note the description prints after the ticket line ("(org.)" is no format). */
   private def versionOf(text: String): List[String] =

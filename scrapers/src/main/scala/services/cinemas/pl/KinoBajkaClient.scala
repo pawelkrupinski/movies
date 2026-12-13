@@ -6,7 +6,7 @@ import java.util.Locale
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.{JsObject, Json}
+import play.api.libs.json.Json
 import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
 import services.cinemas.common.{ListingFacts, ListingPageScraper, ScraperParse, SlotsToMovies}
 import services.titles.FormatTags
@@ -50,17 +50,11 @@ class KinoBajkaClient(http: HttpFetch, override val cinema: Cinema, titles: Titl
     // jsoup decodes the `data-dane` HTML entities, handing back the raw JSON.
     val dane = Option(Jsoup.parse(html).selectFirst("#rep2"))
       .map(_.attr("data-dane")).filter(_.nonEmpty)
-      .map(Json.parse)   // the whole programme: a blob that is not JSON throws, it is not an empty one
+      .map(Json.parse(_).as[KinoBajkaWire.Blob])   // the whole programme: a blob that is not JSON throws, it is not an empty one
 
-    val slots = dane.toSeq.flatMap { root =>
-      val booking = (root \ "buy").asOpt[String].filter(_.nonEmpty)
-      (root \ "dni").asOpt[JsObject].toSeq.flatMap { dni =>
-        dni.fields.flatMap { case (dateStr, films) =>
-          dayDate(dateStr).toSeq.flatMap { date =>
-            films.asOpt[Seq[JsObject]].getOrElse(Seq.empty).flatMap(parseFilm(_, date, booking, titles))
-          }
-        }
-      }
+    val slots = dane.toSeq.flatMap { blob =>
+      val booking = blob.buy.filter(_.nonEmpty)
+      blob.days.flatMap(day => dayDate(day.date).toSeq.flatMap(date => day.films.flatMap(parseFilm(_, date, booking, titles))))
     }
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format), SlotsToMovies.byTimeBookingAndFormat) { (title, group, showtimes) =>
@@ -97,21 +91,20 @@ object KinoBajkaClient {
     TimeValue.of(LocalDate.parse(id))  // the `dni` keys are ISO `YYYY-MM-DD`
 
   /** Parse one film object under a day into its screenings. */
-  private def parseFilm(film: JsObject, date: LocalDate, booking: Option[String], titles: TitleNormalizer): Seq[RawSlot] = {
-    val title   = (film \ "t").asOpt[String]
-                    .map(t => titles.cinemaClean(TitleRuleKey("kino-bajka"), t.trim)).filter(_.nonEmpty)
-    val filmUrl = (film \ "u").asOpt[String].filter(_.nonEmpty)
-    val poster  = (film \ "p").asOpt[String].filter(_.nonEmpty).map(ResizedPoster.fullSize)
-    val caption = (film \ "m").asOpt[String].map(_.split("·").iterator.map(_.trim).toSeq).getOrElse(Seq.empty)
+  private def parseFilm(film: KinoBajkaWire.Film, date: LocalDate, booking: Option[String], titles: TitleNormalizer): Seq[RawSlot] = {
+    val title   = film.title.map(t => titles.cinemaClean(TitleRuleKey("kino-bajka"), t.trim)).filter(_.nonEmpty)
+    val filmUrl = film.url.filter(_.nonEmpty)
+    val poster  = film.poster.filter(_.nonEmpty).map(ResizedPoster.fullSize)
+    val caption = film.caption.map(_.split("·").iterator.map(_.trim).toSeq).getOrElse(Seq.empty)
     val format  = caption.lift(1).toSeq.flatMap(_.split("/")).flatMap(word => FormatTags.FormatToken.get(word.trim.toLowerCase(Locale.ROOT))).toList
     val facts   = ListingFacts(
       runtime   = caption.lastOption.flatMap(ScrapeRuntime.runtimeMinutesIn),
       genres    = caption.headOption.filterNot(_.contains(" min")).toSeq.flatMap(g => ScraperParse.genreNames(ScraperParse.commaItems(g))),
-      ageRating = (film \ "w").asOpt[String].flatMap(_.toIntOption).filter(_ > 0).map(age => s"$age+"))
+      ageRating = film.age.flatMap(_.toIntOption).filter(_ > 0).map(age => s"$age+"))
 
     title.toSeq.flatMap { t =>
-      (film \ "s").asOpt[Seq[JsObject]].getOrElse(Seq.empty).flatMap { slot =>
-        (slot \ "g").asOpt[String].flatMap(ScrapeClock.parseHHmm).map { lt =>
+      film.showtimes.flatMap { slot =>
+        slot.time.flatMap(ScrapeClock.parseHHmm).map { lt =>
           RawSlot(t, LocalDateTime.of(date, lt), booking, poster, filmUrl, format, facts)
         }
       }
