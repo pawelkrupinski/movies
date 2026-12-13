@@ -96,7 +96,7 @@ object KinoBajkaBlonieClient {
    *  `data.html` — WordPress's bare `0` for an unknown action, a
    *  `{"success":false}` — throws: it is a failed read, not a film with no dates. */
   def showtimesOf(json: String): Seq[LocalDateTime] = {
-    val html = (Json.parse(json) \ "data" \ "html").asOpt[String].getOrElse(
+    val html = Json.parse(json).as[KinoBajkaBlonieWire.FilmDates].html.getOrElse(
       throw new IllegalStateException(s"film-dates answer carries no data.html: ${json.take(200)}"))
     Jsoup.parse(html).select("article.film-showtime-day-card").asScala.toSeq.flatMap { card =>
       ScrapeDates.parseDate(card.select(".film-showtime-day-card__date").text).toSeq.flatMap { d =>

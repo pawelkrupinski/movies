@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.Json
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
@@ -83,10 +83,10 @@ class KinoPortClient(
   protected def siteUrl: String = ProgrammePageUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
-    val slots = Json.parse(HttpRead.page(http, ProgrammeApiUrl)).as[Seq[JsValue]].flatMap { post =>
+    val slots = Json.parse(HttpRead.page(http, ProgrammeApiUrl)).as[Seq[KinoPortWire.Post]](using KinoPortWire.postsReads).flatMap { post =>
       for {
-        rendered <- (post \ "content" \ "rendered").asOpt[String].toSeq
-        link     <- (post \ "link").asOpt[String].toSeq
+        rendered <- post.rendered.toSeq
+        link     <- post.link.toSeq
         slot     <- parseProgramme(rendered, link, today)
       } yield slot
     }

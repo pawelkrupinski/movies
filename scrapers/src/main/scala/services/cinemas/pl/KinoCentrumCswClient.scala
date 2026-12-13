@@ -68,12 +68,12 @@ object KinoCentrumCswClient {
    *  that isn't a JSON array at all (an error page, a WordPress error object)
    *  THROWS — that is a failed read, not an empty repertoire, which `[]` is. */
   private[cinemas] def parseRepertoire(raw: String): Seq[RawSlot] =
-    Json.parse(raw).as[JsArray].value.toSeq.flatMap { s =>
+    Json.parse(raw).as[Seq[KinoCentrumCswWire.Entry]](using KinoCentrumCswWire.repertoireReads).flatMap { s =>
       for {
-        title <- (s \ "title").asOpt[String]
-        href  <- (s \ "href").asOpt[String]
-        date  <- (s \ "date").asOpt[String].flatMap(d => TimeValue.of(LocalDate.parse(d)))
-        time  <- (s \ "time").asOpt[String].flatMap(t => TimeValue.of(java.time.LocalTime.parse(t)))
-      } yield RawSlot(title, href, (s \ "ticketUrl").asOpt[String], LocalDateTime.of(date, time))
+        title <- s.title
+        href  <- s.href
+        date  <- s.date.flatMap(d => TimeValue.of(LocalDate.parse(d)))
+        time  <- s.time.flatMap(t => TimeValue.of(java.time.LocalTime.parse(t)))
+      } yield RawSlot(title, href, s.ticketUrl, LocalDateTime.of(date, time))
     }
 }

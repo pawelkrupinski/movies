@@ -156,20 +156,20 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
   )
 
   /** One `ScreeningEvent` node (the caller picks them by type) as a screening; None when it lacks a title or start. */
-  private def parseScreeningEvent(json: JsValue): Option[ScreeningEntry] =
+  private def parseScreeningEvent(json: JsValue): Option[ScreeningEntry] = {
+    val event = json.as[CharlieMonroeWire.ScreeningEvent]
     for {
-      title     <- (json \ "workPresented" \ "name").asOpt[String]
-      startDate <- (json \ "startDate").asOpt[String]
+      title     <- event.work.name
+      startDate <- event.startDate
       dateTime  <- TimeValue.of(ZonedDateTime.parse(startDate).toLocalDateTime)
     } yield {
-      val runtimeMinutes = (json \ "workPresented" \ "duration").asOpt[String].flatMap(ScrapeRuntime.isoDurationMinutes(_))
-      val releaseYear    = (json \ "workPresented" \ "dateCreated").asOpt[Int]
-                             .orElse((json \ "workPresented" \ "copyrightYear").asOpt[Int])
+      val runtimeMinutes = event.work.duration.flatMap(ScrapeRuntime.isoDurationMinutes(_))
       ScreeningEntry(
-        movie      = Movie(title, runtimeMinutes, releaseYear),
+        movie      = Movie(title, runtimeMinutes, event.work.year),
         dateTime   = dateTime,
-        posterUrl  = (json \ "workPresented" \ "image").asOpt[String].filter(_.nonEmpty),
-        bookingUrl = (json \ "offers" \ "url").asOpt[String].filter(_.nonEmpty)
+        posterUrl  = event.work.image.filter(_.nonEmpty),
+        bookingUrl = event.bookingUrl.filter(_.nonEmpty)
       )
     }
+  }
 }

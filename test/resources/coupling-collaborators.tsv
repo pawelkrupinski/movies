@@ -1182,6 +1182,7 @@ services.cinemas.pl.BiletynaClient$package	data
 services.cinemas.pl.BiletynaNationalFeed	collaborator
 services.cinemas.pl.BokClient	collaborator
 services.cinemas.pl.CharlieMonroeClient	collaborator
+services.cinemas.pl.CharlieMonroeWire	data
 services.cinemas.pl.Cinema1Client	collaborator
 services.cinemas.pl.Cinema1Id$package	data
 services.cinemas.pl.Cinema1Wire	collaborator
@@ -1224,12 +1225,14 @@ services.cinemas.pl.KinoAurumClient	collaborator
 services.cinemas.pl.KinoAurumWire	data
 services.cinemas.pl.KinoAwangarda2Client	collaborator
 services.cinemas.pl.KinoBajkaBlonieClient	collaborator
+services.cinemas.pl.KinoBajkaBlonieWire	data
 services.cinemas.pl.KinoBajkaClient	collaborator
 services.cinemas.pl.KinoBajkaWire	data
 services.cinemas.pl.KinoBielskClient	collaborator
 services.cinemas.pl.KinoBulgarskaClient	collaborator
 services.cinemas.pl.KinoCentrum3DPrzemyslClient	collaborator
 services.cinemas.pl.KinoCentrumCswClient	collaborator
+services.cinemas.pl.KinoCentrumCswWire	data
 services.cinemas.pl.KinoChatkaZakaClient	collaborator
 services.cinemas.pl.KinoDKFRumcajsClient	collaborator
 services.cinemas.pl.KinoDianaClient	collaborator
@@ -1251,6 +1254,7 @@ services.cinemas.pl.KinoKadrTomaszowLubelskiClient	collaborator
 services.cinemas.pl.KinoKarolinkaClient	collaborator
 services.cinemas.pl.KinoKikaClient	collaborator
 services.cinemas.pl.KinoKreskaClient	collaborator
+services.cinemas.pl.KinoKreskaWire	data
 services.cinemas.pl.KinoKulturaChojnowClient	collaborator
 services.cinemas.pl.KinoKulturaClient	collaborator
 services.cinemas.pl.KinoLotSwidnikClient	collaborator
@@ -1271,6 +1275,7 @@ services.cinemas.pl.KinoParczewClient	collaborator
 services.cinemas.pl.KinoPatriaClient	collaborator
 services.cinemas.pl.KinoPodBaranamiClient	collaborator
 services.cinemas.pl.KinoPortClient	collaborator
+services.cinemas.pl.KinoPortWire	data
 services.cinemas.pl.KinoPromienClient	collaborator
 services.cinemas.pl.KinoRemusClient	collaborator
 services.cinemas.pl.KinoRomaClient	collaborator
