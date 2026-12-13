@@ -120,9 +120,9 @@ def diff(cc: str, base_rows: List[Take], head_rows: List[Take], prod: Dict[str, 
     return report, _moved_rows(cc, moved_keys, base_by, head_by, prod, _bucket_index(buckets))
 
 
-def read_takes(path: str) -> List[Take]:
+def read_takes(files: Files, path: str) -> List[Take]:
     """A side's rows as the take files write them (key, venue, rawTitle, take, family, rules ...)."""
-    return header_tsv.read(path)
+    return header_tsv.rows(files.lines(path))
 
 
 TSV_COLUMNS = ("country", "venue", "rawTitle", "base", "head", "prod", "bucket", "family", "headRules")
@@ -148,10 +148,10 @@ def render(report: Report, stage: str = "model") -> str:
     return "\n".join(out)
 
 
-def final_rows(base_rows: List[Take], path: str) -> Optional[List[Take]]:
+def final_rows(files: Files, base_rows: List[Take], path: str) -> Optional[List[Take]]:
     """`final.tsv`'s rows as take rows (the final take in `take`), each with its listing's venue, title and family from
     the base's model rows; None when the side wrote none."""
-    return final_takes(base_rows, header_tsv.read(path)) if os.path.exists(path) else None
+    return final_takes(base_rows, read_takes(files, path)) if files.exists(path) else None
 
 
 def final_takes(base_rows: List[Take], final_rows_read: List[Take]) -> List[Take]:
@@ -160,10 +160,8 @@ def final_takes(base_rows: List[Take], final_rows_read: List[Take]) -> List[Take
     return [dict(by[r["key"]], take=r["final"], rules=r.get("basis", "")) for r in final_rows_read if r["key"] in by]
 
 
-def write_rows(path: str, rows: Sequence[Take]) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\t".join(TSV_COLUMNS) + "\n")
-        f.writelines("\t".join(str(r[c]) for c in TSV_COLUMNS) + "\n" for r in rows)
+def write_rows(files: Files, path: str, rows: Sequence[Take]) -> None:
+    files.write_text(path, "\t".join(TSV_COLUMNS) + "\n" + "".join("\t".join(str(r[c]) for c in TSV_COLUMNS) + "\n" for r in rows))
 
 
 def verified(report: Report, stage: str) -> bool:
@@ -178,19 +176,19 @@ def verified(report: Report, stage: str) -> bool:
     return True
 
 
-def _whole_rows(head: str) -> Optional[List[Take]]:
+def _whole_rows(files: Files, head: str) -> Optional[List[Take]]:
     path = os.path.join(head, "takes-whole.tsv")
-    return header_tsv.read(path) if os.path.exists(path) else None
+    return read_takes(files, path) if files.exists(path) else None
 
 
-def _final_diff(args: argparse.Namespace, base_rows: List[Take], prod: Dict[str, str],
+def _final_diff(files: Files, args: argparse.Namespace, base_rows: List[Take], prod: Dict[str, str],
                 judgements: List[Row]) -> Tuple[Optional[Report], List[Take]]:
     """(the final take's report, its moved listings), or (None, []) when a side wrote no final.tsv (--model-only)."""
-    base_final = final_rows(base_rows, os.path.join(args.base, "final.tsv"))
-    head_final = final_rows(base_rows, os.path.join(args.head, "final.tsv"))
+    base_final = final_rows(files, base_rows, os.path.join(args.base, "final.tsv"))
+    head_final = final_rows(files, base_rows, os.path.join(args.head, "final.tsv"))
     if base_final is None or head_final is None:
         return None, []
-    whole_final = final_rows(base_rows, os.path.join(args.head, "final-whole.tsv")) if args.verify else None
+    whole_final = final_rows(files, base_rows, os.path.join(args.head, "final-whole.tsv")) if args.verify else None
     return diff(args.cc, base_final, head_final, prod, judgements, whole_final)
 
 
@@ -211,32 +209,32 @@ def _verify_exit(report: Report, final_report: Optional[Report]) -> int:
     return 0 if ok else 1
 
 
-def _write_moves(tsv: Optional[str], rows: List[Take], final_moves: Optional[List[Take]]) -> None:
+def _write_moves(files: Files, tsv: Optional[str], rows: List[Take], final_moves: Optional[List[Take]]) -> None:
     """The moved listings of the model's take (and the final take's beside it) as TSVs, when --tsv names one."""
     if tsv and final_moves is not None:
-        write_rows(tsv.replace("takes-diff-", "final-diff-"), final_moves)
+        write_rows(files, tsv.replace("takes-diff-", "final-diff-"), final_moves)
     if tsv:
-        write_rows(tsv, rows)
+        write_rows(files, tsv, rows)
 
 
 def run_diff(args: argparse.Namespace, files: Files) -> int:
-    base_rows = read_takes(os.path.join(args.base, "takes.tsv"))
-    head_rows = read_takes(os.path.join(args.head, "takes.tsv"))
-    prod = {r["key"]: r["prod"] for r in read_takes(os.path.join(args.base, "prod.tsv"))}
-    whole = _whole_rows(args.head) if args.verify else None
+    base_rows = read_takes(files, os.path.join(args.base, "takes.tsv"))
+    head_rows = read_takes(files, os.path.join(args.head, "takes.tsv"))
+    prod = {r["key"]: r["prod"] for r in read_takes(files, os.path.join(args.base, "prod.tsv"))}
+    whole = _whole_rows(files, args.head) if args.verify else None
     if args.verify and whole is None:
         print("--verify: the head wrote no takes-whole.tsv", file=sys.stderr)
         return 2
     judgements = read_judgements(files, args.judgements)
     report, rows = diff(args.cc, base_rows, head_rows, prod, judgements, whole)
-    final_report, final_moves = _final_diff(args, base_rows, prod, judgements)
+    final_report, final_moves = _final_diff(files, args, base_rows, prod, judgements)
     if final_report:
         report["final"] = final_report
-    _write_moves(args.tsv, rows, final_moves if final_report else None)
+    _write_moves(files, args.tsv, rows, final_moves if final_report else None)
     _print_reports(args, report, final_report)
     if not args.verify:
         return 0
-    final_whole = final_report and os.path.exists(os.path.join(args.head, "final-whole.tsv"))
+    final_whole = final_report and files.exists(os.path.join(args.head, "final-whole.tsv"))
     return _verify_exit(report, final_report if final_whole else None)
 
 
@@ -252,12 +250,12 @@ def _listing_take(rows: List[Take], finals: Dict[str, str], listing: str) -> str
     return "; ".join(f"model {r['take']}, final {finals.get(r['key'], '-')}" for r in hits) or "absent"
 
 
-def side_take(side: str, listing: Optional[str] = None) -> str:
+def side_take(files: Files, side: str, listing: Optional[str] = None) -> str:
     """One whole side's take, as --bisect compares sides: the listing's (`[cc|]venue|raw title`) model and final take --
     every key it bills under -- or, with none, a digest of every take."""
-    rows = header_tsv.read(os.path.join(side, "takes.tsv"))
+    rows = read_takes(files, os.path.join(side, "takes.tsv"))
     final_path = os.path.join(side, "final.tsv")
-    finals = {r["key"]: r["final"] for r in header_tsv.read(final_path)} if os.path.exists(final_path) else {}
+    finals = {r["key"]: r["final"] for r in read_takes(files, final_path)} if files.exists(final_path) else {}
     return side_summary(rows, finals, listing)
 
 

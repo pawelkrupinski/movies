@@ -78,6 +78,12 @@ class MirrorFilesTest(unittest.TestCase):
         self.mirror.linger()
         self.assertRegex(self.files.read_text(self.mine), r"^\d+ linger\n$")
 
+    def test_the_fence_lingers_from_the_contexts_clock_not_the_machines(self) -> None:
+        self.mirror.put(self.mine, 5000, "run")
+        self.mirror.fences.append(self.mine)
+        self.mirror.linger()
+        self.assertEqual(f"{1000 + self.mirror.linger_minutes * 60} linger\n", self.files.read_text(self.mine))
+
     def test_a_dead_runs_fence_is_removed_and_no_other_run_is_waited_for(self) -> None:
         self.files.write_text(f"{FENCES}/what-if-{DEAD}", "99999999999 run\n")
         self.assertEqual([], self.mirror.other_runs(FENCES))

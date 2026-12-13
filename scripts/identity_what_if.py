@@ -65,7 +65,7 @@ def run_reaches(args, files: Files):
 
 
 def run_select(args, files: Files):
-    rows = read_takes(args.takes)
+    rows = read_takes(files, args.takes)
     patterns, why = reach(args, files)
     families = len({r["family"] for r in rows})
     if patterns is None:
@@ -108,7 +108,7 @@ def main(argv, files: Files):
     t.add_argument("--listing")
     args = parser.parse_args(argv)
     if args.command == "take":
-        print(side_take(args.side, args.listing))
+        print(side_take(files, args.side, args.listing))
         return 0
     if args.command == "reaches":
         return run_reaches(args, files)

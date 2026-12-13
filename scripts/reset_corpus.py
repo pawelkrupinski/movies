@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 from dataclasses import dataclass
 from typing import List, Mapping
 
@@ -110,7 +109,7 @@ class Reset:
         self.namespace = env.get("KUBE_NAMESPACE") or "kinowo"
         self.country = env.get("KINOWO_RESET_COUNTRY") or "pl"
         self.database = country_database(self.country)
-        self.tunnel = prod_tunnel.ProdTunnel("reset", uri, env, [MONGOSH_AT], lambda seconds: time.sleep(float(seconds)),
+        self.tunnel = prod_tunnel.ProdTunnel("reset", uri, env, [MONGOSH_AT], lambda seconds: machine.sleep(float(seconds)),
                                          probe, locks)
         self.uri = uri
         self.scaled_down = False

@@ -9,7 +9,8 @@ import os
 import re
 import sys
 import unittest
-from typing import List, Optional
+from typing import Any, List, Optional, cast
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -117,6 +118,18 @@ class ResetCorpusTest(cli_harness.ToolCase):
         done = self.run_tool(env={"MONGODB_URI": None, "KINOWO_RESET_COUNTRY": "pl"}, stdin="no\n")
         self.assertEqual(1, done.code, done.output)
         self.assertEqual([], self.scaled())
+
+
+class ResetPauseTest(unittest.TestCase):
+    def test_the_tunnels_pause_sleeps_through_the_machine(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import reset_corpus  # noqa: E402
+        from processes import machine  # noqa: E402
+        nothing = cast(Any, None)
+        reset = reset_corpus.Reset({}, nothing, "mongodb://x", nothing, nothing, nothing)
+        with mock.patch.object(machine, "sleep") as slept:
+            reset.tunnel.pause("2")
+        slept.assert_called_once_with(2.0)
 
 
 if __name__ == "__main__":

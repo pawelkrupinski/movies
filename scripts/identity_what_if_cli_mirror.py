@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 from typing import List, Optional, Tuple
 
 from identity_what_if_cli_context import Context, Exit, alive
@@ -87,7 +86,7 @@ class Mirror:
         return tail_state_of(report, cc, self.now())
 
     def now(self) -> int:
-        return int(time.time())
+        return self.ctx.seconds()
 
     def fence_dir(self, cc: str) -> str:
         return os.path.join(self.root, "kinowo" if cc == "pl" else f"kinowo_{cc}")

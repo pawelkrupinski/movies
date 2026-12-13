@@ -173,7 +173,6 @@ effect	scripts/design-rules/fanout_lint.py:files	3
 effect	scripts/design-rules/scala_names.py:files	1
 effect	scripts/fail_before.py	1
 effect	scripts/fail_before.py:files	16
-effect	scripts/fleet_db_finish.py	1
 effect	scripts/flip_timeline_outside.py	1
 effect	scripts/gitops_specs.py:files	7
 effect	scripts/identity-stage-works.py:files	2
@@ -182,7 +181,6 @@ effect	scripts/identity_capture.py:files	1
 effect	scripts/identity_fetch_recording.py:files	13
 effect	scripts/identity_impact_check_mutations.py:files	4
 effect	scripts/identity_impact_check_tree.py:files	10
-effect	scripts/identity_judge_cards.py	1
 effect	scripts/identity_measure_cli_fixture.py	1
 effect	scripts/identity_measure_cli_fixture.py:files	11
 effect	scripts/identity_measure_local.py	1
@@ -195,7 +193,6 @@ effect	scripts/identity_slice_cli_drift.py	1
 effect	scripts/identity_slice_cli_fixture.py	2
 effect	scripts/identity_slice_cli_fixture.py:files	20
 effect	scripts/identity_slice_cli_keys.py	1
-effect	scripts/identity_slice_refresh.py:files	8
 effect	scripts/identity_stamp_carry_proof.py	1
 effect	scripts/identity_stamp_carry_published.py:files	9
 effect	scripts/identity_stamp_carry_ranges.py:files	2
@@ -203,8 +200,6 @@ effect	scripts/identity_stamp_carry_rows.py:files	6
 effect	scripts/identity_what_if_cli.py	1
 effect	scripts/identity_what_if_cli_fixture.py	1
 effect	scripts/identity_what_if_cli_fixture.py:files	15
-effect	scripts/identity_what_if_cli_mirror.py	1
-effect	scripts/identity_what_if_takes.py:files	5
 effect	scripts/ios-simulators	2
 effect	scripts/ios-simulators:files	5
 effect	scripts/ios_compile_check.py	1
@@ -283,7 +278,6 @@ effect	scripts/py-quality/report.py	1
 effect	scripts/py-quality/report.py:files	8
 effect	scripts/ratchet_diff_cli.py	1
 effect	scripts/ratchet_diff_cli.py:files	5
-effect	scripts/reset_corpus.py	1
 effect	scripts/restore_country_corpus.py:files	12
 effect	scripts/run-script-tests:files	6
 effect	scripts/run_script_tests_fixture.py:files	3
@@ -901,7 +895,7 @@ mixed	scripts/identity_slice_coverage.py:Coverage.lay_out	6
 mixed	scripts/identity_slice_coverage.py:Coverage.repin	4
 mixed	scripts/identity_slice_coverage.py:Coverage.run	3
 mixed	scripts/identity_slice_refresh.py:Refresh.emit	4
-mixed	scripts/identity_slice_refresh.py:Refresh.repin	5
+mixed	scripts/identity_slice_refresh.py:Refresh.repin	3
 mixed	scripts/identity_stamp_carry_proof.py:covered	9
 mixed	scripts/identity_stamp_carry_published.py:fetch_asset	4
 mixed	scripts/identity_stamp_carry_published.py:publish	7
@@ -922,17 +916,11 @@ mixed	scripts/identity_what_if_cli_fixture.py:WhatIfCase.run_in_repo	3
 mixed	scripts/identity_what_if_cli_flow.py:WhatIf.answers	7
 mixed	scripts/identity_what_if_cli_flow.py:WhatIf.main	9
 mixed	scripts/identity_what_if_cli_mirror.py:Mirror.generation	3
-mixed	scripts/identity_what_if_cli_mirror.py:Mirror.other_runs	4
 mixed	scripts/identity_what_if_cli_mirror.py:Mirror.ready	3
 mixed	scripts/identity_what_if_cli_mirror.py:Mirror.unchanged	3
 mixed	scripts/identity_what_if_cli_verdict.py:Verdicts.__init__	5
 mixed	scripts/identity_what_if_cli_verdict.py:pure_move	7
 mixed	scripts/identity_what_if_cli_verdict.py:pure_moved	5
-mixed	scripts/identity_what_if_takes.py:_final_diff	4
-mixed	scripts/identity_what_if_takes.py:_write_moves	4
-mixed	scripts/identity_what_if_takes.py:run_diff	10
-mixed	scripts/identity_what_if_takes.py:side_take	3
-mixed	scripts/identity_what_if_takes.py:write_rows	3
 mixed	scripts/ios-simulators:booted	6
 mixed	scripts/ios-simulators:claim_fresh	7
 mixed	scripts/ios-simulators:descendants	6

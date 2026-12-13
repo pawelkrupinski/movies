@@ -17,16 +17,16 @@ clusters: re-emit them by hand, or with --widen). Exit 1 when
 any case was not re-pinned, 2 on a usage error."""
 from __future__ import annotations
 
+import io
 import os
 import re
-import shutil
 import sys
-import tempfile
 from typing import Callable, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 
 TOOL = "identity-slice-refresh"
@@ -68,8 +68,9 @@ def listing_keys(expected: str) -> List[str]:
 
 
 class Refresh:
-    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, recording: List[str], scratch: str) -> None:
-        self.env, self.runner, self.recording, self.scratch = env, runner, recording, scratch
+    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, files: Files, recording: List[str],
+                 scratch: str) -> None:
+        self.env, self.runner, self.files, self.recording, self.scratch = env, runner, files, recording, scratch
         self.slice = env.get("IDENTITY_SLICE") or os.path.join(HERE, "identity-slice")
 
     def case(self, case: str) -> bool:
@@ -84,39 +85,38 @@ class Refresh:
 
     def repin(self, case: str) -> int:
         expected = os.path.join(case, "expected.tsv")
-        if not os.path.isfile(expected):
+        if not self.files.is_file(expected):
             raise LeftAsItWas("no expected.tsv -- not a slice case")
-        keys = listing_keys(read(expected))
+        keys = listing_keys(read(self.files, expected))
         if not keys:
             raise LeftAsItWas("its expected.tsv names no listing")
         name = os.path.basename(case)
-        pinned = pinned_directory(self.emit(name, name.split("-", 1)[0], keys))
+        pinned = pinned_directory(self.files, self.emit(name, name.split("-", 1)[0], keys))
         for f in SLICE_FILES:
-            if os.path.lexists(os.path.join(case, f)):
-                os.remove(os.path.join(case, f))
-            if os.path.isfile(os.path.join(pinned, f)):
-                shutil.copyfile(os.path.join(pinned, f), os.path.join(case, f))
+            self.files.remove(os.path.join(case, f))
+            if self.files.is_file(os.path.join(pinned, f)):
+                self.files.copy_file(os.path.join(pinned, f), os.path.join(case, f))
         return len(keys)
 
     def emit(self, name: str, cc: str, keys: List[str]) -> str:
         """identity-slice's output (stdout and stderr as they came) re-emitting the case's listings into its own
         scratch root; LeftAsItWas when it failed."""
         root = os.path.join(self.scratch, name)
-        os.makedirs(root, exist_ok=True)
+        self.files.make_directories(root)
         log = os.path.join(self.scratch, f"{name}.log")
         argv = [self.slice, cc, *self.recording, *[a for key in keys for a in ("--key", key)], "--emit-case"]
         env = {**self.env, "KINOWO_IDENTITY_SLICE_EMIT_ROOT": root}
         code = self.runner.run(tool_process.Command(argv, env, log=log))
-        out = read(log)
+        out = read(self.files, log)
         if code != 0:
             sys.stderr.write(tail(out, 5))
             raise LeftAsItWas("re-emit failed, left as it was")
         return out
 
 
-def pinned_directory(out: str) -> str:
+def pinned_directory(files: Files, out: str) -> str:
     """The one directory identity-slice says it pinned; LeftAsItWas when it refused, pinned none or several."""
-    pinned, refusal, note = reading_of_pins(out, os.path.isdir)
+    pinned, refusal, note = reading_of_pins(out, files.is_dir)
     sys.stderr.write(note)
     if refusal:
         raise LeftAsItWas(refusal)
@@ -141,9 +141,9 @@ def reading_of_pins(out: str, is_dir: Callable[[str], bool]) -> Tuple[str, str, 
     return pinned[0], "", ""
 
 
-def read(path: str) -> str:
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read()
+def read(files: Files, path: str) -> str:
+    """The file's text as open() read it: undecodable bytes replaced, line ends universal."""
+    return io.StringIO(files.read_text(path, errors="replace"), newline=None).read()
 
 
 def parsed(argv: List[str]) -> Optional[Tuple[List[str], List[str]]]:
@@ -169,19 +169,16 @@ def parsed(argv: List[str]) -> Optional[Tuple[List[str], List[str]]]:
     return recording, cases
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
     code, call = tool_cli.parse_call(TOOL, usage(), lambda: parsed(argv))
     if call is None:
         return code or 0
     recording, cases = call
-    scratch = tempfile.mkdtemp(prefix=f"{TOOL}.", dir=env.get("TMPDIR") or None)
-    try:
-        refresh = Refresh(env, tool_process.SubprocessRunner(), recording, scratch)
+    with files.scratch(f"{TOOL}.") as scratch:
+        refresh = Refresh(env, tool_process.SubprocessRunner(), files, recording, scratch)
         results = [refresh.case(case) for case in cases]
         return 0 if all(results) else 1
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment()))
+    sys.exit(main(sys.argv[1:], machine.environment(), Files.here()))

@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import List, Mapping, Optional, Tuple
+from typing import Callable, List, Mapping, NoReturn, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -136,7 +136,7 @@ class Finish:
         return 0
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
@@ -148,10 +148,9 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
         return usage_error(refusal)
     if not env.get("PROD_OPS_TUNNELLED"):
         # One Touch ID, one tunnel: with-prod-mongo.sh runs this tool again with both URIs rewritten to the tunnel.
-        os.execv(WITH_PROD_MONGO, [WITH_PROD_MONGO, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable,
-                                   os.path.abspath(__file__), *argv])
+        replace([WITH_PROD_MONGO, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable, os.path.abspath(__file__), *argv])
     return Finish(env, tool_process.SubprocessRunner()).run(bool(argv))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment()))
+    sys.exit(main(sys.argv[1:], machine.environment(), machine.replace))

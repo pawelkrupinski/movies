@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
-from typing import Optional
+from typing import NoReturn, Optional, Sequence
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,8 +33,27 @@ class JudgeCardsFiles(unittest.TestCase):
             return None
 
         with mock.patch.object(machine, "on_path", on_path), mock.patch("sys.stderr"):
-            self.assertEqual(1, identity_judge_cards.with_vault_key(["--live"], {"PATH": "/p"}))
+            self.assertEqual(1, identity_judge_cards.with_vault_key(["--live"], {"PATH": "/p"}, self.refusing_replace))
         self.assertEqual([("secrets", "/p")], searched)
+
+    @staticmethod
+    def refusing_replace(argv: Sequence[str]) -> NoReturn:
+        raise AssertionError(f"no exec expected: {argv}")
+
+    def test_the_vault_fallback_runs_this_tool_again_under_secrets_through_the_machine(self) -> None:
+        class Replaced(Exception):
+            pass
+
+        replaced: list[Sequence[str]] = []
+
+        def replace(argv: Sequence[str]) -> NoReturn:
+            replaced.append(list(argv))
+            raise Replaced()
+
+        with mock.patch.object(machine, "on_path", lambda program, path: "/bin/secrets"), self.assertRaises(Replaced):
+            identity_judge_cards.with_vault_key(["--live", "--offline"], {"PATH": "/p"}, replace)
+        self.assertEqual([["secrets", "run", "movies", "TMDB_API_KEY", "--",
+                           os.path.join(identity_judge_cards.HERE, "identity-judge-cards"), "--live", "--offline"]], replaced)
 
 
 if __name__ == "__main__":

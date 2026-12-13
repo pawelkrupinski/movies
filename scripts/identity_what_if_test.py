@@ -358,20 +358,30 @@ class FinalStageTest(unittest.TestCase):
         self.assertEqual(takes.side_summary(rows, {}, "A|Hen"), "model none, final -")
         self.assertTrue(takes.side_summary(rows, {}, None).endswith("final - (1 takes)"))
 
+    def test_sides_read_and_the_moved_rows_written_through_the_files_seam(self):
+        files = Files.in_memory("/work")
+        files.write_text("/work/one/takes.tsv", "key\tvenue\trawTitle\ttake\tfamily\nk1\tA\tHen\tnone\tf\n")
+        files.write_text("/work/one/final.tsv", "# why\nkey\tfinal\nk1\ttmdb:1\n")
+        self.assertEqual(takes.side_take(files, "/work/one", "A|Hen"), "model none, final tmdb:1")
+        self.assertIsNone(takes.final_rows(files, [], "/work/one/absent.tsv"))
+        takes.write_rows(files, "/work/out/moves.tsv", [dict(zip(takes.TSV_COLUMNS, map(str, range(len(takes.TSV_COLUMNS)))))])
+        self.assertEqual(takes.TSV_COLUMNS[0], files.read_text("/work/out/moves.tsv").split("\t")[0])
+
     def test_final_takes_join_the_model_rows_and_drop_unknown_keys(self):
         base = [{"key": "k1", "venue": "A", "rawTitle": "Hen", "take": "none"}]
         joined = takes.final_takes(base, [{"key": "k1", "final": "tmdb:1", "basis": "r"}, {"key": "gone", "final": "x"}])
         self.assertEqual([(r["key"], r["take"], r["rules"]) for r in joined], [("k1", "tmdb:1", "r")])
 
     def test_a_sides_take_for_bisect(self):
+        files = Files.here()
         with tempfile.TemporaryDirectory() as root:
             one = self.side(root, "one", [("A|Hen", "none"), ("C|Lalka", "tmdb:5")], [("A|Hen", "tmdb:1"), ("C|Lalka", "tmdb:5")])
             two = self.side(root, "two", [("A|Hen", "none"), ("C|Lalka", "tmdb:5")], [("A|Hen", "none"), ("C|Lalka", "tmdb:5")])
-            self.assertEqual(w.side_take(one, "de|A|Hen"), "model none, final tmdb:1")
-            self.assertEqual(w.side_take(one, "C|Lalka"), "model tmdb:5, final tmdb:5")
-            self.assertEqual(w.side_take(one, "Z|Obcy"), "absent")
-            self.assertNotEqual(w.side_take(one), w.side_take(two))
-            self.assertEqual(w.side_take(one).split(", final")[0], w.side_take(two).split(", final")[0])
+            self.assertEqual(w.side_take(files, one, "de|A|Hen"), "model none, final tmdb:1")
+            self.assertEqual(w.side_take(files, one, "C|Lalka"), "model tmdb:5, final tmdb:5")
+            self.assertEqual(w.side_take(files, one, "Z|Obcy"), "absent")
+            self.assertNotEqual(w.side_take(files, one), w.side_take(files, two))
+            self.assertEqual(w.side_take(files, one).split(", final")[0], w.side_take(files, two).split(", final")[0])
 
 
 if __name__ == "__main__":

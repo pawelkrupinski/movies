@@ -11,7 +11,7 @@ import json
 import os
 import sys
 import unittest
-from typing import Dict, List, Optional
+from typing import Dict, List, NoReturn, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -168,6 +168,27 @@ class FleetDbFinishTest(cli_harness.ToolCase):
         self.assertEqual(1, done.code, done.output)
         self.assertEqual([], self.drops())
         self.assertIn("REFUSE: the app's user cannot read kinowo_fleet", done.stdout.splitlines())
+
+
+class FleetDbFinishReplace(unittest.TestCase):
+    """The re-run under the tunnel harness goes through the machine's `replace`, never an exec of its own."""
+
+    def test_without_the_tunnel_it_becomes_with_prod_mongo_running_itself_again(self) -> None:
+        class Replaced(Exception):
+            pass
+
+        replaced: List[List[str]] = []
+
+        def replace(argv: Sequence[str]) -> NoReturn:
+            replaced.append(list(argv))
+            raise Replaced()
+
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import fleet_db_finish  # noqa: E402
+        with self.assertRaises(Replaced):
+            fleet_db_finish.main(["--drop", *THREE], {}, replace)
+        self.assertEqual([[fleet_db_finish.WITH_PROD_MONGO, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable,
+                           os.path.abspath(fleet_db_finish.__file__), "--drop", *THREE]], replaced)
 
 
 if __name__ == "__main__":

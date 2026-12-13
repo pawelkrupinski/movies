@@ -26,7 +26,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import List, Mapping, Optional
+from typing import Callable, List, Mapping, NoReturn, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -73,7 +73,7 @@ class Options:
         return i
 
 
-def with_vault_key(argv: List[str], env: Mapping[str, str]) -> Optional[int]:
+def with_vault_key(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> Optional[int]:
     """--live with no TMDB_API_KEY: this tool again under `secrets run` (vault-env.sh's ensure_vault_env); 1 when there
     is no secrets CLI to read it with. None: go on."""
     if "--live" not in argv or env.get("TMDB_API_KEY"):
@@ -81,8 +81,7 @@ def with_vault_key(argv: List[str], env: Mapping[str, str]) -> Optional[int]:
     if machine.on_path("secrets", env.get("PATH")) is None:
         print("[vault] TMDB_API_KEY not set, and no `secrets` CLI on PATH to read it from the vault", file=sys.stderr)
         return 1
-    os.execvpe("secrets", ["secrets", "run", "movies", "TMDB_API_KEY", "--", os.path.join(HERE, TOOL), *argv],
-               dict(env))
+    replace(["secrets", "run", "movies", "TMDB_API_KEY", "--", os.path.join(HERE, TOOL), *argv])
 
 
 def cards(o: Options, env: Mapping[str, str]) -> int:
@@ -100,11 +99,11 @@ def cards(o: Options, env: Mapping[str, str]) -> int:
                                 *o.passed])
 
 
-def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files, replace: Callable[[Sequence[str]], NoReturn]) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         sys.stdout.write(usage())
         return 0
-    vault = with_vault_key(argv, env)
+    vault = with_vault_key(argv, env, replace)
     if vault is not None:
         return vault
     code, o = tool_cli.parse_call(TOOL, usage(), lambda: tool_cli.read_options(Options(files), argv, usage(), Options.word))
@@ -112,4 +111,4 @@ def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment(), Files.here()))
+    sys.exit(main(sys.argv[1:], machine.environment(), Files.here(), machine.replace))
