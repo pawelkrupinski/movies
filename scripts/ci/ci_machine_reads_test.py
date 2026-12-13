@@ -202,8 +202,8 @@ class ReadsThroughTheMachine(unittest.TestCase):
 
     def test_precommit_share_runs_commands_through_the_machine(self) -> None:
         with mock.patch.object(ci_machine, "run") as run:
-            precommit_share.run(["git", "status"], {"A": "1"})
-        run.assert_called_once_with(["git", "status"], stdout=ci_machine.PIPE, env={"A": "1"})
+            precommit_share.run(["tool", "arg"], {"A": "1"})
+        run.assert_called_once_with(["tool", "arg"], stdout=ci_machine.PIPE, env={"A": "1"})
 
     def test_find_measures_the_window_from_the_machine_clock(self) -> None:
         runs = {"workflow_runs": [{"id": 7, "created_at": "2026-01-01T00:00:00Z"}]}
