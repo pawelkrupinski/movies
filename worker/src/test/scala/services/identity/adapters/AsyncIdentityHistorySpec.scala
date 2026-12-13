@@ -72,7 +72,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     def stopLevel(queuedBehind: Int): String = {
       val (history, _) = historyStuckInAnInsert(new Blocked)
       (0 until queuedBehind).foreach(i => history.append(Seq(entry(10 + i))))
-      val events = tools.LogCapture.capture(classOf[AsyncIdentityHistory].getName)(history.stopWithin(1.milli))
+      val events = tools.LogCapture.capture(classOf[AsyncIdentityHistory].getName, Some(ch.qos.logback.classic.Level.INFO))(history.stopWithin(1.milli))
       events.map(_.getLevel.toString).mkString(",")
     }
     stopLevel(queuedBehind = 0) shouldBe "INFO"

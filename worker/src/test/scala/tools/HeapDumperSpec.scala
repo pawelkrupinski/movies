@@ -20,7 +20,7 @@ class HeapDumperSpec extends AnyFlatSpec with Matchers {
   }
 
   "HeapDumper.logWritten" should "log a requested dump at INFO and a wedge dump at WARN" in {
-    val events = LogCapture.capture(HeapDumper.getClass.getName.stripSuffix("$")) {
+    val events = LogCapture.capture(HeapDumper.getClass.getName.stripSuffix("$"), Some(ch.qos.logback.classic.Level.INFO)) {
       HeapDumper.logWritten(HeapDumper.Requested, "/d/requested-1.hprof")
       HeapDumper.logWritten(HeapDumper.Wedged, "/d/wedge-1.hprof")
     }
