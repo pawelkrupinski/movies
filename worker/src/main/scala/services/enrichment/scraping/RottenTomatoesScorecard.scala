@@ -1,7 +1,6 @@
 package services.enrichment.scraping
 
 
-import play.api.libs.json.JsValue
 import tools.{HtmlScripts, JsonScalars, JsonText}
 
 /**
@@ -27,16 +26,18 @@ object RottenTomatoesScorecard {
   def criticsScore(html: String): Option[Int] =
     blocks(html).iterator
       .flatMap { raw =>
-        JsonText.parsed(raw).toSeq.flatMap { js =>
-          (js \ "criticsScore" \ "score").asOpt[JsValue].flatMap(JsonScalars.intValue)
-        }
+        scoreIn(raw).toSeq
       }
       .nextOption()
+
+  /** The critics score of one scorecard block's text, `None` unless it is JSON naming a numeric `criticsScore.score`. */
+  private[enrichment] def scoreIn(raw: String): Option[Int] =
+    JsonText.parsed(raw).flatMap(_.as[ScorecardWire.Scorecard].criticsScore).flatMap(_.score).flatMap(JsonScalars.intValue)
 
   // The `id` attribute, its name in any case and its value exactly — Jsoup's `#id` — however it is quoted.
   private val ScorecardId = """(?:^|\s)(?i:id)\s*=\s*(["']?)media-scorecard-json\1(?=[\s/>]|$)""".r
 
   /** The raw text of every `<script id="media-scorecard-json">`, in page order. */
-  private[scraping] def blocks(html: String): Seq[String] =
+  private[enrichment] def blocks(html: String): Seq[String] =
     HtmlScripts.all(html).collect { case s if ScorecardId.findFirstIn(s.attributes).isDefined => s.body }.toSeq
 }

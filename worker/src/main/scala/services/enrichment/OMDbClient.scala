@@ -161,8 +161,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
 object OMDbClient {
   /** The distinct imdb ids a title-search answer lists. */
   private[enrichment] def searchedImdbIds(js: JsObject): Seq[ImdbId] =
-    (js \ "Search").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(h => (h \ "imdbID").asOpt[String].filter(_.startsWith("tt")).map(ImdbId(_))).distinct
+    js.as[OmdbWire.Search].hits.flatMap(_.imdbId).filter(_.value.startsWith("tt")).distinct
 
   /** The one candidate whose director corroborates `directors` in a year `year` does not contradict; accept ONLY
    *  then — the same "never guess among several" rule as `ImdbClient.soleDirectorMatch`. */
@@ -224,13 +223,11 @@ object OMDbClient {
   }
 
   private[enrichment] def answer(url: String, js: JsObject): ReadOutcome[JsObject] =
-    (js \ "Response").asOpt[String] match {
-      case Some("True") => ReadOutcome.Answered(js)
-      case _ =>
-        (js \ "Error").asOpt[String] match {
-          case Some(error) if NoneErrors.contains(error) => ReadOutcome.none(s"OMDb: $error")
-          case error => ReadOutcome.unexpectedBody(url, s"OMDb error ${error.getOrElse("(none given)")}", js.toString)
-        }
+    js.as[OmdbWire.Envelope] match {
+      case OmdbWire.Envelope(Some("True"), _) => ReadOutcome.Answered(js)
+      case OmdbWire.Envelope(_, Some(error)) if NoneErrors.contains(error) => ReadOutcome.none(s"OMDb: $error")
+      case OmdbWire.Envelope(_, error) =>
+        ReadOutcome.unexpectedBody(url, s"OMDb error ${error.getOrElse("(none given)")}", js.toString)
     }
 
   /** One OMDb film candidate — imdb id + (normalised-later) title, year, directors. */
@@ -239,13 +236,13 @@ object OMDbClient {
   /** Parse a `?t=` / `?i=` movie record into a Candidate; None unless OMDb said
    *  Response:"True" and carried a `tt…` id. */
   private[enrichment] def candidateFrom(js: JsValue): Option[Candidate] = {
-    val ok = (js \ "Response").asOpt[String].contains("True")
-    (js \ "imdbID").asOpt[String].filter(_ => ok).filter(_.startsWith("tt")).map { id =>
+    val record = js.as[OmdbWire.Record]
+    record.imdbId.filter(_ => record.response.contains("True")).filter(_.value.startsWith("tt")).map { id =>
       Candidate(
-        imdbId    = ImdbId(id),
-        title     = (js \ "Title").asOpt[String].getOrElse(""),
-        year      = (js \ "Year").asOpt[String].flatMap(y => y.take(4).toIntOption),
-        directors = parseDirectors((js \ "Director").asOpt[String]))
+        imdbId    = id,
+        title     = record.title.getOrElse(""),
+        year      = record.year.flatMap(y => y.take(4).toIntOption),
+        directors = parseDirectors(record.director))
     }
   }
 

@@ -39,15 +39,19 @@ object FacebookScrape {
     case _                      => Refused(failure.getClass.getSimpleName)
   }
 
+  /** The Graph API's error code and message in `body`, each when it names one. */
+  private[services] def errorOf(body: String): (Option[Int], Option[String]) = {
+    val error = tools.JsonText.parsed(body).flatMap(_.as[GraphErrorWire.Body].error)
+    (error.flatMap(_.code), error.flatMap(_.message))
+  }
+
   /** Read a response: 2xx is accepted; a 429, or an error body naming a rate-limit code, is the
    *  rate limit; another 5xx is Facebook unavailable; anything else is refused — each with the
    *  Graph API's own code and message kept. */
   def of(status: Int, body: String): FacebookScrape =
     if (status / 100 == 2) Accepted
     else {
-      val error   = tools.JsonText.parsed(body).flatMap(js => (js \ "error").toOption)
-      val code    = error.flatMap(e => (e \ "code").asOpt[Int])
-      val message = error.flatMap(e => (e \ "message").asOpt[String])
+      val (code, message) = errorOf(body)
       val why     = (Seq(s"HTTP $status") ++ code.map(c => s"code $c") ++ message).mkString(" ")
       if (status == 429 || code.exists(RateLimitCodes)) RateLimited(why)
       else if (status >= 500) Unavailable(why)

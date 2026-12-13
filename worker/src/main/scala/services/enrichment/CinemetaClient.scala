@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets
 
 import play.api.libs.json.*
 import services.titles.{TitleMatch, YearAgreement, YearWindow}
-import tools.JsonScalars
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
 /**
@@ -45,12 +44,6 @@ class CinemetaClient(http: HttpFetch) {
     }
   }
 
-  private def candidate(meta: JsValue): Option[Candidate] =
-    for {
-      id   <- (meta \ "id").asOpt[String].map(_.trim).filter(_.startsWith("tt"))
-      name <- JsonScalars.text(meta \ "name")
-    } yield Candidate(ImdbId(id), name, (meta \ "releaseInfo").asOpt[String].flatMap(firstYear))
-
   private def corroborated(c: Candidate, queryTitle: String, year: Option[Int]): Boolean = {
     val q = TextNormalization.alphanumericFold(queryTitle); val n = TextNormalization.alphanumericFold(c.name)
     val exact         = q.nonEmpty && q == n
@@ -68,15 +61,22 @@ object CinemetaClient {
   private val Base = "https://v3-cinemeta.strem.io/catalog/movie/top"
   private val YearTolerance = 1
 
-  private final case class Candidate(imdbId: ImdbId, name: String, year: Option[Int])
+  private[enrichment] final case class Candidate(imdbId: ImdbId, name: String, year: Option[Int])
+
+  /** A catalogue entry as a candidate: it needs a `tt…` id and a name. */
+  private[enrichment] def candidate(meta: CinemetaWire.Meta): Option[Candidate] =
+    for {
+      id   <- meta.id.map(_.trim).filter(_.startsWith("tt"))
+      name <- meta.name.map(_.trim).filter(_.nonEmpty)
+    } yield Candidate(ImdbId(id), name, meta.releaseInfo.flatMap(firstYear))
 
   /** The catalogue's `metas`: an empty array is Cinemeta's "no such film"; a document
    *  without one is not the catalogue answering. */
-  private def metasOf(url: String, js: JsObject): ReadOutcome[Seq[JsValue]] =
-    (js \ "metas").asOpt[JsArray] match {
-      case Some(metas) if metas.value.isEmpty => ReadOutcome.none("Cinemeta: no metas")
-      case Some(metas)                        => ReadOutcome.Answered(metas.value.toSeq)
-      case None                               => ReadOutcome.unexpectedBody(url, "no 'metas' array", js.toString)
+  private[enrichment] def metasOf(url: String, js: JsObject): ReadOutcome[Seq[CinemetaWire.Meta]] =
+    js.as[CinemetaWire.Catalogue].metas match {
+      case Some(metas) if metas.isEmpty => ReadOutcome.none("Cinemeta: no metas")
+      case Some(metas)                  => ReadOutcome.Answered(metas)
+      case None                         => ReadOutcome.unexpectedBody(url, "no 'metas' array", js.toString)
     }
 
   def searchUrl(title: String): String =
