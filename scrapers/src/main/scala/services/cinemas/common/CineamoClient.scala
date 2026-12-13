@@ -4,8 +4,8 @@ import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
 
 
 import models.*
+import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -82,36 +82,58 @@ object CineamoClient {
     format:         List[String]
   )
 
+  // The wire shapes of `/showings`, lenient as [[WireReads]] says: a missing or oddly typed field is none.
+  private[common] final case class WirePage(pageCount: Option[Int], showings: Seq[WireShowing])
+  private[common] final case class WireShowing(
+    name: Option[String], state: Option[String], startDatetime: Option[String], movieKey: Option[String],
+    onlineTicketUrl: Option[String], subtitledLanguage: Option[String], originalLanguage: Option[String],
+    /** The names of the showing's boolean flags (`isImax`, `isSubtitled`, …) that are true. */
+    flags: Set[String], content: Option[WireContent])
+  private[common] final case class WireContent(
+    name: Option[String], duration: Option[Int], premiereDate: Option[String], trailerUrl: Option[String],
+    posterImageUrl: Option[String], ageRating: Option[String])
+
+  private[common] given Reads[WireContent] = (WireReads.trimmedText("name") and WireReads.lenient[Int]("duration") and
+    WireReads.trimmedText("premiereDate") and WireReads.trimmedText("trailerUrl") and WireReads.trimmedText("posterImageUrl") and
+    WireReads.trimmedText("ageRating"))(WireContent.apply)
+  private val Flags: Reads[Set[String]] = Reads(js => JsSuccess(
+    js.asOpt[JsObject].fold(Set.empty[String])(_.fields.collect { case (name, JsBoolean(true)) => name }.toSet)))
+  private[common] given Reads[WireShowing] = (WireReads.trimmedText("name") and WireReads.lenient[String]("state") and
+    WireReads.lenient[String]("startDatetime") and WireReads.trimmedText("cineamoMovieId") and WireReads.trimmedText("onlineTicketUrl") and
+    WireReads.trimmedText("subtitledLanguage") and WireReads.trimmedText("originalLanguage") and Flags and
+    (JsPath \ "_embedded" \ "content").readNullable[JsValue].map(_.flatMap(_.asOpt[WireContent])))(WireShowing.apply)
+  private[common] given Reads[WirePage] = (WireReads.lenient[Int]("_page_count") and
+    (JsPath \ "_embedded" \ "showings").readNullable[JsValue].map(_.flatMap(_.asOpt[JsArray]).fold(Seq.empty[WireShowing])(_.value.toSeq.flatMap(_.asOpt[WireShowing]))))(WirePage.apply)
+
   /** One `/showings` page. A body without the paging envelope throws — a changed API or
    *  an error page is not a venue with nothing on. */
   def parsePage(body: String): Page = {
-    val js = Json.parse(body)
-    val pageCount = (js \ "_page_count").asOpt[Int].getOrElse(
-      throw new IllegalStateException(s"Cineamo answered no _page_count: ${body.take(300)}"))
-    Page((js \ "_embedded" \ "showings").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(parseShowing), pageCount)
+    val wire = Json.parse(body).as[WirePage]
+    val pageCount = wire.pageCount.getOrElse(throw new IllegalStateException(s"Cineamo answered no _page_count: ${body.take(300)}"))
+    Page(wire.showings.flatMap(toShowing), pageCount)
   }
 
-  private def parseShowing(js: JsValue): Option[Showing] =
+  private[common] def toShowing(wire: WireShowing): Option[Showing] =
     for {
-      billed   <- jsonText(js \ "name")
-      if (js \ "state").asOpt[String].forall(_ == "scheduled")
-      instant  <- (js \ "startDatetime").asOpt[String].flatMap(s => TimeValue.of(Instant.parse(s)))
+      billed   <- wire.name
+      if wire.state.forall(_ == "scheduled")
+      instant  <- wire.startDatetime.flatMap(s => TimeValue.of(Instant.parse(s)))
     } yield {
-      val content = js \ "_embedded" \ "content"
+      val content = wire.content.getOrElse(WireContent(None, None, None, None, None, None))
       // A format the venue bills in the title ("ATMOS: Michael") is a tag, as the per-showing flags are.
       val (title, billedFormat) = FormatTags.extractFormatTags(billed)
       Showing(
         title          = title,
-        originalTitle  = jsonText(content \ "name").filter(_ != title),
-        catalogueId    = jsonText(js \ "cineamoMovieId").map(SiteFilmId(_)),
-        runtimeMinutes = (content \ "duration").asOpt[Int].filter(_ > 0),
-        premiere       = jsonText(content \ "premiereDate").flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
-        trailerUrl     = jsonText(content \ "trailerUrl"),
-        posterUrl      = jsonText(content \ "posterImageUrl"),
-        ageRating      = jsonText(content \ "ageRating").flatMap(age => AgeRating.normalize(s"FSK $age")),
+        originalTitle  = content.name.filter(_ != title),
+        catalogueId    = wire.movieKey.map(SiteFilmId(_)),
+        runtimeMinutes = content.duration.filter(_ > 0),
+        premiere       = content.premiereDate.flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
+        trailerUrl     = content.trailerUrl,
+        posterUrl      = content.posterImageUrl,
+        ageRating      = content.ageRating.flatMap(age => AgeRating.normalize(s"FSK $age")),
         dateTime       = instant.atZone(Zone).toLocalDateTime,
-        bookingUrl     = jsonText(js \ "onlineTicketUrl"),
-        format         = (formatTokens(js) ++ billedFormat).distinct
+        bookingUrl     = wire.onlineTicketUrl,
+        format         = (formatTokens(wire) ++ billedFormat).distinct
       )
     }
 
@@ -129,13 +151,14 @@ object CineamoClient {
   /** Format tokens, then the language version: a subtitled showing is OmU (German
    *  subtitles) or OmeU (English); an original-language one without subtitles is OV.
    *  A German film or a dub is the unmarked default, as on Filmstarts. */
-  def formatTokens(js: JsValue): List[String] = {
-    def flag(name: String) = (js \ name).asOpt[Boolean].contains(true)
-    val screen    = FormatFlags.collect { case (name, token) if flag(name) => token }
-    val subtitles = jsonText(js \ "subtitledLanguage")
+  def formatTokens(js: JsValue): List[String] = js.asOpt[WireShowing].fold(List.empty[String])(formatTokens)
+
+  private def formatTokens(wire: WireShowing): List[String] = {
+    val screen = FormatFlags.collect { case (name, token) if wire.flags.contains(name) => token }
     val version =
-      if (flag("isSubtitled") || subtitles.isDefined) List(if (subtitles.contains("eng")) "OmeU" else "OmU")
-      else if (flag("isOriginalLanguage") && !jsonText(js \ "originalLanguage").contains("deu")) List("OV")
+      if (wire.flags.contains("isSubtitled") || wire.subtitledLanguage.isDefined)
+        List(if (wire.subtitledLanguage.contains("eng")) "OmeU" else "OmU")
+      else if (wire.flags.contains("isOriginalLanguage") && !wire.originalLanguage.contains("deu")) List("OV")
       else Nil
     screen ++ version
   }

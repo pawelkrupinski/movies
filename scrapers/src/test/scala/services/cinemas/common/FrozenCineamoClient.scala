@@ -1,0 +1,134 @@
+package services.cinemas.common
+
+import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
+
+
+import models.*
+import play.api.libs.json.*
+import services.cinemas.common.ScraperParse.jsonText
+import services.titles.FormatTags
+import services.titles.NonMovieEventClassifier
+import tools.TimeValue
+
+/** The hand-lookup Cineamo page reader, frozen to prove the wire-DTO one reads the same. */
+object FrozenCineamoClient {
+  val ApiUrl: String = "https://api.cineamo.com"
+  val Zone:   ZoneId = TimeZones.Germany
+
+  /** A venue's id in Cineamo's API. */
+  final case class CinemaId(value: String)
+
+  def pageUrl(cinemaId: CinemaId, page: Int): String = s"$ApiUrl/showings?cinemaId=${cinemaId.value}&page=$page"
+
+  final case class Page(showings: Seq[Showing], pageCount: Int)
+
+  final case class Showing(
+    title:          String,
+    originalTitle:  Option[String],
+    catalogueId:    Option[SiteFilmId],
+    runtimeMinutes: Option[Int],
+    /** The film's GERMAN premiere (`premiereDate`), not its year: Rope (1948) premiered in Germany in 1963. */
+    premiere:       Option[LocalDate],
+    trailerUrl:     Option[String],
+    /** The venue's own poster for an event it made content for (`posterImageUrl`); a catalogue film carries none. */
+    posterUrl:      Option[String],
+    /** The FSK age (`ageRating`, "18") of an event the venue made content for, as "FSK 18". */
+    ageRating:      Option[String],
+    dateTime:       LocalDateTime,
+    bookingUrl:     Option[String],
+    format:         List[String]
+  )
+
+  /** One `/showings` page. A body without the paging envelope throws — a changed API or
+   *  an error page is not a venue with nothing on. */
+  def parsePage(body: String): Page = {
+    val js = Json.parse(body)
+    val pageCount = (js \ "_page_count").asOpt[Int].getOrElse(
+      throw new IllegalStateException(s"Cineamo answered no _page_count: ${body.take(300)}"))
+    Page((js \ "_embedded" \ "showings").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(parseShowing), pageCount)
+  }
+
+  private def parseShowing(js: JsValue): Option[Showing] =
+    for {
+      billed   <- jsonText(js \ "name")
+      if (js \ "state").asOpt[String].forall(_ == "scheduled")
+      instant  <- (js \ "startDatetime").asOpt[String].flatMap(s => TimeValue.of(Instant.parse(s)))
+    } yield {
+      val content = js \ "_embedded" \ "content"
+      // A format the venue bills in the title ("ATMOS: Michael") is a tag, as the per-showing flags are.
+      val (title, billedFormat) = FormatTags.extractFormatTags(billed)
+      Showing(
+        title          = title,
+        originalTitle  = jsonText(content \ "name").filter(_ != title),
+        catalogueId    = jsonText(js \ "cineamoMovieId").map(SiteFilmId(_)),
+        runtimeMinutes = (content \ "duration").asOpt[Int].filter(_ > 0),
+        premiere       = jsonText(content \ "premiereDate").flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
+        trailerUrl     = jsonText(content \ "trailerUrl"),
+        posterUrl      = jsonText(content \ "posterImageUrl"),
+        ageRating      = jsonText(content \ "ageRating").flatMap(age => AgeRating.normalize(s"FSK $age")),
+        dateTime       = instant.atZone(Zone).toLocalDateTime,
+        bookingUrl     = jsonText(js \ "onlineTicketUrl"),
+        format         = (formatTokens(js) ++ billedFormat).distinct
+      )
+    }
+
+  /** Cineamo's per-showing format flags, as the tokens Filmstarts emits for the same formats. */
+  private val FormatFlags: List[(String, String)] = List(
+    "isThreeDimensional" -> "3D",
+    "isImax"             -> "IMAX",
+    "is4DX"              -> "4DX",
+    "isScreenX"          -> "SCREENX",
+    "isDbox"             -> "DBOX",
+    "isDolbyAtmos"       -> "ATMOS",
+    "isInfinityVision"   -> "INFINITY"
+  )
+
+  /** Format tokens, then the language version: a subtitled showing is OmU (German
+   *  subtitles) or OmeU (English); an original-language one without subtitles is OV.
+   *  A German film or a dub is the unmarked default, as on Filmstarts. */
+  def formatTokens(js: JsValue): List[String] = {
+    def flag(name: String) = (js \ name).asOpt[Boolean].contains(true)
+    val screen    = FormatFlags.collect { case (name, token) if flag(name) => token }
+    val subtitles = jsonText(js \ "subtitledLanguage")
+    val version =
+      if (flag("isSubtitled") || subtitles.isDefined) List(if (subtitles.contains("eng")) "OmeU" else "OmU")
+      else if (flag("isOriginalLanguage") && !jsonText(js \ "originalLanguage").contains("deu")) List("OV")
+      else Nil
+    screen ++ version
+  }
+
+  /** One row per film the venue titles alike, showtimes de-duplicated and in time order;
+   *  a mystery screening ("Sneak Preview") names no film and is left out, as is a reading, gig or day pass
+   *  the venue sells beside its films (`NonMovieEventClassifier.isNonScreening`). */
+  private[common] def toMovies(showings: Seq[Showing], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+    SlotsToMovies.fold(showings.filterNot(s => NonMovieEventClassifier.isNonScreening(s.title)), _.title,
+      (s: Showing) => Showtime(s.dateTime, s.bookingUrl, None, s.format), SlotsToMovies.byTimeBookingAndFormat) {
+      (title, same, showtimes) =>
+        val premiere = same.flatMap(_.premiere).headOption
+        val year     = premiere.flatMap(filmYear(_, title, today))
+        CinemaMovie(
+          movie       = Movie(title, runtimeMinutes = same.flatMap(_.runtimeMinutes).headOption, releaseYear = year,
+                              originalTitle = same.flatMap(_.originalTitle).headOption,
+                              releaseYearUpperBound = premiere.filter(_ => year.isEmpty).map(_.getYear)),
+          cinema      = cinema,
+          showtimes   = showtimes,
+          externalIds = same.flatMap(_.catalogueId).headOption.map(CatalogueSource -> _.value).toMap,
+          trailerUrl  = same.first.trailerUrl,
+          posterUrl   = same.flatMap(_.posterUrl).headOption,
+          ageRating   = same.flatMap(_.ageRating).headOption
+        )
+    }
+
+  /** The year a German premiere states about the film: a film opening now opens in its own year, give or take one, so a
+   *  RECENT premiere ([[ReReleaseBilling.recent]]) billed as no re-release is its year; an older one dates the film's
+   *  German release, which trails a classic by any number of years (Rope 1963 for 1948, Vertigo 1959 for 1958), and
+   *  states none — as Multikino's Polish release date and Odeon's re-release date state none. It still bounds the film:
+   *  no film premieres before it is made, so the premiere's year stays as `releaseYearUpperBound` (King Kong's 1933
+   *  premiere rules out the 2005 remake without dating the film). */
+  private[common] def filmYear(premiere: LocalDate, title: String, today: LocalDate): Option[Int] =
+    Option.when(ReReleaseBilling.recent(premiere, today) && !ReReleaseBilling.bills(title))(premiere.getYear)
+
+  /** The catalogue-id source a Cineamo listing's film record is filed under. */
+  val CatalogueSource: String = services.identity.vocabulary.CatalogueSources.Cineamo
+
+}

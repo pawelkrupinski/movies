@@ -7,7 +7,7 @@ import java.util.Locale
 import models.TrailerEmbed
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
+import services.cinemas.common.VueFilmWire.{VueAttribute, VueFilm, VueSession}
 import tools.TimeValue
 
 /**
@@ -25,71 +25,65 @@ object VueCinemasPlatformParser {
 
   def parse(json: String, cinema: Cinema, baseUrl: String): Seq[CinemaMovie] = {
     val root = baseUrl.stripSuffix("/")
-    (Json.parse(json) \ "result").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(parseFilm(_, cinema, root))
+    VueFilmWire.films(Json.parse(json))
+      .flatMap(film => toCinemaMovie(film, cinema, root))
   }
-
-  /** One film, or `None` for an entry with no title: unshowable, and no reason to
-   *  fail the venue's other films with it. */
-  private def parseFilm(film: JsValue, cinema: Cinema, root: String): Option[CinemaMovie] =
-    jsonText(film \ "filmTitle").map(titled(film, _, cinema, root))
 
   /** The platform's `trailers: [<url>]` (shared with Multikino's API): the first entry, as a YouTube watch URL; none
    *  when it is not a YouTube URL. `hasTrailer` can stay true after the array empties out, so only the array counts. */
-  private[cinemas] def youTubeTrailer(film: JsValue): Option[String] =
-    (film \ "trailers").asOpt[JsArray].flatMap(_.value.headOption)
-      .flatMap(_.asOpt[String]).filter(_.nonEmpty)
-      .flatMap(u => TrailerEmbed.youTubeId(u).map(id => s"https://www.youtube.com/watch?v=$id"))
+  private[cinemas] def youTubeTrailer(film: JsValue): Option[String] = VueFilmWire.film(film).flatMap(youTubeTrailer)
 
-  private def titled(film: JsValue, title: String, cinema: Cinema, root: String): CinemaMovie = {
-    val sessions = (film \ "showingGroups").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(g => (g \ "sessions").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty))
-    CinemaMovie(
-      movie = Movie(
-        title          = title,
-        runtimeMinutes = (film \ "runningTime").asOpt[Int].filter(_ > 0),
-        // `releaseDate` is the LOCAL theatrical (re-)release date, not the
-        // production year — a 2000 film re-run this summer comes back as
-        // 2026-xx-xx. Feeding that to TMDB's year-scoped search excludes the
-        // actual film and lets a same-titled modern release win, so leave the
-        // year unset and let TMDB rank on title (same call MultikinoParser
-        // makes against the same upstream schema).
-        releaseYear    = None,
-        genres         = ScraperParse.jsonNames(film \ "genres"),
-        // Non-empty on decorated runs ("Chicken Run (2000)" → "Chicken Run",
-        // "La La Land (10th Anniversary)" → "La La Land"), which is exactly the
-        // TMDB-search fallback it's there for.
-        originalTitle  = (film \ "originalTitle").asOpt[String].filter(_.nonEmpty).filter(_ != title)
-      ),
-      cinema      = cinema,
-      posterUrl   = absoluteUrl((film \ "posterImageSrc").asOpt[String], root),
-      filmUrl     = absoluteUrl((film \ "filmUrl").asOpt[String], root),
-      synopsis    = (film \ "synopsisShort").asOpt[String].filter(_.nonEmpty)
-                      .map(tools.TextNormalization.stripHtml),
-      cast        = splitPeople((film \ "cast").asOpt[String]),
-      director    = splitPeople((film \ "director").asOpt[String]),
-      showtimes   = sessions.flatMap(parseSession(_, root)),
-      // `filmId` is the venue-facing booking id ("HO00020282"); `movieXchangeCode`
-      // is the cross-brand MovieXchange uuid, the same key MultikinoParser stores
-      // under "mxc" — one film, one key across both platforms.
-      externalIds = ((film \ "filmId").asOpt[String].filter(_.nonEmpty).map("vue" -> _) ++
-                     (film \ "movieXchangeCode").asOpt[String].filter(_.nonEmpty).map("mxc" -> _)).toMap,
-      trailerUrl  = youTubeTrailer(film),
-      // `certificate` is `{name, description, src}`; `name` is the BBFC label
-      // ("15", "PG", lower-case "12a"). AgeRating drops the "tbc" placeholder
-      // upstream carries before a film is classified.
-      ageRating   = AgeRating.normalize((film \ "certificate" \ "name").asOpt[String])
-    )
-  }
+  private def youTubeTrailer(film: VueFilm): Option[String] =
+    film.firstTrailer.flatMap(u => TrailerEmbed.youTubeId(u).map(id => s"https://www.youtube.com/watch?v=$id"))
 
-  private def parseSession(session: JsValue, root: String): Option[Showtime] =
-    (session \ "startTime").asOpt[String].flatMap(parseLocalDateTime).map { dateTime =>
+  /** One film, or `None` for an entry with no title: unshowable, and no reason to fail the venue's other films with it. */
+  private[cinemas] def toCinemaMovie(film: VueFilm, cinema: Cinema, root: String): Option[CinemaMovie] =
+    film.filmTitle.map { title =>
+      CinemaMovie(
+        movie = Movie(
+          title          = title,
+          runtimeMinutes = film.runningTime.filter(_ > 0),
+          // `releaseDate` is the LOCAL theatrical (re-)release date, not the
+          // production year — a 2000 film re-run this summer comes back as
+          // 2026-xx-xx. Feeding that to TMDB's year-scoped search excludes the
+          // actual film and lets a same-titled modern release win, so leave the
+          // year unset and let TMDB rank on title (same call MultikinoParser
+          // makes against the same upstream schema).
+          releaseYear    = None,
+          genres         = film.genres,
+          // Non-empty on decorated runs ("Chicken Run (2000)" → "Chicken Run",
+          // "La La Land (10th Anniversary)" → "La La Land"), which is exactly the
+          // TMDB-search fallback it's there for.
+          originalTitle  = film.originalTitle.filter(_.nonEmpty).filter(_ != title)
+        ),
+        cinema      = cinema,
+        posterUrl   = absoluteUrl(film.posterImageSrc, root),
+        filmUrl     = absoluteUrl(film.filmUrl, root),
+        synopsis    = film.synopsisShort.filter(_.nonEmpty).map(tools.TextNormalization.stripHtml),
+        cast        = film.cast,
+        director    = film.director,
+        showtimes   = film.sessions.flatMap(toShowtime(_, root)),
+        // `filmId` is the venue-facing booking id ("HO00020282"); `movieXchangeCode`
+        // is the cross-brand MovieXchange uuid, the same key MultikinoParser stores
+        // under "mxc" — one film, one key across both platforms.
+        externalIds = (film.bookingCode.filter(_.nonEmpty).map("vue" -> _) ++
+                       film.movieXchangeCode.filter(_.nonEmpty).map("mxc" -> _)).toMap,
+        trailerUrl  = youTubeTrailer(film),
+        // `certificate` is `{name, description, src}`; `name` is the BBFC label
+        // ("15", "PG", lower-case "12a"). AgeRating drops the "tbc" placeholder
+        // upstream carries before a film is classified.
+        ageRating   = AgeRating.normalize(film.certificateName)
+      )
+    }
+
+  private def toShowtime(session: VueSession, root: String): Option[Showtime] =
+    session.startTime.flatMap(parseLocalDateTime).map { dateTime =>
       Showtime(
         dateTime   = dateTime,
         // Relative on both brands — absolutised against the brand's base URL.
-        bookingUrl = absoluteUrl((session \ "bookingUrl").asOpt[String], root),
-        room       = (session \ "screenName").asOpt[String].filter(_.nonEmpty),
-        format     = formatTokens(session)
+        bookingUrl = absoluteUrl(session.bookingUrl, root),
+        room       = session.screenName.filter(_.nonEmpty),
+        format     = formatTokens(session.attributes)
       )
     }
 
@@ -113,14 +107,13 @@ object VueCinemasPlatformParser {
    *  `services.cinemas.common.WebediaShowtimesClient` already uses for Germany. A
    *  screening in the venue's default language gets no language token (matching
    *  Multikino's and Webedia's behaviour), so UK rows stay untagged. */
-  private def formatTokens(session: JsValue): List[String] = {
-    val attributes   = (session \ "attributes").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
+  private def formatTokens(attributes: Seq[VueAttribute]): List[String] = {
     val presentation = attributes
-      .filter(a => (a \ "attributeType").asOpt[String].exists(_.startsWith(SessionAttributePrefix)))
-      .flatMap(a => (a \ "value").asOpt[String]).map(_.toLowerCase(Locale.ROOT)).toSet
+      .filter(_.attributeType.exists(_.startsWith(SessionAttributePrefix)))
+      .flatMap(_.value).map(_.toLowerCase(Locale.ROOT)).toSet
     val subtitled = presentation.contains(SubtitledValue) || attributes.exists(a =>
-      (a \ "attributeType").asOpt[String].contains(LanguageAttributeType) &&
-        (a \ "name").asOpt[String].exists(_.toLowerCase(Locale.ROOT).contains(SubtitleWord)))
+      a.attributeType.contains(LanguageAttributeType) &&
+        a.name.exists(_.toLowerCase(Locale.ROOT).contains(SubtitleWord)))
     val tokens = FormatTokens.collect { case (value, token) if presentation.contains(value) => token }
     (if (subtitled) (SubtitledToken :: tokens.reverse).reverse else tokens).distinct
   }
@@ -144,10 +137,6 @@ object VueCinemasPlatformParser {
   private val SubtitledValue         = "om-u"         // CinemaxX "Original mit Untertiteln"
   private val SubtitleWord           = "untertitel"
   private val SubtitledToken         = "OmU"
-
-  /** Cast/director arrive as one comma-separated string on both brands. */
-  private def splitPeople(raw: Option[String]): Seq[String] =
-    raw.filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems)
 
   private def absoluteUrl(url: Option[String], root: String): Option[String] =
     url.map(_.trim).filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else root + u)

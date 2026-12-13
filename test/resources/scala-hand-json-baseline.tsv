@@ -19,12 +19,12 @@ hand-json	http/src/main/scala/tools/HttpRead.scala	4
 hand-json	identity/src/main/scala/services/identity/TitleRuleRecord.scala	1
 hand-json	identity/src/main/scala/services/identity/measures/Certificates.scala	1
 hand-json	identity/src/main/scala/services/identity/measures/TmdbFilmRecord.scala	52
-hand-json	scrapers/src/main/scala/services/cinemas/common/CineamoClient.scala	21
+hand-json	scrapers/src/main/scala/services/cinemas/common/CineamoClient.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/common/FlicksFilmPage.scala	7
 hand-json	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala	36
 hand-json	scrapers/src/main/scala/services/cinemas/common/KinoheldClient.scala	53
 hand-json	scrapers/src/main/scala/services/cinemas/common/ScraperParse.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/common/VueCinemasPlatformParser.scala	31
+hand-json	scrapers/src/main/scala/services/cinemas/common/VueCinemasPlatformParser.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/common/WebediaShowtimesPage.scala	50
 hand-json	scrapers/src/main/scala/services/cinemas/common/WixEventsClient.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/common/ZyteClient.scala	4

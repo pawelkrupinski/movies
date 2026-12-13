@@ -33,4 +33,31 @@ object WireReads {
   /** The string field, trimmed; `None` when absent, not a string, or blank (the `JsonScalars.text` reading). */
   def trimmedText(field: String): Reads[Option[String]] =
     lenient[String](field).map(_.map(_.trim).filter(_.nonEmpty))
+
+  // Name-based reads for the shared platform feeds (Vue, Cineamo): every one succeeds on any JSON; a value that is no
+  // object has no fields.
+
+  private def inArray[T](name: String)(read: Seq[JsValue] => T): Reads[Option[T]] =
+    Reads(js => JsSuccess((JsPath \ name).asSingleJson(js).asOpt[JsArray].map(array => read(array.value.toSeq))))
+
+  /** The field's array, each element that reads as a `T`, in order; empty when it is missing or no array. */
+  def items[T: Reads](name: String): Reads[Seq[T]] = inArray(name)(_.flatMap(_.asOpt[T])).map(_.getOrElse(Seq.empty))
+
+  /** The field's list of named things (`[{"name": "Dramat"}, "Comedy"]`): each item's non-empty `name`, or the item
+   *  itself when it is a bare string; empty when the list is missing. */
+  def names(name: String): Reads[Seq[String]] =
+    inArray(name)(_.flatMap(item => (JsPath \ "name").asSingleJson(item).asOpt[String].orElse(item.asOpt[String])).filter(_.nonEmpty))
+      .map(_.getOrElse(Seq.empty))
+
+  /** [[names]] for a list holding only named objects: a bare string in it is no name. */
+  def objectNames(name: String): Reads[Seq[String]] =
+    inArray(name)(_.flatMap(item => (JsPath \ "name").asSingleJson(item).asOpt[String]).filter(_.nonEmpty)).map(_.getOrElse(Seq.empty))
+
+  /** The field's one comma-separated string ("Joel Coen, Ethan Coen") as its trimmed items; empty when it is missing or no string. */
+  def commaItems(name: String): Reads[Seq[String]] =
+    lenient[String](name).map(_.filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems))
+
+  /** The field's array's FIRST element as a `T`; none when it is missing, no array, empty or its first is no `T`. */
+  def firstOf[T: Reads](name: String): Reads[Option[T]] =
+    inArray(name)(_.headOption.flatMap(_.asOpt[T])).map(_.flatten)
 }

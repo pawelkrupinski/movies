@@ -1143,6 +1143,7 @@ services.cinemas.common.VenueCredits	collaborator
 services.cinemas.common.VueCinemaId$package	data
 services.cinemas.common.VueCinemasPlatformClient	collaborator
 services.cinemas.common.VueCinemasPlatformParser	collaborator
+services.cinemas.common.VueFilmWire	collaborator
 services.cinemas.common.WebediaBoxOffice	collaborator
 services.cinemas.common.WebediaMarket	data
 services.cinemas.common.WebediaShowtimesClient	collaborator
