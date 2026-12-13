@@ -3,6 +3,7 @@ package services.tasks
 import java.time.{Clock, Instant}
 
 import scala.concurrent.duration.*
+import scala.util.control.NonFatal
 
 import play.api.Logging
 import services.cinemas.common.{ChunkPlan, ChunkedCinemaScraper, CinemaScraper, ListingReads, ListingStructure}
@@ -71,10 +72,11 @@ class ChunkScrapePlanner(
   /** A fresh run of `cinema` is under way. */
   private def running(cinema: String, now: Instant): Boolean = store.activeRun(cinema).exists(!_.isStale(now, staleAfter.value))
 
-  /** The scraper's chunk plan with whether every page its walk read answered, or what its fetch threw. */
+  /** The scraper's chunk plan with whether every page its walk read answered, or what its fetch threw. A stop's
+   *  interrupt is no failed fetch: it goes on to [[planLogged]] or the dispatch, and the venue is not published failed. */
   private def planned(scraper: ChunkedCinemaScraper): Either[Exception, (ChunkPlan, Boolean)] =
     try { val (plan, reads) = ListingReads.during(scraper.planSchedule()); Right((plan, reads.complete)) }
-    catch { case e: Exception => Left(e) }
+    catch { case NonFatal(e: Exception) => Left(e) }
 
   /** A fetched plan: published as an empty repertoire when it has no keys, else a run started over them. */
   private def fetched(scraper: ChunkedCinemaScraper, cinema: String, plan: ChunkPlan, complete: Boolean, now: Instant): Int =

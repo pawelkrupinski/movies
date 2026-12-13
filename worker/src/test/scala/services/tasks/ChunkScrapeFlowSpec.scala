@@ -383,6 +383,29 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
   }
 
+  // A deploy's stop interrupts every in-flight fetch. Read as a failed fetch, each one published its venue as a
+  // failed scrape (uptime red, a step toward parking) and spent a chunk's attempt: ~200 WARN lines a week in prod
+  // (2026-12-06..12, "failed: java.lang.InterruptedException", every one at a pod's stop). The interrupt is the
+  // stop, not the venue: it reaches the dispatch, which hands the task back.
+  it should "let a shutdown's interrupt through a plan's fetch, publishing no failed scrape" in {
+    val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25))), planThrows = true,
+      planFailure = () => new InterruptedException()))
+    val warned = tools.LogCapture.thisThread(classOf[GonePageScrapePolicy].getName, Some(ch.qos.logback.classic.Level.WARN)) {
+      an[InterruptedException] should be thrownBy h.planner.plan(cinemaName)
+    }
+    warned shouldBe empty
+    h.noSchedule shouldBe empty // the venue's scrape was never published
+  }
+
+  it should "let a shutdown's interrupt through a chunk's fetch rather than rescheduling the chunk" in {
+    val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)))) {
+      override def fetchChunk(k: String)(using ListingLedger): Seq[CinemaMovie] =
+        throw new InterruptedException()
+    })
+    val runId = h.plannedRun()
+    an[InterruptedException] should be thrownBy h.scrapeChunk(runId, "a")
+  }
+
   it should "re-process a chunk whose worker instance crashed mid-run (lease expiry)" in {
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)))))
     h.planner.plan(cinemaName)

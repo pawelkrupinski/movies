@@ -2,6 +2,8 @@ package services.tasks
 
 import java.time.Clock
 
+import scala.util.control.NonFatal
+
 import play.api.Logging
 import services.cinemas.common.ChunkedCinemaScraper
 import models.TaskType
@@ -50,8 +52,9 @@ class ScrapeChunkWork(
           Done
         } catch {
           // The host's breaker is open, so this chunk never reached the wire ([[HostDownDeferrals]]);
-          // otherwise a failed fetch, or a store that failed to land the slice: retry the chunk.
-          case e: Exception => deferrals.deferral(e, label).getOrElse {
+          // otherwise a failed fetch, or a store that failed to land the slice: retry the chunk. A stop's interrupt
+          // is neither: it reaches the dispatch, which hands the chunk back without spending an attempt.
+          case NonFatal(e: Exception) => deferrals.deferral(e, label).getOrElse {
             logger.warn(s"$label failed: ${tools.FailureText.of(e)}")
             Reschedule(Some(tools.FailureText.of(e)))
           }

@@ -2,6 +2,8 @@ package services.tasks
 
 import java.time.Instant
 
+import scala.util.control.NonFatal
+
 import services.cinemas.common.{CinemaScrapeRunner, CinemaScraper}
 
 /**
@@ -29,7 +31,8 @@ final class PlainCinemaScrape(
       outcome.scraped(key, scraper.cinema, runner.run(scraper), now)
       costs.recordScrape(scraper.cinema, tasks = 1)
     } catch {
-      case e: Exception =>
+      // A stop's interrupt is no failed scrape of the venue: it reaches the dispatch, which hands the task back.
+      case NonFatal(e: Exception) =>
         pages.reportScrapeFailure(scraper.cinema, e, now, t0.millis)
         // Left stale → the reaper re-enqueues on its next tick, until the retry
         // budget is spent and the policy parks it on the normal window instead.

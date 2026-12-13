@@ -379,6 +379,12 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     fresh.isFresh(key, FreshnessKind.CinemaScrape, specClock.instant()) shouldBe false
   }
 
+  // The plain path's twin of ChunkScrapeFlowSpec's: a stop's interrupt mid-fetch is no failed scrape of the venue.
+  it should "let a shutdown's interrupt through a plain scrape rather than recording a failed one" in {
+    val h = plainScrapeOf(new StubCinemaScraper(Multikino, throw new InterruptedException())).handler
+    an[InterruptedException] should be thrownBy h.handle(task(Multikino))
+  }
+
   // A worker's shutdown interrupts a chunked plan mid-fetch or mid-enqueue. It logged ERROR, so
   // every restart filed a Sentry issue (KINOWO-1F, KINOWO-2R) for the shutdown it was obeying.
   it should "let a chunked plan interrupted by shutdown go without an ERROR, keeping the interrupt" in {
