@@ -1,13 +1,13 @@
 package services.enrichment
 
-import clients.WireReads.{lenient, lenientSeq}
+import _root_.tools.WireReads.{lenient, lenientSeq}
 import models.ImdbId
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 
 /**
  * The shapes of OMDb's answers, as the wire sends them: every field optional (an absent, null or mistyped one is
- * unknown, see [[clients.WireReads]]). [[OMDbClient]] maps them to its own values.
+ * unknown, see [[tools.WireReads]]). [[OMDbClient]] maps them to its own values.
  */
 object OmdbWire {
 

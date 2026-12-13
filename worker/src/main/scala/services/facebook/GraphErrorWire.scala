@@ -1,6 +1,6 @@
 package services.facebook
 
-import clients.WireReads.lenient
+import _root_.tools.WireReads.lenient
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 

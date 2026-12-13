@@ -1,13 +1,13 @@
 package clients
 
-import clients.WireReads.{lenient, lenientSeq}
+import _root_.tools.WireReads.{lenient, lenientSeq}
 import play.api.libs.functional.syntax.*
 import models.{ImdbId, TmdbPersonId, WikidataId}
 import play.api.libs.json.*
 
 /**
  * The shapes of TMDB's response bodies, as the wire sends them: one case class per object, every field optional
- * (a missing or odd field is "unknown", see [[WireReads]]). [[TmdbResponses]] maps them to the client's own values; no
+ * (a missing or odd field is "unknown", see [[tools.WireReads]]). [[TmdbResponses]] maps them to the client's own values; no
  * domain type is decoded from a body directly.
  */
 object TmdbWire {

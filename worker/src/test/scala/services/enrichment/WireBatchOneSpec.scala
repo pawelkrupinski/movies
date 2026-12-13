@@ -12,7 +12,7 @@ import java.nio.file.{Files, Paths}
 /** The OMDb, Cinemeta, Graph-error and scorecard wire shapes decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
 class WireBatchOneSpec extends AnyFlatSpec with Matchers {
 
-  private def fixture(parts: String*): String = Files.readString(Paths.get("test", "resources", "fixtures", parts*))
+  private def fixture(dir: String, name: String): String = Files.readString(Paths.get("test", "resources", "fixtures", dir, name))
   private def json(text: String): JsValue = Json.parse(text)
 
   "OmdbWire.Record" should "decode a recorded movie record" in {
@@ -50,7 +50,7 @@ class WireBatchOneSpec extends AnyFlatSpec with Matchers {
   }
 
   "GraphErrorWire.Body" should "decode a recorded Graph error and a mistyped one" in {
-    val error = json(fixture("..", "..", "..", "worker", "src", "test", "resources", "fixtures", "facebook-graph", "scrape-without-token-400.json"))
+    val error = json(Files.readString(Paths.get("worker", "src", "test", "resources", "fixtures", "facebook-graph", "scrape-without-token-400.json")))
       .as[GraphErrorWire.Body].error
     error.flatMap(_.code) shouldBe Some(100)
     error.flatMap(_.message) should not be empty

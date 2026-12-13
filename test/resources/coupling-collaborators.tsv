@@ -8,7 +8,6 @@ clients.TmdbClient	collaborator
 clients.TmdbJson	data
 clients.TmdbResponses	collaborator
 clients.TmdbWire	collaborator
-clients.WireReads	data
 controllers.AcceptEncoding	data
 controllers.AccountController	collaborator
 controllers.AdminAction	collaborator
@@ -1619,6 +1618,7 @@ services.corpus.StrandedSideRowsCleanup	collaborator
 services.corpus.TmdbResolution	collaborator
 services.enrichment.CacheRefresher	collaborator
 services.enrichment.CinemetaClient	collaborator
+services.enrichment.CinemetaWire	data
 services.enrichment.FailedLookups	data
 services.enrichment.FilmwebClient	collaborator
 services.enrichment.FilmwebPages	data
@@ -1654,6 +1654,7 @@ services.enrichment.OmdbBackfill	collaborator
 services.enrichment.OmdbBackoff	collaborator
 services.enrichment.OmdbBudget	collaborator
 services.enrichment.OmdbSearch	collaborator
+services.enrichment.OmdbWire	collaborator
 services.enrichment.RatingColumns	collaborator
 services.enrichment.RatingDisplay	data
 services.enrichment.RatingPageIdentity	collaborator
@@ -1669,6 +1670,7 @@ services.enrichment.TmdbLessRatingLinks	data
 services.enrichment.WikidataClient	collaborator
 services.enrichment.scraping.JsonLdAggregateRating	data
 services.enrichment.scraping.RottenTomatoesScorecard	data
+services.enrichment.scraping.ScorecardWire	data
 services.events.EventBus	collaborator
 services.events.InProcessEventBus	collaborator
 services.evidence.CinemaSlotReadings	data
@@ -1687,6 +1689,7 @@ services.facebook.FacebookReply	collaborator
 services.facebook.FacebookScrape	data
 services.facebook.FacebookSlots	collaborator
 services.facebook.FacebookUsageBrake	collaborator
+services.facebook.GraphErrorWire	data
 services.facebook.HttpFacebookGraph	collaborator
 services.facebook.MongoFacebookFetches	collaborator
 services.facebook.MongoFacebookSlots	collaborator
@@ -3036,6 +3039,7 @@ tools.WarmedRetry	data
 tools.WarnedRead	collaborator
 tools.WhenFull	collaborator
 tools.Whitespace	data
+tools.WireReads	data
 tools.concurrent.AtomicState	data
 tools.concurrent.BackgroundRefreshed	data
 tools.concurrent.ExpiringSnapshot	data

@@ -1,6 +1,6 @@
 package services.enrichment.scraping
 
-import clients.WireReads.lenient
+import _root_.tools.WireReads.lenient
 import play.api.libs.json.*
 
 /** The shape of Rotten Tomatoes' `media-scorecard-json` island: `criticsScore.score`, a number or numeric text, kept as sent. */

@@ -1,10 +1,10 @@
 package services.enrichment
 
-import clients.WireReads.lenient
+import _root_.tools.WireReads.lenient
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 
-/** The shape of Cinemeta's search catalogue, as the wire sends it: every field optional (see [[clients.WireReads]]). */
+/** The shape of Cinemeta's search catalogue, as the wire sends it: every field optional (see [[tools.WireReads]]). */
 object CinemetaWire {
 
   /** One catalogue entry: its `tt…` id, name and `releaseInfo` (a year or a range, as text). */
