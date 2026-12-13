@@ -3,7 +3,7 @@ package services.identity
 import models.TmdbId
 import scala.collection.mutable
 
-import services.identity.measures.{Candidate, Evidence, EvidenceNode, IdentityMeasures, MeasuredListing, SourceReliability}
+import services.identity.measures.{Candidate, Evidence, EvidenceNode, FactRelations, IdentityMeasures, MeasuredListing, SourceReliability}
 import services.identity.vocabulary.{CatalogueId, NodeId, ScreeningDays}
 
 /** A family's feed links ([[FeedLink]]) read against its pool ([[FamilyScope]]): the TMDB film a node's TMDB-keyed feed
@@ -44,7 +44,21 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     else overruleBySources(node, id, film)
   }
   /** A Support link ([[FeedLink]]) overruled by the title's other sources, a current release or the film the title names. */
-  private def overruleBySources(node: EvidenceNode, id: CatalogueId, film: TmdbId): Option[FeedLink] = {
+  private def overruleBySources(node: EvidenceNode, id: CatalogueId, film: TmdbId): Option[FeedLink] =
+    if (datedByTheVenue(node, film)) None else overruleUndated(node, id, film)
+  /** Does the listing date `node` by the linked `film`'s year -- a year its title brackets or its own year field, or the
+   *  feed's year when the linked film is a current release where it screens? The link is then a dated claim, which
+   *  sibling billings of a namesake do not overrule: DE Neues Regina's "CHARLIE UND DIE SCHOKOLADENFABRIK (1971)",
+   *  linked to Stuart's 1971 film, is no Burton 2005; Cineamo's "Heimsuchung" billed 2026, linked to Schlöndorff's
+   *  2026 film, is no Andrä 2019. A feed's copy of an OLD film's year dates nothing (Momo, Karla: [[FeedLink]]). */
+  private def datedByTheVenue(node: EvidenceNode, film: TmdbId): Boolean = {
+    val measured = node.evidence.measured
+    val ownYear  = measured.titleYear.orElse(measured.year.filter(_ => node.listings.exists(SourceReliability.decides(_, SourceReliability.Fact.Year))))
+    val current  = currentAt(node)
+    def matches(linked: Candidate, year: Option[Int]) = linked.film.year.isDefined && year.exists(y => !FactRelations.yearsApart(linked.film.year, Some(y)))
+    pool.candidates.find(_.tmdbId == film).exists(linked => matches(linked, ownYear) || (current(linked) && matches(linked, measured.statedYear)))
+  }
+  private def overruleUndated(node: EvidenceNode, id: CatalogueId, film: TmdbId): Option[FeedLink] = {
     val listing = node.evidence.measured
     // whose claim the link is: the node's present listings' -- a kept one sharing its evidence is no claim of the link's
     val own     = SourceReliability.claimOf(node.listings.find(Authority.of(_) != Authority.Provenance.Kept).getOrElse(node.first))
