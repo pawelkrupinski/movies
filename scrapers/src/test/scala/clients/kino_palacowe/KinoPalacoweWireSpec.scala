@@ -19,14 +19,14 @@ class KinoPalacoweWireSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "decode an empty object, absent next and results alike" in {
-    Json.parse("{}").as[Page] shouldBe Page(None, None)
+    Json.parse("{}").as[Page] shouldBe Page(false, None)
   }
 
   it should "decode an entry with only some fields and flatten the nested photo paths" in {
     val page = Json.parse("""{"next":true,"results":[{"subsections":[{"entries":[
       {"url":"/filmy/x","ticket_type":2,"photo":{"sizes":{"lg":"/a.jpg"},"image":"/b.jpg"}},{"title":5}]}]}]}""").as[Page]
     val entries = page.results.get.head.subsections.get.head.entries.get
-    page.next shouldBe Some(true)
+    page.hasNext shouldBe true
     entries.head.photoLarge shouldBe Some("/a.jpg")
     entries.head.photoImage shouldBe Some("/b.jpg")
     entries.head.title shouldBe None
@@ -34,6 +34,6 @@ class KinoPalacoweWireSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "treat a wrongly typed list or flag as absent" in {
-    Json.parse("""{"next":"yes","results":{"a":1}}""").as[Page] shouldBe Page(None, None)
+    Json.parse("""{"next":"yes","results":{"a":1}}""").as[Page] shouldBe Page(false, None)
   }
 }

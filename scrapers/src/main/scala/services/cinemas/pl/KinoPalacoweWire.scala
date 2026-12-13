@@ -8,8 +8,8 @@ import services.cinemas.common.WireReads.{lenient, lenientAt}
  *  screenings is `KinoPalacoweClient`'s. */
 object KinoPalacoweWire {
 
-  /** One calendar page: its days (each with subsections of entries) and whether another page follows. */
-  final case class Page(next: Option[Boolean], results: Option[Seq[Day]])
+  /** One calendar page: its days (each with subsections of entries) and whether another page follows (absent or malformed `next` reads as no). */
+  final case class Page(hasNext: Boolean, results: Option[Seq[Day]])
 
   final case class Day(subsections: Option[Seq[Subsection]])
 
@@ -31,5 +31,5 @@ object KinoPalacoweWire {
   private given Reads[Subsection] = lenient[Seq[Entry]]("entries").map(Subsection(_))
   private given Reads[Day]        = lenient[Seq[Subsection]]("subsections").map(Day(_))
 
-  given Reads[Page] = (lenient[Boolean]("next") and lenient[Seq[Day]]("results"))(Page.apply)
+  given Reads[Page] = (lenient[Boolean]("next").map(_.getOrElse(false)) and lenient[Seq[Day]]("results"))(Page.apply)
 }

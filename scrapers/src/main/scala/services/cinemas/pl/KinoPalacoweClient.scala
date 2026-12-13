@@ -245,7 +245,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     val entries = page.results.getOrElse(Seq.empty).flatMap(_.subsections.getOrElse(Seq.empty))
                     .flatMap(_.entries.getOrElse(Seq.empty)).flatMap(parseEntry)
 
-    (entries, page.next.getOrElse(false))
+    (entries, page.hasNext)
   }
 
   private def parseEntry(entry: KinoPalacoweWire.Entry): Option[ScreeningEntry] = {
