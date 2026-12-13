@@ -26,4 +26,4 @@ class Wiring:
         self.reads = Runs(runner, env, gh, timeout, baselines, workflow)
         self.dispatcher = tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env, timeout))
         self.git = tool_git.Git(runner, env, os.getcwd())
-        self.ci = identity_dispatch.MeasureCi(runner, env, self.git, self.dispatcher)
+        self.ci = identity_dispatch.MeasureCi(runner, env, self.git, self.dispatcher, baselines)

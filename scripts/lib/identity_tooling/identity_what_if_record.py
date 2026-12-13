@@ -18,7 +18,6 @@ scripts/identity_stamp_carry.py, THE PUBLISHED VERDICT).
 from __future__ import annotations
 
 import os
-import shutil
 import time
 from typing import Dict, List, Optional
 
@@ -35,11 +34,9 @@ def verdicts_file(cache: str, head: str, base: str) -> str:
 def record_verdict(files: Files, cache: str, head: str, base: str, cc: str, verdict: str, takes_diff: str,
                    moved: str = "", mode: str = "", asset: str = "") -> None:
     path = verdicts_file(cache, head, base)
-    files.make_directories(os.path.dirname(path))
     finished = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(machine.wall()))
     line = "\t".join([cc, verdict, finished, takes_diff, moved or "-", mode or "-", asset or "-"])
-    with open(path, "a", encoding="utf-8") as record:
-        record.write(line + "\n")
+    files.append_text(path, line + "\n")
 
 
 def verdicts(files: Files, cache: str, head: str, base: str) -> Optional[str]:
@@ -62,16 +59,17 @@ class TakesDownloads:
         self.ctx = ctx
 
     def download(self, run: str, cc: str, diag: str) -> None:
-        if os.path.isfile(os.path.join(diag, f"{cc}-takes", f"{cc}.json.gz")):
+        files = self.ctx.files
+        if files.is_file(os.path.join(diag, f"{cc}-takes", f"{cc}.json.gz")):
             return
-        self.ctx.files.make_directories(diag)
-        with self.ctx.files.scratch(diag + ".dl.") as fetched:
+        files.make_directories(diag)
+        with files.scratch(diag + ".dl.") as fetched:
             got = gh_download.download(self.ctx.env, self.ctx.gh_download, [
                 "run", "download", run, "-R", self.ctx.repository, "--name", f"convergence-diagnostics-{cc}-convergence",
                 "--dir", fetched]) == 0
-            if not (got and os.path.isfile(os.path.join(fetched, f"{cc}-takes", f"{cc}.json.gz"))):
+            if not (got and files.is_file(os.path.join(fetched, f"{cc}-takes", f"{cc}.json.gz"))):
                 self.ctx.log(f"could not download run {run}'s convergence-diagnostics-{cc}-convergence (gh failed or "
                              f"timed out, or it holds no {cc}-takes)")
                 raise Failed(1)
-            shutil.rmtree(os.path.join(diag, f"{cc}-takes"), ignore_errors=True)
-            os.rename(os.path.join(fetched, f"{cc}-takes"), os.path.join(diag, f"{cc}-takes"))
+            files.remove_tree(os.path.join(diag, f"{cc}-takes"))
+            files.disk.rename(files.path(fetched, f"{cc}-takes"), files.path(diag, f"{cc}-takes"))

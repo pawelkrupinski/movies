@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 from typing import BinaryIO, Callable, Sequence
 
@@ -33,20 +32,21 @@ class Captures:
     def capture(self, src: str, ccs: Sequence[str]) -> str:
         if not src:
             return os.path.join(self.ctx.repo, FIXTURES)
-        if os.path.isdir(src):
-            return os.path.abspath(src)
+        here = os.path.abspath(src)  # a relative directory is the process's (cwd), whatever base ctx.files has
+        if self.ctx.files.is_dir(here):
+            return here
         if re.fullmatch(r"[0-9]{6,}", src):
             return self.of_run(src, ccs)
         return self.of_ref(src, ccs)
 
     def judgements(self, directory: str) -> str:
         own = os.path.join(directory, JUDGEMENT_FILE)
-        return own if os.path.isfile(own) else os.path.join(self.ctx.repo, JUDGEMENTS)
+        return own if self.ctx.files.is_file(own) else os.path.join(self.ctx.repo, JUDGEMENTS)
 
     def of_run(self, run: str, ccs: Sequence[str]) -> str:
         directory = os.path.join(self.ctx.cache, "captures", f"run-{run}")
         for cc in ccs:
-            if not os.path.isfile(os.path.join(directory, f"{cc}.json.gz")):
+            if not self.ctx.files.is_file(os.path.join(directory, f"{cc}.json.gz")):
                 with self.locks.held(f"capture-{run}-{cc}"):
                     self.download(run, directory, cc)
         if not self.ctx.put(os.path.join(directory, JUDGEMENT_FILE), self.copy_of_checkouts_judgements):
@@ -55,8 +55,7 @@ class Captures:
 
     def copy_of_checkouts_judgements(self, out: BinaryIO) -> bool:
         try:
-            with open(os.path.join(self.ctx.repo, JUDGEMENTS), "rb") as source:
-                shutil.copyfileobj(source, out)
+            out.write(self.ctx.files.read_bytes(os.path.join(self.ctx.repo, JUDGEMENTS)))
         except OSError:
             return False
         return True
@@ -69,10 +68,10 @@ class Captures:
         directory = os.path.join(self.ctx.cache, "captures", f"ref-{sha}")
         for cc in ccs:
             target = os.path.join(directory, f"{cc}.json.gz")
-            if not os.path.isfile(target) and not self.ctx.put(target, self.shown(f"{sha}:{FIXTURES}/{cc}.json.gz")):
+            if not self.ctx.files.is_file(target) and not self.ctx.put(target, self.shown(f"{sha}:{FIXTURES}/{cc}.json.gz")):
                 raise Failed(1)
         judged = os.path.join(directory, JUDGEMENT_FILE)
-        if not (os.path.isfile(judged) and os.path.getsize(judged) > 0):
+        if not (self.ctx.files.is_file(judged) and self.ctx.files.size(judged) > 0):
             if not (self.ctx.put(judged, self.shown(f"{sha}:{JUDGEMENTS}", quiet=True))
                     or self.ctx.put(judged, self.shown(f"{sha}:{FIXTURES}/labels.tsv"))):
                 raise Failed(1)
@@ -87,7 +86,7 @@ class Captures:
     def download(self, run: str, directory: str, cc: str) -> None:
         """The run's identity-capture-<cc> artifact's <cc>.json.gz, as <directory>/<cc>.json.gz."""
         target = os.path.join(directory, f"{cc}.json.gz")
-        if os.path.isfile(target):
+        if self.ctx.files.is_file(target):
             return
         self.ctx.log(f"downloading identity-capture-{cc} of run {run}")
         self.ctx.files.make_directories(directory)
@@ -101,4 +100,4 @@ class Captures:
             if not found:
                 self.ctx.log(f"run {run}'s identity-capture-{cc} holds no {cc}.json.gz")
                 raise Failed(1)
-            os.replace(found[0], target)
+            self.ctx.files.disk.rename(found[0], self.ctx.files.path(target))

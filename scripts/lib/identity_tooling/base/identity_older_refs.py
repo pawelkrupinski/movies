@@ -11,7 +11,7 @@ laid out before they moved, through one file there exporting them under the new 
                       services.movies. A ref after the move has the real ones."""
 from __future__ import annotations
 
-import glob
+import io
 import os
 import re
 from typing import List, Sequence
@@ -26,18 +26,17 @@ VALUE_TYPES = ("ListingKey", "ShowtimesDigest", "EmbeddedYear", "TrailerEmbed")
 SCALA = "common/src/main/scala"
 
 
-def declares(path: str, declared: "re.Pattern[str]") -> bool:
-    with open(path, encoding="utf-8", errors="replace") as source:
-        return any(declared.match(line) for line in source)
+def declares(files: Files, path: str, declared: "re.Pattern[str]") -> bool:
+    return any(declared.match(line) for line in io.StringIO(files.read_text(path, errors="replace"), newline=None))
 
 
-def exports(package: str, directory: str, names: Sequence[str]) -> List[str]:
+def exports(files: Files, package: str, directory: str, names: Sequence[str]) -> List[str]:
     """The export clauses of a package's names its <directory> declares."""
     found: List[str] = []
     for name in names:
         path = os.path.join(directory, f"{name}.scala")
         declared = re.compile(rf"^(final |sealed |abstract |case |private\[[a-z]+\] )*(class|object|trait) {name}\b")
-        if os.path.isfile(path) and declares(path, declared):
+        if files.is_file(path) and declares(files, path, declared):
             found.append(f"export {package}.{name}")
     return found
 
@@ -52,34 +51,34 @@ def written(files: Files, path: str, lines: Sequence[str]) -> None:
 
 def older_titles(files: Files, tree: str) -> None:
     main = os.path.join(tree, SCALA, "services")
-    if not (os.path.isfile(os.path.join(main, "movies", "TitleNormalizer.scala"))
-            and not os.path.isfile(os.path.join(main, "titles", "TitleNormalizer.scala"))):
+    if not (files.is_file(os.path.join(main, "movies", "TitleNormalizer.scala"))
+            and not files.is_file(os.path.join(main, "titles", "TitleNormalizer.scala"))):
         return
     lines = ["package services.titles", "",
              "// identity-tools.sh (identity_tree_older_titles): this ref predates services.titles"]
-    lines += exports("services.movies", os.path.join(main, "movies"), FROM_MOVIES)
-    lines += exports("services.resolution", os.path.join(main, "resolution"), FROM_RESOLUTION)
+    lines += exports(files, "services.movies", os.path.join(main, "movies"), FROM_MOVIES)
+    lines += exports(files, "services.resolution", os.path.join(main, "resolution"), FROM_RESOLUTION)
     for source, target in SUBPACKAGES:
-        lines += subpackage(os.path.join(main, source), source, target)
+        lines += subpackage(files, os.path.join(main, source), source, target)
     written(files, os.path.join(main, "titles", "OlderRefTitles.scala"), lines)
 
 
-def subpackage(directory: str, source: str, target: str) -> List[str]:
-    if not os.path.isdir(directory):
+def subpackage(files: Files, directory: str, source: str, target: str) -> List[str]:
+    if not files.is_dir(directory):
         return []
     lines = ["", f"package {target} {{"]
-    for path in sorted(glob.glob(os.path.join(directory, "*.scala"))):
-        name = os.path.basename(path)[:-len(".scala")]
-        lines += ["  " + clause for clause in exports(f"services.{source}", directory, [name])]
+    for file_name in files.list(directory, ".scala"):
+        name = file_name[:-len(".scala")]
+        lines += ["  " + clause for clause in exports(files, f"services.{source}", directory, [name])]
     return lines + ["}"]
 
 
 def older_models(files: Files, tree: str) -> None:
     movies = os.path.join(tree, SCALA, "services", "movies")
     models = os.path.join(tree, SCALA, "models")
-    if not (os.path.isfile(os.path.join(movies, "ListingKey.scala"))
-            and not os.path.isfile(os.path.join(models, "ListingKey.scala"))):
+    if not (files.is_file(os.path.join(movies, "ListingKey.scala"))
+            and not files.is_file(os.path.join(models, "ListingKey.scala"))):
         return
     lines = ["package models", "", "// identity-tools.sh (identity_tree_older_models): this ref predates models.ListingKey"]
-    lines += [f"export services.movies.{n}" for n in VALUE_TYPES if os.path.isfile(os.path.join(movies, f"{n}.scala"))]
+    lines += [f"export services.movies.{n}" for n in VALUE_TYPES if files.is_file(os.path.join(movies, f"{n}.scala"))]
     written(files, os.path.join(models, "OlderRefModels.scala"), lines)

@@ -4,7 +4,7 @@ identity_record_dispatch, whose rules these are): the commit pushed to a fresh `
 nothing on a measure/ ref, and the run deletes it as its last job), a workflow dispatched on it, its run found by the
 pushed commit and recorded as this machine's (agentctl dispatch record: a branch red reaches its owner).
 
-  MeasureCi(runner, env, git, dispatcher)
+  MeasureCi(runner, env, git, dispatcher, files)
     .branch(commit, tag)                 the branch name
     .main_ci_over(remote, commit, prefix) a child of <commit> whose tree has <remote>/main's .github/ and scripts/ci/
                                          laid over it, for a commit whose workflows predate a dispatch input; None when
@@ -17,15 +17,16 @@ from __future__ import annotations
 
 import pwd
 import os
+import io
 import re
 import sys
-import tempfile
 from typing import Mapping, Optional, Sequence
 
 from vcs import tool_dispatch
 import tool_git
 import tool_process
 from processes import tool_shell
+from seams.tool_files import Files
 
 
 
@@ -51,11 +52,12 @@ def main_ci_message(prefix: str, remote: str, commit: str) -> str:
 
 class MeasureCi:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], git: tool_git.Git,
-                 dispatcher: tool_dispatch.Dispatcher) -> None:
+                 dispatcher: tool_dispatch.Dispatcher, files: Files) -> None:
         self.runner = runner
         self.env = env
         self.git = git
         self.dispatcher = dispatcher
+        self.files = files
 
     @staticmethod
     def branch(commit: str, tag: str = "") -> str:
@@ -63,9 +65,9 @@ class MeasureCi:
         return f"measure/{user}/{commit[:9]}{'-' + tag if tag else ''}-{os.urandom(3).hex()}"
 
     def main_ci_over(self, remote: str, commit: str, prefix: str) -> Optional[str]:
-        handle, index = tempfile.mkstemp()
-        os.close(handle)
-        try:
+        with self.files.scratch("measure-index-") as scratch:
+            index = os.path.join(scratch, "index")
+            self.files.write_text(index, "")
             env = {**self.env, "GIT_INDEX_FILE": index}
             git = tool_git.Git(self.runner, env, self.git.root)
             if not all(git.ok(*step, quiet=True) for step in main_ci_steps(remote, commit)):
@@ -74,8 +76,6 @@ class MeasureCi:
             out = tree and git.out("commit-tree", tree.strip(), "-p", commit, "-m",
                                    main_ci_message(prefix, remote, commit), quiet=True)
             return out.strip() if out else None
-        finally:
-            os.remove(index)
 
     def main_ci_fetched_over(self, remote: str, commit: str, prefix: str) -> str:
         """main_ci_over after fetching <remote>/main; raises DispatchFailed saying which step failed."""
@@ -108,7 +108,7 @@ class MeasureCi:
         agentctl = os.path.join(self.env.get("HOME", ""), "bin", "agentctl")
         if not os.access(agentctl, os.X_OK):
             return
-        name = workflow_name(os.path.join(tool_shell.ROOT, ".github", "workflows", workflow)) or workflow
+        name = workflow_name(self.files, os.path.join(tool_shell.ROOT, ".github", "workflows", workflow)) or workflow
         done = self.runner.capture(tool_process.Command(
             [agentctl, "dispatch", "record", "--branch", branch, "--run", run, "--workflow", name, "--purpose", purpose],
             self.env, timeout=90))
@@ -117,12 +117,12 @@ class MeasureCi:
                   "dispatch record): its red, if any, reaches nobody", file=sys.stderr)
 
 
-def workflow_name(path: str) -> str:
+def workflow_name(files: Files, path: str) -> str:
     try:
-        with open(path) as f:
-            for line in f:
-                if line.startswith("name:"):
-                    return line[len("name:"):].strip()
+        text = files.read_text(path)
     except OSError:
-        pass
+        return ""
+    for line in io.StringIO(text, newline=None):
+        if line.startswith("name:"):
+            return line[len("name:"):].strip()
     return ""

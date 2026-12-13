@@ -11,7 +11,6 @@ only what it changed instead of all 1,766 sources (108 s idle and ~10 min with f
   classpath_lock(tree)      -> the name of the lock a tree's compile holds"""
 from __future__ import annotations
 
-import glob
 import hashlib
 import os
 from typing import Iterable, List, Optional, Tuple
@@ -48,9 +47,12 @@ class Seeds:
         return None if out is None else len(out.strip("\n").splitlines()) if out.strip("\n") else 0
 
     def candidates(self) -> List[str]:
-        found = [self.ctx.repo] if os.path.isdir(os.path.join(self.ctx.repo, "worker", "target")) else []
-        kept = glob.glob(os.path.join(self.ctx.cache, "refs", "*", CLASSPATH))
-        kept.sort(key=os.path.getmtime, reverse=True)
+        files = self.ctx.files
+        found = [self.ctx.repo] if files.is_dir(os.path.join(self.ctx.repo, "worker", "target")) else []
+        refs = os.path.join(self.ctx.cache, "refs")
+        named = [name for name in (files.list(refs) if files.is_dir(refs) else []) if not name.startswith(".")]
+        kept = [path for path in (os.path.join(refs, name, CLASSPATH) for name in named) if files.exists(path)]
+        kept.sort(key=files.mtime, reverse=True)
         limit = int(self.ctx.env.get("KINOWO_IDENTITY_SEED_CANDIDATES") or 40)
         return found + [os.path.dirname(os.path.dirname(os.path.dirname(path))) for path in kept[:limit]]
 
@@ -58,7 +60,8 @@ class Seeds:
         """A tree compiling now (its classpath lock is held) may hold half-written classes; a lock given back holds no
         pid, and only one with a pid in is asked."""
         lock = os.path.join(self.ctx.cache, "locks", classpath_lock(tree) + ".flock")
-        return os.path.isfile(lock) and os.path.getsize(lock) > 0 and lock_busy(lock)
+        files = self.ctx.files
+        return files.is_file(lock) and files.size(lock) > 0 and lock_busy(lock)
 
     def nearest(self, sha: str, target: str = "") -> str:
         own = os.path.join(self.ctx.cache, "refs", sha)

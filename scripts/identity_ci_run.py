@@ -141,7 +141,7 @@ class CiRun:
         self.github = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
         self.git = tool_git.Git(runner, env, files.base)
         dispatcher = tool_dispatch.Dispatcher(self.github, tool_dispatch.Settings.of(env, self.gh_timeout))
-        self.ci = identity_dispatch.MeasureCi(runner, env, self.git, dispatcher)
+        self.ci = identity_dispatch.MeasureCi(runner, env, self.git, dispatcher, files)
         self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
         self.branch = ""
 

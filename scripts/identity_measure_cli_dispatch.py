@@ -52,7 +52,7 @@ class Dispatch:
     def __init__(self, c: Context, dispatcher: tool_dispatch.Dispatcher, parts: Parts) -> None:
         self.c, self.dispatcher = c, dispatcher
         self.waiter, self.collector, self.paths, self.results, self.recordings = parts
-        self.ci = identity_dispatch.MeasureCi(c.runner, c.env, c.git, dispatcher)
+        self.ci = identity_dispatch.MeasureCi(c.runner, c.env, c.git, dispatcher, c.files)
         self.attempts = 0
         self.dispatched_at = 0
 
