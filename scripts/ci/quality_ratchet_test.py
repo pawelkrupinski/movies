@@ -54,6 +54,8 @@ limit\tpartial-call\t0
 partial-call\ta/src/main/scala/A.scala\t3
 limit\tboolean-parameter\t0
 limit\tparameters\t6
+limit\tlist-empty\t0
+limit\tlist-append\t0
 limit\tstring-id\t0
 string-id\ta/src/main/scala/A.scala\t5
 limit\thand-json\t0
@@ -392,6 +394,15 @@ class QualityRatchetTest(ScratchRepositoryCase):
                      drop=("partial-call\ta/",))
         head = self.commit({SAFETY: grown}, "swallow one\n\nDesign: no trailer admits it")
         self.assert_fails(grown, "B.scala:B.g", "partial-call a/src/main/scala/A.scala raised 3 -> 4", rng=f"{self.base}..{head}")
+
+    def test_a_list_idiom_is_refused_whatever_the_trailer_or_exception_row(self):
+        """The list idioms (the owner, 2026-12-13: "drop this to zero"): a `List.empty` or an append to a List is fixed; no
+        trailer and, unlike the other safety kinds, no exception row admits one."""
+        grown = rows("list-empty\ta/src/test/scala/B.scala\t1", "list-append\tproject/C.scala\t1")
+        table = "list-empty\ta/src/test/scala/B.scala\t2026-12-13\twhy\t1\n"
+        head = self.commit({SAFETY: grown, "test/resources/scala-mixed-exceptions.tsv": table},
+                           "an empty List\n\nDesign: no trailer admits it")
+        self.assert_fails(grown, "list-empty a/src/test/scala/B.scala", "list-append project/C.scala", rng=f"{self.base}..{head}")
 
     def test_a_safety_key_the_exceptions_hold_is_theirs(self):
         table = "partial-call\ta/src/main/scala/B.scala\t2026-12-09\twhy\t2\n"
