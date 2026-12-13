@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
 import services.enrichment.scraping.{RottenTomatoesScorecard, ScorecardWire}
 import services.facebook.{FacebookScrape, GraphErrorWire}
+import testsupport.SourceTrees
 
 import java.nio.file.{Files, Paths}
 
@@ -50,7 +51,7 @@ class WireBatchOneSpec extends AnyFlatSpec with Matchers {
   }
 
   "GraphErrorWire.Body" should "decode a recorded Graph error and a mistyped one" in {
-    val error = json(Files.readString(Paths.get("worker", "src", "test", "resources", "fixtures", "facebook-graph", "scrape-without-token-400.json")))
+    val error = json(Files.readString(SourceTrees("worker/src/test/resources/fixtures/facebook-graph").file("scrape-without-token-400.json")))
       .as[GraphErrorWire.Body].error
     error.flatMap(_.code) shouldBe Some(100)
     error.flatMap(_.message) should not be empty
