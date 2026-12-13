@@ -83,8 +83,10 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
     val maps     = (0 until 3000).map(made).toArray
     val receipts = maps.map(Receipt.of)
     // JOL's layout of each graph, the shared dependencies taken out: exact, where the heap in use the specs beside this one
-    // move (Main #3454 read the maps at 1.86 MB of their 4.7).
-    def heldBeside(root: AnyRef): Long = Footprint.of(root).subtract(Footprint.of(dependencies*)).totalSize()
+    // move (Main #3454 read the maps at 1.86 MB of their 4.7). Taken out as a difference of two totals, never a layout's
+    // `subtract`: that keys objects by ADDRESS, and a collection between the two parses moves them (a landing check
+    // running every identity spec read the maps at 0.00 MB, run 49168722316).
+    def heldBeside(root: AnyRef): Long = Footprint.beside(dependencies, root)
     val mapBytes  = heldBeside(maps)
     val keptBytes = heldBeside(receipts)
     info(f"hash maps ${mapBytes / 1e6}%.2f MB, receipts ${keptBytes / 1e6}%.2f MB (the dependencies shared)", None)
