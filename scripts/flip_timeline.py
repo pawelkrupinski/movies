@@ -21,7 +21,7 @@ to the film it had left) happened:
         where it has samples.
 
 REVERSALS classifies each X -> Y -> X of one listing, first match wins:
-  DEPLOY/RESTART  a boot (`deploy`) projection on either side, or the build or the pod changed between them;
+  DEPLOY/RESTART  a boot (`deploy`) projection on either side or between them (a changed build or pod alone is no boot);
   LATE-ANSWER     the restoring projection was answer-triggered and an ask of the cluster was filed after the dropping
                   projection gave up waiting, before the restoring one began (inferred, and said so, for a poster
                   vote: poster answers are not kept in identity_history);

@@ -97,12 +97,13 @@ class CapturedCasesTest(unittest.TestCase):
     def test_hay_fever_at_arc_stockton_reversed_twice_on_a_late_poster_vote(self):
         out = timeline.render(fixture("hayfever"))
         # 12:00:39 and 13:39:22: both restored by poster:vote in an answer-triggered projection, nothing filed in the
-        # history (posters are not kept there); between them a deploy (ee31642 -> 201e45b) took the film again
-        self.assertEqual(verdicts(out), ["LATE-ANSWER", "DEPLOY/RESTART", "LATE-ANSWER"])
+        # history (posters are not kept there); between them the pod and build changed (ee31642 -> 201e45b) but no boot projection fell, so the
+        # middle reversal is a plain rule reversal, not a deploy
+        self.assertEqual(verdicts(out), ["LATE-ANSWER", "RULE", "LATE-ANSWER"])
         lines = reversal_lines(out)
         self.assertIn("(10-30 12:00:39.85) -> tmdb 1791571 (+8.9 s)", lines[0])
         self.assertIn("inferred: restored by poster:vote", lines[1])
-        self.assertIn("the pod changed between them: worker-uk-74d56c6784-cht2g -> worker-uk-796cf684bd-l59sc", lines[3])
+        self.assertNotIn("the pod changed", out)
         self.assertIn("(10-30 13:39:22.67) -> tmdb 1791571 (+4.9 s)", lines[4])
 
     def test_eternity_dropped_by_a_boot_projection_is_a_deploy(self):
@@ -129,10 +130,12 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(verdicts(out), ["RULE", "RULE"])
         self.assertIn("veto:denied then fill:venues.current on the same inputs", out)
 
-    def test_a_pod_change_with_the_same_build_is_a_restart(self):
+    def test_a_pod_change_with_no_boot_is_no_restart(self):
         raw = buddies_lattice()
-        raw["projections"][2]["pod"] = "worker-de-2"
-        self.assertEqual(verdicts(timeline.render(raw)), ["SIBLING/POPULATION", "DEPLOY/RESTART"])
+        raw["projections"][2]["pod"] = "worker-de-2"   # rescheduled or evicted: a new pod, no boot projection
+        out = timeline.render(raw)
+        self.assertEqual(verdicts(out), ["SIBLING/POPULATION", "SIBLING/POPULATION"])
+        self.assertNotIn("the pod changed", out)
 
     def slow_reversal_across_a_build_change(self):
         raw = buddies_lattice()

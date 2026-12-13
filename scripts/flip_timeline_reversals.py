@@ -43,20 +43,15 @@ def _trigger_of(take: Take) -> str:
     return take.projection["trigger"] if take.projection else take.trigger
 
 
-def _pod_verdict(p1: Json | None, p2: Json | None) -> Verdict | None:
-    if p1 and p2 and p1["pod"] and p2["pod"] and p1["pod"] != p2["pod"]:
-        return "DEPLOY/RESTART", f"the pod changed between them: {p1['pod']} -> {p2['pod']}"
-    return None
-
-
 def _boot_between(first: Take, second: Take, projections: list[Json]) -> Json | None:
     """A boot projection (trigger deploy) that began after the drop and before the restore: a boot really fell between."""
     return next((p for p in projections if "deploy" in p["trigger"].split("+") and first.at < p["start"] < second.at), None)
 
 
 def _restart_verdict(first: Take, second: Take, projections: list[Json]) -> Verdict | None:
-    """DEPLOY/RESTART only for a boot projection on either side or between them, or a pod change: a differing build alone
-    is no evidence (main deploys many times a day, so any slow reversal spans one)."""
+    """DEPLOY/RESTART only for a boot projection on either side or between them: a differing build alone is no evidence
+    (main deploys many times a day, so any slow reversal spans one), nor is a pod change (rescheduling and evictions change
+    the pod with no boot)."""
     boot1, boot2 = "deploy" in _trigger_of(first).split("+"), "deploy" in _trigger_of(second).split("+")
     if boot1 or boot2:
         side = "the dropping" if boot1 else "the restoring"
@@ -64,7 +59,7 @@ def _restart_verdict(first: Take, second: Take, projections: list[Json]) -> Verd
     between = _boot_between(first, second, projections)
     if between:
         return "DEPLOY/RESTART", f"a boot projection ({hms(between['start'])}) fell between them"
-    return _pod_verdict(first.projection, second.projection)
+    return None
 
 
 def _late_answer_verdict(first: Take, second: Take, asks: list[Json]) -> Verdict | None:
