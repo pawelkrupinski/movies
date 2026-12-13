@@ -94,8 +94,10 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
       node -> partners.flatMap(partner => filmOf(partner).map(_ -> byId.get(partner).fold(Set.empty[String])(_.venues)))
         .groupMapReduce(_._1)(_._2)(_ ++ _).map { case (film, venues) => film -> (venues -- own) }
     }
+    // only a node whose segment partners back ONE film borrows it: one linked to two films' siblings borrows neither
+    // through the links (dropping the thinner link alone would hand it the other: PL Kino Amok's bare "Manon")
     def fragileFrom(node: NodeId, partner: NodeId) =
-      filmOf(partner).exists(film => backing.get(node).flatMap(_.get(film)).exists(_.sizeIs <= 1))
+      filmOf(partner).exists(film => backing.get(node).exists(films => films.sizeIs == 1 && films.get(film).exists(_.sizeIs <= 1)))
     edge => edge.must && edge.tier == 4 && (fragileFrom(edge.a, edge.b) || fragileFrom(edge.b, edge.a))
   }
 
