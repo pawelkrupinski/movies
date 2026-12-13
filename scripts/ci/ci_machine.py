@@ -14,7 +14,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Callable, Generator, List, Mapping, MutableMapping, Optional, Sequence, Tuple
+import urllib.parse
+import urllib.request
+from typing import IO, Any, Callable, Generator, List, Mapping, MutableMapping, Optional, Sequence, Tuple, Union
 
 PIPE = subprocess.PIPE
 DEVNULL = subprocess.DEVNULL
@@ -38,15 +40,26 @@ def today() -> datetime.date:
 
 
 def run(argv: Sequence[str], capture_output: bool = False, check: bool = False,
-        timeout: Optional[float] = None, stdout: Optional[int] = None,
+        timeout: Optional[float] = None, stdout: Union[int, IO[str], None] = None,
         input_text: Optional[str] = None, cwd: Optional[str] = None,
         extra_env: Optional[Mapping[str, str]] = None, stderr: Optional[int] = None,
-        env: Optional[Mapping[str, str]] = None) -> "subprocess.CompletedProcess[str]":
+        env: Optional[Mapping[str, str]] = None, stdin: Optional[int] = None) -> "subprocess.CompletedProcess[str]":
     """subprocess.run with the keywords the tools use; the output is text. `env` is the child's whole environment,
     `extra_env` what is added to this process's own."""
     return subprocess.run(list(argv), capture_output=capture_output, text=True, check=check, timeout=timeout,
-                          stdout=stdout, stderr=stderr, input=input_text, cwd=cwd,
+                          stdout=stdout, stderr=stderr, stdin=stdin, input=input_text, cwd=cwd,
                           env=dict(env) if env is not None else {**os.environ, **extra_env} if extra_env else None)
+
+
+def replace_process(argv: Sequence[str], env: Mapping[str, str]) -> None:
+    """Replaces this process by a command found on the PATH, with exactly `env` as its environment; returns only by
+    raising OSError when it cannot start."""
+    os.execvpe(argv[0], list(argv), dict(env))
+
+
+def capture_bytes(argv: Sequence[str], timeout: Optional[float] = None) -> "subprocess.CompletedProcess[bytes]":
+    """A command run to completion with its output captured as bytes, raising CalledProcessError on a failure."""
+    return subprocess.run(list(argv), check=True, capture_output=True, timeout=timeout)
 
 
 def stream_lines(argv: Sequence[str], on_line: Callable[[str], None]) -> int:
@@ -175,6 +188,11 @@ def start(argv: Sequence[str], extra_env: Optional[Mapping[str, str]] = None) ->
     return subprocess.Popen(list(argv), env={**os.environ, **extra_env} if extra_env else None)
 
 
+def start_piped(argv: Sequence[str]) -> "subprocess.Popen[bytes]":
+    """Starts a command beside the caller with its stdout and stderr each a pipe of its own, and hands back the process."""
+    return subprocess.Popen(list(argv), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
 class TeedProcess:
     """A command with both its streams teed to a log file and to this process's own output: `wait` is the command's
     status (a signal's number as a shell reports it), after the tee has drained."""
@@ -195,3 +213,47 @@ class TeedProcess:
 
     def send_signal(self, sig: int) -> None:
         self.command.send_signal(sig)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is not followed: urllib raises its 3xx as an HTTPError."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+class DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect to another host drops the Authorization header (a signed blob-storage URL refuses a request that also
+    carries the API's bearer token): the token stays on the host it was given for."""
+
+    def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any,
+                         newurl: str) -> Optional[urllib.request.Request]:
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            for name in list(new.headers):
+                if name.lower() == "authorization":
+                    del new.headers[name]
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+def http_request(url: str, data: Optional[bytes] = None, method: Optional[str] = None,
+                 headers: Optional[Mapping[str, str]] = None) -> urllib.request.Request:
+    """An HTTP request for the openers below: the tools build it here, so a test's opener reads its url, data, method
+    and headers."""
+    return urllib.request.Request(url, data=data, method=method, headers=dict(headers or {}))
+
+
+def open_no_redirect(request: urllib.request.Request, timeout: Optional[float] = None) -> Any:
+    """The request sent, a redirect left as the HTTPError it is; the response (a context manager)."""
+    return urllib.request.build_opener(NoRedirect).open(request, timeout=timeout)
+
+
+def open_dropping_auth(request: urllib.request.Request, timeout: Optional[float] = None) -> Any:
+    """The request sent, redirects followed with the Authorization header kept on the original host only."""
+    return urllib.request.build_opener(DropAuthOnRedirect).open(request, timeout=timeout)
+
+
+def open_following(request: urllib.request.Request, timeout: Optional[float] = None) -> Any:
+    """The request sent, redirects followed (urllib's default opener)."""
+    return urllib.request.urlopen(request, timeout=timeout)

@@ -36,9 +36,8 @@ from __future__ import annotations
 
 import re
 import sys
-import time
 from pathlib import Path
-from typing import List, Mapping, Optional, Sequence
+from typing import Callable, List, Mapping, Optional, Sequence
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "lib"))
@@ -59,10 +58,11 @@ def classes_in(files: Files, directory: str) -> List[str]:
 
 
 class EachClassAlone:
-    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files) -> None:
+    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files, monotonic: Callable[[], float]) -> None:
         self.runner = runner
         self.env = env
         self.files = files
+        self.monotonic = monotonic
         self.destination = env["DESTINATION"]
         self.udid = self.destination.split("id=")[-1]
 
@@ -78,45 +78,48 @@ class EachClassAlone:
     def warm_simulator(self) -> None:
         app = self.env.get("XCUITEST_APP", DEFAULT_APP)
         bundle = self.env.get("XCUITEST_BUNDLE_ID", "dev.kinowo.Kinowo")
-        started = time.monotonic()
+        started = self.monotonic()
         launch_env = {"SIMCTL_CHILD_KINOWO_UITEST_FIXTURE": "1", "SIMCTL_CHILD_KINOWO_FORCE_DETECTED_CITY": "warszawa"}
         if (self.simctl(300, "install", self.udid, app)
                 and self.simctl(300, "launch", self.udid, bundle, "-UITests", "1", "-selectedCountryCode", "pl",
                                 "-selectedLanguageCode", "pl", "-AppleLanguages", "(pl)", "-AppleLocale", "pl",
                                 "-selectedCity", "warszawa", env=launch_env)):
-            print(f"warmed the Simulator: {bundle} installed and launched once in {since(started)}s", flush=True)
+            print(f"warmed the Simulator: {bundle} installed and launched once in {self.since(started)}s", flush=True)
             if not self.simctl(60, "terminate", self.udid, bundle):
                 print(f"::warning::could not end the warm-up launch of {bundle}", flush=True)
         else:
-            print(f"::warning::the Simulator warm-up launch of {bundle} failed after {since(started)}s: "
+            print(f"::warning::the Simulator warm-up launch of {bundle} failed after {self.since(started)}s: "
                   "the first class pays the first launch", flush=True)
 
     def warm_runner(self) -> None:
         test = self.env.get("XCUITEST_WARMUP_TEST", "RepertoireLaunchUITests/testAppLaunches")
-        started = time.monotonic()
+        started = self.monotonic()
         argv = self.xcode(test, "build/alone/runner-warm-up.xcresult")
         if self.runner.run(Command(argv, self.env, log="build/alone/runner-warm-up.log", timeout=600)) == 0:
-            print(f"warmed the XCUITest runner: {test} once in {since(started)}s", flush=True)
+            print(f"warmed the XCUITest runner: {test} once in {self.since(started)}s", flush=True)
         else:
-            print(f"::warning::the XCUITest runner warm-up ({test}) failed after {since(started)}s: "
+            print(f"::warning::the XCUITest runner warm-up ({test}) failed after {self.since(started)}s: "
                   "the first class pays the runner's first run", flush=True)
 
     def run_class(self, name: str) -> bool:
         print(f"::group::{name}", flush=True)
-        started = time.monotonic()
+        started = self.monotonic()
         argv = self.xcode(name, f"build/alone/{name}.xcresult", "-test-timeouts-enabled", "YES",
                           "-default-test-execution-time-allowance", "180", "-maximum-test-execution-time-allowance", "300")
         log = f"build/alone/{name}.log"
         passed = self.runner.run(Command(argv, self.env, log=log)) == 0
         if passed:
-            print(f"{name} passed alone in {since(started)}s")
+            print(f"{name} passed alone in {self.since(started)}s")
         else:
-            print(f"{name} FAILED alone after {since(started)}s", flush=True)
+            print(f"{name} FAILED alone after {self.since(started)}s", flush=True)
             self.runner.run(Command([sys.executable, str(HERE / "xcresult_annotations.py"), "--level", "error",
                                      f"build/alone/{name}.xcresult"], self.env))
             print("".join(self.files.read_text(log, errors="replace").splitlines(keepends=True)[-80:]), end="")
         print("::endgroup::", flush=True)
         return passed
+
+    def since(self, started: float) -> int:
+        return int(self.monotonic() - started)
 
     def report(self, failed: Sequence[str]) -> int:
         line = "XCUITest classes that fail when run alone:" + "".join(f" {c}" for c in failed)
@@ -140,16 +143,12 @@ class EachClassAlone:
         return self.report(failed) if failed else 0
 
 
-def since(started: float) -> int:
-    return int(time.monotonic() - started)
-
-
 def main() -> int:
     if not ci_machine.environment().get("DESTINATION"):
         print("xcuitest-each-class-alone: DESTINATION: the simulator to run on, as an xcodebuild -destination",
               file=sys.stderr)
         return 1
-    return EachClassAlone(SubprocessRunner(), ci_machine.environment(), Files.here()).run()
+    return EachClassAlone(SubprocessRunner(), ci_machine.environment(), Files.here(), ci_machine.monotonic).run()
 
 
 if __name__ == "__main__":

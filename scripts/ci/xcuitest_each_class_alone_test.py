@@ -14,6 +14,7 @@ from typing import List, Mapping, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, Command  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import xcuitest_each_class_alone as alone  # noqa: E402
@@ -132,6 +133,22 @@ class ClassesInTest(unittest.TestCase):
         files.write_text("ui/notes.txt", "class NotesUITests: XCTestCase {}\n")
         self.assertEqual(["AUITests", "BUITests"], alone.classes_in(files, "ui"))
         self.assertEqual([], alone.classes_in(files, "absent"))
+
+
+class StillRunner:
+    def run(self, command: Command) -> int:
+        return 0
+
+    def capture(self, command: Command) -> Captured:
+        return Captured(0, "", "")
+
+
+class ClockTest(unittest.TestCase):
+    def test_the_seconds_a_class_took_are_the_injected_clocks(self) -> None:
+        ticks = iter([5.0, 69.9])
+        each = alone.EachClassAlone(StillRunner(), {"DESTINATION": "platform=iOS Simulator,id=X"}, Files.in_memory(),
+                                    lambda: next(ticks))
+        self.assertEqual(64, each.since(each.monotonic()))
 
 
 if __name__ == "__main__":

@@ -108,8 +108,8 @@ def annotations(tree, in_function=False):
 def is_floor(interpreter, floor):
     """`interpreter` runs and is Python `floor` (major.minor)."""
     try:
-        out = subprocess.run([interpreter, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
-                             capture_output=True, text=True, timeout=30).stdout.strip()
+        out = ci_machine.run([interpreter, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
+                             capture_output=True, timeout=30).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return False
     return out == f"{floor[0]}.{floor[1]}"
@@ -142,8 +142,8 @@ json.dump(found, sys.stdout)
 
 def floor_syntax(interpreter, root, paths):
     """[(path, line, message)] for each of `paths` (relative to `root`) the floor's interpreter cannot compile."""
-    done = subprocess.run([interpreter, "-c", FLOOR_COMPILE], input=json.dumps([os.path.join(root, p) for p in paths]),
-                          capture_output=True, text=True, timeout=600, check=True)
+    done = ci_machine.run([interpreter, "-c", FLOOR_COMPILE], input_text=json.dumps([os.path.join(root, p) for p in paths]),
+                          capture_output=True, timeout=600, check=True)
     return [(os.path.relpath(path, root), line, msg) for path, line, msg in json.loads(done.stdout)]
 
 

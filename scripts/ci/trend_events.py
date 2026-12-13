@@ -9,9 +9,9 @@ from __future__ import annotations
 import json
 import re
 import urllib.parse
-import urllib.request
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, cast
 
+import ci_machine
 from trend_format import mins
 from trend_github import GitHub
 from trend_measures import (SETUP_CATEGORIES, bound_by, categorize, gc_summary, job_categories, job_resources,
@@ -141,26 +141,26 @@ def commit_change(github: GitHub, sha: Optional[str]) -> Optional[Record]:
             "deletions": stats.get("deletions"), "parents": len(commit.get("parents") or [])}
 
 
-def post_events(url: str, events: Iterable[Record], opener: Opener = urllib.request.urlopen) -> None:
+def post_events(url: str, events: Iterable[Record], opener: Opener = ci_machine.open_following) -> None:
     body = "".join(json.dumps(event, separators=(",", ":"), default=str) + "\n" for event in events).encode()
     query = urllib.parse.urlencode({"_stream_fields": VL_STREAM_FIELDS, "_time_field": "_time", "_msg_field": "_msg"})
-    request = urllib.request.Request(url.rstrip("/") + "/insert/jsonline?" + query, data=body, method="POST",
-                                     headers={"Content-Type": "application/stream+json"})
+    request = ci_machine.http_request(url.rstrip("/") + "/insert/jsonline?" + query, data=body, method="POST",
+                                      headers={"Content-Type": "application/stream+json"})
     with opener(request, timeout=60) as response:
         if response.status >= 300:
             raise RuntimeError("VictoriaLogs answered HTTP %s" % response.status)
 
 
 def vl_query(url: str, query: str, start: Optional[float] = None, end: Optional[float] = None, limit: int = 200000,
-             opener: Opener = urllib.request.urlopen) -> List[Record]:
+             opener: Opener = ci_machine.open_following) -> List[Record]:
     """LogsQL over VictoriaLogs' /select/logsql/query: one JSON object per line."""
     form = {"query": query, "limit": str(limit)}
     if start is not None:
         form["start"] = iso(start)
     if end is not None:
         form["end"] = iso(end)
-    request = urllib.request.Request(url.rstrip("/") + "/select/logsql/query",
-                                     data=urllib.parse.urlencode(form).encode(), method="POST")
+    request = ci_machine.http_request(url.rstrip("/") + "/select/logsql/query",
+                                      data=urllib.parse.urlencode(form).encode(), method="POST")
     with opener(request, timeout=120) as response:
         text = response.read().decode(errors="replace")
     return [json.loads(line) for line in text.splitlines() if line.strip().startswith("{")]

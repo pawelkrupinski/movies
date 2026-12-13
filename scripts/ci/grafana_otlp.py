@@ -10,23 +10,17 @@ bounded, never following a redirect, never raising.
 from __future__ import annotations
 
 import json
-import urllib.request
 from typing import Any, Callable, Dict, List, Mapping, Optional
+
+import ci_machine  # noqa: E402
 
 Json = Dict[str, Any]
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A redirect here is the Google sign-in answering instead of the token gate; following it
-    would read the login page's 200 as a successful push."""
-
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
-        return None
-
-
-def OPEN(*args: Any, **kwargs: Any) -> Any:
-    """The opener that does not follow a redirect, opened (built per call: no network at import)."""
-    return urllib.request.build_opener(NoRedirect).open(*args, **kwargs)
+# A redirect here is the Google sign-in answering instead of the token gate; following it would read the login page's
+# 200 as a successful push: the opener that does not follow one (built per call: no network at import).
+NoRedirect = ci_machine.NoRedirect
+OPEN = ci_machine.open_no_redirect
 
 
 def post(payload: object, url: str, token: str, opener: Callable[..., Any] = OPEN) -> Optional[str]:
@@ -42,8 +36,8 @@ def post_receiver(payload: object, endpoint: str, opener: Callable[..., Any] = O
 
 def sent(url: str, payload: object, headers: Mapping[str, str], opener: Callable[..., Any]) -> Optional[str]:
     """POST the payload as JSON, bounded: None when answered 200, else why not."""
-    request = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", **headers})
+    request = ci_machine.http_request(url, data=json.dumps(payload).encode(), method="POST",
+                                      headers={"Content-Type": "application/json", **headers})
     try:
         with opener(request, timeout=20) as response:
             status = response.status

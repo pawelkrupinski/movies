@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""ci_machine's file helpers, the sparse scripts/ci checkout's only file seam: against a real temporary directory
-(the filesystem is the behaviour of an adapter)."""
+"""ci_machine: the sparse scripts/ci checkout's only file, process and network seam, against a real temporary directory,
+real child processes and loopback servers (the real thing is the behaviour of an adapter)."""
 from __future__ import annotations
 
+import http.server
 import os
+import subprocess
 import sys
+import threading
 import unittest
+import urllib.error
+from typing import Iterator
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -111,6 +116,97 @@ class Files(unittest.TestCase):
         argv = ["/bin/sh", "-c", "echo out; echo err >&2"]
         self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT).stdout, "out\nerr\n")
         self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL).stdout, "out\n")
+
+    def test_run_takes_the_childs_stdin_as_the_stdin_named(self) -> None:
+        argv = ["/bin/sh", "-c", "cat; echo done"]
+        self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, stdin=ci_machine.DEVNULL).stdout, "done\n")
+        self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, input_text="in\n").stdout, "in\ndone\n")
+
+    def test_capture_bytes_keeps_the_output_raw_and_raises_on_a_failure(self) -> None:
+        self.assertEqual(b"\xff\n", ci_machine.capture_bytes(["/usr/bin/printf", "\\377\\n"]).stdout)
+        with self.assertRaises(subprocess.CalledProcessError):
+            ci_machine.capture_bytes(["/usr/bin/false"])
+
+    def test_start_piped_keeps_stdout_and_stderr_apart(self) -> None:
+        process = ci_machine.start_piped(["/bin/sh", "-c", "echo out; echo err >&2"])
+        out, err = process.communicate()
+        self.assertEqual((b"out\n", b"err\n"), (out, err))
+
+
+class Answers(http.server.BaseHTTPRequestHandler):
+    """/hello answers 200 with the Authorization it was sent; /go redirects to the Location the test names."""
+    redirect_to = ""
+
+    def do_GET(self) -> None:  # noqa: N802 -- the handler's own name
+        if self.path == "/go":
+            self.send_response(302)
+            self.send_header("Location", Answers.redirect_to)
+            self.end_headers()
+            return
+        body = ("auth=" + (self.headers.get("Authorization") or "none")).encode()
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self) -> None:  # noqa: N802
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        return None
+
+
+def serving() -> Iterator[http.server.HTTPServer]:
+    server = http.server.HTTPServer(("127.0.0.1", 0), Answers)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+class Http(unittest.TestCase):
+    """The openers against loopback servers: what the tools' fake openers stand in for."""
+
+    def setUp(self) -> None:
+        self.first = serving()
+        self.second = serving()
+        self.near = next(self.first)
+        self.far = next(self.second)
+        self.addCleanup(lambda: [list(g) for g in (self.first, self.second)])
+        self.near_url = "http://127.0.0.1:%d" % self.near.server_port
+        self.far_url = "http://127.0.0.1:%d" % self.far.server_port
+
+    def test_the_request_carries_what_the_tools_built_it_with(self) -> None:
+        request = ci_machine.http_request(self.near_url + "/x", data=b"d", method="POST", headers={"X-A": "1"})
+        self.assertEqual((self.near_url + "/x", "POST", b"d", "1"), (request.full_url, request.get_method(), request.data, request.get_header("X-a")))
+        self.assertEqual("GET", ci_machine.http_request(self.near_url).get_method())
+
+    def test_a_post_is_answered_with_its_body(self) -> None:
+        request = ci_machine.http_request(self.near_url + "/p", data=b"payload", method="POST")
+        with ci_machine.open_following(request, timeout=5) as response:
+            self.assertEqual((200, b"payload"), (response.status, response.read()))
+
+    def test_no_redirect_raises_the_3xx_while_following_reads_the_target(self) -> None:
+        Answers.redirect_to = self.far_url + "/hello"
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            ci_machine.open_no_redirect(ci_machine.http_request(self.near_url + "/go"), timeout=5)
+        self.assertEqual(302, raised.exception.code)
+        raised.exception.close()
+        with ci_machine.open_following(ci_machine.http_request(self.near_url + "/go"), timeout=5) as response:
+            self.assertEqual(b"auth=none", response.read())
+
+    def test_the_authorization_follows_a_redirect_on_the_same_host_only(self) -> None:
+        headers = {"Authorization": "Bearer t"}
+        Answers.redirect_to = self.near_url + "/hello"
+        with ci_machine.open_dropping_auth(ci_machine.http_request(self.near_url + "/go", headers=headers), timeout=5) as response:
+            self.assertEqual(b"auth=Bearer t", response.read())
+        Answers.redirect_to = self.far_url + "/hello"
+        with ci_machine.open_dropping_auth(ci_machine.http_request(self.near_url + "/go", headers=headers), timeout=5) as response:
+            self.assertEqual(b"auth=none", response.read())
 
 
 if __name__ == "__main__":

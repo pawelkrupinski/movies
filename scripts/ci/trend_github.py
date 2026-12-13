@@ -11,9 +11,7 @@ import json
 import os
 import re
 import subprocess
-import time
 import urllib.parse
-import urllib.request
 import sys
 import zipfile
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
@@ -42,19 +40,9 @@ _NEXT_PAGE = re.compile(r'<([^>]+)>;\s*rel="next"')
 Page = Tuple[Any, Optional[str]]
 
 
-class DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
-    """An artifact download redirects to a signed blob-storage URL, which refuses a request that also carries the
-    API's bearer token: the token stays on api.github.com."""
-
-    def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any,
-                         newurl: str) -> Optional[urllib.request.Request]:
-        new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
-            for name in list(new.headers):
-                if name.lower() == "authorization":
-                    del new.headers[name]
-            new.unredirected_hdrs.pop("Authorization", None)
-        return new
+# An artifact download redirects to a signed blob-storage URL, which refuses a request that also carries the API's
+# bearer token: the token stays on api.github.com.
+DropAuthOnRedirect = ci_machine.DropAuthOnRedirect
 
 
 def parse_metrics(text: str) -> List[Record]:
@@ -72,7 +60,7 @@ def parse_metrics(text: str) -> List[Record]:
 def _gh_cli(url: str) -> Tuple[bytes, str]:
     """One GET through `gh api -i`: the body and the `Link` header."""
     args = ["gh", "api", "-i", url.replace("https://api.github.com/", "")]
-    done = subprocess.run(args, check=True, capture_output=True, timeout=GH_TIMEOUT_SECONDS)
+    done = ci_machine.capture_bytes(args, timeout=GH_TIMEOUT_SECONDS)
     return split_response(done.stdout)
 
 
@@ -90,10 +78,10 @@ def split_response(raw: bytes) -> Tuple[bytes, str]:
 
 def _api_request(url: str, token: str) -> Tuple[bytes, str]:
     """One GET with the bearer token: the body and the `Link` header."""
-    request = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
-                                                   "Accept": "application/vnd.github+json",
-                                                   "X-GitHub-Api-Version": "2022-11-28"})
-    with urllib.request.build_opener(DropAuthOnRedirect).open(request, timeout=GH_TIMEOUT_SECONDS) as response:
+    request = ci_machine.http_request(url, headers={"Authorization": "Bearer " + token,
+                                                    "Accept": "application/vnd.github+json",
+                                                    "X-GitHub-Api-Version": "2022-11-28"})
+    with ci_machine.open_dropping_auth(request, timeout=GH_TIMEOUT_SECONDS) as response:
         return response.read(), response.headers.get("Link") or ""
 
 
@@ -140,7 +128,7 @@ class GitHub:
                 status = getattr(error, "code", None)
                 if status is not None and 400 <= status < 500 and status != 429:
                     raise
-                time.sleep(2 * 3 ** attempt)
+                ci_machine.sleep(2 * 3 ** attempt)
         return self._get_once(url, raw)
 
     def _get_once(self, url: str, raw: bool = False) -> Page:

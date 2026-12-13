@@ -32,9 +32,8 @@ import os
 import re
 import subprocess
 import sys
-import time
 from dataclasses import dataclass
-from typing import List, Mapping, Optional, Sequence
+from typing import Callable, List, Mapping, Optional, Sequence
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,8 +108,8 @@ class Docker:
 
     def call(self, argv: Sequence[str], seconds: Optional[float] = None, stdin: Optional[str] = None) -> int:
         try:
-            done = subprocess.run(["docker", *argv], env=self.env, input=stdin, stdout=sys.stderr,
-                                  stdin=None if stdin is not None else subprocess.DEVNULL, text=True, timeout=seconds)
+            done = ci_machine.run(["docker", *argv], env=self.env, input_text=stdin, stdout=sys.stderr,
+                                  stdin=None if stdin is not None else ci_machine.DEVNULL, timeout=seconds)
         except subprocess.TimeoutExpired:
             return TIMED_OUT
         except OSError:
@@ -119,18 +118,19 @@ class Docker:
 
     def output(self, argv: Sequence[str]) -> str:
         try:
-            return subprocess.run(["docker", *argv], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  stdin=subprocess.DEVNULL, text=True).stdout
+            return ci_machine.run(["docker", *argv], env=self.env, stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL,
+                                  stdin=ci_machine.DEVNULL).stdout
         except OSError:
             return ""
 
 
 class Puller:
-    def __init__(self, name: str, pin: Pin, env: Mapping[str, str], docker: Docker) -> None:
+    def __init__(self, name: str, pin: Pin, env: Mapping[str, str], docker: Docker, monotonic: Callable[[], float]) -> None:
         self.name = name
         self.pin = pin
         self.env = env
         self.docker = docker
+        self.monotonic = monotonic
         self.hub_ref = f"docker.io/{pin.hub}@{pin.digest}"
         self.ghcr_ref = f"{pin.mirror}@{pin.digest}"
         self.mirror_gcr_ref = f"mirror.gcr.io/{pin.hub}@{pin.digest}"
@@ -143,9 +143,9 @@ class Puller:
 
     def pull(self, ref: str, seconds: int) -> bool:
         say(f"pulling {ref} (at most {seconds}s)")
-        started = time.monotonic()
+        started = self.monotonic()
         status = self.docker.call(["pull", "-q", ref], seconds=seconds)
-        say(f"the pull of {ref} ended (status {status}) after {int(time.monotonic() - started)}s")
+        say(f"the pull of {ref} ended (status {status}) after {int(self.monotonic() - started)}s")
         if status == TIMED_OUT:
             say(f"::warning::the pull of {ref} stalled past {seconds}s")
         if status != 0:
@@ -219,15 +219,15 @@ def pinned(pins: str, name: str) -> Pin:
 
 def run_command(command: List[str], ref: str, env: Mapping[str, str]) -> int:
     try:
-        os.execvpe(command[0], command, {**env, "PINNED_IMAGE": ref})
+        ci_machine.replace_process(command, {**env, "PINNED_IMAGE": ref})
     except OSError as error:
         say(f"pull-pinned-image.sh: {command[0]}: {error.strerror}")
     return 127
 
 
-def pull_and_run(pins: str, name: str, command: List[str], env: Mapping[str, str]) -> int:
+def pull_and_run(pins: str, name: str, command: List[str], env: Mapping[str, str], monotonic: Callable[[], float]) -> int:
     pin = pinned(pins, name)
-    ref = Puller(name, pin, env, Docker(env)).ref()
+    ref = Puller(name, pin, env, Docker(env), monotonic).ref()
     if not ref:
         say(f"::error::no source served {name} ({pin.repository}@{pin.digest})")
         return 1
@@ -238,7 +238,7 @@ def pull_and_run(pins: str, name: str, command: List[str], env: Mapping[str, str
     return 0
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], monotonic: Callable[[], float]) -> int:
     pins = env.get("PINNED_IMAGES") or os.path.join(HERE, "..", "..", ".github", "pinned-images.tsv")
     try:
         if argv[:1] == ["--pin"]:
@@ -250,11 +250,11 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
             return usage("<name> [-- command...] | --pin <name> <field>")
         if len(argv) > 1 and (argv[1] != "--" or len(argv) < 3):
             return usage("<name> [-- command...]")
-        return pull_and_run(pins, argv[0], argv[2:], env)
+        return pull_and_run(pins, argv[0], argv[2:], env, monotonic)
     except Refused as refused:
         say(str(refused))
         return refused.code
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], ci_machine.environment()))
+    sys.exit(main(sys.argv[1:], ci_machine.environment(), ci_machine.monotonic))

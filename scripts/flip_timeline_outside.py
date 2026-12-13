@@ -2,7 +2,6 @@
 real annotations, for the flip_timeline modules: listing_history itself carries none."""
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Mapping
 from typing import cast
 
@@ -31,4 +30,4 @@ mirror_database = cast(Callable[[str], str], _history.mongo_local.mirror_databas
 
 def mirror_url(cc: str) -> str:
     """The local mirror's connection string for country `cc`."""
-    return MIRROR.format(port=local_mongo_port(os.environ), db=mirror_database(cc))
+    return MIRROR.format(port=local_mongo_port(machine.environment()), db=mirror_database(cc))

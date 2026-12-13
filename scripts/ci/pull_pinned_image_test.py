@@ -4,10 +4,12 @@ over the wrong bytes on cue. Ported from pull-pinned-image-test.sh; the same cas
 rewrite (cli_harness.tool_path)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 import unittest
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -203,6 +205,30 @@ class PinInTest(unittest.TestCase):
     def test_a_name_no_row_carries_is_refused_naming_the_file(self) -> None:
         with self.assertRaisesRegex(puller.Refused, "pins.tsv pins no image named z"):
             puller.pin_in("a\tx\n", "z", "pins.tsv")
+
+
+class AnsweringDocker(puller.Docker):
+    """A daemon that pulls and says the image carries the pin's digest."""
+
+    def __init__(self) -> None:
+        super().__init__({})
+
+    def call(self, argv: Sequence[str], seconds: Optional[float] = None, stdin: Optional[str] = None) -> int:
+        return 0
+
+    def output(self, argv: Sequence[str]) -> str:
+        return f"docker.io/library/mongo@{DIGEST}\n"
+
+
+class PullClockTest(unittest.TestCase):
+    def test_the_pull_reports_the_seconds_the_injected_clock_counted(self) -> None:
+        ticks = iter([100.0, 107.9])
+        pin = puller.Pin("library/mongo:8@" + DIGEST, "ghcr.io/owner/mongo")
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            pulled = puller.Puller("mongo", pin, {}, AnsweringDocker(), lambda: next(ticks)).pull(GHCR, 60)
+        self.assertTrue(pulled)
+        self.assertIn(f"the pull of {GHCR} ended (status 0) after 7s", said.getvalue())
 
 
 if __name__ == "__main__":

@@ -39,7 +39,6 @@ import email.utils
 import os
 import re
 import shlex
-import subprocess
 import sys
 import threading
 from typing import BinaryIO, List, Mapping, Optional
@@ -88,7 +87,7 @@ def tee(source: BinaryIO, sink: BinaryIO, log: List[bytes]) -> None:
 def run(real: str, args: List[str]) -> "tuple[int, str]":
     """The real sbt with its stdout and stderr kept apart (a caller may read either), each copied into the log: its
     status and the log."""
-    proc = subprocess.Popen([real, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = ci_machine.start_piped([real, *args])
     log: List[bytes] = []
     assert proc.stdout is not None and proc.stderr is not None
     readers = [threading.Thread(target=tee, args=(proc.stdout, sys.stdout.buffer, log)),
@@ -114,8 +113,8 @@ def rate_limited_url(log: str) -> Optional[str]:
 def retry_after_seconds(url: str) -> Optional[int]:
     """The seconds a server's Retry-After asks for that URL (delta-seconds or an HTTP-date), or None."""
     try:
-        head = subprocess.run(["curl", "-sS", "--head", "--max-time", "10", url], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+        head = ci_machine.run(["curl", "-sS", "--head", "--max-time", "10", url], stdin=ci_machine.DEVNULL,
+                              stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL).stdout
     except OSError:
         return None
     for line in head.replace("\r", "").splitlines():
@@ -141,8 +140,8 @@ def wait_before_retry(log: str, step: int, env: Mapping[str, str]) -> None:
     limit = env.get("SBT_GUARD_RETRY_AFTER_MAX") or "300"
     step, line = retry_plan(url, retry_after_seconds(url) if url else None, int(limit), step)
     say(line)
-    subprocess.run([FORGET_ERRORS], stdout=sys.stderr, check=False)
-    subprocess.run([*shlex.split(env.get("SBT_GUARD_SLEEP") or "sleep"), str(step)], check=False)
+    ci_machine.run([FORGET_ERRORS], stdout=sys.stderr)
+    ci_machine.run([*shlex.split(env.get("SBT_GUARD_SLEEP") or "sleep"), str(step)])
 
 
 def retry_plan(url: Optional[str], asked: Optional[int], limit: int, step: int) -> "tuple[int, str]":
@@ -167,7 +166,7 @@ def mirrored(args: List[str]) -> List[str]:
 def run_mirrored(real: str, args: List[str]) -> "tuple[int, str]":
     """A run asking the mirror, its downloads filed as Central's whatever its status."""
     result = run(real, mirrored(args))
-    subprocess.run([MIRROR_AS_CENTRAL], stdout=sys.stderr, check=False)
+    ci_machine.run([MIRROR_AS_CENTRAL], stdout=sys.stderr)
     return result
 
 
@@ -197,7 +196,7 @@ def main(args: List[str], env: Mapping[str, str]) -> int:
     # other as a batch of its own.
     drop = ["--client" if "--client" in args else "-batch", "staleTastyDrop"]
     say("sbt-guard: the run failed on a stale TASTy read and was not retried: dropping the stale classes and running it again")
-    if subprocess.run([real, *drop]).returncode != 0:
+    if ci_machine.run([real, *drop]).returncode != 0:
         return status
     return run(real, args)[0]
 

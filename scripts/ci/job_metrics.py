@@ -83,8 +83,8 @@ def rate_limit_request(token: Optional[str]) -> Optional[urllib.request.Request]
     """The rate-limit call, or None without a token."""
     if not token:
         return None
-    return urllib.request.Request("https://api.github.com/rate_limit",
-                                  headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"})
+    return ci_machine.http_request("https://api.github.com/rate_limit",
+                                   headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"})
 
 
 def core_limits(core: Mapping[str, Any]) -> Dict[str, Any]:
