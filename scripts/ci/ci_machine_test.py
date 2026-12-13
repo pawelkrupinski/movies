@@ -122,6 +122,16 @@ class Files(unittest.TestCase):
         self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, stdin=ci_machine.DEVNULL).stdout, "done\n")
         self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, input_text="in\n").stdout, "in\ndone\n")
 
+    def test_run_while_waits_as_long_as_told_and_kills_when_told_to_stop(self) -> None:
+        asked: "list[float]" = []
+
+        def keep_going(waited: float) -> bool:
+            asked.append(waited)
+            return True
+        self.assertEqual(3, ci_machine.run_while(["/bin/sh", "-c", "sleep 0.5; exit 3"], {}, 0.2, keep_going))
+        self.assertEqual([0.2, 0.4], [round(waited, 1) for waited in asked])
+        self.assertIsNone(ci_machine.run_while(["/bin/sleep", "30"], {}, 0.1, lambda waited: False))
+
     def test_capture_bytes_keeps_the_output_raw_and_raises_on_a_failure(self) -> None:
         self.assertEqual(b"\xff\n", ci_machine.capture_bytes(["/usr/bin/printf", "\\377\\n"]).stdout)
         with self.assertRaises(subprocess.CalledProcessError):

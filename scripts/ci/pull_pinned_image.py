@@ -17,6 +17,14 @@ THE SOURCES, in order, each pull bounded and a stalled pull treated as a refused
   4. Docker Hub itself, logged in as DOCKERHUB_USERNAME/DOCKERHUB_TOKEN when both are set.
 Sources 3 and 4 get PINNED_PULL_SECONDS (120) each. Every token goes to `docker login` on stdin, never argv.
 
+A BOUND THE DISK RAN OUT IS NO STALLED REGISTRY: when a pull reaches its bound while the runner's disk is starved
+(/proc/pressure/io `full avg60` at STARVED_DISK_PERCENT or more), it is not killed: the registry is not what is slow,
+the next source would write the same layers to the same disk, and killing it throws its unfinished layers away. It
+keeps going, asked again at each bound, up to PINNED_STARVED_PULL_SECONDS (360, what the four sources' bounds add up
+to). Identity model convergence #1972 (run 49088212485): a runner whose disk wrote ~10-30 MB/s at I/O pressure full
+80-100% from its first sample (a healthy runner's: ~200 MB/s, under 50%) had each source's pull killed at its bound and
+the next start over, so six minutes of pulling landed nothing.
+
 WHY GHCR FIRST: Identity model convergence #1286 (run 44526198751, 2026-11-19) lost a leg before any build ran --
 mirror.gcr.io stalled past 120 s, Docker Hub refused the CI account's expired token, then stalled anonymously.
 GitHub's own registry, reached from GitHub's own runners with the job's own token, depends on neither.
@@ -48,6 +56,7 @@ SHA256 = re.compile(r"^sha256:[0-9a-f]{64}$")
 TIMED_OUT = 124
 STARVED_DISK_PERCENT = 50.0
 FULL_AVG300 = re.compile(r"^full\b.*\bavg300=([0-9.]+)", re.M)
+FULL_AVG60 = re.compile(r"^full\b.*\bavg60=([0-9.]+)", re.M)
 
 
 class Refused(Exception):
@@ -108,6 +117,11 @@ def say(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
+def pull_status(status: Optional[int]) -> int:
+    """A pull's exit status, TIMED_OUT for one killed at its bound (as `timeout` says it)."""
+    return TIMED_OUT if status is None else status
+
+
 class Docker:
     """`docker`, each call bounded as `timeout -k` bounds it, its output on stderr."""
 
@@ -123,6 +137,15 @@ class Docker:
         except OSError:
             return 127
         return done.returncode
+
+    def pull(self, ref: str, seconds: float, keep_going: Callable[[float], bool]) -> int:
+        """`docker pull -q <ref>`, asking `keep_going(seconds waited)` at each bound of `seconds`: its status, or
+        TIMED_OUT once killed."""
+        try:
+            return pull_status(ci_machine.run_while(["docker", "pull", "-q", ref], self.env, seconds, keep_going,
+                                                    stdout=sys.stderr))
+        except OSError:
+            return 127
 
     def output(self, argv: Sequence[str]) -> str:
         try:
@@ -143,6 +166,7 @@ class Puller:
         self.ghcr_ref = f"{pin.mirror}@{pin.digest}"
         self.mirror_gcr_ref = f"mirror.gcr.io/{pin.hub}@{pin.digest}"
         self.pull_seconds = int(env.get("PINNED_PULL_SECONDS") or 120)
+        self.starved_seconds = int(env.get("PINNED_STARVED_PULL_SECONDS") or 360)
 
     def verified(self, ref: str) -> bool:
         """The pulled image carries the pin's digest, or it is not the pinned image."""
@@ -152,16 +176,26 @@ class Puller:
     def pull(self, ref: str, seconds: int) -> bool:
         say(f"pulling {ref} (at most {seconds}s)")
         started = self.monotonic()
-        status = self.docker.call(["pull", "-q", ref], seconds=seconds)
-        say(f"the pull of {ref} ended (status {status}) after {int(self.monotonic() - started)}s")
+        status = self.docker.pull(ref, seconds, self.keep_going)
+        waited = int(self.monotonic() - started)
+        say(f"the pull of {ref} ended (status {status}) after {waited}s")
         if status == TIMED_OUT:
-            say(f"::warning::the pull of {ref} stalled past {seconds}s")
+            say(f"::warning::the pull of {ref} stalled past {waited}s")
         if status != 0:
             return False
         if self.verified(ref):
             return True
         say(f"::error::{ref} was pulled but does not carry {self.pin.digest}")
         return False
+
+    def keep_going(self, waited: float) -> bool:
+        """At a pull's bound: whether the runner's disk, not the registry, is what it waits for (then it keeps going)."""
+        pressure = ci_machine.read_text_if_present(pressure_path(self.env))
+        going = keep_pulling(pressure, waited, self.starved_seconds)
+        if going:
+            say(f"the runner's disk is starved (I/O pressure full avg60 {io_pressure(pressure, FULL_AVG60):.1f}%): "
+                f"the pull keeps going after {int(waited)}s, at most {self.starved_seconds}s")
+        return going
 
     def login(self, registry: str, user: str, token: str) -> None:
         if self.docker.call(["login", registry, "-u", user, "--password-stdin"], seconds=30, stdin=token) != 0:
@@ -233,10 +267,17 @@ def run_command(command: List[str], ref: str, env: Mapping[str, str]) -> int:
     return 127
 
 
-def io_pressure(text: str) -> Optional[float]:
-    """The `full avg300` of a /proc/pressure/io text: the share of the last 5 min every task waited on I/O, or None."""
-    found = FULL_AVG300.search(text)
+def io_pressure(text: str, window: "re.Pattern[str]" = FULL_AVG300) -> Optional[float]:
+    """A /proc/pressure/io text's `full` average over `window` (avg300: the share of the last 5 min every task waited
+    on I/O), or None."""
+    found = window.search(text)
     return float(found.group(1)) if found else None
+
+
+def keep_pulling(pressure_text: str, waited: float, bound: float) -> bool:
+    """A pull at its bound keeps going while the runner's disk is starved over the last minute, up to `bound` seconds."""
+    pressure = io_pressure(pressure_text, FULL_AVG60)
+    return waited < bound and pressure is not None and pressure >= STARVED_DISK_PERCENT
 
 
 def disk_lines(name: str, pressure: Optional[float]) -> List[str]:

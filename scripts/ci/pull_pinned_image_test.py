@@ -9,7 +9,7 @@ import io
 import os
 import sys
 import unittest
-from typing import List, Optional, Sequence
+from typing import Callable, List, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -23,8 +23,8 @@ GHCR = f"ghcr.io/owner/mongo@{DIGEST}"
 GCR = f"mirror.gcr.io/library/mongo@{DIGEST}"
 HUB = f"docker.io/library/mongo@{DIGEST}"
 
-# STUB_GHCR / STUB_GCR / STUB_HUB: `up` serves the pull, `down` refuses it, `stalls` never ends it, `wrong` serves an
-# image whose RepoDigests name another digest; STUB_GHCR=private refuses a logged-in pull and serves an anonymous one.
+# STUB_GHCR / STUB_GCR / STUB_HUB: `up` serves the pull, `down` refuses it, `stalls` never ends it, `slow` serves it
+# after STUB_SLOW_SECONDS (3), `wrong` serves an image whose RepoDigests name another digest; STUB_GHCR=private refuses a logged-in pull and serves an anonymous one.
 # STUB_DAEMON_MIRROR is the daemon's own Docker Hub mirror. A `login` records what it read on stdin in $STUB_LOGIN.
 DOCKER = r"""#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$STUB_LOG"
@@ -35,6 +35,7 @@ case "$1" in
     case "$(state "$ref")" in
       down) exit 1 ;;
       stalls) exec sleep 600 ;;
+      slow) sleep "${STUB_SLOW_SECONDS:-3}" ;;
       private) [ -e "$STUB_LOG.loggedin" ] && exit 1 ;;
     esac
     echo "$ref" >> "$STUB_LOG.pulled"; exit 0 ;;
@@ -187,6 +188,30 @@ class PullPinnedImageTest(cli_harness.ToolCase):
         self.assertEqual(0, self.errors("::error::UNKNOWN:"), self.err)
         self.assertIn("I/O pressure full avg300 6.4%", self.err)
 
+    # Identity model convergence #1972 (run 49088212485, order-independence-p01-pass1 (united-kingdom)): a runner whose
+    # disk wrote ~10-30 MB/s at I/O pressure full 80-100% from its first sample (a healthy one: ~200 MB/s, under 50%).
+    # Every source's pull was killed at its bound and the next started over, so 6 min of pulling landed nothing.
+    def test_a_pull_on_a_starved_disk_is_not_killed_at_its_bound_but_waits_for_the_disk(self) -> None:
+        pressure = self.write("pressure", "some avg10=99.00 avg60=97.10 avg300=90.33 total=1\n"
+                                          "full avg10=96.50 avg60=91.20 avg300=63.40 total=1\n")
+        slow = {"STUB_GHCR": "slow", "STUB_GCR": "slow", "STUB_HUB": "slow", "STUB_SLOW_SECONDS": "3"}
+        self.assertEqual(f"0 {GHCR}", self.pull(PINNED_IO_PRESSURE=pressure, PINNED_STARVED_PULL_SECONDS="30", **slow),
+                         self.err)
+        self.assertEqual(GHCR, self.pulls())
+        self.assertEqual(0, sum(1 for line in self.err.splitlines() if "stalled past" in line), self.err)
+        self.assertIn("the runner's disk is starved (I/O pressure full avg60 91.2%): the pull keeps going", self.err)
+
+    def test_a_pull_on_a_starved_disk_still_ends_at_the_starved_bound(self) -> None:
+        pressure = self.write("pressure", "full avg10=96.50 avg60=91.20 avg300=63.40 total=1\n")
+        self.assertEqual("1", self.pull(PINNED_IO_PRESSURE=pressure, PINNED_STARVED_PULL_SECONDS="2",
+                                        PINNED_GHCR_ATTEMPTS="1", STUB_GHCR="stalls", STUB_GCR="down", STUB_HUB="down"))
+        self.assertEqual(1, sum(1 for line in self.err.splitlines() if "stalled past 2s" in line), self.err)
+
+    def test_a_slow_pull_on_a_healthy_disk_is_killed_at_its_bound_as_a_stalled_registry(self) -> None:
+        pressure = self.write("pressure", "full avg10=0.50 avg60=3.00 avg300=6.40 total=1\n")
+        self.assertEqual(f"0 {GCR}", self.pull(PINNED_IO_PRESSURE=pressure, STUB_GHCR="slow", STUB_GCR="up"))
+        self.assertEqual(2, sum(1 for line in self.err.splitlines() if "stalled past 1s" in line), self.err)
+
     def test_an_image_whose_digest_is_not_the_pin_is_refused_and_the_next_source_tried(self) -> None:
         self.assertEqual(f"0 {GCR}", self.pull(STUB_GHCR="wrong", PINNED_GHCR_ATTEMPTS="1"))
         self.assertEqual(1, self.errors(f"::error::{GHCR} was pulled but does not carry {DIGEST}"))
@@ -235,8 +260,25 @@ class AnsweringDocker(puller.Docker):
     def call(self, argv: Sequence[str], seconds: Optional[float] = None, stdin: Optional[str] = None) -> int:
         return 0
 
+    def pull(self, ref: str, seconds: float, keep_going: Callable[[float], bool]) -> int:
+        return 0
+
     def output(self, argv: Sequence[str]) -> str:
         return f"docker.io/library/mongo@{DIGEST}\n"
+
+
+class StarvedDiskTest(unittest.TestCase):
+    STARVED = "some avg10=99.00 avg60=97.10 avg300=90.33 total=1\nfull avg10=96.50 avg60=91.20 avg300=63.40 total=1\n"
+
+    def test_a_starved_disk_within_the_bound_keeps_the_pull(self) -> None:
+        self.assertTrue(puller.keep_pulling(self.STARVED, waited=60, bound=360))
+
+    def test_past_the_bound_the_pull_ends_however_starved(self) -> None:
+        self.assertFalse(puller.keep_pulling(self.STARVED, waited=360, bound=360))
+
+    def test_a_healthy_disk_or_no_pressure_file_ends_the_pull(self) -> None:
+        self.assertFalse(puller.keep_pulling("full avg10=0.50 avg60=49.90 avg300=6.40 total=1\n", waited=60, bound=360))
+        self.assertFalse(puller.keep_pulling("", waited=60, bound=360))
 
 
 class PullClockTest(unittest.TestCase):

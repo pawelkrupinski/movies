@@ -57,6 +57,23 @@ def replace_process(argv: Sequence[str], env: Mapping[str, str]) -> None:
     os.execvpe(argv[0], list(argv), dict(env))
 
 
+def run_while(argv: Sequence[str], env: Mapping[str, str], every: float, keep_going: Callable[[float], bool],
+              stdout: Union[int, IO[str], None] = None) -> Optional[int]:
+    """Runs a command with exactly `env`, its stdin closed, asking `keep_going(seconds waited)` each `every` seconds it
+    is still running: its exit status, or None once told to stop, when it has been killed and reaped."""
+    with subprocess.Popen(list(argv), env=dict(env), stdin=subprocess.DEVNULL, stdout=stdout, text=True) as process:
+        waited = 0.0
+        while True:
+            try:
+                return process.wait(timeout=every)
+            except subprocess.TimeoutExpired:
+                waited += every
+                if not keep_going(waited):
+                    process.kill()
+                    process.wait()
+                    return None
+
+
 def capture_bytes(argv: Sequence[str], timeout: Optional[float] = None) -> "subprocess.CompletedProcess[bytes]":
     """A command run to completion with its output captured as bytes, raising CalledProcessError on a failure."""
     return subprocess.run(list(argv), check=True, capture_output=True, timeout=timeout)
