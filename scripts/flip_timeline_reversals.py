@@ -49,13 +49,21 @@ def _pod_verdict(p1: Json | None, p2: Json | None) -> Verdict | None:
     return None
 
 
-def _restart_verdict(first: Take, second: Take) -> Verdict | None:
+def _boot_between(first: Take, second: Take, projections: list[Json]) -> Json | None:
+    """A boot projection (trigger deploy) that began after the drop and before the restore: a boot really fell between."""
+    return next((p for p in projections if "deploy" in p["trigger"].split("+") and first.at < p["start"] < second.at), None)
+
+
+def _restart_verdict(first: Take, second: Take, projections: list[Json]) -> Verdict | None:
+    """DEPLOY/RESTART only for a boot projection on either side or between them, or a pod change: a differing build alone
+    is no evidence (main deploys many times a day, so any slow reversal spans one)."""
     boot1, boot2 = "deploy" in _trigger_of(first).split("+"), "deploy" in _trigger_of(second).split("+")
     if boot1 or boot2:
         side = "the dropping" if boot1 else "the restoring"
         return "DEPLOY/RESTART", f"{side} projection was a boot (trigger deploy)"
-    if first.build and second.build and first.build != second.build:
-        return "DEPLOY/RESTART", f"the build changed between them: {first.build} -> {second.build}"
+    between = _boot_between(first, second, projections)
+    if between:
+        return "DEPLOY/RESTART", f"a boot projection ({hms(between['start'])}) fell between them"
     return _pod_verdict(first.projection, second.projection)
 
 
@@ -107,9 +115,9 @@ def _unexplained_verdict(first: Take, second: Take) -> Verdict:
                     f"{second.decided_by or second.basis} on the same inputs")
 
 
-def classify(first: Take, second: Take, asks: list[Json], listings: list[Json]) -> Verdict:
+def classify(first: Take, second: Take, asks: list[Json], listings: list[Json], projections: list[Json]) -> Verdict:
     """(class, why) of one reversal: `first` took the listing off a film, `second` put it back."""
-    return (_restart_verdict(first, second) or _late_answer_verdict(first, second, asks)
+    return (_restart_verdict(first, second, projections) or _late_answer_verdict(first, second, asks)
             or _population_verdict(first, second, listings) or _unexplained_verdict(first, second))
 
 
@@ -170,5 +178,5 @@ def analyse_all(raw: Json, within: float = REVERSAL_WITHIN) -> list[Json]:
         own = asks_of({"asks": cluster_asks(history.get("asks", []), first, second)}, projections)
         members = set(first.members) | set(second.members)
         listings = [item for item in history.get("listings", []) if item["id"] in members]
-        rows.append(_reversal_row(raw, first, second, classify(first, second, own, listings)))
+        rows.append(_reversal_row(raw, first, second, classify(first, second, own, listings, projections)))
     return rows

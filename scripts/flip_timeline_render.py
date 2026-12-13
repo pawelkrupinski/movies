@@ -103,11 +103,11 @@ def _listing_rows(history: Json, touching: dict[str, Json], keys: set[str]) -> t
     return rows, elsewhere
 
 
-def _reversal_lines(pairs: list[tuple[Take, Take]], asks: list[Json], listings: list[Json]) -> list[str]:
+def _reversal_lines(pairs: list[tuple[Take, Take]], asks: list[Json], listings: list[Json], projections: list[Json]) -> list[str]:
     out = ["", f"REVERSALS ({len(pairs)})" if pairs else "REVERSALS: none (no take went back to a film it had left)"]
     alike: dict[Alike, list[tuple[str, float, float]]] = defaultdict(list)
     for first, second in pairs:
-        verdict, why = classify(first, second, asks, listings)
+        verdict, why = classify(first, second, asks, listings, projections)
         alike[(first.before, first.after, round(first.at, 1), round(second.at, 1), verdict, why)].append((first.label, first.at, second.at))
     for (was, now, _, _, verdict, why), seen in alike.items():
         labels = [label for label, _, _ in seen]
@@ -149,7 +149,7 @@ def render(raw: Json) -> str:
     out.extend(f"{clock(at)}  {text}" for at, _, text in sorted(rows, key=lambda r: (r[0], r[1])))
     if elsewhere:
         out.append(f"({elsewhere} other publication(s) of its members in the window, none within a minute of a projection of it)")
-    out.extend(_reversal_lines(reversals(takes), asks, history.get("listings", [])))
+    out.extend(_reversal_lines(reversals(takes), asks, history.get("listings", []), projections))
     return "\n".join(out) + "\n"
 
 

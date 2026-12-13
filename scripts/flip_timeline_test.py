@@ -102,7 +102,7 @@ class CapturedCasesTest(unittest.TestCase):
         lines = reversal_lines(out)
         self.assertIn("(10-30 12:00:39.85) -> tmdb 1791571 (+8.9 s)", lines[0])
         self.assertIn("inferred: restored by poster:vote", lines[1])
-        self.assertIn("the build changed between them: ee31642 -> 201e45b", lines[3])
+        self.assertIn("the pod changed between them: worker-uk-74d56c6784-cht2g -> worker-uk-796cf684bd-l59sc", lines[3])
         self.assertIn("(10-30 13:39:22.67) -> tmdb 1791571 (+4.9 s)", lines[4])
 
     def test_eternity_dropped_by_a_boot_projection_is_a_deploy(self):
@@ -133,6 +133,27 @@ class ClassifyTest(unittest.TestCase):
         raw = buddies_lattice()
         raw["projections"][2]["pod"] = "worker-de-2"
         self.assertEqual(verdicts(timeline.render(raw)), ["SIBLING/POPULATION", "DEPLOY/RESTART"])
+
+    def slow_reversal_across_a_build_change(self):
+        raw = buddies_lattice()
+        for take in raw["history"]["takes"]:
+            take["after"]["members"] = [L]
+        raw["history"]["siblings"], raw["history"]["listings"] = [], []
+        raw["history"]["takes"][2]["build"] = "9999999aaaa"       # restored hours later by a newer build, same pod
+        raw["projections"][2]["build"] = "9999999aaaa"
+        return raw
+
+    def test_a_slow_reversal_across_a_build_change_with_no_boot_is_not_a_restart(self):
+        out = timeline.render(self.slow_reversal_across_a_build_change())
+        self.assertEqual(verdicts(out), ["RULE", "RULE"])
+        self.assertNotIn("the build changed", out)
+
+    def test_a_boot_projection_between_the_drop_and_the_restore_is_a_restart(self):
+        raw = self.slow_reversal_across_a_build_change()
+        raw["projections"].insert(2, _projection(9_000_000, 2.0, trigger="deploy"))
+        out = timeline.render(raw)
+        self.assertEqual(verdicts(out), ["RULE", "DEPLOY/RESTART"])
+        self.assertIn("a boot projection (", out)
 
     def test_an_ask_filed_within_the_inline_wait_is_not_late(self):
         raw = buddies_lattice()
