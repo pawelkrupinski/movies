@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenientAt, lenientSeq, lenientSeqField, trimmedTextAt}
+import _root_.tools.WireReads.{lenientAt, lenientSeq, lenientSeqField, trimmedTextAt}
 
 /** The wire shapes of Kino Aurum's Firestore `seanse` collection: every value sits in a typed wrapper (`{"stringValue": ...}`).
  *  The mapping to screenings is `KinoAurumClient`'s. */

@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenient, lenientAt, lenientSeq, lenientSeqField}
+import _root_.tools.WireReads.{lenient, lenientAt, lenientSeq, lenientSeqField}
 
 /** The wire shapes of the `data-dane` JSON blob of Kino Bajka's repertoire page. The mapping to screenings is `KinoBajkaClient`'s. */
 object KinoBajkaWire {

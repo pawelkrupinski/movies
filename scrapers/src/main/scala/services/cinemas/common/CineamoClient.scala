@@ -8,7 +8,7 @@ import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead, TimeValue, WireReads}
 
 /**
  * One German venue's programme from Cineamo — the showtime platform ~1,300 German

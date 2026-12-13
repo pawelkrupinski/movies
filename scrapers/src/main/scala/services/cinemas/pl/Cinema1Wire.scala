@@ -3,7 +3,7 @@ package services.cinemas.pl
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import services.cinemas.common.{SiteFilmId, SiteScreenId}
-import services.cinemas.common.WireReads.{lenient, lenientSeq, trimmedText}
+import _root_.tools.WireReads.{lenient, lenientSeq, trimmedText}
 
 /** The wire shapes of Cinema1's "POSitive Cinema" REST API (`restapi.cinemaone.pl`). Every field the client
  *  tolerates the absence of is an `Option`; the mapping to domain values is `Cinema1Client`'s. */

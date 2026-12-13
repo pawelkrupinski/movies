@@ -1,6 +1,6 @@
 package services.enrichment
 
-import _root_.tools.WireReads.{lenient, lenientSeq}
+import _root_.tools.WireReads.{lenient, lenientSeqOrEmpty}
 import models.ImdbId
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
@@ -28,7 +28,7 @@ object OmdbWire {
 
   given Reads[Envelope]  = (lenient[String]("Response") and lenient[String]("Error"))(Envelope.apply)
   given Reads[SearchHit] = lenient[ImdbId]("imdbID").map(SearchHit.apply)
-  given Reads[Search]    = lenientSeq[SearchHit]("Search").map(Search.apply)
+  given Reads[Search]    = lenientSeqOrEmpty[SearchHit]("Search").map(Search.apply)
   given Reads[Record]    = (lenient[String]("Response") and lenient[ImdbId]("imdbID") and lenient[String]("Title") and
     lenient[String]("Year") and lenient[String]("Director"))(Record.apply)
 }

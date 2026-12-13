@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenientSeqField, lenient, trimmedText}
+import _root_.tools.WireReads.{lenientSeqField, lenient, trimmedText}
 
 /** The wire shapes of the iKsoris "Moduł Internet STARTER" endpoints. The mapping to films is `IksorisCalendarClient`'s. */
 object IksorisWire {

@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenient, lenientAt}
+import _root_.tools.WireReads.{lenient, lenientAt}
 
 /** The wire shapes of Kino Pałacowe's calendar API (`/public/api/calendar/`), as the site sends them. The mapping to
  *  screenings is `KinoPalacoweClient`'s. */

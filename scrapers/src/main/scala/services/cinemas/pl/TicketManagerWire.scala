@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenient, lenientSeq}
+import _root_.tools.WireReads.{lenient, lenientSeq}
 
 /** The wire shape of a TicketManager box office's calendar feed. The mapping is `TicketManagerFeed`'s. */
 object TicketManagerWire {

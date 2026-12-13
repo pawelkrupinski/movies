@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.lenientAt
+import _root_.tools.WireReads.lenientAt
 
 /** The wire shape of Kino Bajka Błonie's `base_cinema_film_dates` answer, `{success, data: {html}}`. The mapping is
  *  `KinoBajkaBlonieClient`'s. */

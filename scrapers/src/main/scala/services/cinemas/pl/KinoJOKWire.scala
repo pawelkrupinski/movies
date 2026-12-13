@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenient, lenientAt, lenientSeqField, trimmedText}
+import _root_.tools.WireReads.{lenient, lenientAt, lenientSeqField, trimmedText}
 
 /** The wire shapes of the tribe-events REST answer of the JOK site. The mapping to screenings is `KinoJOKClient`'s. */
 object KinoJOKWire {

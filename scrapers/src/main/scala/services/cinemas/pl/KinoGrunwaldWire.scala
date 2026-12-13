@@ -3,7 +3,7 @@ package services.cinemas.pl
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import services.cinemas.common.SiteFilmId
-import services.cinemas.common.WireReads.{lenient, lenientSeqField, trimmedText}
+import _root_.tools.WireReads.{lenient, lenientSeqField, trimmedText}
 
 /** The wire shapes of Kino Grunwald's `data/repertuar.json`. The mapping to films is `KinoGrunwaldClient`'s. */
 object KinoGrunwaldWire {

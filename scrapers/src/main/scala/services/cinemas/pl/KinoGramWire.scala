@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenient, lenientAt, lenientSeq, trimmedText}
+import _root_.tools.WireReads.{lenient, lenientAt, lenientSeq, trimmedText}
 
 /** The wire shapes of KinoGram's GraphQL `getScreeningList` answer. The mapping to films is `KinoGramClient`'s. */
 object KinoGramWire {

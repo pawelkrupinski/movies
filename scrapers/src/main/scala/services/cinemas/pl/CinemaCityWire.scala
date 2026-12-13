@@ -3,7 +3,7 @@ package services.cinemas.pl
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import services.cinemas.common.SiteFilmId
-import services.cinemas.common.WireReads.{lenient, lenientIntOrString, lenientSeq, lenientSeqField}
+import _root_.tools.WireReads.{lenient, lenientIntOrString, lenientSeq, lenientSeqField}
 
 /** The wire shapes of Cinema City's quickbook data API and film pages, as the site sends them. Every field the
  *  client tolerates the absence of is an `Option`; the mapping to domain values is `CinemaCityClient`'s. */

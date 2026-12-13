@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenient, lenientAt}
+import _root_.tools.WireReads.{lenient, lenientAt}
 
 /** The wire shape of a schema.org `ScreeningEvent` JSON-LD node on Charlie Monroe's listing page. The mapping to
  *  screenings is `CharlieMonroeClient`'s. */

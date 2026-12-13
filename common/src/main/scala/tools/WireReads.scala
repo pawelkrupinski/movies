@@ -2,18 +2,72 @@ package tools
 
 import play.api.libs.json.*
 
-/**
- * The lenient field reads every wire DTO's `Reads` is built from. A response field that is absent, null or of an
- * unexpected type reads as "not there" (`None`, or an empty list), never as a failed decode: one odd field leaves its
- * own value unknown and the rest of the response intact, as a provider's drifting payload must.
- */
+/** Building blocks for the `Reads` of wire DTOs (the case classes mirroring a scraped JSON response).
+ *  A scraped site's JSON is loosely typed, so the wire fields the old hand lookups read with `asOpt` decode
+ *  to `None` on an absent, null or wrongly typed value instead of failing the whole body. */
 object WireReads {
 
-  /** The field `name` as an `A`, `None` when it is absent, null or not an `A`. */
-  def lenient[A: Reads](name: String): Reads[Option[A]] =
-    (__ \ name).readNullable[A].orElse(Reads.pure(Option.empty[A]))
+  /** The field as `A`, or `None` when it is absent, null or not an `A` (the `asOpt` reading). */
+  def lenient[A: Reads](field: String): Reads[Option[A]] =
+    (__ \ field).readNullable[A].orElse(Reads.pure(None))
 
-  /** The array field `name` as `A`s, empty when it is absent, null or not an array. */
-  def lenientSeq[A: Reads](name: String): Reads[Seq[A]] =
-    lenient[Seq[A]](name).map(_.getOrElse(Seq.empty))
+  /** The value at a nested `path` as `A`, `None` when any step is absent, null or not an `A`. */
+  def lenientAt[A: Reads](path: JsPath): Reads[Option[A]] =
+    path.readNullable[A].orElse(Reads.pure(None))
+
+  /** The array field `name` as `A`s, empty when it is absent, null or not an array (the field-named form of [[lenientSeq]]). */
+  def lenientSeqOrEmpty[A: Reads](name: String): Reads[Seq[A]] =
+    lenient[Seq[A]](name).map(_.getOrElse(Nil))
+
+  /** A JSON array's elements that decode as `A`, a malformed element dropped on its own; not an array fails. */
+  def lenientSeq[A: Reads]: Reads[Seq[A]] =
+    Reads.JsArrayReads.map(_.value.toSeq.flatMap(_.asOpt[A]))
+
+  /** The field as an array of `A` (malformed elements dropped), `None` when absent or not an array. */
+  def lenientSeqField[A: Reads](field: String): Reads[Option[Seq[A]]] =
+    (__ \ field).readNullable(using lenientSeq[A]).orElse(Reads.pure(None))
+
+  /** A number the API sometimes sends as a string (`"2026"`) and sometimes as an int. */
+  val intOrNumericString: Reads[Option[Int]] =
+    Reads.StringReads.map(_.toIntOption).orElse(Reads.IntReads.map(Some(_))).orElse(Reads.pure(None))
+
+  def lenientIntOrString(field: String): Reads[Option[Int]] =
+    (__ \ field).readNullable(using intOrNumericString).map(_.flatten).orElse(Reads.pure(None))
+
+  /** The string field, trimmed; `None` when absent, not a string, or blank (the `JsonScalars.text` reading). */
+  def trimmedText(field: String): Reads[Option[String]] =
+    lenient[String](field).map(_.map(_.trim).filter(_.nonEmpty))
+
+  // Name-based reads for the shared platform feeds (Vue, Cineamo): every one succeeds on any JSON; a value that is no
+  // object has no fields.
+
+  private def inArray[T](name: String)(read: Seq[JsValue] => T): Reads[Option[T]] =
+    Reads(js => JsSuccess((JsPath \ name).asSingleJson(js).asOpt[JsArray].map(array => read(array.value.toSeq))))
+
+  /** The field's array, each element that reads as a `T`, in order; empty when it is missing or no array. */
+  def items[T: Reads](name: String): Reads[Seq[T]] = inArray(name)(_.flatMap(_.asOpt[T])).map(_.getOrElse(Nil))
+
+  /** The field's list of named things (`[{"name": "Dramat"}, "Comedy"]`): each item's non-empty `name`, or the item
+   *  itself when it is a bare string; empty when the list is missing. */
+  def names(name: String): Reads[Seq[String]] =
+    inArray(name)(_.flatMap(item => (JsPath \ "name").asSingleJson(item).asOpt[String].orElse(item.asOpt[String])).filter(_.nonEmpty))
+      .map(_.getOrElse(Nil))
+
+  /** [[names]] for a list holding only named objects: a bare string in it is no name. */
+  def objectNames(name: String): Reads[Seq[String]] =
+    inArray(name)(_.flatMap(item => (JsPath \ "name").asSingleJson(item).asOpt[String]).filter(_.nonEmpty)).map(_.getOrElse(Nil))
+
+  private def commaSeparated(text: String): Seq[String] = text.split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
+
+  /** The field's one comma-separated string ("Joel Coen, Ethan Coen") as its trimmed items; empty when it is missing or no string. */
+  def commaItems(name: String): Reads[Seq[String]] =
+    lenient[String](name).map(_.filter(_.nonEmpty).toSeq.flatMap(commaSeparated))
+
+  /** The field's array's FIRST element as a `T`; none when it is missing, no array, empty or its first is no `T`. */
+  def firstOf[T: Reads](name: String): Reads[Option[T]] =
+    inArray(name)(_.headOption.flatMap(_.asOpt[T])).map(_.flatten)
+
+  /** The string at a nested `path`, trimmed; `None` when absent, not a string, or blank. */
+  def trimmedTextAt(path: JsPath): Reads[Option[String]] =
+    lenientAt[String](path).map(_.map(_.trim).filter(_.nonEmpty))
 }

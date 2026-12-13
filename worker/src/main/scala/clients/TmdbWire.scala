@@ -1,6 +1,6 @@
 package clients
 
-import _root_.tools.WireReads.{lenient, lenientSeq}
+import _root_.tools.WireReads.{lenient, lenientSeqOrEmpty}
 import play.api.libs.functional.syntax.*
 import models.{ImdbId, TmdbPersonId, WikidataId}
 import play.api.libs.json.*
@@ -92,31 +92,31 @@ object TmdbWire {
   given Reads[FilmRow] = (lenient[Int]("id") and lenient[String]("title") and lenient[String]("original_title") and
     lenient[String]("release_date") and lenient[Double]("popularity") and lenient[String]("overview"))(FilmRow.apply)
   given Reads[IdRow] = (lenient[Int]("id") and lenient[String]("known_for_department"))(IdRow.apply)
-  given pageReads[R: Reads]: Reads[Page[R]] = (lenientSeq[R]("results") and lenient[Int]("total_pages"))((rows, pages) => Page(rows, pages))
-  given Reads[Find] = lenientSeq[FilmRow]("movie_results").map(Find.apply)
+  given pageReads[R: Reads]: Reads[Page[R]] = (lenientSeqOrEmpty[R]("results") and lenient[Int]("total_pages"))((rows, pages) => Page(rows, pages))
+  given Reads[Find] = lenientSeqOrEmpty[FilmRow]("movie_results").map(Find.apply)
   given Reads[PersonCredit] = (lenient[String]("department") and Reads.of[FilmRow])(PersonCredit.apply)
-  given Reads[PersonCredits] = lenientSeq[PersonCredit]("crew").map(PersonCredits.apply)
+  given Reads[PersonCredits] = lenientSeqOrEmpty[PersonCredit]("crew").map(PersonCredits.apply)
   given Reads[CrewRow] = (lenient[Int]("id") and lenient[String]("job") and lenient[String]("name") and
     lenient[String]("original_name"))(CrewRow.apply)
   given Reads[CastRow] = (lenient[Int]("order") and lenient[String]("name"))(CastRow.apply)
-  given Reads[MovieCredits] = (lenientSeq[CrewRow]("crew") and lenientSeq[CastRow]("cast"))(MovieCredits.apply)
+  given Reads[MovieCredits] = (lenientSeqOrEmpty[CrewRow]("crew") and lenientSeqOrEmpty[CastRow]("cast"))(MovieCredits.apply)
   given Reads[EditValue] = (lenient[String]("job") and lenient[TmdbPersonId]("person_id") and lenient[String]("department"))(EditValue.apply)
   given Reads[EditItem] = (lenient[String]("iso_639_1") and lenient[EditValue]("value") and
     lenient[EditValue]("original_value"))(EditItem.apply)
-  given Reads[Change] = (lenient[String]("key") and lenientSeq[EditItem]("items"))(Change.apply)
-  given Reads[Changes] = lenientSeq[Change]("changes").map(Changes.apply)
+  given Reads[Change] = (lenient[String]("key") and lenientSeqOrEmpty[EditItem]("items"))(Change.apply)
+  given Reads[Changes] = lenientSeqOrEmpty[Change]("changes").map(Changes.apply)
   given Reads[PosterRow] = (lenient[String]("file_path") and lenient[String]("iso_639_1") and lenient[Double]("aspect_ratio") and
     lenient[Double]("vote_average") and lenient[Int]("width") and lenient[Int]("vote_count"))(PosterRow.apply)
-  given Reads[Images] = lenientSeq[PosterRow]("posters").map(Images.apply)
+  given Reads[Images] = lenientSeqOrEmpty[PosterRow]("posters").map(Images.apply)
   given Reads[Named] = lenient[String]("name").map(Named.apply)
   given Reads[AltTitle] = (lenient[String]("iso_3166_1") and lenient[String]("type") and lenient[String]("title"))(AltTitle.apply)
-  given Reads[AltTitles] = lenientSeq[AltTitle]("titles").map(AltTitles.apply)
+  given Reads[AltTitles] = lenientSeqOrEmpty[AltTitle]("titles").map(AltTitles.apply)
   given Reads[Release] = lenient[String]("certification").map(Release.apply)
-  given Reads[CountryReleases] = (lenient[String]("iso_3166_1") and lenientSeq[Release]("release_dates"))(CountryReleases.apply)
-  given Reads[ReleaseDates] = lenientSeq[CountryReleases]("results").map(ReleaseDates.apply)
+  given Reads[CountryReleases] = (lenient[String]("iso_3166_1") and lenientSeqOrEmpty[Release]("release_dates"))(CountryReleases.apply)
+  given Reads[ReleaseDates] = lenientSeqOrEmpty[CountryReleases]("results").map(ReleaseDates.apply)
   given Reads[Movie] = (lenient[String]("title") and lenient[String]("original_title") and lenient[String]("overview") and
     lenient[Int]("runtime") and lenient[String]("release_date") and lenient[String]("poster_path") and
-    lenient[MovieCredits]("credits") and lenientSeq[Named]("production_countries") and lenientSeq[Named]("genres") and
+    lenient[MovieCredits]("credits") and lenientSeqOrEmpty[Named]("production_countries") and lenientSeqOrEmpty[Named]("genres") and
     lenient[AltTitles]("alternative_titles") and lenient[ReleaseDates]("release_dates"))(Movie.apply)
   given Reads[ExternalIds] = (lenient[ImdbId]("imdb_id") and lenient[WikidataId]("wikidata_id"))(ExternalIds.apply)
 }

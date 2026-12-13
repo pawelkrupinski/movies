@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.lenient
+import _root_.tools.WireReads.lenient
 
 /** The wire shape of the SFR terms endpoint's envelope. The mapping is `KinoKreskaClient`'s. */
 object KinoKreskaWire {

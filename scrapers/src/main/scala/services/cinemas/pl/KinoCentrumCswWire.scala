@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.{lenient, lenientSeq}
+import _root_.tools.WireReads.{lenient, lenientSeq}
 
 /** The wire shape of the `csw/v1/cinema-repertoire` answer: a flat array of screenings. The mapping is `KinoCentrumCswClient`'s. */
 object KinoCentrumCswWire {

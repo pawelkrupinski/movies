@@ -2,6 +2,7 @@ package services.cinemas.common
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
+import tools.WireReads
 
 /** The wire shapes of the Vue Cinemas platform films endpoint (shared with Multikino's trailers), read apart from the
  *  domain: [[VueCinemasPlatformParser]] maps them to `CinemaMovie`s. Lenient as [[WireReads]] says: a missing or oddly
