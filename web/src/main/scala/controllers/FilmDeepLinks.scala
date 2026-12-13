@@ -11,7 +11,6 @@ import services.readmodel.WebReadModel
  *  [[MovieControllerService]]'s; a film the read model knows with nothing live here rendered with no showings
  *  rather than a 404 -- and the same film's page in each other city showing it ([[otherCities]]). */
 final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerService) {
-  private val logger = play.api.Logger(classOf[FilmDeepLinks])
 
   def film(city: City, title: String): Option[FilmSchedule] = {
     // Matched through the read model's title index rather than by folding every
@@ -102,19 +101,24 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
    *  read model's copy of the movie with no showings. `reference` names whichever
    *  key the caller looked up, so the log line stays actionable. An ended run is
    *  INFO; a `namesake` — another film answering the same address that DOES play in
-   *  this city — is an ERROR, because the link landed on a row a re-key or an identity
-   *  split left behind. */
+   *  this city — is a WARN: the link landed on a row a re-key or an identity split left
+   *  behind, and the page handles it by serving the film without showtimes. */
   private def readModelFallback(city: City, resolved: Option[ResolvedMovie], reference: String,
                                 namesake: Option[FilmSchedule] = None): Option[FilmSchedule] =
     resolved.map { movie =>
       val note = FilmDeepLinks.fallbackNote(city, reference, movie._id, namesake.map(_.resolved._id))
-      if (note.fault) logger.error(note.message) else logger.info(note.message)
+      FilmDeepLinks.log(note)
       schedules.filmSchedule(movie, cinemaFilmUrls = Seq.empty, showings = Seq.empty, city, schedules.nowIn(city).toLocalDate)
     }
 }
 
 object FilmDeepLinks {
-  /** What serving a film with no live schedule says: a `fault` (ERROR) when a namesake plays in the city, else traffic (INFO). */
+  private val logger = play.api.Logger(classOf[FilmDeepLinks])
+
+  private[controllers] def log(note: FallbackNote): Unit =
+    if (note.fault) logger.warn(note.message) else logger.info(note.message)
+
+  /** What serving a film with no live schedule says: a `fault` (WARN) when a namesake plays in the city, else traffic (INFO). */
   final case class FallbackNote(fault: Boolean, message: String)
 
   def fallbackNote(city: City, reference: String, filmId: CardId, namesakeId: Option[CardId]): FallbackNote =

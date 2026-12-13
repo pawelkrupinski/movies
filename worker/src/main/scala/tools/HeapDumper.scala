@@ -42,6 +42,12 @@ object HeapDumper extends Logging {
 
   private[tools] def fileName(reason: Reason, millis: Long): String = s"${reason.filePrefix}-$millis.hprof"
 
+  /** A requested dump is somebody looking, an expected outcome (INFO); a watchdog's wedge dump is a death (WARN). */
+  private[tools] def logWritten(reason: Reason, path: String): Unit = {
+    val line = s"HeapDumper: wrote ${reason.description} dump to $path"
+    reason match { case Requested => logger.info(line); case _ => logger.warn(line) }
+  }
+
   /** Write a live-objects HPROF dump to `directory/<reason>-<millis>.hprof`. Returns the
    *  path on success, None on any failure. */
   def dump(directory: java.nio.file.Path, reason: Reason,
@@ -58,7 +64,7 @@ object HeapDumper extends Logging {
       path
     } match {
       case Success(path) =>
-        logger.warn(s"HeapDumper: wrote ${reason.description} dump to $path")
+        logWritten(reason, path)
         Some(path)
       case Failure(e) =>
         logger.error(s"HeapDumper: heap dump to $directory failed (${e.getClass.getSimpleName}: ${e.getMessage}) — continuing to restart without it.")

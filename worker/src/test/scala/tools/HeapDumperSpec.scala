@@ -18,4 +18,12 @@ class HeapDumperSpec extends AnyFlatSpec with Matchers {
   it should "name an on-demand dump as requested, the prefix the node's report excludes" in {
     HeapDumper.fileName(HeapDumper.Requested, 1790703766304L) shouldBe "requested-1790703766304.hprof"
   }
+
+  "HeapDumper.logWritten" should "log a requested dump at INFO and a wedge dump at WARN" in {
+    val events = LogCapture.capture(HeapDumper.getClass.getName.stripSuffix("$")) {
+      HeapDumper.logWritten(HeapDumper.Requested, "/d/requested-1.hprof")
+      HeapDumper.logWritten(HeapDumper.Wedged, "/d/wedge-1.hprof")
+    }
+    events.map(_.getLevel.toString) shouldBe Seq("INFO", "WARN")
+  }
 }

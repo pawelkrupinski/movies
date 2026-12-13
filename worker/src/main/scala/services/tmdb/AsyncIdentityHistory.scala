@@ -88,7 +88,9 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
     running.set(false)
     try writer.get(budget.toMillis.max(1L), java.util.concurrent.TimeUnit.MILLISECONDS)
     catch { case _: java.util.concurrent.TimeoutException =>
-      logger.error(s"identity history: the writer did not finish within $budget (${queue.size} entr(ies) queued) -- interrupted")
+      val queued = queue.size
+      val line   = s"identity history: the writer did not finish within $budget ($queued entr(ies) queued) -- interrupted"
+      if (queued == 0) logger.info(line) else logger.error(line) // nothing queued: nothing lost
       abandoned.set(true)
       writer.cancel(true)
     }
