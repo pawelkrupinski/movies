@@ -36,7 +36,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
    *  scrape as failed (red, with its cause) instead of as empty. */
   def dates(cinemaId: CinemaCityId): Seq[LocalDate] = {
     val datesUrl = s"$BaseApiUrl/dates/in-cinema/$cinemaId/until/$FarFuture?attr=&lang=pl_PL"
-    (Json.parse(HttpRead.page(http, datesUrl)) \ "body" \ "dates").as[Seq[String]]
+    Json.parse(HttpRead.page(http, datesUrl)).as[CinemaCityWire.DatesResponse].dates
       .flatMap(d => TimeValue.of(LocalDate.parse(d)))
   }
 
@@ -91,14 +91,12 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
    *  doesn't parse THROWS, which reschedules just this day's chunk — it is a
    *  failed read, not a day with nothing on (`films: []`). */
   private def parseDay(raw: String, cinema: Cinema): Seq[CinemaMovie] = {
-    val body   = Json.parse(raw) \ "body"
-    val films  = (body \ "films").as[JsArray].value
-    val events = (body \ "events").as[JsArray].value
+    val day = Json.parse(raw).as[CinemaCityWire.DayResponse]
 
-    // A malformed film or event is dropped on its own (asOpt), so one bad entry
+    // A malformed film or event was dropped on its own while decoding, so one bad entry
     // can't fail — and endlessly retry — a whole day that otherwise parses.
-    val info: Map[String, FilmInfo] = films.iterator.flatMap(filmInfo).toMap
-    val slotsByFilm = events.iterator.flatMap(slotOf).toSeq
+    val info: Map[String, FilmInfo] = day.films.iterator.flatMap(filmInfo).toMap
+    val slotsByFilm = day.events.iterator.flatMap(slotOf).toSeq
 
     SlotsToMovies.foldBlocks(slotsByFilm, _._1, slot => Seq(slot._2), distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.asGrouped) { (filmId, _, showtimes) =>
       info.get(filmId).map { fi =>
@@ -114,31 +112,28 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
     }
   }
 
-  private def filmInfo(film: JsValue): Option[(String, FilmInfo)] =
+  private def filmInfo(film: CinemaCityWire.Film): Option[(String, FilmInfo)] =
     for {
-      id   <- (film \ "id").asOpt[String]
-      name <- (film \ "name").asOpt[String]
+      id   <- film.id
+      name <- film.name
     } yield id -> FilmInfo(
       name           = name,
-      posterLink     = (film \ "posterLink").asOpt[String].filter(_.nonEmpty),
+      posterLink     = film.posterLink.filter(_.nonEmpty),
       // the listing's own `videoLink` (a YouTube watch URL on 4875 of 5248 recorded films): the trailer without the page fetch
-      trailerLink    = (film \ "videoLink").asOpt[String].filter(_.nonEmpty).flatMap(ScraperParse.youTubeWatchUrl),
-      filmLink       = (film \ "link").asOpt[String].filter(_.nonEmpty),
-      runtimeMinutes = (film \ "length").asOpt[Int],
-      // releaseYear comes through as a String in the API (`"releaseYear":"2026"`);
-      // asOpt[Int] silently fails on a String, so try String first.
-      releaseYear    = (film \ "releaseYear").asOpt[String].flatMap(s => s.toIntOption)
-        .orElse((film \ "releaseYear").asOpt[Int]))
+      trailerLink    = film.videoLink.filter(_.nonEmpty).flatMap(ScraperParse.youTubeWatchUrl),
+      filmLink       = film.link.filter(_.nonEmpty),
+      runtimeMinutes = film.length,
+      releaseYear    = film.releaseYear)
 
-  private def slotOf(event: JsValue): Option[(String, Showtime)] =
+  private def slotOf(event: CinemaCityWire.Event): Option[(String, Showtime)] =
     for {
-      filmId   <- (event \ "filmId").asOpt[String]
-      dateTime <- TimeValue.of(LocalDateTime.parse((event \ "eventDateTime").as[String]))
+      filmId   <- event.filmId
+      dateTime <- TimeValue.of(LocalDateTime.parse(event.eventDateTime.getOrElse(throw new NoSuchElementException("event without eventDateTime"))))
     } yield filmId -> Showtime(
       dateTime,
-      (event \ "bookingLink").asOpt[String].filter(_.nonEmpty),
-      (event \ "auditorium").asOpt[String].filter(_.nonEmpty).map(CinemaCityClient.normalizeAuditorium),
-      CinemaCityClient.formatOf((event \ "attributeIds").asOpt[Seq[String]].getOrElse(Seq.empty).toSet))
+      event.bookingLink.filter(_.nonEmpty),
+      event.auditorium.filter(_.nonEmpty).map(CinemaCityClient.normalizeAuditorium),
+      CinemaCityClient.formatOf(event.attributeIds.getOrElse(Seq.empty).toSet))
 }
 
 object CinemaCityClient {
@@ -235,16 +230,16 @@ object CinemaCityClient {
 
   /** Parse the film-details page. Public for the spec. */
   def parseDetails(html: String): Details = {
-    val js  = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => JsonText.parsed(m.group(1)))
-    val castRaw   = js.flatMap(j => (j \ "cast").asOpt[String]).filter(_.nonEmpty)
+    val js        = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => JsonText.parsed(m.group(1))).flatMap(_.asOpt[CinemaCityWire.FilmDetailsBlob])
+    val castRaw   = js.flatMap(_.cast).filter(_.nonEmpty)
     val cast      = castRaw.map(s => tools.TextNormalization.dropTrailingPartialNameIfLong(s))
                       .toSeq.flatMap(ScraperParse.commaItems)
-    val director  = js.flatMap(j => (j \ "directors").asOpt[String]).filter(_.nonEmpty)
+    val director  = js.flatMap(_.directors).filter(_.nonEmpty)
                       .toSeq.flatMap(ScraperParse.commaItems)
-    val synopsis  = js.flatMap(j => (j \ "synopsis").asOpt[String]).filter(_.nonEmpty)
+    val synopsis  = js.flatMap(_.synopsis).filter(_.nonEmpty)
       .map(tools.TextNormalization.stripHtml)
     val countries = parseCountries(html)
-      .orElse(js.flatMap(j => (j \ "releaseCountry").asOpt[String]).filter(_.nonEmpty)
+      .orElse(js.flatMap(_.releaseCountry).filter(_.nonEmpty)
         .map(ScraperParse.commaItems))
       .getOrElse(Seq.empty)
     // `filmDetails.categoriesAttributes` is a list of English lowercase
@@ -252,29 +247,26 @@ object CinemaCityClient {
     // ones onto the Polish labels TMDB/Filmweb use so all three sources
     // converge on the same spelling; unknown tokens get the empty list
     // (skip rather than guess at translation).
-    val genres = js.flatMap(j => (j \ "categoriesAttributes").asOpt[JsArray])
-      .map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(_.asOpt[String]).filter(_.nonEmpty)
+    val genres = js.flatMap(_.categoriesAttributes).getOrElse(Seq.empty)
+      .filter(_.nonEmpty)
       .flatMap(token => CategoryToPolish.get(token.toLowerCase(Locale.ROOT)))
       .distinct
     // Trailer: `filmDetails.videoLink` is a single YouTube watch URL when the
     // film has a trailer. `mediaList[].url` for `type=="Video"` is the same
     // URL surfaced under the media-gallery shape; we read it as a fallback
     // for films where `videoLink` is empty but a Video entry exists.
-    val videoLink = js.flatMap(j => (j \ "videoLink").asOpt[String]).filter(_.nonEmpty)
-    val mediaVideo = js.flatMap { j =>
-      (j \ "mediaList").asOpt[JsArray].flatMap(_.value
-        .find(m => (m \ "type").asOpt[String].contains("Video"))
-        .flatMap(m => (m \ "url").asOpt[String])
-        .filter(_.nonEmpty))
-    }
+    val videoLink = js.flatMap(_.videoLink).filter(_.nonEmpty)
+    val mediaVideo = js.flatMap(_.mediaList).flatMap(_
+      .find(_.`type`.contains("Video"))
+      .flatMap(_.url)
+      .filter(_.nonEmpty))
     val trailerUrl = videoLink.orElse(mediaVideo)
       .flatMap(ScraperParse.youTubeWatchUrl)
     // Polish age rating from `filmDetails.ageRestrictionName`: "na" means no
     // restriction (drop it — an unrated film stays unbadged), while "12-plus"
     // etc. carry the numeric core with a "-plus" suffix we strip to the bare
     // "12" before the shared `AgeRating.normalize` trims/placeholder-filters.
-    val ageRating = js.flatMap(j => (j \ "ageRestrictionName").asOpt[String])
+    val ageRating = js.flatMap(_.ageRestrictionName)
       .filterNot(_.equalsIgnoreCase("na"))
       .flatMap(name => AgeRating.normalize(name.stripSuffix("-plus")))
     Details(synopsis = synopsis, cast = cast, director = director, countries = countries, genres = genres, trailerUrl = trailerUrl, ageRating = ageRating)
