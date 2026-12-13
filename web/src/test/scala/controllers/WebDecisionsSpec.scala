@@ -82,13 +82,11 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     (all.open, all.answeredHidden, all.answered) shouldBe ((3, 0, 1))
   }
 
-  "a deep-link fallback's note" should "warn, naming the namesake, when one plays in the city, and only inform for an ended run" in {
+  "a deep-link fallback's note" should "name the ended film, and the namesake an address was sent on to" in {
     val city = models.City.all.head
-    val ended = FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), None)
-    ended.fault shouldBe false
-    ended.message shouldBe s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: slug='x' filmId=f1"
-    val split = FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), Some(CardId("f2")))
-    split.fault shouldBe true
-    split.message should (include("namesake=f2") and include("filmId=f1") and include("slug='x'"))
+    FilmDeepLinks.endedRunNote(city, "slug='x'", CardId("f1")) shouldBe
+      s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: slug='x' filmId=f1"
+    FilmDeepLinks.namesakeNote(city, "x", CardId("f1"), CardId("f2")) should
+      (include("namesake=f2") and include("filmId=f1") and include("slug='x'"))
   }
 }

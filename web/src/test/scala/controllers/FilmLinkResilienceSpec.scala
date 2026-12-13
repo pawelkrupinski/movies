@@ -61,12 +61,16 @@ class FilmLinkResilienceSpec extends AnyFlatSpec with Matchers {
     log.head._2 should include("slug='drugie-zycie'")
   }
 
-  "an address whose film has nothing here while a namesake plays here" should "ERROR, naming both films: a broken invariant, a link left on a dead row" in {
-    // One of a same-title pair holds the bare slug (`FilmSlugs`' order puts `padasnieg|2025`
-    // first); it ended here, its namesake is live here — a link left on the dead row.
+  "an address whose film has nothing here while a namesake plays here" should "answer the live namesake, at INFO: an old link the slug moved under, handled" in {
+    // One of a same-title pair holds the bare slug (with no release year on either row, `FilmSlugs`'
+    // order puts `padasnieg|2025` first); it ended here, its namesake is live here — prod's
+    // `/poznan/movie/pada-snieg`.
     val service = serviceOver(showing("Pada śnieg", 2025, past), showing("Pada śnieg", 2026, future))
-    val log     = fallbackLog(service.filmBySlug(Poznan, "pada-snieg").map(_.showings) shouldBe Some(Seq.empty))
-    log.map(_._1) shouldBe Seq(Level.ERROR)
+    val log     = fallbackLog(service.filmBySlug(Poznan, "pada-snieg") match {
+      case Some(FilmDeepLinks.SlugHit.LiveNamesake(live)) => live.resolved._id.value shouldBe "padasnieg|2026"
+      case other                                          => fail(s"expected the live namesake, got $other")
+    })
+    log.map(_._1) shouldBe Seq(Level.INFO)
     log.head._2 should (include("slug='pada-snieg'") and include("filmId=padasnieg|2025") and include("namesake=padasnieg|2026"))
   }
 }

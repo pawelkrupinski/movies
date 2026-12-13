@@ -11,6 +11,7 @@ import services.readmodel.WebReadModel
  *  [[MovieControllerService]]'s; a film the read model knows with nothing live here rendered with no showings
  *  rather than a 404 -- and the same film's page in each other city showing it ([[otherCities]]). */
 final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerService) {
+  import FilmDeepLinks.SlugHit
   private val logger = play.api.Logger(classOf[FilmDeepLinks])
 
   def film(city: City, title: String): Option[FilmSchedule] = {
@@ -45,32 +46,41 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
    *  same-title pair it could only ever reach one of the two films — it stays
    *  as a safety net, not as the rule.
    *
+   *  An address whose film has nothing live here while a NAMESAKE (another film
+   *  whose title folds to the same slug) plays here answers that namesake
+   *  ([[SlugHit.LiveNamesake]], which the controller sends to its own address).
+   *  The bare slug of a same-title pair belongs to the newest film corpus-wide, so
+   *  it moves when a newer namesake arrives, and the films it names need not play
+   *  in the same cities: a link a search index, a chat or a bookmark kept from
+   *  when the address was the live film's would otherwise open the other one,
+   *  empty. Resolving by what plays HERE makes that impossible whoever minted the
+   *  link; the ended film is still served when nothing of its name plays here.
+   *
    *  The fallback tie-breaks on the title rather than taking the head, because
    *  `toSchedules` orders by earliest showtime and that shifts through the day. */
-  def filmBySlug(city: City, slug: String): Option[FilmSchedule] = {
+  def filmBySlug(city: City, slug: String): Option[SlugHit] = {
     // A slug that is no film's address now but was one under the billing-title fold
     // joins its film too; the controller 301s it onto the current address.
     val slugs     = readModel.filmSlugs
     val addressed = slugs.idFor(slug).orElse(slugs.formerIdFor(slug))
     def reslugged(title: String): Boolean = tools.Slugify(title) == slug
+    def namesakeHere(id: CardId): Option[FilmSchedule] =
+      schedules.toSchedules(city).filter(s => s.resolved._id != id && reslugged(s.movie.title)).minByOption(_.movie.title)
 
     // An address the index knows joins ONE film; only an unknown one walks the
     // city's schedules — and then the corpus — re-slugging titles, the safety
     // net for a stale link.
     addressed.fold(schedules.toSchedules(city).filter(s => reslugged(s.movie.title)).minByOption(_.movie.title))(id => schedules.schedulesFor(city, Set(id)).headOption)
-      .orElse {
-        // The one fallback that is a fault, not traffic: the address names a film with
-        // nothing here while a namesake under another id plays in this city — a re-key
-        // or an identity split left the link on the dead row.
-        def namesakeHere(id: CardId): Option[FilmSchedule] =
-          schedules.toSchedules(city).filter(s => s.resolved._id != id && reslugged(s.movie.title)).minByOption(_.movie.title)
-        readModelFallback(
-          city,
-          addressed.fold(readModel.allMovies().filter(m => reslugged(m.title)).minByOption(_.title))(readModel.movie),
-          reference = s"slug='$slug'",
-          namesake = addressed.flatMap(namesakeHere)
-        )
-      }
+      .map(SlugHit.Addressed(_))
+      .orElse(addressed.flatMap(id => namesakeHere(id).map { live =>
+        logger.info(FilmDeepLinks.namesakeNote(city, slug, id, live.resolved._id))
+        SlugHit.LiveNamesake(live)
+      }))
+      .orElse(readModelFallback(
+        city,
+        addressed.fold(readModel.allMovies().filter(m => reslugged(m.title)).minByOption(_.title))(readModel.movie),
+        reference = s"slug='$slug'"
+      ).map(SlugHit.Addressed(_)))
   }
 
   /** The same film's page in every other city of `city`'s country currently showing it
@@ -101,28 +111,34 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
   /** Shared tail of both deep-link resolvers (by title and by slug): render the
    *  read model's copy of the movie with no showings. `reference` names whichever
    *  key the caller looked up, so the log line stays actionable. An ended run is
-   *  INFO; a `namesake` — another film answering the same address that DOES play in
-   *  this city — is an ERROR, because the link landed on a row a re-key or an identity
-   *  split left behind. */
-  private def readModelFallback(city: City, resolved: Option[ResolvedMovie], reference: String,
-                                namesake: Option[FilmSchedule] = None): Option[FilmSchedule] =
+   *  traffic (crawlers, old links), logged at INFO. */
+  private def readModelFallback(city: City, resolved: Option[ResolvedMovie], reference: String): Option[FilmSchedule] =
     resolved.map { movie =>
-      val note = FilmDeepLinks.fallbackNote(city, reference, movie._id, namesake.map(_.resolved._id))
-      if (note.fault) logger.error(note.message) else logger.info(note.message)
+      logger.info(FilmDeepLinks.endedRunNote(city, reference, movie._id))
       schedules.filmSchedule(movie, cinemaFilmUrls = Seq.empty, showings = Seq.empty, city, schedules.nowIn(city).toLocalDate)
     }
 }
 
 object FilmDeepLinks {
-  /** What serving a film with no live schedule says: a `fault` (ERROR) when a namesake plays in the city, else traffic (INFO). */
-  final case class FallbackNote(fault: Boolean, message: String)
+  /** What a film-page address resolved to: the film it names, or — when that film has nothing live in the city —
+   *  a live namesake answering the same slug, which the controller redirects to its own address. */
+  enum SlugHit {
+    case Addressed(schedule: FilmSchedule)
+    case LiveNamesake(schedule: FilmSchedule)
 
-  def fallbackNote(city: City, reference: String, filmId: CardId, namesakeId: Option[CardId]): FallbackNote =
-    namesakeId.fold(FallbackNote(fault = false,
-      s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: $reference filmId=$filmId"))(live =>
-      FallbackNote(fault = true,
-        s"film deep-link resolved to a film with no live ${city.slug} schedule while a namesake plays there " +
-          s"(rekey or identity split): $reference filmId=$filmId namesake=$live"))
+    /** The schedule either way: the page that renders, or the one the redirect lands on. */
+    def schedule: FilmSchedule
+  }
+
+  /** An address whose film ended here sent on to the live namesake: an old link (a search index, a share, a
+   *  bookmark) kept from before the slug moved, or a film shown under two ids — handled, so INFO. */
+  def namesakeNote(city: City, slug: String, filmId: CardId, namesakeId: CardId): String =
+    s"film deep-link to a film with no live ${city.slug} schedule sent to its namesake playing there: " +
+      s"slug='$slug' filmId=$filmId namesake=$namesakeId"
+
+  /** A film with no live schedule here served without showtimes: an ended run. */
+  def endedRunNote(city: City, reference: String, filmId: CardId): String =
+    s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: $reference filmId=$filmId"
 
   private val PercentEscape = "%[0-9A-Fa-f]{2}".r
 

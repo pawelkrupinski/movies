@@ -61,7 +61,7 @@ class FilmLookupIndexSpec extends AnyFlatSpec with Matchers {
   // only that film's screenings are joined.
   "film by slug" should "join only the addressed film, not the whole city" in {
     val (service, readModel) = warmService()
-    service.filmBySlug(Poznan, "rocky-2").map(_.movie.title) shouldBe Some("Rocky 2")
+    service.filmBySlug(Poznan, "rocky-2").map(_.schedule.movie.title) shouldBe Some("Rocky 2")
     readModel.movieCalls.get() shouldBe 1
   }
 
@@ -100,7 +100,7 @@ class FilmLookupIndexSpec extends AnyFlatSpec with Matchers {
 
   "film by slug" should "serve a known film with no live schedule through the slug index, not a corpus walk" in {
     val (service, readModel) = warmService()
-    val found = service.filmBySlug(Poznan, "drugie-zycie")
+    val found = service.filmBySlug(Poznan, "drugie-zycie").map(_.schedule)
     found.map(_.movie.title) shouldBe Some("Drugie życie")
     found.map(_.showings)    shouldBe Some(Seq.empty)
     readModel.allMoviesCalls.get() shouldBe 0
