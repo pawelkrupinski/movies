@@ -122,7 +122,7 @@ object FrozenVueParser {
       (a \ "attributeType").asOpt[String].contains(LanguageAttributeType) &&
         (a \ "name").asOpt[String].exists(_.toLowerCase(Locale.ROOT).contains(SubtitleWord)))
     val tokens = FormatTokens.collect { case (value, token) if presentation.contains(value) => token }
-    (if (subtitled) tokens :+ SubtitledToken else tokens).distinct
+    (if (subtitled) (SubtitledToken :: tokens.reverse).reverse else tokens).distinct
   }
 
   /** Attribute `value` → format token, in the order tokens are emitted. Data,

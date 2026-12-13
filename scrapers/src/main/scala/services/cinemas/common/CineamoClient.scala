@@ -151,7 +151,7 @@ object CineamoClient {
   /** Format tokens, then the language version: a subtitled showing is OmU (German
    *  subtitles) or OmeU (English); an original-language one without subtitles is OV.
    *  A German film or a dub is the unmarked default, as on Filmstarts. */
-  def formatTokens(js: JsValue): List[String] = js.asOpt[WireShowing].fold(List.empty[String])(formatTokens)
+  def formatTokens(js: JsValue): List[String] = js.asOpt[WireShowing].fold(Nil: List[String])(formatTokens)
 
   private def formatTokens(wire: WireShowing): List[String] = {
     val screen = FormatFlags.collect { case (name, token) if wire.flags.contains(name) => token }
