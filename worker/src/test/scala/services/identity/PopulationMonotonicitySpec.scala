@@ -288,15 +288,30 @@ object PopulationMonotonicitySpec {
     undeclared ++ varying.toSeq.sorted ++ reversed
   }
 
+  /** The whole resolve of a slice's listings `all`, and its families holding a `core` listing and another, smallest family id
+   *  first: the families a walk of the slice walks. */
+  def coreFamilies(all: Seq[Listing], core: Set[ListingKey], lookups: IdentityLookups, normalizer: services.titles.TitleNormalizer,
+                   inputs: ResolveInputs): (Resolution, Seq[Seq[Listing]]) = {
+    val whole = IdentityResolver.resolve(all, lookups, normalizer, inputs)
+    (whole, PopulationMonotonicity.multiListingFamilies(all, whole.familyOf, core).map(_._2))
+  }
+
+  /** The FINAL resolve of `present` over its `model` resolve: a fresh agreement stage settled over it from the recording's
+   *  moment (`readsAt` that clock) -- what is served -- and which of its listings are still Pending there. */
+  def settled(recordedAt: java.time.Instant, readsAt: java.time.Clock => scripts.IdentitySlice.Reads, lookups: IdentityLookups,
+              present: Seq[Listing], model: Resolution): (Resolution, Set[ListingKey]) = {
+    val clock = new tools.MutableClock(recordedAt)
+    val r     = scripts.IdentityDrift.whole(readsAt(clock), present, clock, scripts.IdentityDrift.WholeLookups(lookups, _ => None),
+      resolved = Some(model), log = false)
+    (r, scripts.IdentityDrift.pendingOf(r.decisions))
+  }
+
   def walked(dir: Path, threads: Int = 1): Walked = {
     val replayed  = ReplayedSlice(dir)
     import replayed.{slice, reads, readsAt, lookups}
     val all       = replayed.listings
     val inputs    = ResolveInputs.Unpinned
-    val whole     = IdentityResolver.resolve(all, lookups, reads.normalizer, inputs)
-    val core      = slice.core.map(_.key).toSet
-    val families  = all.groupBy(l => whole.familyOf.getOrElse(l.key, -1)).toSeq
-      .filter { case (id, ls) => id >= 0 && ls.sizeIs >= 2 && ls.exists(l => core(l.key)) }.sortBy(_._1).map(_._2)
+    val (_, families) = coreFamilies(all, slice.core.map(_.key).toSet, lookups, reads.normalizer, inputs)
     val (small, large) = families.partition(_.sizeIs <= PopulationMonotonicity.ExhaustiveMax)
     val subsets   = PopulationMonotonicity.Subsets.of(all, lookups, reads.normalizer, inputs)
     type Takes    = Map[ListingKey, Decided]
@@ -310,10 +325,7 @@ object PopulationMonotonicitySpec {
     // the rule that decided it
     def bothTakes(family: Seq[Listing], present: Seq[Listing]): (Takes, Takes) = {
       val model = subsets.resolve(family.map(_.key).toSet, present)
-      val clock = new tools.MutableClock(slice.recordedAt)
-      val r     = scripts.IdentityDrift.whole(readsAt(clock), present, clock, scripts.IdentityDrift.WholeLookups(lookups, _ => None),
-        resolved = Some(model), log = false)
-      val pend  = scripts.IdentityDrift.pendingOf(r.decisions)
+      val (r, pend) = settled(replayed.slice.recordedAt, readsAt, lookups, present, model)
       namesakeBreaches(model, "model")
       namesakeBreaches(r, "final")
       (present.flatMap(l => model.decisionOf.get(l.key).map(d => l.key -> Decided(PopulationMonotonicity.takeOf(d), DecidedBy.of(d, l.key)))).toMap,
