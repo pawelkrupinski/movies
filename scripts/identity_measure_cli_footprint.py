@@ -53,11 +53,11 @@ class Footprint:
     def __init__(self, c: Context, paths: TakePaths, results: Results) -> None:
         self.c, self.paths, self.results = c, paths, results
         self.release = c.env.get("TAKES_RELEASE_TAG") or "identity-takes"
-        self.started = c.clock()
+        self.started = c.clock.monotonic()
 
     def measure(self) -> Optional[int]:
         """The verdict when no take can move (its table printed); None (said why) when the full measure decides."""
-        self.started = self.c.clock()
+        self.started = self.c.clock.monotonic()
         if not self.title_rules_only():
             return None
         traces = self.traces()
@@ -77,7 +77,7 @@ class Footprint:
         return self.unmoved([cc for cc, _ in traces], out)
 
     def spent(self) -> int:
-        return int(self.c.clock() - self.started)
+        return int(self.c.clock.monotonic() - self.started)
 
     def title_rules_only(self) -> bool:
         s = self.c.state

@@ -135,12 +135,13 @@ def collect(files: Files, jobs: str, out: str) -> bool:
 
 
 class CiRun:
-    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files) -> None:
+    def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files,
+                 clock: tool_dispatch.Clock) -> None:
         self.o, self.env, self.runner, self.files = o, env, runner, files
         self.gh_timeout = float(env.get("IDENTITY_CI_RUN_GH_TIMEOUT") or 90)
         self.github = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
         self.git = tool_git.Git(runner, env, files.base)
-        dispatcher = tool_dispatch.Dispatcher(self.github, tool_dispatch.Settings.of(env, self.gh_timeout))
+        dispatcher = tool_dispatch.Dispatcher(self.github, tool_dispatch.Settings.of(env, self.gh_timeout), clock)
         self.ci = identity_dispatch.MeasureCi(runner, env, self.git, dispatcher, files)
         self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
         self.branch = ""
@@ -244,7 +245,7 @@ def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
         if o is None:
             return 0
         signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))  # unwinds, so the branch is deleted
-        return CiRun(o, env, tool_process.SubprocessRunner(), files).main()
+        return CiRun(o, env, tool_process.SubprocessRunner(), files, machine).main()
     except UsageError as e:
         say(str(e))
         say(f"see {TOOL} --help")

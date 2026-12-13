@@ -81,7 +81,7 @@ class Results:
         """A pinned-pair verdict answers for IDENTITY_MEASURE_CACHE_HOURS (the pinned pair is renewed); a named
         recording's for good."""
         hours = int(self.c.env.get("IDENTITY_MEASURE_CACHE_HOURS") or 24)
-        age = int(self.c.now()) - at
+        age = int(self.c.clock.wall()) - at
         if not self.c.state.recording and age > hours * 3600:
             say(f"cache: {name} is {int(age / 3600)}h old, older than the pinned pair's {hours}h -- measuring")
             return False
@@ -117,7 +117,7 @@ class Results:
             return
         text = self.c.files.read_text(table)
         record = {"key": name, "head": s.commit, "base": s.base, "recording": s.recording or "pinned",
-                  "countries": s.countries, "verdict": verdict, "run": run, "stored_at": int(self.c.now()),
+                  "countries": s.countries, "verdict": verdict, "run": run, "stored_at": int(self.c.clock.wall()),
                   "moved": read_stripped(self.c.files, moved), "table": text, "transient": self.transient(run)}
         path = os.path.join(self.c.scratch_dir(), name)
         self.c.files.write_text(path, json.dumps(record))

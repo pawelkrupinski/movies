@@ -44,7 +44,7 @@ def what_if_gate(c: Context) -> None:
 
 def parts_of(c: Context) -> Tuple[tool_dispatch.Dispatcher, Parts]:
     """The collaborators a measurement is made of, over one dispatcher."""
-    dispatcher = tool_dispatch.Dispatcher(c.github, tool_dispatch.Settings.of(c.env, c.gh_timeout))
+    dispatcher = tool_dispatch.Dispatcher(c.github, tool_dispatch.Settings.of(c.env, c.gh_timeout), c.clock)
     return dispatcher, (Waiter(c, dispatcher, WORKFLOW), Collector(c), TakePaths(c), Results(c), Recordings(c))
 
 
@@ -70,7 +70,7 @@ class Dispatch:
         say(f"pushed {s.branch}")
         self.dispatch()
         self.waiter.default_timeout()
-        deadline = c.clock() + c.o.timeout_min * 60  # one deadline for every (re-)dispatch and the run
+        deadline = c.clock.monotonic() + c.o.timeout_min * 60  # one deadline for every (re-)dispatch and the run
         if c.o.no_wait:
             s.keep = s.finished = True
             self.results.leave_key(s.measured_run, mode)
@@ -116,7 +116,7 @@ class Dispatch:
         c, s = self.c, self.c.state
         self.attempts += 1
         say(f"dispatching (attempt {self.attempts})")
-        self.dispatched_at = int(c.now())
+        self.dispatched_at = int(c.clock.wall())
         against = f"{s.commit[:9]} against {s.base[:9]}"
         try:
             if c.o.full:
@@ -147,10 +147,10 @@ class Dispatch:
         deadline, not a fixed few times."""
         c, s = self.c, self.c.state
         while True:
-            conclusion = self.waiter.for_takes(s.measured_run, deadline - c.clock())
+            conclusion = self.waiter.for_takes(s.measured_run, deadline - c.clock.monotonic())
             if conclusion is None:
                 self.waiter.timed_out(s.measured_run)
-            if conclusion != "cancelled" or c.clock() >= deadline:
+            if conclusion != "cancelled" or c.clock.monotonic() >= deadline:
                 return conclusion
             say(f"run {s.measured_run} was cancelled: dispatching again")
             self.dispatch()
@@ -161,7 +161,7 @@ class Dispatch:
         if not s.convergence_run or verdict > 1:
             return verdict
         conclusion: Optional[str] = ci_wait.wait_for_run(s.convergence_run,
-                                                              int(max(deadline - c.clock(), 0)), c.poll)
+                                                              int(max(deadline - c.clock.monotonic(), 0)), c.poll)
         if conclusion is None:
             self.waiter.timed_out(s.convergence_run)
         s.convergence_done = True

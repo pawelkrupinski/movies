@@ -32,13 +32,13 @@ class Waiter:
 
     def for_takes(self, run: str, seconds: float) -> Optional[str]:
         """The run's conclusion, or `takes-done`; None at the deadline (or ten unreadable reads in a row)."""
-        end, delay = self.c.clock() + seconds, int(self.c.env.get("IDENTITY_MEASURE_WAIT_FIRST") or 60)
+        end, delay = self.c.clock.monotonic() + seconds, int(self.c.env.get("IDENTITY_MEASURE_WAIT_FIRST") or 60)
         self.unread = 0
         while True:
             answer = self.answer(run)
             if answer != "":
                 return answer
-            if self.c.clock() >= end:
+            if self.c.clock.monotonic() >= end:
                 return None
             delay = self.pause(delay)
 

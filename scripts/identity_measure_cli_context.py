@@ -6,11 +6,12 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
-from typing import Callable, List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from cli import tool_cli  # noqa: E402
+from vcs import tool_dispatch  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
@@ -67,8 +68,8 @@ class State:
 
 class Context:
     def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, scratch: str,
-                 clock: Callable[[], float], now: Callable[[], float], files: tool_files.Files) -> None:
-        self.o, self.env, self.runner, self.scratch, self.clock, self.now = o, env, runner, scratch, clock, now
+                 clock: tool_dispatch.Clock, files: tool_files.Files) -> None:
+        self.o, self.env, self.runner, self.scratch, self.clock = o, env, runner, scratch, clock
         self.files = files
         self.gh_timeout = float(env.get("IDENTITY_MEASURE_GH_TIMEOUT") or 90)
         self.poll = int(env.get("IDENTITY_MEASURE_POLL") or 30)

@@ -190,4 +190,4 @@ def main(tool: str, rule: Rule, workflow: str, covered: Callable[[Jobs], Coverag
     if argv[0] == "preflight":
         return preflight(forge, int(env.get("GITHUB_RUN_ID") or 0), machine.wall())
     gh = tool_github.GitHub(tool_process.SubprocessRunner(), dict(env), env.get("DISPATCH_GH") or "gh")
-    return cmd_tail(rule, forge, covered, tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env)), machine.wall())
+    return cmd_tail(rule, forge, covered, tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env), machine), machine.wall())

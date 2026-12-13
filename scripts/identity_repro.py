@@ -44,7 +44,6 @@ import json
 import os
 import re
 import sys
-import time
 import unicodedata
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, cast
@@ -243,11 +242,11 @@ class RecordingWait:
     """--wait: a recording newer than prod-latest's, in flight on main, waited for with agentctl wait's backoff, so a
     listing prod scraped today reproduces on tonight's recording, not yesterday's."""
 
-    def __init__(self, github: tool_github.GitHub, env: Mapping[str, str], clock: Callable[[], float],
+    def __init__(self, github: tool_github.GitHub, env: Mapping[str, str], clock: tool_dispatch.Clock,
                  sleep: Callable[[int], None]) -> None:
         self.github, self.clock, self.sleep = github, clock, sleep
         self.settings = tool_dispatch.Settings.of(env, 60)
-        self.dispatcher = tool_dispatch.Dispatcher(github, self.settings)
+        self.dispatcher = tool_dispatch.Dispatcher(github, self.settings, clock)
         self.first = int(env.get("IDENTITY_REPRO_WAIT_FIRST") or 60)
         self.hours = env.get("IDENTITY_REPRO_WAIT_HOURS") or "6"
 
@@ -276,7 +275,7 @@ class RecordingWait:
         eta = self.dispatcher.eta(RECORDING_WORKFLOW, "main", ["--branch", "main"])
         log(f"--wait: recording run {flight} in flight (newer than prod-latest's {latest}): "
             f"{f'ETA {eta}' if eta else 'no ETA'} -- waiting with backoff (60 s, x1.5, at most 5 min)")
-        delay, misses, end = self.first, 0, self.clock() + float(self.hours) * 3600
+        delay, misses, end = self.first, 0, self.clock.monotonic() + float(self.hours) * 3600
         while True:
             state = self.state(flight)
             misses = 0 if state is not None else misses + 1
@@ -295,14 +294,14 @@ class RecordingWait:
             return f"recording run {flight} ended {state[len('completed '):]}: reproducing on prod-latest's {latest}"
         if misses >= 10:
             return f"run {flight} could not be read ten times in a row: reproducing on prod-latest's {latest}"
-        if self.clock() >= end:
+        if self.clock.monotonic() >= end:
             return f"run {flight} not done within {self.hours} h: reproducing on prod-latest's {latest}"
         return ""
 
 
 class Repro:
     def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: tool_dispatch.Clock) -> None:
         self.o, self.runner, self.files, self.clock = o, runner, files, clock
         self.env = {**env, "IDENTITY_TOOL": TOOL}
         self.github = tool_github.GitHub(runner, self.env, env.get("KINOWO_GH") or "gh")
@@ -388,7 +387,7 @@ def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
             print("--wait waits for tonight's recording: it goes with --recording prod-latest only", file=sys.stderr)
             return 2
         # the slice's output passed through on stderr (`| tee log >&2`): the verdict alone on stdout
-        verdict = Repro(o, env, tool_process.SubprocessRunner(stdout=sys.stderr.buffer), files).main()
+        verdict = Repro(o, env, tool_process.SubprocessRunner(stdout=sys.stderr.buffer), files, machine).main()
     except Verdict as v:
         verdict = v
     print(f"{verdict.name}: {o.cc} | {o.venue} | {o.title} — {verdict.why}", flush=True)

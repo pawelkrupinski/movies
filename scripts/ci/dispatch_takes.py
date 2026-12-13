@@ -48,7 +48,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     env = {"DISPATCH_RATE_LIMIT_MAX_WAIT": "120", **env}
     gh = tool_github.GitHub(tool_process.SubprocessRunner(), env, env.get("DISPATCH_GH") or "gh")
     args = inputs(parent, env)
-    if tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env)).dispatch("identity-takes.yml", ref, args):
+    if tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env), machine).dispatch("identity-takes.yml", ref, args):
         print(f"dispatched Identity takes on {ref} for convergence run {parent} ({' '.join(args)})")
         return 0
     print(f"::error title=no takes run::could not dispatch identity-takes.yml on {ref} -- this convergence run has no "

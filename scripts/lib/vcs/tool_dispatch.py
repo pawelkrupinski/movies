@@ -2,7 +2,8 @@
 shell's scripts/ci/dispatch.sh and its rules): every gh call bounded, and a failed READ never taken for "nothing there"
 -- each answer is None (said on stderr, `dispatch: ...`) when gh could not be read.
 
-  Dispatcher(gh, settings, clock, sleep)
+  Dispatcher(gh, settings, clock)       `clock`: seams.tool_clock's Clock the root hands in (`machine` in a tool's main, a
+                                          ManualClock in a test): the deadlines, the pauses and the `since` stamp
     .dispatch(workflow, ref, args)        `gh workflow run`; a 5xx (GitHub's own blip) asked again twice after
                                           DISPATCH_RETRY_SECONDS (15); a refusal for the token's spent API rate limit
                                           waited out to its reset when that is at most DISPATCH_RATE_LIMIT_MAX_WAIT
@@ -31,11 +32,12 @@ from __future__ import annotations
 import json
 import re
 import sys
-import time
 from dataclasses import dataclass
-from typing import Callable, Mapping, Optional, Protocol, Sequence
+from datetime import datetime, timezone
+from typing import Mapping, Optional, Protocol, Sequence
 
 from cli import tool_cli
+from seams.tool_clock import Clock
 import tool_process
 
 class GhCalls(Protocol):
@@ -71,17 +73,14 @@ def backoff_next(seconds: int, cap: int = 300) -> int:
 
 
 class Dispatcher:
-    def __init__(self, gh: GhCalls, settings: Settings, clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep, wall: Callable[[], float] = time.time) -> None:
+    def __init__(self, gh: GhCalls, settings: Settings, clock: Clock) -> None:
         self.gh = gh
         self.settings = settings
         self.clock = clock
-        self.sleep = sleep
-        self.wall = wall
 
     def utc_stamp(self) -> str:
         """The wall time as the `since` of `find_run` (GitHub's createdAt shape)."""
-        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.wall()))
+        return datetime.fromtimestamp(self.clock.wall(), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def _read(self, args: Sequence[str]) -> Optional[str]:
         done = self.gh.call(args, self.settings.gh_timeout, quiet=True)
@@ -96,7 +95,7 @@ class Dispatcher:
             wait = self._retry_wait(workflow, done.stderr, attempt) if attempt < 3 else None
             if wait is None:
                 break
-            self.sleep(wait)
+            self.clock.sleep(wait)
         say(f"could not dispatch {workflow} on {ref}")
         return False
 
@@ -119,7 +118,7 @@ class Dispatcher:
             return None
         remaining, reset = int(parts[0]), int(parts[1])
         wait = self.settings.rate_limit_secondary if remaining > 0 else \
-            max(reset - int(self.wall()) + self.settings.rate_limit_pad, 0)
+            max(reset - int(self.clock.wall()) + self.settings.rate_limit_pad, 0)
         return wait if wait <= self.settings.rate_limit_max_wait else None
 
     def find_run(self, workflow: str, since: str, predicate: str, args: Sequence[str] = ()) -> Optional[str]:
@@ -144,7 +143,7 @@ class Dispatcher:
         return out.strip()
 
     def _poll(self, args: Sequence[str], workflow: str, seconds: float, poll: float) -> Optional[str]:
-        deadline = self.clock() + seconds
+        deadline = self.clock.monotonic() + seconds
         while True:
             out = self._read(args)
             if out is None:
@@ -152,10 +151,10 @@ class Dispatcher:
                 return None
             if out.strip():
                 return out.strip()
-            if self.clock() >= deadline:
+            if self.clock.monotonic() >= deadline:
                 say(f"dispatched {workflow}, but no run of it appeared in {seconds:g}s")
                 return None
-            self.sleep(poll)
+            self.clock.sleep(poll)
 
     def eta(self, workflow: str, branch_prefix: str, args: Sequence[str] = (), quiet: bool = False) -> Optional[str]:
         select = ('[.[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "failure")'

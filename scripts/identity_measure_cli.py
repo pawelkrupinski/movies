@@ -148,7 +148,6 @@ from __future__ import annotations
 import os
 import signal
 import sys
-import time
 from types import FrameType
 from typing import Dict, List, Optional
 
@@ -173,7 +172,7 @@ def interrupted(_signum: int, _frame: Optional[FrameType]) -> None:
 
 def measured(o: options_.Options, env: Dict[str, str], files: tool_files.Files) -> int:
     with files.scratch("identity-measure.") as scratch:
-        tool = Measure(Context(o, env, tool_process.SubprocessRunner(), scratch, time.monotonic, time.time, files))
+        tool = Measure(Context(o, env, tool_process.SubprocessRunner(), scratch, machine, files))
         try:
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, interrupted)

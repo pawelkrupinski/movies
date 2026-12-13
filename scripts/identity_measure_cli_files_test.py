@@ -20,6 +20,7 @@ from identity_measure_cli_options import Options  # noqa: E402
 from identity_measure_cli_paths import (TakePaths, artifact_directories, named_recording, read_entry, stored_bases,  # noqa: E402
                                         write_entry)
 from identity_measure_cli_results import Results, read_stripped, table_bytes, tooling_paths  # noqa: E402
+from seams.tool_clock import ManualClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -41,7 +42,7 @@ class Said:
 
 def context(files: Files, stdout: str = "") -> Context:
     env: Dict[str, str] = {"HOME": "/home"}
-    return Context(Options(), env, Said(stdout), "/scratch", lambda: 0.0, lambda: 1000.0, files)
+    return Context(Options(), env, Said(stdout), "/scratch", ManualClock(wall=1000.0), files)
 
 
 class ReuseStoreTest(unittest.TestCase):

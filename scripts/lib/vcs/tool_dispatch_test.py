@@ -14,6 +14,7 @@ import unittest
 from typing import Callable, Dict, List, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from seams.tool_clock import ManualClock  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -32,19 +33,9 @@ class FakeGh:
         return tool_process.Captured(*self.answer(args))
 
 
-class Clock:
-    def __init__(self) -> None:
-        self.now = 0.0
-        self.slept: List[float] = []
-
-    def sleep(self, seconds: float) -> None:
-        self.slept.append(seconds)
-        self.now += seconds
-
-
-def dispatcher(answer: Answer, **settings: float) -> Tuple[tool_dispatch.Dispatcher, FakeGh, Clock]:
-    gh, clock = FakeGh(answer), Clock()
-    return tool_dispatch.Dispatcher(gh, tool_dispatch.Settings(**settings), lambda: clock.now, clock.sleep), gh, clock
+def dispatcher(answer: Answer, **settings: float) -> Tuple[tool_dispatch.Dispatcher, FakeGh, ManualClock]:
+    gh, clock = FakeGh(answer), ManualClock(wall=time.time())
+    return tool_dispatch.Dispatcher(gh, tool_dispatch.Settings(**settings), clock), gh, clock
 
 
 def refusals(*errors: str) -> Answer:
@@ -61,12 +52,12 @@ def refusals(*errors: str) -> Answer:
 class UtcStampTest(unittest.TestCase):
     def test_the_since_of_a_dispatch_is_the_injected_wall_clock_in_githubs_shape(self) -> None:
         gh = FakeGh(refusals())
-        d = tool_dispatch.Dispatcher(gh, tool_dispatch.Settings(), wall=lambda: 1_700_000_000)
+        d = tool_dispatch.Dispatcher(gh, tool_dispatch.Settings(), ManualClock(wall=1_700_000_000))
         self.assertEqual("2023-11-14T22:13:20Z", d.utc_stamp())
 
     def test_the_rate_limit_wait_reads_the_same_wall_clock(self) -> None:
         d = tool_dispatch.Dispatcher(FakeGh(lambda args: (0, "0 1000100\n", "")), tool_dispatch.Settings(rate_limit_pad=5),
-                                     lambda: 0.0, lambda _s: None, wall=lambda: 1_000_000)
+                                     ManualClock(wall=1_000_000))
         self.assertEqual(105, d._rate_limit_wait())
 
 

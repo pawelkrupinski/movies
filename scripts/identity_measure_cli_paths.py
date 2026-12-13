@@ -97,7 +97,7 @@ class TakePaths:
     def answers(self, b0: str, stored: Tuple[str, str, int], base: str, head: str, patterns: str) -> bool:
         run, h0, at = stored
         max_age = reuse_hours(self.c.env.get("IDENTITY_MEASURE_REUSE_HOURS")) * 3600
-        if int(self.c.now()) - at > max_age or not self.holds_every_country(run):
+        if int(self.c.clock.wall()) - at > max_age or not self.holds_every_country(run):
             return False
         if not all(self.c.git.ok("cat-file", "-e", f"{sha}^{{commit}}", quiet=True) for sha in (b0, h0)):
             return False

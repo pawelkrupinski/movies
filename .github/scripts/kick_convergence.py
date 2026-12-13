@@ -73,14 +73,13 @@ def run_id_in(code: int, stdout: str) -> str:
 
 
 class Kick:
-    def __init__(self, head: str, ref: str, env: Mapping[str, str], runner: tool_process.Runner) -> None:
-        self.head, self.ref, self.env, self.runner = head, ref, env, runner
+    def __init__(self, head: str, ref: str, env: Mapping[str, str], runner: tool_process.Runner,
+                 dispatcher: tool_dispatch.Dispatcher) -> None:
+        self.head, self.ref, self.env, self.runner, self.dispatcher = head, ref, env, runner, dispatcher
         self.paths = env.get("CONVERGENCE_PATHS_FILE") or os.path.join(HERE, "..", "convergence-paths.txt")
         self.matcher = env.get("CHANGED_PATHS_MATCHER") or os.path.join(HERE, "..", "actions", "changed-paths",
                                                                           "matches.sh")
         self.gh = tool_github.GitHub(runner, env, "gh")
-        self.dispatcher = tool_dispatch.Dispatcher(tool_github.GitHub(runner, env, env.get("DISPATCH_GH") or "gh"),
-                                                   tool_dispatch.Settings.of(env))
         self.failed = False
 
     def suite(self, workflow: str) -> None:
@@ -139,7 +138,10 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if len(argv) < 2:
         print("usage: kick-convergence.sh <head-sha> <ref> <workflow name>...", file=sys.stderr)
         return 2
-    kick = Kick(argv[0], argv[1], env, tool_process.SubprocessRunner())
+    runner = tool_process.SubprocessRunner()
+    dispatcher = tool_dispatch.Dispatcher(tool_github.GitHub(runner, env, env.get("DISPATCH_GH") or "gh"),
+                                          tool_dispatch.Settings.of(env), machine)
+    kick = Kick(argv[0], argv[1], env, runner, dispatcher)
     for workflow in argv[2:]:
         kick.suite(workflow)
         sys.stdout.flush()

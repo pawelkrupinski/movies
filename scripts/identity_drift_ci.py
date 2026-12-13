@@ -61,8 +61,7 @@ from __future__ import annotations
 
 import os
 import sys
-import time
-from typing import Callable, Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -87,14 +86,14 @@ class Die(Exception):
 
 class DriftCi:
     def __init__(self, o: options_.Options, env: Mapping[str, str], runner: tool_process.Runner, baselines: Files,
-                 files: Files, clock: Callable[[], float] = time.monotonic) -> None:
+                 files: Files, clock: wiring_.Clock) -> None:
         self.o, self.env, self.runner, self.clock, self.files = o, env, runner, clock, files
         self.timeout = float(env.get("IDENTITY_DRIFT_GH_TIMEOUT") or 90)
-        wiring = wiring_.Wiring(runner, env, self.timeout, baselines, WORKFLOW)
+        wiring = wiring_.Wiring(runner, env, self.timeout, baselines, WORKFLOW, clock)
         self.reads, self.dispatcher, self.git, self.ci = wiring.reads, wiring.dispatcher, wiring.git, wiring.ci
         self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
         self.branch = ""
-        self.started = clock()
+        self.started = clock.monotonic()
 
     def main(self) -> int:
         base = baseline_.Baseline(self.reads, self.o)
@@ -117,7 +116,7 @@ class DriftCi:
         top = self.git.out("rev-parse", "--show-toplevel", quiet=True)
         out = self.o.out or os.path.join(top.strip() if top else os.getcwd(), "target", TOOL, self.o.run)
         request = verdict_.Request(self.o.run, out, expected, base.ids, base.label, self.o.against, self.o.for_red,
-                                   int(self.clock() - self.started) // 60)
+                                   int(self.clock.monotonic() - self.started) // 60)
         judged = verdict_.Verdict(self.reads, request, self.files)
         judged.collect()
         return judged.judge(rows)
@@ -132,7 +131,7 @@ class DriftCi:
         if error is not None:
             self.delete_branch()
             raise Die(f"could not push {self.branch}: {error}")
-        self.started = self.clock()
+        self.started = self.clock.monotonic()
         purpose = f"{TOOL} {'--for-red ' + self.o.for_red + ' ' if self.o.for_red else ''}" \
                   f"{'--against ' + self.o.against + ' ' if self.o.against else ''}{commit[:9]}"
         try:
@@ -190,7 +189,7 @@ class DriftCi:
 
     def wait(self, expected: List[str]) -> Optional[List[runs_.Row]]:
         """Until every expected drift row has ended (or the run has): its rows; None past --timeout (said)."""
-        poll = baseline_.Poll(self.reads, self.o.run, expected, self.clock, self.started, self.env, self.files)
+        poll = baseline_.Poll(self.reads, self.o.run, expected, self.clock.monotonic, self.started, self.env, self.files)
         return poll.until_ended(self.timeout_minutes())
 
     def timeout_minutes(self) -> int:
@@ -210,7 +209,7 @@ def main(argv: List[str], env: Dict[str, str], files: Files) -> int:
         if o is None:
             return 0
         with files.scratch("identity-drift-ci.") as base_root:
-            tool = DriftCi(o, env, tool_process.SubprocessRunner(), Files(files.disk, base_root), files)
+            tool = DriftCi(o, env, tool_process.SubprocessRunner(), Files(files.disk, base_root), files, machine)
             try:
                 return tool.main()
             except (Die, baseline_.Unread) as e:
