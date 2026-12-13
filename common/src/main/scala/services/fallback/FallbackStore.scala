@@ -184,7 +184,7 @@ object MongoFallbackStore {
         nextPrimaryProbeAt  = instant("nextPrimaryProbeAt"),
         updatedAt           = instant("updatedAt").getOrElse(Instant.EPOCH),
         history             = tools.BsonField.of(document.getList("history", classOf[String]))
-                                .fold(List.empty[FallbackEvent])(_.asScala.toList.flatMap(eventFromString)),
+                                .fold[List[FallbackEvent]](Nil)(_.asScala.toList.flatMap(eventFromString)),
         failedRuns          = tools.BsonField.of(document.getInteger("failedRuns", 0)).fold(0)(_.intValue),
         emptyFallback       = for (since <- instant("emptyFallbackSince"); lastSeen <- instant("emptyFallbackLastSeen"))
                                 yield FallbackState.EmptySpell(since, lastSeen),

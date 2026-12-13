@@ -171,7 +171,7 @@ private[services] object ShowtimeCodec extends Codec[Showtime] {
     var dateTime: java.time.LocalDateTime = null
     var bookingUrl, room = Option.empty[String]
     var rest: String     = null
-    var format           = List.empty[String]
+    var format: List[String] = Nil
     r.readStartDocument()
     while (r.readBsonType() != BsonType.END_OF_DOCUMENT) {
       r.readName() match {

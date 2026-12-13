@@ -157,7 +157,7 @@ object NonMovieEventClassifier {
   /** The broadcast veto without its bare " live": a comedy night bills itself "Comedy LIVE!", a karaoke night
    *  "Karaoke LIVE", and neither is a broadcast. The named broadcasts (Met, Royal Ballet & Opera, NT Live, André
    *  Rieu) still veto. Lazy: [[BroadcastMarkers]] is defined further down this object. */
-  private[titles] lazy val NeutralBroadcastVeto = BroadcastMarkers.filterNot(_ == " live") :+ "live viewing"
+  private[titles] lazy val NeutralBroadcastVeto = "live viewing" :: BroadcastMarkers.filterNot(_ == " live")
 
   /** [[isScreenedBroadcast]] by a broadcast's NAME alone — its bare " live" aside, which a performer's own show bills
    *  too ("Jan Logemann LIVE: …"). */

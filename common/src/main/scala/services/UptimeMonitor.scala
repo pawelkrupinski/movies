@@ -209,7 +209,7 @@ class UptimeMonitor(
 
   /** The `limit` newest of `service`'s buckets that saw any outcome, newest first, each with its status. */
   private def newestStated(service: String, limit: Int): List[(Bucket, String)] = {
-    Option(bucketStore.get(service)).fold(List.empty[(Bucket, String)])(_.descendingMap().values().iterator().asScala
+    Option(bucketStore.get(service)).fold[List[(Bucket, String)]](Nil)(_.descendingMap().values().iterator().asScala
       .map(b => b -> BucketSnapshot(b.timestamp, b.successes.get(), b.failures.get(), b.zeroes.get(), Seq.empty).status)
       .filter(_._2 != "empty")
       .take(limit)

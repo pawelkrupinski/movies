@@ -152,7 +152,7 @@ object ScrapeListing {
   private def byDirector(group: Seq[CinemaMovie], normalizer: TitleNormalizer): Seq[Seq[CinemaMovie]] = {
     val (credited, uncredited) = group.partition(_.director.exists(_.trim.nonEmpty))
     // Connected components of "credits the same person": whatever order they are joined in.
-    val people = credited.foldLeft(List.empty[List[CinemaMovie]]) { (parts, cm) =>
+    val people = credited.foldLeft[List[List[CinemaMovie]]](Nil) { (parts, cm) =>
       val (same, other) = parts.partition(_.exists(p => ListingConstraints.venueCreditsApart(p.director, cm.director, normalizer).isEmpty))
       (cm :: same.flatten) :: other
     }

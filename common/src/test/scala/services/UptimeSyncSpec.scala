@@ -11,7 +11,7 @@ class UptimeSyncSpec extends AnyFlatSpec with Matchers {
 
   "UptimeSync.applyExternalUpdate" should "write into the shared bucket store and notify only when the bucket changed" in {
     val store = new UptimeMonitor.BucketStore()
-    var notified = List.empty[String]
+    var notified: List[String] = Nil
     val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-06-01T10:00:00Z"), java.time.ZoneOffset.UTC)
     val sync = new UptimeSync(store, (service, _) => notified = service :: notified, clock, _ => ())
 

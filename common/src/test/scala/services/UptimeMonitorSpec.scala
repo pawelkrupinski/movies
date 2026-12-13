@@ -234,7 +234,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // page froze at the last web-boot snapshot.
   "an external (worker) bucket update" should "surface in history, averages, services and fire listeners" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    var notified = List.empty[String]
+    var notified: List[String] = Nil
     monitor.addListener((s, _) => notified = s :: notified)
 
     val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
