@@ -67,13 +67,37 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
   }
 
   /** The edges between `members`, each node's film (accepted or voted) given by `filmOf`. */
-  def of(members: Seq[EvidenceNode], filmOf: NodeId => Option[TmdbId]): Seq[ResolverEdge] =
-    pinned.of(members, filmOf) ++ pairsSharingAKey(members).flatMap { case (first, second) =>
+  def of(members: Seq[EvidenceNode], filmOf: NodeId => Option[TmdbId]): Seq[ResolverEdge] = {
+    val drawn = pinned.of(members, filmOf) ++ pairsSharingAKey(members).flatMap { case (first, second) =>
       val pair = ConstraintEdges.Pair(first, second, filmOf(first.id), filmOf(second.id))
       def edge(must: Boolean, tier: Int, reason: String) = ResolverEdge(first.id, second.id, must, tier, reason)
       val cannots = cannotLinks(pair)
       cannots.map(edge(must = false, 0, _)) ++ mustLinks(pair).sortBy(_._1).take(1).map { case (tier, reason) => edge(must = true, tier, reason) }
     }.filter(pinned.admitted)
+    drawn.filterNot(fragileSegmentLink(members, filmOf, drawn))
+  }
+
+  /** N2 (experiment): LEAVE-ONE-OUT for a borrowed take through a title-segment must-link. A node publishing no fact and
+   *  holding no film of its own, joined at tier 4 to siblings that hold `film`, borrows it; when those siblings stand at
+   *  ONE venue beside its own, removing that one venue moves its take, so the link is fragile and not drawn: the node
+   *  keeps its own evidence's take, or none (DE Astor "Die Unbestechlichen" beside Cineplex Hamm's alone). */
+  private def fragileSegmentLink(members: Seq[EvidenceNode], filmOf: NodeId => Option[TmdbId],
+                                 edges: Seq[ResolverEdge]): ResolverEdge => Boolean = {
+    val byId = members.map(node => node.id -> node).toMap
+    val segment = edges.filter(edge => edge.must && edge.tier == 4)
+    def bare(id: NodeId) = byId.get(id).exists(node => !node.evidence.measured.publishesAFact) && filmOf(id).isEmpty
+    // each bare node's tier-4 partners holding a film, by film: the venues backing each, its own aside
+    val backing: Map[NodeId, Map[TmdbId, Set[String]]] = segment.flatMap { edge =>
+      Seq(edge.a -> edge.b, edge.b -> edge.a).filter { case (node, _) => bare(node) }
+    }.groupMap(_._1)(_._2).map { case (node, partners) =>
+      val own = byId.get(node).fold(Set.empty[String])(_.venues)
+      node -> partners.flatMap(partner => filmOf(partner).map(_ -> byId.get(partner).fold(Set.empty[String])(_.venues)))
+        .groupMapReduce(_._1)(_._2)(_ ++ _).map { case (film, venues) => film -> (venues -- own) }
+    }
+    def fragileFrom(node: NodeId, partner: NodeId) =
+      filmOf(partner).exists(film => backing.get(node).flatMap(_.get(film)).exists(_.sizeIs <= 1))
+    edge => edge.must && edge.tier == 4 && (fragileFrom(edge.a, edge.b) || fragileFrom(edge.b, edge.a))
+  }
 
   /** Why a pair is kept apart. One chain's one catalogue id is one film (a feed's, under one title: `catalogueKey`): the
    *  facts each venue publishes of it (a bare re-release dated by its title, "9 to 5 (2026)") never keep its listings

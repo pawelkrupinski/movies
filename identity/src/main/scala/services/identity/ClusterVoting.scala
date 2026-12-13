@@ -181,7 +181,11 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
         val (film, venues) = venuesOf.toSeq.minBy { case (filmId, filmVenues) => (-filmVenues.size, filmId) }
         val total = (venuesOf.values.flatten ++ (own -- venues)).toSet.size
         val bound = RateBounds.lower95(venues.size, total)
-        Option.when(calibration.showsRatings(bound) && !cluster.exists(families.denies(_, film)))(
+        // N2 (experiment): LEAVE-ONE-OUT -- the majority must survive the removal of any single venue backing it: its
+        // bound at k-1 of n-1 still clears the cut, and k-1 still beats the runner-up (a tie is maximally fragile)
+        val runnerUp = venuesOf.iterator.filter(_._1 != film).map(_._2.size).maxOption.getOrElse(0)
+        val robust   = venues.size - 1 > runnerUp && calibration.showsRatings(RateBounds.lower95(venues.size - 1, total - 1))
+        Option.when(calibration.showsRatings(bound) && robust && !cluster.exists(families.denies(_, film)))(
           (film, bound, s"title family's majority film $film: ${venues.size} of $total venue(s), at least ${ResolverDecision.percent(bound)}"))
       } else unanimous(cluster, members, accepted, linked, own)
     }.flatten
