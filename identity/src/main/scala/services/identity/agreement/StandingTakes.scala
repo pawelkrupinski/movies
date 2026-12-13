@@ -17,7 +17,8 @@ import services.identity.vocabulary.Question
  * including new one until it changes"): the take stands over the grown cluster until the agreement settles, and every
  * listing then changes once, straight to the settled take -- unless a joiner was served another film settled in another
  * cluster, or a listing left: then nothing stands, and the cluster is served no film until it settles, unless its take
- * waits on the film the listings left in it were served settled. No bound: the
+ * waits on the film it was served settled (listings having left, others joined that no other cluster serves another
+ * film settled). No bound: the
  * hold ends when its waits do, and every wait does (a question tried and given up on is settled, [[StageWaits.waitsOf]]);
  * past a bound R1 could serve only none, never the new film.
  * A restart holds nothing: what stood before it is not kept -- which cluster has settled since is ([[settledSinceBoot]]), so
@@ -95,18 +96,26 @@ final class StandingTakes {
 
   private def sameFilm(a: ResolverDecision, b: ResolverDecision) = a.film == b.film && a.fallback == b.fallback
 
-  /** Whether `take` takes the film cluster `id` last settled on, over listings all served that film settled. */
+  /** Whether `take` takes the film cluster `id` last settled on, over listings served that film settled and joiners no
+   *  other cluster serves another film settled: some listings having left, others joined (prod UK 2026-12-06, "The Hunger
+   *  Games: Sunrise on the Reaping": one listing left as another joined, and 584 listings went 1300968 -> none -> 1300968). */
   private def keepsSettledFilm(id: String, take: ResolverDecision): Boolean =
-    settledTakes.get(id).exists(settled => sameFilm(settled, take) && take.members.forall(settled.listings))
+    settledTakes.get(id).exists(settled => sameFilm(settled, take) && !joinsAnotherFilm(id, settled, take.members))
+
+  /** Whether a listing of `members` not in cluster `id`'s settled take `before` is served another film settled in another
+   *  cluster: then no take of `id` stands for it. */
+  private def joinsAnotherFilm(id: String, before: ResolverDecision, members: Seq[models.ListingKey]): Boolean = {
+    val joined = members.filterNot(before.listings).toSet
+    joined.nonEmpty && settledTakes.exists { case (other, theirs) =>
+      other != id && !sameFilm(theirs, before) && theirs.members.exists(joined) }
+  }
 
   /** Cluster `id`'s settled take over `members`: its own, or -- listings having joined it, none left -- the same take
    *  over them all, now its settled one, unless a joiner is another cluster's with another film settled. */
   private def standingOver(id: String, members: Seq[models.ListingKey]): Option[ResolverDecision] =
     settledTakes.get(id).flatMap { before =>
-      val joined = members.filterNot(before.listings).toSet
-      if (joined.isEmpty) Option.when(before.members == members)(before)
-      else if (!before.members.forall(members.contains) || settledTakes.exists { case (other, theirs) =>
-          other != id && !sameFilm(theirs, before) && theirs.members.exists(joined) }) None
+      if (members.forall(before.listings)) Option.when(before.members == members)(before)
+      else if (!before.members.forall(members.contains) || joinsAnotherFilm(id, before, members)) None
       else {
         val grown = before.copy(members = members)(before.trace)
         settledTakes(id) = grown

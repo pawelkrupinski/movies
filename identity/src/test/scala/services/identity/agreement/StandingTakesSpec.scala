@@ -152,4 +152,33 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
     served(standing, took(Some(1), muza), took(Some(1), muza), Set(record))._1.film shouldBe None   // another film: nothing stands
   }
+
+  // prod UK 2026-12-06 (build 17b6e9f): "The Hunger Games: Sunrise on the Reaping" settled on 1300968 over 738 listings; in one
+  // scrape Piccadilly Leicester's listing left and Northampton Filmhouse's joined, the take waited on the joiner's answers
+  // still on 1300968, and the cluster was served no film -- a worker settled since boot writes that none, so 584 listings
+  // went 1300968 -> none -> 1300968 (back 2.5 h later); six such films that evening, 1714 listings, 1743 of 2206 UK reversals
+  // in 14 days. A leaver and a joiner at once is the leaver's case and the joiner's case together: the film stands.
+  it should "keep serving the film it settled on while a listing joins as another leaves, the take waiting on that same film" in {
+    val standing = new StandingTakes
+    val agreed   = took(Some(913760), muza, multikino)
+    served(standing, agreed, agreed)
+    val reshaped = took(Some(913760), muza, helios)
+    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+    standing.holdOf("7", reshaped.members) shouldBe None
+    served(standing, took(Some(1), muza, helios), took(Some(1), muza, helios), Set(record))._1.film shouldBe None   // another film: nothing stands
+  }
+
+  // R1 still: the joiner another cluster serves another film settled is never served this one's, a listing having left or not
+  it should "serve no film when the joiner is served another film settled in another cluster" in {
+    val standing = new StandingTakes
+    val palacowe = listing(KinoPalacowe, "Klondike", year = Some(2022))
+    def apply(decisions: ResolverDecision*)(waits: Set[Question]) = {
+      val pass = new AgreementPass(1L, 1)
+      decisions.zip(Seq("7", "8")).foreach { case (d, id) => pass.keys.put(d, id) }
+      standing.served(ModelResolution.of(decisions*), decisions, pass, (id, _) => if (id == "7") waits else Set.empty)
+    }
+    apply(took(Some(913760), muza, multikino), took(Some(2), helios, palacowe))(Set.empty)
+    val reshaped = took(Some(913760), muza, helios)
+    apply(reshaped, took(Some(2), palacowe))(Set(record)).head.film shouldBe None
+  }
 }
