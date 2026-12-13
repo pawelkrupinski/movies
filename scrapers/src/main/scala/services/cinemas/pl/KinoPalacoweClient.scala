@@ -241,53 +241,40 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
   )
 
   private def parseJson(json: String): (Seq[ScreeningEntry], Boolean) = {
-    val root    = Json.parse(json)
-    val hasNext = (root \ "next").asOpt[Boolean].getOrElse(false)
-    val days    = (root \ "results").asOpt[JsArray].map(_.value).getOrElse(Seq.empty)
+    val page    = Json.parse(json).as[KinoPalacoweWire.Page]
+    val entries = page.results.getOrElse(Seq.empty).flatMap(_.subsections.getOrElse(Seq.empty))
+                    .flatMap(_.entries.getOrElse(Seq.empty)).flatMap(parseEntry)
 
-    val entries = days.flatMap { day =>
-      (day \ "subsections").asOpt[JsArray].map(_.value).getOrElse(Seq.empty).flatMap { sub =>
-        (sub \ "entries").asOpt[JsArray].map(_.value).getOrElse(Seq.empty).flatMap(parseEntry)
-      }
-    }
-
-    (entries.toSeq, hasNext)
+    (entries, page.next.getOrElse(false))
   }
 
-  private def parseEntry(entry: JsValue): Option[ScreeningEntry] = {
-    val filmUrl    = (entry \ "url").asOpt[String].filter(_.contains("/filmy/"))
-    val ticketType = (entry \ "ticket_type").asOpt[Int].getOrElse(0)
+  private def parseEntry(entry: KinoPalacoweWire.Entry): Option[ScreeningEntry] = {
+    val filmUrl    = entry.url.filter(_.contains("/filmy/"))
+    val ticketType = entry.ticketType.getOrElse(0)
 
     if (filmUrl.isEmpty || ticketType != 2) None
     else {
-      val rawTitle  = (entry \ "title").asOpt[String].getOrElse("").trim
+      val rawTitle  = entry.title.getOrElse("").trim
       val baseTitle = KinoPalacoweClient.billedTitle(rawTitle)
       val title     = KinoPalacoweClient.cleanTitle(baseTitle, titles)
-      val startDate = (entry \ "start_date").asOpt[String]
-      val startTime = (entry \ "start_time").asOpt[String]
 
       for {
-        dateStr <- startDate
-        timeStr <- startTime
+        dateStr <- entry.startDate
+        timeStr <- entry.startTime
         if title.nonEmpty
       } yield {
         val dateTime  = LocalDateTime.parse(s"${dateStr}T${timeStr}")
-        val photoPath = (entry \ "photo" \ "sizes" \ "lg").asOpt[String]
-                          .filter(_.nonEmpty)
-                          .orElse((entry \ "photo" \ "image").asOpt[String].filter(_.nonEmpty))
-        val room = (entry \ "category").asOpt[String].filter(_.nonEmpty)
-        val lead = (entry \ "lead").asOpt[String].map(tools.TextNormalization.stripHtml).filter(_.nonEmpty)
-        val runtime = (entry \ "duration").asOpt[Int]
-                        .orElse((entry \ "runtime").asOpt[Int])
-                        .orElse((entry \ "length").asOpt[Int])
-                        .orElse(lead.flatMap(runtimeFromProse))
+        val photoPath = entry.photoLarge.filter(_.nonEmpty).orElse(entry.photoImage.filter(_.nonEmpty))
+        val room = entry.category.filter(_.nonEmpty)
+        val lead = entry.lead.map(tools.TextNormalization.stripHtml).filter(_.nonEmpty)
+        val runtime = entry.duration.orElse(entry.runtime).orElse(entry.length).orElse(lead.flatMap(runtimeFromProse))
         ScreeningEntry(
           movieTitle     = title,
           rawTitle       = rawTitle,
           dateTime       = dateTime,
           posterUrl      = photoPath.map(path => if (path.startsWith("http")) path else s"$BaseUrl$path"),
           filmUrl        = filmUrl,
-          bookingUrl     = (entry \ "ticket_url").asOpt[String].filter(_.nonEmpty),
+          bookingUrl     = entry.ticketUrl.filter(_.nonEmpty),
           room           = room,
           runtimeMinutes = runtime,
           // the site's teaser, always cut short: matching-only, the film page's synopsis is the whole text

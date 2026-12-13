@@ -11,6 +11,10 @@ object WireReads {
   def lenient[A: Reads](field: String): Reads[Option[A]] =
     (__ \ field).readNullable[A].orElse(Reads.pure(None))
 
+  /** The value at a nested `path` as `A`, `None` when any step is absent, null or not an `A`. */
+  def lenientAt[A: Reads](path: JsPath): Reads[Option[A]] =
+    path.readNullable[A].orElse(Reads.pure(None))
+
   /** A JSON array's elements that decode as `A`, a malformed element dropped on its own; not an array fails. */
   def lenientSeq[A: Reads]: Reads[Seq[A]] =
     Reads.JsArrayReads.map(_.value.toSeq.flatMap(_.asOpt[A]))
