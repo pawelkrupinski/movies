@@ -30,18 +30,20 @@ esac
 echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUSH_NO_REUSE:-} ratchets=${PREPUSH_RATCHETS_ONLY:-} class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
 [ -z "${GATES_FAIL:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || { echo "py quality: a new function past cognitive 10" >&2; exit 1; }
 [ -z "${GATES_SLOW:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || sleep 30
+[ -z "${RULES_SLOW:-}" ] || [ "${PREPUSH_ONLY%% *}" != allowlists ] || sleep 30
 [ -z "${RATCHET_FAIL:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "coupling: a package cycle edge" >&2; exit 1; }
 [ -z "${RATCHET_HEADING:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { printf '\033[36m▸ pre-push\033[0m the red gate is not judged\n    WARN frozen-rows: 1 row\n    coupling: within x.tsv (1 rows)\nCOMPLEXITY GREW past c.tsv:\n  - cyclomatic a/B.scala:B.run: 11, past the limit 10\n! pre-push sbt FAILED (3s)\n' >&2; exit 1; }
 [ -z "${RATCHET_SLOW:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || sleep 30
 [ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
 '''
 # The stub sbt-warm: records its command and its governor class; a lint run (testOnly) fails on $SBT_FAIL with
-# $SBT_OUT, a compile on $COMPILE_FAIL with $COMPILE_OUT; each appends to the file $SBT_REWRITE / $COMPILE_REWRITE names
+# $SBT_OUT (and sleeps past its bound on $SBT_SLOW, the lint run alone), a compile on $COMPILE_FAIL with $COMPILE_OUT;
+# each appends to the file $SBT_REWRITE / $COMPILE_REWRITE names
 SBT_WARM = r'''#!/usr/bin/env bash
 echo "sbt-warm $*" >> "$STUB_LOG"
 echo "class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
 case "$*" in
-    *testOnly*) [ -z "${SBT_REWRITE:-}" ] || echo rewritten >> "$SBT_REWRITE"; [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
+    *testOnly*) [ -z "${SBT_SLOW:-}" ] || sleep 30; [ -z "${SBT_REWRITE:-}" ] || echo rewritten >> "$SBT_REWRITE"; [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
     *) [ -z "${COMPILE_REWRITE:-}" ] || echo rewritten >> "$COMPILE_REWRITE"; [ -z "${COMPILE_OUT:-}" ] || echo "$COMPILE_OUT"; [ -z "${COMPILE_FAIL:-}" ] ;;
 esac
 '''
@@ -194,8 +196,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(["class=measure", "class=measure"], self.log_lines("class="))
 
     def test_the_bounds_end_a_run_past_them_as_unchecked(self) -> None:
-        self.write("repo/scripts/hooks/pre-push", HOOK.replace("exit 0 ;;\nesac", "exit 0 ;;\nesac\nsleep 30"))
-        done = self.precheck(PRECHECK_RULES_SECONDS="1")
+        done = self.precheck(RULES_SLOW="1", PRECHECK_RULES_SECONDS="1")
         self.assertEqual(2, done.code, done.output)
         self.assertEqual(1, self.count(r"^precheck rules UNCHECKED"))
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK UNCHECKED: rules \([0-9]+ s\)$")
@@ -338,8 +339,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, done.code, done.output)
 
     def test_a_lint_run_past_its_bound_is_unchecked(self) -> None:
-        self.write("repo/scripts/sbt-warm", SBT_WARM.replace('echo "sbt-warm', "sleep 30\necho \"sbt-warm"))
-        done = self.precheck(PRECHECK_LINT_SECONDS="1")
+        done = self.precheck(SBT_SLOW="1", PRECHECK_LINT_SECONDS="1")
         self.assertEqual(2, done.code, done.output)
         self.assertEqual(1, self.count("precheck lints UNCHECKED"))
 
