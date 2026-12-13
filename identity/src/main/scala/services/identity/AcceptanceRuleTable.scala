@@ -112,6 +112,27 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
     (weighing, _) => cut(weighing.weights.calibration, weighing.lentToTheBest))
   private lazy val BestEligible = First(_.eligible, "no eligible candidate", bestDenied)
 
+  /** A film the title shares words with only in its BANNER: every title with a banner ("Exhibition on Screen: …") names,
+   *  after it, nothing of the record's, and every title of the record names words the listing lacks -- the work it names
+   *  is another one of the series. A series' films share its
+   *  director, running time and year: DE "Exhibition on Screen: Renoir und die Liebe" (Ali Ray, 90') is not her
+   *  "Exhibition On Screen: Frida Kahlo". */
+  private lazy val NamesAnotherWork = NeedOf("the title names another work of its banner", (_, scored) => !namesAnotherWork(scored), (_, scored) => titleRelation(scored))
+  private[identity] def namesAnotherWork(scored: Scored): Boolean = scored.category("title").contains("overlap") && {
+    val listing   = scored.listing
+    val works     = (listing.rawTitle.toSeq :+ listing.title).distinct.flatMap(title => title.split(":", 2) match {
+      case Array(_, work) if work.trim.nonEmpty => Some(IdentityMeasures.TitleForm(work))
+      case _                                    => None
+    })
+    val forms     = scored.candidate.film.forms
+    val filmWords = forms.flatMap(_.wordSet).toSet
+    val ownWords  = listing.ownForms.flatMap(_.wordSet).toSet
+    // the record names a work of its own too: none of its titles lies within the listing's words ("Highlander: 40th
+    // Anniversary" carries the whole "Highlander" before its colon)
+    def namesItsOwnWork(form: IdentityMeasures.TitleForm) = form.words.exists(word => word.length >= 4 && !ownWords(word))
+    works.nonEmpty && works.forall(work => (work.wordSet intersect filmWords).isEmpty) && forms.forall(namesItsOwnWork)
+  }
+
   // ── the rules ───────────────────────────────────────────────────────────────────────────────
 
   /** The film whose WORK the listing's whole title is, when TMDB ranks it first, it is the only such candidate, and no
@@ -145,7 +166,8 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
    *  the listing's own evidence reached. */
   private[identity] lazy val FavouredCalibrated = Calibrated.copy(name = "favoured-calibrated", checks = Calibrated.checks ++ List(
     NoneOf("its own facts do not favour it over the runner-up", runnerUpItsFactsDoNotBeat),
-    NoneOf("its title sits inside a closer record", (weighing, best) => closerThan(best, ownReached(weighing, best)))))
+    NoneOf("its title sits inside a closer record", (weighing, best) => closerThan(best, ownReached(weighing, best))),
+    NamesAnotherWork))
 
   /** [[Calibrated]] — unless the title names another candidate by the very same pieces and the pooled FACTS
    *  ([[EvidenceWeights.facts]]) fit that one better: four "Camino dla opornych" whose original title "Santiago" names two
@@ -155,6 +177,7 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
    *  are measured evidence there (a bare "Resident Evil" at 148 venues). Two films the title names by disjoint pieces
    *  ([[IdentityMeasures.namedApart]]) are not namesakes: only the facts may pick one of "Lalka (Dolly)"'s two. */
   private[identity] lazy val UnrivalledCalibrated = Calibrated.copy(name = "unrivalled-calibrated", checks = Calibrated.checks ++ List(
+    NamesAnotherWork,
     NoneOf("its title sits inside a closer record", (weighing, best) => closerThan(best, weighing.eligible)),
     NoneOf("a film the title names alike fits its facts better", namedAlikeAndFittingBetter),
     NoneOf("a festival's bare billing names a newer film alike", newerNamedAlikeByAFestival),
