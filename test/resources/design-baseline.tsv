@@ -108,13 +108,9 @@ effect	scripts/ci/ci_trends.py	2
 effect	scripts/ci/close_mongo_tunnel.py:network	1
 effect	scripts/ci/convergence_forge.py	1
 effect	scripts/ci/convergence_paths.py:files	5
-effect	scripts/ci/convergence_reuse.py	1
 effect	scripts/ci/countries_disagree.py	1
 effect	scripts/ci/countries_disagree.py:files	2
-effect	scripts/ci/coupling_ratchet.py:files	4
-effect	scripts/ci/coupling_renames.py	1
-effect	scripts/ci/coupling_splits.py:files	3
-effect	scripts/ci/coupling_verdicts.py:files	6
+effect	scripts/ci/coupling_splits.py:files	2
 effect	scripts/ci/darwin_sampler.py:files	3
 effect	scripts/ci/decodo-probe.py:network	3
 effect	scripts/ci/drift_diff.py:files	4
@@ -142,11 +138,9 @@ effect	scripts/ci/no_network.py	1
 effect	scripts/ci/population_walk_base.py	1
 effect	scripts/ci/population_walk_base.py:files	1
 effect	scripts/ci/population_walk_diff.py	1
-effect	scripts/ci/precommit_share.py	2
 effect	scripts/ci/pull_pinned_image.py	2
 effect	scripts/ci/python_floor_lint.py	1
 effect	scripts/ci/recording_health.py:files	7
-effect	scripts/ci/retype_rules.py	1
 effect	scripts/ci/runner_cache.py	1
 effect	scripts/ci/runner_cache.py:files	20
 effect	scripts/ci/sbt_guard.py	1

@@ -221,7 +221,7 @@ def snapshot() -> str:
     index = tool_git.Git.here().text("rev-parse", "--git-path", "index").strip()
     with tempfile.TemporaryDirectory() as d:
         env = dict(ci_machine.environment(), GIT_INDEX_FILE=os.path.join(d, "index"))
-        if os.path.exists(index):
+        if ci_machine.exists(index):
             shutil.copy(index, env["GIT_INDEX_FILE"])
         git = tool_git.Git(tool_git.shared_runner(), env, ".")
         git.text("add", "-A")

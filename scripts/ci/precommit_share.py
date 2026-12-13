@@ -30,6 +30,8 @@ import sys
 from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ci_machine  # noqa: E402
 
 SHARES = ("rest", "sbt", "area", "identity", "plan")
 # THE SBT AND AREA SHARES' CHECKS (the owner, 2026-12-04, landing-time item 3): every check that runs sbt -- the sbt check
@@ -78,7 +80,7 @@ Run = Callable[[Sequence[str], Mapping[str, str]], "subprocess.CompletedProcess[
 
 def run(argv: Sequence[str], env: Mapping[str, str]) -> "subprocess.CompletedProcess[str]":
     """A command's stdout captured, its stderr passed on."""
-    return subprocess.run(list(argv), env=dict(env), stdout=subprocess.PIPE, text=True)
+    return ci_machine.run(argv, stdout=ci_machine.PIPE, env=env)
 
 
 class Share:
@@ -157,4 +159,4 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(os.environ)))
+    sys.exit(main(sys.argv[1:], dict(ci_machine.environment())))

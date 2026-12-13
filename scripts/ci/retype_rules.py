@@ -6,8 +6,8 @@ that provably name the same types, with their imports. Used by the gauges-before
 from __future__ import annotations
 
 import re
-import subprocess
 
+import ci_machine
 import tool_git
 from commit_facts import Commit
 
@@ -82,7 +82,7 @@ def explicit_import_of(line: str, names: set[str]) -> bool:
 
 def defines(rev: str, name: str) -> list[str]:
     """The Scala lines at `rev` defining type `name` (a class, trait, object, enum or type), as `git grep` prints them."""
-    done = subprocess.run(["git", "grep", "-hwF", "-e", name, rev, "--", "*.scala"], capture_output=True, text=True)
+    done = ci_machine.run(["git", "grep", "-hwF", "-e", name, rev, "--", "*.scala"], capture_output=True)
     definition = re.compile(rf"\b(class|trait|object|enum|type)\s+{re.escape(name)}\b")
     return [line for line in done.stdout.splitlines() if definition.search(line)]
 

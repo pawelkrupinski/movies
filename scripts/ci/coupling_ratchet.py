@@ -113,6 +113,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # baseline_ratchet.py and trailers.py beside it, tool_python in lib
 import baseline_ratchet  # noqa: E402
+import ci_machine  # noqa: E402
 import trailers  # noqa: E402
 from coupling_growth import DISTANCE_CUT, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
@@ -129,8 +130,7 @@ Renamed = Dict[Tuple[str, str], str]
 
 def refs(current_path: str, fanouts_path: str) -> int:
     """Each frozen class's reference set, `<class><TAB><target>` a line, sorted (the module docstring's `refs`)."""
-    with open(current_path) as f:
-        frozen = of_kind(parse(f.read()), "fanout")
+    frozen = of_kind(parse(ci_machine.read_text(current_path)), "fanout")
     fanouts = read_fanouts(fanouts_path)
     targets = fanouts[1] if fanouts else {}
     for cls in sorted(frozen):
@@ -185,11 +185,6 @@ def rise_refused(rng: str, path: str, header: str, rises: List[str], rose: Calla
         print(f"  - {u}")
     trailers.print_misplaced(rng, "Coupling", path)
     return True
-
-
-def file_text(path: str) -> str:
-    with open(path) as f:
-        return f.read()
 
 
 def recorded_cycles(baseline: Rows, baseline_path: str) -> bool:
@@ -250,8 +245,8 @@ def check_range(rng: str, baseline: Rows, fanouts: Optional[Fanouts], renamed: R
     failed |= check_frozen(rng, before, baseline, split, split_packages, renamed)
     failed |= rise_refused(rng, BASELINE_PATH, f"THE COUPLING BASELINE GREW in {rng} with no `Coupling: <why>` trailer on the"
                            " commit changing it:", growth(before, baseline), lambda a, b: growth(parse(a), parse(b)))
-    if os.path.exists(layers_path):
-        loosened = loosening(parse_layers(file_at(base, LAYERS_PATH)), parse_layers(file_text(layers_path)))
+    if ci_machine.exists(layers_path):
+        loosened = loosening(parse_layers(file_at(base, LAYERS_PATH)), parse_layers(ci_machine.read_text(layers_path)))
         failed |= rise_refused(rng, LAYERS_PATH, f"THE LAYER TABLE LOOSENED in {rng} ({layers_path}) with no `Coupling: <why>`"
                                " trailer on the commit changing it:", loosened,
                                lambda a, b: loosening(parse_layers(a), parse_layers(b)))
@@ -260,10 +255,10 @@ def check_range(rng: str, baseline: Rows, fanouts: Optional[Fanouts], renamed: R
 
 def check(current_path: str, baseline_path: str, ranges: List[str], layers_path: str = LAYERS_PATH,
           edges_path: str = "", fanouts_path: str = "", collaborators_path: str = "") -> int:
-    current, baseline = parse(file_text(current_path)), parse(file_text(baseline_path))
-    ranks = parse_layers(file_text(layers_path))[2] if os.path.exists(layers_path) else {}
+    current, baseline = parse(ci_machine.read_text(current_path)), parse(ci_machine.read_text(baseline_path))
+    ranks = parse_layers(ci_machine.read_text(layers_path))[2] if ci_machine.exists(layers_path) else {}
     fanouts = read_fanouts(fanouts_path)
-    edges: Edges = read_edges(file_text(edges_path)) if edges_path else {}
+    edges: Edges = read_edges(ci_machine.read_text(edges_path)) if edges_path else {}
     failed = recorded_cycles(baseline, baseline_path)
     renamed, rename_notes, rename_refused = renames_of(ranges, current, baseline)
     for note in rename_notes:
@@ -343,7 +338,7 @@ def split_check(current_path: str, fanouts_path: str, original: str, pieces: Lis
     tree>, explained."""
     base = base or default_base()
     before = parse(file_at(base, BASELINE_PATH))
-    measured = parse(with_ceilings(file_text(current_path), [before]))  # what --update would write
+    measured = parse(with_ceilings(ci_machine.read_text(current_path), [before]))  # what --update would write
     fanouts = read_fanouts(fanouts_path)
     rng = f"{base}..{snapshot()}"
     explain: List[SplitExplanation] = []

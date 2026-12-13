@@ -3,7 +3,10 @@
 runs here over an in-memory ci_machine, so none reaches the disk itself."""
 from __future__ import annotations
 
+import contextlib
+import datetime
 import fnmatch
+import io
 import os
 import sys
 import unittest
@@ -14,7 +17,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
+import convergence_reuse  # noqa: E402
+import coupling_ratchet  # noqa: E402
+import coupling_renames  # noqa: E402
 import coupling_rows  # noqa: E402
+import coupling_verdicts  # noqa: E402
 import gating_checks  # noqa: E402
 import js_quality_ratchet  # noqa: E402
 import ci_http_calls  # noqa: E402
@@ -23,7 +30,9 @@ import drift_explorer  # noqa: E402
 import header_tsv  # noqa: E402
 import identity_live_drift  # noqa: E402
 import mirror_pinned_images  # noqa: E402
+import precommit_share  # noqa: E402
 import pull_pinned_image  # noqa: E402
+import retype_rules  # noqa: E402
 import python_floor_lint  # noqa: E402
 import reusable_workflow_inputs  # noqa: E402
 import trend_github  # noqa: E402
@@ -164,6 +173,47 @@ class ReadsThroughTheMachine(unittest.TestCase):
         with InMemoryMachine({os.path.join("c", "k.json"): '{"n": 1}'}).patched(), mock.patch.object(trend_github, "keep_quietly"):
             self.assertEqual({"n": 1}, trend_github.GitHub.cached(github, "k.json", lambda: {"n": 2}))  # pyright: ignore[reportArgumentType]
             self.assertEqual({"n": 2}, trend_github.GitHub.cached(github, "other.json", lambda: {"n": 2}))  # pyright: ignore[reportArgumentType]
+
+    def test_coupling_verdicts_are_recorded_from_the_collaborators_in_memory(self) -> None:
+        machine = InMemoryMachine({"fanouts.tsv": "a.B\t1\n", "collab.tsv": "a.B\tcollaborator\twhy\n"})
+        with machine.patched(), mock.patch.object(coupling_verdicts, "update", return_value=([], [])), \
+                mock.patch.object(coupling_verdicts.baseline_ratchet, "say_rises", return_value=False):
+            self.assertEqual(0, coupling_verdicts.update_all("cur.tsv", "base.tsv", "fanouts.tsv", "collab.tsv"))
+        self.assertEqual(coupling_verdicts.verdict_file({"a.B": coupling_verdicts.COLLABORATOR}), machine.files[coupling_verdicts.VERDICTS_PATH])
+
+    def test_coupling_refs_read_the_current_baseline_in_memory(self) -> None:
+        machine = InMemoryMachine({"cur.tsv": "fanout\ta.B\t10\n", "fanouts.tsv": "a.B\t10\ta.C,a.D\n"})
+        out = io.StringIO()
+        with machine.patched(), contextlib.redirect_stdout(out):
+            self.assertEqual(0, coupling_ratchet.refs("cur.tsv", "fanouts.tsv"))
+        self.assertEqual("a.B\ta.C\na.B\ta.D\n", out.getvalue())
+
+    def test_retype_definitions_come_from_the_machine_runner(self) -> None:
+        done = SimpleNamespace(stdout="  final class Order\nval x = Order\n")
+        with mock.patch.object(ci_machine, "run", return_value=done) as run:
+            self.assertEqual(["  final class Order"], retype_rules.defines("rev", "Order"))
+        self.assertEqual("grep", run.call_args.args[0][1])
+
+    def test_pure_move_lookup_and_source_search_use_the_machine_runner(self) -> None:
+        done = SimpleNamespace(stdout="rev:a/src/main/X.scala\n", returncode=0)
+        with mock.patch.object(ci_machine, "run", return_value=done), \
+                mock.patch.object(coupling_renames, "file_at", return_value="package a.b\n"):
+            self.assertEqual("a/src/main/X.scala", coupling_renames.source_of("rev", "a.b.X"))
+
+    def test_precommit_share_runs_commands_through_the_machine(self) -> None:
+        with mock.patch.object(ci_machine, "run") as run:
+            precommit_share.run(["git", "status"], {"A": "1"})
+        run.assert_called_once_with(["git", "status"], stdout=ci_machine.PIPE, env={"A": "1"})
+
+    def test_find_measures_the_window_from_the_machine_clock(self) -> None:
+        runs = {"workflow_runs": [{"id": 7, "created_at": "2026-01-01T00:00:00Z"}]}
+        found = io.StringIO()
+        with mock.patch.object(ci_machine, "wall", return_value=datetime.datetime(2026, 1, 1, 1, tzinfo=datetime.timezone.utc).timestamp()), \
+                mock.patch.object(convergence_reuse, "key", return_value="k"), mock.patch.object(convergence_reuse, "gh", return_value=runs), \
+                mock.patch.object(convergence_reuse, "repo", return_value="o/r"), mock.patch.object(convergence_reuse, "_is_source", return_value=True), \
+                contextlib.redirect_stdout(found):
+            convergence_reuse.cmd_find({"sha": "s"})  # pyright: ignore[reportArgumentType]
+        self.assertEqual("7\n", found.getvalue())
 
 
 if __name__ == "__main__":

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -33,8 +32,8 @@ Pairs = Set[Tuple[str, str]]
 def source_of(rev: str, cls: str) -> Optional[str]:
     """The production Scala file declaring `cls` (its package clauses its package) at `rev`, None for none."""
     pkg, _, simple = cls.rpartition(".")
-    found = subprocess.run(["git", "grep", "-l", "-E", rf"(class|object|trait|enum)[[:space:]]+{simple}([^[:alnum:]_]|$)",
-                            rev, "--", "*/src/main/*.scala"], capture_output=True, text=True).stdout
+    found = ci_machine.run(["git", "grep", "-l", "-E", rf"(class|object|trait|enum)[[:space:]]+{simple}([^[:alnum:]_]|$)",
+                            rev, "--", "*/src/main/*.scala"], capture_output=True).stdout
     for path in (line.split(":", 1)[1] for line in found.splitlines() if ":" in line):
         if ".".join(re.findall(r"^package\s+([\w.]+)", file_at(rev, path), re.M)) == pkg:
             return path
@@ -95,7 +94,7 @@ class RenameEvidence:
     def pure(self, sha: str) -> bool:
         """Whether scripts/pure-move-check calls commit `sha` a PURE MOVE (exit 0; NOT PURE and undecidable are not)."""
         if sha not in self._pure:
-            done = subprocess.run(tool_python.isolated(pure_move_check(), f"{sha}^..{sha}", "--quiet", python=sys.executable), capture_output=True, text=True)
+            done = ci_machine.run(tool_python.isolated(pure_move_check(), f"{sha}^..{sha}", "--quiet", python=sys.executable), capture_output=True)
             self._pure[sha] = done.returncode == 0
         return self._pure[sha]
 

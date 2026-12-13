@@ -7,10 +7,10 @@ way the file lags the measure (a type new, gone, or turned collaborator) is refu
 trailer: the file never lags, so an update writes only the rows its own change moved."""
 from __future__ import annotations
 
-import os
 from typing import Callable, Dict, List, Mapping, Sequence, Set, Tuple
 
 import baseline_ratchet
+import ci_machine
 from coupling_growth import rises_recorded
 from coupling_rows import read_fanouts, update
 from trailers import text_at as file_at
@@ -150,10 +150,10 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
     coupling-collaborators.tsv) are said; a collaborator that is data now is refused until the file records it, and a
     commit of a range recording it without its own `Coupling:` trailer is refused too. Whether any is refused."""
     fanouts = read_fanouts(fanouts_path)
-    if not collaborators_path or fanouts is None or not os.path.exists(VERDICTS_PATH):
+    if not collaborators_path or fanouts is None or not ci_machine.exists(VERDICTS_PATH):
         return False
-    recorded = parse_verdicts(open(VERDICTS_PATH).read())
-    collaborators_text = open(collaborators_path).read()
+    recorded = parse_verdicts(ci_machine.read_text(VERDICTS_PATH))
+    collaborators_text = ci_machine.read_text(collaborators_path)
     measured = measured_verdicts(collaborators_text, sorted(fanouts[0]))
     to_data, to_collaborator = flips(recorded, measured)
     for note in flip_notes(to_collaborator, logic_whys(collaborators_text, sorted(fanouts[0])), risen, fanouts[1]):
@@ -163,7 +163,7 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
     for rng in ranges:
         base = rng.split("..")[0]
         failed |= rise_refused(rng, VERDICTS_PATH, f"A TYPE MOVED INTO THE DATA BUCKET in {rng} with no `Coupling: <why>` trailer"
-                               " on the commit recording it:", verdict_rises(file_at(base, VERDICTS_PATH), open(VERDICTS_PATH).read()),
+                               " on the commit recording it:", verdict_rises(file_at(base, VERDICTS_PATH), ci_machine.read_text(VERDICTS_PATH)),
                                verdict_rises)
     return failed
 
@@ -174,6 +174,5 @@ def update_all(current_path: str, baseline_path: str, fanouts_path: str, collabo
     code = 1 if baseline_ratchet.say_rises("coupling_ratchet", baseline_path, rises_recorded(sides, written)) else 0  # files written all the same
     fanouts = read_fanouts(fanouts_path)
     if collaborators_path and fanouts is not None:
-        with open(VERDICTS_PATH, "w") as f:
-            f.write(verdict_file(measured_verdicts(open(collaborators_path).read(), sorted(fanouts[0]))))
+        ci_machine.write_text(VERDICTS_PATH, verdict_file(measured_verdicts(ci_machine.read_text(collaborators_path), sorted(fanouts[0]))))
     return code

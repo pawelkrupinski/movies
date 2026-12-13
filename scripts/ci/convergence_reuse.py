@@ -386,7 +386,7 @@ def cmd_find(opts: Opts) -> int:
         mine = key(opts["sha"])
         answer: Dict[str, Any] = gh("api", f"repos/{repo()}/actions/runs?workflow={WORKFLOW_FILE}&status=success&per_page={FIND_RUNS}") or {}
         runs: List[Status] = answer.get("workflow_runs") or []
-        now = datetime.datetime.now(datetime.timezone.utc)
+        now = datetime.datetime.fromtimestamp(ci_machine.wall(), datetime.timezone.utc)
         for run in runs:
             if _older_than_window(run, now):
                 break
