@@ -23,15 +23,18 @@ so long-running servers (scripts/sbt-warm --serve, scripts/local-mirror/mirror.s
 It reads the command, not the shell: what it cannot tokenize is allowed, and a broken guard never blocks (exit 0).
 Self-test: scripts/claude-hooks/unbounded-poll-guard-test.sh.
 """
+import io
 import os
 import re
 import shlex
 import sys
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from cli import hook_event  # noqa: E402
 from cli import shell_words as _shell_words  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 shell: Any = _shell_words  # the reader's helpers, typed as loosely as this guard's own
 
@@ -183,9 +186,9 @@ def grep_target(condition: "List[str]") -> "Optional[str]":
     return f"{shlex.quote(file)} {how}"
 
 
-def expand_variables(path: str, assigned: "Dict[str, str]") -> str:
+def expand_variables(path: str, assigned: "Dict[str, str]", env: "Mapping[str, str]") -> str:
     return re.sub(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?",
-                  lambda m: assigned.get(m.group(1), os.environ.get(m.group(1), m.group(0))), path)
+                  lambda m: assigned.get(m.group(1), env.get(m.group(1), m.group(0))), path)
 
 
 def assignments(words: "List[str]") -> "Dict[str, str]":
@@ -280,23 +283,23 @@ def written_files(command: str, depth: int, check: "Callable[[str, int], None]")
 
 
 class Reader:
-    def __init__(self, cwd: "Optional[str]") -> None:
+    def __init__(self, cwd: "Optional[str]", files: Files, env: "Mapping[str, str]") -> None:
         self.cwd = cwd or os.getcwd()
+        self.files, self.env = files, env
 
     def script_text(self, path: str, assigned: "Dict[str, str]", written: "Dict[str, str]") -> "Optional[str]":
-        expanded = os.path.expanduser(expand_variables(path, assigned))
+        expanded = os.path.expanduser(expand_variables(path, assigned, self.env))
         if expanded in written:
             return written[expanded]
         if "$" in expanded:
             return None
         full = os.path.realpath(os.path.join(self.cwd, expanded))
-        if not SCRATCH.search(full) or not os.path.isfile(full):
+        if not SCRATCH.search(full) or not self.files.is_file(full):
             return None
         try:
-            if os.path.getsize(full) > MAX_SCRIPT_BYTES:
+            if self.files.size(full) > MAX_SCRIPT_BYTES:
                 return None
-            with open(full, errors="replace") as handle:
-                return handle.read()
+            return io.StringIO(self.files.read_text(full, errors="replace"), newline=None).read()
         except OSError:
             return None
 
@@ -334,7 +337,7 @@ class Reader:
         assigned = assignments(words)
         # written files are keyed by the path as written; also by the path with its variables expanded
         for path in list(written):
-            written[expand_variables(path, assigned)] = written[path]
+            written[expand_variables(path, assigned, self.env)] = written[path]
         where = positions(words)
         bounded = False
         index = 0
@@ -377,7 +380,7 @@ def main():
         if tool_input.get("run_in_background") is not True and not backgrounds_itself(command):
             return 0
         try:
-            Reader(event.get("cwd")).check(command)
+            Reader(event.get("cwd"), Files.here(), machine.environment()).check(command)
         except Finding as finding:
             fix = f" Here: `{finding.fix}`." if finding.fix else ""
             print(f"unbounded-poll-guard: a background {finding.what}.{fix} {ADVICE}", file=sys.stderr)
