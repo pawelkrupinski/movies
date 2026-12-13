@@ -1145,6 +1145,7 @@ services.cinemas.common.WebediaBoxOffice	collaborator
 services.cinemas.common.WebediaMarket	data
 services.cinemas.common.WebediaShowtimesClient	collaborator
 services.cinemas.common.WebediaShowtimesPage	collaborator
+services.cinemas.common.WireReads	data
 services.cinemas.common.WixEventsClient	collaborator
 services.cinemas.common.WixFilmLine	collaborator
 services.cinemas.common.ZyteApiException	data
@@ -1180,9 +1181,12 @@ services.cinemas.pl.BokClient	collaborator
 services.cinemas.pl.CharlieMonroeClient	collaborator
 services.cinemas.pl.Cinema1Client	collaborator
 services.cinemas.pl.Cinema1Id$package	data
+services.cinemas.pl.Cinema1Wire	collaborator
 services.cinemas.pl.CinemaCityClient	collaborator
+services.cinemas.pl.CinemaCityFilmPage	data
 services.cinemas.pl.CinemaCityId$package	data
 services.cinemas.pl.CinemaCityScraper	collaborator
+services.cinemas.pl.CinemaCityWire	collaborator
 services.cinemas.pl.CyfroweKinoClient	collaborator
 services.cinemas.pl.CytadelaClient	collaborator
 services.cinemas.pl.DcfClient	collaborator
@@ -1253,6 +1257,7 @@ services.cinemas.pl.KinoNarewClient	collaborator
 services.cinemas.pl.KinoNowaFalaClient	collaborator
 services.cinemas.pl.KinoOrzelClient	collaborator
 services.cinemas.pl.KinoPalacoweClient	collaborator
+services.cinemas.pl.KinoPalacoweWire	data
 services.cinemas.pl.KinoParadoxClient	collaborator
 services.cinemas.pl.KinoParczewClient	collaborator
 services.cinemas.pl.KinoPatriaClient	collaborator

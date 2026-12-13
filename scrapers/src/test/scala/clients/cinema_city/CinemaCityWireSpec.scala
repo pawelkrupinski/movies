@@ -4,7 +4,8 @@ import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
-import services.cinemas.pl.{CinemaCityClient, CinemaCityWire}
+import services.cinemas.common.SiteFilmId
+import services.cinemas.pl.{CinemaCityClient, CinemaCityFilmPage, CinemaCityWire}
 import java.time.LocalDate
 
 class CinemaCityWireSpec extends AnyFlatSpec with Matchers {
@@ -22,13 +23,13 @@ class CinemaCityWireSpec extends AnyFlatSpec with Matchers {
 
   it should "decode a film with only the optional fields missing" in {
     val day = Json.parse("""{"body":{"films":[{"id":"1"}],"events":[{}]}}""").as[DayResponse]
-    day.films shouldBe Seq(Film(Some("1"), None, None, None, None, None, None))
+    day.films shouldBe Seq(Film(Some(SiteFilmId("1")), None, None, None, None, None, None))
     day.events shouldBe Seq(Event(None, None, None, None, None))
   }
 
   it should "decode a malformed entry (not an object) as all-absent, which the mapping drops" in {
     val day = Json.parse("""{"body":{"films":["x",{"id":"1","name":"A"}],"events":[7]}}""").as[DayResponse]
-    day.films.flatMap(_.id) shouldBe Seq("1")
+    day.films.flatMap(_.id) shouldBe Seq(SiteFilmId("1"))
   }
 
   it should "read releaseYear as a String or an Int, and a non-numeric one as absent" in {
@@ -57,10 +58,10 @@ class CinemaCityWireSpec extends AnyFlatSpec with Matchers {
 
   "parseDetails" should "take the trailer from a Video media entry when videoLink is empty" in {
     val html = """var filmDetails = {"videoLink":"","mediaList":[{"type":"Image","url":"x"},{"type":"Video","url":"https://youtu.be/dQw4w9WgXcQ"}]};"""
-    CinemaCityClient.parseDetails(html).trailerUrl.isDefined shouldBe true
+    CinemaCityFilmPage.parseDetails(html).trailerUrl.isDefined shouldBe true
   }
 
   it should "give an empty detail for a page without the blob" in {
-    CinemaCityClient.parseDetails("<html></html>") shouldBe CinemaCityClient.Details.empty
+    CinemaCityFilmPage.parseDetails("<html></html>") shouldBe CinemaCityFilmPage.Details.empty
   }
 }

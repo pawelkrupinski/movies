@@ -119,7 +119,7 @@ object Cinema1Client {
         movieId  <- s.movieId
         screenId <- s.screenId
         dt       <- s.screeningTimeFrom.flatMap(t => TimeValue.of(OffsetDateTime.parse(t).toLocalDateTime))
-      } yield RawScreening(SiteScreeningId(id), SiteFilmId(movieId), SiteScreenId(screenId), dt, formatOf(s))
+      } yield RawScreening(SiteScreeningId(id), movieId, screenId, dt, formatOf(s))
     }
 
   // `printType` ("2D"/"3D"/…) is almost always the unremarkable "2D" default,

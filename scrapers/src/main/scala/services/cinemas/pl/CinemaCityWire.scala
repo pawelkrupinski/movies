@@ -2,6 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
+import services.cinemas.common.SiteFilmId
 import services.cinemas.common.WireReads.{lenient, lenientIntOrString, lenientSeq, lenientSeqField}
 
 /** The wire shapes of Cinema City's quickbook data API and film pages, as the site sends them. Every field the
@@ -12,12 +13,12 @@ object CinemaCityWire {
   final case class DatesResponse(dates: Seq[String])
 
   /** One entry of `body.films` (a malformed one is dropped on its own by [[DayResponse]]'s reads). */
-  final case class Film(id: Option[String], name: Option[String], posterLink: Option[String], videoLink: Option[String],
+  final case class Film(id: Option[SiteFilmId], name: Option[String], posterLink: Option[String], videoLink: Option[String],
                         link: Option[String], length: Option[Int], releaseYear: Option[Int])
 
   /** One entry of `body.events`: a screening of film `filmId`. */
-  final case class Event(filmId: Option[String], eventDateTime: Option[String], bookingLink: Option[String],
-                         auditorium: Option[String], attributeIds: Option[Seq[String]])
+  final case class Event(filmId: Option[SiteFilmId], eventDateTime: Option[String], bookingLink: Option[String],
+                         auditorium: Option[String], attributes: Option[Seq[String]])  // wire name `attributeIds`
 
   /** `body` of `film-events/in-cinema/.../at-date/...`; both lists are required (a body without them is a failed read). */
   final case class DayResponse(films: Seq[Film], events: Seq[Event])
@@ -32,12 +33,12 @@ object CinemaCityWire {
   given Reads[DatesResponse] = (__ \ "body" \ "dates").read[Seq[String]].map(DatesResponse(_))
 
   private given Reads[Film] = (
-    lenient[String]("id") and lenient[String]("name") and lenient[String]("posterLink") and lenient[String]("videoLink") and
+    lenient[String]("id").map(_.map(SiteFilmId(_))) and lenient[String]("name") and lenient[String]("posterLink") and lenient[String]("videoLink") and
       lenient[String]("link") and lenient[Int]("length") and lenientIntOrString("releaseYear")
   )(Film.apply)
 
   private given Reads[Event] = (
-    lenient[String]("filmId") and lenient[String]("eventDateTime") and lenient[String]("bookingLink") and
+    lenient[String]("filmId").map(_.map(SiteFilmId(_))) and lenient[String]("eventDateTime") and lenient[String]("bookingLink") and
       lenient[String]("auditorium") and lenient[Seq[String]]("attributeIds")
   )(Event.apply)
 

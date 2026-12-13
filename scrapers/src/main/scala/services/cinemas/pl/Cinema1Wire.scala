@@ -2,6 +2,7 @@ package services.cinemas.pl
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
+import services.cinemas.common.{SiteFilmId, SiteScreenId}
 import services.cinemas.common.WireReads.{lenient, lenientSeq, trimmedText}
 
 /** The wire shapes of Cinema1's "POSitive Cinema" REST API (`restapi.cinemaone.pl`). Every field the client
@@ -9,7 +10,7 @@ import services.cinemas.common.WireReads.{lenient, lenientSeq, trimmedText}
 object Cinema1Wire {
 
   /** One entry of `/cinema/{id}/screening`. */
-  final case class Screening(id: Option[String], movieId: Option[String], screenId: Option[String],
+  final case class Screening(id: Option[String], movieId: Option[SiteFilmId], screenId: Option[SiteScreenId],
                              screeningTimeFrom: Option[String], printType: Option[String], speakingType: Option[String])
 
   /** One entry of `/cinema/{id}/screenhead`: a room. */
@@ -25,7 +26,7 @@ object Cinema1Wire {
                          originalTitle: Option[String], premiereDate: Option[String])
 
   given Reads[Screening] = (
-    lenient[String]("id") and lenient[String]("movieId") and lenient[String]("screenId") and
+    lenient[String]("id") and lenient[String]("movieId").map(_.map(SiteFilmId(_))) and lenient[String]("screenId").map(_.map(SiteScreenId(_))) and
       lenient[String]("screeningTimeFrom") and lenient[String]("printType") and lenient[String]("speakingType")
   )(Screening.apply)
 
