@@ -85,7 +85,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
                                  edges: Seq[ResolverEdge]): ResolverEdge => Boolean = {
     val byId = members.map(node => node.id -> node).toMap
     val segment = edges.filter(edge => edge.must && edge.tier == 4)
-    def bare(id: NodeId) = byId.get(id).exists(node => !node.evidence.measured.publishesAFact) && !families.bestOf.contains(id)
+    def bare(id: NodeId) = byId.get(id).exists(node => !node.evidence.measured.publishesAFact)
     // each bare node's tier-4 partners holding a film, by film: the venues backing each, its own aside
     val backing: Map[NodeId, Map[TmdbId, Set[String]]] = segment.flatMap { edge =>
       Seq(edge.a -> edge.b, edge.b -> edge.a).filter { case (node, _) => bare(node) }
