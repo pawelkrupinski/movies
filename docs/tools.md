@@ -473,7 +473,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/flip_timeline.py` | ONE LISTING'S FLIP TIMELINE (scripts/flip-timeline). | `python3 scripts/flip_timeline.py` | 7 tools | flip_timeline_test.py | Python |
 | `scripts/flip_timeline_gather.py` | The outside reads of flip_timeline.py (scripts/flip-timeline), every call through `run` as listing_history's: the | `imported` | 1 tool | - | Python |
 | `scripts/flip_timeline_model.py` | The data model of flip_timeline.py (scripts/flip-timeline): title patterns, the clock formats, a projection's summary | `imported` | 4 tools | - | Python |
-| `scripts/flip_timeline_outside.py` | listing_history's helpers (scripts/listing_history.py: the runner, the mirror and log endpoints, the title folding) under | `imported` | 3 tools | - | Python |
+| `scripts/flip_timeline_outside.py` | listing_history's helpers (scripts/listing_history.py: the runner, the mirror and log endpoints, the title folding) under | `imported` | 4 tools | - | Python |
 | `scripts/flip_timeline_queries.py` | The mirror scripts of flip_timeline.py (scripts/flip-timeline): one mongosh script per read, under a header of constants. | `imported` | 2 tools | - | Python |
 | `scripts/flip_timeline_render.py` | The printed forms of flip_timeline.py (scripts/flip-timeline): one listing's timeline with its reversals, and the --all | `imported` | 1 tool | - | Python |
 | `scripts/flip_timeline_reversals.py` | The reversals of flip_timeline.py (scripts/flip-timeline): each X -> Y -> X of one listing, and the class (first match | `imported` | 3 tools | - | Python |
@@ -702,11 +702,11 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mongo/mongo_local.py` | THE LOCAL, PASSWORD-FREE MONGO the prod mirror, the it/ suites and the identity tools share (scripts/lib; | `imported` | 12 tools | - | Python |
 | `scripts/lib/mongo/port_probe.py` | WHETHER SOMETHING ANSWERS ON A LOCAL PORT, injected (scripts/lib; CLAUDE.md, "Injected effects": the network reaches a | `imported` | 8 tools | port_probe_test.py | Python |
 | `scripts/lib/mongo/prod_tunnel.py` | HOW A LAPTOP REACHES PROD MONGO (scripts/lib; CLAUDE.md, "Injected effects"): the tool scripts/local-mirror/prod-tunnel.sh | `scripts/lib/mongo/prod_tunnel.py` | 10 tools | prod_tunnel_test.py | Python |
-| `scripts/local-mirror/freshness` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py) | `scripts/local-mirror/freshness` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 30 tools | freshness_test.py | KEEP |
-| `scripts/local-mirror/freshness.py` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (identity-slice --prod-mirror, listing-history, ...) | `scripts/local-mirror/freshness.py` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 30 tools | freshness_test.py | Python |
+| `scripts/local-mirror/freshness` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py) | `scripts/local-mirror/freshness` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 31 tools | freshness_test.py | KEEP |
+| `scripts/local-mirror/freshness.py` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (identity-slice --prod-mirror, listing-history, ...) | `scripts/local-mirror/freshness.py` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 31 tools | freshness_test.py | Python |
 | `scripts/local-mirror/local-mongo.sh` | The one place that knows how to make the local mirror Mongo reachable | `scripts/local-mirror/local-mongo.sh` | 1 tool | - | KEEP |
 | `scripts/local-mirror/log-path.sh` | Where the launchd agent's stdout/stderr land | `sourced` | 3 tools | - | KEEP |
-| `scripts/local-mirror/mirror.py` | Keep a local mirror of prod's /debug data in sync, continuously, so the dev `/debug` pages read from a fast LAN Mongo | `scripts/local-mirror/mirror.py` | wf ci, mirror-pinned-images; skill CLAUDE.md, agent-ops, identity-investigation; 75 tools | mirror_test.py | Python |
+| `scripts/local-mirror/mirror.py` | Keep a local mirror of prod's /debug data in sync, continuously, so the dev `/debug` pages read from a fast LAN Mongo | `scripts/local-mirror/mirror.py` | wf ci, mirror-pinned-images; skill CLAUDE.md, agent-ops, identity-investigation; 76 tools | mirror_test.py | Python |
 | `scripts/local-mirror/mirror.sh` | Keep a local mirror of prod's /debug data in sync, continuously (mirror.py beside it; this name is what service.sh and the README run) | `scripts/local-mirror/mirror.sh` | 11 tools | mirror_test.py | KEEP |
 | `scripts/local-mirror/mirror_keeper.py` | THE PROD TUNNEL'S ONE OWNER (mirror.py --keep-tunnel), a child process of the daemon: the only thing that opens, | `imported` | 1 tool | mirror_keeper_test.py | Python |
 | `scripts/local-mirror/mirror_settings.py` | WHAT EVERY PROCESS OF THE MIRROR DAEMON SHARES (mirror.py): its endpoints and knobs, read once from the environment | `imported` | 4 tools | - | Python |
@@ -767,7 +767,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/deploy_decide.py` | What `bin/deploy` DECIDES from what it measured (infra/bin/deploy; unit-tested in infra/test/test_deploy.py): how to | `imported` | 2 tools | - | Python |
 | `infra/bin/deploy_parse.py` | What the host's scripts print, read back (infra/bin/deploy, deploy_scripts.py; unit-tested in | `imported` | 2 tools | - | Python |
 | `infra/bin/deploy_scripts.py` | The shell scripts `bin/deploy` runs on the host, each over one ssh session (`remote` appends nothing: every reply | `imported` | 2 tools | - | Python |
-| `infra/bin/fetch-gitops` | Put the GitOps manifests where the deploy specs expect them | `infra/bin/fetch-gitops` | wf nix-update; hook pre-push; agentctl; skill CLAUDE.md; 11 tools | fetch-gitops-test.sh | KEEP |
+| `infra/bin/fetch-gitops` | Put the GitOps manifests where the deploy specs expect them | `infra/bin/fetch-gitops` | wf nix-update; hook pre-push; agentctl; skill CLAUDE.md; 12 tools | fetch-gitops-test.sh | KEEP |
 | `infra/bin/fleet-ssh` | Reach any host this flake declares, at the address `fleet_hosts.py` gives it -- as YOURSELF, | `infra/bin/fleet-ssh` | wf nix-stage-closures; 4 tools | fleet_ssh_test.py | Python |
 | `infra/bin/fleet_hosts.py` | WHERE A HOST IS, answered from the flake and from nowhere else. | `imported` | wf nix-stage-closures; 3 tools | - | Python |
 | `infra/bin/flux-rotate-deploy-keys` | rotate the kinowo cluster Flux's GitHub deploy keys (read and write) for movies-gitops, keys first, old keys last. | `infra/bin/flux-rotate-deploy-keys` | 1 tool | flux_rotate_deploy_keys_test.py | KEEP |
@@ -858,7 +858,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (197)
+## Dev (199)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -1029,6 +1029,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/scalafix_move.py` | Move a class to another package, its references rewritten compiler-checked (scalafix MoveSymbol). | `scripts/scalafix_move.py` | 1 tool | scalafix_move_test.py | Python |
 | `scripts/scalafix_organize.py` | Organise imports with scalafix (.scalafix.conf: OrganizeImports, Scala 3 dialect), never by hand. | `scripts/scalafix_organize.py` | 1 tool | scalafix_organize_test.py | Python |
 | `scripts/scalafix_tree_fixture.py` | What scalafix_move_test.py and scalafix_organize_test.py share: a scratch checkout of a few Scala sources, the kept | `imported` | by hand | - | Python |
+| `scripts/scrape-cycle` | The scrape cycle per country (configured and measured) and how long title families take to go quiet for one cycle | `scripts/scrape-cycle` | 1 tool | scrape_cycle_test.py | - |
+| `scripts/scrape_cycle.py` | THE SCRAPE CYCLE OF A COUNTRY, AND HOW LONG ITS TITLE FAMILIES TAKE TO GO QUIET (scripts/scrape-cycle). | `python3 scripts/scrape_cycle.py` | 1 tool | scrape_cycle_test.py | Python |
 | `scripts/scratch-git.sh` | Throwaway git repositories for the shell test scripts — and nothing else, ever | `bash scripts/scratch-git.sh` | 2 tools | scratch-git-test.sh | KEEP |
 | `scripts/scratch-zinc.sh` | A stand-in Zinc analysis for the shell test scripts: what scripts/zinc_orphans.py reads of a real one | `bash scripts/scratch-zinc.sh` | 1 tool | - | KEEP |
 | `scripts/shell-spec.sh` | The assertion harness the shell test scripts share | `scripts/shell-spec.sh` | wf android; 7 tools | shell-spec-test.sh | KEEP |
