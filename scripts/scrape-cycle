@@ -1,0 +1,4 @@
+#!/bin/sh
+# Purpose: The scrape cycle per country (configured and measured) and how long title families take to go quiet for one cycle
+# scripts/scrape_cycle.py is the tool, its header (`--help`) says what it does, and how.
+exec python3 -I -B "$(dirname "$0")/scrape_cycle.py" "$@"
