@@ -76,12 +76,12 @@ private[uk] object TicketTailorPages {
       case other                 => (other, None)
     }
     val (filmAndNote, imax) = named match {
-      case Imax(film, format) => (film, List(format.trim))
-      case other              => (other, Nil)
+      case Imax(film, format) => (film, Some(format.trim))
+      case other              => (other, None)
     }
     filmAndNote match {
-      case Reissue(film) => Billing(film, imax :+ "Reissue", certificate)
-      case film          => Billing(film, imax, certificate)
+      case Reissue(film) => Billing(film, imax.fold(List("Reissue"))(List(_, "Reissue")), certificate)
+      case film          => Billing(film, imax.toList, certificate)
     }
   }
 }

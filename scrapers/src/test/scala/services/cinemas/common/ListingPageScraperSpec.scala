@@ -13,7 +13,7 @@ class ListingPageScraperSpec extends AnyFlatSpec with Matchers {
 
   /** Answers the one page with its URL as the body, so the parse can show what it was given. */
   private class PageFetch extends GetOnlyHttpFetch {
-    var reads: List[String] = Nil
+    var reads: Vector[String] = Vector.empty
     def get(url: String): String = { reads = reads :+ url; s"<html>$url</html>" }
   }
 

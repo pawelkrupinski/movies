@@ -115,7 +115,7 @@ class Bilety24OrganizerClientSpec
         |</body></html>""".stripMargin
     val movies = Bilety24OrganizerClient.parse(html, KinoForumBoleslawiec, titleNormalizer)
     movies.map(_.movie.title) shouldBe Seq("Monterey Pop")
-    movies.head.showtimes.map(_.format).toSet shouldBe Set(List.empty[String])
+    movies.head.showtimes.map(_.format).toSet shouldBe Set(Nil)
   }
 
   it should "list each screening once, although the page links it twice (event page + buy button)" in {
