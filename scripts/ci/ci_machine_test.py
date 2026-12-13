@@ -31,6 +31,16 @@ class Files(unittest.TestCase):
             with self.assertRaises(UnicodeDecodeError):
                 ci_machine.read_text(path, encoding="utf-8")
 
+    def test_glob_is_sorted_and_spans_directories_only_when_recursive(self) -> None:
+        with ci_machine.scratch() as directory:
+            for name in ("b/x.json", "a/y/x.json"):
+                os.makedirs(os.path.dirname(os.path.join(directory, name)), exist_ok=True)
+                ci_machine.write_text(os.path.join(directory, name), "{}", encoding="utf-8")
+            pattern = os.path.join(directory, "**", "x.json")
+            self.assertEqual([os.path.join(directory, "b", "x.json")], ci_machine.glob(pattern))
+            self.assertEqual([os.path.join(directory, "a", "y", "x.json"), os.path.join(directory, "b", "x.json")],
+                             ci_machine.glob(pattern, recursive=True))
+
     def test_scratch_is_removed_after_the_block(self) -> None:
         with ci_machine.scratch() as directory:
             self.assertTrue(os.path.isdir(directory))

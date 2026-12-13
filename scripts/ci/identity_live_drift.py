@@ -28,7 +28,6 @@ Test: python3 scripts/ci/identity_live_drift_test.py
 """
 import argparse
 import datetime
-import glob
 import json
 import os
 import sys
@@ -44,9 +43,8 @@ KINDS = ("lost", "gained", "changed")
 def reports(directory):
     """Every country's report under `directory`, by country."""
     found = {}
-    for path in sorted(glob.glob(os.path.join(directory, "**", "live-drift-*.json"), recursive=True)):
-        with open(path, encoding="utf-8") as handle:
-            report = json.load(handle)
+    for path in ci_machine.glob(os.path.join(directory, "**", "live-drift-*.json"), recursive=True):
+        report = json.loads(ci_machine.read_text(path, encoding="utf-8"))
         found[report["country"]] = report
     return found
 

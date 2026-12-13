@@ -8,6 +8,8 @@ import os
 import re
 from typing import Dict, Iterable, List, Optional, Pattern, Sequence, Tuple
 
+import ci_machine
+
 Attributes = Dict[str, str]
 # One job of a workflow: (name pattern, the length of its literal name, its ceiling in minutes or None).
 Ceiling = Tuple[Pattern[str], int, Optional[int]]
@@ -101,10 +103,9 @@ def workflow_ceilings(path: str, root: str = WORKFLOWS, seen: Tuple[str, ...] = 
     """(name pattern, its literal length, ceiling) for each job of a workflow and of the workflows it calls. The
     ceiling is minutes, or None for a call (it runs no steps itself) or an expression (its job echoes it)."""
     file = os.path.join(root, os.path.basename(path))
-    if file in seen or not os.path.isfile(file):
+    if file in seen or not ci_machine.is_file(file):
         return []
-    with open(file, encoding="utf-8") as handle:
-        jobs = workflow_jobs(handle.read())
+    jobs = workflow_jobs(ci_machine.read_text(file, encoding="utf-8"))
     found: List[Ceiling] = []
     for key, (attrs, _) in jobs.items():
         pattern, length = name_pattern(key, attrs)

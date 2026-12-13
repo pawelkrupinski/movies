@@ -24,7 +24,6 @@ scripts/identity_judge_cards_test.py."""
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from dataclasses import dataclass, field
 from typing import List, Mapping, Optional
@@ -34,6 +33,7 @@ from processes import machine  # noqa: E402
 from identity_tooling.ci import identity_ref_trees  # noqa: E402
 from cli import tool_cli  # noqa: E402
 from cli import tool_countries  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 
 TOOL = "identity-judge-cards"
@@ -47,6 +47,7 @@ def usage() -> str:
 
 @dataclass
 class Options:
+    files: Files
     fixtures: str = ""
     countries: List[str] = field(default_factory=lambda: [])
     passed: List[str] = field(default_factory=lambda: [])
@@ -61,7 +62,7 @@ class Options:
             if flag == "--fixtures":
                 self.fixtures = value
             else:
-                os.makedirs(value, exist_ok=True)
+                self.files.make_directories(value)
                 self.passed += [flag, os.path.realpath(value)]
             i += 1
         elif flag in ("--all", "--offline"):
@@ -77,7 +78,7 @@ def with_vault_key(argv: List[str], env: Mapping[str, str]) -> Optional[int]:
     is no secrets CLI to read it with. None: go on."""
     if "--live" not in argv or env.get("TMDB_API_KEY"):
         return None
-    if shutil.which("secrets", path=env.get("PATH")) is None:
+    if machine.on_path("secrets", env.get("PATH")) is None:
         print("[vault] TMDB_API_KEY not set, and no `secrets` CLI on PATH to read it from the vault", file=sys.stderr)
         return 1
     os.execvpe("secrets", ["secrets", "run", "movies", "TMDB_API_KEY", "--", os.path.join(HERE, TOOL), *argv],
@@ -99,16 +100,16 @@ def cards(o: Options, env: Mapping[str, str]) -> int:
                                 *o.passed])
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         sys.stdout.write(usage())
         return 0
     vault = with_vault_key(argv, env)
     if vault is not None:
         return vault
-    code, o = tool_cli.parse_call(TOOL, usage(), lambda: tool_cli.read_options(Options(), argv, usage(), Options.word))
+    code, o = tool_cli.parse_call(TOOL, usage(), lambda: tool_cli.read_options(Options(files), argv, usage(), Options.word))
     return cards(o, env) if o is not None else code or 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment()))
+    sys.exit(main(sys.argv[1:], machine.environment(), Files.here()))

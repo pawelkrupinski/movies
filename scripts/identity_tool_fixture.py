@@ -39,11 +39,12 @@ def tool_repo(case: cli_harness.ToolCase, scripts: Sequence[str], tool_files: Se
     each a one-line stand-in, build.sbt `base_build` at the first commit and `head_build` at the second."""
     checkout = case.path("repo")
     # the tools with every module they import; scripts/lib whole besides, for the shell shims that call its tools by path
-    case.sandbox("repo", *tools_held(Files.here(), scripts))
+    files = Files.here()
+    case.sandbox("repo", *tools_held(files, scripts))
     for relative in tool_files:
         case.write(f"repo/{relative}", f"// {relative}\n")
     for tree in ("common/src", "identity/src", "testkit/src"):
-        os.makedirs(os.path.join(checkout, tree), exist_ok=True)
+        files.make_directories(os.path.join(checkout, tree))
     case.write("repo/build.sbt", base_build)
     case.repo("repo")
     case.git(checkout, "add", "-A")

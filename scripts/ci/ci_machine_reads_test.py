@@ -8,6 +8,7 @@ import os
 import sys
 import unittest
 from contextlib import AbstractContextManager
+from types import SimpleNamespace
 from typing import Any, Dict, Iterator, List, Optional
 from unittest import mock
 
@@ -20,10 +21,14 @@ import ci_http_calls  # noqa: E402
 import corpus_shape_diff  # noqa: E402
 import drift_explorer  # noqa: E402
 import header_tsv  # noqa: E402
+import identity_live_drift  # noqa: E402
 import mirror_pinned_images  # noqa: E402
 import pull_pinned_image  # noqa: E402
 import python_floor_lint  # noqa: E402
 import reusable_workflow_inputs  # noqa: E402
+import trend_github  # noqa: E402
+import workflow_ceilings  # noqa: E402
+import workflow_steps  # noqa: E402
 
 
 class InMemoryMachine:
@@ -43,6 +48,9 @@ class InMemoryMachine:
     def exists(self, path: str) -> bool:
         return path in self.files
 
+    def is_file(self, path: str) -> bool:
+        return path in self.files
+
     def read_bytes(self, path: str) -> bytes:
         return self.read_text(path).encode("utf-8")
 
@@ -52,11 +60,11 @@ class InMemoryMachine:
     def append_text(self, path: str, text: str, encoding: Optional[str] = None) -> None:
         self.files[path] = self.files.get(path, "") + text
 
-    def glob(self, pattern: str) -> List[str]:
+    def glob(self, pattern: str, recursive: bool = False) -> List[str]:
         return sorted(p for p in self.files if fnmatch.fnmatch(p, pattern))
 
     def patched(self) -> AbstractContextManager[Any]:
-        return mock.patch.multiple(ci_machine, read_text=self.read_text, write_text=self.write_text, exists=self.exists,
+        return mock.patch.multiple(ci_machine, read_text=self.read_text, write_text=self.write_text, exists=self.exists, is_file=self.is_file,
                                    read_bytes=self.read_bytes, lines=self.lines, append_text=self.append_text, glob=self.glob)
 
 
@@ -132,6 +140,30 @@ class ReadsThroughTheMachine(unittest.TestCase):
         machine = InMemoryMachine({"flips.tsv": text})
         with machine.patched():
             self.assertEqual(drift_explorer.flip_rows("flips.tsv", text), drift_explorer._flip_rows("flips.tsv"))  # pyright: ignore[reportPrivateUsage]
+
+    def test_workflow_ceilings_read_the_workflow_in_memory(self) -> None:
+        workflow = "jobs:\n  build:\n    name: build\n    timeout-minutes: 12\n    runs-on: x\n"
+        machine = InMemoryMachine({os.path.join("wf", "main.yml"): workflow})
+        with machine.patched():
+            self.assertEqual([12], [c[2] for c in workflow_ceilings.workflow_ceilings("main.yml", "wf")])
+            self.assertEqual([], workflow_ceilings.workflow_ceilings("absent.yml", "wf"))
+
+    def test_workflow_steps_lists_the_files_through_the_machine(self) -> None:
+        workflow = os.path.join(workflow_steps.ROOT, ".github/workflows/a.yml")
+        action = os.path.join(workflow_steps.ROOT, ".github/actions/x/action.yml")
+        with InMemoryMachine({workflow: "", action: ""}).patched():
+            self.assertEqual([action, workflow] if action < workflow else [workflow, action], workflow_steps.workflow_files())
+
+    def test_live_drift_reports_are_found_and_read_in_memory(self) -> None:
+        machine = InMemoryMachine({"d/a/live-drift-pl.json": '{"country": "pl"}', "d/b/live-drift-de.json": '{"country": "de"}'})
+        with machine.patched():
+            self.assertEqual({"de": {"country": "de"}, "pl": {"country": "pl"}}, identity_live_drift.reports("d"))
+
+    def test_trend_cache_is_read_in_memory_and_computed_when_absent(self) -> None:
+        github = SimpleNamespace(cache_dir="c")
+        with InMemoryMachine({os.path.join("c", "k.json"): '{"n": 1}'}).patched(), mock.patch.object(trend_github, "keep_quietly"):
+            self.assertEqual({"n": 1}, trend_github.GitHub.cached(github, "k.json", lambda: {"n": 2}))  # pyright: ignore[reportArgumentType]
+            self.assertEqual({"n": 2}, trend_github.GitHub.cached(github, "other.json", lambda: {"n": 2}))  # pyright: ignore[reportArgumentType]
 
 
 if __name__ == "__main__":

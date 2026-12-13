@@ -1,17 +1,18 @@
 """The `uses: <action>` steps of the workflows and composite actions, each with its `with:` block, for the lint tests
 that hold every use of an action to one rule (upload_artifact_overwrite_test.py, download_artifact_layout_test.py)."""
 
-import glob
 import os
 import re
+
+import ci_machine
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def workflow_files():
     """Every workflow and composite action file of the checkout."""
-    return sorted(glob.glob(os.path.join(ROOT, ".github/workflows/*.yml"))
-                  + glob.glob(os.path.join(ROOT, ".github/actions/*/action.yml")))
+    return sorted(ci_machine.glob(os.path.join(ROOT, ".github/workflows/*.yml"))
+                  + ci_machine.glob(os.path.join(ROOT, ".github/actions/*/action.yml")))
 
 
 def _indent(line: str) -> int:

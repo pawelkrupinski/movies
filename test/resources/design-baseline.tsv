@@ -131,7 +131,6 @@ effect	scripts/ci/identity_family_nightly.py:files	4
 effect	scripts/ci/identity_findings_report.py	1
 effect	scripts/ci/identity_findings_report.py:files	3
 effect	scripts/ci/identity_live_drift.py	1
-effect	scripts/ci/identity_live_drift.py:files	2
 effect	scripts/ci/job_metrics.py:files	16
 effect	scripts/ci/job_metrics.py:network	1
 effect	scripts/ci/lint_per_file_check.py:files	9
@@ -158,13 +157,10 @@ effect	scripts/ci/stress_races.py	1
 effect	scripts/ci/stress_races.py:files	10
 effect	scripts/ci/trend_events.py:network	2
 effect	scripts/ci/trend_github.py	2
-effect	scripts/ci/trend_github.py:files	2
 effect	scripts/ci/trend_github.py:network	2
 effect	scripts/ci/wait_for_mongo_tunnel.py	2
 effect	scripts/ci/wait_for_mongo_tunnel.py:files	8
 effect	scripts/ci/wait_out_registry_outage.py	2
-effect	scripts/ci/workflow_ceilings.py:files	2
-effect	scripts/ci/workflow_steps.py:files	2
 effect	scripts/ci/xcuitest_each_class_alone.py	1
 effect	scripts/ci_sbt.py	1
 effect	scripts/ci_sbt.py:files	7
@@ -199,7 +195,6 @@ effect	scripts/identity_fetch_recording.py:files	13
 effect	scripts/identity_impact_check_mutations.py:files	4
 effect	scripts/identity_impact_check_tree.py:files	10
 effect	scripts/identity_judge_cards.py	1
-effect	scripts/identity_judge_cards.py:files	2
 effect	scripts/identity_measure_cli_fixture.py	1
 effect	scripts/identity_measure_cli_fixture.py:files	11
 effect	scripts/identity_measure_local.py	1
@@ -217,7 +212,6 @@ effect	scripts/identity_stamp_carry_proof.py	1
 effect	scripts/identity_stamp_carry_published.py:files	9
 effect	scripts/identity_stamp_carry_ranges.py:files	2
 effect	scripts/identity_stamp_carry_rows.py:files	6
-effect	scripts/identity_tool_fixture.py:files	1
 effect	scripts/identity_what_if_cli.py	1
 effect	scripts/identity_what_if_cli_fixture.py	1
 effect	scripts/identity_what_if_cli_fixture.py:files	15
@@ -231,7 +225,6 @@ effect	scripts/ios_release.py	2
 effect	scripts/ios_release.py:files	9
 effect	scripts/js_quality_report.py	1
 effect	scripts/land_precheck.py:files	3
-effect	scripts/lib/code_tools/js_quality_tools.py:files	2
 effect	scripts/lib/code_tools/pinned_npm_tools.py:files	5
 effect	scripts/lib/code_tools/scalafix_tree.py:files	4
 effect	scripts/lib/code_tools/touched_tree.py	2
@@ -864,7 +857,6 @@ mixed	scripts/identity_impact_check_tree.py:Checkout.lay_tooling	3
 mixed	scripts/identity_impact_check_tree.py:Checkout.run_classes	5
 mixed	scripts/identity_impact_check_tree.py:Checkout.select	3
 mixed	scripts/identity_impact_check_tree.py:failed_reports	4
-mixed	scripts/identity_judge_cards.py:Options.word	7
 mixed	scripts/identity_judge_cards.py:cards	7
 mixed	scripts/identity_judge_cards.py:with_vault_key	4
 mixed	scripts/identity_landing_check.py:Checks.group	6

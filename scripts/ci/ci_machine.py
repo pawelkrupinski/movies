@@ -58,9 +58,9 @@ def sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def glob(pattern: str) -> "list[str]":
-    """The paths matching a shell pattern, sorted."""
-    return sorted(globbing.glob(pattern))
+def glob(pattern: str, recursive: bool = False) -> "list[str]":
+    """The paths matching a shell pattern (`**` spanning directories when `recursive`), sorted."""
+    return sorted(globbing.glob(pattern, recursive=recursive))
 
 
 def which(program: str, path: Optional[str] = None) -> Optional[str]:

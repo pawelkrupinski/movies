@@ -163,9 +163,8 @@ class GitHub:
 
     def cached(self, name: str, compute: Callable[[], Any]) -> Any:
         path = os.path.join(self.cache_dir, name)
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as handle:
-                return json.load(handle)
+        if ci_machine.exists(path):
+            return json.loads(ci_machine.read_text(path, encoding="utf-8"))
         value = compute()
         keep_quietly(path, value)
         return value
