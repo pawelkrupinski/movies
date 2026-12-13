@@ -49,25 +49,28 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     store.written.all.map(_.id) shouldBe (1 to 11).map(i => s"u$i")
   }
 
+  /** A history whose writer is inside its first insert on `store`, which never answers. */
+  private def historyStuckInAnInsert(store: Blocked): (AsyncIdentityHistory, Blocked) = {
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
+    history.append(Seq(entry(1)))
+    store.entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    (history, store)
+  }
+
   "a stop" should "interrupt a writer still stuck in an insert once its budget runs out, not leave it behind" in {
     val interrupted = new CountDownLatch(1)
     val store = new Blocked {
       override def append(entries: Seq[HistoryEntry]): Unit =
         try super.append(entries) catch { case e: InterruptedException => interrupted.countDown(); throw e }
     }
-    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
-    history.append(Seq(entry(1)))
-    store.entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    val (history, _) = historyStuckInAnInsert(store)
     history.stopWithin(1.milli)                                          // the store never answers: the budget runs out
     interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
 
   "a stop that interrupts the writer" should "log INFO when nothing was queued and ERROR when entries are dropped" in {
     def stopLevel(queuedBehind: Int): String = {
-      val store   = new Blocked
-      val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
-      history.append(Seq(entry(1)))
-      store.entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      val (history, _) = historyStuckInAnInsert(new Blocked)
       (0 until queuedBehind).foreach(i => history.append(Seq(entry(10 + i))))
       val events = tools.LogCapture.capture(classOf[AsyncIdentityHistory].getName)(history.stopWithin(1.milli))
       events.map(_.getLevel.toString).mkString(",")
