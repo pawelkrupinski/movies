@@ -24,6 +24,12 @@ GitHub's own registry, reached from GitHub's own runners with the job's own toke
 BY DIGEST, ALWAYS: every pull names the pin's sha256, so each source can only hand over the pinned bytes, and the
 pulled image's RepoDigests must name it too before its ref is printed. A tag that moved upstream changes nothing here.
 
+WHEN NO SOURCE SERVES IT, THE RUNNER'S DISK IS NAMED: every source stalling to its bound may be the runner, not the
+registries (Identity takes #952, run 49081922632: a GitHub-hosted runner whose disk wrote ~4 MB/s at I/O pressure full
+~86% over 5 min, where a healthy job's 5-min peak is <= 9.3%; its cache untars ran 20x slower too). The failure reads the
+kernel's /proc/pressure/io (PINNED_IO_PRESSURE names another file) and says its `full avg300`; at STARVED_DISK_PERCENT or
+more it is an `::error::UNKNOWN:` line, which agentctl reads as a cause outside the code.
+
 Stdlib only: the action runs it in whatever checkout its job has. Workflows and actions run it by the name
 scripts/ci/pull-pinned-image.sh; tested by pull_pinned_image_test.py beside it."""
 from __future__ import annotations
@@ -40,6 +46,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = "image|repository|tag|digest|mirror"
 SHA256 = re.compile(r"^sha256:[0-9a-f]{64}$")
 TIMED_OUT = 124
+STARVED_DISK_PERCENT = 50.0
+FULL_AVG300 = re.compile(r"^full\b.*\bavg300=([0-9.]+)", re.M)
 
 
 class Refused(Exception):
@@ -225,10 +233,36 @@ def run_command(command: List[str], ref: str, env: Mapping[str, str]) -> int:
     return 127
 
 
+def io_pressure(text: str) -> Optional[float]:
+    """The `full avg300` of a /proc/pressure/io text: the share of the last 5 min every task waited on I/O, or None."""
+    found = FULL_AVG300.search(text)
+    return float(found.group(1)) if found else None
+
+
+def disk_lines(name: str, pressure: Optional[float]) -> List[str]:
+    """What a failed pull says of the runner's disk: its pressure, and at STARVED_DISK_PERCENT the disk as the cause."""
+    if pressure is None:
+        return []
+    said = f"I/O pressure full avg300 {pressure:.1f}%"
+    if pressure < STARVED_DISK_PERCENT:
+        return [f"the runner's disk: {said}"]
+    return [f"::error::UNKNOWN: the runner's disk was starved while {name} was pulled ({said}, starved from "
+            f"{STARVED_DISK_PERCENT:.0f}%): the runner, not the registries, stalled every pull"]
+
+
+def read_io_pressure(env: Mapping[str, str]) -> Optional[float]:
+    try:
+        return io_pressure(ci_machine.read_text(env.get("PINNED_IO_PRESSURE") or "/proc/pressure/io"))
+    except OSError:
+        return None
+
+
 def pull_and_run(pins: str, name: str, command: List[str], env: Mapping[str, str], monotonic: Callable[[], float]) -> int:
     pin = pinned(pins, name)
     ref = Puller(name, pin, env, Docker(env), monotonic).ref()
     if not ref:
+        for line in disk_lines(name, read_io_pressure(env)):
+            say(line)
         say(f"::error::no source served {name} ({pin.repository}@{pin.digest})")
         return 1
     say(f"{name}: {ref}")

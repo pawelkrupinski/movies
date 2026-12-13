@@ -60,7 +60,8 @@ class PullPinnedImageTest(cli_harness.ToolCase):
         pins = self.write("pins.tsv", f"# a comment\nmongo\tdocker.io/library/mongo:8.3.17@{DIGEST}\tghcr.io/owner/mongo\n")
         self.log = self.path("log")
         self.login = self.path("login")
-        self.base = {"PINNED_IMAGES": pins, "STUB_LOG": self.log, "STUB_LOGIN": self.login}
+        self.base = {"PINNED_IMAGES": pins, "STUB_LOG": self.log, "STUB_LOGIN": self.login,
+                     "PINNED_IO_PRESSURE": self.path("no-pressure-file")}
         self.err = ""
 
     def pull(self, *args: str, quick: bool = True, **env: str) -> str:
@@ -167,6 +168,24 @@ class PullPinnedImageTest(cli_harness.ToolCase):
     def test_no_source_serving_it_fails_naming_the_pin_as_an_error(self) -> None:
         self.assertEqual("1", self.pull(STUB_GHCR="down", STUB_GCR="down", STUB_HUB="down"))
         self.assertEqual(1, self.errors(f"::error::no source served mongo (docker.io/library/mongo@{DIGEST})"))
+
+    # Identity takes #952 (run 49081922632, takes-drift (spain)): every source stalled to its bound because the runner's
+    # own disk was starved (I/O pressure full ~86% over 5 min, ~4 MB/s written; a healthy job's 5-min peak was <= 9.3%)
+    def test_no_source_serving_it_on_a_starved_disk_names_the_runner_not_the_registries(self) -> None:
+        pressure = self.write("pressure", "some avg10=99.00 avg60=97.10 avg300=90.33 total=1\n"
+                                          "full avg10=96.50 avg60=91.20 avg300=85.80 total=1\n")
+        stalled = {"STUB_GHCR": "down", "STUB_GCR": "down", "STUB_HUB": "down"}
+        self.assertEqual("1", self.pull(PINNED_IO_PRESSURE=pressure, **stalled))
+        self.assertEqual(1, self.errors("::error::UNKNOWN: the runner's disk was starved while mongo was pulled "
+                                        "(I/O pressure full avg300 85.8%"), self.err)
+        self.assertEqual(1, self.errors(f"::error::no source served mongo (docker.io/library/mongo@{DIGEST})"))
+
+    def test_no_source_serving_it_on_a_healthy_disk_blames_no_disk_but_says_its_pressure(self) -> None:
+        pressure = self.write("pressure", "some avg10=1.00 avg60=4.00 avg300=7.00 total=1\n"
+                                          "full avg10=0.50 avg60=3.00 avg300=6.40 total=1\n")
+        self.assertEqual("1", self.pull(PINNED_IO_PRESSURE=pressure, STUB_GHCR="down", STUB_GCR="down", STUB_HUB="down"))
+        self.assertEqual(0, self.errors("::error::UNKNOWN:"), self.err)
+        self.assertIn("I/O pressure full avg300 6.4%", self.err)
 
     def test_an_image_whose_digest_is_not_the_pin_is_refused_and_the_next_source_tried(self) -> None:
         self.assertEqual(f"0 {GCR}", self.pull(STUB_GHCR="wrong", PINNED_GHCR_ATTEMPTS="1"))
