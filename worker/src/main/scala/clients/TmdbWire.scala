@@ -2,6 +2,7 @@ package clients
 
 import clients.WireReads.{lenient, lenientSeq}
 import play.api.libs.functional.syntax.*
+import models.{ImdbId, TmdbPersonId, WikidataId}
 import play.api.libs.json.*
 
 /**
@@ -40,7 +41,7 @@ object TmdbWire {
   final case class MovieCredits(crew: Seq[CrewRow], cast: Seq[CastRow])
 
   /** The value of an edited key: the credit it names. */
-  final case class EditValue(job: Option[String], personId: Option[Int], department: Option[String])
+  final case class EditValue(job: Option[String], personId: Option[TmdbPersonId], department: Option[String])
 
   /** One edit of a key. */
   final case class EditItem(language: Option[String], value: Option[EditValue], originalValue: Option[EditValue])
@@ -83,8 +84,11 @@ object TmdbWire {
                          releaseDates: Option[ReleaseDates])
 
   /** A movie's `/external_ids` body. */
-  final case class ExternalIds(imdbId: Option[String], wikidataId: Option[String])
+  final case class ExternalIds(imdbId: Option[ImdbId], wikidataId: Option[WikidataId])
 
+  given Reads[TmdbPersonId] = Reads.of[Int].map(TmdbPersonId(_))
+  given Reads[ImdbId] = Reads.of[String].map(ImdbId(_))
+  given Reads[WikidataId] = Reads.of[String].map(WikidataId(_))
   given Reads[FilmRow] = (lenient[Int]("id") and lenient[String]("title") and lenient[String]("original_title") and
     lenient[String]("release_date") and lenient[Double]("popularity") and lenient[String]("overview"))(FilmRow.apply)
   given Reads[IdRow] = (lenient[Int]("id") and lenient[String]("known_for_department"))(IdRow.apply)
@@ -96,7 +100,7 @@ object TmdbWire {
     lenient[String]("original_name"))(CrewRow.apply)
   given Reads[CastRow] = (lenient[Int]("order") and lenient[String]("name"))(CastRow.apply)
   given Reads[MovieCredits] = (lenientSeq[CrewRow]("crew") and lenientSeq[CastRow]("cast"))(MovieCredits.apply)
-  given Reads[EditValue] = (lenient[String]("job") and lenient[Int]("person_id") and lenient[String]("department"))(EditValue.apply)
+  given Reads[EditValue] = (lenient[String]("job") and lenient[TmdbPersonId]("person_id") and lenient[String]("department"))(EditValue.apply)
   given Reads[EditItem] = (lenient[String]("iso_639_1") and lenient[EditValue]("value") and
     lenient[EditValue]("original_value"))(EditItem.apply)
   given Reads[Change] = (lenient[String]("key") and lenientSeq[EditItem]("items"))(Change.apply)
@@ -114,5 +118,5 @@ object TmdbWire {
     lenient[Int]("runtime") and lenient[String]("release_date") and lenient[String]("poster_path") and
     lenient[MovieCredits]("credits") and lenientSeq[Named]("production_countries") and lenientSeq[Named]("genres") and
     lenient[AltTitles]("alternative_titles") and lenient[ReleaseDates]("release_dates"))(Movie.apply)
-  given Reads[ExternalIds] = (lenient[String]("imdb_id") and lenient[String]("wikidata_id"))(ExternalIds.apply)
+  given Reads[ExternalIds] = (lenient[ImdbId]("imdb_id") and lenient[WikidataId]("wikidata_id"))(ExternalIds.apply)
 }

@@ -40,7 +40,7 @@ object TmdbResponses {
         val values = change.items.flatMap(i => Seq(i.value, i.originalValue).flatten)
         TmdbClient.MovieEdit(key, change.items.flatMap(_.language).filter(_.nonEmpty).toSet,
           values.flatMap(_.job).toSet,
-          values.flatMap(v => v.personId.map(TmdbPersonId(_)).zip(v.department)).distinct)
+          values.flatMap(v => v.personId.zip(v.department)).distinct)
       }
     }
 
@@ -84,8 +84,8 @@ object TmdbResponses {
   def externalIds(body: String): TmdbClient.ExternalIds = {
     val wire = Json.parse(body).as[ExternalIds]
     TmdbClient.ExternalIds(
-      imdbId     = wire.imdbId.filter(_.startsWith("tt")).map(ImdbId(_)),
-      wikidataId = wire.wikidataId.filter(_.startsWith("Q")).map(WikidataId(_)))
+      imdbId     = wire.imdbId.filter(_.value.startsWith("tt")),
+      wikidataId = wire.wikidataId.filter(_.value.startsWith("Q")))
   }
 
   /** A movie's production-language original title, from `/movie/{id}` asked without a language. */

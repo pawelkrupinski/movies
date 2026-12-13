@@ -37,7 +37,7 @@ class TmdbWireSpec extends AnyFlatSpec with Matchers {
   "Images, Changes and ExternalIds" should "decode recorded bodies" in {
     Json.parse(fixture("movie_1300968_images.json")).as[Images].posters.flatMap(_.filePath) should not be empty
     Json.parse(fixture("movie_1782278_changes.json")).as[Changes].changes.flatMap(_.key) should not be empty
-    Json.parse(fixture("movie_1300968_external_ids.json")).as[ExternalIds].imdbId.exists(_.startsWith("tt")) shouldBe true
+    Json.parse(fixture("movie_1300968_external_ids.json")).as[ExternalIds].imdbId.exists(_.value.startsWith("tt")) shouldBe true
   }
 
   "TmdbResponses" should "map a movie's credits and external ids" in {
