@@ -6,7 +6,9 @@ from __future__ import annotations
 import contextlib
 import datetime
 import fnmatch
+import gzip
 import io
+import json
 import os
 import sys
 import unittest
@@ -22,6 +24,11 @@ import convergence_reuse  # noqa: E402
 import gh_bounded  # noqa: E402
 import wait_out_registry_outage  # noqa: E402
 import convergence_forge  # noqa: E402
+import darwin_sampler  # noqa: E402
+import drift_diff  # noqa: E402
+import family_flips_report  # noqa: E402
+import family_shards  # noqa: E402
+import recording_health  # noqa: E402
 import coupling_ratchet  # noqa: E402
 import coupling_renames  # noqa: E402
 import coupling_rows  # noqa: E402
@@ -45,27 +52,55 @@ import workflow_steps  # noqa: E402
 
 
 class InMemoryMachine:
-    """ci_machine's file calls over a dict of path -> text."""
+    """ci_machine's file calls over a dict of path -> text (or bytes); directories are the paths' parents."""
 
-    def __init__(self, files: Dict[str, str]) -> None:
+    def __init__(self, files: Dict[str, Any], mtimes: Optional[Dict[str, float]] = None) -> None:
         self.files = files
+        self.mtimes = mtimes or {}
+        self.made: List[str] = []
 
     def read_text(self, path: str, encoding: Optional[str] = None, errors: Optional[str] = None) -> str:
-        if path not in self.files:
-            raise FileNotFoundError(path)
-        return self.files[path]
+        data = self.read_bytes(path)
+        return data.decode("utf-8", errors or "strict")
 
     def write_text(self, path: str, text: str, encoding: Optional[str] = None) -> None:
         self.files[path] = text
 
     def exists(self, path: str) -> bool:
-        return path in self.files
+        return path in self.files or self.is_directory(path)
 
     def is_file(self, path: str) -> bool:
         return path in self.files
 
     def read_bytes(self, path: str) -> bytes:
-        return self.read_text(path).encode("utf-8")
+        if path not in self.files:
+            raise FileNotFoundError(path)
+        data = self.files[path]
+        return data if isinstance(data, bytes) else data.encode("utf-8")
+
+    def size(self, path: str) -> int:
+        return len(self.read_bytes(path))
+
+    def mtime(self, path: str) -> float:
+        if path not in self.files:
+            raise FileNotFoundError(path)
+        return self.mtimes.get(path, 0.0)
+
+    def make_directories(self, path: str) -> None:
+        self.made.append(path)
+
+    def is_directory(self, path: str) -> bool:
+        return any(p.startswith(path.rstrip("/") + "/") for p in self.files)
+
+    def list_directory(self, directory: str) -> List[str]:
+        below = [p[len(directory.rstrip("/")) + 1:] for p in self.files if p.startswith(directory.rstrip("/") + "/")]
+        if not below:
+            raise FileNotFoundError(directory)
+        return sorted({p.split("/", 1)[0] for p in below})
+
+    def walk_files(self, top: str) -> List[Any]:
+        directories = sorted({os.path.dirname(p) for p in self.files if p.startswith(top.rstrip("/") + "/")})
+        return [(d, sorted(os.path.basename(p) for p in self.files if os.path.dirname(p) == d)) for d in directories]
 
     def lines(self, path: str, encoding: Optional[str] = None) -> Iterator[str]:
         return iter(self.read_text(path).splitlines(keepends=True))
@@ -78,7 +113,9 @@ class InMemoryMachine:
 
     def patched(self) -> AbstractContextManager[Any]:
         return mock.patch.multiple(ci_machine, read_text=self.read_text, write_text=self.write_text, exists=self.exists, is_file=self.is_file,
-                                   read_bytes=self.read_bytes, lines=self.lines, append_text=self.append_text, glob=self.glob)
+                                   read_bytes=self.read_bytes, lines=self.lines, append_text=self.append_text, glob=self.glob,
+                                   size=self.size, mtime=self.mtime, make_directories=self.make_directories,
+                                   is_directory=self.is_directory, list_directory=self.list_directory, walk_files=self.walk_files)
 
 
 class ReadsThroughTheMachine(unittest.TestCase):
@@ -248,6 +285,69 @@ class ReadsThroughTheMachine(unittest.TestCase):
         with mock.patch.object(ci_machine, "run", side_effect=[pin, fills]) as run:
             self.assertEqual("corpus-1 extra a b", convergence_forge.pair_of("pl"))
         self.assertEqual(["fills", "pl", "corpus-1"], run.call_args_list[1].args[0][2:])
+
+    def test_the_darwin_sampler_starts_a_file_with_its_header_and_appends_a_row_a_round(self) -> None:
+        machine = InMemoryMachine({"s.tsv": ""})
+        host = SimpleNamespace(cpu_ticks=lambda: (1, 2, 3, 4), memsize=lambda: 0, swap=lambda: None, pressure_level=lambda: 0,
+                               available_pages=lambda: 1)
+        with machine.patched(), mock.patch.object(ci_machine, "wall", return_value=5.0):
+            darwin_sampler.darwin_sample("s.tsv", host=host, rounds=2, sleep=lambda _seconds: None)  # pyright: ignore[reportArgumentType]
+        header, *rows = machine.files["s.tsv"].splitlines()
+        self.assertEqual("\t".join(darwin_sampler.DARWIN_SERIES), header)
+        self.assertEqual(2, len(rows))
+        self.assertTrue(rows[0].startswith("5\t10\t"))
+
+    def test_the_new_flips_table_is_written_without_quoting_through_the_machine(self) -> None:
+        machine = InMemoryMachine({})
+        head = {("V", 't"x'): {"country": "de", "seed": "8", "venue": "V", "rawTitle": 't"x', "takes": "a"}}
+        with machine.patched():
+            drift_diff._write_new("new.tsv", [("V", 't"x')], head)
+            self.assertEqual({("V", 't"x')}, set(drift_diff.flips("new.tsv", "8")))
+        self.assertEqual("\t".join(drift_diff.NEW_COLUMNS) + '\nde\t8\tV\tt"x\t\t\ta\t\n', machine.files["new.tsv"])
+        with machine.patched():
+            self.assertEqual([], drift_diff.allowed("de", None))
+            self.assertEqual([("V", 't"x')], drift_diff.allowed("de", "new.tsv"))
+            self.assertEqual({}, drift_diff.backlog("de", "missing.tsv"))
+
+    def test_the_family_costs_are_rewritten_from_the_walks_found_under_the_source(self) -> None:
+        walk = "family\ttier\tsubsets\tseconds\nf1\tsampled\t3\t9\n"
+        machine = InMemoryMachine({"in/a/family-walks-de.tsv": walk, "in/b/family-walks-uk.tsv": walk, "in/b/other.tsv": walk})
+        with machine.patched():
+            self.assertEqual(["de", "uk"], family_shards.costs("in", "out"))
+        self.assertEqual(walk, machine.files["out/family-costs-de.tsv"])
+        self.assertNotIn("out/other.tsv", machine.files)
+
+    def test_the_family_flips_report_joins_shards_and_publishes_its_tables_in_memory(self) -> None:
+        columns = family_flips_report.BACKLOG_COLUMNS
+        shard = "\t".join(columns) + "\n" + "\t".join(["drift", "de", "1", "", "V", "T", "a", "d", "o", "n [t] f rules: r1"]) + "\n"
+        machine = InMemoryMachine({"in/x/identity-family-de-1of1/family-flips-de.tsv": shard})
+        with machine.patched():
+            summary = family_flips_report.report("in", {"de": 1}, "prev", "out")
+        self.assertIn("| de | 1 | 1 | baseline |", summary)
+        self.assertEqual(["out"], machine.made)
+        self.assertEqual({"in/x/identity-family-de-1of1/family-flips-de.tsv", "out/family-flips-de.tsv", "out/family-flips-ranked.tsv",
+                          "out/family-flips-new.tsv"}, set(machine.files))
+
+    def test_the_recording_health_manifest_and_outputs_go_through_the_machine(self) -> None:
+        entry = gzip.compress(b"BYTES https://www.a.example/x\nfailed\n9000000\n403\nGET\nHTTP 403")
+        machine = InMemoryMachine({"t/www.a.example/p/r1": "{}", "t/www.a.example/p/r2": "{}", "t/.enrichment-cache/ab/cd/e.entry": entry,
+                                   "t/.hidden/x": "{}"},
+                                  {"t/www.a.example/p/r1": 100.0, "t/www.a.example/p/r2": 5000.0})
+        with machine.patched():
+            counts = recording_health.manifest("t", 1000.0)["origins"]["www.a.example"]
+            self.assertEqual((2, 1, 1), (counts["tree"], counts["answered"], counts["refused"]))
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                recording_health.main(["t", "--since", "1000", "--write", "m.json", "--summary", "sum.md"])
+                self.assertEqual(0, recording_health.main(["t", "--since", "1000", "--previous", "m.json"]))
+            self.assertEqual("www.a.example", next(iter(json.loads(machine.files["m.json"])["origins"])))
+        self.assertIn("www.a.example", machine.files["sum.md"])
+
+    def test_an_entry_that_is_not_gzip_is_no_failure_and_a_missing_tree_is_unreadable(self) -> None:
+        machine = InMemoryMachine({"t/www.a.example/p/r1": "{}", "t/.enrichment-cache/e.entry": b"not gzip"})
+        with machine.patched():
+            self.assertEqual(0, recording_health.manifest("t", 0.0)["origins"]["www.a.example"]["refused"])
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(2, recording_health.main(["absent", "--since", "0"]))
 
 
 if __name__ == "__main__":

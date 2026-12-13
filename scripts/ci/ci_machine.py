@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Callable, Generator, Mapping, MutableMapping, Optional, Sequence
+from typing import Callable, Generator, List, Mapping, MutableMapping, Optional, Sequence, Tuple
 
 PIPE = subprocess.PIPE
 DEVNULL = subprocess.DEVNULL
@@ -82,6 +82,35 @@ def is_file(path: str) -> bool:
 
 def exists(path: str) -> bool:
     return os.path.exists(path)
+
+
+def is_directory(path: str) -> bool:
+    return os.path.isdir(path)
+
+
+def size(path: str) -> int:
+    """A file's size in bytes (FileNotFoundError when absent)."""
+    return os.path.getsize(path)
+
+
+def mtime(path: str) -> float:
+    """A file's modification time, epoch seconds (FileNotFoundError when absent)."""
+    return os.stat(path).st_mtime
+
+
+def list_directory(directory: str) -> List[str]:
+    """The names in a directory, sorted (FileNotFoundError when absent)."""
+    return sorted(os.listdir(directory))
+
+
+def walk_files(top: str) -> List[Tuple[str, List[str]]]:
+    """(directory, its file names) of `top` and every directory below it, in os.walk's order; none when `top` is absent."""
+    return [(directory, names) for directory, _, names in os.walk(top)]
+
+
+def make_directories(path: str) -> None:
+    """The directory and its parents, none the worse when it is there."""
+    os.makedirs(path, exist_ok=True)
 
 
 def read_text(path: str, encoding: Optional[str] = None, errors: Optional[str] = None) -> str:

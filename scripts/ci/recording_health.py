@@ -60,6 +60,7 @@ Tests: recording_health_test.py beside it.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import gzip
 import json
 import os
@@ -71,6 +72,7 @@ from dataclasses import dataclass
 from typing import TypedDict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 from report_fields import parse_instant  # noqa: E402
 
 MIN_REQUESTS = 20       # below this an origin's share is noise: a handful of 503s from a site asked five things
@@ -130,22 +132,6 @@ def origin_counts() -> OriginCounts:
     return {"tree": 0, "answered": 0, "notFound": 0, "refused": 0, "refusals": {}, "proxyDown": 0, "originDown": 0}
 
 
-def _listing(directory: str) -> list[str]:
-    return sorted(os.listdir(directory))
-
-
-def _directory_flags(tree: str, names: list[str]) -> dict[str, bool]:
-    return {name: os.path.isdir(os.path.join(tree, name)) for name in names}
-
-
-def _walk(top: str) -> list[tuple[str, list[str]]]:
-    return [(directory, files) for directory, _, files in os.walk(top)]
-
-
-def _mtimes(directory: str, files: list[str]) -> list[float]:
-    return [os.stat(os.path.join(directory, name)).st_mtime for name in files]
-
-
 def host_names(is_directory: dict[str, bool]) -> list[str]:
     """The origins a recording tree holds: its directories, a dot-named one aside."""
     return [name for name, directory in is_directory.items() if directory and not name.startswith(".")]
@@ -163,15 +149,26 @@ def add_responses(origins: dict[str, OriginCounts], mtimes: dict[str, list[list[
 
 def _count_responses(tree: str, since: float, origins: dict[str, OriginCounts]) -> None:
     """Count each origin's files under `tree`: all of them held, and those written at or after `since` answered."""
-    hosts = host_names(_directory_flags(tree, _listing(tree)))
-    add_responses(origins, {host: [_mtimes(d, files) for d, files in _walk(os.path.join(tree, host))] for host in hosts}, since)
+    hosts = host_names({name: ci_machine.is_directory(os.path.join(tree, name)) for name in ci_machine.list_directory(tree)})
+    add_responses(origins, {host: _response_mtimes(os.path.join(tree, host)) for host in hosts}, since)
+
+
+def _response_mtimes(top: str) -> list[list[float]]:
+    """The modification times of every file below `top`, as one list."""
+    return [[ci_machine.mtime(path) for path in file_paths(ci_machine.walk_files(top))]]
 
 
 def _read_failure(path: str, since: float) -> tuple[str, str, str] | None:
-    """(key, status, message) of a `failed` cache entry fetched at or after `since`, else None (also undecodable)."""
+    """(key, status, message) of a `failed` cache entry fetched at or after `since`, else None (also unreadable)."""
+    with contextlib.suppress(OSError):
+        return failure_in(ci_machine.read_bytes(path), since)
+    return None
+
+
+def failure_in(entry: bytes, since: float) -> tuple[str, str, str] | None:
+    """(key, status, message) of a `failed` cache entry's gzip bytes fetched at or after `since`, else None (also undecodable)."""
     try:
-        with gzip.open(path) as entry:
-            fields = entry.read().decode("utf-8", "replace").split("\n", 5)
+        fields = gzip.decompress(entry).decode("utf-8", "replace").split("\n", 5)
         key, kind, fetched_at, status, _method, message = fields
         fetched_at = int(fetched_at) / 1000
     except (OSError, ValueError, EOFError, zlib.error):
@@ -196,14 +193,19 @@ def manifest(tree: str, since: float) -> Manifest:
     """Per-origin counts for the recording that started at `since` (epoch seconds) over `tree`."""
     origins: dict[str, OriginCounts] = {}
     _count_responses(tree, since, origins)
-    entries = entry_paths(_walk(os.path.join(tree, CACHE_DIRECTORY)))
+    entries = entry_paths(ci_machine.walk_files(os.path.join(tree, CACHE_DIRECTORY)))
     add_failures(origins, list(filter(None, (_read_failure(path, since) for path in entries))))
     return {"since": since, "origins": origins}
 
 
+def file_paths(walked: list[tuple[str, list[str]]]) -> list[str]:
+    """The files of a walk's (directory, names) pairs, as paths."""
+    return [os.path.join(d, name) for d, names in walked for name in names]
+
+
 def entry_paths(walked: list[tuple[str, list[str]]]) -> list[str]:
     """The `.entry` files of a walk's (directory, names) pairs, as paths."""
-    return [os.path.join(d, name) for d, names in walked for name in names if name.endswith(".entry")]
+    return [path for path in file_paths(walked) if path.endswith(".entry")]
 
 
 def add_failures(origins: dict[str, OriginCounts], failures: list[tuple[str, str, str]]) -> None:
@@ -315,10 +317,9 @@ def _load(args: argparse.Namespace) -> tuple[Manifest, Manifest | None]:
 
 
 def _previous_manifest(path: str) -> Manifest | None:
-    if not os.path.isfile(path):
+    if not ci_machine.is_file(path):
         return None
-    with open(path) as handle:
-        return json.load(handle)
+    return json.loads(ci_machine.read_text(path))
 
 
 def _unknown_notes(this: Manifest, unknown: list[Flag]) -> str:
@@ -410,8 +411,7 @@ def outputs(write: str | None, summary: str | None, this: Manifest, flags: list[
 
 def _write_outputs(args: argparse.Namespace, this: Manifest, flags: list[Flag], report: str) -> None:
     for path, mode, text in outputs(args.write, args.summary, this, flags, report):
-        with open(path, mode) as handle:
-            handle.write(text)
+        (ci_machine.write_text if mode == "w" else ci_machine.append_text)(path, text)
 
 
 def _exit_code(blocking: list[Flag], unknown: list[Flag]) -> int:

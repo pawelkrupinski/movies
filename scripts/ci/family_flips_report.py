@@ -25,13 +25,13 @@ A country with a shard missing keeps last night's file and its place in the rank
 Tested by family_flips_report_test.py.
 """
 import argparse
-import glob
 import os
 import re
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 import header_tsv  # noqa: E402
 
 BACKLOG_COLUMNS = ["kind", "country", "seed", "slice", "venue", "rawTitle", "takes", "firstSeen", "owner", "note"]
@@ -44,8 +44,7 @@ NOTE = re.compile(r"^(?P<shape>.*?) (?P<tier>\[[^\]]*\]) (?P<family>.*?)(?: rule
 
 
 def read_rows(path):
-    with open(path, newline="", encoding="utf-8") as f:
-        header, rows = header_tsv.table(f)
+    header, rows = header_tsv.table(ci_machine.lines(path, encoding="utf-8"))
     if header != BACKLOG_COLUMNS:
         raise ValueError(f"{path}: header {header or None}, not {BACKLOG_COLUMNS}")
     return rows
@@ -89,7 +88,7 @@ def joined(shards_dir, code, count):
     """(rows, missing): the country's shards' flips, and which shards (1-based) are not here."""
     rows, missing = [], []
     for i in range(1, count + 1):
-        found = glob.glob(os.path.join(shards_dir, "**", f"identity-family-{code}-{i}of{count}", f"family-flips-{code}.tsv"), recursive=True)
+        found = ci_machine.glob(os.path.join(shards_dir, "**", f"identity-family-{code}-{i}of{count}", f"family-flips-{code}.tsv"), recursive=True)
         if not found:
             missing.append(i)
             continue
@@ -153,11 +152,11 @@ def published(expect: Dict[str, int], inputs: Dict[str, Tuple[Tuple[Rows, List[i
 
 def _previous_rows(previous_dir: str, code: str) -> Optional[Rows]:
     before = os.path.join(previous_dir, f"family-flips-{code}.tsv")
-    return read_rows(before) if os.path.isfile(before) else None
+    return read_rows(before) if ci_machine.is_file(before) else None
 
 
 def _write_tables(out_dir: str, tables: List[Table]) -> None:
-    os.makedirs(out_dir, exist_ok=True)
+    ci_machine.make_directories(out_dir)
     for name, columns, rows in tables:
         header_tsv.write(os.path.join(out_dir, name), columns, rows)
 

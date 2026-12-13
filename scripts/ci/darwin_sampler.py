@@ -126,15 +126,13 @@ def darwin_sample(path: str, every: float = SAMPLE_SECONDS, host: Optional[Readi
                   rounds: Optional[int] = None, sleep: Callable[[float], None] = time.sleep) -> None:
     """Append a row to `path` every `every` seconds: `rounds` of them, else until the job's end."""
     readings: Readings = host or DarwinHost()
-    if not os.path.exists(path) or not os.path.getsize(path):
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write("\t".join(DARWIN_SERIES) + "\n")
+    if not ci_machine.exists(path) or not ci_machine.size(path):
+        ci_machine.write_text(path, "\t".join(DARWIN_SERIES) + "\n", encoding="utf-8")
     done = 0
     while rounds is None or done < rounds:
         try:
             row = darwin_row(readings)
-            with open(path, "a", encoding="utf-8") as handle:
-                handle.write("\t".join(str(cell) for cell in row) + "\n")
+            ci_machine.append_text(path, "\t".join(str(cell) for cell in row) + "\n", encoding="utf-8")
         except Exception:  # noqa: BLE001 -- a sampler never fails the job
             pass
         done += 1

@@ -22,6 +22,27 @@ class Files(unittest.TestCase):
             self.assertTrue(ci_machine.is_file(path))
             self.assertEqual(ci_machine.read_text(path, encoding="utf-8"), "one\ntwo\n")
 
+    def test_directory_listing_sizes_walks_and_times(self) -> None:
+        with ci_machine.scratch() as directory:
+            ci_machine.make_directories(os.path.join(directory, "a", "b"))
+            ci_machine.make_directories(os.path.join(directory, "a", "b"))
+            ci_machine.write_text(os.path.join(directory, "a", "x.txt"), "abc")
+            ci_machine.write_text(os.path.join(directory, "a", "b", "y.txt"), "")
+            os.utime(os.path.join(directory, "a", "x.txt"), (5.0, 7.0))
+            self.assertEqual(["a"], ci_machine.list_directory(directory))
+            self.assertEqual(["b", "x.txt"], ci_machine.list_directory(os.path.join(directory, "a")))
+            self.assertTrue(ci_machine.is_directory(os.path.join(directory, "a")))
+            self.assertFalse(ci_machine.is_directory(os.path.join(directory, "a", "x.txt")))
+            self.assertEqual(3, ci_machine.size(os.path.join(directory, "a", "x.txt")))
+            self.assertEqual(7.0, ci_machine.mtime(os.path.join(directory, "a", "x.txt")))
+            self.assertEqual({(os.path.join(directory, "a"), ("x.txt",)), (os.path.join(directory, "a", "b"), ("y.txt",))},
+                             {(d, tuple(n)) for d, n in ci_machine.walk_files(os.path.join(directory, "a"))})
+            self.assertEqual([], ci_machine.walk_files(os.path.join(directory, "none")))
+            with self.assertRaises(FileNotFoundError):
+                ci_machine.list_directory(os.path.join(directory, "none"))
+            with self.assertRaises(FileNotFoundError):
+                ci_machine.size(os.path.join(directory, "none"))
+
     def test_read_text_replaces_what_is_not_utf8_when_asked(self) -> None:
         with ci_machine.scratch() as directory:
             path = os.path.join(directory, "b.bin")

@@ -27,10 +27,12 @@
 from __future__ import annotations
 
 import csv
+import io
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ci_machine  # noqa: E402
 import header_tsv  # noqa: E402
 
 
@@ -47,13 +49,13 @@ def flips(path: str, seed: str) -> dict[tuple[str, str], dict]:
 
 
 def allowed(cc: str, path: str | None) -> list[tuple[str, str]]:
-    if not path or not os.path.isfile(path):
+    if not path or not ci_machine.is_file(path):
         return []
     return [(r["venue"], r["rawTitle"]) for r in header_tsv.read(path) if r.get("country") == cc]
 
 
 def backlog(cc: str, path: str | None) -> dict[tuple[str, str], dict]:
-    if not path or not os.path.isfile(path):
+    if not path or not ci_machine.is_file(path):
         return {}
     return {(r["venue"], r["rawTitle"]): r for r in header_tsv.read(path)
             if r.get("country") == cc and r.get("kind", "drift") == "drift"}
@@ -65,7 +67,7 @@ def struck(cc: str, backlog_path: str | None) -> dict[tuple[str, str], dict]:
     if not backlog_path:
         return {}
     path = os.path.join(os.path.dirname(os.path.abspath(backlog_path)), "identity-flips-struck.tsv")
-    if not os.path.isfile(path):
+    if not ci_machine.is_file(path):
         return {}
     return {(r["venue"], r["rawTitle"]): r for r in header_tsv.read(path) if r.get("country") == cc}
 
@@ -112,8 +114,9 @@ def new_table(new: list[Key], head: dict[Key, Row]) -> list[list[str]]:
 
 
 def _write_new(path: str, new: list[Key], head: dict[Key, Row]) -> None:
-    with open(path, "w", newline="") as f:
-        csv.writer(f, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, quotechar=None).writerows(new_table(new, head))
+    text = io.StringIO()
+    csv.writer(text, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, quotechar=None).writerows(new_table(new, head))
+    ci_machine.write_text(path, text.getvalue())
 
 
 def _load(o: dict[str, str]) -> tuple[dict[Key, Row], dict[Key, Row], list[Key], dict[Key, Row], dict[Key, Row]]:

@@ -36,10 +36,12 @@ from __future__ import annotations
 import os
 import re
 import sys
-from typing import IO, Dict, Iterable, List, Mapping, Optional, Sequence, Set
+from functools import partial
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_git  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
@@ -60,22 +62,27 @@ ZERO = "0" * 40
 LISTED = 50
 
 
-def files_under(path: str) -> List[str]:
+def files_under(files: Files, path: str) -> List[str]:
     """`path` itself when a file, else every file below it, skipping SKIPPED_DIRECTORIES."""
-    if os.path.isfile(path):
+    if files.is_file(path):
         return [path]
+    if not files.is_dir(path):
+        return []
     found: List[str] = []
-    for directory, subdirectories, names in os.walk(path):
-        subdirectories[:] = sorted(d for d in subdirectories if d not in SKIPPED_DIRECTORIES)
-        found += [os.path.join(directory, n) for n in sorted(names)]
-    return found
+    subdirectories: List[str] = []
+    for name in files.list(path):
+        full = os.path.join(path, name)
+        if not files.is_dir(full):
+            found.append(full)
+        elif name not in SKIPPED_DIRECTORIES and not files.is_link(full):  # as os.walk: a linked directory is not followed
+            subdirectories.append(full)
+    return found + [below for directory in subdirectories for below in files_under(files, directory)]
 
 
-def text_of(path: str) -> str:
+def text_of(files: Files, path: str) -> str:
     """A file's text, or "" for a binary one (grep -I) or one that cannot be read."""
     try:
-        with open(path, "rb") as f:
-            data = f.read()
+        data = files.read_bytes(path)
     except OSError:
         return ""
     return "" if b"\0" in data else data.decode(errors="replace")
@@ -84,13 +91,14 @@ def text_of(path: str) -> str:
 class Scripts:
     """The scripts of a tree some row can run, by file name, computed once and only when a script changed."""
 
-    def __init__(self, root: str) -> None:
+    def __init__(self, root: str, files: Files) -> None:
         self.root = root
+        self.files = files
         self._live: Optional[Set[str]] = None
 
     def by_name(self) -> Dict[str, List[str]]:
         named: Dict[str, List[str]] = {}
-        for path in files_under(os.path.join(self.root, "scripts")):
+        for path in files_under(self.files, os.path.join(self.root, "scripts")):
             named.setdefault(os.path.basename(path), []).append(path)
         return named
 
@@ -101,8 +109,8 @@ class Scripts:
         return self._live
 
     def consumers_text(self) -> str:
-        present = [os.path.join(self.root, c) for c in CONSUMERS if os.path.exists(os.path.join(self.root, c))]
-        return "".join(text_of(f) for c in present for f in files_under(c))
+        present = [os.path.join(self.root, c) for c in CONSUMERS if self.files.exists(os.path.join(self.root, c))]
+        return "".join(text_of(self.files, f) for c in present for f in files_under(self.files, c))
 
     def named_from(self, text: str) -> Set[str]:
         named = self.by_name()
@@ -112,13 +120,13 @@ class Scripts:
             taken: List[str] = [name for name in left if name in text]
             found.update(taken)
             left = [name for name in left if name not in found]
-            text = "".join(sourced(path) for name in taken for path in named[name])
+            text = "".join(sourced(self.files, path) for name in taken for path in named[name])
         return found
 
 
-def sourced(path: str) -> str:
+def sourced(files: Files, path: str) -> str:
     """The lines of a script that source another."""
-    return "".join(line + "\n" for line in text_of(path).split("\n") if SOURCES.match(line))
+    return "".join(line + "\n" for line in text_of(files, path).split("\n") if SOURCES.match(line))
 
 
 def inert(path: str, kind: str, scripts: Scripts) -> bool:
@@ -135,8 +143,8 @@ def inert(path: str, kind: str, scripts: Scripts) -> bool:
     return False
 
 
-def moves(kind: str, paths: Iterable[str], root: str) -> bool:
-    scripts = Scripts(root)
+def moves(files: Files, kind: str, paths: Iterable[str], root: str) -> bool:
+    scripts = Scripts(root, files)
     return any(not inert(p, kind, scripts) for p in (line.strip() for line in paths) if p)
 
 
@@ -154,11 +162,12 @@ class EveryRow(Exception):
 class Outputs:
     """--outputs: each row's verdict over what moved since the newest green Main run, into $GITHUB_OUTPUT."""
 
-    def __init__(self, git: tool_git.Git, gh: tool_github.GitHub, env: Mapping[str, str], out: IO[str]) -> None:
+    def __init__(self, git: tool_git.Git, gh: tool_github.GitHub, env: Mapping[str, str], write: Callable[[str], None], files: Files) -> None:
+        self.files = files
         self.git = git
         self.gh = gh
         self.env = env
-        self.out = out
+        self.write = write
 
     def changed(self, *args: str) -> List[str]:
         done = self.git.call("diff", "--name-only", *args, quiet=True)
@@ -203,24 +212,23 @@ class Outputs:
 
     def decide(self, since_green: List[str], e2e: List[str]) -> None:
         for row in ("e2e", "pages", "browsers"):
-            self.emit(f"{row}={'true' if moves(row, e2e if row == 'e2e' else since_green, '.') else 'false'}")
+            self.emit(f"{row}={'true' if moves(self.files, row, e2e if row == 'e2e' else since_green, '.') else 'false'}")
 
     def run(self) -> int:
         try:
             self.verdicts()
         except EveryRow as why:
             print(f"{why}: every row runs", flush=True)
-            self.out.write("e2e=true\npages=true\nbrowsers=true\n")
+            self.write("e2e=true\npages=true\nbrowsers=true\n")
         return 0
 
     def emit(self, line: str) -> None:
         """A row's verdict, on stdout and in the outputs (`| tee -a`)."""
         print(line, flush=True)
-        self.out.write(line + "\n")
-        self.out.flush()
+        self.write(line + "\n")
 
 
-def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+def main(argv: Sequence[str], env: Mapping[str, str], files: Files) -> int:
     if not argv or not argv[0]:
         print(f"ci-row-scope.sh: 1: {USAGE}", file=sys.stderr)
         return 1
@@ -229,14 +237,14 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
             print("ci-row-scope.sh: GITHUB_SHA: parameter null or not set", file=sys.stderr)
             return 1
         runner = tool_process.SubprocessRunner()
-        with open(env.get("GITHUB_OUTPUT") or "/dev/stdout", "a") as out:
-            return Outputs(tool_git.Git(runner, env, "."), tool_github.GitHub(runner, env), env, out).run()
+        output = env.get("GITHUB_OUTPUT") or "/dev/stdout"
+        return Outputs(tool_git.Git(runner, env, "."), tool_github.GitHub(runner, env), env, partial(files.append_text, output), files).run()
     if argv[0] not in KINDS:
         print(f"unknown kind '{argv[0]}'", file=sys.stderr)
         return 2
-    print("true" if moves(argv[0], sys.stdin.read().split("\n"), argv[1] if len(argv) > 1 else ".") else "false")
+    print("true" if moves(files, argv[0], sys.stdin.read().split("\n"), argv[1] if len(argv) > 1 else ".") else "false")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment())))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), Files.here()))

@@ -18,7 +18,6 @@ of its members'.
 Tested by family_shards_test.py.
 """
 import datetime
-import glob
 import json
 import os
 import sys
@@ -61,11 +60,10 @@ def cost_files(walks: Iterable[Tuple[str, List[Dict[str, str]]]]) -> Dict[str, s
 
 def costs(source, out):
     """The cost files: family, tier, subsets and seconds of every walked family of a country, from its shards' walks."""
-    paths = glob.glob(os.path.join(source, "**", "family-walks-??.tsv"), recursive=True)
+    paths = ci_machine.glob(os.path.join(source, "**", "family-walks-??.tsv"), recursive=True)
     texts = cost_files(map(read_walk, paths))
     for code, text in sorted(texts.items()):
-        with open(os.path.join(out, f"family-costs-{code}.tsv"), "w", encoding="utf-8") as f:
-            f.write(text)
+        ci_machine.write_text(os.path.join(out, f"family-costs-{code}.tsv"), text, encoding="utf-8")
     return sorted(texts)
 
 
