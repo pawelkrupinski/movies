@@ -29,6 +29,13 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     (got, pass)
   }
 
+  /** One apply of clusters "7" and "8" (`decisions`, in that order), cluster 7 waiting on `waits`. */
+  private def servedTwo(standing: StandingTakes, decisions: Seq[ResolverDecision], waits: Set[Question]) = {
+    val pass = new AgreementPass(1L, 1)
+    decisions.zip(Seq("7", "8")).foreach { case (d, id) => pass.keys.put(d, id) }
+    standing.served(ModelResolution.of(decisions*), decisions, pass, (id, _) => if (id == "7") waits else Set.empty)
+  }
+
   "A cluster whose take waits and takes no film" should "be served its last settled take over the same listings, keyed as its cluster" in {
     val standing = new StandingTakes
     val model    = took(None, muza, multikino)
@@ -122,11 +129,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val standing = new StandingTakes
     val palacowe = listing(KinoPalacowe, "Klondike", year = Some(2022))
     val (ours, theirs) = (took(Some(913760), muza, multikino), took(Some(2), helios, palacowe))
-    def apply(decisions: ResolverDecision*)(waits: Set[Question]) = {
-      val pass = new AgreementPass(1L, 1)
-      decisions.zip(Seq("7", "8")).foreach { case (d, id) => pass.keys.put(d, id) }
-      standing.served(ModelResolution.of(decisions*), decisions, pass, (id, _) => if (id == "7") waits else Set.empty)
-    }
+    def apply(decisions: ResolverDecision*)(waits: Set[Question]) = servedTwo(standing, decisions, waits)
     apply(ours, theirs)(Set.empty)
     val (grown, left) = (took(None, muza, multikino, helios), took(Some(2), palacowe))
     val got = apply(grown, left)(Set(record)).head
@@ -172,11 +175,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
   it should "serve no film when the joiner is served another film settled in another cluster" in {
     val standing = new StandingTakes
     val palacowe = listing(KinoPalacowe, "Klondike", year = Some(2022))
-    def apply(decisions: ResolverDecision*)(waits: Set[Question]) = {
-      val pass = new AgreementPass(1L, 1)
-      decisions.zip(Seq("7", "8")).foreach { case (d, id) => pass.keys.put(d, id) }
-      standing.served(ModelResolution.of(decisions*), decisions, pass, (id, _) => if (id == "7") waits else Set.empty)
-    }
+    def apply(decisions: ResolverDecision*)(waits: Set[Question]) = servedTwo(standing, decisions, waits)
     apply(took(Some(913760), muza, multikino), took(Some(2), helios, palacowe))(Set.empty)
     val reshaped = took(Some(913760), muza, helios)
     apply(reshaped, took(Some(2), palacowe))(Set(record)).head.film shouldBe None
