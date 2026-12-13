@@ -117,7 +117,7 @@ COUPLING = re.compile(
     r"scripts/ci/coupling_(ratchet|rows|violations|growth|exemption_table|exemption_history|reasons|renames|splits|"
     r"verdicts)\.py|scripts/design-rules/(coupling_exemptions|exemptions|table_cli)\.py)$")
 QUALITY = re.compile(
-    rf"^({MODULES}/src/main/.*\.scala|[^/]+/src/(test|it|page)/scala/.*\.scala|(testkit|itkit)/src/main/.*\.scala|quality/src/main/.*|project/(Dependencies|MixedEffects|ClassReferences|CouplingAnalysis)\.scala|"
+    rf"^({MODULES}/src/main/.*\.scala|[^/]+/src/[^/]+/scala/.*\.scala|quality/src/main/.*|project/[^/]*\.scala|"
     r"coupling\.sbt|test/resources/(complexity|length|duplication|test-duplication|scala-mixed|scala-safety|scala-typed-ids|scala-hand-json)-baseline\.tsv|test/resources/quality-data-tables\.tsv|"
     r"test/resources/scala-mixed-exceptions\.tsv|"
     r"scripts/ci/quality_ratchet\.py|"

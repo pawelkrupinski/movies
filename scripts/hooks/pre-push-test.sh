@@ -216,8 +216,11 @@ check "...and the measure, its dependencies, the baselines, the data tables, the
   "$(qualities quality/src/main/scala/quality/MethodMeasures.scala project/Dependencies.scala test/resources/complexity-baseline.tsv test/resources/length-baseline.tsv test/resources/duplication-baseline.tsv test/resources/quality-data-tables.tsv scripts/ci/quality_ratchet.py scripts/design-rules/naming_lint.py)"
 check "...and so does every Scala test source and kit (their clone groups are held: the test-duplication ratchet, 2026-12-09)" \
   "worker/src/test/scala/A.scala testkit/src/main/scala/A.scala" "$(qualities worker/src/test/scala/A.scala testkit/src/main/scala/A.scala)"
-check "...but no tool, template, Java source or script does" "" \
-  "$(qualities e2e/src/main/scala/A.scala web/src/main/java/A.java web/src/main/twirl/a.scala.html scripts/x.sh)"
+check "...and so does every other Scala source: a tool's, a fixture's, the build's (the list idioms, 2026-12-13, read them all)" \
+  "e2e/src/main/scala/A.scala repochecks/src/fixtures/scala/A.scala project/StampCarry.scala" \
+  "$(qualities e2e/src/main/scala/A.scala repochecks/src/fixtures/scala/A.scala project/StampCarry.scala)"
+check "...but no template, Java source or script does" "" \
+  "$(qualities web/src/main/java/A.java web/src/main/twirl/a.scala.html project/build.properties scripts/x.sh)"
 # what the ratchet reads, exactly (landing-speed proposal 1, 2026-11-21): the measure's own tests decide no production row, but their own clones count
 check "...the measure's own tests too" "quality/src/test/scala/quality/MethodMeasuresSpec.scala" "$(qualities quality/src/test/scala/quality/MethodMeasuresSpec.scala)"
 check "a quality baseline alone runs the sbt check (where the quality step rides)" "sbt" "$(plan test/resources/complexity-baseline.tsv)"

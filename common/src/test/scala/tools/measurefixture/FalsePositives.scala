@@ -167,3 +167,12 @@ object HandParsedJson {
   }
   def kept(text: String): Int = Json.parse(text).as[JsObject].fields.size // must count: hand-json
 }
+
+/** 2026-12-13, the list idioms (quality.ListIdioms; the owner: "don't use List.empty, use Nil ... don't append to List"): a
+ *  Vector grows at its end and its `empty` is no List's; a List literal appended to, and `List.empty`, count. */
+object Lists {
+  def grown(xs: Vector[Int]): Vector[Int] = xs :+ 2 // must not count: list-append
+  def appended(): List[Int] = List(1) :+ 2 // must count: list-append
+  def nothing(): Vector[Int] = Vector.empty // must not count: list-empty
+  def emptied(): List[Int] = List.empty // must count: list-empty
+}

@@ -120,7 +120,7 @@ MOVIES = Repo("movies", (
     ("quality", "terraform"): CONFIG_KINDS,
     ("quality", "twirl"): CONFIG_KINDS,
     ("migration", "shell"): SHELL_KINDS,
-    ("design", "scala"): NAMING + ("mixed", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id", "hand-json", "construction-io", "test-copies"),
+    ("design", "scala"): NAMING + ("mixed", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id", "hand-json", "construction-io", "test-copies", "list-empty", "list-append"),
     ("design", "py"): NAMING + MODULE_DESIGN + ("dircycle", "databag", "datafanout"),
     ("design", "js"): NAMING + MODULE_DESIGN,
 })

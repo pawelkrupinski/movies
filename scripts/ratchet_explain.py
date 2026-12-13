@@ -12,6 +12,7 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
   clock-reads | repeat-reads <key>   the chain's reads: where, the frame (method) making each, its entry and path to IO
   swallowed-error | boolean-parameter | parameters <path>:<Owner.method>, partial-call <path>
                                      each instance counted: where, and what it is (quality.Safety)
+  list-empty | list-append <path>    each `List.empty` / append to a List: where, and what it is (quality.ListIdioms)
   string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (quality.TypedIds)
   hand-json <path>                   each JSON read by hand: where, and how (quality.HandJson)
   construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
@@ -43,7 +44,7 @@ from seams.tool_files import Files  # noqa: E402
 
 TOOL = "ratchet-explain"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
+SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters", "list-empty", "list-append")
 QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id", "hand-json")
 COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
 # each measure: its tool, and the baseline and exception tables its rows are held to

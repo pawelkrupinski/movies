@@ -19,6 +19,8 @@
 #                a method, partial-call a source (quality.Safety: CLAUDE.md, "Errors are seen, calls are total,
 #                signatures are small"); no trailer admits a rise -- a new instance is fixed, or kept as a dated
 #                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
+#                and list-empty / list-append of ANY Scala source (quality.ListIdioms: CLAUDE.md, "Lists: Nil, and
+#                prepend"), limit 0, which no exception row admits either
 #   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
 #                (quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
 #   hand-json    hand-json of a source: its JSON read by hand  test/resources/scala-hand-json-baseline.tsv  (none, no exception)
@@ -70,6 +72,7 @@ from baseline_ratchet import Rows  # noqa: E402
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
+LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
 EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS
@@ -158,7 +161,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             "Split it -- compute, then commit: a pure decision returning a value, a thin orchestrator doing read, decide,"
             " write (docs/design/compute-then-commit.md) -- or record it: scripts/quality-report --update, committed with"
             " a `Design: <why>` trailer."),
-    Ratchet("safety", "test/resources/scala-safety-baseline.tsv", "Design", SAFETY_KINDS,
+    Ratchet("safety", "test/resources/scala-safety-baseline.tsv", "Design", SAFETY_KINDS + LIST_KINDS,
             """# THE SCALA SAFETY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # What the four safety rules found in the production Scala on 2026-12-09 (quality.Safety; CLAUDE.md, "Errors are seen,
 # calls are total, signatures are small"), frozen to be fixed:
@@ -168,12 +171,16 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #                      `isInstanceOf` and `null`
 #   boolean-parameter  <path>:<Owner.method> (a constructor `<Owner.Class>.this`), its Boolean parameters switching behaviour
 #   parameters         <path>:<Owner.method|.this>, its explicit parameters past the limit 6
+#   list-empty         <path> of ANY Scala source (tests and project/ too), its `List.empty` / `List()` (write `Nil`)
+#   list-append        <path> of any Scala source, its appends to a certain List (`:+`, `:+=`, `++ List(...)`): prepend and
+#                      reverse, or grow a Vector (quality.ListIdioms; the owner, 2026-12-13: none, and no exception row)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
 # dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
             "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"
             " total (a match, a fold, `headOption`, `Option(...)`), turn the flag into an enum or two methods, group the"
-            " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`).",
-            unadmitted=SAFETY_KINDS),
+            " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`)."
+            " A List: write `Nil` for `List.empty`, and prepend (`x :: acc`) then `.reverse` once, or grow a Vector, for an append.",
+            unadmitted=SAFETY_KINDS + LIST_KINDS),
     Ratchet("typed-ids", "test/resources/scala-typed-ids-baseline.tsv", "Design", ID_KINDS,
             """# THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (quality.TypedIds; CLAUDE.md,
