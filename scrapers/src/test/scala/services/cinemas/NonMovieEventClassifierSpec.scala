@@ -371,7 +371,11 @@ class NonMovieEventClassifierSpec extends AnyFlatSpec with Matchers {
       "Buchlesung: Der Kardiologe - Protokoll eines Verbrechens", "Melanie Raabe liest aus: Daisy - und all deine Geheimnisse werden mir gehören",
       "ABENTEUER HIMALAYA - MULTIVISIONSVORTRAG", "Marokko (Live-Reportage)", "WORKSHOP: SOUND DESIGN", "QuizKino Live",
       // a reading stage by its name, the evening's title before it (DE recording of 2026-10-13: not the 1953 "Lili")
-      "LILI - Lesebühne im Lichtspielhaus", "Sax Royal die Lesebühne"
+      "LILI - Lesebühne im Lichtspielhaus", "Sax Royal die Lesebühne",
+      // a cabaret artist billed "with his programme", new or not (DE Kino im Waldhorn, prod 2026-12-13: Rether's live
+      // "LIEBE" took the 2007 TV recording of it, tmdb 456935)
+      "Hagen Rether mit seinem Programm: „LIEBE“", "Eva Karl Faltermeier mit ihrem Programm: „Ding Dong“",
+      "Rolf Miller mit seinem Programm „Ich sag nix“"
     ).foreach(t => withClue(t)(NonMovieEventClassifier.isNonScreening(t) shouldBe true))
   }
 

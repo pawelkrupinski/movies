@@ -100,9 +100,9 @@ object NonMovieEventClassifier {
    *     as often ("Becoming Kim + Filmgespräch", "Zeise Shortfilm Slam", "Saw (Horror-Filmnacht Special-Quiz)"),
    *     the same rule as [[isStandaloneDiscussion]];
    *   - billed: a venue's own stage act named by its performer, read only where the billing says so (DE recording
-   *     of 2026-10-12) — a comedian's "neues Programm", a "LIVE:" night, a "Tour 2027", a trio, duo or "feat.", a
-   *     magic show, a puppet theatre, a "Buchlesung", "Lesebühne" or "Multivisionsvortrag" (compounds end in the
-   *     word). A name with nothing beside it ("Andy Strauß") stays: the title cannot tell an act from a film. */
+   *     of 2026-10-12) — a comedian's "neues Programm" or "mit seinem Programm", a "LIVE:" night, a "Tour 2027",
+   *     a trio, duo or "feat.", a magic show, a puppet theatre, a "Buchlesung", "Lesebühne" or "Multivisionsvortrag"
+   *     (compounds end in the word). A name with nothing beside it ("Andy Strauß") stays: the title cannot tell an act from a film. */
   private val NeutralPerformanceMarkers = List(
     """(?:^|[:|]\s*)konzert(?:lesung)?\b(?!-)""".r,
     """(?:benefiz|jubiläums|advents|tango)konzert""".r,
@@ -125,6 +125,7 @@ object NonMovieEventClassifier {
     """\bruhetag\b""".r,
     // An act billed by its programme or its band rather than by a film:
     """\bneue[nms]?\s+programm""".r,        // "Philipp Weber mit seinem neuen Programm „ABMARSCH!…“"
+    """\bmit\s+(?:seinem|ihrem)\s+programm\b""".r, // "Hagen Rether mit seinem Programm: „LIEBE“", not the 2007 TV recording
     """\bjahresrückblick""".r,              // "Holger Paetz … der satirische Jahresrückblick"
     """^live:\s""".r,                       // "LIVE: SBB – SMALL BIG BAND" — not "Berliner Philharmoniker LIVE: …", a relay
     """\btribute[\s-]+(?:band|show|abend|by)\b""".r, // not "Die Tribute von Panem"
