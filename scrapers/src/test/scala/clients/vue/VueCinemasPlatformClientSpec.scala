@@ -115,6 +115,15 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
     openCaptioned.format shouldBe List("LASER", "OC", "AD")
   }
 
+  it should "append OmU after the presentation tokens when the Language attribute says subtitled (CinemaxX)" in {
+    // the recorded payload, its every Language attribute renamed as CinemaxX names an original-with-subtitles screening
+    val subtitled = VueCinemasPlatformParser.parse(fixture.replace("\"name\":\"English\"", "\"name\":\"Englisch mit deutschen Untertiteln\""),
+      UkRoster("VueCinemasIslington"), MyVue)
+    val epic = subtitled.find(_.movie.title == "The Odyssey").value.showtimes
+      .find(_.dateTime == LocalDateTime.of(2026, 7, 27, 11, 45)).value
+    epic.format shouldBe List("EPIC", "HDR", "OmU")
+  }
+
   it should "drop film-level (Movie) and default-language attributes" in {
     val tokens = showtimes.flatMap(_.format).toSet
     // "Strobe Lighting" / "Family" are Movie attributes — same on every row.
