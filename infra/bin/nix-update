@@ -56,6 +56,9 @@ from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Refused, 
                                 mongodb_shape, run, version_key)
 import nix_update_selftest  # beside this script: `--self-test`
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from seams.tool_http import Http  # noqa: E402
+
 
 # ---- flake.lock -------------------------------------------------------------------------------
 
@@ -229,11 +232,11 @@ def _host_names(pinned: PinnedUpgrades, moved: List[str]) -> Optional[List[str]]
         return None
 
 
-def update(old_tree: pathlib.Path, out: pathlib.Path) -> int:
+def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http) -> int:
     pinned = pinned_upgrades()
     # Container image pins (infra/bin/image_pins.py): this checkout's are rewritten, movies-gitops' only listed
     # (they move in that repository's own PR, image_pins.py --gitops-out).
-    image_rows, image_failures = image_pins.update(ROOT, image_pins.GITOPS, write={"repo"})
+    image_rows, image_failures = image_pins.update(http, ROOT, image_pins.GITOPS, write={"repo"})
     pinned.failures += image_failures
     summary = pinned_summary(pinned) + image_summary(image_rows)
     status = 1 if pinned.failed or image_failures else 0
@@ -277,7 +280,7 @@ def main():
     except nix_path.NixNotFound as exc:
         print(exc, file=sys.stderr)
         return 2
-    return update(args.old.resolve(), args.out)
+    return update(args.old.resolve(), args.out, Http.here())
 
 
 if __name__ == "__main__":

@@ -28,12 +28,15 @@ a primary IP change, which is the failure mode this module exists to remove. `fl
 
 import json
 import os
-import subprocess
+import pathlib
 import sys
-from typing import List, Optional, Tuple
+from typing import List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nix_path  # noqa: E402  (beside this module)
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from tool_process import Command, Runner  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -63,16 +66,16 @@ class Flake:
     """The real flake. Split out as an object so tests can drive the callers without evaluating it,
     which would make them slow and dependent on a working nix."""
 
-    def __init__(self, repo=REPO):
-        self.repo = repo
+    def __init__(self, runner: Runner, env: Mapping[str, str], repo=REPO):
+        self.runner, self.env, self.repo = runner, env, repo
 
     def _run(self, argv):
         try:
             nix_path.put_nix_on_path()
         except nix_path.NixNotFound as exc:
             return None, str(exc)
-        result = subprocess.run(argv, cwd=self.repo, capture_output=True, text=True)
-        return nix_answer(result.returncode, result.stdout, result.stderr)
+        result = self.runner.capture(Command(argv, self.env, cwd=self.repo))
+        return nix_answer(result.code, result.stdout, result.stderr)
 
     def hosts(self):
         """Every machine this flake declares. THE LIST IS NEVER WRITTEN DOWN -- a hand-kept roster

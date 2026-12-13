@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import image_pins  # noqa: E402
+from seams.tool_http import Http, Request, Response  # noqa: E402
 
 OLD = "sha256:" + "a" * 64
 NEW = "sha256:" + "b" * 64
@@ -144,14 +145,41 @@ class Protocol(unittest.TestCase):
         cls.server.server_close()
 
     def test_token_then_every_page(self):
-        self.assertEqual(image_pins.Registry(self.base).tags("acme/tool"), ["v1.0.0", "v1.1.0", "v1.2.0", "v2.0.0"])
+        self.assertEqual(image_pins.Registry(self.base, Http.here()).tags("acme/tool"), ["v1.0.0", "v1.1.0", "v1.2.0", "v2.0.0"])
 
     def test_digest(self):
-        self.assertEqual(image_pins.Registry(self.base).digest("acme/tool", "v1.0.0"), NEW)
+        self.assertEqual(image_pins.Registry(self.base, Http.here()).digest("acme/tool", "v1.0.0"), NEW)
 
     def test_image_env(self):
-        self.assertEqual(image_pins.Registry(self.base).image_env("acme/tool", NEW),
+        self.assertEqual(image_pins.Registry(self.base, Http.here()).image_env("acme/tool", NEW),
                          {"PATH": "/opt/java/openjdk/bin:/usr/bin", "JAVA_VERSION": "jdk-27.0.1.0"})
+
+    def test_a_failure_other_than_the_401_challenge_is_an_error_naming_the_request(self):
+        sent = []
+
+        def answer(request: Request) -> Response:
+            sent.append(request)
+            return Response(404)
+
+        with self.assertRaises(RuntimeError) as failed:
+            image_pins.Registry("http://r/", Http.in_memory(answer)).tags("acme/tool")
+        self.assertEqual("GET http://r/v2/acme/tool/tags/list?n=1000: HTTP 404", str(failed.exception))
+        self.assertEqual(1, len(sent))
+
+    def test_a_bearer_challenge_is_answered_once_with_the_token_then_the_request_repeats(self):
+        sent = []
+
+        def answer(request: Request) -> Response:
+            sent.append(request)
+            if request.url.startswith("http://auth/token"):
+                return Response(200, b'{"access_token": "tok"}')
+            if dict(request.headers).get("authorization") == "Bearer tok":
+                return Response(200, b'{"tags": ["v1"]}')
+            return Response(401, headers=(("www-authenticate", 'Bearer realm="http://auth/token",service="s"'),))
+
+        self.assertEqual(["v1"], image_pins.Registry("http://r", Http.in_memory(answer)).tags("acme/tool"))
+        self.assertEqual(["http://r/v2/acme/tool/tags/list?n=1000", "http://auth/token?service=s",
+                          "http://r/v2/acme/tool/tags/list?n=1000"], [r.url for r in sent])
 
     def check(self, policy, text, root="repo", write=("repo",), restate=()):
         with tempfile.TemporaryDirectory() as d:
@@ -160,7 +188,7 @@ class Protocol(unittest.TestCase):
             target = tree / ("gitops" if root == "gitops" else "") / "Dockerfile"
             target.write_text(text)
             pin = image_pins.Pin("tool", ["Dockerfile"], self.base, "acme/tool", policy, root=root, restate=restate)
-            row = image_pins.check(pin, tree, tree / "gitops", write=write)
+            row = image_pins.check(pin, Http.here(), tree, tree / "gitops", write=write)
             return row, target.read_text()
 
     def test_minor_bumps_within_major_and_writes(self):
@@ -234,7 +262,7 @@ class Protocol(unittest.TestCase):
                 image_pins.Pin("flux", ["flux/gotk.yaml"], self.base, "acme/tool", "report", root="gitops",
                                pattern=r"^# Flux Version: (?P<tag>v[\d.]+)$", note="regenerate it")]
         out = tree / "out"
-        failures = image_pins.propose_gitops(out, tree, gitops, pins=pins)
+        failures = image_pins.propose_gitops(Http.here(), out, tree, gitops, pins=pins)
         self.assertEqual(failures, [])
         files = {f: (out / f).read_text() for f in ("title", "body.md", "changes.patch")}
         return files, (gitops / "ksm.yaml").read_text()

@@ -15,16 +15,20 @@ install over it. The rescue system is a live Linux with our SSH key already inje
 foothold needed -- and it is the reason this works on a host we have NEVER been able to log into, which is the state
 all three of these machines were in (they were created without the operator's key).
 
-It is safe to re-run. A second conversion is simply another install. Stdlib only; CONVERT_HOST_POLL_SECONDS replaces
+It is safe to re-run. A second conversion is simply another install. Stdlib and scripts/lib's Files; CONVERT_HOST_POLL_SECONDS replaces
 the 5 s between probes (a test's 0)."""
 from __future__ import annotations
 
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 FLAKE_DIR = os.path.dirname(os.path.dirname(HERE))
@@ -173,7 +177,7 @@ def install(host: str, ip: str) -> None:
         pause()
 
 
-def refresh_host_key(ip: str) -> None:
+def refresh_host_key(ip: str, files: Files) -> None:
     """THE HOST KEY HAS CHANGED, and every later tool checks it strictly: the machine minted a fresh
     ssh_host_ed25519_key on first boot, so the old entry now looks exactly like a man-in-the-middle and stops
     `nixos-rebuild --target-host`. Re-learning it here is safe: we installed this machine ourselves, seconds ago. A
@@ -186,8 +190,7 @@ def refresh_host_key(ip: str) -> None:
         print("    WARNING: ssh-keyscan returned nothing for %s.\n    Re-run once it answers:  ssh-keygen -R %s && "
               "ssh-keyscan -t ed25519 %s >> ~/.ssh/known_hosts" % (ip, ip, ip), file=sys.stderr, flush=True)
         return
-    with open(os.path.join(os.environ["HOME"], ".ssh", "known_hosts"), "a") as known_hosts:
-        known_hosts.write(scan)
+    files.append_text(os.path.join(os.environ["HOME"], ".ssh", "known_hosts"), scan)
 
 
 def finished(host: str, ip: str) -> str:
@@ -221,7 +224,7 @@ def chosen(argv: List[str]) -> Tuple[str, str, str]:
     return host, server, ip
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     # The Hetzner token comes from the operator's Touch ID vault (`movies/HETZNER_API_TOKEN`), never from a file:
     # missing from the environment, the tool re-runs itself under `secrets run` (one Touch ID). Done FIRST, before the
     # irreversible-confirmation prompt, so nobody is asked to confirm twice.
@@ -233,7 +236,7 @@ def main(argv: List[str]) -> int:
         wait_for_rescue(ip)
         check_root_disk(host, ip)
         install(host, ip)
-        refresh_host_key(ip)
+        refresh_host_key(ip, files)
     except Stop as stop:
         if stop.message:
             print(stop.message, file=sys.stderr)
@@ -243,4 +246,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

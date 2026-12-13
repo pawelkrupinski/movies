@@ -32,12 +32,15 @@ from __future__ import annotations
 import base64
 import json
 import os
-import shutil
+import pathlib
 import subprocess
 import sys
-import tempfile
 import time
 from typing import List, Mapping, Optional, Sequence
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 SLUG = "pawelkrupinski/movies-gitops"
 GIT_URL = f"ssh://git@github.com/{SLUG}.git"
@@ -103,8 +106,8 @@ def second_word(shown: Sequence[str]) -> str:
 
 
 class Rotation:
-    def __init__(self, env: Mapping[str, str], apply: bool, work: str) -> None:
-        self.apply, self.work = apply, work
+    def __init__(self, env: Mapping[str, str], apply: bool, work: str, files: Files) -> None:
+        self.apply, self.work, self.files = apply, work, files
         self.server = env.get("K8S_SERVER_HOST") or "monitoring-1"  # k3s server; kubectl runs there
         self.scanner = env.get("KEYSCAN_HOST") or "k3s-worker-1"  # a cluster node: known_hosts as the cluster sees github.com
         self.known_hosts = ""
@@ -187,8 +190,7 @@ class Rotation:
 
     def secret(self, kind: str) -> str:
         def b64(name: str) -> str:
-            with open(os.path.join(self.work, name), "rb") as f:
-                return base64.b64encode(f.read()).decode()
+            return base64.b64encode(self.files.read_bytes(os.path.join(self.work, name))).decode()
         return json.dumps({"apiVersion": "v1", "kind": "Secret", "type": "Opaque",
                            "metadata": {"name": f"flux-git-{kind}", "namespace": "flux-system"},
                            "data": {"identity": b64(kind), "identity.pub": b64(kind + ".pub"),
@@ -247,7 +249,7 @@ class Rotation:
         self.reconcile()
 
 
-def main(argv: List[str], env: Mapping[str, str]) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
@@ -255,12 +257,12 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
         print(f"usage: {MY_PATH} [--dry-run | --apply]", file=sys.stderr)
         return 2
     for tool in ("gh", "ssh", "ssh-keygen"):
-        if not shutil.which(tool):
+        if not machine.on_path(tool, env.get("PATH")):
             print(f"missing: {tool}", file=sys.stderr)
             return 1
-    with tempfile.TemporaryDirectory() as work:
+    with files.scratch("flux-rotate-") as work:
         try:
-            Rotation(env, argv == ["--apply"], work).run()
+            Rotation(env, argv == ["--apply"], work, files).run()
         except Stop as e:
             if str(e):
                 print(str(e), file=sys.stderr)
@@ -269,4 +271,4 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ))
+    sys.exit(main(sys.argv[1:], os.environ, Files.here()))

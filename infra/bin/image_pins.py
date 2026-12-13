@@ -37,14 +37,14 @@ Imported by infra/bin/nix-update (`update(write={"repo"})`). Python 3.9 (scripts
 
 import argparse
 import difflib
-import json
 import pathlib
 import re
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from seams.tool_http import Http, Response  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the git checkout
 GITOPS = ROOT / "infra" / "kubernetes"  # infra/bin/fetch-gitops' checkout of movies-gitops
@@ -176,20 +176,18 @@ def next_page(base: str, link_header: str) -> Optional[str]:
 class Registry:
     """Anonymous pull access: a 401's `WWW-Authenticate: Bearer realm=..,service=..,scope=..` names the token."""
 
-    def __init__(self, base):
-        self.base, self.tokens = base.rstrip("/"), {}
+    def __init__(self, base, http: Http):
+        self.base, self.http, self.tokens = base.rstrip("/"), http, {}
 
-    def _open(self, url, repository, method="GET", accept=None):
+    def _open(self, url, repository, method="GET", accept=None) -> Response:
         for attempt in (0, 1):
-            request = urllib.request.Request(url, headers=self._headers(repository, accept), method=method)
-            try:
-                return urllib.request.urlopen(request, timeout=60)
-            except urllib.error.HTTPError as e:
-                challenge = e.headers.get("WWW-Authenticate", "")
-                e.close()
-                if e.code != 401 or attempt or not challenge.lower().startswith("bearer"):
-                    raise
-                self.tokens[repository] = self._fetch_token(challenge)
+            answer = self.http.send(method, url, 60, self._headers(repository, accept), None, follow_redirects=True)
+            if answer.ok:
+                return answer
+            challenge = answer.header("www-authenticate") or ""
+            if answer.status != 401 or attempt or not challenge.lower().startswith("bearer"):
+                raise RuntimeError(f"{method} {url}: HTTP {answer.status}")
+            self.tokens[repository] = self._fetch_token(challenge)
         raise AssertionError("the second attempt returns or raises")
 
     def _headers(self, repository: str, accept: Optional[str]) -> Dict[str, str]:
@@ -200,34 +198,32 @@ class Registry:
             headers["Authorization"] = f"Bearer {self.tokens[repository]}"
         return headers
 
-    @staticmethod
-    def _fetch_token(challenge: str) -> str:
+    def _fetch_token(self, challenge: str) -> str:
         params = dict(AUTH_PARAM.findall(challenge))
         realm = params.pop("realm")
-        with urllib.request.urlopen(urllib.request.Request(
-                realm + "?" + urllib.parse.urlencode(params), headers={"User-Agent": USER_AGENT}), timeout=60) as r:
-            body = json.loads(r.read())
+        answer = self.http.get(realm + "?" + urllib.parse.urlencode(params), 60, headers={"User-Agent": USER_AGENT})
+        if not answer.ok:
+            raise RuntimeError(f"GET {realm}: HTTP {answer.status}")
+        body = answer.json()
         return body.get("token") or body["access_token"]
 
     def tags(self, repository):
         url, out = f"{self.base}/v2/{repository}/tags/list?n=1000", []
         while url:
-            with self._open(url, repository) as r:
-                out += json.loads(r.read()).get("tags") or []
-                link = r.headers.get("Link", "")
-            url = next_page(self.base, link)
+            answer = self._open(url, repository)
+            out += answer.json().get("tags") or []
+            url = next_page(self.base, answer.header("link") or "")
         return out
 
     def digest(self, repository, tag):
-        with self._open(f"{self.base}/v2/{repository}/manifests/{tag}", repository, "HEAD", MANIFEST_TYPES) as r:
-            got = r.headers.get("Docker-Content-Digest")
+        got = self._open(f"{self.base}/v2/{repository}/manifests/{tag}", repository, "HEAD",
+                         MANIFEST_TYPES).header("Docker-Content-Digest")
         if not got:
             raise ValueError(f"{repository}:{tag} answered without a Docker-Content-Digest")
         return got
 
     def _json(self, repository, path, accept=None):
-        with self._open(f"{self.base}/v2/{repository}/{path}", repository, accept=accept) as r:
-            return json.loads(r.read())
+        return self._open(f"{self.base}/v2/{repository}/{path}", repository, accept=accept).json()
 
     def image_env(self, repository, digest):
         """The env the image at `digest` was built with: a manifest list's linux/amd64 image, its config's Env."""
@@ -254,14 +250,14 @@ def env_of(config: Dict[str, Any]) -> Dict[str, str]:
 
 # ---- one pass ------------------------------------------------------------------------------------
 
-def check(pin, root=ROOT, gitops=GITOPS, write=(), registry=None):
+def check(pin, http: Http, root=ROOT, gitops=GITOPS, write=(), registry=None):
     """{name, files, own_files, current, latest, later, action, note, gitops}; action is current, bumped, behind or held.
 
     `bumped` is the pin's own repository's pull request moving it; the files are rewritten only when that repository
     ("repo" or "gitops") is in `write` -- nix-update writes this checkout, `--gitops-out` movies-gitops."""
     base = pin.base(root, gitops)
     texts, tag, digest = _read_files(pin, base)
-    registry = registry or Registry(pin.registry)
+    registry = registry or Registry(pin.registry, http)
     same, later = choose(tag, registry.tags(pin.repository), pin.tag_key)
     row = _row(pin, base, root, tag, digest, later)
     new_tag, new_digest, row["latest"] = _newest(pin, registry, tag, digest, same)
@@ -317,7 +313,7 @@ def _newest(pin: Pin, registry: Registry, tag: str, digest: Optional[str],
     return (same, digest, same) if same else (tag, digest, None)
 
 
-def update(root=ROOT, gitops=GITOPS, write=(), roots=("repo", "gitops"), pins=None):
+def update(http: Http, root=ROOT, gitops=GITOPS, write=(), roots=("repo", "gitops"), pins=None):
     """(rows, failures): every pin of `roots` checked; one that could not be read is a failure, never `current`."""
     rows, failures = [], []
     for pin in (p for p in (PINS if pins is None else pins) if p.root in roots):
@@ -325,7 +321,7 @@ def update(root=ROOT, gitops=GITOPS, write=(), roots=("repo", "gitops"), pins=No
             failures.append(f"**{pin.name}**: no movies-gitops checkout at {gitops} (infra/bin/fetch-gitops) -- not checked")
             continue
         try:
-            rows.append(check(pin, root, gitops, write))
+            rows.append(check(pin, http, root, gitops, write))
         except Exception as e:  # network or format: "could not look", never "up to date"
             failures.append(f"**{pin.name}**: could not check -- {e}")
     return rows, failures
@@ -383,13 +379,13 @@ def gitops_body(rows, failures, root=ROOT):
     return "\n".join(out) + "\n" + markdown(rows, failures, here="gitops")
 
 
-def propose_gitops(out, root=ROOT, gitops=GITOPS, pins=None):
+def propose_gitops(http: Http, out, root=ROOT, gitops=GITOPS, pins=None):
     """Rewrite movies-gitops' pins in its checkout and write out/{title, body.md, changes.patch} for propose-pr.
 
     No bump, no patch (propose-pr then proposes nothing). Returns the failures."""
     files = sorted({f for p in (PINS if pins is None else pins) if p.root == "gitops" for f in p.files})
     before = {f: (gitops / f).read_text() for f in files if (gitops / f).exists()}
-    rows, failures = update(root, gitops, write={"gitops"}, roots=("gitops",), pins=pins)
+    rows, failures = update(http, root, gitops, write={"gitops"}, roots=("gitops",), pins=pins)
     bumped = [r for r in rows if r["action"] == "bumped"]
     out.mkdir(parents=True, exist_ok=True)
     # A plain unified diff, `git apply`'s -p1 form, made here rather than by `git diff`: no git environment (a hook's
@@ -418,10 +414,10 @@ def main():
                         help="rewrite movies-gitops' pins in place and write its PR's title, body.md and changes.patch")
     args = parser.parse_args()
     if args.gitops_out:
-        failures = propose_gitops(args.gitops_out)
+        failures = propose_gitops(Http.here(), args.gitops_out)
         print((args.gitops_out / "title").read_text() + (args.gitops_out / "body.md").read_text())
     else:
-        rows, failures = update()
+        rows, failures = update(Http.here())
         print(markdown(rows, failures))
     return 1 if failures else 0
 

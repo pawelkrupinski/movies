@@ -50,15 +50,11 @@ effect	infra/bin/backtest_replay.py:network	1
 effect	infra/bin/backtest_rules.py:files	2
 effect	infra/bin/backtest_run.py:files	2
 effect	infra/bin/cloudflare_ci_edge_allow.py	2
-effect	infra/bin/cloudflare_ci_edge_allow.py:network	2
 effect	infra/bin/deploy	3
 effect	infra/bin/deploy:files	1
 effect	infra/bin/fleet-ssh	2
 effect	infra/bin/fleet-ssh:files	5
-effect	infra/bin/fleet_hosts.py	1
 effect	infra/bin/flux_rotate_deploy_keys.py	3
-effect	infra/bin/flux_rotate_deploy_keys.py:files	3
-effect	infra/bin/image_pins.py:network	4
 effect	infra/bin/nix_path.py	1
 effect	infra/bin/nix_path.py:files	3
 effect	infra/bin/nix_stage_steps.py:files	2
@@ -69,7 +65,6 @@ effect	infra/bin/snapshot-label-values	2
 effect	infra/bin/snapshot-label-values:files	2
 effect	infra/bin/stage-nixos-closures	3
 effect	infra/nix/bin/convert_host.py	3
-effect	infra/nix/bin/convert_host.py:files	1
 effect	infra/nix/files/identity-regressions.py	1
 effect	infra/nix/files/identity-regressions.py:files	4
 effect	infra/nix/files/identity-regressions.py:network	1
@@ -353,9 +348,6 @@ mixed	infra/bin/backtest_run.py:_save	3
 mixed	infra/bin/backtest_run.py:_selection	6
 mixed	infra/bin/backtest_run.py:run_backtest	6
 mixed	infra/bin/check_steps.py:dashboard	3
-mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.access_rule	3
-mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.api	5
-mixed	infra/bin/cloudflare_ci_edge_allow.py:Zones.change	3
 mixed	infra/bin/cloudflare_ci_edge_allow.py:apply	4
 mixed	infra/bin/cloudflare_ci_edge_allow.py:mint_key	3
 mixed	infra/bin/cloudflare_ci_edge_allow.py:run	4
@@ -387,8 +379,6 @@ mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.remove_old_keys	4
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.secrets	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.sources_are_on_github	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:run	4
-mixed	infra/bin/image_pins.py:Registry._open	6
-mixed	infra/bin/image_pins.py:Registry.tags	3
 mixed	infra/bin/nix_path.py:find_nix	9
 mixed	infra/bin/nix_path.py:put_nix_on_path	4
 mixed	infra/bin/nix_stage_steps.py:Steps.evaluate	4

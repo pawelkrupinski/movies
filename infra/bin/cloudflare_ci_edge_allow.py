@@ -25,11 +25,13 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from seams.tool_http import Http  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CI_RUNNER_IP = "162.55.0.154"
@@ -120,24 +122,22 @@ def custom_rule_change(zone_name: str, zone_id: str, entry: Optional[Dict[str, A
 class Zones:
     """Step 3 over Cloudflare's API, with the token and the key from the environment `secrets run` gave."""
 
-    def __init__(self, env: Dict[str, str]) -> None:
+    def __init__(self, env: Dict[str, str], http: Http) -> None:
+        self.http = http
         self.token, self.key = env["CLOUDFLARE_API_TOKEN"], env["EDGE_CHECK_KEY"]
         self.dry = env.get("DRY_RUN") == "1"
         self.api_url = env.get("CLOUDFLARE_API_URL", "https://api.cloudflare.com/client/v4")
 
     def api(self, method: str, path: str, body: Any = None) -> Any:
-        request = urllib.request.Request(self.api_url + path, method=method,
-                                         data=None if body is None else json.dumps(body).encode(),
-                                         headers={"Authorization": "Bearer " + self.token,
-                                                  "Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                return json.load(response)
-        except urllib.error.HTTPError as error:
-            payload = json.load(error)
-            if method == "GET" and error.code == 404:
-                return payload
-            sys.exit("Cloudflare %s %s: HTTP %s %s" % (method, path, error.code, payload.get("errors")))
+        answer = self.http.send(method, self.api_url + path, 30,
+                                {"Authorization": "Bearer " + self.token, "Content-Type": "application/json"},
+                                None if body is None else json.dumps(body).encode(), follow_redirects=True)
+        if answer.ok:
+            return answer.json()
+        payload = answer.json()
+        if method == "GET" and answer.status == 404:
+            return payload
+        sys.exit("Cloudflare %s %s: HTTP %s %s" % (method, path, answer.status, payload.get("errors")))
 
     def change(self, what: str, method: str, path: str, body: Any) -> None:
         print(("WOULD " if self.dry else "") + what, flush=True)
@@ -180,7 +180,7 @@ class Zones:
 
 def main(argv: List[str]) -> int:
     if argv[:1] == [ZONES_STEP]:
-        Zones(dict(os.environ)).apply()
+        Zones(dict(os.environ), Http.here()).apply()
         return 0
     try:
         apply(dry=argv[:1] == ["--dry-run"])
