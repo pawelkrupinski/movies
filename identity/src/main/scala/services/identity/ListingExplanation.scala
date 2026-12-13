@@ -58,10 +58,12 @@ object ListingExplanation {
       keysOf(current.id).toSeq.sorted.foreach(key => byKey.getOrElse(key, Nil).foreach { next =>
         if (!via.contains(next.id)) { via(next.id) = Some(key -> current); queue.enqueue(next) } })
     }
-    def path(at: EvidenceNode): List[(String, String)] = via.get(at.id).flatten match {
-      case Some((key, from)) => path(from) :+ (key -> at.label)
-      case None              => Nil
+    // walked back from the anchor, each step prepended: the path comes out in order, node to anchor
+    @scala.annotation.tailrec
+    def path(at: EvidenceNode, after: List[(String, String)]): List[(String, String)] = via.get(at.id).flatten match {
+      case Some((key, from)) => path(from, (key -> at.label) :: after)
+      case None              => after
     }
-    path(anchor)
+    path(anchor, Nil)
   }
 }
