@@ -7,6 +7,8 @@ clients.HttpTmdbClient	collaborator
 clients.TmdbClient	collaborator
 clients.TmdbJson	data
 clients.TmdbResponses	collaborator
+clients.TmdbWire	collaborator
+clients.WireReads	data
 controllers.AcceptEncoding	data
 controllers.AccountController	collaborator
 controllers.AdminAction	collaborator
