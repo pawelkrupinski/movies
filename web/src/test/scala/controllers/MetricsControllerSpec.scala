@@ -178,7 +178,7 @@ class MetricsControllerSpec extends AnyFlatSpec with Matchers {
     lastPrimaryProbeAt = None,
     nextPrimaryProbeAt = None,
     updatedAt = Instant.EPOCH,
-    history = List.empty
+    history = Nil
   )
 
   private def newController(monitor: UptimeMonitor, fallbackStore: InMemoryFallbackStore = new InMemoryFallbackStore) = {

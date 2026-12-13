@@ -40,14 +40,15 @@ object BurstLimit {
     val (current, carried) =
       if (window.start == Instant.MIN || !now.isBefore(window.start.plusMillis(burst.window.toMillis))) {
         val report = Option.when(window.held > 0)(s"ℹ️ ${window.held} $kind page(s) were held back in the last window of ${burst.window}.")
-        (Window(now, 0, 0), report.toList)
-      } else (window, Nil)
-    if (current.sent < burst.max) (current.copy(sent = current.sent + 1), carried :+ message)
+        (Window(now, 0, 0), report)
+      } else (window, None)
+    def delivered(page: String): List[String] = carried.fold(List(page))(List(_, page)) // the carried report first
+    if (current.sent < burst.max) (current.copy(sent = current.sent + 1), delivered(message))
     else {
       val held = current.copy(held = current.held + 1)
-      if (held.held == 1) (held, carried :+ s"⚠️ More than ${burst.max} $kind pages within ${burst.window} — holding the " +
-        "rest. Many venues failing at once usually means their aggregator is down: see /uptime.")
-      else (held, carried)
+      if (held.held == 1) (held, delivered(s"⚠️ More than ${burst.max} $kind pages within ${burst.window} — holding the " +
+        "rest. Many venues failing at once usually means their aggregator is down: see /uptime."))
+      else (held, carried.toList)
     }
   }
 }

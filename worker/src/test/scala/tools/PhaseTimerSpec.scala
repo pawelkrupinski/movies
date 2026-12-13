@@ -66,7 +66,7 @@ class PhaseTimerSpec extends AnyFlatSpec with Matchers {
         // Churn until the collectors have logged 0.15 s, not for a fixed count: the line rounds to 0.1 s,
         // and a fixed churn on an idle machine collects in a few milliseconds (reads "gc 0.0s").
         val started = PhaseTimer.collectorMillis()
-        var kept    = List.empty[Array[Byte]]
+        var kept: List[Array[Byte]] = Nil
         var i       = 0
         while (PhaseTimer.collectorMillis() - started < 150 && i < 200_000) {
           kept = new Array[Byte](256 * 1024) :: kept.take(8)

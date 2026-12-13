@@ -231,7 +231,7 @@ object ShareCardBackfill {
   }
 
   private[sharecards] object BackfillState {
-    val empty: BackfillState = BackfillState(Map.empty, Set.empty, Map.empty, Vector.empty, List.empty, Sweeping.First)
+    val empty: BackfillState = BackfillState(Map.empty, Set.empty, Map.empty, Vector.empty, Nil, Sweeping.First)
   }
 
   /** What the render queue answered a film's request: the card was already there (look again), a render was enqueued, or neither. */

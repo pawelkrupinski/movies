@@ -33,7 +33,7 @@ class WiringUsersConnectionSpec extends AnyFlatSpec with Matchers {
     new MongoConnection(settings.MongoConnectionSettings(None, settings.MongoDatabaseName(dbName)), services.MongoRequirement.Optional)
 
   private class RecordingOpen {
-    var opened: List[String] = Nil
+    var opened: Vector[String] = Vector.empty
     val open: MongoDatabaseName => MongoConnection = name => { opened = opened :+ name.value; disabled(name.value) }
   }
 

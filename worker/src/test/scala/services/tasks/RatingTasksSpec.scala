@@ -33,7 +33,7 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
       Map(RatingTasks.TitleKey -> title, RatingTasks.YearKey -> year.map(_.toString).getOrElse("")), attempts = 1)
 
   "RatingWork" should "refresh and mark fresh when stale" in {
-    var calls = List.empty[(String, Option[Int])]
+    var calls: List[(String, Option[Int])] = Nil
     val fresh = new InMemoryFreshnessStore
     val h     = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (t, y) => { calls ::= (t, y); Some("7.5") }, earlier)
     h.handle(ratingTask("imdb|dune|2024", "dune", Some(2024))) shouldBe HandlerOutcome.Done

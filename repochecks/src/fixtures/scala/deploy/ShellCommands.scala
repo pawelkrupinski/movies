@@ -149,7 +149,7 @@ object ShellCommands {
 
   /** `a/./b/../c` as `a/c`; None for a path that climbs out of the repository. */
   private[deploy] def normalise(path: String): Option[String] = {
-    val parts = path.split('/').filter(p => p.nonEmpty && p != ".").foldLeft(Option(List.empty[String])) {
+    val parts = path.split('/').filter(p => p.nonEmpty && p != ".").foldLeft(Option[List[String]](Nil)) {
       case (Some(acc), "..") => acc match { case _ :: rest => Some(rest); case Nil => None }
       case (Some(acc), p)    => Some(p :: acc)
       case (None, _)         => None

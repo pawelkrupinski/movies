@@ -24,7 +24,7 @@ class IosLaunchEnvironmentDebugOnlySpec extends AnyFlatSpec with Matchers {
   /** The lines of `source` that read the environment or launch arguments outside an `#if DEBUG` branch (1-based). */
   private def releaseReads(source: String): Seq[Int] = {
     // One entry per open `#if`: whether the branch being read is a DEBUG-only one.
-    var stack = List.empty[Boolean]
+    var stack: List[Boolean] = Nil
     source.linesIterator.zipWithIndex.flatMap { case (raw, index) =>
       val line = raw.trim
       if (line.startsWith("#if ")) { stack = (line == "#if DEBUG") :: stack; None }
