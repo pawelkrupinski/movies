@@ -25,4 +25,8 @@ object WireReads {
 
   def lenientIntOrString(field: String): Reads[Option[Int]] =
     (__ \ field).readNullable(using intOrNumericString).map(_.flatten).orElse(Reads.pure(None))
+
+  /** The string field, trimmed; `None` when absent, not a string, or blank (the `JsonScalars.text` reading). */
+  def trimmedText(field: String): Reads[Option[String]] =
+    lenient[String](field).map(_.map(_.trim).filter(_.nonEmpty))
 }

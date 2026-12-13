@@ -7,7 +7,6 @@ import scala.concurrent.duration.*
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{SiteFilmId, SiteScreenId, SiteScreeningId, SlotsToMovies}
 import services.cinemas.common.{AgeRating, CinemaScraper, ListingLedger, ListingPages, ScraperParse}
 import tools.{HttpFetch, HttpRead, JsonText, TimeValue}
@@ -114,12 +113,12 @@ object Cinema1Client {
    *  individually rather than failing the whole response. A body that isn't a
    *  JSON array at all THROWS — a failed read, not an empty listing (`[]`). */
   private[cinemas] def parseScreenings(raw: String): Seq[RawScreening] =
-    Json.parse(raw).as[JsArray].value.toSeq.flatMap { s =>
+    Json.parse(raw).as[Seq[Cinema1Wire.Screening]](using Cinema1Wire.screeningsReads).flatMap { s =>
       for {
-        id       <- (s \ "id").asOpt[String]
-        movieId  <- (s \ "movieId").asOpt[String]
-        screenId <- (s \ "screenId").asOpt[String]
-        dt       <- (s \ "screeningTimeFrom").asOpt[String].flatMap(t => TimeValue.of(OffsetDateTime.parse(t).toLocalDateTime))
+        id       <- s.id
+        movieId  <- s.movieId
+        screenId <- s.screenId
+        dt       <- s.screeningTimeFrom.flatMap(t => TimeValue.of(OffsetDateTime.parse(t).toLocalDateTime))
       } yield RawScreening(SiteScreeningId(id), SiteFilmId(movieId), SiteScreenId(screenId), dt, formatOf(s))
     }
 
@@ -128,9 +127,9 @@ object Cinema1Client {
   // convention of calling out the exception, not the common case).
   // `speakingType` DUB/NAPISY/ORG maps to the same DUB/NAP badge vocabulary
   // every other Polish scraper uses; "ORG" (original version) gets no badge.
-  private def formatOf(s: JsValue): List[String] = List(
-    (s \ "printType").asOpt[String].filter(_.nonEmpty).filterNot(_ == "2D"),
-    (s \ "speakingType").asOpt[String] match {
+  private def formatOf(s: Cinema1Wire.Screening): List[String] = List(
+    s.printType.filter(_.nonEmpty).filterNot(_ == "2D"),
+    s.speakingType match {
       case Some("DUB")    => Some("DUB")
       case Some("NAPISY") => Some("NAP")
       case _              => None
@@ -138,41 +137,40 @@ object Cinema1Client {
   ).flatten
 
   private[cinemas] def parseScreenHeads(raw: String): Map[SiteScreenId, String] =
-    JsonText.parsed(raw).flatMap(_.asOpt[JsArray]).toSeq.flatMap(_.value).flatMap { s =>
+    JsonText.parsed(raw).flatMap(_.asOpt[Seq[Cinema1Wire.ScreenHead]](using Cinema1Wire.screenHeadsReads)).toSeq.flatten.flatMap { s =>
       for {
-        id   <- (s \ "id").asOpt[String]
-        name <- (s \ "name").asOpt[String].filter(_.nonEmpty)
+        id   <- s.id
+        name <- s.name.filter(_.nonEmpty)
       } yield SiteScreenId(id) -> name
     }.toMap
 
   /** One `/movie/{id}` response → a `MovieInfo`, or `None` when it has no
    *  usable title (a malformed/blank response). */
   private[cinemas] def parseMovie(raw: String): Option[MovieInfo] =
-    for {
-      j <- JsonText.parsed(raw)
-      t <- jsonText(j \ "title")
-    } yield MovieInfo(
-      title          = t,
-      synopsis       = jsonText(j \ "description"),
-      cast           = splitNames((j \ "filmCast").asOpt[String]),
-      director       = splitNames((j \ "director").asOpt[String]),
-      runtimeMinutes = (j \ "duration").asOpt[Int].filter(_ > 0),
-      // `yearOfProduction` is populated only occasionally; the Polish premiere date is a distribution date,
-      // never the film's year, so it bounds the year (`premiereYear`) instead.
-      releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => y.toIntOption),
-      // A co-production ("UK, France, The United States of America") is one
-      // comma-joined string with a stray leading space; split into one
-      // Movie.countries entry per country, matching every other scraper.
-      countries      = splitNames((j \ "country").asOpt[String]),
-      genres         = (j \ "genres").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-                         .flatMap(g => (g \ "name").asOpt[String]).filter(_.nonEmpty),
-      posters        = (j \ "posters").asOpt[Seq[String]].getOrElse(Seq.empty).filter(_.nonEmpty),
-      ageRating      = AgeRating.normalizeDroppingNoRestriction(
-                         (j \ "ratings").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-                           .flatMap(r => (r \ "value").asOpt[String]).headOption),
-      originalTitle  = jsonText(j \ "originalTitle").filterNot(_.equalsIgnoreCase(t)),
-      premiereYear   = ScraperParse.premiereYear(jsonText(j \ "premiereDate"))
-    )
+    JsonText.parsed(raw).flatMap(_.asOpt[Cinema1Wire.Movie]).flatMap(movieInfo)
+
+  private def movieInfo(j: Cinema1Wire.Movie): Option[MovieInfo] =
+    j.title.map { t =>
+      MovieInfo(
+        title          = t,
+        synopsis       = j.description,
+        cast           = splitNames(j.filmCast),
+        director       = splitNames(j.director),
+        runtimeMinutes = j.duration.filter(_ > 0),
+        // `yearOfProduction` is populated only occasionally; the Polish premiere date is a distribution date,
+        // never the film's year, so it bounds the year (`premiereYear`) instead.
+        releaseYear    = j.yearOfProduction.filter(_.nonEmpty).flatMap(y => y.toIntOption),
+        // A co-production ("UK, France, The United States of America") is one
+        // comma-joined string with a stray leading space; split into one
+        // Movie.countries entry per country, matching every other scraper.
+        countries      = splitNames(j.country),
+        genres         = j.genres.getOrElse(Seq.empty).flatMap(_.name).filter(_.nonEmpty),
+        posters        = j.posters.getOrElse(Seq.empty).filter(_.nonEmpty),
+        ageRating      = AgeRating.normalizeDroppingNoRestriction(j.ratings.getOrElse(Seq.empty).flatMap(_.value).headOption),
+        originalTitle  = j.originalTitle.filterNot(_.equalsIgnoreCase(t)),
+        premiereYear   = ScraperParse.premiereYear(j.premiereDate)
+      )
+    }
 
   private def splitNames(raw: Option[String]): Seq[String] =
     ScraperParse.commaItems(raw.getOrElse(""))
