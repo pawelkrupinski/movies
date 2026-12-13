@@ -87,7 +87,7 @@ final class LookupFillLiveFetch(fetch: HttpFetch, budget: LookupFillBudget) exte
   protected def next(url: String): HttpFetch = fetch
   protected def around[A](url: String)(call: HttpFetch => A): A = {
     val host = LookupFillLiveFetch.hostOf(url)
-    if (!budget.acquire(host, url)) throw new LookupGap(s"deferred: $url")
+    if (!budget.acquire(host, url)) throw new LookupGap(s"deferred: ${tools.RedactedUrl(url)}")
     else try { val a = call(fetch); budget.answeredBy(host); a }
     catch {
       // The one classifier: a 404/410 is TMDB's answer ("nothing here"); everything else taught nothing.
