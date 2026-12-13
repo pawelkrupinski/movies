@@ -900,11 +900,12 @@ incidents:
       and the 12-09 check found 361 differing uk listings (350 "Festive Fun with Peppa" event screenings, Frozen at 5).
       No newer recording was compared before 12-10 20:07Z (the 12-10 checks re-read the 12-08 23:49Z one, 361 rows),
       and the 12-10 20:25Z and 12-11 02:02Z recordings still differ in 10 uk rows, so the alert fired to the 12-10
-      18:00Z snapshot's end; run 48780574473 (12-11 12:15Z) still found the 10, so it fired at the 12-11 20:00Z
-      snapshot's end, this end: set the end to the recovery.
-    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57); ALERTS{alertname=~"IdentityIncrementalDrift|IdentitySuspectTakesRising",country="uk"} 12-05T20:11Z..12-06T18:00Z; live-drift-uk.tsv of Identity live drift run 47606934876 (12-06 04:11Z) (Alert backtest #61); ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-06T19:01Z..12-07T06:25Z (builds 17b6e9f7dd, 33a4fc0cc3), ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-06T18:11Z..12-07T20:00Z; live-drift-uk.tsv of Identity live drift runs 47749534182 (12-07 04:28Z, 625 rows) and 47953410478 (12-08 00:24Z, 12 rows) (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-08T01:41Z..12-08T20:00Z; live-drift-uk.tsv of run 48203417696 (12-09 01:16Z, 361 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-10T01:41Z..12-10T18:00Z; runs 48478334958 (12-10 05:16Z) and 48535751531 (12-10 11:28Z) compared the 12-08 23:49Z recording again (361 rows), runs 48683801732 (recording 12-10 20:25Z, 10 rows) and 48702601387 (12-11 02:02Z, 10 rows) (Alert backtest #81); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-10T18:11Z..12-11T20:00Z; run 48780574473 (12-11 12:15Z), 10 rows (Alert backtest #83)
+      18:00Z snapshot's end; run 48780574473 (12-11 12:15Z) still found the 10, and runs 48911485428 (12-12 01:14Z)
+      and 48974102537 (12-12 12:27Z) 12, so it fired at the 12-12 20:00Z snapshot's end, this end: set the end to the
+      recovery.
+    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57); ALERTS{alertname=~"IdentityIncrementalDrift|IdentitySuspectTakesRising",country="uk"} 12-05T20:11Z..12-06T18:00Z; live-drift-uk.tsv of Identity live drift run 47606934876 (12-06 04:11Z) (Alert backtest #61); ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-06T19:01Z..12-07T06:25Z (builds 17b6e9f7dd, 33a4fc0cc3), ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-06T18:11Z..12-07T20:00Z; live-drift-uk.tsv of Identity live drift runs 47749534182 (12-07 04:28Z, 625 rows) and 47953410478 (12-08 00:24Z, 12 rows) (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-08T01:41Z..12-08T20:00Z; live-drift-uk.tsv of run 48203417696 (12-09 01:16Z, 361 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-10T01:41Z..12-10T18:00Z; runs 48478334958 (12-10 05:16Z) and 48535751531 (12-10 11:28Z) compared the 12-08 23:49Z recording again (361 rows), runs 48683801732 (recording 12-10 20:25Z, 10 rows) and 48702601387 (12-11 02:02Z, 10 rows) (Alert backtest #81); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-10T18:11Z..12-11T20:00Z; run 48780574473 (12-11 12:15Z), 10 rows (Alert backtest #83); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-11T20:11Z..12-12T20:00Z; runs 48911485428 (12-12 01:14Z) and 48974102537 (12-12 12:27Z), 12 rows each (Alert backtest #87)
     start: 2026-12-03T20:10:00Z
-    end: 2026-12-11T20:00:00Z
+    end: 2026-12-12T20:00:00Z
     grace: 10m
     expect_firing: [IdentityBuildNetLosses, IdentityFilmListingsLost, IdentityIncrementalDrift, IdentitySuspectTakesRising, IdentityTakeOscillating]
 
@@ -918,11 +919,12 @@ incidents:
       check found the same Szpony and Bing listings and "Diuna" at 5 venues a whole resolve takes (Agreed), 21 rows. No
       newer recording was compared before 12-10 20:07Z (the 12-10 checks re-read the 12-08 23:49Z one, the same 21
       rows), and the 12-10 20:07Z and 12-11 01:00Z recordings still differ in 27 and 22 pl rows, so the alert fired
-      to the 12-10 18:00Z snapshot's end; the 12-11 01:00Z recording was compared again at 12:15Z (22 rows), so it
-      still fired at the 12-11 20:00Z snapshot's end, this end: set the end to the recovery.
-    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-06T18:11Z..12-07T20:00Z; live-drift-pl.tsv of run 47953410478 (12-08 00:24Z): the same 10 lost rows + 4 Bing gained + Kino Lot "Maiden" lost, 15 rows (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-08T01:41Z..12-08T20:00Z; live-drift-pl.tsv of run 48203417696 (12-09 01:16Z, 21 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T01:41Z..12-10T18:00Z; runs 48478334958 (12-10 05:16Z) and 48535751531 (12-10 11:28Z) compared the 12-08 23:49Z recording again (21 rows), runs 48683801732 (recording 12-10 20:07Z, 27 rows) and 48702601387 (12-11 01:00Z, 22 rows) (Alert backtest #81); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T18:11Z..12-11T20:00Z; run 48780574473 (12-11 12:15Z) compared the 12-11 01:00Z recording again, 22 rows (Alert backtest #83)
+      to the 12-10 18:00Z snapshot's end; the 12-11 01:00Z recording was compared again at 12:15Z (22 rows), and the
+      12-12 checks (01:14Z, 12:27Z) found 26 and 27 pl rows, so it still fired at the 12-12 20:00Z snapshot's end,
+      this end: set the end to the recovery.
+    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-06T18:11Z..12-07T20:00Z; live-drift-pl.tsv of run 47953410478 (12-08 00:24Z): the same 10 lost rows + 4 Bing gained + Kino Lot "Maiden" lost, 15 rows (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-08T01:41Z..12-08T20:00Z; live-drift-pl.tsv of run 48203417696 (12-09 01:16Z, 21 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T01:41Z..12-10T18:00Z; runs 48478334958 (12-10 05:16Z) and 48535751531 (12-10 11:28Z) compared the 12-08 23:49Z recording again (21 rows), runs 48683801732 (recording 12-10 20:07Z, 27 rows) and 48702601387 (12-11 01:00Z, 22 rows) (Alert backtest #81); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T18:11Z..12-11T20:00Z; run 48780574473 (12-11 12:15Z) compared the 12-11 01:00Z recording again, 22 rows (Alert backtest #83); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-11T20:11Z..12-12T20:00Z; runs 48911485428 (12-12 01:14Z, 26 rows) and 48974102537 (12-12 12:27Z, 27 rows) (Alert backtest #87)
     start: 2026-12-05T00:45:00Z
-    end: 2026-12-11T20:00:00Z
+    end: 2026-12-12T20:00:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -972,12 +974,13 @@ incidents:
       The weekly flake.lock update (277a2ea532, nixpkgs among it, landed 12-01 05:14Z) staged a new kernel on every
       host, so each applier refused to reboot on its own (`reboot_owed`) -- the refusal it exists to make -- until the
       hosts were rebooted by hand on 12-02 (monitoring-1 by 09:40Z, k3s-worker-1 and mongo-1 by 10:35Z).
-      AutoApplyRefusingChange must keep saying so while a staged closure owes a reboot.
-    source: ALERTS{alertname="AutoApplyRefusingChange",reason="reboot_owed"} k3s-worker-1 + mongo-1 12-01T07:05Z..12-02T10:35Z, monitoring-1 12-01T07:05Z..12-02T09:40Z; commit 277a2ea532 (Alert backtest #57)
+      AutoApplyRefusingChange must keep saying so while a staged closure owes a reboot, and after 24 h of it
+      AutoApplyBlocked and StagedClosureNotActivated say the same (both from 12-02 06:01Z to the reboots).
+    source: ALERTS{alertname="AutoApplyRefusingChange",reason="reboot_owed"} k3s-worker-1 + mongo-1 12-01T07:05Z..12-02T10:35Z, monitoring-1 12-01T07:05Z..12-02T09:40Z; commit 277a2ea532 (Alert backtest #57); ALERTS{alertname=~"AutoApplyBlocked|StagedClosureNotActivated"} reason="reboot_owed" 12-02T06:01Z..10:37Z on the same three hosts (Alert backtest #87)
     start: 2026-12-01T05:14:00Z
     end: 2026-12-02T10:35:00Z
     grace: 10m
-    expect_firing: [AutoApplyRefusingChange]
+    expect_firing: [AutoApplyBlocked, AutoApplyRefusingChange, StagedClosureNotActivated]
 
   - id: uk-flicks-co-uk-refusing-2026-12-02
     description: >-
@@ -1026,12 +1029,13 @@ incidents:
     description: >-
       The weekly flake.lock update (8ff9dbfc4f, nixpkgs among it, landed 12-10 21:22Z) staged a new kernel on every
       host, so each applier refused to reboot on its own (`reboot_owed`) on monitoring-1, k3s-worker-1 and mongo-1,
-      as on 12-01. No host was rebooted before the 12-11 20:00Z snapshot's end, this end: set the end to the reboot.
-    source: ALERTS{alertname="AutoApplyRefusingChange",reason="reboot_owed"} monitoring-1, k3s-worker-1, mongo-1 12-10T22:55Z..12-11T20:00Z; commit 8ff9dbfc4f (Alert backtest #83)
+      as on 12-01; after 24 h of it AutoApplyBlocked and StagedClosureNotActivated said the same (from 12-11 21:55Z).
+      No host was rebooted before the 12-12 20:00Z snapshot's end, this end: set the end to the reboot.
+    source: ALERTS{alertname="AutoApplyRefusingChange",reason="reboot_owed"} monitoring-1, k3s-worker-1, mongo-1 12-10T22:55Z..12-11T20:00Z; commit 8ff9dbfc4f (Alert backtest #83); ALERTS{alertname="AutoApplyRefusingChange",reason="reboot_owed"} the same three hosts 12-11T20:11Z..12-12T20:00Z, ALERTS{alertname=~"AutoApplyBlocked|StagedClosureNotActivated"} 12-11T21:55Z..12-12T20:00Z (Alert backtest #87)
     start: 2026-12-10T21:22:00Z
-    end: 2026-12-11T20:00:00Z
+    end: 2026-12-12T20:00:00Z
     grace: 10m
-    expect_firing: [AutoApplyRefusingChange]
+    expect_firing: [AutoApplyBlocked, AutoApplyRefusingChange, StagedClosureNotActivated]
 
   - id: ci-runner-jobs-near-timeout-2026-12-10
     description: >-
@@ -1066,11 +1070,11 @@ incidents:
     description: >-
       From 12-09 23:25Z the us worker's copied-feed check found "Oasis Cinema 9 Nogales" listing all its showtimes
       through "Chisholm Trail Newton"'s own booking sessions (8 of 8, later 7 of 7; on some scrapes the other way
-      round): one venue's feed filed under a second venue's name. Still so at the 12-11 20:00Z snapshot's end, this
+      round): one venue's feed filed under a second venue's name. Still so at the 12-12 20:00Z snapshot's end, this
       end: set the end to the fix.
-    source: worker-us WARN lines "copied feed (us)", Oasis Cinema 9 Nogales listing 8 of its 8 listings through Chisholm Trail Newton's own booking sessions, 12-09T23:25Z..12-12T05:04Z (VictoriaLogs); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-10T03:06Z..12-11T20:00Z (Alert backtest #83)
+    source: worker-us WARN lines "copied feed (us)", Oasis Cinema 9 Nogales listing 8 of its 8 listings through Chisholm Trail Newton's own booking sessions, 12-09T23:25Z..12-12T05:04Z (VictoriaLogs); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-10T03:06Z..12-11T20:00Z (Alert backtest #83); 16 more such WARN lines 12-12T00:50Z..19:03Z, ALERTS{alertname="DuplicateVenueListing",country="us"} 12-11T20:11Z..12-12T20:00Z (Alert backtest #87)
     start: 2026-12-09T23:25:00Z
-    end: 2026-12-11T20:00:00Z
+    end: 2026-12-12T20:00:00Z
     grace: 10m
     expect_firing: [DuplicateVenueListing]
 
