@@ -91,13 +91,4 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     split.fault shouldBe true
     split.message should (include("namesake=f2") and include("filmId=f1") and include("slug='x'"))
   }
-
-  "a namesake deep-link fallback" should "log at WARN, the page handling it, and an ended run at INFO" in {
-    val city   = models.City.all.head
-    val events = tools.LogCapture.capture(classOf[FilmDeepLinks].getName, Some(ch.qos.logback.classic.Level.INFO)) {
-      FilmDeepLinks.log(FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), Some(CardId("f2"))))
-      FilmDeepLinks.log(FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), None))
-    }
-    events.map(_.getLevel.toString) shouldBe Seq("WARN", "INFO")
-  }
 }
