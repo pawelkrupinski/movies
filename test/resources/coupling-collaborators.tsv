@@ -1147,7 +1147,6 @@ services.cinemas.common.WebediaBoxOffice	collaborator
 services.cinemas.common.WebediaMarket	data
 services.cinemas.common.WebediaShowtimesClient	collaborator
 services.cinemas.common.WebediaShowtimesPage	collaborator
-services.cinemas.common.WireReads	data
 services.cinemas.common.WixEventsClient	collaborator
 services.cinemas.common.WixFilmLine	collaborator
 services.cinemas.common.ZyteApiException	data
