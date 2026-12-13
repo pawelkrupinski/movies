@@ -34,6 +34,7 @@ import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
@@ -120,17 +121,18 @@ def quiet_delays(arrivals: Sequence[tuple[str, float]], cycle_hours: float, sett
     families: dict[str, list[float]] = defaultdict(list)
     for title, at in arrivals:
         families[family_key(title)].append(at)
-    delays: list[float] = []
-    unsettled = 0
-    for times in families.values():
-        for chain in _chains(sorted(times), cycle):
-            quiet_at = chain[-1] + cycle
-            counted = [at for at in chain if at >= first]
-            if quiet_at > newest:
-                unsettled += len(counted)
-            else:
-                delays.extend((quiet_at - at) / HOUR for at in counted)
-    return Quiet(tuple(sorted(delays)), unsettled)
+    chains = [_chain_delays(chain, cycle, first, newest) for times in families.values() for chain in _chains(sorted(times), cycle)]
+    return Quiet(tuple(sorted(hours for delays, _ in chains for hours in delays)), sum(unsettled for _, unsettled in chains))
+
+
+def _chain_delays(chain: Sequence[float], cycle: float, first: float, newest: float) -> tuple[list[float], int]:
+    """One chain's counted arrivals: their delays when the chain went quiet before the newest arrival, else their count
+    as not yet quiet."""
+    quiet_at = chain[-1] + cycle
+    counted = [at for at in chain if at >= first]
+    if quiet_at > newest:
+        return [], len(counted)
+    return [(quiet_at - at) / HOUR for at in counted], 0
 
 
 def _chains(times: Sequence[float], cycle: float) -> list[list[float]]:
@@ -144,8 +146,8 @@ def _chains(times: Sequence[float], cycle: float) -> list[list[float]]:
 
 
 def render(cc: str, window_minutes: int, cycle_hours: float, raw: Mapping[str, object], settle_days: float) -> str:
-    venues = [float(v) for v in _list(raw.get("venues"))]
-    arrivals = [(str(pair[0]), float(pair[1])) for pair in (_list(p) for p in _list(raw.get("arrivals"))) if len(pair) == 2]
+    venues = [v for v in map(_number, _list(raw.get("venues"))) if v is not None]
+    arrivals = [arrival for arrival in map(_arrival, _list(raw.get("arrivals"))) if arrival is not None]
     ages = venue_ages_hours(venues)
     live_bound = LIVE_WINDOWS * window_minutes / 60
     live = quantiles(age for age in ages if age <= live_bound)
@@ -162,7 +164,18 @@ def render(cc: str, window_minutes: int, cycle_hours: float, raw: Mapping[str, o
 
 
 def _list(value: object) -> list[object]:
-    return list(value) if isinstance(value, list) else []  # pyright: ignore[reportUnknownArgumentType]
+    return cast(list[object], value) if isinstance(value, list) else []
+
+
+def _number(value: object) -> float | None:
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _arrival(value: object) -> tuple[str, float] | None:
+    """A `[raw title, epoch seconds]` pair as the mirror read prints it; anything else is skipped."""
+    pair = _list(value)
+    at = _number(pair[1]) if len(pair) == 2 else None
+    return (pair[0], at) if at is not None and isinstance(pair[0], str) else None
 
 
 def read_country(cc: str, run: Run, mirror_url: Callable[[str], str]) -> Json:
