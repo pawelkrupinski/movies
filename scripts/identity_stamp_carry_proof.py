@@ -70,6 +70,8 @@ def stamps_of(ctx: Context, sha: str) -> dict[str, str]:
     test names another maker in KINOWO_STAMP_CARRY_STAMPS: the compile is the infrastructure, the rules are this file's."""
     maker = ctx.env.get("KINOWO_STAMP_CARRY_STAMPS") or os.path.join(ctx.tools, "identity-stamp-carry")
     done = ctx.runner.capture(tool_process.Command([maker, "stamps", sha], ctx.env))
+    if "\ufffd" in done.stdout + done.stderr:  # the runner decodes with errors=replace: bytes that were no UTF-8 -- fail closed
+        raise Undecidable(f"the stamps of {sha[:12]} could not be made: the maker's output is not valid UTF-8")
     return stamps_read(sha, done.code, done.stdout, done.stderr)
 
 

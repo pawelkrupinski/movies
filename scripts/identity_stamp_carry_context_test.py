@@ -160,6 +160,17 @@ class ContextTest(unittest.TestCase):
         self.assertEqual(["/usr/bin/python3", "-I", "-B", "/tools/pure_move_check.py", f"{BASE}..{HEAD}", "--quiet"],
                          self.runner.commands[-1])
 
+    def test_two_different_non_utf8_maker_outputs_are_undecidable_never_equal(self) -> None:
+        """Both decode to U+FFFD under errors=replace, so they would read alike: neither may yield stamps."""
+        for raw in (b"\xff\xfe", b"\xc3\x28"):
+            text = raw.decode("utf-8", errors="replace")
+            self.runner.other[:] = [lambda c, t=text: tool_process.Captured(0, "".join(f"{s}\t{DIGEST}\n" for s in proof.STAMPS) + t, "")]
+            with self.assertRaisesRegex(proof.Undecidable, "not valid UTF-8"):
+                proof.stamps_of(self.ctx, HEAD)
+            self.runner.other[:] = [lambda c, t=text: tool_process.Captured(1, "", t)]
+            with self.assertRaisesRegex(proof.Undecidable, "not valid UTF-8"):
+                proof.stamps_of(self.ctx, HEAD)
+
 
 if __name__ == "__main__":
     unittest.main()
