@@ -321,6 +321,18 @@ that travel together into the value the domain already names. Good: `Try(text.to
 `def refresh(force: Boolean)`, a constructor of nine loose strings. `scripts/ratchet-explain <kind> <key>` lists each
 instance a row counts; a false positive gets its pair in the measures' negative fixtures first.
 
+**Lists: `Nil`, and prepend** (the owner, 2026-12-13: "don't use List.empty, use Nil, it's idiomatic Scala, also don't append
+to List, prepend then reverse (if reversed is not okay), drop this to zero"; every Scala source -- production, tests, it,
+page, the kits, `project/`). An empty List is `Nil` (typed where inference needs it: `var seen: List[String] = Nil`,
+`foldLeft[List[T]](Nil)`), never `List.empty` or `List()`; a List grows at its head -- `x :: acc`, then one `.reverse` where
+order matters -- never `acc :+ x`, `acc :+= x` or `acc ++ List(x)`; a sequence that must grow at its end is a `Vector`,
+`ListBuffer` or builder. Good: `rows.foldLeft[List[Row]](Nil)((acc, r) => r :: acc).reverse`. Bad: `rows.foldLeft(List.empty[Row])(_ :+ _)`.
+Counted per source by the pre-push `sbt` quality step (`quality.ListIdioms`, scalameta) into `test/resources/scala-safety-baseline.tsv`,
+`list-empty` and `list-append`, limit 0 and no row: no trailer and no exception row admits one. The append measure has no
+types: it counts a left side whose text proves it a List (a literal, `Nil`, `.toList`, a cons, a name the source declares a
+List, a fold seeded with one); a List known only by inference is not seen (the 2026-12-13 sweep read the bytecode for those).
+Vector, Seq and Array appends are fine.
+
 **Typed ids, not strings** (the owner, 2026-12-09: "add ratchets and start fixing the code"; "keep going until all is fixed or
 exempted"; production Scala, `quality.TypedIds`). A parameter or field naming an entity's id -- `filmId`, `tmdbId`, `cinemaIds`,
 `citySlug`, anything ending in `Id` / `Ids` -- is never a bare `String`, `Int` or `Long` (or a collection of one): a film id and
