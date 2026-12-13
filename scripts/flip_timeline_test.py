@@ -176,8 +176,8 @@ class FakeMirror:
     def scripts(self, marker):
         return [c[-1] for c in self.calls if c[0] == "mongosh" and f"// {marker}\n" in c[-1]]
 
-    def __call__(self, argv, stdin=None, **_):
-        argv = argv + [stdin] if stdin is not None else argv   # a mongosh script comes on stdin: kept as the call's last word
+    def __call__(self, argv, stdin="", **_):
+        argv = argv + [stdin] if stdin else argv   # a mongosh script comes on stdin: kept as the call's last word
         self.calls.append(argv)
         text = " ".join(argv)
         if argv[0].endswith("freshness"):
@@ -230,8 +230,8 @@ class TitleSearchTest(unittest.TestCase):
     def test_the_search_the_mirror_and_the_logs_get_is_that_pattern(self):
         calls = []
 
-        def run(argv, stdin=None, **_):
-            calls.append(" ".join(argv + ([stdin] if stdin is not None else [])))
+        def run(argv, stdin="", **_):
+            calls.append(" ".join(argv + [stdin]))
             return (0, "") if not argv[0].endswith("freshness") else (0, "uk fresh")
         with contextlib.redirect_stdout(io.StringIO()):
             timeline.main(["uk", "--title", "(IMAX) Sinners", "--dump", os.devnull], run=run, now=DAY / 1000, files=Files.in_memory())

@@ -30,6 +30,7 @@ import os
 import re
 import shlex
 import subprocess
+import tempfile
 import sys
 import unicodedata
 from collections import defaultdict
@@ -113,9 +114,14 @@ def deploy_of(change, known):
 
 # The report
 
-def run_command(argv, timeout=900, stdin=None):
+def run_command(argv: list[str], timeout: float = 900, stdin: str = "") -> tuple[int, str]:
+    """`argv`'s exit status and output (its stderr too when it failed); `stdin`, what it reads, from a regular file: mongosh
+    reads a script of megabytes from `--file /dev/stdin` whole only so (a pipe answers it EAGAIN part way)."""
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, input=stdin)
+        with tempfile.TemporaryFile("w+", encoding="utf-8") as script:
+            script.write(stdin)
+            script.seek(0)
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=script)
     except (OSError, subprocess.TimeoutExpired) as error:
         return 1, str(error)
     return done.returncode, done.stdout + (done.stderr if done.returncode else "")

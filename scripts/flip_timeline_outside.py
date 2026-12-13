@@ -17,7 +17,7 @@ LOG_LIMIT = cast(int, _history.LOG_LIMIT)
 
 class Run(Protocol):
     """A command's (exit status, output); `stdin`, what it reads on its standard input."""
-    def __call__(self, argv: list[str], stdin: str | None = None) -> tuple[int, str]: ...
+    def __call__(self, argv: list[str], stdin: str = "") -> tuple[int, str]: ...
 
 
 timestamp = timestamp_of
