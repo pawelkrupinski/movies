@@ -132,6 +132,14 @@ def read_text(path: str, encoding: Optional[str] = None, errors: Optional[str] =
         return f.read()
 
 
+def read_text_if_present(path: str) -> str:
+    """A text file's whole content, or "" when it is not there or cannot be read (a kernel file another OS lacks)."""
+    try:
+        return read_text(path)
+    except OSError:
+        return ""
+
+
 def read_bytes(path: str) -> bytes:
     """A file's whole content as bytes."""
     with open(path, "rb") as f:

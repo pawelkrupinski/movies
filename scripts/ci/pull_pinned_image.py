@@ -250,20 +250,21 @@ def disk_lines(name: str, pressure: Optional[float]) -> List[str]:
             f"{STARVED_DISK_PERCENT:.0f}%): the runner, not the registries, stalled every pull"]
 
 
-def read_io_pressure(env: Mapping[str, str]) -> Optional[float]:
-    try:
-        return io_pressure(ci_machine.read_text(env.get("PINNED_IO_PRESSURE") or "/proc/pressure/io"))
-    except OSError:
-        return None
+def pressure_path(env: Mapping[str, str]) -> str:
+    return env.get("PINNED_IO_PRESSURE") or "/proc/pressure/io"
+
+
+def unserved(name: str, pin: Pin, pressure_text: str) -> str:
+    """The lines a pull no source served ends with: the runner's disk, then the pin no source served."""
+    return "\n".join([*disk_lines(name, io_pressure(pressure_text)),
+                      f"::error::no source served {name} ({pin.repository}@{pin.digest})"])
 
 
 def pull_and_run(pins: str, name: str, command: List[str], env: Mapping[str, str], monotonic: Callable[[], float]) -> int:
     pin = pinned(pins, name)
     ref = Puller(name, pin, env, Docker(env), monotonic).ref()
     if not ref:
-        for line in disk_lines(name, read_io_pressure(env)):
-            say(line)
-        say(f"::error::no source served {name} ({pin.repository}@{pin.digest})")
+        say(unserved(name, pin, ci_machine.read_text_if_present(pressure_path(env))))
         return 1
     say(f"{name}: {ref}")
     if command:
