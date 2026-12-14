@@ -14,25 +14,36 @@ import scala.util.{Failure, Success}
 /** The plain-value answers the controllers share their decisions through: no request, store, clock or queue. */
 class EffectFreeAnswersSpec extends AnyFlatSpec with Matchers {
 
+  private def event(js: play.api.libs.json.JsObject): ImageLoadBeacon.Event = js.as[ImageLoadBeacon.Event]
+
   "ImageLoadBeacon.recordings" should "record a success on its service, and on the proxy's when it went through it" in {
-    val event = Json.obj("success" -> true, "proxied" -> true)
-    ImageLoadBeacon.recordings(event, "cdn.example") shouldBe Seq(
+    val proxied = event(Json.obj("success" -> true, "proxied" -> true))
+    ImageLoadBeacon.recordings(proxied, "cdn.example") shouldBe Seq(
       ImageLoadBeacon.Recording.Succeeded("img: cdn.example"), ImageLoadBeacon.Recording.Succeeded(ImageLoadBeacon.ProxyService))
   }
 
   it should "mark a fallback load on its service" in {
-    ImageLoadBeacon.recordings(Json.obj("success" -> true, "fallback" -> true), "cdn.example") shouldBe
+    ImageLoadBeacon.recordings(event(Json.obj("success" -> true, "fallback" -> true)), "cdn.example") shouldBe
       Seq(ImageLoadBeacon.Recording.Succeeded(s"img: cdn.example${ImageLoadBeacon.FallbackSuffix}"))
   }
 
   it should "record a failure with its error cut to 200 characters, or a default one" in {
-    ImageLoadBeacon.recordings(Json.obj("error" -> ("x" * 300)), "h") shouldBe Seq(ImageLoadBeacon.Recording.Failed("img: h", "x" * 200))
-    ImageLoadBeacon.recordings(Json.obj(), "h") shouldBe Seq(ImageLoadBeacon.Recording.Failed("img: h", "image load failed"))
+    ImageLoadBeacon.recordings(event(Json.obj("error" -> ("x" * 300))), "h") shouldBe Seq(ImageLoadBeacon.Recording.Failed("img: h", "x" * 200))
+    ImageLoadBeacon.recordings(event(Json.obj()), "h") shouldBe Seq(ImageLoadBeacon.Recording.Failed("img: h", "image load failed"))
   }
 
   "ImageLoadBeacon.hostOf" should "read the host or an empty one" in {
-    ImageLoadBeacon.hostOf(Json.obj("host" -> "a.b")) shouldBe "a.b"
-    ImageLoadBeacon.hostOf(Json.obj()) shouldBe ""
+    ImageLoadBeacon.hostOf(event(Json.obj("host" -> "a.b"))) shouldBe "a.b"
+    ImageLoadBeacon.hostOf(event(Json.obj())) shouldBe ""
+  }
+
+  "An ImageLoadBeacon.Beacon" should "decode its events, read a mistyped field as its default, and hold none when any event is no object" in {
+    Json.obj("events" -> Json.arr(Json.obj("host" -> "a.b", "success" -> true))).as[ImageLoadBeacon.Beacon].events shouldBe
+      Seq(ImageLoadBeacon.Event(Some("a.b"), success = true, fallback = false, proxied = false, error = None))
+    Json.obj("events" -> Json.arr(Json.obj("host" -> 5, "success" -> "yes"))).as[ImageLoadBeacon.Beacon].events shouldBe
+      Seq(ImageLoadBeacon.Event(None, success = false, fallback = false, proxied = false, error = None))
+    Json.obj("events" -> Json.arr(Json.obj("success" -> true), 7)).as[ImageLoadBeacon.Beacon].events shouldBe Nil
+    Json.obj("events" -> "none").as[ImageLoadBeacon.Beacon].events shouldBe Nil
   }
 
   "AccountController.reply" should "clear the session on 204 and keep it on a failed deletion" in {

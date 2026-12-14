@@ -1,6 +1,6 @@
 package controllers
 
-import play.api.libs.json.{JsObject, JsValue}
+import play.api.libs.json.JsValue
 import play.api.mvc.*
 
 /** `POST /uptime/img-event`: the poster-load beacon every visitor's browser sends, recorded as
@@ -62,7 +62,7 @@ class ImageEventController(cc: ControllerComponents,
   def imgEvent: Action[JsValue] = Action(parse.json(maxLength = ImageEventController.MaxBeaconBytes)) { request =>
     // Kept clock-reads row (ImageEventController.imgEvent, 2): the 2 reads are the arms of one match (success or failure, never both);
     // each event reads the clock for its own bucket, and one `at` per beacon would mean adding it to UptimeRecorder across its ~21 call sites.
-    imageLoads.record((request.body \ "events").asOpt[Seq[JsObject]].getOrElse(Seq.empty))
+    imageLoads.record(request.body.as[ImageLoadBeacon.Beacon].events)
     NoContent
   }
 }

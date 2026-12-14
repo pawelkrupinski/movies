@@ -4,9 +4,10 @@ import java.time.Instant
 
 import models.{UserId, UserState}
 import play.api.Logging
-import play.api.libs.json.{JsNull, JsValue, Json}
+import play.api.libs.json.{JsNull, JsValue, Json, Reads}
 import play.api.mvc.*
 import services.users.{HiddenFilmsChange, UserLookup, UserStateRepository}
+import tools.WireReads
 
 /**
  * REST endpoint for the authenticated user's personalization state — the
@@ -251,14 +252,23 @@ object UserStateController {
    *  for a known code. Left with a hint for an unknown code or a non-string.
    *  Every other key is ignored — see `put()`. */
   def languageFrom(body: JsValue): Either[String, Option[Option[String]]] =
-    (body \ "language").toOption match {
-      case None          => Right(None)
-      case Some(JsNull)  => Right(Some(None))
-      case Some(jsValue) =>
-        jsValue.asOpt[String] match {
-          case Some(code) if LanguageNames.Codes.contains(code) => Right(Some(Some(code)))
-          case Some(code) => Left(s"language must be one of ${LanguageNames.Codes.mkString(", ")}, got $code")
-          case None       => Left("language must be a string")
-        }
+    body.as[LanguagePick] match {
+      case LanguagePick.Unstated  => Right(None)
+      case LanguagePick.Cleared   => Right(Some(None))
+      case LanguagePick.Named(code) if LanguageNames.Codes.contains(code) => Right(Some(Some(code)))
+      case LanguagePick.Named(code) => Left(s"language must be one of ${LanguageNames.Codes.mkString(", ")}, got $code")
+      case LanguagePick.NotText   => Left("language must be a string")
     }
+
+  /** What a `PUT /api/me/state` body says of `language`: nothing, an explicit `null`, a string, or something else. */
+  enum LanguagePick {
+    case Unstated, Cleared, NotText
+    case Named(code: String)
+  }
+
+  given Reads[LanguagePick] = WireReads.present("language").map {
+    case None         => LanguagePick.Unstated
+    case Some(JsNull) => LanguagePick.Cleared
+    case Some(other)  => other.asOpt[String].fold[LanguagePick](LanguagePick.NotText)(LanguagePick.Named(_))
+  }
 }

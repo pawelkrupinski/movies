@@ -1,8 +1,10 @@
 package controllers
 
-import play.api.libs.json.{JsObject, Json}
+import play.api.libs.functional.syntax.*
+import play.api.libs.json.{JsObject, Json, Reads}
 import play.api.mvc.*
 import services.config.{EnvConfigAdmin, EnvConfigRow, FlipOutcome, TimeKnobFormat}
+import tools.WireReads
 
 /**
  * Admin page at `/admin/config` to view and flip the non-secret config knobs
@@ -28,15 +30,13 @@ class EnvConfigController(cc: ControllerComponents, adminAction: AdminAction, co
    *  or secret, or the value doesn't parse for the knob's numeric type; 503 when
    *  the override store could not be written. */
   def set: Action[JsObject] = adminAction(parse.json[JsObject]) { request =>
-    val key   = (request.body \ "key").asOpt[String].getOrElse("")
-    val value = (request.body \ "value").asOpt[String].getOrElse("")
-    flipResult(config.set(key, value), "rejected: unknown/secret key or invalid value for its type")
+    val flip = request.body.as[EnvConfigController.FlipRequest]
+    flipResult(config.set(flip.key, flip.value), "rejected: unknown/secret key or invalid value for its type")
   }
 
   /** Remove an override ("reset to default / env"): `{ "key": … }`. */
   def reset: Action[JsObject] = adminAction(parse.json[JsObject]) { request =>
-    val key = (request.body \ "key").asOpt[String].getOrElse("")
-    flipResult(config.reset(key), "rejected: unknown/secret key")
+    flipResult(config.reset(request.body.as[EnvConfigController.FlipRequest].key), "rejected: unknown/secret key")
   }
 
   private def flipResult(outcome: FlipOutcome, rejected: String): Result = outcome match {
@@ -57,4 +57,13 @@ class EnvConfigController(cc: ControllerComponents, adminAction: AdminAction, co
       "current"      -> a.current,
       "currentHuman" -> a.current.flatMap(TimeKnobFormat.humanize(r.key, _))))
   )
+}
+
+object EnvConfigController {
+
+  /** The wire body of a Set (`key`, `value`) or Reset (`key`) POST: a field absent or not a string reads as empty, which the service rejects. */
+  final case class FlipRequest(key: String, value: String)
+
+  given Reads[FlipRequest] = (WireReads.lenient[String]("key").map(_.getOrElse("")) and
+    WireReads.lenient[String]("value").map(_.getOrElse("")))(FlipRequest.apply)
 }

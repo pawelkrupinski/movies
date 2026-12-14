@@ -4,10 +4,12 @@ import scala.util.Try
 
 import models.User
 import play.api.Logging
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.functional.syntax.*
+import play.api.libs.json.{JsValue, Json, Reads}
 import play.api.mvc.*
 import services.auth.{AuthExchangeCodes, NativeTokenVerifier, OauthAccounts}
 import services.users.UserRepository
+import tools.WireReads
 
 /**
  * The native apps' sign-in: a provider token in (`POST /auth/token`) and the one-shot code their
@@ -44,8 +46,9 @@ class NativeSignInController(
   def exchange(): Action[JsValue] = Action(parse.json) { request => PerUserResponse(redeemExchangeCode(request.body)) }
 
   private def redeemExchangeCode(body: JsValue): Result = {
+    val exchange = body.as[NativeSignInController.ExchangeBody]
     val user = for {
-      userId <- (body \ "code").asOpt[String].flatMap(exchangeCodes.redeem(_, verifier = (body \ "verifier").asOpt[String]))
+      userId <- exchange.code.flatMap(exchangeCodes.redeem(_, verifier = exchange.verifier))
                   .toRight("invalid or expired code")
       user   <- userRepository.findById(userId).toRight("user not found")
     } yield user
@@ -59,11 +62,23 @@ object NativeSignInController {
   final case class TokenRequest(provider: String, token: String, fullName: Option[String], redirectUri: Option[String])
 
   /** `body` as a [[TokenRequest]], or the 400 for the field it lacks. */
-  def tokenRequest(body: JsValue): Either[Result, TokenRequest] =
-    ((body \ "provider").asOpt[String], (body \ "token").asOpt[String]) match {
+  def tokenRequest(body: JsValue): Either[Result, TokenRequest] = {
+    val wire = body.as[TokenBody]
+    (wire.provider, wire.token) match {
       case (None, _) => Left(Results.BadRequest(Json.obj("error" -> "missing provider")))
       case (_, None) => Left(Results.BadRequest(Json.obj("error" -> "missing token")))
       case (Some(provider), Some(token)) =>
-        Right(TokenRequest(provider, token, (body \ "fullName").asOpt[String], (body \ "redirectUri").asOpt[String]))
+        Right(TokenRequest(provider, token, wire.fullName, wire.redirectUri))
     }
+  }
+
+  /** The wire body of `POST /auth/token`; a field absent or not a string reads as none, and the two required ones then 400. */
+  final case class TokenBody(provider: Option[String], token: Option[String], fullName: Option[String], redirectUri: Option[String])
+
+  /** The wire body of `POST /auth/exchange`: the one-shot code and the PKCE verifier that goes with a challenged one. */
+  final case class ExchangeBody(code: Option[String], verifier: Option[String])
+
+  given Reads[TokenBody] = (WireReads.lenient[String]("provider") and WireReads.lenient[String]("token") and
+    WireReads.lenient[String]("fullName") and WireReads.lenient[String]("redirectUri"))(TokenBody.apply)
+  given Reads[ExchangeBody] = (WireReads.lenient[String]("code") and WireReads.lenient[String]("verifier"))(ExchangeBody.apply)
 }
