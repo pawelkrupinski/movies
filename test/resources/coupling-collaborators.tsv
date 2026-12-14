@@ -1962,6 +1962,7 @@ services.identity.agreement.FamilyVerdict	data
 services.identity.agreement.FamilyVerdicts	collaborator
 services.identity.agreement.FillAnswers	collaborator
 services.identity.agreement.FillTake	collaborator
+services.identity.agreement.ForwardingFamilyAnswers	collaborator
 services.identity.agreement.HeldAnswers	data
 services.identity.agreement.HeldLookups	collaborator
 services.identity.agreement.HeldRoundLookups	collaborator
