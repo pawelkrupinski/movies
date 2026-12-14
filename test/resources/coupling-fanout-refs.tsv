@@ -354,8 +354,8 @@ services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Ans
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Dependency
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Question
 services.identity.agreement.AgreementEvidence	models.ListingKey
-services.identity.agreement.AgreementEvidence	services.identity.ForwardingIdentityLookups
 services.identity.agreement.AgreementEvidence	services.identity.IdentityCalibration
+services.identity.agreement.AgreementEvidence	services.identity.InterceptedLookups
 services.identity.agreement.AgreementEvidence	services.identity.agreement.Agreement
 services.identity.agreement.AgreementEvidence	services.identity.agreement.AgreementSnapshot
 services.identity.agreement.AgreementEvidence	services.identity.agreement.AgreementSources

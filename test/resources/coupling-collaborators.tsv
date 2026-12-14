@@ -1815,6 +1815,7 @@ services.identity.InMemoryFilmIdCounterStore	collaborator
 services.identity.InMemoryIdentityModelStore	collaborator
 services.identity.InMemoryVenueSlotFingerprints	collaborator
 services.identity.IncrementalResolver	collaborator
+services.identity.InterceptedLookups	collaborator
 services.identity.KeyedFilmIdCounterStore	collaborator
 services.identity.KeyedPinStore	collaborator
 services.identity.LeanStageWorks	data
@@ -1832,6 +1833,7 @@ services.identity.ListingTrace	data
 services.identity.LiveCorpus	collaborator
 services.identity.LiveProjectionIndex	collaborator
 services.identity.LookupLedger	collaborator
+services.identity.LookupRead	data
 services.identity.ModelRead	data
 services.identity.MongoFilmIdCounterStore	collaborator
 services.identity.MongoIdentityModelStore	collaborator
