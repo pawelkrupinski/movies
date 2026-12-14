@@ -379,3 +379,6 @@ worker:services.enrichment.WireBatchTwoSpec	test/resources/fixtures/imdb/* test/
 worker:services.lookupfill.WireBatchThreeSpec	test/resources/fixtures/tmdb/movie-627671-de.json worker/src/main/resources/closure-notices.json worker/src/main/resources/venue-websites.json
 scrapers:services.cinemas.us.UsWireSpec	test/resources/fixtures/amc/graph.amctheatres.com/amc-town-center-20-2026-09-05.json test/resources/fixtures/regal/www.regmovies.com/api/* test/resources/fixtures/alamo-drafthouse/drafthouse.com/s/mother/v2/schedule/*
 scrapers:services.cinemas.es.EsWireSpec	test/resources/fixtures/taquilla/www.taquilla.com/json2/search/* test/resources/fixtures/ocine/tickets.ocinegirona.es/api/v1/*
+scrapers:services.cinemas.proof.JsonClassesRest1ProofSpec	test/resources/fixtures/arsenal-berlin/www.arsenal-berlin.de/api/v1/search/calendar/* test/resources/fixtures/squarespace/www.acmescreeningroom.org/*
+scrapers:services.cinemas.de.ArsenalBerlinWireSpec	test/resources/fixtures/arsenal-berlin/www.arsenal-berlin.de/api/v1/search/calendar/*
+scrapers:services.cinemas.us.SquarespaceEventsWireSpec	test/resources/fixtures/squarespace/www.acmescreeningroom.org/*

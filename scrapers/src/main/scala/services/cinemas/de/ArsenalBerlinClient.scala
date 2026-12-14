@@ -7,7 +7,6 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.nodes.Document
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{DocumentDetails, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
@@ -90,32 +89,32 @@ object ArsenalBerlinClient {
   /** One calendar page. A body without the documents envelope throws — a changed API or an
    *  error page is not a house with nothing on. */
   def parsePage(body: String, today: LocalDate): Page = {
-    val documents = Json.parse(body) \ "content" \ "colPos0" \ 0 \ "content" \ "data" \ "documents"
-    val pageCount = (documents \ "pagination" \ "numberOfPages").asOpt[Int].getOrElse(
+    val documents = Json.parse(body).as[ArsenalBerlinWire.Documents](using ArsenalBerlinWire.documentsReads)
+    val pageCount = documents.numberOfPages.getOrElse(
       throw new IllegalStateException(s"Arsenal's calendar answered no pagination: ${body.take(300)}"))
-    Page((documents \ "list" \ "results").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(parseScreening(_, today)), pageCount)
+    Page(documents.results.flatMap(parseScreening(_, today)), pageCount)
   }
 
-  private def parseScreening(js: JsValue, today: LocalDate): Option[Screening] =
+  private def parseScreening(js: ArsenalBerlinWire.Result, today: LocalDate): Option[Screening] =
     for {
-      title    <- jsonText(js \ "title")
-      if !(js \ "location").asOpt[Seq[String]].getOrElse(Nil).exists(_.contains("Foyer"))
-      dateTime <- jsonText(js \ "dateText").flatMap(dateTimeOf(_, today))
+      title    <- js.title
+      if !js.location.exists(_.contains("Foyer"))
+      dateTime <- js.dateText.flatMap(dateTimeOf(_, today))
     } yield {
-      val shared = (js \ "movieTitles").asOpt[Seq[String]].exists(_.size > 1)
+      val shared = js.movieTitles.size > 1
       def fact[T](value: => T, none: T): T = if (shared) none else value
       Screening(
         title          = title,
         shared         = shared,
-        director       = fact(list(jsonText(js \ "director")), Nil),
-        countries      = fact(list(jsonText(js \ "country")), Nil),
-        year           = fact(jsonText(js \ "year").flatMap(singleYear), None),
-        runtimeMinutes = fact(jsonText(js \ "playingTime").flatMap(minutes), None),
-        format         = jsonText(js \ "languageVersion").toList.flatMap(languageVersion),
+        director       = fact(list(js.director), Nil),
+        countries      = fact(list(js.country), Nil),
+        year           = fact(js.year.flatMap(singleYear), None),
+        runtimeMinutes = fact(js.playingTime.flatMap(minutes), None),
+        format         = js.languageVersion.toList.flatMap(languageVersion),
         dateTime       = dateTime,
-        bookingUrl     = jsonText(js \ "salesUrl"),
-        pageUrl        = jsonText(js \ "url").map(absolute),
-        posterUrl      = jsonText(js \ "image" \ "src").map(absolute)
+        bookingUrl     = js.salesUrl,
+        pageUrl        = js.url.map(absolute),
+        posterUrl      = js.imageSrc.map(absolute)
       )
     }
 

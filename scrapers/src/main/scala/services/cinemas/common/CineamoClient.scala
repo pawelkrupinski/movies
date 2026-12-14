@@ -96,14 +96,14 @@ object CineamoClient {
   private[common] given Reads[WireContent] = (WireReads.trimmedText("name") and WireReads.lenient[Int]("duration") and
     WireReads.trimmedText("premiereDate") and WireReads.trimmedText("trailerUrl") and WireReads.trimmedText("posterImageUrl") and
     WireReads.trimmedText("ageRating"))(WireContent.apply)
-  private val Flags: Reads[Set[String]] = Reads(js => JsSuccess(
-    js.asOpt[JsObject].fold(Set.empty[String])(_.fields.collect { case (name, JsBoolean(true)) => name }.toSet)))
+  private val Flags: Reads[Set[String]] =
+    Reads.JsObjectReads.map(_.fields.collect { case (name, JsBoolean(true)) => name }.toSet).orElse(Reads.pure(Set.empty[String]))
   private[common] given Reads[WireShowing] = (WireReads.trimmedText("name") and WireReads.lenient[String]("state") and
     WireReads.lenient[String]("startDatetime") and WireReads.trimmedText("cineamoMovieId") and WireReads.trimmedText("onlineTicketUrl") and
     WireReads.trimmedText("subtitledLanguage") and WireReads.trimmedText("originalLanguage") and Flags and
-    (JsPath \ "_embedded" \ "content").readNullable[JsValue].map(_.flatMap(_.asOpt[WireContent])))(WireShowing.apply)
+    WireReads.lenientAt[WireContent](JsPath \ "_embedded" \ "content"))(WireShowing.apply)
   private[common] given Reads[WirePage] = (WireReads.lenient[Int]("_page_count") and
-    (JsPath \ "_embedded" \ "showings").readNullable[JsValue].map(_.flatMap(_.asOpt[JsArray]).fold(Seq.empty[WireShowing])(_.value.toSeq.flatMap(_.asOpt[WireShowing]))))(WirePage.apply)
+    WireReads.lenientSeqAt[WireShowing](JsPath \ "_embedded" \ "showings"))(WirePage.apply)
 
   /** One `/showings` page. A body without the paging envelope throws — a changed API or
    *  an error page is not a venue with nothing on. */

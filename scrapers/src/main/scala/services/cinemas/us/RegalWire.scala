@@ -3,7 +3,7 @@ package services.cinemas.us
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import _root_.tools.JsonText
-import _root_.tools.WireReads.{lenient, lenientSeqField, lenientSeqOrEmpty, trimmedText}
+import _root_.tools.WireReads.{allOrEmpty, lenient, lenientSeqField, lenientSeqOrEmpty, trimmedText}
 import services.cinemas.common.ScraperParse
 
 import java.time.{LocalDate, LocalDateTime}
@@ -30,7 +30,6 @@ object RegalWire {
                           duration: Option[Int], genrePrimary: Option[String], genreSecondary: Option[String], graphicUrl: Option[String],
                           trailerUrl: Option[String], rating: Option[String])
 
-  private val strings: String => Reads[Seq[String]] = name => lenient[Seq[String]](name).map(_.getOrElse(Nil))
 
   private val auditoriumLabel: Reads[Option[String]] =
     Reads.JsNumberReads.map(n => Option(n.value.toBigInt.toString))
@@ -39,7 +38,7 @@ object RegalWire {
 
   private given Reads[Performance] = (
     lenient[String]("CalendarShowTime").map(_.flatMap(ScraperParse.isoDateTime)) and (__ \ "Auditorium").readNullable(using auditoriumLabel).map(_.flatten).orElse(Reads.pure(None)) and
-      strings("PerformanceAttributes")
+      allOrEmpty[String]("PerformanceAttributes")
   )(Performance.apply)
 
   private given Reads[Film] = (trimmedText("Title") and trimmedText("MasterMovieCode") and lenientSeqOrEmpty[Performance]("Performances"))(Film.apply)
@@ -51,7 +50,7 @@ object RegalWire {
   given Reads[Day] = lenientSeqField[Show]("shows").map(Day(_))
 
   private val detailFields: Reads[Detail] = (
-    trimmedText("LongDescription") and trimmedText("Description") and strings("Actors") and strings("Directors") and lenient[Int]("Duration") and
+    trimmedText("LongDescription") and trimmedText("Description") and allOrEmpty[String]("Actors") and allOrEmpty[String]("Directors") and lenient[Int]("Duration") and
       trimmedText("GenrePrimary") and trimmedText("GenreSecondary") and trimmedText("GraphicUrl") and trimmedText("TrailerUrl") and trimmedText("Rating")
   )(Detail.apply)
 

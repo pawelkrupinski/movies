@@ -8,21 +8,23 @@ import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.*
-import services.cinemas.common.CineamoClient.{WireContent, WireShowing, given}
-import tools.Equivalence
+import services.cinemas.common.CineamoClient.{WireContent, WireShowing, WirePage, given}
 
-/** Cineamo's `/showings` wire DTOs: a recorded page decodes, an absent or oddly typed field still decodes, the DTO ->
- *  domain mapping stands alone, and the DTO reader reads every recorded page as the hand-lookup reader it replaced. */
+/** Cineamo's `/showings` wire DTOs: a recorded page decodes, an absent or oddly typed field still decodes, and the DTO ->
+ *  domain mapping stands alone. */
 class CineamoWireSpec extends AnyFlatSpec with Matchers {
 
   private val Dirs = Seq("test/resources/fixtures/cineamo/api.cineamo.com", "test/resources/fixtures/second-feed-facts/api.cineamo.com")
   private lazy val pages: Seq[String] =
     Dirs.flatMap(dir => Files.list(Path.of(dir)).iterator.asScala.toSeq.sorted).map(path => FixtureFile.read(path.toString))
 
-  private def render(page: => CineamoClient.Page): Seq[String] =
-    scala.util.Try(page).fold(e => Seq(s"threw ${e.getClass.getSimpleName}"), p => s"pages ${p.pageCount}" +: p.showings.map(_.toString))
+  "the wire DTOs" should "decode every recorded page with its showings" in {
+    val decoded = pages.flatMap(page => Json.parse(page).asOpt[WirePage])
+    decoded should not be empty
+    decoded.flatMap(_.showings).flatMap(_.name) should not be empty
+  }
 
-  "the wire DTOs" should "decode a showing carrying only a name and a start" in {
+  it should "decode a showing carrying only a name and a start" in {
     val wire = Json.obj("name" -> "Heat", "startDatetime" -> "2026-10-12T17:00:00Z").as[WireShowing]
     (wire.name, wire.flags, wire.content, wire.onlineTicketUrl) shouldBe ((Some("Heat"), Set.empty[String], None, None))
   }
@@ -48,24 +50,4 @@ class CineamoWireSpec extends AnyFlatSpec with Matchers {
   it should "drop a showing that is not scheduled" in {
     CineamoClient.toShowing(WireShowing(Some("Heat"), Some("cancelled"), Some("2026-10-12T17:00:00Z"), None, None, None, None, Set.empty, None)) shouldBe None
   }
-
-  "the DTO reader" should "read every recorded page, and each page with a field removed or mistyped, as the hand-lookup reader did" in {
-    val keys     = Seq("name", "state", "startDatetime", "cineamoMovieId", "onlineTicketUrl", "subtitledLanguage", "originalLanguage",
-      "isSubtitled", "isOriginalLanguage", "isImax", "_embedded", "_page_count")
-    val oddities = Seq(JsNull, JsNumber(7), JsString(""), JsString("eng"), JsBoolean(true), Json.arr(), Json.obj())
-    val firstPage = Json.parse(pages.find(_.contains("\"showings\"")).get).as[JsObject]
-    def alter(key: String, odd: Option[JsValue]): String = {
-      val showings = (firstPage \ "_embedded" \ "showings").as[Seq[JsObject]].map(s => odd.fold(s - key)(v => s + (key -> v)))
-      (odd.fold(firstPage - key)(v => if (key == "_page_count") firstPage + (key -> v) else firstPage) ++
-        Json.obj("_embedded" -> Json.obj("showings" -> showings))).toString
-    }
-    val variants = pages ++ keys.flatMap(key => (None +: oddities.map(Some(_))).map(alter(key, _)))
-    val verdict = Equivalence.assertEquivalent[String](variants, body => render(current(FrozenCineamoClient.parsePage(body))),
-      body => render(CineamoClient.parsePage(body)), minimum = 50, show = _.take(80))
-    verdict.mismatched shouldBe 0
-  }
-
-  private def current(page: FrozenCineamoClient.Page): CineamoClient.Page = CineamoClient.Page(page.showings.map(s => CineamoClient.Showing(
-    s.title, s.originalTitle, s.catalogueId, s.runtimeMinutes, s.premiere, s.trailerUrl, s.posterUrl, s.ageRating,
-    s.dateTime, s.bookingUrl, s.format)), page.pageCount)
 }

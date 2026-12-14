@@ -2,7 +2,7 @@ package services.cinemas.us
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import _root_.tools.WireReads.{firstOf, lenient, lenientAt, lenientObject, lenientSeqOrEmpty, trimmedText}
+import _root_.tools.WireReads.{allOrEmpty, firstOf, lenient, lenientAt, lenientObject, lenientSeqOrEmpty, trimmedText}
 
 /** The wire shapes of Alamo Drafthouse's `v2/schedule` answers (a venue's sessions and the per-show detail), as the
  *  site sends them. Every field the parser tolerates the absence of is an `Option` or an empty list; the mapping to
@@ -37,7 +37,6 @@ object AlamoDrafthouseWire {
   private final case class Trailer(videoUri: Option[String])
   private given Reads[Trailer] = trimmedText("videoUri").map(Trailer(_))
 
-  private val strings: String => Reads[Seq[String]] = name => lenient[Seq[String]](name).map(_.getOrElse(Nil))
 
   private given Reads[PresentationShow] = (
     trimmedText("slug") and trimmedText("title") and firstOf[Poster]("posterImages").map(_.flatMap(_.uri)) and lenient[String]("certification")
@@ -56,7 +55,7 @@ object AlamoDrafthouseWire {
 
   private given Reads[Session] = (
     lenient[String]("cinemaId").map(_.map(AlamoCinemaId(_))) and lenient[String]("sessionId").map(_.map(AlamoSessionId(_))) and hidden and lenient[String]("presentationSlug") and
-      lenient[String]("showTimeClt") and trimmedText("screenNumber") and lenient[String]("formatSlug") and strings("sessionAttributeSlugs")
+      lenient[String]("showTimeClt") and trimmedText("screenNumber") and lenient[String]("formatSlug") and allOrEmpty[String]("sessionAttributeSlugs")
   )(Session.apply)
 
   private given Reads[Venue] = (
@@ -68,9 +67,9 @@ object AlamoDrafthouseWire {
   val venueReads: Reads[Venue] = lenientObject[Venue]("data").map(_.getOrElse(Venue(Nil, Nil, Nil, Nil)))
 
   private given Reads[Detail] = (
-    trimmedText("description") and strings("actors") and strings("directors") and lenient[Int]("runtimeMinutes") and
+    trimmedText("description") and allOrEmpty[String]("actors") and allOrEmpty[String]("directors") and lenient[Int]("runtimeMinutes") and
       trimmedText("nationalReleaseDateUtc") and trimmedText("title") and
-      trimmedText("headline") and strings("genres") and firstOf[Poster]("posterImages").map(_.flatMap(_.uri)) and
+      trimmedText("headline") and allOrEmpty[String]("genres") and firstOf[Poster]("posterImages").map(_.flatMap(_.uri)) and
       lenientObject[Trailer]("trailer").map(_.flatMap(_.videoUri)) and trimmedText("certification")
   )(Detail.apply)
 

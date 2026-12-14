@@ -10,7 +10,6 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
@@ -89,24 +88,24 @@ object SquarespaceEventsClient {
 
   private val OvationTixLink = """https?://ci\.ovationtix\.com/\d+/production/\d+""".r
 
-  private case class Slot(event: JsObject, title: String, showtime: Showtime)
+  private case class Slot(event: SquarespaceEventsWire.Event, title: String, showtime: Showtime)
 
   /** The collection's JSON → one [[CinemaMovie]] per titled upcoming event from
    *  `today` on. A body without an `upcoming` array throws: that is not an events
    *  collection (or Squarespace changed its shape), not an empty programme. */
   def parse(json: String, siteUrl: String, cinema: Cinema, zone: ZoneId, today: LocalDate): Seq[CinemaMovie] = {
-    val upcoming = (Json.parse(json) \ "upcoming").validate[Seq[JsObject]] match {
+    val upcoming = Json.parse(json).validate[Seq[SquarespaceEventsWire.Event]](using SquarespaceEventsWire.upcomingReads) match {
       case JsSuccess(events, _) => events
       case _                    => throw new IllegalArgumentException("no 'upcoming' events array — not a Squarespace events collection")
     }
     // A link more than one event carries is a shared one — the festival pass every block
     // links to — so an event's own booking is the link only it carries.
-    val linksByEvent = upcoming.map(e => OvationTixLink.findAllIn(jsonText(e \ "body").getOrElse("")).toSeq.distinct)
+    val linksByEvent = upcoming.map(e => OvationTixLink.findAllIn(e.body.getOrElse("")).toSeq.distinct)
     val shared       = linksByEvent.flatten.groupBy(identity).collect { case (link, n) if n.size > 1 => link }.toSet
 
     val slots = for {
       (event, links) <- upcoming.zip(linksByEvent)
-      title          <- jsonText(event \ "title").map(clean).filter(_.nonEmpty).filterNot(isNonScreening).toSeq
+      title          <- event.title.map(clean).filter(_.nonEmpty).filterNot(isNonScreening).toSeq
       when           <- startOf(event, zone).toSeq if !when.toLocalDate.isBefore(today)
     } yield Slot(event, title, Showtime(
       dateTime   = when,
@@ -118,20 +117,20 @@ object SquarespaceEventsClient {
       CinemaMovie(
         movie     = Movie(title = title),
         cinema    = cinema,
-        posterUrl = jsonText(event \ "assetUrl"),
+        posterUrl = event.assetUrl,
         filmUrl   = pageOf(event, siteUrl),
-        synopsis  = jsonText(event \ "excerpt").map(html => clean(Jsoup.parse(html).text())).filter(_.nonEmpty),
+        synopsis  = event.excerpt.map(html => clean(Jsoup.parse(html).text())).filter(_.nonEmpty),
         showtimes = showtimes
       )
     }
   }
 
 
-  private def pageOf(event: JsObject, siteUrl: String): Option[String] =
-    jsonText(event \ "fullUrl").map(path => if (path.startsWith("http")) path else s"$siteUrl$path")
+  private def pageOf(event: SquarespaceEventsWire.Event, siteUrl: String): Option[String] =
+    event.fullUrl.map(path => if (path.startsWith("http")) path else s"$siteUrl$path")
 
-  private def startOf(event: JsObject, zone: ZoneId): Option[LocalDateTime] =
-    (event \ "startDate").asOpt[Long].map(ms =>
+  private def startOf(event: SquarespaceEventsWire.Event, zone: ZoneId): Option[LocalDateTime] =
+    event.startDate.map(ms =>
       LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone).truncatedTo(ChronoUnit.MINUTES))
 
   /** Squarespace HTML-escapes titles ("Comedy &amp; Dark Humor") and spaces them with

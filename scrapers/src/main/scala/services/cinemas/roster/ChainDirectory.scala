@@ -3,9 +3,8 @@ package services.cinemas.roster
 import java.time.LocalDate
 
 import models.GeoPoint
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.Json
 import services.cinemas.common.{ChainVenueId, CinemaScraper}
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.pl.{CinemaCityClient, MultikinoClient}
 import tools.UrlHost
 
@@ -49,11 +48,8 @@ object ChainDirectory {
   private def hostOf(url: String): String =
     UrlHost.of(url).getOrElse(throw new IllegalStateException(s"$url names no host"))
 
-  private def text(js: JsValue, key: String): Option[String] =
-    jsonText(js \ key)
-
-  private def point(js: JsValue, lat: String, lon: String): Option[GeoPoint] =
-    for { la <- (js \ lat).asOpt[Double]; lo <- (js \ lon).asOpt[Double] } yield GeoPoint(la, lo)
+  private def point(latitude: Option[Double], longitude: Option[Double]): Option[GeoPoint] =
+    for { la <- latitude; lo <- longitude } yield GeoPoint(la, lo)
 
   /** `restapi.helios.pl/api/cinema`: `[{"id":"34b2…","city":"Legnica",
    *  "street":"ul. Najświętszej Marii Panny 9 59-220","latitude":…,…}]` — the
@@ -67,10 +63,10 @@ object ChainDirectory {
     val host = hostOf(ListUrl)
     def listUrl(today: LocalDate): String = ListUrl
     def parse(body: String): Map[ChainVenueId, PublishedVenue] =
-      Json.parse(body).as[Seq[JsValue]].flatMap { js =>
-        for { id <- text(js, "id"); town <- text(js, "city") } yield
-          ChainVenueId(id) -> PublishedVenue(town, text(js, "street").map(TrailingPostcode.replaceFirstIn(_, "")).filter(_.nonEmpty),
-                               point(js, "latitude", "longitude"))
+      Json.parse(body).as[Seq[ChainDirectoryWire.HeliosCinema]](using ChainDirectoryWire.heliosReads).flatMap { cinema =>
+        for { id <- cinema.id; town <- cinema.city } yield
+          ChainVenueId(id) -> PublishedVenue(town, cinema.street.map(TrailingPostcode.replaceFirstIn(_, "")).filter(_.nonEmpty),
+                               point(cinema.latitude, cinema.longitude))
       }.toMap
   }
 
@@ -84,10 +80,9 @@ object ChainDirectory {
     // A year out: a venue with nothing on sale that far ahead is not open.
     def listUrl(today: LocalDate): String = s"${CinemaCityClient.BaseApiUrl}/cinemas/with-event/until/${today.plusYears(1)}"
     def parse(body: String): Map[ChainVenueId, PublishedVenue] =
-      (Json.parse(body) \ "body" \ "cinemas").as[Seq[JsValue]].flatMap { js =>
-        val address = (js \ "addressInfo").toOption
-        for { id <- text(js, "id"); town <- address.flatMap(text(_, "city")) } yield
-          ChainVenueId(id) -> PublishedVenue(town, address.flatMap(text(_, "address1")), point(js, "latitude", "longitude"))
+      Json.parse(body).as[Seq[ChainDirectoryWire.CinemaCityCinema]](using ChainDirectoryWire.cinemaCityReads).flatMap { cinema =>
+        for { id <- cinema.id; town <- cinema.address.flatMap(_.city) } yield
+          ChainVenueId(id) -> PublishedVenue(town, cinema.address.flatMap(_.address1), point(cinema.latitude, cinema.longitude))
       }.toMap
   }
 
@@ -104,9 +99,8 @@ object ChainDirectory {
     def listUrl(today: LocalDate): String = s"${MultikinoClient.BaseUrl}/api/microservice/showings/cinemas"
     override def warmUpUrl: Option[String] = Some(MultikinoClient.HomeUrl)
     def parse(body: String): Map[ChainVenueId, PublishedVenue] =
-      (Json.parse(body) \ "result").as[Seq[JsValue]]
-        .flatMap(group => (group \ "cinemas").asOpt[Seq[JsValue]].getOrElse(Nil))
-        .flatMap(js => for { id <- text(js, "cinemaId"); town <- text(js, "cinemaName") } yield ChainVenueId(id) -> PublishedVenue(town, None))
+      Json.parse(body).as[Seq[ChainDirectoryWire.MultikinoCinema]](using ChainDirectoryWire.multikinoReads)
+        .flatMap(cinema => for { id <- cinema.cinemaId; town <- cinema.cinemaName } yield ChainVenueId(id) -> PublishedVenue(town, None))
         .toMap
   }
 }
