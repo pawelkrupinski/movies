@@ -5,7 +5,8 @@ import models.{ImdbId, TmdbId}
 import _root_.tools.DedicatedThreads
 import services.identitymodel.IdentityModelService
 import services.lookupfill.{NormalizingHttpFetch, StoredFirstLookups, StoredTmdbLookups, TmdbIdentityLookups, TmdbNormalizer}
-import services.tmdb.{InMemoryTmdbDocuments, TmdbDocuments, TmdbKind, TmdbStore}
+import services.tmdb.{ForwardingTmdbDocuments, InMemoryTmdbDocuments, TmdbDocuments, TmdbKind, TmdbStore}
+import org.bson.BsonDocument
 import tools.SpecPool
 import tools.SpecTimeouts
 
@@ -97,9 +98,10 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     /** A store over these documents counting each read it makes of them: the counter and the store. */
     def countingStore(): (java.util.concurrent.atomic.AtomicInteger, TmdbStore) = {
       val gets = new java.util.concurrent.atomic.AtomicInteger()
-      val counted = new TmdbDocuments {
-        def get(kind: TmdbKind, ids: Seq[String]) = { gets.incrementAndGet(); docs.get(kind, ids) }
-        def put(kind: TmdbKind, d: Seq[(String, org.bson.BsonDocument)]) = docs.put(kind, d)
+      val counted = new ForwardingTmdbDocuments(docs) {
+        override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { gets.incrementAndGet(); read }
+        override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { gets.incrementAndGet(); read }
+        override def filmHits(ids: Seq[String]) = { gets.incrementAndGet(); super.filmHits(ids) }
       }
       (gets, new TmdbStore(counted, clock))
     }
@@ -485,15 +487,13 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val reading = new java.util.concurrent.CountDownLatch(1)
     val proceed = new java.util.concurrent.CountDownLatch(1)
     val paused  = new java.util.concurrent.atomic.AtomicBoolean(true)
-    val docs = new TmdbDocuments {
-      def get(kind: TmdbKind, ids: Seq[String]) = {
-        if (ids.exists(_.startsWith("imdbtitles|")) && paused.getAndSet(false)) {
-          reading.countDown()
-          proceed.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-        }
-        w.docs.get(kind, ids)
-      }
-      def put(kind: TmdbKind, d: Seq[(String, org.bson.BsonDocument)]) = w.docs.put(kind, d)
+    def pauseOnce(ids: Seq[String]): Unit = if (ids.exists(_.startsWith("imdbtitles|")) && paused.getAndSet(false)) {
+      reading.countDown()
+      proceed.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    }
+    val docs = new ForwardingTmdbDocuments(w.docs) {
+      override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { pauseOnce(ids); read }
+      override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { pauseOnce(ids); read }
     }
     val lookups  = new StoredTmdbLookups(new TmdbStore(docs, w.clock), language, UnansweredTmdbLookups, new ObservationReads)
     val queries  = Seq(CandidateQuery.Imdb(title), CandidateQuery.ImdbTitled(title))
@@ -825,10 +825,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   /** `docs`, with `onGet` run before each whole-document read — the read every write's compare makes. */
-  private def readingThrough(docs: TmdbDocuments)(onGet: TmdbKind => Unit): TmdbDocuments = new TmdbDocuments {
-    def get(kind: TmdbKind, ids: Seq[String]) = { onGet(kind); docs.get(kind, ids) }
-    def put(kind: TmdbKind, d: Seq[(String, org.bson.BsonDocument)]) = docs.put(kind, d)
-    override def answers(kind: TmdbKind, ids: Seq[String]) = docs.answers(kind, ids)
+  private def readingThrough(docs: TmdbDocuments)(onGet: TmdbKind => Unit): TmdbDocuments = new ForwardingTmdbDocuments(docs) {
+    override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { onGet(kind); read }
   }
 
   /** Run `writes` on threads of their own, all at once, and wait for every one — failing with the first that threw. */

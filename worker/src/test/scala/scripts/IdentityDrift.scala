@@ -1,7 +1,7 @@
 package scripts
 
 import java.util.concurrent.atomic.AtomicBoolean
-import services.identitymodel.ModelInputGate, services.agreementasks.AgreementReadiness, services.tmdb.{FamilyAnswerStore, PendingListingStore, TmdbDocuments, TmdbKind, TmdbStore}
+import services.identitymodel.ModelInputGate, services.agreementasks.AgreementReadiness, services.tmdb.{FamilyAnswerStore, ForwardingTmdbDocuments, PendingListingStore, TmdbDocuments, TmdbKind, TmdbStore}
 import models.{Country, ImdbId, TmdbId}
 import org.bson.BsonDocument
 
@@ -422,7 +422,7 @@ object IdentityDrift {
 
   /** The family answers filed so far: a [[Share]] of the capture's family questions not filed until [[release]]d (a
    *  poster's hash or a catalogue answer is never held — the recording cannot hash it again as prod did). */
-  final class GatedDocuments(inner: TmdbDocuments, share: Share) extends TmdbDocuments {
+  final class GatedDocuments(inner: TmdbDocuments, share: Share) extends ForwardingTmdbDocuments(inner) {
     val open = new AtomicBoolean(false)
     private val released = ConcurrentHashMap.newKeySet[String]()
     /** The held answers a stage asked for and was refused: what [[openAll]] files. */
@@ -430,8 +430,11 @@ object IdentityDrift {
     private def question(id: String) = Seq("|title|", "|director|", "|record|", "|showing|").exists(id.contains)
     def held(id: String): Boolean = !open.get && !released.contains(id) && question(id) && share.held(id)
     def release(id: String): Unit = { released.add(id); () }
-    def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
-      inner.get(kind, ids).filter { case (id, _) => kind != TmdbKind.Family || !held(id) || { withheld.add(id); false } }
+    private def gated(kind: TmdbKind, read: Map[String, BsonDocument]): Map[String, BsonDocument] =
+      read.filter { case (id, _) => kind != TmdbKind.Family || !held(id) || { withheld.add(id); false } }
+    override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] = gated(kind, read)
+    override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
+      gated(kind, read)
     /** Every answer filed: the gate open, and each held answer a stage was refused `note`d as filed now, as the queue files
      *  it in production — opened unnoted, a correction waiting on one stood as it was, never read again (UK Chichester's
      *  "The Ties That Bind Us", seed 2: a divergence of the harness's, not production's). */
@@ -439,7 +442,7 @@ object IdentityDrift {
       open.set(true)
       withheld.asScala.toSeq.sorted.filter(released.add).foreach(note)
     }
-    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = { docs.foreach(d => released.add(d._1)); inner.put(kind, docs) }
+    override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = { docs.foreach(d => released.add(d._1)); super.put(kind, docs) }
   }
 
   // ── the agreement's answers: the families, the posters, the catalogue ────────────────────

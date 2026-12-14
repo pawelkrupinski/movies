@@ -1,6 +1,7 @@
 package services.tmdb
 
 import org.bson.BsonDocument
+import scala.annotation.unused
 import services.identity.vocabulary.Hit
 
 /**
@@ -8,11 +9,26 @@ import services.identity.vocabulary.Hit
  * changes a few of them (keeps answers, coalesces round-trips, appends to the history) and leaves the rest as they were.
  * Each read is forwarded, never left to [[TmdbDocuments]]' defaults: those read through `get`, which would bypass the
  * inner store's own answers (its projection, or the cache that keeps them).
+ *
+ * A layer that only watches or filters reads (counts them, pauses on one, withholds some ids) writes a READ HOOK instead
+ * of a member: [[aroundGet]] for a whole-document read, [[aroundAnswers]] for an answer read (`answers`,
+ * `answersReadThrough`), each handed the read to make. `filmHits` is forwarded whole, as it was: a hook on answers does
+ * not see it.
  */
 abstract class ForwardingTmdbDocuments(inner: TmdbDocuments) extends TmdbDocuments {
-  def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = inner.get(kind, ids)
-  override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = inner.answers(kind, ids)
+  /** Makes `read`, a whole-document read of `kind`'s `ids`, and returns what it should. */
+  // unused by the default, which makes the read as asked: a watching or filtering hook reads them
+  protected def aroundGet(@unused kind: TmdbKind, @unused ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
+    read
+  /** Makes `read`, an answer read of `kind`'s `ids`, and returns what it should. */
+  // unused by the default, which makes the read as asked: a watching or filtering hook reads them
+  protected def aroundAnswers(@unused kind: TmdbKind, @unused ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
+    read
+
+  def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = aroundGet(kind, ids)(inner.get(kind, ids))
+  override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = aroundAnswers(kind, ids)(inner.answers(kind, ids))
   override def filmHits(ids: Seq[String]): Map[String, Hit] = inner.filmHits(ids)
-  override def answersReadThrough(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = inner.answersReadThrough(kind, ids)
+  override def answersReadThrough(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
+    aroundAnswers(kind, ids)(inner.answersReadThrough(kind, ids))
   def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = inner.put(kind, docs)
 }
