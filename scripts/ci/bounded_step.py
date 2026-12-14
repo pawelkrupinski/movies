@@ -210,13 +210,32 @@ def bash_command(errexit: bool, pipefail: bool, script: str, args: Sequence[str]
     return ["bash", "--noprofile", "--norc", *(["-e"] if errexit else []), *(["-o", "pipefail"] if pipefail else []), script, *args]
 
 
-def started(command: Sequence[str], env: Mapping[str, str], step_id: str) -> Tuple["subprocess.Popen[bytes]", "queue.SimpleQueue[int]"]:
-    """The step's script running as a group of its own, marked with `step_id`, and the queue its signals land on. The queue
-    is first: a signal in between would end this process and leave the step running (Tool self-tests #989); one that
-    lands first waits there until the step's group exists to be ended."""
+def gated(command: Sequence[str], gate: int) -> List[str]:
+    """`command`, run only once descriptor `gate` reads a line or its end: `exec` keeps the pid, so the group's leader is
+    still the step's script."""
+    return ["bash", "--noprofile", "--norc", "-c", f'read -r -u {gate} _; exec {gate}<&-; exec "$@"', "bounded-step", *command]
+
+
+def started(command: Sequence[str], env: Mapping[str, str], step_id: str) -> Tuple["subprocess.Popen[bytes]", "queue.SimpleQueue[int]", int]:
+    """The step's script as a group of its own, marked with `step_id`, held at its gate; the queue its signals land on;
+    and the gate's write end, which `release` opens. The queue is first: a signal in between would end this process and
+    leave the step running (Tool self-tests #989); one that lands first waits there until the step's group exists to be
+    ended. The gate: the step runs only once its record is written, so a step reading it, or a timeout in between, never
+    finds none (Tool self-tests #1149)."""
     received = machine.signals_into(ENDING)
-    child = machine.spawn(command, machine.Ran(env={**env, "BOUNDED_STEP": step_id}), own_group=True, stdin=None)
-    return child, received
+    gate, release_end = os.pipe()
+    try:
+        child = machine.spawn(gated(command, gate), machine.Ran(env={**env, "BOUNDED_STEP": step_id}, pass_fds=(gate,)),
+                              own_group=True, stdin=None)
+    finally:
+        os.close(gate)
+    return child, received, release_end
+
+
+def release(release_end: int) -> None:
+    """Opens the step's gate."""
+    os.write(release_end, b"\n")
+    os.close(release_end)
 
 
 def record(directory: str, step_id: str, child: "subprocess.Popen[bytes]", script: str) -> None:
@@ -267,8 +286,11 @@ def run(errexit: bool, pipefail: bool, script: str, args: Sequence[str], env: Ma
     if reap(env) != 0:
         return 1
     step_id, directory = new_step_id(), steps_directory(env)
-    child, received = started(bash_command(errexit, pipefail, script, args), env, step_id)
-    record(directory, step_id, child, script)
+    child, received, release_end = started(bash_command(errexit, pipefail, script, args), env, step_id)
+    try:
+        record(directory, step_id, child, script)
+    finally:
+        release(release_end)
     code = supervise(child, received, float(env.get("BOUNDED_STEP_GRACE") or DEFAULT_GRACE))
     forget(directory, step_id)
     return code

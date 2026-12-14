@@ -244,5 +244,26 @@ class ReapCommandTest(StepCase):
         self.assertTrue(re.fullmatch(r":" + re.escape(self.path("tmp")) + r"\n\s*1\n", done.stdout), done.stdout)
 
 
+class RecordFirstTest(StepCase):
+    def test_the_step_starts_only_once_its_record_is_written(self):
+        # Tool self-tests #1149: the step was spawned BEFORE its record was written, so a step reading it at once (or a
+        # timeout landing in between, leaving nothing to reap) found none. A slow disk is the record written late.
+        sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+        import bounded_step
+        written = bounded_step.record
+
+        def late(*args, **kwargs) -> None:
+            time.sleep(1)
+            written(*args, **kwargs)
+        script = self.write("reads.sh", 'cat "$RUNNER_TEMP/bounded-steps/$BOUNDED_STEP" > "$1"\n')
+        bounded_step.record = late
+        try:
+            code = bounded_step.run(True, True, script, [self.path("seen")], self.environment())
+        finally:
+            bounded_step.record = written
+        self.assertEqual(0, code)
+        self.assertRegex(self.read("seen"), r"^[0-9]+ .*reads\.sh\n$")
+
+
 if __name__ == "__main__":
     unittest.main()
