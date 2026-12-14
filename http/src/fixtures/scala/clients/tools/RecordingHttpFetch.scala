@@ -1,7 +1,7 @@
 package clients.tools
 
 import settings.FixtureRoot
-import tools.{AtomicFiles, HttpFetch}
+import tools.{AtomicFiles, ForwardingHttpFetch, HttpFetch, HttpReply}
 
 import java.io.File
 import java.net.URI
@@ -26,6 +26,9 @@ import java.nio.charset.StandardCharsets
  *  the recorder when recording sits *inside* the chain as the direct fallback.
  *  Wrapping the whole chain instead records the response keyed by the request
  *  (target) URL regardless of which leg served it. See `RecorderChainCaptureSpec`.
+ *
+ *  Every member reaches the delegate as asked -- headers, a reply's content type, a note about it -- and every answer
+ *  it gives is recorded.
  */
 /** @param foldYear fold `year`/`primary_release_year` out of the fixture key. The
  *        default matches the cinema corpus, where the year varies with scrape
@@ -35,8 +38,11 @@ import java.nio.charset.StandardCharsets
  *        depends on the difference, so folding them would collapse two answers
  *        onto one file. Must match the `FakeHttpFetch` that reads them back. */
 class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear: Boolean = true,
-    root: FixtureRoot = FixtureRoot.RepositoryRelative) extends HttpFetch {
+    root: FixtureRoot = FixtureRoot.RepositoryRelative) extends ForwardingHttpFetch {
   val fixtureRoot = root.of(fixtureDirectory)
+
+  protected def next(url: String): HttpFetch = delegate
+  protected def around[T](url: String)(call: HttpFetch => T): T = call(delegate)
 
   // Record the RAW wire bytes, not the UTF-8-decoded String. A legacy
   // single-byte page (Kino Charlie / Kino Pod Baranami ship raw ISO-8859-2
@@ -60,16 +66,24 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
 
   // A header-bearing GET (Flicks' `is-ajax-call`) reaches the delegate WITH its headers: the inherited
   // default dropped them and recorded the page a header-less request gets instead.
-  override def get(url: String, headers: Map[String, String]): String = {
-    val content = delegate.get(url, headers)
-    write(fileFor(url), content.getBytes(StandardCharsets.UTF_8))
-    content
-  }
+  override def get(url: String, headers: Map[String, String]): String =
+    recorded(fileFor(url))(HttpReply(delegate.get(url, headers))).body
 
-  override def post(url: String, body: String, contentType: String): String = {
-    val content = delegate.post(url, body, contentType)
-    write(fileFor(url, Some(body)), content.getBytes(StandardCharsets.UTF_8))
-    content
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    recorded(fileFor(url))(delegate.getReply(url, headers))
+
+  override def post(url: String, body: String, contentType: String): String =
+    recorded(fileFor(url, Some(body)))(HttpReply(delegate.post(url, body, contentType))).body
+
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    recorded(fileFor(url, Some(body)))(HttpReply(delegate.post(url, body, contentType, headers))).body
+
+  override def postReply(url: String, body: String, contentType: String): HttpReply =
+    recorded(fileFor(url, Some(body)))(delegate.postReply(url, body, contentType))
+
+  private def recorded(file: File)(reply: HttpReply): HttpReply = {
+    write(file, reply.body.getBytes(StandardCharsets.UTF_8))
+    reply
   }
 
   private def fileFor(url: String, body: Option[String] = None): File =
