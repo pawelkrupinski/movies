@@ -115,6 +115,11 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
     AllowedListing.anywhere("OBJET A") -> "Ann Oren's 2026 film 'Objet a', billed in capitals, ends on its own 'a', not a cut-off phrase",
     AllowedListing("Harmonie in Sachsenhausen", "Blood Money (teilweise untertitelt auf Deutsch & A") ->
       "cineamo cuts the venue's name at 50 characters (as 'Lieblingsmenschen … von A' above) and serves no longer one: the source's own spelling",
+    // The 2026-12-13 recording (run 49180713205, the convergence pin since 2026-12-14):
+    AllowedListing.anywhere("World War Z") -> "the film's own title (Marc Forster, 2013) ends on its 'Z', not a cut-off Polish 'z'",
+    AllowedListing.anywhere("RBO Cinema Season 2026-27: Alice's Adventures in W") -> (
+      "Veezi cuts a film's name at 50 characters: the venue's sessions page (Gateway Ross-on-Wye, read live 2026-12-14) " +
+        "serves only the cut name, in its heading and its poster's alt text alike: the source's own spelling, nothing to read better"),
   ) ++ recordedBeforeFix
 
   "the invariants" should "catch each wrong-node read the clients shipped" in {

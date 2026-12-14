@@ -57,8 +57,6 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
         "name as a film; the listing stays unmatched rather than risk a wrong match"),
     AllowedListing.anywhere("Movietown Sneak") -> s"a sneak branded with the venue's name: $NoFilmToFind",
     AllowedListing.anywhere("SPECIAL: Filmrausch Sneak") -> s"a sneak branded with the venue's name: $NoFilmToFind",
-    AllowedListing("Cinema Quadrat e.V.", "DER SUPER 8 ABEND OV, keine Angabe") ->
-      s"an evening of Super 8 films, none named (\"keine Angabe\": not given): $NoFilmToFind",
     AllowedListing("Kino NCKF EC1", "Festiwal Pięć Smaków: Pięć smaków Azji, 6 kolorów herbaty- prezentacja i pokaz parzenia herbat") ->
       s"a festival's tea presentation and brewing show (\"pokaz parzenia herbat\"): $NoFilmToFind",
     AllowedListing("BFI London Southbank", "Mark Kermode Live in 3D at the BFI") ->
@@ -87,6 +85,9 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
         "own garble, no rule can tell the title's 'A.D.' from the repeat"),
     AllowedListing("Kino Kinematograf", "Pikkuli i Świąteczny Renifer reż. Metsämarja Aittokoski 2026), 80’") ->
       "the venue's billing lost the '(' of its '(Finlandia 2026), 80’' credit tail, which the reż. rule reads only bracketed: the source's own typo",
+    // The 2026-12-13 recording (run 49180713205, the convergence pin since 2026-12-14):
+    AllowedListing.anywhere("Sneak des guten Geschmacks") ->
+      s"Cineplex's sneak 'of good taste', its film undisclosed (as 'Movietown Sneak'): $NoFilmToFind",
   ) ++ DroppedByTheClients.keys.map(_ -> DroppedOnReRecord)
 
   override protected val allowedShapes: Seq[(scala.util.matching.Regex, String)] = Seq(
