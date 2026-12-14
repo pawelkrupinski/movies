@@ -11,13 +11,13 @@ class ImdbWireSpec extends AnyFlatSpec with Matchers {
 
   private val client = new ImdbClient(new tools.HttpFetch { def get(url: String): String = fail("no http"); def post(url: String, body: String, contentType: String): String = fail("no http") })
 
-  private def fixture(name: String): JsValue = Json.parse(Files.readString(Paths.get("test", "resources", "fixtures", "imdb", name)))
+  private def fixture(name: String): JsValue = Json.parse(Files.readString(Paths.get(name)))
 
   "ImdbWire.Answer" should "decode a recorded title record" in {
-    val title = ImdbWire.titleOf(fixture("identity_record_kuzma.json").as[ImdbWire.Answer])
+    val title = ImdbWire.titleOf(fixture("test/resources/fixtures/imdb/identity_record_kuzma.json").as[ImdbWire.Answer])
     title.titleText.flatMap(_.text) should not be empty
     title.principalCredits.getOrElse(Nil) should not be empty
-    ImdbClient.identityRecordIn(fixture("identity_record_kuzma.json")) should not be empty
+    ImdbClient.identityRecordIn(fixture("test/resources/fixtures/imdb/identity_record_kuzma.json")) should not be empty
   }
 
   it should "decode a title with its optional fields absent, null or mistyped" in {
@@ -35,16 +35,16 @@ class ImdbWireSpec extends AnyFlatSpec with Matchers {
   }
 
   "ImdbWire.Suggestions" should "decode a recorded answer, one without d and one with mistyped entries" in {
-    fixture("suggestion_kuzma.json").as[ImdbWire.Suggestions].d.getOrElse(Nil) should not be empty
+    fixture("test/resources/fixtures/imdb/suggestion_kuzma.json").as[ImdbWire.Suggestions].d.getOrElse(Nil) should not be empty
     Json.parse("""{"d":"x"}""").as[ImdbWire.Suggestions] shouldBe ImdbWire.Suggestions(None)
     Json.parse("""{"d":[7,{"id":5,"y":"1","rank":2}]}""").as[ImdbWire.Suggestions] shouldBe
       ImdbWire.Suggestions(Some(Seq(ImdbWire.Entry(None, None, None, None, None, None), ImdbWire.Entry(None, None, None, None, Some(2), None))))
   }
 
   "ImdbSearchWire.Data" should "decode recorded searches and mistyped ones" in {
-    ImdbSearch.searchedTitlesIn(fixture("title_search_diuna_films_and_series.json").as[ImdbSearchWire.Envelope].data.get) should not be empty
-    ImdbSearch.peopleIn(fixture("name_search_denis_villeneuve.json").as[ImdbSearchWire.Envelope].data.get) should not be empty
-    ImdbSearch.directingCreditsIn(fixture("directing_credits_nm0898288.json").as[ImdbSearchWire.Envelope].data.get) should not be empty
+    ImdbSearch.searchedTitlesIn(fixture("test/resources/fixtures/imdb/title_search_diuna_films_and_series.json").as[ImdbSearchWire.Envelope].data.get) should not be empty
+    ImdbSearch.peopleIn(fixture("test/resources/fixtures/imdb/name_search_denis_villeneuve.json").as[ImdbSearchWire.Envelope].data.get) should not be empty
+    ImdbSearch.directingCreditsIn(fixture("test/resources/fixtures/imdb/directing_credits_nm0898288.json").as[ImdbSearchWire.Envelope].data.get) should not be empty
     Json.parse("""{"mainSearch":[],"name":3}""").as[ImdbSearchWire.Data] shouldBe ImdbSearchWire.Data(None, Some(ImdbSearchWire.Person(None)))
     Json.parse("""{"data":[]}""").as[ImdbSearchWire.Envelope] shouldBe ImdbSearchWire.Envelope(None)
   }

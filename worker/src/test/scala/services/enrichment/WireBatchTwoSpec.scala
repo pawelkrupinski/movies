@@ -9,13 +9,13 @@ import java.nio.file.{Files, Paths}
 /** The Filmweb and Wikidata wire shapes decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
 class WireBatchTwoSpec extends AnyFlatSpec with Matchers {
 
-  private def fixture(parts: String*): JsValue = Json.parse(Files.readString(Paths.get("test/resources/fixtures", parts*)))
+  private def fixture(path: String): JsValue = Json.parse(Files.readString(Paths.get(path)))
 
   "FilmwebWire" should "decode recorded search, info, preview and rating answers" in {
-    fixture("filmweb", "search_skarpetki_4_colon.json").as[FilmwebWire.Search].searchHits.getOrElse(Nil) should not be empty
-    fixture("filmweb", "info_skarpetki_4.json").as[FilmwebWire.Info].title should not be empty
-    fixture("filmweb", "preview_skarpetki_4.json").as[FilmwebWire.Preview].genres should not be empty
-    fixture("filmweb", "rating_skarpetki_4.json").as[FilmwebWire.Rating].rate should not be empty
+    fixture("test/resources/fixtures/filmweb/search_skarpetki_4_colon.json").as[FilmwebWire.Search].searchHits.getOrElse(Nil) should not be empty
+    fixture("test/resources/fixtures/filmweb/info_skarpetki_4.json").as[FilmwebWire.Info].title should not be empty
+    fixture("test/resources/fixtures/filmweb/preview_skarpetki_4.json").as[FilmwebWire.Preview].genres should not be empty
+    fixture("test/resources/fixtures/filmweb/rating_skarpetki_4.json").as[FilmwebWire.Rating].rate should not be empty
   }
 
   it should "decode missing, null and mistyped fields as unknown" in {
@@ -29,11 +29,11 @@ class WireBatchTwoSpec extends AnyFlatSpec with Matchers {
   }
 
   "WikidataWire" should "decode a recorded entities answer with its claims, labels and a search answer" in {
-    val entities = fixture("wikidata", "entities_Q722281.json").as[WikidataWire.Entities].entities.getOrElse(Map.empty)
+    val entities = fixture("test/resources/fixtures/wikidata/entities_Q722281.json").as[WikidataWire.Entities].entities.getOrElse(Map.empty)
     entities.keys should contain("Q722281")
     entities("Q722281").claims.byProperty("P345").flatMap(_.value).flatMap(_.string).headOption.exists(_.startsWith("tt")) shouldBe true
-    fixture("wikidata", "search_filmwebid_1118.json").as[WikidataWire.Search].query.flatMap(_.search).getOrElse(Nil) should not be empty
-    fixture("wikidata", "sparql_webedia_items.json").as[WikidataWire.Sparql].results.flatMap(_.bindings).getOrElse(Nil) should not be empty
+    fixture("test/resources/fixtures/wikidata/search_filmwebid_1118.json").as[WikidataWire.Search].query.flatMap(_.search).getOrElse(Nil) should not be empty
+    fixture("test/resources/fixtures/wikidata/sparql_webedia_items.json").as[WikidataWire.Sparql].results.flatMap(_.bindings).getOrElse(Nil) should not be empty
   }
 
   it should "decode missing, null and mistyped fields as unknown" in {
