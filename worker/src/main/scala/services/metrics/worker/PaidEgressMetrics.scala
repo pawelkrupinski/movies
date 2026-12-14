@@ -19,7 +19,7 @@ import tools.{HttpOutcome, HttpOutcomeRecorder}
  * `kinowo_worker_http_total` does not answer this: it is wired innermost in the
  * DIRECT chain, and neither provider's requests pass through it.
  *
- * Fed by a [[tools.CountingHttpFetch]] around each provider's leg (see
+ * Fed by a [[tools.OutcomeCounting]] around each provider's leg (see
  * `EgressWiring` and `ZyteFallback`), so each attempt that actually reached the
  * provider counts once — a circuit-breaker fast-fail, which sends nothing, does
  * not. Seeded to 0 over the whole grid so the ratio has a denominator from boot.

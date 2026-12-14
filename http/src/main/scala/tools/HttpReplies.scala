@@ -33,7 +33,7 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
   //   - **403 / 429 response** — WARN. A soft-block / rate-limit (a Cloudflare
   //     or datacenter-IP block) is a real outage the enrichment sources hit; at
   //     DEBUG it was INVISIBLE at the prod INFO level, hiding e.g. a Filmweb
-  //     block for days. Also classified as a failure by MonitoringHttpFetch, so
+  //     block for days. Also classified as a failure by UptimeSampling, so
   //     it now surfaces on /uptime instead of reading green.
   //   - **other 4xx (esp. 404)** — DEBUG only. Several callers (MetacriticClient's
   //     slug probe, RT's URL probe) deliberately use 404 as the "this
@@ -54,7 +54,7 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
       // url would write their key into the 14-day persistent log (see RedactedUrl).
       val safeUrl = RedactedUrl(url)
       // Typed so a decorator (ThrottledHttpFetch) can react to 429 + Retry-After.
-      // Message shape is unchanged, so MonitoringHttpFetch's 5xx classifier and
+      // Message shape is unchanged, so UptimeSampling's 5xx classifier and
       // any message-matching caller keep working.
       val failure = new HttpStatusException(code, method, url, retryAfterOf(response), headersOf(response))
       if (code >= 500)                     warnUnlessLoggedAbove(method, failure, s"HTTP $code from $method $safeUrl (server-side)")

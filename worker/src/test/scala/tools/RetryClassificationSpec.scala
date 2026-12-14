@@ -1,6 +1,6 @@
 package tools
 
-import services.{MonitoringHttpFetch, UptimeMonitor}
+import services.UptimeSampling
 import clients.tools.{ConstantHttpFetch, FailingHttpFetch, RequestLogHttpFetch}
 import com.mongodb.MongoWriteException
 import org.scalatest.flatspec.AnyFlatSpec
@@ -82,7 +82,7 @@ class RetryClassificationSpec extends AnyFlatSpec with Matchers {
 
   private def countsAgainstOrigin(failure: Throwable): Boolean =
     failure.isInstanceOf[HttpStatusException] || tripsOriginBreaker(failure) ||
-      new MonitoringHttpFetch(throwing(failure), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())).isFailure(failure)
+      UptimeSampling.sampleOf(failure) == UptimeSampling.Sample.Down
 
   /** Whether one such failure opens the host's breaker (threshold 1). */
   private def tripsOriginBreaker(failure: Throwable): Boolean = {

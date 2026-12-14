@@ -26,7 +26,7 @@ import play.api.Logging
  * out what is deliberately excluded). Listening for 429 alone left hosts that never send one
  * completely unpaced.
  *
- * Wire it CLOSEST to the wire (inside `MonitoringHttpFetch`) so its waits are
+ * Wire it CLOSEST to the wire (inside the uptime telemetry, `UptimeSampling`) so its waits are
  * invisible to uptime. Only a rate limit (`HttpStatusException.isRateLimit`: a 429,
  * or a 503 carrying `Retry-After`) is RETRIED — every other status/exception
  * propagates immediately (404 is a real "not found" signal for several clients,

@@ -59,7 +59,7 @@ trait HttpFetch {
 
   /** A read of `url` expected JSON and the reply it got was not ([[HttpRead]] says so, [[MarkupBody]] decides). `answeredBy` is
    *  the [[HttpReply.answeredBy]] of that reply. Nothing to do by default; [[ForwardingHttpFetch]] passes it down,
-   *  [[FallbackHttpFetch]] to the leg that answered, and [[CountingHttpFetch]] records `unexpected_content` for the source. */
+   *  [[FallbackHttpFetch]] to the leg that answered, and [[OutcomeCounting]] records `unexpected_content` for the source. */
   def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit = ()
 
   /** POST with extra request headers (an API that names its tenant in one, the way `get(url, headers)` carries a GET's).

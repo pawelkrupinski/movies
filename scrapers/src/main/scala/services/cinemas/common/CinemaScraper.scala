@@ -19,7 +19,7 @@ import models.EmptyListing
  * `CinemaCityScraper` wrapper captures the per-cinema parameters.
  *
  * `scrapeHosts` is the single source of truth for "which hosts belong to a
- * cinema scrape". `MonitoringHttpFetch` reads the union of every scraper's
+ * cinema scrape". `UptimeSampling` reads the union of every scraper's
  * `scrapeHosts` (via `CinemaScraperCatalog.scrapeHosts`) and suppresses
  * per-host uptime rows for them — the cinema's health is already tracked
  * under its `displayName` by `UptimeRecordingScraper`, so a second per-host row

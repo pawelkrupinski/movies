@@ -9,7 +9,7 @@ import tools.{ExternalService, HttpOutcome, HttpOutcomeRecorder, UrlHost}
  * the worker makes, labelled by `country`, `phase`, `service` and `outcome` ([[HttpOutcome]]:
  * success / http_429 / http_4xx / http_5xx / timeout / connection_error / cancelled / unexpected_content / other).
  *
- * Fed by [[tools.CountingHttpFetch]] wired innermost in each country's fetch
+ * Fed by [[tools.OutcomeCounting]] wired innermost in each country's fetch
  * chain, so EVERY attempt counts once — every 429 retry and every scraper-level
  * backoff retry is its own entry, which is the whole point: it surfaces the
  * throttling and failure taxonomy per country that the cinema scrape hits.
@@ -77,12 +77,12 @@ class WorkerHttpMetrics(countryCodes: Seq[String], registry: PrometheusRegistry)
     for (c <- countryCodes; o <- HttpOutcome.all) sourceRequests.labelValues(c, WorkerHttpMetrics.Source.Other, o)
 
   /** A recorder bound to one country and call [[WorkerHttpMetrics.Phase]] — what a
-   *  [[modules.wiring.WorkerWiring]] injects into that phase's [[tools.CountingHttpFetch]].
+   *  [[modules.wiring.WorkerWiring]] injects into that phase's [[tools.OutcomeCounting]].
    *  The counter asks it [[HttpOutcomeRecorder.forRequest]] per attempt, which binds
    *  the `service` label; a bare `record` (no URL known) is the phase's default service. */
   def recorderFor(country: String, phase: String, sources: => Set[String] = Set.empty): HttpOutcomeRecorder = {
     // by name, read at the first attempt: the roster's catalogue is built from the very fetch chain this recorder
-    // is wired into, so reading it while that chain is built would wait on itself (as MonitoringHttpFetch's hosts do).
+    // is wired into, so reading it while that chain is built would wait on itself (as UptimeSampling's hosts do).
     lazy val hosts = sources
     labelled(country, phase, WorkerHttpMetrics.Service.default(phase), hosts, None)
   }

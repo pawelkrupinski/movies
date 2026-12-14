@@ -964,7 +964,6 @@ services.MongoCachingDetailFetch	collaborator
 services.MongoCollections	data
 services.MongoConnection	collaborator
 services.MongoRequirement	data
-services.MonitoringHttpFetch	collaborator
 services.RegisteredCollection	data
 services.ResolveRole	data
 services.Retention	data
@@ -973,6 +972,7 @@ services.Tier	data
 services.UptimeHistory	collaborator
 services.UptimeMonitor	collaborator
 services.UptimeRecorder	collaborator
+services.UptimeSampling	collaborator
 services.UptimeSync	collaborator
 services.UptimeTier	collaborator
 services.agreementasks.AgreementAsker	collaborator
@@ -2893,7 +2893,6 @@ tools.ClasspathTable	data
 tools.ConcurrentCandidateProbe	collaborator
 tools.ConnectCure	data
 tools.ConstructByType	collaborator
-tools.CountingHttpFetch	collaborator
 tools.CreditSpelling	data
 tools.DaemonExecutors	collaborator
 tools.DelegatingExecutorService	collaborator
@@ -2948,6 +2947,7 @@ tools.HttpRead	collaborator
 tools.HttpReplies	collaborator
 tools.HttpReply	data
 tools.HttpStatusException	collaborator
+tools.HttpTelemetry	collaborator
 tools.HttpTransport	collaborator
 tools.IdSelection	data
 tools.InMemoryFleetHostPace	collaborator
@@ -3000,6 +3000,7 @@ tools.NoFields	collaborator
 tools.OffThreadInit	collaborator
 tools.OgCardRenderer	collaborator
 tools.OrganisationName	data
+tools.OutcomeCounting	collaborator
 tools.PaceKnob	data
 tools.PacedHttpFetch	collaborator
 tools.PageNotStored	data

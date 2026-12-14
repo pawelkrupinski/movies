@@ -6,18 +6,21 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
 
-class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
+class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
+
+  private def counted(delegate: HttpFetch, recorder: HttpOutcomeRecorder): HttpFetch =
+    new HttpTelemetry(delegate, new OutcomeCounting(recorder))
 
   private def recordingFetch(outcome: () => String) = {
     val seen = mutable.ListBuffer.empty[String]
-    val fetch = new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => outcome()), (o: String) => { seen += o; () })
+    val fetch = counted(new AnyMethodByUrlHttpFetch(_ => outcome()), (o: String) => { seen += o; () })
     (fetch, seen)
   }
 
   private def ok        = () => "body"
   private def status(c: Int) = () => throw new HttpStatusException(c, "GET", "u", None)
 
-  "CountingHttpFetch" should "record success for a normal return and pass the body through" in {
+  "the outcome-counting telemetry" should "record success for a normal return and pass the body through" in {
     val (fetch, seen) = recordingFetch(ok)
     fetch.get("u") shouldBe "body"
     seen.toList shouldBe List(HttpOutcome.Success)
@@ -104,7 +107,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
     Seq[Throwable](new InterruptedException, new java.util.concurrent.CancellationException).foreach(shouldCount(_, HttpOutcome.Cancelled))
     val seen = mutable.ListBuffer.empty[String]
     val cancelled = new java.util.concurrent.CompletableFuture[String]
-    val fetch = new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ok()) {
+    val fetch = counted(new AnyMethodByUrlHttpFetch(_ => ok()) {
       override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] = cancelled
     }, (o: String) => { seen += o; () })
     val pending = fetch.getAsync("u")
@@ -138,7 +141,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
       def record(outcome: String): Unit = { seen += (url -> outcome); () }
       override def forRequest(requestUrl: String): HttpOutcomeRecorder = recorder(requestUrl)
     }
-    val fetch = new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ok()), recorder("none"))
+    val fetch = counted(new AnyMethodByUrlHttpFetch(_ => ok()), recorder("none"))
     fetch.get("https://a.example/1")
     fetch.post("https://b.example/2", "b", "application/json")
     fetch.getAsync("https://c.example/3").join()
@@ -155,7 +158,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   "a JSON read answered with an HTML page" should "record unexpected_content beside the wire's success" in {
     val seen  = mutable.ListBuffer.empty[String]
-    val fetch = new MemoizedHttpFetch(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () }))
+    val fetch = new MemoizedHttpFetch(counted(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () }))
     HttpRead.jsonObject(fetch, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
@@ -165,7 +168,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "reach the counter without going through a decorator's request hook" in {
     val seen    = mutable.ListBuffer.empty[String]
     val hooks   = mutable.ListBuffer.empty[String]
-    val counter = new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
+    val counter = counted(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
     val pacer = new ForwardingHttpFetch {
       protected def next(url: String): HttpFetch = { require(url.nonEmpty); counter }
       protected def around[T](url: String)(call: HttpFetch => T): T = { hooks += url; call(next(url)) }
@@ -177,7 +180,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "leave an HTML page read as HTML a plain success" in {
     val seen  = mutable.ListBuffer.empty[String]
-    val fetch = new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
+    val fetch = counted(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
     HttpRead.page(fetch, ocineDetail) should startWith ("<")
     seen.toList shouldBe List(HttpOutcome.Success)
   }
@@ -195,7 +198,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   private def jsonReadCounted(fetch: HttpFetch): List[String] = {
     val seen = mutable.ListBuffer.empty[String]
-    val _ = HttpRead.jsonObject(new CountingHttpFetch(fetch, (o: String) => { seen += o; () }), "u")(o => ReadOutcome.Answered(o))
+    val _ = HttpRead.jsonObject(counted(fetch, (o: String) => { seen += o; () }), "u")(o => ReadOutcome.Answered(o))
     seen.toList
   }
 
@@ -212,7 +215,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   "a POSTed JSON read answered with a page" should "record unexpected_content" in {
     val seen  = mutable.ListBuffer.empty[String]
-    val fetch = new CountingHttpFetch(new HtmlPost, (o: String) => { seen += o; () })
+    val fetch = counted(new HtmlPost, (o: String) => { seen += o; () })
     val _ = HttpRead.postJson(fetch, "u", "{}")((o: Probe) => ReadOutcome.Answered(o))
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
@@ -232,11 +235,11 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
   "jsonUnlessEmpty" should "answer none for an empty body and count an HTML page as unexpected_content" in {
     val seen  = mutable.ListBuffer.empty[String]
     val count: HttpOutcomeRecorder = (o: String) => { seen += o; () }
-    val empty = HttpRead.jsonUnlessEmpty(new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ""), count), "u", "none")((o: Probe) => ReadOutcome.Answered(o))
+    val empty = HttpRead.jsonUnlessEmpty(counted(new AnyMethodByUrlHttpFetch(_ => ""), count), "u", "none")((o: Probe) => ReadOutcome.Answered(o))
     empty shouldBe a [ReadOutcome.Absent]
     seen.toList shouldBe List(HttpOutcome.Success)
     seen.clear()
-    val page = HttpRead.jsonUnlessEmpty(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), count), ocineDetail, "none")((o: Probe) => ReadOutcome.Answered(o))
+    val page = HttpRead.jsonUnlessEmpty(counted(new FakeHttpFetch("ocine-html-shell"), count), ocineDetail, "none")((o: Probe) => ReadOutcome.Answered(o))
     page shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }

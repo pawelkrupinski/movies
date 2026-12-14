@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
  *   - `HttpOutcome.Http403` is its own metric label, split out from the 404
  *     noise floor precisely so "a host refusing us" is legible, and its own doc
  *     comment calls a rising 403 "an outage in the making".
- *   - `MonitoringHttpFetch` maps `caching.graphql.imdb.com` to the "IMDb"
+ *   - `UptimeSampling` maps `caching.graphql.imdb.com` to the "IMDb"
  *     service and counts 403 as a failure, so /uptime showed IMDb at 100%
  *     failure for two days.
  *

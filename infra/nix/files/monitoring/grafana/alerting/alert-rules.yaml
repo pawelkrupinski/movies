@@ -546,7 +546,7 @@ groups:
       # name a client. Ratings stopped refreshing in all three countries for ~47
       # hours and nothing paged, even though every piece of detection already
       # existed — HttpOutcome splits 403 into its own series precisely so "a host
-      # refusing us" is legible, and MonitoringHttpFetch already counted it as an
+      # refusing us" is legible, and UptimeSampling already counted it as an
       # IMDb failure, so /uptime showed the source 100% failed for two days. The
       # gap was that no rule read any of it.
       #

@@ -12,7 +12,7 @@ class FallbackUnexpectedContentSpec extends AnyFlatSpec with Matchers {
   private val ocineDetail = "https://tickets.ocinegirona.es/api/v1/pelicula/11260?lang=es"
 
   private class Leg(name: String, fetch: => HttpFetch, seen: mutable.ListBuffer[String]) {
-    val counted = new CountingHttpFetch(new HttpFetchBy(() => fetch), (o: String) => { seen += s"$name:$o"; () })
+    val counted = new HttpTelemetry(new HttpFetchBy(() => fetch), new OutcomeCounting((o: String) => { seen += s"$name:$o"; () }))
   }
 
   /** Defers to a fetch that may throw, so a leg can be a failing one. */

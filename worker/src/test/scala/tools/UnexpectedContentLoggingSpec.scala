@@ -13,8 +13,8 @@ class UnexpectedContentLoggingSpec extends AnyFlatSpec with Matchers {
   private def answering(body: String): HttpFetch = new GetOnlyHttpFetch { def get(url: String): String = body }
 
   private def logged(body: String): Seq[(Level, String)] =
-    LogCapture.thisThread(classOf[CountingHttpFetch].getName) {
-      val _ = HttpRead.jsonObject(new CountingHttpFetch(answering(body), (_: String) => ()), Url)(ReadOutcome.Answered(_))
+    LogCapture.thisThread(classOf[OutcomeCounting].getName) {
+      val _ = HttpRead.jsonObject(new HttpTelemetry(answering(body), new OutcomeCounting((_: String) => ())), Url)(ReadOutcome.Answered(_))
     }.map(event => (event.getLevel, event.getFormattedMessage))
 
   "a JSON read answered with an HTML page" should "log one ERROR line naming the URL" in {

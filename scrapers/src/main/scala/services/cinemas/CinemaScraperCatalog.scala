@@ -347,7 +347,7 @@ class CinemaScraperCatalog(
   // Lazy, both: the German venues built above may already read them (a kinoprogramm.com primary).
   lazy val kinoprogrammFilmPages: HttpFetch = chainDetailCache("kinoprogramm", http, kinoprogrammFilmTtl)
 
-  /** Union of every cinema scraper's HTTP hosts. `MonitoringHttpFetch`
+  /** Union of every cinema scraper's HTTP hosts. `UptimeSampling`
    *  suppresses per-host uptime rows for these — each cinema's health is
    *  already tracked under its `displayName` by `UptimeRecordingScraper`, so a
    *  per-host row would be a duplicate landing in the uptime page's "Other"

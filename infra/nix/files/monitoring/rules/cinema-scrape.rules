@@ -389,7 +389,7 @@ groups:
       # Ocine Girona's server answered film details with a web app's HTML shell in morning bursts (11-26,
       # 12-03, 12-05: 1,644 chunks failed "Unexpected character '<'") and nothing counted it: the wire said
       # 200. HttpRead's JSON helpers now tell the fetch chain when a 2xx body leads with markup, and
-      # CountingHttpFetch adds `outcome="unexpected_content"` to the source's series (beside the attempt's
+      # OutcomeCounting adds `outcome="unexpected_content"` to the source's series (beside the attempt's
       # `success`). At least 5 such bodies an hour (a lone one is a hiccup) for 2h: the endpoint is serving
       # its shell, not its data -- the venue keeps its previous listing meanwhile (the run is incomplete),
       # so this is a warning, never a page. `other` is no source and is left out.

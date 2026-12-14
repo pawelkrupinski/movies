@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
  * into `/data/logs/worker.log`, which persists on the Fly volume for 14 days and
  * is read out with `kubectl logs` during any incident.
  *
- * The message SHAPE is load-bearing and asserted separately: `MonitoringHttpFetch`
+ * The message SHAPE is load-bearing and asserted separately: `UptimeSampling`
  * classifies connection failures with `HTTP 5\d\d .*`, so redaction may replace a
  * value but must never reorder or drop anything.
  */
@@ -75,7 +75,7 @@ class RedactedUrlSpec extends AnyFlatSpec with Matchers {
     exception.url shouldBe url
   }
 
-  it should "preserve the message shape MonitoringHttpFetch's 5xx classifier matches on" in {
+  it should "preserve the message shape UptimeSampling's 5xx classifier matches on" in {
     val exception = new HttpStatusException(503, "GET", "https://x/y?api_key=abc", retryAfter = None)
 
     exception.getMessage.matches("HTTP 5\\d\\d .*") shouldBe true

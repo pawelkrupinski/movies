@@ -4,7 +4,7 @@ import scala.concurrent.duration.FiniteDuration
 
 /** What one failed HTTP request was, named once. Every layer that reacts to a failure -- the on-the-spot retry
  *  ([[RetryingHttpFetch.recoverable]]), the 429 gate (`ThrottledHttpFetch`), the host breaker ([[HostFailure]]), the
- *  lookup fill's back-off (`LookupFillLiveFetch`), the uptime monitor (`MonitoringHttpFetch`) and the outcome counter
+ *  lookup fill's back-off (`LookupFillLiveFetch`), the uptime monitor (`UptimeSampling`) and the outcome counter
  *  ([[HttpOutcome.classify]]) -- asks [[HttpFailureKinds.of]] what it was, then says which kinds matter to it. The
  *  layers still differ (a 500 is retried but no overload, a 403 is a breaker failure but no retry), and each difference
  *  is now a kind named in that layer's match, not a status range drawn again. `status` is the HTTP status the failure

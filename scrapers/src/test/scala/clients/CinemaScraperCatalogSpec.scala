@@ -1387,7 +1387,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     c.byCity(pageOf(KinoGiewont)).find(_.cinema == KinoGiewont).value shouldBe a [BiletynaClient]
   }
 
-  // `MonitoringHttpFetch` suppresses these hosts so cinema scrapes don't
+  // `UptimeSampling` suppresses these hosts so cinema scrapes don't
   // double-record under their host in the uptime page's "Other" bucket. A
   // scraper that returns an EMPTY set leaks its host into "Other" — exactly the
   // bug this guards. The abstract `CinemaScraper.scrapeHosts` makes the compiler

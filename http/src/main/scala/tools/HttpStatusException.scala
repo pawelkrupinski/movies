@@ -9,7 +9,7 @@ import scala.concurrent.duration.*
  *
  * Extends `RuntimeException` with the SAME message shape the code threw before
  * (`HTTP <code> for <method> <url>`), so existing `catch`/regex callers keep
- * working unchanged — in particular `MonitoringHttpFetch`'s `HTTP 5\d\d .*`
+ * working unchanged — in particular `UptimeSampling`'s `HTTP 5\d\d .*`
  * connection-failure classifier.
  *
  * The message carries the url [[RedactedUrl]]-masked, because this message is

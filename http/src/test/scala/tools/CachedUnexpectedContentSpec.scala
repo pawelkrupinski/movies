@@ -14,7 +14,7 @@ class CachedUnexpectedContentSpec extends AnyFlatSpec with Matchers {
 
   private def chain(seen: mutable.ListBuffer[String]) =
     new FallbackHttpFetch(
-      Seq("proxy" -> new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += s"proxy:$o"; () })),
+      Seq("proxy" -> new HttpTelemetry(new FakeHttpFetch("ocine-html-shell"), new OutcomeCounting((o: String) => { seen += s"proxy:$o"; () }))),
       new Stopwatch(() => 0L))
 
   private def readTwice(fetch: HttpFetch): Unit =

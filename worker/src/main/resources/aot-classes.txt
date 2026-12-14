@@ -8632,7 +8632,6 @@ services.MongoConnection$
 services.MongoRequirement
 services.MongoRequirement$
 services.MongoRequirement$$anon$1
-services.MonitoringHttpFetch
 services.ServiceTags
 services.UptimeMonitor
 services.UptimeMonitor$
@@ -8643,6 +8642,8 @@ services.UptimeMonitor$BucketWrite
 services.UptimeMonitor$BucketWrite$
 services.UptimeMonitor$ScheduledJob
 services.UptimeMonitor$ScheduledJob$
+services.UptimeSampling
+services.UptimeSampling$
 services.UptimeSync
 services.UptimeSync$
 services.alerts.FilmwebDropAlerter
@@ -13080,7 +13081,6 @@ tools.CircuitOpenException
 tools.ConcurrentCandidateProbe$
 tools.ConcurrentCandidateProbe$$anon$1
 tools.ConcurrentCandidateProbe$$anon$2
-tools.CountingHttpFetch
 tools.CreditSpelling$
 tools.DaemonExecutors$
 tools.DaemonExecutors$$anon$1
@@ -13125,6 +13125,8 @@ tools.HttpOutcome$
 tools.HttpOutcomeRecorder
 tools.HttpStatusException
 tools.HttpStatusException$
+tools.HttpTelemetry
+tools.HttpTelemetry$
 tools.IssuerCertificateFetching
 tools.IssuerCertificateFetching$
 tools.IssuerCertificateFetching$$anon$1
@@ -13143,6 +13145,7 @@ tools.OgCardRenderer$BadgeSlot
 tools.OgCardRenderer$BadgeSlot$
 tools.OgCardRenderer$Seg
 tools.OgCardRenderer$Seg$
+tools.OutcomeCounting
 tools.PaceKnob
 tools.PaceKnob$
 tools.PaceKnob$$anon$1

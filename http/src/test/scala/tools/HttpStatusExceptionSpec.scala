@@ -7,7 +7,7 @@ import scala.concurrent.duration._
 
 class HttpStatusExceptionSpec extends AnyFlatSpec with Matchers {
 
-  "the message" should "keep the legacy shape so MonitoringHttpFetch's 5xx classifier still matches" in {
+  "the message" should "keep the legacy shape so UptimeSampling's 5xx classifier still matches" in {
     val e = new HttpStatusException(503, "GET", "http://x/y", None)
     e.getMessage shouldBe "HTTP 503 for GET http://x/y"
     e.getMessage.matches("HTTP 5\\d\\d .*") shouldBe true   // the classifier's regex

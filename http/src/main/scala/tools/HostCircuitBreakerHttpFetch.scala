@@ -12,7 +12,7 @@ import play.api.Logging
 
 /** Thrown — fast, with NO wire call — when a host's breaker is OPEN. An
  *  `IOException` so every caller that already degrades on a fetch failure (cinema
- *  scrapers wrap detail fetches in `Try(...).toOption`; `MonitoringHttpFetch`
+ *  scrapers wrap detail fetches in `Try(...).toOption`; `UptimeSampling`
  *  records a failure) treats a circuit-broken host exactly like an unreachable
  *  one — which, for us, it effectively is.
  *
@@ -69,7 +69,7 @@ trait NeverSent { self: Throwable => }
  * Other 4xx and non-failure outcomes never trip it — 404 is a real "not found"
  * signal for the MC/RT slug probes, not host trouble; sustained 429, and 403 from
  * as many pages as the threshold (a bot wall), are the 4xx that do (see `HostFailure.isTripWorthy`). `now` is injectable for tests. Wire it CLOSE
- * to the wire (inside `ThrottledHttpFetch`/`MonitoringHttpFetch`) so a fast-fail
+ * to the wire (inside `ThrottledHttpFetch`/`UptimeSampling`) so a fast-fail
  * still surfaces to uptime as the genuine unavailability it is.
  */
 class HostCircuitBreakerHttpFetch(

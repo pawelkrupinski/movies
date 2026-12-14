@@ -3,7 +3,7 @@ package tools
 /**
  * The category a single outbound HTTP attempt resolved to, as a stable metric
  * label value. One attempt → one outcome; retries are separate attempts (see
- * [[CountingHttpFetch]]), so a request throttled three times then succeeding
+ * [[OutcomeCounting]]), so a request throttled three times then succeeding
  * counts as three `Http429` + one `Success`.
  *
  * The values are the failure taxonomy the scraper actually hits — rate limiting,
@@ -72,21 +72,21 @@ object HttpOutcome {
 /**
  * Sink for classified HTTP attempt outcomes. The worker binds one of these per
  * country (baking the `country` label) onto its Prometheus counter; `common`
- * sees only this narrow interface, so [[CountingHttpFetch]] carries no metrics
+ * sees only this narrow interface, so [[OutcomeCounting]] carries no metrics
  * dependency and is trivially fakeable in tests.
  */
 trait HttpOutcomeRecorder {
   def record(outcome: String): Unit
 
   /** The recorder for one request to `url` — this one, unless the sink labels outcomes by where the
-   *  request went (the worker's `service` label, see [[ExternalService]]). [[CountingHttpFetch]]
+   *  request went (the worker's `service` label, see [[ExternalService]]). [[OutcomeCounting]]
    *  asks it for every attempt. */
   def forRequest(url: String): HttpOutcomeRecorder = this
 }
 
 object HttpOutcomeRecorder {
   /** A no-op recorder — the default when nothing is wired (lone boots, tests that
-   *  don't assert on outcomes), so [[CountingHttpFetch]] is safe to insert
+   *  don't assert on outcomes), so [[OutcomeCounting]] is safe to insert
    *  unconditionally. */
   val noop: HttpOutcomeRecorder = (_: String) => ()
 }

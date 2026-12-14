@@ -2,10 +2,9 @@ package tools
 
 import services.tasks.MeteredTaskQueue
 import services.tasks.{TaskPipelineBinder, WorkerTaskMetrics}
-import services.MonitoringHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.{MongoCachingDetailFetch, UptimeMonitor}
+import services.MongoCachingDetailFetch
 
 import services.tasks.{CachingTaskQueue, TaskQueue}
 
@@ -51,8 +50,6 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       classOf[MemoizedHttpFetch]           -> ((d: HttpFetch) => new MemoizedHttpFetch(d)),
       classOf[CachingDetailFetch]          -> ((d: HttpFetch) => new CachingDetailFetch(d)),
       classOf[MongoCachingDetailFetch]     -> ((d: HttpFetch) => new MongoCachingDetailFetch(d, None, 1.hour, services.DetailCacheChain("decorator_probe"), new tools.TtlIndexMismatches, _root_.tools.SpecClock.Pinned)),
-      classOf[MonitoringHttpFetch]         -> ((d: HttpFetch) => new MonitoringHttpFetch(d, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()))),
-      classOf[CountingHttpFetch]           -> ((d: HttpFetch) => new CountingHttpFetch(d, HttpOutcomeRecorder.noop)),
       classOf[HttpTelemetry]               -> ((d: HttpFetch) => new HttpTelemetry(d, new OutcomeCounting(HttpOutcomeRecorder.noop))),
       classOf[StickyShardHttpFetch]        -> ((d: HttpFetch) => new StickyShardHttpFetch(IndexedSeq(d))),
       classOf[FallbackHttpFetch]           -> ((d: HttpFetch) => new FallbackHttpFetch(Seq("only" -> d), _root_.tools.SpecStopwatch.Frozen)),
@@ -77,14 +74,12 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       // `get`, so the decoration still applies.
       Seq(classOf[PacedHttpFetch], classOf[ThrottledHttpFetch], classOf[HostCircuitBreakerHttpFetch],
           classOf[MemoizedHttpFetch], classOf[CachingDetailFetch], classOf[MongoCachingDetailFetch],
-          classOf[MonitoringHttpFetch], classOf[CountingHttpFetch], classOf[StickyShardHttpFetch],
+          classOf[StickyShardHttpFetch],
           classOf[FallbackHttpFetch], classOf[SessionWarmingHttpFetch], classOf[services.lookupfill.LookupFillLiveFetch],
           classOf[services.lookupfill.NormalizingHttpFetch], classOf[services.lookupfill.TmdbChangesSweep.CountingFetch],
           classOf[services.lookupfill.LiveAsks.Counted], classOf[RetryingHttpFetch])
         .map(c => (c: Class[?], getAsync) -> "the default async get goes through the decorator's own get").toMap ++
       Map(
-        // The counter is where the hook ends: it records `unexpected_content` itself, and the leaf below counts nothing.
-        (classOf[CountingHttpFetch], "noteUnexpectedContent(String, List)") -> "innermost counter: records the outcome itself",
         // Its sink says where the note ends: the outcome counter records `unexpected_content` itself, the leaf below counts nothing.
         (classOf[HttpTelemetry], "noteUnexpectedContent(String, List)") -> "the sink decides: the innermost counter records the outcome itself",
         // It reports the delegate's future on completion: the future it returns is the delegate's, observed.

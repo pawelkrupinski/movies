@@ -15,7 +15,7 @@ import java.util.Locale
  * volume for 14 days and read out with `kubectl logs` during any incident.
  *
  * Only the VALUE is replaced, never the parameter name or the URL's shape:
- * callers match on the message (`MonitoringHttpFetch`'s `HTTP 5\d\d .*`
+ * callers match on the message (`UptimeSampling`'s `HTTP 5\d\d .*`
  * classifier) and a redaction that moved things around would break them. The
  * raw URL survives untouched on [[HttpStatusException.url]] for code that needs
  * to re-issue or inspect it — this is a rendering concern, not a storage one.
