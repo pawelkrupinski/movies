@@ -168,9 +168,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("worker/src/main/scala/tools/ResidentialProxyProbe.scala", "statusThrough",
       "case e: IOException =>") ->
       "a health probe: a port that cannot be reached IS the answer (no status, so the probe fails), logged at DEBUG",
-    ("worker/src/main/scala/tools/ThrottledHttpFetch.scala", "isOverload",
-      "case _: CircuitOpenException               => false") ->
-      "a classifier over an exception already caught, not a handler: a CircuitOpenException is not an overload signal",
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
       ".recover { case exception =>") ->
       "None is \"not revoked\", and the caller answers 503 (AuthController.revokeAllSessions)",
