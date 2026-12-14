@@ -247,13 +247,14 @@ class ReapCommandTest(StepCase):
 class RecordFirstTest(StepCase):
     def test_the_step_starts_only_once_its_record_is_written(self):
         # Tool self-tests #1149: the step was spawned BEFORE its record was written, so a step reading it at once (or a
-        # timeout landing in between, leaving nothing to reap) found none. A slow disk is the record written late.
+        # timeout landing in between, leaving nothing to reap) found none. The record is written late here: only once
+        # the step has run (an ungated step writes `seen` at once), or a second has passed with it held at its gate.
         sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
         import bounded_step
         written = bounded_step.record
 
         def late(*args, **kwargs) -> None:
-            time.sleep(1)
+            cli_harness.wait_until(lambda: os.path.exists(self.path("seen")), bound=1)
             written(*args, **kwargs)
         script = self.write("reads.sh", 'cat "$RUNNER_TEMP/bounded-steps/$BOUNDED_STEP" > "$1"\n')
         bounded_step.record = late
