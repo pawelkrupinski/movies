@@ -53,6 +53,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       classOf[MongoCachingDetailFetch]     -> ((d: HttpFetch) => new MongoCachingDetailFetch(d, None, 1.hour, services.DetailCacheChain("decorator_probe"), new tools.TtlIndexMismatches, _root_.tools.SpecClock.Pinned)),
       classOf[MonitoringHttpFetch]         -> ((d: HttpFetch) => new MonitoringHttpFetch(d, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()))),
       classOf[CountingHttpFetch]           -> ((d: HttpFetch) => new CountingHttpFetch(d, HttpOutcomeRecorder.noop)),
+      classOf[HttpTelemetry]               -> ((d: HttpFetch) => new HttpTelemetry(d, new OutcomeCounting(HttpOutcomeRecorder.noop))),
       classOf[StickyShardHttpFetch]        -> ((d: HttpFetch) => new StickyShardHttpFetch(IndexedSeq(d))),
       classOf[FallbackHttpFetch]           -> ((d: HttpFetch) => new FallbackHttpFetch(Seq("only" -> d), _root_.tools.SpecStopwatch.Frozen)),
       classOf[SessionWarmingHttpFetch]     -> ((d: HttpFetch) => new SessionWarmingHttpFetch(d, "https://decorator.test/")),
@@ -84,6 +85,10 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       Map(
         // The counter is where the hook ends: it records `unexpected_content` itself, and the leaf below counts nothing.
         (classOf[CountingHttpFetch], "noteUnexpectedContent(String, List)") -> "innermost counter: records the outcome itself",
+        // Its sink says where the note ends: the outcome counter records `unexpected_content` itself, the leaf below counts nothing.
+        (classOf[HttpTelemetry], "noteUnexpectedContent(String, List)") -> "the sink decides: the innermost counter records the outcome itself",
+        // It reports the delegate's future on completion: the future it returns is the delegate's, observed.
+        (classOf[HttpTelemetry], getAsync) -> "the delegate's own future, observed on completion by the sink",
         // Its legs are routes of one chain, each with its own counter: the reply names the leg that answered
         // (HttpReply.answeredBy) and the note goes to that leg alone.
         (classOf[FallbackHttpFetch], "getReply(String, Map)")             -> "adds the answering leg to the reply",

@@ -1,6 +1,6 @@
 package services.cinemas.common
 
-import tools.{CountingHttpFetch, FallbackHttpFetch, HttpFetch, HttpOutcomeRecorder}
+import tools.{FallbackHttpFetch, HttpFetch, HttpOutcomeRecorder, HttpTelemetry, OutcomeCounting}
 
 /**
  * Builds the `HttpFetch` for a cinema whose origin firewall blocks both our
@@ -29,6 +29,6 @@ object ZyteFallback {
    *  not metered here. Split from [[fetchFor]] so the composition is testable
    *  without a key or a network. */
   def chain(zyte: Option[HttpFetch], direct: HttpFetch, meter: HttpOutcomeRecorder, stopwatch: tools.Stopwatch): HttpFetch =
-    zyte.fold(direct)(z => new FallbackHttpFetch(Seq("zyte" -> new CountingHttpFetch(z, meter), "direct" -> direct), stopwatch,
+    zyte.fold(direct)(z => new FallbackHttpFetch(Seq("zyte" -> new HttpTelemetry(z, new OutcomeCounting(meter)), "direct" -> direct), stopwatch,
                                                   endsChain = FallbackHttpFetch.OriginAnswered))
 }

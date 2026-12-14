@@ -1,11 +1,11 @@
 package modules.webwiring
 
 import controllers.{AccountController, FacebookDataDeletionController, UserStateController}
-import services.MonitoringHttpFetch
+import services.UptimeSampling
 import services.auth.{AuthExchangeCodeStore, AuthExchangeCodes, FacebookUsageReporting, InMemoryAuthExchangeCodeStore, MongoAuthExchangeCodeStore}
 import services.facebook.{FacebookUsageBrake, MongoFacebookSlots}
 import services.users.{AccountDeletion, MongoUserRepository, MongoUserStateRepository, UserRepository, UserStateRepository}
-import tools.{HttpFetch, RealHttpFetch, TlsTrust}
+import tools.{HttpFetch, HttpTelemetry, RealHttpFetch, TlsTrust}
 
 /** ── Accounts ──────────────────────────────────────────────────────────────
  *  The signed-in visitor: the users + user-state repositories on the shared
@@ -14,16 +14,16 @@ import tools.{HttpFetch, RealHttpFetch, TlsTrust}
  *  visitor signs in is [[AuthWiring]]'s. */
 trait UsersWiring { self: Wiring =>
 
-  // OAuth providers + token validators make outbound HTTP; the monitoring
-  // wrapper records their latency on the same /uptime surface the worker feeds.
-  lazy val httpFetch: HttpFetch = new MonitoringHttpFetch(new RealHttpFetch(), uptimeMonitor)
+  // OAuth providers + token validators make outbound HTTP; the uptime
+  // telemetry records their latency on the same /uptime surface the worker feeds.
+  lazy val httpFetch: HttpFetch = new HttpTelemetry(new RealHttpFetch(), new UptimeSampling(uptimeMonitor, stopwatch))
 
   // Facebook's sign-in calls spend the app's hourly allowance the worker's re-scrapes pace on, so
   // each reports Facebook's usage reading to the fleet's brake on them (the fleet database's
   // re-scrape quota). Without the fleet database, the plain fetch: nothing to hold.
   lazy val facebookHttpFetch: HttpFetch = fleetConnection.database.fold(httpFetch)(db =>
-    new MonitoringHttpFetch(new FacebookUsageReporting(new RealHttpFetch(tls = TlsTrust.newContext()), new FacebookUsageBrake(
-      new MongoFacebookSlots(db.getCollection(MongoFacebookSlots.Collection)), clock)), uptimeMonitor))
+    new HttpTelemetry(new FacebookUsageReporting(new RealHttpFetch(tls = TlsTrust.newContext()), new FacebookUsageBrake(
+      new MongoFacebookSlots(db.getCollection(MongoFacebookSlots.Collection)), clock)), new UptimeSampling(uptimeMonitor, stopwatch)))
 
   // The SHARED users database, read by every pod directly — nothing between it
   // and the controllers. One person is served by several processes at once:

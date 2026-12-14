@@ -1,10 +1,10 @@
 package modules.wiring
 
 import clients.{HttpTmdbClient, TmdbClient}
-import services.MonitoringHttpFetch
+import services.UptimeSampling
 import services.enrichment.{FilmwebClient, ImdbClient, ImdbSearch, LetterboxdClient, LetterboxdIdResolver, MetacriticClient, MongoOmdbBudget, OMDbClient, OmdbBudget, RottenTomatoesClient, WikidataClient}
 import services.metrics.worker.WorkerHttpMetrics
-import tools.{CircuitBreakerMeter, CountingHttpFetch, FleetHostPace, GetFailures, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, PacedHttpFetch, RealHttpFetch, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
+import tools.{CircuitBreakerMeter, FleetHostPace, GetFailures, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, HttpTelemetry, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, OutcomeCounting, PacedHttpFetch, RealHttpFetch, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
 
 /** The two phase-labelled HTTP chains over ONE wire leaf, and the third-party
  *  metadata / rating / resolution clients that draw from the `enrich` one.
@@ -17,9 +17,9 @@ trait HttpWiring { self: WorkerWiring =>
   // scrapes — suppressed, since RetryingCinemaScraper already tracks each cinema
   // under its displayName.
   // The chain, outermost first (built by `phaseFetch` and `HttpWiring.pacedWire`):
-  //   MonitoringHttpFetch -> fleet PacedHttpFetch -> ThrottledHttpFetch -> RetryingHttpFetch
-  //     -> HostCircuitBreakerHttpFetch -> per-process PacedHttpFetch -> CountingHttpFetch -> RealHttpFetch.
-  // MonitoringHttpFetch is outermost so the paces' and the gate's waits don't skew uptime, and a breaker's
+  //   HttpTelemetry(UptimeSampling) -> fleet PacedHttpFetch -> ThrottledHttpFetch -> RetryingHttpFetch
+  //     -> HostCircuitBreakerHttpFetch -> per-process PacedHttpFetch -> HttpTelemetry(OutcomeCounting) -> RealHttpFetch.
+  // The uptime telemetry is outermost so the paces' and the gate's waits don't skew uptime, and a breaker's
   // fast-fail still shows as the real unavailability.
   // The fleet PacedHttpFetch holds every worker of the fleet to a host's fleet-wide interval (FleetHostPace).
   // ThrottledHttpFetch is the per-host 429 gate: it pauses ALL callers to a rate-limited host together
@@ -35,7 +35,7 @@ trait HttpWiring { self: WorkerWiring =>
   // HostPolicies row names a minRequestInterval (Filmstarts) so we stay under the limit instead of
   // rediscovering it via 429 every sweep. Inside the breaker so a fast-failed call never waits for (or
   // consumes) a slot.
-  // CountingHttpFetch is INNERMOST (around the leaf RealHttpFetch): it tallies every wire attempt's outcome
+  // The outcome-counting telemetry is INNERMOST (around the leaf RealHttpFetch): it tallies every wire attempt's outcome
   // into kinowo_worker_http_total for THIS country under the chain's call PHASE label. Innermost is
   // deliberate — each 429 retry (ThrottledHttpFetch), each on-the-spot retry and each scraper backoff retry
   // re-hits the leaf as a distinct call, so every attempt is counted once; a circuit-breaker fast-fail never
@@ -65,12 +65,13 @@ trait HttpWiring { self: WorkerWiring =>
   // chain to hang its own cache OUTSIDE it (a cache hit must not be metered,
   // throttled or rate-limited — it never touches the wire).
   protected def phaseFetch(phase: String): HttpFetch =
-    new MonitoringHttpFetch(
+    new HttpTelemetry(
       HttpWiring.pacedWire(
-        new CountingHttpFetch(sharedRealHttpLeaf, workerMetrics.httpMetrics.recorderFor(country.code, phase, cinemaScraperCatalog.scrapeHosts)),
+        new HttpTelemetry(sharedRealHttpLeaf,
+          new OutcomeCounting(workerMetrics.httpMetrics.recorderFor(country.code, phase, cinemaScraperCatalog.scrapeHosts))),
         configuration, pacingFleet, pacingClock, pacingSleep, workerMetrics.httpBreakers.meterFor(country.code, phase),
         breakerListener(phase), breakerMemory(phase), Some(hostWaitFor(phase))),
-      uptimeMonitor, cinemaScraperCatalog.scrapeHosts)
+      new UptimeSampling(uptimeMonitor, stopwatch, cinemaScraperCatalog.scrapeHosts))
 
   /** Where the `phase` chain's breaker keeps the hosts it saw fail and not answer, across a restart: this country's
    *  `http_unrecovered_hosts`, or nowhere without a database. A hermetic replay keeps nothing: a breaker state left

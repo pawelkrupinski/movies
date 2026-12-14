@@ -76,8 +76,8 @@ object FillMissingFixtures {
     val calls = new services.metrics.worker.WorkerHttpMetrics(Seq(country.code), new io.prometheus.metrics.model.registry.PrometheusRegistry())
     tools.CiHttpCalls.track(calls)
     val wire = new RealHttpFetch(tls = tls, getFailures = tools.GetFailures.WarnedByRetryAbove) // under `paced`'s retry
-    val live: HttpFetch = new tools.CountingHttpFetch(MissingFixtureFill.route(paced(wire), proxy),
-      calls.recorderFor(country.code, "fill"))
+    val live: HttpFetch = new tools.HttpTelemetry(MissingFixtureFill.route(paced(wire), proxy),
+      new tools.OutcomeCounting(calls.recorderFor(country.code, "fill")))
     val fill = new MissingFixtureFill(
       MissingFixtureFill.heldIn(settings.FixtureRoot(held), tree),
       MissingFixtureFill.recordingInto(settings.FixtureRoot(out), tree, live),

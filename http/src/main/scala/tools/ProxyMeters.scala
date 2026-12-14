@@ -12,7 +12,7 @@ final case class ProxyMeters(attempts: HttpOutcomeRecorder = HttpOutcomeRecorder
    *  that reached Decodo is counted with its outcome, and a fast-fail from an open breaker — which sends nothing — is
    *  not, or an open breaker would read as the proxy failing at 100%. */
   def meteredLeg(proxyLeg: HttpFetch, clock: java.time.Clock): HttpFetch =
-    ProxyMeters.breakerGuarded(new CountingHttpFetch(proxyLeg, attempts), clock, breaker)
+    ProxyMeters.breakerGuarded(new HttpTelemetry(proxyLeg, new OutcomeCounting(attempts)), clock, breaker)
 }
 
 object ProxyMeters {
