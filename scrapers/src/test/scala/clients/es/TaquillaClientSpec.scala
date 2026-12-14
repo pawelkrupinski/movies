@@ -111,6 +111,6 @@ class TaquillaClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   }
 
   "day" should "fail a body that is no day's listing, so the chunk is retried" in {
-    an[IllegalStateException] should be thrownBy TaquillaParser.day("""{"meta":{}}""", Ingenio)
+    an[IllegalStateException] should be thrownBy TaquillaParser.day("""{"meta":{}}""", Ingenio, TaquillaClient.BaseUrl)
   }
 }

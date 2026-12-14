@@ -61,7 +61,7 @@ class TaquillaClient(
   }
 
   def fetchChunk(day: String)(using ListingLedger): Seq[CinemaMovie] =
-    TaquillaParser.day(HttpRead.page(http, dayUrl(venue.id, day)), cinema)
+    TaquillaParser.day(HttpRead.page(http, dayUrl(venue.id, day)), cinema, BaseUrl)
 }
 
 /** A venue on taquilla.com: its numeric id (`t10venue`) and its page path. */

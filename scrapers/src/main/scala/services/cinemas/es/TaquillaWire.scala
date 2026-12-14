@@ -1,5 +1,6 @@
 package services.cinemas.es
 
+import models.ImdbId
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import _root_.tools.WireReads.{lenient, lenientAt, lenientSeqAt, lenientSeqField, lenientSeqOrEmpty}
@@ -13,11 +14,17 @@ object TaquillaWire {
   final case class Calendar(counts: Option[Map[String, BigDecimal]])
 
   /** One day's body: the events (`None` when the body holds no `objects` array: not a day's listing) and the films' rows by entity id. */
-  final case class Day(events: Option[Seq[Event]], entities: Map[String, Entity])
+  final case class Day(events: Option[Seq[Event]], entities: Map[String, Entity]) {
+    /** The catalogue row of the film keyed `key`. */
+    def infoOf(key: String): Option[MovieInfo] = entities.get(key).flatMap(_.info)
+  }
 
   /** One film in one language version shown that day. */
   final case class Event(mainEntityId: Option[TaquillaEntityId], entityName: Option[String], eventName: Option[String], datetime: Option[String],
-                         entityImgUrl: Option[String], entityNameUrl: Option[String], sessions: Seq[Session])
+                         entityImgUrl: Option[String], entityNameUrl: Option[String], sessions: Seq[Session]) {
+    /** The film's id as text, the key of `entity_map`. */
+    def entityKey: Option[String] = mainEntityId.map(id => id.value.toString)
+  }
 
   /** One session; `sellLink` is the first ticketing link of its `p` list. */
   final case class Session(time: Option[String], sname: Option[String], sminpriceUrl: Option[String], sellLink: Option[String])
@@ -27,7 +34,10 @@ object TaquillaWire {
 
   final case class MovieInfo(datePublished: Option[String], duration: Option[String], countryOfOrigin: Option[String], genres: Option[String],
                              originalTitle: Option[String], firstRelease: Option[String], synopsis: Option[String], actors: Option[String],
-                             director: Option[String], imdbId: Option[String], trailer: Option[String], contentRating: Option[String])
+                             director: Option[String], imdbId: Option[ImdbId], trailer: Option[String], contentRating: Option[String]) {
+    /** The IMDb id as text. */
+    def imdbTitle: Option[String] = imdbId.map(_.value)
+  }
 
   private val count: Reads[Option[BigDecimal]] = Reads.JsNumberReads.map(n => Option(n.value)).orElse(Reads.pure(None))
 
@@ -50,7 +60,7 @@ object TaquillaWire {
 
   private given Reads[MovieInfo] = (
     text("date_published") and text("duration") and text("country_of_origin") and text("genres") and text("original_title") and
-      text("first_release") and text("synopsis") and text("actors") and text("director") and text("imdb_id") and text("trailer") and text("content_rating")
+      text("first_release") and text("synopsis") and text("actors") and text("director") and text("imdb_id").map(_.map(ImdbId(_))) and text("trailer") and text("content_rating")
   )(MovieInfo.apply)
 
   private given Reads[Entity] = lenientAt[MovieInfo](__ \ "details" \ "movie_info").map(Entity(_))

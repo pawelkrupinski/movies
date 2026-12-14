@@ -38,18 +38,18 @@ object TaquillaParser {
 
   /** One day's events → that day's rows, one per film. Throws on a body that is
    *  not a day's listing (no `objects` array) so the day's chunk is retried. */
-  def day(json: String, cinema: Cinema): Seq[CinemaMovie] = {
+  def day(json: String, cinema: Cinema, baseUrl: String): Seq[CinemaMovie] = {
     val wire   = Json.parse(json).as[TaquillaWire.Day]
     val events = wire.events.getOrElse(throw new IllegalStateException(s"taquilla.com day body has no events: ${json.take(200)}"))
-    events.groupBy(_.mainEntityId).toSeq.flatMap {
-      case (Some(id), shown @ (first +: _)) => film(id, first, shown, wire.entities.get(id.value.toString).flatMap(_.info), cinema)
+    events.groupBy(_.entityKey).toSeq.flatMap {
+      case (Some(id), shown @ (first +: _)) => film(id, first, shown, wire.infoOf(id), cinema, baseUrl)
       case _                                => Nil
     }.sortBy(_.movie.title)
   }
 
-  private def film(id: TaquillaEntityId, first: TaquillaWire.Event, events: Seq[TaquillaWire.Event], info: Option[TaquillaWire.MovieInfo], cinema: Cinema): Option[CinemaMovie] = {
+  private def film(id: String, first: TaquillaWire.Event, events: Seq[TaquillaWire.Event], info: Option[TaquillaWire.MovieInfo], cinema: Cinema, baseUrl: String): Option[CinemaMovie] = {
     val rawTitle  = first.entityName.orElse(first.eventName)
-      .getOrElse(throw new IllegalStateException(s"taquilla.com film ${id.value} has no name"))
+      .getOrElse(throw new IllegalStateException(s"taquilla.com film ${id} has no name"))
     val title     = cleanTitle(rawTitle)
     val showtimes = events.flatMap { e =>
       val date = e.datetime.flatMap(d => TimeValue.of(LocalDate.parse(d.take(10))))
@@ -73,12 +73,12 @@ object TaquillaParser {
         ),
         cinema      = cinema,
         posterUrl   = first.entityImgUrl,
-        filmUrl     = first.entityNameUrl.map(slug => s"${TaquillaClient.BaseUrl}/entradas/$slug"),
+        filmUrl     = first.entityNameUrl.map(slug => s"$baseUrl/entradas/$slug"),
         synopsis    = meta(_.synopsis),
         cast        = list(meta(_.actors)),
         director    = list(meta(_.director)),
         showtimes   = showtimes,
-        externalIds = Map("taquilla" -> id.value.toString) ++ meta(_.imdbId).filter(ImdbTitle.matches).map(CatalogueSources.Imdb -> _),
+        externalIds = Map("taquilla" -> id) ++ info.flatMap(_.imdbTitle).filter(ImdbTitle.matches).map(CatalogueSources.Imdb -> _),
         trailerUrl  = meta(_.trailer),
         ageRating   = meta(_.contentRating).flatMap(certificate),
       )
