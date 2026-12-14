@@ -43,7 +43,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
-from typing import Callable, List, Mapping, Optional, Sequence
+from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "lib"))
@@ -65,6 +65,17 @@ def classes_in(files: Files, directory: str) -> List[str]:
 
 # The runner's first run (a quick launch test), then the Simulator's first context menu (the share menu's test).
 WARMUP_TESTS = "RepertoireLaunchUITests/testAppLaunches CardShareMenuUITests/testLongPressPosterOpensShareMenu"
+
+
+
+def warmup_tests(env: Mapping[str, str]) -> Tuple[str, List[str]]:
+    """The runner warm-up's tests (XCUITEST_WARMUP_TESTS, space-separated, or WARMUP_TESTS): the first, and the rest."""
+    first, *more = (env.get("XCUITEST_WARMUP_TESTS") or WARMUP_TESTS).split()
+    return first, more
+
+
+def only_testing(tests: Sequence[str]) -> List[str]:
+    return [f"-only-testing:KinowoUITests/{test}" for test in tests]
 
 
 class EachClassAlone:
@@ -102,11 +113,10 @@ class EachClassAlone:
                   "the first class pays the first launch", flush=True)
 
     def warm_runner(self) -> None:
-        tests = self.env.get("XCUITEST_WARMUP_TESTS", WARMUP_TESTS).split()
-        test = " ".join(tests)
+        first, more = warmup_tests(self.env)
+        test = " ".join([first, *more])
         started = self.monotonic()
-        argv = self.xcode(tests[0], "build/alone/runner-warm-up.xcresult",
-                          *(f"-only-testing:KinowoUITests/{t}" for t in tests[1:]))
+        argv = self.xcode(first, "build/alone/runner-warm-up.xcresult", *only_testing(more))
         if self.runner.run(Command(argv, self.env, log="build/alone/runner-warm-up.log", timeout=600)) == 0:
             print(f"warmed the XCUITest runner: {test} once in {self.since(started)}s", flush=True)
         else:
