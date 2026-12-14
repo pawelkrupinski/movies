@@ -277,7 +277,6 @@ identity:services.identity.OneVersionPerBatchSpec	-	identity's spec: the identit
 identity:services.identity.SourceDigestSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.VenueSlotVersionSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.agreement.IncrementalWholeEquivalenceSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
-identity:services.identity.measures.TmdbFilmRecordEquivalenceSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.measures.TmdbFilmRecordWireSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 scrapers:clients.CinemaScraperCatalogSpec	test/resources/fixtures/* data/germany/feed-mirrors.json data/germany/retired.json
 scrapers:clients.bilety24.Bilety24EventPageCreditsSpec	test/resources/fixtures/08-06-2026/kinoteatrrialto.bilety24.pl/wydarzenie/.55846d8a test/resources/fixtures/bilety24-detail/www.bilety24.pl/kino/*
