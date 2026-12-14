@@ -361,3 +361,4 @@ worker:tools.RoundKeyBudgetCoverageSpec	identity/src/main/scala/services/identit
 worker:services.lookupfill.VenueDetailsSpec	test/resources/fixtures/flicks/www.flicks.us/movie/a-night-at-the-opera.html
 worker:services.identity.adapters.IdentityAgreementMetricsSpec	*/src/main/scala/* worker/src/test/resources/logback-test.xml
 repochecks:deploy.HashFilesInputsSpec	.github/workflows/* ios/Package.swift
+worker:services.enrichment.WireBatchOneSpec	test/resources/fixtures/omdb/* test/resources/fixtures/cinemeta/* test/resources/fixtures/rottentomatoes/* worker/src/test/resources/fixtures/facebook-graph/*
