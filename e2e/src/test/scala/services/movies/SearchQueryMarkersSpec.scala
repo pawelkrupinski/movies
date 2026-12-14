@@ -88,6 +88,10 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
     // The 2026-12-13 recording (run 49180713205, the convergence pin since 2026-12-14):
     AllowedListing.anywhere("Sneak des guten Geschmacks") ->
       s"Cineplex's sneak 'of good taste', its film undisclosed (as 'Movietown Sneak'): $NoFilmToFind",
+    AllowedListing("Kino 60 Krzeseł", "Seans niespodzianka (pokaz w DKF Megaron)") ->
+      s"a film club's surprise screening, its film undisclosed (as 'Sekretny pokaz'): $NoFilmToFind",
+    AllowedListing("Na Starówce", "Pokaz rekonstrukcji ubiorów historycznych „Sekret pięknej pani”") ->
+      s"a show of reconstructed historical costume, no screening of a film: $NoFilmToFind",
   ) ++ DroppedByTheClients.keys.map(_ -> DroppedOnReRecord)
 
   override protected val allowedShapes: Seq[(scala.util.matching.Regex, String)] = Seq(
