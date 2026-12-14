@@ -173,7 +173,8 @@ class Run:
         self.s, self.pool, self.git, self.sleep = s, pool, git, sleep
         plan = pool.plan
         self.report = Report(plan.paths, plan.runs, plan.floor_tests, s.log_dir, s.stress,
-                             lambda: machine.local_text("%Y%m%d-%H%M%S", machine.wall()), pool.files)
+                             lambda: machine.local_text("%Y%m%d-%H%M%S", machine.wall()), pool.files,
+                             os.path.basename(plan.root))
 
     def tree_check_on(self) -> bool:
         root = self.pool.plan.root

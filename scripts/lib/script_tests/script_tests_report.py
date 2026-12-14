@@ -25,6 +25,7 @@ class Report:
     stress: int
     stamp: Callable[[], str]
     files: Files  # where the failing runs' logs are read
+    checkout: str = ""  # the checkout's name, in each kept log's file name
     rows: List[str] = field(default_factory=lambda: [])
     failures: List[str] = field(default_factory=lambda: [])
     seconds: Dict[str, int] = field(default_factory=lambda: {})
@@ -36,7 +37,7 @@ class Report:
         status, path = result.status(), self.paths[index]
         if self.counted(index, result):
             return
-        kept = kept_log(log, self.log_dir, path, self.stamp())
+        kept = kept_log(log, self.log_dir, path, self.stamp(), self.checkout)
         self.failures += failure_block(status, path + self.runs[index], result.code, read_lines(self.files, log), kept)
 
     def counted(self, index: int, result: Result) -> bool:

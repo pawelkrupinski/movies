@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from script_tests.script_tests_pool import TAIL, Result, shell_status  # noqa: E402
+from script_tests.script_tests_pool import TAIL, Result, kept_log, shell_status  # noqa: E402
 from script_tests.script_tests_run import failed_status, summary_lines, whole_number  # noqa: E402
 from script_tests.script_tests_report import (Report, failure_block, keep_times, longest_first,  # noqa: E402
                                               merged_times, parsed_times, read_lines, recorded)
@@ -37,6 +37,18 @@ class CountedTest(unittest.TestCase):
         self.assertFalse(r.counted(1, Result(code=124, seconds=30)))
         self.assertEqual(r.rows, ["TIMEOUT   30s  b-test.sh (run 2/2) (floor)"])
         self.assertEqual((r.failed, r.failed_paths, r.seconds), (1, ["b-test.sh"], {}))
+
+
+class KeptLogTest(unittest.TestCase):
+    def test_a_kept_log_is_named_for_its_checkout_so_worktrees_never_share_a_name(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "run.log")
+            open(log, "w").write("x")
+            one = kept_log(log, d, "scripts/x-test.sh", "stamp", "wt-one")
+            two = kept_log(log, d, "scripts/x-test.sh", "stamp", "wt-two")
+        self.assertIn("-wt-one-", one or "")
+        self.assertIn("-wt-two-", two or "")
+        self.assertNotEqual(one, two)
 
 
 class FailureBlockTest(unittest.TestCase):

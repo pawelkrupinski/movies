@@ -241,9 +241,10 @@ def failing_cases(lines: Sequence[str]) -> List[str]:
     return ["    failing cases (from the whole log):", *("    " + c for c in cases[:80]), "    last 60 lines:"]
 
 
-def kept_log(log: str, log_dir: str, path: str, stamp: str) -> Optional[str]:
-    """The whole log kept under `log_dir`: its path, None when it cannot be."""
-    kept = os.path.join(log_dir, f"{stamp}-{os.getpid()}-{os.path.basename(path)}.log")
+def kept_log(log: str, log_dir: str, path: str, stamp: str, checkout: str = "") -> Optional[str]:
+    """The whole log kept under `log_dir`: its path, None when it cannot be. The name carries the CHECKOUT's name: the
+    directory is shared by every worktree, and a lane read a neighbour's log for its own failure (2026-12-14)."""
+    kept = os.path.join(log_dir, f"{stamp}-{checkout + '-' if checkout else ''}{os.getpid()}-{os.path.basename(path)}.log")
     try:
         os.makedirs(log_dir, exist_ok=True)
         shutil.copyfile(log, kept)
