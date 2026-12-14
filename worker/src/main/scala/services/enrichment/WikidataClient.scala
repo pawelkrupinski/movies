@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets
 import play.api.libs.json.*
 import services.titles.{YearAgreement, YearWindow}
 import settings.WikidataUserAgent
+import services.enrichment.WikidataWire.{Entity, Value}
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
 /**
@@ -62,7 +63,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
       val entities = entitiesOf(entitiesUrl(qids, Seq("claims", "labels"), languages = Seq("en")))
       qids.iterator.flatMap { qid =>
         entities.get(qid).flatMap { e =>
-          val label   = (e \ "labels" \ "en" \ "value").asOpt[String]
+          val label   = e.englishLabel
           val imdbId  = firstClaim(e, PImdb).filter(_.startsWith("tt")).map(ImdbId(_))
           val pubYear = firstPublicationYear(e)
           imdbId.filter(_ => titleCorroborates(title, label, year, pubYear))
@@ -81,7 +82,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
     answered(url, "no query.search")(WikidataClient.searchHitIds)
 
   /** The `entities` a `wbgetentities` call returned, by item id. */
-  private def entitiesOf(url: String): collection.Map[String, JsValue] =
+  private def entitiesOf(url: String): collection.Map[String, Entity] =
     answered(url, "no entities")(WikidataClient.entityMap)
 
   /** The body of `url`, read by `parse` (none: not the shape the API answers, `expected` saying what was missing); a
@@ -92,14 +93,13 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
     }.required
 
   /** The entities of `ids` with the `props` asked, none for no id (no request). */
-  private def itemsOf(ids: Seq[String], props: Seq[String]): collection.Map[String, JsValue] =
+  private def itemsOf(ids: Seq[String], props: Seq[String]): collection.Map[String, Entity] =
     if (ids.isEmpty) Map.empty else entitiesOf(entitiesUrl(ids, props))
 
   /** Year from the first P577 (publication date) claim, whose value is a time
    *  object (`{"time":"+2026-01-01T00:00:00Z",…}`), not a plain string. */
-  private def firstPublicationYear(entity: JsValue): Option[Int] =
-    (entity \ "claims" \ PPublicationDate).asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(c => (c \ "mainsnak" \ "datavalue" \ "value" \ "time").asOpt[String])
+  private def firstPublicationYear(entity: Entity): Option[Int] =
+    claimValues(entity, PPublicationDate).flatMap(_.time)
       .flatMap(t => raw"(\d{4})".r.findFirstIn(t)).map(_.toInt).headOption
 
   /** Bind a title-search hit only when its label corroborates: an exact
@@ -154,7 +154,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
     if (WikidataClient.asksNothing(properties, values)) Map.empty
     else {
       val url = s"$SparqlBase?format=json&query=${quote(catalogueQuery(properties, values))}"
-      answered(url, "no results.bindings", excerpt = 300)(js => (js \ "results" \ "bindings").asOpt[Seq[JsObject]].map(statingItems))
+      answered(url, "no results.bindings", excerpt = 300)(_.as[WikidataWire.Sparql].results.flatMap(_.bindings).map(statingItems))
     }
 
   /** A country item's ISO code (P297), asked once per client: a country's claims are megabytes, and few countries recur. */
@@ -177,7 +177,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
   /** The IMDb id of the first of `qids` (by search rank) that states one. */
   private def firstImdbId(qids: Seq[String]): Option[ImdbId] = {
     val entities = entitiesOf(entitiesUrl(qids, Seq("claims")))
-    qids.iterator.flatMap(entities.get).flatMap(claimValues(_, PImdb)).flatMap(_.asOpt[String])
+    qids.iterator.flatMap(entities.get).flatMap(claimValues(_, PImdb)).flatMap(_.string)
       .nextOption().filter(_.startsWith("tt")).map(ImdbId(_))
   }
 }
@@ -198,16 +198,16 @@ object WikidataClient {
   }
 
   /** The SPARQL result's rows as each value's items, one per item: the TMDB and IMDb ids an item states once each. */
-  private def statingItems(rows: Seq[JsObject]): Map[String, Seq[StatingItem]] =
-    rows.flatMap(row => for { value <- field(row, "value"); item <- field(row, "item") } yield
-      (value, lastSegment(item), field(row, "property").fold("")(lastSegment), field(row, "tmdb"), field(row, "imdb")))
+  private def statingItems(rows: Seq[WikidataWire.Row]): Map[String, Seq[StatingItem]] =
+    rows.flatMap(row => for { value <- bound(row.value); item <- bound(row.item) } yield
+      (value, lastSegment(item), bound(row.property).fold("")(lastSegment), bound(row.tmdb), bound(row.imdb)))
       .groupBy(_._1).view.mapValues(_.groupBy(_._2).toSeq.sortBy(_._1).map { case (item, stated) =>
         StatingItem(item, stated.map(_._3).distinct.sorted.mkString("/"), sole(stated.flatMap(_._4)).flatMap(_.toIntOption).map(TmdbId(_)),
           sole(stated.flatMap(_._5)).filter(_.startsWith("tt")).map(ImdbId(_)))
       }).toMap
 
-  /** A SPARQL row's binding `name`. */
-  private def field(row: JsObject, name: String): Option[String] = (row \ name \ "value").asOpt[String]
+  /** A SPARQL row's binding's value. */
+  private def bound(binding: Option[WikidataWire.Binding]): Option[String] = binding.flatMap(_.value)
   /** An entity URI's last segment: its id. */
   private def lastSegment(uri: String): String = uri.substring(uri.lastIndexOf('/') + 1)
   /** The one value an item states, when it states exactly one. */
@@ -262,36 +262,35 @@ object WikidataClient {
 
   /** The item ids a `list=search` response lists — none for a body without the search result. */
   def searchHitIds(js: JsValue): Option[Seq[String]] =
-    (js \ "query" \ "search").asOpt[JsArray].map(_.value.toSeq.flatMap(entry => (entry \ "title").asOpt[String]).filter(_.startsWith("Q")))
+    js.as[WikidataWire.Search].query.flatMap(_.search).map(_.flatMap(_.title).filter(_.startsWith("Q")))
 
   /** The `entities` of a `wbgetentities` response, by item id. */
-  private[enrichment] def entityMap(js: JsValue): Option[collection.Map[String, JsValue]] = (js \ "entities").asOpt[JsObject].map(_.value)
+  private[enrichment] def entityMap(js: JsValue): Option[collection.Map[String, Entity]] = js.as[WikidataWire.Entities].entities
 
   /** The (id, label) items of a `wbsearchentities` response. */
   private[enrichment] def searchedItems(js: JsValue): Option[Seq[(String, String)]] =
-    (js \ "search").asOpt[Seq[JsObject]].map(_.flatMap(hit => (hit \ "id").asOpt[String].map(_ -> (hit \ "label").asOpt[String].getOrElse(""))))
+    js.as[WikidataWire.Finds].search.map(_.flatMap(hit => hit.id.map(_ -> hit.label.getOrElse(""))))
 
   /** Whether a catalogue batch asks about nothing: no property or no value. */
   def asksNothing(properties: Seq[String], values: Seq[String]): Boolean = values.isEmpty || properties.isEmpty
 
   /** The items a film item names as its directors (P57). */
-  private[enrichment] def directorIds(item: JsValue): Seq[String] = claimIds(item, "P57")
+  private[enrichment] def directorIds(item: Entity): Seq[String] = claimIds(item, "P57")
 
   /** The items a film item names as its countries of origin (P495). */
-  private[enrichment] def countryIds(item: JsValue): Seq[String] = claimIds(item, "P495")
+  private[enrichment] def countryIds(item: Entity): Seq[String] = claimIds(item, "P495")
 
   /** The record of film `item` (id `id`): its titles ranked with `language` first, `named` the director items read by
    *  id and `countries` the ISO codes of its countries, and the ids other databases know it by. None for no title. */
-  def filmRecord(id: String, item: JsValue, language: String, named: collection.Map[String, JsValue],
+  def filmRecord(id: String, item: Entity, language: String, named: collection.Map[String, Entity],
                                      countries: Seq[String]): Option[(services.identity.measures.Film, Map[String, String])] = {
     val order = (Seq(language, "en", "mul") ++ PreferredLanguages).distinct
     def rank(lang: String) = { val at = order.indexOf(lang); if (at < 0) order.size else at }
-    val labels   = (item \ "labels").asOpt[Map[String, JsObject]].getOrElse(Map.empty).toSeq.sortBy(l => rank(l._1)).flatMap(l => (l._2 \ "value").asOpt[String])
-    val aliases  = (item \ "aliases").asOpt[Map[String, Seq[JsObject]]].getOrElse(Map.empty).toSeq.sortBy(a => rank(a._1))
-      .flatMap(_._2.flatMap(a => (a \ "value").asOpt[String]))
-    val original = claimValues(item, "P1476").flatMap(v => (v \ "text").asOpt[String]).headOption
-    val year     = claimValues(item, PPublicationDate).flatMap(v => (v \ "time").asOpt[String]).flatMap(t => raw"(18|19|20)\d\d".r.findFirstIn(t)).map(_.toInt).minOption
-    val runtime  = claimValues(item, "P2047").flatMap(v => (v \ "amount").asOpt[String]).flatMap(_.toDoubleOption).headOption.map(_.toInt)
+    val labels   = item.labels.getOrElse(Map.empty).toSeq.sortBy(l => rank(l._1)).flatMap(_._2.value)
+    val aliases  = item.aliases.getOrElse(Map.empty).toSeq.sortBy(a => rank(a._1)).flatMap(_._2.flatMap(_.value))
+    val original = claimValues(item, "P1476").flatMap(_.text).headOption
+    val year     = claimValues(item, PPublicationDate).flatMap(_.time).flatMap(t => raw"(18|19|20)\d\d".r.findFirstIn(t)).map(_.toInt).minOption
+    val runtime  = claimValues(item, "P2047").flatMap(_.amount).flatMap(_.toDoubleOption).headOption.map(_.toInt)
     val directors = directorIds(item).flatMap(named.get).flatMap(labelOf(_, "en"))
     val crossIds = Map("wikidata" -> id) ++ CrossIds.flatMap { case (property, database, own) => firstClaim(item, property).map(value => database -> own(value)) }
     labelOf(item, language).map { title =>
@@ -302,24 +301,23 @@ object WikidataClient {
   }
 
   /** The first `limit` of the searched `found` items (id, label) whose entity in `items` is a film ([[isFilm]]). */
-  def filmsAmong(found: Seq[(String, String)], items: collection.Map[String, JsValue], limit: Int): Seq[(String, String)] =
+  def filmsAmong(found: Seq[(String, String)], items: collection.Map[String, Entity], limit: Int): Seq[(String, String)] =
     found.filter { case (id, _) => items.get(id).exists(isFilm) }.take(limit)
 
   /** A film item: one naming a film class, or stating an IMDb title or TMDB movie id — never one only a non-film class
    *  (a novel, a person, a series) names. */
-  def isFilm(item: JsValue): Boolean = {
+  def isFilm(item: Entity): Boolean = {
     val classes = claimIds(item, "P31").toSet
     if ((classes intersect NotFilm).nonEmpty && (classes intersect FilmClasses).isEmpty) false
-    else (classes intersect FilmClasses).nonEmpty || claimValues(item, PImdb).flatMap(_.asOpt[String]).exists(_.startsWith("tt")) ||
+    else (classes intersect FilmClasses).nonEmpty || claimValues(item, PImdb).flatMap(_.string).exists(_.startsWith("tt")) ||
       claimValues(item, PTmdb).nonEmpty
   }
-  private def claimValues(item: JsValue, property: String): Seq[JsValue] =
-    (item \ "claims" \ property).asOpt[JsArray].fold(Seq.empty[JsValue])(_.value.toSeq.flatMap(c => (c \ "mainsnak" \ "datavalue" \ "value").toOption))
-  private def claimIds(item: JsValue, property: String): Seq[String] = claimValues(item, property).flatMap(v => (v \ "id").asOpt[String])
-  private def firstClaim(item: JsValue, property: String): Option[String] = claimValues(item, property).flatMap(_.asOpt[String]).headOption
-  private def labelOf(item: JsValue, language: String): Option[String] = {
-    val labels = (item \ "labels").asOpt[Map[String, JsObject]].getOrElse(Map.empty)
-    Seq(language, "en", "mul").flatMap(labels.get).headOption.orElse(labels.values.headOption).flatMap(l => (l \ "value").asOpt[String])
+  private def claimValues(item: Entity, property: String): Seq[Value] = item.claims.byProperty.getOrElse(property, Nil).flatMap(_.value)
+  private def claimIds(item: Entity, property: String): Seq[String] = claimValues(item, property).flatMap(_.id)
+  private def firstClaim(item: Entity, property: String): Option[String] = claimValues(item, property).flatMap(_.string).headOption
+  private def labelOf(item: Entity, language: String): Option[String] = {
+    val labels = item.labels.getOrElse(Map.empty)
+    Seq(language, "en", "mul").flatMap(labels.get).headOption.orElse(labels.values.headOption).flatMap(_.value)
   }
 
   /** `text` percent-encoded byte by byte, but A–Z a–z 0–9 `_.-~` — a space as `%20`, as Wikimedia's own clients write it. */

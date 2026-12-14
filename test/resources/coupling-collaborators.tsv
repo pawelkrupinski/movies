@@ -1626,6 +1626,7 @@ services.enrichment.FilmwebClient	collaborator
 services.enrichment.FilmwebPages	data
 services.enrichment.FilmwebRatings	collaborator
 services.enrichment.FilmwebSearchQuery	data
+services.enrichment.FilmwebWire	collaborator
 services.enrichment.ImdbClient	collaborator
 services.enrichment.ImdbCrossReferences	collaborator
 services.enrichment.ImdbIdLadder	collaborator
@@ -1636,8 +1637,10 @@ services.enrichment.ImdbIdRetryPolicy	collaborator
 services.enrichment.ImdbRatings	collaborator
 services.enrichment.ImdbRowUpdates	data
 services.enrichment.ImdbSearch	collaborator
+services.enrichment.ImdbSearchWire	collaborator
 services.enrichment.ImdbSlot	data
 services.enrichment.ImdbSuggestions	collaborator
+services.enrichment.ImdbWire	collaborator
 services.enrichment.InMemoryOmdbAttemptStore	collaborator
 services.enrichment.InMemoryOmdbBudget	collaborator
 services.enrichment.KeyedOmdbAttemptStore	collaborator
@@ -1670,6 +1673,7 @@ services.enrichment.RottenTomatoesRatings	collaborator
 services.enrichment.SiteRatings	collaborator
 services.enrichment.TmdbLessRatingLinks	data
 services.enrichment.WikidataClient	collaborator
+services.enrichment.WikidataWire	collaborator
 services.enrichment.scraping.JsonLdAggregateRating	data
 services.enrichment.scraping.RottenTomatoesScorecard	data
 services.enrichment.scraping.ScorecardWire	data

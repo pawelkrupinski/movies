@@ -148,18 +148,19 @@ class FilmwebClient(http: HttpFetch) {
     // A 404 here is Filmweb saying "nothing matches", which is the same answer as
     // an empty result list; anything else is a failed read and propagates.
     api(s"$ApiBase/live/search?query=${urlEncode(FilmwebSearchQuery.withinLimit(deburr(title)))}") { (url, js) =>
-      if ((js \ "searchHits").asOpt[JsArray].isDefined) ReadOutcome.Answered(searchHitsOf(js))
+      val found = js.as[FilmwebWire.Search]
+      if (found.searchHits.isDefined) ReadOutcome.Answered(searchHitsOf(found))
       else ReadOutcome.unexpectedBody(url, "no searchHits", js.toString)
     }.getOrElse(Seq.empty)
 
   def info(id: FilmwebId): Option[FilmInfo] =
-    api(s"$ApiBase/film/$id/info")((_, js) => ReadOutcome.Answered(infoOf(js))).flatten
+    api(s"$ApiBase/film/$id/info")((_, js) => ReadOutcome.Answered(infoOf(js.as[FilmwebWire.Info]))).flatten
 
   def preview(id: FilmwebId): Option[FilmPreview] =
-    api(s"$ApiBase/film/$id/preview")((_, js) => ReadOutcome.Answered(previewOf(js)))
+    api(s"$ApiBase/film/$id/preview")((_, js) => ReadOutcome.Answered(previewOf(js.as[FilmwebWire.Preview])))
 
   def rating(id: FilmwebId): Option[Double] =
-    api(s"$ApiBase/film/$id/rating")((_, js) => ReadOutcome.Answered(ratingOf(js))).flatten
+    api(s"$ApiBase/film/$id/rating")((_, js) => ReadOutcome.Answered(ratingOf(js.as[FilmwebWire.Rating]))).flatten
 
   /** One Filmweb API read. Filmweb answers an unknown film id with **204 and an empty
    *  body** (recorded), and an unknown path with 404: both are "no such film". Any other
@@ -200,53 +201,42 @@ class FilmwebClient(http: HttpFetch) {
 
   private def idFromUrl(url: String): Option[FilmwebId] = models.FilmwebPages.idOf(url)
 
-  def parseSearch(body: String): Seq[SearchHit] = searchHitsOf(Json.parse(body))
+  def parseSearch(body: String): Seq[SearchHit] = searchHitsOf(Json.parse(body).as[FilmwebWire.Search])
 
-  private def searchHitsOf(json: JsValue): Seq[SearchHit] =
-    (json \ "searchHits").asOpt[JsArray].map(_.value).getOrElse(Nil).flatMap { js =>
-      val kind = (js \ "type").asOpt[String]
-      val id   = (js \ "id").asOpt[Int].map(FilmwebId(_))
-      for { k <- kind if k == "film" || k == "serial"; i <- id } yield SearchHit(i, k)
-    }.toSeq
-
-  def parseInfo(body: String): Option[FilmInfo] = infoOf(Json.parse(body))
-
-  private def infoOf(json: JsValue): Option[FilmInfo] =
-    (json \ "title").asOpt[String].map { t =>
-      FilmInfo(
-        title         = t,
-        originalTitle = (json \ "originalTitle").asOpt[String].filter(_.nonEmpty),
-        year          = (json \ "year").asOpt[Int]
-      )
+  private def searchHitsOf(found: FilmwebWire.Search): Seq[SearchHit] =
+    found.searchHits.getOrElse(Nil).flatMap { hit =>
+      for { k <- hit.kind if k == "film" || k == "serial"; i <- hit.id.map(FilmwebId(_)) } yield SearchHit(i, k)
     }
 
-  def parsePreview(body: String): FilmPreview = previewOf(Json.parse(body))
+  def parseInfo(body: String): Option[FilmInfo] = infoOf(Json.parse(body).as[FilmwebWire.Info])
 
-  private def previewOf(json: JsValue): FilmPreview = {
-    val directors = (json \ "directors").asOpt[JsArray].map(_.value).getOrElse(Nil)
-      .flatMap(j => (j \ "name").asOpt[String].filter(_.nonEmpty))
-      .toSet
+  private def infoOf(info: FilmwebWire.Info): Option[FilmInfo] =
+    info.title.map(FilmInfo(_, info.originalTitle.filter(_.nonEmpty), info.year))
+
+  def parsePreview(body: String): FilmPreview = previewOf(Json.parse(body).as[FilmwebWire.Preview])
+
+  private def previewOf(preview: FilmwebWire.Preview): FilmPreview = {
+    val directors = preview.directors.flatMap(_.name.filter(_.nonEmpty)).toSet
     // Filmweb's `genres` shape: [{id, name: {text}, nameKey}]. `name.text`
     // is the Polish display label ("Dramat", "Sci-Fi", "Biograficzny").
-    val genres = (json \ "genres").asOpt[JsArray].map(_.value).getOrElse(Nil)
-      .flatMap(j => (j \ "name" \ "text").asOpt[String].filter(_.nonEmpty))
+    val genres = preview.genres.flatMap(_.name.flatMap(_.text).filter(_.nonEmpty))
       .map(models.GenreNames.canonical(_, Locale.forLanguageTag("pl")))
       .toSeq.distinct
     // Filmweb nests the Polish plot under `plot.synopsis` (alongside sourceType
     // + author). Feeds the synopsis tie-break in `pickBest` AND is stored on the
     // Filmweb slot as a Polish synopsis fallback for films TMDB/IMDb didn't cover.
-    val plot = (json \ "plot" \ "synopsis").asOpt[String].filter(_.nonEmpty)
+    val plot = preview.plot.flatMap(_.synopsis).filter(_.nonEmpty)
     FilmPreview(directors, genres, plot,
-      runtime       = (json \ "duration").asOpt[Int].filter(_ > 0),
-      countries     = (json \ "countries").asOpt[JsArray].map(_.value.toSeq).getOrElse(Nil).flatMap(c => (c \ "code").asOpt[String]).filter(_.nonEmpty),
-      originalTitle = (json \ "originalTitle" \ "title").asOpt[String].filter(_.nonEmpty),
-      year          = (json \ "year").asOpt[Int],
-      entity        = (json \ "entityName").asOpt[String])
+      runtime       = preview.duration.filter(_ > 0),
+      countries     = preview.countries.flatMap(_.code).filter(_.nonEmpty),
+      originalTitle = preview.originalTitle.flatMap(_.title).filter(_.nonEmpty),
+      year          = preview.year,
+      entity        = preview.entityName)
   }
 
-  def parseRating(body: String): Option[Double] = ratingOf(Json.parse(body))
+  def parseRating(body: String): Option[Double] = ratingOf(Json.parse(body).as[FilmwebWire.Rating])
 
-  private def ratingOf(json: JsValue): Option[Double] = (json \ "rate").asOpt[Double]
+  private def ratingOf(rating: FilmwebWire.Rating): Option[Double] = rating.rate
 
   /** Pick the best candidate from /info (+ optional /preview) data.
    *

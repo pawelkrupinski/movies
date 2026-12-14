@@ -89,10 +89,6 @@ hand-json	web/src/main/scala/services/auth/ProviderAnswer.scala	2
 hand-json	web/src/main/scala/services/review/AnswerRequest.scala	12
 hand-json	web/src/main/scala/services/review/ReviewImport.scala	12
 hand-json	web/src/main/scala/services/review/TmdbPosterLookup.scala	4
-hand-json	worker/src/main/scala/services/enrichment/FilmwebClient.scala	31
-hand-json	worker/src/main/scala/services/enrichment/ImdbClient.scala	84
-hand-json	worker/src/main/scala/services/enrichment/ImdbSearch.scala	31
-hand-json	worker/src/main/scala/services/enrichment/WikidataClient.scala	44
 hand-json	worker/src/main/scala/services/enrichment/scraping/JsonLdAggregateRating.scala	7
 hand-json	worker/src/main/scala/services/lookupfill/TmdbFilings.scala	2
 hand-json	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala	24

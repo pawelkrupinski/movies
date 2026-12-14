@@ -30,7 +30,7 @@ class ImdbClient(http: HttpFetch) {
    *  caller must be able to tell "no rating" from "we never found out": see
    *  [[tools.ReadOutcome]] and the 2026-07-30 IMDb outage it documents. */
   def lookup(imdbId: ImdbId): Option[Double] =
-    graphQl(askingId(RatingQuery, imdbId.value)).flatMap(ratingOf)
+    graphQl(askingId(RatingQuery, imdbId.value)).flatMap(js => ratingOf(js.as[ImdbWire.Answer]))
 
   /** POST one GraphQL query and return its response. `None` when IMDb answered that it
    *  has no such title (a 404, or `data.title` null); a response that is not GraphQL's
@@ -41,27 +41,15 @@ class ImdbClient(http: HttpFetch) {
     HttpRead.postJsonObject(http, Endpoint, query)(titleAnswer).toOptionOrThrow
 
   private def titleAnswer(js: JsObject): ReadOutcome[JsObject] =
-    (js \ "data").asOpt[JsObject] match {
-      case Some(data) if (data \ "title").asOpt[JsObject].isDefined => ReadOutcome.Answered(js)
-      case Some(_) => ReadOutcome.none("IMDb has no such title")
-      case None    => ReadOutcome.unexpectedBody(Endpoint, "no GraphQL data", js.toString)
+    js.as[ImdbWire.Answer] match {
+      case ImdbWire.Answer(Some(ImdbWire.Data(Some(_)))) => ReadOutcome.Answered(js)
+      case ImdbWire.Answer(Some(_))                      => ReadOutcome.none("IMDb has no such title")
+      case ImdbWire.Answer(None)                         => ReadOutcome.unexpectedBody(Endpoint, "no GraphQL data", js.toString)
     }
 
-  def parseRating(body: String): Option[Double] = ratingOf(Json.parse(body))
+  def parseRating(body: String): Option[Double] = ratingOf(Json.parse(body).as[ImdbWire.Answer])
 
-  private def ratingOf(js: JsValue): Option[Double] = {
-    val summary = js \ "data" \ "title" \ "ratingsSummary"
-    for {
-      r <- (summary \ "aggregateRating").asOpt[JsValue].flatMap {
-             case JsNumber(n) => Some(n.toDouble)
-             case _           => None
-           } if r > 0
-      // Suppress single-enthusiast ratings the same way TMDB used to —
-      // too few votes is noisy and unrepresentative.
-      v = (summary \ "voteCount").asOpt[Int].getOrElse(0)
-      if v >= MinVotes
-    } yield r
-  }
+  private def ratingOf(answer: ImdbWire.Answer): Option[Double] = ImdbClient.ratingIn(ImdbWire.titleOf(answer))
 
   /** One GraphQL POST that returns rating + director + top cast + the
    *  English-language title and poster. Used by the IMDb enrichment stage
@@ -80,35 +68,11 @@ class ImdbClient(http: HttpFetch) {
    *  rows where the cinema-side synopsis was short or missing, producing
    *  inappropriate English blurbs for Polish films. */
   def details(imdbId: ImdbId): Option[ImdbClient.Details] =
-    graphQl(askingId(DetailsQuery, imdbId.value)).map(detailsOf)
+    graphQl(askingId(DetailsQuery, imdbId.value)).map(js => detailsOf(js.as[ImdbWire.Answer]))
 
-  def parseDetails(body: String): ImdbClient.Details = detailsOf(Json.parse(body))
+  def parseDetails(body: String): ImdbClient.Details = detailsOf(Json.parse(body).as[ImdbWire.Answer])
 
-  private def detailsOf(js: JsValue): ImdbClient.Details = {
-    val title = js \ "data" \ "title"
-    val rating = ratingOf(js)
-    val titleText  = (title \ "titleText" \ "text").asOpt[String].filter(_.nonEmpty)
-    val originalT  = (title \ "originalTitleText" \ "text").asOpt[String].filter(_.nonEmpty)
-    val releaseYr  = (title \ "releaseYear" \ "year").asOpt[Int]
-    val runtimeS   = (title \ "runtime" \ "seconds").asOpt[Int].map(s => (s / 60).max(1))
-    val credits    = (title \ "principalCredits").asOpt[Seq[JsValue]].getOrElse(Nil)
-    val directors  = creditedNames(credits, "director").filter(_.nonEmpty)
-    val stars      = creditedNames(credits, "cast").filter(_.nonEmpty).take(MaxCastNames)
-    val countries = (title \ "countriesOfOrigin" \ "countries").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(c => (c \ "text").asOpt[String]).filter(_.nonEmpty)
-    val poster = (title \ "primaryImage" \ "url").asOpt[String].filter(_.nonEmpty)
-    ImdbClient.Details(
-      rating         = rating,
-      title          = titleText,
-      originalTitle  = originalT,
-      director       = directors,
-      cast           = stars,
-      runtimeMinutes = runtimeS,
-      releaseYear    = releaseYr,
-      countries      = countries,
-      posterUrl      = poster
-    )
-  }
+  private def detailsOf(answer: ImdbWire.Answer): ImdbClient.Details = ImdbClient.detailsIn(ImdbWire.titleOf(answer))
 
   /** Find an IMDb tt-id by title (+ optional year) using IMDb's public
    *  suggestion endpoint — the same JSON the imdb.com header autocomplete
@@ -136,7 +100,7 @@ class ImdbClient(http: HttpFetch) {
 
   def findId(title: String, year: Option[Int], directors: Set[String]): Option[ImdbId] =
     if (title.trim.isEmpty) None
-    else suggestions(title).flatMap(js => bestSuggestion(js, title, year).orElse(disambiguateByDirector(js, directors)))
+    else suggestions(title).flatMap(js => bestSuggestion(js.as[ImdbWire.Suggestions], title, year).orElse(disambiguateByDirector(js, directors)))
 
   /** The IMDb ids of the first [[ImdbClient.SuggestedMovies]] films IMDb's suggestion endpoint suggests for
    *  `title`, in IMDb's order — whatever title it DISPLAYS them under: it matches a query against a film's
@@ -171,7 +135,7 @@ class ImdbClient(http: HttpFetch) {
   private def suggestions(title: String): Option[JsObject] = {
     val url = suggestionUrl(title)
     HttpRead.jsonObject(http, url) { js =>
-      if ((js \ "d").asOpt[JsArray].isDefined) ReadOutcome.Answered(js)
+      if (js.as[ImdbWire.Suggestions].d.isDefined) ReadOutcome.Answered(js)
       else ReadOutcome.unexpectedBody(url, "no suggestion array 'd'", js.toString)
     }.toOptionOrThrow
   }
@@ -195,10 +159,10 @@ class ImdbClient(http: HttpFetch) {
    *  ids, video games sharing the title, missing optional fields) that we
    *  want fixture-driven assertions independent of HTTP. */
   def parseSuggestions(body: String, title: String, year: Option[Int]): Option[ImdbId] =
-    bestSuggestion(Json.parse(body), title, year)
+    bestSuggestion(Json.parse(body).as[ImdbWire.Suggestions], title, year)
 
-  private def bestSuggestion(js: JsValue, title: String, year: Option[Int]): Option[ImdbId] = {
-    val movies       = movieSuggestions(js)
+  private def bestSuggestion(answer: ImdbWire.Suggestions, title: String, year: Option[Int]): Option[ImdbId] = {
+    val movies       = ImdbClient.moviesIn(answer)
     val titleMatches = ImdbClient.titleMatches(movies, title)
     val ranked = titleMatches.sortBy { s =>
       val yearDistance = year.flatMap(request => s.year.map(yi => math.abs(yi - request))).getOrElse(Int.MaxValue)
@@ -236,8 +200,7 @@ class ImdbClient(http: HttpFetch) {
     // imię" leads with a festival link), not its first MOVIE: "It (1990)" answers the 1990
     // miniseries first, and the first movie after it, "Strike It Rich" (1990), merely
     // shares the year.
-    val topAnswer = (js \ "d").asOpt[JsArray].map(_.value.toSeq).getOrElse(Nil)
-      .flatMap(e => (e \ "id").asOpt[String]).find(_.startsWith("tt"))
+    val topAnswer = answer.d.getOrElse(Nil).flatMap(_.id).find(_.startsWith("tt"))
     exact.orElse(year.flatMap(request => movies.headOption.collect {
       case s if s.year.contains(request) && topAnswer.contains(s.id) => s.id
     }))
@@ -268,11 +231,34 @@ object ImdbClient {
     Json.stringify(Json.obj("query" -> query, "variables" -> Json.obj("id" -> id)))
   /** The id an [[askingId]] body for `query` asks about; `None` for any other body. */
   private def idAsked(query: String, body: String): Option[String] =
-    Option.when(body.contains(Json.stringify(JsString(query))))(Json.parse(body)).flatMap(js => (js \ "variables" \ "id").asOpt[String])
+    Option.when(body.contains(Json.stringify(JsString(query))))(Json.parse(body).as[ImdbWire.Asked]).flatMap(_.variables.flatMap(_.id))
   /** The names a title's `principalCredits` credit under `category` ("director", "cast"), in IMDb's order. */
-  private def creditedNames(credits: Seq[JsValue], category: String): Seq[String] =
-    credits.filter(c => (c \ "category" \ "id").asOpt[String].contains(category))
-      .flatMap(c => (c \ "credits").asOpt[Seq[JsValue]].getOrElse(Nil)).flatMap(c => (c \ "name" \ "nameText" \ "text").asOpt[String])
+  private def creditedNames(credits: Seq[ImdbWire.CreditGroup], category: String): Seq[String] =
+    credits.filter(_.category.flatMap(_.id).contains(category)).flatMap(_.credits).flatMap(_.name.flatMap(_.nameText).flatMap(_.text))
+
+  /** A title's rating: IMDb's number when positive and carried by at least [[MinVotes]] votes. */
+  private[enrichment] def ratingIn(title: ImdbWire.Title): Option[Double] = {
+    val summary = title.ratingsSummary
+    // Suppress single-enthusiast ratings the same way TMDB used to —
+    // too few votes is noisy and unrepresentative.
+    summary.flatMap(_.aggregateRating).filter(_ > 0).filter(_ => summary.flatMap(_.voteCount).getOrElse(0) >= MinVotes)
+  }
+
+  /** A title's [[Details]]: IMDb's own fields, each unknown when the answer lacks it. */
+  private[enrichment] def detailsIn(title: ImdbWire.Title): Details = {
+    val credits = title.principalCredits.getOrElse(Nil)
+    Details(
+      rating         = ratingIn(title),
+      title          = title.titleText.flatMap(_.text).filter(_.nonEmpty),
+      originalTitle  = title.originalTitleText.flatMap(_.text).filter(_.nonEmpty),
+      director       = creditedNames(credits, "director").filter(_.nonEmpty),
+      cast           = creditedNames(credits, "cast").filter(_.nonEmpty).take(MaxCastNames),
+      runtimeMinutes = title.runtime.flatMap(_.seconds).map(s => (s / 60).max(1)),
+      releaseYear    = title.releaseYear.flatMap(_.year),
+      countries      = title.countriesOfOrigin.flatMap(_.countries).getOrElse(Nil).flatMap(_.text).filter(_.nonEmpty),
+      posterUrl      = title.primaryImage.flatMap(_.url).filter(_.nonEmpty)
+    )
+  }
 
   /** The GraphQL query [[ImdbClient.lookup]] asks: a title's rating and vote count. */
   private val RatingQuery = "query Rating($id:ID!){title(id:$id){ratingsSummary{aggregateRating voteCount}}}"
@@ -311,31 +297,30 @@ object ImdbClient {
   /** An [[IdentityRecordQuery]] answer as the identity measures read a film; `None` when IMDb has no such title. Its
    *  directors and countries are unknown, not "none", when the answer carries no credits or countries at all. */
   def identityRecordIn(js: JsValue): Option[services.identity.measures.Film] = {
-    val title    = js \ "data" \ "title"
-    val titles   = titlesIn(js)
-    val own      = (title \ "titleText" \ "text").asOpt[String].filter(_.trim.nonEmpty).orElse(titles.headOption)
-    val credits  = (title \ "principalCredits").asOpt[Seq[JsValue]]
-    val directed = credits.map(creditedNames(_, "director").filter(_.trim.nonEmpty).distinct)
-    val countries = (title \ "countriesOfOrigin" \ "countries").asOpt[Seq[JsValue]].map(_.flatMap(c => (c \ "id").asOpt[String]).filter(_.nonEmpty))
+    val title    = ImdbWire.titleOf(js.as[ImdbWire.Answer])
+    val titles   = titlesOf(title)
+    val own      = title.titleText.flatMap(_.text).filter(_.trim.nonEmpty).orElse(titles.headOption)
+    val directed = title.principalCredits.map(creditedNames(_, "director").filter(_.trim.nonEmpty).distinct)
+    val countries = title.countriesOfOrigin.flatMap(_.countries).map(_.flatMap(_.id).filter(_.nonEmpty))
     own.map { name =>
-      val original = (title \ "originalTitleText" \ "text").asOpt[String].filter(_.trim.nonEmpty)
+      val original = title.originalTitleText.flatMap(_.text).filter(_.trim.nonEmpty)
       services.identity.measures.Film(
         title             = name,
         originalTitle     = original,
         alternativeTitles = titles.filterNot(t => t == name || original.contains(t)),
-        year              = (title \ "releaseYear" \ "year").asOpt[Int],
-        runtime           = (title \ "runtime" \ "seconds").asOpt[Int].map(_ / 60).filter(_ > 0),
+        year              = title.releaseYear.flatMap(_.year),
+        runtime           = title.runtime.flatMap(_.seconds).map(_ / 60).filter(_ > 0),
         directors         = directed,
         countries         = countries.filter(_.nonEmpty))
     }
   }
 
   /** The titles a [[TitlesQuery]] answer lists, each once. */
-  def titlesIn(js: JsValue): Seq[String] = {
-    val title = js \ "data" \ "title"
-    ((title \ "titleText" \ "text").asOpt[String].toSeq ++ (title \ "originalTitleText" \ "text").asOpt[String] ++
-      (title \ "akas" \ "edges").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(e => (e \ "node" \ "text").asOpt[String])).filter(_.trim.nonEmpty).distinct
-  }
+  def titlesIn(js: JsValue): Seq[String] = titlesOf(ImdbWire.titleOf(js.as[ImdbWire.Answer]))
+
+  private def titlesOf(title: ImdbWire.Title): Seq[String] =
+    (title.titleText.flatMap(_.text).toSeq ++ title.originalTitleText.flatMap(_.text) ++
+      title.akas.flatMap(_.edges).getOrElse(Nil).flatMap(_.node.flatMap(_.text))).filter(_.trim.nonEmpty).distinct
 
   /** Which of IMDb's first [[SuggestedMovies]] movie suggestions for `title` IMDb lists under `title` itself, in
    *  any language: the one it displays (`l`), or else one of the titles `titlesOf` reads for it — compared as the
@@ -372,13 +357,15 @@ object ImdbClient {
 
   /** Real film candidates: tt-id, qid "movie". Document order — IMDb returns the best query match
    *  first, popularity padding after. */
-  private[services] def movieSuggestions(js: JsValue): Seq[Suggestion] =
-    suggestionEntries(js)
+  private[services] def movieSuggestions(js: JsValue): Seq[Suggestion] = moviesIn(js.as[ImdbWire.Suggestions])
+
+  private[enrichment] def moviesIn(answer: ImdbWire.Suggestions): Seq[Suggestion] =
+    answer.d.getOrElse(Nil)
       .flatMap { entry =>
         for {
-          id  <- (entry \ "id").asOpt[String] if id.startsWith("tt")
-          qid <- (entry \ "qid").asOpt[String] if qid == "movie"
-        } yield Suggestion(ImdbId(id), (entry \ "l").asOpt[String].map(TitleMatch.deburredFold), (entry \ "y").asOpt[Int], (entry \ "rank").asOpt[Int].getOrElse(Int.MaxValue))
+          id  <- entry.id if id.startsWith("tt")
+          qid <- entry.qid if qid == "movie"
+        } yield Suggestion(ImdbId(id), entry.title.map(TitleMatch.deburredFold), entry.year, entry.rank.getOrElse(Int.MaxValue))
       }
 
   /** The `movies` IMDb titles `title` itself. Deburred on both sides: IMDb stores titles in ASCII
@@ -414,15 +401,15 @@ object ImdbClient {
   private[services] def directorSuggestions(js: JsValue): Seq[String] =
     suggestionEntries(js).flatMap { entry =>
       for {
-        id   <- (entry \ "id").asOpt[String] if id.startsWith("nm")
-        role <- (entry \ "s").asOpt[String] if DirectingRole.matches(role)
-        name <- (entry \ "l").asOpt[String].map(_.trim) if name.nonEmpty
+        id   <- entry.id if id.startsWith("nm")
+        role <- entry.role if DirectingRole.matches(role)
+        name <- entry.title.map(_.trim) if name.nonEmpty
       } yield name
     }.distinct
   private val DirectingRole = """(?s)Director\b.*""".r
 
   /** A suggestion answer's entries — movies, people and the rest — in IMDb's order. */
-  private def suggestionEntries(js: JsValue): Seq[JsValue] = (js \ "d").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
+  private[enrichment] def suggestionEntries(js: JsValue): Seq[ImdbWire.Entry] = js.as[ImdbWire.Suggestions].d.getOrElse(Nil)
 
   /** How many of IMDb's movie suggestions the identity resolver follows — the old pipeline's director rung read as many. */
   val SuggestedMovies = 5

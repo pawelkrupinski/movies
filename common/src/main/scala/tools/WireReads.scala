@@ -11,6 +11,11 @@ object WireReads {
   def lenient[A: Reads](field: String): Reads[Option[A]] =
     (__ \ field).readNullable[A].orElse(Reads.pure(None))
 
+  /** The field as `A` decoded from a JSON OBJECT only: `None` when it is absent, null, or any other JSON type
+   *  (an `A` whose own fields are all lenient would otherwise decode from a string or an array as all-unknown). */
+  def lenientObject[A: Reads](field: String): Reads[Option[A]] =
+    (__ \ field).readNullable(using Reads.JsObjectReads.andThen(summon[Reads[A]])).orElse(Reads.pure(None))
+
   /** The value at a nested `path` as `A`, `None` when any step is absent, null or not an `A`. */
   def lenientAt[A: Reads](path: JsPath): Reads[Option[A]] =
     path.readNullable[A].orElse(Reads.pure(None))

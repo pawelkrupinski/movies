@@ -110,7 +110,7 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
   "WikidataClient.filmsAmong" should "keep the searched items whose entity is a film, in search order, at most `limit`" in {
     import play.api.libs.json.{JsValue, Json}
     def withImdb(id: String): JsValue = Json.obj("claims" -> Json.obj("P345" -> Json.arr(Json.obj("mainsnak" -> Json.obj("datavalue" -> Json.obj("value" -> id))))))
-    val items = Map("Q1" -> withImdb("tt1"), "Q2" -> Json.obj("claims" -> Json.obj()), "Q3" -> withImdb("tt3"), "Q4" -> withImdb("tt4"))
+    val items = Map("Q1" -> withImdb("tt1"), "Q2" -> Json.obj("claims" -> Json.obj()), "Q3" -> withImdb("tt3"), "Q4" -> withImdb("tt4")).view.mapValues(_.as[WikidataWire.Entity]).toMap
     val found = Seq("Q1" -> "One", "Q2" -> "Two", "Q3" -> "Three", "Q4" -> "Four", "Q5" -> "unread")
     WikidataClient.filmsAmong(found, items, limit = 2) shouldBe Seq("Q1" -> "One", "Q3" -> "Three")
   }

@@ -4,7 +4,7 @@ import clients.tools.{FailingHttpFetch, FixtureFile}
 import models.{FilmwebId, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.enrichment.{WikidataClient, WikidataClient as WD}
+import services.enrichment.{WikidataClient, WikidataClient as WD, WikidataWire}
 
 /**
  * Fixture-driven tests for WikidataClient.
@@ -165,12 +165,12 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
 
   "filmRecord" should "build the record from the item, the director items read and the countries, with no title none" in {
     val item = play.api.libs.json.Json.parse(
-      """{"labels":{"en":{"value":"Ashes"}},"claims":{"P57":[{"mainsnak":{"datavalue":{"value":{"id":"Q9"}}}}]}}""")
-    val named = Map("Q9" -> play.api.libs.json.Json.parse("""{"labels":{"en":{"value":"Wajda"}}}"""))
+      """{"labels":{"en":{"value":"Ashes"}},"claims":{"P57":[{"mainsnak":{"datavalue":{"value":{"id":"Q9"}}}}]}}""").as[WikidataWire.Entity]
+    val named = Map("Q9" -> play.api.libs.json.Json.parse("""{"labels":{"en":{"value":"Wajda"}}}""").as[WikidataWire.Entity])
     val (film, crossIds) = WD.filmRecord("Q1", item, "en", named, Seq("PL")).get
     film.directors shouldBe Some(Seq("Wajda"))
     film.countries shouldBe Some(Seq("PL"))
     crossIds("wikidata") shouldBe "Q1"
-    WD.filmRecord("Q1", play.api.libs.json.Json.parse("{}"), "en", Map.empty, Seq.empty) shouldBe None
+    WD.filmRecord("Q1", play.api.libs.json.Json.parse("{}").as[WikidataWire.Entity], "en", Map.empty, Seq.empty) shouldBe None
   }
 }
