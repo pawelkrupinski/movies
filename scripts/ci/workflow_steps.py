@@ -9,7 +9,7 @@ import ci_machine
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
-def workflow_files():
+def workflow_files() -> list[str]:
     """Every workflow and composite action file of the checkout."""
     return sorted(ci_machine.glob(os.path.join(ROOT, ".github/workflows/*.yml"))
                   + ci_machine.glob(os.path.join(ROOT, ".github/actions/*/action.yml")))
@@ -36,13 +36,17 @@ def _with_block(lines: list[str], uses: int) -> str:
     return "\n".join(block)
 
 
-def action_steps(text, action):
-    """(line number, the step's `with:` block) for each `uses: <action>@...` in text."""
+def _uses_lines(text: str, action: str) -> tuple[list[str], list[int]]:
+    """(the file's lines, the index of each `uses: <action>@...` line) in text, comments skipped."""
     lines = text.split("\n")
-    for i, line in enumerate(lines):
-        if line.lstrip().startswith("#") or not re.search(r"uses:\s*" + re.escape(action) + "@", line):
-            continue
-        yield i + 1, _with_block(lines, i)
+    return lines, [i for i, line in enumerate(lines)
+                   if not line.lstrip().startswith("#") and re.search(r"uses:\s*" + re.escape(action) + "@", line)]
+
+
+def action_steps(text: str, action: str) -> list[tuple[int, str]]:
+    """(line number, the step's `with:` block) for each `uses: <action>@...` in text."""
+    lines, uses = _uses_lines(text, action)
+    return [(i + 1, _with_block(lines, i)) for i in uses]
 
 
 def _step(lines: list[str], uses: int) -> str:
@@ -58,10 +62,7 @@ def _step(lines: list[str], uses: int) -> str:
     return "\n".join(lines[start:end])
 
 
-def action_step_bodies(text, action):
+def action_step_bodies(text: str, action: str) -> list[tuple[int, str]]:
     """(line number, the whole step) for each `uses: <action>@...` in text."""
-    lines = text.split("\n")
-    for i, line in enumerate(lines):
-        if line.lstrip().startswith("#") or not re.search(r"uses:\s*" + re.escape(action) + "@", line):
-            continue
-        yield i + 1, _step(lines, i)
+    lines, uses = _uses_lines(text, action)
+    return [(i + 1, _step(lines, i)) for i in uses]
