@@ -1444,6 +1444,7 @@ services.cinemas.uk.GlitterfishFilmPage	data
 services.cinemas.uk.GlitterfishGuideClient	collaborator
 services.cinemas.uk.GlitterfishGuideParser	collaborator
 services.cinemas.uk.GlitterfishListingParser	data
+services.cinemas.uk.GlitterfishWire	collaborator
 services.cinemas.uk.GulbenkianClient	collaborator
 services.cinemas.uk.GulbenkianParser	collaborator
 services.cinemas.uk.GwynHallClient	collaborator
