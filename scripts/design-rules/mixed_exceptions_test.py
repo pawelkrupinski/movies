@@ -92,6 +92,18 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.except_(kind="hand-json", key=other, limit="50", why=why)
         self.fails(rows(f"hand-json\t{other}\t50"), "hand-json", other, "only")
 
+    def test_hand_json_is_held_for_the_tmdb_store_conversion_too_and_no_other_source(self) -> None:
+        """THE SECOND HAND-JSON EXCEPTION (the owner, 2026-12-14): TmdbStore's arbitrary JSON tree to BSON, whose stored format
+        stays stable; a row for it is accepted and held to its limit, while any other source is still refused."""
+        store = "worker/src/main/scala/services/tmdb/TmdbStore.scala"
+        why = "TMDB store: bsonOf converts an arbitrary JSON tree to BSON for storage, the stored format kept stable"
+        self.except_(kind="hand-json", key=store, limit="5", why=why)
+        self.assertEqual(0, self.check(rows(f"hand-json\t{store}\t5"))[0])
+        self.fails(rows(f"hand-json\t{store}\t6"), "past its exemption's limit 5")
+        other = "worker/src/main/scala/services/tmdb/TmdbWire.scala"
+        self.except_(kind="hand-json", key=other, limit="1", why=why)
+        self.fails(rows(f"hand-json\t{other}\t1"), "hand-json", other, "only")
+
     def test_an_unknown_kind_and_an_unsorted_or_single_clone_key_are_refused(self) -> None:
         self.except_(kind="lines")
         self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / test-copies / swallowed-error")

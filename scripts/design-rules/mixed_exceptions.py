@@ -4,7 +4,7 @@
 `clock-reads` row -- each method or call chain is fixed or a reviewed exception; 2026-12-09, extended to `repeat-reads` and
 clone groups, and to the four safety kinds -- `swallowed-error`, `partial-call` (keyed by its source), `boolean-parameter`,
 `parameters`: "keep going until all is fixed or exempted"; and to `string-id`, keyed by its source, quality.TypedIds; and,
-2026-12-14, to `hand-json` for the JSON-LD flattening ALONE, HAND_JSON_SOURCES): a `mixed` method (CLAUDE.md, "Side effects live at the leaves"), a `clock-reads` or `repeat-reads` call chain
+2026-12-14, to `hand-json` for the JSON-LD flattening and TmdbStore ALONE, HAND_JSON_SOURCES): a `mixed` method (CLAUDE.md, "Side effects live at the leaves"), a `clock-reads` or `repeat-reads` call chain
 (CLAUDE.md, "Read once") or a clone group (`copies`, CLAUDE.md, "Code quality ratchets") of the Scala measure kept on purpose:
 
   <mixed|clock-reads|repeat-reads><TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it stays><TAB><limit>
@@ -15,8 +15,8 @@ clone groups, and to the four safety kinds -- `swallowed-error`, `partial-call` 
   string-id<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why its ids stay strings: a wire shape><TAB><limit: its string ids>
   construction-io<TAB><path>:<Type><TAB><added YYYY-MM-DD><TAB><role>: <why it builds its resource itself><TAB><limit: its sites>
   hand-json<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why it walks JSON by hand><TAB><limit: its hand reads>
-      (THE ONE HAND-JSON EXCEPTION, the owner, 2026-12-14: only a source of HAND_JSON_SOURCES, the JSON-LD flattening, which has
-      no fixed schema to decode into; a row for any other source is refused -- its JSON is decoded into a case class)
+      (THE TWO HAND-JSON EXCEPTIONS, the owner, 2026-12-14: only a source of HAND_JSON_SOURCES, the JSON-LD flattening, which has
+      no fixed schema to decode into, and TmdbStore's JSON-to-BSON conversion, whose stored format stays stable; a row for any other source is refused -- its JSON is decoded into a case class)
 
 A clone group's key is its sorted file set, the key of its duplication-baseline.tsv row; a group gaining a copy is a rise.
 
@@ -48,7 +48,8 @@ KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "t
 PER_SOURCE = ("partial-call", "string-id", "hand-json")  # the kinds keyed by a source
 # The JSON-LD flattening (the owner, 2026-12-14). JsonText's `parsed` was named too "if it stays" for JSON-LD alone; it still
 # serves other decoders (callers to move to `JsonText.decoded`), so it stays a frozen baseline row instead.
-HAND_JSON_SOURCES = ("common/src/main/scala/tools/JsonLdNodes.scala",)
+# And TmdbStore's `bsonOf` (the owner, 2026-12-14): an arbitrary JSON tree converted to BSON for storage, the stored format kept stable.
+HAND_JSON_SOURCES = ("common/src/main/scala/tools/JsonLdNodes.scala", "worker/src/main/scala/services/tmdb/TmdbStore.scala")
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
 FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id|hand-json><TAB><path>"
@@ -76,9 +77,9 @@ def shape_problems(text: str) -> List[str]:
 
 
 def hand_json_problems(text: str) -> List[str]:
-    """A `hand-json` row for a source other than the JSON-LD flattening's (HAND_JSON_SOURCES): refused, whatever its why."""
+    """A `hand-json` row for a source other than the two of HAND_JSON_SOURCES: refused, whatever its why."""
     rows = [(n, line.split("\t")) for n, line in enumerate(text.splitlines(), 1) if line.strip() and not line.startswith("#")]
-    return [f"{EXCEPTIONS}:{n}: hand-json {cols[1]}: a hand-json exception is held only for the JSON-LD flattening"
+    return [f"{EXCEPTIONS}:{n}: hand-json {cols[1]}: a hand-json exception is held only for the JSON-LD flattening and TmdbStore's BSON conversion"
             f" ({', '.join(HAND_JSON_SOURCES)}); decode this source's JSON into a case class instead"
             for n, cols in rows if cols[0] in JSON_KINDS and len(cols) > 1 and cols[1] not in HAND_JSON_SOURCES]
 
