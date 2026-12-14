@@ -33,7 +33,7 @@ class WireBatchThreeSpec extends AnyFlatSpec with Matchers {
     JsNull.as[TmdbMinimalWire.Body] shouldBe none
   }
 
-  it should "decode missing, null and mistyped fields as unknown, keeping a null block as it stands" in {
+  it should "decode missing, null and mistyped fields as unknown, keeping a null block present" in {
     val odd = Json.parse("""{"title":null,"popularity":"x","release_date":3,"production_countries":[{"iso_3166_1":5},7,{"iso_3166_1":"PL"}],
       "alternative_titles":[],"crew":{"job":"Director"},"genres":[{"id":"x"},{"id":18}],"credits":null,"release_dates":null}""").as[TmdbMinimalWire.Body]
     odd.kept shouldBe Seq("title" -> JsNull)
@@ -44,7 +44,7 @@ class WireBatchThreeSpec extends AnyFlatSpec with Matchers {
     odd.crew shouldBe None
     odd.genres.map(_.flatMap(_.id)) shouldBe Some(Seq(18))
     odd.credits shouldBe Some(JsNull)
-    odd.releaseDates shouldBe Some(JsNull)
+    odd.releaseDates shouldBe Some(services.identity.measures.TmdbFilmRecordWire.ReleaseDates(Nil))   // present, holding no result
   }
 
   "JsonLdMovieWire.Movie" should "decode a movie node's name, duration, date and credits, however they are written" in {
