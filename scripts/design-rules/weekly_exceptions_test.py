@@ -30,6 +30,18 @@ CLASS_ROW = f"class\tservices.identity.Clustering\t2026-11-19\t{STAGE_WHY}\texem
 ROOT_ROW = "root\tmodules.*\t2026-11-18\tcomposition root: every collaboration is wired here, so its fan-out is the size\texempt\n"
 
 
+class FamilyListingTest(unittest.TestCase):
+    def test_the_frozen_families_are_listed_worst_first_with_their_components(self) -> None:
+        """CLAUDE.md, "A family of implementations is reviewed as one" (2026-12-14): the weekly issue names the families to
+        review, read from the frozen baseline, worst score first, each with its smell components."""
+        import weekly_exceptions
+        baseline = ("# header\nlimit\tfamily\t10\nlimit\tfamily-drift\t0\nfamily\ttools.HttpFetch\t105\nfamily-drift\ttools.HttpFetch\t1\n"
+                    "family-clones\ttools.HttpFetch\t34\nfamily\tservices.Store\t12\nfamily\tservices.Big\t374\n")
+        self.assertEqual(["- `services.Big` score 374: clones 0, concepts 0, bypass 0, over-limit 0, drift 0",
+                          "- `tools.HttpFetch` score 105: clones 34, concepts 0, bypass 0, over-limit 0, drift 1"],
+                         weekly_exceptions.family_lines(baseline, top=2))
+
+
 class RegistryTest(unittest.TestCase):
     def test_every_table_has_its_own_file_and_kinds(self) -> None:
         paths = [t.path for t in exception_tables.TABLES]

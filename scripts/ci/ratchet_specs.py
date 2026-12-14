@@ -48,9 +48,9 @@ class Family:
 
 
 def _quality() -> List[Family]:
-    return [Family("quality", r.baseline, r.kinds, r.spec, prefixed=False, scala=True,
-                   zero_limit=tuple(kind for kind in ("copies", "test-copies") if kind in r.kinds))
-            for r in (quality_ratchet.RATCHETS[name] for name in ("complexity", "length", "duplication", "mixed", "safety", "typed-ids", "hand-json", "ports", "construction", "test-duplication"))]
+    return [Family("quality", r.baseline, r.kinds, r.spec, prefixed=False, scala=True, path_keyed=r.name != "family",  # a family is keyed by its root's FQN
+                   zero_limit=tuple(kind for kind in ("copies", "test-copies") + quality_ratchet.FAMILY_COMPONENTS if kind in r.kinds))
+            for r in (quality_ratchet.RATCHETS[name] for name in ("complexity", "length", "duplication", "mixed", "safety", "typed-ids", "hand-json", "ports", "construction", "test-duplication", "family"))]
 
 
 def _frozen(kinds: Tuple[str, ...]) -> Tuple[str, ...]:

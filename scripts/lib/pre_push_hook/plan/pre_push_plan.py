@@ -83,7 +83,7 @@ BY_PATTERN = (
              "test/resources/coupling-collaborators.tsv", "test/resources/complexity-baseline.tsv",
              "test/resources/length-baseline.tsv", "test/resources/duplication-baseline.tsv", "test/resources/test-duplication-baseline.tsv",
              "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-safety-baseline.tsv", "test/resources/scala-typed-ids-baseline.tsv", "test/resources/scala-hand-json-baseline.tsv", "test/resources/scala-ports-baseline.tsv",
-             "test/resources/scala-mixed-exceptions.tsv",
+             "test/resources/scala-family-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv",
              "scripts/design-rules/mixed_exceptions.py",
              "test/resources/quality-data-tables.tsv", "scripts/ci/quality_ratchet.py", "scripts/design-rules/data_tables.py",
              "scripts/design-rules/naming_lint.py", "scripts/design-rules/naming.py",

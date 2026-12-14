@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+# Purpose: The family report (CLAUDE.md, "A family of implementations is reviewed as one"): every family of implementations ranked by score, the work list
+"""THE FAMILY REPORT (CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14): every family of
+implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it, production and
+test -- measured by quality.Families through this checkout's kept sbt server (scripts/sbt-warm), ranked by score, the top ones
+printed with their components and worst findings. It is the work list: a review lane takes the top family, as was done for
+HttpFetch.
+
+  scripts/family-report [--top N] [--out DIR]
+
+`--top` the families printed (default 10); `--out DIR` keeps rows.tsv (the `family` rows the quality ratchet holds), report.md
+and explain.tsv (what scripts/ratchet-explain family <root> reads) in DIR. Exit 0 printed, 2 a usage error or a failed measure."""
+from __future__ import annotations
+
+import os
+import sys
+from typing import List, Optional, Sequence, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from processes import machine  # noqa: E402
+import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+
+TOOL = "family-report"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_TOP = 10
+
+
+def options(argv: Sequence[str]) -> Optional[Tuple[int, str]]:
+    """(the families printed, the --out directory or ""); None for --help. A bad command line raises ValueError."""
+    if any(a in ("-h", "--help") for a in argv):
+        return None
+    top, out, words = DEFAULT_TOP, "", list(argv)
+    while words:
+        flag = words.pop(0)
+        if flag not in ("--top", "--out") or not words:
+            raise ValueError(f"usage: scripts/{TOOL} [--top N] [--out DIR]")
+        value = words.pop(0)
+        if flag == "--top":
+            top = int(value)
+        else:
+            out = value
+    return top, out
+
+
+def measure(out: str, top: int) -> tool_process.Command:
+    """The measure, into `out`."""
+    runner = (f"quality/runMain quality.Families --root {ROOT} --rows {out}/rows.tsv --report {out}/report.md"
+              f" --explain {out}/explain.tsv --top {top}")
+    return tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), runner], dict(machine.environment()), cwd=ROOT)
+
+
+def said(code: int, report: str, log: str) -> Tuple[int, str, str]:
+    """The exit code, stdout and stderr of a measure that ended `code` and wrote `report`."""
+    if code != 0 or not report:
+        return 2, "", f"{log[-3000:]}\n{TOOL}: quality.Families failed ({code})\n"
+    return 0, report, ""
+
+
+def run(top: int, out: str, files: Files, runner: tool_process.Runner) -> int:
+    """Measure (into --out, or a scratch directory), then print the report."""
+    def into(directory: str) -> Tuple[int, str, str]:
+        files.make_directories(directory)
+        captured = runner.capture(measure(directory, top))
+        return said(captured.code, files.read_text_or(os.path.join(directory, "report.md"), ""), captured.stdout + captured.stderr)
+    if out:
+        code, stdout, stderr = into(files.path(out))
+    else:
+        with files.scratch(f"{TOOL}-") as scratch:
+            code, stdout, stderr = into(scratch)
+    sys.stdout.write(stdout)
+    sys.stderr.write(stderr)
+    return code
+
+
+def main(argv: List[str]) -> int:
+    try:
+        chosen = options(argv)
+    except ValueError as e:
+        print(f"{TOOL}: {e}", file=sys.stderr)
+        return 2
+    if chosen is None:
+        print((__doc__ or "").split("\n\n", 1)[1])
+        return 0
+    top, out = chosen
+    return run(top, out, Files.here(), tool_process.SubprocessRunner())
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

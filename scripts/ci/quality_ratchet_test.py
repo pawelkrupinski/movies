@@ -28,6 +28,7 @@ HAND_JSON = "test/resources/scala-hand-json-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
+FAMILY = "test/resources/scala-family-baseline.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -73,6 +74,15 @@ limit\ttest-clone-tokens\t50
 test-copies\ta/src/test/scala/ASpec.scala|a/src/test/scala/BSpec.scala\t2
 test-copies\ta/src/test/scala/ASpec.scala\t2
 test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala\t3
+limit\tfamily\t10
+limit\tfamily-clones\t0
+limit\tfamily-concepts\t0
+limit\tfamily-bypass\t0
+limit\tfamily-over-limit\t0
+limit\tfamily-drift\t0
+family\ttools.Fetch\t17
+family-clones\ttools.Fetch\t3
+family-drift\ttools.Fetch\t2
 """
 
 
@@ -84,7 +94,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, PORTS: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -367,6 +377,25 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.commit({"test/resources/scala-mixed-exceptions.tsv": "construction-io\ta/src/main/scala/B.scala:B\t2026-12-09\twhy\t1\n"},
                     "keep one")
         self.assert_passes(built)
+
+    def test_a_new_family_past_its_score_fails_and_its_row_lands_only_under_design(self):
+        """CLAUDE.md, "A family of implementations is reviewed as one" (the owner, 2026-12-14): a family newly past the score
+        limit is refused, a frozen family's score or smell component may not rise, a fall must be recorded, and a row lands
+        only under `Design:`; a family kept on purpose is an exception row, which keeps its components too."""
+        grown = rows("family\tservices.Store\t12", "family-concepts\tservices.Store\t2")
+        self.assert_fails(grown, "FAMILY GREW", "family services.Store: 12, past the limit 10")
+        risen = rows("family-drift\ttools.Fetch\t3", drop=("family-drift\t",))
+        self.assert_fails(risen, "family-drift tools.Fetch: 3, past its baseline 2")
+        fell = rows("family\ttools.Fetch\t14", "family-clones\ttools.Fetch\t2", drop=("family\t", "family-clones\t"))
+        self.assert_only_unrecorded(fell, "family tools.Fetch 17 -> 14")
+        bare = self.commit({FAMILY: grown}, "a fifth classifier")
+        self.assert_fails(grown, "THE FAMILY BASELINE GREW", rng=f"{self.base}..{bare}")
+        back = self.commit({FAMILY: ROWS}, "back")
+        trailed = self.commit({FAMILY: grown}, "a fifth classifier, said\n\nDesign: the store family's fold is its own lane\n")
+        self.assert_passes(grown, rng=f"{back}..{trailed}")
+        self.commit({FAMILY: ROWS}, "back again")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": "family\tservices.Store\t2026-12-14\twhy\t12\n"}, "keep one")
+        self.assert_passes(grown)
 
     def test_a_key_the_mixed_exceptions_hold_is_theirs_not_the_baselines(self):
         """THE SCALA MIXED EXCEPTIONS (2026-12-09): a mixed method or clock-read call chain kept on purpose is held by its

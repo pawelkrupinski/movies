@@ -44,6 +44,8 @@ import scala.jdk.CollectionConverters.*
  *   port-bare-impl / private-transport / port-subclass-client  a source's links of a registered port's chain that bypass its
  *               forwarding base, its transports built by hand, its clients subclassing it (PortDecorators: production, test,
  *               it, fixtures and the kits), limit 0
+ *   family      a family of implementations past the design rules' `family-score` (Families: every module's production and test
+ *               Scala), its score; `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` its smell components, limit 0
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]] [--construction <construction sites>]
@@ -79,15 +81,20 @@ object QualityReport {
     val sources = productionSources(root)
     val tables  = dataTables(sources, DataTables.declared(root))
     // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse, the test code's own CPD beside it
-    val cpd = Executors.newFixedThreadPool(4)
-    val (measurement, groups, testGroups, listIdioms, ports) =
+    val cpd = Executors.newFixedThreadPool(5)
+    val familyLimits = Families.Limits.of(linesOf(root.resolve("test/resources/design-rules.tsv")))
+    val (measurement, groups, testGroups, listIdioms, ports, (families, _)) =
       try {
         val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
         val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
         val lists      = cpd.submit(() => ListIdioms.measure(ListIdioms.sources(root)))
         val portLinks  = cpd.submit(() => PortDecorators.measure(PortDecorators.sources(root),
           PortDecorators.registry(linesOf(root.resolve("test/resources/design-rules.tsv")))))
-        (measureAll(sources, dataTypes(root)), clones.get(), testClones.get(), lists.get(), portLinks.get())
+        // the families' test sources are read beside the production parse, whose trees they then reuse (Families.measureWith)
+        val familyTests = cpd.submit(() => Families.readAll(Families.testSources(root)))
+        val all = measureAll(sources, dataTypes(root))
+        (all, clones.get(), testClones.get(), lists.get(), portLinks.get(),
+          Families.measureWith(Families.productionRead(sources, all.trees), familyTests.get()))
       } finally cpd.shutdown()
     val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
@@ -98,16 +105,18 @@ object QualityReport {
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
       SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
-      PortDecorators.rows(ports) ++ construction.toSeq.flatMap(ConstructionIo.rows))
+      PortDecorators.rows(ports) ++ construction.toSeq.flatMap(ConstructionIo.rows) ++ Families.rows(families, familyLimits))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
-      mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report)))
+      mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report) ++
+      Families.report(families, familyLimits)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
     options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++ ListIdioms.explained(listIdioms) ++
       TypedIds.explained(measurement.stringIds) ++ HandJson.explained(measurement.handJson) ++ PortDecorators.explained(ports) ++
-      construction.toSeq.flatMap(ConstructionIo.explained)))
+      construction.toSeq.flatMap(ConstructionIo.explained) ++ Families.explained(families, familyLimits)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +
+      s"${Families.past(families, familyLimits).size} families past ${familyLimits.score}, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }
 
@@ -145,7 +154,7 @@ object QualityReport {
    *  partial calls, string ids and hand-parsed JSON. */
   final case class Measurement(methods: Map[String, Seq[Measured]], constructors: Map[String, Seq[(String, Safety.Constructor)]],
                                partialCalls: Map[String, Seq[Safety.Finding]], stringIds: Map[String, Seq[Safety.Finding]],
-                               handJson: Map[String, Seq[Safety.Finding]])
+                               handJson: Map[String, Seq[Safety.Finding]], trees: Map[String, scala.meta.Source] = Map.empty)
 
   /** Each source's methods, keyed; a source scalameta cannot parse fails the measure, naming it (a source left out
    *  would be a hole in the ratchet). */
@@ -165,7 +174,7 @@ object QualityReport {
     val measured = measuredTrees
     Measurement(measured.map { case (path, each) => path -> each._1 }.toMap, measured.map { case (path, each) => path -> each._2 }.toMap,
       measured.map { case (path, each) => path -> each._3 }.toMap, measured.map { case (path, each) => path -> each._4 }.toMap,
-      measured.map { case (path, each) => path -> each._5 }.toMap)
+      measured.map { case (path, each) => path -> each._5 }.toMap, parsed.toMap)
   }
 
   /** `<path>:<Owner.Class>.this`, a class's second constructor `#2`, ... in source order. */

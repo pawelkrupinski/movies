@@ -30,6 +30,10 @@
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
+#   family       a family of implementations past the score limit  test/resources/scala-family-baseline.tsv  Design:
+#                (`family <root>` its score, `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` its smells;
+#                quality.Families: CLAUDE.md, "A family of implementations is reviewed as one"); an exception row of
+#                scala-mixed-exceptions.tsv keyed `family <root>` takes every one of the family's kinds
 #   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
 #                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
 #                "No IO at construction")
@@ -81,7 +85,9 @@ LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala so
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # quality.PortDecorators, per source
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS
+FAMILY_COMPONENTS = ("family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")
+FAMILY_KINDS = ("family",) + FAMILY_COMPONENTS  # quality.Families: a family's score, then its smell components
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS
 
 
 def integer(text: str) -> float:
@@ -250,6 +256,24 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             "Move the IO out of the body: a `start()` or a factory the composition root calls, a value read once at the root"
             " and passed in, or a lazy val where reading it later is the honest meaning (CLAUDE.md, \"No IO at"
             " construction\") -- or record it: scripts/quality-report --update, committed with a `Design: <why>` trailer."),
+    Ratchet("family", "test/resources/scala-family-baseline.tsv", "Design", FAMILY_KINDS,
+            """# THE SCALA FAMILY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every family of implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it,
+# production and test (quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
+# whose score passes the design rules' `family-score`, frozen with its smells to be fixed:
+#   limit             family: a family without a row stays at or below it; each component 0
+#   family            <root FQN>, its score: 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10
+#   family-clones     <root FQN>, CPD over the family's members only (30 tokens): each group's members less one
+#   family-concepts   <root FQN>, a helper of one normalised name with similar bodies in several members: the copies less one
+#   family-bypass     <root FQN>, members wrapping a family member that extend the bare abstraction past its forwarding base
+#   family-over-limit <root FQN>, the members' methods past a method limit
+#   family-drift      <root FQN>, test members sharing a clone or a concept with a production member (a fake re-implementing it)
+# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying `Design: <why>`;
+# a family kept on purpose is a `family` row of scala-mixed-exceptions.tsv instead (scripts/ratchet-explain family <root>
+# lists what lies behind a row).""",
+            "Review the family as one (scripts/family-report, scripts/ratchet-explain family <root>): one shared base or decorator"
+            " for a cross-cutting concern, one classifier, fakes sharing the real logic (the writing-fakes skill), each repeated concept"
+            " folded into one place -- or record it: scripts/quality-report --update, committed with a `Design: <why>` trailer."),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:
@@ -278,7 +302,9 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
 def excepted(table_text: str) -> Set[Tuple[str, str]]:
     """The keys the mixed exceptions table holds (`<kind><TAB><key><TAB>...`, a row of a kind the measure holds as an exception): its own, not the baseline's."""
     cells = [line.split("\t") for line in table_text.splitlines() if line.strip() and not line.startswith("#")]
-    return {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
+    held = {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
+    # a family kept on purpose is kept whole: its smell components too
+    return held | {(kind, key) for (k, key) in held if k == "family" for kind in FAMILY_COMPONENTS}
 
 
 def _files(key: str) -> Set[str]:

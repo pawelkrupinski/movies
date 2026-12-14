@@ -205,3 +205,22 @@ object PortLinks {
   def injected(client: java.net.http.HttpClient): java.net.http.HttpClient = client // must not count: private-transport
   def built(): java.net.http.HttpClient = java.net.http.HttpClient.newHttpClient() // must count: private-transport
 }
+
+/** 2026-12-14, the repeated concepts of a family of implementations (quality.Families: CLAUDE.md, "A family of implementations
+ *  is reviewed as one"): two members sharing an accessor's name, or a name alone over different bodies, hold no concept; one
+ *  predicate written into two members is one. */
+object FamilyConcepts {
+  trait Classifier { def accept(code: Int): Boolean }
+  final class Strict extends Classifier {
+    def accept(code: Int): Boolean = !overloaded(code) && weight(code) > 0
+    def label: String = "strict" // must not count: family-concepts
+    def overloaded(code: Int): Boolean = code == 429 || code == 503 || code == 502 || (code >= 520 && code <= 530) // must count: family-concepts
+    def weight(code: Int): Int = Seq(code / 100, code % 100, code % 10).map(_ * 2).sum // must not count: family-concepts
+  }
+  final class Lenient extends Classifier {
+    def accept(code: Int): Boolean = overloaded(code) || weight(code) < 3
+    def label: String = "lenient" // must not count: family-concepts
+    def overloaded(code: Int): Boolean = code == 429 || code == 503 || code == 502 || (code >= 520 && code <= 531) // must count: family-concepts
+    def weight(code: Int): Int = if (code > 499) code.toString.length else List(code).headOption.getOrElse(1) // must not count: family-concepts
+  }
+}

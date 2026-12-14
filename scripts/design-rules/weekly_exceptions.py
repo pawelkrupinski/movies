@@ -14,7 +14,9 @@ that admit it, and the rows it added (`+ <table>: <the row>`: the rows still sta
 the table no longer holds is counted as struck since, not listed). A trailer's commit also lists the rows it ADDED or RAISED in the ratchet baselines
 that trailer admits (WATCHED; a baseline the commit created is one line, a fall is no row). A commit adding an `adapter` row
 to design-rules.tsv is listed too, trailer or not, with the reason from its message. `--standing` instead prints the
-MONTHLY listing: every row standing in the tables that keep an exception on purpose (Table.standing). Exit 0 always.
+MONTHLY listing: every row standing in the tables that keep an exception on purpose (Table.standing). `--families` instead
+prints the families of implementations frozen in scala-family-baseline.tsv, worst score first (the review lanes' work list).
+Exit 0 always.
 
 Each listed commit also shows its EXCEPTION REVIEW's verdict (exception_reviews.py: agentctl's `exception list --all --json`,
 "not reviewed" when agentctl is absent). `--commit SHA --json` (repeatable) is the per-commit mode agentctl's reviewer reads:
@@ -243,6 +245,29 @@ def standing_listing(rev: str, repo: tool_git.GitRepo) -> str:
     return "\n".join(lines) + "\n"
 
 
+FAMILY_BASELINE = "test/resources/scala-family-baseline.tsv"
+FAMILY_TOP = 10
+FAMILY_COMPONENTS = ("family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")
+
+
+def family_lines(baseline: str, top: int = FAMILY_TOP) -> List[str]:
+    """The `top` families of the frozen baseline (quality.Families' rows), worst score first, each with its smell components."""
+    cells = [line.split("\t") for line in baseline.splitlines() if line.strip() and not line.startswith("#")]
+    values = {(c[0], c[1]): c[2] for c in cells if len(c) > 2 and c[0] != "limit"}
+    scored = sorted(((int(v), key) for (kind, key), v in values.items() if kind == "family"), key=lambda s: (-s[0], s[1]))
+    return [f"- `{key}` score {score}: " + ", ".join(f"{kind.removeprefix('family-')} {values.get((kind, key), '0')}" for kind in FAMILY_COMPONENTS)
+            for score, key in scored[:top]]
+
+
+def family_listing(rev: str, repo: tool_git.GitRepo) -> str:
+    """THE FAMILY WORK LIST (CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14): the frozen
+    families worst first, read from the baseline at `rev` (no sbt run), for a review lane per top family."""
+    listed = family_lines(trailers.text_at(rev, FAMILY_BASELINE, repo))
+    return "\n".join([f"# Families of implementations to review (on {rev})", "", *(listed or ["- none"]), "",
+                      "Each is reviewed as one (scripts/family-report; scripts/ratchet-explain family <root>): a shared base or"
+                      " decorators, one classifier, fakes sharing the real logic, repeated concepts folded."]) + "\n"
+
+
 SPLIT_PREFIX = "split of"
 
 
@@ -308,6 +333,7 @@ def parse_arguments(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--since", default="7d")
     parser.add_argument("--rev", default="")
     parser.add_argument("--standing", action="store_true")
+    parser.add_argument("--families", action="store_true", help="the frozen families of implementations, worst first")
     parser.add_argument("--commit", action="append", default=[], metavar="SHA",
                         help="with --json: this commit's escapes, one JSON list over every --commit given")
     parser.add_argument("--json", action="store_true")
@@ -323,6 +349,9 @@ def main(argv: List[str]) -> int:
     git, repo = tool_git.Git.here(), tool_git.SubprocessGitRepo.here()
     if args.standing:
         sys.stdout.write(standing_listing(rev, repo))
+        return 0
+    if args.families:
+        sys.stdout.write(family_listing(rev, repo))
         return 0
     if args.commit:
         records = commit_records(args.commit, rev, git, repo)

@@ -110,6 +110,7 @@ MOVIES = Repo("movies", (
     Baseline("test/resources/scala-ports-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-construction-baseline.tsv", "design", "scala"),
     Baseline("test/resources/test-duplication-baseline.tsv", "design", "scala"),
+    Baseline("test/resources/scala-family-baseline.tsv", "design", "scala"),
     Baseline("test/resources/shell-baseline.tsv", "migration", "shell"),
 ), {
     ("quality", "scala"): FUNCTION_KINDS + ("fanout", "distance", "cycle-edge", "datafanout", "databag"),
@@ -122,7 +123,8 @@ MOVIES = Repo("movies", (
     ("quality", "twirl"): CONFIG_KINDS,
     ("migration", "shell"): SHELL_KINDS,
     ("design", "scala"): NAMING + ("mixed", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id", "hand-json", "construction-io", "test-copies", "list-empty", "list-append",
-                          "port-bare-impl", "private-transport", "port-subclass-client"),
+                          "port-bare-impl", "private-transport", "port-subclass-client",
+                          "family", "family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift"),
     ("design", "py"): NAMING + MODULE_DESIGN + ("dircycle", "databag", "datafanout"),
     ("design", "js"): NAMING + MODULE_DESIGN,
 })

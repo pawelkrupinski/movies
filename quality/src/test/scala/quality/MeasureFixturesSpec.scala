@@ -9,7 +9,8 @@ import org.scalatest.matchers.should.Matchers
 
 /** The measures' negative fixtures, second half: the `mixed`, `clock-reads` and `repeat-reads` rows and the safety rows
  *  (`swallowed-error`, `partial-call`, `boolean-parameter`, `parameters`: quality.Safety) and the `string-id` rows
- *  (quality.TypedIds), the `hand-json` rows (quality.HandJson) and the `list-empty` / `list-append` rows (quality.ListIdioms) and the ports' rows (quality.PortDecorators) measured over
+ *  (quality.TypedIds), the `hand-json` rows (quality.HandJson), the `list-empty` / `list-append` rows (quality.ListIdioms), the ports'
+ *  rows (quality.PortDecorators) and a family's repeated concepts (`family-concepts`, quality.Families) measured over
  *  common's tools.measurefixture source (FalsePositives.scala) and its effect sites (test/resources/measure-fixtures/
  *  effect-sites.tsv, which common's MeasureFixturesSpec holds to the class files). Every method marked
  *  `// must count: <kind>` is a row of that kind, every one marked `// must not count: <kind>` is none: one pair a false
@@ -39,7 +40,15 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
     ("list-empty" -> ListIdioms.empties(tree).flatMap(f => methodSpanning(f.line)).toSet) +
     ("list-append" -> ListIdioms.appends(tree).flatMap(f => methodSpanning(f.line)).toSet) ++
     PortDecorators.of(tree, PortDecorators.registry(lines("test/resources/design-rules.tsv")))
-      .map { case (kind, found) => kind -> found.flatMap(f => methodSpanning(f.line)).toSet }
+      .map { case (kind, found) => kind -> found.flatMap(f => methodSpanning(f.line)).toSet } +
+    ("family-concepts" -> familyConcepts)
+
+  /** The helpers a family's repeated concepts count (quality.Families), as the methods they are. */
+  private lazy val familyConcepts: Set[String] = {
+    val types = Families.typesOf(Families.Source(path, source, production = true), tree)
+    Families.families(types).flatMap(f => Families.conceptsOf(f.bases ++ f.members, f.contract))
+      .flatMap(_.copies.flatMap { case (_, helper) => methodSpanning(helper.line) }).toSet
+  }
 
   private lazy val tree = MethodMeasures.parse(path, source).fold(fail(_), identity)
 
@@ -72,7 +81,7 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   "the fixture" should "hold a pair, a shape that must count and one that must not, for every kind" in {
     markers.groupBy(_._2).map { case (kind, ms) => kind -> ms.map(_._3).toSet } shouldBe
       Seq("mixed", "clock-reads", "repeat-reads", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id", "hand-json", "list-empty", "list-append",
-        "port-bare-impl", "private-transport", "port-subclass-client").map(_ -> Set(true, false)).toMap
+        "port-bare-impl", "private-transport", "port-subclass-client", "family-concepts").map(_ -> Set(true, false)).toMap
   }
 
   "every marked method" should "count exactly as its marker says" in {

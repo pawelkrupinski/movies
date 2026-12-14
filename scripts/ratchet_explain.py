@@ -19,6 +19,9 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
                                      each link of a port's chain off its forwarding base, transport built by hand or client
                                      subclassing the port: where, and what (quality.PortDecorators)
   construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
+  family <root FQN>                  a family of implementations: its score and components, then its bases, members, the
+                                     clones between members, repeated concepts, bypassing members, methods over a limit and
+                                     drifting fakes (quality.Families)
   fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
   datafanout <class>                 the data types counted
   databag <type>                     the types a data type references, each with its verdict
@@ -49,7 +52,7 @@ TOOL = "ratchet-explain"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters", "list-empty", "list-append")
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
-QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id", "hand-json") + PORT_KINDS
+QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id", "hand-json") + PORT_KINDS + ("family",)
 COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
 # each measure: its tool, and the baseline and exception tables its rows are held to
 MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv"),
@@ -60,7 +63,7 @@ HAND_JSON_BASELINE = "test/resources/scala-hand-json-baseline.tsv"  # hand-json'
 FINDING_KINDS = SAFETY_KINDS + ("string-id", "hand-json") + PORT_KINDS  # the kinds explained by their findings
 # a kind held to a baseline of its own, not its measure's
 BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TYPED_IDS_BASELINE, "hand-json": HAND_JSON_BASELINE,
-             "construction-io": "test/resources/scala-construction-baseline.tsv",
+             "construction-io": "test/resources/scala-construction-baseline.tsv", "family": "test/resources/scala-family-baseline.tsv",
              **{kind: "test/resources/scala-ports-baseline.tsv" for kind in PORT_KINDS}}
 
 
@@ -234,8 +237,28 @@ def explain_construction(key: str, lines: List[List[str]]) -> List[str]:
     return out + [f"    {r[3]}  in {cell(r, 4)}\n      {cell(r, 5)}" for r in lines]
 
 
+# a family's findings, in the order they print, each with its heading
+FAMILY_SECTIONS = (("base", "bases"), ("forwarding-base", "forwarding bases"), ("member", "members"),
+                   ("clone", "clones between members"), ("concept", "repeated concepts"), ("bypass", "bypassing members"),
+                   ("over-limit", "methods past a limit"), ("drift", "fakes drifting from production"))
+
+
+def explain_family(key: str, lines: List[List[str]]) -> List[str]:
+    """A family's score, then each kind of finding behind it (explain.tsv's `family` lines of the key)."""
+    score = next((cell(r, 4) for r in lines if r[2] == "score"), "?")
+    out = [f"family {key}: score {score}"]
+    for what, title in FAMILY_SECTIONS:
+        found = [r for r in lines if r[2] == what]
+        if found:
+            out.append(f"  {title} ({len(found)}):")
+            out += [f"    {cell(r, 3)}  {cell(r, 4)}" for r in found]
+    return out
+
+
 def quality_body(r: Request, key: str, lines: List[List[str]]) -> List[str]:
     mine = [row for row in lines if row[1] == key]
+    if r.kind == "family":
+        return explain_family(key, mine)
     if r.kind in FINDING_KINDS:
         return explain_findings(r.kind, key, mine)
     if r.kind == "construction-io":

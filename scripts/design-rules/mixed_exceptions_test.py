@@ -107,6 +107,16 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.except_(kind="hand-json", key=other, limit="1", why=why)
         self.fails(rows(f"hand-json\t{other}\t1"), "hand-json", other, "only")
 
+    def test_a_family_kept_on_purpose_is_keyed_by_its_roots_name(self) -> None:
+        """CLAUDE.md, "A family of implementations is reviewed as one" (2026-12-14): a family row is keyed by its root's FQN, held
+        to its score; a path for a key is refused."""
+        why = "pipeline port: its members are the stages it sequences, each a distinct reading of one listing"
+        self.except_(kind="family", key="services.identity.AnswerSource", limit="103", why=why)
+        self.assertEqual(0, self.check(rows("family\tservices.identity.AnswerSource\t103"))[0])
+        self.fails(rows("family\tservices.identity.AnswerSource\t104"), "past its exemption's limit 103")
+        self.except_(kind="family", key="worker/a/B.scala:B", limit="12", why=why)
+        self.fails(rows("family\tworker/a/B.scala:B\t12"), "family<TAB><root FQN>")
+
     def test_an_unknown_kind_and_an_unsorted_or_single_clone_key_are_refused(self) -> None:
         self.except_(kind="lines")
         self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / test-copies / swallowed-error")

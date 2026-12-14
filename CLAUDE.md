@@ -742,6 +742,35 @@ def record(event: Event): Unit = state.updateAndGet(Snapshot.withEvent(_, event)
 (storage, HTTP backend, clock), never in the rules; a fake that re-implements logic lets tests pass while real code
 is broken. Read the `writing-fakes` skill before writing any `Fake*` / `Stub*` / `InMemory*`.
 
+**A family of implementations is reviewed as one** (the owner, 2026-12-14: "whenever a class is complex enough, its
+implementations are messy and smelly and numerous etc (come up with the right rule)"; every language). A FAMILY is an open
+trait or abstract class (not sealed, declaring an abstract member) with every class, object, anonymous instance and spec-local
+stub reaching it, production and test (`*/src/{main,test,it,page}`, testkit, itkit). A sub-abstraction folds into the topmost
+one. One member set under several roots is one family. A registry is no family: most of its members hold no def (a venue
+roster, a source's cases). The smell lives in the family, not the file: HttpFetch's ~160 implementations held five failure
+classifiers, six request journals, four gap leaves and four outcome memories while every file passed every per-file measure.
+Its measures (`quality.Families`):
+- its MEMBERS;
+- CLONES: CPD over its members only, at 30 tokens;
+- repeated CONCEPTS: a helper of one normalised name with similar bodies in several members (a fifth `isOverload`);
+- BYPASS: a member wrapping the family's type that extends the bare abstraction while a forwarding base exists;
+- OVER-LIMIT methods;
+- DRIFT: a test member sharing a clone or concept with a production one (a fake re-implementing the real logic).
+
+SCORE = 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10. Fix it as a family: one shared base or
+decorator per cross-cutting concern, one classifier, fakes sharing the real logic (`writing-fakes`), each repeated concept
+folded into one place. Good: `final class Counting(delegate: HttpFetch) extends ForwardingHttpFetch(delegate)` over the one
+request journal, and one failure classifier every layer reads. Bad: a spec-local `class Counting(d: HttpFetch) extends HttpFetch`
+with its own `isOverload` copied from `RetryingHttpFetch`. Enforced: a family of `family-min` members (5), or `family-min-cloned`
+(3) when two share a clone (`design-rules.tsv`), past `family-score` (10) is a `family <root FQN>` row of
+`test/resources/scala-family-baseline.tsv` beside its `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` rows,
+frozen 2026-12-14 and only falling (the fall lock). A new family past the limit, or a row rising, needs `Design: <why>`. A family
+kept on purpose is a dated `family` row of `scala-mixed-exceptions.tsv` under `Design:`, which keeps its components too.
+`scripts/family-report` ranks the families (the work list: a review lane per top family). The weekly `coupling-exemptions.yml`
+issue lists the frozen ones (`weekly_exceptions.py --families`). `scripts/ratchet-explain family <root>` lists the members,
+clones, concepts, bypasses and drift behind a row. Scala is measured now; Python Protocol/ABC and TS interfaces, through the
+design-rules extractors, are a follow-up.
+
 ## Log levels: ERROR means someone must act
 
 **ERROR is a failure that needs someone to act; WARN is a failure the code handles by policy** (the owner, 2026-12-07: a

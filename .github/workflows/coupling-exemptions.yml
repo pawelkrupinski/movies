@@ -49,6 +49,7 @@ jobs:
         outputs:
             found: ${{ steps.list.outputs.found }}
             kept: ${{ steps.standing.outputs.kept }}
+            families: ${{ steps.families.outputs.families }}
         steps:
             - uses: actions/checkout@v5
               with:
@@ -81,6 +82,15 @@ jobs:
                   { echo; cat "$RUNNER_TEMP/standing.md"; } >> "$GITHUB_STEP_SUMMARY"
                   kept="$(grep -c '^- .*(added ' "$RUNNER_TEMP/standing.md" || true)"
                   [ "$kept" -eq 0 ] || echo "kept=$kept mixed method(s) or clock-read call chain(s) kept as exceptions, each with its reason in the run's summary (scripts/design-rules/weekly_exceptions.py --standing); strike any you do not accept" >> "$GITHUB_OUTPUT"
+            # The families of implementations to review (the owner, 2026-12-14; CLAUDE.md, "A family of implementations is reviewed
+            # as one"): the frozen ones worst first, from scala-family-baseline.tsv, so each week's issue names the next review lanes.
+            - name: List the families of implementations to review
+              id: families
+              run: |
+                  scripts/design-rules/weekly_exceptions.py --families > "$RUNNER_TEMP/families.md"
+                  { echo; cat "$RUNNER_TEMP/families.md"; } >> "$GITHUB_STEP_SUMMARY"
+                  families="$(grep -c '^- `' "$RUNNER_TEMP/families.md" || true)"
+                  [ "$families" -eq 0 ] || echo "families=$families families of implementations to review, worst first, in the run's summary (scripts/design-rules/weekly_exceptions.py --families; scripts/family-report)" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
@@ -138,8 +148,8 @@ jobs:
             - uses: ./.github/actions/report-scheduled-run
               with:
                   failed: ${{ contains(needs.*.result, 'failure') }}
-                  alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.kept != '' || needs.slack.outputs.stale != '' }}
-                  found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.kept }} ${{ needs.slack.outputs.stale }}
+                  alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.kept != '' || needs.exemptions.outputs.families != '' || needs.slack.outputs.stale != '' }}
+                  found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.kept }} ${{ needs.exemptions.outputs.families }} ${{ needs.slack.outputs.stale }}
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

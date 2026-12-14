@@ -15,6 +15,9 @@ keyed by a source, quality.PortDecorators): a `mixed` method (CLAUDE.md, "Side e
   partial-call<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why the source keeps them><TAB><limit: its partial calls>
   string-id<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why its ids stay strings: a wire shape><TAB><limit: its string ids>
   construction-io<TAB><path>:<Type><TAB><added YYYY-MM-DD><TAB><role>: <why it builds its resource itself><TAB><limit: its sites>
+  family<TAB><root FQN><TAB><added YYYY-MM-DD><TAB><role>: <why the family stays as it is><TAB><limit: its score>
+      (a family of implementations kept on purpose, quality.Families: CLAUDE.md, "A family of implementations is reviewed as one";
+      the row keeps the family whole, its smell components too)
   hand-json<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why it walks JSON by hand><TAB><limit: its hand reads>
       (THE TWO HAND-JSON EXCEPTIONS, the owner, 2026-12-14: only a source of HAND_JSON_SOURCES, the JSON-LD flattening, which has
       no fixed schema to decode into, and TmdbStore's JSON-to-BSON conversion, whose stored format stays stable; a row for any other source is refused -- its JSON is decoded into a case class)
@@ -48,7 +51,8 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
-KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS  # its EXCEPTED_KINDS
+FAMILY_KINDS = ("family",)  # a family of implementations kept on purpose, keyed by its root's FQN (quality.Families)
+KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + FAMILY_KINDS  # its EXCEPTED_KINDS
 PER_SOURCE = ("partial-call", "string-id", "hand-json") + PORT_KINDS  # the kinds keyed by a source
 # The JSON-LD flattening (the owner, 2026-12-14). JsonText's `parsed` was named too "if it stays" for JSON-LD alone; it still
 # serves other decoders (callers to move to `JsonText.decoded`), so it stays a frozen baseline row instead.
@@ -57,7 +61,7 @@ HAND_JSON_SOURCES = ("common/src/main/scala/tools/JsonLdNodes.scala", "worker/sr
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
 FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id|hand-json|port-bare-impl|private-transport|port-subclass-client><TAB><path>"
-        " | construction-io<TAB><path>:<Type>"
+        " | construction-io<TAB><path>:<Type> | family<TAB><root FQN>"
         " | test-copies<TAB><path>[|<path>..]"
         " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")
 
@@ -66,6 +70,8 @@ def well_formed(cols: Sequence[str]) -> bool:
     """A `copies` key is its sorted file set (two or more paths), a `partial-call` or `string-id` key a source; any other kind's a `<path>:<Owner.method>`."""
     if cols[0] in PER_SOURCE:
         return cols[1].endswith(".scala") and ":" not in cols[1]
+    if cols[0] in FAMILY_KINDS:
+        return all(part.isidentifier() for part in cols[1].split("."))
     if cols[0] == "test-copies":
         paths = cols[1].split("|")  # a group inside one test file has one path
         return all(p.endswith(".scala") for p in paths) and paths == sorted(paths)
