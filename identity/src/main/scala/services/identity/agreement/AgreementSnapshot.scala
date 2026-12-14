@@ -126,12 +126,8 @@ private[agreement] object AgreementSnapshot {
 
   /** A family's answers held in `snapshot`, under the questions that name them
    *  ([[FamilyKeys.AnswerKey.question]]). */
-  private final class Held(inner: FamilyAnswers, snapshot: AgreementSnapshot) extends FamilyAnswers {
-    val family: VoterFamily = inner.family
-    def titled(text: String): Answer[Seq[SourceHit]]     = snapshot.familyAnswer(family, FamilyKeys.Titled(family, text).question)(inner.titled(text))
-    def directedBy(name: String): Answer[Seq[SourceHit]] = snapshot.familyAnswer(family, FamilyKeys.Directed(family, name).question)(inner.directedBy(name))
-    def record(id: String): Answer[Option[SourceRecord]] = snapshot.familyAnswer(family, FamilyKeys.Record(family, id).question)(inner.record(id))
-    override def showing(venue: String): Answer[Seq[Showing]] = snapshot.familyAnswer(family, FamilyKeys.Programme(family, venue).question)(inner.showing(venue))
-    override def fresh(question: String): Boolean = snapshot.familyFresh(family, question)(inner.fresh(question))
+  private final class Held(inner: FamilyAnswers, snapshot: AgreementSnapshot) extends ForwardingFamilyAnswers(inner) {
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = snapshot.familyAnswer(family, key.question)(super.around(key))
+    override def fresh(question: String): Boolean = snapshot.familyFresh(family, question)(super.fresh(question))
   }
 }

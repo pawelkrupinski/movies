@@ -110,14 +110,8 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
    *  the answer filed, in the rounds of [[InlineAsker.askedInline]]. */
   private def inlineAsks() = {
     val answered = new java.util.concurrent.atomic.AtomicBoolean(false)
-    val rt = new FamilyAnswers {
-      val family: VoterFamily = VoterFamily.RottenTomatoes
-      private val held = new HeldFamilyAnswers(family, Map("klondike_2022" -> SourceRecord(Film("Klondike", None, Nil, Some(2022), Some(100), Some(Seq("Maryna Er Gorbach")), None, None))))
-      def titled(text: String)     = if (answered.get) held.titled(text) else Answer.Unknown
-      def directedBy(name: String) = if (answered.get) held.directedBy(name) else Answer.Unknown
-      def record(id: String)       = if (answered.get) held.record(id) else Answer.Unknown
-      override def fresh(question: String) = answered.get
-    }
+    val rt = new LateFamilyAnswers(VoterFamily.RottenTomatoes,
+      Map("klondike_2022" -> SourceRecord(Film("Klondike", None, Nil, Some(2022), Some(100), Some(Seq("Maryna Er Gorbach")), None, None))), answered.get)
     val dune   = FilmTable.listing(KinoMuza, "Dune", year = Some(2021))
     val first  = Seq(Seq(dune) -> Option(438631))
     val s      = stage(agreeing() + (VoterFamily.RottenTomatoes -> rt), tmdbOf = klondikeFind, askNow = (_, _) => answered.set(true))

@@ -26,13 +26,9 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
 
   /** `before`'s answer to each question the first time it is read, `after`'s every time since: a filing landing right
    *  after the first read. */
-  private final class RefiledAfterFirstRead(before: FamilyAnswers, after: FamilyAnswers) extends FamilyAnswers {
+  private final class RefiledAfterFirstRead(before: FamilyAnswers, after: FamilyAnswers) extends ForwardingFamilyAnswers(before) {
     private val read = mutable.Set.empty[String]
-    private def source(question: String): FamilyAnswers = if (read.add(question)) before else after
-    val family: VoterFamily = before.family
-    def titled(text: String): Answer[Seq[SourceHit]]     = source(s"title|$text").titled(text)
-    def directedBy(name: String): Answer[Seq[SourceHit]] = source(s"director|$name").directedBy(name)
-    def record(id: String): Answer[Option[SourceRecord]] = source(s"record|$id").record(id)
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key.readFrom(if (read.add(key.question)) before else after)
   }
 
   "One apply" should "read one version of a family's answer filed again while it runs, and the next apply the new one" in {

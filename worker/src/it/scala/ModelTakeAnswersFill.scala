@@ -5,7 +5,7 @@ import services.agreementasks.{AgreementQuestions, PosterAnswerStore}, services.
 import services.identity._
 import services.identity.measures.{Listing, PosterEvidence, ResolverDecision}
 
-import services.identity.agreement.{FamilyAnswers, FamilyIdentification, FamilyResolveKeys, FamilyVerdict, SourceHit, SourceRecord}
+import services.identity.agreement.{FamilyAnswers, FamilyIdentification, FamilyKeys, FamilyResolveKeys, FamilyVerdict, ForwardingFamilyAnswers}
 import services.identity.vocabulary.VoterFamily
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
@@ -60,14 +60,13 @@ object ModelTakeAnswersFill {
     finally storages.foreach(s => Try(s.close()))
   }
 
-  /** A family's answers that note every question still open — what a round asks. */
-  private final class Recording(inner: FamilyAnswers, open: java.util.Set[(VoterFamily, String)]) extends FamilyAnswers {
-    def family: VoterFamily = inner.family
-    private def note[A](question: String, a: Answer[A]): Answer[A] = { if (a == Answer.Unknown) open.add(family -> question); a }
-    def titled(text: String): Answer[Seq[SourceHit]]     = note(s"title|$text", inner.titled(text))
-    def directedBy(name: String): Answer[Seq[SourceHit]] = note(s"director|$name", inner.directedBy(name))
-    def record(id: String): Answer[Option[SourceRecord]] = note(s"record|$id", inner.record(id))
-    override def fresh(question: String): Boolean = inner.fresh(question)
+  /** A family's answers that note every question still open, a venue's programme too — what a round asks. */
+  private[integration] final class OpenNoting(inner: FamilyAnswers, open: java.util.Set[(VoterFamily, String)]) extends ForwardingFamilyAnswers(inner) {
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = {
+      val answer = super.around(key)
+      if (answer == Answer.Unknown) open.add(family -> key.question)
+      answer
+    }
   }
 
   private def country(l: DecorationCorpora.Loaded, harness: settings.HarnessConfiguration, cache: Path, out: Path, rounds: Int,
@@ -99,7 +98,7 @@ object ModelTakeAnswersFill {
     def verdictsOf(open: java.util.Set[(VoterFamily, String)]): Seq[Seq[FamilyVerdict]] = asking.map { listings =>
       pool.submit(new java.util.concurrent.Callable[Seq[FamilyVerdict]] {
         def call(): Seq[FamilyVerdict] = families.flatMap { family =>
-          Try(new FamilyIdentification(c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(new Recording(store.answers(family), open), l.lookups)).answered).toOption.flatten
+          Try(new FamilyIdentification(c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(new OpenNoting(store.answers(family), open), l.lookups)).answered).toOption.flatten
         }
       })
     }.map(_.get())

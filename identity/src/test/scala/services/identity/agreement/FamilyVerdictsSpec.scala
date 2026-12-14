@@ -23,12 +23,9 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
   private val bare       = Seq(listing(KinoMuza, "Klondike", year = Some(2022)))
 
   /** The family's answers as they stand now: what it holds is switched to file an answer. */
-  private final class Filing(var now: FamilyAnswers) extends FamilyAnswers {
-    val family: VoterFamily = now.family
-    def titled(text: String): Answer[Seq[SourceHit]]     = now.titled(text)
-    def directedBy(name: String): Answer[Seq[SourceHit]] = now.directedBy(name)
-    def record(id: String): Answer[Option[SourceRecord]] = now.record(id)
-    override def fresh(question: String): Boolean        = now.fresh(question)
+  private final class Filing(var now: FamilyAnswers) extends ForwardingFamilyAnswers(now) {
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key.readFrom(now)
+    override def fresh(question: String): Boolean = now.fresh(question)
   }
 
   private def verdicts = FamilyVerdicts.over(NoFilmLookups, normalizer, Map(VoterFamily.Imdb -> IdentityCalibration.resolver))
@@ -101,14 +98,10 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
    *  kept verdict's check -- waits for the others': all read at the same moment, or none returns. */
   private def atOnce(kept: FamilyVerdicts, clusters: Seq[Seq[Listing]]) = {
     val meeting = new java.util.concurrent.CyclicBarrier(clusters.size)
-    final class Meeting(inner: FamilyAnswers) extends FamilyAnswers {
-      val family: VoterFamily = inner.family
+    final class Meeting(inner: FamilyAnswers) extends ForwardingFamilyAnswers(inner) {
       private val met = new java.util.concurrent.atomic.AtomicBoolean(false) // this cluster's own: one meeting each
       private def meet(): Unit = if (met.compareAndSet(false, true)) { val _ = meeting.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
-      def titled(text: String): Answer[Seq[SourceHit]]     = { meet(); inner.titled(text) }
-      def directedBy(name: String): Answer[Seq[SourceHit]] = { meet(); inner.directedBy(name) }
-      def record(id: String): Answer[Option[SourceRecord]] = { meet(); inner.record(id) }
-      override def fresh(question: String): Boolean        = inner.fresh(question)
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { meet(); super.around(key) }
     }
     val pool    = java.util.concurrent.Executors.newFixedThreadPool(clusters.size)
     try clusters.map(listings => pool.submit(() => through(kept, listings, new Meeting(held)))).map(_.get(tools.SpecTimeouts.Run.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))

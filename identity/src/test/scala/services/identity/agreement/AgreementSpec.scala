@@ -552,11 +552,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val bare  = Seq(listing(KinoMuza, "Klondike"))
     val held  = new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("a" -> SourceRecord(klondike2022), "b" -> SourceRecord(klondike1932)))
     val asked = scala.collection.mutable.ArrayBuffer.empty[String]
-    val counted = new FamilyAnswers {
-      val family: VoterFamily = held.family
-      def titled(text: String)     = { asked += s"title|$text"; held.titled(text) }
-      def directedBy(name: String) = { asked += s"director|$name"; held.directedBy(name) }
-      def record(id: String)       = held.record(id)
+    val counted = new ForwardingFamilyAnswers(held) {
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
+        case _: FamilyKeys.Titled | _: FamilyKeys.Directed => asked += key.question; super.around(key)
+        case _                                            => super.around(key)
+      }
     }
     val verdict = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(counted, NoFilmLookups))
     verdict.answered.map(_.pick) shouldBe Some(None)

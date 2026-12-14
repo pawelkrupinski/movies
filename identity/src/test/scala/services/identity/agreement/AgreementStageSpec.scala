@@ -49,11 +49,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
 
   /** `families`, each counting in `onAsk` every question put to it. */
   private def counted(families: Map[VoterFamily, FamilyAnswers], onAsk: () => Unit): Map[VoterFamily, FamilyAnswers] =
-    families.map { case (family, answers) => family -> new FamilyAnswers {
-      val family: VoterFamily = answers.family
-      def titled(text: String)     = { onAsk(); answers.titled(text) }
-      def directedBy(name: String) = { onAsk(); answers.directedBy(name) }
-      def record(id: String)       = { onAsk(); answers.record(id) }
+    families.map { case (family, answers) => family -> new ForwardingFamilyAnswers(answers) {
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { onAsk(); super.around(key) }
     } }
 
   /** Klondike (2022) billed at three venues, each its own unmatched cluster. */
@@ -581,13 +578,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
 
   it should "come to the same decisions without reading an answer, handed the same decisions while nothing was filed" in {
     var reads = 0
-    val counting = agreeing().map { case (family, answers) => family -> new FamilyAnswers {
-      val family: VoterFamily = answers.family
-      def titled(text: String)     = { reads += 1; answers.titled(text) }
-      def directedBy(name: String) = { reads += 1; answers.directedBy(name) }
-      def record(id: String)       = { reads += 1; answers.record(id) }
-    } }
-    val stage = agreedStage(counting, new InMemoryAgreementVerdicts)
+    val stage = agreedStage(counted(agreeing(), () => reads += 1), new InMemoryAgreementVerdicts)
     val model = resolution
     val first = stage.apply(model, listingOf, version = 1)
     val readFirst = reads
@@ -634,14 +625,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val passes = scala.collection.mutable.ArrayBuffer.empty[AgreementStage.Applied]
     var reads  = 0
     var imdb   = Map("tt16315948" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))
-    val families = agreeing().map { case (family, answers) => family -> (new FamilyAnswers {
-      val family: VoterFamily = answers.family
-      private def held = if (family == VoterFamily.Imdb) new HeldFamilyAnswers(family, imdb) else answers
-      def titled(text: String)     = { reads += 1; held.titled(text) }
-      def directedBy(name: String) = { reads += 1; held.directedBy(name) }
-      def record(id: String)       = { reads += 1; held.record(id) }
+    val families = counted(agreeing().map { case (voter, answers) => voter -> (new ForwardingFamilyAnswers(answers) {
+      private def held = if (voter == VoterFamily.Imdb) new HeldFamilyAnswers(voter, imdb) else answers
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key.readFrom(held)
       override def fresh(question: String) = held.fresh(question)
-    }: FamilyAnswers) }
+    }: FamilyAnswers) }, () => reads += 1)
     var filed = Set.empty[String]
     val stage = agreedStage(families, new InMemoryAgreementVerdicts, metrics = passes += _, changes = _ => Some(filed))
     stage.apply(resolution, listingOf, version = 1).decisions.head.film shouldBe Some(TmdbId(913760))
@@ -736,13 +724,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     verdicts.all() should not be empty
     var filmwebAsked = 0
     val filmweb      = agreeing()(VoterFamily.Filmweb)
-    val counted      = new FamilyAnswers {
-      val family: VoterFamily = filmweb.family
-      def titled(text: String)     = { filmwebAsked += 1; filmweb.titled(text) }
-      def directedBy(name: String) = { filmwebAsked += 1; filmweb.directedBy(name) }
-      def record(id: String)       = { filmwebAsked += 1; filmweb.record(id) }
-    }
-    stageOf(withoutFilmweb + (VoterFamily.Filmweb -> counted)).apply(resolution, listingOf, version = 1)
+    val countedFilmweb = counted(Map(VoterFamily.Filmweb -> filmweb), () => filmwebAsked += 1)
+    stageOf(withoutFilmweb ++ countedFilmweb).apply(resolution, listingOf, version = 1)
     filmwebAsked should be > 0
     stageOf(withoutFilmweb).decidedUnder should not be stageOf(agreeing()).decidedUnder
     stageOf(withoutFilmweb).decidedUnder shouldBe stageOf(withoutFilmweb).decidedUnder
@@ -869,21 +852,20 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   }
 
   /** A family whose answers come as `isAnswered` says, each title search of IMDb's counted in `resolves`. */
-  private final class Flipping(val family: VoterFamily, records: Map[String, SourceRecord], isAnswered: => Boolean, resolves: () => Unit = () => ())
-      extends FamilyAnswers {
-    private def held = new HeldFamilyAnswers(family, records, unanswered = !isAnswered)
-    def titled(text: String)     = { resolves(); held.titled(text) }
-    def directedBy(name: String) = held.directedBy(name)
-    def record(id: String)       = held.record(id)
-    override def fresh(question: String) = held.fresh(question)
+  private final class Flipping(of: VoterFamily, records: Map[String, SourceRecord], isAnswered: => Boolean, resolves: () => Unit = () => ())
+      extends ForwardingFamilyAnswers(new LateFamilyAnswers(of, records, isAnswered)) {
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
+      case _: FamilyKeys.Titled => resolves(); super.around(key)
+      case _                    => super.around(key)
+    }
   }
 
   /** `inner`, its title searches answered only for the titles in `answered`, every other one not asked yet. */
-  private final class TitledOnly(inner: FamilyAnswers, answered: scala.collection.Set[String]) extends FamilyAnswers {
-    val family: VoterFamily = inner.family
-    def titled(text: String)     = if (answered(text)) inner.titled(text) else Answer.Unknown
-    def directedBy(name: String) = inner.directedBy(name)
-    def record(id: String)       = inner.record(id)
+  private final class TitledOnly(inner: FamilyAnswers, answered: scala.collection.Set[String]) extends ForwardingFamilyAnswers(inner) {
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
+      case FamilyKeys.Titled(_, text) if !answered(text) => Answer.Unknown
+      case _                                             => super.around(key)
+    }
     override def fresh(question: String) = !question.startsWith("title|") || answered(question.stripPrefix("title|"))
   }
 
@@ -1011,13 +993,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   // cluster's inline ask filed that record in — a take that moved where none of its inputs did.
   it should "ask inline the questions a new cluster's answers lead to, and take what they answer in its first take" in {
     val answered = scala.collection.mutable.Set.empty[String]
-    val rt = new FamilyAnswers {
-      val family: VoterFamily = VoterFamily.RottenTomatoes
-      private val held = new HeldFamilyAnswers(family, Map("klondike_2022" -> SourceRecord(klondike)))
-      private def when[A](question: String)(answer: => Answer[A]): Answer[A] = if (answered(question)) answer else Answer.Unknown
-      def titled(text: String)     = when(s"title|$text")(held.titled(text))
-      def directedBy(name: String) = when(s"director|$name")(held.directedBy(name))
-      def record(id: String)       = when(s"record|$id")(held.record(id))
+    val rt = new ForwardingFamilyAnswers(new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("klondike_2022" -> SourceRecord(klondike)))) {
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = if (answered(key.question)) super.around(key) else Answer.Unknown
       override def fresh(question: String) = answered(question)
     }
     val asked = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]

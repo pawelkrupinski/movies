@@ -3,7 +3,7 @@ package services.identity
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.agreement.{FamilyAnswers, SourceHit, SourceRecord}
+import services.identity.agreement.{FamilyAnswers, FamilyKeys, ForwardingFamilyAnswers}
 import tools.UnmatchedClusters
 
 import java.nio.charset.StandardCharsets
@@ -62,12 +62,8 @@ class NonFilmEventsFixtureSpec extends AnyFlatSpec with Matchers with tools.Coun
   "the agreement stage" should "ask no family and hash no poster for a non-film event cluster" in {
     val asked   = new ConcurrentHashMap[String, java.lang.Boolean]()
     val hashed  = new ConcurrentHashMap[String, java.lang.Boolean]()
-    def counted(answers: FamilyAnswers): FamilyAnswers = new FamilyAnswers {
-      val family = answers.family
-      def titled(text: String): Answer[Seq[SourceHit]]     = { asked.put(s"${family.label}|title|$text", true); answers.titled(text) }
-      def directedBy(name: String): Answer[Seq[SourceHit]] = { asked.put(s"${family.label}|director|$name", true); answers.directedBy(name) }
-      def record(id: String): Answer[Option[SourceRecord]] = { asked.put(s"${family.label}|record|$id", true); answers.record(id) }
-      override def fresh(question: String): Boolean        = answers.fresh(question)
+    def counted(answers: FamilyAnswers): FamilyAnswers = new ForwardingFamilyAnswers(answers) {
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { asked.put(s"${family.label}|${key.question}", true); super.around(key) }
     }
     def postersCounted(posters: PosterAnswers): PosterAnswers = new PosterAnswers {
       def venue(url: String): Answer[Option[PosterHash]] = { hashed.put(s"venue|$url", true); posters.venue(url) }

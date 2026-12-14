@@ -28,17 +28,16 @@ final class CorrectionWorld {
   def answers(): Unit = { posterFiled = true; familyFiled = true; file(s"poster|venue|$joinedPoster", "imdb|title|Klub Konesera: Lalka") }
 
   private def joinedQuestion(question: String) = question.toLowerCase(java.util.Locale.ROOT).contains("klub")
-  private def family(of: VoterFamily, inner: FamilyAnswers): FamilyAnswers = new FamilyAnswers {
-    val family: VoterFamily = of
-    private def gated[A](question: String)(answer: => Answer[A]): Answer[A] = if (joinedQuestion(question) && !familyFiled) Answer.Unknown else answer
-    def titled(text: String): Answer[Seq[SourceHit]]     = gated(text)(inner.titled(text))
-    def directedBy(name: String): Answer[Seq[SourceHit]] = inner.directedBy(name)
-    def record(id: String): Answer[Option[SourceRecord]] = inner.record(id)
-    override def fresh(question: String): Boolean        = !(joinedQuestion(question) && !familyFiled) && inner.fresh(question)
+  private def family(inner: FamilyAnswers): FamilyAnswers = new ForwardingFamilyAnswers(inner) {
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
+      case FamilyKeys.Titled(_, text) if joinedQuestion(text) && !familyFiled => Answer.Unknown
+      case _                                                                  => super.around(key)
+    }
+    override def fresh(question: String): Boolean = !(joinedQuestion(question) && !familyFiled) && super.fresh(question)
   }
   private val families: Map[VoterFamily, FamilyAnswers] = VoterFamily.values.map { f =>
     val held = if (f == VoterFamily.Imdb || f == VoterFamily.Wiki) new HeldFamilyAnswers(f, Map("x" -> has)) else new HeldFamilyAnswers(f, Map.empty)
-    f -> family(f, held)
+    f -> family(held)
   }.toMap
   private val posters: PosterAnswers = new PosterAnswers {
     def venue(url: String): Answer[Option[PosterHash]] =

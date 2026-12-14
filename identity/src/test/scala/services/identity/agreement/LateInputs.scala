@@ -142,16 +142,17 @@ object LateInputs {
       case _                                          => ()
     }
 
-    private def family(of: VoterFamily, inner: FamilyAnswers): FamilyAnswers = new FamilyAnswers {
-      val family: VoterFamily = of
-      private def q(question: String) = Input.Agreement(Question.Family(of, question))
-      def titled(text: String): Answer[Seq[SourceHit]]     = gate(q(s"title|$text"), Seq.empty[SourceHit])(inner.titled(text))
-      def directedBy(name: String): Answer[Seq[SourceHit]] = gate(q(s"director|$name"), Seq.empty[SourceHit])(inner.directedBy(name))
-      def record(id: String): Answer[Option[SourceRecord]] = gate(q(s"record|$id"), Option.empty[SourceRecord])(inner.record(id))
-      override def showing(venue: String): Answer[Seq[Showing]] = gate(q(s"showing|$venue"), Seq.empty[Showing])(inner.showing(venue))
-      override def fresh(question: String): Boolean = inner.fresh(question)
+    /** `inner`, each question gated as a late input, a gap's absence answered with its type's nothing. */
+    private def family(inner: FamilyAnswers): FamilyAnswers = new ForwardingFamilyAnswers(inner) {
+      private def q(key: FamilyKeys.AnswerKey[?]) = Input.Agreement(Question.Family(key.family, key.question))
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
+        case titled: FamilyKeys.Titled       => gate(q(titled), Seq.empty[SourceHit])(super.around(titled))
+        case directed: FamilyKeys.Directed   => gate(q(directed), Seq.empty[SourceHit])(super.around(directed))
+        case record: FamilyKeys.Record       => gate(q(record), Option.empty[SourceRecord])(super.around(record))
+        case programme: FamilyKeys.Programme => gate(q(programme), Seq.empty[Showing])(super.around(programme))
+      }
     }
-    val families: Map[VoterFamily, FamilyAnswers] = s.families.map { case (of, inner) => of -> family(of, inner) }
+    val families: Map[VoterFamily, FamilyAnswers] = s.families.map { case (of, inner) => of -> family(inner) }
     val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => gate(Input.Agreement(Question.Find(imdb)), Option.empty[TmdbId])(s.finds(imdb))
     val posters: PosterAnswers = new PosterAnswers {
       private def q(question: PosterQuestion) = Input.Agreement(Question.Poster(question))
