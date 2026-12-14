@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.lenientSeq
+import _root_.tools.WireReads.lenientSeq
 
 /** The wire shape of the values list closing Helios's `window.__NUXT__` function: a JSON array whose scalars the page
  *  body refers to by parameter name. */

@@ -3,7 +3,7 @@ package services.cinemas.pl
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import services.cinemas.common.{SiteFilmId, SiteScreenId, SiteScreeningId}
-import services.cinemas.common.WireReads.{firstOf, lenient, lenientSeq, lenientSeqField, objectNames, trimmedText}
+import _root_.tools.WireReads.{firstOf, lenient, lenientSeq, lenientSeqField, objectNames, trimmedText}
 
 /** The wire shapes of Helios's REST API (restapi.helios.pl), as it sends them: every field is optional, an absent,
  *  null or mistyped one reads as `None`. [[HeliosRest]] maps them to its screenings and film bodies. */

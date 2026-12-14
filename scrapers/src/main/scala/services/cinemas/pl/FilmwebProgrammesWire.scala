@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import play.api.libs.json.*
-import services.cinemas.common.WireReads.lenient
+import _root_.tools.WireReads.lenient
 
 /** The wire shape of Filmweb's showtimes reply (`/api/v1/showtimes/cinema/<id>`, `/city/<id>`): the programme's films
  *  by Filmweb film id. The mapping to showings is [[FilmwebProgrammes]]'s. */
