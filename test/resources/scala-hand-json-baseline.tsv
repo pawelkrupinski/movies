@@ -60,9 +60,6 @@ hand-json	scrapers/src/main/scala/services/cinemas/uk/TivoliWimborneParser.scala
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WixEventsCinemaParser.scala	7
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaParser.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WtwCinemasParser.scala	2
-hand-json	scrapers/src/main/scala/services/cinemas/us/AlamoDrafthouseParser.scala	49
-hand-json	scrapers/src/main/scala/services/cinemas/us/AmcParser.scala	33
-hand-json	scrapers/src/main/scala/services/cinemas/us/RegalParser.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/us/SquarespaceEventsClient.scala	9
 hand-json	web/src/main/scala/controllers/WellKnownController.scala	10
 hand-json	web/src/main/scala/services/review/AnswerRequest.scala	12

@@ -188,7 +188,7 @@ object AlamoDrafthouseParser {
    *  doesn't name it — then no filter is applied, because the endpoint is
    *  already venue-scoped and dropping every session would turn a shape change
    *  into a silently empty venue. */
-  private def cinemaIdFor(data: AlamoDrafthouseWire.Venue, venueSlug: AlamoVenueSlug): Option[String] =
+  private def cinemaIdFor(data: AlamoDrafthouseWire.Venue, venueSlug: AlamoVenueSlug): Option[AlamoCinemaId] =
     data.market.flatMap(_.cinemas)
       .find(c => c.slug.contains(venueSlug))
       .flatMap(_.id)
@@ -222,8 +222,8 @@ object AlamoDrafthouseParser {
    *  carry. */
   private def bookingUrl(session: AlamoDrafthouseWire.Session): Option[String] =
     for {
-      cinemaId  <- session.cinemaId.map(_.trim).filter(_.nonEmpty)
-      sessionId <- session.sessionId.map(_.trim).filter(_.nonEmpty)
+      cinemaId  <- session.cinemaId.map(_.value.trim).filter(_.nonEmpty)
+      sessionId <- session.sessionId.map(_.value.trim).filter(_.nonEmpty)
     } yield s"${AlamoDrafthouseClient.BaseUrl}/ticketing/$cinemaId/$sessionId"
 
   /** Screening tokens for one session's format slug + attribute slugs.

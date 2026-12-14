@@ -1,13 +1,11 @@
 package services.cinemas.us
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDate
 import java.util.Locale
 
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
-import play.api.libs.json.*
 import services.cinemas.us.RegalWire.given
-import services.cinemas.common.ScraperParse
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{AgeRating, FilmDetail}
 
@@ -35,21 +33,6 @@ import services.cinemas.common.{AgeRating, FilmDetail}
  */
 object RegalParser {
 
-  /** Regal timestamps are `2026-08-30T11:10:00` — an ISO local date-time with no
-   *  zone, already in the VENUE's own local time (the payload carries the UTC
-   *  instant separately as `UtcShowTime`). We store wall-clock local times, so
-   *  the calendar field is the one to read and no zone conversion is wanted. */
-  private def localDateTime(raw: String): Option[LocalDateTime] =
-    ScraperParse.isoDateTime(raw)
-
-  /** The day part of one of those timestamps. */
-  private def localDate(raw: String): Option[LocalDate] =
-    ScraperParse.isoDay(raw)
-
-  private def body(json: String): JsValue =
-    ScraperParse.json(json).getOrElse(
-      throw new IllegalStateException("Regal getShowtimes returned a body that is not JSON"))
-
   /** The dates the REQUESTED THEATRES have a programme on — the union across the
    *  whole batch, which is exactly what makes one chunk list serve every venue in
    *  it (they then all issue the same per-date URL and share one fetch).
@@ -65,11 +48,11 @@ object RegalParser {
    *  matters, because an index that silently returns no days would narrow every
    *  venue in the batch to an empty listing. */
   def parseDates(json: String): Seq[LocalDate] =
-    body(json).as[RegalWire.Dates].datesWithShows match {
+    RegalWire.decode[RegalWire.Dates](json).datesWithShows match {
       case None => throw new IllegalStateException(
         "Regal getShowtimes response carried no datesWithShows array")
       case Some(values) =>
-        values.flatMap(localDate).distinct.sorted
+        values.distinct.sorted
     }
 
   /** ONE date's response → the films screening at `theatreCode` that day.
@@ -85,7 +68,7 @@ object RegalParser {
    *  Deterministic: films ordered by `MasterMovieCode`, each film's showtimes by
    *  start time. */
   def parseDay(json: String, theatreCode: String, cinema: Cinema): Seq[CinemaMovie] = {
-    val shows = body(json).as[RegalWire.Day].shows.getOrElse(
+    val shows = RegalWire.decode[RegalWire.Day](json).shows.getOrElse(
       throw new IllegalStateException("Regal getShowtimes response carried no shows array"))
 
     val mine = shows.filter(_.theatreCode.contains(theatreCode))
@@ -125,7 +108,7 @@ object RegalParser {
    *  room; the attribute list becomes the format, minus the noise every
    *  screening carries. */
   private def performance(entry: RegalWire.Performance): Option[Showtime] =
-    entry.calendarShowTime.flatMap(localDateTime).map { start =>
+    entry.calendarShowTime.map { start =>
       Showtime(
         dateTime   = start,
         bookingUrl = None,
@@ -163,7 +146,7 @@ object RegalParser {
    *  `Rating` is the MPA label kept verbatim ("PG13", "R") the way every other
    *  source keeps its own certificate spelling. */
   def parseDetail(json: String): FilmDetail = {
-    val root = body(json).as[RegalWire.Detail](using RegalWire.detailReads)
+    val root = RegalWire.decode[RegalWire.Detail](json)(using RegalWire.detailReads)
     def list(values: Seq[String]): Seq[String] = values.map(_.trim).filter(_.nonEmpty)
 
     FilmDetail(

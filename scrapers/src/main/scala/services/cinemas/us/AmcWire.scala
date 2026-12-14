@@ -23,10 +23,10 @@ object AmcWire {
   /** One format of a theatre: its label attributes and its screenings (`groups.edges[].node.showtimes.edges[].node`). */
   final case class Format(labels: Seq[String], showtimes: Seq[Showtime])
 
-  final case class Showtime(showtimeId: Option[Long], auditorium: Option[Int], showDateTimeUtc: Option[String], utcOffset: Option[String])
+  final case class Showtime(showtimeId: Option[AmcShowtimeId], auditorium: Option[Int], showDateTimeUtc: Option[String], utcOffset: Option[String])
 
   private given Reads[Showtime] = (
-    lenient[Long]("showtimeId") and lenient[Int]("auditorium") and lenient[String]("showDateTimeUtc") and lenient[String]("utcOffset")
+    lenient[Long]("showtimeId").map(_.map(AmcShowtimeId(_))) and lenient[Int]("auditorium") and lenient[String]("showDateTimeUtc") and lenient[String]("utcOffset")
   )(Showtime.apply)
 
   private val edgeShowtime: Reads[Option[Showtime]] = lenientObject[Showtime]("node")

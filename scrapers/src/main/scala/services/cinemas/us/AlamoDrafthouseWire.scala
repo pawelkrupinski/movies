@@ -21,9 +21,9 @@ object AlamoDrafthouseWire {
 
   final case class Market(cinemas: Seq[MarketCinema])
 
-  final case class MarketCinema(slug: Option[String], id: Option[String])
+  final case class MarketCinema(slug: Option[String], id: Option[AlamoCinemaId])
 
-  final case class Session(cinemaId: Option[String], sessionId: Option[String], isHidden: Option[Boolean], presentationSlug: Option[String],
+  final case class Session(cinemaId: Option[AlamoCinemaId], sessionId: Option[AlamoSessionId], isHidden: Option[Boolean], presentationSlug: Option[String],
                            showTimeClt: Option[String], screenNumber: Option[String], formatSlug: Option[String], sessionAttributeSlugs: Seq[String])
 
   /** `data.presentation.show` of the per-show answer. */
@@ -47,12 +47,12 @@ object AlamoDrafthouseWire {
 
   private given Reads[Format] = (trimmedText("slug") and trimmedText("title"))(Format.apply)
 
-  private given Reads[MarketCinema] = (lenient[String]("slug") and lenient[String]("id"))(MarketCinema.apply)
+  private given Reads[MarketCinema] = (lenient[String]("slug") and lenient[String]("id").map(_.map(AlamoCinemaId(_))))(MarketCinema.apply)
 
   private given Reads[Market] = lenientSeqOrEmpty[MarketCinema]("cinemas").map(Market(_))
 
   private given Reads[Session] = (
-    lenient[String]("cinemaId") and lenient[String]("sessionId") and lenient[Boolean]("isHidden") and lenient[String]("presentationSlug") and
+    lenient[String]("cinemaId").map(_.map(AlamoCinemaId(_))) and lenient[String]("sessionId").map(_.map(AlamoSessionId(_))) and lenient[Boolean]("isHidden") and lenient[String]("presentationSlug") and
       lenient[String]("showTimeClt") and trimmedText("screenNumber") and lenient[String]("formatSlug") and strings("sessionAttributeSlugs")
   )(Session.apply)
 
