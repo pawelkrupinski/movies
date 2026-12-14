@@ -1202,6 +1202,7 @@ services.cinemas.pl.FilmwebPinnedVenues	data
 services.cinemas.pl.FilmwebProgrammes	collaborator
 services.cinemas.pl.FilmwebProgrammesWire	data
 services.cinemas.pl.FilmwebShowtimesClient	collaborator
+services.cinemas.pl.FilmwebShowtimesWire	data
 services.cinemas.pl.GdynskieCentrumFilmoweClient	collaborator
 services.cinemas.pl.HeliosCinema	data
 services.cinemas.pl.HeliosClient	collaborator
@@ -1335,6 +1336,7 @@ services.cinemas.pl.SdkClient	collaborator
 services.cinemas.pl.SwitClient	collaborator
 services.cinemas.pl.SystemBiletowyClient	collaborator
 services.cinemas.pl.SystemBiletowyClient$package	data
+services.cinemas.pl.SystemBiletowyWire	collaborator
 services.cinemas.pl.TeatrZiemiRybnickiejClient	collaborator
 services.cinemas.pl.TicketManagerFeed	data
 services.cinemas.pl.TicketManagerWire	data

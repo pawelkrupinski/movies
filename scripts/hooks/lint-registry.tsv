@@ -284,10 +284,12 @@ scrapers:clients.biletyna.BiletynaWireSpec	test/resources/fixtures/biletyna-nati
 scrapers:clients.curzon.CurzonClientSpec	test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/* test/resources/fixtures/curzon/www.curzon.com/venues/soho/page.html
 scrapers:clients.curzon.CurzonSharedOcapiSpec	test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/estate/*
 scrapers:clients.filmweb_showtimes.FilmwebProgrammesWireSpec	test/resources/fixtures/filmweb-programmes/www.filmweb.pl/api/v1/showtimes/cinema/1913.8afdef76
+scrapers:clients.filmweb_showtimes.FilmwebShowtimesWireSpec	test/resources/fixtures/filmweb-konin/www.filmweb.pl/api/v1/cinema/2405/seances test/resources/fixtures/filmweb-showtimes/www.filmweb.pl/api/v1/cinema/633/info test/resources/fixtures/filmweb-showtimes/www.filmweb.pl/api/v1/title/582/info
 scrapers:clients.flicks.FlicksClientSpec	test/resources/fixtures/flicks/*
 scrapers:clients.helios.HeliosNuxtOriginalTitleSpec	test/resources/fixtures/08-06-2026/helios.pl/poznan/kino-helios/repertuar
 scrapers:clients.helios.HeliosRestWireSpec	test/resources/fixtures/helios-outlet-park/restapi.helios.pl/api/cinema/* test/resources/fixtures/helios-outlet-park/restapi.helios.pl/api/movie/d3c44ec0-e729-40f5-8bd1-0ad86a52d7c7
 scrapers:clients.indy.IndyClientSpec	test/resources/fixtures/indy/*
+scrapers:clients.kino_kuznica.SystemBiletowyWireSpec	test/resources/fixtures/visualsoft/bilety.kinomikro.pl/service.php/repertoire/list.json.198286f1
 scrapers:clients.kino_muza.KinoMuzaClientSpec	test/resources/fixtures/08-06-2026/www.kinomuza.pl/repertuar test/resources/fixtures/kino-muza/www.kinomuza.pl/movie/dziecko-z-pylu test/resources/fixtures/kino-muza/www.kinomuza.pl/movie/pieniadze-to-wszystko test/resources/fixtures/kino-muza/www.kinomuza.pl/repertuar
 scrapers:clients.kinoprogramm.KinoprogrammClientSpec	test/resources/fixtures/kinoprogramm/film_page_andre_rieu_christmas_2026.html test/resources/fixtures/kinoprogramm/www.kinoprogramm.com/kino/berlin/* test/resources/fixtures/kinoprogramm/www.kinoprogramm.com/kino/hamburg/* test/resources/fixtures/kinoprogramm/www.kinoprogramm.com/kinofilm/*
 scrapers:clients.kinoteka.KinotekaClientSpec	test/resources/fixtures/kinoteka/kinoteka.pl/*

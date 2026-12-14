@@ -10,7 +10,6 @@ import scala.util.{Failure, Try}
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, ListingFeed, ListingLedger, ListingPages, ScrapeClock, SourceUrlResolving}
 import tools.{HttpFetch, HttpRead, JsonText, ParallelDetailFetch, TimeValue}
@@ -144,19 +143,18 @@ class FilmwebShowtimesClient(
    *  is dropped. A body that is not JSON throws — a failed read, not an empty
    *  programme. Pure + public so the spec can feed fixture bytes. */
   def parseSeances(json: String): Seq[RawSeance] =
-    Json.parse(json).asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty).flatMap { js =>
+    Json.parse(json).asOpt[Seq[FilmwebShowtimesWire.Seance]](using FilmwebShowtimesWire.seancesReads).getOrElse(Nil).flatMap { seance =>
       for {
-        filmId <- (js \ "film").asOpt[Int].map(FilmwebId(_))
-        date   <- (js \ "date").asOpt[String].flatMap(d => TimeValue.of(LocalDate.parse(d)))
+        filmId <- seance.film.map(FilmwebId(_))
+        date   <- seance.date.flatMap(d => TimeValue.of(LocalDate.parse(d)))
       } yield {
-        val format        = formatTokens(js)
-        val orderLinks    = (js \ "orderLinks").asOpt[Map[String, String]].getOrElse(Map.empty)
-        val fallbackTitle = jsonText(js \ "title")
-        val showtimes = (js \ "hours").asOpt[String].getOrElse("")
+        val format        = formatTokens(seance)
+        val orderLinks    = seance.orderLinks.getOrElse(Map.empty)
+        val showtimes = seance.hours.getOrElse("")
           .split("\\s+").iterator.map(_.trim).filter(_.nonEmpty).flatMap { tok =>
             hourToTime(tok).map(time => Showtime(date.atTime(time), orderLinks.get(tok), None, format))
           }.toSeq
-        RawSeance(filmId, showtimes, fallbackTitle)
+        RawSeance(filmId, showtimes, seance.title)
       }
     }
 
@@ -165,12 +163,12 @@ class FilmwebShowtimesClient(
   def parseFilmInfo(json: String): Option[FilmInfo] =
     // An empty body (Filmweb answers an id it has no info for with an empty 204) is no info;
     // anything else that is not JSON throws: the page read failed, it is not "no info".
-    Option.when(json.trim.nonEmpty)(Json.parse(json)).map { j =>
+    Option.when(json.trim.nonEmpty)(Json.parse(json).as[FilmwebShowtimesWire.TitleInfo]).map { info =>
       FilmInfo(
-        title         = (j \ "title").asOpt[String],
-        originalTitle = jsonText(j \ "originalTitle"),
-        year          = (j \ "year").asOpt[Int],
-        posterUrl     = (j \ "posterPath").asOpt[String].filter(_.nonEmpty).map(posterUrlFor)
+        title         = info.title,
+        originalTitle = info.originalTitle,
+        year          = info.year,
+        posterUrl     = info.posterPath.filter(_.nonEmpty).map(posterUrlFor)
       )
     }
 }
@@ -187,10 +185,9 @@ object FilmwebShowtimesClient {
    *  body without a name or city. */
   final case class CinemaInfo(name: String, city: String, street: Option[String], location: Option[GeoPoint])
   def parseCinemaInfo(body: String): Option[CinemaInfo] =
-    JsonText.parsed(body).flatMap { js =>
-      def field(key: String) = jsonText(js \ key)
-      val location = for { lat <- (js \ "lat").asOpt[Double]; lon <- (js \ "lon").asOpt[Double] } yield GeoPoint(lat, lon)
-      for { name <- field("name"); city <- field("city") } yield CinemaInfo(name, city, field("street"), location)
+    JsonText.parsed(body).map(_.as[FilmwebShowtimesWire.CinemaInfo]).flatMap { info =>
+      val location = for { lat <- info.lat; lon <- info.lon } yield GeoPoint(lat, lon)
+      for { name <- info.name; city <- info.city } yield CinemaInfo(name, city, info.street, location)
     }
 
   /** Filmweb's canonical public showtimes URL for a venue. The id is the stable
@@ -205,14 +202,8 @@ object FilmwebShowtimesClient {
 
   private val HourPat     = raw"""^${ScrapeClock.ClockPartsDotted}$$""".r
 
-  /** Language-version flags Filmweb sets on a seance, mapped to the project's
-   *  format-token vocabulary (mirrors `NoveKinoClient.FormatWord`). Only the
-   *  flag(s) actually present on a given screening are emitted. */
-  private val VersionTokens: Seq[(String, String)] = Seq(
-    "subtitles" -> "NAP",
-    "dubbing"   -> "DUB",
-    "lektor"    -> "LEK"
-  )
+  // The language-version flags Filmweb sets on a seance map to the project's format-token vocabulary (mirrors
+  // `NoveKinoClient.FormatWord`): "subtitles" NAP, "dubbing" DUB, "lektor" LEK -- see `formatTokens`.
 
   def seancesUrl(cinemaId: FilmwebCinemaId): String = s"$ApiBase/cinema/$cinemaId/seances"
 
@@ -228,8 +219,9 @@ object FilmwebShowtimesClient {
     PosterBase + posterPath.replace("$", "3")
 
   /** The screen format first ("3D" where Filmweb flags the seance; it states no "2D"), then the language version. */
-  private def formatTokens(js: JsValue): List[String] =
-    Option.when((js \ "3D").asOpt[Boolean].contains(true))("3D").toList ++ VersionTokens.collect { case (field, token) if (js \ field).asOpt[String].exists(_.nonEmpty) => token }.toList
+  private def formatTokens(seance: FilmwebShowtimesWire.Seance): List[String] =
+    Option.when(seance.threeD)("3D").toList ++
+      List("NAP" -> seance.subtitles, "DUB" -> seance.dubbing, "LEK" -> seance.lektor).collect { case (token, Some(flag)) if flag.nonEmpty => token }
 
   private def hourToTime(token: String): Option[LocalTime] =
     HourPat.findFirstMatchIn(token).flatMap(ScrapeClock.clockAt(_, 1))

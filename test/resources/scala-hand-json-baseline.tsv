@@ -33,9 +33,7 @@ hand-json	scrapers/src/main/scala/services/cinemas/es/ArtesieteParser.scala	2
 hand-json	scrapers/src/main/scala/services/cinemas/es/OcineParser.scala	14
 hand-json	scrapers/src/main/scala/services/cinemas/es/SpanishFeedText.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/es/TaquillaParser.scala	18
-hand-json	scrapers/src/main/scala/services/cinemas/pl/FilmwebShowtimesClient.scala	17
 hand-json	scrapers/src/main/scala/services/cinemas/pl/MultikinoParser.scala	26
-hand-json	scrapers/src/main/scala/services/cinemas/pl/SystemBiletowyClient.scala	25
 hand-json	scrapers/src/main/scala/services/cinemas/roster/ChainDirectory.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/uk/CapitolHorshamParser.scala	4
 hand-json	scrapers/src/main/scala/services/cinemas/uk/ChiddingfoldCinemaParser.scala	6

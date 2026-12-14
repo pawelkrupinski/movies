@@ -7,7 +7,6 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, SingleSiteScraper, SlotsToMovies, SynopsisProse}
 import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
@@ -89,7 +88,7 @@ object SystemBiletowyClient {
   // that; any other error is a failed read that `parse` throws on. A body that
   // isn't JSON at all throws here — a failed scrape, not an empty one.
   private[pl] def lacksAdvancedTemplate(json: String): Boolean =
-    (Json.parse(json) \ "error").asOpt[String].exists(_.contains("listAdvancedSuccess"))
+    Json.parse(json).as[SystemBiletowyWire.Feed].error.exists(_.contains("listAdvancedSuccess"))
 
   /** Whether the `advanced` feed's answer sends the read to the plain feed: when the instance ships no advanced
    *  template. A venue `scoped` to an institution or film groups cannot take the plain feed -- it carries no venue or
@@ -111,19 +110,19 @@ object SystemBiletowyClient {
                               countries: Seq[String], runtime: Option[Int],
                               genres: Seq[String] = Seq.empty, synopsis: Option[String] = None)
 
-  private def identity(event: JsLookupResult, title: String): Identity = {
-    def text(field: String) = jsonText(event \ field)
-    val director = text("director").map(names => names.split("[,;]").iterator.map(_.trim).filter(_.nonEmpty).toSeq)
-      .getOrElse((event \ "description").asOpt[String].map(parseDirector).getOrElse(Seq.empty))
+  private def identity(event: SystemBiletowyWire.Event, title: String): Identity = {
+    val director = event.director.map(names => names.split("[,;]").iterator.map(_.trim).filter(_.nonEmpty).toSeq)
+      .getOrElse(event.description.map(parseDirector).getOrElse(Seq.empty))
+    val description = event.description.map(_.trim).filter(_.nonEmpty)
     Identity(
       director      = director,
       // Kept only when it tells the search something the title doesn't.
-      originalTitle = text("oryginal_title").filterNot(_.equalsIgnoreCase(title)),
-      year          = text("year").flatMap(_.toIntOption).filter(_ > 1880),
-      countries     = text("country").toSeq.flatMap(_.split("[,/]")).map(_.trim).filter(_.nonEmpty),
-      runtime       = (event \ "duration").asOpt[Int].filter(_ > 0),
-      genres        = ScraperParse.genreNames(text("movieType").toSeq.flatMap(ScraperParse.commaItems)),
-      synopsis      = text("description").map(html => SynopsisProse.cleanSynopsis(Jsoup.parse(html).body())).filter(_.nonEmpty)
+      originalTitle = event.originalTitle.filterNot(_.equalsIgnoreCase(title)),
+      year          = event.year.flatMap(_.toIntOption).filter(_ > 1880),
+      countries     = event.country.toSeq.flatMap(_.split("[,/]")).map(_.trim).filter(_.nonEmpty),
+      runtime       = event.duration.filter(_ > 0),
+      genres        = ScraperParse.genreNames(event.movieType.toSeq.flatMap(ScraperParse.commaItems)),
+      synopsis      = description.map(html => SynopsisProse.cleanSynopsis(Jsoup.parse(html).body())).filter(_.nonEmpty)
     )
   }
 
@@ -139,7 +138,7 @@ object SystemBiletowyClient {
   def parse(json: String, cinema: Cinema, portal: VisualSoftPortal, titles: TitleNormalizer,
             filmGroups: Set[EventCategory] = Set.empty, institution: Option[Institution] = None): Seq[CinemaMovie] = {
     val slots = records(json, portal)
-      .filter(r => institution.forall(venue => (r \ "location" \ "institution_name").asOpt[String].contains(venue.name)))
+      .filter(r => institution.forall(venue => r.institutionName.contains(venue.name)))
       .flatMap(slotOf(_, cinema, portal, titles, filmGroups))
       .distinctBy(s => (s.title, s.dateTime, s.booking))
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, s.room, s.format))(movieOf(cinema))
@@ -148,45 +147,41 @@ object SystemBiletowyClient {
   // `repertoires` is an object keyed by screening id, or `[]` when nothing is
   // on. A body without it is a failed read: the instance's error answer
   // (`{"error":"<message>","code":<n>}`) named with its message, anything else as is.
-  private def records(json: String, portal: VisualSoftPortal): Seq[JsValue] = {
-    val feed = Json.parse(json)
-    (feed \ "repertoires").asOpt[JsValue] match {
-      case Some(o: JsObject) => o.values.toSeq
-      case Some(a: JsArray)  => a.value.toSeq
-      case Some(other)       => throw new IllegalStateException(s"${portal.url}: repertoires is neither an object nor an array: $other")
-      case None              =>
-        val why = (feed \ "error").asOpt[String].fold("no repertoires") { message =>
-          s"the feed answered an error${(feed \ "code").asOpt[Int].fold("")(code => s" (code $code)")}: $message"
+  private def records(json: String, portal: VisualSoftPortal): Seq[SystemBiletowyWire.Record] = {
+    val feed = Json.parse(json).as[SystemBiletowyWire.Feed]
+    feed.repertoires match {
+      case Some(SystemBiletowyWire.Repertoires.Records(records))  => records
+      case Some(SystemBiletowyWire.Repertoires.Unexpected(shown)) => throw new IllegalStateException(s"${portal.url}: repertoires is neither an object nor an array: $shown")
+      case None                                                   =>
+        val why = feed.error.fold("no repertoires") { message =>
+          s"the feed answered an error${feed.code.fold("")(code => s" (code $code)")}: $message"
         }
         throw new UnexpectedBodyException(s"${portal.url}/service.php/repertoire/list.json", why, json)
     }
   }
 
-  private def slotOf(r: JsValue, cinema: Cinema, portal: VisualSoftPortal, titles: TitleNormalizer,
+  private def slotOf(r: SystemBiletowyWire.Record, cinema: Cinema, portal: VisualSoftPortal, titles: TitleNormalizer,
                      filmGroups: Set[EventCategory]): Option[RawSlot] = {
-    val group = (r \ "event" \ "category").asOpt[String].getOrElse("")
+    val group = r.event.category.getOrElse("")
     def absolute(path: String) = if (path.startsWith("http")) path else portal.url + path
     for {
-      rawTitle <- (r \ "title").asOpt[String]
+      rawTitle <- r.title
       if filmGroups.isEmpty || filmGroups.contains(EventCategory(group))
       // The trailing `dubbing`/`napisy`/… tag is peeled into the showtime's
       // format so a film's dubbed and subtitled screenings fold onto one row.
       peeled    = FilmBoilerplate.replaceFirstIn(stripGroupPrefix(rawTitle.trim, group), "")
       title     = titles.cinemaClean(TitleRuleKey(cinema.slug), recase(FormatTags.stripFormatTags(peeled)))
       if title.nonEmpty
-      dateTime <- (r \ "date").asOpt[String].flatMap(d => TimeValue.of(OffsetDateTime.parse(d).toLocalDateTime))
+      dateTime <- r.date.flatMap(d => TimeValue.of(OffsetDateTime.parse(d).toLocalDateTime))
     } yield RawSlot(
       title    = title,
       dateTime = dateTime,
-      booking  = (r \ "url").asOpt[String].filter(_.nonEmpty).map(absolute)
-                   .orElse((r \ "id").toOption.map {
-                     case JsString(id) => id
-                     case id           => id.toString
-                   }.map(id => s"${portal.url}/index.php/repertoire.html?id=$id")),
+      booking  = r.url.filter(_.nonEmpty).map(absolute)
+                   .orElse(r.id.map(id => s"${portal.url}/index.php/repertoire.html?id=$id")),
       format   = FormatTags.extractFormatTags(peeled)._2,
-      poster   = (r \ "image").asOpt[String].filter(_.nonEmpty).map(absolute),
-      identity = identity(r \ "event", title),
-      room     = jsonText(r \ "location" \ "name")
+      poster   = r.image.filter(_.nonEmpty).map(absolute),
+      identity = identity(r.event, title),
+      room     = r.locationName
     )
   }
 
