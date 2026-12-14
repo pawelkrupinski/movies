@@ -58,6 +58,7 @@ from processes import tool_shell  # noqa: E402
 TOOL = "venue-replay"
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL_FILES = ("worker/src/test/scala/scripts/VenueReplay.scala", "worker/src/fixtures/scala/tools/RecordedCorpus.scala",
+              "worker/src/fixtures/scala/tools/RecordingGapLeaf.scala",
               "worker/src/fixtures/scala/tools/CinemaSlotInvariants.scala",
               "worker/src/fixtures/scala/tools/SearchQueryMarkers.scala",
               "worker/src/fixtures/scala/services/identity/measures/OlderRefsPackage.scala",

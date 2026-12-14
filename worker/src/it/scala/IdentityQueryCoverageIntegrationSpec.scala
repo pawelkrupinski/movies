@@ -124,17 +124,8 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
     val corpus = full.find(_.country == check.get.value).getOrElse(fail(s"no full corpus for ${check.get.value.code} (KINOWO_IDENTITY_FULL)"))
     val before = measure(corpus, "-before")
 
-    val asked = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
-    val wire  = new HttpFetch {
-      private def refuse(url: String, body: Option[String]): Nothing = {
-        asked.add(clients.tools.RecordingHttpFetch.fixtureKey(url, body, foldYear = false))
-        throw new HttpStatusException(404, if (body.isDefined) "POST" else "GET", url, None)
-      }
-      override def get(url: String): String = refuse(url, None)
-      override def get(url: String, headers: Map[String, String]): String = refuse(url, None)
-      override def getBytes(url: String): Array[Byte] = refuse(url, None)
-      override def post(url: String, body: String, contentType: String): String = refuse(url, Some(body))
-    }
+    val wire = new RecordingGapLeaf(miss =>
+      throw new HttpStatusException(404, if (miss.request.body.isDefined) "POST" else "GET", miss.request.url, None))
     val country = corpus.country
     val storage = ConvergenceStorage.mongo(mongoTarget, s"idq-${corpus.label}-record", TitleNormalizer.forCountry(country),
       services.movies.MovieChangeStream.Debounce.forCountry(country))
@@ -154,8 +145,7 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
     }
     info(s"recording pass: ${IdentityLookupSweep.over(recording)}")
 
-    import scala.jdk.CollectionConverters._
-    val wired  = asked.asScala.toSet
+    val wired  = wire.missed.map(r => clients.tools.RecordingHttpFetch.fixtureKey(r.url, r.body, foldYear = false)).toSet
     val gaps   = before.gaps.map(_.fixtureKey).toSet
     // A hermetic replay stops a lookup at its first gap, so an ANSWERED gap can lead the same
     // lookup on to requests no replay reached yet (a TMDB 404 moves the ladder to its next rung):

@@ -85,20 +85,17 @@ object VenueReplay {
   // ── The fetch ────────────────────────────────────────────────────────────────
 
   /** The end of the chain: a request no recorded tree holds is NAMED here and fails — never a stand-in answer. */
-  final class NamingLeaf extends HttpFetch {
-    private val lacked = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    def misses: Seq[String] = { import scala.jdk.CollectionConverters.*; lacked.asScala.toSeq.distinct }
-    private def miss(method: String, url: String): Nothing = {
-      lacked.add(s"$method $url")
-      throw new java.io.FileNotFoundException(s"the recording lacks $method $url")
-    }
-    override def get(url: String): String = miss("GET", url)
-    override def get(url: String, headers: Map[String, String]): String = miss("GET", url)
-    override def getBytes(url: String): Array[Byte] = miss("GET", url)
-    override def post(url: String, body: String, contentType: String): String = miss("POST", url)
+  final class NamingLeaf extends tools.RecordingGapLeaf(miss => throw new java.io.FileNotFoundException(s"the recording lacks ${NamingLeaf.shown(miss.request)}")) {
+    def misses: Seq[String] = missed.map(NamingLeaf.shown).distinct
     override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] =
       java.util.concurrent.CompletableFuture.failedFuture(Try(get(url)).failed.get)
   }
+
+  object NamingLeaf {
+    /** A miss as the replay names it: a byte read is a GET of the page, and a POST is named by its URL. */
+    def shown(request: tools.RecordingGapLeaf.Request): String = s"${if (request.method == "BYTES") "GET" else request.method} ${request.url}"
+  }
+
 
   /** The recording's rows (`corpus`) and the fetch over its trees in order, then each `fixtures` tree, then `leaf`. */
   def opened(country: Country, corpus: Option[Path], recording: Option[Path], fixtures: Seq[Path],

@@ -136,22 +136,16 @@ object RecordedCorpus {
    *  the shadow comparison wants the pipeline's answer with the gap, not no answer. The resolver
    *  still sees every gap as `Unknown` through `met`, which counts EVERY gap met — `missing`
    *  names each once, so counting it would read a repeated gap as the empty answer. */
-  final class GapLeaf(missing: MissingFixtures) extends HttpFetch {
-    private val gaps    = new java.util.concurrent.atomic.AtomicLong()
-    private val gapKeys = java.util.concurrent.ConcurrentHashMap.newKeySet[SliceHttp.Request]()
-    def met: Long = gaps.get()
+  final class GapLeaf(missing: MissingFixtures) extends RecordingGapLeaf(miss => {
+    val key = s"${miss.request.method} ${miss.request.url}"
+    missing.record(key, key)
+    "{}"
+  }) {
     /** [[met]], for a ref's own SliceHttpSpec (from before 2026-12-07) compiled against this file by scripts/identity-slice:
      *  the leaf counts its gaps in one counter now, not per thread. */
     def metOnThread: Long = met
     /** Whether `request` met a gap: what tells one request's gap from another's when they read side by side. */
-    def hasMet(request: SliceHttp.Request): Boolean = gapKeys.contains(request)
-    private def gap(request: SliceHttp.Request): Unit = {
-      val key = s"${request.method} ${request.url}"
-      gaps.incrementAndGet(); gapKeys.add(request); missing.record(key, key)
-    }
-    override def get(url: String): String = { gap(SliceHttp.Request("GET", url, None)); "{}" }
-    override def get(url: String, headers: Map[String, String]): String = { gap(SliceHttp.Request("GET", url, None)); "{}" }
-    override def getBytes(url: String): Array[Byte] = { gap(SliceHttp.Request("BYTES", url, None)); Array.emptyByteArray }
-    override def post(url: String, body: String, contentType: String): String = { gap(SliceHttp.Request("POST", url, Some(body))); "{}" }
+    def hasMet(request: SliceHttp.Request): Boolean = hasMet(RecordingGapLeaf.Request(request.method, request.url, request.body))
   }
+
 }

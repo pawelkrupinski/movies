@@ -176,28 +176,28 @@ final class MissingFixtureException(val fixtureKey: String, request: String)
  * making 345 live fills of which 63 failed — flakes in a suite whose one claim is that the
  * same inputs produce the same outputs.
  */
-final class HermeticHttpLeaf(missing: MissingFixtures) extends HttpFetch {
+final class HermeticHttpLeaf(missing: MissingFixtures) extends RecordingGapLeaf(HermeticHttpLeaf.refused(missing, _))
 
-  // Which of them the fill can ask again is `MissingFixtures.listedAs`: a header GET only when its URL carries the
-  // credential the fill re-signs (TMDB's `api_key` beside the bearer holding the same key); a POST whole — body and
-  // content type — when neither its URL nor its body names a credential: IMDb's GraphQL, a query naming a title, and
-  // most of a US or UK leg's gaps (run 37656742608).
-  override def get(url: String): String           = refuse(url, body = None, MissingFixtures.listedAs("GET", url, withHeaders = false, None))
-  override def getBytes(url: String): Array[Byte] = refuse(url, body = None, MissingFixtures.listedAs("BYTES", url, withHeaders = false, None))
-  override def get(url: String, headers: Map[String, String]): String =
-    refuse(url, body = None, MissingFixtures.listedAs("GET", url, withHeaders = MissingFixtures.carriesOwnHeaders(url, headers), None))
-  override def post(url: String, body: String, contentType: String): String =
-    refuse(url, Some(body), MissingFixtures.listedAs("POST", url, withHeaders = false, Some(body)), contentType = contentType)
+object HermeticHttpLeaf {
 
-  /** `foldYear = false`: the convergence trees are recorded that way on both chains (see
-   *  `ArchiveReplayWiring`), so this is the file the replay looked for and did not find. */
-  private def refuse(url: String, body: Option[String], refetchAs: Option[String], contentType: String = ""): Nothing = {
-    val key      = clients.tools.RecordingHttpFetch.fixtureKey(url, body, foldYear = false)
-    val redacted = RedactedUrl(url)
-    val request  = s"${if (body.isDefined) "POST" else "GET"} $redacted"
+  /** Names `miss` in `missing` and refuses it.
+   *
+   *  Which of them the fill can ask again is `MissingFixtures.listedAs`: a header GET only when its URL carries the
+   *  credential the fill re-signs (TMDB's `api_key` beside the bearer holding the same key); a POST whole -- body and
+   *  content type -- when neither its URL nor its body names a credential: IMDb's GraphQL, a query naming a title, and
+   *  most of a US or UK leg's gaps (run 37656742608).
+   *
+   *  `foldYear = false`: the convergence trees are recorded that way on both chains (see `ArchiveReplayWiring`), so the
+   *  key is the file the replay looked for and did not find. */
+  private def refused(missing: MissingFixtures, miss: RecordingGapLeaf.Miss): Nothing = {
+    val RecordingGapLeaf.Request(method, url, body) = miss.request
+    val refetchAs = MissingFixtures.listedAs(method, url, withHeaders = MissingFixtures.carriesOwnHeaders(url, miss.headers), body)
+    val key       = clients.tools.RecordingHttpFetch.fixtureKey(url, body, foldYear = false)
+    val redacted  = RedactedUrl(url)
+    val request   = s"${if (body.isDefined) "POST" else "GET"} $redacted"
     // Listed with every credential masked: the list is a public release asset, and the fill signs it again.
     refetchAs match {
-      case Some(verb) => missing.record(key, request, MissingFixtures.Refetch(verb, redacted, body.map(MissingFixtures.Refetch.Body(contentType, _))))
+      case Some(verb) => missing.record(key, request, MissingFixtures.Refetch(verb, redacted, body.map(MissingFixtures.Refetch.Body(miss.contentType, _))))
       case None       => missing.record(key, request)
     }
     throw new MissingFixtureException(key, request)
