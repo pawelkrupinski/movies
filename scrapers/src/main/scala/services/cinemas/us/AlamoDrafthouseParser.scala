@@ -95,7 +95,7 @@ object AlamoDrafthouseParser {
    *  the film side independently of any session. */
   def parsePresentations(data: AlamoDrafthouseWire.Venue): Map[String, Show] =
     data.presentations
-      .filterNot(_.isHidden.getOrElse(false))
+      .filterNot(_.isHidden)
       .flatMap { p =>
         for {
           slug <- p.slug
@@ -197,7 +197,7 @@ object AlamoDrafthouseParser {
    *  vendor's "Hidden" attribute, whose `sessionAttributes[]` entry spells it
    *  "Invite Only". Both mean the screening is not on public sale. */
   private def isHidden(session: AlamoDrafthouseWire.Session): Boolean =
-    session.isHidden.getOrElse(false) ||
+    session.isHidden ||
       session.sessionAttributeSlugs.exists(_.equalsIgnoreCase("Hidden"))
 
   private def parseSession(session: AlamoDrafthouseWire.Session, formats: Map[String, String]): Option[Showtime] =

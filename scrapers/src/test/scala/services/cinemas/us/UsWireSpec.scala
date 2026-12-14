@@ -59,7 +59,7 @@ class UsWireSpec extends AnyFlatSpec with Matchers with org.scalatest.OptionValu
     val venue = Json.parse("""{"data":{"sessions":[{"screenNumber":3,"isHidden":"no","sessionAttributeSlugs":["a",1]},"x"],"formats":{}}}""")
       .as[AlamoDrafthouseWire.Venue](using AlamoDrafthouseWire.venueReads)
     venue.sessions.head.screenNumber shouldBe None
-    venue.sessions.head.isHidden shouldBe None
+    venue.sessions.head.isHidden shouldBe false
     venue.sessions.head.sessionAttributeSlugs shouldBe Nil
     venue.formats shouldBe Nil
   }
