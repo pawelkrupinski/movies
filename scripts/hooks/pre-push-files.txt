@@ -27,5 +27,6 @@ scripts/lib/pre_push_hook/checks/pre_push_registry.py
 scripts/lib/processes/tool_python.py
 scripts/lib/processes/tool_bounded.py
 scripts/lib/seams/tool_files.py
+scripts/lib/vcs/temp_trees.py
 scripts/lib/atomic.py
 scripts/lib/processes/machine.py
