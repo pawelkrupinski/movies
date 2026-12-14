@@ -1,6 +1,6 @@
 package services.auth
 
-import play.api.libs.json.Json
+import services.auth.AuthWire.GoogleAnswer
 import tools.HttpFetch
 
 class GoogleTokenValidator(http: HttpFetch, googleClientId: settings.GoogleClientId) {
@@ -13,11 +13,11 @@ class GoogleTokenValidator(http: HttpFetch, googleClientId: settings.GoogleClien
  *  for this app's client (its `aud`), and names a `sub`. Pure. */
 object GoogleTokeninfo {
   def profile(body: String, clientId: settings.GoogleClientId): OauthProfile = {
-    val js = Json.parse(body)
-    val aud = (js \ "aud").asOpt[String]
+    val google = ProviderAnswer.parse[GoogleAnswer](body, "Google tokeninfo")
+    val aud = google.wire.aud
       .getOrElse(throw new RuntimeException("Google tokeninfo missing aud"))
     if (aud != clientId.value)
       throw new RuntimeException(s"Google tokeninfo aud mismatch: expected ${clientId.value}, got $aud")
-    GoogleOauthProvider.profile(js, "tokeninfo")
+    GoogleOauthProvider.profile(google, "tokeninfo")
   }
 }

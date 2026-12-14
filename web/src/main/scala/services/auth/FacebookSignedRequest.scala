@@ -6,6 +6,7 @@ import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
+import services.auth.AuthWire.SignedRequestPayload
 import tools.JsonText
 
 /**
@@ -42,12 +43,12 @@ object FacebookSignedRequest {
           _            <- Either.cond(MessageDigest.isEqual(expectedSig, actualSig), (),
                             "signed_request signature mismatch")
           payloadBytes <- decode(encodedPayload).toRight("signed_request payload is not base64url")
-          json         <- JsonText.parsed(payloadBytes).toRight("signed_request payload is not JSON")
-          algo          = (json \ "algorithm").asOpt[String].getOrElse("")
+          payload      <- JsonText.parsed(payloadBytes).toRight("signed_request payload is not JSON").map(_.as[SignedRequestPayload])
+          algo          = payload.algorithm.getOrElse("")
           _            <- Either.cond(algo.equalsIgnoreCase(Algorithm), (),
                             s"signed_request has unexpected algorithm: $algo")
-          userId       <- (json \ "user_id").asOpt[String].toRight("signed_request missing user_id")
-        } yield FacebookSignedRequest(FacebookUserId(userId), (json \ "issued_at").asOpt[Long])
+          userId       <- payload.user.toRight("signed_request missing user_id")
+        } yield FacebookSignedRequest(FacebookUserId(userId), payload.issuedAt)
       case _ =>
         Left("signed_request is not in '<signature>.<payload>' form")
     }

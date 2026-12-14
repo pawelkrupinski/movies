@@ -70,13 +70,6 @@ hand-json	web/src/main/scala/controllers/ImageLoadBeacon.scala	5
 hand-json	web/src/main/scala/controllers/NativeSignInController.scala	6
 hand-json	web/src/main/scala/controllers/UserStateController.scala	1
 hand-json	web/src/main/scala/controllers/WellKnownController.scala	10
-hand-json	web/src/main/scala/services/auth/AppleJwt.scala	15
-hand-json	web/src/main/scala/services/auth/FacebookOauthProvider.scala	7
-hand-json	web/src/main/scala/services/auth/FacebookSignedRequest.scala	3
-hand-json	web/src/main/scala/services/auth/FacebookTokenValidator.scala	4
-hand-json	web/src/main/scala/services/auth/GoogleOauthProvider.scala	5
-hand-json	web/src/main/scala/services/auth/GoogleTokenValidator.scala	2
-hand-json	web/src/main/scala/services/auth/ProviderAnswer.scala	2
 hand-json	web/src/main/scala/services/review/AnswerRequest.scala	12
 hand-json	web/src/main/scala/services/review/ReviewImport.scala	12
 hand-json	web/src/main/scala/services/review/TmdbPosterLookup.scala	4

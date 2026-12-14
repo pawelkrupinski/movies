@@ -3,7 +3,7 @@ package services.auth
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-import play.api.libs.json.JsValue
+import services.auth.AuthWire.{GoogleAnswer, TokenAnswer}
 import tools.HttpFetch
 
 /**
@@ -59,11 +59,11 @@ class GoogleOauthProvider(http: HttpFetch, googleClientId: settings.GoogleClient
       "redirect_uri"  -> redirectUri
     ))
     val tokenJson   = http.post(TokenEndpoint, tokenBody, "application/x-www-form-urlencoded")
-    val tokenAnswer = ProviderAnswer.parse(tokenJson, "Google token")
-    val accessToken = (tokenAnswer \ "access_token").asOpt[String]
+    val tokenAnswer = ProviderAnswer.parse[TokenAnswer](tokenJson, "Google token")
+    val accessToken = tokenAnswer.wire.accessToken
       .getOrElse(throw ProviderAnswer.tokenRefused("Google token", tokenAnswer))
 
-    profile(ProviderAnswer.parse(http.get(s"$UserinfoEndpoint?access_token=${urlEncode(accessToken)}"), "Google userinfo"), "userinfo")
+    profile(ProviderAnswer.parse[GoogleAnswer](http.get(s"$UserinfoEndpoint?access_token=${urlEncode(accessToken)}"), "Google userinfo"), "userinfo")
   }
 }
 
@@ -76,13 +76,12 @@ object GoogleOauthProvider {
     """https?://(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|127\.)""".r.unanchored
 
   /** The profile in a Google answer naming an account — `userinfo`'s and `tokeninfo`'s share the claims. */
-  def profile(js: JsValue, answer: String): OauthProfile =
+  private[auth] def profile(google: ProviderAnswer.Answer[GoogleAnswer], answer: String): OauthProfile =
     OauthProfile(
-      sub         = (js \ "sub").asOpt[String]
-                     .getOrElse(throw ProviderAnswer.missing(s"Google $answer", "sub", js)),
-      email       = (js \ "email").asOpt[String],
-      displayName = (js \ "name").asOpt[String],
-      avatarUrl   = (js \ "picture").asOpt[String]
+      sub         = google.wire.sub.getOrElse(throw ProviderAnswer.missing(s"Google $answer", "sub", google.shape)),
+      email       = google.wire.email,
+      displayName = google.wire.name,
+      avatarUrl   = google.wire.picture
     )
 
   def isPrivateIp(uri: String): Boolean = PrivateIpPattern.findFirstIn(uri).isDefined

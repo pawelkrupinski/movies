@@ -5,7 +5,8 @@ import java.security.spec.RSAPublicKeySpec
 import java.security.{KeyFactory, PublicKey, Signature}
 import java.util.Base64
 
-import play.api.libs.json.{JsArray, JsValue, Json}
+import play.api.libs.json.Json
+import services.auth.AuthWire.{AppleClaims, AppleHeader, AppleKeys}
 
 /**
  * Everything [[AppleTokenValidator]] decides about a Sign in with Apple identity token, over values it has
@@ -24,10 +25,9 @@ object AppleJwt {
     val parts = identityToken.split('.')
     if (parts.length < 3) throw new RuntimeException("Apple identity token is not a valid JWT")
 
-    val headerJson = Json.parse(Base64.getUrlDecoder.decode(parts(0)))
-    val kid = (headerJson \ "kid").asOpt[String]
-      .getOrElse(throw new RuntimeException("Apple JWT missing kid"))
-    val alg = (headerJson \ "alg").asOpt[String].getOrElse("RS256")
+    val header = Json.parse(Base64.getUrlDecoder.decode(parts(0))).as[AppleHeader]
+    val kid = header.kid.getOrElse(throw new RuntimeException("Apple JWT missing kid"))
+    val alg = header.alg.getOrElse("RS256")
     if (alg != "RS256") throw new RuntimeException(s"Unsupported Apple JWT algorithm: $alg")
     Token(parts(0), parts(1), parts(2), kid)
   }
@@ -38,12 +38,11 @@ object AppleJwt {
 
   /** The signing keys of an Apple `/auth/keys` answer, by `kid`. */
   def keysIn(body: String): Map[String, PublicKey] = {
-    val keys = (Json.parse(body) \ "keys").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-    keys.flatMap { k =>
+    Json.parse(body).as[AppleKeys].keys.flatMap { k =>
       for {
-        kid <- (k \ "kid").asOpt[String]
-        n   <- (k \ "n").asOpt[String]
-        e   <- (k \ "e").asOpt[String]
+        kid <- k.kid
+        n   <- k.n
+        e   <- k.e
       } yield {
         val modulus  = new BigInteger(1, Base64.getUrlDecoder.decode(n))
         val exponent = new BigInteger(1, Base64.getUrlDecoder.decode(e))
@@ -65,21 +64,20 @@ object AppleJwt {
 
   /** The profile `token`'s claims describe, for this app's `bundleId` at `nowMillis`; throws for the wrong issuer or audience, an expired token, or no `sub`. */
   def profile(token: Token, bundleId: settings.AppleBundleId, nowMillis: Long, fullName: Option[String]): OauthProfile = {
-    val claimsJson: JsValue = Json.parse(Base64.getUrlDecoder.decode(token.claims))
-    val iss = (claimsJson \ "iss").asOpt[String].getOrElse("")
+    val claims = Json.parse(Base64.getUrlDecoder.decode(token.claims)).as[AppleClaims]
+    val iss = claims.iss.getOrElse("")
     if (iss != Issuer)
       throw new RuntimeException(s"Apple JWT iss mismatch: $iss")
-    val aud = (claimsJson \ "aud").asOpt[String].getOrElse("")
+    val aud = claims.aud.getOrElse("")
     if (aud != bundleId.value)
       throw new RuntimeException(s"Apple JWT aud mismatch: expected ${bundleId.value}, got $aud")
-    val exp = (claimsJson \ "exp").asOpt[Long].getOrElse(0L)
+    val exp = claims.exp.getOrElse(0L)
     if (exp * 1000 < nowMillis)
       throw new RuntimeException("Apple JWT expired")
 
     OauthProfile(
-      sub         = (claimsJson \ "sub").asOpt[String]
-                      .getOrElse(throw new RuntimeException("Apple JWT missing sub")),
-      email       = (claimsJson \ "email").asOpt[String],
+      sub         = claims.sub.getOrElse(throw new RuntimeException("Apple JWT missing sub")),
+      email       = claims.email,
       displayName = fullName,
       avatarUrl   = None
     )

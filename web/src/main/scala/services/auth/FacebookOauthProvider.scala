@@ -1,5 +1,6 @@
 package services.auth
 
+import services.auth.AuthWire.{FacebookProfile, TokenAnswer}
 import services.auth.GoogleOauthProvider.{formEncode, urlEncode}
 import tools.HttpFetch
 
@@ -47,8 +48,8 @@ class FacebookOauthProvider(http: HttpFetch, facebookAppId: settings.FacebookApp
       "code"          -> code
     ))
     val tokenJson   = http.get(tokenUrl)
-    val tokenAnswer = ProviderAnswer.parse(tokenJson, "Facebook token")
-    val accessToken = (tokenAnswer \ "access_token").asOpt[String]
+    val tokenAnswer = ProviderAnswer.parse[TokenAnswer](tokenJson, "Facebook token")
+    val accessToken = tokenAnswer.wire.accessToken
       .getOrElse(throw ProviderAnswer.tokenRefused("Facebook token", tokenAnswer))
 
     profile(http, accessToken)
@@ -62,13 +63,12 @@ object FacebookOauthProvider {
 
   /** The profile `/me` answers for `accessToken` — the web flow's token and a native app's alike. */
   def profile(http: HttpFetch, accessToken: String): OauthProfile = {
-    val js = ProviderAnswer.parse(http.get(UserinfoEndpoint + s"?fields=id,name,email,picture&access_token=${urlEncode(accessToken)}"), "Facebook /me")
+    val me = ProviderAnswer.parse[FacebookProfile](http.get(UserinfoEndpoint + s"?fields=id,name,email,picture&access_token=${urlEncode(accessToken)}"), "Facebook /me")
     OauthProfile(
-      sub         = (js \ "id").asOpt[String]
-                     .getOrElse(throw ProviderAnswer.missing("Facebook /me", "id", js)),
-      email       = (js \ "email").asOpt[String],
-      displayName = (js \ "name").asOpt[String],
-      avatarUrl   = (js \ "picture" \ "data" \ "url").asOpt[String]
+      sub         = me.wire.id.getOrElse(throw ProviderAnswer.missing("Facebook /me", "id", me.shape)),
+      email       = me.wire.email,
+      displayName = me.wire.name,
+      avatarUrl   = me.wire.pictureUrl
     )
   }
 }

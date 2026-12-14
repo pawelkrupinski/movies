@@ -1,6 +1,7 @@
 package services.auth
 
 import play.api.libs.json.Json
+import services.auth.AuthWire.FacebookDebug
 import tools.HttpFetch
 
 class FacebookTokenValidator(http: HttpFetch, facebookAppId: settings.FacebookAppId, facebookAppSecret: settings.FacebookAppSecret) {
@@ -19,10 +20,9 @@ class FacebookTokenValidator(http: HttpFetch, facebookAppId: settings.FacebookAp
  *  is valid, and was issued to this app. Throws otherwise, the validity first. Pure. */
 object FacebookDebugToken {
   def check(body: String, appId: settings.FacebookAppId): Unit = {
-    val data = Json.parse(body) \ "data"
-    val isValid = (data \ "is_valid").asOpt[Boolean].getOrElse(false)
-    if (!isValid) throw new RuntimeException("Facebook token is not valid")
-    val tokenAppId = (data \ "app_id").asOpt[String].getOrElse("")
+    val debug = Json.parse(body).as[FacebookDebug]
+    if (!debug.isValid.getOrElse(false)) throw new RuntimeException("Facebook token is not valid")
+    val tokenAppId = debug.app.getOrElse("")
     if (tokenAppId != appId.value)
       throw new RuntimeException(s"Facebook token app_id mismatch: expected ${appId.value}, got $tokenAppId")
   }

@@ -44,4 +44,13 @@ class AppleJwtSpec extends AnyFlatSpec with Matchers {
     an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(aud = "other")), AppleBundleId("app.bundle"), Now, None)
     an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims(exp = Now / 1000 - 1)), AppleBundleId("app.bundle"), Now, None)
   }
+
+  it should "refuse a token missing a claim or carrying a mistyped one" in {
+    val bundle = AppleBundleId("app.bundle")
+    for (missing <- Seq("iss", "aud", "exp", "sub"))
+      an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims() - missing), bundle, Now, None)
+    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims() ++ Json.obj("exp" -> "soon")), bundle, Now, None)
+    an[RuntimeException] should be thrownBy AppleJwt.profile(token(claims() ++ Json.obj("sub" -> 7)), bundle, Now, None)
+    an[RuntimeException] should be thrownBy token(claims(), Json.obj("kid" -> 1, "alg" -> "RS256"))
+  }
 }

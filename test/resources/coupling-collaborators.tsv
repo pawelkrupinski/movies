@@ -1021,6 +1021,7 @@ services.auth.AppleJwt	collaborator
 services.auth.AppleTokenValidator	collaborator
 services.auth.AuthExchangeCodeStore	collaborator
 services.auth.AuthExchangeCodes	collaborator
+services.auth.AuthWire	collaborator
 services.auth.CodeExchange	data
 services.auth.FacebookDebugToken	data
 services.auth.FacebookGraphFetch	collaborator
