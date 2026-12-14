@@ -3,10 +3,8 @@ package services.cinemas.pl
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDateTime, ZonedDateTime}
 
-
-import play.api.libs.json.*
+import play.api.libs.json.Reads
 import services.cinemas.common.{ScraperParse, SiteFilmId, SiteScreenId}
-import services.cinemas.common.ScraperParse.jsonText
 import tools.{JsonText, TimeValue}
 
 /** Helios's REST API (restapi.helios.pl) as data: what one venue's `/screening`, `/event`, `/movie/{id}` and
@@ -54,13 +52,13 @@ object HeliosRest {
   private val OffsetDtf = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
   def parseApiScreenings(body: String): Map[String, ApiScreening] =
-    jsonEntries(body) { s =>
+    decoded(body)(using HeliosRestWire.screeningsReads).getOrElse(Nil).flatMap { s =>
       for {
-        id       <- (s \ "id").asOpt[String]
-        movieId  <- (s \ "movieId").asOpt[String]
-        screenId <- (s \ "screenId").asOpt[String]
-      } yield id -> ApiScreening(id, Some(SiteFilmId(movieId)), SiteScreenId(screenId), release(s), warsawTime(s, "screeningTimeFrom"))
-    }
+        id       <- s.id
+        movieId  <- s.movieId
+        screenId <- s.screenId
+      } yield id -> ApiScreening(id, Some(movieId), screenId, s.release.getOrElse(""), warsawTime(s.timeFrom))
+    }.toMap
 
   // The `/event` endpoint returns one entry per event screening (a flat array),
   // each with its `screeningId`, `screenId` and `release`. We map them
@@ -69,71 +67,60 @@ object HeliosRest {
   // film's REST body — the director, cast and year the repertoire page never states for
   // an event; a pack of several (a marathon) names none of them, no `movieId`.
   def parseEventScreenings(body: String): Map[String, ApiScreening] =
-    jsonEntries(body) { e =>
+    decoded(body)(using HeliosRestWire.eventsReads).getOrElse(Nil).flatMap { e =>
       for {
-        id       <- (e \ "screeningId").asOpt[String]
-        screenId <- (e \ "screenId").asOpt[String]
+        id       <- e.screeningId
+        screenId <- e.screenId
       } yield {
-        val films = (e \ "items").asOpt[JsArray].map(_.value.toSeq).getOrElse(Nil).flatMap(i => (i \ "movieId").asOpt[String]).distinct
-        id -> ApiScreening(id, movieId = films match { case Seq(only) => Some(SiteFilmId(only)); case _ => None }, SiteScreenId(screenId), release(e),
-          warsawTime(e, "timeFrom"), event = true)
+        val films = e.items.getOrElse(Nil).flatMap(_.movieId).distinct
+        id.value -> ApiScreening(id.value, movieId = films match { case Seq(only) => Some(only); case _ => None }, screenId,
+          e.release.getOrElse(""), warsawTime(e.timeFrom), event = true)
       }
-    }
+    }.toMap
 
   def parseApiMovieBody(body: String): Option[ApiMovieInfo] =
-    JsonText.parsed(body).flatMap { js =>
-      (js \ "title").asOpt[String].filter(_.nonEmpty).map { title =>
+    decoded[HeliosRestWire.Movie](body).flatMap(movie =>
+      movie.title.filter(_.nonEmpty).map { title =>
         ApiMovieInfo(
           title         = Some(title),
-          originalTitle = nonEmptyText(js, "originalTitle"),
-          duration      = (js \ "duration").asOpt[Int],
-          description   = nonEmptyText(js, "description").map(tools.TextNormalization.stripHtml),
-          cast          = commaList(nonEmptyText(js, "filmCast")),
-          director      = commaList(nonEmptyText(js, "director")),
-          year          = (js \ "yearOfProduction").asOpt[String].flatMap(s => s.take(4).toIntOption),
-          posterUrl     = firstString(js, "posters").filter(_.startsWith("http")),
-          slug          = nonEmptyText(js, "slug"),
-          countries     = commaList(jsonText(js \ "country")),
-          genres        = genres(js),
-          trailerUrl    = trailerUrl(js),
-          ageRating     = parseAgeRating(js)
+          originalTitle = movie.originalTitle.filter(_.nonEmpty),
+          duration      = movie.duration,
+          description   = movie.description.filter(_.nonEmpty).map(tools.TextNormalization.stripHtml),
+          cast          = commaList(movie.filmCast),
+          director      = commaList(movie.director),
+          year          = movie.yearOfProduction.flatMap(s => s.take(4).toIntOption),
+          posterUrl     = movie.poster.filter(_.startsWith("http")),
+          slug          = movie.slug.filter(_.nonEmpty),
+          countries     = commaList(movie.country),
+          genres        = movie.genres.map(tools.TextNormalization.titleCaseIfAllLower),
+          trailerUrl    = trailerUrl(movie.trailer),
+          ageRating     = movie.rating.flatMap(parseAgeRating)
         )
-      }
-    }
+      })
 
   /** A `/screen/{id}` body's room name. */
   def parseScreenName(body: String): Option[String] =
-    JsonText.parsed(body).flatMap(js => (js \ "name").asOpt[String])
+    decoded[HeliosRestWire.Screen](body).flatMap(_.name)
 
-  private def jsonEntries[A](body: String)(entry: JsValue => Option[(String, A)]): Map[String, A] =
-    JsonText.parsed(body).collect { case entries: JsArray => entries.value.flatMap(entry).toMap }.getOrElse(Map.empty)
+  /** The body decoded as an `A`; nothing for a body that is no JSON or does not decode (an error page, a non-array feed). */
+  private def decoded[A](body: String)(using Reads[A]): Option[A] =
+    JsonText.parsed(body).flatMap(_.asOpt[A])
 
-  private def release(entry: JsValue): String = (entry \ "release").asOpt[String].getOrElse("")
-
-  private def warsawTime(entry: JsValue, field: String): Option[LocalDateTime] =
-    (entry \ field).asOpt[String].flatMap(timestamp =>
-      TimeValue.of(ZonedDateTime.parse(timestamp, OffsetDtf).withZoneSameInstant(models.TimeZones.Poland).toLocalDateTime))
-
-  private def nonEmptyText(js: JsValue, field: String): Option[String] = (js \ field).asOpt[String].filter(_.nonEmpty)
+  private def warsawTime(timestamp: Option[String]): Option[LocalDateTime] =
+    timestamp.flatMap(stamp =>
+      TimeValue.of(ZonedDateTime.parse(stamp, OffsetDtf).withZoneSameInstant(models.TimeZones.Poland).toLocalDateTime))
 
   private def commaList(text: Option[String]): Seq[String] = text.toSeq.flatMap(ScraperParse.commaItems)
 
-  private def firstString(js: JsValue, field: String): Option[String] =
-    (js \ field).asOpt[JsArray].flatMap(_.value.headOption).flatMap(_.asOpt[String])
-
-  // Helios ships `genres: [{id, name, description}]` with lowercase
-  // Polish names ("science fiction", "dramat"). Title-case at the
-  // write boundary so the display layer doesn't have to special-case
-  // this source's casing.
-  private def genres(js: JsValue): Seq[String] =
-    ScraperParse.jsonObjectNames(js \ "genres").map(tools.TextNormalization.titleCaseIfAllLower)
+  // Helios ships `genres: [{id, name, description}]` with lowercase Polish names ("science fiction", "dramat"); they are
+  // title-cased in `parseApiMovieBody` so the display layer doesn't have to special-case this source's casing.
 
   // Helios ships `trailers: [<youtube embed URL>]`. Take the first
   // entry; for non-embed YouTube URLs (live API has been seen to mix
   // both shapes) we re-canonicalise to the watch URL and let the
   // view layer convert back to /embed/ via TrailerEmbed.
-  private def trailerUrl(js: JsValue): Option[String] =
-    firstString(js, "trailers").filter(_.nonEmpty)
+  private def trailerUrl(first: Option[String]): Option[String] =
+    first.filter(_.nonEmpty)
       .flatMap(u => models.TrailerEmbed.youTubeId(u).map(id => s"https://www.youtube.com/watch?v=$id"))
 
   // Helios ships `ratings: [{cinemaGroupId, symbol, value, description}]` — the
@@ -144,11 +131,10 @@ object HeliosRest {
   // is filtered to `None` here before `AgeRating.normalize`, which only strips
   // blanks/placeholders and can't know Helios's local convention. Empty
   // `ratings` → `None`.
-  private def parseAgeRating(js: JsValue): Option[String] =
-    (js \ "ratings").asOpt[JsArray].flatMap(_.value.headOption).flatMap { rating =>
-      val symbol        = nonEmptyText(rating, "symbol").orElse(nonEmptyText(rating, "value"))
-      val description   = (rating \ "description").asOpt[String].map(_.trim)
-      val noRestriction = symbol.contains("0") || description.exists(_.equalsIgnoreCase("b.o."))
-      if (noRestriction) None else symbol
-    }.flatMap(services.cinemas.common.AgeRating.normalize)
+  private def parseAgeRating(rating: HeliosRestWire.Rating): Option[String] = {
+    val symbol        = rating.symbol.filter(_.nonEmpty).orElse(rating.value.filter(_.nonEmpty))
+    val description   = rating.description.map(_.trim)
+    val noRestriction = symbol.contains("0") || description.exists(_.equalsIgnoreCase("b.o."))
+    if (noRestriction) None else symbol.flatMap(services.cinemas.common.AgeRating.normalize)
+  }
 }

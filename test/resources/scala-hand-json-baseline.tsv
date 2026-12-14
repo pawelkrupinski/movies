@@ -35,10 +35,7 @@ hand-json	scrapers/src/main/scala/services/cinemas/es/SpanishFeedText.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/es/TaquillaParser.scala	18
 hand-json	scrapers/src/main/scala/services/cinemas/pl/BiletynaClient.scala	26
 hand-json	scrapers/src/main/scala/services/cinemas/pl/BiletynaNationalFeed.scala	1
-hand-json	scrapers/src/main/scala/services/cinemas/pl/FilmwebProgrammes.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/pl/FilmwebShowtimesClient.scala	17
-hand-json	scrapers/src/main/scala/services/cinemas/pl/HeliosNuxt.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala	23
 hand-json	scrapers/src/main/scala/services/cinemas/pl/MsiClient.scala	7
 hand-json	scrapers/src/main/scala/services/cinemas/pl/MultikinoParser.scala	26
 hand-json	scrapers/src/main/scala/services/cinemas/pl/SystemBiletowyClient.scala	25

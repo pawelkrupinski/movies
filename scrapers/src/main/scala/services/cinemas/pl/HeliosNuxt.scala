@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
-import play.api.libs.json.*
 import services.cinemas.common.{SiteEventId, SlotsToMovies}
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
@@ -155,7 +154,7 @@ object HeliosNuxt {
   }
 
   // Locate the `(function(parameters){body}(values))` IIFE and return (parameterMap, body).
-  private def extractIifeBody(html: String): Option[(Map[String, JsValue], String)] = {
+  private def extractIifeBody(html: String): Option[(Map[String, Option[String]], String)] = {
     val index = html.lastIndexOf("window.__NUXT__")
     if (index < 0) return None
     val script      = html.substring(index)
@@ -170,13 +169,13 @@ object HeliosNuxt {
 
     // A values list that is no JSON array (the page's format changed) leaves every parameter unresolved.
     val parameterMap =
-      if (valuesEnd < 0) Map.empty[String, JsValue]
+      if (valuesEnd < 0) Map.empty[String, Option[String]]
       else {
         val clean = valuesRaw.substring(0, valuesEnd)
           .replaceAll("""Array\(\d+\)""", "null")
           .replace("undefined", "null")
-        JsonText.parsed("[" + clean + "]").flatMap(_.asOpt[JsArray])
-          .fold(Map.empty[String, JsValue])(values => parameterNames.zip(values.value).toMap)
+        JsonText.parsed("[" + clean + "]").flatMap(_.asOpt[Seq[Option[String]]](using HeliosNuxtWire.parameterValues))
+          .fold(Map.empty[String, Option[String]])(values => parameterNames.zip(values).toMap)
       }
 
     Some((parameterMap, script.substring(parametersEnd + 2, bodyEnd)))
@@ -184,15 +183,11 @@ object HeliosNuxt {
 
   // A resolver turns a token — either a `"literal"` or a single-identifier parameter
   // reference — into its underlying string. `/` is decoded everywhere.
-  private def makeResolver(parameterMap: Map[String, JsValue]): String => Option[String] = { token =>
+  private def makeResolver(parameterMap: Map[String, Option[String]]): String => Option[String] = { token =>
     val trimmedToken = token.trim
     val raw =
       if (trimmedToken.startsWith("\"")) Some(trimmedToken.stripPrefix("\"").stripSuffix("\""))
-      else parameterMap.get(trimmedToken).flatMap {
-        case JsString(s) => Some(s)
-        case n: JsNumber => n.value.toBigIntExact.map(_.toString)
-        case _           => None
-      }
+      else parameterMap.get(trimmedToken).flatten
     raw.map(_.replace("\\u002F", "/"))
   }
 

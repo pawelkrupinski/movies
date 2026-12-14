@@ -1199,14 +1199,17 @@ services.cinemas.pl.FilmwebCinemaIdResolver	collaborator
 services.cinemas.pl.FilmwebIds$package	data
 services.cinemas.pl.FilmwebPinnedVenues	data
 services.cinemas.pl.FilmwebProgrammes	collaborator
+services.cinemas.pl.FilmwebProgrammesWire	data
 services.cinemas.pl.FilmwebShowtimesClient	collaborator
 services.cinemas.pl.GdynskieCentrumFilmoweClient	collaborator
 services.cinemas.pl.HeliosCinema	data
 services.cinemas.pl.HeliosClient	collaborator
 services.cinemas.pl.HeliosIds$package	data
 services.cinemas.pl.HeliosNuxt	collaborator
+services.cinemas.pl.HeliosNuxtWire	data
 services.cinemas.pl.HeliosRest	data
 services.cinemas.pl.HeliosRestFeed	collaborator
+services.cinemas.pl.HeliosRestWire	collaborator
 services.cinemas.pl.HeliosVenues	data
 services.cinemas.pl.IksorisBookingClient	collaborator
 services.cinemas.pl.IksorisBookingPage	data
