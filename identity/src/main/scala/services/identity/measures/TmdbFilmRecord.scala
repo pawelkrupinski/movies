@@ -18,8 +18,10 @@ object TmdbFilmRecord {
 
   /** The film and its IMDb id, or `None` when no answer carries a title. A body a recorder
    *  wrapped as `{"text": …}` is unwrapped. */
-  def parse(answers: Seq[JsValue]): Option[(Film, Option[ImdbId])] = {
-    val docs = decoded(answers)
+  def parse(answers: Seq[JsValue]): Option[(Film, Option[ImdbId])] = parseDecoded(decoded(answers))
+
+  /** [[parse]] of answers already decoded. */
+  def parseDecoded(docs: Seq[Answer]): Option[(Film, Option[ImdbId])] = {
     val main = docs.filter(_.holdsTitle)
     main.headOption.map { first =>
       val localized = main.find(_.holdsCredits).getOrElse(first)
@@ -65,6 +67,9 @@ object TmdbFilmRecord {
    *  kept it (`TmdbNormalizer.minimal`). An empty one is TMDB crediting nobody. */
   def cast(answers: Seq[JsValue]): Option[Seq[String]] = castOf(decoded(answers))
 
+  /** [[cast]] of answers already decoded. */
+  def castDecoded(answers: Seq[Answer]): Option[Seq[String]] = castOf(answers)
+
   private def castOf(docs: Seq[Answer]): Option[Seq[String]] =
     docs.flatMap(_.credits.flatMap(_.cast)).headOption.map(cast =>
       cast.sortBy(_.order.getOrElse(Int.MaxValue)).flatMap(_.name).map(_.trim).filter(_.nonEmpty).take(TopBilled))
@@ -73,8 +78,11 @@ object TmdbFilmRecord {
    *  English: a Polish film's English overview may be the only one TMDB has. Read off an answer's `overview`, or the
    *  words a cut-down record keeps of it ([[OverviewWords]], `TmdbNormalizer.minimal`). `None` when no answer holds either:
    *  not fetched, or filed before records kept them. */
-  def overview(answers: Seq[JsValue]): Option[ProseWords] = {
-    val read = decoded(answers).flatMap(d => d.overviewWords.map(ProseWords.ofHashes).orElse(d.overview.map(text => ProseWords.ofDescription(Seq(text)))))
+  def overview(answers: Seq[JsValue]): Option[ProseWords] = overviewDecoded(decoded(answers))
+
+  /** [[overview]] of answers already decoded. */
+  def overviewDecoded(answers: Seq[Answer]): Option[ProseWords] = {
+    val read = answers.flatMap(d => d.overviewWords.map(ProseWords.ofHashes).orElse(d.overview.map(text => ProseWords.ofDescription(Seq(text)))))
     Option.when(read.nonEmpty)(read.foldLeft(ProseWords.None)(_ ++ _))
   }
 

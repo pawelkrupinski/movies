@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 import play.api.libs.json.*
+import scala.reflect.ClassTag
 
 /**
  * THE TMDB PORT: every read the worker asks of The Movie DB -- title searches, a film's records and cross-ids, posters,
@@ -24,8 +25,8 @@ trait TmdbClient {
   def externalIds(tmdbId: TmdbId): TmdbClient.ExternalIds
   def findByImdbId(imdbId: ImdbId): Option[TmdbClient.SearchResult]
   def originalTitle(tmdbId: TmdbId): Option[String]
-  def filmAnswers(tmdbId: TmdbId): Option[Seq[JsValue]]
-  def localizedAnswer(tmdbId: TmdbId): Option[JsValue]
+  def filmAnswers[A: Reads: ClassTag](tmdbId: TmdbId): Option[Seq[A]]
+  def localizedAnswer[A: Reads: ClassTag](tmdbId: TmdbId): Option[A]
   def readRecordAgain(tmdbId: TmdbId): Unit
   def details(tmdbId: TmdbId): Option[TmdbClient.Details]
   def crewIds(tmdbId: TmdbId): Set[TmdbPersonId]

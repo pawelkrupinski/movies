@@ -3,6 +3,7 @@ package services.lookupfill
 import models.TmdbId
 import clients.TmdbClient
 import services.identity.measures.*
+import services.identity.measures.TmdbFilmRecordWire.{Answer, given}
 import services.identity.measures.Film
 import services.identity.vocabulary.ProseWords
 
@@ -19,16 +20,16 @@ object TmdbIdentityReads {
 
     /** The film's record, from both answers [[TmdbClient.filmAnswers]] reads — so a tree recorded for either serves it. */
     def identityRecord(tmdbId: TmdbId): Option[Film] =
-      client.filmAnswers(tmdbId).flatMap(TmdbFilmRecord.parse).map(_._1)
+      client.filmAnswers[Answer](tmdbId).flatMap(TmdbFilmRecord.parseDecoded).map(_._1)
 
     /** The film's top-billed cast off its localized record ([[TmdbClient.localizedAnswer]]): what the identity store
      *  files of it, and the cast evidence reads ([[CastEvidence]]). */
     def identityCast(tmdbId: TmdbId): Option[Seq[String]] =
-      client.localizedAnswer(tmdbId).flatMap(answer => TmdbFilmRecord.cast(Seq(answer)))
+      client.localizedAnswer[Answer](tmdbId).flatMap(answer => TmdbFilmRecord.castDecoded(Seq(answer)))
 
     /** The words the film's overviews capitalise, off both answers [[identityRecord]] reads: what the identity store
      *  files of them, and the synopsis evidence reads (`services.identity.agreement.SynopsisEvidence`). */
     def identityOverview(tmdbId: TmdbId): Option[ProseWords] =
-      client.filmAnswers(tmdbId).flatMap(TmdbFilmRecord.overview)
+      client.filmAnswers[Answer](tmdbId).flatMap(TmdbFilmRecord.overviewDecoded)
   }
 }

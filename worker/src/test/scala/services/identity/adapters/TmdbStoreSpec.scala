@@ -10,6 +10,7 @@ import tools.SpecPool
 import tools.SpecTimeouts
 
 import clients.HttpTmdbClient
+import services.lookupfill.TmdbMinimalWire.given
 import services.lookupfill.TmdbIdentityReads.*
 import clients.tools.{AnyMethodByUrlHttpFetch, FakeHttpFetch, FixtureFile}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -837,7 +838,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  private def minimalOf(body: String): play.api.libs.json.JsValue = TmdbNormalizer.minimal(play.api.libs.json.Json.parse(body))
+  private def minimalOf(body: String): play.api.libs.json.JsValue = TmdbNormalizer.minimal(play.api.libs.json.Json.parse(body).as[services.lookupfill.TmdbMinimalWire.Body])
 
   /** A take-up of an empty store files every film it names through these writes, from 64 prefetch
    *  threads: one store-wide lock held across each write's read and write round-trips made them one

@@ -4,7 +4,10 @@ import models.{ImdbId, TmdbId, TmdbPersonId}
 import java.util.Locale
 
 import _root_.tools.{HttpFetch, HttpStatusException}
-import play.api.libs.json.*
+import clients.TmdbWire.given
+import play.api.libs.json.Reads
+
+import scala.reflect.ClassTag
 
 /**
  * Bridges exhibitor film titles to IMDB ids via The Movie DB.
@@ -194,13 +197,13 @@ class HttpTmdbClient(
    *  own reading off both (the identity lookups' `services.lookupfill.TmdbIdentityReads`), so a tree recorded
    *  for either serves it. `None` without a key; a failed read THROWS, so a reader can tell "no film" from "not
    *  answered". */
-  def filmAnswers(tmdbId: TmdbId): Option[Seq[JsValue]] = authHeader.map { auth =>
-    Seq(fullDetailsUrl(tmdbId), detailsUrl(tmdbId)).map(url => bodies.parse(orEmptyWhenUnknown(httpGet(url, auth))))
+  def filmAnswers[A: Reads: ClassTag](tmdbId: TmdbId): Option[Seq[A]] = authHeader.map { auth =>
+    Seq(fullDetailsUrl(tmdbId), detailsUrl(tmdbId)).map(url => bodies.decoded[A](orEmptyWhenUnknown(httpGet(url, auth))))
   }
 
   /** The localized answer alone ([[fullDetails]]' request), parsed as [[filmAnswers]] parses it. */
-  def localizedAnswer(tmdbId: TmdbId): Option[JsValue] =
-    authHeader.map(auth => bodies.parse(orEmptyWhenUnknown(httpGet(fullDetailsUrl(tmdbId), auth))))
+  def localizedAnswer[A: Reads: ClassTag](tmdbId: TmdbId): Option[A] =
+    authHeader.map(auth => bodies.decoded[A](orEmptyWhenUnknown(httpGet(fullDetailsUrl(tmdbId), auth))))
 
   /** Asks TMDB for the film's localized record again ([[fullDetails]]' request, no poster call): what the identity
    *  store files as the record's localized response — a record filed with only its release year gains its day
@@ -210,7 +213,7 @@ class HttpTmdbClient(
   /** The film's details, None for an id TMDB does not know; THROWS when the read fails — a failed read is not
    *  "no film", and the rating sites would search without its year and English title. */
   def details(tmdbId: TmdbId): Option[TmdbClient.Details] = authHeader.flatMap { auth =>
-    try Some(TmdbResponses.details(bodies.parse(httpGet(detailsUrl(tmdbId), auth))))
+    try Some(TmdbResponses.details(bodies.decoded[TmdbWire.Movie](httpGet(detailsUrl(tmdbId), auth))))
     catch { case e: HttpStatusException if e.code == 404 => None }
   }
 
@@ -275,7 +278,7 @@ class HttpTmdbClient(
         // the `data-fallbacks` chain (and the no-cinema-poster case).
         // A failed `/images` read falls back to `poster_path` — the poster TMDB flags
         // primary is a real answer, so a poster hiccup never breaks the resolve.
-        TmdbResponses.fullDetails(bodies.parse(body), language,
+        TmdbResponses.fullDetails(bodies.decoded[TmdbWire.Movie](body), language,
           _root_.tools.WarnedRead.option(logger, s"TMDB posters of $tmdbId")(posters(tmdbId)).flatMap(TmdbResponses.bestPortraitPosterUrl(_, language.getLanguage)))
       }
   }

@@ -9,7 +9,6 @@ import scala.util.{Failure, Success, Try}
 import clients.TmdbResponses
 import play.api.libs.json.{JsArray, JsValue, Json}
 import services.enrichment.{ImdbClient, ImdbWire}
-import services.enrichment.ImdbWire.given
 import services.identity.measures.Film
 import services.identity.vocabulary.Hit
 import services.tmdb.TmdbStore
@@ -47,18 +46,18 @@ object TmdbFiling {
 }
 
 /** What each identity response files, decided from the response alone (no store, no clock): the documents
- *  [[TmdbNormalizer]] then writes. A response that answers no identity question files nothing. `parse` reads a body as JSON
- *  (the normalizer's shared `JsonBodies`). */
+ *  [[TmdbNormalizer]] then writes. A response that answers no identity question files nothing. `minimalOf` and `reply` read a body as its wire
+ *  class (the normalizer's shared `JsonBodies`). */
 object TmdbFilings {
   /** A GET's answer: a TMDB title search, person search or credits, film record, IMDb-id find, or IMDb's suggestions --
    *  a 404 (`Left`) filed as none where none is an answer. */
-  def ofGet(method: String, url: String, outcome: Try[String], parse: String => JsValue): Seq[TmdbFiling] =
+  def ofGet(method: String, url: String, outcome: Try[String], minimalOf: String => TmdbMinimalWire.Body): Seq[TmdbFiling] =
     if (method != "GET") Nil
     else {
       val uri  = new URI(url)
       val path = Option(uri.getPath).getOrElse("").split('/').filter(_.nonEmpty).toSeq
       val body = bodyOf(outcome)
-      if (Option(uri.getHost).getOrElse("") == "api.themoviedb.org") ofTmdb(path, paramsOf(uri), body, parse)
+      if (Option(uri.getHost).getOrElse("") == "api.themoviedb.org") ofTmdb(path, paramsOf(uri), body, minimalOf)
       else if (url.startsWith(ImdbClient.SuggestionBase)) body.toSeq.map(answer =>
         TmdbFiling.Suggestions(TmdbStore.suggestionsId(url), answer.fold(_ => ImdbClient.Suggested(Nil, Nil), ImdbClient.suggestedInBody)))
       else Nil
@@ -72,15 +71,15 @@ object TmdbFilings {
   /** A POST's answer: IMDb's titles of one title (`ImdbClient.titlesOf`), or its identity record
    *  (`ImdbClient.identityRecord`). A 404 is IMDb having no such title -- no titles, no record -- as the client reads
    *  it; any other POST, and any other failure, files nothing. */
-  def ofPost(url: String, body: String, outcome: Try[String], parse: String => JsValue): Seq[TmdbFiling] =
+  def ofPost(url: String, body: String, outcome: Try[String], reply: String => ImdbWire.Reply): Seq[TmdbFiling] =
     if (url != ImdbClient.Endpoint) Nil
     else outcome match {
       case Success(answer) =>
-        lazy val json = parse(answer)
-        ImdbClient.titlesQueryId(body).toSeq.map(id => TmdbFiling.ImdbTitles(TmdbStore.imdbTitlesId(id), ImdbClient.titlesIn(json))) ++
+        lazy val read = reply(answer)
+        ImdbClient.titlesQueryId(body).toSeq.map(id => TmdbFiling.ImdbTitles(TmdbStore.imdbTitlesId(id), ImdbClient.titlesIn(read.answer))) ++
           // a reply without GraphQL data is a failed read, not IMDb saying it has no such title
-          ImdbClient.identityRecordId(body).filter(_ => json.as[ImdbWire.Envelope].data.isDefined)
-            .map(id => TmdbFiling.ImdbRecord(TmdbStore.imdbRecordId(id), ImdbClient.identityRecordIn(json)))
+          ImdbClient.identityRecordId(body).filter(_ => read.envelope.data.isDefined)
+            .map(id => TmdbFiling.ImdbRecord(TmdbStore.imdbRecordId(id), ImdbClient.identityRecordIn(read.answer)))
       case Failure(e) if tools.ReadOutcome.isAbsent(e) =>
         ImdbClient.titlesQueryId(body).toSeq.map(id => TmdbFiling.ImdbTitles(TmdbStore.imdbTitlesId(id), Nil)) ++
           ImdbClient.identityRecordId(body).map(id => TmdbFiling.ImdbRecord(TmdbStore.imdbRecordId(id), None))
@@ -105,7 +104,7 @@ object TmdbFilings {
 
   /** A TMDB answer at `path` with `params` as the identity reads it: a title search, a person's search or credits, a
    *  film's partial record, an IMDb id's find -- a 404 (`Left`) as none where none is an answer. */
-  private def ofTmdb(path: Seq[String], params: Map[String, String], body: Option[Either[Int, String]], parse: String => JsValue): Seq[TmdbFiling] =
+  private def ofTmdb(path: Seq[String], params: Map[String, String], body: Option[Either[Int, String]], minimalOf: String => TmdbMinimalWire.Body): Seq[TmdbFiling] =
     (path, body) match {
       case (Seq("3", "search", "movie"), Some(Right(b))) => titleSearch(params, b)
       case (Seq("3", "search", "person"), Some(Right(b))) =>
@@ -113,7 +112,7 @@ object TmdbFilings {
       case (Seq("3", "person", id, "movie_credits"), Some(answer)) if id.forall(_.isDigit) =>
         val b = answer.getOrElse("""{"crew":[]}""")
         Seq(TmdbFiling.Person(TmdbPersonId(id.toInt), TmdbResponses.creditsIn(b, "Directing").map(TmdbIdentityLookups.hitOf), TmdbResponses.creditsIn(b, "Writing").map(TmdbIdentityLookups.hitOf)))
-      case (Seq("3", "movie", id), Some(answer)) if id.forall(_.isDigit) => filmPartial(TmdbId(id.toInt), params, answer, parse).toSeq
+      case (Seq("3", "movie", id), Some(answer)) if id.forall(_.isDigit) => filmPartial(TmdbId(id.toInt), params, answer, minimalOf).toSeq
       case (Seq("3", "find", imdbId), Some(Right(b))) if params.get("external_source").contains("imdb_id") =>
         Seq(TmdbFiling.Question(TmdbStore.findId(ImdbId(imdbId)), TmdbResponses.findMovieResults(b).map(TmdbIdentityLookups.hitOf)))
       case _ => Nil
@@ -128,12 +127,12 @@ object TmdbFilings {
 
   /** A film's record as the partial its `append_to_response` names: the local one (with credits), or the English
    *  one (alternative titles in en-US); none else. */
-  private def filmPartial(id: TmdbId, params: Map[String, String], answer: Either[Int, String], parse: String => JsValue): Option[TmdbFiling] = {
+  private def filmPartial(id: TmdbId, params: Map[String, String], answer: Either[Int, String], minimalOf: String => TmdbMinimalWire.Body): Option[TmdbFiling] = {
     val append = params.getOrElse("append_to_response", "")
     val partial =
       if (append.split(',').contains("credits")) Some(Partial.Local)
       else if (append == "alternative_titles" && params.get("language").contains("en-US")) Some(Partial.English)
       else None
-    partial.map(p => TmdbFiling.FilmPartial(id, p, answer.fold(_ => Json.obj("crew" -> JsArray()), b => TmdbNormalizer.minimal(parse(b)))))
+    partial.map(p => TmdbFiling.FilmPartial(id, p, answer.fold(_ => Json.obj("crew" -> JsArray()), b => TmdbNormalizer.minimal(minimalOf(b)))))
   }
 }

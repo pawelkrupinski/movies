@@ -27,17 +27,17 @@ class SharedJsonBodiesSpec extends AnyFlatSpec with Matchers {
   "shared JSON bodies" should "parse a body once for every pass that reads it, each from its own string" in {
     val c      = new Counted
     val passes = (1 to 3).map(_ => anotherPassOf(body))
-    val trees  = passes.par(c.bodies.parse)
+    val trees  = passes.par(c.bodies.decoded[JsValue](_))
     c.parses.get shouldBe 1
     trees.foreach(_ should be theSameInstanceAs trees.head)
-    trees.head shouldBe new JsonBodies().parse(body)
+    trees.head shouldBe new JsonBodies().decoded[JsValue](body)
   }
 
   it should "give every body the tree the unshared parse gives it" in {
     val c = new Counted
     val samples = Seq(body, """{"results":[]}""", """{"crew":[]}""", """[1,2.5,"x",null,true]""", """{"popularity":8.8983,"a":{"b":[{}]}}""")
-    samples.map(c.bodies.parse) shouldBe samples.map(new JsonBodies().parse)
-    samples.map(s => c.bodies.parse(anotherPassOf(s))) shouldBe samples.map(Json.parse)
+    samples.map(c.bodies.decoded[JsValue](_)) shouldBe samples.map(new JsonBodies().decoded[JsValue](_))
+    samples.map(s => c.bodies.decoded[JsValue](anotherPassOf(s))) shouldBe samples.map(Json.parse)
     c.parses.get shouldBe samples.size
   }
 
@@ -45,10 +45,10 @@ class SharedJsonBodiesSpec extends AnyFlatSpec with Matchers {
   // does with it reaches the next pass to read the body.
   it should "let no pass change the tree another pass reads" in {
     val c     = new Counted
-    val first = c.bodies.parse(body)
+    val first = c.bodies.decoded[JsValue](body)
     val edited = first.as[JsObject] + ("title" -> JsString("Changed")) - "credits"
     edited should not be first
-    val next = c.bodies.parse(anotherPassOf(body))
+    val next = c.bodies.decoded[JsValue](anotherPassOf(body))
     next should be theSameInstanceAs first
     next shouldBe Json.parse(body)
     (next \ "title").as[String] shouldBe "Mulholland Drive"
@@ -59,9 +59,9 @@ class SharedJsonBodiesSpec extends AnyFlatSpec with Matchers {
   it should "hold bodies only up to its budget, and parse an evicted one again into an equal tree" in {
     val many = (1000 to 1039).map(id => s"""{"id":$id,"title":"Film $id"}""")
     val c    = new Counted(budget = 3L * many.head.length)
-    many.foreach(c.bodies.parse); many.foreach(c.bodies.parse)
+    many.foreach(c.bodies.decoded[JsValue](_)); many.foreach(c.bodies.decoded[JsValue](_))
     c.bodies.held should be <= 3L * many.head.length
-    many.map(s => c.bodies.parse(anotherPassOf(s))) shouldBe many.map(Json.parse)
+    many.map(s => c.bodies.decoded[JsValue](anotherPassOf(s))) shouldBe many.map(Json.parse)
     c.parses.get should be > many.size
   }
 

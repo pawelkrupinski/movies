@@ -1,7 +1,8 @@
 package scripts
 
 import models.TmdbId
-import services.lookupfill.{NormalizingHttpFetch, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
+import services.lookupfill.{NormalizingHttpFetch, TmdbMinimalWire, TmdbNormalizer}
+import services.lookupfill.TmdbMinimalWire.given, services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.HttpTmdbClient
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import org.bson.BsonDocument
@@ -28,10 +29,10 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
 
   /** Its localized partial as a record filed before 2026-10-06 holds it: no cast, no original language, no genres. */
   private def filedBeforeCast(docs: InMemoryTmdbDocuments): Unit = {
-    val minimal = TmdbNormalizer.minimal(Json.parse(recorded(s"$film.cdb52e10"))).as[JsObject]
+    val minimal = TmdbNormalizer.minimal(Json.parse(recorded(s"$film.cdb52e10")).as[TmdbMinimalWire.Body]).as[JsObject]
     val local   = (minimal - "original_language" - "genres") + ("credits" -> Json.obj("crew" -> (minimal \ "credits" \ "crew").get))
     val doc     = new BsonDocument(TmdbStore.Partial.Local.field, TmdbStore.bsonOf(local))
-      .append(TmdbStore.Partial.English.field, TmdbStore.bsonOf(TmdbNormalizer.minimal(Json.parse(recorded(s"$film.85ac50d9")))))
+      .append(TmdbStore.Partial.English.field, TmdbStore.bsonOf(TmdbNormalizer.minimal(Json.parse(recorded(s"$film.85ac50d9")).as[TmdbMinimalWire.Body])))
     docs.put(TmdbKind.Film, Seq(film.value.toString -> doc))
   }
 

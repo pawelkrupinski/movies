@@ -1,7 +1,9 @@
 package tools
 
 import com.github.benmanes.caffeine.cache.{Cache, Caffeine}
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.{JsValue, Json, Reads}
+
+import scala.reflect.ClassTag
 
 /**
  * TMDB response bodies parsed once for every pass of an order-independence replay, not once per pass.
@@ -32,7 +34,8 @@ final class SharedJsonBodies(budget: Long = SharedJsonBodies.Budget, parser: Str
     .recordStats()
     .build[String, JsValue]()
 
-  override def parse(body: String): JsValue = parsed.get(body, parser(_))
+  override def decodedAlongside[A](body: String, alongside: Seq[JsonBodies.View[?]])(using reads: Reads[A], kind: ClassTag[A]): A =
+    parsed.get(body, parser(_)).as[A]   // the parse is what the passes share; each decodes its own class from it
 
   /** Characters of body held parsed now. */
   private[tools] def held: Long = parsed.policy().eviction().get().weightedSize().getAsLong

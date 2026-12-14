@@ -23,7 +23,7 @@ class WireBatchThreeSpec extends AnyFlatSpec with Matchers {
     body.kept.map(_._1) should contain("title")
     body.genres.getOrElse(Nil).flatMap(_.id) should not be empty
     body.credits should not be empty
-    TmdbNormalizer.minimal(fixture("test/resources/fixtures/tmdb/movie-627671-de.json")) \ "title" shouldBe a[JsDefined]
+    TmdbNormalizer.minimal(body) \ "title" shouldBe a[JsDefined]
   }
 
   it should "decode an empty object, and any body that is no object, as holding nothing" in {

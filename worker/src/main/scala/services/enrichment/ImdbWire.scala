@@ -49,6 +49,10 @@ object ImdbWire {
   /** A GraphQL answer's `data` as it stands (a JSON null kept): whether the answer carries GraphQL data at all. */
   final case class Envelope(data: Option[JsValue])
 
+  /** A GraphQL answer read both ways, as the identity store's normalizer needs it: whether it carries GraphQL data at all
+   *  ([[Envelope]]) and what it says ([[Answer]]). */
+  final case class Reply(envelope: Envelope, answer: Answer)
+
   /** A GraphQL request body: `variables.id`. */
   final case class Asked(variables: Option[Variables])
   final case class Variables(id: Option[String])
@@ -72,6 +76,7 @@ object ImdbWire {
   given Reads[Data]    = lenientObject[Title]("title").map(Data.apply)
   given Reads[Envelope] = present("data").map(Envelope.apply)
   given Reads[Answer]  = lenientObject[Data]("data").map(Answer.apply)
+  given Reads[Reply]   = Reads(js => for { envelope <- js.validate[Envelope]; answer <- js.validate[Answer] } yield Reply(envelope, answer))
   given Reads[Entry]   = (lenient[String]("id") and lenient[String]("qid") and lenient[String]("l") and lenient[Int]("y") and
     lenient[Int]("rank") and lenient[String]("s"))(Entry.apply)
   given Reads[Suggestions] = lenientSeqField[Entry]("d").map(Suggestions.apply)

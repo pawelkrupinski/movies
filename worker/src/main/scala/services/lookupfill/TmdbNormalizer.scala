@@ -8,6 +8,11 @@ import scala.util.Try
 import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
 import services.identity.measures.*
+import clients.TmdbWire
+import clients.TmdbWire.given
+import services.enrichment.ImdbWire
+import services.enrichment.ImdbWire.given
+import services.identity.measures.TmdbFilmRecordWire.given
 import services.lookupfill.TmdbMinimalWire.given
 import services.identity.vocabulary.{PopularityBucket, ProseWords}
 import tools.{ForwardingHttpFetch, HttpFetch, HttpReply}
@@ -28,15 +33,20 @@ final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tool
                            failures: FailureHistory = FailureHistory.Discard) extends Logging {
   import TmdbStore.Partial
 
+  /** A film body as the cut-down record reads it; the client's `Movie` and the identity answer, which read it next, are
+   *  decoded from the same parse (`JsonBodies`). */
+  private val minimalOf: String => TmdbMinimalWire.Body =
+    bodies.decodedAlongside[TmdbMinimalWire.Body](_, TmdbNormalizer.NextReaders)
+
   def filed(method: String, url: String, outcome: Try[String]): Unit =
-    try { failures.kept(url, outcome); TmdbFilings.ofGet(method, url, outcome, bodies.parse).foreach(_.into(store)) }
+    try { failures.kept(url, outcome); TmdbFilings.ofGet(method, url, outcome, minimalOf).foreach(_.into(store)) }
     catch { case NonFatal(e) => logger.warn(s"identity store: $method ${tools.RedactedUrl(url)} not normalized: $e") }
 
   /** A POST's answer, filed as [[TmdbFilings.ofPost]] decides; the failure it went without kept in the history. */
   def filedPost(url: String, body: String, outcome: Try[String]): Unit =
     try {
       TmdbFilings.postFailureKey(url, body).foreach(failures.kept(_, outcome))
-      TmdbFilings.ofPost(url, body, outcome, bodies.parse).foreach(_.into(store))
+      TmdbFilings.ofPost(url, body, outcome, bodies.decoded[ImdbWire.Reply](_)).foreach(_.into(store))
     }
     catch { case NonFatal(e) => logger.warn(s"identity store: POST ${tools.RedactedUrl(url)} not normalized: $e") }
 
@@ -53,14 +63,17 @@ final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tool
 
 object TmdbNormalizer {
 
+  /** The classes a film body is read as after it is filed: the client's details and the identity lookups' answer. */
+  private val NextReaders: Seq[tools.JsonBodies.View[?]] =
+    Seq(tools.JsonBodies.View.of[TmdbWire.Movie], tools.JsonBodies.View.of[TmdbFilmRecordWire.Answer])
+
   /** A `/movie/{id}` body cut to what `TmdbFilmRecord.parse` reads — title, original title and language, genre ids, release day,
    *  runtime, IMDb id, popularity (as its bucket), countries, alternative titles, the directors
    *  among the crew, the top-billed cast's names and which countries date a release of it, its cinema releases (country, year, edition) and
    *  the certificates rating it where a scale is read ([[Certificates]]) and the words its overview capitalises
    *  ([[TmdbFilmRecord.OverviewWords]]) — keeping the shape it reads them in (a `credits` block stays a `credits` block:
    *  its presence is what marks the localized response, and "directors known"). */
-  def minimal(body: JsValue): JsValue = {
-    val wire = body.as[TmdbMinimalWire.Body]
+  def minimal(wire: TmdbMinimalWire.Body): JsValue = {
     // the whole day: a broadcast airs on it ([[services.identity.agreement.Broadcast]])
     val date = wire.releaseDate.map(d => "release_date" -> Json.toJson(d.take(10)))
     val popularity = wire.popularity.map(p => "popularity" -> Json.toJson(PopularityBucket.rounded(p)))

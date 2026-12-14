@@ -111,8 +111,7 @@ object TmdbResponses {
 
   /** `/movie/{id}?language=en-US&append_to_response=alternative_titles` → the English title, year
    *  and US release title the ratings resolve their URLs by. */
-  def details(js: JsValue): TmdbClient.Details = {
-    val movie = js.as[Movie]
+  def details(movie: Movie): TmdbClient.Details = {
     // Prefer the "untyped" US alt-title (an actual release title) over
     // ones tagged as "alternative spelling" / "working title" / "informal".
     val usAltTitles = movie.alternativeTitles.toSeq.flatMap(_.titles).filter(_.country.contains("US"))
@@ -130,8 +129,7 @@ object TmdbResponses {
   /** `/movie/{id}?language=<deployment>&append_to_response=credits,release_dates` → the Tmdb slot's
    *  fields, in `language`. `poster` is the best portrait poster `/images` offered, if any; without one
    *  the record's own `poster_path` stands. */
-  def fullDetails(js: JsValue, language: Locale, poster: Option[String]): TmdbClient.FullDetails = {
-    val movie = js.as[Movie]
+  def fullDetails(movie: Movie, language: Locale, poster: Option[String]): TmdbClient.FullDetails = {
     val credits = movie.credits.getOrElse(MovieCredits(Nil, Nil))
     val directors = credits.crew.filter(_.job.exists(TmdbJson.Director.contains)).flatMap(_.name).filter(_.nonEmpty)
     // Writers too: a venue prints the writer as often as the director ("Drzewo
