@@ -96,7 +96,7 @@ class VistaParser(val chain: VistaChain) {
    *  intentionally dropped by `formatToken` so they don't leak into the
    *  user-facing pills. */
   private def showtimeFormat(st: VistaWire.Showtime, related: RelatedData): List[String] = {
-    val threeD = if (st.requires3dGlasses.getOrElse(false)) List("3D") else Nil
+    val threeD = if (st.requires3dGlasses) List("3D") else Nil
     val attrs  = st.attributeRefs.getOrElse(Nil)
       .flatMap(related.attributeName).flatMap(formatToken)
     (threeD ++ attrs).distinct

@@ -1396,6 +1396,7 @@ services.cinemas.uk.BroadwayLetchworthClient	collaborator
 services.cinemas.uk.BroadwayLetchworthParser	collaborator
 services.cinemas.uk.CapitolHorshamClient	collaborator
 services.cinemas.uk.CapitolHorshamParser	collaborator
+services.cinemas.uk.CapitolHorshamWire	data
 services.cinemas.uk.CastleCinemaClient	collaborator
 services.cinemas.uk.CastleCinemaParser	collaborator
 services.cinemas.uk.CategoryChunkedClient	collaborator
@@ -1518,6 +1519,7 @@ services.cinemas.uk.StamfordArtsClient	collaborator
 services.cinemas.uk.StamfordArtsParser	collaborator
 services.cinemas.uk.Stellar3CinemaClient	collaborator
 services.cinemas.uk.Stellar3CinemaParser	collaborator
+services.cinemas.uk.Stellar3Wire	data
 services.cinemas.uk.TaposProgrammeClient	collaborator
 services.cinemas.uk.TaposProgrammeParser	collaborator
 services.cinemas.uk.TheOldCourtClient	collaborator
@@ -1539,14 +1541,16 @@ services.cinemas.uk.VeeziSessionsParser	collaborator
 services.cinemas.uk.VillagePictureHouseCuddingtonClient	collaborator
 services.cinemas.uk.VillagePictureHouseCuddingtonParser	collaborator
 services.cinemas.uk.VistaAuthHarvester	collaborator
+services.cinemas.uk.VistaAuthWire	data
 services.cinemas.uk.VistaBearer	collaborator
 services.cinemas.uk.VistaChain	data
 services.cinemas.uk.VistaClient	collaborator
 services.cinemas.uk.VistaOcapi	collaborator
-services.cinemas.uk.VistaParser	collaborator
+services.cinemas.uk.VistaParser	data
 services.cinemas.uk.VistaPersonId$package	data
 services.cinemas.uk.VistaSiteId$package	data
 services.cinemas.uk.VistaSource	collaborator
+services.cinemas.uk.VistaWire	collaborator
 services.cinemas.uk.WhitbyPavilionClient	collaborator
 services.cinemas.uk.WhitbyPavilionParser	collaborator
 services.cinemas.uk.WixEventsCinemaClient	collaborator

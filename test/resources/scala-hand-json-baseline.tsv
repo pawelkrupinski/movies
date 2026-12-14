@@ -35,7 +35,6 @@ hand-json	scrapers/src/main/scala/services/cinemas/es/SpanishFeedText.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/es/TaquillaParser.scala	18
 hand-json	scrapers/src/main/scala/services/cinemas/pl/MultikinoParser.scala	26
 hand-json	scrapers/src/main/scala/services/cinemas/roster/ChainDirectory.scala	15
-hand-json	scrapers/src/main/scala/services/cinemas/uk/CapitolHorshamParser.scala	4
 hand-json	scrapers/src/main/scala/services/cinemas/uk/ChiddingfoldCinemaParser.scala	6
 hand-json	scrapers/src/main/scala/services/cinemas/uk/CinesyncParser.scala	9
 hand-json	scrapers/src/main/scala/services/cinemas/uk/CrossHandsHallParser.scala	14
@@ -57,10 +56,7 @@ hand-json	scrapers/src/main/scala/services/cinemas/uk/SavoyClient.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/uk/ScottCinemasParser.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/uk/SpektrixClient.scala	27
 hand-json	scrapers/src/main/scala/services/cinemas/uk/SquarespaceCinemaParser.scala	12
-hand-json	scrapers/src/main/scala/services/cinemas/uk/Stellar3CinemaParser.scala	4
 hand-json	scrapers/src/main/scala/services/cinemas/uk/TivoliWimborneParser.scala	5
-hand-json	scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/uk/VistaParser.scala	50
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WixEventsCinemaParser.scala	7
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaParser.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WtwCinemasParser.scala	2

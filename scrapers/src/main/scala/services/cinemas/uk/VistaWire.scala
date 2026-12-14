@@ -18,9 +18,9 @@ object VistaWire {
   final case class ScreeningDate(businessDate: Option[String], filmScreenings: Seq[FilmScreening])
   final case class ScreeningDates(filmScreeningDates: Seq[ScreeningDate])
 
-  /** One `showtimes[]` row; `attributeRefs` are its `attributeIds`, `startsAt` its `schedule.startsAt`. */
+  /** One `showtimes[]` row; `attributeRefs` are its `attributeIds`, `startsAt` its `schedule.startsAt`, `requires3dGlasses` false when absent or no boolean. */
   final case class Showtime(id: Option[String], siteId: Option[VistaSiteId], filmId: Option[SiteFilmId], screenId: Option[SiteScreenId],
-                            startsAt: Option[String], requires3dGlasses: Option[Boolean], attributeRefs: Option[Seq[String]])
+                            startsAt: Option[String], requires3dGlasses: Boolean, attributeRefs: Option[Seq[String]])
 
   /** A film's `castAndCrew[]` entry: a person of `relatedData.castAndCrew` and the roles they play in it. */
   final case class Credit(memberId: Option[VistaPersonId], roles: Option[Seq[String]])
@@ -42,9 +42,10 @@ object VistaWire {
   final case class Showtimes(showtimes: Seq[Showtime], films: Seq[Film], screens: Seq[Named], attributes: Seq[Named],
                              castAndCrew: Seq[Person], genres: Seq[Named], censorRatings: Seq[CensorRating])
 
-  private def text(path: JsPath): Reads[Option[String]] = lenientAt[String](path \ "text")
+  /** The `.text` of the localised object at `field` (`{"text": "..."}`). */
+  private def text(field: String): Reads[Option[String]] = lenientAt[String](__ \ field \ "text")
 
-  given Reads[Site]  = (lenient[String]("id") and text(__ \ "name"))(Site.apply)
+  given Reads[Site]  = (lenient[String]("id") and text("name"))(Site.apply)
   given Reads[Sites] = lenientSeqAt[Site](__ \ "sites").map(Sites(_))
 
   private given Reads[ScreeningSite]  = lenient[String]("siteId").map(id => ScreeningSite(id.map(VistaSiteId(_))))
@@ -55,19 +56,19 @@ object VistaWire {
   private given Reads[Showtime] = (
     lenient[String]("id") and lenient[String]("siteId").map(_.map(VistaSiteId(_))) and lenient[String]("filmId").map(_.map(SiteFilmId(_))) and
       lenient[String]("screenId").map(_.map(SiteScreenId(_))) and lenientAt[String](__ \ "schedule" \ "startsAt") and
-      lenient[Boolean]("requires3dGlasses") and lenient[Seq[String]]("attributeIds")
+      lenient[Boolean]("requires3dGlasses").map(_.getOrElse(false)) and lenient[Seq[String]]("attributeIds")
   )(Showtime.apply)
 
   private given Reads[Credit] = (lenient[String]("castAndCrewMemberId").map(_.map(VistaPersonId(_))) and lenient[Seq[String]]("roles"))(Credit.apply)
 
   private given Reads[Film] = (
-    lenient[String]("id").map(_.map(SiteFilmId(_))) and text(__ \ "title") and text(__ \ "synopsis") and text(__ \ "shortSynopsis") and
+    lenient[String]("id").map(_.map(SiteFilmId(_))) and text("title") and text("synopsis") and text("shortSynopsis") and
       lenient[Int]("runtimeInMinutes") and lenient[Seq[String]]("genreIds") and lenient[String]("releaseDate") and
       lenient[String]("trailerUrl") and lenient[String]("censorRatingId") and lenientSeqAt[Credit](__ \ "castAndCrew")
   )(Film.apply)
 
-  private given Reads[Named]        = (lenient[String]("id") and text(__ \ "name"))(Named.apply)
-  private given Reads[CensorRating] = (lenient[String]("id") and text(__ \ "classification"))(CensorRating.apply)
+  private given Reads[Named]        = (lenient[String]("id") and text("name"))(Named.apply)
+  private given Reads[CensorRating] = (lenient[String]("id") and text("classification"))(CensorRating.apply)
   private given Reads[Person] = (
     lenient[String]("id").map(_.map(VistaPersonId(_))) and lenientAt[String](__ \ "name" \ "givenName") and
       lenientAt[String](__ \ "name" \ "middleName") and lenientAt[String](__ \ "name" \ "familyName")

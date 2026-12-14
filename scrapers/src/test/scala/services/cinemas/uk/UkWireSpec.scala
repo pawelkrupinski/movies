@@ -25,7 +25,7 @@ class UkWireSpec extends AnyFlatSpec with Matchers {
     import VistaWire.given
     Json.parse("{}").as[VistaWire.Showtimes] shouldBe VistaWire.Showtimes(Nil, Nil, Nil, Nil, Nil, Nil, Nil)
     val day = Json.parse("""{"showtimes":[{"id":7,"siteId":"S","requires3dGlasses":"yes"},3],"relatedData":{"films":[{"id":"f","title":"x","runtimeInMinutes":"90"}]}}""").as[VistaWire.Showtimes]
-    day.showtimes.head shouldBe VistaWire.Showtime(None, Some(VistaSiteId("S")), None, None, None, None, None)
+    day.showtimes.head shouldBe VistaWire.Showtime(None, Some(VistaSiteId("S")), None, None, None, false, None)
     day.films.map(f => (f.title, f.runtimeInMinutes)) shouldBe Seq((None, None))
   }
 
