@@ -8,11 +8,9 @@ import play.api.libs.json.Json
 /** The Electric Cinema, Kino Digital, Saffron Screen and Indy wire shapes: a recorded body decodes, a body with every optional field missing still decodes, a mistyped field reads as absent. */
 class UkShowingsWireSpec extends AnyFlatSpec with Matchers {
 
-  private val fixtures = "test/resources/fixtures/"
-
   "ElectricCinemaWire.Data" should "decode the recorded data file: films, screenings and special-screening types" in {
     import ElectricCinemaWire.given
-    val data = Json.parse(FixtureFile.read(fixtures + "electric/www.electriccinema.co.uk/data/data.json")).as[ElectricCinemaWire.Data]
+    val data = Json.parse(FixtureFile.read("test/resources/fixtures/electric/www.electriccinema.co.uk/data/data.json")).as[ElectricCinemaWire.Data]
     data.films.flatMap(_._2.title) should not be empty
     data.screenings.flatMap(_.cinema) should contain("603")
     data.types.flatMap(_._2.title) should not be empty
@@ -29,13 +27,12 @@ class UkShowingsWireSpec extends AnyFlatSpec with Matchers {
 
   "KinoDigitalWire" should "decode the recorded films, sessions and config" in {
     import KinoDigitalWire.given
-    val dir      = fixtures + "kino-digital/www.kinodigital.co.uk/api/"
-    val films    = Json.parse(FixtureFile.read(dir + "kino/rye/films.json")).as[Seq[KinoDigitalWire.Film]]
-    val sessions = Json.parse(FixtureFile.read(dir + "kino/rye/sessions.json")).as[Seq[KinoDigitalWire.Session]]
+    val films    = Json.parse(FixtureFile.read("test/resources/fixtures/kino-digital/www.kinodigital.co.uk/api/kino/rye/films.json")).as[Seq[KinoDigitalWire.Film]]
+    val sessions = Json.parse(FixtureFile.read("test/resources/fixtures/kino-digital/www.kinodigital.co.uk/api/kino/rye/sessions.json")).as[Seq[KinoDigitalWire.Session]]
     films.flatMap(_.key) should not be empty
     films.flatMap(_.people) should not be empty
     sessions.flatMap(_.salesVia).flatten should contain("WWW")
-    Json.parse(FixtureFile.read(dir + "cms/config.json")).as[KinoDigitalWire.Config].resources.flatMap(_.entry) shouldBe Seq("veeziSiteTokens")
+    Json.parse(FixtureFile.read("test/resources/fixtures/kino-digital/www.kinodigital.co.uk/api/cms/config.json")).as[KinoDigitalWire.Config].resources.flatMap(_.entry) shouldBe Seq("veeziSiteTokens")
   }
 
   it should "decode a film and a session with every field missing, read mistyped fields as absent and refuse a config with no resources array" in {
@@ -48,9 +45,8 @@ class UkShowingsWireSpec extends AnyFlatSpec with Matchers {
 
   "SaffronScreenWire" should "decode the recorded screening and film pages" in {
     import SaffronScreenWire.given
-    val dir = fixtures + "saffron/saffronscreen.com/wp-json/wp/v2/"
-    Json.parse(FixtureFile.read(dir + "screening/page-1.json")).as[Seq[SaffronScreenWire.Screening]].flatMap(_.time) should not be empty
-    val films = Json.parse(FixtureFile.read(dir + "film/page-1.json")).as[Seq[SaffronScreenWire.Film]]
+    Json.parse(FixtureFile.read("test/resources/fixtures/saffron/saffronscreen.com/wp-json/wp/v2/screening/page-1.json")).as[Seq[SaffronScreenWire.Screening]].flatMap(_.time) should not be empty
+    val films = Json.parse(FixtureFile.read("test/resources/fixtures/saffron/saffronscreen.com/wp-json/wp/v2/film/page-1.json")).as[Seq[SaffronScreenWire.Film]]
     films.flatMap(_.title) should not be empty
     films.flatMap(_.certificate) should not be empty
   }
@@ -64,12 +60,12 @@ class UkShowingsWireSpec extends AnyFlatSpec with Matchers {
 
   "IndyWire.Answer" should "decode the recorded showings answer and the day list's value" in {
     import IndyWire.given
-    val answer = Json.parse(FixtureFile.read(fixtures + "indy/api-uk.indy.systems/winter-garden-rothesay.showings.json")).as[IndyWire.Answer]
+    val answer = Json.parse(FixtureFile.read("test/resources/fixtures/indy/api-uk.indy.systems/winter-garden-rothesay.showings.json")).as[IndyWire.Answer]
     answer.failed shouldBe false
     val days = answer.payload.get.days.get
     days should not be empty
     days.flatMap(_._2.showings).flatMap(_.film).flatMap(_.name) should not be empty
-    Json.parse(FixtureFile.read(fixtures + "indy/api-uk.indy.systems/winter-garden-rothesay.days.json")).as[IndyWire.Answer].payload.get.datesValue should not be empty
+    Json.parse(FixtureFile.read("test/resources/fixtures/indy/api-uk.indy.systems/winter-garden-rothesay.days.json")).as[IndyWire.Answer].payload.get.datesValue should not be empty
   }
 
   it should "flag an errors key, even a null one, decode an answer with no data and a day, showing or film that is no object" in {
