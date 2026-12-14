@@ -35,6 +35,11 @@ object FailingHttpFetch {
    *  [[AssertionError]] naming the request, so a spec that unexpectedly reaches the wire shows it. */
   val Unexpected: HttpFetch = new FailingHttpFetch((method, url) => new AssertionError(s"unexpected $method $url: this spec sends nothing"))
 
+  /** For a dependency a spec wires for composition and should never reach (the IMDb client a TMDB-only spec does not
+   *  exercise): every request throws a RuntimeException naming `label` and the URL -- an ordinary failure, so the caller's
+   *  own failure handling meets it. */
+  def dead(label: String = "unused"): HttpFetch = new FailingHttpFetch((_, url) => new RuntimeException(s"$label: $url"))
+
   /** A named way for an upstream to be down, for a spec parametrised over them. */
   final case class Fault(name: String, fetch: HttpFetch)
 

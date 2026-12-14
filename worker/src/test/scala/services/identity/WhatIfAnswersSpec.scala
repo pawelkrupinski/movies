@@ -39,7 +39,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     wire.calls.count(_._2.contains("/search/movie")) shouldBe 1
     mirror.size(TmdbKind.Query) shouldBe 0
     // a later run: a fresh process over the same store, every request refused
-    val again = modelLookups(WhatIfAnswers.live(mirror, dir, tools.RoutingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock))
+    val again = modelLookups(WhatIfAnswers.live(mirror, dir, clients.tools.FailingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock))
       .candidates(query)
     again shouldBe first
   }
@@ -58,7 +58,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   }
 
   "a what-if's stage sources" should "ask the country's agreement families live, and none offline" in {
-    val live = WhatIfAnswers.live(new InMemoryTmdbDocuments, scratch(), tools.RoutingHttpFetch.dead("sites"), settings.TmdbApiKey("replay"), poland, clock)
+    val live = WhatIfAnswers.live(new InMemoryTmdbDocuments, scratch(), clients.tools.FailingHttpFetch.dead("sites"), settings.TmdbApiKey("replay"), poland, clock)
     live.stage.sources.keySet shouldBe tools.UnmatchedClusters.familiesOf(poland).toSet
     WhatIfAnswers.offline(new InMemoryTmdbDocuments, poland, clock).stage.sources shouldBe empty
   }
@@ -81,7 +81,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       .append("cap", new org.bson.BsonInt32(cap)).append(services.tmdb.TmdbStore.FetchedAt, new org.bson.BsonInt64(clock.millis()))
     val mirror = new InMemoryTmdbDocuments
     mirror.put(TmdbKind.Family, Seq("poster|film|1" -> filed(4, 4), "poster|film|2" -> filed(PosterEvidence.FilmPosters, PosterEvidence.FilmPosters)))
-    val source  = WhatIfAnswers.live(mirror, scratch(), tools.RoutingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
+    val source  = WhatIfAnswers.live(mirror, scratch(), clients.tools.FailingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
     val posters = new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
     // film 1: the mirror's cut document is hidden, so the stage asks again, files into the local store and reads that
     posters.film(TmdbId(1)) shouldBe Answer.Unknown

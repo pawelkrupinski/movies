@@ -396,7 +396,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val url  = "https://www.filmweb.pl/film/Foo-7"
     val repository = new InMemoryMovieRepository(Seq(("Foo", None, mkEnrichment("tt1", filmwebUrl = Some(url), filmwebRating = Some(6.0)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val brokenFilmweb = new FilmwebClient(RoutingHttpFetch.dead("boom"))
+    val brokenFilmweb = new FilmwebClient(clients.tools.FailingHttpFetch.dead("boom"))
     val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, brokenFilmweb)
 
     a[RuntimeException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", None))
@@ -405,7 +405,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "be a no-op when the cache has no entry for the key" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(RoutingHttpFetch.dead("unused")))
+    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(clients.tools.FailingHttpFetch.dead("unused")))
     noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
   }
 

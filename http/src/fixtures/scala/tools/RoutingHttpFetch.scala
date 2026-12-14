@@ -39,7 +39,7 @@ import scala.jdk.CollectionConverters._
  * test silently kept no URL. That was the `FilmwebRatingsSpec.refreshAll` flake.
  *
  * For dependencies the test should never reach, use
- * `RoutingHttpFetch.dead(label)` — it throws on the first call with the
+ * `clients.tools.FailingHttpFetch.dead(label)` — it throws on the first call with the
  * given label, useful for wiring `deadFilmweb`-style "you shouldn't
  * touch me" clients into a test under composition.
  *
@@ -95,14 +95,4 @@ class RoutingHttpFetch(
 object RoutingHttpFetch {
   /** The GET-only router, for a client under test that should never POST. */
   def getOnly(routes: Iterable[(String, String)]): RoutingHttpFetch = new RoutingHttpFetch(routes, getOnly = true)
-
-  /** Fetch that throws on every call. For dependencies a test wires for
-   *  composition but should never reach (e.g. the IMDb client a
-   *  TMDB-only test doesn't exercise). */
-  def dead(label: String = "unused"): HttpFetch = new HttpFetch {
-    override def get(url: String): String =
-      throw new RuntimeException(s"$label: $url")
-    override def post(url: String, body: String, contentType: String): String =
-      throw new RuntimeException(s"$label: $url")
-  }
 }

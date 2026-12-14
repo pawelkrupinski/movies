@@ -17,7 +17,6 @@ import services.events.InProcessEventBus
 import models.{DomainEvent, ImdbIdMissing}
 import services.freshness.InMemoryFreshnessStore
 import services.tasks.{DueWindow, RatingSources, InMemoryTaskQueue, RatingEnqueuer, RatingTasks, TaskState}
-import tools.RoutingHttpFetch
 
 import java.time.Instant
 import scala.collection.mutable.ListBuffer
@@ -34,7 +33,7 @@ import scala.concurrent.duration._
  */
 class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
 
-  private val deadTmdb = new HttpTmdbClient(http = RoutingHttpFetch.dead("unused"), apiKey = None)
+  private val deadTmdb = new HttpTmdbClient(http = clients.tools.FailingHttpFetch.dead("unused"), apiKey = None)
 
   private def fixture(): (MovieService, ListBuffer[DomainEvent], InMemoryFreshnessStore, InMemoryTaskQueue) = {
     val bus  = new InProcessEventBus()
