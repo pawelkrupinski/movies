@@ -58,7 +58,7 @@ object IndyShowingsParser {
     val slots = for {
       day     <- payload(answer).days.getOrElse(throw new IllegalArgumentException("the Indy API answered no day fields")).map(_._2)
       showing <- day.showings
-      if showing.published.contains(true)
+      if showing.published
       start   <- showing.time.map(Instant.parse).map(LocalDateTime.ofInstant(_, TimeZones.UnitedKingdom)).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
     } yield Slot(showing.film.getOrElse(throw new IllegalArgumentException("a showing holds no movie")), start, checkout(showing, origin), showing.screenName, formatsOf(showing))

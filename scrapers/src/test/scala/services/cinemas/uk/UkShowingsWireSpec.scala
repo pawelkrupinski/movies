@@ -79,6 +79,6 @@ class UkShowingsWireSpec extends AnyFlatSpec with Matchers {
     Json.parse("""{"data":[]}""").as[IndyWire.Answer] shouldBe IndyWire.Answer(false, Some(IndyWire.Payload(None, None)))
     val answer = Json.parse("""{"data":{"d0":4,"d1":{"data":[7,{"published":"yes","movie":null}]}}}""").as[IndyWire.Answer]
     answer.payload.get.days.get.map(_._2.showings.size) shouldBe Seq(0, 2)
-    answer.payload.get.days.get.last._2.showings.last shouldBe IndyWire.Showing(None, None, None, None, Nil, Some(IndyWire.Film(None, None, None, None, None, None, None, None, None, None, None, None, None, None)))
+    answer.payload.get.days.get.last._2.showings.last shouldBe IndyWire.Showing(false, None, None, None, Nil, Some(IndyWire.Film(None, None, None, None, None, None, None, None, None, None, None, None, None, None)))
   }
 }

@@ -17,8 +17,8 @@ object IndyWire {
   /** A badge of a showing: its title. */
   final case class Badge(title: Option[String])
 
-  /** A showing: whether it is published, its UTC instant, its key (`id`, as sent), its screen's name, its badges and its film; no film when the showing holds no `movie` key. */
-  final case class Showing(published: Option[Boolean], time: Option[String], key: Option[String], screenName: Option[String], badges: Seq[Badge], film: Option[Film])
+  /** A showing: whether it is published (a `true`; anything else is not), its UTC instant, its key (`id`, as sent), its screen's name, its badges and its film; no film when the showing holds no `movie` key. */
+  final case class Showing(published: Boolean, time: Option[String], key: Option[String], screenName: Option[String], badges: Seq[Badge], film: Option[Film])
 
   /** One day's alias: its showings. */
   final case class Day(showings: Seq[Showing])
@@ -37,7 +37,7 @@ object IndyWire {
   given Reads[Badge] = trimmedText("title").map(Badge(_))
 
   given Reads[Showing] =
-    (lenient[Boolean]("published") and lenient[String]("time") and lenient[String]("id") and trimmedTextAt(__ \ "screen" \ "name") and lenientSeqOrEmpty[Badge]("showingBadges") and
+    (lenient[Boolean]("published").map(_.contains(true)) and lenient[String]("time") and lenient[String]("id") and trimmedTextAt(__ \ "screen" \ "name") and lenientSeqOrEmpty[Badge]("showingBadges") and
       presentAs[Film]("movie"))(Showing.apply)
 
   given Reads[Day] = lenientSeqOrEmpty[Showing]("data").map(Day(_))
