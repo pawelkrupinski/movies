@@ -1,6 +1,6 @@
 package tools
 
-import services.identityvenuepages.{VenuePageDetails, VenuePageIndex}, services.lookupfill.{LiveAsks, StoredFirstLookups, StoredTmdbLookups, VenueDetailLookups}, services.tmdb.{InMemoryTmdbDocuments, MongoTmdbDocuments, QuestionMemory, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
+import services.identityvenuepages.{VenuePageDetails, VenuePageIndex}, services.lookupfill.{LiveAsks, StoredFirstLookups, StoredTmdbLookups, VenueDetailLookups}, services.tmdb.{InMemoryTmdbDocuments, MongoTmdbDocuments, QuestionMemory, ShadowedWritesTmdbDocuments, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
 import models.{CinemaMovie, Country, TmdbId}
 import org.bson.BsonDocument
 import org.bson.json.{JsonMode, JsonWriterSettings}
@@ -123,22 +123,19 @@ object ProdLookupInputs {
 
   /** `inner`'s documents, each read once and kept as read — an answer apart from a whole document; a write is kept here
    *  and never reaches `inner` (the question memory marks what the refused live asks left unanswered). */
-  final class Capturing(inner: TmdbDocuments) extends TmdbDocuments {
+  final class Capturing(inner: TmdbDocuments) extends ShadowedWritesTmdbDocuments {
     private def perKind[A]       = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, A]()).toMap
     private val answered         = perKind[Option[BsonDocument]]
     private val wholes           = perKind[Option[BsonDocument]]
-    private val written          = perKind[BsonDocument]
 
-    private def through(held: ConcurrentHashMap[String, Option[BsonDocument]], kind: TmdbKind, ids: Seq[String])(
+    private def through(held: ConcurrentHashMap[String, Option[BsonDocument]], ids: Seq[String])(
         read: Seq[String] => Map[String, BsonDocument]): Map[String, BsonDocument] = {
-      val (own, theirs) = ids.distinct.partition(written(kind).containsKey)
-      val missing       = theirs.filterNot(held.containsKey)
+      val missing = ids.filterNot(held.containsKey)
       if (missing.nonEmpty) { val got = read(missing); missing.foreach(id => held.put(id, got.get(id))) }
-      own.map(id => id -> written(kind).get(id).clone()).toMap ++ theirs.flatMap(id => held.get(id).map(id -> _.clone()))
+      ids.flatMap(id => held.get(id).map(id -> _.clone())).toMap
     }
-    def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = through(wholes(kind), kind, ids)(inner.get(kind, _))
-    override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = through(answered(kind), kind, ids)(inner.answers(kind, _))
-    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = docs.foreach { case (id, d) => written(kind).put(id, d.clone()) }
+    protected def unwritten(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = through(wholes(kind), ids)(inner.get(kind, _))
+    protected def unwrittenAnswers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = through(answered(kind), ids)(inner.answers(kind, _))
 
     /** What was read of `inner`, with `pages`. */
     def captured(pages: Seq[BsonDocument]): Captured = {

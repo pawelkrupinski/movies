@@ -1,7 +1,5 @@
 package services.tmdb
 
-import java.util.concurrent.ConcurrentHashMap
-
 import models.ListingKey
 import org.bson.BsonDocument
 import services.identity.*
@@ -43,17 +41,13 @@ final class IdentityHistoryReplay(entries: Seq[HistoryEntry], at: Long) {
 
   /** `current`'s documents as they stood at `at`, each as an answer reads it. What a replay writes — the question
    *  memory marking the gaps it met — stays here, never reaching `current`. */
-  def documents(current: TmdbDocuments): TmdbDocuments = new TmdbDocuments {
-    private val written = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, BsonDocument]()).toMap
-    def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
-      val (own, theirs) = ids.distinct.partition(written(kind).containsKey)
-      lazy val now      = current.answers(kind, theirs)
-      own.map(id => id -> written(kind).get(id).clone()).toMap ++
-        theirs.flatMap(id => valueAt(HistoryEntry.answer(kind), id, now.get(id)).map(id -> _.clone()))
+  def documents(current: TmdbDocuments): TmdbDocuments = new ShadowedWritesTmdbDocuments {
+    protected def unwritten(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
+      lazy val now = current.answers(kind, ids)
+      ids.flatMap(id => valueAt(HistoryEntry.answer(kind), id, now.get(id)).map(id -> _.clone())).toMap
     }
-    override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
-      get(kind, ids).view.mapValues(TmdbDocuments.project(kind, _)).toMap
-    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = docs.foreach { case (id, d) => written(kind).put(id, d.clone()) }
+    protected def unwrittenAnswers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
+      unwritten(kind, ids).view.mapValues(TmdbDocuments.project(kind, _)).toMap
   }
 }
 

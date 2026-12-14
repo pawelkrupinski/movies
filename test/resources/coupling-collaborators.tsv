@@ -2782,6 +2782,7 @@ services.tmdb.QuestionMemory	collaborator
 services.tmdb.QuestionPolicies	collaborator
 services.tmdb.QuestionRenewals	collaborator
 services.tmdb.RetainedListingStore	collaborator
+services.tmdb.ShadowedWritesTmdbDocuments	collaborator
 services.tmdb.StoredListing	collaborator
 services.tmdb.TakeExplanation	collaborator
 services.tmdb.TakeHistory	collaborator
