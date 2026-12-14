@@ -9,10 +9,8 @@ import services.cinemas.pl.FilmwebShowtimesWire.*
 /** The recorded bodies are replayed through `FilmwebShowtimesClient` in the other filmweb_showtimes specs. */
 class FilmwebShowtimesWireSpec extends AnyFlatSpec with Matchers {
 
-  private val Fixtures = "test/resources/fixtures"
-
   "FilmwebShowtimesWire.seancesReads" should "decode a recorded seances body" in {
-    val seances = Json.parse(FixtureFile.read(s"$Fixtures/filmweb-konin/www.filmweb.pl/api/v1/cinema/2405/seances")).as[Seq[Seance]](using seancesReads)
+    val seances = Json.parse(FixtureFile.read("test/resources/fixtures/filmweb-konin/www.filmweb.pl/api/v1/cinema/2405/seances")).as[Seq[Seance]](using seancesReads)
     seances.head shouldBe Seance(Some(10086986), Some("2026-06-07"), Some("15.00"), None, None, false, None, Some("PL"), None)
   }
 
@@ -30,13 +28,13 @@ class FilmwebShowtimesWireSpec extends AnyFlatSpec with Matchers {
   }
 
   "FilmwebShowtimesWire.TitleInfo" should "decode a recorded info body, and one with fields missing" in {
-    Json.parse(FixtureFile.read(s"$Fixtures/filmweb-showtimes/www.filmweb.pl/api/v1/title/582/info")).as[TitleInfo] shouldBe
+    Json.parse(FixtureFile.read("test/resources/fixtures/filmweb-showtimes/www.filmweb.pl/api/v1/title/582/info")).as[TitleInfo] shouldBe
       TitleInfo(Some("Kosmiczny mecz"), Some("Space Jam"), Some(1996), Some("/05/82/582/6932869_1.$.jpg"))
     Json.parse("""{"title":3,"year":"x"}""").as[TitleInfo] shouldBe TitleInfo(None, None, None, None)
   }
 
   "FilmwebShowtimesWire.CinemaInfo" should "decode a recorded cinema info body, and one with fields missing" in {
-    Json.parse(FixtureFile.read(s"$Fixtures/filmweb-showtimes/www.filmweb.pl/api/v1/cinema/633/info")).as[CinemaInfo] shouldBe
+    Json.parse(FixtureFile.read("test/resources/fixtures/filmweb-showtimes/www.filmweb.pl/api/v1/cinema/633/info")).as[CinemaInfo] shouldBe
       CinemaInfo(Some("Multikino Stary Browar"), Some("Poznań"), Some("Półwiejska 42"), Some(52.40297), Some(16.92974))
     Json.parse("""{"name":7,"lat":"x"}""").as[CinemaInfo] shouldBe CinemaInfo(None, None, None, None, None)
   }
