@@ -252,7 +252,8 @@ class MongoTtlIndexIntegrationSpec extends AnyFlatSpec with Matchers with Before
       new com.mongodb.client.model.IndexOptions().expireAfter(100L, TimeUnit.SECONDS)
     ).toFuture(), SpecTimeouts.Io)
     forget()
-    val monitor = new UptimeMonitor(Some(database), tier = services.UptimeTier.Surfacing(), clock = _root_.tools.MongoTtlSpecClock.Pinned, sleep = _ => ())
+    val pools   = _root_.tools.SpecThreadPools.tracking()
+    val monitor = new UptimeMonitor(Some(database), tier = services.UptimeTier.Surfacing(), clock = _root_.tools.MongoTtlSpecClock.Pinned, sleep = _ => (), threadPools = pools)
     try {
       // The index work runs on a daemon thread, so give it room to have done the wrong thing.
       eventually(timeout(SpecTimeouts.Settle), interval(Span(150, Millis))) {
@@ -261,12 +262,11 @@ class MongoTtlIndexIntegrationSpec extends AnyFlatSpec with Matchers with Before
       withClue("the serving app rebuilt an index it does not own: ")(sent("dropIndexes") shouldBe 0)
       expiryOf(buckets, "bucket") shouldBe Some(100L)
     } finally {
-      // Leave nothing running on this client: the init thread goes on past the first
-      // `listIndexes` to create uptimeServiceTags' index, and a `createIndexes` landing after
-      // the NEXT case's `forget()` failed "ignore a compound index" (Main run on b25f9a2ba).
-      eventually(timeout(SpecTimeouts.Settle), interval(Span(100, Millis))) {
-        Thread.getAllStackTraces.keySet.asScala.exists(t => t.getName == "uptime-monitor-init" && t.isAlive) shouldBe false
-      }
+      // Leave nothing running on this client: the init goes on past the first `listIndexes` to
+      // create uptimeServiceTags' index, and a `createIndexes` landing after the NEXT case's
+      // `forget()` failed "ignore a compound index" (Main runs on b25f9a2ba and #3699). The init
+      // runs on a VIRTUAL thread, which no `Thread.getAllStackTraces` lists: wait on its executor.
+      withClue("the monitor's init was still running: ")(pools.virtualWorkEnded(SpecTimeouts.Settle) shouldBe true)
       monitor.close()
       Await.ready(buckets.drop().toFuture(), SpecTimeouts.Io)
     }

@@ -3,8 +3,9 @@ package tools
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.util.concurrent.{CompletableFuture, TimeUnit}
+import java.util.concurrent.{CompletableFuture, CountDownLatch, TimeUnit}
 import scala.concurrent.Future
+import scala.jdk.CollectionConverters._
 
 class ThreadPoolsSpec extends AnyFlatSpec with Matchers {
 
@@ -55,5 +56,18 @@ class ThreadPoolsSpec extends AnyFlatSpec with Matchers {
     val pools   = SpecThreadPools.scheduling(stepped)
     pools.scheduler("a") shouldBe theSameInstanceAs(stepped)
     pools.scheduler("b", threads = 3) shouldBe theSameInstanceAs(stepped)
+  }
+
+  they should "wait for a virtual thread's work to end, which no Thread.getAllStackTraces lists" in {
+    val pools    = SpecThreadPools.tracking()
+    val started  = new CountDownLatch(1)
+    val release  = new CountDownLatch(1)
+    pools.virtualThreadEC("spec-tracked").execute { () => started.countDown(); release.await(); () }
+    started.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    // Why a name lookup cannot tell a spec the work is done (MongoTtlIndexIntegrationSpec, Main #3699).
+    Thread.getAllStackTraces.keySet.asScala.exists(_.getName.startsWith("spec-tracked")) shouldBe false
+    pools.virtualWorkEnded(scala.concurrent.duration.Duration(50, TimeUnit.MILLISECONDS)) shouldBe false
+    release.countDown()
+    pools.virtualWorkEnded(SpecTimeouts.Io) shouldBe true
   }
 }
