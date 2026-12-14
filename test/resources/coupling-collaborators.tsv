@@ -1455,6 +1455,7 @@ services.cinemas.uk.ImcCinemasParser	collaborator
 services.cinemas.uk.IndyClient	collaborator
 services.cinemas.uk.IndyShowingsParser	collaborator
 services.cinemas.uk.IndySiteId$package	data
+services.cinemas.uk.JacroAnswerWire	data
 services.cinemas.uk.JacroCinemaId$package	data
 services.cinemas.uk.JacroFilmPage	collaborator
 services.cinemas.uk.JacroSiteClient	collaborator
@@ -1490,6 +1491,7 @@ services.cinemas.uk.OriginSiteReads	collaborator
 services.cinemas.uk.PeckhamplexClient	collaborator
 services.cinemas.uk.PeckhamplexFilmPage	data
 services.cinemas.uk.PeckhamplexParser	collaborator
+services.cinemas.uk.PeckhamplexWire	data
 services.cinemas.uk.PickaquoyKirkwallClient	collaborator
 services.cinemas.uk.PickaquoyKirkwallParser	collaborator
 services.cinemas.uk.PicturehouseCinemaId$package	data
@@ -1515,6 +1517,7 @@ services.cinemas.uk.SavoyClient	collaborator
 services.cinemas.uk.SavoyFilmBlocks	data
 services.cinemas.uk.ScottCinemasClient	collaborator
 services.cinemas.uk.ScottCinemasParser	collaborator
+services.cinemas.uk.ScottCinemasWire	collaborator
 services.cinemas.uk.ScottFilmPage	data
 services.cinemas.uk.SherborneCinemaClient	collaborator
 services.cinemas.uk.SherborneCinemaParser	collaborator
