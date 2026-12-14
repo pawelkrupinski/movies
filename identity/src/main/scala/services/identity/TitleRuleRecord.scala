@@ -1,8 +1,8 @@
 package services.identity
 
-import play.api.libs.json.{JsArray, JsObject, Json}
+import play.api.libs.json.{JsArray, Json}
 import services.titles.TitleNormalizer
-import services.titles.rules.{TitleRuleJson, TitleRuleSet, TitleRuleTable}
+import services.titles.rules.{TitleRuleJson, TitleRuleSet, TitleRuleTable, TitleRuleWire}
 import tools.JsonText
 
 /**
@@ -26,7 +26,7 @@ object TitleRuleRecord {
   /** `like` -- the same country's facts and code -- under the rules `record` names; `None` for a record this code cannot
    *  read, which a restore takes as rules it cannot compare. */
   def normalizer(record: String, like: TitleNormalizer): Option[TitleNormalizer] =
-    JsonText.parsed(record).flatMap(_.asOpt[Seq[JsObject]])
+    JsonText.decoded[Seq[TitleRuleWire]](record)
       .flatMap(rows => Some(rows.flatMap(TitleRuleJson.decode)).filter(_.size == rows.size))   // every rule read, or none
       .map(rules => new TitleNormalizer(TitleRuleSet(rules, placeholders = Map.empty), facts = like.facts, country = like.country))
 

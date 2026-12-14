@@ -48,6 +48,15 @@ object WireReads {
   val intOrNumericString: Reads[Option[Int]] =
     Reads.StringReads.map(_.toIntOption).orElse(Reads.IntReads.map(Some(_))).orElse(Reads.pure(None))
 
+  /** A whole number published as a JSON number (its whole part) or as numeric text, padding trimmed ("94", " 94"); an
+   *  error for anything else. The schema.org `aggregateRating.ratingValue` and RT's `criticsScore.score` publish their
+   *  percentage either way. */
+  val numberOrText: Reads[Int] = Reads {
+    case JsString(text)  => text.trim.toIntOption.fold[JsResult[Int]](JsError("error.expected.numerictext"))(JsSuccess(_))
+    case JsNumber(value) => JsSuccess(value.toInt)
+    case _               => JsError("error.expected.jsnumber")
+  }
+
   def lenientIntOrString(field: String): Reads[Option[Int]] =
     (__ \ field).readNullable(using intOrNumericString).map(_.flatten).orElse(Reads.pure(None))
 

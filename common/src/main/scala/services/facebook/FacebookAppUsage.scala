@@ -9,7 +9,6 @@ import scala.jdk.OptionConverters.*
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.model.{Filters, UpdateOptions, Updates}
 import org.mongodb.scala.{MongoCollection, SingleObservableFuture}
-import play.api.libs.json.JsObject
 import tools.JsonText
 
 /** The share (%) of the app's hourly allowance Facebook says is spent: past 100 it refuses the
@@ -23,8 +22,7 @@ object AppUsage {
    *  percentage of its own allowance, so the highest is the one that limits. None for a header
    *  that names no percentage. */
   def parse(header: String): Option[AppUsage] =
-    JsonText.parsed(header).collect { case o: JsObject => o }
-      .flatMap(_.values.flatMap(_.asOpt[Int]).maxOption).map(AppUsage(_))
+    JsonText.decoded[AppUsageWire](header).flatMap(_.percentages.maxOption).map(AppUsage(_))
 
   /** The usage a Graph API response reports, error responses included. */
   def of(headers: java.net.http.HttpHeaders): Option[AppUsage] =

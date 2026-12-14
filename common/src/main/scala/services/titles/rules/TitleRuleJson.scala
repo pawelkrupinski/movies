@@ -15,28 +15,25 @@ object TitleRuleJson {
     rule.cinemaId.map(key => "cinema" -> JsString(key.value)) ++ rule.tag.map("tag" -> JsString(_)) ++
     rule.countries.map(countries => "countries" -> JsArray(countries.toSeq.map(_.code).sorted.map(JsString(_)))))
 
-  /** A rule as [[encode]] wrote it; none for a field missing or of another type, a scope or a country this code does
-   *  not know (a rule naming no countries holds in every country). */
-  def decode(js: JsObject): Option[TitleRule] = {
-    def text(field: String) = (js \ field).asOpt[String]
-    val codes = (js \ "countries").asOpt[Seq[String]]
-    val known = codes.map(_.flatMap(code => Country.all.find(_.code == code)))
+  /** A rule as [[encode]] wrote it, decoded ([[TitleRuleWire]]); none for a field missing or of another type, a scope or a
+   *  country this code does not know (a rule naming no countries holds in every country). */
+  def decode(wire: TitleRuleWire): Option[TitleRule] = {
+    val known = wire.countries.map(_.flatMap(code => Country.all.find(_.code == code)))
     for {
-      id          <- text("id")
-      scope       <- text("scope").flatMap(RuleScope.byName)
-      pattern     <- text("pattern")
-      replacement <- text("replacement")
-      reach       <- flagged(js, "all", MatchReach.EveryMatch, MatchReach.FirstMatch)
-      order       <- (js \ "rank").asOpt[Int]
-      state       <- flagged(js, "enabled", RuleState.Enabled, RuleState.Disabled)
-      writes      <- flagged(js, "properName", ReplacementWords.ProperName, ReplacementWords.LanguageWords)
-      if codes.map(_.size) == known.map(_.size)
-    } yield TitleRule(id = id, scope = scope, cinemaId = (js \ "cinema").asOpt[String].map(TitleRuleKey(_)), pattern = pattern,
-      replacement = replacement, reach = reach, order = order, state = state, tag = text("tag"), countries = known.map(_.toSet),
+      id          <- wire.id
+      scope       <- wire.scope.flatMap(RuleScope.byName)
+      pattern     <- wire.pattern
+      replacement <- wire.replacement
+      reach       <- flagged(wire.all, MatchReach.EveryMatch, MatchReach.FirstMatch)
+      order       <- wire.rank
+      state       <- flagged(wire.enabled, RuleState.Enabled, RuleState.Disabled)
+      writes      <- flagged(wire.properName, ReplacementWords.ProperName, ReplacementWords.LanguageWords)
+      if wire.countries.map(_.size) == known.map(_.size)
+    } yield TitleRule(id = id, scope = scope, cinemaId = wire.cinema.map(TitleRuleKey(_)), pattern = pattern,
+      replacement = replacement, reach = reach, order = order, state = state, tag = wire.tag, countries = known.map(_.toSet),
       writes = writes)
   }
 
-  /** The `field` flag of `js` as the case it names: `set` when true, `unset` when false; none when missing. */
-  private def flagged[A](js: JsObject, field: String, set: A, unset: A): Option[A] =
-    (js \ field).asOpt[Boolean].map(flag => if (flag) set else unset)
+  /** A flag as the case it names: `set` when true, `unset` when false; none when missing. */
+  private def flagged[A](flag: Option[Boolean], set: A, unset: A): Option[A] = flag.map(if (_) set else unset)
 }

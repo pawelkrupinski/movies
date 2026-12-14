@@ -1,7 +1,7 @@
 package services.enrichment.scraping
 
 
-import tools.{HtmlScripts, JsonScalars, JsonText}
+import tools.{HtmlScripts, JsonText}
 
 /**
  * Extract the Tomatometer (critics) percentage from RT's `media-scorecard-json`
@@ -32,7 +32,7 @@ object RottenTomatoesScorecard {
 
   /** The critics score of one scorecard block's text, `None` unless it is JSON naming a numeric `criticsScore.score`. */
   private[enrichment] def scoreIn(raw: String): Option[Int] =
-    JsonText.parsed(raw).flatMap(_.as[ScorecardWire.Scorecard].criticsScore).flatMap(_.score).flatMap(JsonScalars.intValue)
+    JsonText.decoded[ScorecardWire.Scorecard](raw).flatMap(_.criticsScore).flatMap(_.score)
 
   // The `id` attribute, its name in any case and its value exactly — Jsoup's `#id` — however it is quoted.
   private val ScorecardId = """(?:^|\s)(?i:id)\s*=\s*(["']?)media-scorecard-json\1(?=[\s/>]|$)""".r

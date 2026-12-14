@@ -1,7 +1,7 @@
 package tools
 
 import org.jsoup.nodes.Element
-import play.api.libs.json.{JsArray, JsObject, JsValue}
+import play.api.libs.json.{__, JsArray, JsObject, JsValue}
 
 /**
  * A page's schema.org nodes: every object its JSON-LD blocks ([[JsonLdBlocks]]) describe, however a block
@@ -37,9 +37,9 @@ object JsonLdNodes {
 
   def hasType(node: JsValue, schemaType: String): Boolean = types(node).contains(schemaType)
 
-  /** A node's `aggregateRating.ratingValue` as an Int, published as a number or a string ([[JsonScalars.intValue]]). */
+  /** A node's `aggregateRating.ratingValue` as an Int, published as a number or a string ([[WireReads.numberOrText]]). */
   def aggregateRating(node: JsValue): Option[Int] =
-    (node \ "aggregateRating" \ "ratingValue").asOpt[JsValue].flatMap(JsonScalars.intValue)
+    node.as(using WireReads.lenientAt(__ \ "aggregateRating" \ "ratingValue")(using WireReads.numberOrText))
 
   private def nodesOf(js: JsValue): Seq[JsObject] = js match {
     case JsArray(items)  => items.toSeq.flatMap(nodesOf)

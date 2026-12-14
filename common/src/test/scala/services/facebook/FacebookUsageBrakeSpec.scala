@@ -32,6 +32,11 @@ class FacebookUsageBrakeSpec extends AnyFlatSpec with Matchers {
     AppUsage.parse("""["call_count"]""") shouldBe None
   }
 
+  it should "read a percentage of another type as none, and the others still" in {
+    AppUsage.parse("""{"call_count":"99","total_time":40,"total_cputime":null}""") shouldBe Some(AppUsage(40))
+    AppUsage.parse("""{"call_count":"99"}""") shouldBe None
+  }
+
   "A reading under the ceiling" should "hold nothing" in {
     val f = new Fixture
     f.brake.observe(AppUsage(UsageCeiling - 1)) shouldBe None

@@ -1,27 +1,14 @@
 package tools
 
-
-import play.api.libs.json.{JsNumber, JsReadable, JsString, JsValue}
+import play.api.libs.json.JsReadable
 
 /**
- * Read a JSON scalar the way every scraper and rating reader wants it.
- *
- * [[intValue]]: both the schema.org `aggregateRating.ratingValue` and RT's
- * `media-scorecard-json` `criticsScore.score` publish their percentage as
- * *either* a JSON string ("94") or a bare number (94), so every score
- * extractor needs the same string-or-number → Int coercion.
- *
- * [[text]]: a feed's string field, trimmed, and absent when it is missing,
- * not a string, or blank — what every client means by "the field's value".
+ * Read a JSON scalar the way every scraper wants it. [[text]]: a feed's string field, trimmed, and absent when it is
+ * missing, not a string, or blank — what every client means by "the field's value" (a wire DTO's field reads it as
+ * [[WireReads.trimmedText]]; a score published as a number or numeric text, as [[WireReads.numberOrText]]).
  */
 object JsonScalars {
 
   /** The string at `js`, trimmed; `None` when it is missing, not a string, or blank. */
   def text(js: JsReadable): Option[String] = js.asOpt[String].map(_.trim).filter(_.nonEmpty)
-
-  def intValue(v: JsValue): Option[Int] = v match {
-    case JsString(s) => s.trim.toIntOption
-    case JsNumber(n) => Some(n.toInt)
-    case _           => None
-  }
 }

@@ -9,13 +9,9 @@
 # A row may only fall (--update records it, no trailer); NO trailer and NO exception row adds or raises one: decode the
 # input into a case class (a wire DTO, `Json.reads` or a `(__ \ "x")` Reads) and use that value.
 limit	hand-json	0
-hand-json	common/src/main/scala/services/facebook/FacebookAppUsage.scala	1
-hand-json	common/src/main/scala/services/titles/rules/TitleRuleJson.scala	5
-hand-json	common/src/main/scala/tools/JsonLdNodes.scala	8
-hand-json	common/src/main/scala/tools/JsonScalars.scala	2
+hand-json	common/src/main/scala/tools/JsonLdNodes.scala	5
 hand-json	common/src/main/scala/tools/JsonText.scala	2
 hand-json	http/src/main/scala/tools/HttpRead.scala	4
-hand-json	identity/src/main/scala/services/identity/TitleRuleRecord.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/common/CineamoClient.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/common/FlicksFilmPage.scala	7
 hand-json	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala	36
