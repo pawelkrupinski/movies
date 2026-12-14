@@ -101,6 +101,10 @@ object WireReads {
   def entries[A: Reads]: Reads[Seq[(String, A)]] =
     Reads.JsObjectReads.map(_.fields.toSeq.flatMap((key, value) => value.asOpt[A].map(key -> _)))
 
+  /** The object field `field`'s entries in the body's order, each value as an `A`; empty when it is absent, null or no object. */
+  def entriesOrEmpty[A: Reads](field: String): Reads[Seq[(String, A)]] =
+    (__ \ field).readNullable(using entries[A]).orElse(Reads.pure(None)).map(_.getOrElse(Nil))
+
   /** A schema.org list field, one string or an array of them: the trimmed non-blank strings (a non-string element dropped),
    *  empty when the field is absent or any other type. */
   def trimmedStrings(field: String): Reads[Seq[String]] =

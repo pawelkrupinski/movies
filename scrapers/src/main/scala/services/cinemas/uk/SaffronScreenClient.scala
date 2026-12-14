@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import play.api.libs.json.JsValue
 import tools.HttpFetch
 
 /**
@@ -22,14 +21,16 @@ class SaffronScreenClient(
 ) extends OriginSiteClient(source, origin, venue, clock) {
 
   protected def films(today: LocalDate): Seq[CinemaMovie] =
-    SaffronScreenParser.films(collection("screening", SaffronScreenClient.ScreeningFields), collection("film", SaffronScreenClient.FilmFields), cinema, today)
+    SaffronScreenParser.films(
+      collection("screening", SaffronScreenClient.ScreeningFields)(SaffronScreenParser.screeningPage),
+      collection("film", SaffronScreenClient.FilmFields)(SaffronScreenParser.filmPage), cinema, today)
 
   /** Every page of a collection: a full page is followed by the next, the first short one is the last (bounded). */
   @scala.annotation.tailrec
-  private def collection(kind: String, fields: String, number: Int = 1, found: Seq[JsValue] = Nil): Seq[JsValue] = {
-    val items = SaffronScreenParser.items(page(s"/wp-json/wp/v2/$kind?per_page=${SaffronScreenClient.PageSize}&page=$number&_fields=$fields"))
+  private def collection[A](kind: String, fields: String, number: Int = 1, found: Seq[A] = Nil)(read: String => Seq[A]): Seq[A] = {
+    val items = read(page(s"/wp-json/wp/v2/$kind?per_page=${SaffronScreenClient.PageSize}&page=$number&_fields=$fields"))
     if (SaffronScreenClient.isLast(items.size, number)) found ++ items
-    else collection(kind, fields, number + 1, found ++ items)
+    else collection(kind, fields, number + 1, found ++ items)(read)
   }
 }
 

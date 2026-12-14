@@ -5,6 +5,7 @@ import java.time.{LocalDate, LocalDateTime, LocalTime}
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.uk.ElectricCinemaWire.{Film, Screening}
 import tools.TimeValue
 
 /**
@@ -30,36 +31,34 @@ object ElectricCinemaParser {
 
   /** The venue's (`cinemaId`'s) films with their screenings within the horizon of `today`. */
   def films(data: String, cinemaId: ElectricCinemaId, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val root      = Json.parse(data)
-    val catalogue = (root \ "films").asOpt[JsObject].map(_.value.toMap).getOrElse(Map.empty)
-    val types     = (root \ "screeningTypes").asOpt[JsObject].map(_.value.toMap).getOrElse(Map.empty)
+    val wire      = Json.parse(data).as[ElectricCinemaWire.Data]
+    val catalogue = wire.films.toMap
+    val types     = wire.types.toMap
     require(catalogue.nonEmpty, "no films in Electric Cinema's data file — the site changed")
     val slots = for {
-      screening <- (root \ "screenings").asOpt[JsObject].map(_.value.values.toSeq).getOrElse(Nil)
-      if text(screening \ "cinema").contains(cinemaId) && !closed(screening)
-      film      <- text(screening \ "film").toSeq if catalogue.contains(film)
-      day       <- text(screening \ "d").flatMap(d => TimeValue.of(LocalDate.parse(d))).toSeq if ScrapeHorizon.includes(today)(day)
-      time      <- text(screening \ "t").flatMap(t => TimeValue.of(LocalTime.parse(t))).toSeq
-    } yield Slot(film, day.atTime(time), text(screening \ "link").map(base + _),
-                 text(screening \ "st").flatMap(code => types.get(code)).flatMap(kind => text(kind \ "title")).toList, text(screening \ "sn").map(screen => s"Screen $screen"))
+      screening <- wire.screenings
+      if screening.cinema.contains(cinemaId) && !closed(screening)
+      film      <- screening.film.toSeq if catalogue.contains(film)
+      day       <- screening.day.flatMap(d => TimeValue.of(LocalDate.parse(d))).toSeq if ScrapeHorizon.includes(today)(day)
+      time      <- screening.time.flatMap(t => TimeValue.of(LocalTime.parse(t))).toSeq
+    } yield Slot(film, day.atTime(time), screening.link.map(base + _),
+                 screening.specialCode.flatMap(types.get).flatMap(_.title).toList, screening.screen.map(screen => s"Screen $screen"))
     SlotsToMovies.fold(slots, _.film, _.showtime)((id, _, showtimes) => movie(catalogue(id), base, showtimes, cinema))
   }
 
-  private def closed(screening: JsValue): Boolean = text(screening \ "message").exists(_.startsWith("Ticket sales have closed"))
+  private def closed(screening: Screening): Boolean = screening.message.exists(_.startsWith("Ticket sales have closed"))
 
-  private def movie(film: JsValue, base: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
+  private def movie(film: Film, base: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
     CinemaMovie(
       movie      = Movie(
-        title                 = text(film \ "title").getOrElse(""),
-        releaseYearUpperBound = text(film \ "premiere").flatMap(date => TimeValue.of(LocalDate.parse(date).getYear))),
+        title                 = film.title.getOrElse(""),
+        releaseYearUpperBound = film.premiere.flatMap(date => TimeValue.of(LocalDate.parse(date).getYear))),
       cinema     = cinema,
-      posterUrl  = text(film \ "image").map(path => if (path.startsWith("http")) path else base + path),
-      filmUrl    = text(film \ "link").map(base + _),
-      synopsis   = text(film \ "short_synopsis"),
-      director   = text(film \ "director").toSeq.flatMap(_.split(",| and ").toSeq).map(_.trim).filter(_.nonEmpty),
+      posterUrl  = film.image.map(path => if (path.startsWith("http")) path else base + path),
+      filmUrl    = film.link.map(base + _),
+      synopsis   = film.shortSynopsis,
+      director   = film.director.toSeq.flatMap(_.split(",| and ").toSeq).map(_.trim).filter(_.nonEmpty),
       showtimes  = showtimes,
-      trailerUrl = text(film \ "trailer"),
-      ageRating  = text(film \ "rating").flatMap(AgeRating.normalize))
-
-  private def text(path: JsLookupResult): Option[String] = path.asOpt[String].map(_.trim).filter(_.nonEmpty)
+      trailerUrl = film.trailer,
+      ageRating  = film.rating.flatMap(AgeRating.normalize))
 }

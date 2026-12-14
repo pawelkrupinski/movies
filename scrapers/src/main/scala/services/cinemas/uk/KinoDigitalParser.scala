@@ -5,7 +5,9 @@ import java.time.{LocalDate, LocalDateTime}
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.uk.KinoDigitalWire.{Config, Film, Session}
 import tools.TimeValue
+import tools.WireReads.entries
 
 /**
  * Pure reading of the three answers behind a Kino Digital venue's site (Kino Rye, Kino Hawkhurst: a Jolojo CMS whose
@@ -25,7 +27,7 @@ import tools.TimeValue
  */
 object KinoDigitalParser {
 
-  private final case class Slot(film: JsValue, dateTime: LocalDateTime, booking: Option[String], format: List[String], room: Option[String]) extends BookedScreening {
+  private final case class Slot(film: Film, dateTime: LocalDateTime, booking: Option[String], format: List[String], room: Option[String]) extends BookedScreening {
     override def showtime: Showtime = Showtime(dateTime, booking, room, format)
   }
 
@@ -33,54 +35,50 @@ object KinoDigitalParser {
 
   /** The site token of `town`, from the CMS config answer. */
   def siteToken(config: String, town: String): String = {
-    val entry = (Json.parse(config) \ "resources").as[Seq[JsValue]].find(resource => (resource \ "entry").asOpt[String].contains("veeziSiteTokens"))
+    val entry = Json.parse(config).as[Config].resources.find(_.entry.contains("veeziSiteTokens"))
       .getOrElse(throw new IllegalArgumentException("no 'veeziSiteTokens' in the Kino config — the CMS changed"))
-    (Json.parse((entry \ "value").as[String]) \ town).asOpt[String].filter(_.nonEmpty)
+    val tokens = entry.value.getOrElse(throw new IllegalArgumentException("the 'veeziSiteTokens' entry of the Kino config has no text value"))
+    Json.parse(tokens).asOpt(using entries[String]).flatMap(_.toMap.get(town)).filter(_.nonEmpty)
       .getOrElse(throw new IllegalArgumentException(s"no Veezi site token for '$town' in the Kino config"))
   }
 
   /** The venue's films with their open sessions within the horizon of `today`. */
   def films(filmsAnswer: String, sessionsAnswer: String, token: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val catalogue = Json.parse(filmsAnswer).as[Seq[JsValue]].flatMap(film => text(film \ "Id").map(_ -> film)).toMap
+    val catalogue = Json.parse(filmsAnswer).as[Seq[Film]].flatMap(film => film.key.map(_ -> film)).toMap
     val slots = for {
-      session <- Json.parse(sessionsAnswer).as[Seq[JsValue]]
+      session <- Json.parse(sessionsAnswer).as[Seq[Session]]
       if onSale(session)
-      start   <- text(session \ "PreShowStartTime").map(LocalDateTime.parse).toSeq
+      start   <- session.start.map(LocalDateTime.parse).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
-      id      <- text(session \ "FilmId").toSeq
+      id      <- session.filmRef.toSeq
       film    <- catalogue.get(id).toSeq
-    } yield Slot(film, start, (session \ "Id").asOpt[Long].map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), (session \ "ScreenId").asOpt[Int].map(id => s"Screen $id"))
-    SlotsToMovies.fold(slots, slot => text(slot.film \ "Id").getOrElse(""), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
+    } yield Slot(film, start, session.number.map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), session.screenNumber.map(id => s"Screen $id"))
+    SlotsToMovies.fold(slots, slot => slot.film.key.getOrElse(""), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
   }
 
-  private def onSale(session: JsValue): Boolean =
-    text(session \ "Status").contains("Open") &&
-      (session \ "SalesVia").asOpt[Seq[String]].exists(_.contains("WWW")) &&
-      !text(session \ "FilmFormat").contains("Not a Film")
+  private def onSale(session: Session): Boolean =
+    session.status.contains("Open") && session.salesVia.exists(_.contains("WWW")) && !session.format.contains("Not a Film")
 
   /** The session's 3D flag and, off English, its audio language. */
-  private def formatOf(session: JsValue): List[String] =
-    (if (text(session \ "FilmFormat").exists(_.contains("3D"))) List("3D") else Nil) ++ text(session \ "AudioLanguage").filterNot(_ == "English")
+  private def formatOf(session: Session): List[String] =
+    (if (session.format.exists(_.contains("3D"))) List("3D") else Nil) ++ session.audioLanguage.filterNot(_ == "English")
 
-  private def movie(film: JsValue, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
-    val people = (film \ "People").asOpt[Seq[JsValue]].getOrElse(Nil)
-    def named(role: String): Seq[String] = people.filter(person => text(person \ "Role").contains(role)).flatMap(person =>
-      Seq(text(person \ "FirstName"), text(person \ "LastName")).flatten match { case Seq() => None; case parts => Some(parts.mkString(" ")) })
+  private def movie(film: Film, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
+    def named(role: String): Seq[String] = film.people.filter(_.role.contains(role)).flatMap(person =>
+      Seq(person.firstName, person.lastName).flatten match { case Seq() => None; case parts => Some(parts.mkString(" ")) })
     CinemaMovie(
       movie      = Movie(
-        title          = text(film \ "Title").getOrElse(""),
-        runtimeMinutes = (film \ "Duration").asOpt[Int].filter(_ > 0),
-        genres         = text(film \ "Genre").filterNot(_ == "Unknown").toSeq.flatMap(ScraperParse.commaItems),
-        releaseYearUpperBound = text(film \ "OpeningDate").flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear))),
+        title          = film.title.getOrElse(""),
+        runtimeMinutes = film.durationMinutes.filter(_ > 0),
+        genres         = film.genre.filterNot(_ == "Unknown").toSeq.flatMap(ScraperParse.commaItems),
+        releaseYearUpperBound = film.openingDate.flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear))),
       cinema     = cinema,
-      posterUrl  = text(film \ "FilmPosterUrl"),
-      synopsis   = text(film \ "Synopsis"),
+      posterUrl  = film.posterUrl,
+      synopsis   = film.synopsis,
       cast       = named("Actor"),
       director   = named("Director"),
       showtimes  = showtimes,
-      trailerUrl = text(film \ "FilmTrailerUrl"),
-      ageRating  = text(film \ "Rating").flatMap(AgeRating.normalize))
+      trailerUrl = film.trailerUrl,
+      ageRating  = film.rating.flatMap(AgeRating.normalize))
   }
-
-  private def text(path: JsLookupResult): Option[String] = path.asOpt[String].map(_.trim).filter(_.nonEmpty)
 }
