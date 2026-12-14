@@ -8,7 +8,8 @@ import scala.util.{Failure, Success, Try}
 
 import clients.TmdbResponses
 import play.api.libs.json.{JsArray, JsValue, Json}
-import services.enrichment.ImdbClient
+import services.enrichment.{ImdbClient, ImdbWire}
+import services.enrichment.ImdbWire.given
 import services.identity.measures.Film
 import services.identity.vocabulary.Hit
 import services.tmdb.TmdbStore
@@ -59,7 +60,7 @@ object TmdbFilings {
       val body = bodyOf(outcome)
       if (Option(uri.getHost).getOrElse("") == "api.themoviedb.org") ofTmdb(path, paramsOf(uri), body, parse)
       else if (url.startsWith(ImdbClient.SuggestionBase)) body.toSeq.map(answer =>
-        TmdbFiling.Suggestions(TmdbStore.suggestionsId(url), answer.fold(_ => ImdbClient.Suggested(Nil, Nil), b => ImdbClient.suggestedIn(Json.parse(b)))))
+        TmdbFiling.Suggestions(TmdbStore.suggestionsId(url), answer.fold(_ => ImdbClient.Suggested(Nil, Nil), ImdbClient.suggestedInBody)))
       else Nil
     }
 
@@ -78,7 +79,7 @@ object TmdbFilings {
         lazy val json = parse(answer)
         ImdbClient.titlesQueryId(body).toSeq.map(id => TmdbFiling.ImdbTitles(TmdbStore.imdbTitlesId(id), ImdbClient.titlesIn(json))) ++
           // a reply without GraphQL data is a failed read, not IMDb saying it has no such title
-          ImdbClient.identityRecordId(body).filter(_ => (json \ "data").toOption.isDefined)
+          ImdbClient.identityRecordId(body).filter(_ => json.as[ImdbWire.Envelope].data.isDefined)
             .map(id => TmdbFiling.ImdbRecord(TmdbStore.imdbRecordId(id), ImdbClient.identityRecordIn(json)))
       case Failure(e) if tools.ReadOutcome.isAbsent(e) =>
         ImdbClient.titlesQueryId(body).toSeq.map(id => TmdbFiling.ImdbTitles(TmdbStore.imdbTitlesId(id), Nil)) ++

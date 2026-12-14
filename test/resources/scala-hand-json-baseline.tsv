@@ -84,9 +84,5 @@ hand-json	web/src/main/scala/services/auth/ProviderAnswer.scala	2
 hand-json	web/src/main/scala/services/review/AnswerRequest.scala	12
 hand-json	web/src/main/scala/services/review/ReviewImport.scala	12
 hand-json	web/src/main/scala/services/review/TmdbPosterLookup.scala	4
-hand-json	worker/src/main/scala/services/enrichment/scraping/JsonLdAggregateRating.scala	7
-hand-json	worker/src/main/scala/services/lookupfill/TmdbFilings.scala	2
-hand-json	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala	24
-hand-json	worker/src/main/scala/services/scrapes/OwnSiteEvidence.scala	6
 hand-json	worker/src/main/scala/services/tmdb/TmdbStore.scala	5
 hand-json	worker/src/main/scala/tools/JsonBodies.scala	1

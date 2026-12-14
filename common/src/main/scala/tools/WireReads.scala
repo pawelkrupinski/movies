@@ -75,4 +75,13 @@ object WireReads {
   /** The string at a nested `path`, trimmed; `None` when absent, not a string, or blank. */
   def trimmedTextAt(path: JsPath): Reads[Option[String]] =
     lenientAt[String](path).map(_.map(_.trim).filter(_.nonEmpty))
+
+  /** The value at the top-level key `name` exactly as the body holds it (a JSON null kept), `None` when the key is absent
+   *  or the body is no object: for a block handed whole to a reader of its own. */
+  def present(name: String): Reads[Option[JsValue]] =
+    Reads(js => JsSuccess((JsPath \ name).asSingleJson(js).toOption))
+
+  /** The keys of `names` the body holds, each with its value as it stands (a JSON null kept), in `names`' order: a cut-down copy of a body. */
+  def presentAll(names: Seq[String]): Reads[Seq[(String, JsValue)]] =
+    Reads(js => JsSuccess(names.flatMap(name => (JsPath \ name).asSingleJson(js).toOption.map(name -> _))))
 }

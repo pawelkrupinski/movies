@@ -5,6 +5,7 @@ import java.util.Locale
 import scala.util.{Failure, Success, Try, Using}
 
 import play.api.libs.json.Json
+import services.scrapes.OwnSiteWire.given
 import services.scrapes.VenueClosure.VenueSignal
 import tools.{HttpStatusException, UnresolvedHost}
 
@@ -26,8 +27,7 @@ object OwnSiteEvidence {
   final case class Notices(closure: Seq[String], parked: Seq[String])
 
   lazy val notices: Notices = Using.resource(getClass.getResourceAsStream("/closure-notices.json")) { in =>
-    val json = Json.parse(in)
-    Notices((json \ "closure").as[Seq[String]], (json \ "parked").as[Seq[String]])
+    Json.parse(in).as[Notices]
   }
 
   /** The signal `url`'s answer gives: its body, or why there is none. */
@@ -60,8 +60,12 @@ object VenueWebsites {
 
   /** The checked-in list, `venue-websites.json`. */
   lazy val checkedIn: VenueWebsites = Using.resource(getClass.getResourceAsStream("/venue-websites.json")) { in =>
-    VenueWebsites(Json.parse(in).as[Map[String, play.api.libs.json.JsValue]].collect {
-      case (venue, play.api.libs.json.JsString(url)) if !venue.startsWith("_") => venue -> url
-    })
+    VenueWebsites(listed(Json.parse(in).as[Map[String, OwnSiteWire.Website]]))
   }
+
+  /** The venue-to-URL entries of a `venue-websites.json` body: the entries whose value is a string, the `_` notes left out. */
+  def listed(entries: Map[String, OwnSiteWire.Website]): Map[String, String] =
+    entries.collect {
+      case (venue, OwnSiteWire.Website(Some(url))) if !venue.startsWith("_") => venue -> url
+    }
 }

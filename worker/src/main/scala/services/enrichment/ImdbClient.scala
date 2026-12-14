@@ -393,13 +393,18 @@ object ImdbClient {
   /** What one suggestion request answers: its movies, and the names of the people it suggests known for directing. */
   private[services] final case class Suggested(movies: Seq[Suggestion], directors: Seq[String])
   /** A suggestion answer's movies and directors. */
-  private[services] def suggestedIn(js: JsValue): Suggested = Suggested(movieSuggestions(js), directorSuggestions(js))
+  private[services] def suggestedIn(js: JsValue): Suggested = suggestedOf(js.as[ImdbWire.Suggestions])
+  /** A suggestion answer's movies and directors, from the body as IMDb sent it. */
+  private[services] def suggestedInBody(body: String): Suggested = suggestedOf(Json.parse(body).as[ImdbWire.Suggestions])
+  private def suggestedOf(answer: ImdbWire.Suggestions): Suggested = Suggested(moviesIn(answer), directorsIn(answer))
 
   /** The names of the people IMDb suggests whose description opens with directing ("Director, Next Year, Same Time
    *  (1967)": the profession IMDb knows them for first, then their best-known title), in IMDb's order. A query naming a
    *  director suggests them: DE Caligari's "ES (ULRICH SCHAMONI)" suggests Ulrich Schamoni ahead of any film. */
-  private[services] def directorSuggestions(js: JsValue): Seq[String] =
-    suggestionEntries(js).flatMap { entry =>
+  private[services] def directorSuggestions(js: JsValue): Seq[String] = directorsIn(js.as[ImdbWire.Suggestions])
+
+  private def directorsIn(answer: ImdbWire.Suggestions): Seq[String] =
+    answer.d.getOrElse(Nil).flatMap { entry =>
       for {
         id   <- entry.id if id.startsWith("nm")
         role <- entry.role if DirectingRole.matches(role)
@@ -407,9 +412,6 @@ object ImdbClient {
       } yield name
     }.distinct
   private val DirectingRole = """(?s)Director\b.*""".r
-
-  /** A suggestion answer's entries — movies, people and the rest — in IMDb's order. */
-  private[enrichment] def suggestionEntries(js: JsValue): Seq[ImdbWire.Entry] = js.as[ImdbWire.Suggestions].d.getOrElse(Nil)
 
   /** How many of IMDb's movie suggestions the identity resolver follows — the old pipeline's director rung read as many. */
   val SuggestedMovies = 5

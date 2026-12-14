@@ -1679,6 +1679,7 @@ services.enrichment.TmdbLessRatingLinks	data
 services.enrichment.WikidataClient	collaborator
 services.enrichment.WikidataWire	collaborator
 services.enrichment.scraping.JsonLdAggregateRating	data
+services.enrichment.scraping.JsonLdMovieWire	data
 services.enrichment.scraping.RottenTomatoesScorecard	data
 services.enrichment.scraping.ScorecardWire	data
 services.events.EventBus	collaborator
@@ -2149,6 +2150,7 @@ services.lookupfill.TmdbFilings	collaborator
 services.lookupfill.TmdbFilmRefresh	collaborator
 services.lookupfill.TmdbIdentityLookups	collaborator
 services.lookupfill.TmdbIdentityReads	data
+services.lookupfill.TmdbMinimalWire	collaborator
 services.lookupfill.TmdbNormalizer	collaborator
 services.lookupfill.VenueDetailLookups	collaborator
 services.lookupfill.VenueDetails	collaborator
@@ -2476,6 +2478,7 @@ services.scrapes.MongoScrapeArchiveRepository	collaborator
 services.scrapes.MongoScrapeGuardLedger	collaborator
 services.scrapes.NoScheduleFlagDto	data
 services.scrapes.OwnSiteEvidence	data
+services.scrapes.OwnSiteWire	collaborator
 services.scrapes.ScrapeArchiveCodecs	collaborator
 services.scrapes.ScrapeArchiveReader	collaborator
 services.scrapes.ScrapeArchiveRepository	collaborator

@@ -1,7 +1,7 @@
 package services.enrichment.scraping
 
-import play.api.libs.json.JsValue
-import tools.{JsonLdNodes, JsonScalars}
+import services.enrichment.scraping.JsonLdMovieWire.given
+import tools.JsonLdNodes
 
 /**
  * Helper for parsing the `aggregateRating.ratingValue` field out of a page's
@@ -36,16 +36,16 @@ object JsonLdAggregateRating {
      *  "Dreams" — Michel Franco's and Dag Johan Haugerud's — so title+year matched
      *  both and the first won, giving Franco's film the Norwegian one's score. The
      *  director is what tells them apart, exactly as it does in the TMDB walk. */
-    def directorNames: Set[String] = movieNames("director").toSet
+    def directorNames: Set[String] = movie.toSeq.flatMap(_.directors).toSet
 
     /** The `actor` names, in the page's order: the cast a page publishes beside its director. */
-    def actorNames: Seq[String] = movieNames("actor").distinct
+    def actorNames: Seq[String] = movie.toSeq.flatMap(_.actors).distinct
 
     /** The film's own name — the `Movie` node's `name`. */
-    def name: Option[String] = movie.flatMap(js => JsonScalars.text(js \ "name"))
+    def name: Option[String] = movie.flatMap(_.name)
 
     /** The `Movie` node's `duration` as written (an ISO 8601 duration, or a site's own reading of one). */
-    def duration: Option[String] = movie.flatMap(js => JsonScalars.text(js \ "duration"))
+    def duration: Option[String] = movie.flatMap(_.duration)
 
     /** Whether the page describes a film at all: a site answering 200 for a page it holds no film under (Metacritic's
      *  soft 404, 2026-11-25: a page titled "Metacritic" with no `Movie` node) is no film's page. */
@@ -57,18 +57,11 @@ object JsonLdAggregateRating {
      *  North" 2026 de-articles to the slug of Rob Reiner's "North" 1994). None when the `Movie`
      *  node carries no parseable `datePublished`. */
     def datePublishedYear: Option[Int] =
-      movie.flatMap(js => (js \ "datePublished").asOpt[String]).flatMap(YearRegex.findFirstIn).map(_.toInt)
+      movie.flatMap(_.datePublished).flatMap(YearRegex.findFirstIn).map(_.toInt)
 
     /** The node describing the film itself (`"@type":"Movie"`): a page also carries trailers' `VideoObject`s, whose
      *  `name`, `duration`, date and credits are the trailer's. */
-    private def movie: Option[JsValue] = nodes.ofType("Movie").headOption
-
-    /** A `Movie` credit field's names: one entry or an array, each a `Person` node or a bare name. */
-    private def movieNames(field: String): Seq[String] =
-      movie.toSeq.flatMap { js =>
-        val node = js \ field
-        node.asOpt[Seq[JsValue]].getOrElse(node.asOpt[JsValue].toSeq).flatMap(p => (p \ "name").asOpt[String].orElse(p.asOpt[String]))
-      }.map(_.trim).filter(_.nonEmpty)
+    private lazy val movie: Option[JsonLdMovieWire.Movie] = nodes.ofType("Movie").headOption.map(_.as[JsonLdMovieWire.Movie])
   }
 
   /** The page's JSON-LD nodes, read without building its DOM ([[JsonLdNodes]]). */

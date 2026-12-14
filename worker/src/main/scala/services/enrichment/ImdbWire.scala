@@ -1,6 +1,6 @@
 package services.enrichment
 
-import _root_.tools.WireReads.{lenient, lenientObject, lenientSeqField, lenientSeqOrEmpty}
+import _root_.tools.WireReads.{lenient, lenientObject, lenientSeqField, lenientSeqOrEmpty, present}
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 
@@ -46,6 +46,9 @@ object ImdbWire {
   /** The suggestion endpoint's answer; `d` is `None` unless it is an array. */
   final case class Suggestions(d: Option[Seq[Entry]])
 
+  /** A GraphQL answer's `data` as it stands (a JSON null kept): whether the answer carries GraphQL data at all. */
+  final case class Envelope(data: Option[JsValue])
+
   /** A GraphQL request body: `variables.id`. */
   final case class Asked(variables: Option[Variables])
   final case class Variables(id: Option[String])
@@ -67,6 +70,7 @@ object ImdbWire {
     lenient[Runtime]("runtime") and lenient[Rating]("ratingsSummary") and lenient[Countries]("countriesOfOrigin") and
     lenient[Image]("primaryImage") and lenientSeqField[CreditGroup]("principalCredits") and lenient[Akas]("akas"))(Title.apply)
   given Reads[Data]    = lenientObject[Title]("title").map(Data.apply)
+  given Reads[Envelope] = present("data").map(Envelope.apply)
   given Reads[Answer]  = lenientObject[Data]("data").map(Answer.apply)
   given Reads[Entry]   = (lenient[String]("id") and lenient[String]("qid") and lenient[String]("l") and lenient[Int]("y") and
     lenient[Int]("rank") and lenient[String]("s"))(Entry.apply)
