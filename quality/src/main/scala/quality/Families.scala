@@ -377,7 +377,7 @@ object Families {
   }
 
   /** A helper's normalised name: lowercase letters and digits only (`isOverload`, `is_overload` and `IsOverload` are one). */
-  def normalised(name: String): String = name.toLowerCase.filter(_.isLetterOrDigit)
+  def normalised(name: String): String = name.toLowerCase(java.util.Locale.ROOT).filter(_.isLetterOrDigit)
 
   /** The concepts written in two members or more: a helper of a name the contract does not declare, long enough, its body
    *  similar to another member's helper of that name. */

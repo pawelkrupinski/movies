@@ -80,7 +80,7 @@ class FamiliesSpec extends AnyFlatSpec with Matchers {
   }
 
   "two members sharing a block of 30 tokens" should "be a clone between members, a fake's a drift" in {
-    val block = "    val parts = url.split('/').toList.filter(_.nonEmpty).map(_.trim.toLowerCase).distinct.sorted.mkString(\"|\")\n"
+    val block = "    val parts = url.split('/').toList.filter(_.nonEmpty).map(_.trim.toLowerCase(java.util.Locale.ROOT)).distinct.sorted.mkString(\"|\")\n"
     val members = (1 to 3).map(n => prod(s"C$n.scala", member(s"C$n", s"  def get(url: String): String = {\n${block}    parts.take($n)\n  }\n"))) :+
       test("m/src/test/scala/tools/Copy.scala", member("Copy", s"  def get(url: String): String = {\n${block}    parts\n  }\n"))
     val fetch = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*).find(_.family.root.id == "tools.Fetch").get
