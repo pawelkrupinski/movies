@@ -29,15 +29,16 @@ LIST_FLAG = re.compile(r"\"-I\"")
 LIST_FLAG_WITH_B = re.compile(r"\"-I\",\s*\"-B\"")
 
 
-# Every tree of launchers the py-quality ratchet covers beside scripts/ (the repository root is SCRIPTS' parent)
-OTHER_LAUNCHER_TREES = (".github/scripts", "android/scripts", "ios/scripts", "infra")
+# Every tree of tools the py-quality ratchet covers beside scripts/ (the repository root is SCRIPTS' parent): their
+# launchers AND their Python, whose hand-spelt `"-I"` child wrote bytecode as scripts/' did (Tool self-tests #1147:
+# infra/bin/cloudflare_ci_edge_allow.py's `secrets run ... -- python -I` left scripts/lib/seams/__pycache__)
+OTHER_TOOL_TREES = (".github/scripts", "android/scripts", "ios/scripts", "infra")
 
 
 def sources() -> Iterator[Tuple[str, List[str]]]:
     root = os.path.dirname(SCRIPTS)
-    for tree in (SCRIPTS, *(os.path.join(root, t) for t in OTHER_LAUNCHER_TREES)):
-        yield from ((path, lines) for path, lines in tree_sources(tree)
-                    if tree == SCRIPTS or not path.endswith(".py"))  # beside scripts/, only the shell launchers
+    for tree in (SCRIPTS, *(os.path.join(root, t) for t in OTHER_TOOL_TREES)):
+        yield from tree_sources(tree)
 
 
 def tree_sources(tree: str) -> Iterator[Tuple[str, List[str]]]:

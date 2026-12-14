@@ -31,6 +31,7 @@ import sys
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from processes.tool_python import isolated  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -84,8 +85,8 @@ def apply(dry: bool) -> None:
     run([os.path.join(HERE, "push-gh-secrets"), *(["--dry-run"] if dry else []), "EDGE_CHECK_KEY"])
     keys, env = zones_run_env(dry, vault_has_key(), os.environ)
     sys.stdout.flush()
-    done = subprocess.run(["secrets", "run", "movies", *keys, "--", sys.executable, "-I", os.path.realpath(__file__),
-                           ZONES_STEP], env=env)
+    done = subprocess.run(["secrets", "run", "movies", *keys, "--",
+                           *isolated(os.path.realpath(__file__), ZONES_STEP, python=sys.executable)], env=env)
     if done.returncode != 0:
         raise Failed(done.returncode)
     if dry:

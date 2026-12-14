@@ -55,13 +55,13 @@ class DecisionsTest(unittest.TestCase):
 
 class UnreachableRegistryTest(unittest.TestCase):
     def test_a_registry_that_cannot_be_asked_fails_the_run_with_no_output(self) -> None:
-        done = subprocess.run([sys.executable, "-I", TOOL, "http://127.0.0.1:9/v2", "2", "/nonexistent", "1440"],
+        done = subprocess.run([sys.executable, "-I", "-B", TOOL, "http://127.0.0.1:9/v2", "2", "/nonexistent", "1440"],
                               capture_output=True, text=True)
         self.assertEqual((1, ""), (done.returncode, done.stdout))
         self.assertTrue(done.stderr.startswith("registry-prune: GET http://127.0.0.1:9/v2/_catalog?n=1000: "), done.stderr)
 
     def test_wrong_arguments_are_a_usage_error(self) -> None:
-        done = subprocess.run([sys.executable, "-I", TOOL, "http://x/v2", "two", "/s", "1"], capture_output=True, text=True)
+        done = subprocess.run([sys.executable, "-I", "-B", TOOL, "http://x/v2", "two", "/s", "1"], capture_output=True, text=True)
         self.assertEqual((2, ""), (done.returncode, done.stdout))
         self.assertIn("usage: registry-prune", done.stderr)
 

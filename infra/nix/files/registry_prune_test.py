@@ -72,7 +72,7 @@ class RegistryPruneCase(ToolCase):
         self.state_file = self.write("state.json", "{}")
         self.storage = self.path("storage")
         server = self.write("registry.py", REGISTRY)
-        self.server = subprocess.Popen([sys.executable, "-I", server, self.state_file, self.path("port")],
+        self.server = subprocess.Popen([sys.executable, "-I", "-B", server, self.state_file, self.path("port")],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(lambda: (self.server.kill(), self.server.wait()))
         self.assertTrue(cli_harness.wait_until(lambda: os.path.exists(self.path("port"))), "the fake registry never listened")
