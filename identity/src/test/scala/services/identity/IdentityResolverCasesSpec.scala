@@ -3043,6 +3043,38 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // DE Neues Regina's "CHARLIE UND DIE SCHOKOLADENFABRIK (1971)", which Cineamo links to Stuart's 1971 film (252m): the
+  // venue brackets the linked film's year, a dated claim the namesake's sources (Burton's 2005, every other venue) do not
+  // overrule. Astor Grand Cinema's bare "Arabeske", which Cineamo links to Bensmaïl's 2026 "The Arab" (1001315m), dates it
+  // 2026 only by the feed's copy: no claim of the venue's, so the title's own film, Donen's 1966 "Arabeske", still overrules.
+  private val charlieFilms = Seq(F(118, "Charlie und die Schokoladenfabrik", 2005, "Tim Burton", 115, 30.0),
+    F(252, "Charlie und die Schokoladenfabrik", 1971, "Mel Stuart", 100, 8.0, original = Some("Willy Wonka & the Chocolate Factory")))
+  private def charlieOf2005(venue: Cinema) = listing(venue, "Charlie und die Schokoladenfabrik", Some(2005), Some("Tim Burton"), Some(115))
+
+  "A feed's TMDB link the venue dates by its film's year" should "stand against the sources backing a namesake" in {
+    val linked = fed(listing(KinoMikro, "CHARLIE UND DIE SCHOKOLADENFABRIK (1971)"), "cineamo", "252m")
+    val others = Seq(KinoMuza, Helios, Multikino).map(v => fed(charlieOf2005(v), "webedia", "1000000118")) ++
+      Seq(charlieOf2005(KinoApollo).copy(page = Some("https://www.kinoheld.de/film/charlie-und-die-schokoladenfabrik-118")),
+        fed(charlieOf2005(KinoBulgarska), "cineamo", "118m"))
+    val r = shipped(linked +: others, charlieFilms)
+    withClue(rendered(r, linked +: others)) {
+      r.decisionOf(linked.key).film shouldBe Some(252)
+      others.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(118))
+    }
+  }
+
+  it should "not count a year the feed copied from its own film, current release or not" in {
+    val films  = Seq(F(23030, "Arabeske", 1966, "Stanley Donen", 101, 6.0, original = Some("Arabesque")),
+      F(1001315, "العربي", 2026, "Malek Bensmaïl", 106, 1.5, alternatives = Seq("The Arab")))
+    val linked = fed(listing(KinoMikro, "Arabeske", Some(2026)), "cineamo", "1001315m")
+      .copy(originalTitle = Some("The Arab"), screenings = ScreeningDays.of(Seq(java.time.LocalDate.of(2027, 4, 25))))
+    val d = shipped(Seq(linked), films).decisionOf(linked.key)
+    withClue(d.render) {
+      d.film shouldBe Some(23030)
+      d.explanation.exists(line => line.contains("cineamo 1001315m links 1001315, overruled")) shouldBe true
+    }
+  }
+
   // DE Werkstattkino's "CAMOUFLAGE", recording 573 with Gröben-Lichtspiele's Cineamo entry of the 2026 film away (the
   // drift replay of convergence #2473, seed 2): Cineamo links it to the 2001 comedy (56085m), copying its original title;
   // Filmstarts' one entry 1000049621 dates Gibalenko's film 2026 and credits him at three venues the month it opens

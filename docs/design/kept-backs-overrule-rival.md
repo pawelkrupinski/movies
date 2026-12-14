@@ -66,3 +66,24 @@ corpora:
 A change about kept listings needs the CI measure. A clean what-if or slice does not cover the kept set.
 
 The identity stamps re-decide (no carry).
+
+## A year the venue states protects the link (2026-12-14)
+
+Approved by the owner 2026-12-14. The code is `FeedLinkOverrule.datedByTheVenue`, checked before
+`overruleBySources` counts any rival.
+
+- **The rule.** A Support link stands against the rival's sources when the venue itself dates the listing by the linked
+  film's year (±1). The venue dates it by a year bracketed in its title, or by a year field its own source decides
+  (`SourceReliability.decides(_, Fact.Year)`). A dated link is a claim that a namesake's billings at other venues do not
+  overrule.
+- **What it cures.** DE Neues Regina's "CHARLIE UND DIE SCHOKOLADENFABRIK (1971)". Cineamo links it to Stuart's 1971 film
+  (252m), but five venues billing Burton's 2005 film overruled the link, and the listing took 118. It takes 252 now.
+- **What it does not count.** A year the feed copied from its own linked film dates nothing, whether or not that film
+  is a current release. A prototype counted such a copied year for a current release, and it lost Astor Grand Cinema's
+  bare "Arabeske". Cineamo links that listing to Bensmaïl's 2026 "The Arab" (1001315m) and copies 2026 from it. With
+  the link standing, the copied 2026 denied Donen's 1966 "Arabeske", the film the title names (owner-judged right,
+  2026-12-14). The prototype's take was none.
+- **Measured.** `scripts/identity-measure`, all countries, CI runs 49206271586 and 49236346867 (base de8a1b912d):
+  LANDABLE, TRANSIENT OK. `scripts/identity-what-if --all` on the same base moved the same one take in DE and none elsewhere. It moved 1 model
+  take in DE, Charlie none -> 252, judged right. In every country: 0 lost, 0 right-lost, 0 new-wrong, 0 final moves.
+  `IdentityResolverCasesSpec` holds both cases.
