@@ -41,7 +41,8 @@ jvm_route: `agentctl gov route`), else here. The local runs stay local inside (K
 KINOWO_CI_SBT names scripts/ci-sbt (the tests' seam).
 
 SAFETY: the caller's worktree is never touched. The worktrees live in $KINOWO_FAIL_BEFORE_DIR (default
-~/.cache/kinowo-fail-before), are removed by a trap, and are the only change to the shared .git (its
+~/.cache/kinowo-fail-before), are removed when the run ends and, after a SIGKILL (no trap runs), by the NEXT run's sweep of every
+`run.*` whose `owner.pid` is dead (scripts/lib/vcs/temp_trees.py), and are the only change to the shared .git (its
 worktree list). Every GIT_* variable is dropped first, so a hook's exported GIT_DIR cannot redirect git
 (see scripts/scratch-git.sh). KINOWO_FAIL_BEFORE_TIMEOUT (seconds, default 3000) bounds each run, its
 whole process group (an sbt-forked JVM too): a run past it is ended and gives no verdict."""
@@ -65,6 +66,7 @@ from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from code_tools import production_scala  # noqa: E402
+from vcs import temp_trees  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 PURPOSE = "Proves the commit gate: a test that fails before the change and passes after it"
@@ -286,6 +288,15 @@ def work_directory(base: str) -> str:
         raise Died(f"cannot create {base}") from e
 
 
+def read_owner(work: str) -> str:
+    """The pid in the proof directory's owner file ("" when it has none)."""
+    try:
+        with open(os.path.join(work, temp_trees.OWNER_FILE)) as owner:
+            return owner.read()
+    except OSError:
+        return ""
+
+
 def stop_kept_server(worktree: str, env: Mapping[str, str]) -> None:
     stop = os.path.join(worktree, "scripts", "sbt-warm")
     if os.access(stop, os.X_OK):
@@ -410,14 +421,33 @@ class Proof:
 
     def locally(self) -> int:
         base = self.env.get("KINOWO_FAIL_BEFORE_DIR") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-fail-before")
+        self.sweep_abandoned(base)
         work = work_directory(base)
         before, after = os.path.join(work, "before"), os.path.join(work, "after")
+        with open(os.path.join(work, temp_trees.OWNER_FILE), "w") as owner:
+            owner.write(str(os.getpid()))
         try:
             self.add_worktrees(((before, self.parent, "BEFORE"), (after, self.sha, "AFTER")))
             self.copy_test_files(before, after)
             return self.prove(work, before, after)
         finally:
             self.clean_up(work, (before, after))
+
+    def sweep_abandoned(self, base: str) -> None:
+        """The worktrees (and directories) of earlier proofs killed without cleanup removed."""
+        def belongs(tree: str) -> bool:
+            work = os.path.dirname(tree)
+            return os.path.basename(work).startswith("run.") and os.path.dirname(work) == os.path.realpath(base)
+
+        def alive(work: str) -> bool:
+            return temp_trees.pid_alive(read_owner(work))
+
+        def discard(tree: str) -> None:
+            self.git.ok("worktree", "remove", "--force", tree, quiet=True)
+            remove_tree(os.path.dirname(tree))
+
+        temp_trees.sweep(self.git.out("worktree", "list", "--porcelain", quiet=True) or "", belongs, alive, discard,
+                         lambda: self.git.ok("worktree", "prune", quiet=True) and None)
 
     def add_worktrees(self, sides: Sequence[Tuple[str, str, str]]) -> None:
         for worktree, rev, side in sides:

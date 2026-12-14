@@ -9,8 +9,9 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from vcs.temp_trees import abandoned_trees  # noqa: E402
 from pre_push_hook.pre_push_run import long_run_note, remote_and_url  # noqa: E402
-from pre_push_hook.pre_push_tree import abandoned_trees, cwd_of, hooks_path_moved, isolation_of, works_in  # noqa: E402
+from pre_push_hook.pre_push_tree import cwd_of, hooks_path_moved, is_hook_tree, isolation_of, works_in  # noqa: E402
 
 HEAD = "0123456789abcdef"
 
@@ -36,10 +37,10 @@ class AbandonedTreesTest(unittest.TestCase):
                  "worktree /w/wt/tree\nHEAD ddd\ndetached\n")
 
     def test_a_run_killed_without_cleanup_leaves_a_tree_the_next_run_removes(self) -> None:
-        self.assertEqual(["/T/tmp.dead/tree"], abandoned_trees(self.PORCELAIN, lambda tmp: tmp == "/T/tmp.live"))
+        self.assertEqual(["/T/tmp.dead/tree"], abandoned_trees(self.PORCELAIN, is_hook_tree, lambda tmp: tmp == "/T/tmp.live"))
 
     def test_no_tree_of_a_live_run_and_no_other_worktree_is_touched(self) -> None:
-        self.assertEqual([], abandoned_trees(self.PORCELAIN, lambda tmp: True))
+        self.assertEqual([], abandoned_trees(self.PORCELAIN, is_hook_tree, lambda tmp: True))
 
 
 class LsofTest(unittest.TestCase):

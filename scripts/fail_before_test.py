@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 import unittest
 from typing import Dict, List, Optional
@@ -273,6 +274,21 @@ class FailBeforeTest(cli_harness.ToolCase):
         self.fail_before("--", "bash", "greet-test.sh")
         self.write_commit({"exists-test.sh": "test -f greet.sh\n"}, "a vacuous test")
         self.fail_before("--", "bash", "exists-test.sh")
+        self.assertEqual(1, len(self.git(self.repository, "worktree", "list").strip().splitlines()))
+        self.assertEqual([], os.listdir(self.path("work")))
+
+    def test_a_proof_killed_without_cleanup_leaves_worktrees_the_next_run_removes(self) -> None:
+        self.fix()
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        left = os.path.realpath(self.path("work")) + "/run.killed"
+        os.makedirs(left)
+        for side in ("before", "after"):
+            self.git(self.repository, "worktree", "add", "-q", "--detach", f"{left}/{side}", "HEAD")
+        with open(f"{left}/owner.pid", "w") as owner:
+            owner.write(str(dead.pid))
+        self.assertEqual(3, len(self.git(self.repository, "worktree", "list").strip().splitlines()))
+        self.fail_before("--", "bash", "greet-test.sh")
         self.assertEqual(1, len(self.git(self.repository, "worktree", "list").strip().splitlines()))
         self.assertEqual([], os.listdir(self.path("work")))
 

@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Callable, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from processes import machine
+from vcs import temp_trees
 from pre_push_hook.plan.pre_push_repo import Repo, Say
 
 
@@ -120,35 +121,28 @@ def link(source: str, target: str) -> None:
     machine.output(["ln", "-s", source, target])
 
 
-OWNER_FILE = "owner.pid"
+OWNER_FILE = temp_trees.OWNER_FILE
 
 
-def abandoned_trees(porcelain: str, alive: Callable[[str], bool]) -> List[str]:
-    """The temporary checkouts (`<tmp.X>/tree`, `git worktree list --porcelain`) whose hook run is gone: one killed
-    with SIGKILL runs no cleanup and leaves a detached worktree that reads as an unlanded orphan."""
-    trees = [t for t in re.findall(r"(?m)^worktree (.*)$", porcelain) if t.endswith("/tree")]
-    return [t for t in trees if os.path.basename(os.path.dirname(t)).startswith("tmp.")
-            and not alive(os.path.dirname(t))]
-
-
-def owner_pid(repo: Repo, tmp: str) -> str:
-    """The pid in `tmp`'s owner file ("" when it has none)."""
-    file = f"{tmp}/{OWNER_FILE}"
-    return repo.files.read_text(file).strip() if repo.files.is_file(file) else ""
+def is_hook_tree(tree: str) -> bool:
+    """`<tmp.X>/tree`, the checkout a hook run makes."""
+    return tree.endswith("/tree") and os.path.basename(os.path.dirname(tree)).startswith("tmp.")
 
 
 def owner_alive(repo: Repo, tmp: str) -> bool:
     """Whether the process named in `tmp`'s owner file lives (none named: it does not)."""
-    pid = owner_pid(repo, tmp)
-    return pid.isdigit() and machine.output(["kill", "-0", pid])[0] == 0
+    file = f"{tmp}/{OWNER_FILE}"
+    return repo.files.is_file(file) and temp_trees.pid_alive(repo.files.read_text(file))
 
 
 def sweep_abandoned(repo: Repo) -> None:
-    """Removes the temporary checkouts earlier hook runs left behind (and their temporary directories)."""
-    for tree in abandoned_trees(repo.git_out("worktree", "list", "--porcelain"), lambda tmp: owner_alive(repo, tmp)):
+    """Removes the temporary checkouts earlier hook runs left behind (SIGKILL runs no cleanup) and their directories."""
+    def discard(tree: str) -> None:
         repo.git("worktree", "remove", "--force", tree)
         machine.output(["rm", "-rf", os.path.dirname(tree)])
-    repo.git("worktree", "prune")
+
+    temp_trees.sweep(repo.git_out("worktree", "list", "--porcelain"), is_hook_tree,
+                     lambda tmp: owner_alive(repo, tmp), discard, lambda: repo.git("worktree", "prune"))
 
 
 def temporary_tree(repo: Repo, say: Say, tmp: str, head: str, why: str) -> Optional[str]:
