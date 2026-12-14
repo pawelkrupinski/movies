@@ -25,12 +25,10 @@ class SpanishFeedTextSpec extends AnyFlatSpec with Matchers with OptionValues {
       .foreach(SpanishFeedText.certificate(_) shouldBe None)
   }
 
-  "field" should "read a string trimmed, a number as its digits, and a blank as none" in {
-    val js = Json.obj("a" -> " Clayface ", "n" -> 120, "blank" -> " ")
-    SpanishFeedText.field(js, "a").value shouldBe "Clayface"
-    SpanishFeedText.field(js, "n").value shouldBe "120"
-    SpanishFeedText.field(js, "blank") shouldBe None
-    SpanishFeedText.field(js, "missing") shouldBe None
+  "text" should "read a string trimmed, a number as its digits, and a blank or placeholder as none" in {
+    val js = Json.obj("a" -> " Clayface ", "n" -> 120, "blank" -> " ", "dash" -> "-", "flag" -> true)
+    Seq("a", "n", "blank", "dash", "flag", "missing").map(key => js.as[Option[String]](using SpanishFeedText.text(key))) shouldBe
+      Seq(Some("Clayface"), Some("120"), None, None, None, None)
   }
 
   "fold" should "drop case and accents" in {

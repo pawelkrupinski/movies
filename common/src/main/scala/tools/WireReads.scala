@@ -20,6 +20,10 @@ object WireReads {
   def lenientAt[A: Reads](path: JsPath): Reads[Option[A]] =
     path.readNullable[A].orElse(Reads.pure(None))
 
+  /** The array field `name` as `A`s only when EVERY element is an `A` (the `asOpt[Seq[A]]` reading), empty when it is absent, null, no array or has one element that is not. */
+  def allOrEmpty[A: Reads](name: String): Reads[Seq[A]] =
+    lenient[Seq[A]](name).map(_.getOrElse(Nil))
+
   /** The array field `name` as `A`s, empty when it is absent, null or not an array (the field-named form of [[lenientSeq]]). */
   def lenientSeqOrEmpty[A: Reads](name: String): Reads[Seq[A]] =
     lenient[Seq[A]](name).map(_.getOrElse(Nil))

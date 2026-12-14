@@ -2,7 +2,7 @@ package services.cinemas.es
 
 import java.util.Locale
 
-import play.api.libs.json.{JsNumber, JsString, JsValue}
+import play.api.libs.json.{__, Reads}
 import tools.TextNormalization
 
 /** How the Spanish box-office feeds (taquilla.com's JSON, Artesiete's session
@@ -13,14 +13,14 @@ private[es] object SpanishFeedText {
   /** Lower-cased, accents off: "Catalán" and "CATALÁN", "AÑOS" and "años" read alike. */
   def fold(s: String): String = TextNormalization.deburr(s.toLowerCase(Locale.ROOT))
 
-  /** A field's text, trimmed — a number the feed sends unquoted read as its digits,
-   *  a blank one, or a placeholder with no letter or digit in it ("-" for no cast or trailer, Artesiete Fan's ballet
-   *  relay, 2026-12-05), as none. */
-  def field(js: JsValue, key: String): Option[String] =
-    (js \ key).toOption.collect {
-      case JsString(s) => s.trim
-      case JsNumber(n) => n.toString
-    }.filter(_.exists(_.isLetterOrDigit))
+  /** The field `key` as text, trimmed -- a number the feed sends unquoted read as its digits; none when it is absent,
+   *  blank, or a placeholder with no letter or digit in it ("-" for no cast or trailer, Artesiete Fan's ballet
+   *  relay, 2026-12-05). */
+  def text(key: String): Reads[Option[String]] =
+    (__ \ key).readNullable(using fieldText).map(_.flatten).orElse(Reads.pure(None))
+
+  private val fieldText: Reads[Option[String]] =
+    Reads.StringReads.map(_.trim).orElse(Reads.JsNumberReads.map(_.value.toString)).map(Some(_).filter(_.exists(_.isLetterOrDigit)))
 
   /** The certificate the way SensaCine prints it: "+12" for "M-12", "+16" and "NO
    *  RECOMENDADA PARA MENORES DE 16 AÑOS", "+7" for "Mayores de 7 años" and Catalan "7 anys"; "APTA" for

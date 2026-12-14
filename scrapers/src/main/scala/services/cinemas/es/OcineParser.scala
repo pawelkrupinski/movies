@@ -7,7 +7,8 @@ import java.util.Locale
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
-import services.cinemas.es.SpanishFeedText.{certificate, field}
+import services.cinemas.es.OcineWire.given
+import services.cinemas.es.SpanishFeedText.certificate
 import tools.{JsonText, TimeValue}
 
 /**
@@ -39,13 +40,10 @@ object OcineParser {
    *  `None` when the body is not the cartelera at all — no `pelicules` array —
    *  so the client can fail the scrape rather than read an error page as "the
    *  venue shows nothing". An empty array is a genuinely empty venue. */
-  def filmIds(json: String): Option[Seq[String]] = {
-    val root = JsonText.parsed(json).getOrElse(JsNull)
-    (root \ "pelicules").asOpt[Seq[JsValue]].map { running =>
-      val others = Seq("estrenes", "anticipades").flatMap(k => (root \ k).asOpt[Seq[JsValue]].getOrElse(Nil))
-      (running ++ others).flatMap(p => (p \ "id").asOpt[Long]).distinct.map(_.toString)
+  def filmIds(json: String): Option[Seq[String]] =
+    JsonText.parsed(json).flatMap(_.asOpt[OcineWire.Cartelera]).map { cartelera =>
+      (cartelera.pelicules ++ cartelera.estrenes ++ cartelera.anticipades).flatMap(_.id).distinct.map(_.toString)
     }
-  }
 
   /** One film's detail object → its row at this venue, or nothing when it has no
    *  screening on sale (an announced release). Throws on an object that is not a
@@ -55,15 +53,15 @@ object OcineParser {
    *  `notAfter` is the sanity bound of `ScrapeHorizon` — a guard against a
    *  garbage far date, never a coverage window. */
   def film(root: JsObject, baseUrl: String, cinema: Cinema, notAfter: LocalDate): Option[CinemaMovie] = {
-    val id       = (root \ "id").asOpt[Long].getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${root.toString.take(200)}"))
-    val rawTitle = field(root, "titol").getOrElse(throw new IllegalStateException(s"Ocine film $id has no title"))
+    val wire     = root.as[OcineWire.Film]
+    val id       = wire.id.getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${root.toString.take(200)}"))
+    val rawTitle = wire.titol.getOrElse(throw new IllegalStateException(s"Ocine film $id has no title"))
     val title    = cleanTitle(rawTitle)
 
-    val variants = root +: (root \ "subPelicules").asOpt[Seq[JsValue]].getOrElse(Nil)
-    val showtimes = variants
+    val showtimes = (wire.own +: wire.variants)
       .flatMap { v =>
-        val format = formatTokens((v \ "propietatsDesc").asOpt[Seq[String]].getOrElse(Nil))
-        (v \ "sessions").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(session(_, baseUrl, format))
+        val format = formatTokens(v.propietatsDesc)
+        v.sessions.flatMap(session(_, baseUrl, format))
       }
       .filterNot(_.dateTime.toLocalDate.isAfter(notAfter))
       .distinctBy(s => (s.dateTime, s.bookingUrl))
@@ -72,11 +70,11 @@ object OcineParser {
     Option.when(showtimes.nonEmpty) {
       val movie = Movie(
         title          = title,
-        runtimeMinutes = field(root, "durada").flatMap(_.toIntOption).filter(_ > 0),
-        genres         = field(root, "genereComercial").toSeq,
-        originalTitle  = field(root, "titolOriginal").filterNot(_.equalsIgnoreCase(title)),
+        runtimeMinutes = wire.durada.flatMap(_.toIntOption).filter(_ > 0),
+        genres         = wire.genereComercial.toSeq,
+        originalTitle  = wire.titolOriginal.filterNot(_.equalsIgnoreCase(title)),
         // `dataEstrena` is the opening at this chain, a re-release's included: an upper bound only.
-        releaseYearUpperBound = ScraperParse.premiereYear(field(root, "dataEstrena")),
+        releaseYearUpperBound = ScraperParse.premiereYear(wire.dataEstrena),
         rawTitle       = Option.when(title != rawTitle)(rawTitle),
       )
       CinemaMovie(
@@ -86,13 +84,13 @@ object OcineParser {
         // film), not a URL — there is nothing linkable to store. TMDB supplies
         // the poster downstream.
         filmUrl     = Some(s"$baseUrl/#/DetallPelicula/$id"),
-        synopsis    = field(root, "sinopsis"),
-        cast        = Seq("actor1", "actor2", "actriu1", "actriu2").flatMap(field(root, _)),
-        director    = field(root, "director").toSeq.flatMap(ScraperParse.commaItems),
+        synopsis    = wire.sinopsis,
+        cast        = Seq(wire.actor1, wire.actor2, wire.actriu1, wire.actriu2).flatten,
+        director    = wire.director.toSeq.flatMap(ScraperParse.commaItems),
         showtimes   = showtimes,
         externalIds = Map("ocine" -> id.toString),
-        trailerUrl  = field(root, "videoExtern"),
-        ageRating   = field(root, "classificacio").flatMap(certificate),
+        trailerUrl  = wire.videoExtern,
+        ageRating   = wire.classificacio.flatMap(certificate),
       )
     }
   }
@@ -101,14 +99,14 @@ object OcineParser {
    *  The booking link is the one the site's own cartelera navigates to when a
    *  time is picked: the ticketing app's root, told which screening (`plan`, the
    *  session's `planificacio`) it was entered for. */
-  private def session(s: JsValue, baseUrl: String, format: List[String]): Option[Showtime] =
+  private def session(s: OcineWire.Session, baseUrl: String, format: List[String]): Option[Showtime] =
     for {
-      date <- (s \ "data").asOpt[String].flatMap(d => TimeValue.of(LocalDate.parse(d)))
-      time <- (s \ "hora").asOpt[String].flatMap(h => TimeValue.of(LocalTime.parse(h)))
+      date <- s.data.flatMap(d => TimeValue.of(LocalDate.parse(d)))
+      time <- s.hora.flatMap(h => TimeValue.of(LocalTime.parse(h)))
     } yield Showtime(
       LocalDateTime.of(date, time),
-      (s \ "planificacio").asOpt[Long].map(plan => s"$baseUrl/?plan=$plan&extern=1&idioma=es"),
-      field(s, "nomSala"),
+      s.planificacio.map(plan => s"$baseUrl/?plan=$plan&extern=1&idioma=es"),
+      s.nomSala,
       format,
     )
 

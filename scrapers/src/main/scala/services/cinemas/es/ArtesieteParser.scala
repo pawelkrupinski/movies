@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
-import services.cinemas.es.SpanishFeedText.{certificate, field, fold}
+import services.cinemas.es.SpanishFeedText.{certificate, fold}
 import tools.TimeValue
 
 /**
@@ -41,51 +41,51 @@ object ArtesieteParser {
   def films(page: String, baseUrl: String, cinema: Cinema): Seq[CinemaMovie] = {
     val json = sessionsJson(page)
       .getOrElse(throw new IllegalStateException(s"Artesiete page carries no sessions: ${page.take(200)}"))
-    Json.parse(json).as[Seq[JsValue]]
-      .filter(s => field(s, "VisibleEnWeb").forall(_ == "1"))
-      .groupBy(s => field(s, "ID_Espectaculo"))
+    Json.parse(json).as[Seq[ArtesieteWire.Session]](using ArtesieteWire.sessionsReads)
+      .filter(_.visibleEnWeb.forall(_ == "1"))
+      .groupBy(_.idEspectaculo)
       .toSeq.collect { case (Some(id), sessions @ (first +: _)) => film(id, first, sessions, baseUrl, cinema) }
       .flatten.sortBy(_.movie.title)
   }
 
-  private def film(id: String, first: JsValue, sessions: Seq[JsValue], baseUrl: String, cinema: Cinema): Option[CinemaMovie] = {
-    val title = field(first, "Titulo").orElse(field(first, "NombreEspectaculo"))
+  private def film(id: String, first: ArtesieteWire.Session, sessions: Seq[ArtesieteWire.Session], baseUrl: String, cinema: Cinema): Option[CinemaMovie] = {
+    val title = first.titulo.orElse(first.nombreEspectaculo)
       .getOrElse(throw new IllegalStateException(s"Artesiete film $id has no title"))
     val showtimes = sessions.flatMap(session(_, baseUrl)).distinctBy(s => (s.dateTime, s.room)).sortBy(s => (s.dateTime, s.room.getOrElse("")))
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie = Movie(
         title          = title,
-        runtimeMinutes = field(first, "Duracion").flatMap(_.toIntOption).filter(_ > 0),
-        genres         = field(first, "NombreGenero").toSeq,
-        originalTitle  = field(first, "TituloOriginal").filterNot(_.equalsIgnoreCase(title)),
+        runtimeMinutes = first.duracion.flatMap(_.toIntOption).filter(_ > 0),
+        genres         = first.nombreGenero.toSeq,
+        originalTitle  = first.tituloOriginal.filterNot(_.equalsIgnoreCase(title)),
         // `FechaEstreno` is the Spanish opening, a re-release's included (Vengadores: Endgame: 2026): an upper bound only.
-        releaseYearUpperBound = ScraperParse.premiereYear(field(first, "FechaEstreno")),
+        releaseYearUpperBound = ScraperParse.premiereYear(first.fechaEstreno),
       ),
       cinema      = cinema,
-      posterUrl   = field(first, "Cartel").map(file => s"$baseUrl/Posters/$file"),
+      posterUrl   = first.cartel.map(file => s"$baseUrl/Posters/$file"),
       filmUrl     = Some(s"$baseUrl/FilmPage/$id/${segment(title)}"),
-      synopsis    = field(first, "Sinopsis"),
-      cast        = field(first, "Interpretes").toSeq.flatMap(ScraperParse.commaItems),
+      synopsis    = first.sinopsis,
+      cast        = first.interpretes.toSeq.flatMap(ScraperParse.commaItems),
       showtimes   = showtimes,
       externalIds = Map("artesiete" -> id),
-      trailerUrl  = field(first, "Video"),
-      ageRating   = field(first, "NombreCalificacion").flatMap(certificate),
+      trailerUrl  = first.video,
+      ageRating   = first.nombreCalificacion.flatMap(certificate),
     ))
   }
 
   /** One session → a showtime at its real start. Its booking link is the one the
    *  page's own session button opens — `/Session/<venue>/<venue>/<film>/<title>/<pase>`
    *  — offered only for a session on sale online, as the page does. */
-  private def session(s: JsValue, baseUrl: String): Option[Showtime] =
-    field(s, "HoraReal").flatMap(t => TimeValue.of(LocalDateTime.parse(t, Stamp))).map { start =>
+  private def session(s: ArtesieteWire.Session, baseUrl: String): Option[Showtime] =
+    s.horaReal.flatMap(t => TimeValue.of(LocalDateTime.parse(t, Stamp))).map { start =>
       val booking = for {
-        venue <- field(s, "ID_Centro")
-        film  <- field(s, "ID_Espectaculo")
-        name  <- field(s, "NombreEspectaculo")
-        pase  <- field(s, "ID_Pase")
-        if field(s, "VentaRemota").contains("1")
+        venue <- s.idCentro
+        film  <- s.idEspectaculo
+        name  <- s.nombreEspectaculo
+        pase  <- s.idPase
+        if s.ventaRemota.contains("1")
       } yield s"$baseUrl/Session/$venue/$venue/$film/${segment(name)}/$pase"
-      Showtime(start, booking, field(s, "NombreSala"), formatTokens(field(s, "NombreFormato").getOrElse("")))
+      Showtime(start, booking, s.nombreSala, formatTokens(s.nombreFormato.getOrElse("")))
     }
 
   /** A title as the page's own links spell it in a path: "¿" and "?" dropped,
