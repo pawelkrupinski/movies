@@ -1424,6 +1424,7 @@ services.cinemas.uk.CinesyncParser	collaborator
 services.cinemas.uk.CineworldClient	collaborator
 services.cinemas.uk.CrossHandsHallClient	collaborator
 services.cinemas.uk.CrossHandsHallParser	collaborator
+services.cinemas.uk.CrossHandsHallWire	data
 services.cinemas.uk.CurzonClient	collaborator
 services.cinemas.uk.CurzonParser	data
 services.cinemas.uk.CurzonSharedOcapi	collaborator
@@ -1480,6 +1481,7 @@ services.cinemas.uk.MarketHallBrynmawrParser	collaborator
 services.cinemas.uk.MonadBoxOfficeClient	collaborator
 services.cinemas.uk.MonadBoxOfficeParser	collaborator
 services.cinemas.uk.MonadFolderId$package	data
+services.cinemas.uk.MonadWire	data
 services.cinemas.uk.NickelLondonClient	collaborator
 services.cinemas.uk.NickelLondonParser	collaborator
 services.cinemas.uk.NorthamptonFilmhouseClient	collaborator

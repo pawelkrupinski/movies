@@ -6,8 +6,9 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.*
+import play.api.libs.json.Json
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
+import services.cinemas.uk.MonadWire.*
 import services.cinemas.uk.UkText.plain
 
 /**
@@ -31,7 +32,7 @@ object MonadBoxOfficeParser {
 
   /** The id of the Film category's folder, from its page. */
   def filmFolderId(categoryHtml: String): MonadFolderId =
-    MonadFolderId((embedded(categoryHtml, "_Folder") \ "FolderId").asOpt[String].getOrElse(throw new IllegalArgumentException("the Film category page embeds no folder id — the box office changed")))
+    MonadFolderId(decoded[Folder](categoryHtml, "_Folder").flatMap(_.folderRef).getOrElse(throw new IllegalArgumentException("the Film category page embeds no folder id — the box office changed")))
 
   /** The body of the list call that asks for the films under a folder. */
   def listRequest(folderId: MonadFolderId): String =
@@ -40,51 +41,55 @@ object MonadBoxOfficeParser {
   /** The paths of the film pages named by a list answer, under the film `category`'s own path; every folder the list counts must be in it, or the list was paged. */
   def filmPaths(category: String, listJson: String): Seq[String] = {
     val filmPath = category.stripPrefix("/sales").toLowerCase(java.util.Locale.ROOT) + "/"
-    val answer  = Json.parse(listJson.stripPrefix("﻿")) \ "d"
-    val folders = (answer \ "Results").validate[Seq[JsObject]].getOrElse(throw new IllegalArgumentException("no 'Results' in the Film folder's list — the box office changed"))
-    require((answer \ "Count").asOpt[Int].contains(folders.size), s"the Film folder lists ${(answer \ "Count").asOpt[Int]} folders and answered ${folders.size}: page it")
-    folders.flatMap(folder => (folder \ "ExtraData" \ "FolderBrowseUrl").asOpt[String]).filter(_.toLowerCase(java.util.Locale.ROOT).contains(filmPath))
+    val answer  = Json.parse(listJson.stripPrefix("﻿")).asOpt[ListAnswer].flatMap(_.list)
+    val folders = answer.flatMap(_.results).getOrElse(throw new IllegalArgumentException("no 'Results' in the Film folder's list — the box office changed"))
+    val count   = answer.flatMap(_.count)
+    require(count.contains(folders.size), s"the Film folder lists $count folders and answered ${folders.size}: page it")
+    folders.flatMap(_.extra.browseUrl).filter(_.toLowerCase(java.util.Locale.ROOT).contains(filmPath))
   }
 
   /** The film a page describes with its screenings within the horizon of `today`; none when none is on sale. */
   def film(html: String, url: String, origin: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
-    val folder = embedded(html, "_Folder")
+    val folder = Json.parse(embedded(html, "_Folder")).as[Folder]
     val showtimes = screenings(html, folder).flatMap(screening(_, origin, today))
       .filter(at => ScrapeHorizon.includes(today)(at.dateTime.toLocalDate)).sortBy(_.dateTime)
-    val (printedTitle, titleCertificate) = (folder \ "FolderSafeName").as[String].plain match {
+    val (printedTitle, titleCertificate) = folder.safeName.getOrElse(throw new IllegalArgumentException("the folder has no FolderSafeName — the box office changed")).plain match {
       case CertifiedTitle(title, certificate) => (title, AgeRating.normalize(certificate))
       case title                              => (title, None)
     }
-    val main = Jsoup.parseBodyFragment((folder \ "WebCopy" \ "MAIN").asOpt[String].getOrElse(""))
+    val main = Jsoup.parseBodyFragment(folder.webCopyMain.getOrElse(""))
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie      = UkText.movieTitled(printedTitle),
       cinema     = cinema,
-      posterUrl  = (folder \ "ImageId").asOpt[String].filterNot(_.matches("""[0\-]+""")).map(id => s"$origin/sales/Images/Image.ashx?ImageId=$id"),
+      posterUrl  = folder.imageRef.filterNot(_.matches("""[0\-]+""")).map(id => s"$origin/sales/Images/Image.ashx?ImageId=$id"),
       filmUrl    = Some(url),
-      synopsis   = (folder \ "FolderDescription").asOpt[String].map(text => Jsoup.parse(text).text.plain).filter(_.nonEmpty)
+      synopsis   = folder.description.map(text => Jsoup.parse(text).text.plain).filter(_.nonEmpty)
         .orElse(main.select("p").asScala.map(_.text.plain).find(_.nonEmpty)),
       showtimes  = showtimes,
       trailerUrl = main.select("iframe[src]").asScala.map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer(_)).headOption,
-      ageRating  = (folder \ "ExtraData" \ "BBFCRating").asOpt[String].flatMap(AgeRating.normalize).orElse(titleCertificate)))
+      ageRating  = folder.extra.bbfcRating.flatMap(AgeRating.normalize).orElse(titleCertificate)))
   }
 
   /** The screenings a film page lists: its children, or the folder itself when it has the one. */
-  private def screenings(html: String, folder: JsValue): Seq[JsObject] =
-    embedded(html, "_FolderChildren").asOpt[Seq[JsObject]].getOrElse(Seq(folder.as[JsObject]))
+  private def screenings(html: String, folder: Folder): Seq[Folder] =
+    decoded[Seq[Folder]](html, "_FolderChildren").getOrElse(Seq(folder))
 
   private val CertifiedTitle = """^(.*\S)\s*\((U|PG|12A?|15|18|R18)\)$""".r
 
-  private def screening(performance: JsObject, origin: String, today: LocalDate): Option[Showtime] = {
-    val extra = performance \ "ExtraData"
+  private def screening(performance: Folder, origin: String, today: LocalDate): Option[Showtime] = {
+    val extra = performance.extra
     for {
-      day  <- (extra \ "FolderPerformanceDate").asOpt[String]
-      time <- (extra \ "FolderPerformanceTime").asOpt[String]
+      day  <- extra.performanceDate
+      time <- extra.performanceTime
       at   <- UkPrintedDay.spokenSlot(s"$day $time", today)
-    } yield Showtime(at, (extra \ "FolderPerformanceUrl").asOpt[String].map(origin + _), (extra \ "FolderSpaceData").asOpt[String].map(_.plain).filter(_.nonEmpty), Nil)
+    } yield Showtime(at, extra.performanceUrl.map(origin + _), extra.spaceData.map(_.plain).filter(_.nonEmpty), Nil)
   }
 
   /** The JSON a page assigns to a variable of its own (`var _Folder = {…};`), one line each. */
-  private def embedded(html: String, name: String): JsValue =
-    s"""var $name = (.+);""".r.findFirstMatchIn(html).map(found => Json.parse(found.group(1)))
+  private def embedded(html: String, name: String): String =
+    s"""var $name = (.+);""".r.findFirstMatchIn(html).map(_.group(1))
       .getOrElse(throw new IllegalArgumentException(s"the page embeds no $name — the box office changed"))
+
+  /** The page's embedded variable as an `A`, none when it is none. */
+  private def decoded[A: play.api.libs.json.Reads](html: String, name: String): Option[A] = Json.parse(embedded(html, name)).asOpt[A]
 }

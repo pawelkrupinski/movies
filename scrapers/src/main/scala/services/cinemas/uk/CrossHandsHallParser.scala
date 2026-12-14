@@ -6,7 +6,8 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.*
+import play.api.libs.json.Json
+import services.cinemas.uk.CrossHandsHallWire.*
 import services.cinemas.common.{AgeRating, ScrapeHorizon}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
@@ -27,20 +28,20 @@ object CrossHandsHallParser {
   private val OrdinalOf = """(?i)\bthe\s+(?=\d)|(?<=\d)(?:st|nd|rd|th)?\s+of\s+""".r
 
   def films(json: String, origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val shop  = Json.parse(json)
-    val items = (shop \ "items").validate[Seq[JsObject]].getOrElse(throw new IllegalArgumentException("no 'items' in the films shop — not a Squarespace store collection"))
-    require(!(shop \ "pagination" \ "nextPage").asOpt[Boolean].contains(true), "the films shop has a next page: read it too")
+    val shop  = Json.parse(json).asOpt[Shop]
+    val items = shop.flatMap(_.items).getOrElse(throw new IllegalArgumentException("no 'items' in the films shop — not a Squarespace store collection"))
+    require(!shop.exists(_.hasNextPage), "the films shop has a next page: read it too")
     items.flatMap(filmOf(_, origin, cinema, today))
   }
 
-  private def filmOf(item: JsObject, origin: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
-    val sections = sectionsOf((item \ "excerpt").asOpt[String].getOrElse(""))
-    val url      = (item \ "fullUrl").asOpt[String].map(origin + _)
+  private def filmOf(item: Item, origin: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
+    val sections = sectionsOf(item.excerpt.getOrElse(""))
+    val url      = item.fullUrl.map(origin + _)
     val showtimes = daysOf(item, today).map(Showtime(_, url, None, Nil))
     Option.when(showtimes.nonEmpty)(CinemaMovie(
-      movie     = UkText.movieTitled((item \ "title").as[String].plain).copy(runtimeMinutes = sections.get("Runtime").flatMap(_.hoursAndMinutes)),
+      movie     = UkText.movieTitled(item.title.getOrElse(throw new IllegalArgumentException("a product of the films shop has no title — the store changed")).plain).copy(runtimeMinutes = sections.get("Runtime").flatMap(_.hoursAndMinutes)),
       cinema    = cinema,
-      posterUrl = (item \ "assetUrl").asOpt[String],
+      posterUrl = item.assetUrl,
       filmUrl   = url,
       synopsis  = sections.get("Film Description"),
       showtimes = showtimes,
@@ -48,9 +49,8 @@ object CrossHandsHallParser {
   }
 
   /** Every distinct day and time a variant is sold for, within the horizon, in order. */
-  private def daysOf(item: JsObject, today: LocalDate): Seq[LocalDateTime] =
-    (item \ "structuredContent" \ "variants").asOpt[Seq[JsValue]].getOrElse(Nil)
-      .flatMap(variant => (variant \ "attributes" \ "Date and Time").asOpt[String])
+  private def daysOf(item: Item, today: LocalDate): Seq[LocalDateTime] =
+    item.variants.flatMap(_.dateAndTime)
       .distinct.flatMap(spoken(_, today))
       .filter(at => ScrapeHorizon.includes(today)(at.toLocalDate)).sorted
 

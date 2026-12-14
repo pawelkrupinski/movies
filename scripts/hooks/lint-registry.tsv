@@ -68,6 +68,7 @@ scrapers:clients.cineamo.CineamoClientSpec	test/resources/fixtures/cineamo/api.c
 scrapers:services.cinemas.common.CineamoWireSpec	test/resources/fixtures/cineamo/api.cineamo.com/* test/resources/fixtures/second-feed-facts/api.cineamo.com/*
 scrapers:clients.glitterfish.GlitterfishFilmPageSpec	test/resources/fixtures/glitterfish/*
 scrapers:services.cinemas.uk.GlitterfishWireSpec	test/resources/fixtures/glitterfish/*
+scrapers:services.cinemas.uk.MonadWireSpec	test/resources/fixtures/mareel-lerwick/tickets.shetlandarts.org/sales/Ajax/Ajax.svc/FolderGetChildrenPaged.d7b07d36.json test/resources/fixtures/cross-hands-hall/crosshandshallandcinema.co.uk/store/films.550cf10e.json
 scrapers:clients.kino_jok.KinoJOKClientSpec	test/resources/fixtures/kino-jok-runs/*
 scrapers:clients.tools.ToolMainsSpec	scrapers/src/test/scala/*
 scrapers:clients.wtwcinemas.JacroFilmPageSpec	test/resources/fixtures/reel/reelcinemas.co.uk/burnley/film/* test/resources/fixtures/wtw-cinemas/wtwcinemas.co.uk/*
