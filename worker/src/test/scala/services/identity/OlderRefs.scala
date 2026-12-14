@@ -28,6 +28,16 @@ object OlderRefs {
     constructor.newInstance((new services.enrichment.ImdbClient(fetch) +: search.toSeq)*).asInstanceOf[F]
   }
 
+  /** `fetch`, each reply it gives filed into `normalizer` (the ref's `TmdbNormalizer`): a `tools.ReplyTap` since
+   *  2026-12-14, the normalizer's own `NormalizingHttpFetch` before, in whichever package the ref keeps it. By name: an
+   *  older ref has no ReplyTap, a newer one no NormalizingHttpFetch. */
+  def filing(fetch: tools.HttpFetch, normalizer: AnyRef): tools.HttpFetch = {
+    val tap = Seq("tools.ReplyTap", "services.lookupfill.NormalizingHttpFetch", "services.identityadapters.NormalizingHttpFetch",
+      "services.identity.adapters.NormalizingHttpFetch", "services.identity.NormalizingHttpFetch")
+      .flatMap(name => scala.util.Try(Class.forName(name)).toOption).head
+    tap.getConstructors.maxBy(_.getParameterCount).newInstance(fetch, normalizer).asInstanceOf[tools.HttpFetch]
+  }
+
   /** The value of `record`'s case-class field `name`, where its class has one. */
   def field(record: Product, name: String): Option[Any] =
     record.productElementNames.zip(record.productIterator).collectFirst { case (`name`, value) => value }
