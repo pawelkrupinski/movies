@@ -49,6 +49,7 @@ class Run:
         self.env = repo.env
         self.started = machine.monotonic()
         self.tmp = machine.output(["mktemp", "-d"], env=self.env)[1].strip()
+        self.files.write_bytes(f"{self.tmp}/{where.OWNER_FILE}", str(os.getpid()).encode())
         self.starter = running.Processes(hook, self.files, self.env, repo.cwd, f"{self.tmp}/state.json")
         self.state = self.starter.state
         self.state.update({"root": repo.cwd, "tmp": self.tmp})

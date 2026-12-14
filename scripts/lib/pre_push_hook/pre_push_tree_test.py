@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pre_push_hook.pre_push_run import long_run_note, remote_and_url  # noqa: E402
-from pre_push_hook.pre_push_tree import cwd_of, hooks_path_moved, isolation_of, works_in  # noqa: E402
+from pre_push_hook.pre_push_tree import abandoned_trees, cwd_of, hooks_path_moved, isolation_of, works_in  # noqa: E402
 
 HEAD = "0123456789abcdef"
 
@@ -27,6 +27,19 @@ class IsolationTest(unittest.TestCase):
 
     def test_any_other_live_sbt_sharing_target_needs_a_temporary_checkout(self) -> None:
         self.assertEqual(("a live sbt (pid 42) shares this checkout's target/", False), isolation_of(HEAD, True, 42, False))
+
+
+class AbandonedTreesTest(unittest.TestCase):
+    PORCELAIN = ("worktree /w/movies\nHEAD aaa\nbranch refs/heads/main\n\n"
+                 "worktree /T/tmp.dead/tree\nHEAD bbb\ndetached\n\n"
+                 "worktree /T/tmp.live/tree\nHEAD ccc\ndetached\n\n"
+                 "worktree /w/wt/tree\nHEAD ddd\ndetached\n")
+
+    def test_a_run_killed_without_cleanup_leaves_a_tree_the_next_run_removes(self) -> None:
+        self.assertEqual(["/T/tmp.dead/tree"], abandoned_trees(self.PORCELAIN, lambda tmp: tmp == "/T/tmp.live"))
+
+    def test_no_tree_of_a_live_run_and_no_other_worktree_is_touched(self) -> None:
+        self.assertEqual([], abandoned_trees(self.PORCELAIN, lambda tmp: True))
 
 
 class LsofTest(unittest.TestCase):
