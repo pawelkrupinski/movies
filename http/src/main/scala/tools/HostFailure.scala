@@ -18,11 +18,13 @@ object HostFailure {
    *  A 403 on page after page is the same refusal by a bot wall: Flicks answered every page 403 from 2026-12-02
    *  ~15:25Z, direct and through the residential proxy, while the UK worker sent it ~1,600 requests an hour. One
    *  forbidden page is the host answering about that page, so a 403 counts once per page (`failingPage`). */
-  def isTripWorthy(e: Throwable): Boolean = e match {
-    case s: HttpStatusException                 => s.code >= 500 || s.code == 429 || s.code == 403
-    case _: java.net.http.HttpTimeoutException  => true
-    case _: java.io.IOException                 => true
-    case _                                      => false
+  def isTripWorthy(e: Throwable): Boolean = HttpFailureKinds.of(e) match {
+    case HttpFailureKind.RateLimited(_, _) | HttpFailureKind.Overloaded(_) | HttpFailureKind.ServerError(_) |
+         HttpFailureKind.Blocked                                                        => true
+    // the whole connection layer, an open breaker and a replayed fixture's miss among it
+    case HttpFailureKind.TimedOut | HttpFailureKind.ConnectionFailed | HttpFailureKind.CircuitOpen |
+         HttpFailureKind.ReplayMiss                                                     => true
+    case _                                                                              => false
   }
 
   /** A call that ended before the host could answer -- never sent ([[NeverSent]]), turned back by a pacer or gate
@@ -37,9 +39,11 @@ object HostFailure {
   /** The page a failure is about, when it is about one: a server error or a 403 is the host answering for that URL,
    *  so it counts once per page. Any other trip-worthy failure (a timeout, a lost connection, a 429) is the host's,
    *  and counts every time. */
-  def failingPage(url: String, cause: Throwable): Option[String] = cause match {
-    case s: HttpStatusException if s.code >= 500 || s.code == 403 => Some(url)
-    case _                                       => None
+  def failingPage(url: String, cause: Throwable): Option[String] = HttpFailureKinds.of(cause) match {
+    case HttpFailureKind.Overloaded(_) | HttpFailureKind.ServerError(_) | HttpFailureKind.Blocked => Some(url)
+    // a 503 saying when to come back is a server error about the page too; a 429 is the host's
+    case HttpFailureKind.RateLimited(code, _) if code >= 500                                    => Some(url)
+    case _                                                                                       => None
   }
 
   /** The causing failure as one short line for the breaker to carry — type plus

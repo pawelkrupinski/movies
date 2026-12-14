@@ -2939,6 +2939,8 @@ tools.HostScrapeStats	collaborator
 tools.HostWait	collaborator
 tools.HotSpotPerfData	collaborator
 tools.HtmlScripts	collaborator
+tools.HttpFailureKind	collaborator
+tools.HttpFailureKinds	collaborator
 tools.HttpFetch	collaborator
 tools.HttpOutcome	data
 tools.HttpOutcomeRecorder	collaborator

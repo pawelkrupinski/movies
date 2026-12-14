@@ -22,8 +22,8 @@ import play.api.Logging
  * Filmweb / cinema fetches.
  *
  * "Overload" is 429 AND the ways a host says the same thing without it — 502/503/
- * 504 and request timeouts (see `isOverload`, which also spells out what is
- * deliberately excluded). Listening for 429 alone left hosts that never send one
+ * 504 and request timeouts (see `ThrottledHttpFetch.responseTo`, which also spells
+ * out what is deliberately excluded). Listening for 429 alone left hosts that never send one
  * completely unpaced.
  *
  * Wire it CLOSEST to the wire (inside `MonitoringHttpFetch`) so its waits are
@@ -122,29 +122,6 @@ class ThrottledHttpFetch(
     hostWait.await(host, java.time.Duration.between(clock.instant(), until).toMillis + jitterMillis(), "the 429 gate for this host")
   }
 
-  /** Overload signals OTHER than 429 — the host saying "too much" without saying
-   *  it in the one status this gate used to listen for. 503/502/504 are a backend
-   *  at or past capacity, and a request timeout is the same message with no reply
-   *  at all. Odeon's Vista backend (2026-07-28) emitted exactly these — 6 timeouts
-   *  and 3 × 503 in one 2.5-minute window, zero 429s — so the gate never engaged,
-   *  the pace-report read "100.0% clean, unpaced", and nothing upstream ever slowed
-   *  down; the circuit breaker was left flapping open every 60s as the only
-   *  regulator.
-   *
-   *  Deliberately NOT here:
-   *   - 500, which is the host failing to serve THIS request (a bug, a bad
-   *     parameter), not a capacity signal — standing the fleet down wouldn't help.
-   *   - [[CircuitOpenException]]. It is an `IOException`, and this decorator sits
-   *     OUTSIDE the breaker, so without the exemption every fast-fail — a call that
-   *     never reached the wire — would set the gate on a host the breaker is
-   *     already shielding, and inflate the throttle rate with phantom failures. */
-  private def isOverload(e: Throwable): Boolean = e match {
-    case _: CircuitOpenException               => false
-    case s: HttpStatusException                => s.code == 502 || s.code == 503 || s.code == 504
-    case _: java.net.http.HttpTimeoutException => true
-    case _                                     => false
-  }
-
   /** The pause after the `n`th rate-limited attempt: the server's `Retry-After` (else
    *  `defaultPause`) the first time, doubling each further attempt, never past `maxPause` —
    *  so a host still refusing after its own ask gets progressively more room, and no single
@@ -174,38 +151,44 @@ class ThrottledHttpFetch(
           record(host, throttled = false)
           result
         }
-        catch {
-          case e: HttpStatusException if HttpStatusException.isRateLimit(e) =>
-            val pause = backoff(e.retryAfter, n)
-            gate(host, pause)
-            if (n >= maxAttempts) {
-              logger.error(s"HTTP ${e.code} from $host — exhausted $maxAttempts attempts; propagating.")
-              throw e
-            }
-            logger.warn(s"HTTP ${e.code} from $host — pausing all calls to it for ${pause.toMillis}ms " +
-              s"(attempt $n/$maxAttempts, Retry-After=${e.retryAfter.map(d => s"${d.toMillis}ms").getOrElse("absent")}).")
-            attempt(n + 1)
-
-          // Set the gate and PROPAGATE — unlike 429, these are not retried here.
-          // A 503/timeout is a failure the caller and the circuit breaker both need
-          // to see (the breaker's consecutive-failure count is what fast-fails the
-          // host); the gate's only job is to keep the rest of the fleet off the host
-          // in the meantime, so the calls that survive the block don't re-converge
-          // into a burst the moment the breaker half-opens.
-          case NonFatal(e) if isOverload(e) =>
-            gate(host, defaultPause.min(maxPause))
-            logger.warn(s"${e.getMessage} — overload from $host; pausing all calls to it " +
-              s"for ${defaultPause.min(maxPause).toMillis}ms.")
-            throw e
-
-          // Any other failure (a 500, a reset, a breaker's fast-fail) passes through ungated, but counts against the
-          // host; a 404 is the host's answer (an id it does not know), not its failure.
-          case NonFatal(e) =>
-            record(host, throttled = false, failed = !ThrottledHttpFetch.isAnswer(e))
-            throw e
-        }
+        catch { case NonFatal(e) => afterFailure(host, n, e); attempt(n + 1) }
       }
       attempt(1)
+  }
+
+  /** What the `n`th attempt's failure `e` does to `host` ([[ThrottledHttpFetch.responseTo]]): returns only when the
+   *  call is to be tried again, after the gate it set; otherwise it rethrows `e`. */
+  private def afterFailure(host: String, n: Int, e: Throwable): Unit = ThrottledHttpFetch.responseTo(HttpFailureKinds.of(e)) match {
+    case ThrottledHttpFetch.Response.PauseAndRetry(code, retryAfter) =>
+      val pause = backoff(retryAfter, n)
+      gate(host, pause)
+      if (n >= maxAttempts) {
+        logger.error(s"HTTP $code from $host — exhausted $maxAttempts attempts; propagating.")
+        throw e
+      }
+      logger.warn(s"HTTP $code from $host — pausing all calls to it for ${pause.toMillis}ms " +
+        s"(attempt $n/$maxAttempts, Retry-After=${retryAfter.map(d => s"${d.toMillis}ms").getOrElse("absent")}).")
+
+    // Set the gate and PROPAGATE — unlike 429, these are not retried here.
+    // A 503/timeout is a failure the caller and the circuit breaker both need
+    // to see (the breaker's consecutive-failure count is what fast-fails the
+    // host); the gate's only job is to keep the rest of the fleet off the host
+    // in the meantime, so the calls that survive the block don't re-converge
+    // into a burst the moment the breaker half-opens.
+    case ThrottledHttpFetch.Response.GateAndFail =>
+      gate(host, defaultPause.min(maxPause))
+      logger.warn(s"${e.getMessage} — overload from $host; pausing all calls to it " +
+        s"for ${defaultPause.min(maxPause).toMillis}ms.")
+      throw e
+
+    // Any other failure (a 500, a reset, a breaker's fast-fail) passes through ungated, but counts against the
+    // host; a 404 is the host's answer (an id it does not know), not its failure.
+    case ThrottledHttpFetch.Response.Fail =>
+      record(host, throttled = false, failed = true)
+      throw e
+    case ThrottledHttpFetch.Response.Answered =>
+      record(host, throttled = false)
+      throw e
   }
 
   // Async = cinema-scrape fan-out, not a rate-limited TMDB path — bypass the gate.
@@ -225,9 +208,32 @@ private final class HostCallStats(startedMs: Long) {
 }
 
 object ThrottledHttpFetch {
-  /** A failure that is the host's answer, not its failure: a 404 for an id or page it does not know. */
-  def isAnswer(failure: Throwable): Boolean = failure match {
-    case e: HttpStatusException => e.code == 404
-    case _                      => false
+  /** What the gate does with one failed attempt. */
+  enum Response {
+    /** A rate limit: stand the host down for its `Retry-After` (else the default pause), then try again. */
+    case PauseAndRetry(status: Int, retryAfter: Option[FiniteDuration])
+    /** Another overload: stand the host down for the default pause, and fail the call. */
+    case GateAndFail
+    /** Anything else but the host's answer: fail the call ungated, counted against the host. */
+    case Fail
+    /** The host's answer (a 404): fail the call ungated, not counted against the host. */
+    case Answered
+  }
+
+  /** The gate's response to a failure of `kind`. A rate limit is retried; the other overloads -- a 502/503/504 (a
+   *  backend at or past capacity) and a timeout (the same message with no reply at all) -- stand the fleet down but
+   *  fail. Odeon's Vista backend (2026-07-28) emitted exactly these, 6 timeouts and 3 × 503 in 2.5 minutes and zero
+   *  429s, so a gate listening for 429 alone never engaged and the breaker, flapping every 60s, was the only regulator.
+   *
+   *  Deliberately NOT an overload: a 500, the host failing to serve THIS request (a bug, a bad parameter), where
+   *  standing the fleet down would not help; and an open breaker ([[CircuitOpenException]]): this gate sits OUTSIDE
+   *  the breaker, so every fast-fail -- a call that never reached the wire -- would set the gate on a host the breaker
+   *  is already shielding, and inflate the throttle rate with phantom failures. A 404 is the host's answer (an id or
+   *  page it does not know), not its failure; a 410 still counts as one. */
+  def responseTo(kind: HttpFailureKind): Response = kind match {
+    case HttpFailureKind.RateLimited(code, retryAfter)          => Response.PauseAndRetry(code, retryAfter)
+    case HttpFailureKind.Overloaded(_) | HttpFailureKind.TimedOut => Response.GateAndFail
+    case HttpFailureKind.NotFound                               => Response.Answered
+    case _                                                      => Response.Fail
   }
 }

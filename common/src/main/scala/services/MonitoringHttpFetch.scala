@@ -1,9 +1,8 @@
 package services
 
-import java.io.IOException
 import java.util.concurrent.CompletableFuture
 
-import tools.{CallerCancelled, ForwardingHttpFetch, HttpFetch, HttpStatusException, Stopwatch, UrlHost}
+import tools.{ForwardingHttpFetch, HttpFailureKind, HttpFailureKinds, HttpFetch, Stopwatch, UrlHost}
 
 /**
  *  Wraps an `HttpFetch` to feed every call's outcome to the `UptimeMonitor`,
@@ -50,22 +49,8 @@ class MonitoringHttpFetch(
     // a named enrichment row wins over cinema-host suppression.
     UrlHost.of(url).flatMap(host => enrichmentNames.get(host).orElse(Option.unless(suppressedHosts.contains(host))(host)))
 
-  /** True when an exception means the call FAILED for uptime purposes: a
-   *  transport/connection error (`IOException` — DNS, refused, socket/request
-   *  timeout), a 5xx server error, OR a soft-block / throttle (HTTP 403
-   *  Forbidden, 429 Too Many Requests). A 404 — and any other 4xx — is NOT a
-   *  failure: several enrichment callers (Metacritic's slug probe, Rotten
-   *  Tomatoes' URL probe) use 404 as a legitimate "this doesn't exist" signal,
-   *  and the call DID reach the server. Counting 403/429 is what makes a
-   *  Cloudflare / datacenter-IP soft-block VISIBLE on /uptime instead of
-   *  silently recording as a success (which hid the Filmweb-block class of
-   *  outage — a blocked enrichment source read green on the page). */
-  def isFailure(e: Throwable): Boolean = e match {
-    case _: IOException         => true
-    case e: HttpStatusException => e.code >= 500 || e.code == 403 || e.code == 429
-    case e: RuntimeException    => Option(e.getMessage).exists(_.matches("HTTP (5\\d\\d|403|429) .*"))
-    case _                      => false
-  }
+  /** True when an exception means the call FAILED for uptime purposes ([[MonitoringHttpFetch.sampleOf]]). */
+  def isFailure(e: Throwable): Boolean = MonitoringHttpFetch.sampleOf(HttpFailureKinds.of(e)) == MonitoringHttpFetch.Sample.Down
 
   private def errorDescription(e: Throwable): String = {
     val name = e.getClass.getSimpleName
@@ -95,15 +80,49 @@ class MonitoringHttpFetch(
     sampleOf(millis, failure).foreach(_.fold(monitor.recordFailure(service, _), monitor.recordSuccess(service, _)))
 
   /** The sample of a call that finished `millis` after it started: none when its caller abandoned it, a failure's
-   *  description (Left) when [[isFailure]], else its time (Right). */
-  private def sampleOf(millis: Long, failure: Option[Throwable]): Option[Either[String, Long]] = failure match {
-    case Some(e) if CallerCancelled(e) => None
-    case Some(e) if isFailure(e)       => Some(Left(errorDescription(e)))
-    case _                             => Some(Right(millis))
-  }
+   *  description (Left) when it is down, else its time (Right). */
+  private def sampleOf(millis: Long, failure: Option[Throwable]): Option[Either[String, Long]] =
+    failure.fold(MonitoringHttpFetch.Sample.Up)(e => MonitoringHttpFetch.sampleOf(HttpFailureKinds.of(e))) match {
+      case MonitoringHttpFetch.Sample.Unsampled => None
+      case MonitoringHttpFetch.Sample.Down => failure.map(e => Left(errorDescription(e)))
+      case MonitoringHttpFetch.Sample.Up   => Some(Right(millis))
+    }
 
   private def unwrap(exception: Throwable): Throwable = exception match {
     case ce: java.util.concurrent.CompletionException => Option(ce.getCause).getOrElse(ce)
     case other => other
   }
+}
+
+object MonitoringHttpFetch {
+  /** What one finished call says about its service's uptime. */
+  enum Sample {
+    /** Nothing: its caller abandoned it before the service answered. */
+    case Unsampled
+    /** The service failed it. */
+    case Down
+    /** The service answered (a reply, or a 404 that reached the server). */
+    case Up
+  }
+
+  /** The uptime sample of a call that failed with `kind`. Down is a transport or connection error (DNS, refused, a
+   *  socket or request timeout, an open breaker, a replayed fixture's miss), a 5xx, OR a soft-block / throttle (403,
+   *  429). A 404 -- and any other 4xx -- is up: several enrichment callers (Metacritic's slug probe, Rotten Tomatoes'
+   *  URL probe) use 404 as a legitimate "this doesn't exist" signal, and the call DID reach the server. Counting
+   *  403/429 is what makes a Cloudflare / datacenter-IP soft-block VISIBLE on /uptime instead of silently recording as
+   *  a success (which hid the Filmweb-block class of outage). An untyped runtime failure reading `HTTP 5xx|403|429 ...`
+   *  counts as its status would. */
+  def sampleOf(kind: HttpFailureKind): Sample = kind match {
+    case HttpFailureKind.CallerCancelled                                                   => Sample.Unsampled
+    case HttpFailureKind.RateLimited(_, _) | HttpFailureKind.Overloaded(_) | HttpFailureKind.ServerError(_) |
+         HttpFailureKind.Blocked                                                           => Sample.Down
+    case HttpFailureKind.TimedOut | HttpFailureKind.ConnectionFailed | HttpFailureKind.CircuitOpen |
+         HttpFailureKind.ReplayMiss                                                        => Sample.Down
+    case HttpFailureKind.ProviderRefused(_, statusInMessage)                               => untyped(statusInMessage)
+    case HttpFailureKind.Unclassified(statusInMessage)                                     => untyped(statusInMessage)
+    case _                                                                                 => Sample.Up
+  }
+
+  private def untyped(statusInMessage: Option[Int]): Sample =
+    if (statusInMessage.exists(code => (code >= 500 && code < 600) || code == 403 || code == 429)) Sample.Down else Sample.Up
 }

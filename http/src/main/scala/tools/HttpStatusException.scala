@@ -42,9 +42,9 @@ object HttpStatusException {
    *  stays the overload `ThrottledHttpFetch` gates but does not retry. The signal must reach
    *  that gate typed: [[FallbackHttpFetch]] rethrows it rather than burying it in its
    *  all-legs-failed composite. */
-  def isRateLimit(e: Throwable): Boolean = e match {
-    case s: HttpStatusException => s.code == 429 || (s.code == 503 && s.retryAfter.isDefined)
-    case _                      => false
+  def isRateLimit(e: Throwable): Boolean = HttpFailureKinds.of(e) match {
+    case HttpFailureKind.RateLimited(_, _) => true
+    case _                                 => false
   }
 
   /** Parse a `Retry-After` header value: the delta-seconds form ("120") that TMDB and most

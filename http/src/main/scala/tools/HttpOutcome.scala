@@ -51,21 +51,16 @@ object HttpOutcome {
   val all: Seq[String] =
     Seq(Success, Http400, Http401, Http403, Http404, Http410, Http429, Http4xx, Http5xx, Timeout, ConnectionError, Cancelled, UnexpectedContent, Other)
 
-  /** Classify a thrown failure. Order matters: [[HttpStatusException]] carries a
-   *  status; `HttpConnectTimeoutException` is a subtype of `HttpTimeoutException`
-   *  (so the timeout case catches both), and both are `IOException`s, so the timeout case comes before the
-   *  connection-layer one, which every other `IOException` falls to. A call its caller abandoned
-   *  ([[CallerCancelled]]) is no outcome of the host's, so it is checked first. */
-  def classify(t: Throwable): String = t match {
-    case _ if CallerCancelled(t)                               => Cancelled
-    case e: HttpStatusException                                => byStatus(e.code)
-    // The provider's own status, for the paid-egress counter — see EgressProviderException.
-    case e: EgressProviderException                            => byStatus(e.providerStatus)
-    case _: java.net.http.HttpTimeoutException                => Timeout
-    // refused, unknown host, reset, TLS (ConnectException, UnknownHostException, SocketException, SSLException): all
-    // IOExceptions, as is anything else the connection layer throws
-    case _: java.io.IOException                               => ConnectionError
-    case _                                                    => Other
+  /** Classify a thrown failure by its [[HttpFailureKinds]] kind: a status (the host's, or a paid egress provider's own,
+   *  for the paid-egress counter -- see [[EgressProviderException]]) by its code, a timeout apart from the rest of the
+   *  connection layer (a breaker's fast-fail and a replayed fixture's miss among it), a call its caller abandoned
+   *  ([[CallerCancelled]]) as no outcome of the host's. An unexpected body counts as [[Other]] here: its own
+   *  [[UnexpectedContent]] is noted beside the reply's [[Success]]. */
+  def classify(t: Throwable): String = HttpFailureKinds.of(t) match {
+    case HttpFailureKind.CallerCancelled                                                       => Cancelled
+    case HttpFailureKind.TimedOut                                                              => Timeout
+    case HttpFailureKind.CircuitOpen | HttpFailureKind.ReplayMiss | HttpFailureKind.ConnectionFailed => ConnectionError
+    case kind                                                                                  => kind.status.fold(Other)(byStatus)
   }
 
   private def byStatus(code: Int): String =

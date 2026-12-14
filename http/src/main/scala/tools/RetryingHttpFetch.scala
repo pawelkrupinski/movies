@@ -44,12 +44,12 @@ object RetryingHttpFetch {
   /** The first wait between tries, doubling, with full jitter. */
   val InitialBackoff: FiniteDuration = 500.millis
 
-  /** A failure another try may not repeat: a timeout, a lost or refused connection, a server error that is no rate limit. */
-  def recoverable(e: Throwable): Boolean = e match {
-    case s: HttpStatusException  => s.code >= 500 && !HttpStatusException.isRateLimit(s)
-    // an open breaker is the host down, asked again once it is not; a replayed fixture's miss is permanent
-    case _: CircuitOpenException | _: java.io.FileNotFoundException => false
-    case _: java.io.IOException  => true
-    case _                       => false
+  /** A failure another try may not repeat: a timeout, a lost or refused connection, a server error that is no rate
+   *  limit ([[HttpFailureKinds]]). An open breaker is the host down, asked again once it is not; a replayed fixture's
+   *  miss is permanent; a rate limit is the 429 gate's, a 4xx and a refused body the source's answer. */
+  def recoverable(e: Throwable): Boolean = HttpFailureKinds.of(e) match {
+    case HttpFailureKind.Overloaded(_) | HttpFailureKind.ServerError(_) | HttpFailureKind.TimedOut |
+         HttpFailureKind.ConnectionFailed => true
+    case _                                => false
   }
 }

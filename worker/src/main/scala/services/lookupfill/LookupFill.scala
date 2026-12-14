@@ -12,7 +12,7 @@ import clients.TmdbClient
 import play.api.Logging
 import services.identity.vocabulary.{AnswersChanged, Question}
 import settings.IdentityLookupFillRate
-import tools.{CircuitOpenException, ForwardingHttpFetch, HttpFetch, HttpStatusException}
+import tools.{ForwardingHttpFetch, HttpFailureKind, HttpFailureKinds, HttpFetch}
 
 /** One fill round's live asks: at most `allowance`, each but the first on its own turn of the round's pace (`turns`),
  *  and none to a host after it overloaded. `deferred` counts the gaps it had no budget left for. Single-threaded by
@@ -112,15 +112,13 @@ object LookupFillLiveFetch {
   def hostOf(url: String): String =
     tools.UrlHost.of(url).getOrElse(url.takeWhile(_ != '?').toLowerCase(java.util.Locale.ROOT))
 
-  /** The service asking us to slow down, or not answering: a 429, a 5xx, an open breaker, a
-   *  network-level failure. */
-  def isOverload(e: Throwable): Boolean = e match {
-    case s: HttpStatusException          => s.code == 429 || s.code >= 500
-    case _: CircuitOpenException         => true
-    // A replayed fixture's miss (the network never throws it): permanent, as `RetryingHttpFetch` reads it.
-    case _: java.io.FileNotFoundException => false
-    case _: java.io.IOException          => true
-    case _                               => false
+  /** The service asking us to slow down, or not answering ([[tools.HttpFailureKinds]]): a rate limit, any 5xx, an open
+   *  breaker, a network-level failure. Not a replayed fixture's miss (the network never throws it): permanent, as
+   *  `RetryingHttpFetch` reads it. */
+  def isOverload(e: Throwable): Boolean = HttpFailureKinds.of(e) match {
+    case HttpFailureKind.RateLimited(_, _) | HttpFailureKind.Overloaded(_) | HttpFailureKind.ServerError(_) => true
+    case HttpFailureKind.CircuitOpen | HttpFailureKind.TimedOut | HttpFailureKind.ConnectionFailed      => true
+    case _                                                                                              => false
   }
 }
 
