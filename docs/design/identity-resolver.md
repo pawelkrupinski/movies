@@ -3334,10 +3334,13 @@ its director (Ali Ray), running time (90') and year window, and the title overla
 
 Both calibrated rules now carry the check `NamesAnotherWork` (`AcceptanceRuleTable`), refusing a candidate when its title
 relation is `overlap` and `IdentityMeasures.namesAnotherWork` holds:
-- every own title with a banner ("X: Y") shares no word after its colon with any of the record's titles, and
+- every own title with a banner ("X: Y") bills a relay's banner before its colon (`RelayBanner.billed`: "Exhibition on
+  Screen", "NT Live") and shares no word after it with any of the record's titles, and
 - every title of the record carries a word of 4+ letters the listing lacks (the record names a work of its own).
 
-The second clause keeps the films whose work sits BEFORE the colon: UK "Polar Express: Christmas Eve PJ Party 2026"
+The relay banner keeps a title whose work sits BEFORE the colon: PL Kino Rialto's "MUNCH: MIŁOŚĆ, DUCHY I WAMPIRZYCE"
+translates the subtitle of "Munch: Love, Ghosts & Lady Vampires" (978505, the e2e corpus), sharing no word after the
+colon. The last clause keeps the same shape where no banner tells it: UK "Polar Express: Christmas Eve PJ Party 2026"
 (5255) and "HIGHLANDER: 40th ANNIVERSARY VHS SCREENING" (8009) carry every word of their record's title. Without it
 (banner-only overlap alone) those two were lost; requiring any title relation but `overlap`/`none` lost 9 PL Vermeer and
 68 UK takes. Measured: the what-if over the mirror cures the 9 DE Renoir takes to none and moves nothing elsewhere; CI

@@ -147,21 +147,23 @@ private[identity] object TitleRelationMeasures {
     (segments ++ edgeRuns).filter(_.nonEmpty).toSet
   }
 
-  /** Does the listing name, after its BANNER, another work than the film? Every own title with a banner ("X: Y") shares
-   *  no word after its colon with any of the film's titles, and every title of the film names a word of 4+ letters the
-   *  listing lacks -- the film names a work of its own, which the listing does not. A series' films share its director,
-   *  running time and year: DE "Exhibition on Screen: Renoir und die Liebe" (Ali Ray, 90') is not her "Exhibition On
-   *  Screen: Frida Kahlo". A film whose work sits BEFORE the colon is named by the listing: "Highlander: 40th
-   *  Anniversary VHS Screening" carries the whole "Highlander", "Polar Express: Christmas Eve PJ Party" the whole "The
-   *  Polar Express". */
-  def namesAnotherWork(l: MeasuredListing, f: Film): Boolean = {
-    val works     = l.ownTitles.distinct.flatMap(_.split(":", 2) match {
-      case Array(_, work) if work.trim.nonEmpty => Some(TitleForm(work))
-      case _                                    => None
+  /** Does the listing name, after a relay's BANNER, another work than the film? Every own title with a banner ("X: Y")
+   *  bills a relay's banner before its colon (`relayBanner`, the caller's [[services.titles.RelayBanner.billed]]:
+   *  "Exhibition on Screen", "NT Live") and shares no
+   *  word after it with any of the film's titles, and every title of the film names a word of 4+ letters the listing
+   *  lacks -- the film names a work of its own, which the listing does not. A series' films share its director, running
+   *  time and year: DE "Exhibition on Screen: Renoir und die Liebe" (Ali Ray, 90') is not her "Exhibition On Screen: Frida
+   *  Kahlo". A title whose work sits BEFORE the colon names its film: PL "MUNCH: MIŁOŚĆ, DUCHY I WAMPIRZYCE" translates
+   *  the subtitle of "Munch: Love, Ghosts & Lady Vampires", UK "Highlander: 40th Anniversary VHS Screening" carries the
+   *  whole "Highlander", "Polar Express: Christmas Eve PJ Party" the whole "The Polar Express". */
+  def namesAnotherWork(l: MeasuredListing, f: Film, relayBanner: String => Boolean): Boolean = {
+    val billings  = l.ownTitles.distinct.flatMap(_.split(":", 2) match {
+      case Array(banner, work) if work.trim.nonEmpty => Some(banner -> TitleForm(work))
+      case _                                         => None
     })
     val filmWords = f.forms.flatMap(_.wordSet).toSet
     val ownWords  = l.ownForms.flatMap(_.wordSet).toSet
-    works.nonEmpty && works.forall(work => (work.wordSet intersect filmWords).isEmpty) &&
+    billings.nonEmpty && billings.forall((banner, work) => relayBanner(banner) && (work.wordSet intersect filmWords).isEmpty) &&
       f.forms.forall(_.words.exists(word => word.length >= 4 && !ownWords(word)))
   }
 

@@ -115,7 +115,7 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
   /** A film the title shares words with only in its BANNER ([[IdentityMeasures.namesAnotherWork]]): the series' title
    *  overlaps, but the work after the colon is another one. */
   private lazy val NamesAnotherWork = NeedOf("the title names another work of its banner",
-    (_, scored) => !(scored.category("title").contains("overlap") && IdentityMeasures.namesAnotherWork(scored.listing, scored.candidate.film)),
+    (_, scored) => !(scored.category("title").contains("overlap") && IdentityMeasures.namesAnotherWork(scored.listing, scored.candidate.film, services.titles.RelayBanner.billed(_: String))),
     (_, scored) => titleRelation(scored))
 
   // ── the rules ───────────────────────────────────────────────────────────────────────────────
