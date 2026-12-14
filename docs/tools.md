@@ -223,7 +223,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/admission.py` | The decision, pure: which runners a tick starts and stops (decide), over one tick's admission ledger -- what memory, | `imported` | skill agent-ops; 12 tools | - | Python |
 | `scripts/ci/runner_scheduling/charges.py` | What admission charges, pure: bitcashier's saturation and its reserve, the memory and cores free for a class, and | `imported` | skill CLAUDE.md; 7 tools | - | Python |
 | `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +45; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 189 tools | - | Python |
-| `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +10; hook pre-push; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 110 tools | - | Python |
+| `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +10; hook pre-push; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 111 tools | - | Python |
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +45; skill CLAUDE.md, agent-ops; 100 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 44 tools | - | Python |
 | `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 229 tools | - | Python |
@@ -733,7 +733,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 3 tools | prod-ops-test.sh | KEEP |
 | `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 9 tools | with-prod-mongo-test.sh | KEEP |
 
-## Infra and deploy (93)
+## Infra and deploy (94)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -795,7 +795,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/nix/bin/convert_host.py` | Convert one stock-Ubuntu Hetzner Cloud server into a NixOS host from this flake. | `infra/nix/bin/convert_host.py` | 1 tool | convert_host_test.py | Python |
 | `infra/nix/files/ci_timings_poller_host.py` | The CI timings poller as monitoring-1 runs it: an App token minted, then one pass of timings_poller.py | `python3 infra/nix/files/ci_timings_poller_host.py` | 1 tool | - | Python |
 | `infra/nix/files/heap-dumps.sh` | Keep the JVM heap dumps of every kinowo pod bounded, oldest deleted first | `infra/nix/files/heap-dumps.sh` | wf main; 1 tool | - | MIGRATE |
-| `infra/nix/files/identity-regressions.py` | Production match regressions, read from the identity take-change log and published as metrics. | `python3 infra/nix/files/identity-regressions.py` | wf nix-stage-closures; 1 tool | - | Python |
+| `infra/nix/files/identity-regressions.py` | Production match regressions, read from the identity take-change log and published as metrics. | `python3 infra/nix/files/identity-regressions.py` | wf nix-stage-closures; 2 tools | - | Python |
+| `infra/nix/files/log-rates.py` | Log-derived gauges: how often the fleet's logs say a thing is wrong, published as metrics for rules/log-rates.rules. | `python3 infra/nix/files/log-rates.py` | 1 tool | - | Python |
 | `infra/nix/files/mongodb-offbox-pull.sh` | The off-box copy of mongo-1'S nightly dump, pulled from A machine that is not mongo-1 | `bash infra/nix/files/mongodb-offbox-pull.sh` | 1 tool | - | KEEP |
 | `infra/nix/files/nix-stage-endpoint.sh` | The ONLY thing the CI deploy key can run on this host | `infra/nix/files/nix-stage-endpoint.sh` | wf nix-stage-closures; 2 tools | - | KEEP |
 | `infra/nix/files/nixos-auto-apply.py` | Activate the closure CI already staged here, but ONLY when doing so would disturb nothing. | `infra/nix/files/nixos-auto-apply.py` | wf nix-stage-closures; 16 tools | - | Python |
