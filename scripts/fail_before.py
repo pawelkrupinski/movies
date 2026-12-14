@@ -445,7 +445,7 @@ class Proof:
             remove_tree(os.path.dirname(tree))
 
         temp_trees.sweep(self.git.out("worktree", "list", "--porcelain", quiet=True) or "", belongs, alive, discard,
-                         lambda: self.git.ok("worktree", "prune", quiet=True) and None)
+                         lambda: self.git.ok("worktree", "prune", quiet=True))
 
     def add_worktrees(self, sides: Sequence[Tuple[str, str, str]]) -> None:
         for worktree, rev, side in sides:

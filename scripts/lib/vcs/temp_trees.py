@@ -31,7 +31,7 @@ def pid_alive(text: str) -> bool:
 
 
 def sweep(porcelain: str, belongs: Callable[[str], bool], alive: Callable[[str], bool],
-          discard: Callable[[str], None], prune: Callable[[], None]) -> None:
+          discard: Callable[[str], object], prune: Callable[[], object]) -> None:
     for tree in abandoned_trees(porcelain, belongs, alive):
         discard(tree)
     prune()
