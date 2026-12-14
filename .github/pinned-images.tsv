@@ -13,4 +13,4 @@
 #
 # mongo's tag is production's mongod release (MongoServerVersionParitySpec); infra/bin/nix-update moves the tag and the
 # digest together, and the mirror workflow copies the new digest when that lands.
-mongo	docker.io/library/mongo:8.3.17@sha256:05b334b0a7a78fe913caac0cd2e1ecccf4da515d9a3a44be911b6ea3734c17cd	ghcr.io/pawelkrupinski/mongo
+mongo	docker.io/library/mongo:8.3.18@sha256:cfdf8c0faa29e1c50bc05925ce0851a5f358c43fe0ae352f605e6c17b1969b7b	ghcr.io/pawelkrupinski/mongo

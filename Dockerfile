@@ -33,7 +33,7 @@
 # LOOKUPS UNCACHED BY THE JVM (`networkaddress.cache.ttl=0` in the linked runtime's java.security): tools.AddressFailover
 # keeps them instead (30 s), so a request whose connect to one of a host's addresses fails goes to the next at once --
 # the JVM's own cache would hand the failed address out again for 30 s (ES Ocine Gavarres, 2026-11-10..15).
-FROM mirror.gcr.io/library/eclipse-temurin:27-jdk@sha256:efb718e704212897cae823d91ac5cc9ce4597419c39449299faee2eadbc8294a AS jdk
+FROM mirror.gcr.io/library/eclipse-temurin:27-jdk@sha256:aa7488aba88894cbf34bd8f278353741e7382aaa8e53599a21b74dde45bf5351 AS jdk
 RUN $JAVA_HOME/bin/jlink --output /opt/jre --no-man-pages --no-header-files \
       --add-modules java.base,java.compiler,java.datatransfer,java.desktop,java.instrument,java.logging,java.management,java.management.rmi,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.se,java.security.jgss,java.security.sasl,java.smartcardio,java.sql,java.sql.rowset,java.transaction.xa,java.xml,java.xml.crypto,jdk.accessibility,jdk.charsets,jdk.crypto.cryptoki,jdk.dynalink,jdk.httpserver,jdk.incubator.vector,jdk.jdwp.agent,jdk.jfr,jdk.localedata,jdk.management,jdk.management.agent,jdk.management.jfr,jdk.naming.dns,jdk.naming.rmi,jdk.net,jdk.nio.mapmode,jdk.sctp,jdk.security.auth,jdk.security.jgss,jdk.unsupported,jdk.xml.dom,jdk.zipfs,jdk.jcmd,jdk.attach \
  && sed -i 's/^#\{0,1\}networkaddress\.cache\.ttl=.*/networkaddress.cache.ttl=0/' /opt/jre/conf/security/java.security \
