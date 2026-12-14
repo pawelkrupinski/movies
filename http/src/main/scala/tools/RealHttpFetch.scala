@@ -84,9 +84,7 @@ class RealHttpFetch(
       .header("Accept-Encoding", "gzip")
       .POST(HttpRequest.BodyPublishers.ofString(body))
     // `setHeader` (overwrite), not `header` (append) — same reason as `buildRequest`.
-    HostPolicies.headersFor(url).foreach { case (k, v) => builder.setHeader(k, v) }
-    extraHeaders.foreach { case (k, v) => builder.setHeader(k, v) }
-    withProxyCredentials(builder).build()
+    finished(builder, url, extraHeaders)
   }
 
   private[tools] def buildRequest(url: String, extraHeaders: Map[String, String] = Map.empty): HttpRequest = {
@@ -108,9 +106,13 @@ class RealHttpFetch(
     // policy ("use your app and version") is exactly that case.
     // Host-policy headers first, caller's second: an explicit per-call override
     // is more specific than a blanket rule about the host, so it wins.
+    finished(builder, url, extraHeaders)
+  }
+
+  /** The request `builder` ends as: the host policy's headers, then the caller's, then the proxy's credentials. */
+  private def finished(builder: HttpRequest.Builder, url: String, extraHeaders: Map[String, String]): HttpRequest = {
     HostPolicies.headersFor(url).foreach { case (k, v) => builder.setHeader(k, v) }
     extraHeaders.foreach { case (k, v) => builder.setHeader(k, v) }
-
     withProxyCredentials(builder).build()
   }
 
