@@ -215,7 +215,7 @@ def _budget_problems(stats: Stats, budget: Mapping[str, Any], allow: Mapping[str
 
 
 def verdict(stats: Stats, budget: Mapping[str, Any], allow: Mapping[str, Any], missing_metrics: Sequence[str],
-            deployed: bool) -> Tuple[str, Optional[str]]:
+            deployed: bool, reads: Sequence[str] = ()) -> Tuple[str, Optional[str]]:
     """(status, problem or None) for one alert's statistics against its budget and allowlist.
 
     status is one of: ok, quiet, noisy, young, dead, not-deployed, error. YOUNG: noisy over a window shorter than
@@ -228,6 +228,10 @@ def verdict(stats: Stats, budget: Mapping[str, Any], allow: Mapping[str, Any], m
     whose firing IS a third party's state (a host's breaker held open), how long it fires is how long the outage
     lasted, and only how OFTEN it starts says whether the rule misreads blips (Alert backtest #15: one host's
     multi-day certificate outage failed WorkerHttpHostCircuitOpen at 11.8% from three episodes).
+
+    NOT-DEPLOYED also covers an alert that fired while it is not loaded and EVERY metric it `reads` had no series in the
+    window: over no series only an `absent`-style term can fire, and it fired because the rule is newer than the data
+    (Alert backtest #94: LogRatesWatchStale "100%" before log-rates.timer existed). It is judged once deployed.
     """
     judged_by = allow.get("judged_by", "fraction and episodes")
     if judged_by not in JUDGED_BY:
@@ -236,6 +240,8 @@ def verdict(stats: Stats, budget: Mapping[str, Any], allow: Mapping[str, Any], m
         return "error", "query failed: %s" % stats["error"]
     if not stats["returned_data"]:
         return _verdict_without_data(allow, missing_metrics, deployed)
+    if not deployed and reads and set(reads) <= set(missing_metrics):
+        return "not-deployed", None
     problems = _budget_problems(stats, budget, allow, judged_by)
     if not problems:
         return "ok", None

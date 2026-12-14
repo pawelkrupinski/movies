@@ -269,6 +269,20 @@ class Verdict(unittest.TestCase):
         self.assertEqual(bt.verdict(stats(returned=False), BUDGET, {}, ["new_metric"], False),
                          ("not-deployed", None))
 
+    def test_an_undeployed_absent_alert_over_metrics_with_no_series_is_not_deployed(self):
+        # Alert backtest #94: LogRatesWatchStale's `absent(kinowo_log_rates_last_success_timestamp_seconds)` "fired" the
+        # whole window, before the rule or the timer feeding its metric reached the fleet: the rule is newer than the data.
+        reads = ["kinowo_log_rates_last_success_timestamp_seconds"]
+        self.assertEqual(bt.verdict(stats(1.0, 1), BUDGET, {}, reads, False, reads), ("not-deployed", None))
+
+    def test_an_undeployed_alert_firing_over_a_present_metric_is_still_judged(self):
+        status, problem = bt.verdict(stats(1.0, 1), BUDGET, {}, ["new_metric"], False, ["new_metric", "up"])
+        self.assertEqual(status, "noisy")
+        self.assertIsNotNone(problem)
+
+    def test_a_deployed_absent_alert_over_a_missing_metric_is_still_judged(self):
+        self.assertEqual(bt.verdict(stats(1.0, 1), BUDGET, {}, ["m"], True, ["m"])[0], "noisy")
+
     def test_a_query_error_fails(self):
         status, problem = bt.verdict({"error": "boom", "returned_data": False}, BUDGET, {}, [], True)
         self.assertEqual(status, "error")

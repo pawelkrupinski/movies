@@ -1107,3 +1107,18 @@ incidents:
     end: 2026-12-13T18:00:00Z
     grace: 10m
     expect_firing: [IdentityFilmListingsLost]
+
+  - id: pl-filmweb-rating-tasks-exhausted-in-a-loop-2026-11-23
+    description: >-
+      Two Akademia Polskiego Filmu event titles failed every pl Filmweb search with HTTP 400 (a query past 120
+      characters, the cause of pl-filmweb-rating-query-too-long-2026-11-25 for other titles), so each FilmwebRating task ran out of its 12 attempts, and the reaper, finding the key still due,
+      enqueued it again: about 500 drops each over 11-23..12-06. 58f0e7e3a4 (12-06 14:28Z) cut the query at 120
+      characters, and the exhaustions stopped; 4227f127ac (12-07) leaves a given-up key unasked until its facts change.
+      WorkerTaskTypeExhaustingRepeatedly, written for this loop (867823d707, not loaded before 12-14), fired in the
+      replay from the 11-29 18:00Z window start to 12-07 06:24Z (its 12-hour increase held >= 5 to about 12-07 00:24Z,
+      then keep_firing_for 6h).
+    source: commits 58f0e7e3a4 and 4227f127ac; the replay of kinowo_worker_tasks_finished_total{country="pl",task_type="FilmwebRating",outcome="exhausted"} (Alert backtest #94, run 49291215382)
+    start: 2026-11-23T00:00:00Z
+    end: 2026-12-07T00:30:00Z
+    grace: 6h
+    expect_firing: [WorkerTaskTypeExhaustingRepeatedly]

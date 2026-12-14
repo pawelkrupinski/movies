@@ -355,7 +355,7 @@ def _judged(ready: Prepared, results: Mapping[str, Result]) -> Tuple[Report, Lis
         reads = metric_names(rule["expr"]) - set(inputs.conditional)
         missing = sorted(m for m in reads if m not in ready.existing)
         status, problem = verdict(result.stats, inputs.budget, allow, missing,
-                                  name in ready.loaded or rule.get("grafana", False))
+                                  name in ready.loaded or rule.get("grafana", False), sorted(reads))
         report[name] = report_entry(rule, status, result, ready.window.start, missing, allow)
         if problem:
             problems.append("%s (%s): %s" % (name, rule["file"], problem))
