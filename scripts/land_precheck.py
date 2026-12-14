@@ -426,11 +426,15 @@ class Precheck:
             raise Died(f"no commit {ref}")
         return sha.strip()
 
-    def run(self) -> int:
-        if (self.git.out("rev-parse", "--is-shallow-repository", quiet=True) or "").strip() == "true":
-            # every worktree shares .git/shallow: a rebase replays from the graft, merge-base and cherry lie (2026-12-14)
+    def require_full_clone(self) -> None:
+        shallow = (self.git.out("rev-parse", "--is-shallow-repository", quiet=True) or "").strip()
+        # every worktree shares .git/shallow: a rebase replays from the graft, merge-base and cherry lie (2026-12-14)
+        if shallow == "true":
             raise Died("this clone is SHALLOW (.git/shallow), so a rebase, merge-base or cherry reads a history that "
                        "stops at the graft: run `git fetch --unshallow`, then land again")
+
+    def run(self) -> int:
+        self.require_full_clone()
         base_sha, head_sha = self.commit(self.options.base), self.commit(self.options.head)
         merge_base = self.git.out("merge-base", base_sha, head_sha, quiet=True)
         if merge_base is None:
