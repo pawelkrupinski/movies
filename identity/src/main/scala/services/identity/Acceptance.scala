@@ -4,7 +4,7 @@ import services.identity.vocabulary.RuleId
 import models.TmdbId
 import services.identity.AcceptanceRule.Weighing
 import services.identity.measures.Scored.Accepted
-import services.identity.measures.{DecisionTrace, IdentityMeasures, Scored}
+import services.identity.measures.{DecisionTrace, Film, IdentityMeasures, MeasuredListing, Scored}
 
 /** Which of a listing's scored candidates — ranked best first, the denied ones among them — it TAKES, and at what
  *  confidence: [[aloneNamed]] for a node on its own evidence, [[pooled]] for a cluster's pooled evidence. Every rule is
@@ -211,12 +211,17 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
 
   /** Does the listing's title, naming `work` as `named` ([[Acceptance.namedAs]]), name `edition` more as its own, the
    *  record an edition of the work ([[editionNamed]]): by any of the work's titles where the title names it by none of
-   *  them, else by the work's own titles alone and crediting no other person than the listing's? */
+   *  them, else by the work's own titles alone and crediting no other person than the listing's? Either way the record
+   *  is read by the own title the listing bills it by ([[billedAs]]): PL Kino MDK's "LAWA" names Sean Dwyer's 2008 "Lawa!"
+   *  by its Polish title, no edition of Konwicki's 1989 "Lawa: Opowieść o …" -- its ORIGINAL "Lava Storm" runs the
+   *  work's English "Lava" on, which the billing never says (Verify scrape recording #113). */
   private def namesTheEdition(work: Scored, named: Int)(edition: Scored): Boolean =
-    Acceptance.namedAs(edition.category("title")) > named && (
-      if (named == 0) IdentityMeasures.editionOf(edition.candidate.film, work.candidate.film)
-      else IdentityMeasures.editionOf(edition.candidate.film, work.candidate.film.copy(alternativeTitles = Nil)) &&
-        !edition.category("director").contains("different"))
+    Acceptance.namedAs(edition.category("title")) > named && {
+      val billed = Acceptance.billedAs(work.listing, edition.candidate.film)
+      if (named == 0) IdentityMeasures.editionOf(billed, work.candidate.film)
+      else IdentityMeasures.editionOf(billed, work.candidate.film.copy(alternativeTitles = Nil)) &&
+        !edition.category("director").contains("different")
+    }
 }
 
 private[identity] object Acceptance {
@@ -234,6 +239,15 @@ private[identity] object Acceptance {
   /** Two pooled probabilities closer than this are one score: the pool sums in arrival order. */
   private[identity] val TieTolerance = 1e-9
 
+
+  /** `film` under the own titles (its title, its original) the listing bills it by whole, when it bills it by one: what
+   *  an edition is read by ([[Acceptance.editionNamed]]), never a title in another language the billing does not say.
+   *  The film itself when the listing names none of them whole (an alternative title only). */
+  private[identity] def billedAs(listing: MeasuredListing, film: Film): Film =
+    film.ownTitles.distinct.filter(title => IdentityMeasures.titleRelation(listing, Film(title)).value == "exact") match {
+      case Seq()          => film
+      case title +: other => film.copy(title = title, originalTitle = other.headOption)
+    }
 
   /** The rule a node's alone acceptance (`aloneNamed`'s answer) took `film` by, if it took that film. */
   def ruleTaking(taken: Option[(Accepted, String)], film: TmdbId): Option[String] =

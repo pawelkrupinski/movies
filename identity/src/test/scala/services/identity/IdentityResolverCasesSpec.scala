@@ -2681,6 +2681,22 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     withClue(m.render)(m.film shouldBe Some(653))
   }
 
+  it should "never take a namesake for an edition by a title the listing does not bill it by" in {
+    // PL, Kino MDK's "LAWA", stated 1989 and Konwicki (Verify scrape recording #113, recording 49180713205): its
+    // director's rule took Konwicki's 1989 "Lawa: Opowieść o „Dziadach” Adama Mickiewicza", which TMDB also files as
+    // "Lava"; the edition swap then took the 2008 "Lawa!" (Sean Dwyer's "Lava Storm") because its ORIGINAL title runs
+    // "Lava" on with a qualifier. The listing names that record only by its Polish "Lawa!", which is no edition of the
+    // work: a record is the work's edition only by the title the listing bills it by.
+    val films = Seq(
+      F(377689, "Lawa: Opowieść o \"Dziadach\" Adama Mickiewicza", 1989, "Tadeusz Konwicki", 129, 1.0,
+        Seq("Lava", "A Tale of Adam Mickiewicz's 'Forefathers' Eve'", "Forefathers")),
+      F(32896, "Lawa!", 2008, "Sean Dwyer", 92, 2.0, Seq("Magma - Lava Storm", "Tempête de lave"), original = Some("Lava Storm")),
+      F(1076607, "Lawa", 2023, "Someone Else", 80, 3.0))
+    val konwicki = listing(KinoMuza, "LAWA", Some(1989), Some("Tadeusz Konwicki"))
+    val r = shipped(Seq(konwicki), films).decisionOf(konwicki.key)
+    withClue(r.render)(r.film should not be Some(32896))
+  }
+
   it should "leave a sequel, a subtitle and a banner their own films" in {
     // A later record carrying the work's title is an edition only to a listing that names IT whole
     // and the work only by a piece: "Dune" names Dune whole; "Dune: Part Two" names its own record.
