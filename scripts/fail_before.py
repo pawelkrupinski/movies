@@ -291,8 +291,7 @@ def work_directory(base: str) -> str:
 def read_owner(work: str) -> str:
     """The pid in the proof directory's owner file ("" when it has none)."""
     try:
-        with open(os.path.join(work, temp_trees.OWNER_FILE)) as owner:
-            return owner.read()
+        return tool_files.LocalDisk().read(os.path.join(work, temp_trees.OWNER_FILE)).decode()
     except OSError:
         return ""
 
@@ -424,8 +423,7 @@ class Proof:
         self.sweep_abandoned(base)
         work = work_directory(base)
         before, after = os.path.join(work, "before"), os.path.join(work, "after")
-        with open(os.path.join(work, temp_trees.OWNER_FILE), "w") as owner:
-            owner.write(str(os.getpid()))
+        tool_files.LocalDisk().write(os.path.join(work, temp_trees.OWNER_FILE), str(os.getpid()).encode())
         try:
             self.add_worktrees(((before, self.parent, "BEFORE"), (after, self.sha, "AFTER")))
             self.copy_test_files(before, after)
