@@ -17,7 +17,7 @@ import java.nio.file.{Files, Path}
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.jdk.CollectionConverters._
-import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, CatalogueLinkPages, DetailFacts, Hit, PosterAnswers, ProseWords, Question}
+import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, CatalogueLinkPages, CatalogueQuestion, DetailFacts, Hit, PosterAnswers, ProseWords, Question}
 
 /**
  * The clusters the identity model leaves UNMATCHED on a recorded full corpus, captured with every answer the resolver
@@ -60,7 +60,11 @@ object UnmatchedClusters {
                            live: Map[String, String] = Map.empty,
                            /** The words each candidate's TMDB overviews capitalise, as the synopsis evidence read them
                             *  ([[IdentityLookups.overview]]): none in a capture recorded before it, whose replay knows none. */
-                           overviews: Map[TmdbId, Option[ProseWords]] = Map.empty)
+                           overviews: Map[TmdbId, Option[ProseWords]] = Map.empty,
+                           /** The catalogue questions the capture asked and never got answered ([[CatalogueFill.unreachable]]:
+                            *  a page its host refused on every attempt, as a retired listings site answers 403) -- left open
+                            *  by the replay as production leaves a failed fetch's, and asked again by the next capture. */
+                           unreachableCatalogue: Set[CatalogueQuestion] = Set.empty)
 
   /** `capture` with what a recording's TMDB tree answers that it was taken without: the cast of every candidate the
    *  evidence asked one of (`asked`, beside the ones it already noted) and holds none for, and each held record's original
@@ -82,6 +86,10 @@ object UnmatchedClusters {
   /** The family questions `wanted` that `capture` holds no reason to leave open: those it gave up on as unreachable aside,
    *  every question the stage asks of a complete capture is answered. */
   def unasked(capture: Capture, wanted: Set[(VoterFamily, String)]): Set[(VoterFamily, String)] = wanted -- capture.unreachable
+
+  /** The catalogue questions of `wanted` that `capture` holds no reason to leave open: [[unasked]]'s for the catalogue. */
+  def catalogueUnasked(capture: Capture, wanted: Set[Question]): Set[CatalogueQuestion] =
+    wanted.collect { case Question.Catalogue(question) => question } -- capture.unreachableCatalogue
 
   /** The hosts (of the listings' pages) that `capture` marks as having venue detail (`withDetail`) and holds the detail
    *  of none of, with how many listings it marks: a host that refused the corpus recording's every detail read — the UK
@@ -175,7 +183,7 @@ object UnmatchedClusters {
       all("family", unasked(capture, Question.families(outcome.stage.wanted)).map { case (family, key) => s"($family, $key)" }) ++
       all("imdb-find", outcome.stage.wanted.collect { case Question.Find(imdb) => imdb.value }) ++
       all("poster", outcome.stage.wanted.collect { case Question.Poster(poster) => poster.toString }) ++
-      all("catalogue", outcome.stage.wanted.collect { case Question.Catalogue(question) => question.toString }) ++
+      all("catalogue", catalogueUnasked(capture, outcome.stage.wanted).map(_.toString)) ++
       all("record", outcome.stage.wanted.collect { case Question.Record(id) => s"tmdb $id" }) ++
       // TMDB's answers the stage's own resolves ask — a fill rule's, a poster's candidates — that the capture never held
       all("tmdb", outcome.unanswered)
@@ -387,6 +395,7 @@ object UnmatchedClusters {
       .append("overviews", array(capture.overviews.toSeq.sortBy(_._1).map { case (id, words) =>
         new BsonDocument("id", new BsonInt32(id.value)).append("words", words.fold[BsonValue](new BsonNull)(w => array(w.hashes.map(new BsonInt32(_))))) }))
       .append("live", array(capture.live.toSeq.sortBy(_._1).map { case (request, body) => new BsonDocument("request", new BsonString(request)).append("body", new BsonString(body)) }))
+      .append("unreachableCatalogue", strings(capture.unreachableCatalogue.toSeq.map(_.questionId).sorted))
     Files.createDirectories(path.getParent)
     val out = new GZIPOutputStream(Files.newOutputStream(path))
     try out.write(d.toJson(JsonWriterSettings.builder().outputMode(JsonMode.RELAXED).build()).getBytes(StandardCharsets.UTF_8)) finally out.close()
@@ -423,7 +432,9 @@ object UnmatchedClusters {
       }.toSet,
       (if (d.containsKey("live")) docs("live") else Nil).map(l => l.getString("request").getValue -> l.getString("body").getValue).toMap,
       (if (d.containsKey("overviews")) docs("overviews") else Nil).map(f => TmdbId(f.getInt32("id").getValue) ->
-        Option(f.get("words")).filterNot(_.isNull).map(w => ProseWords.ofHashes(w.asArray.getValues.asScala.toSeq.map(_.asNumber.intValue)))).toMap)
+        Option(f.get("words")).filterNot(_.isNull).map(w => ProseWords.ofHashes(w.asArray.getValues.asScala.toSeq.map(_.asNumber.intValue)))).toMap,
+      (if (d.containsKey("unreachableCatalogue")) d.getArray("unreachableCatalogue").getValues.asScala.toSeq else Nil)
+        .flatMap(id => Question.parse(id.asString.getValue).collect { case Question.Catalogue(question) => question }).toSet)
   }
 
   private def array(values: Seq[BsonValue]): BsonArray = new BsonArray(values.asJava)

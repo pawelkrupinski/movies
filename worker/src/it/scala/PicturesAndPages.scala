@@ -6,7 +6,11 @@ import tools.CatalogueFill
 
 /** The agreement stage's questions no film-database family answers: the posters it compares and the catalogue pages it reads. */
 object PicturesAndPages {
-  def wanted(questions: Set[Question]): Boolean = questions.exists { case Question.Poster(_) | Question.Catalogue(_) => true; case _ => false }
+  /** Whether `questions` hold a poster, or a catalogue question `catalogue` has not given up on as unreachable. */
+  def wanted(questions: Set[Question], catalogue: CatalogueFill): Boolean = {
+    val givenUp = catalogue.unreachable
+    questions.exists { case Question.Poster(_) => true; case Question.Catalogue(question) => !givenUp(question); case _ => false }
+  }
 
   /** Those of `questions` asked of `posters` and `catalogue`, the answers filed. */
   def file(questions: Set[Question], posters: CachedPosters, posterStore: PosterAnswerStore, catalogue: CatalogueFill): Unit = {

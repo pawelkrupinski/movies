@@ -189,7 +189,7 @@ object IdentityResolveDump {
     val byKey = listings.map(l => l.key -> l).toMap
     // each family's questions four at a time, as the experiment read the sites unblocked; one its host never answers given up
     val asked = new AgreementQuestionRounds(store, sources, s"${c.label} agreement").run(() => stage.apply(resolution, byKey.get, store.version))(
-      _ => Question.families(stage.wanted), pending = _ => PicturesAndPages.wanted(stage.wanted),
+      _ => Question.families(stage.wanted), pending = _ => PicturesAndPages.wanted(stage.wanted, catalogue),
       beside = _ => PicturesAndPages.file(stage.wanted, posters, posterStore, catalogue))
     val (taken, rounds) = (asked.outcome, asked.rounds)
     // every answer the stage read, in the family seed's format: what `integration.ModelTakeCorrectionCost` measures over

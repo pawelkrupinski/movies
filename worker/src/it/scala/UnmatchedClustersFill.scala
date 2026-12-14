@@ -121,7 +121,7 @@ object UnmatchedClustersFill {
         modules.wiring.AgreementWiring.listedOn(country.code))
     // a question its host never answers is given up on, kept in the fixture as unreachable, and asked again next time
     val asked = new AgreementQuestionRounds(store, sources, s"${country.code} fill").run(() => agree())(o => Question.families(o.stage.wanted),
-      pending = o => PicturesAndPages.wanted(o.stage.wanted) || o.stage.wanted.exists { case Question.Find(_) => true; case _ => false } ||
+      pending = o => PicturesAndPages.wanted(o.stage.wanted, catalogue) || o.stage.wanted.exists { case Question.Find(_) => true; case _ => false } ||
         (live.isDefined && (!lookups.queries.isEmpty || !lookups.films.isEmpty)) ||
         (overviewsOf.isDefined && lookups.overviews.asScala.exists(id => !capture.overviews.contains(id))) ||
         (overviewsOf.isDefined && lookups.casts.asScala.exists(id => !capture.casts.contains(id))),
@@ -154,7 +154,7 @@ object UnmatchedClustersFill {
     val (outcome, rounds) = (asked.outcome, asked.rounds)
     check(outcome.model.unknownQueries == 0, s"the model's replay left ${outcome.model.unknownQueries} search(es) unanswered")
     val filed = docs.get(TmdbKind.Family, docs.fetchedBefore(TmdbKind.Family, Long.MaxValue).map(_._1))
-    UnmatchedClusters.write(path, capture.copy(families = filed, finds = finds.asScala.toMap, unreachable = asked.unreachable))
+    UnmatchedClusters.write(path, capture.copy(families = filed, finds = finds.asScala.toMap, unreachable = asked.unreachable, unreachableCatalogue = catalogue.unreachable))
     val reread   = UnmatchedClusters.read(path)
     val replayed = UnmatchedClusters.replay(reread)
     val unasked  = UnmatchedClusters.unasked(reread, Question.families(replayed.stage.wanted))
@@ -165,7 +165,8 @@ object UnmatchedClustersFill {
     }
     wanting("finds") { case Question.Find(imdb) => imdb }
     wanting("posters") { case Question.Poster(q) => q }
-    wanting("catalogue answers") { case Question.Catalogue(q) => q }
+    val wantedCatalogue = UnmatchedClusters.catalogueUnasked(reread, replayed.stage.wanted)
+    check(wantedCatalogue.isEmpty, s"the filled capture replays wanting catalogue answers: ${wantedCatalogue.take(5).mkString("; ")}")
     val unanswered = replayed.unanswered -- unansweredBefore
     check(unanswered.isEmpty, s"the filled capture replays leaving TMDB questions unanswered: ${unanswered.take(5).mkString("; ")}")
     println(s"[${country.code}] filled after $rounds round(s): ${filed.size} family answers, ${finds.size} finds, ${asked.unreachable.size} unreachable")

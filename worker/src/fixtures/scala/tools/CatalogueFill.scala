@@ -23,9 +23,20 @@ final class CatalogueFill(families: CatalogueFill.Families, clock: Clock, fetch:
   private val mapping = new WikidataCatalogueMapping(new services.enrichment.WikidataClient(fetch), new services.enrichment.LetterboxdClient(fetch))
   private val pages   = new CatalogueLinkReader(UnmatchedClusters.CataloguePages.map(_ -> fetch))
 
-  /** Asks and files `questions`: ids a batch of one source at a time, pages four at a time. A question whose ask fails
-   *  stays a gap, said so. */
-  def file(questions: Iterable[CatalogueQuestion]): Unit = { val _ = failedOf(questions) }
+  /** How often each question's ask failed, toward [[unreachable]]. */
+  private val failures = new java.util.concurrent.ConcurrentHashMap[CatalogueQuestion, Integer]()
+
+  /** The questions given up on: asked [[AgreementQuestionRounds.Attempts]] times, never answered -- a page its host refuses
+   *  on every ask (a retired listings site's 403: Identity capture #24), as the family questions' rounds give one up. */
+  def unreachable: Set[CatalogueQuestion] =
+    failures.asScala.collect { case (question, n) if n >= AgreementQuestionRounds.Attempts => question }.toSet
+
+  /** Asks and files `questions`, those given up on aside: ids a batch of one source at a time, pages four at a time. A
+   *  question whose ask fails stays a gap, said so, and counts toward [[unreachable]]. */
+  def file(questions: Iterable[CatalogueQuestion]): Unit = {
+    val givenUp = unreachable
+    failedOf(questions.filterNot(givenUp)).foreach(failures.merge(_, 1, (a, b) => a + b))
+  }
 
   /** [[file]], returning the questions whose ask failed: each a failed ask, as the worker's memory records one
    *  (`QuestionMemory.failed`), for a replay that tells a failed question from one never asked ([[scripts.StageAnswers]]). */

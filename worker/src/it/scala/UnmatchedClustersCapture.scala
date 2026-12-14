@@ -112,14 +112,14 @@ object UnmatchedClustersCapture {
         modules.wiring.AgreementWiring.listedOn(c.country.code))
     // a question its host never answers is given up on, kept in the fixture as unreachable, and asked again next capture
     val asked = new AgreementQuestionRounds(store, sources, c.label).run(() => agree())(o => Question.families(o.stage.wanted),
-      pending = o => PicturesAndPages.wanted(o.stage.wanted), beside = o => PicturesAndPages.file(o.stage.wanted, posters, posterStore, catalogue))
+      pending = o => PicturesAndPages.wanted(o.stage.wanted, catalogue), beside = o => PicturesAndPages.file(o.stage.wanted, posters, posterStore, catalogue))
     val (outcome, rounds) = (asked.outcome, asked.rounds)
     val filed = docs.get(TmdbKind.Family, docs.fetchedBefore(TmdbKind.Family, Long.MaxValue).map(_._1))
     val capture = UnmatchedClusters.Capture(c.country, subset, decisions, recording.queries.asScala.toMap, recording.films.asScala.toMap,
       recording.details.asScala.toMap, recording.withDetail.asScala.toSet, filed, finds.asScala.toMap, recording.casts.asScala.toMap, asked.unreachable,
       // what the whole resolve read LIVE (an IMDb suggestion its recording lacked): the captured model decisions stand on
       // it, and a slice re-deciding them without it decides otherwise (identity-slice --faithfulness capture)
-      c.liveAnswers(), recording.overviews.asScala.toMap)
+      c.liveAnswers(), recording.overviews.asScala.toMap, catalogue.unreachable)
     val written = out.resolve(s"${c.country.code}.json.gz")
     // never a capture its recording's detail reads were refused for: unwritten, the run's PR keeps the checked-in one
     val refused = UnmatchedClusters.hostsMissingDetail(capture)
@@ -133,7 +133,7 @@ object UnmatchedClustersCapture {
     val unasked  = UnmatchedClusters.unasked(reread, Question.families(replayed.stage.wanted))
     check(unasked.isEmpty, s"the capture replays asking what it never answered: ${unasked.take(5).mkString("; ")}")
     val wantedPosters   = replayed.stage.wanted.collect { case Question.Poster(q) => q }
-    val wantedCatalogue = replayed.stage.wanted.collect { case Question.Catalogue(q) => q }
+    val wantedCatalogue = UnmatchedClusters.catalogueUnasked(reread, replayed.stage.wanted)
     check(wantedPosters.isEmpty, s"the capture replays wanting posters: ${wantedPosters.take(5).mkString("; ")}")
     check(wantedCatalogue.isEmpty, s"the capture replays wanting catalogue answers: ${wantedCatalogue.take(5).mkString("; ")}")
     val (live, again) = (UnmatchedClusters.takes(capture, outcome), UnmatchedClusters.takes(capture, replayed))
