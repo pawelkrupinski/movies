@@ -28,4 +28,3 @@ hand-json	scrapers/src/main/scala/services/cinemas/uk/SpektrixClient.scala	27
 hand-json	scrapers/src/main/scala/services/cinemas/uk/SquarespaceCinemaParser.scala	12
 hand-json	scrapers/src/main/scala/services/cinemas/uk/TivoliWimborneParser.scala	5
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaParser.scala	15
-hand-json	worker/src/main/scala/tools/JsonBodies.scala	1
