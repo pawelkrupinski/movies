@@ -123,20 +123,23 @@ def link(source: str, target: str) -> None:
 OWNER_FILE = "owner.pid"
 
 
-def abandoned_trees(porcelain: str, owner_alive: Callable[[str], bool]) -> List[str]:
+def abandoned_trees(porcelain: str, alive: Callable[[str], bool]) -> List[str]:
     """The temporary checkouts (`<tmp.X>/tree`, `git worktree list --porcelain`) whose hook run is gone: one killed
     with SIGKILL runs no cleanup and leaves a detached worktree that reads as an unlanded orphan."""
     trees = [t for t in re.findall(r"(?m)^worktree (.*)$", porcelain) if t.endswith("/tree")]
     return [t for t in trees if os.path.basename(os.path.dirname(t)).startswith("tmp.")
-            and not owner_alive(os.path.dirname(t))]
+            and not alive(os.path.dirname(t))]
+
+
+def owner_pid(repo: Repo, tmp: str) -> str:
+    """The pid in `tmp`'s owner file ("" when it has none)."""
+    file = f"{tmp}/{OWNER_FILE}"
+    return repo.files.read_text(file).strip() if repo.files.is_file(file) else ""
 
 
 def owner_alive(repo: Repo, tmp: str) -> bool:
     """Whether the process named in `tmp`'s owner file lives (none named: it does not)."""
-    try:
-        pid = repo.files.read_text(f"{tmp}/{OWNER_FILE}").strip()
-    except OSError:
-        return False
+    pid = owner_pid(repo, tmp)
     return pid.isdigit() and machine.output(["kill", "-0", pid])[0] == 0
 
 
