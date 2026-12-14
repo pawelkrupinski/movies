@@ -1435,6 +1435,7 @@ services.cinemas.uk.DigiticketsCinemaParser	collaborator
 services.cinemas.uk.ElectricCinemaClient	collaborator
 services.cinemas.uk.ElectricCinemaId$package	data
 services.cinemas.uk.ElectricCinemaParser	collaborator
+services.cinemas.uk.ElectricCinemaWire	data
 services.cinemas.uk.EventsCalendarCinemaClient	collaborator
 services.cinemas.uk.EventsCalendarCinemaParser	collaborator
 services.cinemas.uk.FestivalDraytonClient	collaborator
@@ -1461,6 +1462,7 @@ services.cinemas.uk.ImcCinemasParser	collaborator
 services.cinemas.uk.IndyClient	collaborator
 services.cinemas.uk.IndyShowingsParser	collaborator
 services.cinemas.uk.IndySiteId$package	data
+services.cinemas.uk.IndyWire	collaborator
 services.cinemas.uk.JacroAnswerWire	data
 services.cinemas.uk.JacroCinemaId$package	data
 services.cinemas.uk.JacroFilmPage	collaborator
@@ -1470,6 +1472,7 @@ services.cinemas.uk.KingsLynnCornExchangeClient	collaborator
 services.cinemas.uk.KingsLynnCornExchangeParser	collaborator
 services.cinemas.uk.KinoDigitalClient	collaborator
 services.cinemas.uk.KinoDigitalParser	collaborator
+services.cinemas.uk.KinoDigitalWire	collaborator
 services.cinemas.uk.KinoTeatrClient	collaborator
 services.cinemas.uk.KinoTeatrParser	collaborator
 services.cinemas.uk.LeighFilmFactoryClient	collaborator
@@ -1520,6 +1523,7 @@ services.cinemas.uk.RoyaltyBownessClient	collaborator
 services.cinemas.uk.RoyaltyBownessParser	collaborator
 services.cinemas.uk.SaffronScreenClient	collaborator
 services.cinemas.uk.SaffronScreenParser	collaborator
+services.cinemas.uk.SaffronScreenWire	collaborator
 services.cinemas.uk.SavoyClient	collaborator
 services.cinemas.uk.SavoyFilmBlocks	data
 services.cinemas.uk.ScottCinemasClient	collaborator
@@ -3092,7 +3096,7 @@ tools.WarmedRetry	data
 tools.WarnedRead	collaborator
 tools.WhenFull	collaborator
 tools.Whitespace	data
-tools.WireReads	data
+tools.WireReads	collaborator
 tools.concurrent.AtomicState	data
 tools.concurrent.BackgroundRefreshed	data
 tools.concurrent.ExpiringSnapshot	data

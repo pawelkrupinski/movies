@@ -94,7 +94,7 @@ object IndyShowingsParser {
       cast       = names(film.starring),
       director   = names(film.directedBy),
       showtimes  = showtimes,
-      trailerUrl = film.trailerYoutubeId.map("https://www.youtube.com/watch?v=" + _),
+      trailerUrl = film.trailerVideo.map("https://www.youtube.com/watch?v=" + _),
       ageRating  = film.rating.flatMap(AgeRating.normalize),
       externalIds = tmdbIdOf(film, title).map(CatalogueSources.Indy -> _).toMap
     )
@@ -108,7 +108,7 @@ object IndyShowingsParser {
    *  ([[MultiFilmBill.billsTwoWholeWorksIn]]): "The Gruffalo + The Gruffalo's Child" carries 28118, The Gruffalo (2009) alone,
    *  while a "+ Live Organ" or "+ Q&A" joins no second film and keeps its id. */
   private def tmdbIdOf(film: Film, title: String): Option[String] =
-    film.tmdbId.filter(_.forall(_.isDigit)).filterNot(_ => RelayBanner.billed(title) || MultiFilmBill.billsTwoWholeWorksIn(title))
+    film.tmdbRef.filter(_.forall(_.isDigit)).filterNot(_ => RelayBanner.billed(title) || MultiFilmBill.billsTwoWholeWorksIn(title))
 
   private val ImageHost = "https://indy-systems.imgix.net"
 

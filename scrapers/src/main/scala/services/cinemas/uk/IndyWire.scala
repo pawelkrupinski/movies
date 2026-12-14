@@ -12,7 +12,7 @@ object IndyWire {
   /** A film as a showing carries it: its key (`id`, as sent), its name, its credits and everything the page prints. Credit lines stay one comma-separated text. */
   final case class Film(key: Option[String], name: Option[String], duration: Option[Int], releaseDate: Option[String], countryOfOrigin: Option[String], genre: Option[String],
                         posterImage: Option[String], urlSlug: Option[String], synopsis: Option[String], starring: Option[String], directedBy: Option[String],
-                        trailerYoutubeId: Option[String], rating: Option[String], tmdbId: Option[String])
+                        trailerVideo: Option[String], rating: Option[String], tmdbRef: Option[String])
 
   /** A badge of a showing: its title. */
   final case class Badge(title: Option[String])
