@@ -8,7 +8,7 @@ import scala.reflect.ClassTag
 
 /**
  * JSON response bodies, each parsed once where two readers read the same body: the identity store's normalizing
- * fetch reads a TMDB response to file it (`NormalizingHttpFetch`), then hands the very same `String` to the client
+ * fetch reads a TMDB response to file it (`ReplyTap`), then hands the very same `String` to the client
  * that asked, which read it again. A film record's two responses carry its whole cast and crew, and parsing each
  * twice was a quarter of a US take-up's CPU (JFR; the parse is ~90% of reading a film body, its decode into a wire
  * class the rest). Readers ask for the wire class they read ([[decoded]]); the first reader may decode the classes its

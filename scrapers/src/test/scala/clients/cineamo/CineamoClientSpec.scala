@@ -1,7 +1,7 @@
 package clients.cineamo
 
 import clients.tools.ListedFilms.*
-import clients.tools.{FakeHttpFetch, WriteCineamo}
+import clients.tools.{FakeHttpFetch, PatchedHttpFetch, WriteCineamo}
 import models.GermanCinema
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,7 +10,7 @@ import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CineamoClient, ListingReads}
 import services.identity.measures.SourceReliability
 import services.identity.vocabulary.CatalogueId
-import tools.{GetOnlyHttpFetch, HttpFetch}
+import tools.{GetOnlyHttpFetch, HttpFetch, RequestJournal}
 
 import java.io.IOException
 import java.time.{LocalDate, LocalDateTime}
@@ -22,16 +22,11 @@ class CineamoClientSpec extends AnyFlatSpec with Matchers {
   private val Today  = LocalDate.of(2026, 10, 11)
   private val venues = WriteCineamo.Venues.toMap
 
-  /** Counts the pages asked for, and fails the ones `failing` names. */
-  private class Counting(inner: HttpFetch, failing: Int => Boolean = _ => false) extends GetOnlyHttpFetch {
-    val pages = new tools.Collected[Int]
-    def get(url: String): String = {
-      val page = url.split("page=")(1).toInt
-      pages += page
-      if (failing(page)) throw new IOException(s"page $page refused")
-      inner.get(url)
-    }
-  }
+  private def pageOf(url: String): Int = url.split("page=")(1).toInt
+
+  /** The recorded programme, with page `page` refused. */
+  private def refusing(page: Int) =
+    new PatchedHttpFetch(new FakeHttpFetch("cineamo"))({ case url if pageOf(url) == page => throw new IOException(s"page $page refused") })
 
   private def client(name: String, fetch: HttpFetch = new FakeHttpFetch("cineamo")) =
     new CineamoClient(fetch, venues(name), new GermanCinema(name, name), today = Today)
@@ -42,20 +37,20 @@ class CineamoClientSpec extends AnyFlatSpec with Matchers {
   // Babylon Mitte is why Germany chooses a source per venue: Filmstarts lists 23 of its
   // shows in the next fortnight, Cineamo 52 — and Cineamo's run to June 2027.
   "CineamoClient" should "read every page of Babylon Mitte's programme, eight months of it" in {
-    val fetch  = new Counting(new FakeHttpFetch("cineamo"))
+    val fetch  = new RequestJournal(new FakeHttpFetch("cineamo"))
     val movies = client("Babylon (Mitte)", fetch).fetch()
-    fetch.pages.toSeq.toSet shouldBe (1 to 12).toSet
+    fetch.gets.map(pageOf).toSet shouldBe (1 to 12).toSet
     movies.flatMap(_.showtimes) should have size 114
     movies.flatMap(_.showtimes).count(_.dateTime.toLocalDate.isBefore(Today.plusDays(14))) shouldBe 52
     movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max shouldBe LocalDate.of(2027, 6, 12)
   }
 
   it should "fail the scrape when the first page cannot be read" in {
-    an[IOException] should be thrownBy client("Babylon (Mitte)", new Counting(new FakeHttpFetch("cineamo"), _ == 1)).fetch()
+    an[IOException] should be thrownBy client("Babylon (Mitte)", refusing(1)).fetch()
   }
 
   it should "keep the pages that answered when a later one fails, and mark the listing incomplete" in {
-    val (movies, reads) = ListingReads.during(client("Babylon (Mitte)", new Counting(new FakeHttpFetch("cineamo"), _ == 5)).fetch())
+    val (movies, reads) = ListingReads.during(client("Babylon (Mitte)", refusing(5)).fetch())
     movies.flatMap(_.showtimes) should have size 104
     reads.complete shouldBe false
   }

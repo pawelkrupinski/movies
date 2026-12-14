@@ -1,14 +1,14 @@
 package clients.biletyna
 
 import _root_.tools.DedicatedThreads
-import clients.tools.{FakeHttpFetch, PatchedHttpFetch, RequestLogHttpFetch}
+import clients.tools.{FakeHttpFetch, PatchedHttpFetch}
 import com.github.benmanes.caffeine.cache.Ticker
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{BiletynaClient, BiletynaNationalFeed, BiletynaPlacePage}
-import tools.HttpFetch
+import tools.{HttpFetch, RequestJournal}
 
 import java.util.concurrent.{CountDownLatch, Executor, TimeUnit}
 import java.util.concurrent.atomic.AtomicLong
@@ -46,14 +46,14 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read the feed once for every venue scraped inside its TTL, and never a place page" in {
-    val http = new RequestLogHttpFetch(new FakeHttpFetch("biletyna-national"))
+    val http = new RequestJournal(new FakeHttpFetch("biletyna-national"))
     val feed = feedOver(http)
     for ((cinema, page) <- venues) new BiletynaClient(http, page, cinema, nationalFeed = Some(feed)).fetch()
     http.gets.toSeq shouldBe (1 to 7).map(BiletynaNationalFeed.pageUrl)
   }
 
   it should "read the feed again once its TTL has passed" in {
-    val http  = new RequestLogHttpFetch(new FakeHttpFetch("biletyna-national"))
+    val http  = new RequestJournal(new FakeHttpFetch("biletyna-national"))
     val now   = new AtomicLong(0L)
     val feed  = feedOver(http, () => now.get)
     val (cinema, page) = venues.head
@@ -73,7 +73,7 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not cost every other venue in the window the same failed feed read" in {
-    val http = new RequestLogHttpFetch(new FakeHttpFetch("filmweb-only-switch"))
+    val http = new RequestJournal(new FakeHttpFetch("filmweb-only-switch"))
     val now  = new AtomicLong(0L)
     val feed = feedOver(http, () => now.get)
     for ((cinema, page) <- venues) new BiletynaClient(http, page, cinema, nationalFeed = Some(feed)).fetch()
@@ -105,7 +105,7 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
   }
 
   "a venue the feed files nothing under" should "be read off its own place page" in {
-    val http = new RequestLogHttpFetch(new FakeHttpFetch("biletyna-national"))
+    val http = new RequestJournal(new FakeHttpFetch("biletyna-national"))
     val feed = new BiletynaNationalFeed(http, Set.empty, onTheCaller)   // knows none of our halls
     val (cinema, page) = venues.head
     new BiletynaClient(http, page, cinema, nationalFeed = Some(feed)).fetch() should not be empty
@@ -119,7 +119,7 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
   "a venue scraped while the feed is being read" should "be read off its own place page, not wait for the feed" in {
     val replay  = new FakeHttpFetch("biletyna-national")
     val release = new CountDownLatch(1)
-    val http    = new RequestLogHttpFetch(new PatchedHttpFetch(replay)({
+    val http    = new RequestJournal(new PatchedHttpFetch(replay)({
       case url if url.startsWith("https://biletyna.pl/ajax/events?ipp=") => release.await(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); replay.get(url)
     }))
     val now   = new AtomicLong(0L)

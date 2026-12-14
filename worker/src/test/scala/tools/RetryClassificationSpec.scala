@@ -1,7 +1,7 @@
 package tools
 
 import services.UptimeSampling
-import clients.tools.{ConstantHttpFetch, FailingHttpFetch, RequestLogHttpFetch}
+import clients.tools.{ConstantHttpFetch, FailingHttpFetch}
 import com.mongodb.MongoWriteException
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -95,10 +95,10 @@ class RetryClassificationSpec extends AnyFlatSpec with Matchers {
    *  this way every time: a provider failure must never end the chain nor stop the next
    *  route answering, however often it repeats. */
   private def fallsThroughProxyLeg(failure: Throwable): Boolean = {
-    val fallback = new RequestLogHttpFetch(new ConstantHttpFetch("ok"))
+    val fallback = new RequestJournal(new ConstantHttpFetch("ok"))
     val chain   = ProxyChain.proxyPrimary(IndexedSeq(throwing(failure)), fallback, SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen)
     val answers = (1 to 10).map(_ => Try(chain.get(Url)).toOption)
-    answers.forall(_.contains("ok")) && fallback.calls.size == 10 &&
+    answers.forall(_.contains("ok")) && fallback.size == 10 &&
       !failure.isInstanceOf[HttpStatusException] && !ReadOutcome.isAbsent(failure)
   }
 

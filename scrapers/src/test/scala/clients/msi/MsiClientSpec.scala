@@ -3,9 +3,9 @@ package clients.msi
 import clients.tools.ListedFilms.*
 import models._
 import org.scalatest.prop.TableDrivenPropertyChecks
-import clients.tools.{FailingHttpFetch, FakeHttpFetch, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.OptionValues
-import tools.HttpStatusException
+import tools.{HttpStatusException, RequestJournal}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
@@ -482,7 +482,7 @@ class MsiClientSpec
   // 2026-11-12, cookies or not). A portal whose month page names no feed is not asked
   // for one — asking cost a request and an INFO line on every scrape, 48 a day.
   it should "not ask for labels a portal's month page names no feed for" in {
-    val requests = new RequestLogHttpFetch(new FakeHttpFetch("kino-max-swiebodzin"))
+    val requests = new RequestJournal(new FakeHttpFetch("kino-max-swiebodzin"))
     val movies = new MsiClient(requests, "https://repertuar.maxkino.eu", KinoMaxKino, today = LocalDate.of(2026, 6, 21)).fetch()
     movies should not be empty
     requests.gets.filter(_.endsWith("/Repertoire/GetShortEventsWithFilters")) shouldBe empty

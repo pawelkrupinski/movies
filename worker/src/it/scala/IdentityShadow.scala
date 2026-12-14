@@ -22,18 +22,9 @@ object IdentityShadow {
 
   // ── corpora ───────────────────────────────────────────────────────────────────────────
 
-  /** Every request the resolver made, counted — the cost column. */
-  final class CountingFetch(inner: HttpFetch) extends HttpFetch {
-    val requests = new java.util.concurrent.atomic.AtomicLong()
-    override def get(url: String): String = { requests.incrementAndGet(); inner.get(url) }
-    override def get(url: String, headers: Map[String, String]): String = { requests.incrementAndGet(); inner.get(url, headers) }
-    override def getBytes(url: String): Array[Byte] = { requests.incrementAndGet(); inner.getBytes(url) }
-    override def post(url: String, body: String, contentType: String): String = { requests.incrementAndGet(); inner.post(url, body, contentType) }
-  }
-
   /** `misses` counts every request the recording could not answer, each time it is asked — so a
    *  lookup that meets a gap is `Unknown` however often the gap was met before. */
-  final class Corpus(val label: String, val country: Country, val rows: Seq[ArchivedScrape], rawFetch: HttpFetch,
+  final class Corpus(val label: String, val country: Country, val rows: Seq[ArchivedScrape], val fetch: HttpFetch,
                      val misses: () => Long, val missedKeys: () => Seq[String],
                      /** The TMDB and IMDb answers read live in place of the recording's gaps ([[LiveGapLeaf.answered]]). */
                      val liveAnswers: () => Map[String, String] = () => Map.empty,
@@ -42,7 +33,6 @@ object IdentityShadow {
     /** How the lookups tell a gap from an answer: by the replay's one counter, lookups taking turns. */
     def gaps: TmdbIdentityLookups.Gaps = RecordedCorpus.CountedGaps(misses)
     val normalizer: TitleNormalizer = TitleNormalizer.forCountry(country)
-    val fetch = new CountingFetch(rawFetch)
     def isHardCluster: Boolean = label.startsWith("hc-")
   }
 

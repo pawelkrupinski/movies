@@ -22,7 +22,7 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
 /**
  * The model's lookups answered from what it keeps first (`stored`: its normalized TMDB store and the
  * venues' enriched details), and only a TMDB or IMDb question the store has no answer to asked `live`
- * — through the fetch that files its answer into the store (`NormalizingHttpFetch`), then read back from
+ * — through the fetch that files its answer into the store (`ReplyTap`), then read back from
  * there. A live ask is the `live` path of `kinowo_worker_http_total`. Each ask's lookups are built over its own
  * [[LiveAsks.Requests]] (`live`), which say whether its read failed and against which host.
  *

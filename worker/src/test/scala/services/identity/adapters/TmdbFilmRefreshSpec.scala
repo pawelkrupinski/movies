@@ -1,7 +1,8 @@
 package services.identity
 package adapters
 
-import services.lookupfill.{NormalizingHttpFetch, TmdbFilmRefresh, TmdbNormalizer}
+import tools.ReplyTap
+import services.lookupfill.{TmdbFilmRefresh, TmdbNormalizer}
 import services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.HttpTmdbClient
 import models.{KinoMuza, Kinoteka, TmdbId}
@@ -51,7 +52,7 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
     val store   = new TmdbStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned)
     val changed = mutable.Buffer.empty[String]
     store.onChanged(changed += _)
-    val refresh = new TmdbFilmRefresh(new NormalizingHttpFetch(tmdb, new TmdbNormalizer(store)),
+    val refresh = new TmdbFilmRefresh(new ReplyTap(tmdb, new TmdbNormalizer(store)),
       TmdbFilmRefresh.liveLookups(new HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k")))),
       families = () => Option.when(modelUp)(TmdbFilmRefresh.Family.of(questions, Seq(oczy, zar, lalka, banner))),
       fold = services.titles.TitleNormalizer.forCountry(models.Country.Poland).sanitize)

@@ -4,7 +4,7 @@ import clients.{HttpTmdbClient, TmdbClient}
 import services.UptimeSampling
 import services.enrichment.{FilmwebClient, ImdbClient, ImdbSearch, LetterboxdClient, LetterboxdIdResolver, MetacriticClient, MongoOmdbBudget, OMDbClient, OmdbBudget, RottenTomatoesClient, WikidataClient}
 import services.metrics.worker.WorkerHttpMetrics
-import tools.{CircuitBreakerMeter, FleetHostPace, GetFailures, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, HttpTelemetry, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, OutcomeCounting, PacedHttpFetch, RealHttpFetch, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
+import tools.{CircuitBreakerMeter, FleetHostPace, GetFailures, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, HttpTelemetry, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, OutcomeCounting, PacedHttpFetch, RealHttpFetch, ReplyTap, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
 
 /** The two phase-labelled HTTP chains over ONE wire leaf, and the third-party
  *  metadata / rating / resolution clients that draw from the `enrich` one.
@@ -133,7 +133,7 @@ trait HttpWiring { self: WorkerWiring =>
   // fill, the model's live gap). Wrapped OUTSIDE the chain, so what is filed is what the
   // pipeline itself received — a replayed fixture, a remembered verdict or the wire.
   lazy val identityLookupFetch: HttpFetch =
-    new services.lookupfill.NormalizingHttpFetch(enrichmentFetch, identityTmdbNormalizer)
+    new ReplyTap(enrichmentFetch, identityTmdbNormalizer)
 
   // ── External API clients ──────────────────────────────────────────────────
   // All draw from the `enrich` phase (the TMDB client through `identityLookupFetch`), apart from

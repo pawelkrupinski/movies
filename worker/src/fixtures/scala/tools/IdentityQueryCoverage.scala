@@ -1,10 +1,6 @@
 package tools
 
-import tools.concurrent.SerialRunner
-
 import models.{ArchivedScrape, Country}
-
-import scala.collection.mutable
 
 /**
  * The identity program's PHASE-1 GATE (docs/design/identity-resolver.md, "Phase 1"): what
@@ -61,31 +57,20 @@ object IdentityQueryCoverage {
       requests.size, requests.size - gaps.size, gaps, requests.filterNot(missed))
   }
 
-  /** Every request through `inner`, filed under the lookup running when it was made. */
-  final class RequestLog(inner: HttpFetch) extends HttpFetch {
-    private val pending  = mutable.ArrayBuffer.empty[Request]
-    private val finished = mutable.ArrayBuffer.empty[(String, Seq[Request])]
-    private val filing   = new SerialRunner
+  /** One journalled request, as the coverage files it. */
+  def request(entry: RequestJournal.Entry): Request = {
+    val query = LookupQuery.of(entry.method, entry.url, entry.body)
+    Request(query.key, clients.tools.RecordingHttpFetch.fixtureKey(entry.url, entry.body, foldYear = false), query.host,
+      failedRead = entry.failure.exists(e => !CachedResponse.failureOf(e, entry.method).definitive))
+  }
 
-    private def note[A](method: String, url: String, body: Option[String])(call: => A): A = {
-      val query   = LookupQuery.of(method, url, body)
-      val outcome = scala.util.Try(call)
-      val failed  = outcome.failed.toOption.exists(e => !CachedResponse.failureOf(e, method).definitive)
-      filing.run {
-        pending += Request(query.key, clients.tools.RecordingHttpFetch.fixtureKey(url, body, foldYear = false), query.host, failed)
-      }
-      outcome.get
-    }
+  /** The requests `journal` writes down, filed under the lookup running when each was made. */
+  final class LookupRequests(journal: RequestJournal) {
+    private val finished = new java.util.concurrent.ConcurrentLinkedQueue[(String, Seq[Request])]()
 
     /** Close the running lookup: every request since the last cut is its. */
-    def cut(lookup: String): Unit = filing.run { finished += lookup -> pending.toSeq; pending.clear() }
-    def byLookup: Seq[(String, Seq[Request])] = filing.run(finished.toSeq)
-
-    override def get(url: String): String = note("GET", url, None)(inner.get(url))
-    override def get(url: String, headers: Map[String, String]): String = note("GET", url, None)(inner.get(url, headers))
-    override def getBytes(url: String): Array[Byte] = note("BYTES", url, None)(inner.getBytes(url))
-    override def post(url: String, body: String, contentType: String): String =
-      note("POST", url, Some(body))(inner.post(url, body, contentType))
+    def cut(lookup: String): Unit = { finished.add(lookup -> journal.drain().map(request)); () }
+    def byLookup: Seq[(String, Seq[Request])] = { import scala.jdk.CollectionConverters.*; finished.asScala.toSeq }
   }
 
   /** Run the resolver's query set over `rows` against `fetch` — the recording under test — and
@@ -93,9 +78,10 @@ object IdentityQueryCoverage {
    *  goes reports all of them. */
   def measure(label: String, country: Country, storage: ConvergenceStorage, rows: Seq[ArchivedScrape],
               fetch: HttpFetch, missed: () => Request => Boolean): (Coverage, IdentityLookupSweep.Summary) = {
-    val log     = new RequestLog(fetch)
-    val wiring  = FetchReplayWiring(country, storage, rows, log)
-    val summary = IdentityLookupSweep.over(wiring, log.cut)
-    (of(label, log.byLookup, missed()), summary)
+    val journal = new RequestJournal(fetch)
+    val lookups = new LookupRequests(journal)
+    val wiring  = FetchReplayWiring(country, storage, rows, journal)
+    val summary = IdentityLookupSweep.over(wiring, lookups.cut)
+    (of(label, lookups.byLookup, missed()), summary)
   }
 }

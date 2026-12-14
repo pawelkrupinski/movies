@@ -1,16 +1,13 @@
 package diagnostics
 
-
-import tools.FetchedPage
-import tools.HttpStatusException
-import tools.SpecClock
+import tools.{FetchedPage, HttpStatusException, RequestJournal, SpecClock}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.roster.ChainDirectory.Multikino
 import services.cinemas.roster.RosterSourceReader
 import services.cinemas.roster.RosterFinding.DirectoryNotRead
 
-import clients.tools.{RequestLogHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.ScriptedByUrlHttpFetch
 
 /** The roster audit's route to the chains' own venue lists: GitHub's runner
  *  IPs are Cloudflare-403'd by Multikino (run 35910520576, 2026-09-23), so with
@@ -18,7 +15,7 @@ import clients.tools.{RequestLogHttpFetch, ScriptedByUrlHttpFetch}
  *  list still unread after that fails the run instead of passing with a note. */
 class ChainListEgressSpec extends AnyFlatSpec with Matchers {
 
-  private def recording(answer: String => String) = new RequestLogHttpFetch(new ScriptedByUrlHttpFetch(answer))
+  private def recording(answer: String => String) = new RequestJournal(new ScriptedByUrlHttpFetch(answer))
   private def blocked(url: String): String = throw new HttpStatusException(403, "GET", url, None)
   private val listUrl = "https://www.multikino.pl/api/microservice/showings/cinemas"
   private val unread  = DirectoryNotRead("Multikino", 38, "HttpStatusException: HTTP 403")

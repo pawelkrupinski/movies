@@ -12,7 +12,7 @@ import clients.TmdbClient
 import play.api.Logging
 import services.identity.vocabulary.{AnswersChanged, Question}
 import settings.IdentityLookupFillRate
-import tools.{ForwardingHttpFetch, HttpFailureKind, HttpFailureKinds, HttpFetch}
+import tools.{ForwardingHttpFetch, HttpFailureKind, HttpFailureKinds, HttpFetch, ReplyTap}
 
 /** One fill round's live asks: at most `allowance`, each but the first on its own turn of the round's pace (`turns`),
  *  and none to a host after it overloaded. `deferred` counts the gaps it had no budget left for. Single-threaded by
@@ -124,7 +124,7 @@ object LookupFillLiveFetch {
 
 /** A fill round's lookups, built over its `budget` ([[over]]): every request through `liveFetch` (the pipeline's shared
  *  lookup chain) within that budget ([[LookupFillLiveFetch]]), its answer normalized into the model's TMDB store
- *  (`normalizer`, [[NormalizingHttpFetch]]), asked by TMDB (`tmdb` over that fetch) and IMDb
+ *  (`normalizer`, [[ReplyTap]]), asked by TMDB (`tmdb` over that fetch) and IMDb
  *  ([[TmdbIdentityLookups.live]]). */
 final class LookupFillChain(tmdb: HttpFetch => TmdbClient, liveFetch: HttpFetch, normalizer: TmdbNormalizer,
                             turns: FiniteDuration => tools.Turns) {
@@ -134,7 +134,7 @@ final class LookupFillChain(tmdb: HttpFetch => TmdbClient, liveFetch: HttpFetch,
 
   /** One round's TMDB client and lookups over `budget`. */
   def over(budget: LookupFillBudget): LookupFillAsker = {
-    val fetch  = new NormalizingHttpFetch(new LookupFillLiveFetch(liveFetch, budget), normalizer)
+    val fetch  = new ReplyTap(new LookupFillLiveFetch(liveFetch, budget), normalizer)
     val client = tmdb(fetch)
     LookupFillAsker(client, TmdbIdentityLookups.live(client, fetch))
   }

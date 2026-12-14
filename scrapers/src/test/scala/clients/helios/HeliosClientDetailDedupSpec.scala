@@ -1,9 +1,9 @@
 package clients.helios
 
 import org.scalatest.matchers.should.Matchers
-import clients.tools.{FakeHttpFetch, RequestLogHttpFetch}
+import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
-import tools.CachingDetailFetch
+import tools.{CachingDetailFetch, RequestJournal}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.HeliosClient
 
@@ -18,10 +18,10 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  */
 class HeliosClientDetailDedupSpec extends AnyFlatSpec with Matchers {
 
-  private def logged() = new RequestLogHttpFetch(new FakeHttpFetch("helios/rest-enrichment"))
+  private def logged() = new RequestJournal(new FakeHttpFetch("helios/rest-enrichment"))
 
   /** GETs that hit the per-film detail endpoint. */
-  private def movieGets(http: RequestLogHttpFetch) = http.gets.count(_.contains("/api/movie/"))
+  private def movieGets(http: RequestJournal) = http.gets.count(_.contains("/api/movie/"))
 
   "Two Helios locations sharing one detail cache" should "fetch each film's detail only once" in {
     val http         = logged()

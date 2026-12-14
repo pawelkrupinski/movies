@@ -6,10 +6,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.KinoprogrammClient
-import tools.{GetOnlyHttpFetch, HttpFetch}
+import tools.{GetOnlyHttpFetch, RequestJournal}
 
 import java.time.{LocalDate, LocalDateTime}
-import scala.collection.mutable.ListBuffer
 
 /** Replays two venues' real kinoprogramm.com weeks, recorded on 2026-09-26 by
  *  [[WriteKinoprogramm]]: CineStar Kulturbrauerei (a multiplex) and 3001 Kino — and
@@ -21,18 +20,13 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   private def cinema(theaterId: String): Cinema =
     WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId(theaterId))
 
-  private class Counting(inner: HttpFetch) extends GetOnlyHttpFetch {
-    val urls = ListBuffer.empty[String]
-    def get(url: String): String = { urls += url; inner.get(url) }
-  }
-
   // Film catalogue pages replay apart from the weeks, so the walk's URL counts stay the weeks'.
   private val filmPages = new FakeHttpFetch("kinoprogramm")
 
   private def scrape(theaterId: String) = {
-    val fetch  = new Counting(new FakeHttpFetch("kinoprogramm"))
+    val fetch  = new RequestJournal(new FakeHttpFetch("kinoprogramm"))
     val movies = new KinoprogrammClient(fetch, paths(theaterId), cinema(theaterId), today = Today, filmPages = filmPages).fetch()
-    (movies, fetch.urls.toList)
+    (movies, fetch.gets.toList)
   }
 
   private lazy val (cineStar, cineStarUrls) = scrape("A0738")
@@ -94,11 +88,11 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   // The catalogue page is the same for every venue, and the composition root's cache dedupes
   // it across them; within one scrape a film listed every week is still asked once.
   it should "read each film's catalogue page once, on the film's own path" in {
-    val asked = new Counting(filmPages)
+    val asked = new RequestJournal(filmPages)
     new KinoprogrammClient(new FakeHttpFetch("kinoprogramm"), paths("A0738"), cinema("A0738"), today = Today, filmPages = asked).fetch()
-    asked.urls.distinct should have size asked.urls.size.toLong
-    asked.urls should have size cineStar.size.toLong
-    asked.urls should contain ("https://www.kinoprogramm.com/kinofilm/spiderman:-brand-new-day-406580")
+    asked.gets.distinct should have size asked.gets.size.toLong
+    asked.gets should have size cineStar.size.toLong
+    asked.gets should contain ("https://www.kinoprogramm.com/kinofilm/spiderman:-brand-new-day-406580")
   }
 
   // The fallback exists for the showtimes; a catalogue page that cannot be read costs the

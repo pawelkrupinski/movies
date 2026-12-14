@@ -5,8 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.{HttpTmdbClient, TmdbResponses}
 import play.api.libs.json.{JsArray, Json}
-import clients.tools.{FixtureFile, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
-import tools.HttpFetch
+import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
+import tools.{HttpFetch, RequestJournal}
 
 import java.util.Locale
 
@@ -35,7 +35,7 @@ class TmdbReleaseDatesClientSpec extends AnyFlatSpec with Matchers {
 
   /** Replays the recorded payload for the release-dates URL and records every URL asked
    *  for, so the request COUNT is observable and not just the parse. */
-  private def recording(responses: Map[String => Boolean, String]) = new RequestLogHttpFetch(new ScriptedByUrlHttpFetch(url =>
+  private def recording(responses: Map[String => Boolean, String]) = new RequestJournal(new ScriptedByUrlHttpFetch(url =>
     responses.collectFirst { case (matches, body) if matches(url) => body }
       .getOrElse(throw new java.io.FileNotFoundException(url))))
 

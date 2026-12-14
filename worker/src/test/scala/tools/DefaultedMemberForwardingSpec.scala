@@ -60,13 +60,15 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       // Counts the changes sweep's requests against its per-minute allowance.
       classOf[services.lookupfill.TmdbChangesSweep.CountingFetch] -> ((d: HttpFetch) =>
         new services.lookupfill.TmdbChangesSweep.CountingFetch(d)),
+      // Writes down each request that passes.
+      classOf[RequestJournal] -> ((d: HttpFetch) => new RequestJournal(d)),
       // Counts a live ask's failed reads into its own requests, so a gap whose read failed is asked again on the failure backoff.
       classOf[services.lookupfill.LiveAsks.Counted] -> ((d: HttpFetch) => new services.lookupfill.LiveAsks.Counted(d, new services.lookupfill.LiveAsks.Requests)),
       // Asks a recoverable failure again on the spot.
       classOf[RetryingHttpFetch] -> ((d: HttpFetch) => new RetryingHttpFetch(d, _ => ())),
-      // Normalizes what it sees into a store as a side effect; every call reaches the fetch it decorates.
-      classOf[services.lookupfill.NormalizingHttpFetch] -> ((d: HttpFetch) =>
-        new services.lookupfill.NormalizingHttpFetch(d, new services.lookupfill.TmdbNormalizer(
+      // Hands each reply to a listener (the TMDB normalizer files it into a store); every call reaches the fetch it decorates.
+      classOf[ReplyTap] -> ((d: HttpFetch) =>
+        new ReplyTap(d, new services.lookupfill.TmdbNormalizer(
           new services.tmdb.TmdbStore(new services.tmdb.InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)))))
     ),
     mayInherit =
@@ -76,7 +78,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
           classOf[MemoizedHttpFetch], classOf[CachingDetailFetch], classOf[MongoCachingDetailFetch],
           classOf[StickyShardHttpFetch],
           classOf[FallbackHttpFetch], classOf[SessionWarmingHttpFetch], classOf[services.lookupfill.LookupFillLiveFetch],
-          classOf[services.lookupfill.NormalizingHttpFetch], classOf[services.lookupfill.TmdbChangesSweep.CountingFetch],
+          classOf[ReplyTap], classOf[RequestJournal], classOf[services.lookupfill.TmdbChangesSweep.CountingFetch],
           classOf[services.lookupfill.LiveAsks.Counted], classOf[RetryingHttpFetch])
         .map(c => (c: Class[?], getAsync) -> "the default async get goes through the decorator's own get").toMap ++
       Map(

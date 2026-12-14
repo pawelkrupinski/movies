@@ -17,12 +17,13 @@ class IdentityQueryCoverageSpec extends AnyFlatSpec with Matchers {
   }
 
   "the request log" should "file every request under the lookup running when it was made" in {
-    val log = new RequestLog(Answers)
-    log.get("https://api.themoviedb.org/3/search/movie?query=Belle&api_key=K")
-    log.get("https://api.themoviedb.org/3/movie/1/credits?api_key=K")
+    val fetch = new RequestJournal(Answers)
+    val log   = new LookupRequests(fetch)
+    fetch.get("https://api.themoviedb.org/3/search/movie?query=Belle&api_key=K")
+    fetch.get("https://api.themoviedb.org/3/movie/1/credits?api_key=K")
     log.cut("resolve Belle")
     log.cut("resolve nothing-asked")
-    log.post("https://api.graphql.imdb.com/", "{q}", "application/json")
+    fetch.post("https://api.graphql.imdb.com/", "{q}", "application/json")
     log.cut("resolve IMDb")
     log.byLookup.map { case (l, rs) => l -> rs.map(_.host) } shouldBe Seq(
       "resolve Belle"         -> Seq("api.themoviedb.org", "api.themoviedb.org"),
@@ -32,9 +33,10 @@ class IdentityQueryCoverageSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "mark a request answered only by a failed read, and rethrow what the recording answered" in {
-    val log = new RequestLog(Answers)
-    intercept[HttpStatusException](log.get("https://www.cineworld.co.uk/api/blocked")).code shouldBe 403
-    intercept[HttpStatusException](log.get("https://api.themoviedb.org/3/movie/gone")).code shouldBe 404
+    val fetch = new RequestJournal(Answers)
+    val log   = new LookupRequests(fetch)
+    intercept[HttpStatusException](fetch.get("https://www.cineworld.co.uk/api/blocked")).code shouldBe 403
+    intercept[HttpStatusException](fetch.get("https://api.themoviedb.org/3/movie/gone")).code shouldBe 404
     log.cut("detail")
     log.byLookup.head._2.map(_.failedRead) shouldBe Seq(true, false)
     val c = IdentityQueryCoverage.of("uk", log.byLookup, missed = _ => false)

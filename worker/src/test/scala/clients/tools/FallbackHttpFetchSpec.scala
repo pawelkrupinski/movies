@@ -2,7 +2,7 @@ package clients.tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{FallbackHttpFetch, HttpFetch, RoutingHttpFetch}
+import tools.{FallbackHttpFetch, HttpFetch, RequestJournal, RoutingHttpFetch}
 
 import scala.collection.mutable
 
@@ -16,12 +16,12 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
   private def boom(message: String): HttpFetch = new FailingHttpFetch((_, _) => new RuntimeException(message))
 
   "FallbackHttpFetch" should "return the first backend's body when it succeeds" in {
-    val primary   = new RequestLogHttpFetch(ok("primary-body"))
-    val secondary = new RequestLogHttpFetch(ok("secondary-body"))
+    val primary   = new RequestJournal(ok("primary-body"))
+    val secondary = new RequestJournal(ok("secondary-body"))
     val chain = new FallbackHttpFetch(Seq("primary" -> primary, "secondary" -> secondary), _root_.tools.SpecStopwatch.Frozen)
     chain.get("https://example") shouldBe "primary-body"
     primary.gets shouldBe Seq("https://example")
-    secondary.calls shouldBe empty  // secondary never consulted
+    secondary.entries shouldBe empty  // secondary never consulted
   }
 
   it should "roll over to the next backend when the first throws" in {
@@ -34,11 +34,11 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
   // interrupted call went on to ask the next one, its interrupt spent.
   it should "not roll over on an interrupt or a fatal error, which go to the caller as they came" in {
     Seq[Throwable](new InterruptedException("stopping"), new StackOverflowError()).foreach { thrown =>
-      val secondary = new RequestLogHttpFetch(ok("from-secondary"))
+      val secondary = new RequestJournal(ok("from-secondary"))
       val chain = new FallbackHttpFetch(Seq("primary" -> new FailingHttpFetch((_, _) => throw thrown), "secondary" -> secondary),
         _root_.tools.SpecStopwatch.Frozen)
       (the[Throwable] thrownBy chain.get("https://example")) should be theSameInstanceAs thrown
-      withClue(s"after ${thrown.getClass.getSimpleName}: ")(secondary.calls shouldBe empty)
+      withClue(s"after ${thrown.getClass.getSimpleName}: ")(secondary.entries shouldBe empty)
     }
   }
 

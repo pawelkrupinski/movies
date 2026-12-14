@@ -1,5 +1,7 @@
 package modules.wiring
 
+import tools.ReplyTap
+
 /** ── The incremental identity model ─────────────────────────────────────────
  * The resolver kept current by events (docs/design/identity-resolver.md §20) instead of a
  * whole-corpus resolve per tick: each venue's accepted listing as the intake publishes it, each TMDB
@@ -85,7 +87,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
    *  pace spread over the day, from the country's own hashed phase, through the lookup chain (`enrichmentFetch`). */
   lazy val identityTmdbChanges: services.lookupfill.TmdbChangesSweep =
     new services.lookupfill.TmdbChangesSweep(identityTmdbStore, identityTmdbDocuments,
-      new services.lookupfill.NormalizingHttpFetch(enrichmentFetch, identityTmdbNormalizer), tmdbClientOver,
+      new ReplyTap(enrichmentFetch, identityTmdbNormalizer), tmdbClientOver,
       country.language.toLanguageTag, services.lookupfill.TmdbChangesSweep.Schedule.forCountry(country.code), clock)
   /** The sweep's minute ticks, each spending a minute's allowance. */
   lazy val identityTmdbChangesSchedule: services.tasks.ClaimedPeriodicTask = managedResources.stopping(
@@ -96,7 +98,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
    *  (`TmdbFilmRefresh`, the `tmdb-films` source of a `RefreshSource` task), through the lookup chain (`enrichmentFetch`). */
   lazy val identityTmdbFilmRefresh: services.lookupfill.TmdbFilmRefresh =
     new services.lookupfill.TmdbFilmRefresh(
-      new services.lookupfill.NormalizingHttpFetch(enrichmentFetch, identityTmdbNormalizer),
+      new ReplyTap(enrichmentFetch, identityTmdbNormalizer),
       services.lookupfill.TmdbFilmRefresh.liveLookups(tmdbClientOver),
       families = () => identityModel.caughtUp(WorkerWiring.IdentityModelPeek)(engine =>
         services.lookupfill.TmdbFilmRefresh.Family.of(engine.familyQuestions, engine.listings)), fold = titleNormalizer.sanitize)

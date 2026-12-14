@@ -1,15 +1,16 @@
 package services.identity
+
 package adapters
 
 import models.TmdbId
-import services.lookupfill.{NormalizingHttpFetch, TmdbNormalizer}
+import services.lookupfill.TmdbNormalizer
 import services.tmdb.{InMemoryTmdbDocuments, TmdbDocuments, TmdbKind, TmdbStore}
 import clients.tools.ConstantHttpFetch
 import org.bson.BsonDocument
 import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.LogCapture
+import tools.{LogCapture, ReplyTap}
 
 import scala.util.Success
 
@@ -39,7 +40,7 @@ class TmdbNormalizerSpec extends AnyFlatSpec with Matchers with LoneElement {
     val bodies  = new tools.JsonBodies
     val fetch   = new ConstantHttpFetch("""{"id":7,"title":"Lalka","credits":{"crew":[],"cast":[]},"alternative_titles":{"titles":[]}}""")
     val store  = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.parse("2026-09-26T10:00:00Z"), java.time.ZoneOffset.UTC))
-    val client = new clients.HttpTmdbClient(new NormalizingHttpFetch(fetch, new TmdbNormalizer(store, bodies)),
+    val client = new clients.HttpTmdbClient(new ReplyTap(fetch, new TmdbNormalizer(store, bodies)),
       apiKey = Some(settings.TmdbApiKey("k")), bodies = bodies)
     client.details(TmdbId(7)) shouldBe defined
     bodies.retained shouldBe false

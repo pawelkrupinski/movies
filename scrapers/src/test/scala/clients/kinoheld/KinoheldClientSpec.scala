@@ -1,7 +1,7 @@
 package clients.kinoheld
 
 import clients.tools.ListedFilms.*
-import clients.tools.{FakeHttpFetch, WriteKinoheld}
+import clients.tools.{FakeHttpFetch, PatchedHttpFetch, WriteKinoheld}
 import models.{CinemaMovie, GermanCinema}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.LoneElement
@@ -9,11 +9,10 @@ import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{KinoheldClient, ListingReads}
 import services.identity.measures.SourceReliability
-import tools.HttpFetch
+import tools.{HttpFetch, RequestJournal}
 
 import java.io.IOException
 import java.time.{LocalDate, LocalDateTime}
-import scala.collection.mutable.ListBuffer
 
 /** Replays seven venues' real kinoheld.de programmes, every `programShows` page,
  *  recorded on 2026-10-11 (Arthaus-Kino Bonn's on 2026-10-12, Filmwerk Gütersloh's on 2026-10-14) by [[WriteKinoheld]]
@@ -23,17 +22,11 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   private val Today  = LocalDate.of(2026, 10, 11)
   private val venues = WriteKinoheld.Venues.toMap
 
-  /** Counts the pages asked for, and fails the ones `failing` names. */
-  private class Counting(inner: HttpFetch, failing: Int => Boolean = _ => false) extends HttpFetch {
-    val pages = ListBuffer.empty[Int]
-    def get(url: String): String = inner.get(url)
-    override def post(url: String, body: String, contentType: String): String = {
-      val page = (play.api.libs.json.Json.parse(body) \ "variables" \ "page").as[Int]
-      pages += page
-      if (failing(page)) throw new IOException(s"page $page refused")
-      inner.post(url, body, contentType)
-    }
-  }
+  private def pageOf(body: String): Int = (play.api.libs.json.Json.parse(body) \ "variables" \ "page").as[Int]
+
+  /** The recorded programmes, every page asked for written down, and page `page` refused. */
+  private def refusing(page: Int) = new RequestJournal(new PatchedHttpFetch(new FakeHttpFetch("kinoheld"))(PartialFunction.empty,
+    { case (_, body) if pageOf(body) == page => throw new IOException(s"page $page refused") }))
 
   private def client(name: String, fetch: HttpFetch = new FakeHttpFetch("kinoheld")) =
     new KinoheldClient(fetch, venues(name), new GermanCinema(name, name), today = Today)
@@ -57,9 +50,9 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   // `shows(limit:)` caps at 500 and a multiplex lists half a year ahead: only walking the
   // paginator reaches the end of the programme, and a horizon cap is what loses films.
   it should "walk every page of a multiplex's programme, not stop at the first" in {
-    val fetch = new Counting(new FakeHttpFetch("kinoheld"))
+    val fetch = new RequestJournal(new FakeHttpFetch("kinoheld"))
     val movies = client("UCI Kinowelt Ruhr Park", fetch).fetch()
-    fetch.pages.toList shouldBe List(1, 2, 3, 4, 5)
+    fetch.postBodies.map(pageOf) shouldBe List(1, 2, 3, 4, 5)
     movies.flatMap(_.showtimes) should have size 427
     movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max shouldBe LocalDate.of(2027, 6, 5)
     uci.flatMap(_.showtimes).count(_.format.contains("IMAX")) shouldBe 72
@@ -67,14 +60,14 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   }
 
   it should "fail the scrape when the first page cannot be read" in {
-    val fetch = new Counting(new FakeHttpFetch("kinoheld"), failing = _ == 1)
+    val fetch = refusing(1)
     an[IOException] should be thrownBy client("UCI Kinowelt Ruhr Park", fetch).fetch()
   }
 
   it should "keep the pages before a failed later one, and mark the listing incomplete" in {
-    val fetch = new Counting(new FakeHttpFetch("kinoheld"), failing = _ == 3)
+    val fetch = refusing(3)
     val (movies, reads) = ListingReads.during(client("UCI Kinowelt Ruhr Park", fetch).fetch())
-    fetch.pages.toList shouldBe List(1, 2, 3)
+    fetch.postBodies.map(pageOf) shouldBe List(1, 2, 3)
     movies.flatMap(_.showtimes) should have size 200
     reads.complete shouldBe false
   }

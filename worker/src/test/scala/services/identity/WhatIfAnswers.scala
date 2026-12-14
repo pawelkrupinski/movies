@@ -1,5 +1,7 @@
 package services.identity
 
+import tools.ReplyTap
+
 import models.Country
 import org.bson.{BsonDocument, RawBsonDocument}
 
@@ -81,7 +83,7 @@ object WhatIfAnswers {
     private val normalizer = new TmdbNormalizer(new TmdbStore(docs, clock), bodies,
       new KeptFailures(IdentityHistory.Discard, clock, "what-if"))
     // a tool file, dropped into older refs too: no per-ask counting (LiveAsks.Counted's shape differs between refs)
-    private val filing    = new NormalizingHttpFetch(throttled, normalizer)
+    private val filing    = new ReplyTap(throttled, normalizer)
     private val tmdb      = new clients.HttpTmdbClient(filing, Some(tmdbKey), country.language, bodies)
     private val imdb      = new services.enrichment.ImdbClient(filing)
     val live: IdentityLookups = new TmdbIdentityLookups(tmdb, imdb, Nil)

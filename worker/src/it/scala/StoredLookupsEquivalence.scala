@@ -2,11 +2,11 @@ package integration
 
 import models.TmdbId
 import java.util.concurrent.atomic.AtomicReference
-import services.lookupfill.{NormalizingHttpFetch, StoredTmdbLookups, TmdbIdentityLookups, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbStore}
+import services.lookupfill.{StoredTmdbLookups, TmdbIdentityLookups, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbStore}
 import services.identity._
 
 import services.identity.measures._
-import tools.HttpFetch
+import tools.{HttpFetch, ReplyTap}
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, PopularityBucket}
 
 /**
@@ -51,7 +51,7 @@ object StoredLookupsEquivalence {
             asked: (Map[CandidateQuery, Answer[Seq[Hit]]], Map[TmdbId, Answer[Option[Film]]])): Result = {
     val (queries, films) = asked
     val store   = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
-    val through = new NormalizingHttpFetch(new MissAsGap(fetch, misses, missed), new TmdbNormalizer(store))
+    val through = new ReplyTap(new MissAsGap(fetch, misses, missed), new TmdbNormalizer(store))
     val filling = new TmdbIdentityLookups(new clients.HttpTmdbClient(through, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),
       language = language), new services.enrichment.ImdbClient(through), Nil)
     queries.keys.toSeq.sorted.foreach(filling.candidates)

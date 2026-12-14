@@ -2,7 +2,8 @@ package clients.enrichment
 
 import models.{ImdbId, TmdbId}
 import clients.{HttpTmdbClient, TmdbClient, TmdbResponses}
-import clients.tools.{FixtureFile, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
+import tools.RequestJournal
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -406,7 +407,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
 
   /** Replays a captured payload for any URL — `crewIds` reaches the network, so the
    *  parser cannot be reached without one. */
-  private def stubFetch(body: String) = new RequestLogHttpFetch(new ScriptedByUrlHttpFetch(_ => body))
+  private def stubFetch(body: String) = new RequestJournal(new ScriptedByUrlHttpFetch(_ => body))
 
   // Prod 2026-09-09. `GET /search/movie?query=Lalka&language=pl-PL&year=2026&
   // primary_release_year=2026` — recorded 2026-09-09, `test/resources/fixtures/

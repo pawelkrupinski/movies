@@ -53,6 +53,14 @@ class FixtureDecoratorsForwardSpec extends AnyFlatSpec with Matchers with Scratc
     }
   }
 
+  "PatchedHttpFetch" should "answer a patched POST itself, and leave the rest to the fetch it wraps" in {
+    val wire  = new Wire
+    val fetch = new PatchedHttpFetch(wire)(PartialFunction.empty, { case (_, body) if body == "{down}" => "patched" })
+    fetch.post(Url, "{down}", "application/json", Map.empty) shouldBe "patched"
+    fetch.post(Url, "{up}", "application/json", Map.empty) shouldBe """{"posted":true}"""
+    wire.reached shouldBe List(s"POST $Url {up} ")
+  }
+
   "RecordingHttpFetch" should "record what a header POST and a reply were answered" in {
     val root      = tempDirectory("fixture-forward")
     val recording = new RecordingHttpFetch("forwarding", new Wire, root = FixtureRoot(root))

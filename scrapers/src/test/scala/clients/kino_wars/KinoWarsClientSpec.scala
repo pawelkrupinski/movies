@@ -1,13 +1,13 @@
 package clients.kino_wars
 
-import clients.tools.{FailingHttpFetch, FakeHttpFetch, RequestLogHttpFetch}
+import clients.tools.{FailingHttpFetch, FakeHttpFetch}
 import models.KinoWars
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoWarsClient
-import tools.HttpStatusException
+import tools.{HttpStatusException, RequestJournal}
 
 import java.time.LocalDateTime
 
@@ -19,7 +19,7 @@ import java.time.LocalDateTime
  *  RecordingHttpFetch over RealHttpFetch). */
 class KinoWarsClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
-  private val http = new RequestLogHttpFetch(new FakeHttpFetch("kino-wars"))
+  private val http = new RequestJournal(new FakeHttpFetch("kino-wars"))
   private val movies = new KinoWarsClient(http).fetch()
 
   private def film(title: String) = movies.find(_.movie.title == title).value

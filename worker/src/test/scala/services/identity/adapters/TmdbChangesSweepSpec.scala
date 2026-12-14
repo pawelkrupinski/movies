@@ -1,15 +1,16 @@
 package services.identity
+
 package adapters
 
 import java.util.concurrent.atomic.AtomicBoolean
-import services.lookupfill.{NormalizingHttpFetch, TmdbChangesSweep, TmdbNormalizer}
+import services.lookupfill.{TmdbChangesSweep, TmdbNormalizer}
 import services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.tools.FixtureFile
 import clients.HttpTmdbClient
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{HttpFetch, HttpStatusException, MutableClock}
+import tools.{HttpFetch, HttpStatusException, MutableClock, ReplyTap}
 
 import java.time.temporal.ChronoUnit
 import java.time.{Duration, Instant, LocalDate}
@@ -54,7 +55,7 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     docs.put(TmdbKind.Film, Seq("1782278" -> new BsonDocument(), "1744659" -> new BsonDocument()))
     docs.put(TmdbKind.Person, Seq(director.toString -> new BsonDocument(), producer.toString -> new BsonDocument()))
     /** A worker's sweep over the store; a new one is a restart. */
-    def sweep(): TmdbChangesSweep = new TmdbChangesSweep(store, docs, new NormalizingHttpFetch(tmdb, new TmdbNormalizer(store)),
+    def sweep(): TmdbChangesSweep = new TmdbChangesSweep(store, docs, new ReplyTap(tmdb, new TmdbNormalizer(store)),
       new HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))), "pl-PL", schedule, clock)
     var current: TmdbChangesSweep = sweep()
     def swept(day: String): Unit =

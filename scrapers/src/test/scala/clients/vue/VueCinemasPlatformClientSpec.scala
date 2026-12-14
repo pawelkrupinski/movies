@@ -3,13 +3,13 @@ package clients.vue
 import java.util.concurrent.atomic.AtomicBoolean
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{ListingFeed, VueCinemaId}
-import clients.tools.{FakeHttpFetch, FixtureFile, RequestLogHttpFetch}
+import clients.tools.{FakeHttpFetch, FixtureFile}
 import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{VueCinemasPlatformClient, VueCinemasPlatformParser}
-import tools.HttpFetch
+import tools.{HttpFetch, RequestJournal}
 
 import java.time.LocalDateTime
 
@@ -160,7 +160,7 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
     new VueCinemasPlatformClient(http, MyVue, VueCinemaId(IslingtonCinemaId), UkRoster("VueCinemasIslington"))
 
   "fetch" should "return the venue's films when the session cookie is already warm" in {
-    val warm   = new RequestLogHttpFetch(new FakeHttpFetch("vue"))
+    val warm   = new RequestJournal(new FakeHttpFetch("vue"))
     val movies = client(warm).fetch()
 
     movies.map(_.movie.title) should contain("The Odyssey")
@@ -171,7 +171,7 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
 
   it should "mint a token via POST and retry once when the films call is rejected" in {
     // Cold connection: the films GET 401s until POST /auth/token sets the cookie.
-    val cold   = new RequestLogHttpFetch(new RejectsFirstGet(new FakeHttpFetch("vue")))
+    val cold   = new RequestJournal(new RejectsFirstGet(new FakeHttpFetch("vue")))
     val movies = client(cold).fetch()
 
     movies.size shouldBe 37
@@ -185,8 +185,8 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
   // venue before the client minted the token and read the venue fine. A 401 is the ORIGIN saying who we are not, the
   // same through every route, so it ends the chain unlogged and the client's token refresh is a step, not an incident.
   it should "cost a cold token no warning through the residential-proxy chain" in {
-    val proxy  = new RequestLogHttpFetch(new TokenGated(new FakeHttpFetch("vue")))
-    val direct = new RequestLogHttpFetch(new tools.GetOnlyHttpFetch {
+    val proxy  = new RequestJournal(new TokenGated(new FakeHttpFetch("vue")))
+    val direct = new RequestJournal(new tools.GetOnlyHttpFetch {
       def get(url: String): String = throw new tools.HttpStatusException(403, "GET", url, None) // Cloudflare's block
     })
     val chain  = tools.ProxyChain.proxyPrimary(IndexedSeq(proxy), direct,
@@ -200,7 +200,7 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
     events.filter(e => e.getLevel.isGreaterOrEqual(ch.qos.logback.classic.Level.WARN) &&
       e.getFormattedMessage.contains(s"cinemas/$IslingtonCinemaId/")).map(_.getFormattedMessage) shouldBe empty
     proxy.posts shouldBe Seq("https://www.myvue.com/api/microservice/auth/token")
-    direct.calls shouldBe empty // the origin's 401 is no reason to try another route
+    direct.entries shouldBe empty // the origin's 401 is no reason to try another route
   }
 
   it should "declare its scrape host and count as a chain" in {

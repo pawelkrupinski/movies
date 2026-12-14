@@ -15,7 +15,7 @@ import services.enrichment.ImdbWire.given
 import services.identity.measures.TmdbFilmRecordWire.given
 import services.lookupfill.TmdbMinimalWire.given
 import services.identity.vocabulary.{PopularityBucket, ProseWords}
-import tools.{ForwardingHttpFetch, HttpFetch, HttpReply}
+import tools.ReplyTap
 
 /**
  * Each identity response, as it arrives, into [[TmdbStore]]'s normalized documents — read through
@@ -30,7 +30,7 @@ import tools.{ForwardingHttpFetch, HttpFetch, HttpReply}
  * the identity history instead ([[FailureHistory]]): the answer a read went without, which an explanation of a take names.
  */
 final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tools.JsonBodies,
-                           failures: FailureHistory = FailureHistory.Discard) extends Logging {
+                           failures: FailureHistory = FailureHistory.Discard) extends ReplyTap.Listener with Logging {
   import TmdbStore.Partial
 
   /** A film body as the cut-down record reads it; the client's `Movie` and the identity answer, which read it next, are
@@ -49,6 +49,11 @@ final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tool
       TmdbFilings.ofPost(url, body, outcome, bodies.decoded[ImdbWire.Reply](_)).foreach(_.into(store))
     }
     catch { case NonFatal(e) => logger.warn(s"identity store: POST ${tools.RedactedUrl(url)} not normalized: $e") }
+
+  /** Each reply a [[ReplyTap]] over the pipeline's or the fill's fetch passes on, filed as it arrives: what the clients
+   *  fetch is filed as the model reads it, and never kept raw. A byte read is no identity answer, and passes untapped. */
+  override def replied(method: String, url: String, reply: Try[String]): Unit = filed(method, url, reply)
+  override def repliedToPost(url: String, body: String, reply: Try[String]): Unit = filedPost(url, body, reply)
 
   /** Files the responses of film `id`'s record its store does not hold as TMDB's absent ones -- as a 404 files them -- for
    *  a record whose read kept failing ([[QuestionPolicies.RecordGiveUpFailures]]): the model then reads it filed, never
@@ -104,35 +109,5 @@ object TmdbNormalizer {
     val overview = wire.overview.map(text =>
       TmdbFilmRecord.OverviewWords -> Json.toJson(ProseWords.ofDescription(Seq(text)).hashes))
     JsObject(wire.kept ++ date ++ popularity ++ countries ++ alternatives ++ credits ++ crew ++ released ++ releases ++ certificates ++ genres ++ overview)
-  }
-}
-
-/** `underlying`, every response it answers also normalized into the identity store — what the
- *  pipeline's and the fill's clients fetch is filed as the model reads it, and never kept raw. */
-final class NormalizingHttpFetch(underlying: HttpFetch, normalizer: TmdbNormalizer) extends ForwardingHttpFetch {
-  /** What is not filed — bytes — passes straight through. */
-  protected def next(url: String): HttpFetch = underlying
-  protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
-  override def get(url: String): String                              = filed(url)(underlying.get(url))
-  override def get(url: String, headers: Map[String, String]): String = filed(url)(underlying.get(url, headers))
-  override def getReply(url: String, headers: Map[String, String]): HttpReply =
-    filedReply(url)(underlying.getReply(url, headers))
-  override def postReply(url: String, body: String, contentType: String): HttpReply =
-    filedPost(url, body)(underlying.postReply(url, body, contentType))
-  override def post(url: String, body: String, contentType: String): String =
-    filedPost(url, body)(HttpReply(underlying.post(url, body, contentType))).body
-
-  private def filed(url: String)(call: => String): String = filedReply(url)(HttpReply(call)).body
-
-  private def filedReply(url: String)(call: => HttpReply): HttpReply = {
-    val outcome = Try(call)
-    normalizer.filed("GET", url, outcome.map(_.body))
-    outcome.fold(throw _, identity)
-  }
-
-  private def filedPost(url: String, body: String)(call: => HttpReply): HttpReply = {
-    val outcome = Try(call)
-    normalizer.filedPost(url, body, outcome.map(_.body))
-    outcome.fold(throw _, identity)
   }
 }

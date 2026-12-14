@@ -1,6 +1,6 @@
 package services.alerts
 
-import clients.tools.{ConstantHttpFetch, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.{ConstantHttpFetch, ScriptedByUrlHttpFetch}
 import settings.{TelegramBotToken, TelegramChatId, TelegramRoute, TelegramTopicId}
 
 import ch.qos.logback.classic.Level
@@ -9,12 +9,12 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.PrometheusExposition
-import tools.{HttpFetch, LogCapture}
+import tools.{HttpFetch, LogCapture, RequestJournal}
 
 class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
 
   /** Logs the URLs the notifier fetches (and answers empty). */
-  private def capturingFetch = new RequestLogHttpFetch(new ConstantHttpFetch(""))
+  private def capturingFetch = new RequestJournal(new ConstantHttpFetch(""))
 
   private val failing: HttpFetch = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("network down"))
 

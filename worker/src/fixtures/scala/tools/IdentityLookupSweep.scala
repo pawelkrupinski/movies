@@ -43,7 +43,7 @@ object IdentityLookupSweep {
    *  at a time those cost the US leg 274 s of a sweep that replays hermetically in 41 s. The wiring's
    *  live chain still paces and gates each host (`PacedHttpFetch`, `ThrottledHttpFetch`). One
    *  thread (the default) keeps every request on the thread of the lookup that made it, issued
-   *  right before `onLookup` names it — which is how `IdentityQueryCoverage.RequestLog` attributes
+   *  right before `onLookup` names it — which is how `IdentityQueryCoverage.LookupRequests` attributes
    *  requests to lookups. */
   def over(w: ArchiveReplayWiring, onLookup: String => Unit = _ => (), threads: Int = 1): Summary = {
     val normalizer = w.movieCache.normalizer

@@ -1,7 +1,7 @@
 package scripts
 
 import models.TmdbId
-import services.lookupfill.{NormalizingHttpFetch, TmdbMinimalWire, TmdbNormalizer}
+import services.lookupfill.{TmdbMinimalWire, TmdbNormalizer}
 import services.lookupfill.TmdbMinimalWire.given, services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.HttpTmdbClient
 import clients.tools.{FakeHttpFetch, FixtureFile}
@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsObject, Json}
 
-import tools.{HttpStatusException, MutableClock, TestWiring}
+import tools.{HttpStatusException, MutableClock, ReplyTap, TestWiring}
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -48,7 +48,7 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
 
     val chosen = select(states(docs, film, TmdbId(2)), scope = None)
     chosen.toRead shouldBe Seq(film)
-    val fetch  = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), new TmdbNormalizer(new TmdbStore(docs, time)))
+    val fetch  = new ReplyTap(new FakeHttpFetch("08-06-2026", strict = true), new TmdbNormalizer(new TmdbStore(docs, time)))
     val client = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k")))
     readAll(chosen.toRead, client.readRecordAgain, time, time.advanceMillis).read shouldBe 1
 

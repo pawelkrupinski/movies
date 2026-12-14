@@ -5,12 +5,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.{InMemoryOmdbBudget, OMDbClient, OmdbAsk, OmdbBudget}
-import clients.tools.{RequestLogHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.ScriptedByUrlHttpFetch
+import tools.RequestJournal
 
 class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   /** An upstream answering each url with `f(url)`, logging every url asked (`gets`). */
-  private def fnFetch(f: String => String) = new RequestLogHttpFetch(new ScriptedByUrlHttpFetch(f))
+  private def fnFetch(f: String => String) = new RequestJournal(new ScriptedByUrlHttpFetch(f))
   private def client(f: String => String, key: Option[settings.OmdbApiKey] = Some(settings.OmdbApiKey("k"))) =
     new OMDbClient(fnFetch(f), apiKey = key, clock = tools.SpecClock.Pinned)
 

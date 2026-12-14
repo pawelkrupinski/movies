@@ -1,12 +1,11 @@
 package clients.enrichment
 
-import tools.SpecTimeouts
+import tools.{RendezvousHttpFetch, RequestJournal, SpecTimeouts, UpstreamNotFound}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.MetacriticClient
-import clients.tools.{FixtureFile, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
-import tools.{RendezvousHttpFetch, UpstreamNotFound}
+import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
 
 import services.enrichment.scraping.JsonLdAggregateRating
 
@@ -544,8 +543,8 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   // same URL is ever probed twice.
 
   /** Every URL asked for is logged (`gets`): the client's slug-variant probes run
-   *  CONCURRENTLY (`ConcurrentCandidateProbe`), which `RequestLogHttpFetch`'s queue survives. */
-  private def recording(respond: String => String) = new RequestLogHttpFetch(new ScriptedByUrlHttpFetch(respond))
+   *  CONCURRENTLY (`ConcurrentCandidateProbe`), which `RequestJournal`'s queue survives. */
+  private def recording(respond: String => String) = new RequestJournal(new ScriptedByUrlHttpFetch(respond))
 
   private def notFound: String => String = url => UpstreamNotFound(url)
 

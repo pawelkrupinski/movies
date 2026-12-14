@@ -2,7 +2,8 @@ package clients.helios
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import clients.tools.{ConstantHttpFetch, RequestLogHttpFetch}
+import clients.tools.ConstantHttpFetch
+import tools.RequestJournal
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.HeliosClient
 import services.cinemas.common.ScrapeHorizon
@@ -21,7 +22,7 @@ class HeliosClientEventWindowSpec extends AnyFlatSpec with Matchers {
 
   /** Records every URL the client requests and returns empty bodies, so we can
    *  assert on the request shape without a fixture. */
-  private def recordingFetch() = new RequestLogHttpFetch(new ConstantHttpFetch("[]"))
+  private def recordingFetch() = new RequestJournal(new ConstantHttpFetch("[]"))
 
   "HeliosClient" should "request /event with the same date window as /screening" in {
     val fetch = recordingFetch()
