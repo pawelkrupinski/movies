@@ -3,7 +3,8 @@ package services.cinemas.uk
 import com.fasterxml.jackson.core.JsonFactory
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.jsoup.Jsoup
-import play.api.libs.json.*
+import play.api.libs.json.{Json, Reads}
+import services.cinemas.uk.GlitterfishWire.*
 
 import scala.jdk.CollectionConverters.*
 
@@ -23,13 +24,13 @@ import scala.jdk.CollectionConverters.*
 object GlitterfishListingParser {
 
   /** Parkway's guide array: every film the page prints, with its dates. */
-  def parkwayFilms(html: String): Seq[JsValue] = {
+  def parkwayFilms(html: String): Seq[Film] = {
     require(html.contains("Glitterfish.Cinema.Guide("), "not a Parkway film listing — the page changed")
-    arrayAfter(html, "Glitterfish.Cinema.Guide(").getOrElse(Nil)
+    arrayAfter[Film](html, "Glitterfish.Cinema.Guide(").getOrElse(Nil)
   }
 
   /** The Light's coming-soon blocks as miniguide-shaped films, a block without dates carrying an empty `Dates`. */
-  def lightFilms(html: String): Seq[JsValue] = {
+  def lightFilms(html: String): Seq[Film] = {
     val blocks = Jsoup.parse(html).select("div.prog").asScala.toSeq
     require(blocks.isEmpty || html.contains("ScheduleBrowser("), "not a Light film listing — the page changed")
     blocks.flatMap { block =>
@@ -38,28 +39,28 @@ object GlitterfishListingParser {
           case Seq(runtime, cert) => (runtime, cert)
           case other              => (other.headOption.getOrElse(""), "")
         }
-        JsObject(Seq(
-          "Url"     -> JsString(anchor.attr("href")),
-          "Title"   -> JsString(anchor.text),
-          "Runtime" -> JsString(runtime),
-          "Cert"    -> JsString(cert),
-          "Dates"   -> JsArray(datesOf(block.select("script").html))
-        ))
+        Film(
+          url     = Some(anchor.attr("href")),
+          title   = Some(anchor.text),
+          runtime = Some(runtime),
+          cert    = Some(cert),
+          dates   = datesOf(block.select("script").html)
+        )
       }
     }
   }
 
   /** A film of the miniguide with the dates its own page prints: the page lists every date the film has. */
-  def withPageDates(film: JsValue, filmPage: String): JsValue =
-    film.as[JsObject] + ("Dates" -> JsArray(datesOf(filmPage)))
+  def withPageDates(film: Film, filmPage: String): Film =
+    film.copy(dates = datesOf(filmPage))
 
-  private def datesOf(text: String): Seq[JsValue] = arrayAfter(text, "ScheduleBrowser(").getOrElse(Nil)
+  private def datesOf(text: String): Seq[Date] = arrayAfter[Date](text, "ScheduleBrowser(").getOrElse(Nil)
 
   /** The JSON array printed as `data: [` after `marker`: the first value Jackson reads from the bracket, whatever follows. */
-  private def arrayAfter(text: String, marker: String): Option[Seq[JsValue]] = {
+  private def arrayAfter[A: Reads](text: String, marker: String): Option[Seq[A]] = {
     val data = Some(text.indexOf(marker)).filter(_ >= 0).map(text.indexOf("data:", _)).filter(_ >= 0)
     data.flatMap(at => Some(text.indexOf('[', at)).filter(_ >= 0)).map { from =>
-      Json.parse(Mapper.readTree(Factory.createParser(text.substring(from))).toString).as[Seq[JsValue]]
+      Json.parse(Mapper.readTree(Factory.createParser(text.substring(from))).toString).as[Seq[A]]
     }
   }
 

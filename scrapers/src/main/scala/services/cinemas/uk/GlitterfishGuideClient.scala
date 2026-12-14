@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import play.api.libs.json.JsValue
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
@@ -43,7 +42,7 @@ class GlitterfishGuideClient(
   }
 
   /** The films the site's listings add to the miniguide's, with every date they have. */
-  private def listedBeyond(guide: Seq[JsValue]): Seq[JsValue] =
+  private def listedBeyond(guide: Seq[GlitterfishWire.Film]): Seq[GlitterfishWire.Film] =
     if (base.contains(ParkwayHost)) Seq("/film/", "/film/coming-soon/").flatMap(path => GlitterfishListingParser.parkwayFilms(page(path)))
     else {
       val listed = GlitterfishListingParser.lightFilms(page("/cinema/comingsoon"))
@@ -61,7 +60,7 @@ class GlitterfishGuideClient(
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts, Some(GlitterfishGuideClient.readingHost(base)))(GlitterfishFilmPage.parse)
 
-  private def urlOf(film: JsValue): Option[String] = (film \ "Url").asOpt[String].filter(_.nonEmpty)
+  private def urlOf(film: GlitterfishWire.Film): Option[String] = film.url.filter(_.nonEmpty)
 
   private val ParkwayHost = "parkwaycinemas.co.uk"
 }

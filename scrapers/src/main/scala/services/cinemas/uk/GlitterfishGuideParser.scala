@@ -4,7 +4,8 @@ import java.time.{LocalDate, LocalDateTime}
 
 import models.*
 import org.jsoup.parser.Parser
-import play.api.libs.json.*
+import play.api.libs.json.{JsValue, Json}
+import services.cinemas.uk.GlitterfishWire.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScrapeRuntime, SlotsToMovies}
 import tools.TimeValue
 
@@ -27,12 +28,12 @@ import tools.TimeValue
 object GlitterfishGuideParser {
 
   /** One screening with the film's facts it sits under. */
-  private final case class Slot(film: JsValue, dateTime: LocalDateTime, booking: Option[String], format: List[String], boid: Option[String])
+  private final case class Slot(film: Film, dateTime: LocalDateTime, booking: Option[String], format: List[String], boid: Option[String])
       extends BookedScreening
 
   /** The miniguide script's films; throws on anything else, a changed template being no empty programme. */
-  def miniguideFilms(script: String, origin: String): Seq[JsValue] = {
-    (data(script) \ "Schedule").asOpt[Seq[JsValue]]
+  def miniguideFilms(script: String, origin: String): Seq[Film] = {
+    data(script).asOpt[Miniguide].flatMap(_.schedule)
       .getOrElse(throw new IllegalArgumentException(s"requirement failed: no 'Schedule' in the Glitterfish miniguide of $origin — the script changed"))
   }
 
@@ -42,17 +43,17 @@ object GlitterfishGuideParser {
 
   /** Film objects of the miniguide's shape, from any of the site's pages: a screening listed by two of them (same film
    *  page, same BOID, same minute) is one. `origin` is the venue site's, without a trailing slash: it resolves the film pages. */
-  def parse(films: Seq[JsValue], origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+  def parse(films: Seq[Film], origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val slots = for {
       film    <- films
-      date    <- (film \ "Dates").asOpt[Seq[JsValue]].getOrElse(Nil)
-      day     <- (date \ "Key").asOpt[String].flatMap(key => TimeValue.of(LocalDate.parse(key, java.time.format.DateTimeFormatter.BASIC_ISO_DATE))).toSeq
+      date    <- film.dates
+      day     <- date.key.flatMap(key => TimeValue.of(LocalDate.parse(key, java.time.format.DateTimeFormatter.BASIC_ISO_DATE))).toSeq
       if ScrapeHorizon.includes(today)(day)
       (group, session) <- sessionsOf(date)
-      start   <- (session \ "Display").asOpt[String].flatMap(time => ScrapeClock.atClock(day, time.replace('.', ':'))).toSeq
-    } yield Slot(film, start, bookingOf(session, film, origin), formatsOf(group, session), text(session \ "BOID"))
-    val once = slots.distinctBy(slot => (text(slot.film \ "Url"), slot.boid, slot.dateTime, slot.booking))
-    SlotsToMovies.fold(once, slot => text(slot.film \ "Title").getOrElse(""), _.showtime)((title, group, showtimes) =>
+      start   <- session.display.flatMap(time => ScrapeClock.atClock(day, time.replace('.', ':'))).toSeq
+    } yield Slot(film, start, bookingOf(session, film, origin), formatsOf(group, session), text(session.boid))
+    val once = slots.distinctBy(slot => (text(slot.film.url), slot.boid, slot.dateTime, slot.booking))
+    SlotsToMovies.fold(once, slot => text(slot.film.title).getOrElse(""), _.showtime)((title, group, showtimes) =>
       movie(title, group.first.film, showtimes, origin, cinema)).filter(_.movie.title.nonEmpty)
   }
 
@@ -62,36 +63,35 @@ object GlitterfishGuideParser {
     Json.parse(script.substring(from, script.lastIndexOf('}') + 1))
   }
 
-  /** A day's sessions with the format group each sits in (`Null` for the sites that name the format on the session). */
-  private def sessionsOf(date: JsValue): Seq[(JsValue, JsValue)] =
-    (date \ "Sessions").asOpt[Seq[JsValue]].getOrElse(Nil).map(JsNull -> _) ++
-      (date \ "Formats").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(group => (group \ "Sessions").asOpt[Seq[JsValue]].getOrElse(Nil).map(group -> _))
+  /** A day's sessions with the format group each sits in (`None` for the sites that name the format on the session). */
+  private def sessionsOf(date: Date): Seq[(Option[FormatGroup], Session)] =
+    date.sessions.map(None -> _) ++ date.formats.flatMap(group => group.sessions.map(Some(group) -> _))
 
   /** The venue's ticket page where the site names one, else the film's page, where the overlay books it. */
-  private def bookingOf(session: JsValue, film: JsValue, origin: String): Option[String] =
-    text(session \ "Url").orElse(filmUrl(film, origin))
+  private def bookingOf(session: Session, film: Film, origin: String): Option[String] =
+    text(session.url).orElse(filmUrl(film, origin))
 
-  private def filmUrl(film: JsValue, origin: String): Option[String] = text(film \ "Url").map(path => origin + path)
+  private def filmUrl(film: Film, origin: String): Option[String] = text(film.url).map(path => origin + path)
 
-  private def movie(title: String, film: JsValue, showtimes: Seq[Showtime], origin: String, cinema: Cinema): CinemaMovie =
+  private def movie(title: String, film: Film, showtimes: Seq[Showtime], origin: String, cinema: Cinema): CinemaMovie =
     CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = text(film \ "Runtime").flatMap(ScrapeRuntime.hoursMinutesRuntime)),
+      movie     = Movie(title = title, runtimeMinutes = text(film.runtime).flatMap(ScrapeRuntime.hoursMinutesRuntime)),
       cinema    = cinema,
       filmUrl   = filmUrl(film, origin),
       showtimes = showtimes,
-      ageRating = text(film \ "Cert").flatMap(AgeRating.normalize)
+      ageRating = text(film.cert).flatMap(AgeRating.normalize)
     )
 
   /** A string field, its entities decoded ("Bing&#39;s Christmas"), trimmed and non-empty. */
-  private def text(path: JsLookupResult): Option[String] =
-    path.asOpt[String].map(raw => Parser.unescapeEntities(raw, false).trim).filter(_.nonEmpty)
+  private def text(field: Option[String]): Option[String] =
+    field.map(raw => Parser.unescapeEntities(raw, false).trim).filter(_.nonEmpty)
 
   /** A screening's tags: the screen format (2D, 3D, IMAX: the session's `FormatDisplay`, or its group's `Format`) and the
    *  accessibility collections `ScreeningTokens` keeps. The sites' own strands (Silver Screen, Toddler Time, Relaxed,
    *  Christmas Films, the group's `EC` / `Live` programme types …) are not formats. */
-  private def formatsOf(group: JsValue, session: JsValue): List[String] =
-    (text(session \ "FormatDisplay").orElse(text(group \ "Format")).filter(ScreenFormats).toList ++
-      (session \ "Collections").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(c => text(c \ "Title")).flatMap(CollectionTags.get)).distinct
+  private def formatsOf(group: Option[FormatGroup], session: Session): List[String] =
+    (text(session.formatDisplay).orElse(text(group.flatMap(_.format))).filter(ScreenFormats).toList ++
+      session.collections.flatMap(c => text(c.title)).flatMap(CollectionTags.get)).distinct
 
   private val ScreenFormats: Set[String] = Set("2D", "3D", "IMAX")
 
