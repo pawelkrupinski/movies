@@ -7,7 +7,6 @@ import java.util.Locale
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import org.jsoup.Jsoup
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{FilmDetail, ReReleaseBilling}
 import tools.TimeValue
@@ -64,18 +63,18 @@ object AlamoDrafthouseParser {
    */
   def parse(json: String, venueSlug: AlamoVenueSlug, cinema: Cinema, notAfter: LocalDate): Seq[CinemaMovie] = {
     // A body that is not JSON throws: it is no programme, and as JsNull it landed an empty one.
-    val data          = (Json.parse(json) \ "data")
+    val data          = Json.parse(json).as[AlamoDrafthouseWire.Venue](using AlamoDrafthouseWire.venueReads)
     val presentations = parsePresentations(data)
     val formats       = parseFormatTitles(data)
     val venueId       = cinemaIdFor(data, venueSlug)
 
-    val sessions = (data \ "sessions").asOpt[Seq[JsValue]].getOrElse(Nil)
-      .filter(s => venueId.forall(id => (s \ "cinemaId").asOpt[String].contains(id)))
+    val sessions = data.sessions
+      .filter(s => venueId.forall(id => s.cinemaId.contains(id)))
       .filterNot(isHidden)
 
-    val shown = sessions.flatMap(s => (s \ "presentationSlug").asOpt[String].flatMap(presentations.get).map(_ -> s))
+    val shown = sessions.flatMap(s => s.presentationSlug.flatMap(presentations.get).map(_ -> s))
     SlotsToMovies.foldBlocks(shown, _._1.slug,
-      (pair: (Show, JsValue)) => parseSession(pair._2, formats).toSeq.filterNot(_.dateTime.toLocalDate.isAfter(notAfter))) {
+      (pair: (Show, AlamoDrafthouseWire.Session)) => parseSession(pair._2, formats).toSeq.filterNot(_.dateTime.toLocalDate.isAfter(notAfter))) {
       (_, group, showtimes) =>
         // The show is the same object behind every one of its presentations, so
         // any of them names it; take the first that carries each optional field.
@@ -94,20 +93,20 @@ object AlamoDrafthouseParser {
    *  valued by the SHOW that presentation is of — the indirection that lets a
    *  film's variants collapse into one row. Pure + public so a spec can assert
    *  the film side independently of any session. */
-  def parsePresentations(data: JsLookupResult): Map[String, Show] =
-    (data \ "presentations").asOpt[Seq[JsValue]].getOrElse(Nil)
-      .filterNot(p => (p \ "isHidden").asOpt[Boolean].getOrElse(false))
+  def parsePresentations(data: AlamoDrafthouseWire.Venue): Map[String, Show] =
+    data.presentations
+      .filterNot(_.isHidden.getOrElse(false))
       .flatMap { p =>
         for {
-          slug     <- jsonText(p \ "slug")
-          showSlug <- jsonText(p \ "show" \ "slug")
-          title    <- jsonText(p \ "show" \ "title")
+          slug <- p.slug
+          show <- p.show
+          showSlug <- show.slug
+          title    <- show.title
         } yield slug -> Show(
           slug          = showSlug,
           title         = title,
-          posterUrl     = (p \ "show" \ "posterImages").asOpt[Seq[JsValue]].getOrElse(Nil)
-            .headOption.flatMap(i => jsonText(i \ "uri")),
-          certification = certificate((p \ "show" \ "certification").asOpt[String])
+          posterUrl     = show.firstPosterUri,
+          certification = certificate(show.certification)
         )
       }.toMap
 
@@ -130,21 +129,18 @@ object AlamoDrafthouseParser {
    *  A body that parses but names no show is an empty detail, not a failure: the
    *  page loaded. A body that is not JSON throws. */
   def parseDetail(json: String, today: LocalDate): FilmDetail = {
-    val show = Json.parse(json) \ "data" \ "presentation" \ "show"
-    def text(field: String): Option[String] = jsonText(show \ field)
-    def names(field: String): Seq[String] =
-      (show \ field).asOpt[Seq[String]].getOrElse(Nil).map(_.trim).filter(_.nonEmpty).distinct
+    val show = Json.parse(json).as[AlamoDrafthouseWire.Detail](using AlamoDrafthouseWire.detailReads)
+    def names(values: Seq[String]): Seq[String] = values.map(_.trim).filter(_.nonEmpty).distinct
     FilmDetail(
-      synopsis       = text("description").map(html => Jsoup.parse(html).text().trim).filter(_.nonEmpty),
-      cast           = names("actors"),
-      director       = names("directors"),
-      runtimeMinutes = (show \ "runtimeMinutes").asOpt[Int].filter(_ > 0),
-      releaseYear    = releaseYear(text("nationalReleaseDateUtc"), text("title").getOrElse(""), text("headline"), today),
-      genres         = names("genres"),
-      posterUrl      = (show \ "posterImages").asOpt[Seq[JsValue]].getOrElse(Nil)
-        .headOption.flatMap(i => jsonText(i \ "uri")),
-      trailerUrl     = jsonText(show \ "trailer" \ "videoUri"),
-      ageRating      = certificate(text("certification"))
+      synopsis       = show.description.map(html => Jsoup.parse(html).text().trim).filter(_.nonEmpty),
+      cast           = names(show.actors),
+      director       = names(show.directors),
+      runtimeMinutes = show.runtimeMinutes.filter(_ > 0),
+      releaseYear    = releaseYear(show.nationalReleaseDateUtc, show.title.getOrElse(""), show.headline, today),
+      genres         = names(show.genres),
+      posterUrl      = show.firstPosterUri,
+      trailerUrl     = show.trailerVideoUri,
+      ageRating      = certificate(show.certification)
     )
   }
 
@@ -184,52 +180,39 @@ object AlamoDrafthouseParser {
   /** `data.formats[]` slug → its display title, so a screening's `formatSlug`
    *  can be recognised even where this venue's payload is the only place the
    *  vendor spells it. */
-  private def parseFormatTitles(data: JsLookupResult): Map[String, String] =
-    (data \ "formats").asOpt[Seq[JsValue]].getOrElse(Nil)
-      .flatMap { f =>
-        for {
-          slug  <- jsonText(f \ "slug")
-          title <- jsonText(f \ "title")
-        } yield slug -> title
-      }.toMap
+  private def parseFormatTitles(data: AlamoDrafthouseWire.Venue): Map[String, String] =
+    data.formats.flatMap(f => for { slug <- f.slug; title <- f.title } yield slug -> title).toMap
 
   /** This venue's numeric Alamo cinema id, resolved from the slug we asked for
    *  against the market roster the response carries. `None` when the roster
    *  doesn't name it — then no filter is applied, because the endpoint is
    *  already venue-scoped and dropping every session would turn a shape change
    *  into a silently empty venue. */
-  private def cinemaIdFor(data: JsLookupResult, venueSlug: AlamoVenueSlug): Option[String] =
-    (data \ "market").asOpt[Seq[JsValue]].getOrElse(Nil)
-      .flatMap(m => (m \ "cinemas").asOpt[Seq[JsValue]].getOrElse(Nil))
-      .find(c => (c \ "slug").asOpt[String].contains(venueSlug))
-      .flatMap(c => (c \ "id").asOpt[String])
+  private def cinemaIdFor(data: AlamoDrafthouseWire.Venue, venueSlug: AlamoVenueSlug): Option[String] =
+    data.market.flatMap(_.cinemas)
+      .find(c => c.slug.contains(venueSlug))
+      .flatMap(_.id)
 
   /** A session the public can't book: the payload's own `isHidden` flag, or the
    *  vendor's "Hidden" attribute, whose `sessionAttributes[]` entry spells it
    *  "Invite Only". Both mean the screening is not on public sale. */
-  private def isHidden(session: JsValue): Boolean =
-    (session \ "isHidden").asOpt[Boolean].getOrElse(false) ||
-      attributeSlugs(session).exists(_.equalsIgnoreCase("Hidden"))
+  private def isHidden(session: AlamoDrafthouseWire.Session): Boolean =
+    session.isHidden.getOrElse(false) ||
+      session.sessionAttributeSlugs.exists(_.equalsIgnoreCase("Hidden"))
 
-  private def attributeSlugs(session: JsValue): Seq[String] =
-    (session \ "sessionAttributeSlugs").asOpt[Seq[String]].getOrElse(Nil)
-
-  private def parseSession(session: JsValue, formats: Map[String, String]): Option[Showtime] =
+  private def parseSession(session: AlamoDrafthouseWire.Session, formats: Map[String, String]): Option[Showtime] =
     // `showTimeClt` is the cinema's own local wall-clock ("clt" = cinema local
     // time) with no zone offset, which is exactly what we store — the sibling
     // `showTimeUtc` would need the venue's zone applied back to say the same
     // thing.
-    (session \ "showTimeClt").asOpt[String]
+    session.showTimeClt
       .flatMap(s => TimeValue.of(LocalDateTime.parse(s.trim)))
       .map { dateTime =>
         Showtime(
           dateTime   = dateTime,
           bookingUrl = bookingUrl(session),
-          room       = jsonText(session \ "screenNumber"),
-          format     = formatTokens(
-            (session \ "formatSlug").asOpt[String].toSeq ++ attributeSlugs(session),
-            formats
-          )
+          room       = session.screenNumber,
+          format     = formatTokens(session.formatSlug.toSeq ++ session.sessionAttributeSlugs, formats)
         )
       }
 
@@ -237,10 +220,10 @@ object AlamoDrafthouseParser {
    *  `/ticketing/<cinemaId>/<sessionId>` — both ids are on the session itself,
    *  so the link is derived rather than read from a field the payload doesn't
    *  carry. */
-  private def bookingUrl(session: JsValue): Option[String] =
+  private def bookingUrl(session: AlamoDrafthouseWire.Session): Option[String] =
     for {
-      cinemaId  <- jsonText(session \ "cinemaId")
-      sessionId <- jsonText(session \ "sessionId")
+      cinemaId  <- session.cinemaId.map(_.trim).filter(_.nonEmpty)
+      sessionId <- session.sessionId.map(_.trim).filter(_.nonEmpty)
     } yield s"${AlamoDrafthouseClient.BaseUrl}/ticketing/$cinemaId/$sessionId"
 
   /** Screening tokens for one session's format slug + attribute slugs.

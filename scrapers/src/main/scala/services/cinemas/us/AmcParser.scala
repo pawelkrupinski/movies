@@ -6,9 +6,8 @@ import scala.jdk.CollectionConverters.*
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import org.jsoup.Jsoup
-import play.api.libs.json.*
+import services.cinemas.us.AmcWire.given
 import services.cinemas.common.ScraperParse
-import services.cinemas.common.ScraperParse.jsonText
 import tools.{JsonText, TimeValue}
 
 /**
@@ -85,17 +84,17 @@ object AmcParser {
   def parseDay(json: String, cinema: Cinema): Seq[CinemaMovie] =
     items(json).flatMap(movieFrom(_, cinema)).sortBy(_.filmUrl.getOrElse(""))
 
-  private def movieFrom(item: JsValue, cinema: Cinema): Option[CinemaMovie] = {
-    val movie = item \ "movie"
+  private def movieFrom(item: AmcWire.Item, cinema: Cinema): Option[CinemaMovie] =
     for {
-      title <- jsonText(movie \ "name")
-      slug  <- (movie \ "slug").asOpt[String].filter(_.nonEmpty)
+      movie <- item.movie
+      title <- movie.name
+      slug  <- movie.slug.filter(_.nonEmpty)
       showtimes = showtimesOf(item)
       if showtimes.nonEmpty
     } yield CinemaMovie(
       movie = Movie(
         title          = title,
-        runtimeMinutes = (movie \ "runTime").asOpt[Int].filter(_ > 0),
+        runtimeMinutes = movie.runTime.filter(_ > 0),
         // `releaseDateUtc` is AMC's US THEATRICAL release date, so on a
         // re-release ("Cars: 20th Anniversary", "The Hunger Games: Mockingjay -
         // Part 1") it is the re-release year, not the production year. Reading
@@ -104,21 +103,20 @@ object AmcParser {
         // whoever shares the title. Left None; `MovieService.settle`'s
         // `EmbeddedYear` backfill recovers the year from titles that carry one.
         releaseYear    = None,
-        genres         = (movie \ "genre").asOpt[String].toSeq.flatMap(splitList),
+        genres         = movie.genre.toSeq.flatMap(splitList),
         rawTitle       = Some(title)),
       cinema      = cinema,
-      posterUrl   = (movie \ "preferredPoster" \ "url").asOpt[String].filter(_.nonEmpty),
+      posterUrl   = movie.posterUrl.filter(_.nonEmpty),
       filmUrl     = Some(s"${AmcClient.SiteUrl}/movies/$slug"),
-      synopsis    = jsonText(movie \ "synopsis"),
-      cast        = (movie \ "starringActors").asOpt[String].toSeq.flatMap(splitList),
-      director    = (movie \ "directors").asOpt[String].toSeq.flatMap(splitList),
+      synopsis    = movie.synopsis,
+      cast        = movie.starringActors.toSeq.flatMap(splitList),
+      director    = movie.directors.toSeq.flatMap(splitList),
       showtimes   = showtimes,
       externalIds = Map("amc" -> slug),
       // AMC's listing exposes no trailer on this query; TMDB fills it downstream.
       trailerUrl  = None,
       // MPAA certificate as AMC labels it ("PG", "PG13", "R", "NR"), verbatim.
-      ageRating   = jsonText(movie \ "mpaaRating"))
-  }
+      ageRating   = movie.mpaaRating)
 
   /** Every screening of one film at one theatre on this day, deduped by
    *  (start, room, format) and time-ordered.
@@ -129,31 +127,28 @@ object AmcParser {
    *  prints for that screening — the offset it ships is already the correct one
    *  for that DATE, which sidesteps getting a DST boundary wrong on a venue
    *  whose zone we would otherwise have to carry and keep in step. */
-  private def showtimesOf(item: JsValue): Seq[Showtime] =
+  private def showtimesOf(item: AmcWire.Item): Seq[Showtime] =
     (for {
-      theatre <- arrayAt(item \ "theatres")
-      format  <- arrayAt(theatre \ "formats" \ "items")
-      labels   = arrayAt(format \ "attributes").flatMap(a => jsonText(a \ "name"))
-      group   <- arrayAt(format \ "groups" \ "edges")
-      edge    <- arrayAt(group \ "node" \ "showtimes" \ "edges")
-      node     = edge \ "node"
+      theatre <- item.theatres
+      format  <- theatre.formats
+      node    <- format.showtimes
       start   <- localStart(node).toSeq
     } yield Showtime(
       dateTime   = start,
       // AMC's own ticketing deep-link. Derived from the id rather than read from
       // a `shareShowtime` sub-selection so one field fewer has to survive a
       // schema change; verified against the page's own `<a href="/showtimes/…">`.
-      bookingUrl = (node \ "showtimeId").asOpt[Long].map(id => s"${AmcClient.SiteUrl}/showtimes/$id"),
-      room       = (node \ "auditorium").asOpt[Int].map(_.toString),
-      format     = labels.toList))
+      bookingUrl = node.showtimeId.map(id => s"${AmcClient.SiteUrl}/showtimes/$id"),
+      room       = node.auditorium.map(_.toString),
+      format     = format.labels.toList))
       .distinctBy(s => (s.dateTime, s.room, s.format))
       .sortBy(_.dateTime)
 
   /** A screening's start in the THEATRE's local wall-clock time. */
-  private def localStart(node: JsLookupResult) =
+  private def localStart(node: AmcWire.Showtime) =
     for {
-      utc    <- (node \ "showDateTimeUtc").asOpt[String]
-      offset <- (node \ "utcOffset").asOpt[String].flatMap(o => TimeValue.of(ZoneOffset.of(o)))
+      utc    <- node.showDateTimeUtc
+      offset <- node.utcOffset.flatMap(o => TimeValue.of(ZoneOffset.of(o)))
       instant <- TimeValue.of(OffsetDateTime.parse(utc))
     } yield instant.withOffsetSameInstant(offset).toLocalDateTime
 
@@ -165,18 +160,10 @@ object AmcParser {
 
   /** The day's `items` array. Its ABSENCE is a response we failed to parse and
    *  throws; an empty array is a day with nothing on. */
-  private def items(json: String): Seq[JsValue] = {
+  private def items(json: String): Seq[AmcWire.Item] = {
     val parsed = JsonText.parsed(json).getOrElse(
       throw new IllegalStateException("AMC response was not JSON"))
-    (parsed \ "data" \ "viewer" \ "user" \ "movies" \ "items").asOpt[JsArray]
-      .map(_.value.toSeq)
-      .getOrElse(throw new IllegalStateException(
-        "AMC response carried no `data.viewer.user.movies.items` array"))
+    parsed.asOpt[AmcWire.Day].map(_.items).getOrElse(throw new IllegalStateException(
+      "AMC response carried no `data.viewer.user.movies.items` array"))
   }
-
-  /** An array that may legitimately be absent — a film with no screening in one
-   *  of the nested groupings. Takes the LOOKUP rather than a `JsValue` so a
-   *  multi-step path (`format \ "groups" \ "edges"`) reads as one expression. */
-  private def arrayAt(lookup: JsLookupResult): Seq[JsValue] =
-    lookup.asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
 }

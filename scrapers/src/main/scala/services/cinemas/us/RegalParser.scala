@@ -6,8 +6,8 @@ import java.util.Locale
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
+import services.cinemas.us.RegalWire.given
 import services.cinemas.common.ScraperParse
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{AgeRating, FilmDetail}
 
@@ -50,9 +50,6 @@ object RegalParser {
     ScraperParse.json(json).getOrElse(
       throw new IllegalStateException("Regal getShowtimes returned a body that is not JSON"))
 
-  private def arrayAt(root: JsValue, field: String): Option[Seq[JsValue]] =
-    (root \ field).toOption.collect { case JsArray(values) => values.toSeq }
-
   /** The dates the REQUESTED THEATRES have a programme on — the union across the
    *  whole batch, which is exactly what makes one chunk list serve every venue in
    *  it (they then all issue the same per-date URL and share one fetch).
@@ -68,11 +65,11 @@ object RegalParser {
    *  matters, because an index that silently returns no days would narrow every
    *  venue in the batch to an empty listing. */
   def parseDates(json: String): Seq[LocalDate] =
-    arrayAt(body(json), "datesWithShows") match {
+    body(json).as[RegalWire.Dates].datesWithShows match {
       case None => throw new IllegalStateException(
         "Regal getShowtimes response carried no datesWithShows array")
       case Some(values) =>
-        values.flatMap(_.asOpt[String]).flatMap(localDate).distinct.sorted
+        values.flatMap(localDate).distinct.sorted
     }
 
   /** ONE date's response → the films screening at `theatreCode` that day.
@@ -88,20 +85,17 @@ object RegalParser {
    *  Deterministic: films ordered by `MasterMovieCode`, each film's showtimes by
    *  start time. */
   def parseDay(json: String, theatreCode: String, cinema: Cinema): Seq[CinemaMovie] = {
-    val root = body(json)
-    val shows = arrayAt(root, "shows").getOrElse(
+    val shows = body(json).as[RegalWire.Day].shows.getOrElse(
       throw new IllegalStateException("Regal getShowtimes response carried no shows array"))
 
-    val mine = shows.filter(show => (show \ "TheatreCode").asOpt[String].contains(theatreCode))
+    val mine = shows.filter(_.theatreCode.contains(theatreCode))
 
-    val films = mine.flatMap(show => arrayAt(show, "Film").getOrElse(Nil))
-
-    val rows = films.flatMap { film =>
+    val rows = mine.flatMap(_.films).flatMap { film =>
       for {
-        title <- jsonText(film \ "Title")
-        code  <- jsonText(film \ "MasterMovieCode")
+        title <- film.title
+        code  <- film.masterMovieCode
       } yield {
-        val showtimes = arrayAt(film, "Performances").getOrElse(Nil).flatMap(performance)
+        val showtimes = film.performances.flatMap(performance)
         (code, title, showtimes)
       }
     }
@@ -130,23 +124,15 @@ object RegalParser {
   /** One `Performances[]` entry → a [[Showtime]]. The auditorium becomes the
    *  room; the attribute list becomes the format, minus the noise every
    *  screening carries. */
-  private def performance(entry: JsValue): Option[Showtime] =
-    (entry \ "CalendarShowTime").asOpt[String].flatMap(localDateTime).map { start =>
+  private def performance(entry: RegalWire.Performance): Option[Showtime] =
+    entry.calendarShowTime.flatMap(localDateTime).map { start =>
       Showtime(
         dateTime   = start,
         bookingUrl = None,
-        room       = (entry \ "Auditorium").asOpt[JsValue].flatMap(auditorium),
+        room       = entry.auditorium,
         format     = formats(entry)
       )
     }
-
-  /** `Auditorium` arrives as a number (`6`) on most rows and occasionally as a
-   *  string; render either as the screen label. */
-  private def auditorium(value: JsValue): Option[String] = value match {
-    case JsNumber(n) => Some(n.toBigInt.toString)
-    case JsString(s) => Some(s.trim).filter(_.nonEmpty)
-    case _           => None
-  }
 
   /** Screening attributes worth showing as a format badge.
    *
@@ -163,8 +149,8 @@ object RegalParser {
     Set("IMAX", "IMAX 70MM", "RPX", "4DX", "SCREENX", "SCREENX 3D", "3D", "70MM", "35MM",
         "DINE-IN", "REGAL VIP", "VIP", "ATMOS", "MAGNIFY8", "HDR")
 
-  private def formats(entry: JsValue): List[String] =
-    (entry \ "PerformanceAttributes").asOpt[Seq[String]].getOrElse(Nil)
+  private def formats(entry: RegalWire.Performance): List[String] =
+    entry.attributes
       .map(_.trim).filter(_.nonEmpty)
       .filter(attribute => FormatAttributes.contains(attribute.toUpperCase(Locale.ROOT)))
       .distinct.toList
@@ -177,26 +163,20 @@ object RegalParser {
    *  `Rating` is the MPA label kept verbatim ("PG13", "R") the way every other
    *  source keeps its own certificate spelling. */
   def parseDetail(json: String): FilmDetail = {
-    val root = body(json) match {
-      case JsArray(values) => values.headOption.getOrElse(JsNull)
-      case other           => other
-    }
-    def text(field: String): Option[String] =
-      jsonText(root \ field)
-    def list(field: String): Seq[String] =
-      (root \ field).asOpt[Seq[String]].getOrElse(Nil).map(_.trim).filter(_.nonEmpty)
+    val root = body(json).as[RegalWire.Detail](using RegalWire.detailReads)
+    def list(values: Seq[String]): Seq[String] = values.map(_.trim).filter(_.nonEmpty)
 
     FilmDetail(
       // LongDescription is the full synopsis; Description is a truncated teaser
       // of the same text, so prefer the long one and fall back.
-      synopsis       = text("LongDescription").orElse(text("Description")),
-      cast           = list("Actors"),
-      director       = list("Directors"),
-      runtimeMinutes = (root \ "Duration").asOpt[Int].filter(_ > 0),
-      genres         = Seq(text("GenrePrimary"), text("GenreSecondary")).flatten.distinct,
-      posterUrl      = text("GraphicUrl"),
-      trailerUrl     = text("TrailerUrl"),
-      ageRating      = AgeRating.normalize(text("Rating"))
+      synopsis       = root.longDescription.orElse(root.description),
+      cast           = list(root.actors),
+      director       = list(root.directors),
+      runtimeMinutes = root.duration.filter(_ > 0),
+      genres         = Seq(root.genrePrimary, root.genreSecondary).flatten.distinct,
+      posterUrl      = root.graphicUrl,
+      trailerUrl     = root.trailerUrl,
+      ageRating      = AgeRating.normalize(root.rating)
     )
   }
 }
