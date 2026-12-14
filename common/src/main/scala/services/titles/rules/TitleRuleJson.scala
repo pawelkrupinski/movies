@@ -24,16 +24,13 @@ object TitleRuleJson {
       scope       <- wire.scope.flatMap(RuleScope.byName)
       pattern     <- wire.pattern
       replacement <- wire.replacement
-      reach       <- flagged(wire.all, MatchReach.EveryMatch, MatchReach.FirstMatch)
+      reach       <- wire.reach
       order       <- wire.rank
-      state       <- flagged(wire.enabled, RuleState.Enabled, RuleState.Disabled)
-      writes      <- flagged(wire.properName, ReplacementWords.ProperName, ReplacementWords.LanguageWords)
+      state       <- wire.state
+      writes      <- wire.writes
       if wire.countries.map(_.size) == known.map(_.size)
     } yield TitleRule(id = id, scope = scope, cinemaId = wire.cinema.map(TitleRuleKey(_)), pattern = pattern,
       replacement = replacement, reach = reach, order = order, state = state, tag = wire.tag, countries = known.map(_.toSet),
       writes = writes)
   }
-
-  /** A flag as the case it names: `set` when true, `unset` when false; none when missing. */
-  private def flagged[A](flag: Option[Boolean], set: A, unset: A): Option[A] = flag.map(if (_) set else unset)
 }
