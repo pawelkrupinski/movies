@@ -28,6 +28,10 @@ object WireReads {
   def lenientSeq[A: Reads]: Reads[Seq[A]] =
     Reads.JsArrayReads.map(_.value.toSeq.flatMap(_.asOpt[A]))
 
+  /** The array at a nested `path` as `A`s (a malformed element dropped on its own), empty when any step is absent, null or no array. */
+  def lenientSeqAt[A: Reads](path: JsPath): Reads[Seq[A]] =
+    path.readNullable(using lenientSeq[A]).orElse(Reads.pure(None)).map(_.getOrElse(Nil))
+
   /** The field as an array of `A` (malformed elements dropped), `None` when absent or not an array. */
   def lenientSeqField[A: Reads](field: String): Reads[Option[Seq[A]]] =
     (__ \ field).readNullable(using lenientSeq[A]).orElse(Reads.pure(None))

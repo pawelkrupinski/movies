@@ -12,6 +12,7 @@ import scala.util.matching.Regex
 
 import play.api.Logging
 import play.api.libs.json.Json
+import services.cinemas.uk.VistaAuthWire.given
 import services.cinemas.common.ZyteClient
 import tools.{EgressProviderException, JsonText, HttpOutcome, HttpOutcomeRecorder}
 
@@ -114,7 +115,7 @@ object VistaAuthHarvester {
     jwt.split('.') match {
       case Array(_, payload, _*) =>
         val decoded = try Some(Base64.getUrlDecoder.decode(payload)) catch { case _: IllegalArgumentException => None }
-        decoded.flatMap(JsonText.parsed).flatMap(json => (json \ "exp").asOpt[Long]).map(_ * 1000L)
+        decoded.flatMap(JsonText.parsed).flatMap(_.asOpt[VistaAuthWire.Claims]).flatMap(_.exp).map(_ * 1000L)
       case _ => None
     }
 
@@ -148,7 +149,7 @@ object VistaAuthHarvester {
       val (status, body) = call
       if (status == 200) {
         meter.record(HttpOutcome.Success)
-        (Json.parse(body) \ "browserHtml").asOpt[String]
+        Json.parse(body).as[VistaAuthWire.BrowserHtml].browserHtml
       } else {
         meter.record(HttpOutcome.classify(new EgressProviderException(status, s"Zyte http=$status for $ZyteEndpoint")))
         None

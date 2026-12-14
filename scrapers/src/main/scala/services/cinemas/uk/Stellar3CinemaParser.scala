@@ -6,7 +6,8 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.*
+import play.api.libs.json.Json
+import services.cinemas.uk.Stellar3Wire.given
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 import tools.TimeValue
@@ -29,10 +30,10 @@ object Stellar3CinemaParser {
   private val CinemaShow = "5"
 
   def films(json: String, screen: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val records = (Json.parse(json) \ "records").validate[Seq[JsObject]].getOrElse(throw new IllegalArgumentException("no 'records' in the event search — the box office changed"))
-    val screenings = records.filter(record => text(record, "venue").contains(screen) && text(record, "show_type").contains(CinemaShow))
+    val records = Json.parse(json).validate[Stellar3Wire.Search].fold(_ => throw new IllegalArgumentException("no 'records' in the event search — the box office changed"), _.records)
+    val screenings = records.filter(record => present(record.venue).contains(screen) && present(record.showType).contains(CinemaShow))
       .filter(record => time(record).exists(at => ScrapeHorizon.includes(today)(at.toLocalDate)))
-    screenings.groupBy(text(_, "name").getOrElse("")).toSeq.sortBy(_._2.flatMap(time(_)).min).flatMap { case (_, shows) =>
+    screenings.groupBy(record => present(record.name).getOrElse("")).toSeq.sortBy(_._2.flatMap(time(_)).min).flatMap { case (_, shows) =>
       shows.sortBy(time(_)) match {
         case sorted @ (first +: _) => film(first, sorted, cinema)
         case _                     => None
@@ -40,23 +41,23 @@ object Stellar3CinemaParser {
     }
   }
 
-  private def film(first: JsObject, shows: Seq[JsObject], cinema: Cinema): Option[CinemaMovie] = {
-    val sheet = Jsoup.parse(text(first, "web_information").getOrElse(""))
+  private def film(first: Stellar3Wire.Record, shows: Seq[Stellar3Wire.Record], cinema: Cinema): Option[CinemaMovie] = {
+    val sheet = Jsoup.parse(present(first.webInformation).getOrElse(""))
     val facts = sheet.select("tr").asScala.flatMap(row => row.select("th, td").asScala.map(_.text.plain).toSeq match {
       case Seq(label, value, _*) => Some(label.toLowerCase(java.util.Locale.ROOT) -> value)
       case _                     => None
     }).toMap
-    text(first, "name").map(_.plain).filter(_.nonEmpty).map(title => CinemaMovie(
+    present(first.name).map(_.plain).filter(_.nonEmpty).map(title => CinemaMovie(
       movie      = UkText.movieTitled(title).copy(runtimeMinutes = facts.get("running time").flatMap(_.hoursAndMinutes), genres = facts.get("genre").toSeq.flatMap(_.split(",").map(_.plain).filter(_.nonEmpty))),
       cinema     = cinema,
       synopsis   = sheet.select("h2").asScala.find(_.text.plain.equalsIgnoreCase("About the film")).flatMap(h => Option(h.nextElementSibling)).map(_.text.plain).filter(_.nonEmpty),
-      showtimes  = shows.flatMap(show => time(show).map(Showtime(_, text(show, "bookurl"), None, Nil))),
-      trailerUrl = text(first, "video_url").map(_.trim).flatMap(ScraperParse.canonicalTrailer(_)),
-      ageRating  = AgeRating.normalize(text(first, "age_rating").orElse(facts.get("certificate")))))
+      showtimes  = shows.flatMap(show => time(show).map(Showtime(_, present(show.bookUrl), None, Nil))),
+      trailerUrl = present(first.videoUrl).map(_.trim).flatMap(ScraperParse.canonicalTrailer(_)),
+      ageRating  = AgeRating.normalize(present(first.ageRating).orElse(facts.get("certificate")))))
   }
 
-  private def time(record: JsObject): Option[LocalDateTime] =
-    text(record, "datetime").flatMap(printed => TimeValue.of(LocalDateTime.parse(printed.replace(' ', 'T'))))
+  private def time(record: Stellar3Wire.Record): Option[LocalDateTime] =
+    present(record.datetime).flatMap(printed => TimeValue.of(LocalDateTime.parse(printed.replace(' ', 'T'))))
 
-  private def text(record: JsObject, key: String): Option[String] = (record \ key).asOpt[String].filter(_.nonEmpty)
+  private def present(field: Option[String]): Option[String] = field.filter(_.nonEmpty)
 }

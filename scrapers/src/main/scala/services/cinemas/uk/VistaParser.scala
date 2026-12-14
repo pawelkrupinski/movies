@@ -5,8 +5,9 @@ import java.util.Locale
 
 
 import models.*
-import play.api.libs.json.*
-import services.cinemas.common.{AgeRating, SiteFilmId, SiteScreeningId}
+import play.api.libs.json.Json
+import services.cinemas.uk.VistaWire.given
+import services.cinemas.common.{AgeRating, SiteFilmId, SiteScreenId, SiteScreeningId}
 import tools.TimeValue
 
 /**
@@ -32,46 +33,45 @@ class VistaParser(val chain: VistaChain) {
   def posterUrl(filmId: SiteFilmId): String = chain.posterUrl(filmId)
 
   def parseSites(json: String): Seq[VistaParser.VistaSite] =
-    arrayAt(Json.parse(json) \ "sites").flatMap { s =>
+    Json.parse(json).as[VistaWire.Sites].sites.flatMap { s =>
       for {
-        id   <- (s \ "id").asOpt[String]
-        name <- (s \ "name" \ "text").asOpt[String]
+        id   <- s.id
+        name <- s.name
       } yield VistaParser.VistaSite(id, name)
-    }.toSeq
+    }
 
   /** The business dates venue `siteId` has a programme on — the client's horizon. Each `filmScreeningDates[]` entry
    *  is one date, kept when a film screening of it names the venue; deduped + sorted. */
   def parseScreeningDates(json: String, siteId: VistaSiteId): Seq[LocalDate] =
-    arrayAt(Json.parse(json) \ "filmScreeningDates")
+    Json.parse(json).as[VistaWire.ScreeningDates].filmScreeningDates
       .filter(namesSite(_, siteId))
-      .flatMap(d => (d \ "businessDate").asOpt[String])
+      .flatMap(_.businessDate)
       .flatMap(s => TimeValue.of(LocalDate.parse(s)))
-      .distinct.sorted.toSeq
+      .distinct.sorted
 
-  private def namesSite(date: JsValue, siteId: VistaSiteId): Boolean =
-    arrayAt(date \ "filmScreenings").exists(screening =>
-      arrayAt(screening \ "sites").exists(site => (site \ "siteId").asOpt[String].map(VistaSiteId(_)).contains(siteId)))
+  private def namesSite(date: VistaWire.ScreeningDate, siteId: VistaSiteId): Boolean =
+    date.filmScreenings.exists(_.sites.exists(_.siteId.contains(siteId)))
 
   /** A day's showtimes at venue `siteId` → one [[CinemaMovie]] per film, showtimes deduped by
    *  (time, booking, room, format) and time-ordered. Films/screens/attributes
    *  are resolved out of `relatedData`. */
   def parseShowtimes(json: String, cinema: Cinema, siteId: VistaSiteId): Seq[CinemaMovie] = {
-    val root    = Json.parse(json)
-    val related = new RelatedData(root \ "relatedData")
-    arrayAt(root \ "showtimes").filter(st => (st \ "siteId").asOpt[String].map(VistaSiteId(_)).contains(siteId))
-      .flatMap(showtimeRow(_, related)).toSeq
+    val day     = Json.parse(json).as[VistaWire.Showtimes]
+    val related = new RelatedData(day)
+    day.showtimes.filter(_.siteId.contains(siteId))
+      .flatMap(showtimeRow(_, related))
       .groupBy(_.filmId).toSeq.sortBy(_._1)
       .flatMap { case (_, group) => group.headOption.map(cinemaMovie(_, group, related, cinema)) }
   }
 
   /** One `showtimes[]` entry, kept when it names a known film with a title and a
    *  parseable start. */
-  private def showtimeRow(st: JsValue, related: RelatedData): Option[RawShowtime] =
+  private def showtimeRow(st: VistaWire.Showtime, related: RelatedData): Option[RawShowtime] =
     for {
-      filmId   <- (st \ "filmId").asOpt[String].map(SiteFilmId(_))
+      filmId   <- st.filmId
       film     <- related.films.get(filmId.value)
-      title    <- (film \ "title" \ "text").asOpt[String].map(_.trim).filter(_.nonEmpty)
-      startsAt <- (st \ "schedule" \ "startsAt").asOpt[String]
+      title    <- film.title.map(_.trim).filter(_.nonEmpty)
+      startsAt <- st.startsAt
       when     <- TimeValue.of(OffsetDateTime.parse(startsAt).toLocalDateTime)
     } yield {
       // Release year deliberately NOT taken from `film.releaseDate`: it is the chain's own release of the
@@ -81,11 +81,11 @@ class VistaParser(val chain: VistaChain) {
         filmId   = filmId,
         film     = film,
         title    = title,
-        filmUrl  = chain.filmUrl(title, filmId, VistaSiteId((st \ "siteId").asOpt[String].getOrElse(""))),
+        filmUrl  = chain.filmUrl(title, filmId, st.siteId.getOrElse(VistaSiteId(""))),
         showtime = Showtime(
           dateTime   = when,
-          bookingUrl = (st \ "id").asOpt[String].map(id => chain.bookingUrl(SiteScreeningId(id))),
-          room       = (st \ "screenId").asOpt[String].flatMap(related.screenName),
+          bookingUrl = st.id.map(id => chain.bookingUrl(SiteScreeningId(id))),
+          room       = st.screenId.flatMap(related.screenName),
           format     = showtimeFormat(st, related)
         )
       )
@@ -95,9 +95,9 @@ class VistaParser(val chain: VistaChain) {
    *  showtime attributes. Pricing/promo attributes (Saver, £5 web) are
    *  intentionally dropped by `formatToken` so they don't leak into the
    *  user-facing pills. */
-  private def showtimeFormat(st: JsValue, related: RelatedData): List[String] = {
-    val threeD = if ((st \ "requires3dGlasses").asOpt[Boolean].getOrElse(false)) List("3D") else Nil
-    val attrs  = (st \ "attributeIds").asOpt[Seq[String]].getOrElse(Seq.empty)
+  private def showtimeFormat(st: VistaWire.Showtime, related: RelatedData): List[String] = {
+    val threeD = if (st.requires3dGlasses.getOrElse(false)) List("3D") else Nil
+    val attrs  = st.attributeRefs.getOrElse(Nil)
       .flatMap(related.attributeName).flatMap(formatToken)
     (threeD ++ attrs).distinct
   }
@@ -108,9 +108,9 @@ class VistaParser(val chain: VistaChain) {
     CinemaMovie(
       movie       = Movie(
         title          = head.title,
-        runtimeMinutes = (film \ "runtimeInMinutes").asOpt[Int].filter(_ > 0),
+        runtimeMinutes = film.runtimeInMinutes.filter(_ > 0),
         genres         = related.filmGenres(film),
-        releaseYearUpperBound = (film \ "releaseDate").asOpt[String].flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear))
+        releaseYearUpperBound = film.releaseDate.flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear))
       ),
       cinema      = cinema,
       posterUrl   = Some(posterUrl(head.filmId)),
@@ -122,76 +122,69 @@ class VistaParser(val chain: VistaChain) {
         .distinctBy(s => (s.dateTime, s.bookingUrl, s.room, s.format))
         .sortBy(_.dateTime),
       externalIds = Map(chain.externalIdKey -> head.filmId.value),
-      trailerUrl  = (film \ "trailerUrl").asOpt[String].filter(_.nonEmpty),
+      trailerUrl  = film.trailerUrl.filter(_.nonEmpty),
       ageRating   = related.filmAgeRating(film)
     )
   }
 
   // Prefer the full synopsis; fall back to the short one.
-  private def filmSynopsis(film: JsValue): Option[String] =
-    (film \ "synopsis" \ "text").asOpt[String]
-      .orElse((film \ "shortSynopsis" \ "text").asOpt[String])
-      .map(_.trim).filter(_.nonEmpty)
-
-  private def arrayAt(at: JsLookupResult): Seq[JsValue] =
-    at.asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
+  private def filmSynopsis(film: VistaWire.Film): Option[String] =
+    film.synopsis.orElse(film.shortSynopsis).map(_.trim).filter(_.nonEmpty)
 
   /** The showtimes payload's `relatedData` blocks, indexed by id, and the
    *  lookups that resolve a showtime's or film's references against them. */
-  private final class RelatedData(relatedData: JsLookupResult) {
-    private def byId(block: String): Map[String, JsValue] =
-      arrayAt(relatedData \ block).flatMap(v => (v \ "id").asOpt[String].map(_ -> v)).toMap
+  private final class RelatedData(day: VistaWire.Showtimes) {
+    private def byId[A](entries: Seq[A])(id: A => Option[String]): Map[String, A] =
+      entries.flatMap(e => id(e).map(_ -> e)).toMap
 
-    val films: Map[String, JsValue]   = byId("films")
-    private val screens               = byId("screens")
-    private val attributes            = byId("attributes")
-    private val castAndCrew           = byId("castAndCrew")
-    private val genres                = byId("genres")
-    private val censorRatings         = byId("censorRatings")
+    val films: Map[String, VistaWire.Film] = byId(day.films)(_.id.map(_.value))
+    private val screens                    = byId(day.screens)(_.id)
+    private val attributes                 = byId(day.attributes)(_.id)
+    private val castAndCrew                = byId(day.castAndCrew)(_.id.map(_.value))
+    private val genres                     = byId(day.genres)(_.id)
+    private val censorRatings              = byId(day.censorRatings)(_.id)
 
-    def screenName(id: String): Option[String] =
-      screens.get(id).flatMap(s => (s \ "name" \ "text").asOpt[String]).filter(_.nonEmpty)
+    def screenName(id: SiteScreenId): Option[String] =
+      screens.get(id.value).flatMap(_.name).filter(_.nonEmpty)
 
     def attributeName(id: String): Option[String] =
-      attributes.get(id).flatMap(a => (a \ "name" \ "text").asOpt[String])
+      attributes.get(id).flatMap(_.name)
 
     // `relatedData.castAndCrew[].name` splits the person across
     // given/middle/family (some parts blank or space-padded); join the
     // non-blank, trimmed parts into one display name.
     private def personName(memberId: VistaPersonId): Option[String] =
       castAndCrew.get(memberId.value).map { p =>
-        Seq("givenName", "middleName", "familyName")
-          .flatMap(k => (p \ "name" \ k).asOpt[String]).map(_.trim).filter(_.nonEmpty)
-          .mkString(" ")
+        Seq(p.givenName, p.middleName, p.familyName).flatten.map(_.trim).filter(_.nonEmpty).mkString(" ")
       }.filter(_.nonEmpty)
 
     // A film's `castAndCrew[]` are `{castAndCrewMemberId, roles[]}` refs;
     // resolve each id against `relatedData.castAndCrew` and keep those whose
     // roles include `role`, preserving the source order.
-    def peopleWithRole(film: JsValue, role: String): Seq[String] =
-      arrayAt(film \ "castAndCrew")
-        .filter(c => (c \ "roles").asOpt[Seq[String]].getOrElse(Seq.empty).contains(role))
-        .flatMap(c => (c \ "castAndCrewMemberId").asOpt[String].map(VistaPersonId(_)))
+    def peopleWithRole(film: VistaWire.Film, role: String): Seq[String] =
+      film.credits
+        .filter(_.roles.getOrElse(Nil).contains(role))
+        .flatMap(_.memberId)
         .flatMap(personName)
 
     // A film's `genreIds[]` resolved against `relatedData.genres[].name.text`.
-    def filmGenres(film: JsValue): Seq[String] =
-      (film \ "genreIds").asOpt[Seq[String]].getOrElse(Seq.empty)
+    def filmGenres(film: VistaWire.Film): Seq[String] =
+      film.genreRefs.getOrElse(Nil)
         .flatMap(genres.get)
-        .flatMap(g => (g \ "name" \ "text").asOpt[String]).map(_.trim).filter(_.nonEmpty)
+        .flatMap(_.name).map(_.trim).filter(_.nonEmpty)
 
     // A film's `censorRatingId` resolved against
     // `relatedData.censorRatings[].classification.text` — the BBFC label
     // ("PG", "U", "15"). AgeRating trims and drops any unclassified placeholder.
-    def filmAgeRating(film: JsValue): Option[String] =
-      (film \ "censorRatingId").asOpt[String].flatMap(censorRatings.get)
-        .flatMap(c => (c \ "classification" \ "text").asOpt[String])
+    def filmAgeRating(film: VistaWire.Film): Option[String] =
+      film.censorRatingRef.flatMap(censorRatings.get)
+        .flatMap(_.classification)
         .flatMap(AgeRating.normalize)
   }
 
   private case class RawShowtime(
     filmId:   SiteFilmId,
-    film:     JsValue,
+    film:     VistaWire.Film,
     title:    String,
     filmUrl:  Option[String],
     showtime: Showtime

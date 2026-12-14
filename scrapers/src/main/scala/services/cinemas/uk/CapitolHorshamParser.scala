@@ -8,7 +8,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import play.api.libs.json.*
+import play.api.libs.json.Json
+import services.cinemas.uk.CapitolHorshamWire.given
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
@@ -33,9 +34,9 @@ object CapitolHorshamParser {
 
   /** The pages of the venue's screening events, in the order the API lists them. */
   def screeningLinks(events: String): Seq[String] = {
-    val all = Json.parse(events).as[Seq[JsValue]]
+    val all = Json.parse(events).as[Seq[CapitolHorshamWire.Event]]
     require(all.nonEmpty && all.size < 100, "the Capitol's events API answered nothing or a full page (per_page=100) — the site changed")
-    all.filter(event => (event \ "class_list").asOpt[Seq[String]].exists(_.contains("event_type-on-screen"))).flatMap(event => (event \ "link").asOpt[String])
+    all.filter(_.classList.exists(_.contains("event_type-on-screen"))).flatMap(_.link)
   }
 
   /** The event's showings and details off its page; none when nothing is on sale within the horizon of `today`. */
