@@ -2,7 +2,7 @@ package modules.webwiring
 
 import controllers.{AccountController, FacebookDataDeletionController, UserStateController}
 import services.MonitoringHttpFetch
-import services.auth.{AuthExchangeCodeStore, AuthExchangeCodes, FacebookGraphFetch, InMemoryAuthExchangeCodeStore, MongoAuthExchangeCodeStore}
+import services.auth.{AuthExchangeCodeStore, AuthExchangeCodes, FacebookUsageReporting, InMemoryAuthExchangeCodeStore, MongoAuthExchangeCodeStore}
 import services.facebook.{FacebookUsageBrake, MongoFacebookSlots}
 import services.users.{AccountDeletion, MongoUserRepository, MongoUserStateRepository, UserRepository, UserStateRepository}
 import tools.{HttpFetch, RealHttpFetch, TlsTrust}
@@ -22,8 +22,8 @@ trait UsersWiring { self: Wiring =>
   // each reports Facebook's usage reading to the fleet's brake on them (the fleet database's
   // re-scrape quota). Without the fleet database, the plain fetch: nothing to hold.
   lazy val facebookHttpFetch: HttpFetch = fleetConnection.database.fold(httpFetch)(db =>
-    new MonitoringHttpFetch(new FacebookGraphFetch(new FacebookUsageBrake(
-      new MongoFacebookSlots(db.getCollection(MongoFacebookSlots.Collection)), clock), TlsTrust.newContext()), uptimeMonitor))
+    new MonitoringHttpFetch(new FacebookUsageReporting(new RealHttpFetch(tls = TlsTrust.newContext()), new FacebookUsageBrake(
+      new MongoFacebookSlots(db.getCollection(MongoFacebookSlots.Collection)), clock)), uptimeMonitor))
 
   // The SHARED users database, read by every pod directly — nothing between it
   // and the controllers. One person is served by several processes at once:

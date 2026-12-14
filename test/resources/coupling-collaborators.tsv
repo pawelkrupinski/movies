@@ -1024,7 +1024,7 @@ services.auth.AuthExchangeCodes	collaborator
 services.auth.AuthWire	collaborator
 services.auth.CodeExchange	data
 services.auth.FacebookDebugToken	data
-services.auth.FacebookGraphFetch	collaborator
+services.auth.FacebookUsageReporting	collaborator
 services.auth.FacebookOauthProvider	collaborator
 services.auth.FacebookSignedRequest	data
 services.auth.FacebookTokenValidator	collaborator

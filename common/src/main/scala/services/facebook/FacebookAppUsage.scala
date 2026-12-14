@@ -24,6 +24,10 @@ object AppUsage {
   def parse(header: String): Option[AppUsage] =
     JsonText.decoded[AppUsageWire](header).flatMap(_.percentages.maxOption).map(AppUsage(_))
 
+  /** The usage a reply's (or a refusal's) response headers report, names lower-cased ([[tools.ResponseHeaders]]). */
+  def ofHeaders(headers: Map[String, List[String]]): Option[AppUsage] =
+    tools.ResponseHeaders.first(headers, Header).flatMap(parse)
+
   /** The usage a Graph API response reports, error responses included. */
   def of(headers: java.net.http.HttpHeaders): Option[AppUsage] =
     headers.firstValue(Header).toScala.flatMap(parse)

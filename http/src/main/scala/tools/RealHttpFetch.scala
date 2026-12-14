@@ -5,8 +5,6 @@ import java.net.http.HttpRequest
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 
-import scala.annotation.unused
-
 import play.api.Logging
 
 class RealHttpFetch(
@@ -55,14 +53,6 @@ class RealHttpFetch(
 
   override def postReply(url: String, body: String, contentType: String): HttpReply =
     replies.reply("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType))))
-
-  /** GET, also reporting the URL the redirects ended on — for a caller that
-   *  must know whether the address it holds is the one the upstream serves (the
-   *  roster audit's stale-slug check). Same status handling as `get`. */
-  def getPage(url: String): FetchedPage = {
-    val response = replies.sentLogged("GET", url, transport.send(buildRequest(url)))
-    FetchedPage(response.uri().toString, replies.body("GET", url, response))
-  }
 
   override def getAsync(url: String): CompletableFuture[String] =
     transport.sendAsync(buildRequest(url))
@@ -121,7 +111,7 @@ class RealHttpFetch(
     HostPolicies.headersFor(url).foreach { case (k, v) => builder.setHeader(k, v) }
     extraHeaders.foreach { case (k, v) => builder.setHeader(k, v) }
 
-    withProxyCredentials(decorateBuilder(builder, url)).build()
+    withProxyCredentials(builder).build()
   }
 
   /** The proxy's Basic credentials, sent up front. java.net.http copies a request's
@@ -129,9 +119,12 @@ class RealHttpFetch(
    *  [[ProxyTunnelAuthentication]]) and strips them from what goes to the origin. */
   private def withProxyCredentials(builder: HttpRequest.Builder): HttpRequest.Builder =
     proxy.fold(builder)(p => builder.setHeader("Proxy-Authorization", p.basicCredentials))
-
-  protected def decorateBuilder(builder: HttpRequest.Builder, @unused url: String): HttpRequest.Builder = builder // hook: subclasses read the url, the default decorates nothing
 }
 
-/** A page body and the URL it was finally served from, after redirects. */
+/** A page body and the URL it was finally served from, after redirects ([[HttpReply.finalUrl]]). */
 final case class FetchedPage(finalUrl: String, body: String)
+
+object FetchedPage {
+  /** `reply`, a read of `url`, as the page it served: where the redirects ended and the body. */
+  def of(url: String, reply: HttpReply): FetchedPage = FetchedPage(reply.servedFrom(url), reply.body)
+}

@@ -269,14 +269,14 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
     try test(base) finally { stopped.countDown(); server.stop(0); handlers.shutdownNow(); () }
   }
 
-  "getPage" should "report the URL a redirect ended on, with the page served there" in withServer { base =>
-    val page = new RealHttpFetch().getPage(s"$base/organizator/old-slug-477")
+  "getReply" should "report the URL a redirect ended on, with the page served there" in withServer { base =>
+    val page = FetchedPage.of(s"$base/organizator/old-slug-477", new RealHttpFetch().getReply(s"$base/organizator/old-slug-477", Map.empty))
     page.finalUrl shouldBe s"$base/organizator/new-slug-477"
     page.body shouldBe "<h1>Kino Baszta</h1>"
   }
 
   it should "fail a non-2xx the way get does" in withServer { base =>
-    val thrown = the [HttpStatusException] thrownBy new RealHttpFetch().getPage(s"$base/gone")
+    val thrown = the [HttpStatusException] thrownBy new RealHttpFetch().getReply(s"$base/gone", Map.empty)
     thrown.code shouldBe 404
   }
 
@@ -298,7 +298,7 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "be refused on the GET and async paths too" in withServer { base =>
     landed.set(0)
     a [RefusedRedirectException] should be thrownBy new RealHttpFetch().get(s"$base/moved-to-localhost")
-    a [RefusedRedirectException] should be thrownBy new RealHttpFetch().getPage(s"$base/moved-to-localhost")
+    a [RefusedRedirectException] should be thrownBy new RealHttpFetch().getReply(s"$base/moved-to-localhost", Map.empty)
     val async = the [java.util.concurrent.ExecutionException] thrownBy
       new RealHttpFetch().getAsync(s"$base/moved-to-localhost").get()
     async.getCause shouldBe a [RefusedRedirectException]
@@ -434,10 +434,25 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   "getReply" should "report the content type the reply carries, and none when it carries none" in withServer { base =>
     val http = new RealHttpFetch()
-    http.getReply(s"$base/json-as-page", Map.empty) shouldBe HttpReply("""{"a":1}""", Some("text/html; charset=utf-8"))
+    val typed = http.getReply(s"$base/json-as-page", Map.empty)
+    (typed.body, typed.contentType) shouldBe (("""{"a":1}""", Some("text/html; charset=utf-8")))
     http.getReply(s"$base/json", Map.empty).contentType shouldBe Some("application/json")
     http.postReply(s"$base/json-as-page", "{}", "application/json").contentType shouldBe Some("text/html; charset=utf-8")
-    http.getReply(s"$base/untyped", Map.empty) shouldBe HttpReply("""{"a":1}""")
+    val untyped = http.getReply(s"$base/untyped", Map.empty)
+    (untyped.body, untyped.contentType) shouldBe (("""{"a":1}""", None))
+  }
+
+  it should "carry the response headers, names lower-cased, and the URL it was served from" in withServer { base =>
+    val reply = new RealHttpFetch().getReply(s"$base/json", Map.empty)
+    reply.header("Content-Type") shouldBe Some("application/json")
+    reply.headers.keys.forall(name => name == name.toLowerCase) shouldBe true
+    reply.finalUrl shouldBe Some(s"$base/json")
+    reply.servedFrom("ignored") shouldBe s"$base/json"
+  }
+
+  it should "carry a refusal's headers on its exception" in withServer { base =>
+    val thrown = the [HttpStatusException] thrownBy new RealHttpFetch().getReply(s"$base/gone", Map.empty)
+    thrown.headers should contain key "date"
   }
 
   // Far past the slow body's under-a-second answer: only a deadlocked read gets near it.

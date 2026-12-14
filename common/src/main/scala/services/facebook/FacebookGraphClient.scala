@@ -9,10 +9,10 @@ final case class FacebookGraphResponse(status: Int, body: String, usage: Option[
 
 /**
  * The HTTP client every Graph API call made with the app's credentials goes through — the
- * worker's re-scrapes (`HttpFacebookGraph`) and the web's Facebook sign-ins
- * (`FacebookGraphFetch`) alike: one connect and request timeout, the fleet's TLS trust, and each
- * answer read with the [[AppUsage]] its `X-App-Usage` header carries. What a caller does with the
- * usage is its own: the worker hands it to its drain, the web to the [[FacebookUsageBrake]].
+ * worker's re-scrapes (`HttpFacebookGraph`): one connect and request timeout, the fleet's TLS trust, and each
+ * answer read with the [[AppUsage]] its `X-App-Usage` header carries, whatever its status (a rate-limit refusal's
+ * body is the verdict, so this is no `HttpFetch`). The web's Facebook sign-ins report the same header through
+ * `FacebookUsageReporting`, a decorator over its `HttpFetch`.
  */
 final class FacebookGraphClient(tls: javax.net.ssl.SSLContext) {
   private val client = HttpClient.newBuilder().connectTimeout(FacebookGraphClient.ConnectTimeout).sslContext(tls).build()

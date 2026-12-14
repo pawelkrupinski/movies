@@ -55,7 +55,7 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
       // Typed so a decorator (ThrottledHttpFetch) can react to 429 + Retry-After.
       // Message shape is unchanged, so MonitoringHttpFetch's 5xx classifier and
       // any message-matching caller keep working.
-      val failure = new HttpStatusException(code, method, url, retryAfterOf(response))
+      val failure = new HttpStatusException(code, method, url, retryAfterOf(response), ResponseHeaders.of(response.headers()))
       if (code >= 500)                     warnUnlessLoggedAbove(method, failure, s"HTTP $code from $method $safeUrl (server-side)")
       else if (code == 403 || code == 429) logger.warn(s"HTTP $code from $method $safeUrl (blocked/throttled)")
       else                                 logger.debug(s"HTTP $code from $method $safeUrl")
@@ -65,7 +65,8 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
 
   /** [[body]] with the reply's `Content-Type`, as [[HttpFetch.getReply]] reports it. */
   def reply(method: String, url: String, response: HttpResponse[Array[Byte]]): HttpReply =
-    HttpReply(body(method, url, response), response.headers().firstValue("Content-Type").toScala)
+    HttpReply(body(method, url, response), response.headers().firstValue("Content-Type").toScala,
+      headers = ResponseHeaders.of(response.headers()), finalUrl = Some(response.uri().toString))
 
   /** The server's `Retry-After` hint, if any (delta-seconds, or an HTTP-date read against its `Date`). */
   private def retryAfterOf(response: HttpResponse[Array[Byte]]): Option[FiniteDuration] = {

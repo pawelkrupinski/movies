@@ -21,7 +21,9 @@ class HttpStatusException(
   val code:       Int,
   val method:     String,
   val url:        String,
-  val retryAfter: Option[FiniteDuration]
+  val retryAfter: Option[FiniteDuration],
+  /** The refusal's response headers (names lower-cased), for a caller that reads one off a refusal (Facebook's usage). */
+  val headers:    Map[String, List[String]] = Map.empty
 ) extends RuntimeException(s"HTTP $code for $method ${RedactedUrl(url)}")
 
 object HttpStatusException {

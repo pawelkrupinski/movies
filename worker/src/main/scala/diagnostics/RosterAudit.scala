@@ -11,6 +11,7 @@ import models.Country
 import services.cinemas.CinemaScraperCatalog
 import services.cinemas.roster.{ChainDirectory, RosterFinding, RosterLocationAudit, RosterSourceReader, SourceReading}
 import tools.AdaptiveParallel
+import tools.FetchedPage
 import tools.IssuerCertificateFetching
 import tools.ProxyTunnelAuthentication
 import tools.RealHttpFetch
@@ -88,7 +89,7 @@ object RosterAudit {
     println(s"RosterAudit: ${venues.size} Polish venue source pages to read")
 
     val (results, stats) = AdaptiveParallel.map(venues, Workers, sleep = Sleep.Blocking)(RosterSourceReader.isThrottle)(
-      RosterSourceReader.read(http.getPage))
+      RosterSourceReader.read(url => FetchedPage.of(url, http.getReply(url, Map.empty))))
     val pageReadings = results.map {
       case (venue, Success(reading)) => venue -> reading
       case (venue, Failure(e))       => venue -> SourceReading.Unreachable(s"gave up: ${e.getMessage}")

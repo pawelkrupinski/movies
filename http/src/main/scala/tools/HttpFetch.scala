@@ -3,6 +3,7 @@ package tools
 import java.util.concurrent.CompletableFuture
 
 import scala.annotation.unused
+import scala.jdk.CollectionConverters.*
 
 /**
  * Generic HTTP fetch surface used by every external-API client in the
@@ -71,9 +72,27 @@ trait HttpFetch {
     else throw new UnsupportedOperationException(s"${getClass.getSimpleName} does not send POST headers (url=$url)")
 }
 
-/** A 2xx body with what the reply said about itself: `contentType` (`None` when unknown, which is fine, never a fault) and
- *  `answeredBy`, the names of the [[FallbackHttpFetch]] legs that answered, outermost first. */
-final case class HttpReply(body: String, contentType: Option[String] = None, answeredBy: List[String] = Nil)
+/** A 2xx body with what the reply said about itself: `contentType` (`None` when unknown, which is fine, never a fault),
+ *  `answeredBy`, the names of the [[FallbackHttpFetch]] legs that answered, outermost first, the response `headers`
+ *  (names lower-cased; empty from a fetch that has none to report: a fixture, a cache replay) and `finalUrl`, the
+ *  address the redirects ended on (`None` where nothing followed any: read it with [[servedFrom]]). */
+final case class HttpReply(body: String, contentType: Option[String] = None, answeredBy: List[String] = Nil,
+                           headers: Map[String, List[String]] = Map.empty, finalUrl: Option[String] = None) {
+  /** The first value of response header `name`, any case. */
+  def header(name: String): Option[String] = ResponseHeaders.first(headers, name)
+
+  /** The URL the reply was finally served from: `requested` when no redirect moved it. */
+  def servedFrom(requested: String): String = finalUrl.getOrElse(requested)
+}
+
+/** A response's headers as a plain map with lower-cased names, and how one is read back. */
+object ResponseHeaders {
+  def of(headers: java.net.http.HttpHeaders): Map[String, List[String]] =
+    headers.map().asScala.map { case (name, values) => name.toLowerCase(java.util.Locale.ROOT) -> values.asScala.toList }.toMap
+
+  def first(headers: Map[String, List[String]], name: String): Option[String] =
+    headers.get(name.toLowerCase(java.util.Locale.ROOT)).flatMap(_.headOption)
+}
 
 /**
  * Test convenience: extend this when the unit under test never calls
