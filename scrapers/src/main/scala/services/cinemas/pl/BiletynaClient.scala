@@ -8,7 +8,6 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.Logging
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.JsonLdNodes
@@ -135,7 +134,7 @@ object BiletynaClient {
   /** The events the place page lists (its JSON-LD), plus `more` — the feed
    *  records past the page's cap ([[remainingEvents]]) — merged on the booking
    *  link, so an event both carry counts once. */
-  def parse(html: String, cinema: Cinema, more: Seq[JsValue] = Seq.empty): Seq[CinemaMovie] = {
+  def parse(html: String, cinema: Cinema, more: Seq[BiletynaWire.FeedRecord] = Nil): Seq[CinemaMovie] = {
     val listed = jsonLdNodes(html).flatMap(parseEvents) ++ more.flatMap(parseFeedEvent)
     // Only the feed states a screening's format; the place page's copy of the same event takes it from there.
     val formatByUrl = listed.filter(_.format.nonEmpty).map(s => s.url -> s.format).toMap
@@ -213,28 +212,28 @@ object BiletynaClient {
   /** Every schema.org node of the page's JSON-LD ([[JsonLdNodes]]). biletyna
    *  renders exactly one (the `Place`), but we scan all to stay robust to
    *  layout changes. */
-  private def jsonLdNodes(html: String): Seq[JsValue] = JsonLdNodes.of(Jsoup.parse(html)).all
+  private def jsonLdNodes(html: String): Seq[BiletynaWire.LdNode] = JsonLdNodes.of(Jsoup.parse(html)).all.map(_.as[BiletynaWire.LdNode])
 
   /** Pull every event out of one JSON-LD node, keeping its schema.org `@type`s
    *  so [[parse]] can drop the venue's live stage/music programming (see
    *  [[NonFilmEventTypes]]). A `Place` node carries the events under `events`;
    *  anything that doesn't parse or doesn't hold events yields nothing. */
-  private def parseEvents(json: JsValue): Seq[RawSlot] =
-    (json \ "events").asOpt[Seq[JsValue]].getOrElse(Seq.empty).flatMap(parseEvent)
+  private def parseEvents(node: BiletynaWire.LdNode): Seq[RawSlot] =
+    node.events.getOrElse(Nil).flatMap(parseEvent)
 
-  private def parseEvent(ev: JsValue): Option[RawSlot] =
+  private def parseEvent(ev: BiletynaWire.LdEvent): Option[RawSlot] =
     for {
-      title <- jsonText(ev \ "name")
-      start <- (ev \ "startDate").asOpt[String]
+      title <- ev.name
+      start <- ev.startDate
       dt    <- TimeValue.of(OffsetDateTime.parse(start, IsoOffset).toLocalDateTime)
-      url   <- (ev \ "url").asOpt[String].filter(_.nonEmpty)
+      url   <- ev.url.filter(_.nonEmpty)
     } yield RawSlot(
-      eventTypes = JsonLdNodes.types(ev),
+      eventTypes = ev.types,
       title     = title,
       dateTime  = dt,
       url       = url,
-      poster    = (ev \ "image").asOpt[String].filter(_.nonEmpty),
-      runtimeMinutes = (ev \ "duration").asOpt[String].flatMap(runtimeOf)
+      poster    = ev.image.filter(_.nonEmpty),
+      runtimeMinutes = ev.duration.flatMap(runtimeOf)
     )
 
   /** How many events the place page renders at most; a page holding exactly
@@ -252,7 +251,7 @@ object BiletynaClient {
    *  full), paged until one comes back short. Throws when the page is full but
    *  names no hall, or the feed never ends: a venue silently cut at 50 events is the failure this exists to
    *  prevent, so it fails loudly instead. */
-  private[pl] def remainingEvents(http: HttpFetch, page: BiletynaPlacePage, html: String): Seq[JsValue] =
+  private[pl] def remainingEvents(http: HttpFetch, page: BiletynaPlacePage, html: String): Seq[BiletynaWire.FeedRecord] =
     hallToPage(page, html).toSeq.flatMap { hall =>
       ListingPages.walkWhole(MaxFeedPages, s"${page.url}: event feed for hall ${hall.value} did not end after $MaxFeedPages pages")(
         hallFeedPage(http, page, hall, _))(_.lastOption.exists(_.size >= FeedPageSize)).flatten
@@ -263,20 +262,20 @@ object BiletynaClient {
   private def hallToPage(page: BiletynaPlacePage, html: String): Option[HallId] =
     Option.when(pageEventCount(html) >= PageEventCap) {
       HallFilter.findFirstMatchIn(html)
-        .flatMap(m => (Json.parse(m.group(1)) \ "0" \ "hall_id").asOpt[Long]).map(HallId(_))
+        .flatMap(m => Json.parse(m.group(1)).as[BiletynaWire.HallFilter].hall)
         .getOrElse(throw new IllegalStateException(s"${page.url} lists $PageEventCap events but names no hall to page the rest from"))
     }
 
   /** Page `feedPage` of `hall`'s event feed, on the place page's own host. Records none of which read (a renamed
    *  field, a new date format) throw: they would cut the venue at 50 again as surely as an error would. */
-  private def hallFeedPage(http: HttpFetch, page: BiletynaPlacePage, hall: HallId, feedPage: Int): Seq[JsValue] = {
+  private def hallFeedPage(http: HttpFetch, page: BiletynaPlacePage, hall: HallId, feedPage: Int): Seq[BiletynaWire.FeedRecord] = {
     val origin  = CinemaScraper.hostsOf(page.url).headOption.fold(BiletynaOrigin)(host => s"https://$host")
     readable(page, feedPage, feedRecords(page.url, HttpRead.page(http,
       s"$origin/ajax/events?params%5Bh%5D=${hall.value}&h=${hall.value}&ipp=$FeedPageSize&page=$feedPage")))
   }
 
   /** Event-feed page `feedPage`'s `records`, when any of them reads. */
-  private def readable(page: BiletynaPlacePage, feedPage: Int, records: Seq[JsValue]): Seq[JsValue] = {
+  private def readable(page: BiletynaPlacePage, feedPage: Int, records: Seq[BiletynaWire.FeedRecord]): Seq[BiletynaWire.FeedRecord] = {
     if (records.nonEmpty && records.flatMap(parseFeedEvent).isEmpty)
       throw new IllegalStateException(s"${page.url}: none of the ${records.size} records on event-feed page $feedPage parse")
     records
@@ -284,18 +283,18 @@ object BiletynaClient {
 
   // Every event the page lists, parseable or not — the cap counts them all.
   private def pageEventCount(html: String): Int =
-    jsonLdNodes(html).map(json => (json \ "events").asOpt[JsArray].fold(0)(_.value.size)).sum
+    jsonLdNodes(html).map(_.events.fold(0)(_.size)).sum
 
   /** One feed page's records: an object keyed by event id, or an array. A reply
    *  with `status: false` or without `events` is a failed read, not an empty page. */
-  private[pl] def feedRecords(source: String, json: String): Seq[JsValue] = {
-    val reply = Json.parse(json)
-    if ((reply \ "status").asOpt[Boolean].contains(false))
+  private[pl] def feedRecords(source: String, json: String): Seq[BiletynaWire.FeedRecord] = {
+    val page = Json.parse(json).as[BiletynaWire.FeedPage]
+    if (page.status.contains(false))
       throw new IllegalStateException(s"$source: event feed answered status false: ${json.take(200)}")
-    (reply \ "events").as[JsValue] match {
-      case o: JsObject => o.values.toSeq
-      case a: JsArray  => a.value.toSeq
-      case other       => throw new IllegalStateException(s"$source: event feed's events is neither an object nor an array: $other")
+    page.events match {
+      case Some(BiletynaWire.FeedEvents.Records(records))  => records
+      case Some(BiletynaWire.FeedEvents.Unexpected(shown)) => throw new IllegalStateException(s"$source: event feed's events is neither an object nor an array: $shown")
+      case None                                            => throw new IllegalStateException(s"$source: event feed carries no events: ${json.take(200)}")
     }
   }
 
@@ -315,29 +314,29 @@ object BiletynaClient {
 
   private val FeedDateTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
-  private def parseFeedEvent(ev: JsValue): Option[RawSlot] =
+  private def parseFeedEvent(ev: BiletynaWire.FeedRecord): Option[RawSlot] =
     for {
-      eventId <- (ev \ "event_id").asOpt[Long]
-      title   <- jsonText(ev \ "artist_name")
-      start   <- (ev \ "event_date").asOpt[String]
+      eventId <- ev.eventId
+      title   <- ev.artistName
+      start   <- ev.eventDate
       dt      <- TimeValue.of(java.time.LocalDateTime.parse(start, FeedDateTime))
-      film    <- (ev \ "v2_artist_seo_url").asOpt[String].filter(_.nonEmpty)
+      film    <- ev.filmPath.filter(_.nonEmpty)
     } yield RawSlot(
-      eventTypes = (ev \ "category_id").asOpt[Int].flatMap(EventTypeByCategory.get).toSeq,
+      eventTypes = ev.category.flatMap(EventTypeByCategory.get).toSeq,
       title     = title,
       dateTime  = dt,
       url       = s"$BiletynaOrigin$film?eid=$eventId#opis",
       // 0 is the feed's "no artwork", not a poster.
-      poster    = (ev \ "thumb_file_id").asOpt[Long].filter(_ > 0).map(id => s"$BiletynaOrigin/file/get/id/$id"),
+      poster    = ev.artwork.filter(_ > 0).map(id => s"$BiletynaOrigin/file/get/id/$id"),
       format    = feedFormat(ev)
     )
 
   /** The feed's screen format ("2D", "3D") and version ("dubbing", "napisy", "lektor") as the format tokens
    *  every cinema uses; "0" is the feed's "not stated" and "oryginalny" the original-language track, neither a token. */
-  private def feedFormat(ev: JsValue): List[String] =
+  private def feedFormat(ev: BiletynaWire.FeedRecord): List[String] =
     List(
-      (ev \ "event_movie_format").asOpt[String].filter(_.matches("[23][dD]")).map(_.toUpperCase(java.util.Locale.ROOT)),
-      (ev \ "event_movie_dubbing").asOpt[String].flatMap(VersionByFeedWord.get)
+      ev.format.filter(_.matches("[23][dD]")).map(_.toUpperCase(java.util.Locale.ROOT)),
+      ev.dubbing.flatMap(VersionByFeedWord.get)
     ).flatten
 
   private val VersionByFeedWord = Map("dubbing" -> "DUB", "napisy" -> "NAP", "lektor" -> "LEK")

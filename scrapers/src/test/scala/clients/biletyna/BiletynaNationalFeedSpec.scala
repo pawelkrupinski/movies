@@ -89,11 +89,11 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
     val replay  = new FakeHttpFetch("biletyna-national")
     val page    = venues.head._2
     val path    = page.url.stripPrefix("https://biletyna.pl")
-    import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
+    import play.api.libs.json.{JsArray, JsValue, Json}
     val records: Seq[JsValue] = (1 to 7).flatMap(n => (Json.parse(replay.get(BiletynaNationalFeed.pageUrl(n))) \ "events").get match {
-      case o: JsObject => o.values.toSeq
-      case a: JsArray  => a.value.toSeq
-      case _           => Nil
+      case o: play.api.libs.json.JsObject => o.values.toSeq
+      case a: JsArray                     => a.value.toSeq
+      case _                              => Nil
     }).filter(r => (r \ "v2_hall_seo_url").asOpt[String].contains(path))
     records.size should be > 4
     val clamp   = records.size / 3   // three short pages and a remainder
@@ -146,7 +146,7 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
   }
 
   "BiletynaNationalFeed.morePages" should "go on past a full page, check a short first page against the second, and stop on a short one" in {
-    def page(size: Int) = Seq.fill(size)(play.api.libs.json.JsNull)
+    def page(size: Int) = Seq.fill(size)(services.cinemas.pl.BiletynaWire.FeedRecord.Empty)
     val full = BiletynaNationalFeed.PageSize
     BiletynaNationalFeed.morePages(Seq(page(full))) shouldBe true
     BiletynaNationalFeed.morePages(Seq(page(0))) shouldBe false

@@ -1178,6 +1178,7 @@ services.cinemas.pl.Bilety24SubdomainClient	collaborator
 services.cinemas.pl.BiletynaClient	collaborator
 services.cinemas.pl.BiletynaClient$package	data
 services.cinemas.pl.BiletynaNationalFeed	collaborator
+services.cinemas.pl.BiletynaWire	collaborator
 services.cinemas.pl.BokClient	collaborator
 services.cinemas.pl.CharlieMonroeClient	collaborator
 services.cinemas.pl.CharlieMonroeWire	data
@@ -1312,6 +1313,7 @@ services.cinemas.pl.ModernEventsCalendarPage	data
 services.cinemas.pl.ModernEventsWire	data
 services.cinemas.pl.MsiClient	collaborator
 services.cinemas.pl.MsiScraper	collaborator
+services.cinemas.pl.MsiWire	data
 services.cinemas.pl.MultikinoCinemaId$package	data
 services.cinemas.pl.MultikinoClient	collaborator
 services.cinemas.pl.MultikinoParser	collaborator

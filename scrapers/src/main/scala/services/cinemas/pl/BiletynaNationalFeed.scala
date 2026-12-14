@@ -7,7 +7,6 @@ import scala.concurrent.duration.*
 import scala.util.Try
 
 import com.github.benmanes.caffeine.cache.{AsyncCache, Expiry, Ticker}
-import play.api.libs.json.*
 import services.cinemas.common.ListingPages
 import tools.{HttpFetch, HttpRead}
 
@@ -50,30 +49,30 @@ class BiletynaNationalFeed(http: HttpFetch, halls: Set[BiletynaPlacePage], loadO
   private val wanted: Set[HallPath] = halls.map(pathOf)
 
   // A read in flight does not expire; a finished one from when it finished.
-  private val programme: AsyncCache[Unit, Try[Map[HallPath, Vector[JsValue]]]] =
+  private val programme: AsyncCache[Unit, Try[Map[HallPath, Vector[BiletynaWire.FeedRecord]]]] =
     // One key (the feed is one document), so a bound of one says what it holds.
     tools.BoundedCache.ofSize(1)
-      .expireAfter(Expiry.creating[Unit, Try[Map[HallPath, Vector[JsValue]]]]((_, read) =>
+      .expireAfter(Expiry.creating[Unit, Try[Map[HallPath, Vector[BiletynaWire.FeedRecord]]]]((_, read) =>
         java.time.Duration.ofNanos((if (read.isSuccess) ttl else FailureHold.min(ttl)).toNanos)))
       .executor(loadOn)
       .ticker(ticker)
-      .buildAsync[Unit, Try[Map[HallPath, Vector[JsValue]]]]()
+      .buildAsync[Unit, Try[Map[HallPath, Vector[BiletynaWire.FeedRecord]]]]()
 
   /** The feed's records for `page`'s hall, or `None` when the feed files nothing
    *  under it or is still being read — such a venue is read off its own page instead.
    *  Throws the read's failure while that is held. */
-  def eventsAt(page: BiletynaPlacePage): Option[Seq[JsValue]] = {
+  def eventsAt(page: BiletynaPlacePage): Option[Seq[BiletynaWire.FeedRecord]] = {
     val read = programme.get((), (_: Unit, executor: Executor) => CompletableFuture.supplyAsync(() => Try(load()), executor))
     Option.when(read.isDone)(read.join()).flatMap(_.fold(throw _, _.get(pathOf(page))))
   }
 
-  private def records(feedPage: Int): Seq[JsValue] =
+  private def records(feedPage: Int): Seq[BiletynaWire.FeedRecord] =
     BiletynaClient.feedRecords(s"national feed page $feedPage", HttpRead.page(http, pageUrl(feedPage)))
 
-  private def ours(page: Seq[JsValue]): Seq[(HallPath, JsValue)] =
-    page.flatMap(r => (r \ "v2_hall_seo_url").asOpt[String].map(HallPath(_)).filter(wanted).map(_ -> r))
+  private def ours(page: Seq[BiletynaWire.FeedRecord]): Seq[(HallPath, BiletynaWire.FeedRecord)] =
+    page.flatMap(r => r.hallPath.map(HallPath(_)).filter(wanted).map(_ -> r))
 
-  private def load(): Map[HallPath, Vector[JsValue]] =
+  private def load(): Map[HallPath, Vector[BiletynaWire.FeedRecord]] =
     ListingPages.walkWhole(MaxPages, s"biletyna's national event feed did not end after $MaxPages pages")(records)(morePages)
       .flatMap(ours).toVector.groupMap(_._1)(_._2)
 }
@@ -95,7 +94,7 @@ object BiletynaNationalFeed {
    *  if the server served fewer per page than `ipp` asked -- a clamp -- the FIRST page is already short, and stopping
    *  there kept a slice of the country as the whole of it. So a short first page is checked against the second:
    *  anything there means the server's own page size is the first page's. */
-  def morePages(pages: Seq[Seq[JsValue]]): Boolean = pages match {
+  def morePages(pages: Seq[Seq[BiletynaWire.FeedRecord]]): Boolean = pages match {
     case Seq(first) => first.nonEmpty
     case Seq(first, second, rest*) =>
       val pageSize = if (first.size < PageSize && first.nonEmpty && second.nonEmpty) first.size else PageSize
