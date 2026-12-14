@@ -39,8 +39,14 @@ trait UsersWiring { self: Wiring =>
   // replica set, made only for signed-in visitors. `UserAcrossPodsSpec` pins
   // these sequences.
   lazy val userRepository:      UserRepository      = new MongoUserRepository(usersConnection.database)
-  lazy val userStateRepository: UserStateRepository = new MongoUserStateRepository(usersConnection.database,
-    writeOutcomes = userStateWriteMetrics, indexHealth = userStateIndexMetrics)
+  // Started here, at boot: a country nobody signs in to never reads or writes the store, and opening it is what
+  // publishes its write-error series (AppMetricAbsent reads an absent family as unwired).
+  lazy val userStateRepository: UserStateRepository = {
+    val store = new MongoUserStateRepository(usersConnection.database,
+      writeOutcomes = userStateWriteMetrics, indexHealth = userStateIndexMetrics)
+    store.start()
+    store
+  }
 
   // One-shot sign-in codes for the two handoffs a session cookie cannot make:
   // the native apps' `kinowo://` deep link, and the country switch across the

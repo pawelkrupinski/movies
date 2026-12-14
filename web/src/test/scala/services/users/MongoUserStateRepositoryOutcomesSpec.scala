@@ -88,14 +88,16 @@ class MongoUserStateRepositoryOutcomesSpec extends AnyFlatSpec with Matchers {
 
   // A web in a country nobody signs in to never reads or writes `userStates`; the family has to exist from boot
   // all the same, or AppMetricAbsent (app-metrics-absent.rules) reads the counter as unwired (es, uk, us, 14 days).
-  "a users store that is built but never used" should "have published its write-error series at 0" in {
+  "a users store that is started but never used" should "have published its write-error series at 0" in {
     val client = MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=500")
     val db     = client.getDatabase("closed")
     client.close()
     val registry = new PrometheusRegistry()
     tools.MongoWriteErrors.bind(tools.MongoWriteErrors.Series.web(registry))
     try {
-      new MongoUserStateRepository(Some(db))
+      val store = new MongoUserStateRepository(Some(db))
+      PrometheusExposition.render(registry) should not include "userStates"   // building it does no IO
+      store.start()
       val text = PrometheusExposition.render(registry)
       text should include ("""kinowo_web_mongo_write_errors_total{collection="userStates",database="closed",kind="failed"} 0""")
     } finally tools.MongoWriteErrors.bind(tools.MongoWriteErrors.noop)
