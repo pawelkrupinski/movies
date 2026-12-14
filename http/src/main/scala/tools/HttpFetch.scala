@@ -3,7 +3,6 @@ package tools
 import java.util.concurrent.CompletableFuture
 
 import scala.annotation.unused
-import scala.jdk.CollectionConverters.*
 
 /**
  * Generic HTTP fetch surface used by every external-API client in the
@@ -85,11 +84,8 @@ final case class HttpReply(body: String, contentType: Option[String] = None, ans
   def servedFrom(requested: String): String = finalUrl.getOrElse(requested)
 }
 
-/** A response's headers as a plain map with lower-cased names, and how one is read back. */
+/** Reading response headers held as a plain map with lower-cased names. */
 object ResponseHeaders {
-  def of(headers: java.net.http.HttpHeaders): Map[String, List[String]] =
-    headers.map().asScala.map { case (name, values) => name.toLowerCase(java.util.Locale.ROOT) -> values.asScala.toList }.toMap
-
   def first(headers: Map[String, List[String]], name: String): Option[String] =
     headers.get(name.toLowerCase(java.util.Locale.ROOT)).flatMap(_.headOption)
 }

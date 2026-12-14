@@ -1024,10 +1024,10 @@ services.auth.AuthExchangeCodes	collaborator
 services.auth.AuthWire	collaborator
 services.auth.CodeExchange	data
 services.auth.FacebookDebugToken	data
-services.auth.FacebookUsageReporting	collaborator
 services.auth.FacebookOauthProvider	collaborator
 services.auth.FacebookSignedRequest	data
 services.auth.FacebookTokenValidator	collaborator
+services.auth.FacebookUsageReporting	collaborator
 services.auth.FacebookUserId$package	data
 services.auth.GoogleOauthProvider	collaborator
 services.auth.GoogleTokenValidator	collaborator
@@ -3033,6 +3033,7 @@ tools.RequestedHost	data
 tools.ResidentialProxy	data
 tools.ResidentialProxyProbe	collaborator
 tools.ResidentialShards	collaborator
+tools.ResponseHeaders	data
 tools.RetriedLookup	collaborator
 tools.RetryWithBackoff	collaborator
 tools.RetryingHttpFetch	collaborator
