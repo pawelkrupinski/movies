@@ -630,6 +630,12 @@ class ExemptionsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "bad.tsv:1"):
                 rules_table.load(root, "bad.tsv")
 
+    def test_a_port_row_is_read_and_the_checkouts_table_registers_httpfetch(self) -> None:
+        """A `port` row (quality.PortDecorators reads it in Scala) is a known kind: the table loads, and HttpFetch is a port."""
+        port = rules_table.parse("port\tP Q\tForwardingP\tRealP\tFakeP\tClient.build\twhy\n").ports
+        self.assertEqual((rules_table.Port(("P", "Q"), "ForwardingP", ("RealP",), ("FakeP",), ("Client.build",), "why"),), port)
+        self.assertEqual(["HttpFetch"], [p.traits[0] for p in RULES.ports])
+
 
 @unittest.skipUnless(js_quality_tools.ready(os.path.join(SCRIPTS, "js-quality-report"), tool_git.shared_runner(), os.environ),
                      "the JS extractor's leg not run: node, and its tools or npm to install them, are not here")

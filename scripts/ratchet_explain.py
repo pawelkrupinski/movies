@@ -15,6 +15,9 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
   list-empty | list-append <path>    each `List.empty` / append to a List: where, and what it is (quality.ListIdioms)
   string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (quality.TypedIds)
   hand-json <path>                   each JSON read by hand: where, and how (quality.HandJson)
+  port-bare-impl | private-transport | port-subclass-client <path>
+                                     each link of a port's chain off its forwarding base, transport built by hand or client
+                                     subclassing the port: where, and what (quality.PortDecorators)
   construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
   fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
   datafanout <class>                 the data types counted
@@ -45,7 +48,8 @@ from seams.tool_files import Files  # noqa: E402
 TOOL = "ratchet-explain"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters", "list-empty", "list-append")
-QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id", "hand-json")
+PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
+QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id", "hand-json") + PORT_KINDS
 COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
 # each measure: its tool, and the baseline and exception tables its rows are held to
 MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv"),
@@ -53,10 +57,11 @@ MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.t
 SAFETY_BASELINE = "test/resources/scala-safety-baseline.tsv"  # the safety kinds' baseline (their exceptions: the quality table)
 TYPED_IDS_BASELINE = "test/resources/scala-typed-ids-baseline.tsv"  # string-id's baseline (its exceptions: the quality table)
 HAND_JSON_BASELINE = "test/resources/scala-hand-json-baseline.tsv"  # hand-json's baseline (its two exceptions, the JSON-LD flattening and TmdbStore: the quality table)
-FINDING_KINDS = SAFETY_KINDS + ("string-id", "hand-json")  # the kinds explained by their findings
+FINDING_KINDS = SAFETY_KINDS + ("string-id", "hand-json") + PORT_KINDS  # the kinds explained by their findings
 # a kind held to a baseline of its own, not its measure's
 BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TYPED_IDS_BASELINE, "hand-json": HAND_JSON_BASELINE,
-             "construction-io": "test/resources/scala-construction-baseline.tsv"}
+             "construction-io": "test/resources/scala-construction-baseline.tsv",
+             **{kind: "test/resources/scala-ports-baseline.tsv" for kind in PORT_KINDS}}
 
 
 class Usage(Exception):

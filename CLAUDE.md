@@ -374,6 +374,29 @@ limit 0; the two exceptions: the JSON-LD flattening and TmdbStore's JSON-to-BSON
 stable), named rows of `scala-mixed-exceptions.tsv` (the owner, 2026-12-14); every
 other source stays at limit 0, no trailer admits a rise. `scripts/ratchet-explain hand-json <path>` lists each instance a row counts.
 
+**A port's cross-cutting concerns are decorators** (the owner, 2026-12-14: "add a rule that would do the HttpFetch refactoring
+generically in the future"; every Scala tree -- production, test, it, fixtures, the kits; `quality.PortDecorators`). A PORT is a
+trait whose implementations stack as a chain -- `HttpFetch` today -- registered by a `port` row of `test/resources/design-rules.tsv`
+(its trait and variants, its forwarding base, its transports, its pure fakes, the calls that build a transport): adding a port's
+row brings it every rule here. (1) Each cross-cutting concern -- retry, pacing or throttling, caching or memoizing, a request
+journal, a reply tap, telemetry, failure classification, gap or miss handling, a header policy, fixture replay -- is ONE generic
+decorator on the port's forwarding base (`ForwardingHttpFetch`), the same one in production and in tests, found before a new one is
+written (`RetryingHttpFetch`, `PacedHttpFetch`, `MemoizedHttpFetch`, `CountingHttpFetch`, ...). (2) A wrapper extends the
+forwarding base, never the bare trait, so no contract member (`getBytes`, the header `get`, `getReply`, a note) is dropped. (3) Only
+the named TRANSPORTS perform the IO and build a transport (`RealHttpFetch` over `HttpTransport`, `ZyteFetch`); a stub is one of the
+named pure FAKES (`ConstantHttpFetch`, `ScriptedByUrlHttpFetch`, `FailingHttpFetch`, ...). (4) A client takes the port injected: it
+never subclasses it nor builds its own `HttpClient`. (5) "Is this failure X" (overload, not found, retryable) is decided by ONE
+shared classifier per port, never re-derived in a layer. Good: `final class RequestJournal(next: HttpFetch) extends
+ForwardingHttpFetch`, `new ZyteClient(http: HttpFetch, key)`, `new ScriptedByUrlHttpFetch(url => body)`. Bad: `class
+RequestLog(inner: HttpFetch) extends HttpFetch` (drops `getBytes` and the POST headers), `new GetOnlyHttpFetch { def get(url:
+String) = body }` inline in a spec, a client's own `HttpClient.newBuilder()`. COUNTED per source by the pre-push `sbt` quality step
+into `test/resources/scala-ports-baseline.tsv`: `port-bare-impl` (a class, object, trait or anonymous instance extending the port's
+trait or a variant and not its base; the port's own types, transports and fakes aside), `private-transport` (a transport
+constructor called outside a named transport) and `port-subclass-client` (a `...Client` extending the port or its base). Frozen
+2026-12-14 and only falling (the fall lock): NO trailer raises it -- a new link is folded onto the base, a fake or the injected
+port, or kept as a dated, specific row of `scala-mixed-exceptions.tsv` under `Design: <why>`. Rules (1) and (5) are review-enforced.
+`scripts/ratchet-explain port-bare-impl <path>` lists each instance a row counts.
+
 **Extract repeated patterns at two uses, not three.** A multi-line shape written a second time — a fake repository
 inside every spec, a regex + `replaceAll` chain in two parsers, a "load fixture and feed through this client" helper,
 a worker-pool scaffold, a `NFD → strip diacritics → ł→l → lowercase` chain, a JSON-LD-block idiom — gets extracted

@@ -27,6 +27,9 @@
 #                (quality.HandJson: CLAUDE.md, "JSON is decoded into classes"); only falls, and the two exceptions are the
 #                JSON-LD flattening's and TmdbStore's rows of scala-mixed-exceptions.tsv (the owner, 2026-12-14; mixed_exceptions.py refuses
 #                a hand-json row for any other source)
+#   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
+#                (quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
+#                cross-cutting concerns are decorators"); only falls, as safety
 #   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
 #                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
 #                "No IO at construction")
@@ -77,7 +80,8 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS
+PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # quality.PortDecorators, per source
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS
 
 
 def integer(text: str) -> float:
@@ -211,6 +215,27 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " loosely typed; Option fields and defaults for what the source may leave out), `.as` / `.validate` into it, and a pure"
             " function mapping it to the domain (CLAUDE.md, \"JSON is decoded into classes\").",
             unadmitted=JSON_KINDS),
+    Ratchet("ports", "test/resources/scala-ports-baseline.tsv", "Design", PORT_KINDS,
+            """# THE SCALA PORTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala source -- production, test, it, fixtures and the kits -- holding a link of a registered port's chain that
+# bypasses its forwarding base, a transport built by hand, or a client subclassing the port on 2026-12-14 (quality.PortDecorators;
+# the ports are the `port` rows of test/resources/design-rules.tsv; CLAUDE.md, "A port's cross-cutting concerns are decorators";
+# the owner: "add a rule that would do the HttpFetch refactoring generically in the future"), frozen to be folded:
+#   limit                 each kind 0: a source without a row holds none
+#   port-bare-impl        <path>, its classes, objects, traits and anonymous instances extending the port's trait (HttpFetch,
+#                         GetOnlyHttpFetch) and not its forwarding base (ForwardingHttpFetch); the port's own types, its named
+#                         transports and its named pure fakes are none
+#   private-transport     <path>, its transports built by hand (`HttpClient.newBuilder` / `newHttpClient`) outside a named transport
+#   port-subclass-client  <path>, its `...Client` types extending the port or its base
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: reuse (or write once) the decorator on
+# the forwarding base, a named fake, the injected port -- or keep it as a dated, specific row of scala-mixed-exceptions.tsv
+# under `Design: <why>`.""",
+            "Fold it into the chain: a decorator extends the port's forwarding base (ForwardingHttpFetch) -- find the existing"
+            " one for the concern first (RetryingHttpFetch, PacedHttpFetch, MemoizedHttpFetch, CountingHttpFetch, ...) -- a stub is"
+            " one of the named fakes (ConstantHttpFetch, ScriptedByUrlHttpFetch, FailingHttpFetch, ...), and a client takes the"
+            " port injected instead of building a transport or subclassing it (CLAUDE.md, \"A port's cross-cutting concerns are"
+            " decorators\") -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=PORT_KINDS),
     Ratchet("construction", "test/resources/scala-construction-baseline.tsv", "Design", ("construction-io",),
             """# THE SCALA CONSTRUCTION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production type (*/src/main of a deployed module) that reaches IO while it is built -- its constructor, an object's

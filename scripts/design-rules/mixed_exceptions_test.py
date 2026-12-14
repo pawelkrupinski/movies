@@ -77,6 +77,9 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.except_(kind="string-id", key=source, limit="2", why="BSON wire codec: the driver's documents carry their ids as plain strings")
         self.assertEqual(0, self.check(rows(f"string-id\t{source}\t2"))[0])
         self.fails(rows(f"string-id\t{source}\t3"), "past its exemption's limit 2")
+        self.except_(kind="private-transport", key=source, limit="1", why="TLS probe: dials the host itself to read its certificate chain, no fetch")
+        self.assertEqual(0, self.check(rows(f"private-transport\t{source}\t1"))[0])
+        self.fails(rows(f"private-transport\t{source}\t2"), "past its exemption's limit 1")
         self.except_(kind="swallowed-error", limit="1")
         self.assertEqual(0, self.check(rows(f"swallowed-error\t{METHOD}\t1"))[0])
 

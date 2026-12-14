@@ -26,6 +26,7 @@ SAFETY = "test/resources/scala-safety-baseline.tsv"
 TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
 HAND_JSON = "test/resources/scala-hand-json-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
+PORTS = "test/resources/scala-ports-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
 
 ROWS = """# a comment
@@ -60,6 +61,11 @@ limit\tstring-id\t0
 string-id\ta/src/main/scala/A.scala\t5
 limit\thand-json\t0
 hand-json\ta/src/main/scala/A.scala\t4
+limit\tport-bare-impl\t0
+port-bare-impl\ta/src/test/scala/ASpec.scala\t3
+limit\tprivate-transport\t0
+private-transport\ta/src/main/scala/A.scala\t1
+limit\tport-subclass-client\t0
 limit\tconstruction-io\t0
 construction-io\ta/src/main/scala/A.scala:A$\t2
 limit\ttest-copies\t0
@@ -78,7 +84,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, PORTS: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -416,6 +422,19 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(grown, "B.scala", rng=f"{self.base}..{head}")
         fell = rows("string-id\ta/src/main/scala/A.scala\t2", drop=("string-id\ta/",))
         head = self.commit({TYPED_IDS: fell}, "type the film ids")
+        self.assert_passes(fell, rng=f"{head}~1..{head}")
+
+    def test_a_port_link_added_is_refused_whatever_the_trailer_a_fall_is_recorded(self):
+        """The ports baseline (the owner, 2026-12-14) only falls, over test code too: a new source extending the bare HttpFetch,
+        building its own transport or subclassing the port is refused, and no trailer admits it; a fall is recorded."""
+        for added in (rows("port-bare-impl\ta/src/test/scala/BSpec.scala\t1"), rows("private-transport\ta/src/main/scala/B.scala\t1"),
+                      rows("port-subclass-client\ta/src/main/scala/BClient.scala\t1")):
+            head = self.commit({PORTS: added}, "a private link\n\nDesign: no trailer admits it")
+            self.assert_fails(added, "a/src/", rng=f"{self.base}..{head}")
+        raised = rows("port-bare-impl\ta/src/test/scala/ASpec.scala\t4", drop=("port-bare-impl\ta/",))
+        self.assert_fails(raised, "port-bare-impl a/src/test/scala/ASpec.scala: 4, past its baseline 3")
+        fell = rows("port-bare-impl\ta/src/test/scala/ASpec.scala\t1", drop=("port-bare-impl\ta/",))
+        head = self.commit({PORTS: fell}, "the spec's stubs are ScriptedByUrlHttpFetch")
         self.assert_passes(fell, rng=f"{head}~1..{head}")
 
     def test_hand_json_added_or_raised_is_refused_whatever_the_trailer_a_fall_is_recorded(self):

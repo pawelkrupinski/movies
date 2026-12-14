@@ -101,6 +101,15 @@ class Reading(unittest.TestCase):
         self.assertEqual(["string-id worker/a/Card.scala: 1 counted", "    worker/a/Card.scala:7  filmId: String",
                           "limit: 0", "baseline: 1 (frozen)", "exception: none"], lines)
 
+    def test_a_port_row_lists_each_link_it_counts(self) -> None:
+        found = "port-bare-impl\tworker/a/CardSpec.scala\tfinding\tworker/a/CardSpec.scala:9\tan anonymous instance extends HttpFetch, not ForwardingHttpFetch\n"
+        code, lines = explained("port-bare-impl", "CardSpec.scala", {"explain.tsv": found},
+                                "limit\tport-bare-impl\t0\nport-bare-impl\tworker/a/CardSpec.scala\t1\n")
+        self.assertEqual(0, code)
+        self.assertEqual(["port-bare-impl worker/a/CardSpec.scala: 1 counted",
+                          "    worker/a/CardSpec.scala:9  an anonymous instance extends HttpFetch, not ForwardingHttpFetch",
+                          "limit: 0", "baseline: 1 (frozen)", "exception: none"], lines)
+
     def test_a_construction_lists_each_site_its_body_reaches_io_from(self) -> None:
         code, lines = explained("construction-io", "Boot$", {"explain.tsv": EXPLAIN}, "limit\tconstruction-io\t0\nconstruction-io\tw/B.scala:Boot$\t2\n")
         self.assertEqual(0, code)

@@ -1,0 +1,132 @@
+# THE SCALA PORTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala source -- production, test, it, fixtures and the kits -- holding a link of a registered port's chain that
+# bypasses its forwarding base, a transport built by hand, or a client subclassing the port on 2026-12-14 (quality.PortDecorators;
+# the ports are the `port` rows of test/resources/design-rules.tsv; CLAUDE.md, "A port's cross-cutting concerns are decorators";
+# the owner: "add a rule that would do the HttpFetch refactoring generically in the future"), frozen to be folded:
+#   limit                 each kind 0: a source without a row holds none
+#   port-bare-impl        <path>, its classes, objects, traits and anonymous instances extending the port's trait (HttpFetch,
+#                         GetOnlyHttpFetch) and not its forwarding base (ForwardingHttpFetch); the port's own types, its named
+#                         transports and its named pure fakes are none
+#   private-transport     <path>, its transports built by hand (`HttpClient.newBuilder` / `newHttpClient`) outside a named transport
+#   port-subclass-client  <path>, its `...Client` types extending the port or its base
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: reuse (or write once) the decorator on
+# the forwarding base, a named fake, the injected port -- or keep it as a dated, specific row of scala-mixed-exceptions.tsv
+# under `Design: <why>`.
+limit	port-bare-impl	0
+limit	private-transport	0
+limit	port-subclass-client	0
+port-bare-impl	common/src/test/scala/services/UptimeSamplingSpec.scala	2
+port-bare-impl	common/src/test/scala/tools/FleetPacedHttpFetchSpec.scala	1
+port-bare-impl	common/src/test/scala/tools/HttpReadSpec.scala	5
+port-bare-impl	common/src/test/scala/tools/ProxyChainSpec.scala	4
+port-bare-impl	common/src/test/scala/tools/RequestLoggingHttpFetch.scala	1
+port-bare-impl	common/src/test/scala/tools/RetryingHttpFetchSpec.scala	1
+port-bare-impl	http/src/fixtures/scala/clients/tools/PatchedHttpFetch.scala	1
+port-bare-impl	http/src/fixtures/scala/clients/tools/RecordingHttpFetch.scala	1
+port-bare-impl	http/src/fixtures/scala/clients/tools/RequestLogHttpFetch.scala	1
+port-bare-impl	http/src/fixtures/scala/tools/RoutingHttpFetch.scala	2
+port-bare-impl	http/src/main/scala/tools/FallbackHttpFetch.scala	1
+port-bare-impl	http/src/main/scala/tools/StoredOnlyFetch.scala	1
+port-bare-impl	http/src/test/scala/tools/CachedUnexpectedContentSpec.scala	1
+port-bare-impl	http/src/test/scala/tools/FallbackHttpFetchHeadersSpec.scala	1
+port-bare-impl	http/src/test/scala/tools/FallbackUnexpectedContentSpec.scala	1
+port-bare-impl	http/src/test/scala/tools/OutcomeCountingSpec.scala	2
+port-bare-impl	http/src/test/scala/tools/RealHttpFetchSpec.scala	2
+port-bare-impl	http/src/test/scala/tools/SessionWarmingHttpFetchHeadersSpec.scala	1
+port-bare-impl	scrapers/src/fixtures/scala/clients/tools/RecordMissingFetch.scala	1
+port-bare-impl	scrapers/src/fixtures/scala/clients/zyte/RecordingZyteApi.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/bfi/BfiCinemasClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/biletyna/BiletynaClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/cineamo/CineamoClientSpec.scala	3
+port-bare-impl	scrapers/src/test/scala/clients/cineworld/CineworldClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/gcf/GdynskieCentrumFilmoweClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/helios/HeliosClientResilienceSpec.scala	2
+port-bare-impl	scrapers/src/test/scala/clients/indy/IndyClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/kino_bajka_blonie/KinoBajkaBlonieClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/kino_swiatowid_elblag/KinoSwiatowidElblagClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/kino_wars/KinoWarsClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/kinoheld/KinoheldClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/kinoprogramm/KinoprogrammClientSpec.scala	5
+port-bare-impl	scrapers/src/test/scala/clients/modern_events_calendar/ModernEventsCalendarClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/msi/MsiClientSpec.scala	2
+port-bare-impl	scrapers/src/test/scala/clients/nowe_horyzonty/NoweHoryzontyClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/odeon/OdeonClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/picturehouse/PicturehouseClientSpec.scala	2
+port-bare-impl	scrapers/src/test/scala/clients/showcase/GatsbyBoxOfficeClientSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/tools/RecorderCharsetCaptureSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/clients/ujazdowski/UjazdowskiClientSpec.scala	2
+port-bare-impl	scrapers/src/test/scala/clients/vue/VueCinemasPlatformClientSpec.scala	3
+port-bare-impl	scrapers/src/test/scala/services/cinemas/CinemaClientMarkersSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/services/cinemas/DetailEnricherDurableFailureSpec.scala	2
+port-bare-impl	scrapers/src/test/scala/services/cinemas/DiagnosticCatalogEgressSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/services/cinemas/FilmwebCinemaIdResolverSpec.scala	3
+port-bare-impl	scrapers/src/test/scala/services/cinemas/common/FlicksPageParserVersionSpec.scala	1
+port-bare-impl	scrapers/src/test/scala/services/cinemas/common/ListingPageScraperSpec.scala	2
+port-bare-impl	web/src/test/scala/services/auth/FacebookUsageReportingSpec.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/CachingEnrichmentFetch.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/ExpiredFixtureFallback.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/FiledAnswers.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/HermeticHttpLeaf.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/IdentityQueryCoverage.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/ProdLookupInputs.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/RecordedCorpus.scala	2
+port-bare-impl	worker/src/fixtures/scala/tools/RecordedResponses.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/SharedLiveAnswers.scala	1
+port-bare-impl	worker/src/fixtures/scala/tools/SliceHttp.scala	2
+port-bare-impl	worker/src/it/scala/ExperimentCacheFetch.scala	1
+port-bare-impl	worker/src/it/scala/HardClusterPasses.scala	1
+port-bare-impl	worker/src/it/scala/IdentityQueryCoverageIntegrationSpec.scala	1
+port-bare-impl	worker/src/it/scala/IdentityShadow.scala	2
+port-bare-impl	worker/src/it/scala/IdentityShadowReplayChainSpec.scala	1
+port-bare-impl	worker/src/it/scala/LiveGapLeafReadPagesSpec.scala	1
+port-bare-impl	worker/src/it/scala/MongoCachingDetailFetchIntegrationSpec.scala	2
+port-bare-impl	worker/src/it/scala/StoredLookupsEquivalence.scala	1
+port-bare-impl	worker/src/test/scala/clients/enrichment/ImdbSearchSpec.scala	1
+port-bare-impl	worker/src/test/scala/clients/enrichment/OMDbClientSpec.scala	1
+port-bare-impl	worker/src/test/scala/clients/enrichment/TmdbClientWireSpec.scala	1
+port-bare-impl	worker/src/test/scala/clients/enrichment/WikidataClientSpec.scala	1
+port-bare-impl	worker/src/test/scala/clients/tools/RecorderChainCaptureSpec.scala	1
+port-bare-impl	worker/src/test/scala/clients/tools/RecordingHttpFetchSpec.scala	2
+port-bare-impl	worker/src/test/scala/modules/wiring/PacedWireFleetWaitSpec.scala	1
+port-bare-impl	worker/src/test/scala/scripts/VenueReplay.scala	1
+port-bare-impl	worker/src/test/scala/services/enrichment/ImdbIdResolverSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/enrichment/ImdbRatingsSpec.scala	2
+port-bare-impl	worker/src/test/scala/services/enrichment/ImdbSourcesReplaySpec.scala	2
+port-bare-impl	worker/src/test/scala/services/enrichment/MetascoreRatingsSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/enrichment/OmdbBackfillSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/enrichment/RatingSitesReplaySpec.scala	2
+port-bare-impl	worker/src/test/scala/services/enrichment/WireBatchTwoSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/identity/ArrivalFuzz.scala	1
+port-bare-impl	worker/src/test/scala/services/identity/WhatIfAnswers.scala	1
+port-bare-impl	worker/src/test/scala/services/identity/WhatIfAnswersSpec.scala	2
+port-bare-impl	worker/src/test/scala/services/identity/adapters/FamilySourcesSpec.scala	2
+port-bare-impl	worker/src/test/scala/services/identity/adapters/HostRecoverySpec.scala	1
+port-bare-impl	worker/src/test/scala/services/identity/adapters/LookupFillSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/identity/adapters/TmdbChangesSweepSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/identity/adapters/TmdbIdentityLookupsSpec.scala	2
+port-bare-impl	worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala	3
+port-bare-impl	worker/src/test/scala/services/lookupfill/LookupFillBudgetPaceSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/sharecards/PosterEgressSpec.scala	1
+port-bare-impl	worker/src/test/scala/services/tasks/ScrapeCadenceSustainabilitySpec.scala	1
+port-bare-impl	worker/src/test/scala/services/tasks/TaskWorkerSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/ArchiveReplayEnrichmentWiringSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/CachingEnrichmentFetchSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/CatalogueGiveUpSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/EnrichmentFixtureReplaySpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/ExpiredFixtureFallbackSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/FiledAnswersSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/HandledFailureLoggingSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/HermeticHttpLeafSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/IdentityQueryCoverageSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/MissingFixtureFillSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/RecordedCorpusSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/RetriedRequestLoggingSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/SharedLiveAnswersSpec.scala	3
+port-bare-impl	worker/src/test/scala/tools/SliceHttpSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/ThrottledHttpFetchSpec.scala	1
+port-bare-impl	worker/src/test/scala/tools/UnexpectedContentLoggingSpec.scala	1
+private-transport	common/src/main/scala/services/facebook/FacebookGraphClient.scala	1
+private-transport	scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala	1
+private-transport	web/src/test/scala/controllers/RequestHeaderSizeSpec.scala	1
+private-transport	worker/src/main/scala/modules/wiring/ClosureWiring.scala	1
+private-transport	worker/src/main/scala/services/sharecards/PosterPipeline.scala	1

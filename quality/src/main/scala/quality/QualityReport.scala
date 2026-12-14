@@ -41,6 +41,9 @@ import scala.jdk.CollectionConverters.*
  *               project/ too), limit 0
  *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
  *   hand-json   a source's JSON read by hand -- lookups, node matches, raw decodes, kept parses (HandJson), limit 0
+ *   port-bare-impl / private-transport / port-subclass-client  a source's links of a registered port's chain that bypass its
+ *               forwarding base, its transports built by hand, its clients subclassing it (PortDecorators: production, test,
+ *               it, fixtures and the kits), limit 0
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]] [--construction <construction sites>]
@@ -76,13 +79,15 @@ object QualityReport {
     val sources = productionSources(root)
     val tables  = dataTables(sources, DataTables.declared(root))
     // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse, the test code's own CPD beside it
-    val cpd = Executors.newFixedThreadPool(3)
-    val (measurement, groups, testGroups, listIdioms) =
+    val cpd = Executors.newFixedThreadPool(4)
+    val (measurement, groups, testGroups, listIdioms, ports) =
       try {
         val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
         val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
         val lists      = cpd.submit(() => ListIdioms.measure(ListIdioms.sources(root)))
-        (measureAll(sources, dataTypes(root)), clones.get(), testClones.get(), lists.get())
+        val portLinks  = cpd.submit(() => PortDecorators.measure(PortDecorators.sources(root),
+          PortDecorators.registry(linesOf(root.resolve("test/resources/design-rules.tsv")))))
+        (measureAll(sources, dataTypes(root)), clones.get(), testClones.get(), lists.get(), portLinks.get())
       } finally cpd.shutdown()
     val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
@@ -93,14 +98,14 @@ object QualityReport {
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
       SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
-      construction.toSeq.flatMap(ConstructionIo.rows))
+      PortDecorators.rows(ports) ++ construction.toSeq.flatMap(ConstructionIo.rows))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
     options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++ ListIdioms.explained(listIdioms) ++
-      TypedIds.explained(measurement.stringIds) ++ HandJson.explained(measurement.handJson) ++
+      TypedIds.explained(measurement.stringIds) ++ HandJson.explained(measurement.handJson) ++ PortDecorators.explained(ports) ++
       construction.toSeq.flatMap(ConstructionIo.explained)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")

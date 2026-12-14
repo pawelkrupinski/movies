@@ -176,3 +176,32 @@ object Lists {
   def nothing(): Vector[Int] = Vector.empty // must not count: list-empty
   def emptied(): List[Int] = List.empty // must count: list-empty
 }
+
+/** 2026-12-14, the ports' decorators (quality.PortDecorators; the owner: "add a rule that would do the HttpFetch refactoring
+ *  generically in the future"): a wrapper over the forwarding base forwards every member, a decorator is named for its
+ *  concern, and a client handed its transport builds none; a wrapper over the bare trait, a client subclassing the port and
+ *  a transport built by hand count. */
+object PortLinks {
+  import tools.{ForwardingHttpFetch, GetOnlyHttpFetch, HttpFetch}
+  def forwarded(inner: HttpFetch): HttpFetch = new ForwardingHttpFetch { // must not count: port-bare-impl
+    protected def around[T](url: String)(call: HttpFetch => T): T = call(inner)
+    protected def next(url: String): HttpFetch = inner
+  }
+  def bare(): HttpFetch = new HttpFetch { // must count: port-bare-impl
+    def get(url: String): String = url
+    def post(url: String, body: String, contentType: String): String = body
+  }
+  def decorated(inner: HttpFetch): HttpFetch = { // must not count: port-subclass-client
+    final class TracingHttpFetch extends ForwardingHttpFetch {
+      protected def around[T](url: String)(call: HttpFetch => T): T = call(next(url))
+      protected def next(url: String): HttpFetch = inner
+    }
+    new TracingHttpFetch
+  }
+  def subclassed(inner: HttpFetch): HttpFetch = { // must count: port-subclass-client
+    final class TracingClient extends GetOnlyHttpFetch { def get(url: String): String = inner.get(url) }
+    new TracingClient
+  }
+  def injected(client: java.net.http.HttpClient): java.net.http.HttpClient = client // must not count: private-transport
+  def built(): java.net.http.HttpClient = java.net.http.HttpClient.newHttpClient() // must count: private-transport
+}

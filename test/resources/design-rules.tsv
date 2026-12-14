@@ -17,6 +17,13 @@
 #   layer<TAB><language><TAB><directory><TAB><rank><TAB><why>   a directory's rank, bottom (0) up: a module may import
 #                                                       only from its own rank or a lower one; a directory with no row
 #                                                       places nothing (a new directory takes its row in its commit)
+#   port<TAB><trait> <variant>...<TAB><forwarding base><TAB><transport>...<TAB><fake>...<TAB><Type.constructor>...<TAB><why>
+#                                                       a PORT (Scala): a trait whose implementations stack as a chain
+#                                                       (CLAUDE.md, "A port's cross-cutting concerns are decorators";
+#                                                       quality.PortDecorators): a link extends the forwarding base, only
+#                                                       the named transports do the IO and build a transport (the
+#                                                       constructors), the named fakes are pure scripted leaves; a new
+#                                                       port's row brings it the rules
 #
 # The optional-boolean rule (the owner, 2026-12-05: "no optional booleans if possible (unless for serialization / wire
 # format) - use enums") has no row here: its limit is 0 and its rows are the baseline's `optional-boolean <file>` and the
@@ -271,3 +278,8 @@ adapter	py	scripts/ci/ci_machine.py	process env clock files network
 adapter	py	scripts/ci/spec_reads_isolation.py	files process
 adapter	py	scripts/ci/checkout_commit.py	process env clock files
 adapter	py	scripts/ci/runner_scheduling/machine.py	process clock files network
+#
+# The ports (the owner, 2026-12-14: "add a rule that would do the HttpFetch refactoring generically in the future"). HttpFetch:
+# its GET-only variant, its decorators' base, the transports performing its IO (RealHttpFetch over HttpTransport's JDK clients,
+# ZyteFetch over the Zyte API) and its scripted pure fakes (FakeHttpFetch while it still mixes its fixture tree in).
+port	HttpFetch GetOnlyHttpFetch	ForwardingHttpFetch	RealHttpFetch HttpTransport ZyteFetch	ConstantHttpFetch ScriptedByUrlHttpFetch AnyMethodByUrlHttpFetch FailingHttpFetch QueuedAnswersHttpFetch UrlFragmentHttpFetch RendezvousHttpFetch FakeHttpFetch	HttpClient.newBuilder HttpClient.newHttpClient	every external call goes through one chain: retry, pacing, caching, journals, telemetry and fixture replay are decorators on ForwardingHttpFetch
