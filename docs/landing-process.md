@@ -55,6 +55,10 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    the range's patch-id: a rebase over identity code refuses the row). A what-if taken before a rebase carries only
    while the lane's patch-id is unchanged and every stamp's digest is equal at the old and new base (THE REBASE
    TRANSFER): commit everything before running the what-if, since a commit added after it is a new patch and bumps.
+   Two queued changes that share only their carry files (`identity-stamp-carry.tsv`, its `-ranges.tsv`, the what-if
+   record) never hold each other: agentctl's queue assembles them into one batch, keeps each carry its pick can still
+   apply over the earlier members without a digested file moving under it, and drops the rest -- those stamps bump
+   (a re-resolve, never a carried stamp no row proves); the `stampcarry` check proves every row of the pushed tree again.
 6. **Local layers, narrowed:** `scripts/sbt-warm "<module>/testOnly <the specs you touched or that read it>"`, the
    module's `testUnit` only when you changed shared code, `scripts/run-script-tests --changed origin/main` for any
    script. The landing check runs the rest on CI (ci-runner), and Main the identity area and the integration rows after
