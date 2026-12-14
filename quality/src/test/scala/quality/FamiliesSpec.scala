@@ -45,7 +45,7 @@ class FamiliesSpec extends AnyFlatSpec with Matchers {
     s"package tools\n\nfinal class $name $header {\n$body}\n"
 
   "a family of distinct members" should "score low and be no row" in {
-    val members = (1 to 5).map(n => prod(s"m/src/main/scala/tools/M$n.scala", member(s"M$n", s"  def get(url: String): String = url.take($n)\n")))
+    val members = (1 to 5).map(n => prod(s"M$n.scala", member(s"M$n", s"  def get(url: String): String = url.take($n)\n")))
     val health = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*)
     val fetch = health.find(_.family.root.id == "tools.Fetch").get
     fetch.members shouldBe 5
@@ -81,7 +81,7 @@ class FamiliesSpec extends AnyFlatSpec with Matchers {
 
   "two members sharing a block of 30 tokens" should "be a clone between members, a fake's a drift" in {
     val block = "    val parts = url.split('/').toList.filter(_.nonEmpty).map(_.trim.toLowerCase).distinct.sorted.mkString(\"|\")\n"
-    val members = (1 to 3).map(n => prod(s"m/src/main/scala/tools/C$n.scala", member(s"C$n", s"  def get(url: String): String = {\n${block}    parts.take($n)\n  }\n"))) :+
+    val members = (1 to 3).map(n => prod(s"C$n.scala", member(s"C$n", s"  def get(url: String): String = {\n${block}    parts.take($n)\n  }\n"))) :+
       test("m/src/test/scala/tools/Copy.scala", member("Copy", s"  def get(url: String): String = {\n${block}    parts\n  }\n"))
     val fetch = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*).find(_.family.root.id == "tools.Fetch").get
     fetch.cloneCount shouldBe 3
