@@ -4,7 +4,7 @@ import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{Answer, PinConstraints, TitleDecorations}
 import services.movies.SingleCountryNormalizer
 
 import scala.collection.mutable
@@ -18,11 +18,17 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
 
   /** `inner`, every question asked counted. */
-  private final class Counting(inner: IdentityLookups) extends ForwardingIdentityLookups(inner) {
+  private final class Counting(inner: IdentityLookups) extends InterceptedLookups(inner) {
     val asked = mutable.ArrayBuffer.empty[String]
-    override def detail(listing: Listing): Answer[Option[DetailFacts]] = { asked += s"page ${listing.key}"; super.detail(listing) }
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = { asked += s"search $query"; super.candidates(query) }
-    override def film(tmdbId: TmdbId): Answer[Option[Film]]               = { asked += s"record $tmdbId"; super.film(tmdbId) }
+    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = {
+      read match {
+        case LookupRead.Page(listing) => asked += s"page ${listing.key}"
+        case LookupRead.Search(query) => asked += s"search $query"
+        case LookupRead.Record(film)  => asked += s"record $film"
+        case _                        => ()
+      }
+      ask
+    }
   }
 
   private def generation(listings: Seq[Listing], lookups: IdentityLookups, corpus: Option[CorpusContext] = None) =

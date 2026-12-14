@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{Film, Listing, Resolution}
+import services.identity.measures.{Listing, Resolution}
 import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -8,7 +8,7 @@ import services.movies.SingleCountryNormalizer
 import tools.IndependentCases
 
 import scala.util.Random
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, TitleDecorations}
 
 /**
  * The resolver's properties on GENERATED corpora (`GeneratedIdentityCorpus`), each beside the
@@ -32,12 +32,17 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
   private def corpus(seed: Long) = GeneratedIdentityCorpus.generate(seed, normalizer)
 
   /** Every call the resolver makes to its lookups, as a multiset. */
-  private final class Recording(inner: IdentityLookups) extends IdentityLookups {
+  private final class Recording(inner: IdentityLookups) extends InterceptedLookups(inner) {
     val calls = scala.collection.mutable.ArrayBuffer.empty[String]
-    override def hasDetail(l: Listing): Boolean = inner.hasDetail(l)
-    override def detail(l: Listing): Answer[Option[DetailFacts]] = { calls += s"detail ${l.venue} ${l.page}"; inner.detail(l) }
-    override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = { calls += q.sortKey; inner.candidates(q) }
-    override def film(id: TmdbId): Answer[Option[Film]] = { calls += s"film $id"; inner.film(id) }
+    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = {
+      read match {
+        case LookupRead.Page(l)    => calls += s"detail ${l.venue} ${l.page}"
+        case LookupRead.Search(q)  => calls += q.sortKey
+        case LookupRead.Record(id) => calls += s"film $id"
+        case _                     => ()
+      }
+      ask
+    }
     def multiset: Map[String, Int] = calls.groupMapReduce(identity)(_ => 1)(_ + _)
   }
 

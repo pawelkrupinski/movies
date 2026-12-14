@@ -4,7 +4,7 @@ import scala.collection.concurrent.TrieMap
 
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, Film, Listing, MeasuredListing, Resolution}
-import services.identity.vocabulary.{Answer, CandidateQuery, ContentHash, Dependency, DetailFacts, Hit, NodeId, PinConstraints, ProseWords, Question, RuleId}
+import services.identity.vocabulary.{Answer, CandidateQuery, ContentHash, Dependency, DetailFacts, Hit, NodeId, PinConstraints, Question, RuleId}
 import services.titles.TitleForms
 
 /**
@@ -127,35 +127,23 @@ object FamilyIndex {
     protected def read[A](what: ContextRead[A]): A = values.getOrElse(what, throw Unindexed(what.id)).asInstanceOf[A]
   }
 
-  /** Lookups answering each read through one function, [[read]], as [[ReadingContext]] does the context's. */
-  private[identity] abstract class ReadingLookups extends IdentityLookups {
-    protected def read[A](dependency: Dependency, ask: => Answer[A]): Answer[A]
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = read(Lookups.detail(listing.key), detailOf(listing))
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = read(Lookups.search(query), searchOf(query))
-    def film(tmdbId: TmdbId): Answer[Option[Film]] = read(Lookups.record(tmdbId, Dependency.Aspect.Answer), recordOf(tmdbId))
-    override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = read(Lookups.record(tmdbId, Dependency.Aspect.Release), releaseOf(tmdbId))
-    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = read(Lookups.record(tmdbId, Dependency.Aspect.Cast), castOf(tmdbId))
-    override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] = read(Lookups.record(tmdbId, Dependency.Aspect.Overview), overviewOf(tmdbId))
-    protected def detailOf(listing: Listing): Answer[Option[DetailFacts]]
-    protected def searchOf(query: CandidateQuery): Answer[Seq[Hit]]
-    protected def recordOf(tmdbId: TmdbId): Answer[Option[Film]]
-    protected def releaseOf(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]]
-    protected def castOf(tmdbId: TmdbId): Answer[Option[Seq[String]]]
-    protected def overviewOf(tmdbId: TmdbId): Answer[Option[ProseWords]]
+  /** The lookups a family's recorded answers answer, and nothing else ([[Unindexed]]). */
+  private final class ReplayLookups(recorded: Recorded) extends InterceptedLookups(Unasked) {
+    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = {
+      val dependency = read.dependency
+      recorded.answers.getOrElse(dependency, throw Unindexed(Dependency.encode(dependency))).asInstanceOf[Answer[A]]
+    }
+    override def hasDetail(listing: Listing): Boolean =
+      recorded.detailed.getOrElse(listing.key, throw Unindexed(s"has-detail|${listing.key}"))
   }
 
-  /** The lookups a family's recorded answers answer, and nothing else ([[Unindexed]]). */
-  private final class ReplayLookups(recorded: Recorded) extends ReadingLookups {
-    protected def read[A](dependency: Dependency, ask: => Answer[A]): Answer[A] =
-      recorded.answers.getOrElse(dependency, throw Unindexed(Dependency.encode(dependency))).asInstanceOf[Answer[A]]
-    def hasDetail(listing: Listing): Boolean = recorded.detailed.getOrElse(listing.key, throw Unindexed(s"has-detail|${listing.key}"))
+  /** The source behind a replay's lookups, never asked: a replay reads its recorded answers only. */
+  private object Unasked extends IdentityLookups {
     private def never = throw new IllegalStateException("a replay reads its recorded answers only")
-    protected def detailOf(listing: Listing): Answer[Option[DetailFacts]] = never
-    protected def searchOf(query: CandidateQuery): Answer[Seq[Hit]] = never
-    protected def recordOf(tmdbId: TmdbId): Answer[Option[Film]] = never
-    protected def releaseOf(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = never
-    protected def castOf(tmdbId: TmdbId): Answer[Option[Seq[String]]] = never
-    protected def overviewOf(tmdbId: TmdbId): Answer[Option[ProseWords]] = never
+    def hasDetail(listing: Listing): Boolean = never
+    def detail(listing: Listing): Answer[Option[DetailFacts]] = never
+    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = never
+    def film(tmdbId: TmdbId): Answer[Option[Film]] = never
   }
 
   /** What a family read, as VALUES: what [[replayAlone]] answers it from. Kept by [[build]] only when asked (`values`):

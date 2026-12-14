@@ -104,21 +104,18 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** `reads`, a KEPT read's receipt, read again on the way to the decision being made: its TMDB records and searches
    *  among what the apply read ([[TmdbReadTracking]]), as a fresh read's rounds track them ([[HeldLookups.fetched]]). */
-  def tracked(reads: collection.Map[Dependency, Long]): Unit =
-    reads.keysIterator.foreach {
-      case Dependency.Lookup(_, _, Question.FilmRecord(film)) => tmdbReads.record(film)
-      case Dependency.Lookup(_, _, Question.Candidate(query)) => tmdbReads.queried(query)
-      case _                                                  => ()
-    }
+  def tracked(reads: collection.Map[Dependency, Long]): Unit = reads.keysIterator.foreach(track)
+
+  /** `read` tracked among what the apply read, when it is one of TMDB's records or searches. */
+  private def track(read: Dependency): Unit = read match {
+    case Dependency.Lookup(_, _, Question.FilmRecord(film)) => tmdbReads.record(film)
+    case Dependency.Lookup(_, _, Question.Candidate(query)) => tmdbReads.queried(query)
+    case _                                                  => ()
+  }
 
   /** `inner`, each read of TMDB's records and searches tracked among what the apply read ([[TmdbReadTracking]]). */
-  private final class Tracked(inner: IdentityLookups) extends services.identity.ForwardingIdentityLookups(inner) {
-    private def record[A](tmdbId: TmdbId, answer: Answer[A]): Answer[A] = { tmdbReads.record(tmdbId); answer }
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]]          = { tmdbReads.queried(query); inner.candidates(query) }
-    override def film(tmdbId: TmdbId): Answer[Option[Film]]                      = record(tmdbId, inner.film(tmdbId))
-    override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = record(tmdbId, inner.releaseDay(tmdbId))
-    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]]               = record(tmdbId, inner.cast(tmdbId))
-    override def overview(tmdbId: TmdbId): Answer[Option[services.identity.vocabulary.ProseWords]] = record(tmdbId, inner.overview(tmdbId))
+  private final class Tracked(inner: IdentityLookups) extends services.identity.InterceptedLookups(inner) {
+    protected def around[A](read: services.identity.LookupRead[A], ask: => Answer[A]): Answer[A] = { track(read.dependency); ask }
   }
 
   /** The digest of what `read` reads now ([[reread]]), of the listings `listingOf` names: the one digest a receipt

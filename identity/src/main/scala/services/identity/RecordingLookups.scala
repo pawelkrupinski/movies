@@ -2,25 +2,22 @@ package services.identity
 
 import scala.collection.concurrent.TrieMap
 
-import models.{ListingKey, TmdbId}
-import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, ProseWords}
+import models.ListingKey
+import services.identity.measures.Listing
+import services.identity.vocabulary.{Answer, Dependency}
 
 /** `inner`'s lookups, each read reported to `onRead` as a [[ReadEvent]] as it is answered; every other question
  *  forwarded as asked. */
-private[identity] final class RecordingLookups(inner: IdentityLookups, onRead: ReadEvent => Unit) extends ForwardingIdentityLookups(inner) {
+private[identity] final class RecordingLookups(inner: IdentityLookups, onRead: ReadEvent => Unit) extends InterceptedLookups(inner) {
   override def hasDetail(listing: Listing): Boolean = { val has = inner.hasDetail(listing); onRead(ReadEvent.DetailPresence(listing, has)); has }
-  override def detail(listing: Listing): Answer[Option[DetailFacts]] = noted(inner.detail(listing))(ReadEvent.DetailAnswered(listing, _))
-  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = lookup(FamilyIndex.Lookups.search(query), inner.candidates(query))
-  override def film(tmdbId: TmdbId): Answer[Option[Film]] = lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Answer), inner.film(tmdbId))
-  override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] =
-    lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Release), inner.releaseDay(tmdbId))
-  override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Cast), inner.cast(tmdbId))
-  override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
-    lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Overview), inner.overview(tmdbId))
-
-  private def lookup[A](dependency: Dependency, answer: Answer[A]): Answer[A] = noted(answer)(ReadEvent.LookupAnswered(dependency, _))
-  private def noted[A](answer: Answer[A])(event: Answer[A] => ReadEvent): Answer[A] = { onRead(event(answer)); answer }
+  protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = {
+    val answer = ask
+    onRead(read match {
+      case LookupRead.Page(listing) => ReadEvent.DetailAnswered(listing, answer)
+      case other                    => ReadEvent.LookupAnswered(other.dependency, answer)
+    })
+    answer
+  }
 }
 
 /** The lookups a family's resolve read, as the family index records them: each read's [[Dependency]] with the answer

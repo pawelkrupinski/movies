@@ -79,18 +79,18 @@ class RecordingWrappersEquivalenceSpec extends AnyFlatSpec with Matchers {
     def record(id: String): Answer[Option[SourceRecord]] = noted(s"record|$id", answers.record(id))
     override def showing(venue: String): Answer[Seq[services.identity.agreement.Showing]] = noted(s"showing|$venue", answers.showing(venue))
   }
-  private final class FrozenRecordingLookups(underlying: IdentityLookups) extends FamilyIndex.ReadingLookups {
+  private final class FrozenRecordingLookups(underlying: IdentityLookups) extends IdentityLookups {
     val answers = scala.collection.concurrent.TrieMap.empty[Dependency, Answer[?]]
     val detailed = scala.collection.concurrent.TrieMap.empty[models.ListingKey, Boolean]
-    protected def read[A](dependency: Dependency, ask: => Answer[A]): Answer[A] = { val answer = ask; answers.update(dependency, answer); answer }
+    private def read[A](dependency: Dependency, ask: => Answer[A]): Answer[A] = { val answer = ask; answers.update(dependency, answer); answer }
     def reads: Map[Dependency, Long] = answers.toMap.map { case (dependency, answer) => dependency -> Dependency.digest(answer) }
     def hasDetail(listing: Listing): Boolean = { val has = underlying.hasDetail(listing); detailed.update(listing.key, has); has }
-    protected def detailOf(listing: Listing) = underlying.detail(listing)
-    protected def searchOf(query: CandidateQuery) = underlying.candidates(query)
-    protected def recordOf(tmdbId: TmdbId) = underlying.film(tmdbId)
-    protected def releaseOf(tmdbId: TmdbId) = underlying.releaseDay(tmdbId)
-    protected def castOf(tmdbId: TmdbId) = underlying.cast(tmdbId)
-    protected def overviewOf(tmdbId: TmdbId) = underlying.overview(tmdbId)
+    def detail(listing: Listing) = read(FamilyIndex.Lookups.detail(listing.key), underlying.detail(listing))
+    def candidates(query: CandidateQuery) = read(FamilyIndex.Lookups.search(query), underlying.candidates(query))
+    def film(tmdbId: TmdbId) = read(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Answer), underlying.film(tmdbId))
+    override def releaseDay(tmdbId: TmdbId) = read(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Release), underlying.releaseDay(tmdbId))
+    override def cast(tmdbId: TmdbId) = read(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Cast), underlying.cast(tmdbId))
+    override def overview(tmdbId: TmdbId) = read(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Overview), underlying.overview(tmdbId))
   }
 
   // ---- what each side records over a script ---------------------------------------------------------------------------

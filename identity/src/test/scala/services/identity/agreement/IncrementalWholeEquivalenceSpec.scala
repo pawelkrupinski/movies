@@ -394,9 +394,10 @@ object IncrementalWholeEquivalenceSpec {
     private var keys: AgreementKeys = new InMemoryAgreementKeys
 
     /** The model's lookups, noting what it asked: what a round's filing announces to it. */
-    private val noted: IdentityLookups = new services.identity.ForwardingIdentityLookups(world.lookups) {
-      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = { asked += query; super.candidates(query) }
-      override def film(tmdbId: TmdbId): Answer[Option[Film]] = { recorded += tmdbId.value; super.film(tmdbId) }
+    private val noted: IdentityLookups = services.identity.InterceptedLookups.noting(world.lookups) {
+      case services.identity.LookupRead.Search(query) => asked += query
+      case services.identity.LookupRead.Record(film)  => recorded += film.value
+      case _                                          => ()
     }
     private def newModel() = new IncrementalResolver(noted, normalizer, calibration, decorations = TitleDecorations.None, store = modelStore, rules = "r")
     private def newStage(stored: AgreementVerdicts, keyStore: AgreementKeys, perApply: Int) =

@@ -135,10 +135,11 @@ object LateInputs {
       override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] = gate(Input.Overview(tmdbId.value), Option.empty[ProseWords])(s.tmdb.overview(tmdbId))
     }
     /** The model's lookups, noting what it asked: what an arrival announces to it, as the fill does. */
-    private val modelLookups: IdentityLookups = new services.identity.ForwardingIdentityLookups(lookups) {
-      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = { askedQueries += query; super.candidates(query) }
-      override def film(tmdbId: TmdbId): Answer[Option[Film]] = { askedFilms += tmdbId.value; super.film(tmdbId) }
-      override def detail(listing: Listing): Answer[Option[DetailFacts]] = { askedPages += listing.key; super.detail(listing) }
+    private val modelLookups: IdentityLookups = services.identity.InterceptedLookups.noting(lookups) {
+      case services.identity.LookupRead.Search(query) => askedQueries += query
+      case services.identity.LookupRead.Record(film)  => askedFilms += film.value
+      case services.identity.LookupRead.Page(listing) => askedPages += listing.key
+      case _                                          => ()
     }
 
     private def family(of: VoterFamily, inner: FamilyAnswers): FamilyAnswers = new FamilyAnswers {

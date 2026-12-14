@@ -158,13 +158,9 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
   // standing reads as its receipt recorded; only one left unchecked is compared.
   "an apply over 100 standing corrections, a filing elsewhere moving the version" should "read none of their answers again" in {
     var asks        = 0
-    val counted     = new services.identity.ForwardingIdentityLookups(lalkas) {
-      private def ask[A](answer: => A): A = { asks += 1; answer }
-      override def candidates(query: services.identity.vocabulary.CandidateQuery) = ask(lalkas.candidates(query))
-      override def film(tmdbId: TmdbId)                                             = ask(lalkas.film(tmdbId))
-      override def releaseDay(tmdbId: TmdbId)                                       = ask(lalkas.releaseDay(tmdbId))
-      override def cast(tmdbId: TmdbId)                                             = ask(lalkas.cast(tmdbId))
-      override def overview(tmdbId: TmdbId)                                         = ask(lalkas.overview(tmdbId))
+    val counted     = services.identity.InterceptedLookups.noting(lalkas) {
+      case services.identity.LookupRead.Page(_) => ()
+      case _                                    => asks += 1
     }
     val (s, groups) = correcting(changes = _ => Some(Set("filmweb|title|another film")), tmdb = counted)
     val first       = decide(s, groups)

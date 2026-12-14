@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{Film, Listing, Resolution}
+import services.identity.measures.{Listing, Resolution}
 import tools.SpecPool
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,7 +10,7 @@ import models.{ListingKey, TmdbId}
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters._
 import scala.util.{Random, Try}
-import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, ProseWords, Question}
+import services.identity.vocabulary.{Answer, Dependency, Question}
 
 /**
  * THE FAMILY INDEX IS COMPLETE ([[FamilyIndex]]), over real slices: the committed drift slices
@@ -81,16 +81,8 @@ object FamilyIndexCompletenessSpec {
   }
 
   /** `underlying` with one read `withheld`: answered as not known yet, as a lookup no store has filed. */
-  private final class Withholding(underlying: IdentityLookups, withheld: Dependency) extends FamilyIndex.ReadingLookups {
-    protected def read[A](dependency: Dependency, ask: => Answer[A]): Answer[A] = if (dependency == withheld) Answer.Unknown else ask
-    def hasDetail(listing: Listing): Boolean = underlying.hasDetail(listing)
-    override def numbersFilmsByTmdbId: Boolean = underlying.numbersFilmsByTmdbId
-    protected def detailOf(listing: Listing): Answer[Option[DetailFacts]] = underlying.detail(listing)
-    protected def searchOf(query: CandidateQuery): Answer[Seq[Hit]] = underlying.candidates(query)
-    protected def recordOf(tmdbId: TmdbId): Answer[Option[Film]] = underlying.film(tmdbId)
-    protected def releaseOf(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = underlying.releaseDay(tmdbId)
-    protected def castOf(tmdbId: TmdbId): Answer[Option[Seq[String]]] = underlying.cast(tmdbId)
-    protected def overviewOf(tmdbId: TmdbId): Answer[Option[ProseWords]] = underlying.overview(tmdbId)
+  private final class Withholding(underlying: IdentityLookups, withheld: Dependency) extends InterceptedLookups(underlying) {
+    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = if (read.dependency == withheld) Answer.Unknown else ask
   }
 
   /** One corpus: its listings and lookups, its family index, its whole final take, and each family's final take settled
