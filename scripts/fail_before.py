@@ -288,14 +288,6 @@ def work_directory(base: str) -> str:
         raise Died(f"cannot create {base}") from e
 
 
-def read_owner(work: str) -> str:
-    """The pid in the proof directory's owner file ("" when it has none)."""
-    try:
-        return tool_files.LocalDisk().read(os.path.join(work, temp_trees.OWNER_FILE)).decode()
-    except OSError:
-        return ""
-
-
 def stop_kept_server(worktree: str, env: Mapping[str, str]) -> None:
     stop = os.path.join(worktree, "scripts", "sbt-warm")
     if os.access(stop, os.X_OK):
@@ -420,32 +412,16 @@ class Proof:
 
     def locally(self) -> int:
         base = self.env.get("KINOWO_FAIL_BEFORE_DIR") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-fail-before")
-        self.sweep_abandoned(base)
+        temp_trees.sweep_git(self.git, base, "run.", tool_files.LocalDisk(), remove_tree)
         work = work_directory(base)
         before, after = os.path.join(work, "before"), os.path.join(work, "after")
-        tool_files.LocalDisk().write(os.path.join(work, temp_trees.OWNER_FILE), str(os.getpid()).encode())
+        temp_trees.claim(tool_files.LocalDisk(), work)
         try:
             self.add_worktrees(((before, self.parent, "BEFORE"), (after, self.sha, "AFTER")))
             self.copy_test_files(before, after)
             return self.prove(work, before, after)
         finally:
             self.clean_up(work, (before, after))
-
-    def sweep_abandoned(self, base: str) -> None:
-        """The worktrees (and directories) of earlier proofs killed without cleanup removed."""
-        def belongs(tree: str) -> bool:
-            work = os.path.dirname(tree)
-            return os.path.basename(work).startswith("run.") and os.path.dirname(work) == os.path.realpath(base)
-
-        def alive(work: str) -> bool:
-            return temp_trees.pid_alive(read_owner(work))
-
-        def discard(tree: str) -> None:
-            self.git.ok("worktree", "remove", "--force", tree, quiet=True)
-            remove_tree(os.path.dirname(tree))
-
-        temp_trees.sweep(self.git.out("worktree", "list", "--porcelain", quiet=True) or "", belongs, alive, discard,
-                         lambda: self.git.ok("worktree", "prune", quiet=True))
 
     def add_worktrees(self, sides: Sequence[Tuple[str, str, str]]) -> None:
         for worktree, rev, side in sides:
