@@ -15,8 +15,8 @@ private[auth] object AuthWire {
   final case class GoogleAnswer(sub: Option[String], email: Option[String], name: Option[String], picture: Option[String], aud: Option[String])
   /** Facebook's `/me` answer; its picture is the nested `picture.data.url`. */
   final case class FacebookProfile(id: Option[String], email: Option[String], name: Option[String], pictureUrl: Option[String])
-  /** Facebook's `debug_token` answer: whether the token is valid and the app it was issued to. */
-  final case class FacebookDebug(isValid: Option[Boolean], app: Option[String])
+  /** Facebook's `debug_token` answer: whether the token is valid (absent or mistyped reads as not valid) and the app it was issued to. */
+  final case class FacebookDebug(isValid: Boolean, app: Option[String])
   /** The payload of a verified Facebook `signed_request`. */
   final case class SignedRequestPayload(algorithm: Option[String], user: Option[String], issuedAt: Option[Long])
   /** An Apple identity token's JOSE header. */
@@ -33,7 +33,7 @@ private[auth] object AuthWire {
     WireReads.lenient[String]("name") and WireReads.lenient[String]("picture") and WireReads.lenient[String]("aud"))(GoogleAnswer.apply)
   given Reads[FacebookProfile] = (WireReads.lenient[String]("id") and WireReads.lenient[String]("email") and
     WireReads.lenient[String]("name") and WireReads.lenientAt[String](__ \ "picture" \ "data" \ "url"))(FacebookProfile.apply)
-  given Reads[FacebookDebug] = (WireReads.lenientAt[Boolean](__ \ "data" \ "is_valid") and
+  given Reads[FacebookDebug] = (WireReads.lenientAt[Boolean](__ \ "data" \ "is_valid").map(_.getOrElse(false)) and
     WireReads.lenientAt[String](__ \ "data" \ "app_id"))(FacebookDebug.apply)
   given Reads[SignedRequestPayload] = (WireReads.lenient[String]("algorithm") and WireReads.lenient[String]("user_id") and
     WireReads.lenient[Long]("issued_at"))(SignedRequestPayload.apply)

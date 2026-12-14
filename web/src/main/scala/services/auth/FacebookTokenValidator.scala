@@ -21,7 +21,7 @@ class FacebookTokenValidator(http: HttpFetch, facebookAppId: settings.FacebookAp
 object FacebookDebugToken {
   def check(body: String, appId: settings.FacebookAppId): Unit = {
     val debug = Json.parse(body).as[FacebookDebug]
-    if (!debug.isValid.getOrElse(false)) throw new RuntimeException("Facebook token is not valid")
+    if (!debug.isValid) throw new RuntimeException("Facebook token is not valid")
     val tokenAppId = debug.app.getOrElse("")
     if (tokenAppId != appId.value)
       throw new RuntimeException(s"Facebook token app_id mismatch: expected ${appId.value}, got $tokenAppId")
