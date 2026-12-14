@@ -7,6 +7,7 @@ import scala.util.{Failure, Success, Try}
 
 import play.api.libs.json.Json
 import services.identity.vocabulary.PosterAnswers
+import services.review.ReviewWire.TmdbMovie
 
 /**
  * A film's TMDB poster asked of TMDB live: for the dev-only review pages, when no stored read gives a candidate one — the
@@ -36,10 +37,8 @@ object TmdbPosterLookup {
    *  (rethrown, so the lookup keeps nothing for a read that failed for the moment). */
   private[review] def answer(body: Try[String]): Option[Film] = body match {
     case Success(text) =>
-      val movie = Json.parse(text)
-      Some(Film((movie \ "title").asOpt[String].filter(_.nonEmpty),
-        (movie \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption),
-        (movie \ "poster_path").asOpt[String].map(PosterAnswers.FilmPosterBase + _)))
+      val movie = Json.parse(text).as[TmdbMovie]
+      Some(Film(movie.title.filter(_.nonEmpty), movie.releaseDate.flatMap(_.take(4).toIntOption), movie.posterPath.map(PosterAnswers.FilmPosterBase + _)))
     case Failure(e: tools.HttpStatusException) if tools.HttpStatusException.isDurable(e.code) => None
     case Failure(e)                                                                           => throw e
   }

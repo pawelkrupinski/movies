@@ -110,6 +110,17 @@ class ReviewAnswersSpec extends AnyFlatSpec with Matchers {
     AnswerRequest.parse(Json.obj("card" -> card, "verdict" -> "maybe"), "dev", at).isLeft shouldBe true
   }
 
+  "a posted answer with a malformed body" should "be refused as before, or read as far as it goes" in {
+    val whole = Json.obj("clusterId" -> "c1", "country" -> "pl", "page" -> "matchable", "title" -> "Q")
+    AnswerRequest.parse(Json.obj("verdict" -> "right"), "dev", at) shouldBe Left("no card")
+    AnswerRequest.parse(Json.obj("card" -> play.api.libs.json.JsNull, "verdict" -> "right"), "dev", at) shouldBe Left("no clusterId")
+    AnswerRequest.parse(Json.obj("card" -> (whole ++ Json.obj("country" -> 5)), "verdict" -> "right"), "dev", at) shouldBe Left("no country")
+    AnswerRequest.parse(Json.obj("card" -> whole, "verdict" -> 3), "dev", at) shouldBe Left("unknown verdict")
+    // a mistyped list of films, or one holding a non-object, is no films, never a refusal
+    AnswerRequest.parse(Json.obj("card" -> (whole ++ Json.obj("films" -> Json.arr(7), "listings" -> "x")), "verdict" -> "right"), "dev", at)
+      .toOption.get.members shouldBe Nil
+  }
+
   "a card's payload" should "name a listing the venues share once, with its venues, and read back as every member" in {
     import models.ListingKey
     val page    = "https://www.flicks.us/movie/bts-world-tour/"

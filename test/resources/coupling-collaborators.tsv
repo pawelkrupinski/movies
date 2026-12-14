@@ -182,7 +182,7 @@ controllers.UptimeVerdict	collaborator
 controllers.UserStateController	collaborator
 controllers.WebHref$package	data
 controllers.WebMovieMetrics	collaborator
-controllers.WellKnownController	data
+controllers.WellKnownController	collaborator
 diagnostics.ChainListEgress	collaborator
 diagnostics.FilmwebDiff	collaborator
 diagnostics.FilmwebDiffJson	collaborator
@@ -2474,6 +2474,7 @@ services.review.ReviewReasons	data
 services.review.ReviewSelection	collaborator
 services.review.ReviewSource	collaborator
 services.review.ReviewVerdict	data
+services.review.ReviewWire	collaborator
 services.review.SlotFacts	data
 services.review.TakeHistory	collaborator
 services.review.TmdbPosterLookup	collaborator

@@ -4,8 +4,10 @@ import scala.io.Source
 import scala.util.Using
 
 import models.InstalledBuildSlugs
-import play.api.libs.json.{JsArray, JsObject, JsTrue, Json}
+import play.api.libs.functional.syntax.*
+import play.api.libs.json.{JsArray, JsObject, JsTrue, Json, Reads, __}
 import play.api.mvc.*
+import tools.WireReads
 
 /**
  * Serves the mobile app-association files that let `https://kinowo.net/...`
@@ -59,20 +61,32 @@ object WellKnownController {
    * matches.
    */
   def withInstalledBuildExcludes(aasa: String): String = {
-    val json       = Json.parse(aasa).as[JsObject]
-    val details    = (json \ "applinks" \ "details").as[Seq[JsObject]]
-    val (first, rest) = details match {
+    val file = Json.parse(aasa).as[Aasa]
+    val (first, rest) = file.applinks.details match {
       case head +: tail => (head, tail)
       case _            => throw new IllegalArgumentException("apple-app-site-association has no applinks.details")
     }
-    val components = (first \ "components").as[Seq[JsObject]]
-    val (excludes, claims) = components.span(c => (c \ "exclude").asOpt[Boolean].contains(true))
+    val (excludes, claims) = first.components.span(_.isExclude)
     val added = InstalledBuildSlugs.misopened.flatMap { case (country, segment) =>
       Seq(s"${country.pathPrefix}/$segment/", s"${country.pathPrefix}/$segment/*")
         .map(path => Json.obj("/" -> path, "exclude" -> JsTrue))
     }
-    val detail   = first + ("components" -> JsArray(excludes ++ added ++ claims))
-    val applinks = (json \ "applinks").as[JsObject] + ("details" -> JsArray(detail +: rest))
-    Json.prettyPrint(json + ("applinks" -> applinks))
+    val detail   = first.body + ("components" -> JsArray(excludes.map(_.body) ++ added ++ claims.map(_.body)))
+    val applinks = file.applinks.body + ("details" -> JsArray(detail +: rest.map(_.body)))
+    Json.prettyPrint(file.body + ("applinks" -> applinks))
   }
+
+  /** One `components` entry of an applinks detail: whether it is an exclude, and the entry itself, kept whole. */
+  private final case class Component(isExclude: Boolean, body: JsObject)
+  /** An applinks detail: its components, and the detail itself, kept whole. */
+  private final case class Detail(components: Seq[Component], body: JsObject)
+  /** The file's `applinks`: its details, and the object itself, kept whole. */
+  private final case class Applinks(details: Seq[Detail], body: JsObject)
+  /** The apple-app-site-association file: its `applinks`, and the document itself, kept whole (the rest of it is served as it stands). */
+  private final case class Aasa(applinks: Applinks, body: JsObject)
+
+  private given Reads[Component] = (WireReads.lenient[Boolean]("exclude").map(_.contains(true)) and Reads.JsObjectReads)(Component.apply)
+  private given Reads[Detail]    = ((__ \ "components").read[Seq[Component]] and Reads.JsObjectReads)(Detail.apply)
+  private given Reads[Applinks]  = ((__ \ "details").read[Seq[Detail]] and Reads.JsObjectReads)(Applinks.apply)
+  private given Reads[Aasa]      = ((__ \ "applinks").read[Applinks] and Reads.JsObjectReads)(Aasa.apply)
 }
