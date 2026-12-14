@@ -32,6 +32,10 @@ object WireReads {
   def lenientSeq[A: Reads]: Reads[Seq[A]] =
     Reads.JsArrayReads.map(_.value.toSeq.flatMap(_.asOpt[A]))
 
+  /** Every value at the key `name`, at any depth of the body (the recursive `\\` search), that reads as `A`, in document order. */
+  def everywhere[A: Reads](name: String): Reads[Seq[A]] =
+    Reads(js => JsSuccess((JsPath \\ name)(js).flatMap(_.asOpt[A])))
+
   /** The array at a nested `path` as `A`s (a malformed element dropped on its own), empty when any step is absent, null or no array. */
   def lenientSeqAt[A: Reads](path: JsPath): Reads[Seq[A]] =
     path.readNullable(using lenientSeq[A]).orElse(Reads.pure(None)).map(_.getOrElse(Nil))

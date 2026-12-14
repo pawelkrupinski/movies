@@ -6,9 +6,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse, WixEventsClient}
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -53,23 +51,18 @@ object ChiddingfoldCinemaParser {
 
   /** The film of a card, its screening read off its event page; none when the screening is not from `today` on or the page names no start. */
   def film(card: Card, eventPage: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
-    val event = eventOf(eventPage)
+    val event = WixEventsClient.pageEvent(eventPage)
     for {
       when <- WixEventsClient.startOf(event, TimeZones.UnitedKingdom)
       if ScrapeHorizon.includes(today)(when.toLocalDate)
     } yield CinemaMovie(
       movie     = Movie(title = card.title, runtimeMinutes = card.runtimeMinutes, genres = card.genres),
       cinema    = cinema,
-      posterUrl = jsonText(event \ "mainImage" \ "url"),
+      posterUrl = event.imageText,
       filmUrl   = Some(card.eventUrl),
-      synopsis  = card.synopsis.orElse(jsonText(event \ "description")),
+      synopsis  = card.synopsis.orElse(event.descriptionText),
       cast      = card.synopsis.flatMap(text => Starring.findFirstMatchIn(text)).toSeq.flatMap(m => ScraperParse.listItems(m.group(1).replaceAll("""\s+and\s+""", ", "))),
       showtimes = Seq(Showtime(when, Some(card.eventUrl), None, Nil)),
       ageRating = card.certificate)
   }
-
-  /** The event an event page's warmup data holds. A page without it is a broken page: it throws. */
-  private def eventOf(page: String): JsValue =
-    (Json.parse(WixEventsClient.warmupData(page)) \\ "event").find(event => (event \ "scheduling").isDefined)
-      .getOrElse(throw new IllegalStateException("no Wix event on the page: the site changed"))
 }

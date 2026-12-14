@@ -314,6 +314,7 @@ scrapers:clients.webedia.WebediaSpainShowtimesClientSpec	test/resources/fixtures
 scrapers:services.cinemas.MsiScraperDirectorSpec	test/resources/fixtures/msi-production/bilety.pokis.pl/month-2026-12.html
 scrapers:services.cinemas.MsiScraperProductionFixtureSpec	test/resources/fixtures/msi-production/bilety.zamek.szczecin.pl/MSI/mvc/pl.8781cb26
 scrapers:services.cinemas.OdeonVenueMapSpec	docs/venue-maps/ODEON-VENUE-MAP.tsv
+scrapers:services.cinemas.uk.WixWireSpec	test/resources/fixtures/wixcinema/www.newvictisbury.com/events.html test/resources/fixtures/wixcinema/www.chiddingfoldcinema.com/events/pressure.html
 scrapers:services.cinemas.uk.UkSourcesDataSpec	test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/sites.json test/resources/fixtures/spektrix/system.spektrix.com/newburycornexchange/api/v3/events.bb5e0b47 test/resources/fixtures/spektrix/system.spektrix.com/newburycornexchange/api/v3/instances.73ec7df7 test/resources/fixtures/spektrix/system.spektrix.com/worthingtheatres/api/v3/events.bb5e0b47 test/resources/fixtures/spektrix/system.spektrix.com/worthingtheatres/api/v3/instances.73ec7df7
 scrapers:services.cinemas.PicturehouseVenueMapSpec	docs/venue-maps/PICTUREHOUSE-VENUE-MAP.tsv
 scrapers:services.cinemas.common.FlicksFilmPageSlimSpec	test/resources/fixtures/flicks/www.flicks.co.uk/movie/* test/resources/fixtures/flicks/www.flicks.us/movie/*

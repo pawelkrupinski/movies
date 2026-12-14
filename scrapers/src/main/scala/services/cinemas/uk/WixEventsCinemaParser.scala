@@ -3,9 +3,7 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime}
 
 import models.*
-import play.api.libs.json.*
-import services.cinemas.common.{WixEventsClient, AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
-import services.cinemas.common.ScraperParse.jsonText
+import services.cinemas.common.{WixEventsClient, WixEventsWire, AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -31,7 +29,7 @@ object WixEventsCinemaParser {
     case Mixed extends Programme("/events", "events-1")
   }
 
-  private final case class Slot(title: String, raw: String, event: JsValue, dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
+  private final case class Slot(title: String, raw: String, event: WixEventsWire.Event, dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
     def format: List[String] = Nil
   }
 
@@ -51,12 +49,12 @@ object WixEventsCinemaParser {
   /** The page's screenings from `today` on, one film for each title. A page with no events data is a broken page, not an empty programme: it throws. */
   def films(html: String, origin: String, cinema: Cinema, today: LocalDate, programme: Programme = Programme.Films): Seq[CinemaMovie] = {
     val bookings = Booking.findAllMatchIn(html.replace("\\/", "/")).map(m => (m.group(2), m.group(3)) -> m.group(1)).toMap
-    val slots = WixEventsClient.scheduledEvents(html).distinctBy(event => jsonText(event \ "id")).flatMap(slot(_, bookings, origin, programme))
+    val slots = WixEventsClient.scheduledEvents(html).distinctBy(_.idText).flatMap(slot(_, bookings, origin, programme))
     SlotsToMovies.fold(slots.filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate)), _.title, _.showtime)((title, group, showtimes) => movie(title, group, origin, showtimes, cinema, programme))
   }
 
-  private def eventPage(event: JsValue, origin: String, programme: Programme): Option[String] =
-    jsonText(event \ "slug").map(slug => s"$origin/${programme.detailPath}/$slug")
+  private def eventPage(event: WixEventsWire.Event, origin: String, programme: Programme): Option[String] =
+    event.slugText.map(slug => s"$origin/${programme.detailPath}/$slug")
 
   /** An event of a mixed list is a film when its title or description says so; every event of a films-only list is. */
   private def isFilm(raw: String, description: String, programme: Programme): Boolean = programme match {
@@ -64,11 +62,11 @@ object WixEventsCinemaParser {
     case Programme.Mixed => Certified.findFirstIn(TypedDay.replaceFirstIn(raw, "")).isDefined || FilmSeries.findFirstIn(raw).isDefined || RuntimeWord.findFirstIn(description).isDefined
   }
 
-  private def slot(event: JsValue, bookings: Map[(String, String), String], origin: String, programme: Programme): Option[Slot] = {
+  private def slot(event: WixEventsWire.Event, bookings: Map[(String, String), String], origin: String, programme: Programme): Option[Slot] = {
     for {
-      raw   <- jsonText(event \ "title").map(_.plain)
+      raw   <- event.titleText.map(_.plain)
       title  = Certified.replaceFirstIn(FilmClub.replaceFirstIn(TypedDay.replaceFirstIn(raw, ""), ""), "").trim if title.nonEmpty
-      if isFilm(raw, jsonText(event \ "description").getOrElse(""), programme)
+      if isFilm(raw, event.descriptionText.getOrElse(""), programme)
       when  <- WixEventsClient.startOf(event, TimeZones.UnitedKingdom)
       booked = bookings.get((when.toLocalDate.toString, f"${when.getHour}%02d:${when.getMinute}%02d"))
     } yield Slot(title, raw, event, when, booked.orElse(eventPage(event, origin, programme).filter(_ => programme == Programme.Mixed)))
@@ -76,12 +74,12 @@ object WixEventsCinemaParser {
 
   private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], origin: String, showtimes: Seq[Showtime], cinema: Cinema, programme: Programme): CinemaMovie = {
     val event       = group.first.event
-    val description = jsonText(event \ "description").getOrElse("")
+    val description = event.descriptionText.getOrElse("")
     val raw         = group.first.raw
     CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = Runtime.findFirstIn(description).flatMap(_.hoursAndMinutes), rawTitle = Some(raw).filter(_ != title)),
       cinema    = cinema,
-      posterUrl = jsonText(event \ "mainImage" \ "url"),
+      posterUrl = event.imageText,
       filmUrl   = eventPage(event, origin, programme),
       synopsis  = Some(Runtime.replaceAllIn(description, "").trim).filter(_.nonEmpty),
       showtimes = showtimes,
