@@ -103,8 +103,10 @@ class EachClassAloneTest(cli_harness.ToolCase):
                          "simctl launch SIM dev.kinowo.Kinowo -UITests 1 -selectedCountryCode pl -selectedLanguageCode pl "
                          "-AppleLanguages (pl) -AppleLocale pl -selectedCity warszawa|fixture=1 city=warszawa|"
                          "simctl terminate SIM dev.kinowo.Kinowo", "|".join(order[:4]))
-        self.assertEqual("xcodebuild warm-up RepertoireLaunchUITests/testAppLaunches|xcodebuild AlphaUITests",
-                         "|".join(order[4:6]))
+        # one xcodebuild, both warm-up tests: the runner's first run and the Simulator's first context menu
+        self.assertEqual("xcodebuild warm-up RepertoireLaunchUITests/testAppLaunches|"
+                         "xcodebuild warm-up CardShareMenuUITests/testLongPressPosterOpensShareMenu|xcodebuild AlphaUITests",
+                         "|".join(order[4:7]))
         self.assertEqual(0, done.stdout.count("::error"))
 
     def test_a_failed_runner_warm_up_only_warns(self) -> None:

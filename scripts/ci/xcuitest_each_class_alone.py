@@ -12,7 +12,7 @@ a script and not the workflow's `run:` block: GitHub echoes a `run:` block into 
 `echo "::error::..."` lines were read as the failure -- Order independence #28-#31 failed in four different ways
 and read as one red. Each test is bounded: a hung one fails at its allowance, naming itself.
 Result bundles and logs: build/alone/<class>.xcresult, build/alone/<class>.log (the runner's warm-up:
-build/alone/runner-warm-up.*). XCUITEST_WARMUP_TEST (default RepertoireLaunchUITests/testAppLaunches) is its test.
+build/alone/runner-warm-up.*). XCUITEST_WARMUP_TESTS (default WARMUP_TESTS, space-separated) are its tests.
 XCUITEST_DIR (default ios/KinowoUITests) stands in for the classes' directory in its test.
 
 FIRST LAUNCH BEFORE THE FIRST CLASS: a fresh Simulator's first launch of the app is minutes of system work (Order
@@ -30,6 +30,12 @@ run on a fresh Simulator -- its runner app's install and launch, the automation 
 still cost ~70 s, and it fell inside whichever class sorts first: CardShareMenuUITests' long-press test took 81 s
 (13.7 s warm) and its hold read as no press, labelled ORDER by the control pass though no class ran before it. One
 throwaway run of a quick test pays it; it only warns, its result counts for nothing.
+
+AND THE SIMULATOR'S FIRST CONTEXT MENU (Order independence #146; #74 and #132 before it): the app's one `.contextMenu`, the
+poster's share menu, first shown on a fresh Simulator is seconds of one-time work on the app's main thread -- the app
+idled 3.6 s after the press against 0.5 s warm (the control pass, same commit) -- and the long-press recognizer, starved
+of it, let the 2 s hold end as a tap: the detail opened, no menu, in CardShareMenuUITests, which sorts first. The same
+throwaway run opens it once (CardShareMenuUITests' poster test); the class still runs alone after it, and must pass.
 
 Tested by xcuitest_each_class_alone_test.py beside it; the name the workflow runs is the .sh, a thin exec of this."""
 from __future__ import annotations
@@ -55,6 +61,10 @@ def classes_in(files: Files, directory: str) -> List[str]:
     for swift in files.list(directory, ".swift") if files.is_dir(directory) else []:
         found.update(CLASS_DECLARATION.findall(files.read_text(f"{directory}/{swift}", errors="replace")))
     return sorted(found)
+
+
+# The runner's first run (a quick launch test), then the Simulator's first context menu (the share menu's test).
+WARMUP_TESTS = "RepertoireLaunchUITests/testAppLaunches CardShareMenuUITests/testLongPressPosterOpensShareMenu"
 
 
 class EachClassAlone:
@@ -92,9 +102,11 @@ class EachClassAlone:
                   "the first class pays the first launch", flush=True)
 
     def warm_runner(self) -> None:
-        test = self.env.get("XCUITEST_WARMUP_TEST", "RepertoireLaunchUITests/testAppLaunches")
+        tests = self.env.get("XCUITEST_WARMUP_TESTS", WARMUP_TESTS).split()
+        test = " ".join(tests)
         started = self.monotonic()
-        argv = self.xcode(test, "build/alone/runner-warm-up.xcresult")
+        argv = self.xcode(tests[0], "build/alone/runner-warm-up.xcresult",
+                          *(f"-only-testing:KinowoUITests/{t}" for t in tests[1:]))
         if self.runner.run(Command(argv, self.env, log="build/alone/runner-warm-up.log", timeout=600)) == 0:
             print(f"warmed the XCUITest runner: {test} once in {self.since(started)}s", flush=True)
         else:
