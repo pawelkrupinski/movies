@@ -250,10 +250,15 @@ FAMILY_TOP = 10
 FAMILY_COMPONENTS = ("family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")
 
 
+def family_values(baseline: str) -> Dict[Tuple[str, str], str]:
+    """The baseline's frozen rows, (kind, key) -> value: comments and limits left out."""
+    cells = [line.split("\t") for line in baseline.splitlines() if line.strip() and not line.startswith("#")]
+    return {(c[0], c[1]): c[2] for c in cells if len(c) > 2 and c[0] != "limit"}
+
+
 def family_lines(baseline: str, top: int = FAMILY_TOP) -> List[str]:
     """The `top` families of the frozen baseline (quality.Families' rows), worst score first, each with its smell components."""
-    cells = [line.split("\t") for line in baseline.splitlines() if line.strip() and not line.startswith("#")]
-    values = {(c[0], c[1]): c[2] for c in cells if len(c) > 2 and c[0] != "limit"}
+    values = family_values(baseline)
     scored = sorted(((int(v), key) for (kind, key), v in values.items() if kind == "family"), key=lambda s: (-s[0], s[1]))
     return [f"- `{key}` score {score}: " + ", ".join(f"{kind.removeprefix('family-')} {values.get((kind, key), '0')}" for kind in FAMILY_COMPONENTS)
             for score, key in scored[:top]]

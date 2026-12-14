@@ -175,11 +175,17 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
     output shouldBe ""
   }
 
-  "the report job" should "raise the owner's issue exactly when the list found rows or a Design: trailer, or the slack a stale exemption" in {
+  "the families step" should "name the frozen families of implementations to review, from the baseline, as the job's output" in {
+    val exemptions = RepoFile.jobs(RepoFile.withoutComments(workflow))("exemptions")
+    exemptions should include("families: ${{ steps.families.outputs.families }}")
+    exemptions should include("scripts/design-rules/weekly_exceptions.py --families")
+  }
+
+  "the report job" should "raise the owner's issue exactly when the list found rows or a Design: trailer, a family to review, or the slack a stale exemption" in {
     val report = RepoFile.jobs(RepoFile.withoutComments(workflow))("report")
     report should include("needs: [exemptions, slack]")
-    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.kept != '' || needs.slack.outputs.stale != '' }}")
-    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.kept }} ${{ needs.slack.outputs.stale }}")
+    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.kept != '' || needs.exemptions.outputs.families != '' || needs.slack.outputs.stale != '' }}")
+    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.kept }} ${{ needs.exemptions.outputs.families }} ${{ needs.slack.outputs.stale }}")
     report should include("uses: ./.github/actions/report-scheduled-run")
   }
 }
