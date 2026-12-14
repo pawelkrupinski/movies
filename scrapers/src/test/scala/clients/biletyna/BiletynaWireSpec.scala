@@ -15,7 +15,7 @@ class BiletynaWireSpec extends AnyFlatSpec with Matchers {
 
   "BiletynaWire.FeedPage" should "decode a recorded feed page: its records, keyed by event id" in {
     val page = Json.parse(FixtureFile.read(s"$Fixtures/ajax/events.82b39c28")).as[FeedPage]
-    page.status shouldBe Some(true)
+    page.failed shouldBe false
     val FeedEvents.Records(records) = page.events.get: @unchecked
     records.head.eventId shouldBe Some(SiteEventId("698330"))
     records.head.artistName shouldBe Some("Luna i rozgadana świnka")
@@ -30,9 +30,9 @@ class BiletynaWireSpec extends AnyFlatSpec with Matchers {
 
   it should "decode a page whose events are a list, an odd value or missing" in {
     Json.parse("""{"status":false,"events":[{"event_id":1},3]}""").as[FeedPage] shouldBe
-      FeedPage(Some(false), Some(FeedEvents.Records(Seq(FeedRecord.Empty.copy(eventId = Some(SiteEventId("1"))), FeedRecord.Empty))))
-    Json.parse("""{"events":"x"}""").as[FeedPage] shouldBe FeedPage(None, Some(FeedEvents.Unexpected("\"x\"")))
-    Json.parse("{}").as[FeedPage] shouldBe FeedPage(None, None)
+      FeedPage(true, Some(FeedEvents.Records(Seq(FeedRecord.Empty.copy(eventId = Some(SiteEventId("1"))), FeedRecord.Empty))))
+    Json.parse("""{"events":"x"}""").as[FeedPage] shouldBe FeedPage(false, Some(FeedEvents.Unexpected("\"x\"")))
+    Json.parse("{}").as[FeedPage] shouldBe FeedPage(false, None)
   }
 
   it should "read a mistyped record field as absent" in {

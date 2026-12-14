@@ -289,7 +289,7 @@ object BiletynaClient {
    *  with `status: false` or without `events` is a failed read, not an empty page. */
   private[pl] def feedRecords(source: String, json: String): Seq[BiletynaWire.FeedRecord] = {
     val page = Json.parse(json).as[BiletynaWire.FeedPage]
-    if (page.status.contains(false))
+    if (page.failed)
       throw new IllegalStateException(s"$source: event feed answered status false: ${json.take(200)}")
     page.events match {
       case Some(BiletynaWire.FeedEvents.Records(records))  => records

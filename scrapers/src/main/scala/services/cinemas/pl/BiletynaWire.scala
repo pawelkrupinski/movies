@@ -34,8 +34,8 @@ object BiletynaWire {
     case Unexpected(shown: String)
   }
 
-  /** One feed page: its `status` (`false` is a failed read) and `events` (`None` when absent). */
-  final case class FeedPage(status: Option[Boolean], events: Option[FeedEvents])
+  /** One feed page: whether its `status` says `false` (a failed read; an absent or mistyped one does not) and its `events` (`None` when absent). */
+  final case class FeedPage(failed: Boolean, events: Option[FeedEvents])
 
   /** The place page's `get_filter` variable: the hall of its first entry. */
   final case class HallFilter(hall: Option[HallId])
@@ -60,7 +60,7 @@ object BiletynaWire {
     case other             => JsSuccess(FeedEvents.Unexpected(other.toString))
   }
 
-  given Reads[FeedPage] = (lenient[Boolean]("status") and (__ \ "events").readNullable(using feedEvents))(FeedPage.apply)
+  given Reads[FeedPage] = (lenient[Boolean]("status").map(_.contains(false)) and (__ \ "events").readNullable(using feedEvents))(FeedPage.apply)
 
   given Reads[HallFilter] = lenientAt[Long](__ \ "0" \ "hall_id").map(id => HallFilter(id.map(HallId(_))))
 }
