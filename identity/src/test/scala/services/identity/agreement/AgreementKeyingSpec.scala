@@ -21,9 +21,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   private def families(counted: () => Unit): Map[VoterFamily, FamilyAnswers] = KlondikeFamilies.agreeing(rtAnswered = false)
     .updated(VoterFamily.RottenTomatoes, new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true)).map { case (family, answers) =>
     val count: () => Unit = if (family == VoterFamily.RottenTomatoes) () => () else counted
-    family -> new ForwardingFamilyAnswers(answers) {
-      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { count(); super.around(key) }
-    }
+    family -> new CountedFamilyAnswers(answers, _ => count())
   }
   // three venues' "Klondike", in the order their listings sort
   private val Seq(first, second, third) = Seq(KinoMuza, Multikino, KinoPalacowe).map(listing(_, "Klondike", year = Some(2022))).sortBy(_.key)(using ListingKey.ordering)

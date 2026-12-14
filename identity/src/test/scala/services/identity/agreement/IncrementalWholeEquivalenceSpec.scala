@@ -342,10 +342,7 @@ object IncrementalWholeEquivalenceSpec {
 
     /** Each family answering from its records, each question a gap until filed. */
     val families: Map[VoterFamily, FamilyAnswers] = of.families.map { case (voter, records) =>
-      voter -> new ForwardingFamilyAnswers(new HeldFamilyAnswers(voter, records)) {
-        override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = if (fresh(key.question)) super.around(key) else Answer.Unknown
-        override def fresh(question: String): Boolean = filed(s"${voter.label}|$question")
-      }
+      voter -> new GatedFamilyAnswers(new HeldFamilyAnswers(voter, records), question => filed(s"${voter.label}|$question"))
     }
 
     /** The posters' hashes, each a gap until filed. */

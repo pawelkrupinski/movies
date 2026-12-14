@@ -56,7 +56,4 @@ final class FilingPosters(shown: PosterHash, initial: Map[Int, Seq[PosterHash]])
 
 /** A family holding `records`, none of its questions answered until `answering`. */
 final class LateFamilyAnswers(of: VoterFamily, records: Map[String, SourceRecord], answering: => Boolean)
-    extends ForwardingFamilyAnswers(new HeldFamilyAnswers(of, records)) {
-  override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = if (answering) super.around(key) else Answer.Unknown
-  override def fresh(question: String): Boolean = answering
-}
+    extends GatedFamilyAnswers(new HeldFamilyAnswers(of, records), _ => answering)

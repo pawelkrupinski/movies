@@ -62,12 +62,7 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
   it should "be unknown while a venue's programme or the record of a film on its days is not answered yet" in {
     listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), filmweb()) shouldBe Answer.Unknown
     val noRecords = new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty, programmes = Map(KinoMuza.displayName -> Seq(Showing("10085635", days("2026-10-07")))))
-    val unrecorded = new ForwardingFamilyAnswers(noRecords) {
-      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
-        case _: FamilyKeys.Record => Answer.Unknown
-        case _                    => super.around(key)
-      }
-    }
+    val unrecorded = new GatedFamilyAnswers(noRecords, !_.startsWith("record|"))
     listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), unrecorded) shouldBe Answer.Unknown
   }
 
@@ -76,12 +71,10 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
     val two = filmweb(KinoMuza.displayName -> Seq(Showing("10085635", days("2026-10-07"))),
       Multikino.displayName -> Seq(Showing("10057628", days("2026-10-08"))))
     val reads = scala.collection.mutable.ArrayBuffer.empty[String]
-    val counted = new ForwardingFamilyAnswers(two) {
-      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
-        case _: FamilyKeys.Record | _: FamilyKeys.Programme => reads += key.question; super.around(key)
-        case _                                              => super.around(key)
-      }
-    }
+    val counted = new CountedFamilyAnswers(two, {
+      case read @ (_: FamilyKeys.Record | _: FamilyKeys.Programme) => reads += read.question
+      case _                                                      => ()
+    })
     val listings = Seq(screening(KinoMuza, "Dyrygent", "2026-10-07"), screening(Multikino, "Lalka", "2026-10-08"), screening(Helios, "Lalka", "2026-10-09"))
     listed(listings, counted) shouldBe Answer.Known(None)
     reads.toSeq shouldBe Seq(s"showing|${KinoMuza.displayName}", "record|10085635", s"showing|${Multikino.displayName}", "record|10057628")

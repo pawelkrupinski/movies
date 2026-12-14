@@ -98,13 +98,12 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
    *  kept verdict's check -- waits for the others': all read at the same moment, or none returns. */
   private def atOnce(kept: FamilyVerdicts, clusters: Seq[Seq[Listing]]) = {
     val meeting = new java.util.concurrent.CyclicBarrier(clusters.size)
-    final class Meeting(inner: FamilyAnswers) extends ForwardingFamilyAnswers(inner) {
-      private val met = new java.util.concurrent.atomic.AtomicBoolean(false) // this cluster's own: one meeting each
-      private def meet(): Unit = if (met.compareAndSet(false, true)) { val _ = meeting.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
-      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { meet(); super.around(key) }
+    def meetingOnce(inner: FamilyAnswers): FamilyAnswers = {
+      val met = new java.util.concurrent.atomic.AtomicBoolean(false) // this cluster's own: one meeting each
+      new CountedFamilyAnswers(inner, _ => if (met.compareAndSet(false, true)) { val _ = meeting.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) })
     }
     val pool    = java.util.concurrent.Executors.newFixedThreadPool(clusters.size)
-    try clusters.map(listings => pool.submit(() => through(kept, listings, new Meeting(held)))).map(_.get(tools.SpecTimeouts.Run.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+    try clusters.map(listings => pool.submit(() => through(kept, listings, meetingOnce(held)))).map(_.get(tools.SpecTimeouts.Run.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
     finally { val _ = pool.shutdownNow() }
   }
 

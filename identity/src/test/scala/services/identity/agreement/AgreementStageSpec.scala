@@ -47,11 +47,6 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     resolution.copy(decisions = resolution.decisions.updated(0,
       ResolverDecision(Seq(bare.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil, candidate = candidate)()))
 
-  /** `families`, each counting in `onAsk` every question put to it. */
-  private def counted(families: Map[VoterFamily, FamilyAnswers], onAsk: () => Unit): Map[VoterFamily, FamilyAnswers] =
-    families.map { case (family, answers) => family -> new ForwardingFamilyAnswers(answers) {
-      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { onAsk(); super.around(key) }
-    } }
 
   /** Klondike (2022) billed at three venues, each its own unmatched cluster. */
   private final case class KlondikeAtThreeVenues(listings: Seq[Listing], model: Resolution, byKey: Map[ListingKey, Listing])
@@ -578,7 +573,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
 
   it should "come to the same decisions without reading an answer, handed the same decisions while nothing was filed" in {
     var reads = 0
-    val stage = agreedStage(counted(agreeing(), () => reads += 1), new InMemoryAgreementVerdicts)
+    val stage = agreedStage(CountedFamilyAnswers.each(agreeing(), () => reads += 1), new InMemoryAgreementVerdicts)
     val model = resolution
     val first = stage.apply(model, listingOf, version = 1)
     val readFirst = reads
@@ -625,7 +620,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val passes = scala.collection.mutable.ArrayBuffer.empty[AgreementStage.Applied]
     var reads  = 0
     var imdb   = Map("tt16315948" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))
-    val families = counted(agreeing().map { case (voter, answers) => voter -> (new ForwardingFamilyAnswers(answers) {
+    val families = CountedFamilyAnswers.each(agreeing().map { case (voter, answers) => voter -> (new ForwardingFamilyAnswers(answers) {
       private def held = if (voter == VoterFamily.Imdb) new HeldFamilyAnswers(voter, imdb) else answers
       override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key.readFrom(held)
       override def fresh(question: String) = held.fresh(question)
@@ -670,7 +665,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       Map("imdb" -> "tt16315948", "wiki" -> "Q1", "filmweb" -> "880000", "rt" -> "klondike_2022")
     verdicts.all().filter(_.correction.isEmpty).map(_.agreed.map(_.families)) shouldBe Seq(Some(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)))
     var asked = 0
-    val counting = counted(agreeing(), () => asked += 1)
+    val counting = CountedFamilyAnswers.each(agreeing(), () => asked += 1)
     val restarted = agreedStage(counting, verdicts)
     restarted.apply(resolution, listingOf, version = 0).decisions.head.film shouldBe Some(TmdbId(913760))
     asked shouldBe 0   // its families' answers cannot have moved while it was down: no answer read again, no resolve
@@ -707,7 +702,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     agreedStage(agreeing(), verdicts).apply(resolution, listingOf, version = 1)
     verdicts.replace(Set.empty, verdicts.all().map(_.copy(rules = "an older build")))
     var asked = 0
-    val counting = counted(agreeing(), () => asked += 1)
+    val counting = CountedFamilyAnswers.each(agreeing(), () => asked += 1)
     agreedStage(counting, verdicts).apply(resolution, listingOf, version = 0)
     asked should be > 0
     verdicts.all().filter(_.correction.isEmpty).map(_.rules) shouldBe Seq(agreedStage(counting, verdicts).decidedUnder)
@@ -724,8 +719,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     verdicts.all() should not be empty
     var filmwebAsked = 0
     val filmweb      = agreeing()(VoterFamily.Filmweb)
-    val countedFilmweb = counted(Map(VoterFamily.Filmweb -> filmweb), () => filmwebAsked += 1)
-    stageOf(withoutFilmweb ++ countedFilmweb).apply(resolution, listingOf, version = 1)
+    stageOf(withoutFilmweb + (VoterFamily.Filmweb -> new CountedFamilyAnswers(filmweb, _ => filmwebAsked += 1))).apply(resolution, listingOf, version = 1)
     filmwebAsked should be > 0
     stageOf(withoutFilmweb).decidedUnder should not be stageOf(agreeing()).decidedUnder
     stageOf(withoutFilmweb).decidedUnder shouldBe stageOf(withoutFilmweb).decidedUnder
@@ -853,21 +847,14 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
 
   /** A family whose answers come as `isAnswered` says, each title search of IMDb's counted in `resolves`. */
   private final class Flipping(of: VoterFamily, records: Map[String, SourceRecord], isAnswered: => Boolean, resolves: () => Unit = () => ())
-      extends ForwardingFamilyAnswers(new LateFamilyAnswers(of, records, isAnswered)) {
-    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
-      case _: FamilyKeys.Titled => resolves(); super.around(key)
-      case _                    => super.around(key)
-    }
-  }
+      extends CountedFamilyAnswers(new LateFamilyAnswers(of, records, isAnswered), {
+        case _: FamilyKeys.Titled => resolves()
+        case _                    => ()
+      })
 
   /** `inner`, its title searches answered only for the titles in `answered`, every other one not asked yet. */
-  private final class TitledOnly(inner: FamilyAnswers, answered: scala.collection.Set[String]) extends ForwardingFamilyAnswers(inner) {
-    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
-      case FamilyKeys.Titled(_, text) if !answered(text) => Answer.Unknown
-      case _                                             => super.around(key)
-    }
-    override def fresh(question: String) = !question.startsWith("title|") || answered(question.stripPrefix("title|"))
-  }
+  private final class TitledOnly(inner: FamilyAnswers, answered: scala.collection.Set[String])
+      extends GatedFamilyAnswers(inner, question => !question.startsWith("title|") || answered(question.stripPrefix("title|")))
 
   // The settle rule (docs/design/identity-questions.md, step 4, the owner's, 2026-10-24): no clock. A cluster settles once
   // every question it waits on was attempted — answered, durably unanswered or failed — and is decided on what answered.
@@ -993,10 +980,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   // cluster's inline ask filed that record in — a take that moved where none of its inputs did.
   it should "ask inline the questions a new cluster's answers lead to, and take what they answer in its first take" in {
     val answered = scala.collection.mutable.Set.empty[String]
-    val rt = new ForwardingFamilyAnswers(new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("klondike_2022" -> SourceRecord(klondike)))) {
-      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = if (answered(key.question)) super.around(key) else Answer.Unknown
-      override def fresh(question: String) = answered(question)
-    }
+    val rt = new GatedFamilyAnswers(new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("klondike_2022" -> SourceRecord(klondike))), answered)
     val asked = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     val askNow: AgreementStage.AskNow = (questions, _) => {
       asked += questions
