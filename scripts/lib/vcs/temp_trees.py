@@ -11,11 +11,13 @@ owner is dead (none named: dead), then the temporary directory, then runs `git w
 from __future__ import annotations
 
 import os
-from typing import Callable, List
+from typing import TYPE_CHECKING, Callable, List
 
 from processes import machine
 from seams.tool_files import Disk
-from tool_git import Git
+
+if TYPE_CHECKING:  # the pre-push hook's copied tree has no tool_git: the type is only read by the checker
+    from tool_git import Git
 
 OWNER_FILE = "owner.pid"
 
@@ -66,7 +68,7 @@ def sweep(porcelain: str, belongs: Callable[[str], bool], alive: Callable[[str],
     prune()
 
 
-def sweep_git(git: Git, base: str, prefix: str, files: Disk, remove_dir: Callable[[str], object]) -> None:
+def sweep_git(git: "Git", base: str, prefix: str, files: Disk, remove_dir: Callable[[str], object]) -> None:
     """The sweep over `git`'s worktrees laid out `<base>/<prefix>X/<side>` (each side removed, then its directory)."""
     def discard(tree: str) -> None:
         git.ok("worktree", "remove", "--force", tree, quiet=True)
