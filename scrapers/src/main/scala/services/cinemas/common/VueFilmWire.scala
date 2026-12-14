@@ -40,8 +40,5 @@ private[cinemas] object VueFilmWire {
   private[cinemas] given Reads[VueFilmsResponse] = WireReads.items[VueFilm]("result").map(VueFilmsResponse.apply)
 
   /** The films of a response body's `result`; none for a body of another shape. */
-  def films(body: JsValue): Seq[VueFilm] = body.asOpt[VueFilmsResponse].toSeq.flatMap(_.result)
-
-  /** One film object (Multikino's share the platform's trailer shape). */
-  def film(js: JsValue): Option[VueFilm] = js.asOpt[VueFilm]
+  def films(json: String): Seq[VueFilm] = Json.parse(json).as[VueFilmsResponse].result
 }

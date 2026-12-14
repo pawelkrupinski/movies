@@ -12,10 +12,6 @@
 limit	hand-json	0
 hand-json	common/src/main/scala/tools/JsonText.scala	2
 hand-json	http/src/main/scala/tools/HttpRead.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/common/ScraperParse.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/common/VueCinemasPlatformParser.scala	1
-hand-json	scrapers/src/main/scala/services/cinemas/common/ZyteClient.scala	4
-hand-json	scrapers/src/main/scala/services/cinemas/pl/MultikinoParser.scala	26
 hand-json	scrapers/src/main/scala/services/cinemas/uk/CinesyncParser.scala	9
 hand-json	scrapers/src/main/scala/services/cinemas/uk/CrossHandsHallParser.scala	14
 hand-json	scrapers/src/main/scala/services/cinemas/uk/ElectricCinemaParser.scala	24

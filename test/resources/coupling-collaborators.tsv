@@ -1157,9 +1157,10 @@ services.cinemas.common.WixEventsWire	data
 services.cinemas.common.WixFilmLine	collaborator
 services.cinemas.common.ZyteApiException	data
 services.cinemas.common.ZyteClient	collaborator
-services.cinemas.common.ZyteFallback	collaborator
+services.cinemas.common.ZyteFallback	data
 services.cinemas.common.ZyteFetch	collaborator
 services.cinemas.common.ZyteOriginStatusException	collaborator
+services.cinemas.common.ZyteWire	data
 services.cinemas.de.ArsenalBerlinClient	collaborator
 services.cinemas.de.ArsenalBerlinWire	data
 services.cinemas.de.GermanFeed	data
@@ -1328,7 +1329,8 @@ services.cinemas.pl.MsiScraper	collaborator
 services.cinemas.pl.MsiWire	data
 services.cinemas.pl.MultikinoCinemaId$package	data
 services.cinemas.pl.MultikinoClient	collaborator
-services.cinemas.pl.MultikinoParser	collaborator
+services.cinemas.pl.MultikinoParser	data
+services.cinemas.pl.MultikinoWire	collaborator
 services.cinemas.pl.MuranowClient	collaborator
 services.cinemas.pl.NckfClient	collaborator
 services.cinemas.pl.NoveKinoClient	collaborator

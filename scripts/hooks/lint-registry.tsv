@@ -382,3 +382,4 @@ scrapers:services.cinemas.us.UsWireSpec	test/resources/fixtures/amc/graph.amcthe
 scrapers:services.cinemas.es.EsWireSpec	test/resources/fixtures/taquilla/www.taquilla.com/json2/search/* test/resources/fixtures/ocine/tickets.ocinegirona.es/api/v1/*
 scrapers:services.cinemas.de.ArsenalBerlinWireSpec	test/resources/fixtures/arsenal-berlin/www.arsenal-berlin.de/api/v1/search/calendar/*
 scrapers:services.cinemas.us.SquarespaceEventsWireSpec	test/resources/fixtures/squarespace/www.acmescreeningroom.org/*
+scrapers:services.cinemas.pl.MultikinoWireSpec	test/resources/fixtures/multikino/*

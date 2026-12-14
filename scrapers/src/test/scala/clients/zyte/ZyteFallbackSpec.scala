@@ -5,7 +5,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.{FallbackHttpFetch, HttpFetch, HttpOutcome, HttpOutcomeRecorder, HttpStatusException}
 
-import java.net.http.HttpClient
 import scala.collection.mutable
 import services.cinemas.common.ZyteFallback
 
@@ -21,7 +20,7 @@ class ZyteFallbackSpec extends AnyFlatSpec with Matchers {
 
   private val direct: HttpFetch = new ScriptedByUrlHttpFetch(_ => "direct-body")
 
-  private def unbuilt: HttpClient = fail("the Zyte client was built for a chain with no Zyte leg")
+  private def unbuilt: HttpFetch = fail("the Zyte client was built for a chain with no Zyte leg")
 
   "fetchFor without a Zyte key" should "return direct unchanged — no proxy in front" in {
     ZyteFallback.fetchFor(direct, unbuilt, None, _root_.tools.SpecStopwatch.Frozen) should be theSameInstanceAs direct
@@ -32,11 +31,11 @@ class ZyteFallbackSpec extends AnyFlatSpec with Matchers {
   }
 
   "fetchFor with a Zyte key" should "front direct with a Zyte fallback chain" in {
-    ZyteFallback.fetchFor(direct, new RefusingHttpClient, Some(_root_.settings.ZyteApiKey("test-key")), _root_.tools.SpecStopwatch.Frozen) shouldBe a[FallbackHttpFetch]
+    ZyteFallback.fetchFor(direct, new RecordingZyteApi, Some(_root_.settings.ZyteApiKey("test-key")), _root_.tools.SpecStopwatch.Frozen) shouldBe a[FallbackHttpFetch]
   }
 
-  it should "call the Zyte API through the client it was handed" in {
-    val client = new RefusingHttpClient
+  it should "call the Zyte API through the fetch it was handed" in {
+    val client = new RecordingZyteApi
     val chain  = ZyteFallback.fetchFor(direct, client, Some(_root_.settings.ZyteApiKey("test-key")), _root_.tools.SpecStopwatch.Frozen)
     chain.get("https://www.biletyna.pl/a") shouldBe "direct-body"
     chain.get("https://www.biletyna.pl/b") shouldBe "direct-body"

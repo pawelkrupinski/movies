@@ -2,8 +2,8 @@ package clients.zyte
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import services.cinemas.common.{DetailFetchOutcome, ZyteClient}
-import tools.{HttpOutcome, HttpStatusException}
+import services.cinemas.common.{DetailFetchOutcome, ZyteApiException, ZyteClient}
+import tools.{HostPolicies, HttpOutcome, HttpStatusException}
 
 import java.nio.charset.StandardCharsets
 import java.util.Base64
@@ -16,9 +16,24 @@ import java.util.Base64
 class ZyteClientSpec extends AnyFlatSpec with Matchers {
 
   "a Zyte API call" should "carry a request timeout, so an API that accepts and never answers cannot hang a scrape" in {
-    val client = new RefusingHttpClient
-    an[Exception] should be thrownBy new ZyteClient(client, _root_.settings.ZyteApiKey("test-key")).get("https://example.com/")
-    client.requests.map(_.timeout().isPresent) shouldBe Seq(true)
+    HostPolicies.requestTimeoutFor("https://api.zyte.com/v1/extract") shouldBe java.time.Duration.ofMinutes(3)
+  }
+
+  it should "POST the extract body to the endpoint with Basic auth and JSON headers, and decode the answer" in {
+    val upstream = Base64.getEncoder.encodeToString("<html>świat</html>".getBytes(StandardCharsets.UTF_8))
+    val api      = new RecordingZyteApi(Some(s"""{"url":"https://example.com/","statusCode":200,"httpResponseBody":"$upstream"}"""))
+    new ZyteClient(api, _root_.settings.ZyteApiKey("test-key")).get("https://example.com/", Map("Referer" -> "https://r.test/")) shouldBe "<html>świat</html>"
+    api.posts shouldBe Seq(api.Post("https://api.zyte.com/v1/extract", ZyteClient.requestBody("https://example.com/", Map("Referer" -> "https://r.test/")),
+      "application/json", Map("Authorization" -> ("Basic " + Base64.getEncoder.encodeToString("test-key:".getBytes(StandardCharsets.UTF_8))), "Accept" -> "application/json")))
+    api.posts.head.body shouldBe """{"url":"https://example.com/","httpResponseBody":true,"customHttpRequestHeaders":[{"name":"Referer","value":"https://r.test/"}]}"""
+  }
+
+  it should "turn the API's own refusal into the Zyte API failure carrying its status" in {
+    val refusing = new RecordingZyteApi() {
+      override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String = throw new HttpStatusException(429, "POST", url, None)
+    }
+    val failure = the[ZyteApiException] thrownBy new ZyteClient(refusing, _root_.settings.ZyteApiKey("k")).get("https://example.com/")
+    failure.getMessage should include ("http=429")
   }
 
   "extractStatus" should "read the upstream HTTP status from a Zyte response" in {

@@ -153,8 +153,6 @@ object NoRealDependenciesInUnitSpecsSpec {
         "builds two addresses from their bytes (InetAddress.getByAddress): no lookup, no connection",
       "scrapers/src/test/scala/services/cinemas/AdaptiveTimeoutScraperSpec.scala" ->
         "cuts a scrape stalled in a real RealHttpFetch read against a loopback listener the spec opens and never answers",
-      "scrapers/src/test/scala/clients/zyte/ZyteFetchSpec.scala" ->
-        "hands the ZyteClient under test a JDK HttpClient its subclass never calls: every send is overridden",
       "web/src/test/scala/controllers/RequestHeaderSizeSpec.scala" ->
         "asks a Play server the spec starts in-process on 127.0.0.1:0 -- the header limit is the server's own",
       "worker/src/test/scala/modules/HealthEndpointSpec.scala"   -> "asks the worker's ops server, started in-process on a free port",

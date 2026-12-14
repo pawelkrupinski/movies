@@ -2,7 +2,7 @@ package services.cinemas.common
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
-import tools.WireReads
+import tools.{JsonText, WireReads}
 
 /** The wire shapes of the Webedia "box office" Gatsby platform's three answers (the venue's schedule, the chain's film catalogue
  *  and the `movies?ids=` details), read apart from the domain: [[GatsbyBoxOfficeParser]] maps them to `CinemaMovie`s. Lenient as
@@ -58,5 +58,5 @@ private[common] object GatsbyBoxOfficeWire {
   def catalogue(body: String): Option[Seq[CatalogueNode]] = Json.parse(body).as[Catalogue].nodes
 
   /** The films of a `movies?ids=` answer; none for a body that is no JSON or no array. */
-  def details(body: String): Seq[DetailsNode] = ScraperParse.json(body).flatMap(_.asOpt[Seq[DetailsNode]]).getOrElse(Nil)
+  def details(body: String): Seq[DetailsNode] = JsonText.decoded[Seq[DetailsNode]](body).getOrElse(Nil)
 }

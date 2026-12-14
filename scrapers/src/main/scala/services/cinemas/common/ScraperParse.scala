@@ -7,8 +7,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.CountryNames
 import org.jsoup.nodes.{Document, Element, Node, TextNode}
-import play.api.libs.json.{JsArray, JsLookupResult, JsValue}
-import tools.{JsonScalars, JsonText, TimeValue}
+import tools.{JsonScalars, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
 /** Parsing snippets shared by the hand-rolled cinema scrapers: lists, JSON feed fields, definition lists and production lines. Each of these shapes was copy-pasted across several `*Client`s before, so a fix lands in every scraper at once. */
@@ -121,9 +120,6 @@ private[cinemas] object ScraperParse {
   // A JSON feed's string field, trimmed; a missing, non-string or blank one as none (JsonScalars.text).
   export JsonScalars.text as jsonText
 
-  /** The JSON `text` holds; `None` when it is no JSON at all (an error page, a changed endpoint). */
-  def json(text: String): Option[JsValue] = JsonText.parsed(text)
-
   /** The year of a feed's premiere or opening date ("2026-09-18", "2026-09-18T00:00:00Z"). It dates an event, never the
    *  film (a re-release or advance sale carries its own date), so a client stores it as `releaseYearUpperBound`, and only
    *  where the feed states no production year. */
@@ -136,17 +132,6 @@ private[cinemas] object ScraperParse {
 
   /** The ISO local date-time (`2026-08-30T11:10:00`) `text` is; `None` for text java.time refuses. */
   def isoDateTime(text: String): Option[LocalDateTime] = TimeValue.of(LocalDateTime.parse(text))
-
-  /** A feed's list of named things — `[{"name": "Dramat"}, …]` or bare strings — as its non-empty names, in order;
-   *  none when the list is missing. */
-  def jsonNames(list: JsLookupResult): Seq[String] =
-    jsonItems(list).flatMap(item => (item \ "name").asOpt[String].orElse(item.asOpt[String])).filter(_.nonEmpty)
-
-  /** [[jsonNames]] for a feed whose list holds only named objects: a bare string in it is no name. */
-  def jsonObjectNames(list: JsLookupResult): Seq[String] =
-    jsonItems(list).flatMap(item => (item \ "name").asOpt[String]).filter(_.nonEmpty)
-
-  private def jsonItems(list: JsLookupResult): Seq[JsValue] = list.asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
 
   /** The first four digits in a row in `s`: a production-year or premiere-date field's year, unchecked for range
    *  ([[yearIn]] admits 19xx/20xx only). */

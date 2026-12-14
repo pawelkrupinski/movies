@@ -99,6 +99,10 @@ object HostPolicies {
     // given time. 40s covers the handshake; the read budget stays the default.
     HostPolicy(Set("iluzjon.fn.org.pl"), connectTimeout = Duration.ofSeconds(40)),
 
+    // Zyte's extract API retries a hard upstream inside one call, so a slow answer is normal: 3 minutes. The bound still
+    // matters: an API that accepted the connection and never answered once parked the calling scrape thread for ever.
+    HostPolicy(Set("api.zyte.com"), requestTimeout = Duration.ofMinutes(3)),
+
     // IMDb's GraphQL CDN — the endpoint every IMDb rating and the whole
     // SourceData(Imdb) slot (director, cast, runtime, poster) comes from. On
     // 2026-08-01 its edge began 403-ing any request that doesn't name a client:

@@ -613,7 +613,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
         settings.FixtureRoot.RepositoryRelative, environment = Env.of((("ZYTE_API_KEY" -> "paid-key") +: extra)*)) {
     val zyteClientsBuilt = new java.util.concurrent.atomic.AtomicInteger
     override protected def realHttpLeaf: HttpFetch = direct
-    override lazy val zyteHttpClient: java.net.http.HttpClient = {
+    override lazy val zyteApiFetch: HttpFetch = {
       zyteClientsBuilt.incrementAndGet()
       throw new IllegalStateException("a test wiring reached for Zyte")
     }
@@ -655,7 +655,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     override protected def residentialProxyShards: Option[IndexedSeq[HttpFetch]] =
       Some(IndexedSeq(new ScriptedByUrlHttpFetch(url => { proxied.add(url); throw new java.io.IOException("proxy: Tunnel failed, got: 503") })))
     override protected def zyteApiKey: Option[settings.ZyteApiKey] = Some(settings.ZyteApiKey("paid-key"))
-    override lazy val zyteHttpClient: clients.zyte.RefusingHttpClient = new clients.zyte.RefusingHttpClient
+    override lazy val zyteApiFetch: clients.zyte.RecordingZyteApi = new clients.zyte.RecordingZyteApi
   }
 
   // Zyte is no longer the residential proxy's fallback (dropped 2026-10-05): a proxied route
@@ -667,7 +667,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
       scala.util.Try(fetchOf(wiring).get("https://biletyna.test/venue"))
 
-      withClue("nothing may be sent to Zyte: ") { wiring.zyteHttpClient.sends.get shouldBe 0 }
+      withClue("nothing may be sent to Zyte: ") { wiring.zyteApiFetch.sends.get shouldBe 0 }
       withClue("the route answers from its direct leg: ") { direct.calls shouldBe 1 }
     }
   }
@@ -677,7 +677,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val direct = new CountingLeaf
     val wiring = new ProxiedAndZyteKeyedWiring(direct)
     scala.util.Try(wiring.zyteFetch.get("https://bilety.ck105.koszalin.test/repertuar"))
-    wiring.zyteHttpClient.sends.get shouldBe 1
+    wiring.zyteApiFetch.sends.get shouldBe 1
     direct.calls shouldBe 1
   }
 
@@ -691,7 +691,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     download.fetch(s"${services.cinemas.pl.venues.ZachodniopomorskieVenues.KoszalinVenues.KinoKryteriumUrl}/MSI/ImageData.ashx?id=2721&mode=thumb")
 
-    withClue("the poster is asked of Zyte first: ") { wiring.zyteHttpClient.sends.get shouldBe 1 }
+    withClue("the poster is asked of Zyte first: ") { wiring.zyteApiFetch.sends.get shouldBe 1 }
     withClue("never of the plain poster download: ") { directPosters.get shouldBe 0 }
   }
 

@@ -99,9 +99,9 @@ trait EgressWiring { self: WorkerWiring =>
   private lazy val decodoBreakerMeter: tools.CircuitBreakerMeter =
     workerMetrics.httpBreakers.meterFor(country.code, services.metrics.worker.HttpBreakerMetrics.Leg.Decodo)
 
-  // The one JDK client the Zyte route below calls the Zyte API through. Lazy, and
-  // handed on by name, so a wiring without ZYTE_API_KEY never builds it.
-  lazy val zyteHttpClient: java.net.http.HttpClient = ZyteFallback.newHttpClient()
+  // The one fetch the Zyte route below calls the Zyte API through: a bare leaf (no proxy, no retry above it, which would
+  // pay for each repeat of a POST). Lazy, and handed on by name, so a wiring without ZYTE_API_KEY never builds it.
+  lazy val zyteApiFetch: HttpFetch = new tools.RealHttpFetch(tls = tlsContext)
 
   /** The key the paid Zyte uses below are built with — None means this wiring has no
    *  Zyte leg anywhere (`zyteFetch` collapses to direct, the Odeon harvester mints no
@@ -120,7 +120,7 @@ trait EgressWiring { self: WorkerWiring =>
   // Zyte residential egress → direct fallback (Zyte only when ZYTE_API_KEY is set), for
   // the one venue whose origin blocks the Decodo proxy too (see CinemaScraperCatalog).
   // Never a fallback behind the proxy — see feedback_zyte_is_decodo_fallback_only.
-  lazy val zyteFetch: HttpFetch = ZyteFallback.fetchFor(httpFetch, zyteHttpClient, zyteApiKey, stopwatch, zyteMeter)
+  lazy val zyteFetch: HttpFetch = ZyteFallback.fetchFor(httpFetch, zyteApiFetch, zyteApiKey, stopwatch, zyteMeter)
   // biletyna.pl 403s our datacenter IP; residential proxy primary, direct fallback.
   lazy val biletynaFetch: HttpFetch = proxyPrimary(httpFetch)
   // www.flicks.co.uk 403s our datacenter IP behind Cloudflare (verified 2026-07-26

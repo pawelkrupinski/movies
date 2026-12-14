@@ -4,7 +4,7 @@ import java.time.LocalDateTime
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
-import services.cinemas.common.{AgeRating, ScraperParse, VueCinemasPlatformParser}
+import services.cinemas.common.{AgeRating, VueCinemasPlatformParser}
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 
@@ -19,7 +19,7 @@ object MultikinoParser {
 
   /** `cinema` is the Multikino venue the response lists: each multi-city client passes its own. */
   def parse(json: String, cinema: Cinema, titles: TitleNormalizer): Seq[CinemaMovie] =
-    (Json.parse(json) \ "result").as[JsArray].value.map(parseFilm(_, cinema, titles)).toSeq
+    Json.parse(json).as[Seq[MultikinoWire.Film]](using MultikinoWire.filmsReads).map(parseFilm(_, cinema, titles))
 
   /** Strip cycle decoration so a decorated screening merges onto the same row
    *  — and enriches off the same clean title — as the regular run: "Kino na
@@ -33,41 +33,39 @@ object MultikinoParser {
   def cleanTitle(filmTitle: String, titles: TitleNormalizer): String =
     titles.cinemaClean(TitleRuleKey("multikino"), filmTitle)
 
-  private def parseFilm(film: JsValue, cinema: Cinema, titles: TitleNormalizer): CinemaMovie = {
-    val multikinoId = (film \ "filmId").asOpt[String].filter(_.nonEmpty)
-    val mxcId       = (film \ "movieXchangeCode").asOpt[String].filter(_.nonEmpty)
-    val sessions    = (film \ "showingGroups").asOpt[JsArray].map(_.value).getOrElse(Seq.empty)
-                        .flatMap(g => (g \ "sessions").as[JsArray].value)
+  private def parseFilm(film: MultikinoWire.Film, cinema: Cinema, titles: TitleNormalizer): CinemaMovie = {
+    val multikinoId = film.multikinoCode.filter(_.nonEmpty)
+    val mxcId       = film.movieXchangeCode.filter(_.nonEmpty)
     CinemaMovie(
       movie       = movieOf(film, titles),
       cinema      = cinema,
-      posterUrl   = (film \ "posterImageSrc").asOpt[String].filter(_.nonEmpty),
-      filmUrl     = absoluteUrl((film \ "filmUrl").asOpt[String]),
-      synopsis    = (film \ "synopsisShort").asOpt[String].filter(_.nonEmpty).map(tools.TextNormalization.stripHtml),
-      cast        = names(film, "cast"),
-      director    = names(film, "director"),
-      showtimes   = sessions.flatMap(parseSession).toSeq,
+      posterUrl   = film.posterImageSrc.filter(_.nonEmpty),
+      filmUrl     = absoluteUrl(film.filmUrl),
+      synopsis    = film.synopsisShort.filter(_.nonEmpty).map(tools.TextNormalization.stripHtml),
+      cast        = film.cast,
+      director    = film.director,
+      showtimes   = film.showingGroups.flatMap(_.sessions).flatMap(parseSession),
       externalIds = (multikinoId.map("mk" -> _) ++ mxcId.map("mxc" -> _)).toMap,
-      trailerUrl  = VueCinemasPlatformParser.youTubeTrailer(film),
+      trailerUrl  = film.firstTrailer.flatMap(VueCinemasPlatformParser.youTubeTrailer),
       // Same Vue-platform `certificate = {name, description, src}` shape the UK
       // reads (see VueCinemasPlatformParser) — `name` is the Polish rating label
       // ("15+", "18+"). `normalizeDroppingNoRestriction` drops the "TBC"
       // placeholder, blanks, and the Polish "no restriction" marker "BO" (bez
       // ograniczeń, also "b.o.") — verbatim otherwise, so "15+"/"18+" stay as
       // spelled.
-      ageRating   = AgeRating.normalizeDroppingNoRestriction((film \ "certificate" \ "name").asOpt[String])
+      ageRating   = AgeRating.normalizeDroppingNoRestriction(film.certificate)
     )
   }
 
-  private def movieOf(film: JsValue, titles: TitleNormalizer): Movie = {
-    val rawFilmTitle = (film \ "filmTitle").as[String]
+  private def movieOf(film: MultikinoWire.Film, titles: TitleNormalizer): Movie = {
+    val rawFilmTitle = film.filmTitle
     // Casing is applied centrally at the scrape choke point
     // (`TitleNormalizer.recase`), not here — the Multikino API ships ALL-CAPS.
     val title        = cleanTitle(rawFilmTitle, titles)
     Movie(
       title          = title,
       rawTitle       = Some(rawFilmTitle),
-      runtimeMinutes = (film \ "runningTime").asOpt[Int],
+      runtimeMinutes = film.runningTime,
       // `releaseDate` from Multikino's API is the Polish theatrical (re-)
       // release date, not the film's production year — e.g. "Zawieście
       // czerwone latarnie" (Raise the Red Lantern, 1991) comes back with
@@ -80,34 +78,29 @@ object MultikinoParser {
       releaseYear    = None,
       // ... but the Polish release can never precede the film, so its year bounds the film's from above
       // (a re-release names the film no later than that year).
-      releaseYearUpperBound = (film \ "releaseDate").asOpt[String].flatMap(date => date.take(4).toIntOption),
+      releaseYearUpperBound = film.releaseDate.flatMap(date => date.take(4).toIntOption),
       // English/international release title — non-empty on ~5% of films
       // (Cirque du Soleil, opera/concert documents, English-language imports
       // distributed under a Polish title). Empty on Polish releases and
       // most blockbusters where the Polish title IS the only known
       // identifier. Useful as a TMDB-search fallback for niche titles.
-      originalTitle  = (film \ "originalTitle").asOpt[String].filter(_.nonEmpty),
+      originalTitle  = film.originalTitle.filter(_.nonEmpty),
       // Multikino's `genres` field is schema-present but empty across the
       // current Poznań catalog (`"genres": []`). Extract anyway so a future
       // upstream backfill flows through automatically — the merge layer
       // demotes Multikino under TMDB/Filmweb so an empty list here is
       // harmless when richer sources have data.
-      genres         = ScraperParse.jsonNames(film \ "genres")
+      genres         = film.genres
     )
   }
 
-  private def names(film: JsValue, field: String): Seq[String] =
-    (film \ field).asOpt[String].filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems)
-
-  private def parseSession(session: JsValue): Option[Showtime] =
-    (session \ "startTime").asOpt[String].map { startTime =>
-      val attrs = (session \ "attributes").asOpt[JsArray].map(_.value).getOrElse(Seq.empty)
-                    .flatMap(a => (a \ "name").asOpt[String]).toSet
+  private def parseSession(session: MultikinoWire.Session): Option[Showtime] =
+    session.startTime.map { startTime =>
       Showtime(
         dateTime   = LocalDateTime.parse(startTime),
-        bookingUrl = absoluteUrl((session \ "bookingUrl").asOpt[String]),
-        room       = (session \ "screenName").asOpt[String].filter(_.nonEmpty),
-        format     = parseFormat(attrs)
+        bookingUrl = absoluteUrl(session.bookingUrl),
+        room       = session.screenName.filter(_.nonEmpty),
+        format     = parseFormat(session.attributes.flatten.toSet)
       )
     }
 

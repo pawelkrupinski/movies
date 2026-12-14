@@ -4,8 +4,6 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.common.{ZyteClient, ZyteFetch}
 
-import java.net.http.HttpClient
-
 /**
  * Pins how `ZyteFetch` maps the `HttpFetch` calls onto `ZyteClient`. A
  * recording client captures the calls without touching the network (the
@@ -13,7 +11,7 @@ import java.net.http.HttpClient
  */
 class ZyteFetchSpec extends AnyFlatSpec with Matchers {
 
-  private class RecordingZyteClient extends ZyteClient(HttpClient.newHttpClient(), settings.ZyteApiKey("k")) {
+  private class RecordingZyteClient extends ZyteClient(new RecordingZyteApi(), settings.ZyteApiKey("k")) {
     var gets:     List[String]                       = Nil
     var headed:   List[(String, Map[String, String])] = Nil // (targetUrl, headers)
     var byteGets: List[String]                       = Nil

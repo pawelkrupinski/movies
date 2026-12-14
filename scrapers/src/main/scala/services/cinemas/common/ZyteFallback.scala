@@ -1,8 +1,5 @@
 package services.cinemas.common
 
-import java.net.http.HttpClient
-import java.time.Duration
-
 import tools.{CountingHttpFetch, FallbackHttpFetch, HttpFetch, HttpOutcomeRecorder}
 
 /**
@@ -12,20 +9,20 @@ import tools.{CountingHttpFetch, FallbackHttpFetch, HttpFetch, HttpOutcomeRecord
  * the fixture-replay test wiring — neither of which carries the key — collapse
  * the chain to `direct` alone.
  *
- * `zyteHttp` is the JDK client the Zyte API calls go through — built by the
- * composition root ([[newHttpClient]]) and handed in, by name, so it is only built
- * when there is a key to use it with.
+ * `zyteApi` is the [[HttpFetch]] the Zyte API calls go through — built by the
+ * composition root and handed in, by name, so it is only built when there is a key
+ * to use it with.
  */
 object ZyteFallback {
 
   def fetchFor(
     direct:  HttpFetch,
-    zyteHttp: => HttpClient,
+    zyteApi: => HttpFetch,
     apiKey:  Option[settings.ZyteApiKey],
     stopwatch: tools.Stopwatch,
     meter:   HttpOutcomeRecorder = HttpOutcomeRecorder.noop
   ): HttpFetch =
-    chain(apiKey.map(key => new ZyteFetch(new ZyteClient(zyteHttp, key))), direct, meter, stopwatch)
+    chain(apiKey.map(key => new ZyteFetch(new ZyteClient(zyteApi, key))), direct, meter, stopwatch)
 
   /** Zyte (when there is a Zyte leg) → `direct`, with every Zyte attempt's
    *  outcome going to `meter` — the paid-egress counter; `direct` is free and is
@@ -34,11 +31,4 @@ object ZyteFallback {
   def chain(zyte: Option[HttpFetch], direct: HttpFetch, meter: HttpOutcomeRecorder, stopwatch: tools.Stopwatch): HttpFetch =
     zyte.fold(direct)(z => new FallbackHttpFetch(Seq("zyte" -> new CountingHttpFetch(z, meter), "direct" -> direct), stopwatch,
                                                   endsChain = FallbackHttpFetch.OriginAnswered))
-
-  /** The client a wiring builds once and passes to every Zyte chain it composes. */
-  def newHttpClient(): HttpClient = HttpClient.newBuilder()
-    .version(HttpClient.Version.HTTP_1_1)
-    .followRedirects(HttpClient.Redirect.NORMAL)
-    .connectTimeout(Duration.ofSeconds(15))
-    .build()
 }

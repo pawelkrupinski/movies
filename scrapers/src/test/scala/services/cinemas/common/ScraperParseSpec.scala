@@ -369,17 +369,6 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     onSite("film/x")                    shouldBe "https://kino.pl/film/x"
   }
 
-  "jsonNames" should "read a list of named objects or bare strings, dropping empty names" in {
-    val film = play.api.libs.json.Json.parse("""{"genres": [{"name": "Dramat"}, "Komedia", {"name": ""}, {"id": 3}]}""")
-    ScraperParse.jsonNames(film \ "genres")  shouldBe Seq("Dramat", "Komedia")
-    ScraperParse.jsonNames(film \ "missing") shouldBe empty
-  }
-
-  "jsonObjectNames" should "read only the named objects of a list, as Helios's genres were always read" in {
-    val film = play.api.libs.json.Json.parse("""{"genres": [{"name": "dramat"}, "Komedia", {"name": ""}]}""")
-    ScraperParse.jsonObjectNames(film \ "genres") shouldBe Seq("dramat")
-  }
-
   "minutesOf" should "add the hours and minutes a pattern captured, an unmatched group as none" in {
     ScrapeRuntime.minutesOf("1", "30") shouldBe 90
     ScrapeRuntime.minutesOf(null, "95") shouldBe 95

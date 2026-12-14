@@ -6,7 +6,6 @@ import java.util.Locale
 
 import models.TrailerEmbed
 import models.{Cinema, CinemaMovie, Movie, Showtime}
-import play.api.libs.json.*
 import services.cinemas.common.VueFilmWire.{VueAttribute, VueFilm, VueSession}
 import tools.TimeValue
 
@@ -25,16 +24,14 @@ object VueCinemasPlatformParser {
 
   def parse(json: String, cinema: Cinema, baseUrl: String): Seq[CinemaMovie] = {
     val root = baseUrl.stripSuffix("/")
-    VueFilmWire.films(Json.parse(json))
+    VueFilmWire.films(json)
       .flatMap(film => toCinemaMovie(film, cinema, root))
   }
 
   /** The platform's `trailers: [<url>]` (shared with Multikino's API): the first entry, as a YouTube watch URL; none
    *  when it is not a YouTube URL. `hasTrailer` can stay true after the array empties out, so only the array counts. */
-  private[cinemas] def youTubeTrailer(film: JsValue): Option[String] = VueFilmWire.film(film).flatMap(youTubeTrailer)
-
-  private def youTubeTrailer(film: VueFilm): Option[String] =
-    film.firstTrailer.flatMap(u => TrailerEmbed.youTubeId(u).map(id => s"https://www.youtube.com/watch?v=$id"))
+  private[cinemas] def youTubeTrailer(url: String): Option[String] =
+    TrailerEmbed.youTubeId(url).map(id => s"https://www.youtube.com/watch?v=$id")
 
   /** One film, or `None` for an entry with no title: unshowable, and no reason to fail the venue's other films with it. */
   private[cinemas] def toCinemaMovie(film: VueFilm, cinema: Cinema, root: String): Option[CinemaMovie] =
@@ -68,7 +65,7 @@ object VueCinemasPlatformParser {
         // under "mxc" — one film, one key across both platforms.
         externalIds = (film.bookingCode.filter(_.nonEmpty).map("vue" -> _) ++
                        film.movieXchangeCode.filter(_.nonEmpty).map("mxc" -> _)).toMap,
-        trailerUrl  = youTubeTrailer(film),
+        trailerUrl  = film.firstTrailer.flatMap(youTubeTrailer),
         // `certificate` is `{name, description, src}`; `name` is the BBFC label
         // ("15", "PG", lower-case "12a"). AgeRating drops the "tbc" placeholder
         // upstream carries before a film is classified.
