@@ -445,7 +445,7 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "carry the response headers, names lower-cased, and the URL it was served from" in withServer { base =>
     val reply = new RealHttpFetch().getReply(s"$base/json", Map.empty)
     reply.header("Content-Type") shouldBe Some("application/json")
-    reply.headers.keys.forall(name => name == name.toLowerCase) shouldBe true
+    reply.headers.keys.forall(name => name == name.toLowerCase(java.util.Locale.ROOT)) shouldBe true
     reply.finalUrl shouldBe Some(s"$base/json")
     reply.servedFrom("ignored") shouldBe s"$base/json"
   }
