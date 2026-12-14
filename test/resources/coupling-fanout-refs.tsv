@@ -697,16 +697,6 @@ services.identitystaging.StagingSnapshots	services.identitystaging.StagedEvidenc
 services.identitystaging.StagingSnapshots	services.identitystaging.StagedResolutions
 services.identitystaging.StagingSnapshots	services.identitystaging.StagingReading
 services.identitystaging.StagingSnapshots	services.identitystaging.StagingSort
-services.lookupfill.StoredTmdbLookups	services.enrichment.ImdbClient
-services.lookupfill.StoredTmdbLookups	services.identity.IdentityAnswerBson
-services.lookupfill.StoredTmdbLookups	services.identity.measures.Film
-services.lookupfill.StoredTmdbLookups	services.identity.measures.IdentityMeasures
-services.lookupfill.StoredTmdbLookups	services.identity.measures.Listing
-services.lookupfill.StoredTmdbLookups	services.identity.measures.TmdbFilmRecord
-services.lookupfill.StoredTmdbLookups	services.identity.vocabulary.Answer
-services.lookupfill.StoredTmdbLookups	services.identity.vocabulary.BsonFields
-services.lookupfill.StoredTmdbLookups	services.identity.vocabulary.ObservationReads
-services.lookupfill.StoredTmdbLookups	services.tmdb.TmdbStore
 services.movies.CaffeineMovieCache	models.MovieRecord
 services.movies.CaffeineMovieCache	models.StringPool
 services.movies.CaffeineMovieCache	services.movies.CorpusIndex

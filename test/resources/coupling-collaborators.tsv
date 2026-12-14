@@ -2015,8 +2015,10 @@ services.identity.measures.TakeOutcome	data
 services.identity.measures.TitleRelationMeasures	collaborator
 services.identity.measures.TitleShapeMeasures	collaborator
 services.identity.measures.TitleTextMeasures	collaborator
-services.identity.measures.TmdbFilmRecord	collaborator
+services.identity.measures.TmdbFilmRecord	data
+services.identity.measures.TmdbFilmRecordWire	collaborator
 services.identity.measures.TmdbGenreId$package	data
+services.identity.measures.TmdbReleaseDates	data
 services.identity.measures.WaitingOn	data
 services.identity.measures.WorkMeasures	data
 services.identity.measures.YearRuntimeMeasures	collaborator

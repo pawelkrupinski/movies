@@ -1,7 +1,7 @@
 package services.identity
 
 import services.titles.rules.TitleRuleKey
-import services.identity.measures.{Measure, Evidence, EvidenceNode, FallbackIds, Film, IdentityMeasures, Listing, ListingShape, MeasuredListing, MultiFilmBill, Resolution, ResolverDecision, TmdbFilmRecord}
+import services.identity.measures.{Measure, Evidence, EvidenceNode, FallbackIds, Film, IdentityMeasures, Listing, ListingShape, MeasuredListing, MultiFilmBill, Resolution, ResolverDecision, TmdbReleaseDates}
 import services.titles.billing.BillingParse
 
 import models.{CharlieMonroe, Cinema, CinemaCityKinepolis, CinemaCityKorona, CinemaCityPoznanPlaza, CinemaCityWroclavia, Helios, HeliosAlejaBielany, HeliosMagnolia, KinoApollo, KinoBulgarska, KinoCytadela, KinoDKFRumcajs, KinoMikro, KinoMuza, KinoOaza, KinoPalacowe, Kinoteka, ListingKey, Multikino, MultikinoPasazGrunwaldzki, Rialto, StacjaFalenica, TmdbId, UkRoster}
@@ -2939,8 +2939,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   // 28, is 1979 and 147 minutes, and its release_dates hold GB's 2019 "Final Cut" and 2001 "Redux" (recorded 2026-10-06,
   // /3/movie/28?language=en-GB&append_to_response=credits,release_dates).
   private lazy val apocalypseReleases =
-    TmdbFilmRecord.releases((play.api.libs.json.Json.parse(java.nio.file.Files.readString(
-      java.nio.file.Paths.get("test/resources/fixtures/tmdb/movie_28_gb.json"))) \ "release_dates").get)
+    TmdbReleaseDates.releases((play.api.libs.json.Json.parse(java.nio.file.Files.readString(
+      java.nio.file.Paths.get("test/resources/fixtures/tmdb/movie_28_gb.json"))) \ "release_dates").as[services.identity.measures.TmdbFilmRecordWire.ReleaseDates])
 
   "A listing of an edition" should "take its film's one record through the edition's release, however much longer it runs" in {
     // Prince Charles (Flicks) bills "Apocalypse Now" in 2019, Coppola, 183 minutes: the 2019 Final Cut. The model denied 28 by

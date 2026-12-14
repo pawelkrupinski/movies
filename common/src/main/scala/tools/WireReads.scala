@@ -85,6 +85,14 @@ object WireReads {
   def present(name: String): Reads[Option[JsValue]] =
     Reads(js => JsSuccess((JsPath \ name).asSingleJson(js).toOption))
 
+  /** Whether the body holds the top-level key `name`, whatever its value (a JSON null included); false for a body that is no object. */
+  def holds(name: String): Reads[Boolean] = present(name).map(_.isDefined)
+
+  /** The value at the top-level key `name` as an `A` whenever the body holds the key, whatever its value (a JSON null
+   *  included) handed to `A`'s `Reads`; `None` only when the key is absent or the body is no object. */
+  def presentAs[A: Reads](name: String): Reads[Option[A]] =
+    Reads(js => (JsPath \ name).asSingleJson(js).toOption.fold[JsResult[Option[A]]](JsSuccess(None))(_.validate[A].map(Some(_))))
+
   /** The keys of `names` the body holds, each with its value as it stands (a JSON null kept), in `names`' order: a cut-down copy of a body. */
   def presentAll(names: Seq[String]): Reads[Seq[(String, JsValue)]] =
     Reads(js => JsSuccess(names.flatMap(name => (JsPath \ name).asSingleJson(js).toOption.map(name -> _))))

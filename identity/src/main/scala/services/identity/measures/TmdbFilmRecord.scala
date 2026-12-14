@@ -2,59 +2,57 @@ package services.identity.measures
 
 
 import models.ImdbId
-import com.fasterxml.jackson.core.JsonProcessingException
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.{JsPath, JsResultException, JsValue, JsonValidationError}
+import services.identity.measures.TmdbFilmRecordWire.Answer
 import services.identity.vocabulary.{FilmCast, ProseWords}
-import services.titles.billing.DecorationWords
 
 /**
  * TMDB's record of one film, as the identity measures read it, from every answer TMDB gave about
  * it: the deployment-language `/movie/{id}?append_to_response=credits,…` (title, credits) and the
  * en-US `/movie/{id}?append_to_response=alternative_titles`. ONE parser: the calibration reads the
  * recorded trees through it and the resolver's lookups read live (or replayed) answers through it,
- * so the fitted weights and the scored values are one definition.
+ * so the fitted weights and the scored values are one definition. The answers decode into
+ * [[TmdbFilmRecordWire]]'s shapes, which this maps to the [[Film]].
  */
 object TmdbFilmRecord {
 
   /** The film and its IMDb id, or `None` when no answer carries a title. A body a recorder
    *  wrapped as `{"text": …}` is unwrapped. */
   def parse(answers: Seq[JsValue]): Option[(Film, Option[ImdbId])] = {
-    val docs = unwrapped(answers)
-    val main = docs.filter(d => (d \ "title").isDefined)
-    main.headOption.flatMap { first =>
-      val localized = main.find(d => (d \ "credits").isDefined).getOrElse(first)
-      val crew = docs.flatMap(d => (d \ "crew").asOpt[Seq[JsValue]].orElse((d \ "credits" \ "crew").asOpt[Seq[JsValue]]).getOrElse(Nil))
-      val directors = clients.TmdbJson.crewNames(crew, DirectorJobs)
-      val hasCrew = docs.exists(d => (d \ "crew").isDefined || (d \ "credits" \ "crew").isDefined)
-      val alternatives = main.flatMap(d => (d \ "alternative_titles" \ "titles").asOpt[Seq[JsValue]].getOrElse(Nil))
-        .flatMap(t => (t \ "title").asOpt[String]) ++ main.flatMap(d => (d \ "title").asOpt[String])
-      val title = (localized \ "title").as[String]
-      val countries = main.flatMap(d => (d \ "production_countries").asOpt[Seq[JsValue]].getOrElse(Nil)
-        .flatMap(c => (c \ "iso_3166_1").asOpt[String]) ++ (d \ "origin_country").asOpt[Seq[String]].getOrElse(Nil)).distinct
-      val imdbId = main.flatMap(d => (d \ "imdb_id").asOpt[String]).find(_.nonEmpty).map(ImdbId(_))
+    val docs = decoded(answers)
+    val main = docs.filter(_.holdsTitle)
+    main.headOption.map { first =>
+      val localized = main.find(_.holdsCredits).getOrElse(first)
+      val crew = docs.flatMap(d => d.crew.orElse(d.credits.flatMap(_.crew)).getOrElse(Nil))
+      val directors = crew.filter(_.job.exists(DirectorJobs)).flatMap(_.name).distinct
+      val hasCrew = docs.exists(d => d.holdsCrew || d.credits.exists(_.holdsCrew))
+      val alternatives = main.flatMap(_.alternativeTitles) ++ main.flatMap(_.title)
+      val title = localized.title.getOrElse(throw JsResultException(Seq(JsPath \ "title" -> Seq(JsonValidationError("error.expected.jsstring")))))
+      val countries = main.flatMap(d => d.productionCountries ++ d.originCountry).distinct
+      val imdbId = main.flatMap(_.imdbId).headOption
       // the localized answer's first: the cut the deployment's market screens, then the other translations' cuts
-      val runtimes = TmdbFilmRecord.runtimes(main.flatMap(d => (d \ "runtime").asOpt[Int]))
-      Some(Film(
+      val runtimes = TmdbFilmRecord.runtimes(main.flatMap(_.runtime))
+      // each answer's releases as a cut-down record keeps them: its whole block read, or the fields a cut-down one filed
+      val kept = main.map(d => d.releases.dates.fold(d.releases)(TmdbReleaseDates.kept))
+      Film(
         title             = title,
-        originalTitle     = (localized \ "original_title").asOpt[String],
+        originalTitle     = localized.originalTitle,
         alternativeTitles = alternatives.distinct.filterNot(_ == title),
-        year              = RecordValues.number(clients.TmdbJson.releaseYear(localized)),
+        year              = RecordValues.number(clients.TmdbJson.releaseYear(localized.releaseDate)),
         runtime           = RecordValues.number(runtimes.headOption),
         directors         = Option.when(hasCrew)(directors),
         countries         = if (countries.isEmpty) None else RecordValues.countriesOf(countries),
-        popularity        = main.flatMap(d => (d \ "popularity").asOpt[Double]).headOption,
+        popularity        = main.flatMap(_.popularity).headOption,
         imdbNumber        = imdbId.fold(0)(IdentityMeasures.imdbNumber),
-        released          = clients.TmdbJson.releaseDate(localized),
-        releaseCountries  = main.flatMap(d => (d \ "release_dates").toOption.map(releaseCountries)
-          .orElse((d \ ReleaseCountries).asOpt[String])).headOption,
+        released          = clients.TmdbJson.releaseDate(localized.releaseDate),
+        releaseCountries  = kept.flatMap(_.countries).headOption,
         alternativeRuntimes = runtimes.drop(1),
-        releases          = main.flatMap(d => (d \ "release_dates").toOption.map(releases).orElse((d \ Releases).asOpt[String])).headOption,
-        taglineKey        = (localized \ "tagline").asOpt[String].fold(0)(Film.taglineKeyOf),
-        certificates      = main.flatMap(d => (d \ "release_dates").toOption.map(Certificates.ofReleaseDates)
-          .getOrElse((d \ CertificatesField).asOpt[String])).headOption,
+        releases          = kept.flatMap(_.releases).headOption,
+        taglineKey        = localized.tagline.fold(0)(Film.taglineKeyOf),
+        certificates      = kept.flatMap(_.certificates).headOption,
         originalLanguage  = originalLanguage(main),
         genreBits         = genreBits(main),
-        cast              = cast(answers).flatMap(FilmCast.of)) -> imdbId)
+        cast              = castOf(docs).flatMap(FilmCast.of)) -> imdbId
     }
   }
 
@@ -65,21 +63,18 @@ object TmdbFilmRecord {
   /** The film's top-billed cast, the first [[TopBilled]] names in TMDB's billing order, from the localized response's
    *  `credits` block — `None` when no answer holds a cast: not fetched, or cut away by a store filing records before they
    *  kept it (`TmdbNormalizer.minimal`). An empty one is TMDB crediting nobody. */
-  def cast(answers: Seq[JsValue]): Option[Seq[String]] = {
-    val docs = unwrapped(answers)
-    docs.flatMap(d => (d \ "credits" \ "cast").asOpt[Seq[JsValue]]).headOption.map(cast =>
-      cast.sortBy(c => (c \ "order").asOpt[Int].getOrElse(Int.MaxValue)).flatMap(c => (c \ "name").asOpt[String]).map(_.trim).filter(_.nonEmpty)
-        .take(TopBilled))
-  }
+  def cast(answers: Seq[JsValue]): Option[Seq[String]] = castOf(decoded(answers))
+
+  private def castOf(docs: Seq[Answer]): Option[Seq[String]] =
+    docs.flatMap(_.credits.flatMap(_.cast)).headOption.map(cast =>
+      cast.sortBy(_.order.getOrElse(Int.MaxValue)).flatMap(_.name).map(_.trim).filter(_.nonEmpty).take(TopBilled))
 
   /** The words the film's overviews capitalise ([[ProseWords.ofDescription]]) — every answer's, the localized and the
    *  English: a Polish film's English overview may be the only one TMDB has. Read off an answer's `overview`, or the
    *  words a cut-down record keeps of it ([[OverviewWords]], `TmdbNormalizer.minimal`). `None` when no answer holds either:
    *  not fetched, or filed before records kept them. */
   def overview(answers: Seq[JsValue]): Option[ProseWords] = {
-    val docs = unwrapped(answers)
-    val read = docs.flatMap(d => (d \ OverviewWords).asOpt[Seq[Int]].map(ProseWords.ofHashes)
-      .orElse((d \ "overview").asOpt[String].map(text => ProseWords.ofDescription(Seq(text)))))
+    val read = decoded(answers).flatMap(d => d.overviewWords.map(ProseWords.ofHashes).orElse(d.overview.map(text => ProseWords.ofDescription(Seq(text)))))
     Option.when(read.nonEmpty)(read.foldLeft(ProseWords.None)(_ ++ _))
   }
 
@@ -87,59 +82,29 @@ object TmdbFilmRecord {
    *  ([[ProseWords.hashes]]), never the text. */
   val OverviewWords = "overview_words"
 
-  /** The answers, a body a recorder wrapped as `{"text": …}` unwrapped; a text that is not JSON (only the parser's own
-   *  refusal, as tools.JsonText reads it -- named here, a tenth type would make this record a data bag) stays wrapped. */
-  private def unwrapped(answers: Seq[JsValue]): Seq[JsValue] =
-    answers.map(js => (js \ "text").asOpt[String].flatMap(text =>
-      try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }).getOrElse(js))
+  /** The answers as their wire shape, a body a recorder wrapped as `{"text": …}` unwrapped ([[TmdbFilmRecordWire]]). */
+  private def decoded(answers: Seq[JsValue]): Seq[Answer] = answers.map(_.as[Answer])
 
   /** TMDB's `original_language` of the film, off the first answer stating one, shared ([[RecordValues.language]]). */
-  def originalLanguage(answers: Seq[JsValue]): Option[String] =
-    unwrapped(answers).flatMap(d => (d \ "original_language").asOpt[String]).map(_.trim).find(_.nonEmpty).flatMap(RecordValues.language)
+  private def originalLanguage(answers: Seq[Answer]): Option[String] =
+    answers.flatMap(_.originalLanguage).map(_.trim).find(_.nonEmpty).flatMap(RecordValues.language)
 
   /** TMDB's `genres` of the film, off the first answer stating them, as [[Film.genreBits]]; 0 when none does. */
-  def genreBits(answers: Seq[JsValue]): Int =
-    unwrapped(answers).flatMap(d => (d \ "genres").asOpt[Seq[JsValue]]).find(_.nonEmpty)
-      .fold(0)(genres => Film.genreBitsOf(genres.flatMap(g => (g \ "id").asOpt[Int].map(TmdbGenreId(_)))))
+  private def genreBits(answers: Seq[Answer]): Int =
+    answers.flatMap(_.genres).find(_.nonEmpty).fold(0)(genres => Film.genreBitsOf(genres.flatten))
 
   /** How many of a film's cast count as its top-billed: as many as the offline measure read (2026-10-06). */
   val TopBilled = 10
 
-  /** The field a cut-down record (`TmdbNormalizer.minimal`) keeps of TMDB's `release_dates` block: [[releaseCountries]]. */
+  /** The field a cut-down record (`TmdbNormalizer.minimal`) keeps of TMDB's `release_dates` block: [[TmdbReleaseDates.releaseCountries]]. */
   val ReleaseCountries = "release_countries"
-
-  /** The countries a `release_dates` block dates a release in, any kind of release, their ISO-3166-1 codes in order and
-   *  run together ("ATDEPL"): all the release veto reads of the block (`Film.releasedIn`), never the dates. */
-  def releaseCountries(block: JsValue): String =
-    datedByCountry(block).collect { case (country, dates) if dates.nonEmpty && country.length == 2 => country }.distinct.sorted.mkString
-
-  /** Each result of a `release_dates` block that names its country: the country (ISO-3166-1, as TMDB spells it) and the
-   *  releases the block dates there -- what [[releaseCountries]], [[releases]] and [[Certificates.ofReleaseDates]] read. */
-  def datedByCountry(block: JsValue): Seq[(String, Seq[JsValue])] =
-    (block \ "results").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(result =>
-      (result \ "iso_3166_1").asOpt[String].map(_ -> (result \ "release_dates").asOpt[Seq[JsValue]].getOrElse(Nil)))
 
   /** The field a cut-down record (`TmdbNormalizer.minimal`) keeps of TMDB's `release_dates` block's certificates
    *  ([[Certificates.ofReleaseDates]]). */
   val CertificatesField = "certificates"
 
-  /** The field a cut-down record (`TmdbNormalizer.minimal`) keeps of TMDB's `release_dates` block's dates: [[releases]]. */
+  /** The field a cut-down record (`TmdbNormalizer.minimal`) keeps of TMDB's `release_dates` block's dates: [[TmdbReleaseDates.releases]]. */
   val Releases = "releases"
-
-  /** The cinema releases a `release_dates` block dates — premieres, limited and wide theatrical releases, the re-releases
-   *  and editions among them (TMDB files "Apocalypse Now"'s 2019 Final Cut and 2001 Redux as dated releases of its one
-   *  1979 record) — each as its country, its year and whether its note names an edition ([[Release]]), run together in
-   *  order ("GB1979-GB2019E"). Digital, physical and TV releases are no screening's. */
-  def releases(block: JsValue): String =
-    datedByCountry(block).filter(_._1.length == 2).flatMap { case (country, dates) =>
-      dates.filter(release => (release \ "type").asOpt[Int].exists(CinemaReleaseTypes))
-        .flatMap(release => (release \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption).map { year =>
-          Release(country, year, (if ((release \ "note").asOpt[String].exists(note => DecorationWords.billsAnEdition(Seq(note), Nil))) Release.Kind.Edition else Release.Kind.Screening))
-        })
-    }.distinct.sortBy(r => (r.country, r.year, r.kind.ordinal)).map(_.code).mkString
-
-  /** TMDB's release types a cinema screens: 1 premiere, 2 limited theatrical, 3 theatrical. */
-  private val CinemaReleaseTypes = Set(1, 2, 3)
 
   /** One dated cinema release of a film: its country (ISO-3166-1), its year, and whether its note names an edition. */
   final case class Release(country: String, year: Int, kind: Release.Kind) {
@@ -150,7 +115,7 @@ object TmdbFilmRecord {
     /** What a release's note says it is: an ordinary screening, or an edition (a cut, a restoration). */
     enum Kind { case Screening, Edition }
 
-    /** The releases [[releases]] ran together. */
+    /** The releases [[TmdbReleaseDates.releases]] ran together. */
     def all(codes: String): Seq[Release] = codes.grouped(7).filter(_.length == 7).flatMap(code =>
       code.substring(2, 6).toIntOption.map(Release(code.take(2), _, (if (code(6) == 'E') Release.Kind.Edition else Release.Kind.Screening)))).toSeq
   }

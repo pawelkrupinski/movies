@@ -68,7 +68,7 @@ object TmdbNormalizer {
       "production_countries" -> JsArray(cs.flatMap(_.iso).map(iso => Json.obj("iso_3166_1" -> iso))))
     val alternatives = wire.alternatives.flatMap(_.titles).map(ts =>
       "alternative_titles" -> Json.obj("titles" -> JsArray(ts.flatMap(_.title).map(t => Json.obj("title" -> t)))))
-    def directors(crew: Seq[TmdbMinimalWire.Crew]) = JsArray(crew.filter(_.job.exists(TmdbFilmRecord.DirectorJobs))
+    def directors(crew: Seq[TmdbFilmRecordWire.Crew]) = JsArray(crew.filter(_.job.exists(TmdbFilmRecord.DirectorJobs))
       .flatMap(c => for { job <- c.job; name <- c.name } yield Json.obj("job" -> job, "name" -> name)))
     // the top-billed cast's names, in billing order: all the cast evidence reads of it (`TmdbFilmRecord.cast`). Budget: at
     // most `TmdbFilmRecord.TopBilled` (10) names, ~15 characters each, ~300 B a stored document — on disk and in the documents
@@ -76,12 +76,14 @@ object TmdbNormalizer {
     def cast(c: JsValue) = TmdbFilmRecord.cast(Seq(Json.obj("credits" -> c))).map(names => "cast" -> JsArray(names.map(name => Json.obj("name" -> name))))
     val credits = wire.credits.map(c => "credits" -> JsObject(Seq("crew" -> directors(c.asOpt[TmdbMinimalWire.Credits].flatMap(_.crew).getOrElse(Nil))) ++ cast(c)))
     val crew    = wire.crew.map(c => "crew" -> directors(c))
-    // which countries date a release, never the dates: the release veto's one question (`Film.releasedIn`)
-    val released = wire.releaseDates.map(block => TmdbFilmRecord.ReleaseCountries -> Json.toJson(TmdbFilmRecord.releaseCountries(block)))
-    // and the cinema releases' countries, years and editions: the years a listing's year is read against (`Film.releasesIn`)
-    val releases = wire.releaseDates.map(block => TmdbFilmRecord.Releases -> Json.toJson(TmdbFilmRecord.releases(block)))
-    // and the certificates it records where a rating scale is read (`Certificates.below`): the least restrictive per country
-    val certificates = wire.releaseDates.flatMap(Certificates.ofReleaseDates).map(TmdbFilmRecord.CertificatesField -> Json.toJson(_))
+    // of the release dates, what a film's record keeps (`TmdbReleaseDates.kept`): which countries date a release, never the
+    // dates -- the release veto's one question (`Film.releasedIn`); the cinema releases' countries, years and editions -- the
+    // years a listing's year is read against (`Film.releasesIn`); and the certificates it records where a rating scale is
+    // read (`Certificates.below`), the least restrictive per country
+    val kept = wire.releaseDates.map(TmdbReleaseDates.kept)
+    val released = kept.flatMap(_.countries).map(TmdbFilmRecord.ReleaseCountries -> Json.toJson(_))
+    val releases = kept.flatMap(_.releases).map(TmdbFilmRecord.Releases -> Json.toJson(_))
+    val certificates = kept.flatMap(_.certificates).map(TmdbFilmRecord.CertificatesField -> Json.toJson(_))
     // its genres' ids, never their names: what `TmdbFilmRecord.genreBits` reads. Budget: ~3 genres of ~10 B a stored
     // document; the record the model keeps holds them as one Int (`Film.genreBits`)
     val genres = wire.genres.map(gs => "genres" -> JsArray(gs.flatMap(_.id).map(id => Json.obj("id" -> id))))

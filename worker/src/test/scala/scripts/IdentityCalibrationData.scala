@@ -107,7 +107,7 @@ object IdentityCalibrationData {
       fixture(RecordingHttpFetch.fixtureKey(url)).flatMap(b => Try(Json.parse(b)).toOption).map { js =>
         (js \ "results").asOpt[Seq[JsObject]].getOrElse(Nil).flatMap { r =>
           (r \ "id").asOpt[Int].map(id => Hit(id, (r \ "title").asOpt[String].getOrElse(""),
-            (r \ "original_title").asOpt[String], clients.TmdbJson.releaseYear(r),
+            (r \ "original_title").asOpt[String], clients.TmdbJson.releaseYear((r \ "release_date").asOpt[String]),
             (r \ "popularity").asOpt[Double].getOrElse(0.0)))
         }
       }

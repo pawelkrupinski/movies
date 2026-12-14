@@ -1,6 +1,5 @@
 package services.identity.measures
 
-import play.api.libs.json.JsValue
 import services.titles.BbfcCertificate
 
 /**
@@ -43,11 +42,11 @@ object Certificates {
 
   /** The certificates a `release_dates` block records, the least restrictive one per country a [[Ladders]] scale reads
    *  — "DE=16,GB=18,US=R" — or `None` when it records none there. Only those countries: every film's record holds it, so
-   *  it keeps what a guard asks and no more (what `TmdbNormalizer.minimal` keeps of the block, as [[TmdbFilmRecord.releases]]). */
-  def ofReleaseDates(block: JsValue): Option[String] = {
-    val kept = TmdbFilmRecord.datedByCountry(block).flatMap { case (country, dates) =>
+   *  it keeps what a guard asks and no more (what `TmdbNormalizer.minimal` keeps of the block, as [[TmdbReleaseDates.releases]]). */
+  def ofReleaseDates(block: TmdbFilmRecordWire.ReleaseDates): Option[String] = {
+    val kept = TmdbReleaseDates.datedByCountry(block).flatMap { case (country, dates) =>
       Ladders.get(country).flatMap { ladder =>
-        dates.flatMap(r => (r \ "certification").asOpt[String])
+        dates.flatMap(_.certification)
           .flatMap(c => ladder.step(c).map(_ -> normalised(c))).minByOption(_._1).map { case (_, c) => country -> c }
       }
     }.distinct.sortBy(_._1)

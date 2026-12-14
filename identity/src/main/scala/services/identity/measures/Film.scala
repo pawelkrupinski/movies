@@ -20,7 +20,7 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
                       /** The day TMDB dates its release: a broadcast's air date ([[agreement.Broadcast]]). */
                       released: Option[java.time.LocalDate] = None,
                       /** The countries TMDB dates a release of it in, their ISO-3166-1 codes run together in order
-                       *  ("ATDEPL", [[TmdbFilmRecord.releaseCountries]]); `None` when its release dates were not fetched. One
+                       *  ("ATDEPL", [[TmdbReleaseDates.releaseCountries]]); `None` when its release dates were not fetched. One
                        *  string, not a set: every candidate of every family holds it, and a veto asks one country of it. */
                       releaseCountries: Option[String] = None,
                       /** The running times TMDB states for the film besides [[runtime]]: the other translations' it was fetched
@@ -28,7 +28,7 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
                        *  de-DE, 139 (the US theatrical cut) in en-US — and a venue screening either cut screens the film. */
                       alternativeRuntimes: Seq[Int] = Nil,
                       /** The cinema releases TMDB dates — premieres, re-releases, editions — run together
-                       *  ([[TmdbFilmRecord.releases]]); `None` when its release dates were not fetched. One string, as
+                       *  ([[TmdbReleaseDates.releases]]); `None` when its release dates were not fetched. One string, as
                        *  [[releaseCountries]] is. */
                       releases: Option[String] = None,
                       /** Its localised tagline's words as one key ([[Film.taglineKeyOf]]), 0 when TMDB states none: the
