@@ -85,6 +85,7 @@ object RuleContract {
     refusal("rule:the-billing-reads-as-no-film", "readsAsNoFilm: event words"),
     refusal("rule:a-double-bill", "MultiFilmBill.billsTwoWorks(listing)"),
     refusal("rule:the-title-joins-another-work-to-it", "joinsAnotherWork"),
+    refusal("rule:the-title-names-another-work-of-its-banner", "title category and namesAnotherWork: own titles vs the record's"),
     refusal("rule:its-house-s-record-is-from-another-year-than-its-title-dates", "titleYear.delta"),
     refusal("rule:it-bills-no-house-s-relay-of-a-work-in-a-season", "listing.relayBilled"),
     refusal("rule:it-credits-no-director", "listing.directors"),

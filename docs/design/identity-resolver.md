@@ -3325,6 +3325,26 @@ then agrees with the feed's copy, no second source), and `model.lean&count.leani
 Pocus", "Song Sung Blue- The Music of Neil Diamond"): a current namesake against a classic's re-run, no signal apart
 from its 11 right takes (Resident Evil and Street Fighter are the same shape, and right).
 
+### 20.20 A banner names no work: the calibrated rules refuse a banner-only overlap (2026-12-14)
+
+DE "Exhibition on Screen: Renoir und die Liebe [2027]" (3 spellings, 9 venues) took Exhibition On Screen's 2020 "Frida
+Kahlo" (607710) by `favoured-calibrated`, and its family pooled back to it by `unrivalled-calibrated`: the series shares
+its director (Ali Ray), running time (90') and year window, and the title overlapped the record only by the banner. TMDB's
+"Renoir & Love" (1747216) has no German title, so no search reaches the right record.
+
+Both calibrated rules now carry the check `NamesAnotherWork` (`AcceptanceRuleTable`), refusing a candidate when its title
+relation is `overlap` and `IdentityMeasures.namesAnotherWork` holds:
+- every own title with a banner ("X: Y") shares no word after its colon with any of the record's titles, and
+- every title of the record carries a word of 4+ letters the listing lacks (the record names a work of its own).
+
+The second clause keeps the films whose work sits BEFORE the colon: UK "Polar Express: Christmas Eve PJ Party 2026"
+(5255) and "HIGHLANDER: 40th ANNIVERSARY VHS SCREENING" (8009) carry every word of their record's title. Without it
+(banner-only overlap alone) those two were lost; requiring any title relation but `overlap`/`none` lost 9 PL Vermeer and
+68 UK takes. Measured: the what-if over the mirror cures the 9 DE Renoir takes to none and moves nothing elsewhere; CI
+measures 49177916557 (DE) and 49187475624 (all countries) LANDABLE, TRANSIENT OK (the pinned recording holds no such
+take). Pinned by `IdentityMeasuresSpec` ("a title naming another work of its banner") and the drift slice of Mephisto
+Ulm's billing.
+
 ## 21. The rules, consolidated (2026-10-06)
 
 Every rule is inventoried in [identity-resolver-rules-inventory.md](identity-resolver-rules-inventory.md): where it

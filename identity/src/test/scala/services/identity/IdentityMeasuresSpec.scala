@@ -1745,6 +1745,20 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     IdentityMeasures.namedApart(MeasuredListing("Fast & Furious"), Film("Fast & Furious"), Film("Furious")) shouldBe false
   }
 
+  "a title naming another work of its banner" should "name it when the work after the colon is none of the film's" in {
+    // DE: Exhibition on Screen's 2027 "Renoir und die Liebe" took its 2020 Frida Kahlo film by the series banner alone
+    val frida = Film("Exhibition On Screen: Frida Kahlo", year = Some(2020))
+    IdentityMeasures.namesAnotherWork(MeasuredListing("Exhibition On Screen: Renoir und die Liebe"), frida) shouldBe true
+    IdentityMeasures.namesAnotherWork(MeasuredListing("Exhibition on Screen: Renoir und die Liebe [2027]",
+      rawTitle = Some("Exhibition on Screen: Renoir und die Liebe [2027]")), frida) shouldBe true
+    // The work before the colon: the listing carries every word of the film's title, which names no work of its own
+    IdentityMeasures.namesAnotherWork(MeasuredListing("Polar Express: Christmas Eve PJ Party 2026"), Film("The Polar Express")) shouldBe false
+    IdentityMeasures.namesAnotherWork(MeasuredListing("HIGHLANDER: 40th ANNIVERSARY VHS SCREENING"), Film("Highlander")) shouldBe false
+    // The work after the colon shares a word with the film's, or there is no banner
+    IdentityMeasures.namesAnotherWork(MeasuredListing("Exhibition On Screen: Frida"), frida) shouldBe false
+    IdentityMeasures.namesAnotherWork(MeasuredListing("Renoir und die Liebe"), frida) shouldBe false
+  }
+
   "the titles venues publish for a record" should "be a title published beside one of its titles as the original, when unanimous" in {
     val concert = Film("André Rieu's 2026 Summer Concert: Viva Maastricht!")
     val listings = Seq(

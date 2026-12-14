@@ -112,6 +112,12 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
     (weighing, _) => cut(weighing.weights.calibration, weighing.lentToTheBest))
   private lazy val BestEligible = First(_.eligible, "no eligible candidate", bestDenied)
 
+  /** A film the title shares words with only in its BANNER ([[IdentityMeasures.namesAnotherWork]]): the series' title
+   *  overlaps, but the work after the colon is another one. */
+  private lazy val NamesAnotherWork = NeedOf("the title names another work of its banner",
+    (_, scored) => !(scored.category("title").contains("overlap") && IdentityMeasures.namesAnotherWork(scored.listing, scored.candidate.film)),
+    (_, scored) => titleRelation(scored))
+
   // ── the rules ───────────────────────────────────────────────────────────────────────────────
 
   /** The film whose WORK the listing's whole title is, when TMDB ranks it first, it is the only such candidate, and no
@@ -145,7 +151,8 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
    *  the listing's own evidence reached. */
   private[identity] lazy val FavouredCalibrated = Calibrated.copy(name = "favoured-calibrated", checks = Calibrated.checks ++ List(
     NoneOf("its own facts do not favour it over the runner-up", runnerUpItsFactsDoNotBeat),
-    NoneOf("its title sits inside a closer record", (weighing, best) => closerThan(best, ownReached(weighing, best)))))
+    NoneOf("its title sits inside a closer record", (weighing, best) => closerThan(best, ownReached(weighing, best))),
+    NamesAnotherWork))
 
   /** [[Calibrated]] — unless the title names another candidate by the very same pieces and the pooled FACTS
    *  ([[EvidenceWeights.facts]]) fit that one better: four "Camino dla opornych" whose original title "Santiago" names two
@@ -155,6 +162,7 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
    *  are measured evidence there (a bare "Resident Evil" at 148 venues). Two films the title names by disjoint pieces
    *  ([[IdentityMeasures.namedApart]]) are not namesakes: only the facts may pick one of "Lalka (Dolly)"'s two. */
   private[identity] lazy val UnrivalledCalibrated = Calibrated.copy(name = "unrivalled-calibrated", checks = Calibrated.checks ++ List(
+    NamesAnotherWork,
     NoneOf("its title sits inside a closer record", (weighing, best) => closerThan(best, weighing.eligible)),
     NoneOf("a film the title names alike fits its facts better", namedAlikeAndFittingBetter),
     NoneOf("a festival's bare billing names a newer film alike", newerNamedAlikeByAFestival),
