@@ -1,5 +1,5 @@
 """The `uses: <action>` steps of the workflows and composite actions, each with its `with:` block, for the lint tests
-that hold every use of an action to one rule (upload_artifact_overwrite_test.py, download_artifact_layout_test.py)."""
+that hold every use of an action to one rule (upload_artifact_overwrite_test.py, download_artifact_layout_test.py, performance_budget_upload_test.py)."""
 
 import os
 import re
@@ -43,3 +43,25 @@ def action_steps(text, action):
         if line.lstrip().startswith("#") or not re.search(r"uses:\s*" + re.escape(action) + "@", line):
             continue
         yield i + 1, _with_block(lines, i)
+
+
+def _step(lines: list[str], uses: int) -> str:
+    """The whole step (every key, `with:` included) whose `uses:` is lines[uses]: from its `- ` line to the next line
+    at or left of that dash."""
+    start = uses
+    while start > 0 and not lines[start].lstrip().startswith("- "):
+        start -= 1
+    dash_indent = _indent(lines[start])
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or _indent(lines[end]) > dash_indent):
+        end += 1
+    return "\n".join(lines[start:end])
+
+
+def action_step_bodies(text, action):
+    """(line number, the whole step) for each `uses: <action>@...` in text."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("#") or not re.search(r"uses:\s*" + re.escape(action) + "@", line):
+            continue
+        yield i + 1, _step(lines, i)

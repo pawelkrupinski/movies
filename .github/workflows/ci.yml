@@ -392,6 +392,8 @@ jobs:
             - name: Upload the performance budget figures
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@v6
+              # figures for scripts/adopt-ci-budgets only: an artifact-service failure must not fail a passed row (Main #3721)
+              continue-on-error: true
               with:
                   # a rerun (--failed) re-uploads the same name: without this it fails "already exists"
                   overwrite: true
@@ -526,6 +528,8 @@ jobs:
             - name: Upload the performance budget figures
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@v6
+              # figures for scripts/adopt-ci-budgets only: an artifact-service failure must not fail a passed row (Main #3721)
+              continue-on-error: true
               with:
                   # a rerun (--failed) re-uploads the same name: without this it fails "already exists"
                   overwrite: true
@@ -1151,6 +1155,8 @@ jobs:
             - name: Upload the performance budget figures
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@v6
+              # figures for scripts/adopt-ci-budgets only: an artifact-service failure must not fail a passed row (Main #3721)
+              continue-on-error: true
               with:
                   # a rerun (--failed) re-uploads the same name: without this it fails "already exists"
                   overwrite: true
