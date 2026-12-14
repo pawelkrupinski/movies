@@ -758,7 +758,7 @@ Its measures (`quality.Families`):
 - DRIFT: a test member sharing a clone or concept with a production one (a fake re-implementing the real logic).
 
 SCORE = 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10. Fix it as a family: one shared base or
-decorator per cross-cutting concern, one classifier, fakes sharing the real logic (`writing-fakes`), each repeated concept
+decorator per cross-cutting concern (for a registered port, "A port's cross-cutting concerns are decorators" holds each link), one classifier, fakes sharing the real logic (`writing-fakes`), each repeated concept
 folded into one place. Good: `final class Counting(delegate: HttpFetch) extends ForwardingHttpFetch(delegate)` over the one
 request journal, and one failure classifier every layer reads. Bad: a spec-local `class Counting(d: HttpFetch) extends HttpFetch`
 with its own `isOverload` copied from `RetryingHttpFetch`. Enforced: a family of `family-min` members (5), or `family-min-cloned`
