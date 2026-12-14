@@ -4,8 +4,7 @@ import java.util.Locale
 
 import models.TrailerEmbed
 import models.{Cinema, CinemaMovie, Movie, Showtime}
-import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
+import services.cinemas.common.GatsbyBoxOfficeWire.{CatalogueNode, DetailsNode, FilmSchedule, Session}
 
 /**
  * Pure JSON → `CinemaMovie` transformation for the Webedia "box office" Gatsby
@@ -64,7 +63,8 @@ object GatsbyBoxOfficeParser {
   /** Join the venue's schedule against the chain's film catalogue. */
   def parse(scheduleJson: String, catalogueJson: String, venue: Venue, details: Map[SiteFilmId, FilmDetails] = Map.empty): Seq[CinemaMovie] = {
     val catalogue = parseCatalogue(catalogueJson)
-    scheduleOf(scheduleJson, venue.theaterId).flatMap { case (movieId, byDate) =>
+    scheduleOf(scheduleJson, venue.theaterId).flatMap { case FilmSchedule(id, byDate) =>
+      val movieId   = id
       val showtimes = parseShowtimes(byDate)
       catalogue.get(movieId)
         .filter(_ => showtimes.nonEmpty)
@@ -73,12 +73,12 @@ object GatsbyBoxOfficeParser {
   }
 
   // A body that is not JSON throws: a failed read, never an empty programme.
-  private def scheduleOf(scheduleJson: String, theaterId: BoxOfficeTheaterId): Seq[(SiteFilmId, JsValue)] =
-    (Json.parse(scheduleJson) \ theaterId.value \ "schedule")
-      .asOpt[JsObject].map(_.fields.toSeq.map { case (id, byDate) => SiteFilmId(id) -> byDate }).getOrElse(Seq.empty)
+  private def scheduleOf(scheduleJson: String, theaterId: BoxOfficeTheaterId): Seq[FilmSchedule] =
+    GatsbyBoxOfficeWire.schedule(scheduleJson, theaterId)
 
   /** The film ids a venue's schedule lists: what the details request asks about. */
-  def scheduledMovieIds(scheduleJson: String, theaterId: BoxOfficeTheaterId): Seq[SiteFilmId] = scheduleOf(scheduleJson, theaterId).map(_._1)
+  def scheduledMovieIds(scheduleJson: String, theaterId: BoxOfficeTheaterId): Seq[SiteFilmId] =
+    scheduleOf(scheduleJson, theaterId).map(_.filmId)
 
   /** What the platform's `movies?ids=` endpoint knows of a film and its static catalogue query does
    *  not select: the credits and running time the site renders client-side. `release` is the brand's
@@ -97,22 +97,19 @@ object GatsbyBoxOfficeParser {
   /** `movies?ids=…`: a JSON array of films keyed by the catalogue's id. Directors and co-directors are
    *  both credited as directors; `runtime` is in seconds. */
   def parseDetails(json: String): Map[SiteFilmId, FilmDetails] =
-    ScraperParse.json(json).flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>
-      jsonText(n \ "id").map(id => SiteFilmId(id) -> detailsOf(n))
-    }.toMap
+    GatsbyBoxOfficeWire.details(json).flatMap(n => n.id.map(id => SiteFilmId(id) -> detailsOf(n))).toMap
 
   /** One film node of a `movies?ids=` response: `direction` and `coDirection` are separate arrays
-   *  on the wire but one director list here; `runtime` is seconds, read as whole minutes. The
-   *  ONE reading of that shape — Cineworld's deferred detail reads its film through it too. */
-  def detailsOf(n: JsValue): FilmDetails = {
-    def names(field: String) = (n \ field).asOpt[Seq[String]].getOrElse(Nil).map(_.trim).filter(_.nonEmpty)
+   *  on the wire but one director list here; `runtime` is seconds, read as whole minutes. */
+  private def detailsOf(n: DetailsNode): FilmDetails = {
+    def names(raw: Seq[String]) = raw.map(_.trim).filter(_.nonEmpty)
     FilmDetails(
-      directors      = (names("direction") ++ names("coDirection")).distinct,
-      runtimeMinutes = (n \ "runtime").asOpt[Int].filter(_ > 0).map(_ / 60),
-      cast           = names("casting"),
-      synopsis       = jsonText(n \ "synopsis"),
-      certificate    = (n \ "certificate").asOpt[String].map(_.trim.toUpperCase(Locale.ROOT)).filter(_.nonEmpty),
-      releaseYear    = ScraperParse.premiereYear((n \ "release").asOpt[String]))
+      directors      = (names(n.direction) ++ names(n.coDirection)).distinct,
+      runtimeMinutes = n.runtime.filter(_ > 0).map(_ / 60),
+      cast           = names(n.casting),
+      synopsis       = n.synopsis,
+      certificate    = n.certificate.map(_.trim.toUpperCase(Locale.ROOT)).filter(_.nonEmpty),
+      releaseYear    = ScraperParse.premiereYear(n.release))
   }
 
   /** `data.allMovie.nodes[]` keyed by the same numeric id the schedule uses.
@@ -121,31 +118,29 @@ object GatsbyBoxOfficeParser {
   def parseCatalogue(json: String): Map[SiteFilmId, CatalogueFilm] =
     // Not JSON, or JSON without the node list (a GraphQL error answer), throws: with
     // no catalogue every scheduled film would drop and the venue read empty.
-    (Json.parse(json) \ "data" \ "allMovie" \ "nodes").asOpt[Seq[JsValue]]
+    GatsbyBoxOfficeWire.catalogue(json)
       .getOrElse(throw new IllegalStateException(s"the catalogue answer has no data.allMovie.nodes: ${json.take(200)}"))
-      .flatMap { n =>
-        for {
-          id    <- jsonText(n \ "id")
-          title <- jsonText(n \ "title").map(closeDanglingParenthesis)
-        } yield SiteFilmId(id) -> CatalogueFilm(
-          title = title,
-          // Both brands echo the same string here for English-language films;
-          // carry it only when it genuinely differs, matching the Webedia
-          // sibling's rule so a TMDB search doesn't get a duplicate hint.
-          originalTitle = (n \ "originalTitle").asOpt[String].map(_.trim)
-            .filter(_.nonEmpty).filter(_ != title),
-          posterUrl  = jsonText(n \ "poster"),
-          path       = jsonText(n \ "path"),
-          genres     = parseGenres((n \ "genres").asOpt[String]),
-          // `trailer.youtube` is an ARRAY of watch URLs (populated on ~70% of
-          // nodes); `HD`/`SD` sit alongside it and are always null here. Commit
-          // only when the first entry parses as an embeddable YouTube id, as
-          // MultikinoParser does.
-          trailerUrl = (n \ "trailer" \ "youtube").asOpt[Seq[String]].getOrElse(Nil)
-            .headOption.flatMap(TrailerEmbed.youTubeId)
-            .map(id => s"https://www.youtube.com/watch?v=$id")
-        )
-      }.toMap
+      .flatMap(catalogueFilm).toMap
+
+  private def catalogueFilm(n: CatalogueNode): Option[(SiteFilmId, CatalogueFilm)] =
+    for {
+      id    <- n.id
+      title <- n.title.map(closeDanglingParenthesis)
+    } yield SiteFilmId(id) -> CatalogueFilm(
+      title = title,
+      // Both brands echo the same string here for English-language films;
+      // carry it only when it genuinely differs, matching the Webedia
+      // sibling's rule so a TMDB search doesn't get a duplicate hint.
+      originalTitle = n.originalTitle.filter(_ != title),
+      posterUrl  = n.poster,
+      path       = n.path,
+      genres     = parseGenres(n.genres),
+      // `trailer.youtube` is an ARRAY of watch URLs (populated on ~70% of
+      // nodes); `HD`/`SD` sit alongside it and are always null here. Commit
+      // only when the first entry parses as an embeddable YouTube id, as
+      // MultikinoParser does.
+      trailerUrl = n.trailers.headOption.flatMap(TrailerEmbed.youTubeId).map(id => s"https://www.youtube.com/watch?v=$id")
+    )
 
   /** "Throwback: Casino Royale (20th Anniversary" → "…(20th Anniversary)". The CMS `title` loses a
    *  closing parenthesis now and then (Everyman's 1000051611, 2026-09-27, whose `originalTitle` still
@@ -172,29 +167,24 @@ object GatsbyBoxOfficeParser {
    *  that no longer sells. Deduped by (time, booking) because the same
    *  screening can repeat across the tag-suffixed session ids, and time-ordered
    *  so the row is stable between scrapes. */
-  private def parseShowtimes(byDate: JsValue): Seq[Showtime] =
-    byDate.asOpt[JsObject].map(_.fields.toSeq.map { case (id, byDate) => SiteFilmId(id) -> byDate }).getOrElse(Seq.empty)
-      .sortBy(_._1)
-      .flatMap { case (_, sessions) =>
-        sessions.asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(parseSession)
-      }
+  private def parseShowtimes(byDate: Seq[(String, Seq[Session])]): Seq[Showtime] =
+    byDate.sortBy(_._1).flatMap((_, sessions) => sessions.flatMap(parseSession))
       .distinctBy(s => (s.dateTime, s.bookingUrl))
       .sortBy(_.dateTime)
 
-  private def parseSession(session: JsValue): Option[Showtime] =
-    if ((session \ "isExpired").asOpt[Boolean].getOrElse(false)) None
+  private def parseSession(session: Session): Option[Showtime] =
+    if (session.isExpired) None
     else
       // `startsAt` is the venue's wall-clock with no zone offset — the theatre's
       // own timeZone is what we passed into the query, so it parses straight to
       // a LocalDateTime.
-      (session \ "startsAt").asOpt[String].flatMap(s => ScraperParse.isoDateTime(s.trim))
+      session.startsAt.flatMap(s => ScraperParse.isoDateTime(s.trim))
         .map { dateTime =>
-          val tags = (session \ "tags").asOpt[Seq[String]].getOrElse(Nil)
           Showtime(
             dateTime   = dateTime,
             bookingUrl = WebediaBoxOffice.bookingUrl(session),
-            room       = jsonText(session \ "screen" \ "name"),
-            format     = formatTokens(tags)
+            room       = session.room,
+            format     = formatTokens(session.tags)
           )
         }
 
@@ -306,12 +296,11 @@ object WebediaBoxOffice {
    *  provider is a `relay.mvtx.us` redirector whose `code=` parameter carries
    *  unencoded spaces and semicolons ("…&code=Gallery; Recliner; ReservedSeating"),
    *  so it only serves as the fallback — and gets cleaned either way. */
-  def bookingUrl(session: JsValue): Option[String] = {
-    val providers = (session \ "data" \ "ticketing").asOpt[Seq[JsValue]].getOrElse(Nil)
-    def urlsOf(p: JsValue) = (p \ "urls").asOpt[Seq[String]].getOrElse(Nil)
-    val preferred = providers.find(p => (p \ "provider").asOpt[String].contains("default"))
-    preferred.toSeq.flatMap(urlsOf).headOption
-      .orElse(providers.flatMap(urlsOf).headOption)
+  def bookingUrl(session: Session): Option[String] = {
+    val providers = session.ticketing
+    val preferred = providers.find(_.provider.contains("default"))
+    preferred.toSeq.flatMap(_.urls).headOption
+      .orElse(providers.flatMap(_.urls).headOption)
       .map(cleanBookingUrl)
       .filter(_.nonEmpty)
   }

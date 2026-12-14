@@ -318,6 +318,10 @@ scrapers:services.cinemas.uk.WixWireSpec	test/resources/fixtures/wixcinema/www.n
 scrapers:services.cinemas.uk.UkSourcesDataSpec	test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/sites.json test/resources/fixtures/spektrix/system.spektrix.com/newburycornexchange/api/v3/events.bb5e0b47 test/resources/fixtures/spektrix/system.spektrix.com/newburycornexchange/api/v3/instances.73ec7df7 test/resources/fixtures/spektrix/system.spektrix.com/worthingtheatres/api/v3/events.bb5e0b47 test/resources/fixtures/spektrix/system.spektrix.com/worthingtheatres/api/v3/instances.73ec7df7
 scrapers:services.cinemas.PicturehouseVenueMapSpec	docs/venue-maps/PICTUREHOUSE-VENUE-MAP.tsv
 scrapers:services.cinemas.common.FlicksFilmPageSlimSpec	test/resources/fixtures/flicks/www.flicks.co.uk/movie/* test/resources/fixtures/flicks/www.flicks.us/movie/*
+scrapers:services.cinemas.common.FlicksFilmWireSpec	test/resources/fixtures/flicks/www.flicks.co.uk/movie/* test/resources/fixtures/flicks/www.flicks.us/movie/*
+scrapers:services.cinemas.common.GatsbyBoxOfficeWireSpec	test/resources/fixtures/showcase/* test/resources/fixtures/cineworld/* test/resources/fixtures/showcase-us/* test/resources/fixtures/everyman/* test/resources/fixtures/waterfront-greenock/*
+scrapers:services.cinemas.common.WebediaShowtimesWireSpec	test/resources/fixtures/webedia-de/* test/resources/fixtures/webedia-es/*
+scrapers:services.cinemas.common.KinoheldWireSpec	test/resources/fixtures/kinoheld/next-live.kinoheld.de/*
 scrapers:services.cinemas.common.FlicksPageParserVersionSpec	test/resources/fixtures/flicks/www.flicks.co.uk/cinema/sessions/*
 scrapers:services.cinemas.common.ScraperParseSpec	test/resources/fixtures/kinoteka/kinoteka.pl/film/audiencja-kinoteka-kultury-i-sztuki
 scrapers:services.cinemas.pl.McswElektrowniaTitleSpec	test/resources/fixtures/mcsw-elektrownia/day_page_genre_tail_glued_by_dash.html

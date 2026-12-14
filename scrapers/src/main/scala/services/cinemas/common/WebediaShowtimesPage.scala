@@ -5,8 +5,7 @@ import java.util.Locale
 
 
 import models.*
-import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
+import services.cinemas.common.WebediaShowtimesWire.{CastNode, Credit, Result, Screening}
 import tools.TimeValue
 
 /** One `/_/showtimes/theater-<id>/d-<date>/p-<n>/` JSON page of a Webedia site ([[WebediaShowtimesClient]]) read
@@ -40,65 +39,50 @@ object WebediaShowtimesPage {
    *  structural: the `runtime` string's unit words and the version tokens. */
   def parsePage(json: String, market: WebediaMarket): Page = {
     // A body that is not JSON throws: as JsNull it read as a day with no films.
-    val js = Json.parse(json)
-    val totalPages = (js \ "pagination" \ "totalPages").asOpt[Int].getOrElse(1)
-    val films = (js \ "results").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
-      .flatMap(parseResult(_, market))
-    Page(films, totalPages)
+    val page = WebediaShowtimesWire.page(json)
+    Page(page.results.flatMap(parseResult(_, market)), page.totalPages.getOrElse(1))
   }
 
-  private def parseResult(js: JsValue, market: WebediaMarket): Option[RawWebediaFilm] = {
-    val movie = js \ "movie"
-    for {
-      id    <- (movie \ "internalId").asOpt[Long].map(id => SiteFilmId(id.toString))
-      title <- jsonText(movie \ "title")
+  private def parseResult(result: Result, market: WebediaMarket): Option[RawWebediaFilm] =
+    result.movie.flatMap(movie => for {
+      id    <- movie.internalId
+      title <- movie.title
     } yield RawWebediaFilm(
       internalId     = id,
       title          = title,
-      originalTitle  = jsonText(movie \ "originalTitle"),
-      year           = (movie \ "data" \ "productionYear").asOpt[Int],
-      runtimeMinutes = (movie \ "runtime").asOpt[String].flatMap(parseRuntime(_, market)),
-      genres         = (movie \ "genres").asOpt[Seq[JsValue]].getOrElse(Nil)
-        .flatMap(g => jsonText(g \ "translate")),
-      countries      = (movie \ "countries").asOpt[Seq[JsValue]].getOrElse(Nil)
-        .flatMap(c => jsonText(c \ "localizedName").orElse(jsonText(c \ "name"))).distinct,
-      director       = parseDirectors(movie \ "credits"),
-      cast           = parseCast(movie \ "cast" \ "nodes"),
-      posterUrl      = jsonText(movie \ "poster" \ "url"),
+      originalTitle  = movie.originalTitle,
+      year           = movie.productionYear,
+      runtimeMinutes = movie.runtime.flatMap(parseRuntime(_, market)),
+      genres         = movie.genres.flatMap(_.translate),
+      countries      = movie.countries.flatMap(c => c.localizedName.orElse(c.name)).distinct,
+      director       = parseDirectors(movie.credits),
+      cast           = parseCast(movie.cast),
+      posterUrl      = movie.posterUrl,
       // `synopsisFull` is HTML (`<p class="bo-p">…</p>` per paragraph), not prose —
       // flatten it, keeping the paragraph breaks, or the tags render as visible text.
-      synopsis       = (movie \ "synopsisFull").asOpt[String]
+      synopsis       = movie.synopsisFull
         .map(tools.TextNormalization.stripHtmlKeepingParagraphs).filter(_.nonEmpty),
       // German FSK certificate off the first `releases[]` element that carries one
       // (a film's earliest releases can lack a certificate while a later one has
       // it). Kept verbatim — German "FSK 6", Spanish "+12" — because the local
       // spelling IS the recognisable label; `normalize` only drops blank/placeholder codes.
-      ageRating      = AgeRating.normalize(
-        (movie \ "releases").asOpt[Seq[JsValue]].getOrElse(Nil)
-          .flatMap(r => (r \ "certificate" \ "code").asOpt[String]).headOption
-          .map(market.certificateLabel)),
-      showtimes      = parseShowtimes(js \ "showtimes", market)
-    )
-  }
+      ageRating      = AgeRating.normalize(movie.releases.flatMap(_.certificateCode).headOption.map(market.certificateLabel)),
+      showtimes      = parseShowtimes(result.showtimes, market)
+    ))
 
   /** The billed cast off `cast.nodes[]`, in `rank` order, "First Last" (either part may be absent). */
-  private def parseCast(nodes: JsLookupResult): Seq[String] =
-    nodes.asOpt[Seq[JsValue]].getOrElse(Nil)
-      .sortBy(n => (n \ "rank").asOpt[Int].getOrElse(Int.MaxValue))
-      .flatMap(n => personName(n \ "actor")).distinct
+  private def parseCast(nodes: Seq[CastNode]): Seq[String] =
+    nodes.sortBy(_.rank.getOrElse(Int.MaxValue))
+      .flatMap(n => personName(n.firstName, n.lastName)).distinct
 
-  private def personName(person: JsLookupResult): Option[String] =
-    Option(s"${jsonText(person \ "firstName").getOrElse("")} ${jsonText(person \ "lastName").getOrElse("")}".trim).filter(_.nonEmpty)
+  private def personName(first: Option[String], last: Option[String]): Option[String] =
+    Option(s"${first.getOrElse("")} ${last.getOrElse("")}".trim).filter(_.nonEmpty)
 
   /** Director names off `credits[]` — every credit whose `position.name` is
    *  DIRECTOR, "First Last" (either part may be absent). */
-  private def parseDirectors(credits: JsLookupResult): Seq[String] =
-    credits.asOpt[Seq[JsValue]].getOrElse(Nil).collect {
-      case c if (c \ "position" \ "name").asOpt[String].contains("DIRECTOR") =>
-        val first = (c \ "person" \ "firstName").asOpt[String].getOrElse("")
-        val last  = (c \ "person" \ "lastName").asOpt[String].getOrElse("")
-        s"$first $last".trim
-    }.filter(_.nonEmpty).distinct
+  private def parseDirectors(credits: Seq[Credit]): Seq[String] =
+    credits.filter(_.position.contains("DIRECTOR"))
+      .map(c => s"${c.firstName.getOrElse("")} ${c.lastName.getOrElse("")}".trim).filter(_.nonEmpty).distinct
 
   /** Flatten the version-bucketed `showtimes` object into a flat screening list.
    *  Each bucket (`original`/`dubbed`/`local`, each optionally `_st`/`_sme`) is
@@ -109,15 +93,11 @@ object WebediaShowtimesPage {
    *  over 120 venues per market: 337 of 850 slots in Spain, 723 of 914 in
    *  Germany), so a tags-only reading can name the original versions but never
    *  the dubbed ones. */
-  private def parseShowtimes(js: JsLookupResult, market: WebediaMarket): Seq[Showtime] =
-    js.asOpt[JsObject].map(_.fields.toSeq).getOrElse(Seq.empty).flatMap { case (bucketKey, bucket) =>
-      bucket.asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty).flatMap { s =>
-        (s \ "startsAt").asOpt[String].flatMap(parseLocalDateTime).map { dt =>
-          val booking = (s \ "data" \ "ticketing").asOpt[Seq[JsValue]].getOrElse(Nil)
-            .flatMap(t => (t \ "urls").asOpt[Seq[String]].getOrElse(Nil))
-            .headOption.map(WebediaBoxOffice.cleanBookingUrl)
-          Showtime(dt, booking, None,
-            formatTokens(bucketKey, (s \ "tags").asOpt[Seq[String]].getOrElse(Nil), market))
+  private def parseShowtimes(buckets: Seq[(String, Seq[Screening])], market: WebediaMarket): Seq[Showtime] =
+    buckets.flatMap { case (bucketKey, screenings) =>
+      screenings.flatMap { s =>
+        s.startsAt.flatMap(parseLocalDateTime).map { dt =>
+          Showtime(dt, s.urls.headOption.map(WebediaBoxOffice.cleanBookingUrl), None, formatTokens(bucketKey, s.tags, market))
         }
       }
     }

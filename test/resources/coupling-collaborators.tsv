@@ -1085,13 +1085,16 @@ services.cinemas.common.FlicksClient	collaborator
 services.cinemas.common.FlicksDayPage	collaborator
 services.cinemas.common.FlicksFilmPage	collaborator
 services.cinemas.common.FlicksFilmPages	collaborator
+services.cinemas.common.FlicksFilmWire	data
 services.cinemas.common.FlicksMarket	data
 services.cinemas.common.GatsbyBoxOfficeClient	collaborator
 services.cinemas.common.GatsbyBoxOfficeParser	collaborator
+services.cinemas.common.GatsbyBoxOfficeWire	collaborator
 services.cinemas.common.IndependentGatsbyBoxOfficeClient	collaborator
 services.cinemas.common.KinoheldCinemaId$package	data
 services.cinemas.common.KinoheldClient	collaborator
 services.cinemas.common.KinoheldVenue	data
+services.cinemas.common.KinoheldWire	collaborator
 services.cinemas.common.KinoprogrammClient	collaborator
 services.cinemas.common.ListingCompleteness	data
 services.cinemas.common.ListingCompletenessRecorder	collaborator
@@ -1148,6 +1151,7 @@ services.cinemas.common.WebediaBoxOffice	collaborator
 services.cinemas.common.WebediaMarket	data
 services.cinemas.common.WebediaShowtimesClient	collaborator
 services.cinemas.common.WebediaShowtimesPage	collaborator
+services.cinemas.common.WebediaShowtimesWire	collaborator
 services.cinemas.common.WixEventsClient	collaborator
 services.cinemas.common.WixEventsWire	data
 services.cinemas.common.WixFilmLine	collaborator

@@ -7,7 +7,7 @@ import java.util.Locale
 import models.*
 import play.api.Logging
 import play.api.libs.json.*
-import services.cinemas.common.ScraperParse.jsonText
+import services.cinemas.common.KinoheldWire.{WireMovie, WireShow}
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead, TextNormalization, TimeValue}
 
@@ -159,40 +159,38 @@ object KinoheldClient {
    *  `productionYear` is hand-typed, and files "Hirten" (2025) under 2040 — a year past it
    *  reads as none. */
   def parsePage(body: String, latestYear: Int): Page = {
-    val js       = Json.parse(body)
-    val program  = (js \ "data" \ "programShows").toOption.collect { case shows: JsObject => shows }.getOrElse(
-      throw new IllegalStateException(s"kinoheld answered no programShows: ${(js \ "errors").toOption.getOrElse(js).toString.take(300)}"))
+    val program = KinoheldWire.program(body).getOrElse(
+      throw new IllegalStateException(s"kinoheld answered no programShows: ${body.take(300)}"))
     Page(
-      shows        = (program \ "data").as[Seq[JsValue]].flatMap(parseShow(_, latestYear)),
-      hasMorePages = (program \ "paginatorInfo" \ "hasMorePages").asOpt[Boolean].getOrElse(false)
+      shows        = program.shows.getOrElse(throw new IllegalStateException(s"kinoheld answered no programShows data: ${body.take(300)}"))
+                       .flatMap(parseShow(_, latestYear)),
+      hasMorePages = program.hasMorePages
     )
   }
 
-  private def parseShow(js: JsValue, latestYear: Int): Option[Show] =
+  private def parseShow(js: WireShow, latestYear: Int): Option[Show] =
     for {
-      name     <- (js \ "name").asOpt[String].map(_.trim)
-      dateTime <- (js \ "beginning").asOpt[String].flatMap(s => TimeValue.of(OffsetDateTime.parse(s)))
+      name     <- js.name.map(_.trim)
+      dateTime <- js.beginning.flatMap(s => TimeValue.of(OffsetDateTime.parse(s)))
                     .map(_.atZoneSameInstant(Zone).toLocalDateTime)
-      (film, leftOut) <- filmOf(name, js \ "movie", latestYear)
+      (film, leftOut) <- filmOf(name, js.movie, latestYear)
     } yield Show(
       film       = film,
       dateTime   = dateTime,
-      bookingUrl = jsonText(js \ "deeplink").orElse(showPage(js)),
-      room       = jsonText(js \ "auditorium" \ "name"),
-      format     = formatTokens((js \ "flags").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap { f =>
-                     for (c <- (f \ "category").asOpt[String]; k <- (f \ "code").asOpt[String]) yield c -> k
-                   }, jsonText(js \ "subtitleLanguage" \ "isocode")),
+      bookingUrl = js.deeplink.orElse(showPage(js)),
+      room       = js.room,
+      format     = formatTokens(js.flags.flatMap(f => for (c <- f.category; k <- f.code) yield c -> k), js.subtitleLanguage),
       renamedEntry = leftOut.collect { case (id, Renamed) => id },
       guessedEntry = leftOut.collect { case (id, Guessed) => id }
     )
 
   /** The show's own page on kinoheld, which books it: for a venue that sells through
    *  kinoheld itself, the API gives no `deeplink`. */
-  private def showPage(js: JsValue): Option[String] =
+  private def showPage(js: WireShow): Option[String] =
     for {
-      city   <- jsonText(js \ "cinema" \ "city" \ "urlSlug")
-      cinema <- jsonText(js \ "cinema" \ "urlSlug")
-      show   <- jsonText(js \ "urlSlug")
+      city   <- js.cityUrlSlug
+      cinema <- js.cinemaUrlSlug
+      show   <- js.urlSlug
     } yield s"$SiteUrl/kino/$city/$cinema/vorstellung/$show"
 
   /** Why a linked entry's facts were left out. */
@@ -203,36 +201,37 @@ object KinoheldClient {
   /** The film a show screens, and the id of the linked entry when its facts are left out, with why: its venue renamed
    *  it ([[entryRenamed]]), or kinoheld guessed them for an event ([[entryGuessed]]). A show the venue named with
    *  nothing is no show. */
-  private def filmOf(showName: String, movie: JsLookupResult, latestYear: Int): Option[(Film, Option[(String, LeftOut)])] = {
+  private def filmOf(showName: String, movie: Option[WireMovie], latestYear: Int): Option[(Film, Option[(String, LeftOut)])] = {
     val linked = for {
-      id    <- (movie \ "id").asOpt[String]
-      title <- jsonText(movie \ "title")
-    } yield (id, title, jsonText(movie \ "titleOriginal"))
+      m     <- movie
+      id    <- m.id
+      title <- m.title
+    } yield (m, id, title)
     lazy val venueOwn = Option(showName).filter(_.nonEmpty).map(name => Film(id = None, title = name))
     linked match {
-      case Some((id, title, original)) if linkTrusted(showName, title, original) &&
-          entryRenamed(title, original, jsonText(movie \ "urlSlug"), jsonText(movie \ "thumbnailImage" \ "url")) =>
+      case Some((m, id, title)) if linkTrusted(showName, title, m.titleOriginal) &&
+          entryRenamed(title, m.titleOriginal, m.urlSlug, m.posterUrl) =>
         venueOwn.map(_ -> Some(id -> Renamed))
-      case Some((id, title, original)) if linkTrusted(showName, title, original) &&
-          entryGuessed(title, original, jsonText(movie \ "productionYear").flatMap(y => y.take(4).toIntOption),
-            (movie \ "duration").asOpt[Int].filter(_ > 0), names(movie \ "productionCountries")) =>
+      case Some((m, id, title)) if linkTrusted(showName, title, m.titleOriginal) &&
+          entryGuessed(title, m.titleOriginal, m.productionYear.flatMap(y => y.take(4).toIntOption),
+            m.duration.filter(_ > 0), names(m.productionCountries)) =>
         venueOwn.map(_ -> Some(id -> Guessed))
-      case Some((id, title, original)) if linkTrusted(showName, title, original) =>
+      case Some((m, id, title)) if linkTrusted(showName, title, m.titleOriginal) =>
         Some(Film(
           id             = Some(id),
           title          = title,
-          originalTitle  = original.filter(_ != title),
-          slug           = jsonText(movie \ "urlSlug"),
-          runtimeMinutes = (movie \ "duration").asOpt[Int].filter(_ > 0),
-          year           = jsonText(movie \ "productionYear").flatMap(y => y.take(4).toIntOption).filter(_ <= latestYear),
-          countries      = names(movie \ "productionCountries"),
-          genres         = names(movie \ "genres"),
-          director       = names(movie \ "directors"),
-          cast           = names(movie \ "actors"),
-          synopsis       = jsonText(movie \ "description").map(TextNormalization.stripHtmlKeepingParagraphs).filter(_.nonEmpty),
-          posterUrl      = jsonText(movie \ "thumbnailImage" \ "url"),
-          trailerUrl     = (movie \ "trailers").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(t => jsonText(t \ "url")).headOption,
-          ageRating      = (movie \ "contentRating" \ "minimumAge").asOpt[Int].flatMap(age => AgeRating.normalize(s"FSK $age"))
+          originalTitle  = m.titleOriginal.filter(_ != title),
+          slug           = m.urlSlug,
+          runtimeMinutes = m.duration.filter(_ > 0),
+          year           = m.productionYear.flatMap(y => y.take(4).toIntOption).filter(_ <= latestYear),
+          countries      = names(m.productionCountries),
+          genres         = names(m.genres),
+          director       = names(m.directors),
+          cast           = names(m.actors),
+          synopsis       = m.description.map(TextNormalization.stripHtmlKeepingParagraphs).filter(_.nonEmpty),
+          posterUrl      = m.posterUrl,
+          trailerUrl     = m.trailers.flatMap(_.url).headOption,
+          ageRating      = m.minimumAge.flatMap(age => AgeRating.normalize(s"FSK $age"))
         ) -> None)
       case _ => venueOwn.map(_ -> None)
     }
@@ -402,6 +401,5 @@ object KinoheldClient {
     }
 
 
-  private def names(js: JsLookupResult): Seq[String] =
-    js.asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(n => jsonText(n \ "name")).distinct
+  private def names(entries: Seq[KinoheldWire.Named]): Seq[String] = entries.flatMap(_.name).distinct
 }

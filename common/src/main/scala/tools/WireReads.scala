@@ -24,6 +24,10 @@ object WireReads {
   def allOrEmpty[A: Reads](name: String): Reads[Seq[A]] =
     lenient[Seq[A]](name).map(_.getOrElse(Nil))
 
+  /** The array at a nested `path` as `A`s (all of them or none, as `asOpt[Seq[A]]`), empty when any step is absent, null or no such array. */
+  def seqAtOrEmpty[A: Reads](path: JsPath): Reads[Seq[A]] =
+    lenientAt[Seq[A]](path).map(_.getOrElse(Nil))
+
   /** The array field `name` as `A`s, empty when it is absent, null or not an array (the field-named form of [[lenientSeq]]). */
   def lenientSeqOrEmpty[A: Reads](name: String): Reads[Seq[A]] =
     lenient[Seq[A]](name).map(_.getOrElse(Nil))
@@ -92,6 +96,16 @@ object WireReads {
   /** The field's array's FIRST element as a `T`; none when it is missing, no array, empty or its first is no `T`. */
   def firstOf[T: Reads](name: String): Reads[Option[T]] =
     inArray(name)(_.headOption.flatMap(_.asOpt[T])).map(_.flatten)
+
+  /** A JSON object's entries in the body's order, each value as an `A` (an entry whose value is no `A` dropped); not an object fails. */
+  def entries[A: Reads]: Reads[Seq[(String, A)]] =
+    Reads.JsObjectReads.map(_.fields.toSeq.flatMap((key, value) => value.asOpt[A].map(key -> _)))
+
+  /** A schema.org list field, one string or an array of them: the trimmed non-blank strings (a non-string element dropped),
+   *  empty when the field is absent or any other type. */
+  def trimmedStrings(field: String): Reads[Seq[String]] =
+    (__ \ field).readNullable(using lenientSeq[String].orElse(Reads.StringReads.map(Seq(_)))).orElse(Reads.pure(None))
+      .map(_.getOrElse(Nil).map(_.trim).filter(_.nonEmpty))
 
   /** The string at a nested `path`, trimmed; `None` when absent, not a string, or blank. */
   def trimmedTextAt(path: JsPath): Reads[Option[String]] =
