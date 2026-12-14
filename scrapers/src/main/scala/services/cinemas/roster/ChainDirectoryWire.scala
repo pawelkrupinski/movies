@@ -2,6 +2,7 @@ package services.cinemas.roster
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
+import services.cinemas.common.ChainVenueId
 import _root_.tools.WireReads.{lenient, lenientObject, lenientSeq, lenientSeqOrEmpty, trimmedText}
 
 /** The wire shapes of the chains' own venue lists (Helios, Cinema City, Multikino), as the chains send them. Every field
@@ -17,7 +18,7 @@ object ChainDirectoryWire {
   final case class Address(city: Option[String], address1: Option[String])
 
   /** One venue of Multikino's `showings/cinemas`: a group of the list is a letter of the alphabet. */
-  final case class MultikinoCinema(cinemaId: Option[String], cinemaName: Option[String])
+  final case class MultikinoCinema(venue: Option[ChainVenueId], cinemaName: Option[String])
 
   private given Reads[HeliosCinema] = (trimmedText("id") and trimmedText("city") and trimmedText("street") and lenient[Double]("latitude") and lenient[Double]("longitude"))(HeliosCinema.apply)
 
@@ -26,7 +27,7 @@ object ChainDirectoryWire {
   private given Reads[CinemaCityCinema] =
     (trimmedText("id") and lenientObject[Address]("addressInfo") and lenient[Double]("latitude") and lenient[Double]("longitude"))(CinemaCityCinema.apply)
 
-  private given Reads[MultikinoCinema] = (trimmedText("cinemaId") and trimmedText("cinemaName"))(MultikinoCinema.apply)
+  private given Reads[MultikinoCinema] = (trimmedText("cinemaId").map(_.map(ChainVenueId(_))) and trimmedText("cinemaName"))(MultikinoCinema.apply)
 
   /** The list is a JSON array of venues (a malformed one dropped on its own); any other body fails. */
   val heliosReads: Reads[Seq[HeliosCinema]] = lenientSeq[HeliosCinema]

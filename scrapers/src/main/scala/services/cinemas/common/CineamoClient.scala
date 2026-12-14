@@ -97,7 +97,7 @@ object CineamoClient {
     WireReads.trimmedText("premiereDate") and WireReads.trimmedText("trailerUrl") and WireReads.trimmedText("posterImageUrl") and
     WireReads.trimmedText("ageRating"))(WireContent.apply)
   private val Flags: Reads[Set[String]] =
-    Reads.JsObjectReads.map(_.fields.collect { case (name, JsBoolean(true)) => name }.toSet).orElse(Reads.pure(Set.empty[String]))
+    WireReads.entries[Boolean].map(_.collect { case (name, true) => name }.toSet).orElse(Reads.pure(Set.empty[String]))
   private[common] given Reads[WireShowing] = (WireReads.trimmedText("name") and WireReads.lenient[String]("state") and
     WireReads.lenient[String]("startDatetime") and WireReads.trimmedText("cineamoMovieId") and WireReads.trimmedText("onlineTicketUrl") and
     WireReads.trimmedText("subtitledLanguage") and WireReads.trimmedText("originalLanguage") and Flags and

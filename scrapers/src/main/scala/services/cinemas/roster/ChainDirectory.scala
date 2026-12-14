@@ -100,7 +100,7 @@ object ChainDirectory {
     override def warmUpUrl: Option[String] = Some(MultikinoClient.HomeUrl)
     def parse(body: String): Map[ChainVenueId, PublishedVenue] =
       Json.parse(body).as[Seq[ChainDirectoryWire.MultikinoCinema]](using ChainDirectoryWire.multikinoReads)
-        .flatMap(cinema => for { id <- cinema.cinemaId; town <- cinema.cinemaName } yield ChainVenueId(id) -> PublishedVenue(town, None))
+        .flatMap(cinema => for { id <- cinema.venue; town <- cinema.cinemaName } yield id -> PublishedVenue(town, None))
         .toMap
   }
 }

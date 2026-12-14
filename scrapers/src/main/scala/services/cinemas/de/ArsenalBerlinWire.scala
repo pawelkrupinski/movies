@@ -31,7 +31,12 @@ object ArsenalBerlinWire {
     lenientAt[Int](__ \ "pagination" \ "numberOfPages") and lenientSeqAt[Result](__ \ "list" \ "results")
   )(Documents.apply)
 
-  /** The documents of a calendar page; empty (no page count) when the body holds none. */
+  /** One entry of `content.colPos0`: its `content.data.documents`. */
+  private final case class Column(documents: Option[Documents])
+
+  private given Reads[Column] = lenientAt[Documents](__ \ "content" \ "data" \ "documents").map(Column(_))
+
+  /** The documents of a calendar page, those of `content.colPos0`'s first entry; empty (no page count) when the body holds none. */
   val documentsReads: Reads[Documents] =
-    lenientAt[Documents]((__ \ "content" \ "colPos0")(0) \ "content" \ "data" \ "documents").map(_.getOrElse(Documents(None, Nil)))
+    lenientSeqAt[Column](__ \ "content" \ "colPos0").map(_.headOption.flatMap(_.documents).getOrElse(Documents(None, Nil)))
 }

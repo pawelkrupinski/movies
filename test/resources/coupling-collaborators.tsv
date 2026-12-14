@@ -1161,6 +1161,7 @@ services.cinemas.common.ZyteFallback	collaborator
 services.cinemas.common.ZyteFetch	collaborator
 services.cinemas.common.ZyteOriginStatusException	collaborator
 services.cinemas.de.ArsenalBerlinClient	collaborator
+services.cinemas.de.ArsenalBerlinWire	data
 services.cinemas.de.GermanFeed	data
 services.cinemas.de.GermanSources	data
 services.cinemas.de.GermanSourcesData	collaborator
@@ -1373,6 +1374,7 @@ services.cinemas.pl.venues.WielkopolskieVenues	collaborator
 services.cinemas.pl.venues.ZachodniopomorskieVenues	collaborator
 services.cinemas.roster.AuditedVenue	data
 services.cinemas.roster.ChainDirectory	data
+services.cinemas.roster.ChainDirectoryWire	data
 services.cinemas.roster.CopiedFeedArchive	collaborator
 services.cinemas.roster.CopiedFeedDetector	collaborator
 services.cinemas.roster.DistinctVenuePairs	data
@@ -1588,6 +1590,7 @@ services.cinemas.us.RegalTheatreCodes	data
 services.cinemas.us.RegalVenues	data
 services.cinemas.us.RegalWire	collaborator
 services.cinemas.us.SquarespaceEventsClient	collaborator
+services.cinemas.us.SquarespaceEventsWire	collaborator
 services.cinemas.us.UsChainVenues	data
 services.cinemas.us.UsIds$package	data
 services.cinemas.us.UsIndependentVenues	data
