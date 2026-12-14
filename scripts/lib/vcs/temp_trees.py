@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 from typing import Callable, List
 
+from processes import machine
+
 OWNER_FILE = "owner.pid"
 
 
@@ -25,15 +27,7 @@ def abandoned_trees(porcelain: str, belongs: Callable[[str], bool], alive: Calla
 def pid_alive(text: str) -> bool:
     """Whether the process an owner file names lives (no pid named: it does not)."""
     pid = text.strip()
-    if not pid.isdigit():
-        return False
-    try:
-        os.kill(int(pid), 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True  # another user's process: it exists
-    return True
+    return pid.isdigit() and machine.output(["kill", "-0", pid])[0] == 0
 
 
 def sweep(porcelain: str, belongs: Callable[[str], bool], alive: Callable[[str], bool],
