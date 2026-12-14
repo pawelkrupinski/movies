@@ -82,5 +82,7 @@ class WireBatchTwoSpec extends AnyFlatSpec with Matchers {
     ImdbSearch.directingCreditsIn(fixture("test/resources/fixtures/imdb/directing_credits_nm0898288.json").as[ImdbSearchWire.Envelope].data.get) should not be empty
     Json.parse("""{"mainSearch":[],"name":3}""").as[ImdbSearchWire.Data] shouldBe ImdbSearchWire.Data(None, Some(ImdbSearchWire.Person(None)))
     Json.parse("""{"data":[]}""").as[ImdbSearchWire.Envelope] shouldBe ImdbSearchWire.Envelope(None)
+    fixture("test/resources/fixtures/imdb/name_search_denis_villeneuve.json").as[ImdbSearchWire.Envelope].data.flatMap(_.mainSearch) should not be empty
+    Json.parse("""{"data":{}}""").as[ImdbSearchWire.Envelope] shouldBe ImdbSearchWire.Envelope(Some(ImdbSearchWire.Data(None, None)))
   }
 }

@@ -79,17 +79,17 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
 
   /** The item ids a `list=search` query returned — empty when nothing matched. */
   private def searchHits(url: String): Seq[String] =
-    answered(url, "no query.search")(WikidataClient.searchHitIds)
+    answered(url, "no query.search")((search: WikidataWire.Search) => WikidataClient.searchHitIds(search))
 
   /** The `entities` a `wbgetentities` call returned, by item id. */
   private def entitiesOf(url: String): collection.Map[String, Entity] =
-    answered(url, "no entities")(WikidataClient.entityMap)
+    answered(url, "no entities")((entities: WikidataWire.Entities) => entities.entities)
 
   /** The body of `url`, read by `parse` (none: not the shape the API answers, `expected` saying what was missing); a
    *  failed read throws. `excerpt` caps how much of an unexpected body is quoted. */
-  private def answered[A](url: String, expected: String, excerpt: Int = Int.MaxValue)(parse: JsValue => Option[A]): A =
-    HttpRead.jsonObject(http, url, userAgent.header) { js =>
-      parse(js).fold(ReadOutcome.unexpectedBody(url, expected, js.toString.take(excerpt)))(ReadOutcome.Answered(_))
+  private def answered[W: Reads, A](url: String, expected: String, excerpt: Int = Int.MaxValue)(parse: W => Option[A]): A =
+    HttpRead.json(http, url, userAgent.header) { (answer: W) =>
+      parse(answer).fold(ReadOutcome.unexpectedBody(url, expected, answer.toString.take(excerpt)))(ReadOutcome.Answered(_))
     }.required
 
   /** The entities of `ids` with the `props` asked, none for no id (no request). */
@@ -154,7 +154,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
     if (WikidataClient.asksNothing(properties, values)) Map.empty
     else {
       val url = s"$SparqlBase?format=json&query=${quote(catalogueQuery(properties, values))}"
-      answered(url, "no results.bindings", excerpt = 300)(_.as[WikidataWire.Sparql].results.flatMap(_.bindings).map(statingItems))
+      answered(url, "no results.bindings", excerpt = 300)((sparql: WikidataWire.Sparql) => sparql.results.flatMap(_.bindings).map(statingItems))
     }
 
   /** A country item's ISO code (P297), asked once per client: a country's claims are megabytes, and few countries recur. */
@@ -167,7 +167,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
 
   /** The items a `wbsearchentities` search returned, with their labels. */
   private def entitySearch(url: String): Seq[(String, String)] =
-    answered(url, "no search")(WikidataClient.searchedItems)
+    answered(url, "no search")((finds: WikidataWire.Finds) => WikidataClient.searchedItems(finds))
 
   private def searchByFilmwebId(filmwebId: FilmwebId): Seq[String] = {
     val encoded = URLEncoder.encode(s"haswbstatement:P5032=$filmwebId", StandardCharsets.UTF_8)
@@ -261,15 +261,15 @@ object WikidataClient {
     (PRottenTomatoes, "rt", _.stripPrefix("m/")), (PMetacritic, "metacritic", _.stripPrefix("movie/")))
 
   /** The item ids a `list=search` response lists — none for a body without the search result. */
-  def searchHitIds(js: JsValue): Option[Seq[String]] =
-    js.as[WikidataWire.Search].query.flatMap(_.search).map(_.flatMap(_.title).filter(_.startsWith("Q")))
+  def searchHitIds(js: JsValue): Option[Seq[String]] = searchHitIds(js.as[WikidataWire.Search])
 
-  /** The `entities` of a `wbgetentities` response, by item id. */
-  private[enrichment] def entityMap(js: JsValue): Option[collection.Map[String, Entity]] = js.as[WikidataWire.Entities].entities
+  /** [[searchHitIds]] of a response already decoded. */
+  def searchHitIds(search: WikidataWire.Search): Option[Seq[String]] =
+    search.query.flatMap(_.search).map(_.flatMap(_.title).filter(_.startsWith("Q")))
 
   /** The (id, label) items of a `wbsearchentities` response. */
-  private[enrichment] def searchedItems(js: JsValue): Option[Seq[(String, String)]] =
-    js.as[WikidataWire.Finds].search.map(_.flatMap(hit => hit.id.map(_ -> hit.label.getOrElse(""))))
+  private[enrichment] def searchedItems(finds: WikidataWire.Finds): Option[Seq[(String, String)]] =
+    finds.search.map(_.flatMap(hit => hit.id.map(_ -> hit.label.getOrElse(""))))
 
   /** Whether a catalogue batch asks about nothing: no property or no value. */
   def asksNothing(properties: Seq[String], values: Seq[String]): Boolean = values.isEmpty || properties.isEmpty

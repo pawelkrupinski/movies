@@ -84,24 +84,24 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
 
   /** OMDb's single best `type=movie` match (`?t=`), with its director credits. */
   private def byTitle(title: String, year: Option[Int], key: String)(using Lookup): Option[Candidate] =
-    record(titleUrl(title, year, key)).flatMap(candidateFrom)
+    record[OmdbWire.Record](titleUrl(title, year, key)).flatMap(candidateFrom)
 
   private def directorWalk(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[ImdbId] = {
-    val hits = record(searchUrl(title, year, key)).toSeq.flatMap(OMDbClient.searchedImdbIds).take(MaxCandidates)
+    val hits = record[OmdbWire.Search](searchUrl(title, year, key)).toSeq.flatMap(OMDbClient.searchedImdbIds).take(MaxCandidates)
     OMDbClient.soleCorroborated(hits.flatMap(id => detail(id, key)), year, directors)
   }
 
   /** Full record for an imdb id (director credits + title + year). */
   private def detail(imdbId: ImdbId, key: String)(using Lookup): Option[Candidate] =
-    record(idUrl(imdbId, key)).flatMap(candidateFrom)
+    record[OmdbWire.Record](idUrl(imdbId, key)).flatMap(candidateFrom)
 
   /** One OMDb answer: its record, `None` when OMDb says it has none, and a throw for
    *  anything else (see [[OMDbClient.answer]]). */
-  private def record(url: String)(using lookup: Lookup): Option[JsObject] = {
+  private def record[W: Reads](url: String)(using lookup: Lookup): Option[W] = {
     val probe = probeOrRefuse(lookup.at)
     try {
       takeBudget(lookup)
-      val read = HttpRead.jsonObject(http, url)(answer(url, _)).toOptionOrThrow
+      val read = HttpRead.json(http, url)((answered: OmdbWire.Answer[W]) => answer(url, answered)).toOptionOrThrow
       // An answer — this probe's, or a read in flight since before the pause — means the key works.
       refusals.set(0)
       pausedUntil.set(None)
@@ -160,8 +160,8 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
 
 object OMDbClient {
   /** The distinct imdb ids a title-search answer lists. */
-  private[enrichment] def searchedImdbIds(js: JsObject): Seq[ImdbId] =
-    js.as[OmdbWire.Search].hits.flatMap(_.imdbId).filter(_.value.startsWith("tt")).distinct
+  private[enrichment] def searchedImdbIds(search: OmdbWire.Search): Seq[ImdbId] =
+    search.hits.flatMap(_.imdbId).filter(_.value.startsWith("tt")).distinct
 
   /** The one candidate whose director corroborates `directors` in a year `year` does not contradict; accept ONLY
    *  then — the same "never guess among several" rule as `ImdbClient.soleDirectorMatch`. */
@@ -222,12 +222,12 @@ object OMDbClient {
       Some(new BudgetSpentException(ask, retryAt, java.time.Duration.between(at, retryAt).toMillis.max(0L).millis))
   }
 
-  private[enrichment] def answer(url: String, js: JsObject): ReadOutcome[JsObject] =
-    js.as[OmdbWire.Envelope] match {
-      case OmdbWire.Envelope(Some("True"), _) => ReadOutcome.Answered(js)
+  private[enrichment] def answer[W](url: String, answered: OmdbWire.Answer[W]): ReadOutcome[W] =
+    answered.envelope match {
+      case OmdbWire.Envelope(Some("True"), _) => ReadOutcome.Answered(answered.body)
       case OmdbWire.Envelope(_, Some(error)) if NoneErrors.contains(error) => ReadOutcome.none(s"OMDb: $error")
       case OmdbWire.Envelope(_, error) =>
-        ReadOutcome.unexpectedBody(url, s"OMDb error ${error.getOrElse("(none given)")}", js.toString)
+        ReadOutcome.unexpectedBody(url, s"OMDb error ${error.getOrElse("(none given)")}", answered.envelope.toString)
     }
 
   /** One OMDb film candidate — imdb id + (normalised-later) title, year, directors. */
@@ -235,8 +235,10 @@ object OMDbClient {
 
   /** Parse a `?t=` / `?i=` movie record into a Candidate; None unless OMDb said
    *  Response:"True" and carried a `tt…` id. */
-  private[enrichment] def candidateFrom(js: JsValue): Option[Candidate] = {
-    val record = js.as[OmdbWire.Record]
+  private[enrichment] def candidateFrom(js: JsValue): Option[Candidate] = candidateFrom(js.as[OmdbWire.Record])
+
+  /** [[candidateFrom]] of a record already decoded. */
+  private[enrichment] def candidateFrom(record: OmdbWire.Record): Option[Candidate] = {
     record.imdbId.filter(_ => record.response.contains("True")).filter(_.value.startsWith("tt")).map { id =>
       Candidate(
         imdbId    = id,

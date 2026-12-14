@@ -28,17 +28,17 @@ final class ImdbSearch(http: HttpFetch) {
       .flatMap(person => graphQlData(directingCreditsBody(person)).fold(Seq.empty[ImdbId])(directingCreditsIn)).distinct
 
   /** A GraphQL answer's `data` object, whatever it holds; a body that is not GraphQL's `{"data":…}` throws. */
-  private def graphQlData(query: String): Option[JsObject] =
-    HttpRead.postJsonObject(http, ImdbClient.Endpoint, query)(dataOf).toOptionOrThrow
+  private def graphQlData(query: String): Option[ImdbSearchWire.Data] =
+    HttpRead.postJson(http, ImdbClient.Endpoint, query)(dataOf).toOptionOrThrow
 
-  private def mainSearch(query: String): Option[JsObject] = graphQlData(query).filter(_.as[ImdbSearchWire.Data].mainSearch.isDefined)
+  private def mainSearch(query: String): Option[ImdbSearchWire.Data] = graphQlData(query).filter(_.mainSearch.isDefined)
 }
 
 object ImdbSearch {
   /** A GraphQL answer's `data` object: an answer without one is an unexpected body. */
-  def dataOf(js: JsObject): ReadOutcome[JsObject] = js.as[ImdbSearchWire.Envelope].data match {
+  def dataOf(envelope: ImdbSearchWire.Envelope): ReadOutcome[ImdbSearchWire.Data] = envelope.data match {
     case Some(data) => ReadOutcome.Answered(data)
-    case None       => ReadOutcome.unexpectedBody(ImdbClient.Endpoint, "no GraphQL data", js.toString)
+    case None       => ReadOutcome.unexpectedBody(ImdbClient.Endpoint, "no GraphQL data", envelope.toString)
   }
 
   /** One title IMDb's own search found: its id, display title, year and IMDb's type for it ("movie", "short", …). */
@@ -56,7 +56,7 @@ object ImdbSearch {
   def titleSearchBody(text: String): String =
     Json.stringify(Json.obj("query" -> TitleSearchQuery, "variables" -> Json.obj("text" -> text, "first" -> TitleSearchResults)))
   /** The film-like titles a [[titleSearchBody]] answer's `data` lists, in IMDb's order. */
-  def searchedTitlesIn(data: JsObject): Seq[SearchedTitle] =
+  def searchedTitlesIn(data: ImdbSearchWire.Data): Seq[SearchedTitle] =
     entitiesIn(data).flatMap { entity =>
       for {
         id    <- entity.id.filter(_.startsWith("tt"))
@@ -66,21 +66,21 @@ object ImdbSearch {
     }.distinctBy(_.id)
 
   /** The entities a `mainSearch` answer's `data` lists, in IMDb's order. */
-  private def entitiesIn(data: JsObject): Seq[ImdbSearchWire.Entity] =
-    data.as[ImdbSearchWire.Data].mainSearch.flatMap(_.edges).getOrElse(Nil).flatMap(_.node.flatMap(_.entity))
+  private def entitiesIn(data: ImdbSearchWire.Data): Seq[ImdbSearchWire.Entity] =
+    data.mainSearch.flatMap(_.edges).getOrElse(Nil).flatMap(_.node.flatMap(_.entity))
 
   private val NameSearchQuery = "query NameSearch($text:String!){mainSearch(first:3, options:{searchTerm:$text, type:NAME}){edges{node{entity{... on Name{id}}}}}}"
   def nameSearchBody(name: String): String = Json.stringify(Json.obj("query" -> NameSearchQuery, "variables" -> Json.obj("text" -> name)))
   /** The people a [[nameSearchBody]] answer's `data` lists, in IMDb's order. */
-  def peopleIn(data: JsObject): Seq[ImdbPersonId] =
+  def peopleIn(data: ImdbSearchWire.Data): Seq[ImdbPersonId] =
     entitiesIn(data).flatMap(_.id).filter(_.startsWith("nm")).map(ImdbPersonId(_))
 
   private val DirectingCreditsQuery = "query DirectingCredits($id:ID!){name(id:$id){credits(first:100, filter:{categories:[\"director\"]})" +
     "{edges{node{title{id titleType{id}}}}}}}"
   def directingCreditsBody(personId: ImdbPersonId): String = ImdbClient.askingId(DirectingCreditsQuery, personId.value)
   /** The film-like titles a [[directingCreditsBody]] answer's `data` credits the person with directing. */
-  def directingCreditsIn(data: JsObject): Seq[ImdbId] =
-    data.as[ImdbSearchWire.Data].name.flatMap(_.credits).flatMap(_.edges).getOrElse(Nil).flatMap(_.node.flatMap(_.title)).flatMap { title =>
+  def directingCreditsIn(data: ImdbSearchWire.Data): Seq[ImdbId] =
+    data.name.flatMap(_.credits).flatMap(_.edges).getOrElse(Nil).flatMap(_.node.flatMap(_.title)).flatMap { title =>
       title.id.filter(_ => title.titleType.flatMap(_.id).exists(IdentityTitleTypes)).map(ImdbId(_))
     }.distinct
 }

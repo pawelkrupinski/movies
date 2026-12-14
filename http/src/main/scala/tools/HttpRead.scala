@@ -2,7 +2,7 @@ package tools
 
 import scala.util.control.NonFatal
 
-import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
+import play.api.libs.json.{JsArray, JsError, JsObject, JsValue, Json, Reads}
 
 /**
  * The read every client makes through [[HttpFetch]], returning a [[ReadOutcome]] instead
@@ -26,15 +26,16 @@ import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
  *  - a page that must be there (a listing, a day page): `HttpRead.page(fetch, url)` (or `postPage` /
  *    `pageBytes`) — the body, and a throw for anything else, so the scrape fails loudly;
  *  - a page that may legitimately be gone (a rating page): `pageOrNone(fetch, url)` — `None` only on 404/410;
- *  - a body to parse: `html(fetch, url, PageMarker("…"))`, `jsonObject` / `jsonArray` / `postJsonObject`,
- *    or `text`, with a parser that answers a [[ReadOutcome]]:
+ *  - a body to parse: `html(fetch, url, PageMarker("…"))`, `json` / `postJson` (the body decoded at once into the
+ *    caller's wire class, CLAUDE.md "JSON is decoded into classes"), or `text`, with a parser that answers a [[ReadOutcome]]:
  *    {{{
- *    HttpRead.jsonObject(http, url) { o =>
- *      if ((o \ "results").asOpt[Seq[JsValue]].forall(_.isEmpty)) ReadOutcome.none("no results")
- *      else ReadOutcome.Answered(parse(o))
+ *    HttpRead.json(http, url) { (found: SearchWire) =>
+ *      if (found.results.isEmpty) ReadOutcome.none("no results")
+ *      else ReadOutcome.Answered(toDomain(found))
  *    }.toOptionOrThrow   // the bridge for an Option-returning client: Failed throws
  *    }}}
- *  - a JSON object whose empty body means "none" (Filmweb's 204): `jsonObjectUnlessEmpty`;
+ *  - a JSON object whose empty body means "none" (Filmweb's 204): `jsonUnlessEmpty`;
+ *  - the raw `jsonObject` / `jsonArray`: Spektrix's alone, until its parser decodes into wire classes;
  *  - a venue detail page: `DetailFetchOutcome.page`, not this.
  *
  * Do NOT wrap a read or its parse in `Try(…).toOption` / `.getOrElse(Nil)`: `NoSwallowedFailureSpec`
@@ -104,33 +105,64 @@ object HttpRead {
       else unexpected(url, s"no '${marker.value}' in the page", body)
     }
 
+  /** A JSON endpoint whose root is an object, decoded at once into the caller's wire class `W` (CLAUDE.md, "JSON is
+   *  decoded into classes"), then handed to `parse`. The transport checks are [[jsonObject]]'s: a challenge page, a body
+   *  that is not JSON (told to the fetch chain as unexpected content when it is markup), a root that is not an object --
+   *  checked here, since a `W` of lenient fields would read an array as all-unknown -- and an object that does not
+   *  decode as a `W` are an unexpected body, and so is a `parse` that throws. */
+  def json[W: Reads, A](fetch: HttpFetch, url: String, headers: Map[String, String] = Map.empty)
+                       (parse: W => ReadOutcome[A]): ReadOutcome[A] =
+    readReply(fetch, url, headers)(decodedReply(fetch, url, _)(parse))
+
+  /** [[json]] for an endpoint queried by POST (GraphQL). */
+  def postJson[W: Reads, A](fetch: HttpFetch, url: String, body: String, contentType: String = "application/json")
+                           (parse: W => ReadOutcome[A]): ReadOutcome[A] =
+    ReadOutcome.of(fetch.postReply(url, body, contentType)).flatMap(checked(url, _)(decodedReply(fetch, url, _)(parse)))
+
+  /** [[json]] for an endpoint that answers an EMPTY body when it has nothing (Filmweb: 204 for an unknown film): that is
+   *  [[ReadOutcome.none]] with `whenEmpty`, never an unexpected body. */
+  def jsonUnlessEmpty[W: Reads, A](fetch: HttpFetch, url: String, whenEmpty: String)
+                                  (parse: W => ReadOutcome[A]): ReadOutcome[A] =
+    readReply(fetch, url, Map.empty) { reply =>
+      if (reply.body.isEmpty) ReadOutcome.none(whenEmpty) else decodedReply(fetch, url, reply)(parse)
+    }
+
+  private def decodedReply[W: Reads, A](fetch: HttpFetch, url: String, reply: HttpReply)(parse: W => ReadOutcome[A]): ReadOutcome[A] = {
+    noteMarkup(fetch, url, reply)
+    ChallengePage.detect(reply.body) match {
+      case Some(challenge) => unexpected(url, s"a $challenge challenge page where JSON was expected", reply.body)
+      case None            => decoded[W](reply.body).fold(why => unexpected(url, why, reply.body), parse)
+    }
+  }
+
+  /** `body`'s object decoded as a `W`, or why it is not one: not JSON, a root that is not an object, or an object of
+   *  another shape (the paths that did not read). */
+  private def decoded[W: Reads](body: String): Either[String, W] =
+    (try Right(Json.parse(body).validate[W](using objectRoot[W])) catch { case NonFatal(e) => Left(s"not JSON (${e.getClass.getSimpleName})") })
+      .flatMap(_.asEither.left.map(errors => s"JSON not of the expected shape (${JsError.toJson(errors).toString.take(200)})"))
+
+  /** A `W` read from a JSON object only: any other root fails as "JSON root is not an object". */
+  private def objectRoot[W: Reads]: Reads[W] =
+    Reads(js => Reads.JsObjectReads.reads(js).fold(_ => JsError("JSON root is not an object"), summon[Reads[W]].reads))
+
+  private def noteMarkup(fetch: HttpFetch, url: String, reply: HttpReply): Unit =
+    MarkupBody.unexpectedForJson(reply) match {
+      case true  => fetch.noteUnexpectedContent(url, reply.answeredBy)
+      case false => ()
+    }
+
   /** A JSON endpoint whose root is an object. */
   def jsonObject[A](fetch: HttpFetch, url: String, headers: Map[String, String] = Map.empty)
                    (parse: JsObject => ReadOutcome[A]): ReadOutcome[A] =
-    json[JsObject, A](fetch, url, headers, "an object") { case o: JsObject => o } (parse)
+    rooted[JsObject, A](fetch, url, headers, "an object") { case o: JsObject => o } (parse)
 
   /** A JSON endpoint whose root is an array. An empty array is NOT absent by itself —
    *  only the caller knows whether `[]` means "none" ([[ReadOutcome.none]]) for its API. */
   def jsonArray[A](fetch: HttpFetch, url: String, headers: Map[String, String] = Map.empty)
                   (parse: JsArray => ReadOutcome[A]): ReadOutcome[A] =
-    json[JsArray, A](fetch, url, headers, "an array") { case a: JsArray => a } (parse)
+    rooted[JsArray, A](fetch, url, headers, "an array") { case a: JsArray => a } (parse)
 
-  /** A JSON endpoint queried by POST (GraphQL) whose root is an object. */
-  def postJsonObject[A](fetch: HttpFetch, url: String, body: String, contentType: String = "application/json")
-                       (parse: JsObject => ReadOutcome[A]): ReadOutcome[A] =
-    ReadOutcome.of(fetch.postReply(url, body, contentType)).flatMap(checked(url, _)(jsonOf(fetch, url, _, "an object")(ObjectRoot)(parse)))
-
-  /** A JSON endpoint whose root is an object, and which answers an EMPTY body when it has nothing (Filmweb: 204 for an
-   *  unknown film): that is [[ReadOutcome.none]] with `whenEmpty`, never an unexpected body. */
-  def jsonObjectUnlessEmpty[A](fetch: HttpFetch, url: String, whenEmpty: String)
-                              (parse: JsObject => ReadOutcome[A]): ReadOutcome[A] =
-    readReply(fetch, url, Map.empty) { reply =>
-      if (reply.body.isEmpty) ReadOutcome.none(whenEmpty) else jsonOf(fetch, url, reply, "an object")(ObjectRoot)(parse)
-    }
-
-  private val ObjectRoot: PartialFunction[JsValue, JsObject] = { case o: JsObject => o }
-
-  private def json[R <: JsValue, A](fetch: HttpFetch, url: String, headers: Map[String, String], rootName: String)
+  private def rooted[R <: JsValue, A](fetch: HttpFetch, url: String, headers: Map[String, String], rootName: String)
                                    (root: PartialFunction[JsValue, R])(parse: R => ReadOutcome[A]): ReadOutcome[A] =
     readReply(fetch, url, headers)(jsonOf(fetch, url, _, rootName)(root)(parse))
 
@@ -139,10 +171,7 @@ object HttpRead {
    *  fails as before. */
   private def jsonOf[R <: JsValue, A](fetch: HttpFetch, url: String, reply: HttpReply, rootName: String)
                                      (root: PartialFunction[JsValue, R])(parse: R => ReadOutcome[A]): ReadOutcome[A] = {
-    MarkupBody.unexpectedForJson(reply) match {
-      case true  => fetch.noteUnexpectedContent(url, reply.answeredBy)
-      case false => ()
-    }
+    noteMarkup(fetch, url, reply)
     asJson(url, reply.body, rootName)(root)(parse)
   }
 

@@ -61,7 +61,7 @@ class KinoKreskaClient(
    *  white scrape instead of a red one. Only the envelope's own empty answer (`status: 0`,
    *  no `items`, `allItemsAmount: 0`) is a week with nothing scheduled. */
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
-    HttpRead.postJsonObject(http, TermsUrl, PostBody, "application/x-www-form-urlencoded")(envelope => listingOf(envelope.as[KinoKreskaWire.Envelope], envelope.toString, cinema)).required
+    HttpRead.postJson(http, TermsUrl, PostBody, "application/x-www-form-urlencoded")((envelope: KinoKreskaWire.Envelope) => listingOf(envelope, envelope.toString, cinema)).required
 }
 
 object KinoKreskaClient {

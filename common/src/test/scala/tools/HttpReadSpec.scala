@@ -2,7 +2,7 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json.{JsArray, JsObject}
+import play.api.libs.json.{JsArray, JsObject, Json, Reads}
 
 /**
  * A 2xx is not an answer until its body is the content the endpoint serves. These bodies
@@ -38,6 +38,55 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
   private def failedBody(outcome: ReadOutcome[?]): String = outcome match {
     case Failed(ReadFailure.UnexpectedBody(e)) => e.getMessage
     case other => fail(s"expected an unexpected-body failure, got $other")
+  }
+
+  /** A caller's wire class: a required name and an optional count. A wire class of lenient fields only would read an array
+   *  root as all-unknown, so the root's type is checked first. */
+  private final case class Probe(name: String, count: Option[Int])
+  private given Reads[Probe] = Json.reads[Probe]
+
+  private final case class Lenient(name: Option[String])
+  private given Reads[Lenient] = Json.reads[Lenient]
+
+  "json" should "refuse an array root even for a wire class every field of which is optional" in {
+    failedBody(HttpRead.json(answering("[]"), url)((l: Lenient) => Answered(l))) should include("not an object")
+  }
+
+  it should "decode the body into the caller's wire class, an optional field absent included" in {
+    HttpRead.json(answering("""{"name":"a","count":2}"""), url)((p: Probe) => Answered(p)) shouldBe Answered(Probe("a", Some(2)))
+    HttpRead.json(answering("""{"name":"a"}"""), url)((p: Probe) => Answered(p)) shouldBe Answered(Probe("a", None))
+  }
+
+  it should "fail, naming the field, when the JSON is of another shape: a mistyped field, a missing one, a root that is not an object" in {
+    failedBody(HttpRead.json(answering("""{"name":"a","count":"two"}"""), url)((p: Probe) => Answered(p))) should include("count")
+    failedBody(HttpRead.json(answering("""{"count":1}"""), url)((p: Probe) => Answered(p))) should include("name")
+    failedBody(HttpRead.json(answering("""[{"name":"a"}]"""), url)((p: Probe) => Answered(p))) should include("not an object")
+  }
+
+  it should "fail on a body that is not JSON, a challenge page, and a parser that throws" in {
+    failedBody(HttpRead.json(answering("<html><body>Service unavailable</body></html>"), url)((p: Probe) => Answered(p))) should include("not JSON")
+    failedBody(HttpRead.json(answering(CloudflareChallenge), url)((p: Probe) => Answered(p))) should include("Cloudflare")
+    failedBody(HttpRead.json(answering("""{"name":"a"}"""), url)((_: Probe) => throw new IllegalStateException("boom"))) should include("parser threw")
+  }
+
+  it should "read a typed 404 as absent and a 503 as failed" in {
+    HttpRead.json(throwing(new HttpStatusException(404, "GET", url, None)), url)((p: Probe) => Answered(p)) shouldBe a[Absent]
+    HttpRead.json(throwing(new HttpStatusException(503, "GET", url, None)), url)((p: Probe) => Answered(p)) shouldBe a[Failed]
+  }
+
+  "postJson" should "check and decode a POSTed answer like a GET one" in {
+    val graphQl = new HttpFetch {
+      def get(u: String): String = fail("no GET")
+      def post(u: String, body: String, contentType: String): String = if (body.contains("ok")) """{"name":"data"}""" else "<html/>"
+    }
+    HttpRead.postJson(graphQl, url, "ok")((p: Probe) => Answered(p.name)) shouldBe Answered("data")
+    HttpRead.postJson(graphQl, url, "x")((p: Probe) => Answered(p)) shouldBe a[Failed]
+  }
+
+  "jsonUnlessEmpty" should "answer none for an empty body and decode any other" in {
+    HttpRead.jsonUnlessEmpty(answering(""), url, "nothing")((p: Probe) => Answered(p)) shouldBe ReadOutcome.none("nothing")
+    HttpRead.jsonUnlessEmpty(answering("""{"name":"a"}"""), url, "nothing")((p: Probe) => Answered(p.name)) shouldBe Answered("a")
+    failedBody(HttpRead.jsonUnlessEmpty(answering("<html/>"), url, "nothing")((p: Probe) => Answered(p))) should include("not JSON")
   }
 
   "jsonArray" should "hand a JSON array to the parser" in {
@@ -148,15 +197,6 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   it should "mask credentials in the explained failure" in {
     HttpRead.jsonArray(answering("<html/>"), url)(Answered(_)).explain should not include "secret"
-  }
-
-  "postJsonObject" should "check a POSTed answer like a GET one" in {
-    val graphQl = new HttpFetch {
-      def get(u: String): String = fail("no GET")
-      def post(u: String, body: String, contentType: String): String = if (body.contains("ok")) """{"data":{}}""" else "<html/>"
-    }
-    HttpRead.postJsonObject(graphQl, url, "ok")(o => Answered(o.keys)) shouldBe Answered(Set("data"))
-    HttpRead.postJsonObject(graphQl, url, "x")(o => Answered(o)) shouldBe a[Failed]
   }
 
   "page" should "return a page, rethrow a 404 as the original status, and refuse a challenge" in {

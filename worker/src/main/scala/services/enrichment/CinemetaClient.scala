@@ -4,7 +4,6 @@ import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-import play.api.libs.json.*
 import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
@@ -39,7 +38,7 @@ class CinemetaClient(http: HttpFetch) {
 
   private def resolveTitle(title: String, year: Option[Int]): Option[ImdbId] = {
     val url = searchUrl(title)
-    HttpRead.jsonObject(http, url)(metasOf(url, _)).toOptionOrThrow.flatMap { metas =>
+    HttpRead.json(http, url)(metasOf(url, _)).toOptionOrThrow.flatMap { metas =>
       metas.iterator.flatMap(m => candidate(m)).find(c => corroborated(c, title, year)).map(_.imdbId)
     }
   }
@@ -72,11 +71,11 @@ object CinemetaClient {
 
   /** The catalogue's `metas`: an empty array is Cinemeta's "no such film"; a document
    *  without one is not the catalogue answering. */
-  private[enrichment] def metasOf(url: String, js: JsObject): ReadOutcome[Seq[CinemetaWire.Meta]] =
-    js.as[CinemetaWire.Catalogue].metas match {
+  private[enrichment] def metasOf(url: String, catalogue: CinemetaWire.Catalogue): ReadOutcome[Seq[CinemetaWire.Meta]] =
+    catalogue.metas match {
       case Some(metas) if metas.isEmpty => ReadOutcome.none("Cinemeta: no metas")
       case Some(metas)                  => ReadOutcome.Answered(metas)
-      case None                         => ReadOutcome.unexpectedBody(url, "no 'metas' array", js.toString)
+      case None                         => ReadOutcome.unexpectedBody(url, "no 'metas' array", catalogue.toString)
     }
 
   def searchUrl(title: String): String =

@@ -30,22 +30,15 @@ class ImdbClient(http: HttpFetch) {
    *  caller must be able to tell "no rating" from "we never found out": see
    *  [[tools.ReadOutcome]] and the 2026-07-30 IMDb outage it documents. */
   def lookup(imdbId: ImdbId): Option[Double] =
-    graphQl(askingId(RatingQuery, imdbId.value)).flatMap(js => ratingOf(js.as[ImdbWire.Answer]))
+    graphQl(askingId(RatingQuery, imdbId.value)).flatMap(ratingOf)
 
   /** POST one GraphQL query and return its response. `None` when IMDb answered that it
    *  has no such title (a 404, or `data.title` null); a response that is not GraphQL's
    *  `{"data":…}` object — a CDN error page relayed as a 200, a bare `{"errors":…}` —
    *  throws: it used to be parsed in `Try(...).toOption`, which read a page that is not
    *  IMDb's answer as "no rating". */
-  private def graphQl(query: String): Option[JsObject] =
-    HttpRead.postJsonObject(http, Endpoint, query)(titleAnswer).toOptionOrThrow
-
-  private def titleAnswer(js: JsObject): ReadOutcome[JsObject] =
-    js.as[ImdbWire.Answer] match {
-      case ImdbWire.Answer(Some(ImdbWire.Data(Some(_)))) => ReadOutcome.Answered(js)
-      case ImdbWire.Answer(Some(_))                      => ReadOutcome.none("IMDb has no such title")
-      case ImdbWire.Answer(None)                         => ReadOutcome.unexpectedBody(Endpoint, "no GraphQL data", js.toString)
-    }
+  private def graphQl(query: String): Option[ImdbWire.Answer] =
+    HttpRead.postJson(http, Endpoint, query)(titleAnswer).toOptionOrThrow
 
   def parseRating(body: String): Option[Double] = ratingOf(Json.parse(body).as[ImdbWire.Answer])
 
@@ -68,7 +61,7 @@ class ImdbClient(http: HttpFetch) {
    *  rows where the cinema-side synopsis was short or missing, producing
    *  inappropriate English blurbs for Polish films. */
   def details(imdbId: ImdbId): Option[ImdbClient.Details] =
-    graphQl(askingId(DetailsQuery, imdbId.value)).map(js => detailsOf(js.as[ImdbWire.Answer]))
+    graphQl(askingId(DetailsQuery, imdbId.value)).map(detailsOf)
 
   def parseDetails(body: String): ImdbClient.Details = detailsOf(Json.parse(body).as[ImdbWire.Answer])
 
@@ -100,7 +93,7 @@ class ImdbClient(http: HttpFetch) {
 
   def findId(title: String, year: Option[Int], directors: Set[String]): Option[ImdbId] =
     if (title.trim.isEmpty) None
-    else suggestions(title).flatMap(js => bestSuggestion(js.as[ImdbWire.Suggestions], title, year).orElse(disambiguateByDirector(js, directors)))
+    else suggestions(title).flatMap(answer => bestSuggestion(answer, title, year).orElse(disambiguateByDirector(answer, directors)))
 
   /** The IMDb ids of the first [[ImdbClient.SuggestedMovies]] films IMDb's suggestion endpoint suggests for
    *  `title`, in IMDb's order — whatever title it DISPLAYS them under: it matches a query against a film's
@@ -111,7 +104,7 @@ class ImdbClient(http: HttpFetch) {
    *  that is not JSON — it is no answer, and an empty list here is stored as one. */
   def suggestedIds(title: String): Seq[ImdbId] =
     if (title.trim.isEmpty) Nil
-    else suggestions(title).toSeq.flatMap(js => ImdbClient.suggested(movieSuggestions(js)))
+    else suggestions(title).toSeq.flatMap(answer => ImdbClient.suggested(moviesIn(answer)))
 
   /** IMDb's movie suggestions for `title`, as read: empty for a blank title; a failed read throws. */
   private[services] def suggestedMovies(title: String): Seq[Suggestion] = suggestionsFor(title).movies
@@ -119,25 +112,22 @@ class ImdbClient(http: HttpFetch) {
   /** IMDb's suggestions for `title` as read — its movies, and the directors among the people it suggests — from one
    *  request: empty for a blank title; a failed read throws. */
   private[services] def suggestionsFor(title: String): Suggested =
-    if (title.trim.isEmpty) Suggested(Nil, Nil) else suggestions(title).fold(Suggested(Nil, Nil))(suggestedIn)
+    if (title.trim.isEmpty) Suggested(Nil, Nil) else suggestions(title).fold(Suggested(Nil, Nil))(suggestedOf)
 
   /** Every title IMDb lists `imdbId` under: its title, its original and its AKAs, in IMDb's order. Empty for a
    *  title IMDb does not have; a failed read throws. */
-  def titlesOf(imdbId: ImdbId): Seq[String] = graphQl(titlesQueryBody(imdbId)).fold(Seq.empty[String])(titlesIn)
+  def titlesOf(imdbId: ImdbId): Seq[String] = graphQl(titlesQueryBody(imdbId)).fold(Seq.empty[String])(answer => titlesIn(answer))
 
   /** IMDb's record of `imdbId` as the identity measures read it ([[identityRecordIn]]); `None` when IMDb has no such
    *  title; a failed read throws. */
   def identityRecord(imdbId: ImdbId): Option[services.identity.measures.Film] =
-    graphQl(ImdbClient.identityRecordBody(imdbId)).flatMap(ImdbClient.identityRecordIn)
+    graphQl(ImdbClient.identityRecordBody(imdbId)).flatMap(answer => ImdbClient.identityRecordIn(answer))
 
   /** The suggestion endpoint's answer for `title`: an object carrying its `d` array
    *  (empty when IMDb knows nothing by that name). Anything else is a failed read. */
-  private def suggestions(title: String): Option[JsObject] = {
+  private def suggestions(title: String): Option[ImdbWire.Suggestions] = {
     val url = suggestionUrl(title)
-    HttpRead.jsonObject(http, url) { js =>
-      if (js.as[ImdbWire.Suggestions].d.isDefined) ReadOutcome.Answered(js)
-      else ReadOutcome.unexpectedBody(url, "no suggestion array 'd'", js.toString)
-    }.toOptionOrThrow
+    HttpRead.json(http, url)(suggestionsAnswer(url, _)).toOptionOrThrow
   }
 
   /** Director-based fallback: when `parseSuggestions` finds no title match (the
@@ -150,9 +140,9 @@ class ImdbClient(http: HttpFetch) {
    *  Returns None when 0 or multiple candidates match — never guesses.
    *  Requires director data on the IMDb side; skips candidates with empty director
    *  lists so an undocumented entry doesn't accidentally match. */
-  private def disambiguateByDirector(js: JsValue, directors: Set[String]): Option[ImdbId] =
+  private def disambiguateByDirector(answer: ImdbWire.Suggestions, directors: Set[String]): Option[ImdbId] =
     if (directors.isEmpty) None
-    else ImdbClient.soleDirectorMatch(suggested(movieSuggestions(js)).map(id => id -> details(id)), directors)
+    else ImdbClient.soleDirectorMatch(suggested(moviesIn(answer)).map(id => id -> details(id)), directors)
 
   /** Parse the IMDb suggestion JSON. See `findId` for the matching rules.
    *  Public for testability — the parsing has enough corner cases (non-tt
@@ -296,8 +286,11 @@ object ImdbClient {
   def identityRecordId(body: String): Option[ImdbId] = idAsked(IdentityRecordQuery, body).map(ImdbId(_))
   /** An [[IdentityRecordQuery]] answer as the identity measures read a film; `None` when IMDb has no such title. Its
    *  directors and countries are unknown, not "none", when the answer carries no credits or countries at all. */
-  def identityRecordIn(js: JsValue): Option[services.identity.measures.Film] = {
-    val title    = ImdbWire.titleOf(js.as[ImdbWire.Answer])
+  def identityRecordIn(js: JsValue): Option[services.identity.measures.Film] = identityRecordIn(js.as[ImdbWire.Answer])
+
+  /** [[identityRecordIn]] of an answer already decoded. */
+  def identityRecordIn(answer: ImdbWire.Answer): Option[services.identity.measures.Film] = {
+    val title    = ImdbWire.titleOf(answer)
     val titles   = titlesOf(title)
     val own      = title.titleText.flatMap(_.text).filter(_.trim.nonEmpty).orElse(titles.headOption)
     val directed = title.principalCredits.map(creditedNames(_, "director").filter(_.trim.nonEmpty).distinct)
@@ -316,7 +309,10 @@ object ImdbClient {
   }
 
   /** The titles a [[TitlesQuery]] answer lists, each once. */
-  def titlesIn(js: JsValue): Seq[String] = titlesOf(ImdbWire.titleOf(js.as[ImdbWire.Answer]))
+  def titlesIn(js: JsValue): Seq[String] = titlesIn(js.as[ImdbWire.Answer])
+
+  /** [[titlesIn]] of an answer already decoded. */
+  def titlesIn(answer: ImdbWire.Answer): Seq[String] = titlesOf(ImdbWire.titleOf(answer))
 
   private def titlesOf(title: ImdbWire.Title): Seq[String] =
     (title.titleText.flatMap(_.text).toSeq ++ title.originalTitleText.flatMap(_.text) ++
@@ -396,7 +392,20 @@ object ImdbClient {
   private[services] def suggestedIn(js: JsValue): Suggested = suggestedOf(js.as[ImdbWire.Suggestions])
   /** A suggestion answer's movies and directors, from the body as IMDb sent it. */
   private[services] def suggestedInBody(body: String): Suggested = suggestedOf(Json.parse(body).as[ImdbWire.Suggestions])
-  private def suggestedOf(answer: ImdbWire.Suggestions): Suggested = Suggested(moviesIn(answer), directorsIn(answer))
+  private[enrichment] def suggestedOf(answer: ImdbWire.Suggestions): Suggested = Suggested(moviesIn(answer), directorsIn(answer))
+
+  /** A GraphQL answer about one title: it, none when IMDb has no such title, and an unexpected body without `data`. */
+  private[enrichment] def titleAnswer(answer: ImdbWire.Answer): ReadOutcome[ImdbWire.Answer] =
+    answer match {
+      case ImdbWire.Answer(Some(ImdbWire.Data(Some(_)))) => ReadOutcome.Answered(answer)
+      case ImdbWire.Answer(Some(_))                      => ReadOutcome.none("IMDb has no such title")
+      case ImdbWire.Answer(None)                         => ReadOutcome.unexpectedBody(Endpoint, "no GraphQL data", answer.toString)
+    }
+
+  /** A suggestion answer: it when it carries its `d` array (empty when IMDb knows nothing by that name), else an unexpected body. */
+  private[enrichment] def suggestionsAnswer(url: String, answer: ImdbWire.Suggestions): ReadOutcome[ImdbWire.Suggestions] =
+    if (answer.d.isDefined) ReadOutcome.Answered(answer)
+    else ReadOutcome.unexpectedBody(url, "no suggestion array 'd'", answer.toString)
 
   /** The names of the people IMDb suggests whose description opens with directing ("Director, Next Year, Same Time
    *  (1967)": the profession IMDb knows them for first, then their best-known title), in IMDb's order. A query naming a

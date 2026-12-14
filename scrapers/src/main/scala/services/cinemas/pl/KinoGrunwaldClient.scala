@@ -23,7 +23,7 @@ class KinoGrunwaldClient(http: HttpFetch, override val cinema: Cinema = KinoGrun
   protected def siteUrl: String = KinoGrunwaldClient.PageUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
-    HttpRead.jsonObject(http, KinoGrunwaldClient.FeedUrl)(feed => ReadOutcome.Answered(KinoGrunwaldClient.parse(feed.as[KinoGrunwaldWire.Feed], cinema, today))).required
+    HttpRead.json(http, KinoGrunwaldClient.FeedUrl)((feed: KinoGrunwaldWire.Feed) => ReadOutcome.Answered(KinoGrunwaldClient.parse(feed, cinema, today))).required
 }
 
 object KinoGrunwaldClient {

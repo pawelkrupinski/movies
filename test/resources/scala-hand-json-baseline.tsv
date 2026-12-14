@@ -11,7 +11,7 @@
 # row of scala-mixed-exceptions.tsv (the owner, 2026-12-14); every other source stays at limit 0.
 limit	hand-json	0
 hand-json	common/src/main/scala/tools/JsonText.scala	2
-hand-json	http/src/main/scala/tools/HttpRead.scala	4
+hand-json	http/src/main/scala/tools/HttpRead.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/common/CineamoClient.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/common/ScraperParse.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/common/VueCinemasPlatformParser.scala	1

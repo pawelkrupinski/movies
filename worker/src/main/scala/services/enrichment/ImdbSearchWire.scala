@@ -9,7 +9,7 @@ import play.api.libs.json.*
 object ImdbSearchWire {
 
   /** A GraphQL answer's `data`, an object or `None`. */
-  final case class Envelope(data: Option[JsObject])
+  final case class Envelope(data: Option[Data])
 
   /** What `mainSearch` lists: a title (`id`, `titleText`, `releaseYear`, `titleType`) or a person (`id`). */
   final case class Entity(id: Option[String], titleText: Option[ImdbWire.Text], releaseYear: Option[ImdbWire.Year], titleType: Option[ImdbWire.Ref])
@@ -29,7 +29,7 @@ object ImdbSearchWire {
 
   import ImdbWire.given
 
-  given Reads[Envelope]     = lenient[JsObject]("data").map(Envelope.apply)
+  
   given Reads[Entity]       = (lenient[String]("id") and lenient[ImdbWire.Text]("titleText") and lenient[ImdbWire.Year]("releaseYear") and
     lenient[ImdbWire.Ref]("titleType"))(Entity.apply)
   given Reads[Node]         = lenient[Entity]("entity").map(Node.apply)
@@ -41,4 +41,5 @@ object ImdbSearchWire {
   given Reads[Credits]      = lenientSeqField[CreditEdge]("edges").map(Credits.apply)
   given Reads[Person]       = lenient[Credits]("credits").map(Person.apply)
   given Reads[Data]         = (lenientObject[MainSearch]("mainSearch") and lenient[Person]("name"))(Data.apply)
+  given Reads[Envelope]     = lenientObject[Data]("data").map(Envelope.apply)
 }

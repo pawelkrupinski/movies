@@ -103,8 +103,9 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "ImdbSearch.dataOf" should "answer a GraphQL answer's data, and call one without it an unexpected body" in {
     import play.api.libs.json.Json
-    ImdbSearch.dataOf(Json.obj("data" -> Json.obj("mainSearch" -> Json.obj()))) shouldBe ReadOutcome.Answered(Json.obj("mainSearch" -> Json.obj()))
-    ImdbSearch.dataOf(Json.obj("errors" -> Json.arr())) shouldBe a[ReadOutcome.Failed]
+    ImdbSearch.dataOf(Json.obj("data" -> Json.obj("mainSearch" -> Json.obj())).as[ImdbSearchWire.Envelope])
+      .shouldBe(ReadOutcome.Answered(Json.obj("mainSearch" -> Json.obj()).as[ImdbSearchWire.Data]))
+    ImdbSearch.dataOf(Json.obj("errors" -> Json.arr()).as[ImdbSearchWire.Envelope]) shouldBe a[ReadOutcome.Failed]
   }
 
   "WikidataClient.filmsAmong" should "keep the searched items whose entity is a film, in search order, at most `limit`" in {

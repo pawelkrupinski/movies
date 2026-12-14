@@ -147,27 +147,26 @@ class FilmwebClient(http: HttpFetch) {
     // re-spells `minSpelling`→`displayTitle` no longer changes which fixture is hit.
     // A 404 here is Filmweb saying "nothing matches", which is the same answer as
     // an empty result list; anything else is a failed read and propagates.
-    api(s"$ApiBase/live/search?query=${urlEncode(FilmwebSearchQuery.withinLimit(deburr(title)))}") { (url, js) =>
-      val found = js.as[FilmwebWire.Search]
+    api(s"$ApiBase/live/search?query=${urlEncode(FilmwebSearchQuery.withinLimit(deburr(title)))}") { (url, found: FilmwebWire.Search) =>
       if (found.searchHits.isDefined) ReadOutcome.Answered(searchHitsOf(found))
-      else ReadOutcome.unexpectedBody(url, "no searchHits", js.toString)
+      else ReadOutcome.unexpectedBody(url, "no searchHits", found.toString)
     }.getOrElse(Seq.empty)
 
   def info(id: FilmwebId): Option[FilmInfo] =
-    api(s"$ApiBase/film/$id/info")((_, js) => ReadOutcome.Answered(infoOf(js.as[FilmwebWire.Info]))).flatten
+    api(s"$ApiBase/film/$id/info")((_, info: FilmwebWire.Info) => ReadOutcome.Answered(infoOf(info))).flatten
 
   def preview(id: FilmwebId): Option[FilmPreview] =
-    api(s"$ApiBase/film/$id/preview")((_, js) => ReadOutcome.Answered(previewOf(js.as[FilmwebWire.Preview])))
+    api(s"$ApiBase/film/$id/preview")((_, preview: FilmwebWire.Preview) => ReadOutcome.Answered(previewOf(preview)))
 
   def rating(id: FilmwebId): Option[Double] =
-    api(s"$ApiBase/film/$id/rating")((_, js) => ReadOutcome.Answered(ratingOf(js.as[FilmwebWire.Rating]))).flatten
+    api(s"$ApiBase/film/$id/rating")((_, rating: FilmwebWire.Rating) => ReadOutcome.Answered(ratingOf(rating))).flatten
 
   /** One Filmweb API read. Filmweb answers an unknown film id with **204 and an empty
    *  body** (recorded), and an unknown path with 404: both are "no such film". Any other
    *  body must be a JSON object — these were parsed in `Try(...).toOption`, which read a
    *  Cloudflare page or an error document as "Filmweb has no such film / no rating". */
-  private def api[A](url: String)(parse: (String, JsObject) => ReadOutcome[A]): Option[A] =
-    HttpRead.jsonObjectUnlessEmpty(http, url, "Filmweb: no content for this id")(parse(url, _)).toOptionOrThrow
+  private def api[W: Reads, A](url: String)(parse: (String, W) => ReadOutcome[A]): Option[A] =
+    HttpRead.jsonUnlessEmpty(http, url, "Filmweb: no content for this id")((answer: W) => parse(url, answer)).toOptionOrThrow
 
   /** Refresh just the rating for a stored canonical Filmweb URL. The URL ends
    *  in `-{id}` (or `-{id}/`); we parse the trailing id and hit only the

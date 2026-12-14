@@ -213,9 +213,13 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
   "a POSTed JSON read answered with a page" should "record unexpected_content" in {
     val seen  = mutable.ListBuffer.empty[String]
     val fetch = new CountingHttpFetch(new HtmlPost, (o: String) => { seen += o; () })
-    val _ = HttpRead.postJsonObject(fetch, "u", "{}")(o => ReadOutcome.Answered(o))
+    val _ = HttpRead.postJson(fetch, "u", "{}")((o: Probe) => ReadOutcome.Answered(o))
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
+
+  /** Any JSON object, decoded: these reads are about the transport, not a shape. */
+  private final case class Probe(a: Option[Int])
+  private given play.api.libs.json.Reads[Probe] = play.api.libs.json.Json.reads[Probe]
 
   /** A leaf answering every POST with JSON its content type calls a page. */
   private class HtmlPost extends HttpFetch {
@@ -225,14 +229,14 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   // Filmweb answers an unknown film with an empty 204 (none), and its JSON through the same counted read as any other.
-  "jsonObjectUnlessEmpty" should "answer none for an empty body and count an HTML page as unexpected_content" in {
+  "jsonUnlessEmpty" should "answer none for an empty body and count an HTML page as unexpected_content" in {
     val seen  = mutable.ListBuffer.empty[String]
     val count: HttpOutcomeRecorder = (o: String) => { seen += o; () }
-    val empty = HttpRead.jsonObjectUnlessEmpty(new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ""), count), "u", "none")(o => ReadOutcome.Answered(o))
+    val empty = HttpRead.jsonUnlessEmpty(new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ""), count), "u", "none")((o: Probe) => ReadOutcome.Answered(o))
     empty shouldBe a [ReadOutcome.Absent]
     seen.toList shouldBe List(HttpOutcome.Success)
     seen.clear()
-    val page = HttpRead.jsonObjectUnlessEmpty(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), count), ocineDetail, "none")(o => ReadOutcome.Answered(o))
+    val page = HttpRead.jsonUnlessEmpty(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), count), ocineDetail, "none")((o: Probe) => ReadOutcome.Answered(o))
     page shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }

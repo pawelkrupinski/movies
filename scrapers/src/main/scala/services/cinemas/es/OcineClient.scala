@@ -71,7 +71,7 @@ class OcineClient(
    *  ledger instead, so the run reduces as incomplete and the venue keeps its listing. */
   def fetchChunk(film: String)(using ListingLedger): Seq[CinemaMovie] = {
     val notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)
-    val read     = HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$film?lang=es")(OcineClient.filmOf(_, baseUrl, cinema, notAfter))
+    val read     = HttpRead.json(http, s"$baseUrl/api/v1/pelicula/$film?lang=es")(OcineClient.filmOf(_, baseUrl, cinema, notAfter))
     OcineClient.DetailRead.of(read) match {
       case OcineClient.DetailRead.Film(rows)             => rows
       case OcineClient.DetailRead.NotTheFilm(notTheFilm) => ListingReads.pageFailed(notTheFilm); Nil
@@ -91,8 +91,8 @@ object OcineClient {
   }
 
   /** A film's detail object read as its row (none when it has nothing on sale). */
-  def filmOf(root: play.api.libs.json.JsObject, baseUrl: String, cinema: Cinema, notAfter: LocalDate): ReadOutcome[Option[CinemaMovie]] =
-    ReadOutcome.Answered(OcineParser.film(root, baseUrl, cinema, notAfter))
+  def filmOf(film: OcineWire.Film, baseUrl: String, cinema: Cinema, notAfter: LocalDate): ReadOutcome[Option[CinemaMovie]] =
+    ReadOutcome.Answered(OcineParser.film(film, baseUrl, cinema, notAfter))
 
   object DetailRead {
     def of(read: ReadOutcome[Option[CinemaMovie]]): DetailRead = read match {

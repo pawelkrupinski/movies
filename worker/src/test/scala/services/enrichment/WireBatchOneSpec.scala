@@ -33,6 +33,16 @@ class WireBatchOneSpec extends AnyFlatSpec with Matchers {
     OMDbClient.candidateFrom(json("""{"Response":"True","imdbID":"nm1","Title":"x"}""")) shouldBe None
   }
 
+  "OmdbWire.Answer" should "decode an answer's envelope and the record or search beside it in one object" in {
+    val answer = json(fixture("omdb", "title_aftersun_2022.json")).as[OmdbWire.Answer[OmdbWire.Record]]
+    answer.envelope shouldBe OmdbWire.Envelope(Some("True"), None)
+    answer.body.title shouldBe Some("Aftersun")
+    json("""{"Search":[{"imdbID":"tt1"}]}""").as[OmdbWire.Answer[OmdbWire.Search]] shouldBe
+      OmdbWire.Answer(OmdbWire.Envelope(None, None), OmdbWire.Search(Seq(OmdbWire.SearchHit(Some(ImdbId("tt1"))))))
+    json("""{"Response":["True"],"Error":7,"Search":{}}""").as[OmdbWire.Answer[OmdbWire.Search]] shouldBe
+      OmdbWire.Answer(OmdbWire.Envelope(None, None), OmdbWire.Search(Nil))
+  }
+
   "OmdbWire.Search and Envelope" should "decode hits and statuses leniently" in {
     json("""{"Search":[{"imdbID":"tt1"},{"imdbID":5},"x",null],"Response":"True"}""").as[OmdbWire.Search].hits.flatMap(_.imdbId) shouldBe Seq(ImdbId("tt1"))
     json("""{"Search":"x"}""").as[OmdbWire.Search] shouldBe OmdbWire.Search(Nil)

@@ -5,7 +5,6 @@ import java.util.Locale
 
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
-import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.es.OcineWire.given
 import services.cinemas.es.SpanishFeedText.certificate
@@ -52,9 +51,8 @@ object OcineParser {
    *
    *  `notAfter` is the sanity bound of `ScrapeHorizon` — a guard against a
    *  garbage far date, never a coverage window. */
-  def film(root: JsObject, baseUrl: String, cinema: Cinema, notAfter: LocalDate): Option[CinemaMovie] = {
-    val wire     = root.as[OcineWire.Film]
-    val id       = wire.id.getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${root.toString.take(200)}"))
+  def film(wire: OcineWire.Film, baseUrl: String, cinema: Cinema, notAfter: LocalDate): Option[CinemaMovie] = {
+    val id       = wire.id.getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${wire.toString.take(200)}"))
     val rawTitle = wire.titol.getOrElse(throw new IllegalStateException(s"Ocine film $id has no title"))
     val title    = cleanTitle(rawTitle)
 

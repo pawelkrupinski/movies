@@ -7,7 +7,6 @@ import scala.util.Try
 
 import models.*
 import play.api.Logging
-import play.api.libs.json.JsObject
 import services.cinemas.common.{AgeRating, ScraperParse, SiteEventId}
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeHorizon, SingleSiteScraper}
 import services.titles.FormatTags
@@ -173,7 +172,7 @@ class MsiClient(
   }
 
   private def readLabels(): EventLabels =
-    labelsRead(HttpRead.jsonObject(http, eventLabelsUrl(baseUrl, mvcPath))(feed => ReadOutcome.Answered(parseEventLabels(feed))),
+    labelsRead(HttpRead.json(http, eventLabelsUrl(baseUrl, mvcPath))((feed: MsiWire.Feed) => ReadOutcome.Answered(parseEventLabels(feed))),
       cinema, otherVenueLocations).fold(unread => { logger.info(unread); EventLabels.Empty }, identity)
 }
 
@@ -207,13 +206,13 @@ object MsiClient {
    *  (`{"filtersForEvent":[{"eventId":10959,"filters":[{"filterName":
    *  "category-filter","filterItems":[{"name":"Spektakl Teatralny"}]},…]}]}`).
    *  An event missing a field simply carries fewer labels. */
-  private[cinemas] def parseEventLabels(feed: JsObject): EventLabels = {
+  private[cinemas] def parseEventLabels(feed: MsiWire.Feed): EventLabels = {
     def labelsOf(event: MsiWire.Event, filterNames: Set[String]): Seq[String] =
       event.filters.getOrElse(Nil)
         .filter(_.filterName.exists(filterNames.contains))
         .flatMap(_.filterItems.getOrElse(Nil))
         .flatMap(_.name)
-    val events = feed.as[MsiWire.Feed].filtersForEvent.getOrElse(Nil).flatMap(event => event.eventId.map(_ -> event))
+    val events = feed.filtersForEvent.getOrElse(Nil).flatMap(event => event.eventId.map(_ -> event))
     EventLabels(
       kinds     = events.map { case (id, event) => id -> labelsOf(event, KindFilters) }.toMap,
       locations = events.map { case (id, event) => id -> labelsOf(event, Set(LocationFilter)).filter(_.nonEmpty) }.toMap,
