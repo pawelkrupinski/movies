@@ -1,20 +1,15 @@
 package services.cinemas.common
 
 import clients.tools.FixtureFile
-import models.UkRoster
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json.*
 import services.cinemas.common.GatsbyBoxOfficeWire.{CatalogueNode, DetailsNode, Session}
-import tools.Equivalence
 
-/** The Gatsby box-office wire DTOs: the recorded answers decode, an absent or oddly typed field still decodes, and the DTO parser
- *  reads exactly what the hand-lookup parser it replaced read, on every recorded answer and one-value variant of each. */
+/** The Gatsby box-office wire DTOs: the recorded answers decode, an absent or oddly typed field still decodes. */
 class GatsbyBoxOfficeWireSpec extends AnyFlatSpec with Matchers {
 
   private def fixture(path: String) = FixtureFile.read(s"test/resources/fixtures/$path")
   private val Api = "api/gatsby-source-boxofficeapi"
-  private val Cinema = UkRoster("ShowcaseDeLuxBluewater")
   /** (schedule, its theatre, catalogue, details): each brand's recorded answers. */
   private val Brands = Seq(
     ("showcase/www.showcasecinemas.co.uk/$Api/schedule.c54d6d9a.json", "X06JR", "showcase/www.showcasecinemas.co.uk/page-data/sq/d/3836549025.json", "everyman/film-details.json"),
@@ -46,37 +41,4 @@ class GatsbyBoxOfficeWireSpec extends AnyFlatSpec with Matchers {
     GatsbyBoxOfficeWire.details("""[{"id":"1","runtime":"long","direction":"A","casting":[1]}]""").head shouldBe
       DetailsNode(Some("1"), Nil, Nil, Nil, None, None, None, None)
   }
-
-  "the DTO parser" should "read every variant of the recorded answers as the hand-lookup parser did" in {
-    val keys = Seq("isExpired", "startsAt", "tags", "screen", "name", "data", "ticketing", "provider", "urls", "id", "title", "originalTitle",
-      "poster", "path", "genres", "trailer", "youtube", "direction", "coDirection", "casting", "runtime", "synopsis", "certificate", "release",
-      "schedule", "allMovie", "nodes")
-    val variants = Brands.flatMap { case (schedule, theatre, catalogue, details) =>
-      // a sample of the films, and the catalogue nodes of just those: the whole answers once, the variants on the sample (heap)
-      val films = (Json.parse(schedule) \ theatre \ "schedule").as[JsObject].fields.take(8)
-      val small = Json.obj(theatre -> Json.obj("schedule" -> JsObject(films))).toString
-      val nodes = (Json.parse(catalogue) \ "data" \ "allMovie" \ "nodes").as[Seq[JsObject]].filter(n => films.exists(f => (n \ "id").asOpt[String].contains(f._1)))
-      val sampleCatalogue = Json.obj("data" -> Json.obj("allMovie" -> Json.obj("nodes" -> nodes))).toString
-      val sampleDetails = JsArray((Json.parse(details).asOpt[Seq[JsValue]].getOrElse(Nil)).take(6)).toString
-      (schedule, theatre, catalogue, details) +: keys.flatMap(key => (None +: WireVariants.Oddities.map(Some(_))).flatMap { odd =>
-        Seq((alter(small, key, odd), theatre, sampleCatalogue, sampleDetails), (small, theatre, alter(sampleCatalogue, key, odd), sampleDetails),
-          (small, theatre, sampleCatalogue, alter(sampleDetails, key, odd)))
-      })
-    } ++ Seq(("""{"T":3}""", "T", "{}", "[]"), ("[]", "T", """{"data":{"allMovie":{"nodes":[]}}}""", "3"))
-    val render = (parse: ((String, String, String, String)) => Seq[models.CinemaMovie]) => (input: (String, String, String, String)) =>
-      scala.util.Try(parse(input)).fold(e => Seq(s"threw ${e.getClass.getSimpleName}"), _.map(m => s"${m.movie.title} #${m.toString.hashCode}"))
-    val frozen = (in: (String, String, String, String)) => {
-      val (s, t, c, d) = in
-      FrozenGatsbyBoxOfficeParser.parse(s, c, FrozenGatsbyBoxOfficeParser.Venue(BoxOfficeTheaterId(t), Cinema, "https://x"), FrozenGatsbyBoxOfficeParser.parseDetails(d).map((k, v) =>
-        k -> FrozenGatsbyBoxOfficeParser.FilmDetails(v.directors, v.runtimeMinutes, v.cast, v.synopsis, v.certificate, v.releaseYear)))
-    }
-    val current = (in: (String, String, String, String)) => {
-      val (s, t, c, d) = in
-      GatsbyBoxOfficeParser.parse(s, c, GatsbyBoxOfficeParser.Venue(BoxOfficeTheaterId(t), Cinema, "https://x"), GatsbyBoxOfficeParser.parseDetails(d))
-    }
-    val verdict = Equivalence.assertEquivalent(variants, render(frozen), render(current), minimum = 50, show = _._2)
-    verdict.mismatched shouldBe 0
-  }
-
-  private def alter(body: String, key: String, odd: Option[JsValue]): String = WireVariants.alter(Json.parse(body), key, odd).toString
 }

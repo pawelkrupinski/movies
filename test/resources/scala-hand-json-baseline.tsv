@@ -13,12 +13,8 @@ hand-json	common/src/main/scala/tools/JsonLdNodes.scala	5
 hand-json	common/src/main/scala/tools/JsonText.scala	2
 hand-json	http/src/main/scala/tools/HttpRead.scala	4
 hand-json	scrapers/src/main/scala/services/cinemas/common/CineamoClient.scala	1
-hand-json	scrapers/src/main/scala/services/cinemas/common/FlicksFilmPage.scala	7
-hand-json	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala	36
-hand-json	scrapers/src/main/scala/services/cinemas/common/KinoheldClient.scala	53
 hand-json	scrapers/src/main/scala/services/cinemas/common/ScraperParse.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/common/VueCinemasPlatformParser.scala	1
-hand-json	scrapers/src/main/scala/services/cinemas/common/WebediaShowtimesPage.scala	50
 hand-json	scrapers/src/main/scala/services/cinemas/common/ZyteClient.scala	4
 hand-json	scrapers/src/main/scala/services/cinemas/de/ArsenalBerlinClient.scala	25
 hand-json	scrapers/src/main/scala/services/cinemas/pl/MultikinoParser.scala	26
