@@ -1,12 +1,13 @@
 package services.cinemas.uk
 
 import clients.tools.FixtureFile
+import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 
 /** The wire DTOs of the UK parsers: a recorded body decodes, a body missing its optional fields still decodes, a mistyped field reads as absent. */
-class UkWireSpec extends AnyFlatSpec with Matchers {
+class UkWireSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val odeon  = "test/resources/fixtures/odeon/vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1"
   private val capitol = FixtureFile.read("test/resources/fixtures/capitol/www.thecapitolhorsham.com/wp-json/wp/v2/events.json")
@@ -55,5 +56,32 @@ class UkWireSpec extends AnyFlatSpec with Matchers {
     Json.parse("""{"exp":"soon"}""").as[VistaAuthWire.Claims] shouldBe VistaAuthWire.Claims(None)
     Json.parse("""{"browserHtml":"<p>"}""").as[VistaAuthWire.BrowserHtml] shouldBe VistaAuthWire.BrowserHtml(Some("<p>"))
     Json.parse("{}").as[VistaAuthWire.BrowserHtml] shouldBe VistaAuthWire.BrowserHtml(None)
+  }
+
+  "PeckhamplexWire.Answer" should "decode the recorded days, a mistyped flag as false and a malformed day as a failure kept in it" in {
+    import PeckhamplexWire.given
+    val answer = Json.parse(FixtureFile.read("test/resources/fixtures/peckhamplex/www.peckhamplex.london/api/v1/film/by/dates.json")).as[PeckhamplexWire.Answer]
+    answer.days should not be empty
+    answer.days.flatMap(_._2.sessions.asOpt.toSeq.flatten).flatMap(_.title) should not be empty
+    val odd = Json.parse("""{"a":{"x":[{"title":"T","autism":"yes","hoh":true},3]},"b":5}""").as[PeckhamplexWire.Answer]
+    odd.days.map(_._1) shouldBe Seq("a", "b")
+    odd.days.head._2.sessions.asOpt.value.head shouldBe PeckhamplexWire.Session(Some("T"), None, None, false, true, false)
+    odd.days(1)._2.sessions.isError shouldBe true
+    Json.parse("[]").validate[PeckhamplexWire.Answer].isError shouldBe true
+  }
+
+  "ScottCinemasWire.Tip" should "decode a screen number or name and the feature labels, a mistyped one as absent" in {
+    import ScottCinemasWire.given
+    Json.parse("""{"screen":2,"features":[{"t":"Subtitled"},{"x":1}]}""").as[ScottCinemasWire.Tip] shouldBe
+      ScottCinemasWire.Tip(Some("2"), Seq(ScottCinemasWire.Feature(Some("Subtitled")), ScottCinemasWire.Feature(None)))
+    Json.parse("""{"screen":"Main","features":[1]}""").as[ScottCinemasWire.Tip] shouldBe ScottCinemasWire.Tip(Some("Main"), Nil)
+    Json.parse("[]").as[ScottCinemasWire.Tip] shouldBe ScottCinemasWire.Tip(None, Nil)
+  }
+
+  "JacroAnswerWire.Answer" should "decode the recorded full schedule and read a missing or mistyped html as absent" in {
+    import JacroAnswerWire.given
+    Json.parse(FixtureFile.read("test/resources/fixtures/wtw-cinemas/wtwcinemas.co.uk/wadebridge/wp-admin/admin-ajax.php.b5c7c380.json")).as[JacroAnswerWire.Answer].html.value should include ("poster-case")
+    Json.parse("{}").as[JacroAnswerWire.Answer] shouldBe JacroAnswerWire.Answer(None)
+    Json.parse("""{"html":3}""").as[JacroAnswerWire.Answer] shouldBe JacroAnswerWire.Answer(None)
   }
 }

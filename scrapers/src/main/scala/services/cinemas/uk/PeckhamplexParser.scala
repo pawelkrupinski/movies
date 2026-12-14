@@ -7,7 +7,8 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.*
+import play.api.libs.json.{JsResultException, Json}
+import PeckhamplexWire.given
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeDates, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
@@ -46,14 +47,14 @@ object PeckhamplexParser {
   /** The venue's films with every session of the answer within the horizon of `today`. */
   def films(answer: String, cards: Seq[Card], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val byTitle = cards.map(card => card.title.toLowerCase(Locale.ROOT) -> card).toMap
-    val days    = Json.parse(answer).as[JsObject].fields.toSeq
+    val days    = Json.parse(answer).as[PeckhamplexWire.Answer].days
     val slots = for {
       (heading, day) <- days
       date           <- dayOf(heading).toSeq if ScrapeHorizon.includes(today)(date)
-      session        <- day.as[JsObject].values.toSeq.flatMap(_.as[Seq[JsValue]])
-      title          <- (session \ "title").asOpt[String].map(_.collapsedSpaces).toSeq
-      start          <- (session \ "time").asOpt[String].flatMap(ScrapeClock.atClock(date, _)).toSeq
-    } yield Slot(title, start, (session \ "url").asOpt[String], formats(session))
+      session        <- day.sessions.fold(errors => throw JsResultException(errors), identity)
+      title          <- session.title.map(_.collapsedSpaces).toSeq
+      start          <- session.time.flatMap(ScrapeClock.atClock(date, _)).toSeq
+    } yield Slot(title, start, session.url, formats(session))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, _, showtimes) => {
       val card = byTitle.get(title.toLowerCase(Locale.ROOT))
       CinemaMovie(Movie(title = title), cinema, card.flatMap(_.posterUrl), card.flatMap(_.filmUrl), showtimes = showtimes, ageRating = card.flatMap(_.certificate))
@@ -63,6 +64,6 @@ object PeckhamplexParser {
   private def dayOf(heading: String): Option[LocalDate] =
     Day.findFirstMatchIn(heading).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3)))
 
-  private def formats(session: JsValue): List[String] =
-    List("autism" -> "Autism Friendly", "hoh" -> "Hard of Hearing", "wwb" -> "Watch with Baby").collect { case (flag, label) if (session \ flag).asOpt[Boolean].contains(true) => label }
+  private def formats(session: PeckhamplexWire.Session): List[String] =
+    List(session.autism -> "Autism Friendly", session.hoh -> "Hard of Hearing", session.wwb -> "Watch with Baby").collect { case (true, label) => label }
 }

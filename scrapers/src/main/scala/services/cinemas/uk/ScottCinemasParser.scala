@@ -7,7 +7,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.Json
+import ScottCinemasWire.given
 import services.cinemas.common.{AgeRating, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
@@ -56,12 +57,12 @@ object ScottCinemasParser {
   private def screening(time: Element): Option[Showtime] = {
     val soldOut = time.hasClass("is-off") && time.attr("aria-label").contains("sold out")
     Option.when(!time.hasClass("is-off") || soldOut)(time.attr("data-ts")).flatMap(_.toLongOption).map { seconds =>
-      val tip = Option(time.attr("data-tip")).filter(_.nonEmpty).flatMap(text => Json.parse(text).asOpt[Map[String, JsValue]]).getOrElse(Map.empty)
+      val tip = Option(time.attr("data-tip")).filter(_.nonEmpty).flatMap(text => Json.parse(text).asOpt[ScottCinemasWire.Tip])
       Showtime(
         dateTime   = LocalDateTime.ofInstant(Instant.ofEpochSecond(seconds), TimeZones.UnitedKingdom),
         bookingUrl = Option(time.attr("abs:href")).filter(_.contains("/book-now/")),
-        room       = tip.get("screen").flatMap(screen => screen.asOpt[Int].map(_.toString).orElse(screen.asOpt[String])).map("Screen " + _),
-        format     = tip.get("features").flatMap(_.asOpt[Seq[Map[String, JsValue]]]).getOrElse(Nil).flatMap(_.get("t").flatMap(_.asOpt[String])).flatMap(Formats.get).toList)
+        room       = tip.flatMap(_.screen).map("Screen " + _),
+        format     = tip.toSeq.flatMap(_.features).flatMap(_.label).flatMap(Formats.get).toList)
     }
   }
 }

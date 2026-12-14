@@ -5,6 +5,7 @@ import scala.util.Try
 
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
+import JacroAnswerWire.given
 
 /**
  * Pure reader of a cinema's own Jacro-plugin site (East Coast Cinema Lowestoft, Strand Belfast, The Avenue Minehead:
@@ -33,7 +34,7 @@ object JacroSiteParser {
   def filmUrls(answer: Try[String], home: String): Seq[String] = answer.map(filmUrls).getOrElse(links(home, "the Jacro home page"))
 
   private def filmUrls(answer: String): Seq[String] = {
-    val html = (Json.parse(answer) \ "html").asOpt[String].getOrElse(throw new IllegalStateException("no 'html' in the Jacro full-schedule answer — the plugin changed"))
+    val html = Json.parse(answer).as[JacroAnswerWire.Answer].html.getOrElse(throw new IllegalStateException("no 'html' in the Jacro full-schedule answer — the plugin changed"))
     links(html, "the Jacro full-schedule answer")
   }
 

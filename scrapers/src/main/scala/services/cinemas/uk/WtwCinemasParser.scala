@@ -10,6 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import play.api.libs.json.Json
+import JacroAnswerWire.given
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
@@ -39,7 +40,7 @@ object WtwCinemasParser {
 
   /** The films with every screening on sale from `today` on, from the full schedule's JSON answer. */
   def films(json: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val html  = (Json.parse(json) \ "html").asOpt[String].getOrElse(throw new IllegalStateException("no 'html' in the WTW full-schedule answer — the plugin changed"))
+    val html  = Json.parse(json).as[JacroAnswerWire.Answer].html.getOrElse(throw new IllegalStateException("no 'html' in the WTW full-schedule answer — the plugin changed"))
     val cases = Jsoup.parse(html, base).select("div.poster-case").asScala.toSeq
     require(cases.nonEmpty, s"no 'poster-case' in the WTW full schedule of $base — the plugin changed")
     SlotsToMovies.mergeMovies(cases.flatMap(film(_, cinema, today)), _.filmUrl)
