@@ -65,12 +65,16 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    pre-commit's `scripts/hooks/amend-guard` refuses it -- add a new commit.
 7. **Rebase onto origin/main, then land:** `~/bin/agentctl land --until-done > <scratchpad>/land-<lane>-<n>.log 2>&1`
    (Bash `run_in_background=true`). Conflicts in the generated baselines resolve themselves (the queue merges or
-   regenerates them): every baseline an `--update` command writes -- coupling, complexity / length / duplication,
-   scala-mixed, synchronized, design, shell, js / py / Swift / Kotlin / Nix / Terraform / Twirl quality -- is registered in
-   agentctl's `red-repos.json`, so two lanes editing one are never held behind each other, disjoint rows merge, and a row
-   both changed is regenerated over the combined tree (a rise is never admitted by it: that member is left out and its
-   own trailer and the pre-push check judge it). A conflict in any other file still refuses. Don't rebase by hand for a
-   baseline conflict alone. identity-stamp-carry rows are written by land itself.
+   regenerates them): every baseline an `--update` command writes -- coupling; every one `scripts/quality-report --update`
+   writes (complexity / length / duplication / test-duplication, scala-mixed / safety / typed-ids / hand-json /
+   construction; since 2026-12-14, the owner: "regenerate the baselines instead of making changes queue and rebase over
+   them"); synchronized, design, shell, js / py / Swift / Kotlin / Nix / Terraform / Twirl quality -- is registered in
+   agentctl's `red-repos.json` with the command that rewrites it, so two lanes editing one are never held behind each
+   other and assemble into one batch: disjoint rows merge, and a row both changed is regenerated once over the combined
+   tree (it only records what that tree measures; a rise is never admitted by it: that member is left out and its own
+   trailer and the pre-push check judge it; a fall needs no trailer). A conflict in any other file still refuses. Don't
+   rebase by hand for a baseline conflict alone. A NEW baseline joins its command's entry there (an agentctl change).
+   identity-stamp-carry rows are written by land itself.
 8. **While it is queued, keep working:** start the next step in a NEW worktree branched from your queued branch
    (`git worktree add -b <lane>/<next> ../wt/movies-<lane>-<next> <lane>/<step>`) and land it only after the first one
    says `DONE`/`LANDED` (its landed commits then drop out of the rebase). Don't sit on the land log.
