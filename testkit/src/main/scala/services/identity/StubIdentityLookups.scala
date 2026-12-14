@@ -1,8 +1,11 @@
 package services.identity
 
+import java.util.concurrent.ConcurrentHashMap
+import scala.jdk.CollectionConverters._
+
 import models.TmdbId
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, Question}
 
 /** Listings with no venue detail page: a source answering TMDB's questions alone. */
 trait PagelessLookups extends IdentityLookups {
@@ -41,5 +44,52 @@ final class KnownSearchesLookups(answers: Map[CandidateQuery, Seq[Hit]]) extends
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
     asked.incrementAndGet()
     answers.get(query).fold[Answer[Seq[Hit]]](Answer.Unknown)(Answer.Known(_))
+  }
+}
+
+/**
+ * `inner`'s answers but the venue pages, searches and film records `held` names, each `Unknown` until [[release]]d:
+ * what a fill has not filed yet. Each held question asked is noted ([[awaiting]]), as the worker's fill notes a gap and
+ * files its answer later. A record's release day, cast and overview are never held.
+ */
+class WithheldLookups(inner: IdentityLookups, held: Question => Boolean) extends InterceptedLookups(inner) {
+  private val released = ConcurrentHashMap.newKeySet[Question]()
+  private val asked    = ConcurrentHashMap.newKeySet[Question]()
+
+  protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] =
+    WithheldLookups.questionOf(read).filter(question => !released.contains(question) && held(question)) match {
+      case Some(question) => asked.add(question); Answer.Unknown
+      case None           => ask
+    }
+
+  /** The held questions asked and not released yet. */
+  def awaiting: Seq[Question] = asked.asScala.toSeq
+  def pending: Boolean = !asked.isEmpty
+
+  /** `questions` answered from now on, as a filing of them: the change it makes. */
+  def release(questions: Iterable[Question]): AnswersChanged = {
+    questions.foreach { question => asked.remove(question); released.add(question) }
+    AnswersChanged(questions.collect { case Question.Candidate(query) => query }.toSet,
+      questions.collect { case Question.FilmRecord(film) => film }.toSet,
+      questions.collect { case Question.VenuePage(key) => key }.toSet)
+  }
+
+  /** Every held question asked so far released. */
+  def releaseAll(): AnswersChanged = release(awaiting)
+}
+
+object WithheldLookups {
+  /** `inner`'s answers but the venue pages, searches and film records `held` names when asked, each `Unknown`: no note
+   *  kept, nothing released -- `held` itself says when one is filed. */
+  def withholding(inner: IdentityLookups)(held: Question => Boolean): IdentityLookups = new InterceptedLookups(inner) {
+    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = if (questionOf(read).exists(held)) Answer.Unknown else ask
+  }
+
+  /** The question a read asks, when it is one a fill files: a venue page, a search or a film's record. */
+  def questionOf(read: LookupRead[?]): Option[Question] = read match {
+    case LookupRead.Page(listing) => Some(Question.VenuePage(listing.key))
+    case LookupRead.Search(query) => Some(Question.Candidate(query))
+    case LookupRead.Record(film)  => Some(Question.FilmRecord(film))
+    case _                        => None
   }
 }

@@ -321,9 +321,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val saada      = billed(venues(6), None, Seq("Aurélie Saada"), page = Some("https://www.kinoheld.de/film/rose-69f2dcdbbbd26"))
     val table      = new FilmTable(films, germany)
     var unanswered = films.map(_.id).toSet
-    val lookups = new ForwardingIdentityLookups(table) {
-      override def film(id: TmdbId): Answer[Option[Film]] = if (unanswered(id.value)) Answer.Unknown else table.film(id)
-    }
+    val lookups = WithheldLookups.withholding(table) { case vocabulary.Question.FilmRecord(id) => unanswered(id.value); case _ => false }
     val model = new IncrementalResolver(lookups, germany, IdentityCalibration.resolver, decorations = TitleDecorations.None)
     def filmOf(l: Listing) = model.decisions.find(_.listings(l.key)).flatMap(_.film)
     def takes = Map("schleinzer" -> schleinzer.map(filmOf).distinct, "bare" -> bare.map(filmOf).distinct,

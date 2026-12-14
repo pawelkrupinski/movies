@@ -187,16 +187,18 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "decide again once TMDB answers the take's record it could not read, though no family answer was filed" in {
     // UK Chichester's "The Ties That Bind Us" (identity-slice --drift, recording 573): read while the model's own record was
     // a gap, the correction found nothing, was kept as final and stood after the record was filed — until a deploy
-    assertCorrectedOnceAnswered(answered => new ForwardingIdentityLookups(table()) {
-      override def film(id: TmdbId): Answer[Option[Film]] = if (id == TmdbId(1001) && !answered()) Answer.Unknown else super.film(id)
+    assertCorrectedOnceAnswered(answered => services.identity.WithheldLookups.withholding(table()) {
+      case Question.FilmRecord(id) => id == TmdbId(1001) && !answered()
+      case _                       => false
     })
   }
 
   it should "decide again once TMDB answers the title searches whose films a venue poster is read against" in {
     // the same, the record answered but the searches not: no candidate to read the venue poster against, so no veto —
     // the take stood as the model's, kept as final (the 2026-10-22 seed-2 replay of "The Ties That Bind Us")
-    assertCorrectedOnceAnswered(answered => new ForwardingIdentityLookups(table()) {
-      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if (!answered()) Answer.Unknown else super.candidates(query)
+    assertCorrectedOnceAnswered(answered => services.identity.WithheldLookups.withholding(table()) {
+      case Question.Candidate(_) => !answered()
+      case _                     => false
     })
   }
 

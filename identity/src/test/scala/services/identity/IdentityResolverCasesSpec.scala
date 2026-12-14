@@ -1157,9 +1157,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   it should "fall back to no film whose IMDb record is not answered yet" in {
     val kuzma = F(9900001, "Kuźma", 2025, "Anna Nowak", 88, imdbOnly = true)
     val table = new FilmTable(Seq(kuzma), normalizer)
-    val unanswered = new ForwardingIdentityLookups(table) {
-      override def film(id: TmdbId): Answer[Option[Film]] = if (FallbackIds.isFallback(id)) Answer.Unknown else table.film(id)
-    }
+    val unanswered = WithheldLookups.withholding(table) { case vocabulary.Question.FilmRecord(id) => FallbackIds.isFallback(id); case _ => false }
     val bare = listing(KinoMuza, "Kuźma", year = Some(2025))
     val d = IdentityResolver.resolve(Seq(bare), unanswered, normalizer, ResolveInputs.Unpinned.copy(calibration = weights)).decisionOf(bare.key)
     withClue(d.render)((d.film, d.fallback) shouldBe ((None, None)))

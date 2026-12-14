@@ -17,7 +17,7 @@ import java.nio.file.{Files, Path}
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import scala.jdk.CollectionConverters._
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, Question}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, Question}
 
 /**
  * INCREMENTAL = WHOLE, on a recording: production's identity state is kept event by event — the model
@@ -362,41 +362,36 @@ object IdentityDrift {
 
   /** `inner`'s TMDB searches, records and venue pages, a [[Share]] of them `Unknown` until [[release]]d — each asked
    *  while held noted, as the worker's fill notes a gap and files its answer later. */
-  final class Gate(inner: IdentityLookups, share: Share, draw: FillDraw, val scenario: Scenario) extends ForwardingIdentityLookups(inner) {
+  final class Gate private (inner: IdentityLookups, share: Share, draw: FillDraw, val scenario: Scenario, val open: AtomicBoolean)
+      extends WithheldLookups(inner, question => !open.get && share.held(Gate.idOf(question))) {
+    def this(inner: IdentityLookups, share: Share, draw: FillDraw, scenario: Scenario) = this(inner, share, draw, scenario, new AtomicBoolean(false))
     /** The worker's gate: each held question filed by its own draw ([[Share.filed]]), every draw kept in a fresh [[Scenario]]. */
     def this(inner: IdentityLookups, share: Share) = this(inner, share, share, new Scenario)
-    val open = new AtomicBoolean(false)
-    private val released = ConcurrentHashMap.newKeySet[String]()
-    private val queries  = ConcurrentHashMap.newKeySet[CandidateQuery]()
-    private val films    = ConcurrentHashMap.newKeySet[Int]()
-    private val details  = ConcurrentHashMap.newKeySet[ListingKey]()
-    private def held(id: String) = !open.get && !released.contains(id) && share.held(id)
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-      if (held(s"q:${query.sortKey}")) { queries.add(query); Answer.Unknown } else inner.candidates(query)
-    override def film(tmdbId: TmdbId): Answer[Option[Film]] =
-      if (held(s"f:$tmdbId")) { films.add(tmdbId.value); Answer.Unknown } else inner.film(tmdbId)
-    override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-      if (held(s"d:${ListingKey.serialised(listing.key)}")) { details.add(listing.key); Answer.Unknown } else inner.detail(listing)
     private var rounds = 0
     /** Files the answers to the held questions asked so far — a random `fraction` of them, each drawn by its own id
      *  ([[Share.filed]]) — as one event. */
     def release(fraction: Double): AnswersChanged = {
       rounds += 1
       val round = rounds
-      def some[A](asked: java.util.Set[A], id: A => String): Set[A] = {
-        // in the questions' order, each draw kept in the scenario (a fraction of 1 files every one: no draw)
-        val now = asked.asScala.toSeq.sortBy(id).filter { a =>
-          val filed = draw.filed(id(a), round, fraction)
-          if (fraction < 1.0) scenario.drew(round, id(a), filed)
-          filed
-        }.toSet
-        now.foreach { a => asked.remove(a); released.add(id(a)) }
-        now
+      val asked = awaiting.map(question => Gate.idOf(question) -> question)
+      // searches, then records, then pages, each in its ids' order, each draw kept in the scenario (a fraction of 1 files every one: no draw)
+      val filed = Seq("q:", "f:", "d:").flatMap(kind => asked.filter(_._1.startsWith(kind)).sortBy(_._1)).filter { case (id, _) =>
+        val drawn = draw.filed(id, round, fraction)
+        if (fraction < 1.0) scenario.drew(round, id, drawn)
+        drawn
       }
-      AnswersChanged(some[CandidateQuery](queries, q => s"q:${q.sortKey}"), (some[Int](films, f => s"f:$f")).map(TmdbId(_)),
-        some[ListingKey](details, k => s"d:${ListingKey.serialised(k)}"))
+      release(filed.map(_._2))
     }
-    def pending: Boolean = !queries.isEmpty || !films.isEmpty || !details.isEmpty
+  }
+
+  object Gate {
+    /** A held question's id, as the share draws it: `q:<sortKey>`, `f:<film>`, `d:<listing>`. */
+    def idOf(question: Question): String = question match {
+      case Question.Candidate(query) => s"q:${query.sortKey}"
+      case Question.FilmRecord(film) => s"f:$film"
+      case Question.VenuePage(key)   => s"d:${ListingKey.serialised(key)}"
+      case other                     => throw new IllegalArgumentException(s"a gate holds no $other")
+    }
   }
 
   /** The feed keys production's TMDB store announces `changed`'s searches and records under ([[TmdbStore.keyOf]]). What

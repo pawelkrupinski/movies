@@ -1,13 +1,12 @@
 package services.identity
 
-import models.TmdbId
-import services.identity.measures.{Film, Listing, Resolution}
+import services.identity.measures.{Listing, Resolution}
 import scripts.IdentitySlice
 
 import java.nio.file.Path
 import scala.util.Try
 import scala.util.hashing.MurmurHash3
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Question}
+import services.identity.vocabulary.Question
 
 /**
  * READ-SET CLOSURE over REAL families (docs/investigations/2026-11-01-flip-unification.md, stage 4): property 1 of the
@@ -70,18 +69,19 @@ object ReadSetClosureSpec {
 
   /** `inner` with each question whose bucket (of `seed`) is `round` or later unanswered: a search, a venue page, a record.
    *  Round [[Rounds]] withholds nothing: the whole resolve ([[Read.whole]]). */
-  private final class Withheld(inner: IdentityLookups, seed: Long, round: Int) extends ForwardingIdentityLookups(inner) {
-    private def open(what: String) = math.floorMod(MurmurHash3.stringHash(s"$seed|$what"), Rounds) >= round
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if (open(s"q|$query")) Answer.Unknown else inner.candidates(query)
-    override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-      if (open(s"d|${listing.key}")) Answer.Unknown else inner.detail(listing)
-    override def film(tmdbId: TmdbId): Answer[Option[Film]] = if (open(s"f|$tmdbId")) Answer.Unknown else inner.film(tmdbId)
+  private def withheld(inner: IdentityLookups, seed: Long, round: Int): IdentityLookups = {
+    def open(what: String) = math.floorMod(MurmurHash3.stringHash(s"$seed|$what"), Rounds) >= round
+    WithheldLookups.withholding(inner) {
+      case Question.Candidate(query) => open(s"q|$query")
+      case Question.VenuePage(key)   => open(s"d|$key")
+      case Question.FilmRecord(film) => open(s"f|$film")
+      case _                         => false
+    }
   }
 
   /** `inner` with the venue pages of `arriving` unread: listings that just arrived, their pages not read yet. */
-  private final class Unread(inner: IdentityLookups, arriving: Set[models.ListingKey]) extends ForwardingIdentityLookups(inner) {
-    override def detail(listing: Listing): Answer[Option[DetailFacts]] = if (arriving(listing.key)) Answer.Unknown else inner.detail(listing)
-  }
+  private def unread(inner: IdentityLookups, arriving: Set[models.ListingKey]): IdentityLookups =
+    WithheldLookups.withholding(inner) { case Question.VenuePage(key) => arriving(key); case _ => false }
 
   /** Every listing whose take, decided while the listings that just ARRIVED had their venue pages unread, their reading
    *  moved -- along [[PopulationMonotonicity.chains]] of the slice's listings. UK Torrington "Dracula" (#595): Quad
@@ -99,7 +99,7 @@ object ReadSetClosureSpec {
       case (chain, c) =>
         chain.zip(Nil +: chain).flatMap { case (now, before) =>
           val arrived = now.map(_.key).toSet -- before.map(_.key)
-          val (open, read) = (takes(now, new Unread(lookups, arrived)), if (now.sizeIs == all.size) wholeTakes else takes(now, lookups))
+          val (open, read) = (takes(now, unread(lookups, arrived)), if (now.sizeIs == all.size) wholeTakes else takes(now, lookups))
           now.map(_.key).flatMap(key => open.get(key).flatten.filter(decided => read.get(key).flatten != Some(decided)).map(decided =>
             s"${key.venue} | ${key.rawTitle}: $decided with ${arrived.size} arrival(s)' pages unread, ${read.get(key).flatten.getOrElse("pending")} once read [chain $c, ${now.size} listings]"))
         }
@@ -118,7 +118,7 @@ object ReadSetClosureSpec {
       case (Some(_), decisions) if decisions.sizeIs > 1 => decisions.map(_.members.min).sorted.take(SiblingProbes)
     }.flatten.toSeq.sorted
     probes.flatMap { probe =>
-      val r = IdentityResolver.resolve(all, new Unread(lookups, Set(probe)), reads.normalizer, ResolveInputs.Unpinned)
+      val r = IdentityResolver.resolve(all, unread(lookups, Set(probe)), reads.normalizer, ResolveInputs.Unpinned)
       val awaitsItsPage = r.decisionOf.get(probe).exists(_.awaits.contains(Question.VenuePage(probe)))
       val family        = r.familyOf.get(probe)
       if (!awaitsItsPage || family.isEmpty) Nil
@@ -139,7 +139,7 @@ object ReadSetClosureSpec {
     import read._
     Seeds.flatMap { seed =>
       val outcomes = (1 to Rounds).map { round =>
-        val r = if (round == Rounds) whole else IdentityResolver.resolve(all, new Withheld(lookups, seed, round), reads.normalizer, ResolveInputs.Unpinned)
+        val r = if (round == Rounds) whole else IdentityResolver.resolve(all, withheld(lookups, seed, round), reads.normalizer, ResolveInputs.Unpinned)
         all.map(l => l.key -> r.decisionOf.get(l.key).flatMap(PopulationMonotonicity.takeOf)).toMap
       }
       all.map(_.key).flatMap { key =>

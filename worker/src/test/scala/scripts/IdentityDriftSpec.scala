@@ -7,7 +7,6 @@ import org.bson.{BsonArray, BsonDocument, BsonInt64}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{ForwardingIdentityLookups, IdentityLookups, IdentityResolver, IdentityTraceSink, InMemoryIdentityModelStore, TakeFlips}
-import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, VoterFamily}
 
 import tools.MutableClock
@@ -365,12 +364,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
 
   /** `inner`'s answers but those `held` names (`q:<sortKey>`, `f:<film>`, as [[IdentityDrift.Gate]] names them): what the
    *  fill has not filed yet. */
-  private final class Withheld(inner: IdentityLookups) extends ForwardingIdentityLookups(inner) {
+  private final class Withheld(inner: IdentityLookups) extends services.identity.InterceptedLookups(inner) {
     var held = Set.empty[String]
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-      if (held(s"q:${query.sortKey}")) Answer.Unknown else inner.candidates(query)
-    override def film(tmdbId: TmdbId): Answer[Option[Film]] =
-      if (held(s"f:$tmdbId")) Answer.Unknown else inner.film(tmdbId)
+    protected def around[A](read: services.identity.LookupRead[A], ask: => Answer[A]): Answer[A] =
+      if (services.identity.WithheldLookups.questionOf(read).exists(question => held(IdentityDrift.Gate.idOf(question)))) Answer.Unknown else ask
   }
 
   /** One slice through the incremental model, its answers filed as `held` shrinks: at each step the model must be the
