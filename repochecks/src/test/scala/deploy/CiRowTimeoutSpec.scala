@@ -128,4 +128,28 @@ class CiRowTimeoutSpec extends AnyFlatSpec with Matchers {
     WorkflowText.steps(collect).flatMap(_.get("uses")).mkString("\n") should include("./.github/actions/download-artifacts")
     WorkflowText.steps(collect).flatMap(_.get("run")).mkString("\n") should include("--merge shards ")
   }
+  private lazy val orderScala = RepoFile.jobs(RepoFile.read(".github/workflows/order-independence.yml"))("scala")
+  /** The longest green `Unit specs` step of a scala leg: 71 min (Order independence #144, 2026-12-14); the steps
+   *  before it (checkout, JDK, the dependency warm-up) up to 8 min, the record and telemetry uploads after it 1. */
+  private val LongestGreenOrderUnitMinutes = 71
+  private val OrderLegOverheadMinutes      = 12
+
+  "order-independence's scala legs" should "bound their unit specs inside the job, so an overrun keeps its record and host telemetry" in {
+    // Order independence #145: both legs ran 2-5x slower in the heavy identity specs on a ci-runner averaging 6.6
+    // concurrent jobs (4.2 on the green #144) and hit the JOB's 105 minutes: cancelled, so neither the order record
+    // nor job-telemetry's finish (`!cancelled()`, the load1 / PSI series) ran, and the contention had to be rebuilt
+    // by hand. A step bound fails the step instead: the job is not cancelled and both uploads run.
+    val steps = WorkflowText.steps(orderScala)
+    val unit  = steps.find(_.get("name").exists(_.startsWith("Unit specs"))).getOrElse(fail("no `Unit specs` step"))
+    val step  = unit.get("timeout-minutes").map(_.trim.takeWhile(_.isDigit).toInt)
+      .getOrElse(fail("the unit specs step has no timeout-minutes of its own: the JOB's timeout cancels the uploads after it"))
+    val job   = timeoutOf(beforeSteps(orderScala)).getOrElse(fail("the scala leg has no timeout-minutes"))
+    withClue("a contended leg is a legitimate run, not a hang: ") { step should be >= LongestGreenOrderUnitMinutes * 2 }
+    job should be >= step + OrderLegOverheadMinutes
+    job should be <= 180
+    unit.getOrElse("run", "").dropWhile(c => c == '|' || c.isWhitespace) should startWith(". scripts/ci/bounded-step.sh")
+    val after = steps.dropWhile(!_.get("name").exists(_.startsWith("Unit specs"))).drop(1).head
+    after.get("run") shouldBe Some("scripts/ci/bounded-step.sh --reap")
+    after.get("if") shouldBe Some("always()")
+  }
 }

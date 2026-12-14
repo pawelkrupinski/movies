@@ -104,7 +104,9 @@ jobs:
         # No `name:`: the default `scala (<order>)` is the same, and a job cancelled before it starts shows no raw template.
         needs: seed
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
-        timeout-minutes: 105
+        # The unit step's own bound (below) plus the steps around it (CiRowTimeoutSpec): a JOB timeout cancels the
+        # record and telemetry uploads, so the job's is never the one that cuts a slow leg.
+        timeout-minutes: 160
         strategy:
             fail-fast: false
             matrix:
@@ -161,14 +163,24 @@ jobs:
 
             # Same env as ci.yml's unit run, so a spec that needs a key behaves as it does there; no network but
             # loopback, and on a failure the control pass (order_compare.py leg).
+            # Bounded at twice its longest green run (71 min, #144): Order independence #145's legs, slowed 2-5x in the
+            # heavy identity specs by a contended ci-runner, hit the job's bound and were cancelled with no record and
+            # no host telemetry. A step timeout fails the step instead, and the record and telemetry below still run.
             - name: Unit specs, one suite at a time in that order
               id: unit
-              run: scripts/ci/no-network -- scripts/ci/order_compare.py leg "scala-$ORDER" "$RUNNER_TEMP/order-records" -- sbt testUnitNoE2e
+              timeout-minutes: 145
+              run: |
+                  . scripts/ci/bounded-step.sh
+                  scripts/ci/no-network -- scripts/ci/order_compare.py leg "scala-$ORDER" "$RUNNER_TEMP/order-records" -- sbt testUnitNoE2e
               env:
                   ORDER:           ${{ matrix.order }}
                   ORDER_REPLAY:    TEST_ORDER_SEED=${{ steps.order.outputs.seed }} sbt testUnitNoE2e
                   TEST_ORDER_SEED: ${{ steps.order.outputs.seed }}
                   TMDB_API_KEY:    ${{ secrets.TMDB_API_KEY }}
+
+            - name: End what a timed-out step left running
+              if: always()
+              run: scripts/ci/bounded-step.sh --reap
 
             # Its record (the failing suites, the control pass's, the verdict, sbt's whole log) for order-verdict, and
             # the unit reports, whatever the leg ended.
