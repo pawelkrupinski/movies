@@ -6,10 +6,10 @@
 #              `x: JsArray`) and raw decodes (`.as[JsObject]`, `.asOpt[Seq[JsValue]]`) outside a Reads, and parses not
 #              decoded at once (`Json.parse(s)` kept as a JsValue); `(__ \ "x").read[T]`, `Json.reads[T]` and a lenient
 #              scalar Reads' node match are the mapping and never count
-# A row may only fall (--update records it, no trailer); NO trailer and NO exception row adds or raises one: decode the
-# input into a case class (a wire DTO, `Json.reads` or a `(__ \ "x")` Reads) and use that value.
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: decode the input into a case class
+# (a wire DTO, `Json.reads` or a `(__ \ "x")` Reads) and use that value. The one exception: the JSON-LD flattening, a named
+# row of scala-mixed-exceptions.tsv (the owner, 2026-12-14); every other source stays at limit 0.
 limit	hand-json	0
-hand-json	common/src/main/scala/tools/JsonLdNodes.scala	5
 hand-json	common/src/main/scala/tools/JsonText.scala	2
 hand-json	http/src/main/scala/tools/HttpRead.scala	4
 hand-json	scrapers/src/main/scala/services/cinemas/common/CineamoClient.scala	1

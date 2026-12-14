@@ -370,7 +370,8 @@ JsObject(..)` / `JsArray` / `JsString` / `JsNumber` / `JsBoolean`, `x: JsObject`
 into `JsValue`, `JsObject`, `Seq[JsValue]`, ...) outside a `Reads` (inside one it is a lenient scalar's), and a `Json.parse`
 not decoded at once into a class. `.fields` / `.value` are not JSON by their syntax and count at the raw decode or match
 reaching them; writes (`Json.obj`, `JsObject(...)` built) are not measured. Frozen 2026-12-13, only falling, a new source's
-limit 0: NO trailer and no exception row admits a rise. `scripts/ratchet-explain hand-json <path>` lists each instance a row counts.
+limit 0; the one exception: the JSON-LD flattening, a named row of `scala-mixed-exceptions.tsv` (the owner, 2026-12-14); every
+other source stays at limit 0, no trailer admits a rise. `scripts/ratchet-explain hand-json <path>` lists each instance a row counts.
 
 **Extract repeated patterns at two uses, not three.** A multi-line shape written a second time — a fake repository
 inside every spec, a regex + `replaceAll` chain in two parsers, a "load fixture and feed through this client" helper,

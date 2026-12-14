@@ -80,6 +80,18 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.except_(kind="swallowed-error", limit="1")
         self.assertEqual(0, self.check(rows(f"swallowed-error\t{METHOD}\t1"))[0])
 
+    def test_hand_json_is_held_only_for_the_json_ld_flattening(self) -> None:
+        """THE ONE HAND-JSON EXCEPTION (the owner, 2026-12-14): the JSON-LD flattening, a `hand-json <path>` row held to its
+        limit like any other; a row for any other source is refused, whatever its why or trailer."""
+        flattening = "common/src/main/scala/tools/JsonLdNodes.scala"
+        why = "JSON-LD flattening: a block may be one node, an array or a @graph wrapper, no fixed schema to decode into"
+        self.except_(kind="hand-json", key=flattening, limit="5", why=why)
+        self.assertEqual(0, self.check(rows(f"hand-json\t{flattening}\t5"))[0])
+        self.fails(rows(f"hand-json\t{flattening}\t6"), "past its exemption's limit 5")
+        other = "scrapers/src/main/scala/services/cinemas/uk/VistaParser.scala"
+        self.except_(kind="hand-json", key=other, limit="50", why=why)
+        self.fails(rows(f"hand-json\t{other}\t50"), "hand-json", other, "only")
+
     def test_an_unknown_kind_and_an_unsorted_or_single_clone_key_are_refused(self) -> None:
         self.except_(kind="lines")
         self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / test-copies / swallowed-error")

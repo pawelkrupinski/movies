@@ -23,8 +23,10 @@
 #                prepend"), limit 0, which no exception row admits either
 #   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
 #                (quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
-#   hand-json    hand-json of a source: its JSON read by hand  test/resources/scala-hand-json-baseline.tsv  (none, no exception)
-#                (quality.HandJson: CLAUDE.md, "JSON is decoded into classes"); only falls
+#   hand-json    hand-json of a source: its JSON read by hand  test/resources/scala-hand-json-baseline.tsv  (none)
+#                (quality.HandJson: CLAUDE.md, "JSON is decoded into classes"); only falls, and the one exception is the
+#                JSON-LD flattening's row of scala-mixed-exceptions.tsv (the owner, 2026-12-14; mixed_exceptions.py refuses
+#                a hand-json row for any other source)
 #   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
 #                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
 #                "No IO at construction")
@@ -75,7 +77,7 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS
 
 
 def integer(text: str) -> float:
@@ -202,8 +204,9 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #              `x: JsArray`) and raw decodes (`.as[JsObject]`, `.asOpt[Seq[JsValue]]`) outside a Reads, and parses not
 #              decoded at once (`Json.parse(s)` kept as a JsValue); `(__ \\ "x").read[T]`, `Json.reads[T]` and a lenient
 #              scalar Reads' node match are the mapping and never count
-# A row may only fall (--update records it, no trailer); NO trailer and NO exception row adds or raises one: decode the
-# input into a case class (a wire DTO, `Json.reads` or a `(__ \\ "x")` Reads) and use that value.""",
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: decode the input into a case class
+# (a wire DTO, `Json.reads` or a `(__ \\ "x")` Reads) and use that value. The one exception: the JSON-LD flattening, a named
+# row of scala-mixed-exceptions.tsv (the owner, 2026-12-14); every other source stays at limit 0.""",
             "Decode it: a wire case class with `Json.reads` (or a `(__ \\ \"x\").read[T]` Reads where a field is renamed or"
             " loosely typed; Option fields and defaults for what the source may leave out), `.as` / `.validate` into it, and a pure"
             " function mapping it to the domain (CLAUDE.md, \"JSON is decoded into classes\").",

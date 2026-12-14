@@ -430,6 +430,16 @@ class QualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({HAND_JSON: fell}, "decode the film page into its wire class")
         self.assert_passes(fell, rng=f"{head}~1..{head}")
 
+    def test_the_json_ld_flattening_the_exceptions_hold_is_theirs_any_other_source_still_refused(self):
+        """THE ONE HAND-JSON EXCEPTION (the owner, 2026-12-14): a `hand-json` key the exceptions table holds is left to it
+        (mixed_exceptions.py holds it to its limit), so it passes with no baseline row; a source without a row is still a
+        new hand-json source, refused."""
+        flattening = "common/src/main/scala/tools/JsonLdNodes.scala"
+        table = f"hand-json\t{flattening}\t2026-12-14\twhy\t5\n"
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "keep the JSON-LD flattening")
+        self.assert_passes(rows(f"hand-json\t{flattening}\t5"))
+        self.assert_fails(rows(f"hand-json\t{flattening}\t5", "hand-json\ta/src/main/scala/B.scala\t1"), "B.scala")
+
     def test_another_ratchets_trailer_does_not_count(self):
         grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
         head = self.commit({COMPLEXITY: grown}, "a hairy method\n\nCoupling: not this one")

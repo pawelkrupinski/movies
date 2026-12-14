@@ -52,7 +52,7 @@ MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.t
             "coupling": ("coupling-report", "test/resources/coupling-baseline.tsv", "test/resources/coupling-exemptions.tsv")}
 SAFETY_BASELINE = "test/resources/scala-safety-baseline.tsv"  # the safety kinds' baseline (their exceptions: the quality table)
 TYPED_IDS_BASELINE = "test/resources/scala-typed-ids-baseline.tsv"  # string-id's baseline (its exceptions: the quality table)
-HAND_JSON_BASELINE = "test/resources/scala-hand-json-baseline.tsv"  # hand-json's baseline (no exceptions)
+HAND_JSON_BASELINE = "test/resources/scala-hand-json-baseline.tsv"  # hand-json's baseline (its one exception, the JSON-LD flattening: the quality table)
 FINDING_KINDS = SAFETY_KINDS + ("string-id", "hand-json")  # the kinds explained by their findings
 # a kind held to a baseline of its own, not its measure's
 BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TYPED_IDS_BASELINE, "hand-json": HAND_JSON_BASELINE,
