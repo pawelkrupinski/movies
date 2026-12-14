@@ -105,6 +105,13 @@ class LandPrecheckTest(cli_harness.ToolCase):
     def count(self, pattern: str, text: Optional[str] = None) -> int:
         return len(re.findall(pattern, self.output if text is None else text, re.M))
 
+    def test_a_shallow_clone_is_refused_naming_the_unshallow_fix_before_any_step(self) -> None:
+        self.git(self.checkout, "fetch", "-q", "--depth=1", "file://" + self.origin, "main")  # writes .git/shallow
+        done = self.precheck()
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("git fetch --unshallow", done.output)
+        self.assertEqual(0, self.count(STEP))
+
     # a clean change passes, every step named and timed
     def test_a_clean_change_passes_every_step_named_and_timed(self) -> None:
         done = self.precheck()

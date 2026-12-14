@@ -165,6 +165,12 @@ class OutputsTest(ScopeCase):
         self.git(self.repo, "tag", "-d", "deployed-web")
         self.assertEqual(NO_ROW, self.outputs(docs))
 
+    def test_the_deployed_tag_fetch_never_shallows_a_full_clone(self) -> None:
+        # 2026-12-14: a depth-1 fetch in a full clone wrote .git/shallow, and every worktree of the clone lost its history
+        self.git(self.repo, "tag", "deployed-web", self.green_sha)
+        self.outputs(self.commit("docs/c.md"))
+        self.assertEqual("false", self.git(self.repo, "rev-parse", "--is-shallow-repository"))
+
     def test_whatever_it_cannot_judge_runs_every_row(self) -> None:
         docs = self.commit("docs/c.md")
         for why, env in (("a pull request", {"PULL_REQUEST": "7"}), ("not a push (a dispatch)", {"BEFORE": ""}),

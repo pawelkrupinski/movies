@@ -15,16 +15,18 @@ BASE = "a" * 40
 
 
 class Fake:
-    def __init__(self, missing_base: bool = False, diff: str = "web/a.scala\ndocs/b.md\n", verdict: str = "true\n") -> None:
+    def __init__(self, missing_base: bool = False, shallow: bool = False, diff: str = "web/a.scala\ndocs/b.md\n", verdict: str = "true\n") -> None:
         self.calls: List[Sequence[str]] = []
         self.stdins: List[str] = []
-        self.missing_base, self.diff, self.verdict = missing_base, diff, verdict
+        self.missing_base, self.shallow, self.diff, self.verdict = missing_base, shallow, diff, verdict
 
     def __call__(self, argv: Sequence[str], stdin: str) -> str:
         self.calls.append(list(argv))
         self.stdins.append(stdin)
         if argv[1:2] == ["cat-file"] and self.missing_base:
             raise subprocess.CalledProcessError(1, list(argv))
+        if argv[1:2] == ["rev-parse"]:
+            return "true\n" if self.shallow else "false\n"
         if argv[1:2] == ["diff"]:
             return self.diff
         return self.verdict if argv[0].endswith("matches.sh") else ""
@@ -59,10 +61,15 @@ class DetectTest(unittest.TestCase):
         self.assertEqual("web/**\n", open(fake.calls[2][1]).read())
         self.assertEqual(["changed paths:", "  web/a.scala", "  docs/b.md", "matched the filter set: false"], self.log)
 
-    def test_a_missing_base_is_fetched_treeless(self) -> None:
+    def test_a_missing_base_is_fetched_treeless_and_shallow_into_a_shallow_checkout(self) -> None:
+        fake = Fake(missing_base=True, shallow=True)
+        detect.detect(self.env(), fake, self.log.append)
+        self.assertEqual(["fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", BASE], fake.calls[2][1:])
+
+    def test_a_missing_base_never_shallows_a_full_clone(self) -> None:
         fake = Fake(missing_base=True)
         detect.detect(self.env(), fake, self.log.append)
-        self.assertEqual(["fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", BASE], fake.calls[1][1:])
+        self.assertEqual(["fetch", "--no-tags", "--filter=blob:none", "origin", BASE], fake.calls[2][1:])
 
     def test_a_failed_fetch_fails_the_job(self) -> None:
         def failing(argv: Sequence[str], stdin: str) -> str:

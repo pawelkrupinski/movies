@@ -188,7 +188,7 @@ class Outputs:
         # The explicit depth-1 fetch brings the same commit in under a second.
         unlazy = tool_git.Git(self.git.runner, {**self.git.env, "GIT_NO_LAZY_FETCH": "1"}, self.git.root)
         if not unlazy.ok("cat-file", "-e", f"{green}^{{commit}}", quiet=True) and not self.git.ok(
-                "fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", green, timeout=120, quiet=True):
+                "fetch", "--no-tags", *self.git.depth_flags(), "--filter=blob:none", "origin", green, timeout=120, quiet=True):
             raise EveryRow(f"could not fetch the newest green Main run's commit {green}")
         return green
 
@@ -203,7 +203,7 @@ class Outputs:
         # A tier still to ship: whatever moved since its deployed marker (deployed-base) builds in `e2e (corpus)`.
         for tier in ("web", "worker"):
             tag = f"refs/tags/deployed-{tier}"
-            if self.git.ok("fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", f"+{tag}:{tag}",
+            if self.git.ok("fetch", "--no-tags", *self.git.depth_flags(), "--filter=blob:none", "origin", f"+{tag}:{tag}",
                            timeout=60, quiet=True):
                 e2e += self.changed(tag, head)
         print(f"since the newest green Main run ({green}): {len(since_green)} paths")

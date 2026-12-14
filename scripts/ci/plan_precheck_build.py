@@ -28,6 +28,15 @@ def required(run: Run, argv: Sequence[str], stdin: str) -> str:
     return out
 
 
+def fetched(run: Run, base: str) -> bool:
+    """Whether `base` was fetched, treeless, and `--depth=1` only into a checkout that is already shallow: the flag
+    writes a graft into .git/shallow, which in a full clone shared by worktrees cuts each of them off from its history
+    (2026-12-14)."""
+    shallow = run(["git", "rev-parse", "--is-shallow-repository"], "")[1].strip() == "true"
+    return run(["git", "fetch", "--no-tags", *(["--depth=1"] if shallow else []), "--filter=blob:none", "origin", base],
+               "")[0] == 0
+
+
 def decide(env: Mapping[str, str], run: Run, files: Files, say: Callable[[str], None]) -> str:
     """`true` or `false`: whether sbt's inputs moved since the newest successful run's commit."""
     if env["EVENT"] != "workflow_run":
@@ -39,8 +48,7 @@ def decide(env: Mapping[str, str], run: Run, files: Files, say: Callable[[str], 
     if not base:
         say("no earlier successful run: building")
         return "true"
-    reachable = run(["git", "cat-file", "-e", f"{base}^{{commit}}"], "")[0] == 0 \
-        or run(["git", "fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", base], "")[0] == 0
+    reachable = run(["git", "cat-file", "-e", f"{base}^{{commit}}"], "")[0] == 0 or fetched(run, base)
     if not reachable:
         say(f"base {base} unreachable: building")
         return "true"

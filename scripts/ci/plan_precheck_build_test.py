@@ -46,7 +46,13 @@ class DecideTest(unittest.TestCase):
         run = Processes({"gh": (0, "abc\n"), "git cat-file": (1, ""), "git fetch": (1, "")})
         verdict, said, _ = self.decide(run)
         self.assertEqual(("true", ["base abc unreachable: building"]), (verdict, said))
-        self.assertEqual(["gh", "git", "git"], [argv[0] for argv, _ in run.calls])
+        self.assertEqual(["gh", "git", "git", "git"], [argv[0] for argv, _ in run.calls])
+
+    def test_the_base_is_fetched_with_depth_only_into_a_shallow_checkout(self) -> None:
+        for shallow, flags in (("true\n", ["--depth=1"]), ("false\n", [])):
+            run = Processes({"gh": (0, "abc\n"), "git cat-file": (1, ""), "git rev-parse": (0, shallow), "git fetch": (1, "")})
+            self.decide(run)
+            self.assertEqual(["git", "fetch", "--no-tags", *flags, "--filter=blob:none", "origin", "abc"], run.calls[-1][0])
 
     def test_a_base_fetched_when_missing_is_compared(self) -> None:
         run = Processes({"gh": (0, "abc\n"), "git cat-file": (1, ""), "git fetch": (0, ""),

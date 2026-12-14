@@ -32,7 +32,10 @@ def detect(env: Mapping[str, str], run: Run, say: Callable[[str], None]) -> str:
     try:
         run(["git", "cat-file", "-e", f"{base}^{{commit}}"], "")
     except subprocess.CalledProcessError:
-        run(["git", "fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", base], "")
+        # depth only into a checkout that is already shallow: --depth writes a graft into .git/shallow, which in a full
+        # clone shared by worktrees cuts every one of them off from its history (2026-12-14)
+        shallow = run(["git", "rev-parse", "--is-shallow-repository"], "").strip() == "true"
+        run(["git", "fetch", "--no-tags", *(["--depth=1"] if shallow else []), "--filter=blob:none", "origin", base], "")
     names = run(["git", "diff", "--name-only", base, env["HEAD"]], "")
     say("changed paths:")
     for name in names.splitlines():
