@@ -47,9 +47,5 @@ hand-json	scrapers/src/main/scala/services/cinemas/uk/TivoliWimborneParser.scala
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaParser.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/uk/WtwCinemasParser.scala	2
 hand-json	scrapers/src/main/scala/services/cinemas/us/SquarespaceEventsClient.scala	9
-hand-json	web/src/main/scala/controllers/WellKnownController.scala	10
-hand-json	web/src/main/scala/services/review/AnswerRequest.scala	12
-hand-json	web/src/main/scala/services/review/ReviewImport.scala	12
-hand-json	web/src/main/scala/services/review/TmdbPosterLookup.scala	4
 hand-json	worker/src/main/scala/services/tmdb/TmdbStore.scala	5
 hand-json	worker/src/main/scala/tools/JsonBodies.scala	1
