@@ -104,7 +104,7 @@ object HeliosRest {
 
   /** The body decoded as an `A`; nothing for a body that is no JSON or does not decode (an error page, a non-array feed). */
   private def decoded[A](body: String)(using Reads[A]): Option[A] =
-    JsonText.parsed(body).flatMap(_.asOpt[A])
+    JsonText.decoded[A](body)
 
   private def warsawTime(timestamp: Option[String]): Option[LocalDateTime] =
     timestamp.flatMap(stamp =>

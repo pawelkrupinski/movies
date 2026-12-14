@@ -185,7 +185,7 @@ object FilmwebShowtimesClient {
    *  body without a name or city. */
   final case class CinemaInfo(name: String, city: String, street: Option[String], location: Option[GeoPoint])
   def parseCinemaInfo(body: String): Option[CinemaInfo] =
-    JsonText.parsed(body).map(_.as[FilmwebShowtimesWire.CinemaInfo]).flatMap { info =>
+    JsonText.read[FilmwebShowtimesWire.CinemaInfo](body).map(JsonText.orThrow).flatMap { info =>
       val location = for { lat <- info.lat; lon <- info.lon } yield GeoPoint(lat, lon)
       for { name <- info.name; city <- info.city } yield CinemaInfo(name, city, info.street, location)
     }

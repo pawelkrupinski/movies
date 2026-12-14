@@ -60,5 +60,5 @@ object RegalWire {
 
   /** The body decoded as `A`; a body that is not JSON is no answer and throws. */
   def decode[A: Reads](json: String): A =
-    JsonText.parsed(json).getOrElse(throw new IllegalStateException("Regal getShowtimes returned a body that is not JSON")).as[A]
+    JsonText.orThrow(JsonText.read[A](json).getOrElse(throw new IllegalStateException("Regal getShowtimes returned a body that is not JSON")))
 }

@@ -40,7 +40,7 @@ object OcineParser {
    *  so the client can fail the scrape rather than read an error page as "the
    *  venue shows nothing". An empty array is a genuinely empty venue. */
   def filmIds(json: String): Option[Seq[String]] =
-    JsonText.parsed(json).flatMap(_.asOpt[OcineWire.Cartelera]).map { cartelera =>
+    JsonText.decoded[OcineWire.Cartelera](json).map { cartelera =>
       (cartelera.pelicules ++ cartelera.estrenes ++ cartelera.anticipades).flatMap(_.id).distinct.map(_.toString)
     }
 

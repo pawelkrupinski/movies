@@ -174,7 +174,7 @@ object HeliosNuxt {
         val clean = valuesRaw.substring(0, valuesEnd)
           .replaceAll("""Array\(\d+\)""", "null")
           .replace("undefined", "null")
-        JsonText.parsed("[" + clean + "]").flatMap(_.asOpt[Seq[Option[String]]](using HeliosNuxtWire.parameterValues))
+        JsonText.decoded[Seq[Option[String]]]("[" + clean + "]")(using HeliosNuxtWire.parameterValues)
           .fold(Map.empty[String, Option[String]])(values => parameterNames.zip(values).toMap)
       }
 

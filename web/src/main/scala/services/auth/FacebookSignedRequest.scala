@@ -43,7 +43,7 @@ object FacebookSignedRequest {
           _            <- Either.cond(MessageDigest.isEqual(expectedSig, actualSig), (),
                             "signed_request signature mismatch")
           payloadBytes <- decode(encodedPayload).toRight("signed_request payload is not base64url")
-          payload      <- JsonText.parsed(payloadBytes).toRight("signed_request payload is not JSON").map(_.as[SignedRequestPayload])
+          payload      <- JsonText.read[SignedRequestPayload](payloadBytes).toRight("signed_request payload is not JSON").map(JsonText.orThrow)
           algo          = payload.algorithm.getOrElse("")
           _            <- Either.cond(algo.equalsIgnoreCase(Algorithm), (),
                             s"signed_request has unexpected algorithm: $algo")

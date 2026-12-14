@@ -39,5 +39,5 @@ object JsonLdBlocks {
   /** Every JSON-LD block of a raw HTML page that is JSON, in page order. */
   def parsed(html: String): Seq[JsValue] = scripts(html).flatMap(asJson)
 
-  private def asJson(raw: String): Option[JsValue] = JsonText.parsed(raw)
+  private def asJson(raw: String): Option[JsValue] = JsonLdNodes.block(raw)
 }

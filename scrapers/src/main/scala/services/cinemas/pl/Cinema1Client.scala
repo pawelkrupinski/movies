@@ -137,7 +137,7 @@ object Cinema1Client {
   ).flatten
 
   private[cinemas] def parseScreenHeads(raw: String): Map[SiteScreenId, String] =
-    JsonText.parsed(raw).flatMap(_.asOpt[Seq[Cinema1Wire.ScreenHead]](using Cinema1Wire.screenHeadsReads)).toSeq.flatten.flatMap { s =>
+    JsonText.decoded[Seq[Cinema1Wire.ScreenHead]](raw)(using Cinema1Wire.screenHeadsReads).toSeq.flatten.flatMap { s =>
       for {
         id   <- s.id
         name <- s.name.filter(_.nonEmpty)
@@ -147,7 +147,7 @@ object Cinema1Client {
   /** One `/movie/{id}` response → a `MovieInfo`, or `None` when it has no
    *  usable title (a malformed/blank response). */
   private[cinemas] def parseMovie(raw: String): Option[MovieInfo] =
-    JsonText.parsed(raw).flatMap(_.asOpt[Cinema1Wire.Movie]).flatMap(movieInfo)
+    JsonText.decoded[Cinema1Wire.Movie](raw).flatMap(movieInfo)
 
   private def movieInfo(j: Cinema1Wire.Movie): Option[MovieInfo] =
     j.title.map { t =>

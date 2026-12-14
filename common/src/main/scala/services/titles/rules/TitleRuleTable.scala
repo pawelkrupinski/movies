@@ -88,7 +88,7 @@ object TitleRuleTable {
 
     private def examplesOf(examples: String): Seq[(String, String)] = {
       if (examples.isEmpty) fail("no examples: a row needs at least one [billing, reading] pair")
-      val pairs = tools.JsonText.parsed(examples).flatMap(_.asOpt[Seq[Seq[String]]]).getOrElse(fail("examples are not a JSON list of pairs")).map {
+      val pairs = tools.JsonText.decoded[Seq[Seq[String]]](examples).getOrElse(fail("examples are not a JSON list of pairs")).map {
         case Seq(title, query) => title -> query
         case other             => fail(s"an example is a [billing, reading] pair, not $other")
       }

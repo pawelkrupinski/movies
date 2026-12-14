@@ -41,7 +41,7 @@ object FacebookScrape {
 
   /** The Graph API's error code and message in `body`, each when it names one. */
   private[services] def errorOf(body: String): (Option[Int], Option[String]) = {
-    val error = tools.JsonText.parsed(body).flatMap(_.as[GraphErrorWire.Body].error)
+    val error = tools.JsonText.read[GraphErrorWire.Body](body).map(tools.JsonText.orThrow).flatMap(_.error)
     (error.flatMap(_.code), error.flatMap(_.message))
   }
 

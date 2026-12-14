@@ -161,9 +161,8 @@ object AmcParser {
   /** The day's `items` array. Its ABSENCE is a response we failed to parse and
    *  throws; an empty array is a day with nothing on. */
   private def items(json: String): Seq[AmcWire.Item] = {
-    val parsed = JsonText.parsed(json).getOrElse(
-      throw new IllegalStateException("AMC response was not JSON"))
-    parsed.asOpt[AmcWire.Day].map(_.items).getOrElse(throw new IllegalStateException(
+    val day = JsonText.read[AmcWire.Day](json).getOrElse(throw new IllegalStateException("AMC response was not JSON"))
+    day.asOpt.map(_.items).getOrElse(throw new IllegalStateException(
       "AMC response carried no `data.viewer.user.movies.items` array"))
   }
 }

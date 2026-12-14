@@ -115,7 +115,7 @@ object VistaAuthHarvester {
     jwt.split('.') match {
       case Array(_, payload, _*) =>
         val decoded = try Some(Base64.getUrlDecoder.decode(payload)) catch { case _: IllegalArgumentException => None }
-        decoded.flatMap(JsonText.parsed).flatMap(_.asOpt[VistaAuthWire.Claims]).flatMap(_.exp).map(_ * 1000L)
+        decoded.flatMap(JsonText.decoded[VistaAuthWire.Claims](_)).flatMap(_.exp).map(_ * 1000L)
       case _ => None
     }
 

@@ -41,7 +41,7 @@ object CinemaCityFilmPage {
 
   /** Parse the film-details page. Public for the spec. */
   def parseDetails(html: String): Details = {
-    val js        = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => JsonText.parsed(m.group(1))).flatMap(_.asOpt[CinemaCityWire.FilmDetailsBlob])
+    val js        = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => JsonText.decoded[CinemaCityWire.FilmDetailsBlob](m.group(1)))
     val castRaw   = js.flatMap(_.cast).filter(_.nonEmpty)
     val cast      = castRaw.map(s => tools.TextNormalization.dropTrailingPartialNameIfLong(s))
                       .toSeq.flatMap(ScraperParse.commaItems)

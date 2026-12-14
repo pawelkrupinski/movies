@@ -28,8 +28,7 @@ object ProviderAnswer {
 
   /** Parses `body` as an `A`; a body that is not JSON is reported by its length alone (a parser's own message quotes the text). */
   def parse[A: Reads](body: String, answer: String): Answer[A] =
-    JsonText.parsed(body).getOrElse(throw new RuntimeException(s"$answer response is not JSON (${body.length} characters)"))
-      .as[Answer[A]](using answerReads[A])
+    JsonText.orThrow(JsonText.read[Answer[A]](body)(using answerReads[A]).getOrElse(throw new RuntimeException(s"$answer response is not JSON (${body.length} characters)")))
 
   /** `<answer> response (2xx) without <field>; fields: …`: sign-in's HttpFetch hands back 2xx bodies only. */
   def missing(answer: String, field: String, shape: Shape): RuntimeException =

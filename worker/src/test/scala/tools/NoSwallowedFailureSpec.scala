@@ -97,15 +97,18 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("base/src/main/scala/tools/TimeValue.scala", "of",
       "def of[A](read: => A): Option[A] = try Some(read) catch { case _: DateTimeException => None }") ->
       "a total read, not a swallow: only java.time's own refusal (not a date) is none; any other throw is a bug and propagates",
-    ("common/src/main/scala/tools/JsonText.scala", "parsed",
-      "def parsed(text: String): Option[JsValue] = try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }") ->
+    ("common/src/main/scala/tools/JsonText.scala", "read",
+      "def read[A: Reads](text: String): Option[JsResult[A]] = try Some(Json.parse(text).validate[A]) catch { case _: JsonProcessingException => None }") ->
+      "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
+    ("common/src/main/scala/tools/JsonText.scala", "read",
+      "def read[A: Reads](bytes: Array[Byte]): Option[JsResult[A]] = try Some(Json.parse(bytes).validate[A]) catch { case _: JsonProcessingException => None }") ->
       "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
     ("common/src/main/scala/tools/JsonText.scala", "decoded",
       "def decoded[A: Reads](text: String): Option[A] = try Json.parse(text).asOpt[A] catch { case _: JsonProcessingException => None }") ->
       "a total read, not a swallow: only the parser's own refusal (not JSON) is none, as a body of another shape is, which each caller acts on; any other throw propagates",
-    ("common/src/main/scala/tools/JsonText.scala", "parsed",
-      "def parsed(bytes: Array[Byte]): Option[JsValue] = try Some(Json.parse(bytes)) catch { case _: JsonProcessingException => None }") ->
-      "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
+    ("common/src/main/scala/tools/JsonText.scala", "decoded",
+      "def decoded[A: Reads](bytes: Array[Byte]): Option[A] = try Json.parse(bytes).asOpt[A] catch { case _: JsonProcessingException => None }") ->
+      "a total read, not a swallow: only the parser's own refusal (not JSON) is none, as a body of another shape is, which each caller acts on; any other throw propagates",
     ("base/src/main/scala/tools/UrlHost.scala", "parsed",
       "try Some(URI.create(url)) catch { case _: IllegalArgumentException => None }") ->
       "a total read, not a swallow: only URI.create's refusal (not a URL) is none; any other throw propagates",

@@ -20,6 +20,9 @@ final case class JsonLdNodes(all: Seq[JsObject]) {
 
 object JsonLdNodes {
 
+  /** One JSON-LD block's JSON, none when the block is not JSON: the raw tree [[nodesOf]] flattens. */
+  def block(raw: String): Option[JsValue] = JsonText.decoded[JsValue](raw)
+
   /** The nodes of a parsed page. */
   def of(page: Element): JsonLdNodes = from(JsonLdBlocks.parsed(page))
 
