@@ -7,6 +7,7 @@ import http.server
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -123,12 +124,27 @@ class Files(unittest.TestCase):
         self.assertEqual(ci_machine.run(argv, stdout=ci_machine.PIPE, input_text="in\n").stdout, "in\ndone\n")
 
     def test_run_while_waits_as_long_as_told_and_kills_when_told_to_stop(self) -> None:
-        asked: "list[float]" = []
+        # The TEST ends the child, never the clock (Tool self-tests #1144: a `sleep 0.5` child on a loaded macOS runner
+        # outlived a third 0.2 s wait). The child blocks on `release` until the second ask, which then reads `exited`
+        # to its end: the end comes when the child's last descriptor on it closes, at its exit, so the next wait
+        # finds it gone.
+        with tempfile.TemporaryDirectory() as scratch:
+            release, exited = os.path.join(scratch, "release"), os.path.join(scratch, "exited")
+            os.mkfifo(release)
+            os.mkfifo(exited)
+            asked: "list[float]" = []
 
-        def keep_going(waited: float) -> bool:
-            asked.append(waited)
-            return True
-        self.assertEqual(3, ci_machine.run_while(["/bin/sh", "-c", "sleep 0.5; exit 3"], {}, 0.2, keep_going))
+            def keep_going(waited: float) -> bool:
+                asked.append(waited)
+                if len(asked) == 2:
+                    with open(release, "w") as to_child:
+                        to_child.write("go\n")
+                    with open(exited) as from_child:
+                        from_child.read()
+                return True
+            child = 'read go < "$1"; exec 3> "$2"; exit 3'
+            self.assertEqual(3, ci_machine.run_while(["/bin/sh", "-c", child, "child", release, exited], {}, 0.2,
+                                                     keep_going))
         self.assertEqual([0.2, 0.4], [round(waited, 1) for waited in asked])
         self.assertIsNone(ci_machine.run_while(["/bin/sleep", "30"], {}, 0.1, lambda waited: False))
 
