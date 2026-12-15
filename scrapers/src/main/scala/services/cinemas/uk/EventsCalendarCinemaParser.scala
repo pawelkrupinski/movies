@@ -8,7 +8,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
-import play.api.libs.json.{JsObject, JsValue, Json}
+import play.api.libs.json.Json
+import EventsCalendarWire.given
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
@@ -44,12 +45,12 @@ object EventsCalendarCinemaParser {
   private val Trailer = """^https?://(?:www\.)?(?:youtube\.com/watch|youtu\.be/)\S+$""".r
 
   /** The page's total number of pages, 1 when it states none. */
-  def totalPages(page: String): Int = (Json.parse(page) \ "total_pages").asOpt[Int].getOrElse(1)
+  def totalPages(page: String): Int = Json.parse(page).as[EventsCalendarWire.Page].totalPages.getOrElse(1)
 
   /** The films with their screenings from `today` on, over every page read. A page without `events` throws: that is an error
    *  answer, not an empty programme. */
   def films(pages: Seq[String], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val events = pages.flatMap(page => (Json.parse(page) \ "events").asOpt[Seq[JsObject]]
+    val events = pages.flatMap(page => Json.parse(page).as[EventsCalendarWire.Page].events
       .getOrElse(throw new IllegalStateException("no 'events' in the Events Calendar answer — the plugin changed")))
     val listed = events.flatMap(screenings(_, today))
     SlotsToMovies.fold(listed, _.title, _.showtime) { (title, group, showtimes) =>
@@ -72,14 +73,14 @@ object EventsCalendarCinemaParser {
   private case class Screening(title: String, certificate: String, runtime: Option[Int], year: Option[Int], facts: Map[String, Seq[String]], labelled: Map[String, String], synopsis: Option[String],
                                trailer: Option[String], poster: Option[String], page: Option[String], id: Option[String], showtime: Showtime)
 
-  private def screenings(event: JsObject, today: LocalDate): Seq[Screening] = {
+  private def screenings(event: EventsCalendarWire.Event, today: LocalDate): Seq[Screening] = {
     val parsed = for {
-      raw   <- text(event, "title").map(html => Jsoup.parse(html).text.collapsedSpaces)
-      start <- text(event, "start_date").flatMap(s => TimeValue.of(LocalDateTime.parse(s.replace(' ', 'T'))))
-      description = Jsoup.parse((event \ "description").asOpt[String].getOrElse("")).body
+      raw   <- event.title.map(html => Jsoup.parse(html).text.collapsedSpaces)
+      start <- event.startDate.flatMap(s => TimeValue.of(LocalDateTime.parse(s.replace(' ', 'T'))))
+      description = Jsoup.parse(event.description.getOrElse("")).body
       labelled    = labelledValues(description)
       title <- titled(raw, labelled)
-      page      = text(event, "url")
+      page      = event.url
       listed    = printedShowtimes(description, today)
       showtimes = if (listed.nonEmpty) listed else Seq(Showtime(dateTime = start, bookingUrl = page, format = if (Subtitled.findFirstIn(title.notes).isDefined) List("SUB") else Nil))
     } yield showtimes.filter(showtime => ScrapeHorizon.includes(today)(showtime.dateTime.toLocalDate)).map(showtime => Screening(
@@ -91,9 +92,9 @@ object EventsCalendarCinemaParser {
       labelled    = labelled,
       synopsis    = synopsis(description),
       trailer     = description.select("a[href]").asScala.map(_.attr("href").trim).find(Trailer.findFirstIn(_).isDefined),
-      poster      = (event \ "image" \ "url").asOpt[String].filter(_.nonEmpty),
+      poster      = event.imageUrl,
       page        = page,
-      id          = (event \ "id").asOpt[JsValue].map(_.toString),
+      id          = event.id,
       showtime    = showtime))
     parsed.toSeq.flatten
   }
@@ -159,6 +160,4 @@ object EventsCalendarCinemaParser {
 
   private def isBoilerplate(p: Element): Boolean =
     Boilerplate.findFirstIn(p.text.trim).isDefined || p.children.asScala.headOption.exists(c => (c.tagName == "em" || c.tagName == "strong") && c.text == p.text)
-
-  private def text(node: JsValue, field: String): Option[String] = (node \ field).asOpt[String].map(_.trim).filter(_.nonEmpty)
 }
