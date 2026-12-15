@@ -2,7 +2,7 @@ package modules.wiring
 
 import clients.{HttpTmdbClient, TmdbClient}
 import services.UptimeSampling
-import services.enrichment.{FilmwebClient, ImdbClient, ImdbSearch, LetterboxdClient, LetterboxdIdResolver, MetacriticClient, MongoOmdbBudget, OMDbClient, OmdbBudget, RottenTomatoesClient, WikidataClient}
+import services.enrichment.{FilmwebClient, ImdbClient, ImdbSearch, LetterboxdClient, MetacriticClient, MongoOmdbBudget, OMDbClient, OmdbBudget, RottenTomatoesClient, WikidataClient}
 import services.metrics.worker.WorkerHttpMetrics
 import tools.{CircuitBreakerMeter, FleetHostPace, GetFailures, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, HttpTelemetry, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, OutcomeCounting, PacedHttpFetch, RealHttpFetch, ReplyTap, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
 
@@ -162,13 +162,9 @@ trait HttpWiring { self: WorkerWiring =>
    *  not turn its bulk sweep's share into fewer lookups than prod made when it was recorded. */
   lazy val omdbBudget: OmdbBudget =
     fleetMongoConnection.database.fold[OmdbBudget](OmdbBudget.Unmetered)(new MongoOmdbBudget(_))
-  // Letterboxd — an id-crosswalk resolution SOURCE (not a rating source): it
-  // turns a known imdbId into the exact tmdbId (and vice versa) for the
-  // arthouse/festival long tail TMDB's own indexes leave unmapped, by scraping
-  // its film pages. Wired into `resolveTmdbId` (after TMDB /find) and
-  // `ImdbIdResolver` (after Wikidata) as a last-resort fallback.
-  lazy val letterboxdClient     = new LetterboxdClient(enrichmentFetch)
-  lazy val letterboxdIdResolver = new LetterboxdIdResolver(letterboxdClient)
+  // Letterboxd — an id SOURCE (not a rating source): the film page of a slug a
+  // venue links names its TMDB and IMDb ids (`AgreementWiring.catalogueMapping`).
+  lazy val letterboxdClient = new LetterboxdClient(enrichmentFetch)
   lazy val wikidataClient = new WikidataClient(enrichmentFetch, configuration.wikidataUserAgent)
 }
 

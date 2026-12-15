@@ -1,12 +1,12 @@
 package services.enrichment
 
-import models.{EmbeddedYear, MovieRecord, TmdbId}
+import models.{EmbeddedYear, MovieRecord}
 import services.evidence.LatestTitleYear
 
 /**
  * What an IMDb id lookup for one film asks with, read off its row once: the search title and the key's year; every
  * year the search is anchored on ([[ImdbIdQuery.of]]); the film's directors; the titles its venues list it under; and
- * the cross-references its row holds (a Filmweb page, a TMDB id).
+ * the Filmweb page its row holds.
  */
 final case class ImdbIdQuery(
   searchTitle: String,
@@ -14,8 +14,7 @@ final case class ImdbIdQuery(
   years:       Seq[Option[Int]],
   directors:   Set[String],
   venueTitles: Seq[String],
-  filmwebUrl:  Option[String],
-  tmdbId:      Option[TmdbId]
+  filmwebUrl:  Option[String]
 ) {
   /** The titles the other databases are asked under: the search title first, then the venues' own. */
   def crossReferenceTitles: Seq[String] = (searchTitle +: venueTitles).distinct
@@ -31,7 +30,7 @@ object ImdbIdQuery {
   def of(searchTitle: String, year: Option[Int], record: MovieRecord)(using LatestTitleYear): ImdbIdQuery = {
     val venueTitles = record.evidence.titles.toSeq
     ImdbIdQuery(searchTitle, year, searchYears(searchTitle, year, record), record.director.toSet, venueTitles,
-      record.filmwebUrl, record.tmdbId)
+      record.filmwebUrl)
   }
 
   /** The years the IMDb search is anchored on, each its own rung; one yearless search when none is known. A row

@@ -1687,7 +1687,6 @@ services.enrichment.InMemoryOmdbBudget	collaborator
 services.enrichment.KeyedOmdbAttemptStore	collaborator
 services.enrichment.KeyedOmdbBudget	collaborator
 services.enrichment.LetterboxdClient	collaborator
-services.enrichment.LetterboxdIdResolver	collaborator
 services.enrichment.MetacriticClient	collaborator
 services.enrichment.MetascoreRatings	collaborator
 services.enrichment.MongoOmdbAttemptStore	collaborator

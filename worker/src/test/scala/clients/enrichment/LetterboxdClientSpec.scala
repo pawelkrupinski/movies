@@ -11,7 +11,7 @@ import tools.UpstreamNotFound
 class LetterboxdClientSpec extends AnyFlatSpec with Matchers {
 
   // Fixture: test/resources/fixtures/letterboxd/film_inception.html — a real
-  // /tmdb/27205/ page (redirects to /film/inception/) trimmed to the <body>
+  // /film/inception/ page (recorded through /tmdb/27205/) trimmed to the <body>
   // id attributes and the IMDb/TMDb footer links we parse.
   private val InceptionFixture = "/fixtures/letterboxd/film_inception.html"
 
@@ -36,22 +36,6 @@ class LetterboxdClientSpec extends AnyFlatSpec with Matchers {
     c.parse("<html><body><p>nothing here</p></body></html>") shouldBe FilmIds(None, None)
   }
 
-  "byImdbId" should "fetch the /imdb/{id}/ page and read its ids" in {
-    val fixture = FixtureFile.resource(InceptionFixture)
-    val c = new LetterboxdClient(new ScriptedByUrlHttpFetch(url =>
-        if (url == "https://letterboxd.com/imdb/tt1375666/") fixture
-        else throw new RuntimeException(s"unexpected URL: $url")))
-    c.byImdbId(ImdbId("tt1375666")) shouldBe Some(FilmIds(Some(TmdbId(27205)), Some(ImdbId("tt1375666"))))
-  }
-
-  "byTmdbId" should "fetch the /tmdb/{id}/ page and read its ids" in {
-    val fixture = FixtureFile.resource(InceptionFixture)
-    val c = new LetterboxdClient(new ScriptedByUrlHttpFetch(url =>
-        if (url == "https://letterboxd.com/tmdb/27205/") fixture
-        else throw new RuntimeException(s"unexpected URL: $url")))
-    c.byTmdbId(TmdbId(27205)) shouldBe Some(FilmIds(Some(TmdbId(27205)), Some(ImdbId("tt1375666"))))
-  }
-
   "bySlug" should "fetch the /film/{slug}/ page a venue links and read its ids" in {
     val fixture = FixtureFile.resource(InceptionFixture)
     val c = new LetterboxdClient(new ScriptedByUrlHttpFetch(url =>
@@ -61,24 +45,10 @@ class LetterboxdClientSpec extends AnyFlatSpec with Matchers {
     new LetterboxdClient(notFound).bySlug("no-such-film") shouldBe None
   }
 
-  "byTmdbId" should "return None when the film page 404s (unknown id)" in {
-    val c = new LetterboxdClient(notFound)
-    c.byImdbId(ImdbId("tt0000000")) shouldBe None
-    c.byTmdbId(TmdbId(999999999)) shouldBe None
-  }
-
-  it should "return None for the 200 unknown-id pages Letterboxd serves (recorded)" in {
-    val c = new LetterboxdClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/tmdb/")) FixtureFile.resource("/fixtures/letterboxd/tmdb_import_result_unknown_id.html")
-        else FixtureFile.resource("/fixtures/letterboxd/imdb_id_not_found.html")))
-    c.byTmdbId(TmdbId(999999999)) shouldBe None
-    c.byImdbId(ImdbId("tt0000000")) shouldBe None
-  }
-
   it should "THROW, not answer None, when the read failed or the page is not Letterboxd's" in {
     // Was Try(http.get(url)).toOption: a Cloudflare block read as "no such film".
-    a[tools.HttpStatusException] should be thrownBy new LetterboxdClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(403, "GET", url, None))).byTmdbId(TmdbId(27205))
+    a[tools.HttpStatusException] should be thrownBy new LetterboxdClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(403, "GET", url, None))).bySlug("inception")
     a[tools.UnexpectedBodyException] should be thrownBy
-      new LetterboxdClient(stub("<html><body>Service temporarily unavailable</body></html>")).byTmdbId(TmdbId(27205))
+      new LetterboxdClient(stub("<html><body>Service temporarily unavailable</body></html>")).bySlug("inception")
   }
 }

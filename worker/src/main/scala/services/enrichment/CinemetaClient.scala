@@ -9,8 +9,8 @@ import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
 /**
  * Cinemeta (Stremio's public catalogue addon) as an IMDb-id resolver of last
- * resort in [[ImdbIdResolver]] — after IMDb suggestion, director, Wikidata,
- * Letterboxd and OMDb have all abstained.
+ * resort in [[ImdbIdResolver]] — after IMDb suggestion, director, Wikidata
+ * and OMDb have all abstained.
  *
  * Cinemeta is IMDb-KEYED: every catalogue entry's `id` IS the `tt…` imdb id, and
  * the search catalogue indexes a broad long tail (regional/foreign releases) that

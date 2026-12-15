@@ -5,7 +5,7 @@ import tools.AnswerLadder
 
 /**
  * Every rung that can name a film's IMDb id — IMDb's suggestion endpoint and director search ([[ImdbSuggestions]]),
- * then Wikidata, Letterboxd, OMDb and Cinemeta ([[ImdbCrossReferences]]), then IMDb again under the film's other venue
+ * then Wikidata, OMDb and Cinemeta ([[ImdbCrossReferences]]), then IMDb again under the film's other venue
  * titles — asked in turn, cache-free beyond the suggestion cache. The first id wins; a rung whose source FAILED does
  * not stop the ones after it, but if none answers the failure is thrown, not booked as "no match" (AnswerLadder).
  *

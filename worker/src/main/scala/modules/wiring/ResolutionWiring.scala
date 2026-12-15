@@ -26,7 +26,7 @@ trait ResolutionWiring { self: WorkerWiring =>
   /** One row's missing IMDb id, looked up on every rung and written back. */
   lazy val imdbIdRecovery = new ImdbIdRecovery(movieCache, new ImdbIdLadder(
     new ImdbSuggestions(imdbClient, imdbIdCache, movieCache.normalizer),
-    new ImdbCrossReferences(wikidata = Some(wikidataClient), letterboxdIdResolver = Some(letterboxdIdResolver),
+    new ImdbCrossReferences(wikidata = Some(wikidataClient),
       // Same OMDB_API_KEY gate as `omdbBackfill` — the OMDb rung is inert when unset.
       omdb = configuration.omdbApiKey.map(_ => omdbClient),
       // Cinemeta needs no key — always wired as the final free rung.

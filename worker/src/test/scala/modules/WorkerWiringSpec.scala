@@ -294,6 +294,31 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     }, requests)
   }
 
+  // Record scrape fixtures #263: from 2026-12-14T22Z Letterboxd answered its id redirects (`/tmdb/<id>/`, `/imdb/<id>/`)
+  // with a bot challenge, on every route, while its film pages stayed open. The ladder asked the redirect for every film
+  // TMDB gives no IMDb id, so "no source knows one" became a failed lookup, retried for good.
+  "the IMDb-id ladder" should "ask Letterboxd no id redirect, and settle a film no source knows as no match" in {
+    val unknownFilm = "Nieznany film"
+    val requests    = new tools.RequestJournal(new AnyMethodByUrlHttpFetch(url =>
+      if (url.contains("letterboxd.com")) throw new tools.HttpStatusException(403, "GET", url, None)
+      else if (url.contains("wikidata.org")) """{"query":{"search":[]}}"""
+      else if (url.contains("cinemeta")) """{"metas":[]}"""
+      else """{"d":[]}"""))
+    val wiring = new SpyWiring {
+      override lazy val enrichmentFetch: HttpFetch = requests
+      override lazy val movieRepository: services.movies.MovieRepository & services.movies.MovieChangeFeed =
+        new services.movies.InMemoryMovieRepository(Seq((unknownFilm, Some(2026), models.MovieRecord(tmdbId = Some(TmdbId(1702789))))),
+          normalizer = titleNormalizer)
+    }
+    wiring.movieCache.rehydrate()
+
+    noException should be thrownBy wiring.imdbIdRecovery.resolve(unknownFilm, Some(2026), unknownFilm)
+
+    requests.gets.filter(_.contains("cinemeta")) should not be empty // the ladder was walked to its last rung
+    requests.gets.filter(_.contains("letterboxd.com")) shouldBe empty
+    wiring.stop()
+  }
+
   /** A wiring whose four rating sources do no work of their own: each `refreshOneSync` is `droveSource(<source>)`, so a spec sees
    *  which the sweep drove, hermetic and reaching the gate -- the real sources would go to the network on the first call and a
    *  swallowed throw would skip everything after it. */

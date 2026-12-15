@@ -15,8 +15,7 @@ import scala.jdk.CollectionConverters._
  *  `docs/white-cinema-investigations.md` measured its entire addressable
  *  population at 6 films (0.16% of the corpus), none of which it actually
  *  resolved, while its credential had been 403-ing behind Cloudflare since
- *  Dec 2025. Letterboxd occupies the same niche (imdbId → tmdbId, no key) and
- *  is already the rung that follows it.
+ *  Dec 2025.
  *
  *  This guard is STRUCTURAL rather than behavioural on purpose. The client was
  *  feature-gated on `TRAKT_API_CLIENT_ID`, so in every test environment (where

@@ -3,18 +3,17 @@ package services.enrichment
 import models.{FilmwebPages, ImdbId}
 
 /** The other databases' rungs of the id ladder ([[ImdbIdLadder]]), each cross-referencing the film to its IMDb id. Each
- *  is optional: None disables it (the specs that do not wire it; OMDb with `OMDB_API_KEY` unset). */
+ *  is optional: None disables it (the specs that do not wire it; OMDb with `OMDB_API_KEY` unset). Letterboxd is none of
+ *  them: its ids ARE TMDB's, so a film TMDB gives no IMDb id has none there either (0 of 178 pages recorded by 2026-12-13). */
 final class ImdbCrossReferences(
   // Wikidata cross-reference fallback: when both the IMDb suggestion endpoint and
   // the director-based path return nothing, try Filmweb-ID → Wikidata P5032 →
   // IMDb P345. Covers classic/repertoire films whose titles differ too much
   // between the cinema listing and IMDb for the suggestion endpoint to match.
   wikidata: Option[WikidataClient],
-  // When the row already has a tmdbId, Letterboxd's film page echoes the imdbId.
-  letterboxdIdResolver: Option[LetterboxdIdResolver],
   // OMDb id backstop — its English DB carries much of the niche/foreign long tail
-  // (Indian, Malayalam, festival titles) that IMDb's suggestion endpoint and
-  // Letterboxd miss. `findImdbId` is title+year+director corroborated, so a fuzzy hit
+  // (Indian, Malayalam, festival titles) that IMDb's suggestion endpoint
+  // misses. `findImdbId` is title+year+director corroborated, so a fuzzy hit
   // can't bind an unrelated film.
   omdb: Option[OMDbClient],
   // Cinemeta (Stremio catalogue) — the final rung. IMDb-keyed, indexes a broad
@@ -26,7 +25,6 @@ final class ImdbCrossReferences(
     val titles = query.crossReferenceTitles
     Seq(
       () => viaFilmwebEntity(query),
-      () => viaLetterboxd(query),
       // OMDb backstop — the English DB that covers much of the long tail TMDB's
       // IMDb cross-references miss (Indian/Malayalam/festival titles). title+year+director
       // corroborated (see OMDbClient) so a fuzzy hit can't bind a wrong film.
@@ -63,9 +61,4 @@ final class ImdbCrossReferences(
       id     <- query.filmwebUrl.flatMap(FilmwebPages.idOf)
       imdbId <- client.findImdbIdByFilmwebId(id)
     } yield imdbId
-
-  // Letterboxd backstop — when the row already has a tmdbId, its Letterboxd
-  // film page echoes the imdbId (echo-checked against the queried tmdbId).
-  private def viaLetterboxd(query: ImdbIdQuery): Option[ImdbId] =
-    letterboxdIdResolver.zip(query.tmdbId).flatMap((resolver, tmdbId) => resolver.resolveImdbId(tmdbId))
 }

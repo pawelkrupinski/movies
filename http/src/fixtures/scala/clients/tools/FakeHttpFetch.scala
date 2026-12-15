@@ -213,7 +213,7 @@ object FakeHttpFetch {
    *  unrecorded URL is a 404 rather than a recording gap. See `missingFixture`. */
   private[tools] val ProbedRatingHosts: Set[String] =
     Set("metacritic.com", "rottentomatoes.com", "filmweb.pl",
-      // Letterboxd's `/tmdb/{id}/` is probed for every tmdbId the IMDb-id ladder reaches;
-      // an id it doesn't know is "no such film" (`LetterboxdClient`), never a gap.
+      // Letterboxd is asked for a slug a venue page links and Wikidata states on no item;
+      // one it doesn't know is "no such film" (`LetterboxdClient`), never a gap.
       "letterboxd.com")
 }

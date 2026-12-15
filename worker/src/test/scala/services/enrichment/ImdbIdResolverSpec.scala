@@ -297,26 +297,8 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     repository.upserts shouldBe empty
   }
 
-  // ── Letterboxd id-crosswalk backstop ────────────────────────────────────────
-
-  "the Letterboxd backstop" should "recover the imdbId from the film's Letterboxd page when IMDb abstains" in {
-    val tmdbOnly = MovieRecord(
-      tmdbId = Some(TmdbId(5252)),
-      data   = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Another Obscure Film"), releaseYear = Some(2017)))
-    )
-    val cache = HydratedMovieCache.holding(("Another Obscure Film", Some(2017), tmdbOnly))
-    val letterboxd = new LetterboxdIdResolver(new LetterboxdClient(
-      RoutingHttpFetch.getOnly(Seq("/tmdb/5252/" ->
-        """<html><body data-tmdb-id="5252" data-tmdb-type="movie"><a href="https://www.imdb.com/title/tt7002002/">imdb</a></body></html>"""))))
-    val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")),
-      letterboxdIdResolver = Some(letterboxd))
-
-    resolver.resolveSync("Another Obscure Film", Some(2017), "Another Obscure Film")
-    cache.get(cache.keyOf("Another Obscure Film", Some(2017))).flatMap(_.imdbId) shouldBe Some("tt7002002")
-  }
-
   "the OMDb backstop" should "recover the imdbId via OMDb for a TMDB film TMDB gave none when the whole IMDb ladder abstains" in {
-    // A TMDB film with no IMDb cross-reference (no Letterboxd wired) that IMDb's suggestion
+    // A TMDB film with no IMDb cross-reference that IMDb's suggestion
     // endpoint doesn't index — the Malayalam/Indian long tail OMDb's English DB
     // covers. This is the rung that would previously only fire on the daily sweep.
     val noImdb = MovieRecord(tmdbId = Some(TmdbId(7701)))

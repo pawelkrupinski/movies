@@ -39,7 +39,7 @@ class FakeHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
     val fetch = new FakeHttpFetch("enrichment-xx", strict = false, foldYear = false, root = settings.FixtureRoot(real))
     fetch.get("https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=Normal&format=json") should include("\"search\":[]")
     fetch.get("https://v3-cinemeta.strem.io/catalog/movie/top/search=Normal.json") shouldBe """{"metas":[]}"""
-    (the[tools.HttpStatusException] thrownBy fetch.get("https://letterboxd.com/tmdb/1659440/")).code shouldBe 404
+    (the[tools.HttpStatusException] thrownBy fetch.get("https://letterboxd.com/film/no-such-film/")).code shouldBe 404
     // A Wikidata ENTITIES read is a detail read: still a recording gap.
     a[java.io.FileNotFoundException] should be thrownBy fetch.get("https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q1&format=json")
   }

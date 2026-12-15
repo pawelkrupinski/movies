@@ -10544,7 +10544,6 @@ services.enrichment.LetterboxdClient
 services.enrichment.LetterboxdClient$
 services.enrichment.LetterboxdClient$FilmIds
 services.enrichment.LetterboxdClient$FilmIds$
-services.enrichment.LetterboxdIdResolver
 services.enrichment.MetacriticClient
 services.enrichment.MetacriticClient$
 services.enrichment.MetacriticClient$Page
