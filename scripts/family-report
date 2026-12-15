@@ -1,68 +1,111 @@
 #!/usr/bin/env python3
 # Purpose: The family report (CLAUDE.md, "A family of implementations is reviewed as one"): every family of implementations ranked by score, the work list
-"""THE FAMILY REPORT (CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14): every family of
-implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it, production and
-test -- measured by quality.Families through this checkout's kept sbt server (scripts/sbt-warm), ranked by score, the top ones
-printed with their components and worst findings. It is the work list: a review lane takes the top family, as was done for
-HttpFetch.
+"""THE FAMILY REPORT (CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14, and for Python and
+JS/TS 2026-12-15): every family of implementations ranked by score, the top ones printed with their components and worst
+findings. It is the work list: a review lane takes the top family, as was done for HttpFetch.
 
-  scripts/family-report [--top N] [--out DIR]
+  scripts/family-report [--language scala|py|js] [--top N] [--out DIR]
 
-`--top` the families printed (default 10); `--out DIR` keeps rows.tsv (the `family` rows the quality ratchet holds), report.md
-and explain.tsv (what scripts/ratchet-explain family <root> reads) in DIR. Exit 0 printed, 2 a usage error or a failed measure."""
+  scala (the default)  an open trait or abstract class and every class, object and anonymous instance reaching it, production
+                       and test, measured by quality.Families through this checkout's kept sbt server (scripts/sbt-warm)
+  py                   a Protocol or ABC and every class reaching it (named, or implementing a Protocol its source sees), the
+                       Python tools and their self-tests (scripts/design-rules/families.py, python_families.py), in seconds
+  js                   an interface or abstract class and every class or interface-typed object literal reaching it, the
+                       `jsquality` areas and their tests (scripts/js-quality-report --families)
+
+`--top` the families printed (default 10); `--out DIR` keeps report.md and explain.tsv (what scripts/ratchet-explain family
+<root> reads) in DIR, and for Scala rows.tsv (the `family` rows the quality ratchet holds). Exit 0 printed, 2 a usage error or
+a failed measure."""
 from __future__ import annotations
 
 import os
 import sys
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "lib"), os.path.join(HERE, "py-quality"), os.path.join(HERE, "design-rules")]
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+import families  # noqa: E402
+import family_rows  # noqa: E402
+import report as py_quality  # noqa: E402  (scripts/py-quality/report.py: its reading of the Python sources)
 
 TOOL = "family-report"
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(HERE)
 DEFAULT_TOP = 10
+LANGUAGES = ("scala", "py", "js")
+Said = Tuple[int, str, str]  # the exit code, stdout and stderr
 
 
-def options(argv: Sequence[str]) -> Optional[Tuple[int, str]]:
-    """(the families printed, the --out directory or ""); None for --help. A bad command line raises ValueError."""
+def options(argv: Sequence[str]) -> Optional[Tuple[str, int, str]]:
+    """(the language, the families printed, the --out directory or ""); None for --help. A bad command line raises ValueError."""
     if any(a in ("-h", "--help") for a in argv):
         return None
-    top, out, words = DEFAULT_TOP, "", list(argv)
+    chosen: Dict[str, str] = {"--language": "scala", "--top": str(DEFAULT_TOP), "--out": ""}
+    words = list(argv)
     while words:
         flag = words.pop(0)
-        if flag not in ("--top", "--out") or not words:
-            raise ValueError(f"usage: scripts/{TOOL} [--top N] [--out DIR]")
-        value = words.pop(0)
-        if flag == "--top":
-            top = int(value)
-        else:
-            out = value
-    return top, out
+        if flag not in chosen or not words:
+            raise ValueError(f"usage: scripts/{TOOL} [--language scala|py|js] [--top N] [--out DIR]")
+        chosen[flag] = words.pop(0)
+    if chosen["--language"] not in LANGUAGES:
+        raise ValueError(f"--language is one of {', '.join(LANGUAGES)}")
+    return chosen["--language"], int(chosen["--top"]), chosen["--out"]
 
 
-def measure(out: str, top: int) -> tool_process.Command:
-    """The measure, into `out`."""
+def scala_measure(out: str, top: int) -> tool_process.Command:
+    """quality.Families through the kept sbt server, into `out`."""
     runner = (f"quality/runMain quality.Families --root {ROOT} --rows {out}/rows.tsv --report {out}/report.md"
               f" --explain {out}/explain.tsv --top {top}")
-    return tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), runner], dict(machine.environment()), cwd=ROOT)
+    return tool_process.Command([os.path.join(HERE, "sbt-warm"), runner], dict(machine.environment()), cwd=ROOT)
 
 
-def said(code: int, report: str, log: str) -> Tuple[int, str, str]:
+def js_measure(out: str) -> tool_process.Command:
+    """The JS/TS report's production areas and their families, into `out` (families.md, families-explain.tsv)."""
+    return tool_process.Command([os.path.join(HERE, "js-quality-report"), "--families", "--out", out],
+                                dict(machine.environment()), cwd=ROOT)
+
+
+def said(code: int, report: str, log: str, measure: str) -> Said:
     """The exit code, stdout and stderr of a measure that ended `code` and wrote `report`."""
     if code != 0 or not report:
-        return 2, "", f"{log[-3000:]}\n{TOOL}: quality.Families failed ({code})\n"
+        return 2, "", f"{log[-3000:]}\n{TOOL}: {measure} failed ({code})\n"
     return 0, report, ""
 
 
-def run(top: int, out: str, files: Files, runner: tool_process.Runner) -> int:
+def scala(directory: str, top: int, files: Files, runner: tool_process.Runner) -> Said:
+    captured = runner.capture(scala_measure(directory, top))
+    return said(captured.code, files.read_text_or(os.path.join(directory, "report.md"), ""), captured.stdout + captured.stderr,
+                "quality.Families")
+
+
+def js(directory: str, top: int, files: Files, runner: tool_process.Runner) -> Said:
+    captured = runner.capture(js_measure(directory))
+    files.write_text(os.path.join(directory, "explain.tsv"), files.read_text_or(os.path.join(directory, "families-explain.tsv"), ""))
+    return said(captured.code, files.read_text_or(os.path.join(directory, "families.md"), ""), captured.stdout + captured.stderr,
+                "scripts/js-quality-report --families")
+
+
+def py(directory: str, top: int, files: Files, runner: tool_process.Runner) -> Said:
+    """The Python tools' families, measured here (py-quality's own reading of the sources, no pyright)."""
+    p = py_quality.parsed(py_quality.read_sources(ROOT, py_quality.python_files(ROOT)))
+    healths = py_quality.family_healths(p.trees, p.tokens, p.edges, p.measured)
+    limits = families.limits_of(py_quality.TABLE.limits)
+    report = "\n".join(family_rows.report(healths, limits, "Python", top)) + "\n"
+    files.write_text(os.path.join(directory, "report.md"), report)
+    files.write_text(os.path.join(directory, "explain.tsv"), "".join(f"{line}\n" for line in family_rows.explained(healths, limits)))
+    return 0, report, ""
+
+
+MEASURES: Dict[str, Callable[[str, int, Files, tool_process.Runner], Said]] = {"scala": scala, "py": py, "js": js}
+
+
+def run(language: str, top: int, out: str, files: Files, runner: tool_process.Runner) -> int:
     """Measure (into --out, or a scratch directory), then print the report."""
-    def into(directory: str) -> Tuple[int, str, str]:
+    def into(directory: str) -> Said:
         files.make_directories(directory)
-        captured = runner.capture(measure(directory, top))
-        return said(captured.code, files.read_text_or(os.path.join(directory, "report.md"), ""), captured.stdout + captured.stderr)
+        return MEASURES[language](directory, top, files, runner)
     if out:
         code, stdout, stderr = into(files.path(out))
     else:
@@ -82,8 +125,8 @@ def main(argv: List[str]) -> int:
     if chosen is None:
         print((__doc__ or "").split("\n\n", 1)[1])
         return 0
-    top, out = chosen
-    return run(top, out, Files.here(), tool_process.SubprocessRunner())
+    language, top, out = chosen
+    return run(language, top, out, Files.here(), tool_process.SubprocessRunner())
 
 
 if __name__ == "__main__":

@@ -218,6 +218,20 @@ class Running(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertIn("baseline: 2 (frozen)", out)
 
+    def test_a_python_or_js_family_runs_the_family_report_and_reads_its_own_tables(self) -> None:
+        key = "scripts/lib/tool_process.py:Runner"
+        self.files.write_text("test/resources/py-quality-baseline.tsv", f"limit\tfamily\t20\nfamily\t{key}\t30\n")
+        self.files.write_text("test/resources/family-exceptions.tsv", "")
+        explain = f"family\t{key}\tscore\t{key.replace(':Runner', ':69')}\t30: smell 6\n"
+        runner = Measuring(self.files, {"explain.tsv": explain}, code=0)
+        code, out, _ = self.ran(tool.Request("family", key, ""), runner)
+        self.assertEqual(0, code, out)
+        self.assertEqual([os.path.join(tool.ROOT, "scripts", "family-report"), "--language", "py"],
+                         [runner.calls[0][0]] + runner.calls[0][3:])
+        self.assertIn("baseline: 30 (frozen)", out)
+        self.assertEqual(("js", "scala"), (tool.family_language("family", "infra/x/src/a.ts:Api"),
+                                           tool.family_language("family", "tools.HttpFetch")))
+
     def test_a_failed_measure_or_a_missing_file_is_exit_2(self) -> None:
         code, _, err = self.ran(tool.Request("fanout", "a.Client", ""), Measuring(self.files, {}, code=2))
         self.assertEqual(2, code)

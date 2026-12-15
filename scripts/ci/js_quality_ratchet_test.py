@@ -30,6 +30,12 @@ limit\tfile-lines\t500
 limit\tcopies\t0
 limit\tclone-tokens\t50
 limit\tcycle\t0
+limit\tfamily\t20
+limit\tfamily-clones\t0
+limit\tfamily-concepts\t0
+limit\tfamily-bypass\t0
+limit\tfamily-over-limit\t0
+limit\tfamily-drift\t0
 cognitive\t{WEB}/a.js:render\t15
 method-lines\t{DASH}/server.ts:main\t81
 file-lines\t{WEB}/a.js\t578
@@ -221,6 +227,17 @@ class JsQualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({BASELINE: grown}, "a hairy filter\n\nComplexity: the URL grammar's one parser\n"
                                               "Co-Authored-By: A <a@b.c>")
         self.assert_passes(grown, rng=f"{self.base}..{head}")
+
+    def test_a_family_rise_is_refused_whatever_trailer_the_commit_carries(self):
+        """A family of implementations (scripts/design-rules/families.py) only falls: no trailer admits a rise (2026-12-15)."""
+        family = f"family\t{DASH}/port.ts:Fetch\t30\nfamily-clones\t{DASH}/port.ts:Fetch\t1"
+        base = self.commit({BASELINE: rows(family)}, "a frozen family")
+        self.assert_fails(rows(family.replace("Fetch\t30", "Fetch\t35")), f"family {DASH}/port.ts:Fetch: 35, past its baseline 30")
+        grown = rows(family.replace("Fetch\t1", "Fetch\t2"))
+        head = self.commit({BASELINE: grown}, "a second clone\n\nDesign: the two clients' one parser\n"
+                                              "Duplication: the two clients' one parser\nCo-Authored-By: A <a@b.c>")
+        self.assert_fails(grown, "no trailer admits a rise", f"family-clones {DASH}/port.ts:Fetch raised 1 -> 2",
+                          rng=f"{base}..{head}")
 
     def test_each_kind_needs_its_own_trailer(self):
         grown = rows(f"cycle\t{WEB}/c.js|{WEB}/d.js\t2")

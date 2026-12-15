@@ -12,7 +12,7 @@ from typing import Dict, List, Set
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from code_tools.clone_groups import MIN_TOKENS, Group, Token, groups_of_tokens  # noqa: E402
 
-__all__ = ["MIN_TOKENS", "Group", "Token", "groups", "tokens_of"]
+__all__ = ["MIN_TOKENS", "Group", "Token", "groups", "groups_of", "tokens_of"]
 SKIPPED = {token.NL, token.NEWLINE, token.INDENT, token.DEDENT, token.COMMENT, token.ENCODING, token.ENDMARKER}
 
 
@@ -34,4 +34,9 @@ def tokens_of(source: str) -> List[Token]:
 
 def groups(sources: Dict[str, str]) -> List[Group]:
     """The clone groups of `sources` (path -> Python text), largest first."""
-    return groups_of_tokens({path: tokens_of(text) for path, text in sources.items()})
+    return groups_of({path: tokens_of(text) for path, text in sources.items()})
+
+
+def groups_of(tokens: Dict[str, List[Token]]) -> List[Group]:
+    """The clone groups of sources already split (path -> tokens_of its text), largest first."""
+    return groups_of_tokens(tokens)

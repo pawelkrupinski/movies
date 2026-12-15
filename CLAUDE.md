@@ -783,8 +783,18 @@ The ONLY way in for a family kept on purpose is a dated `family` row of `scala-m
 <why>`, which keeps its components too and shows on the weekly list. `family-score` stays the line of the work list:
 `scripts/family-report` ranks the families (a review lane per top family) and the weekly `coupling-exemptions.yml` issue lists
 the ones past it (`weekly_exceptions.py --families`). `scripts/ratchet-explain family <root>` lists the members,
-clones, concepts, bypasses and drift behind a row. Scala is measured now; Python Protocol/ABC and TS interfaces, through the
-design-rules extractors, are a follow-up.
+clones, concepts, bypasses and drift behind a row. **Python and JS/TS too** (the owner, 2026-12-15: "measure families in Python
+and TypeScript/JS too ... with the same density score"): one measure, `scripts/lib/family_measure/families.py`, over two extractors --
+`python_families.py` (`ast`: a `Protocol` or ABC, its members the classes naming it AND, Protocols being structural, every concrete
+class defining all its defs in a source that sees it; where a value is passed in its place is not read) and
+`scripts/js-quality/family-facts.js` (an `interface` declaring a method, or an abstract class; its members by `implements` /
+`extends` and every object literal typed as it: `const x: I = {..}`, `satisfies` / `as I`, a function returning `I`) -- with the
+same components, formula and `family-*` limits, the self-tests and `infra/version-dashboard/test` read for drift. A family past
+`family-score` is a `family <path>:<Root>` row of `py-quality-baseline.tsv` / `js-quality-baseline.tsv` with its components,
+held by `pyquality` / `jsquality`; a rise is REFUSED OUTRIGHT, no trailer admits it (only the families past the limit are rows
+there so far: recording every Python and JS/TS family as Scala's are is the follow-up); one kept on purpose is a dated `family` row
+of `test/resources/family-exceptions.tsv` under `Design:`. `scripts/family-report --language py|js` ranks them;
+`scripts/ratchet-explain family <path>:<Root>` explains one.
 
 ## Log levels: ERROR means someone must act
 

@@ -23,6 +23,9 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
                                      its top contributing members, then its bases, members, the clones between members,
                                      repeated concepts, bypassing members, methods over a limit and drifting fakes
                                      (quality.Families, quality.FamilyReport)
+  family <path>:<Root>               the same for a Python Protocol / ABC or a JS/TS interface (keyed by its source; the
+                                     measure scripts/family-report --language py|js, the language read from the path, its
+                                     rows py-quality-baseline.tsv / js-quality-baseline.tsv, kept ones family-exceptions.tsv)
   fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
   datafanout <class>                 the data types counted
   databag <type>                     the types a data type references, each with its verdict
@@ -81,6 +84,19 @@ class Request:
     @property
     def measure(self) -> str:
         return "quality" if self.kind in QUALITY_KINDS else "coupling"
+
+
+JS_EXTENSIONS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")  # scripts/design-rules/family_rows.py's
+# a Python or JS/TS family's measure, baseline and table of kept ones
+FAMILY_BASELINES = {"py": "test/resources/py-quality-baseline.tsv", "js": "test/resources/js-quality-baseline.tsv"}
+FAMILY_EXCEPTIONS = "test/resources/family-exceptions.tsv"
+
+
+def family_language(kind: str, key: str) -> str:
+    """A family key's language: a source path's (`scripts/lib/tool_process.py:Runner` py, `src/a.ts:Api` js), else Scala's FQN."""
+    if kind != "family" or ":" not in key:
+        return "scala"
+    return "js" if key.split(":", 1)[0].endswith(JS_EXTENSIONS) else "py"
 
 
 def request(argv: Sequence[str]) -> Optional[Request]:
@@ -297,9 +313,11 @@ MISSING = "\0missing"  # what a measure's file not there reads as
 
 
 def commands(r: Request, out: str, env: Dict[str, str]) -> List[tool_process.Command]:
-    """The measure to run into `out`: none when --from names an earlier --out."""
-    tool = os.path.join(ROOT, "scripts", MEASURES[r.measure][0])
-    return [] if r.source else [tool_process.Command([tool, "--out", out], env, cwd=ROOT)]
+    """The measure to run into `out`: none when --from names an earlier --out; a Python or JS/TS family's, the family report."""
+    language = family_language(r.kind, r.key)
+    tool = os.path.join(ROOT, "scripts", MEASURES[r.measure][0] if language == "scala" else "family-report")
+    words = [tool, "--out", out] + ([] if language == "scala" else ["--language", language])
+    return [] if r.source else [tool_process.Command(words, env, cwd=ROOT)]
 
 
 def where_of(r: Request, out: str) -> str:
@@ -327,14 +345,22 @@ def outcome(r: Request, captured: Sequence[tool_process.Captured], read: Dict[st
     return code, "\n".join(lines) + "\n", ""
 
 
+def tables_of(r: Request) -> Tuple[str, str]:
+    """The baseline and the exception table holding the request's rows."""
+    language = family_language(r.kind, r.key)
+    if language != "scala":
+        return FAMILY_BASELINES[language], FAMILY_EXCEPTIONS
+    _, measured_baseline, exceptions = MEASURES[r.measure]
+    return BASELINES.get(r.kind, measured_baseline), exceptions
+
+
 def run(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, str]) -> int:
     """Read (the measure run in a scratch directory, or --from), decide (outcome), write."""
     with files.scratch(f"{TOOL}-") as out:
         captured = [runner.capture(c) for c in commands(r, out, env)]
         read = {n: files.read_text_or(os.path.join(where_of(r, out), n), MISSING) for n in FILES[r.measure]}
         where = where_of(r, out)
-    _, measured_baseline, exceptions = MEASURES[r.measure]
-    baseline = BASELINES.get(r.kind, measured_baseline)
+    baseline, exceptions = tables_of(r)
     code, said, err = outcome(r, captured, read, where, files.read_text_or(baseline, ""), files.read_text_or(exceptions, ""))
     sys.stdout.write(said)
     sys.stderr.write(err)

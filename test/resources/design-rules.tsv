@@ -57,10 +57,11 @@ limit	datafanout	15	scala py
 # one past it is refused. 20 sits above a family of 10 members or fewer holding one
 # logic clone (exactly 20) and the large clean ones (CinemaScraper 3, its SingleSiteScraper branch 2), below the smelly ones
 # (TmdbDocuments 31, HttpFetch 23, AnswerSource 21 on 2026-12-15); a bypass share alone adds at most 20, so never passes it.
-# Scala is measured; Python Protocol/ABC and TS interfaces are not yet.
-limit	family-min	5	scala
-limit	family-min-cloned	3	scala
-limit	family-score	20	scala
+# Python (a Protocol or ABC) and JS/TS (an interface or abstract class) are measured alike since 2026-12-15, the same
+# limits (scripts/design-rules/families.py), their rows in py-quality-baseline.tsv / js-quality-baseline.tsv.
+limit	family-min	5	scala py js
+limit	family-min-cloned	3	scala py js
+limit	family-score	20	scala py js
 # THE SHELL MIGRATION GATE (the owner, 2026-11-28: "bash gets migrated to python whenever it gets complex enough";
 # scripts/design-rules/shell_gate.py): bash is measured, never ratcheted -- a shell tool past one of these is migrated.
 # The equivalents of the limits above: a file's code lines (the analysis's 40-150 "moderate" band's top), a body's

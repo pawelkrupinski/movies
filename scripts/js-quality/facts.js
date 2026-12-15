@@ -456,9 +456,10 @@ function factsOf(file, program, known = new Set()) {
   };
 }
 
-function parse(file, text, parsers) {
-  if (/\.(ts|mts|cts|tsx)$/.test(file)) return parsers.typescript.parse(text, { loc: true, jsx: file.endsWith('x') });
-  const options = { ecmaVersion: 'latest', loc: true, ecmaFeatures: { jsx: file.endsWith('x') } };
+// `extra` the parsers' further options (`{ tokens: true }`: family-facts.js reads the tokens too).
+function parse(file, text, parsers, extra = {}) {
+  if (/\.(ts|mts|cts|tsx)$/.test(file)) return parsers.typescript.parse(text, { loc: true, jsx: file.endsWith('x'), ...extra });
+  const options = { ecmaVersion: 'latest', loc: true, ecmaFeatures: { jsx: file.endsWith('x') }, ...extra };
   try {
     return parsers.espree.parse(text, { ...options, sourceType: 'module' });
   } catch {
@@ -482,4 +483,4 @@ function measureFacts(files, texts) {
   return { facts, unparsed };
 }
 
-module.exports = { measureFacts, factsOf, effectOf };
+module.exports = { measureFacts, factsOf, effectOf, parse, walk, children, dotted };

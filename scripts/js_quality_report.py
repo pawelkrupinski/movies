@@ -9,6 +9,8 @@ pre-push `jsquality` check) against test/resources/js-quality-baseline.tsv:
   scripts/js-quality-report --check [--range A..B]...   the production rows held to the baseline (exit 1 past it)
   scripts/js-quality-report --update                     the baseline rewritten from them (falls recorded; a rise is
                                                          committed with its kind's trailer)
+  scripts/js-quality-report --families [--out DIR]       the production areas' families ranked (scripts/family-report
+                                                         --language js); DIR keeps families-explain.tsv
 
   scripts/js-quality-report                      the markdown report to stdout
   scripts/js-quality-report --out DIR            also keep report.md, functions.tsv, coupling.tsv and over-limit.tsv
@@ -33,10 +35,14 @@ shared by every worktree: a node_modules left in the tree was read by the next t
                                 the `/* global */` lines resolved to the file whose `/* exported */` offers the name
 Each JS function is measured by itself, a callback as a function of its own (Scala folds lambdas into their
 method); a module stands for a class and its directory for a package; fan-out counts every module used.
+And every FAMILY of implementations -- an interface or abstract class and every class or interface-typed object literal reaching
+it, the tests' too (scripts/js-quality/family-facts.js, scripts/design-rules/families.py) -- past the design rules' `family-score`,
+its score and smell components: a rise refused outright (families.md and families-explain.tsv beside over-limit.tsv).
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import signal
 import subprocess
@@ -45,16 +51,21 @@ from dataclasses import dataclass, field
 from typing import List, Mapping, NoReturn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "lib"))
+sys.path[:0] = [os.path.join(HERE, "lib"), os.path.join(HERE, "design-rules")]  # the seams; the family measure (families.py)
 from processes import machine  # noqa: E402
 from code_tools import pinned_npm_tools  # noqa: E402
 from web_templates import twirl_scripts  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
+import families  # noqa: E402
+import family_rows  # noqa: E402
+import js_families  # noqa: E402
+import rules_table  # noqa: E402
 
 TOOLS = os.path.join(HERE, "js-quality")
 MANIFESTS = ("package.json", "package-lock.json")
 RATCHET = os.path.join(HERE, "ci", "js_quality_ratchet.py")
+TABLE = rules_table.load(os.path.dirname(HERE))  # the design rules: the method and family limits
 
 
 class Refused(Exception):
@@ -100,8 +111,8 @@ def read_word(o: Options, argv: List[str], i: int) -> int:
         o.args += [word, value(argv, i)]
     elif word == "--range":
         o.ranges += ["--range", value(argv, i)]
-    elif word in ("--check", "--update"):
-        o.ratchet = word[2:]
+    elif word in ("--check", "--update", "--families"):
+        o.ratchet = word[2:]  # `families`: the production areas measured, their families printed, no ratchet
         return i
     elif word == "--tools-dir":
         o.print_tools = True
@@ -155,17 +166,74 @@ def node_env(installed: str) -> Mapping[str, str]:
             "NODE_PATH": modules + (":" + node_path if node_path else "")}
 
 
+def family_facts(o: Options, root: str, where: str, env: Mapping[str, str]) -> js_families.Facts:
+    """What a measured pass's families are read from: its files (modules.json) and the tests' git tracks under `root` (none
+    in a scratch checkout, where git lists nothing), read by family-facts.js, and the pass's functions.tsv."""
+    production = js_families.production_files(o.files.read_text(os.path.join(where, "modules.json")))
+    listed = subprocess.run(["git", "-C", root, "ls-files", "--", *js_families.TEST_ROOTS], capture_output=True, text=True)
+    facts = os.path.join(where, "family-facts.json")
+    node = ["node", os.path.join(TOOLS, "family-facts.js"), "--root", root, "--out", facts, *production,
+            *js_families.test_sources(listed.stdout)]
+    if subprocess.run(node, env=env).returncode != 0:
+        raise Refused(2, "js-quality-report: family-facts.js failed")
+    return js_families.Facts(json.loads(o.files.read_text(facts)), frozenset(production),
+                             o.files.read_text_or(os.path.join(where, "functions.tsv"), ""))
+
+
+def family_pass(o: Options, root: str, where: str, env: Mapping[str, str], kept: str) -> List[families.Health]:
+    """A measured pass's families (js_families.measured), their rows appended to its over-limit.tsv (a family kept on purpose,
+    in `kept`, left to its table)."""
+    healths, rows = js_families.measured(family_facts(o, root, where, env), TABLE.limits, kept)
+    over = os.path.join(where, "over-limit.tsv")
+    o.files.write_text(over, o.files.read_text(over) + rows)
+    return healths
+
+
+def said_families(o: Options, out: str, found: List[families.Health], kept: str) -> None:
+    """Every pass's families written into `out` (families.md, families-explain.tsv), each past the limit said; Refused (1)
+    when the families kept on purpose do not hold."""
+    said = family_rows.said(found, families.limits_of(TABLE.limits), kept, o.ranges[1::2], "js")
+    o.files.write_text(os.path.join(out, "families.md"), said.report)
+    o.files.write_text(os.path.join(out, "families-explain.tsv"), said.explained)
+    sys.stderr.write("".join(f"js-quality-report: {line}\n" for line in said.lines))
+    if said.refused:
+        raise Refused(1)
+
+
 def measure_production(o: Options, out: str, env: Mapping[str, str]) -> int:
-    """The production areas measured (their over-limit rows into `out`), then the Twirl templates' inline `<script>`s
-    (web_templates/twirl_scripts.py: the production JS they are, as virtual files of a scratch checkout, their rows appended);
-    the first pass's node status, else the second's."""
+    """The production areas measured (their over-limit rows into `out`) with their families (family_pass), then the Twirl
+    templates' inline `<script>`s (web_templates/twirl_scripts.py: the production JS they are, as virtual files of a scratch
+    checkout, their rows appended); the first pass's node status, else the second's. Every pass's families are said
+    (said_families)."""
+    kept = o.files.read_text_or(os.path.join(o.root, family_rows.EXCEPTIONS), "")
+    found: List[families.Health] = []
+
     def measure(root: str, where: str) -> int:
         node = ["node", os.path.join(TOOLS, "report.js"), "--root", root, "--out", where,
                 "--areas", os.path.join(TOOLS, "ratchet-areas.tsv")]
-        return subprocess.run(node, env=env, stdout=subprocess.DEVNULL).returncode
+        status = subprocess.run(node, env=env, stdout=subprocess.DEVNULL).returncode
+        found.extend(family_pass(o, root, where, env, kept) if status == 0 else [])
+        return status
 
-    return measure(o.root, out) or twirl_scripts.measure(o.files, o.root, measure,
-                                                          os.path.join(os.path.abspath(out), "over-limit.tsv"))
+    status = measure(o.root, out) or twirl_scripts.measure(o.files, o.root, measure,
+                                                            os.path.join(os.path.abspath(out), "over-limit.tsv"))
+    said_families(o, out, found, kept)
+    return status
+
+
+def ratchet(o: Options, out: str) -> int:
+    """`--check` / `--update`: the measured rows held to (or written into) the baseline."""
+    current = os.path.join(os.path.abspath(out), "over-limit.tsv")
+    return subprocess.run([sys.executable, RATCHET, o.ratchet, "--current", current, *o.ranges], cwd=o.root).returncode
+
+
+def print_families(o: Options, out: str) -> int:
+    """`--families`: the production areas' families, ranked."""
+    print(o.files.read_text(os.path.join(out, "families.md")), end="")
+    return 0
+
+
+AFTER_MEASURE = {"check": ratchet, "update": ratchet, "families": print_families}
 
 
 def report(o: Options, out: str, env: Mapping[str, str]) -> int:
@@ -175,9 +243,7 @@ def report(o: Options, out: str, env: Mapping[str, str]) -> int:
     measured = measure_production(o, out, env)
     if measured != 0:
         return measured
-    current = os.path.join(os.path.abspath(out), "over-limit.tsv")
-    return subprocess.run([sys.executable, RATCHET, o.ratchet, "--current", current, *o.ranges],
-                          cwd=o.root).returncode
+    return AFTER_MEASURE[o.ratchet](o, out)
 
 
 def ended(signum: int, _frame: object) -> NoReturn:

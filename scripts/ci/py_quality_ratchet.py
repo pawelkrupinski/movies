@@ -13,6 +13,10 @@ scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, androi
   (no trailer)  pyright-other: every OTHER strict pyright error rule (reportArgumentType, reportReturnType, reportAttributeAccess,
                 reportUnused*, ...): limit 0 and NO row, ever -- refused outright like nosync's `sync-use`: no `Typing:` trailer,
                 exemption or --update admits one (the owner, 2026-12-07: "don't allow these to raise for any reason in the future")
+  (no trailer)  family <file>:<Root>, and its family-clones / -concepts / -bypass / -over-limit / -drift: a family of
+                implementations (a Protocol or ABC and every class reaching it, scripts/design-rules/families.py) past the
+                design rules' `family-score`, frozen with its smells; a rise, or a new family past the limit, is refused
+                outright (the owner, 2026-12-15) -- one kept on purpose is a dated row of test/resources/family-exceptions.tsv
 
 Self-tests (`*_test.py`) are reported, never held. THE MIGRATED TOOLS (scripts/py-quality/migrated.py: every tool of
 scripts/shell-py-progress/migrate-tools.tsv and its new `.py` files) have NO row: one past a limit is refused whatever
@@ -39,6 +43,7 @@ import ci_machine  # noqa: E402
 BASELINE = "test/resources/py-quality-baseline.tsv"
 DEBT = "pyright"          # strict pyright's annotation debt per file: frozen rows, only falling, a rise under `Typing:`
 OTHER = "pyright-other"   # every other strict error rule: limit 0, no row, no trailer admits one
+FAMILY_KINDS = ("family", "family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")  # families.KINDS
 HELD_ROOTS = ("scripts/", ".github/scripts/", "infra/bin/", "infra/nix/bin/", "infra/nix/files/", "android/scripts/", "ios/scripts/")
 TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Complexity": ("cognitive", "cyclomatic", "inner-defs"),
@@ -65,13 +70,17 @@ HEADER = """# THE PYTHON QUALITY BASELINE (scripts/py-quality-report --update wr
 #   cycle <member>|<member>...                                                  Coupling:
 #   pyright <file> (annotation debt: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument)   Typing:
 #   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
+#   family <file>:<Root> (a family of implementations past family-score), family-clones / -concepts / -bypass / -over-limit /
+#     -drift its smells: no trailer admits a rise (scripts/design-rules/families.py; kept on purpose: family-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other, which no commit admits.
-# Self-tests are reported, not held."""
+# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other and the family kinds, which no
+# commit admits. Self-tests are reported, not held."""
 HINT = ("Split the function or file, extract the clone, cut the import, type it -- or record it: scripts/py-quality-report"
         " --update, committed with the kind's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling:`, `Typing:"
         " <why>`) in the commit message's final trailer block. A `pyright-other` error (any strict rule but the annotation debt)"
-        " is fixed, never recorded: no trailer admits it.")
+        " is fixed, never recorded: no trailer admits it. Nor does one admit a `family` row or its smells: review the family as one"
+        " (scripts/family-report --language py, scripts/ratchet-explain family <root>) -- one shared base, the fake sharing the"
+        " real logic, each repeated helper folded -- or keep it on purpose with a dated row of test/resources/family-exceptions.tsv.")
 
 
 def held(part: str) -> bool:
@@ -85,7 +94,7 @@ SPEC = baseline_ratchet.Spec(
     title="PYTHON QUALITY", tool="py quality", baseline=BASELINE, header=HEADER, hint=HINT,
     update_command="scripts/py-quality-report --update",
     held_rows="held rows past a limit; self-tests reported, not held", trailers=TRAILERS, held=held,
-    unadmitted=(OTHER,))  # no trailer admits a pyright-other row: the rule is "fix it", whatever the commit says
+    unadmitted=(OTHER,) + FAMILY_KINDS)  # no trailer admits a pyright-other or family row: "fix it", whatever the commit says
 
 
 MIGRATED_HINT = ("migrated tools stay under the bar — split it (a tool of scripts/shell-py-progress/migrate-tools.tsv"

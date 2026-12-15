@@ -1,0 +1,6 @@
+# THE PYTHON AND JS/TS FAMILIES KEPT ON PURPOSE (scripts/design-rules/family_rows.py; CLAUDE.md, "A family of implementations is
+# reviewed as one"): a family past `family-score` whose shape stays, its rows (score and smell components) left to this table.
+# family<TAB><root id: path:Name><TAB><added YYYY-MM-DD><TAB><role>: <why the family stays as it is><TAB><limit: its score>
+# A rise past the limit is refused, a fall is refused until the limit is lowered to it, a family no longer measured strikes
+# its row; a row added or loosened needs `Design: <why>` in its commit's final trailer block. The weekly and monthly
+# exception reports list it (scripts/design-rules/exception_tables.py).

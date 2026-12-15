@@ -30,30 +30,30 @@ Row = Tuple[str, str, float]  # a ratchet row: kind, key, value
 Site = Tuple[int, int]   # (file index, token index)
 
 
-def window_sites(files: Sequence[List[Token]]) -> Dict[int, List[Site]]:
+def window_sites(files: Sequence[List[Token]], least: int = MIN_TOKENS) -> Dict[int, List[Site]]:
     sites: Dict[int, List[Site]] = {}
     for f, toks in enumerate(files):
         texts = [t[0] for t in toks]
-        for i in range(len(toks) - MIN_TOKENS + 1):
-            sites.setdefault(hash(tuple(texts[i:i + MIN_TOKENS])), []).append((f, i))
+        for i in range(len(toks) - least + 1):
+            sites.setdefault(hash(tuple(texts[i:i + least])), []).append((f, i))
     return {h: s for h, s in sites.items() if len(s) > 1}
 
 
-def apart(a: Site, b: Site) -> bool:
-    """Two sites whose windows do not overlap: in two files, or MIN_TOKENS or more apart in one."""
-    return a[0] != b[0] or abs(a[1] - b[1]) >= MIN_TOKENS
+def apart(a: Site, b: Site, least: int = MIN_TOKENS) -> bool:
+    """Two sites whose windows (of `least` tokens) do not overlap: in two files, or `least` or more apart in one."""
+    return a[0] != b[0] or abs(a[1] - b[1]) >= least
 
 
-def matching_starts(files: Sequence[List[Token]]) -> Set[Tuple[Site, Site]]:
-    """Every pair of distinct, non-overlapping sites whose MIN_TOKENS-token windows are equal."""
+def matching_starts(files: Sequence[List[Token]], least: int = MIN_TOKENS) -> Set[Tuple[Site, Site]]:
+    """Every pair of distinct, non-overlapping sites whose `least`-token windows are equal."""
     pairs: Set[Tuple[Site, Site]] = set()
-    for sites in window_sites(files).values():
+    for sites in window_sites(files, least).values():
         first = sites[:MAX_SITES]
-        pairs.update((a, b) for n, a in enumerate(first) for b in first[n + 1:] if apart(a, b))
+        pairs.update((a, b) for n, a in enumerate(first) for b in first[n + 1:] if apart(a, b, least))
     return pairs
 
 
-def runs(pairs: Set[Tuple[Site, Site]]) -> List[Tuple[Site, Site, int]]:
+def runs(pairs: Set[Tuple[Site, Site]], least: int = MIN_TOKENS) -> List[Tuple[Site, Site, int]]:
     """The maximal runs of consecutive matching starts: (first site, second site, tokens copied)."""
     out: List[Tuple[Site, Site, int]] = []
     for a, b in pairs:
@@ -62,7 +62,7 @@ def runs(pairs: Set[Tuple[Site, Site]]) -> List[Tuple[Site, Site, int]]:
         n = 1
         while ((a[0], a[1] + n), (b[0], b[1] + n)) in pairs:
             n += 1
-        out.append((a, b, n + MIN_TOKENS - 1))
+        out.append((a, b, n + least - 1))
     return out
 
 
@@ -77,13 +77,14 @@ def find_root(parent: Dict[Copy, Copy], c: Copy) -> Copy:
     return c
 
 
-def groups_of_tokens(tokenized: Dict[str, List[Token]]) -> List[Group]:
-    """The clone groups of files already split into tokens (path -> its tokens with their lines), largest first."""
+def groups_of_tokens(tokenized: Dict[str, List[Token]], least: int = MIN_TOKENS) -> List[Group]:
+    """The clone groups of files already split into tokens (path -> its tokens with their lines), largest first; `least`
+    the shortest run counted (a family's members are compared at 30: scripts/design-rules/families.py)."""
     names = sorted(tokenized)
     files = [tokenized[n] for n in names]
     parent: Dict[Copy, Copy] = {}
     size: Dict[Copy, int] = {}
-    for a, b, length in runs(matching_starts(files)):
+    for a, b, length in runs(matching_starts(files, least), least):
         ca, cb = copy_of(names, files, a, length), copy_of(names, files, b, length)
         for c in (ca, cb):
             parent.setdefault(c, c)

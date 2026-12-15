@@ -15,7 +15,9 @@ from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 TOOL = os.path.join(HERE, "py_quality_ratchet.py")
 BASELINE = "test/resources/py-quality-baseline.tsv"
 LIMITS = "".join(f"limit\t{kind}\t10\n" for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines",
-                                                  "copies", "clone-tokens", "cycle", "pyright", "pyright-other"))
+                                                  "copies", "clone-tokens", "cycle", "pyright", "pyright-other")) + \
+    "".join(f"limit\t{kind}\t0\n" for kind in ("family", "family-clones", "family-concepts", "family-bypass", "family-over-limit",
+                                                "family-drift"))
 OVER = LIMITS + "cognitive\tscripts/tool.py:work\t12\n"
 
 
@@ -97,6 +99,47 @@ class PyQualityRatchetRenameTest(unittest.TestCase):
         done = self.check(LIMITS + "cognitive\tscripts/renamed.py:work\t13\n")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("past the limit 10 (no baseline row)", done.stdout)
+
+
+class PyQualityRatchetFamilyTest(unittest.TestCase):
+    """A family of implementations (scripts/design-rules/families.py) only falls: a rise is refused, and no trailer admits
+    one in the baseline (the owner, 2026-12-15)."""
+    FAMILY = LIMITS + "family\tscripts/port.py:Fetch\t30\nfamily-drift\tscripts/port.py:Fetch\t1\n"
+
+    def setUp(self) -> None:
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.repo = scratch_repo(os.path.join(self.dir.name, "repo"))
+        os.makedirs(os.path.join(self.repo, "test/resources"))
+        self.write(BASELINE, self.FAMILY)
+        self.write("migrated.txt", "")
+        scratch_git(self.repo, "add", "-A")
+        scratch_git(self.repo, "commit", "-qm", "base")
+        self.base = scratch_git(self.repo, "rev-parse", "HEAD")
+
+    def write(self, name: str, text: str) -> None:
+        with open(os.path.join(self.repo, name), "w") as f:
+            f.write(text)
+
+    def check(self, current: str, *args: str) -> "subprocess.CompletedProcess[str]":
+        self.write("over.tsv", current)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        return subprocess.run([sys.executable, "-I", "-B", TOOL, "check", "--current", "over.tsv", "--migrated", "migrated.txt", *args],
+                              cwd=self.repo, env=env, capture_output=True, text=True)
+
+    def test_a_family_past_its_row_fails(self) -> None:
+        done = self.check(self.FAMILY.replace("Fetch\t30", "Fetch\t31"))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("family scripts/port.py:Fetch: 31, past its baseline 30", done.stdout)
+
+    def test_a_family_rise_recorded_under_a_trailer_is_still_refused(self) -> None:
+        grown = self.FAMILY.replace("Fetch\t1", "Fetch\t2")
+        self.write(BASELINE, grown)
+        scratch_git(self.repo, "commit", "-qam", "a second fake\n\nDesign: the fake needs the parser\nCo-Authored-By: A <a@b.c>")
+        done = self.check(grown, "--range", f"{self.base}..HEAD")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("no trailer admits a rise", done.stdout)
+        self.assertIn("family-drift scripts/port.py:Fetch raised 1 -> 2", done.stdout)
 
 
 if __name__ == "__main__":
