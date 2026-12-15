@@ -23,7 +23,7 @@ family	services.metrics.worker.CorpusMetricsCollector	40
 family	services.movies.MovieRepositoryReader	21
 family	services.movies.SlotKeyedRows	47
 family	services.tmdb.TmdbDocuments	27
-family	tools.HttpFetch	23
+family	tools.HttpFetch	21
 family	tools.ServedPageSuite	50
 family-clones	services.metrics.worker.CorpusMetricsCollector	1
 family-clones	services.movies.MovieRepositoryReader	1
@@ -33,7 +33,7 @@ family-clones	tools.HttpFetch	7
 family-clones	tools.ServedPageSuite	1
 family-bypass	services.movies.SlotKeyedRows	1
 family-bypass	services.tmdb.TmdbDocuments	3
-family-bypass	tools.HttpFetch	8
+family-bypass	tools.HttpFetch	4
 family-over-limit	services.metrics.worker.CorpusMetricsCollector	2
 family-over-limit	services.movies.MovieRepositoryReader	3
 family-over-limit	tools.HttpFetch	2

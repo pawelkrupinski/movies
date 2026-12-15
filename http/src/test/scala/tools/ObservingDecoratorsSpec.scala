@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.AnyMethodByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,16 +12,13 @@ import scala.util.{Failure, Success, Try}
  *  answered or failed; a [[ReplyTap]] tells its listener every text reply, or the failure in its place. */
 class ObservingDecoratorsSpec extends AnyFlatSpec with Matchers {
 
-  private object Wire extends HttpFetch {
-    override def get(url: String): String = if (url.contains("down")) throw new IOException(s"$url refused") else s"page $url"
-    override def post(url: String, body: String, contentType: String): String = s"posted $body"
-  }
+  private val Wire = new AnyMethodByUrlHttpFetch(url => if (url.contains("down")) throw new IOException(s"$url refused") else s"page $url")
 
   "a request journal" should "write down each request's method, URL, body and failure, in order, and answer as the wire did" in {
     val journal = new RequestJournal(Wire)
     journal.get("https://a.test/1") shouldBe "page https://a.test/1"
     new String(journal.getBytes("https://a.test/2"), "UTF-8") shouldBe "page https://a.test/2"
-    journal.post("https://a.test/q", "{p:1}", "application/json") shouldBe "posted {p:1}"
+    journal.post("https://a.test/q", "{p:1}", "application/json") shouldBe "page https://a.test/q"
     val refused = intercept[IOException](journal.get("https://a.test/down"))
     journal.entries shouldBe Seq(
       RequestJournal.Entry("GET", "https://a.test/1", None, None),
@@ -53,12 +51,12 @@ class ObservingDecoratorsSpec extends AnyFlatSpec with Matchers {
     val tap   = new ReplyTap(Wire, heard)
     tap.get("https://a.test/1") shouldBe "page https://a.test/1"
     tap.getReply("https://a.test/2", Map("h" -> "v")).body shouldBe "page https://a.test/2"
-    tap.post("https://a.test/q", "{p}", "application/json") shouldBe "posted {p}"
+    tap.post("https://a.test/q", "{p}", "application/json") shouldBe "page https://a.test/q"
     val refused = intercept[IOException](tap.get("https://a.test/down"))
     heard.replies.toList shouldBe List(
       s"GET https://a.test/1 ${Success("page https://a.test/1")}",
       s"GET https://a.test/2 ${Success("page https://a.test/2")}",
-      s"POST https://a.test/q {p} ${Success("posted {p}")}",
+      s"POST https://a.test/q {p} ${Success("page https://a.test/q")}",
       s"GET https://a.test/down ${Failure(refused)}")
   }
 

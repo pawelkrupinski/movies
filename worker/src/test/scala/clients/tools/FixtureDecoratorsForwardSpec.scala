@@ -3,7 +3,7 @@ package clients.tools
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import settings.FixtureRoot
-import tools.{GetOnlyHttpFetch, HttpFetch, HttpReply, ScratchDirectories}
+import tools.{ForwardingHttpFetch, HttpFetch, HttpReply, ScratchDirectories}
 
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -16,7 +16,10 @@ import scala.jdk.CollectionConverters.*
 class FixtureDecoratorsForwardSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   /** The wire: answers JSON, and writes down what reached it. */
-  private final class Wire extends GetOnlyHttpFetch {
+  private final class Wire extends ForwardingHttpFetch {
+    private val answering = new ConstantHttpFetch("""{"ok":true}""")
+    override protected def around[T](url: String)(call: HttpFetch => T): T = call(answering)
+    override protected def next(url: String): HttpFetch = answering
     private val log = new ConcurrentLinkedQueue[String]()
     def reached: List[String] = log.asScala.toList
     override def get(url: String): String = { log.add(s"GET $url"); """{"ok":true}""" }
