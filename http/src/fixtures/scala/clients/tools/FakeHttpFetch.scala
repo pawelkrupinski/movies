@@ -51,7 +51,7 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
 
   // A reply is its recorded body and what the recording kept beside it (`ReplySidecar`): none, for every response recorded
   // before replies kept their content type and final URL.
-  override def getReply(url: String, headers: Map[String, String]): HttpReply = detailed(get(url), url, body = None)
+  override def getReply(url: String, headers: Map[String, String]): HttpReply = detailed(if (headers.isEmpty) get(url) else get(url, headers), url, body = None)
 
   override def postReply(url: String, body: String, contentType: String): HttpReply = detailed(post(url, body, contentType), url, Some(body))
 
