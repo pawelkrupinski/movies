@@ -44,7 +44,7 @@ class HttpFetchRoundTripSpec extends AnyFlatSpec with Matchers with ScratchDirec
   private final case class Refusal(code: Int)                                                                         extends Seen
   private final case class Failed(error: String)                                                                      extends Seen
 
-  private enum Kind { case Text, Reply, Raw, Maybe, Note, Unsent }
+  private enum Kind { case Text, Reply, Raw, Maybe, Note }
 
   /** One way to ask: the contract member it reaches (`HttpFetch.signature`) and what it does to a fetch for a url. */
   private final case class Shape(member: String, label: String, kind: Kind, outcomes: List[Outcome], withHeaders: Boolean, ask: (HttpFetch, String) => Seen)
@@ -57,7 +57,7 @@ class HttpFetchRoundTripSpec extends AnyFlatSpec with Matchers with ScratchDirec
     Shape("getBytes(String)", "getBytes", Kind.Raw, All, false, (f, u) => RawBytes(f.getBytes(u).toList)),
     Shape("getAsync(String)", "getAsync", Kind.Text, All, false, (f, u) => text(awaited(f.getAsync(u)))),
     Shape("post(String,String,String)", "post", Kind.Text, All, false, (f, u) => text(f.post(u, """{"q":1}""", Json))),
-    Shape("post(String,String,String,Map)", "post with headers", Kind.Unsent, All, true, (f, u) => text(f.post(u, """{"q":1}""", Json, Headers))),
+    Shape("post(String,String,String,Map)", "post with headers", Kind.Text, All, true, (f, u) => text(f.post(u, """{"q":1}""", Json, Headers))),
     Shape("post(String,String,String,Map)", "post with no headers", Kind.Text, All, false, (f, u) => text(f.post(u, """{"q":2}""", Json, Map.empty))),
     Shape("getReply(String,Map)", "getReply with no headers", Kind.Reply, All, false, (f, u) => replied(f.getReply(u, Map.empty))),
     Shape("getReply(String,Map)", "getReply with headers", Kind.Reply, All, true, (f, u) => replied(f.getReply(u, Headers))),
@@ -85,16 +85,14 @@ class HttpFetchRoundTripSpec extends AnyFlatSpec with Matchers with ScratchDirec
     /** What the wire's script says this call sees. */
     def expected: Seen = (shape.kind, outcome) match {
       case (Kind.Note, _)       => Noted
-      // The cache cannot send POST headers and says so (`HttpFetch.post`'s 4-argument default): the chain's composite, every time.
-      case (Kind.Unsent, _)     => Failed("AllBackendsFailedException")
       // Every leg failed, and the last leg's 503 is no "not found": the chain throws its composite (`FallbackHttpFetch.allFailed`).
       case (_, Down)            => Failed("AllBackendsFailedException")
       case (Kind.Maybe, Gone)   => Absent
       case (_, Gone)            => Refusal(404)
       case (Kind.Raw, Ok)       => RawBytes(expectedBody.getBytes(StandardCharsets.UTF_8).toList)
-      // The wire's content type and final URL do not survive the chain: the verdict cache is a bare `HttpFetch`, whose reply
-      // is its body alone. Recording and replay agree, both with none.
-      case (Kind.Reply, Ok)     => Answered(expectedBody)
+      // The wire's content type and final URL survive the chain, in the recording's own answer and in the replay's (the tree's
+      // `.reply` sidecar): a redirect and a typed reply read the same replayed as live.
+      case (Kind.Reply, Ok)     => Answered(expectedBody, Some("text/html; charset=utf-8"), Some(s"$url/final"))
       case (_, Ok)              => Answered(expectedBody)
     }
   }

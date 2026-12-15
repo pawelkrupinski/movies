@@ -127,6 +127,11 @@ object FileEnrichmentCacheStore {
   /**
    * `key \n kind \n fetchedAt \n status \n method \n payload`, gzipped.
    *
+   * A body or bytes with no details is `body` / `bytes` with empty status and method, exactly as every entry ever
+   * written; one that kept its reply's content type and final URL is `reply-body` / `reply-bytes`, carrying them in
+   * the status and method columns (empty = absent) -- so an old entry decodes as it always did, and no existing
+   * shape's bytes change.
+   *
    * The KEY is stored in the entry rather than inferred from the filename, which is
    * a one-way hash — so a cache directory is self-describing and `loadAll` needs no
    * side index. Bodies are gzipped for the same reason the Mongo rows were: these
@@ -134,12 +139,17 @@ object FileEnrichmentCacheStore {
    */
   private[tools] def encode(key: String, fetchedAt: Long, response: CachedResponse): Array[Byte] = {
     val (kind, status, method, payload) = response match {
-      case CachedResponse.Body(text)                    => ("body",   "", "",     text)
-      case CachedResponse.Bytes(base64)                 => ("bytes",  "", "",     base64)
+      case CachedResponse.Body(text, None, None)        => ("body",   "", "",     text)
+      case CachedResponse.Body(text, contentType, url)        => ("reply-body",  contentType.getOrElse(""), url.getOrElse(""), text)
+      case CachedResponse.Bytes(base64, None, None)     => ("bytes",  "", "",     base64)
+      case CachedResponse.Bytes(base64, contentType, url)     => ("reply-bytes", contentType.getOrElse(""), url.getOrElse(""), base64)
       case CachedResponse.Failed(code, verb, message)   => ("failed", code.fold("")(_.toString), verb, message)
     }
     gzip(s"$key\n$kind\n$fetchedAt\n$status\n$method\n$payload")
   }
+
+  /** A column that is empty when its value is absent. */
+  private def present(column: String): Option[String] = Option.when(column.nonEmpty)(column)
 
   private[tools] def decode(bytes: Option[Array[Byte]]): Option[(String, Long, CachedResponse)] =
     bytes.flatMap(raw => Try(gunzip(raw)).toOption).flatMap { text =>
@@ -150,6 +160,8 @@ object FileEnrichmentCacheStore {
             val response = kind match {
               case "body"   => Some(CachedResponse.Body(payload))
               case "bytes"  => Some(CachedResponse.Bytes(payload))
+              case "reply-body"  => Some(CachedResponse.Body(payload, present(status), present(method)))
+              case "reply-bytes" => Some(CachedResponse.Bytes(payload, present(status), present(method)))
               case "failed" => Some(CachedResponse.Failed(status.toIntOption, method, payload))
               case _        => None
             }

@@ -19,11 +19,18 @@ sealed trait CachedResponse {
   def definitive: Boolean
 }
 object CachedResponse {
-  final case class Body(text: String) extends CachedResponse { def definitive = true }
+  /** A reply's body. `contentType` and `finalUrl` are what the reply said beyond it (a typed reply, a redirect's target);
+   *  absent, as every entry stored before they were kept, the reply is its body alone. */
+  final case class Body(text: String, contentType: Option[String] = None, finalUrl: Option[String] = None) extends CachedResponse {
+    def definitive = true
+    def reply: HttpReply = HttpReply(text, contentType, finalUrl = finalUrl)
+  }
 
-  final case class Bytes(base64: String) extends CachedResponse {
+  /** A reply's raw bytes, with the same optional details as [[Body]]. */
+  final case class Bytes(base64: String, contentType: Option[String] = None, finalUrl: Option[String] = None) extends CachedResponse {
     def definitive = true
     def bytes: Array[Byte] = java.util.Base64.getDecoder.decode(base64)
+    def reply: HttpReply   = HttpReply(new String(bytes, java.nio.charset.StandardCharsets.UTF_8), contentType, finalUrl = finalUrl)
   }
 
   final case class Failed(status: Option[Int], method: String, message: String) extends CachedResponse {
@@ -31,6 +38,10 @@ object CachedResponse {
   }
 
   def ofBytes(bytes: Array[Byte]): Bytes = Bytes(java.util.Base64.getEncoder.encodeToString(bytes))
+
+  /** A reply remembered as the raw bytes of its body: what a header-less read is filed as (`BYTES`), with its details. */
+  def bytesOfReply(reply: HttpReply): Bytes =
+    ofBytes(reply.body.getBytes(java.nio.charset.StandardCharsets.UTF_8)).copy(contentType = reply.contentType, finalUrl = reply.finalUrl)
 
   /** What to keep of a failure. Status-bearing failures keep their code; anything else (a
    *  timeout, a reset socket) keeps its class name so a puzzling miss can be diagnosed later. */

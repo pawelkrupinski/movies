@@ -1,6 +1,6 @@
 package tools
 
-import clients.tools.ConstantHttpFetch
+import clients.tools.{ConstantHttpFetch, ScriptedWireHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -525,5 +525,48 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     chain.getReply(page, Map.empty).body shouldBe "<html>74</html>"
     (the [HttpStatusException] thrownBy chain.getReply(gone, Map.empty)).code shouldBe 404
     (wire.calls, wire.byteCalls) shouldBe ((0, 0))
+  }
+
+  private val typedReply = HttpReply("<html>moved</html>", Some("text/html; charset=utf-8"), finalUrl = Some("https://example.test/moved"))
+
+  private def typedWire(urls: String*) =
+    new ScriptedWireHttpFetch(urls.map(_ -> ScriptedWireHttpFetch.Replied(typedReply)).toMap)
+
+  "a cached reply" should "keep its content type and final URL when replayed, for a header-less read and a header read" in {
+    val page              = "https://example.test/page"
+    val wire              = typedWire(page)
+    val (fetch, _, store) = cacheOver(wire)
+
+    fetch.getReply(page, Map.empty) shouldBe typedReply
+    fetch.getReply(page, Map.empty) shouldBe typedReply
+    fetch.getReply(page, Map("x-h" -> "1")) shouldBe typedReply
+    fetch.getReply(page, Map("x-h" -> "1")) shouldBe typedReply
+    fetch.postReply(page, "q", "application/json") shouldBe typedReply
+    fetch.postReply(page, "q", "application/json") shouldBe typedReply
+
+    wire.requests shouldBe List(s"getReply $page", s"getReply $page", s"postReply $page")
+    // The keys of the call shapes that existed are unchanged: a header-less reply is filed under BYTES (what a recording of
+    // it has always been filed under), a header read under GET, a POST under its body.
+    store.loadAll().keySet shouldBe Set(CachingEnrichmentFetch.keyOf("BYTES", page), CachingEnrichmentFetch.keyOf("GET", page),
+      CachingEnrichmentFetch.keyOf("POST", page, Some("q")))
+  }
+
+  // The 4-argument `post` was refused by the cache (`HttpFetch`'s default throws for any header). Its headers are part of the
+  // request, so a POST with them is a request of its own: keyed apart from the header-less one, by the header NAMES only
+  // (a value may be a credential, and the key is written to the store; a client's header set is constant, so names tell
+  // the shapes apart as `get(url, headers)` already treats a GET).
+  "a POST with headers" should "be cached under a key of its own, apart from the same POST without headers" in {
+    val url               = "https://example.test/graphql"
+    val wire              = typedWire(url)
+    val (fetch, _, store) = cacheOver(wire)
+
+    fetch.post(url, "q", "application/json", Map("X-Api-Key" -> "secret")) shouldBe typedReply.body
+    fetch.post(url, "q", "application/json", Map("X-Api-Key" -> "secret")) shouldBe typedReply.body
+    fetch.post(url, "q", "application/json", Map.empty) shouldBe typedReply.body
+
+    wire.requests shouldBe List(s"post+headers $url", s"post $url")
+    val keys = store.loadAll().keySet
+    keys shouldBe Set(CachingEnrichmentFetch.keyOf("POST", url, Some("q")), CachingEnrichmentFetch.keyOf("POST", url, Some("q"), Set("x-api-key")))
+    withClue("a credential's value must never reach a key: ")(keys.exists(_.contains("secret")) shouldBe false)
   }
 }

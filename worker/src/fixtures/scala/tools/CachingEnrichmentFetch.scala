@@ -45,11 +45,15 @@ import scala.util.control.NonFatal
  * different keys.
  */
 class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
-                             replayedFailure: CachingEnrichmentFetch.Replayed => Unit = _ => ()) extends HttpFetch {
+                             replayedFailure: CachingEnrichmentFetch.Replayed => Unit = _ => ()) extends ForwardingHttpFetch {
+
+  // Every member this does not cache reaches the underlying fetch as asked, whole: a contract member is never dropped.
+  protected def next(url: String): HttpFetch = underlying
+  protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
 
   override def get(url: String): String =
     cached(CachingEnrichmentFetch.keyOf("GET", url), "GET", url, "GET")(
-      CachingEnrichmentFetch.asBody)(CachedResponse.Body.apply)(underlying.get(url))
+      CachingEnrichmentFetch.asBody)(CachedResponse.Body(_))(underlying.get(url))
 
   // Every enrichment client sends a constant header set (a user agent, or the
   // TMDB v4 bearer that is an alternative spelling of the api_key already in the
@@ -57,7 +61,18 @@ class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
   // bare form, exactly as `MongoCachingDetailFetch` treats its detail pages.
   override def get(url: String, headers: Map[String, String]): String =
     cached(CachingEnrichmentFetch.keyOf("GET", url), "GET", url, "GET", withHeaders = MissingFixtures.carriesOwnHeaders(url, headers))(
-      CachingEnrichmentFetch.asBody)(CachedResponse.Body.apply)(underlying.get(url, headers))
+      CachingEnrichmentFetch.asBody)(CachedResponse.Body(_))(underlying.get(url, headers))
+
+  // A reply keeps its content type and final URL. Header-less, it is filed as a recording has always filed it -- under
+  // the BYTES key, which is what the recorder's raw-byte read of a page (Metacritic, Rotten Tomatoes) left; with
+  // headers, under the GET key `get(url, headers)` uses.
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    if (headers.isEmpty)
+      cached(CachingEnrichmentFetch.keyOf("BYTES", url), "GET", url, "BYTES")(
+        { case bytes: CachedResponse.Bytes => bytes.reply })(CachedResponse.bytesOfReply)(underlying.getReply(url, headers))
+    else
+      cached(CachingEnrichmentFetch.keyOf("GET", url), "GET", url, "GET", withHeaders = MissingFixtures.carriesOwnHeaders(url, headers))(
+        CachingEnrichmentFetch.asReply)(CachingEnrichmentFetch.bodyOfReply)(underlying.getReply(url, headers))
 
   // Cached as base64 rather than left to the inherited default, which re-encodes
   // the String form as UTF-8 and mojibakes any legacy single-byte page (see the
@@ -65,7 +80,7 @@ class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
   // can never be served for one another.
   override def getBytes(url: String): Array[Byte] =
     cached(CachingEnrichmentFetch.keyOf("BYTES", url), "GET", url, "BYTES")(
-      { case CachedResponse.Bytes(base64) => java.util.Base64.getDecoder.decode(base64) })(
+      { case CachedResponse.Bytes(base64, _, _) => java.util.Base64.getDecoder.decode(base64) })(
       bytes => CachedResponse.Bytes(java.util.Base64.getEncoder.encodeToString(bytes)))(
       underlying.getBytes(url))
 
@@ -73,7 +88,21 @@ class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
   // so the body is part of the key, or every film would share one cached answer.
   override def post(url: String, body: String, contentType: String): String =
     cached(CachingEnrichmentFetch.keyOf("POST", url, Some(body)), "POST", url, "POST", Some(body -> contentType))(
-      CachingEnrichmentFetch.asBody)(CachedResponse.Body.apply)(underlying.post(url, body, contentType))
+      CachingEnrichmentFetch.asBody)(CachedResponse.Body(_))(underlying.post(url, body, contentType))
+
+  override def postReply(url: String, body: String, contentType: String): HttpReply =
+    cached(CachingEnrichmentFetch.keyOf("POST", url, Some(body)), "POST", url, "POST", Some(body -> contentType))(
+      CachingEnrichmentFetch.asReply)(CachingEnrichmentFetch.bodyOfReply)(underlying.postReply(url, body, contentType))
+
+  // A POST sent with headers is a request of its own, filed apart from the header-less one of the same URL and body: the
+  // key names the headers (their NAMES: a value may be a credential, and a client's header set is constant). Header-less
+  // is the three-argument POST, key and all.
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    if (headers.isEmpty) post(url, body, contentType)
+    else
+      cached(CachingEnrichmentFetch.keyOf("POST", url, Some(body), clients.tools.RecordingHttpFetch.headerNames(headers)), "POST", url, "POST",
+        Some(body -> contentType), withHeaders = true)(
+        CachingEnrichmentFetch.asBody)(CachedResponse.Body(_))(underlying.post(url, body, contentType, headers))
 
   /**
    * Answer from the cache, or fill it from `fetch` — the one path every verb takes.
@@ -157,13 +186,22 @@ object CachingEnrichmentFetch {
   private val KeyRefusalMark = "HTTP 401 for "
 
   /** The remembered shape a String-returning verb accepts as its answer. */
-  private val asBody: PartialFunction[CachedResponse, String] = { case CachedResponse.Body(text) => text }
+  private val asBody: PartialFunction[CachedResponse, String] = { case CachedResponse.Body(text, _, _) => text }
+
+  /** The remembered shape a reply accepts as its answer: a body, with the details it kept. */
+  private val asReply: PartialFunction[CachedResponse, HttpReply] = { case body: CachedResponse.Body => body.reply }
+
+  private def bodyOfReply(reply: HttpReply): CachedResponse = CachedResponse.Body(reply.body, reply.contentType, reply.finalUrl)
 
   /** `METHOD <credential-masked url>`, plus a body fingerprint where the body is
    *  what distinguishes two calls — the one canonical request key, shared with the identity
-   *  model's lookup gaps (`tools.LookupQuery`). */
-  def keyOf(method: String, url: String, body: Option[String] = None): String =
-    tools.LookupQuery.of(method, url, body).key
+   *  model's lookup gaps (`tools.LookupQuery`). A request sent with headers that tell it apart from the same one without
+   *  (a POST: see `post` with headers) ends in `+headers:` and their sorted names; none, the key is the one every
+   *  existing request has always had. */
+  def keyOf(method: String, url: String, body: Option[String] = None, headerNames: Set[String] = Set.empty): String = {
+    val key = tools.LookupQuery.of(method, url, body).key
+    if (headerNames.isEmpty) key else s"$key +headers:${headerNames.toList.sorted.mkString(",")}"
+  }
 
   /** Reconstruct the exception a cached failure stands for. A status-bearing
    *  failure comes back as the same typed [[HttpStatusException]] with the same

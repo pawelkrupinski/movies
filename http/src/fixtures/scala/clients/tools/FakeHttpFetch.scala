@@ -1,7 +1,7 @@
 package clients.tools
 
 import settings.FixtureRoot
-import tools.HttpFetch
+import tools.{HttpFetch, HttpReply}
 
 import java.net.URI
 import java.nio.file.{Files, Path, Paths}
@@ -49,6 +49,16 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
   override def post(url: String, body: String, contentType: String): String =
     new String(readBytes(url, body = Some(body)), "UTF-8")
 
+  // A reply is its recorded body and what the recording kept beside it (`ReplySidecar`): none, for every response recorded
+  // before replies kept their content type and final URL.
+  override def getReply(url: String, headers: Map[String, String]): HttpReply = readReply(url, body = None)
+
+  override def postReply(url: String, body: String, contentType: String): HttpReply = readReply(url, body = Some(body))
+
+  /** A POST sent with headers was recorded in a file of its own (`RecordingHttpFetch.fixtureKey`), apart from the same POST without. */
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    new String(readBytes(url, body = Some(body), RecordingHttpFetch.headerNames(headers)), "UTF-8")
+
   override def getAsync(url: String): CompletableFuture[String] =
     try CompletableFuture.completedFuture(get(url))
     catch { case e: Exception =>
@@ -57,8 +67,8 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
       f
     }
 
-  private def readBytes(url: String, body: Option[String]): Array[Byte] = {
-    val (uri, path, candidates) = candidatesFor(url, body)
+  private def readBytes(url: String, body: Option[String], headerNames: Set[String] = Set.empty): Array[Byte] = {
+    val (uri, path, candidates) = candidatesFor(url, body, headerNames)
     candidates
       .map(Paths.get(_))
       .find(existsCaseExact)
@@ -66,11 +76,16 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
       .getOrElse(missingFixture(uri.getHost, path, url, candidates))
   }
 
+  private def readReply(url: String, body: Option[String]): HttpReply =
+    fileFor(url, body).fold(HttpReply(new String(readBytes(url, body), "UTF-8"))) { file =>
+      ReplySidecar.read(file, new String(Files.readAllBytes(file), "UTF-8"))
+    }
+
   /** The recorded file this fetch would answer `url` (and a POST's `body`) from, if the tree holds one. */
   def fileFor(url: String, body: Option[String] = None): Option[Path] =
-    candidatesFor(url, body)._3.map(Paths.get(_)).find(existsCaseExact)
+    candidatesFor(url, body, Set.empty)._3.map(Paths.get(_)).find(existsCaseExact)
 
-  private def candidatesFor(url: String, body: Option[String]): (URI, String, Seq[String]) = {
+  private def candidatesFor(url: String, body: Option[String], headerNames: Set[String]): (URI, String, Seq[String]) = {
     val uri  = new URI(url)
     val path = uri.getPath.stripPrefix("/")
     val base = s"$fixtureRoot/${uri.getHost}/$path"
@@ -100,7 +115,7 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
     // (existing IMDb / cinema-HTML fixtures).
     val rawQuery     = Option(uri.getRawQuery)
     val querySuffix  = s".${RecordingHttpFetch.stableQueryFingerprint(rawQuery.getOrElse(""), foldYear)}"
-    val bodySuffix   = body.map(b => s".${b.hashCode.toHexString}").getOrElse("")
+    val bodySuffix   = RecordingHttpFetch.bodySuffix(body, headerNames)
     val key          = s"$querySuffix$bodySuffix"
     val bareKey      = bodySuffix  // no query → no fingerprint, just body hash (if any)
     val candidates = Seq(

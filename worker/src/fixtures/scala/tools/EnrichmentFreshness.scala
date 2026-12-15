@@ -100,6 +100,7 @@ object EnrichmentFreshness extends Logging {
         walk.iterator().asScala
           .filter(Files.isRegularFile(_))
           .filterNot(_.startsWith(root.resolve(FileEnrichmentCacheStore.CacheDirectoryName)))
+          .filterNot(_.getFileName.toString.endsWith(clients.tools.ReplySidecar.Extension)) // goes with its body, below
           .filter(expired(root, _, ttl, now))
           .toList
       }.getOrElse {
@@ -109,7 +110,8 @@ object EnrichmentFreshness extends Logging {
 
       val removed = stale.count { path =>
         val shelved = shelf.resolve(root.relativize(path))
-        Try { Files.createDirectories(shelved.getParent); Files.move(path, shelved, StandardCopyOption.REPLACE_EXISTING) }.isSuccess
+        Try { Files.createDirectories(shelved.getParent); Files.move(path, shelved, StandardCopyOption.REPLACE_EXISTING) }.isSuccess &&
+          { clients.tools.ReplySidecar.move(path, shelved); true }
       }
       if (removed > 0)
         logger.info(s"Expired $removed recorded enrichment response(s) past their lifetime (at most ${ttl.toDays}d) from $root — " +

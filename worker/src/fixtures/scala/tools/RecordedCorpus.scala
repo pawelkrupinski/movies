@@ -100,7 +100,7 @@ object RecordedCorpus {
         case Some(response) if answer.isDefinedAt(response) => answer(response)
         case _ => orElse
       }
-    private val body: PartialFunction[CachedResponse, String] = { case CachedResponse.Body(text) => text }
+    private val body: PartialFunction[CachedResponse, String] = { case b: CachedResponse.Body => b.text }
     override def get(url: String): String = held(CachingEnrichmentFetch.keyOf("GET", url), url)(body)(leaf.get(url))
     override def get(url: String, headers: Map[String, String]): String =
       held(CachingEnrichmentFetch.keyOf("GET", url), url)(body)(leaf.get(url, headers))

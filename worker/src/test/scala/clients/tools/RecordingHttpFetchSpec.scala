@@ -4,9 +4,11 @@ import tools.{DedicatedThreads, ScratchDirectories, SpecTimeouts}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import settings.FixtureRoot
-import tools.HttpFetch
+import tools.{HttpFetch, HttpReply}
 
+import java.nio.file.Files
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
+import scala.jdk.CollectionConverters.*
 
 class RecordingHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
@@ -61,5 +63,40 @@ class RecordingHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirec
 
     reads.get() should be > 0
     torn.get() shouldBe 0
+  }
+
+  // A reply's content type and final URL travel with its file (a `.reply` sidecar), and a POST sent with headers is a
+  // request apart from the header-less one of the same URL and body: neither overwrites the other's recording.
+  it should "record a reply's content type and final URL with its body, and a header POST apart from a plain one" in {
+    val typed = HttpReply("typed", Some("application/json"), finalUrl = Some("https://example.test/a/final"))
+    val wire  = new ScriptedWireHttpFetch(Map(
+      "https://example.test/a" -> ScriptedWireHttpFetch.Replied(typed),
+      "https://example.test/p" -> ScriptedWireHttpFetch.Replied(HttpReply("posted"))))
+    val root      = tempDirectory("recording-reply-spec")
+    val recording = new RecordingHttpFetch("dir", wire, root = FixtureRoot(root))
+
+    recording.getReply("https://example.test/a", Map("h" -> "1"))
+    recording.post("https://example.test/p", "q", "application/json", Map.empty)
+    recording.post("https://example.test/p", "q", "application/json", Map("h" -> "1"))
+    val replay = new FakeHttpFetch("dir", root = FixtureRoot(root)) // built over the tree the recording made
+
+    replay.getReply("https://example.test/a", Map.empty) shouldBe typed
+    replay.post("https://example.test/p", "q", "application/json", Map.empty) shouldBe "posted"
+    replay.post("https://example.test/p", "q", "application/json", Map("h" -> "1")) shouldBe "posted"
+    val bodies = Files.walk(root).iterator().asScala.filter(Files.isRegularFile(_)).filterNot(_.toString.endsWith(ReplySidecar.Extension)).toList
+    withClue(s"one file for the reply, one for each POST: $bodies")(bodies.size shouldBe 3)
+  }
+
+  it should "answer a body recorded before replies kept details with no details, and drop a stale sidecar when its body is rewritten" in {
+    val wire = new ScriptedWireHttpFetch(Map(
+      "https://example.test/s" -> ScriptedWireHttpFetch.Replied(HttpReply("page", Some("text/plain")))))
+    val root      = tempDirectory("recording-stale-sidecar-spec")
+    val recording = new RecordingHttpFetch("dir", wire, root = FixtureRoot(root))
+
+    recording.getReply("https://example.test/s", Map.empty)
+    val replay = new FakeHttpFetch("dir", root = FixtureRoot(root)) // built over the tree the recording made
+    replay.getReply("https://example.test/s", Map.empty).contentType shouldBe Some("text/plain")
+    recording.get("https://example.test/s")
+    replay.getReply("https://example.test/s", Map.empty) shouldBe HttpReply("page")
   }
 }

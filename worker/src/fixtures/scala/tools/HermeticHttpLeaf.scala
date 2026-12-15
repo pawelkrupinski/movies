@@ -127,7 +127,8 @@ object MissingFixtures {
    *    (`RecordingHttpFetch.CredentialParameters`): the masked URL then names the same fixture as the real one, so the
    *    fill finds what it already holds and records what it fetches where the replay looks. Another masked parameter
    *    (`key=`, `code=`, `sig=`…) is hashed into the key — such a gap can be neither found nor signed;
-   *  - a POST is listed whole (body and content type) only when neither its URL nor its body names a credential;
+   *  - a POST is listed whole (body and content type) only when it was sent with no headers and neither its URL nor its body
+   *    names a credential;
    *  - a GET sent WITH headers only when its URL carries a credential the fill signs again with the headers beside it
    *    (TMDB's `api_key` and bearer, `FillCredentials`) — headers are never listed, and one whose credential is only in
    *    a header could not be asked by the fill at all;
@@ -136,6 +137,7 @@ object MissingFixtures {
     val masked = RedactedUrl.maskedParameters(url)
     if (!masked.forall(clients.tools.RecordingHttpFetch.CredentialParameters)) None
     else body match {
+      case Some(_) if withHeaders => None // the fill sends no headers: a POST it asked bare would be another request
       case Some(text)          => Option.when(masked.isEmpty && !RedactedUrl.carriesCredential(text))("POST")
       case None if withHeaders => Option.when(masked.nonEmpty)(verb)
       case None                => Some(verb)
@@ -176,7 +178,12 @@ final class MissingFixtureException(val fixtureKey: String, request: String)
  * making 345 live fills of which 63 failed — flakes in a suite whose one claim is that the
  * same inputs produce the same outputs.
  */
-final class HermeticHttpLeaf(missing: MissingFixtures) extends RecordingGapLeaf(HermeticHttpLeaf.refused(missing, _))
+final class HermeticHttpLeaf(missing: MissingFixtures) extends RecordingGapLeaf(HermeticHttpLeaf.refused(missing, _)) {
+  // A header-less reply names its gap as the raw-byte read a recording files it under (BYTES), as the contract's default
+  // (a `get`) would not: the fill asks a BYTES gap with `getBytes`, and the verdict it leaves is the one the replay reads.
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    if (headers.isEmpty) HttpReply(new String(getBytes(url), java.nio.charset.StandardCharsets.UTF_8)) else HttpReply(get(url, headers))
+}
 
 object HermeticHttpLeaf {
 

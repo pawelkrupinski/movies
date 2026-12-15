@@ -131,6 +131,41 @@ class FileEnrichmentCacheStoreSpec extends AnyFlatSpec with Matchers with Scratc
     }
   }
 
+  // THE FORMAT, both ways. An entry written before a reply's content type and final URL were kept is
+  // `key \n kind \n fetchedAt \n status \n method \n payload`, gzipped: it must decode to exactly the body or bytes it
+  // always did (no details), and a body with no details must still be written in that very shape, so a store written
+  // by this code reads back in the code before it.
+  it should "decode an entry in the format written before replies kept their details, unchanged" in {
+    val at     = 1_700_000_000_000L
+    val legacy = (kind: String, payload: String) => FileEnrichmentCacheStore.gzip(s"GET https://example.test/a\n$kind\n$at\n\n\n$payload")
+
+    FileEnrichmentCacheStore.decode(Some(legacy("body", "<html>\n1</html>"))) shouldBe
+      Some(("GET https://example.test/a", at, CachedResponse.Body("<html>\n1</html>")))
+    FileEnrichmentCacheStore.decode(Some(legacy("bytes", "YWJj"))) shouldBe
+      Some(("GET https://example.test/a", at, CachedResponse.Bytes("YWJj")))
+  }
+
+  it should "write a body or bytes with no details in the old shape, byte for byte" in {
+    val at = 1_700_000_000_000L
+    FileEnrichmentCacheStore.gunzip(FileEnrichmentCacheStore.encode("GET https://example.test/a", at, CachedResponse.Body("page"))) shouldBe
+      s"GET https://example.test/a\nbody\n$at\n\n\npage"
+    FileEnrichmentCacheStore.gunzip(FileEnrichmentCacheStore.encode("BYTES https://example.test/a", at, CachedResponse.Bytes("YWJj"))) shouldBe
+      s"BYTES https://example.test/a\nbytes\n$at\n\n\nYWJj"
+  }
+
+  it should "keep a reply's content type and final URL across a fresh store, on a body and on bytes" in {
+    withStore() { (root, store) =>
+      val typed = CachedResponse.Body("<html>\n</html>", Some("text/html; charset=utf-8"), Some("https://example.test/moved"))
+      val raw   = CachedResponse.Bytes("YWJj", contentType = Some("application/json"))
+      store.put("GET https://example.test/a", typed)
+      store.put("BYTES https://example.test/b", raw)
+
+      val loaded = new FileEnrichmentCacheStore(root).loadAll()
+      loaded("GET https://example.test/a")   shouldBe typed
+      loaded("BYTES https://example.test/b") shouldBe raw
+    }
+  }
+
   it should "sit inside the fixture tree, so the artifact carries it" in {
     FileEnrichmentCacheStore.beside(settings.FixtureRoot.RepositoryRelative, "enrichment-pl").toString should
       endWith ("test/resources/fixtures/enrichment-pl/.enrichment-cache")

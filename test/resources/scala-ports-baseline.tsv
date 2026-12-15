@@ -59,8 +59,6 @@ port-bare-impl	scrapers/src/test/scala/services/cinemas/FilmwebCinemaIdResolverS
 port-bare-impl	scrapers/src/test/scala/services/cinemas/common/FlicksPageParserVersionSpec.scala	1
 port-bare-impl	scrapers/src/test/scala/services/cinemas/common/ListingPageScraperSpec.scala	2
 port-bare-impl	web/src/test/scala/services/auth/FacebookUsageReportingSpec.scala	1
-port-bare-impl	worker/src/fixtures/scala/tools/CachingEnrichmentFetch.scala	1
-port-bare-impl	worker/src/fixtures/scala/tools/ExpiredFixtureFallback.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/FiledAnswers.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/ProdLookupInputs.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/RecordedCorpus.scala	1

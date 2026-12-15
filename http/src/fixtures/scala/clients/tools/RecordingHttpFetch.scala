@@ -69,29 +69,31 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
   override def get(url: String, headers: Map[String, String]): String =
     recorded(fileFor(url))(HttpReply(delegate.get(url, headers))).body
 
-  // A header-less reply (HttpRead's page read: Metacritic, Rotten Tomatoes) takes the raw-byte path `get` takes, as the
-  // trait's default did: the bytes are what is recorded, and the replay's remembered verdicts are filed under that BYTES
-  // request. Sent on to the delegate's `getReply`, it asked a GET key no recording holds, and every Metascore and
-  // Tomatometer slug probe missed hermetically (convergence #2024). The bytes carry no content type.
+  // A reply is recorded as the reply the delegate answers, whole: its body, and its content type and final URL beside it
+  // ([[ReplySidecar]]). A header-less one used to take the raw-byte path `get` takes, so that the remembered verdicts a
+  // replay reads were filed under the BYTES request (Metacritic, Rotten Tomatoes: a GET key no recording holds missed
+  // every slug probe hermetically, convergence #2024) -- and that path carries no content type. The key is the cache's to
+  // choose now: `CachingEnrichmentFetch.getReply` files a header-less reply under BYTES.
   override def getReply(url: String, headers: Map[String, String]): HttpReply =
-    if (headers.isEmpty) HttpReply(get(url)) else recorded(fileFor(url))(delegate.getReply(url, headers))
+    recorded(fileFor(url))(delegate.getReply(url, headers))
 
   override def post(url: String, body: String, contentType: String): String =
     recorded(fileFor(url, Some(body)))(HttpReply(delegate.post(url, body, contentType))).body
 
+  // A POST sent with headers is a request apart from the header-less one of the same URL and body: its own file.
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
-    recorded(fileFor(url, Some(body)))(HttpReply(delegate.post(url, body, contentType, headers))).body
+    recorded(fileFor(url, Some(body), headers))(HttpReply(delegate.post(url, body, contentType, headers))).body
 
   override def postReply(url: String, body: String, contentType: String): HttpReply =
     recorded(fileFor(url, Some(body)))(delegate.postReply(url, body, contentType))
 
   private def recorded(file: File)(reply: HttpReply): HttpReply = {
-    write(file, reply.body.getBytes(StandardCharsets.UTF_8))
+    write(file, reply.body.getBytes(StandardCharsets.UTF_8), reply)
     reply
   }
 
-  private def fileFor(url: String, body: Option[String] = None): File =
-    new File(s"$fixtureRoot/${RecordingHttpFetch.fixtureKey(url, body, foldYear)}")
+  private def fileFor(url: String, body: Option[String] = None, headers: Map[String, String] = Map.empty): File =
+    new File(s"$fixtureRoot/${RecordingHttpFetch.fixtureKey(url, body, foldYear, RecordingHttpFetch.headerNames(headers))}")
 
   /** Write the recorded body to disk, resolving filesystem-path conflicts
    *  between URLs where one is a prefix of the other. Two TMDB endpoints
@@ -114,7 +116,7 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
    *  directory, write to `<x>.content` instead. `FakeHttpFetch.get` already
    *  tries `base`, `base.html`, `base.content` in order, so the read path
    *  finds the renamed file without any further change. */
-  private def write(file: File, content: Array[Byte]): Unit = {
+  private def write(file: File, content: Array[Byte], reply: HttpReply = HttpReply("")): Unit = {
     renameAncestorIfFile(file)
     file.getParentFile.mkdirs()
     val target = if (file.exists() && file.isDirectory) contentSibling(file) else file
@@ -122,6 +124,7 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
     // same file while the others replay it, and written in place a pass read it mid-truncate and
     // scored /m/eternity_2025 with no Tomatometer where its siblings read 76 (run 38498856157).
     AtomicFiles.write(target.toPath, content)
+    ReplySidecar.write(target.toPath, reply)
   }
 
   /** Walk up from `file` to find the deepest existing ancestor. If it's
@@ -132,8 +135,8 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
     while (ancestor != null && !ancestor.exists()) ancestor = ancestor.getParentFile
     if (ancestor != null && ancestor.isFile) {
       val renamed = contentSibling(ancestor)
-      if (renamed.exists()) ancestor.delete()
-      else ancestor.renameTo(renamed)
+      if (renamed.exists()) { ancestor.delete(); ReplySidecar.forget(ancestor.toPath) }
+      else if (ancestor.renameTo(renamed)) ReplySidecar.move(ancestor.toPath, renamed.toPath)
     }
   }
 
@@ -204,7 +207,7 @@ object RecordingHttpFetch {
    *  `host/path` plus the query fingerprint and the POST body hash. The ONE spelling of a
    *  fixture's name, so a replay that finds nothing can say exactly which file it wanted
    *  (`HermeticHttpLeaf`) rather than leaving a URL for somebody to fingerprint by hand. */
-  def fixtureKey(url: String, body: Option[String] = None, foldYear: Boolean = true): String = {
+  def fixtureKey(url: String, body: Option[String] = None, foldYear: Boolean = true, headerNames: Set[String] = Set.empty): String = {
     val uri = new URI(url)
     val path = uri.getPath.stripPrefix("/")
     // Suffix with a fingerprint of the query string, so distinct queries
@@ -214,7 +217,18 @@ object RecordingHttpFetch {
     // used to key by path alone — Prada's search response was therefore
     // lost when the next query overwrote `/3/search/movie`.
     val querySuffix = Option(uri.getRawQuery).map(q => s".${stableQueryFingerprint(q, foldYear)}").getOrElse("")
-    val bodySuffix  = body.map(b => s".${b.hashCode.toHexString}").getOrElse("")
-    s"${uri.getHost}/$path$querySuffix$bodySuffix"
+    s"${uri.getHost}/$path$querySuffix${bodySuffix(body, headerNames)}"
   }
+
+  /** The part of a request's file name that is its POST body and the headers it was sent with: the body's hash, then -- for a
+   *  request sent with headers, which is a request apart from the same one without -- the hash of their sorted names
+   *  (never their values, which may be credentials). No headers, the suffix every recorded file already has. */
+  def bodySuffix(body: Option[String], headerNames: Set[String]): String = {
+    val bodyHash    = body.map(b => s".${b.hashCode.toHexString}").getOrElse("")
+    val headersHash = if (headerNames.isEmpty) "" else s".h${headerNames.toList.sorted.mkString(",").hashCode.toHexString}"
+    bodyHash + headersHash
+  }
+
+  /** The header names a request was sent with, as its file name spells them. */
+  def headerNames(headers: Map[String, String]): Set[String] = headers.keySet.map(_.toLowerCase(java.util.Locale.ROOT))
 }
