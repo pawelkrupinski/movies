@@ -46,6 +46,12 @@ class DriftExplorerTest(unittest.TestCase):
         self.assertEqual(2, len(explorer.pick("de", "auto", "x", self.seeds)))
         self.assertEqual(12, len(explorer.pick("es", "auto", "x", self.seeds)))
 
+    def test_a_countrys_auto_seeds_fit_its_row_at_the_slowest_pace_measured(self):
+        # Identity drift explorer #78: three UK seeds at up to 26 min each ran past the step's 75 minutes.
+        over = {cc: count * explorer.SLOWEST_SEED_MINUTES[cc] for cc, count in explorer.AUTO.items()
+                if count * explorer.SLOWEST_SEED_MINUTES[cc] > explorer.ROW_MINUTES}
+        self.assertEqual({}, over)
+
     def test_lowest_seed_rows_name_each_unknown_listing_once_at_its_lowest_seed(self):
         flips = [["de", "9", "V", "T", "f", "r", "x"], ["de", "4", "V", "T", "f", "r"], ["de", "3", "K", "T", "f", "r"]]
         rows = explorer.lowest_seed_rows({("de", "K", "T")}, flips, "2026-12-11", "ref")

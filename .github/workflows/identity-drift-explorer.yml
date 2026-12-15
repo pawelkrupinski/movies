@@ -5,8 +5,8 @@ name: Identity drift explorer
 # rows replay FIXED seeds (test/resources/fixtures/drift-gate-seeds.tsv) and fail only on a flip the change adds over its
 # base, so no unrelated commit is red for an old flip a rotating seed happened to draw. What the rotation found -- old
 # flips on seeds the gate does not hold -- this finds instead, every night: main's takes-drift rows, drift-only, each
-# replaying random seeds off the gate (`drift-explore: auto`, scripts/ci/drift_explorer.py's AUTO: DE 4, UK 6, US 6,
-# PL 8, ES 24 seeds a night, beyond the gate's), the head alone, NEVER RED (scripts/ci/identity-drift-check.sh's
+# replaying random seeds off the gate (`drift-explore: auto`, scripts/ci/drift_explorer.py's AUTO: DE 2, UK 2, US 3,
+# PL 4, ES 12 seeds a night, beyond the gate's), the head alone, NEVER RED (scripts/ci/identity-drift-check.sh's
 # DRIFT_EXPLORE).
 #
 # IN THIS RUN, OUTSIDE THE GATE (2026-11-15): the rows are Identity takes' own, CALLED (`drift`, identity-takes.yml's

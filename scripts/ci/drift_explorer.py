@@ -64,9 +64,14 @@ def known(backlog: str) -> set[tuple[str, str, str]]:
             for r in header_tsv.read(backlog, missing_ok=True) + header_tsv.read(struck_beside(backlog), missing_ok=True)}
 
 
-# `auto`: a row's seeds by the country's replay cost (one seed: ES ~2 min, PL ~6, the US/UK ~8-12, DE ~16), each row
-# inside ~40 of its step's 75 minutes. Two rows a night: DE 4, UK 6, US 6, PL 8, ES 24 seeds walked beyond the gate's.
-AUTO = {"de": 2, "uk": 3, "us": 3, "pl": 4, "es": 12}
+# The slowest one seed replayed, in minutes, over the explorer's runs #59-#78 (2026-12-05..15), a busy ci-runner included
+# (the replay step's time over its seeds; the UK's 26 from #78's own log).
+SLOWEST_SEED_MINUTES = {"de": 9, "uk": 26, "us": 16, "pl": 13, "es": 1.2}
+# The minutes a row's seeds may take at that pace, of its step's 75: a replay writes its flips at its end, so a row cut
+# off loses every seed it walked (#78: the UK's three).
+ROW_MINUTES = 60
+# `auto`: a row's seeds, one row a country a night, beyond the gate's.
+AUTO = {"de": 2, "uk": 2, "us": 3, "pl": 4, "es": 12}
 
 
 def pick(cc: str, count: int | str, salt: str, path: str | None = None) -> list[int]:
