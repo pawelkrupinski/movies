@@ -95,12 +95,22 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   private def brokenRereadsFor(broken: String, onFailure: () => Unit = () => ()): Some[String => (Option[StoredMovieRecord], Boolean)] =
     Some(id => if (id == broken) { onFailure(); (None, false) } else (Some(recordOf(id)), true))
 
-  /** Slots whose applied-change feed is handed to whoever watches them, left in `ring` for the spec to ring by hand. */
-  private def slotsHandingOverTo(ring: AtomicReference[(FilmId, () => Unit) => Unit]): InMemorySlotsRepository =
+  /** Slots whose applied-change feed is handed to whoever watches them, left in `ring` for the spec to ring by hand;
+   *  closing the subscription runs `onClose`. */
+  private def slotsHandingOverTo(ring: AtomicReference[(FilmId, () => Unit) => Unit], onClose: () => Unit = () => ()): InMemorySlotsRepository =
     new InMemorySlotsRepository() {
       override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
         ring.set(onChange)
-        Some(new AutoCloseable { override def close(): Unit = () })
+        Some(new AutoCloseable { override def close(): Unit = onClose() })
+      }
+    }
+
+  /** [[slotsHandingOverTo]] for screenings. */
+  private def screeningsHandingOverTo(ring: AtomicReference[(FilmId, () => Unit) => Unit], onClose: () => Unit = () => ()): InMemoryScreeningsRepository =
+    new InMemoryScreeningsRepository() {
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
+        ring.set(onChange)
+        Some(new AutoCloseable { override def close(): Unit = onClose() })
       }
     }
 
@@ -507,15 +517,9 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // listener can take it — a wide film's other venues are never read — and whole otherwise.
   private final class VenueWorld(declines: Boolean = false, venueRead: Boolean = true) {
     val ring = new AtomicReference[(FilmId, () => Unit) => Unit](null)
-    val screenings = new InMemoryScreeningsRepository() {
-      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand) = {
-        ring.set(onChange); Some(new AutoCloseable { def close(): Unit = () }) }
-    }
+    val screenings = screeningsHandingOverTo(ring)
     val slotRing = new AtomicReference[(FilmId, () => Unit) => Unit](null)
-    val slots = new InMemorySlotsRepository() {
-      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand) = {
-        slotRing.set(onChange); Some(new AutoCloseable { def close(): Unit = () }) }
-    }
+    val slots = slotsHandingOverTo(slotRing)
     val rereads, venueReads, venueApplies, upserts = new AtomicInteger(0)
     val applies  = new java.util.concurrent.ConcurrentLinkedQueue[(String, String)]()
     val declinedFor = new java.util.concurrent.ConcurrentLinkedQueue[String]()
@@ -725,14 +729,9 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "close the side cursors and the movies subscription when the stream is closed" in {
     val source = new HandFedSource
     val closedSides = mutable.Buffer.empty[String]
-    val slots = new InMemorySlotsRepository() {
-      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
-        Some(new AutoCloseable { override def close(): Unit = closedSides += "slots" })
-    }
-    val screenings = new InMemoryScreeningsRepository() {
-      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
-        Some(new AutoCloseable { override def close(): Unit = closedSides += "screenings" })
-    }
+    val unusedRing = new AtomicReference[(FilmId, () => Unit) => Unit](null)
+    val slots = slotsHandingOverTo(unusedRing, () => closedSides += "slots")
+    val screenings = screeningsHandingOverTo(unusedRing, () => closedSides += "screenings")
     val under = stream(source, screenings = Some(screenings), slots = Some(slots))
     under.watch(_ => (), _ => ()) // a listener still attached: close must not rely on it detaching
 

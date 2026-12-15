@@ -4,7 +4,7 @@ import models.{FilmId, ListingKey, Showtime, ShowtimesDigest, Source, SourceData
 /**
  * The showtimes half of the read-split: the rules for taking a film's showtimes OUT of its
  * `movies` document (`stripShowtimes`, `showtimesOf`), putting them BACK from `screenings`
- * on read (`stitch`, `reStitch`), diffing the two sides (`slotOps`, `changedSlots`), and the
+ * on read (`stitch`, `reStitch`), diffing the two sides (`slotOps`, `SlotKeyed.changedRows`), and the
  * one write rule the whole-record path follows (`applyFilm`).
  *
  * Kept apart from [[ScreeningsRepository]] because none of this is storage. The trait and
@@ -61,7 +61,7 @@ object ScreeningsSplit {
    *    the payload does not name, and a failed read under-reports the film, so a full replace here
    *    deletes the screenings it could not see.
    *  - the stored rows already equal the payload: write nothing. This is the outer of the two
-   *    skip guards (`changedSlots` is the inner one) and it saves `replaceFilm` its own read.
+   *    skip guards (`SlotKeyed.changedRows` is the inner one) and it saves `replaceFilm` its own read.
    *  - otherwise replace, handing on the rows already read rather than making it read again.
    */
   def applyFilm(screenings: ScreeningsRepository, filmId: FilmId,
@@ -177,13 +177,6 @@ object ScreeningsSplit {
     data.map { case (s, sd) =>
       s -> screenings.get(s.displayName).fold(if (sd.showtimes.isEmpty) sd else sd.copy(showtimes = Seq.empty))(st => sd.copy(showtimes = st))
     }
-
-  /** The slots this film's write actually has to make — [[SlotKeyed.changedRows]] at this
-   *  collection's payload type. Named here because `changedSlots` is what the write path reads
-   *  as; the rule itself is shared with `movie_slots`, which has the identical shape. */
-  def changedSlots(stored: Map[String, ListedShowtimes], read: FilmRowsRead,
-                   incoming: Map[String, ListedShowtimes]): Map[String, ListedShowtimes] =
-    SlotKeyed.changedRows(stored, read, incoming)
 }
 
 /**

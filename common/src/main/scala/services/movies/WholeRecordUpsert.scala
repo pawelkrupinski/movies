@@ -172,7 +172,7 @@ private[movies] final class WholeRecordUpsert(
    *  has, and here it is FREE: `reStitchChecked` has already read these rows, so `restitch.stored`
    *  costs no round trip where the slots half pays one. This is the outer of TWO guards, and they
    *  answer different questions. `replaceFilm` itself drops the rows that did not move (see
-   *  `changedSlots`), which is what stops one venue's change rewriting all 298 rows of a German
+   *  `SlotKeyed.changedRows`), which is what stops one venue's change rewriting all 298 rows of a German
    *  release. This one asks whether ANY row moved, and when none did it saves `replaceFilm` the read
    *  it would need to find that out. `upsert` is the whole-record path EVERY scrape merge takes and
    *  a film at N venues is written by N venues, so that read is worth skipping on its own.

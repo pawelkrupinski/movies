@@ -22,7 +22,7 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
  * They are kept because the argument they support is about orders of magnitude, and re-measuring
  * only moves 3,327 to about 3,324. Read them as a ceiling.
  *
- * `changedSlots` removed the REDUNDANT part of that cost — the rows a whole-film write
+ * `SlotKeyed.changedRows` removed the REDUNDANT part of that cost — the rows a whole-film write
  * touched without changing. It cannot remove the rest: a wide release that genuinely does
  * change everywhere still writes every row it has, and still buys a projection for each.
  * This gauge is what watches the part the fix does not cover, and what will say — before it

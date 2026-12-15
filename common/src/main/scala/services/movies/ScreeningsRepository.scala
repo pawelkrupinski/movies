@@ -297,7 +297,7 @@ class MongoScreeningsRepository(
       // delete half used to make before it became a server-side predicate — buys the whole
       // saving, because the redundant rows are not merely wasted writes: each one rings this
       // collection's change stream and costs a projection of the film it belongs to. See
-      // `ScreeningsSplit.changedSlots` for the measurement.
+      // `SlotKeyed.changedRows` for the measurement.
       //
       // The DELETE vector is unaffected: it is derived from `slots.keySet` (what the film
       // should end up with), never from the subset being written, so a row that is correct and
@@ -305,7 +305,7 @@ class MongoScreeningsRepository(
       val (current, read) = stored.map(_ -> FilmRowsRead.Seen).getOrElse(SlotKeyed.rowsOrNone(findListedForFilmChecked(filmId)))
       // The rows as they will stand, after the read of those they replace.
       if (slots.isEmpty) forget(Seq(filmId)) else learn(filmId, slots.values.map(_.showtimes))
-      val changed = ScreeningsSplit.changedSlots(current, read,
+      val changed = SlotKeyed.changedRows(current, read,
         roster.writable(ScreeningsRepository.Collection, filmId, current, slots))
       // The SKIP is counted here and the WRITE is counted after the bulkWrite returns, which is
       // not fussiness: a failed bulkWrite leaves this block as a `WriteOutcome.Failed`, so counting

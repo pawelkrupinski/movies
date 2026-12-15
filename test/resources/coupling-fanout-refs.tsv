@@ -718,7 +718,6 @@ services.movies.MongoScreeningsRepository	services.movies.DecodeFailureMetrics
 services.movies.MongoScreeningsRepository	services.movies.RepositoryWriteMetrics
 services.movies.MongoScreeningsRepository	services.movies.ResumeTokenStore
 services.movies.MongoScreeningsRepository	services.movies.ScreeningsMetrics
-services.movies.MongoScreeningsRepository	services.movies.ScreeningsSplit
 services.movies.MongoScreeningsRepository	services.movies.SlotKeyed
 services.movies.MongoScreeningsRepository	services.movies.StoredScreeningsDto
 services.movies.MongoScreeningsRepository	services.movies.VenueRoster

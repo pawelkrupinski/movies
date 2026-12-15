@@ -56,21 +56,6 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       }
   }
 
-  // The shadow read asks only whether its sampled rows exist. The whole-collection scan above is
-  // the wrong answer for that — and reading the films' showtimes timed out in the United States.
-  "the side collections' existence check" should "look up exactly the ids it is asked for, never scan" in withFinds("side-row-exists") { (db, finds) =>
-      val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
-      val when       = LocalDateTime.now().plusDays(2).withNano(0)
-      (1 to Films).foreach(n => screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant))
-      val asked = Set(SlotKeyed.idOf(FilmId("film2|2026"), "Kino␟film 2"), SlotKeyed.idOf(FilmId("film5|2026"), "Kino␟film 5"), SlotKeyed.idOf(FilmId("film9|2026"), "Kino␟film 9"))
-
-      finds.clear()
-      screenings.existingRowIdsChecked(asked) shouldBe tools.ReadOutcome.Answered(asked - SlotKeyed.idOf(FilmId("film9|2026"), "Kino␟film 9"))
-      val sent = finds.asScala.toSeq
-      sent should have size 1
-      sent.head.getDocument("filter").getDocument("_id").getArray("$in").size shouldBe 3
-  }
-
   // A find read to completion with `toFuture()` asks the server for batchSize = Int.MaxValue, so every
   // reply fills to Mongo's 16 MB cap and the driver keeps a buffer that size pooled: worker-uk's
   // per-film reads returned 9-15 MB replies several times an hour, and 32 MB of idle pooled

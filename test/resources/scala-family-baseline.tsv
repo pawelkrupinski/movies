@@ -56,7 +56,7 @@ family	services.movies.ChangeStreamMetrics	0
 family	services.movies.MovieRepositoryReader	21
 family	services.movies.ScrapeGuardLedger	0
 family	services.movies.SideCollectionChangeMetrics	0
-family	services.movies.SlotKeyedRows	47
+family	services.movies.SlotKeyedRows	27
 family	services.readmodel.ReadModelWriter	0
 family	services.readmodel.ShareCardLedger	0
 family	services.review.ReviewSource	0
@@ -91,7 +91,7 @@ family-clones	services.identityprojection.IdentityProjectionMetrics	1
 family-clones	services.metrics.worker.CorpusMetricsCollector	1
 family-clones	services.metrics.worker.CorpusRowSampler	1
 family-clones	services.movies.MovieRepositoryReader	1
-family-clones	services.movies.SlotKeyedRows	2
+family-clones	services.movies.SlotKeyedRows	1
 family-clones	services.tmdb.TmdbDocuments	1
 family-clones	tools.HttpFetch	7
 family-clones	tools.ServedPageSuite	1

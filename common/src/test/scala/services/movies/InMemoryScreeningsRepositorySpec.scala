@@ -41,17 +41,17 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   // 298 rows redundant on prod DE (2026-09-04), and the widest US film carries 3,327.
   "changedRows" should "name only the rows whose value moved, or that are not stored yet" in {
     val stored = Map("A␟f" -> row(st(10)), "B␟f" -> row(st(11)))
-    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen,
+    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(10)), "B␟f" -> row(st(11)))) shouldBe empty          // nothing moved
-    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen,
+    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(10)), "B␟f" -> row(st(12)))) shouldBe
         Map("B␟f" -> row(st(12)))                                              // one venue moved
-    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen,
+    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(10)), "C␟f" -> row(st(13)))) shouldBe
         Map("C␟f" -> row(st(13)))                                              // a new venue is a change
     // Order matters inside a slot: two showtimes swapped is a different listing, not a
     // no-op, and `Seq` equality is what says so.
-    ScreeningsSplit.changedSlots(Map("A␟f" -> row(st(10), st(11))), read = FilmRowsRead.Seen,
+    SlotKeyed.changedRows(Map("A␟f" -> row(st(10), st(11))), read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(11), st(10)))) shouldBe Map("A␟f" -> row(st(11), st(10)))
   }
 
@@ -61,15 +61,15 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     val listing = ListingKey.Published("Kino Muranów", "Belle", Some(2013), Nil)
     val stored  = Map("A␟f" -> ListedShowtimes(Seq(st(10)), Some(listing)))
     val moved   = Map("A␟f" -> ListedShowtimes(Seq(st(10)), Some(listing.copy(year = Some(2021)))))
-    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen, moved) shouldBe moved
+    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen, moved) shouldBe moved
     // …and a legacy row, stored before the key existed, takes it on its next write.
-    ScreeningsSplit.changedSlots(Map("A␟f" -> row(st(10))), read = FilmRowsRead.Seen, stored) shouldBe stored
+    SlotKeyed.changedRows(Map("A␟f" -> row(st(10))), read = FilmRowsRead.Seen, stored) shouldBe stored
   }
 
   it should "write EVERYTHING when the read that would have compared them failed" in {
     // A read that did not see the film cannot say which rows are unchanged. Writing a row
     // that did not need it is the harmless direction; skipping one that did is not.
-    ScreeningsSplit.changedSlots(Map.empty, read = FilmRowsRead.Unseen,
+    SlotKeyed.changedRows(Map.empty, read = FilmRowsRead.Unseen,
       Map("A␟f" -> row(st(10)))) shouldBe Map("A␟f" -> row(st(10)))
   }
 

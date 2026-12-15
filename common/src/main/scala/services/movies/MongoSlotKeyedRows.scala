@@ -97,9 +97,6 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, java.time.Instant]] =
     onRows(tools.ReadOutcome.Answered(Map.empty[SideRowId, java.time.Instant]))(SlotKeyed.rowWrittenAtChecked(_, storeName, logger.warn(_), paging))
 
-  override def existingRowIdsChecked(ids: Set[SideRowId]): tools.ReadOutcome[Set[SideRowId]] =
-    onRows(tools.ReadOutcome.Answered(Set.empty[SideRowId]))(SlotKeyed.existingRowIdsChecked(_, ids, storeName, logger.warn(_)))
-
   def deleteRows(ids: Set[SideRowId]): Long = onRows(0L)(SlotKeyed.deleteRows(_, ids, collectionName, writeMetrics, logger))
 
   def deleteFilms(filmIds: Set[FilmId]): Long = onRows(0L)(SlotKeyed.deleteFilms(_, filmIds, collectionName, writeMetrics, logger))

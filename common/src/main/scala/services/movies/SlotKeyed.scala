@@ -34,10 +34,6 @@ trait SlotKeyedRows {
    *  collections' id sets: a `screenings` row with no `movie_slots` twin projects nothing. */
   def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]]
 
-  /** Which of `ids` are rows here, failed when the read did not succeed — an existence check that
-   *  never reads the rows. A store that can look the ids up directly overrides it. */
-  def existingRowIdsChecked(ids: Set[SideRowId]): tools.ReadOutcome[Set[SideRowId]] = rowIdsChecked().map(_.intersect(ids))
-
   /** Every row `_id` with the instant it was last WRITTEN (`updatedAt`, which the no-op write
    *  guards leave alone), failed when the read did not succeed. A sweep that must not touch rows
    *  a newer deploy may have just written — [[RetiredVenueRows]] — ages them by this. */
@@ -236,16 +232,6 @@ object SlotKeyed {
   def rowIdsChecked[T](c: MongoCollection[T], label: String, warn: String => Unit,
                        paging: tools.MongoReplies.Paging): tools.ReadOutcome[Set[SideRowId]] =
     projectedRowsChecked(c, s"$label.rowIds", warn, paging, Projections.include("_id")).map(_.flatMap(rowIdOfDoc).toSet)
-
-  /** [[SlotKeyedRows.existingRowIdsChecked]] for a Mongo side collection: `_id $in`, `_id`s only,
-   *  a thousand ids a read — an index lookup per id, whatever the rows hold. */
-  def existingRowIdsChecked[T](c: MongoCollection[T], ids: Set[SideRowId], label: String,
-                               warn: String => Unit): tools.ReadOutcome[Set[SideRowId]] =
-    logged(ids.toSeq.sorted.grouped(1000).foldLeft[tools.ReadOutcome[Set[SideRowId]]](tools.ReadOutcome.Answered(Set.empty)) { (found, batch) =>
-      found.flatMap(soFar => tools.MongoRead(30.seconds)(
-        c.find[Document](Filters.in("_id", batch.map(_.value)*)).projection(Projections.include("_id")).batchSize(tools.MongoReplies.Default).toFuture())
-        .map(docs => soFar ++ docs.flatMap(rowIdOfDoc)))
-    }, s"$label.existingRowIds", warn)
 
   /** How many films one side-collection read asks for. A 200-film page of US screenings was
    *  one `$in` read of ~1.4 s — 16.7 s of the boot hydrate's 20.4 s — decoded on one driver
