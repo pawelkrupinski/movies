@@ -21,7 +21,7 @@ from harness import cli_harness  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import identity_calibrate  # noqa: E402
 import identity_calibrate_extract  # noqa: E402
-from tool_process import Captured, Command  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 ROOT = cli_harness.ROOT
 TOOL = cli_harness.tool_path("scripts/identity_calibrate.py", "scripts/identity-calibrate.sh")
@@ -209,23 +209,21 @@ class IdentityCalibrateTest(cli_harness.ToolCase):
 GZ = b"\x1f\x8b\x08\x00binary\xff"
 
 
-class EmittingRunner:
+class EmittingRunner(RecordingRunner):
     """tool_process.Runner answering the unified emit by leaving binary rows under its --out; every command kept."""
 
     def __init__(self, files: Files, stdout: str = "") -> None:
+        super().__init__()
         self.files, self.stdout = files, stdout
-        self.commands: List[Command] = []
 
-    def run(self, command: Command) -> int:
-        self.commands.append(command)
+    def ran(self, command: Command) -> int:
         if "IdentityUnifiedDataset" in command.argv[-1]:
             out = command.argv[-1].rsplit("--out ", 1)[1]
             self.files.write_bytes(f"{out}/takes.tsv.gz", GZ + b"takes")
             self.files.write_bytes(f"{out}/training.tsv.gz", GZ + b"rows")
         return 0
 
-    def capture(self, command: Command) -> Captured:
-        self.commands.append(command)
+    def captured(self, command: Command) -> Captured:
         return Captured(0, self.stdout, "")
 
 

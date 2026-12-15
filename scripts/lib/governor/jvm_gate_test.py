@@ -33,6 +33,10 @@ class FakeCommands:
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
                out_to_err: bool = False, timeout: Optional[float] = None) -> int:
         self.calls.append(list(argv))
+        return self.answer(argv, timeout)
+
+    def answer(self, argv: Sequence[str], timeout: Optional[float]) -> int:
+        """What `status` exits with, its call already kept; subclasses decide it."""
         return self.admit if "admit" in argv else 0
 
     def output(self, argv: Sequence[str]) -> Optional[str]:
@@ -47,13 +51,12 @@ class GrantingCommands(FakeCommands):
         super().__init__(probe="agentctl governor: admit cores route width grant\n")
         self.cores = cores
 
-    def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
-               out_to_err: bool = False, timeout: Optional[float] = None) -> int:
+    def answer(self, argv: Sequence[str], timeout: Optional[float]) -> int:
         if "admit" in argv:
             ticket = argv[list(argv).index("--ticket") + 1]
             with open(ticket[: -len(".lock")] + ".json", "w") as f:
                 f.write('{"cores": %d}' % self.cores)
-        return super().status(argv, pass_fds, quiet, out_to_err, timeout)
+        return super().answer(argv, timeout)
 
 
 class SweptDisk(LocalDisk):
@@ -243,11 +246,9 @@ class BlockingCommands(FakeCommands):
         self.hold = hold
         self.queue = queue or threading.Event()
 
-    def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
-               out_to_err: bool = False, timeout: Optional[float] = None) -> int:
+    def answer(self, argv: Sequence[str], timeout: Optional[float]) -> int:
         if "admit" not in argv:
-            return super().status(argv, pass_fds, quiet, out_to_err, timeout)
-        self.calls.append(list(argv))
+            return super().answer(argv, timeout)
         if timeout is not None and timeout < self.hold:
             self.queue.wait(timeout)
             return 124

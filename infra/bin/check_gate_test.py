@@ -13,7 +13,7 @@ from typing import List, Sequence
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                 "scripts", "lib"))
 from seams.tool_files import Files  # noqa: E402
-from tool_process import Captured, Command  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 import check_steps  # noqa: E402
 from check_gate import Gate, nix_bin  # noqa: E402
@@ -21,21 +21,19 @@ from check_gate import Gate, nix_bin  # noqa: E402
 INFRA = "/checkout/infra"
 
 
-class LoggingRunner:
+class LoggingRunner(RecordingRunner):
     """A Runner whose every command logs `says` into its log file (through `files`) and answers `code`."""
 
     def __init__(self, files: Files, says: str = "", code: int = 0) -> None:
+        super().__init__()
         self.files, self.says, self.code = files, says, code
-        self.commands: List[Command] = []
 
-    def run(self, command: Command) -> int:
-        self.commands.append(command)
+    def ran(self, command: Command) -> int:
         if command.log and command.log != os.devnull:
             self.files.write_text(command.log, self.says)
         return self.code
 
-    def capture(self, command: Command) -> Captured:
-        self.commands.append(command)
+    def captured(self, command: Command) -> Captured:
         return Captured(self.code, self.says, "")
 
 

@@ -15,23 +15,22 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
                                 "scripts", "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seams.tool_files import Files  # noqa: E402
-from tool_process import Captured, Command  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 import swift_test_shuffled as sts  # noqa: E402
 
 
-class LoggingRunner:
+class LoggingRunner(RecordingRunner):
     def __init__(self, files: Files, log_bytes: bytes, code: int) -> None:
+        super().__init__()
         self.files, self.log_bytes, self.code = files, log_bytes, code
-        self.commands: List[Command] = []
 
-    def run(self, command: Command) -> int:
-        self.commands.append(command)
+    def ran(self, command: Command) -> int:
         if command.log:
             self.files.disk.make_directories(os.path.dirname(command.log))
             self.files.disk.write(command.log, self.log_bytes)
         return self.code
 
-    def capture(self, command: Command) -> Captured:
+    def captured(self, command: Command) -> Captured:
         raise AssertionError("passes_alone only runs")
 
 
