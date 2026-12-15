@@ -103,14 +103,20 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     movies.map(_.cinema).toSet shouldBe Set(KinoKameralne)
   }
 
-  // kinomalta.pl answers a datacenter IP with a 200 decoy (generated filler articles, `<!-- efeb-articles -->`) and the
-  // real repertoire only to residential ones: from 2026-12-11 every worker scrape read "no screenings", while the
-  // laptop and the Decodo proxy got its 74 ScreeningEvent nodes (2026-12-12). So it rides the residential proxy seam.
-  it should "route Kino Malta Charlie Monroe through the residential proxy seam, not the shared http" in {
-    val ex = intercept[Exception] {
-      catalogOver(CinemaEgress.direct(probe("DIRECT")).copy(biletyna = probe("PROXY"))).all.find(_.cinema == CharlieMonroe).value.fetch()
-    }
-    seamChain(ex) should include ("SEAM:PROXY")
+  // kinomalta.pl answers an address it distrusts with a 200 decoy (generated filler articles, `<!-- efeb-articles -->`, no
+  // ScreeningEvent). Which address that is moves: the worker's own on 2026-12-11, while the proxy read the repertoire; on
+  // 2026-12-15 the worker's host read all 64 screenings, while every scrape through the proxy had come back empty since
+  // 2026-12-12. So the venue is read directly, then through the proxy when that page lists nothing.
+  private def maltaOver(direct: HttpFetch, proxy: HttpFetch) =
+    catalogOver(CinemaEgress.direct(direct).copy(biletyna = proxy)).all.find(_.cinema == CharlieMonroe).value.fetch()
+
+  it should "read Kino Malta Charlie Monroe directly, never asking the proxy while the page lists screenings" in {
+    maltaOver(direct = new FakeHttpFetch("charlie-monroe"), proxy = probe("PROXY")).flatMap(_.showtimes) should not be empty
+  }
+
+  it should "read Kino Malta Charlie Monroe through the residential proxy when the direct page is a decoy" in {
+    val decoy = new clients.tools.ScriptedByUrlHttpFetch(_ => "<html><!-- efeb-articles --></html>")
+    maltaOver(direct = decoy, proxy = new FakeHttpFetch("charlie-monroe")).flatMap(_.showtimes) should not be empty
   }
 
   it should "route ADA Kino Studyjne through the injected biletyna seam, not the shared http" in {

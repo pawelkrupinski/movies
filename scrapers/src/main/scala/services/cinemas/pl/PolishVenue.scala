@@ -125,6 +125,10 @@ trait PolishVenueRegistry {
   protected final def ownThenMsi(cinema: Cinema, baseUrl: String)(build: PolishScraperKit => CinemaScraper): PolishVenue =
     PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(
       build(kit), Seq(new MsiClient(kit.http, baseUrl, cinema, kit.today))))
+  /** A venue's own reader over the direct route, then over the residential proxy when the direct page lists nothing: a site
+   *  that answers an address it distrusts with a 200 page holding no programme. */
+  protected final def ownDirectThenProxied(build: HttpFetch => CinemaScraper): PolishVenue =
+    PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(build(kit.http), Seq(build(kit.biletynaFetch))))
   protected final def biletyna(cinema: Cinema, page: String): PolishVenue = PolishVenue.Biletyna(cinema, BiletynaPlacePage(page))
   protected final def biletynaHalls(cinema: Cinema, halls: Seq[(String, String)]): PolishVenue =
     PolishVenue.BiletynaHalls(cinema, halls.map { case (page, hall) => BiletynaPlacePage(page) -> hall })
