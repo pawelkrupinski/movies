@@ -277,6 +277,7 @@ PYQUALITY_STUBS = {
                                  '  *) echo "PYRIGHT-OR-RATCHET said ${STUB_PYRIGHT_SAYS:-ok}" >&2; exit "${STUB_PYRIGHT_EXIT:-0}" ;;\nesac\n',
     "scripts/pyquality-tools/node_modules/pyright/index.js": "// pinned pyright, installed\n",
     "scripts/design-rules/naming_lint.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
+    "scripts/design-rules/family_exceptions.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
     "scripts/design-rules/design_check.py": "#!/usr/bin/env python3\nimport os, sys\n"
                                             "print(os.environ.get('STUB_DESIGN_SAYS', 'ok'), file=sys.stderr)\n"
                                             "sys.exit(int(os.environ.get('STUB_DESIGN_EXIT', '0')))\n"}
@@ -577,6 +578,7 @@ JSQUALITY_STUBS = {
                                  '  *) echo "JS-RATCHET said ${STUB_JS_SAYS:-ok}" >&2; exit "${STUB_JS_EXIT:-0}" ;;\nesac\n',
     "scripts/jsquality-tools/node_modules/.bin/eslint": "#!/bin/sh\nexit 0\n",
     "scripts/design-rules/naming_lint.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
+    "scripts/design-rules/family_exceptions.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
     "scripts/design-rules/design_check.py": PYQUALITY_STUBS["scripts/design-rules/design_check.py"]}
 
 
