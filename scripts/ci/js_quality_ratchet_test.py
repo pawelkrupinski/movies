@@ -239,6 +239,18 @@ class JsQualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(grown, "no trailer admits a rise", f"family-clones {DASH}/port.ts:Fetch raised 1 -> 2",
                           rng=f"{base}..{head}")
 
+    def test_every_family_is_frozen_not_only_those_past_the_limit(self):
+        """A family within family-score is recorded too (2026-12-15): unrecorded is refused, a rise is refused, a new one past the
+        limit is refused, and one gone is unrecorded until the baseline drops it."""
+        small = f"family\t{DASH}/port.ts:Fetch\t12\nfamily-concepts\t{DASH}/port.ts:Fetch\t1"
+        self.assert_fails(rows(small), f"family {DASH}/port.ts:Fetch new at 12", "UNRECORDED")
+        self.commit({BASELINE: rows(small)}, "a small family")
+        self.assert_passes(rows(small))
+        self.assert_fails(rows(small.replace("Fetch\t12", "Fetch\t15")), f"family {DASH}/port.ts:Fetch: 15, past its baseline 12")
+        self.assert_fails(rows(small, f"family\t{DASH}/other.ts:Sink\t21"),
+                          f"family {DASH}/other.ts:Sink: 21, past the limit 20 (no baseline row)")
+        self.assert_fails(rows(), f"family {DASH}/port.ts:Fetch 12 -> within the limit", "UNRECORDED")
+
     def test_each_kind_needs_its_own_trailer(self):
         grown = rows(f"cycle\t{WEB}/c.js|{WEB}/d.js\t2")
         head = self.commit({BASELINE: grown}, "a cycle\n\nComplexity: not the coupling one")

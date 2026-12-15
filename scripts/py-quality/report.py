@@ -191,7 +191,7 @@ def carried_debt(baseline: baseline_ratchet.Rows, measured: Dict[str, int]) -> L
 
 def over_limit(rows: List[Row]) -> List[Row]:
     limits = dict(LIMITS)
-    return [("limit", kind, value) for kind, value in LIMITS] + [r for r in rows if r[2] > limits[r[0]]]
+    return [("limit", kind, value) for kind, value in LIMITS] + [r for r in rows if r[2] > limits[r[0]] or r[0] in family_rows.KINDS]
 
 
 def measure(root: str, typed: Optional[List[str]], checking: bool) -> Tuple[List[Row], Set[str], List[family_rows.Health]]:

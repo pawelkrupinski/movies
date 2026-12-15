@@ -789,10 +789,11 @@ and TypeScript/JS too ... with the same density score"): one measure, `scripts/l
 class defining all its defs in a source that sees it; where a value is passed in its place is not read) and
 `scripts/js-quality/family-facts.js` (an `interface` declaring a method, or an abstract class; its members by `implements` /
 `extends` and every object literal typed as it: `const x: I = {..}`, `satisfies` / `as I`, a function returning `I`) -- with the
-same components, formula and `family-*` limits, the self-tests and `infra/version-dashboard/test` read for drift. A family past
-`family-score` is a `family <path>:<Root>` row of `py-quality-baseline.tsv` / `js-quality-baseline.tsv` with its components,
-held by `pyquality` / `jsquality`; a rise is REFUSED OUTRIGHT, no trailer admits it (only the families past the limit are rows
-there so far: recording every Python and JS/TS family as Scala's are is the follow-up); one kept on purpose is a dated `family` row
+same components, formula and `family-*` limits, the self-tests and `infra/version-dashboard/test` read for drift. EVERY family of
+`family-min` members (`family-min-cloned` when two share a clone), past `family-score` or not (the owner, 2026-12-15, "6a"), is a
+`family <path>:<Root>` row of `py-quality-baseline.tsv` / `js-quality-baseline.tsv` with its components, held by `pyquality` /
+`jsquality` as Scala's are: a rise, or a NEW family past the limit, is REFUSED OUTRIGHT (no trailer, no `--update`), a new family at
+or below it, a fall and a family gone are unrecorded until `--update` writes them (the fall lock); one kept on purpose is a dated `family` row
 of `test/resources/family-exceptions.tsv` under `Design:`. `scripts/family-report --language py|js` ranks them;
 `scripts/ratchet-explain family <path>:<Root>` explains one.
 

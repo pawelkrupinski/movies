@@ -89,8 +89,8 @@ LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala so
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # quality.PortDecorators, per source
-FAMILY_COMPONENTS = ("family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")
-FAMILY_KINDS = ("family",) + FAMILY_COMPONENTS  # quality.Families: a family's score, then its smell components
+FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
+FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # quality.Families: a family's score, then its smell components
 EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS
 
 
@@ -123,8 +123,8 @@ class Ratchet:
             trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer, unadmitted=self.unadmitted)
         if not self.whole:
             return common
-        return dataclasses.replace(common, held_rows="family rows", follows=RootRenames, fresh=new_family_within_limit,
-                                   records_every_row=True)
+        return dataclasses.replace(common, held_rows="family rows", follows=RootRenames, fresh=baseline_ratchet.new_family_within_limit,
+                                   records_every_row=baseline_ratchet.FAMILY_KINDS)
 
 
 def fqn_of(path: str) -> Optional[str]:
@@ -162,23 +162,6 @@ def landed_root(key: str, in_tree: List[str], landed: List[Optional[str]]) -> Op
     if in_tree:
         return key
     return next((fqn_of(path) for path in landed if path), None)
-
-
-def new_family_within_limit(kind: str, key: str, old: Rows, new: Rows, follows: baseline_ratchet.Follows) -> bool:
-    """Whether `key`'s `kind` row is a BRAND-NEW family's, admitted past its kind's limit: the family has no `family` row in
-    `old`, is no move of a family that had one (a moved family keeps its old rows' values, so its rise is no new family's),
-    and its score in `new` is at or below the `family` limit (2026-12-15: a new family within the limit is recorded, smell
-    components and all; one past it is refused)."""
-    score = new.get(("family", key))
-    if kind not in FAMILY_KINDS or score is None or ("family", key) in old:
-        return False
-    return not moved_family(key, old, new, follows) and score <= old.get(("limit", "family"), new.get(("limit", "family"), 0.0))
-
-
-def moved_family(key: str, old: Rows, new: Rows, follows: baseline_ratchet.Follows) -> bool:
-    """Whether `key` is where a family of `old`, no longer measured in `new`, went (its root renamed)."""
-    present = {k for (kd, k) in new if kd == "family"}
-    return any(kd == "family" and k not in present and baseline_ratchet.moved_key(k, follows) == key for (kd, k) in old)
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (

@@ -11,8 +11,8 @@
 #   Coupling:     cycle <member>|<member>... (fan-out and distance are the design rules': scripts/design-rules/)
 #   (no trailer)  family <file>:<Root> and its family-clones / -concepts / -bypass / -over-limit / -drift: a family of
 #                 implementations (an interface or abstract class and every class or typed object literal reaching it,
-#                 scripts/lib/family_measure/families.py) past the design rules' `family-score`, frozen with its smells; a rise, or
-#                 a new family past the limit, is refused outright (the owner, 2026-12-15) -- one kept on purpose is a dated
+#                 scripts/lib/family_measure/families.py), EVERY one recorded, frozen with its smells; a rise, or
+#                 a new family past the design rules' `family-score`, is refused outright (the owner, 2026-12-15) -- one kept on purpose is a dated
 #                 row of test/resources/family-exceptions.tsv
 #
 # A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments. A key with a
@@ -44,7 +44,7 @@ TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Duplication": ("copies", "clone-tokens"),
     "Coupling": ("cycle",),
 }
-FAMILY_KINDS = ("family", "family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")  # families.KINDS
+FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # families.KINDS
 HEADER = """# THE JS/TS QUALITY BASELINE (scripts/js-quality-report --update writes it; scripts/ci/js_quality_ratchet.py holds
 # every push touching production JS/TS to it). Every production function, file, clone set, module and directory
 # (scripts/js-quality/ratchet-areas.tsv: web/src/main/assets/js, infra/version-dashboard/src) past a limit, frozen:
@@ -53,7 +53,7 @@ HEADER = """# THE JS/TS QUALITY BASELINE (scripts/js-quality-report --update wri
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
-#   family <file>:<Root> (a family of implementations past family-score), family-clones / -concepts / -bypass / -over-limit /
+#   family <file>:<Root> (every family of implementations: its score), family-clones / -concepts / -bypass / -over-limit /
 #     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
 # commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), the family kinds in none. Tests and scripts are
@@ -77,7 +77,8 @@ def spec(production: Tuple[str, ...]) -> baseline_ratchet.Spec:
         update_command="scripts/js-quality-report --update",
         held_rows="production rows past a limit; tests and scripts reported, not held", trailers=TRAILERS,
         held=lambda p: p.startswith(production) or p + "/" in production,
-        unadmitted=FAMILY_KINDS)  # no trailer admits a family row: "fix it", whatever the commit says
+        unadmitted=FAMILY_KINDS,  # no trailer admits a family row: "fix it", whatever the commit says
+        fresh=baseline_ratchet.new_family_within_limit, records_every_row=baseline_ratchet.FAMILY_KINDS)  # every family recorded; a new one within the limit admitted
 
 
 # What scripts/ci/ratchet_diff.py reads of this ratchet: its kinds, its rows and which of them it holds

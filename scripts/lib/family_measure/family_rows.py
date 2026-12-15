@@ -12,9 +12,9 @@ from typing import Callable, Dict, List, NamedTuple, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # scripts/lib, under `python3 -I` too
 from family_measure import families  # noqa: E402
-from family_measure.families import COMPONENTS, Health, Limits, TypeDef, limits_of  # noqa: E402
+from family_measure.families import COMPONENTS, KINDS, Health, Limits, TypeDef, limits_of  # noqa: E402
 
-__all__ = ["COMPONENTS", "Health", "Limits", "limits_of"]  # what a quality report reads beside the rows
+__all__ = ["COMPONENTS", "KINDS", "Health", "Limits", "limits_of"]  # what a quality report reads beside the rows
 
 Row = Tuple[str, str, float]
 CONTRIBUTORS = 3
@@ -32,9 +32,10 @@ def label(t: TypeDef) -> str:
 
 
 def rows(healths: Sequence[Health], limits: Limits) -> List[Row]:
-    """The limit rows, then each family past the score limit: its score, and each smell component with a value."""
+    """The limit rows, then EVERY measured family (2026-12-15: all frozen, as Scala's are): its score, and each smell component
+    with a value."""
     out: List[Row] = [("limit", "family", float(limits.score))] + [("limit", k, 0.0) for k in families.COMPONENTS]
-    for h in families.past(healths, limits):
+    for h in sorted(families.ranked(healths, limits), key=lambda h: h.family.root.id):
         out.append(("family", h.family.root.id, float(h.score())))
         out += [(kind, h.family.root.id, float(n)) for kind, n in h.components() if n > 0]
     return out
@@ -222,7 +223,7 @@ def left_to_table(measured: Sequence[Row], table_text: str) -> List[Row]:
 
 
 def held(healths: Sequence[Health], limits: Limits, kept: str) -> List[Row]:
-    """The family rows a language's ratchet holds: each past the limit (its limit rows aside), a kept family's left to its table."""
+    """The family rows a language's ratchet holds: each measured family (its limit rows aside), a kept family's left to its table."""
     return left_to_table([r for r in rows(healths, limits) if r[0] != "limit"], kept)
 
 

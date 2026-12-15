@@ -8,7 +8,7 @@
 #   cycle <member>|<member>...                                                  Coupling:
 #   pyright <file> (annotation debt: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument)   Typing:
 #   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
-#   family <file>:<Root> (a family of implementations past family-score), family-clones / -concepts / -bypass / -over-limit /
+#   family <file>:<Root> (every family of implementations: its score), family-clones / -concepts / -bypass / -over-limit /
 #     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
 # commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other and the family kinds, which no
@@ -29,6 +29,11 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
+family	scripts/lib/governor/jvm_gate.py:Commands	20
+family	scripts/lib/mongo/port_probe.py:PortProbe	0
+family	scripts/lib/tool_process.py:Runner	19
+family-clones	scripts/lib/governor/jvm_gate.py:Commands	1
+family-clones	scripts/lib/tool_process.py:Runner	2
 copies	infra/nix/files/identity-regressions.py|infra/nix/files/log-rates.py	4
 pyright	infra/bin/backtest-alerts-local	59
 pyright	infra/bin/backtest-alerts-replay	41

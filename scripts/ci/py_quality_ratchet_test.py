@@ -104,7 +104,7 @@ class PyQualityRatchetRenameTest(unittest.TestCase):
 class PyQualityRatchetFamilyTest(unittest.TestCase):
     """A family of implementations (scripts/lib/family_measure/families.py) only falls: a rise is refused, and no trailer admits
     one in the baseline (the owner, 2026-12-15)."""
-    FAMILY = LIMITS + "family\tscripts/port.py:Fetch\t30\nfamily-drift\tscripts/port.py:Fetch\t1\n"
+    FAMILY = LIMITS.replace("limit\tfamily\t0", "limit\tfamily\t20") + "family\tscripts/port.py:Fetch\t30\nfamily-drift\tscripts/port.py:Fetch\t1\n"
 
     def setUp(self) -> None:
         self.dir = tempfile.TemporaryDirectory()
@@ -140,6 +140,35 @@ class PyQualityRatchetFamilyTest(unittest.TestCase):
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("no trailer admits a rise", done.stdout)
         self.assertIn("family-drift scripts/port.py:Fetch raised 1 -> 2", done.stdout)
+
+    def test_a_new_family_within_the_limit_must_be_recorded(self) -> None:
+        """Every family is frozen (2026-12-15), not only those past family-score: a measured one the baseline lacks is unrecorded."""
+        done = self.check(self.FAMILY + "family\tscripts/other.py:Sink\t12\nfamily-concepts\tscripts/other.py:Sink\t1\n")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("UNRECORDED", done.stdout)
+        self.assertIn("family scripts/other.py:Sink new at 12", done.stdout)
+        self.assertNotIn("past the limit", done.stdout)
+
+    def test_a_recorded_family_within_the_limit_passes_and_its_rise_is_refused(self) -> None:
+        small = LIMITS.replace("limit\tfamily\t0", "limit\tfamily\t20") + "family\tscripts/port.py:Fetch\t12\nfamily-concepts\tscripts/port.py:Fetch\t1\n"
+        self.write(BASELINE, small)
+        scratch_git(self.repo, "commit", "-qam", "a small family")
+        done = self.check(small)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        done = self.check(small.replace("Fetch\t12", "Fetch\t15"))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("family scripts/port.py:Fetch: 15, past its baseline 12", done.stdout)
+
+    def test_a_new_family_past_the_limit_is_refused_outright(self) -> None:
+        done = self.check(self.FAMILY + "family\tscripts/other.py:Sink\t21\n")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("family scripts/other.py:Sink: 21, past the limit 20 (no baseline row)", done.stdout)
+
+    def test_a_family_gone_is_unrecorded_until_the_baseline_drops_it(self) -> None:
+        done = self.check(LIMITS)
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("UNRECORDED", done.stdout)
+        self.assertIn("family scripts/port.py:Fetch 30 -> within the limit", done.stdout)
 
 
 if __name__ == "__main__":

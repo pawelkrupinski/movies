@@ -62,12 +62,14 @@ DISTINCT = ["return url", "return url.upper()", "return url[::-1] if url else ''
 
 
 class PythonFamiliesTest(unittest.TestCase):
-    def test_a_clean_family_of_distinct_members_scores_low_and_is_no_row(self) -> None:
+    def test_a_clean_family_of_distinct_members_scores_low_and_is_still_a_frozen_row(self) -> None:
         impls = IMPORTS + "".join(member(f"Impl{n}", body) for n, body in enumerate(DISTINCT))
         h = only(measured({"lib/port.py": PORT, "lib/impls.py": impls}, SEES))
         self.assertEqual(("lib/port.py:Fetch", 5, 0), (h.family.root.id, h.members, h.score()))
         self.assertEqual([("limit", "family", 20.0)], family_rows.rows([h], families.Limits())[:1])
-        self.assertEqual(6, len(family_rows.rows([h], families.Limits())))  # the limits alone: no family row
+        # every measured family is a row, its score alone while no smell component has a value (2026-12-15: all frozen)
+        self.assertEqual([("family", "lib/port.py:Fetch", 0.0)], family_rows.rows([h], families.Limits())[6:])
+        self.assertEqual([("family", "lib/port.py:Fetch", 0.0)], family_rows.held([h], families.Limits(), ""))
 
     def test_a_messy_family_copying_a_logic_helper_and_a_fake_copying_it_scores_high(self) -> None:
         impls = IMPORTS + "".join(member(f"Impl{n}", body, OVERLOAD) for n, body in enumerate(DISTINCT))
