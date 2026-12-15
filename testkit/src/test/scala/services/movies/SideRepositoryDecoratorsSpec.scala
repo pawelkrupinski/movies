@@ -26,15 +26,24 @@ class SideRepositoryDecoratorsSpec extends AnyFlatSpec with Matchers {
     def all: Set[String] = names.asScala.toSet
   }
 
-  private def recordingSlots(reached: Reached): InMemorySlotsRepository = new InMemorySlotsRepository() {
-    override def upsertSlots(filmId: FilmId, slots: Map[String, SourceData], at: java.time.Instant) = { reached.note("upsertSlots"); super.upsertSlots(filmId, slots, at) }
-    override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]) = { reached.note("findAtCinemasChecked"); super.findAtCinemasChecked(filmId, cinemas) }
-    override def watchRowsApplied(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand) = { reached.note("watchRowsApplied"); super.watchRowsApplied(onChange, demand) }
+  /** A store that notes its row-level watch being reached. */
+  private trait RecordsWatch extends SlotKeyedRows {
+    def reached: Reached
+    override def watchRowsApplied(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
+      reached.note("watchRowsApplied")
+      super.watchRowsApplied(onChange, demand)
+    }
   }
 
-  private def recordingScreenings(reached: Reached): InMemoryScreeningsRepository = new InMemoryScreeningsRepository() {
+  private def recordingSlots(noted: Reached): InMemorySlotsRepository = new InMemorySlotsRepository() with RecordsWatch {
+    val reached = noted
+    override def upsertSlots(filmId: FilmId, slots: Map[String, SourceData], at: java.time.Instant) = { reached.note("upsertSlots"); super.upsertSlots(filmId, slots, at) }
     override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]) = { reached.note("findAtCinemasChecked"); super.findAtCinemasChecked(filmId, cinemas) }
-    override def watchRowsApplied(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand) = { reached.note("watchRowsApplied"); super.watchRowsApplied(onChange, demand) }
+  }
+
+  private def recordingScreenings(noted: Reached): InMemoryScreeningsRepository = new InMemoryScreeningsRepository() with RecordsWatch {
+    val reached = noted
+    override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]) = { reached.note("findAtCinemasChecked"); super.findAtCinemasChecked(filmId, cinemas) }
   }
 
   "CountingSlotsRepository" should "reach the store's own batched write, venue read and row-level watch" in {
