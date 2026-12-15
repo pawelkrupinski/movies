@@ -6,7 +6,6 @@ import java.io.FileOutputStream
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
@@ -38,7 +37,7 @@ import scala.util.control.NonFatal
  * what keeps the file small.
  */
 final class RecordedResponses private (
-  entries: ConcurrentHashMap[String, RecordedResponses.Entry],
+  entries: ConcurrentHashMap[String, CachedResponse],
   source:  Option[HttpFetch],
   refused: Set[String]
 ) extends HttpFetch {
@@ -75,29 +74,31 @@ final class RecordedResponses private (
         case Some(s) =>
           val recorded =
             try ask(s) match {
-              case bytes: Array[Byte] => Entry(bytes = Some(bytes), binary = true)
-              case text: String       => Entry(bytes = Some(text.getBytes(StandardCharsets.UTF_8)), binary = binary)
+              case bytes: Array[Byte] => CachedResponse.ofBytes(bytes)
+              case text: String if binary => CachedResponse.ofBytes(text.getBytes(StandardCharsets.UTF_8))
+              case text: String       => CachedResponse.Body(text)
               case other              => sys.error(s"unexpected answer $other")
             } catch {
-              case status: HttpStatusException => Entry(status = Some(status.code))
-              case NonFatal(other)             => Entry(failure = Some(other.getClass.getSimpleName))
+              case status: HttpStatusException => CachedResponse.Failed(Some(status.code), method, status.getMessage)
+              case NonFatal(other)             => CachedResponse.Failed(None, method, other.getClass.getSimpleName)
             }
           entries.putIfAbsent(key, recorded)
           entries.get(key)
       }
     }
     entry match {
-      case Entry(Some(bytes), _, _, _)   => bytes
-      case Entry(_, Some(code), _, _)    => throw new RememberedHttpStatusException(code, method, url)
-      case Entry(_, _, Some(failure), _) => throw new CachedEnrichmentFailure(s"$failure (recorded) for $url")
-      case _                             => throw new HttpStatusException(404, method, url, None)
+      case CachedResponse.Body(text, _, _) => text.getBytes(StandardCharsets.UTF_8)
+      case bytes: CachedResponse.Bytes     => bytes.bytes
+      // A status keeps the code; the request's own method and URL are the replay's (the file holds neither).
+      case failed @ CachedResponse.Failed(Some(_), _, _) => throw CachingEnrichmentFetch.revive(failed.copy(method = method), url)
+      case failed @ CachedResponse.Failed(None, _, _)    => throw CachingEnrichmentFetch.revive(failed.copy(message = s"${failed.message} (recorded) for $url"), url)
     }
   }
 
   /** Write every answer held, sorted by key so the file is a pure function of them. */
   def write(path: Path): Path = {
     Files.createDirectories(path.getParent)
-    val json = JsObject(entries.asScala.toSeq.sortBy(_._1).map { case (k, e) => k -> e.toJson })
+    val json = JsObject(entries.asScala.toSeq.sortBy(_._1).map { case (k, e) => k -> toJson(e) })
     val out  = new GZIPOutputStream(new FileOutputStream(path.toFile))
     try out.write(Json.stringify(json).getBytes(StandardCharsets.UTF_8)) finally out.close()
     path
@@ -106,28 +107,28 @@ final class RecordedResponses private (
 
 object RecordedResponses {
 
-  final case class Entry(bytes: Option[Array[Byte]] = None, status: Option[Int] = None,
-                         failure: Option[String] = None, binary: Boolean = false) {
-    def toJson: JsObject = (bytes, status, failure) match {
-      case (Some(b), _, _) if binary => Json.obj("b64" -> Base64.getEncoder.encodeToString(b))
-      case (Some(b), _, _)           => Json.obj("text" -> new String(b, StandardCharsets.UTF_8))
-      case (_, Some(code), _)        => Json.obj("status" -> code)
-      case (_, _, Some(f))           => Json.obj("failure" -> f)
-      case _                         => Json.obj("status" -> 404)
-    }
+  /** One answer as the file spells it: `text`, `b64` (raw bytes), `status` (a failed request's code) or `failure` (what
+   *  else it died of). A file never holds the request's method nor a message for a status: the replay supplies them. */
+  private def toJson(response: CachedResponse): JsObject = response match {
+    case CachedResponse.Body(text, _, _)                  => Json.obj("text" -> text)
+    case CachedResponse.Bytes(base64, _, _)               => Json.obj("b64" -> base64)
+    case CachedResponse.Failed(Some(code), _, _)          => Json.obj("status" -> code)
+    case CachedResponse.Failed(None, _, failure)          => Json.obj("failure" -> failure)
   }
 
-  private def entryOf(js: JsValue): Entry =
-    (js \ "text").asOpt[String].map(t => Entry(bytes = Some(t.getBytes(StandardCharsets.UTF_8))))
-      .orElse((js \ "b64").asOpt[String].map(b => Entry(bytes = Some(Base64.getDecoder.decode(b)), binary = true)))
-      .orElse((js \ "status").asOpt[Int].map(c => Entry(status = Some(c))))
-      .getOrElse(Entry(failure = (js \ "failure").asOpt[String]))
+  /** The answer a file's object spells; one naming nothing is a plain 404, as ever. */
+  private def entryOf(js: JsValue): CachedResponse =
+    (js \ "text").asOpt[String].map(CachedResponse.Body(_))
+      .orElse((js \ "b64").asOpt[String].map(CachedResponse.Bytes(_)))
+      .orElse((js \ "status").asOpt[Int].map(code => CachedResponse.Failed(Some(code), "", "")))
+      .orElse((js \ "failure").asOpt[String].map(CachedResponse.Failed(None, "", _)))
+      .getOrElse(CachedResponse.Failed(Some(404), "", ""))
 
   def pathFor(countryCode: String): Path =
     Paths.get("test", "resources", "fixtures", "corpus", s"hard-clusters-responses-${countryCode.toLowerCase(java.util.Locale.ROOT)}.json.gz")
 
-  private def load(path: Path): ConcurrentHashMap[String, Entry] = {
-    val map = new ConcurrentHashMap[String, Entry]()
+  private def load(path: Path): ConcurrentHashMap[String, CachedResponse] = {
+    val map = new ConcurrentHashMap[String, CachedResponse]()
     if (Files.exists(path)) {
       val in = new GZIPInputStream(Files.newInputStream(path))
       val text = try new String(in.readAllBytes(), StandardCharsets.UTF_8) finally in.close()
@@ -157,5 +158,5 @@ object RecordedResponses {
    *  reverted fix then passed on 28 unrecorded 404s. Record once with the bug, once with
    *  the fix, and the file holds both worlds. */
   def recording(source: HttpFetch, refused: Set[String] = clients.tools.RatingHosts.Unrecorded, prior: Option[Path] = None): RecordedResponses =
-    new RecordedResponses(prior.fold(new ConcurrentHashMap[String, Entry]())(load), Some(source), refused)
+    new RecordedResponses(prior.fold(new ConcurrentHashMap[String, CachedResponse]())(load), Some(source), refused)
 }
