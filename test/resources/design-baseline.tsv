@@ -1089,7 +1089,7 @@ mixed	scripts/py-quality/pyright.py:python_directory	4
 mixed	scripts/py-quality/pyright.py:run	4
 mixed	scripts/py-quality/pyright.py:run_staged	5
 mixed	scripts/py-quality/report.py:python_files	4
-mixed	scripts/py-quality/report.py:run	5
+mixed	scripts/py-quality/report.py:run	4
 mixed	scripts/python-venv:serve	3
 mixed	scripts/python-venv:settle	3
 mixed	scripts/ratchet_diff_cli.py:guard_checkout	4

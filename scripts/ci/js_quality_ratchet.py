@@ -11,7 +11,7 @@
 #   Coupling:     cycle <member>|<member>... (fan-out and distance are the design rules': scripts/design-rules/)
 #   (no trailer)  family <file>:<Root> and its family-clones / -concepts / -bypass / -over-limit / -drift: a family of
 #                 implementations (an interface or abstract class and every class or typed object literal reaching it,
-#                 scripts/design-rules/families.py) past the design rules' `family-score`, frozen with its smells; a rise, or
+#                 scripts/lib/family_measure/families.py) past the design rules' `family-score`, frozen with its smells; a rise, or
 #                 a new family past the limit, is refused outright (the owner, 2026-12-15) -- one kept on purpose is a dated
 #                 row of test/resources/family-exceptions.tsv
 #
@@ -54,7 +54,7 @@ HEADER = """# THE JS/TS QUALITY BASELINE (scripts/js-quality-report --update wri
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
 #   family <file>:<Root> (a family of implementations past family-score), family-clones / -concepts / -bypass / -over-limit /
-#     -drift its smells: no trailer admits a rise (scripts/design-rules/families.py; kept on purpose: family-exceptions.tsv)
+#     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
 # commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), the family kinds in none. Tests and scripts are
 # reported, not held."""

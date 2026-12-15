@@ -61,7 +61,7 @@ def limits_of(table: Mapping[str, float]) -> Limits:
 
 
 @dataclass(frozen=True)
-class Helper:
+class MemberDef:
     name: str
     line: int
     end: int
@@ -78,7 +78,7 @@ class OverLimit:
 @dataclass(frozen=True)
 class TypeDef:
     """A type read by an extractor. `id` is `<path>:<qualified name>` (`<path>:<line>` an anonymous one), `parents` and
-    `wrapped` the ids it extends / implements and wraps (resolved by the extractor), `written` its parents as written."""
+    `wrapped` the ids it extends / implements and wraps (`resolved` from `written` / `written_wraps`, its names as written)."""
     id: str
     name: str
     path: str
@@ -90,11 +90,12 @@ class TypeDef:
     wrapped: Tuple[str, ...] = ()
     abstract_members: int = 0
     declared: FrozenSet[str] = frozenset()
-    helpers: Tuple[Helper, ...] = ()
+    helpers: Tuple[MemberDef, ...] = ()
     over_limit: Tuple[OverLimit, ...] = ()
     defs: int = 0
     logic_lines: Tuple[int, ...] = ()
     written: Tuple[str, ...] = ()
+    written_wraps: Tuple[str, ...] = ()  # the types it wraps as written (constructor parameters, fields)
 
     @property
     def where(self) -> str:
@@ -128,6 +129,20 @@ def resolver(types: Sequence[TypeDef]) -> Callable[[str, str, FrozenSet[str]], O
     return resolve
 
 
+def ids_of(resolve: Callable[[str, str, FrozenSet[str]], Optional[str]], names: Sequence[str], t: TypeDef,
+           visible: FrozenSet[str]) -> Tuple[str, ...]:
+    """The ids the written names mean, the unresolved ones and the type itself left out, each once."""
+    found = (resolve(w, t.path, visible) for w in names)
+    return tuple(dict.fromkeys(p for p in found if p and p != t.id))
+
+
+def resolved(types: Sequence[TypeDef], visible: Callable[[str], FrozenSet[str]]) -> List[TypeDef]:
+    """The types with their parents and wrapped types resolved to ids (`visible(path)` the sources a source imports)."""
+    resolve = resolver(types)
+    return [replace(t, parents=ids_of(resolve, t.written, t, visible(t.path)),
+                    wrapped=ids_of(resolve, t.written_wraps, t, visible(t.path))) for t in types]
+
+
 # ── the families ──
 
 @dataclass(frozen=True)
@@ -154,28 +169,38 @@ def is_root(t: TypeDef) -> bool:
     return t.abstract and t.abstract_members > 0
 
 
+class Graph:
+    """The types' parent and child edges, by id."""
+
+    def __init__(self, types: Sequence[TypeDef]) -> None:
+        self.by_id = {t.id: t for t in types}
+        self.children: Dict[str, List[TypeDef]] = {}
+        for t in types:
+            for p in (p for p in t.parents if p != t.id):
+                self.children.setdefault(p, []).append(t)
+
+    def up(self, t: TypeDef) -> List[TypeDef]:
+        return [self.by_id[p] for p in t.parents if p in self.by_id]
+
+    def down(self, t: TypeDef) -> List[TypeDef]:
+        return self.children.get(t.id, [])
+
+    def is_top(self, t: TypeDef) -> bool:
+        """A root reaching no other root: the family's own, a sub-abstraction folding into it."""
+        return is_root(t) and not any(is_root(a) for a in closure(t, self.up))
+
+    def family(self, root: TypeDef) -> Family:
+        below = closure(root, self.down)
+        bases = tuple(b for b in below if b.abstract)
+        above = [a for b in (root,) + bases for a in [b] + closure(b, self.up)]
+        return Family(root, bases, tuple(m for m in below if not m.abstract), frozenset(n for a in above for n in a.declared))
+
+
 def families(types: Sequence[TypeDef]) -> List[Family]:
     """Every family among the types: each abstraction declaring an abstract member that reaches no other such one, with every
     type reaching it; registries left out, one member set under several roots folded into one family."""
-    by_id = {t.id: t for t in types}
-    children: Dict[str, List[TypeDef]] = {}
-    for t in types:
-        for p in t.parents:
-            if p != t.id:
-                children.setdefault(p, []).append(t)
-
-    def up(t: TypeDef) -> List[TypeDef]:
-        return [by_id[p] for p in t.parents if p in by_id]
-
-    def down(t: TypeDef) -> List[TypeDef]:
-        return children.get(t.id, [])
-
-    found: List[Family] = []
-    for root in (t for t in types if is_root(t) and not any(is_root(a) for a in closure(t, up))):
-        below = closure(root, down)
-        bases = tuple(b for b in below if b.abstract)
-        contract = frozenset(name for b in (root,) + bases for a in [b] + closure(b, up) for name in a.declared)
-        found.append(Family(root, bases, tuple(m for m in below if not m.abstract), contract))
+    graph = Graph(types)
+    found = [graph.family(t) for t in types if graph.is_top(t)]
     return folded([f for f in found if not is_registry(f)])
 
 
@@ -227,7 +252,7 @@ class SharedClone:
 @dataclass(frozen=True)
 class Concept:
     name: str
-    copies: Tuple[Tuple[TypeDef, Helper], ...]
+    copies: Tuple[Tuple[TypeDef, MemberDef], ...]
 
     @property
     def members(self) -> List[TypeDef]:
@@ -301,20 +326,29 @@ def nested_in_another(t: TypeDef, types: Sequence[TypeDef]) -> bool:
                for o in types)
 
 
+def spans(read: Sequence[TypeDef], tokens: Mapping[str, Sequence[Token]]) -> Dict[str, List[Token]]:
+    """Each type's tokens, keyed by its index in `read`: each type compared as its own file."""
+    return {str(n): [tok for tok in tokens[t.path] if t.start <= tok[1] <= t.end] for n, t in enumerate(read)}
+
+
+def shared(group: clone_groups.Group, read: Sequence[TypeDef]) -> SharedClone:
+    return SharedClone(group.tokens, tuple((read[int(c.file)], c.start, c.end) for c in group.copies))
+
+
 def clones_of(types: Sequence[TypeDef], tokens: Mapping[str, Sequence[Token]]) -> List[SharedClone]:
-    """The clone groups among the types' spans (each given as its own file), spanning two members or more, every copy holding
-    logic; the groups spanning the same members merged into one clone."""
+    """The clone groups among the types' spans, spanning two members or more, every copy holding logic; the groups spanning
+    the same members merged into one clone."""
     read = [t for t in types if not nested_in_another(t, types) and t.path in tokens]
-    spans = {str(n): [tok for tok in tokens[t.path] if t.start <= tok[1] <= t.end] for n, t in enumerate(read)}
-    shared: Dict[FrozenSet[str], List[clone_groups.Group]] = {}
-    groups = clone_groups.groups_of_tokens(spans, CLONE_TOKENS)
-    for g in groups:
-        clone = SharedClone(g.tokens, tuple((read[int(c.file)], c.start, c.end) for c in g.copies))
+    by_members: Dict[FrozenSet[str], List[SharedClone]] = {}
+    for clone in (shared(g, read) for g in clone_groups.groups_of_tokens(spans(read, tokens), CLONE_TOKENS)):
         if len(clone.members) > 1 and clone.holds_logic:
-            shared.setdefault(frozenset(m.id for m in clone.members), []).append(g)
-    merged = [SharedClone(sum(g.tokens for g in gs), tuple((read[int(c.file)], c.start, c.end) for g in gs for c in g.copies))
-              for gs in shared.values()]
-    return sorted(merged, key=lambda c: (c.copies[0][0].path, c.copies[0][1]))
+            by_members.setdefault(frozenset(m.id for m in clone.members), []).append(clone)
+    return sorted(map(joined, by_members.values()), key=lambda c: (c.copies[0][0].path, c.copies[0][1]))
+
+
+def joined(clones: Sequence[SharedClone]) -> SharedClone:
+    """The groups spanning one set of members, one clone (CPD cuts an edited copy into several)."""
+    return SharedClone(sum(c.tokens for c in clones), tuple(copy for c in clones for copy in c.copies))
 
 
 def normalised(name: str) -> str:
@@ -329,20 +363,25 @@ def similarity(a: Sequence[str], b: Sequence[str]) -> float:
     return len(x & y) / union if union else 0.0
 
 
-def concepts_of(types: Sequence[TypeDef], contract: FrozenSet[str]) -> List[Concept]:
-    """The helpers of one normalised name, outside the contract, long enough and holding logic, alike in two members or more."""
-    by_name: Dict[str, List[Tuple[TypeDef, Helper]]] = {}
+def helpers_by_name(types: Sequence[TypeDef], contract: FrozenSet[str]) -> Dict[str, List[Tuple[TypeDef, MemberDef]]]:
+    """The helpers that may be a concept -- outside the contract, HELPER_TOKENS long, holding logic -- by normalised name."""
+    out: Dict[str, List[Tuple[TypeDef, MemberDef]]] = {}
     for t in types:
         for h in t.helpers:
             if len(h.tokens) >= HELPER_TOKENS and h.name not in contract and t.logic_within(h.line, h.end):
-                by_name.setdefault(normalised(h.name), []).append((t, h))
-    out: List[Concept] = []
-    for name, found in sorted(by_name.items()):
-        alike = tuple((t, h) for t, h in found
-                      if any(o.id != t.id and similarity(h.tokens, g.tokens) >= SIMILAR for o, g in found))
-        if len({t.id for t, _ in alike}) > 1:
-            out.append(Concept(name, alike))
+                out.setdefault(normalised(h.name), []).append((t, h))
     return out
+
+
+def alike(found: Sequence[Tuple[TypeDef, MemberDef]]) -> Tuple[Tuple[TypeDef, MemberDef], ...]:
+    """The helpers of one name whose body is like another member's."""
+    return tuple((t, h) for t, h in found if any(o.id != t.id and similarity(h.tokens, g.tokens) >= SIMILAR for o, g in found))
+
+
+def concepts_of(types: Sequence[TypeDef], contract: FrozenSet[str]) -> List[Concept]:
+    """The helpers of one normalised name with bodies alike in two members or more."""
+    concepts = [Concept(name, alike(found)) for name, found in sorted(helpers_by_name(types, contract).items())]
+    return [c for c in concepts if len(c.members) > 1]
 
 
 def within(base: TypeDef, family: Family) -> Set[str]:
@@ -356,11 +395,28 @@ def within(base: TypeDef, family: Family) -> Set[str]:
     return found
 
 
+def drift(shape: str, members: Sequence[TypeDef]) -> Optional[Drift]:
+    """A shape spanning a test member and a production one: a fake re-implementing the real logic."""
+    fakes = tuple(m for m in members if not m.production)
+    production = tuple(m for m in members if m.production)
+    return Drift(shape, fakes, production) if fakes and production else None
+
+
 def drift_of(clones: Sequence[SharedClone], concepts: Sequence[Concept]) -> List[Drift]:
     """Each clone or concept spanning a test member and a production one: one drift, however many fakes hold it."""
     shapes = [(f"clone of {c.tokens} tokens", c.members) for c in clones] + [(f"concept {c.name}", c.members) for c in concepts]
-    return [Drift(shape, tuple(m for m in ms if not m.production), tuple(m for m in ms if m.production))
-            for shape, ms in shapes if any(m.production for m in ms) and not all(m.production for m in ms)]
+    return [d for d in (drift(shape, ms) for shape, ms in shapes) if d is not None]
+
+
+def wrappers(family: Family) -> Tuple[Tuple[TypeDef, ...], Tuple[TypeDef, ...], Tuple[TypeDef, ...]]:
+    """(its forwarding bases, the members wrapping the family's type, those of them bypassing the forwarding bases)."""
+    names = {family.root.id} | {b.id for b in family.bases}
+    forwarding = tuple(b for b in family.bases if names & set(b.wrapped))
+    if not forwarding:
+        return (), (), ()
+    forwarded: Set[str] = set().union(*(within(b, family) for b in forwarding))
+    wrapping = tuple(m for m in family.members if names & set(m.wrapped))
+    return forwarding, wrapping, tuple(m for m in wrapping if m.id not in forwarded)
 
 
 def health(family: Family, tokens: Mapping[str, Sequence[Token]]) -> Health:
@@ -368,12 +424,9 @@ def health(family: Family, tokens: Mapping[str, Sequence[Token]]) -> Health:
     judged = family.bases + tuple(m for m in family.members if not m.scenario)
     clones = clones_of(judged, tokens)
     concepts = concepts_of(judged, family.contract)
-    names = {family.root.id} | {b.id for b in family.bases}
-    forwarding = tuple(b for b in family.bases if names & set(b.wrapped))
-    forwarded = {i for b in forwarding for i in within(b, family)}
-    wrapping = tuple(m for m in family.members if names & set(m.wrapped)) if forwarding else ()
-    return Health(family, tuple(clones), tuple(concepts), tuple(m for m in wrapping if m.id not in forwarded), forwarding,
-                  tuple((m, o) for m in family.members for o in m.over_limit), tuple(drift_of(clones, concepts)), wrapping)
+    forwarding, wrapping, bypassing = wrappers(family)
+    over = tuple((m, o) for m in family.members for o in m.over_limit)
+    return Health(family, tuple(clones), tuple(concepts), bypassing, forwarding, over, tuple(drift_of(clones, concepts)), wrapping)
 
 
 def measured(h: Health, limits: Limits) -> bool:

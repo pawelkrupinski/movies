@@ -20,7 +20,9 @@ The measures (stdlib `ast` and `tokenize`, and pyright from scripts/py-quality's
   strict pyright errors, annotation debt (frozen rows) and every other rule (0)  pyright.py
   the migrated tools' files, held with NO row (a trailer admits none)          migrated.py
   every family of implementations (a Protocol or ABC and the classes reaching it, the self-tests' too) past the design rules'
-  `family-score`, its score and smell components, a rise refused outright       scripts/design-rules/families.py"""
+  `family-score`, its score and smell components, a rise refused outright       scripts/lib/family_measure/families.py
+
+  scripts/py-quality-report --families [--out DIR]   the families alone, ranked (scripts/family-report --language py)"""
 from __future__ import annotations
 
 import argparse
@@ -36,7 +38,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ci"))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "design-rules"))
 from processes import machine  # noqa: E402
 import clones  # noqa: E402
 from code_tools import quality_report  # noqa: E402
@@ -45,10 +46,8 @@ import imports  # noqa: E402
 import migrated  # noqa: E402
 import pyright  # noqa: E402
 import baseline_ratchet  # noqa: E402
-import families  # noqa: E402
-import family_rows  # noqa: E402
+from family_measure import family_rows, python_families  # noqa: E402
 import py_quality_ratchet  # noqa: E402
-import python_families  # noqa: E402
 import rules_table  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
@@ -58,8 +57,8 @@ TABLE = rules_table.load(rules_table.checkout_root())
 LIMITS: Tuple[Tuple[str, float], ...] = (
     *((kind, TABLE.limit(kind)) for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines")),
     ("copies", 0), ("clone-tokens", clones.MIN_TOKENS), ("cycle", 0), (py_quality_ratchet.DEBT, 0), (py_quality_ratchet.OTHER, 0),
-    ("family", TABLE.limit("family-score")), *((kind, 0.0) for kind in families.COMPONENTS))
-FAMILY_LIMITS = families.limits_of(TABLE.limits)
+    ("family", TABLE.limit("family-score")), *((kind, 0.0) for kind in family_rows.COMPONENTS))
+FAMILY_LIMITS = family_rows.limits_of(TABLE.limits)
 Row = Tuple[str, str, float]
 Tokens = Dict[str, List[clones.Token]]
 Measured = Dict[str, List[functions.Function]]
@@ -141,10 +140,9 @@ def file_rows(sources: Dict[str, str], tokens: Tokens, edges: Dict[str, Set[str]
     return rows
 
 
-def family_healths(trees: Dict[str, ast.AST], tokens: Tokens, edges: Dict[str, Set[str]], measured: Measured) -> List[families.Health]:
-    """Every family of the Python tools and their self-tests (scripts/design-rules/python_families.py), measured."""
-    limits = {kind: TABLE.limit(kind) for kind in ("cognitive", "cyclomatic", "method-lines")}
-    return families.measure(python_families.types_of(trees, tokens, edges, measured, limits), tokens)
+def family_healths(p: Parsed) -> List[family_rows.Health]:
+    """Every family of the Python tools and their self-tests (scripts/lib/family_measure/python_families.py), measured."""
+    return python_families.measure(python_families.Sources(p.trees, p.tokens, p.edges, p.measured), {kind: TABLE.limit(kind) for kind in ("cognitive", "cyclomatic", "method-lines")})
 
 
 @dataclass(frozen=True)
@@ -163,7 +161,7 @@ def parsed(sources: Dict[str, str]) -> Parsed:
 
 
 def kept_families(root: str) -> str:
-    """The families kept on purpose (scripts/design-rules/family_rows.py's table), its text."""
+    """The families kept on purpose (test/resources/family-exceptions.tsv), its text."""
     return Files.here().read_text_or(os.path.join(root, family_rows.EXCEPTIONS), "")
 
 
@@ -196,12 +194,12 @@ def over_limit(rows: List[Row]) -> List[Row]:
     return [("limit", kind, value) for kind, value in LIMITS] + [r for r in rows if r[2] > limits[r[0]]]
 
 
-def measure(root: str, typed: Optional[List[str]], checking: bool) -> Tuple[List[Row], Set[str], List[families.Health]]:
+def measure(root: str, typed: Optional[List[str]], checking: bool) -> Tuple[List[Row], Set[str], List[family_rows.Health]]:
     """The rows, and, `checking`, the migrated tools' files (migrated.py: held with no row), and the families measured."""
     files = python_files(root)
     sources = read_sources(root, files)
     p = parsed(sources)
-    healths = family_healths(p.trees, p.tokens, p.edges, p.measured)
+    healths = family_healths(p)
     baseline = baseline_ratchet.parse(Files.here().read_text_or(os.path.join(root, py_quality_ratchet.BASELINE), ""))
     migrated_files: Set[str] = migrated.files(root, sources, p.edges) if checking else set()
     return (function_rows(p.measured) + file_rows(sources, p.tokens, p.edges)
@@ -209,14 +207,28 @@ def measure(root: str, typed: Optional[List[str]], checking: bool) -> Tuple[List
             + pyright_rows(root, files, typed, baseline), migrated_files, healths)
 
 
-def said_families(root: str, out: str, healths: List[families.Health], ranges: List[str]) -> int:
+def said_families(out: str, healths: List[family_rows.Health]) -> family_rows.Said:
     """The families written into `out` (families.md, families-explain.tsv: scripts/family-report --language py, scripts/ratchet-explain
-    read them), each past the limit said; 1 when the families kept on purpose refuse the measure, else 0."""
-    said = family_rows.said(healths, FAMILY_LIMITS, kept_families(root), ranges, "py")
+    read them), each past the limit said on stderr."""
+    said = family_rows.said(healths, FAMILY_LIMITS, "py")
     Files.here().write_text(os.path.join(out, "families.md"), said.report)
     Files.here().write_text(os.path.join(out, "families-explain.tsv"), said.explained)
     sys.stderr.write("".join(f"py-quality-report: {line}\n" for line in said.lines))
-    return int(said.refused)
+    return said
+
+
+def out_directory(args: argparse.Namespace) -> str:
+    """--out, made, or a scratch directory."""
+    out = args.out or tempfile.mkdtemp(prefix="py-quality-")
+    os.makedirs(out, exist_ok=True)
+    return out
+
+
+def families_report(args: argparse.Namespace) -> int:
+    """`--families`: the families alone (no pyright), ranked, into --out or a scratch directory."""
+    p = parsed(read_sources(args.root, python_files(args.root)))
+    print(said_families(out_directory(args), family_healths(p)).report, end="")
+    return 0
 
 
 def write_rows(path: str, rows: List[Row]) -> None:
@@ -243,13 +255,12 @@ def run(args: argparse.Namespace) -> int:
     os.chdir(args.root)
     checking = args.ratchet == "check"
     rows, migrated_files, healths = measure(args.root, read_paths(args.paths) if checking else None, checking)
-    out = args.out or tempfile.mkdtemp(prefix="py-quality-")
-    os.makedirs(out, exist_ok=True)
+    out = out_directory(args)
     current = os.path.join(out, "over-limit.tsv")
     write_rows(current, over_limit(rows))
-    refused = said_families(args.root, out, healths, args.range)
+    said_families(out, healths)
     if args.ratchet:
-        return max(refused, baseline_ratchet.run(py_quality_ratchet.spec_for(migrated_files), args.ratchet, current, args.range))
+        return baseline_ratchet.run(py_quality_ratchet.spec_for(migrated_files), args.ratchet, current, args.range)
     print(quality_report.markdown("Python quality report", rows, LIMITS))
     return 0
 
@@ -261,8 +272,10 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--paths")
     parser.add_argument("--root", default=os.path.dirname(os.path.dirname(HERE)))
     parser.add_argument("--tools-dir", action="store_true")
+    parser.add_argument("--families", action="store_true")
     try:
-        return run(parser.parse_args(argv))
+        args = parser.parse_args(argv)
+        return (families_report if args.families else run)(args)
     except pyright.ToolMissing as e:
         print(f"py-quality-report: {e}", file=sys.stderr)
         return 2

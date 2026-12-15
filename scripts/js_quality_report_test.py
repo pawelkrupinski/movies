@@ -44,19 +44,26 @@ def lock_key() -> str:
 
 LIMITS = "".join(f"limit\t{kind}\t{value}\n" for kind, value in (
     ("clone-tokens", 50), ("cognitive", 10), ("copies", 0), ("cycle", 0), ("cyclomatic", 10), ("distance", 0.2),
-    ("fanout", 9), ("file-lines", 500), ("inner-defs", 2), ("method-lines", 50)))
+    ("fanout", 9), ("file-lines", 500), ("inner-defs", 2), ("method-lines", 50), ("family", 20), ("family-clones", 0),
+    ("family-concepts", 0), ("family-bypass", 0), ("family-over-limit", 0), ("family-drift", 0)))
 PAST = "cognitive\tweb/src/main/assets/js/a.js:f\t14\n"
 
-# A fake node: logs its argv, cwd and the two variables report.js reads, and plays report.js's part where asked
+# A fake node: logs its argv, cwd and the two variables report.js reads, and plays report.js's part where asked (and
+# family-facts.js's: no type read)
 FAKE_NODE = r'''
 import json, os
 with open(os.environ["FAKE_NODE_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "cwd": os.getcwd(), "modules": os.environ.get("JS_QUALITY_NODE_MODULES"),
                         "node_path": os.environ.get("NODE_PATH")}) + "\n")
-if "--out" in argv:
+if "--out" in argv and argv[argv.index("--out") + 1].endswith(".json"):
+    with open(argv[argv.index("--out") + 1], "w") as f:
+        f.write("{}")
+elif "--out" in argv:
     out_dir = argv[argv.index("--out") + 1]
     with open(os.path.join(out_dir, "over-limit.tsv"), "w") as f:
         f.write(os.environ.get("FAKE_OVER_LIMIT", ""))
+    with open(os.path.join(out_dir, "modules.json"), "w") as f:
+        f.write("[]")
 print("report of " + " ".join(argv[1:]))
 exit(int(os.environ.get("FAKE_NODE_EXIT", "0")))
 '''
@@ -184,7 +191,8 @@ class CommandLineTest(cli_harness.ToolCase):
         clean = self.run_tool("--check", "--root", root, "--area", "ignored=x",
                               env=self.tool_env(FAKE_OVER_LIMIT=LIMITS))
         self.assertEqual(0, clean.code, clean.output)
-        [run] = self.node_runs()
+        [run, families] = self.node_runs()  # report.js, then family-facts.js over what it measured
+        self.assertEqual(os.path.join(TOOLS, "family-facts.js"), node_argv(families)[0])
         argv = node_argv(run)
         self.assertEqual([os.path.join(TOOLS, "report.js"), "--root", root, "--out", argv[4], "--areas",
                           os.path.join(TOOLS, "ratchet-areas.tsv")], argv)

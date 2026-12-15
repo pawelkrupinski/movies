@@ -14,7 +14,7 @@ scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, androi
                 reportUnused*, ...): limit 0 and NO row, ever -- refused outright like nosync's `sync-use`: no `Typing:` trailer,
                 exemption or --update admits one (the owner, 2026-12-07: "don't allow these to raise for any reason in the future")
   (no trailer)  family <file>:<Root>, and its family-clones / -concepts / -bypass / -over-limit / -drift: a family of
-                implementations (a Protocol or ABC and every class reaching it, scripts/design-rules/families.py) past the
+                implementations (a Protocol or ABC and every class reaching it, scripts/lib/family_measure/families.py) past the
                 design rules' `family-score`, frozen with its smells; a rise, or a new family past the limit, is refused
                 outright (the owner, 2026-12-15) -- one kept on purpose is a dated row of test/resources/family-exceptions.tsv
 
@@ -71,7 +71,7 @@ HEADER = """# THE PYTHON QUALITY BASELINE (scripts/py-quality-report --update wr
 #   pyright <file> (annotation debt: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument)   Typing:
 #   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
 #   family <file>:<Root> (a family of implementations past family-score), family-clones / -concepts / -bypass / -over-limit /
-#     -drift its smells: no trailer admits a rise (scripts/design-rules/families.py; kept on purpose: family-exceptions.tsv)
+#     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
 # commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other and the family kinds, which no
 # commit admits. Self-tests are reported, not held."""

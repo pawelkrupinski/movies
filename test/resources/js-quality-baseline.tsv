@@ -7,7 +7,7 @@
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
 #   family <file>:<Root> (a family of implementations past family-score), family-clones / -concepts / -bypass / -over-limit /
-#     -drift its smells: no trailer admits a rise (scripts/design-rules/families.py; kept on purpose: family-exceptions.tsv)
+#     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
 # commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), the family kinds in none. Tests and scripts are
 # reported, not held.

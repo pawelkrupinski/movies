@@ -34,10 +34,10 @@ shared by every worktree: a node_modules left in the tree was read by the next t
                                 dependency-cruiser's resolved imports; for classic browser scripts (kind `globals`)
                                 the `/* global */` lines resolved to the file whose `/* exported */` offers the name
 Each JS function is measured by itself, a callback as a function of its own (Scala folds lambdas into their
-method); a module stands for a class and its directory for a package; fan-out counts every module used.
-And every FAMILY of implementations -- an interface or abstract class and every class or interface-typed object literal reaching
-it, the tests' too (scripts/js-quality/family-facts.js, scripts/design-rules/families.py) -- past the design rules' `family-score`,
-its score and smell components: a rise refused outright (families.md and families-explain.tsv beside over-limit.tsv).
+method). The ratchet also holds every FAMILY of implementations -- an interface or abstract class and every class or
+interface-typed object literal reaching it, the tests' too (scripts/js-quality/family-facts.js, scripts/lib/family_measure/families.py)
+-- past the design rules' `family-score`: a rise refused outright (families.md, families-explain.tsv beside over-limit.tsv).
+A module stands for a class and its directory for a package; fan-out counts every module used.
 """
 from __future__ import annotations
 
@@ -51,15 +51,13 @@ from dataclasses import dataclass, field
 from typing import List, Mapping, NoReturn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "lib"), os.path.join(HERE, "design-rules")]  # the seams; the family measure (families.py)
+sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from code_tools import pinned_npm_tools  # noqa: E402
 from web_templates import twirl_scripts  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
-import families  # noqa: E402
-import family_rows  # noqa: E402
-import js_families  # noqa: E402
+from family_measure import families, family_rows, js_families  # noqa: E402
 import rules_table  # noqa: E402
 
 TOOLS = os.path.join(HERE, "js-quality")
@@ -174,7 +172,7 @@ def family_facts(o: Options, root: str, where: str, env: Mapping[str, str]) -> j
     facts = os.path.join(where, "family-facts.json")
     node = ["node", os.path.join(TOOLS, "family-facts.js"), "--root", root, "--out", facts, *production,
             *js_families.test_sources(listed.stdout)]
-    if subprocess.run(node, env=env).returncode != 0:
+    if subprocess.run(node, env=env, stdout=subprocess.DEVNULL).returncode != 0:
         raise Refused(2, "js-quality-report: family-facts.js failed")
     return js_families.Facts(json.loads(o.files.read_text(facts)), frozenset(production),
                              o.files.read_text_or(os.path.join(where, "functions.tsv"), ""))
@@ -189,15 +187,12 @@ def family_pass(o: Options, root: str, where: str, env: Mapping[str, str], kept:
     return healths
 
 
-def said_families(o: Options, out: str, found: List[families.Health], kept: str) -> None:
-    """Every pass's families written into `out` (families.md, families-explain.tsv), each past the limit said; Refused (1)
-    when the families kept on purpose do not hold."""
-    said = family_rows.said(found, families.limits_of(TABLE.limits), kept, o.ranges[1::2], "js")
+def said_families(o: Options, out: str, found: List[families.Health]) -> None:
+    """Every pass's families written into `out` (families.md, families-explain.tsv), each past the limit said."""
+    said = family_rows.said(found, families.limits_of(TABLE.limits), "js")
     o.files.write_text(os.path.join(out, "families.md"), said.report)
     o.files.write_text(os.path.join(out, "families-explain.tsv"), said.explained)
     sys.stderr.write("".join(f"js-quality-report: {line}\n" for line in said.lines))
-    if said.refused:
-        raise Refused(1)
 
 
 def measure_production(o: Options, out: str, env: Mapping[str, str]) -> int:
@@ -217,7 +212,7 @@ def measure_production(o: Options, out: str, env: Mapping[str, str]) -> int:
 
     status = measure(o.root, out) or twirl_scripts.measure(o.files, o.root, measure,
                                                             os.path.join(os.path.abspath(out), "over-limit.tsv"))
-    said_families(o, out, found, kept)
+    said_families(o, out, found)
     return status
 
 

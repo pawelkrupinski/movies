@@ -9,7 +9,7 @@ findings. It is the work list: a review lane takes the top family, as was done f
   scala (the default)  an open trait or abstract class and every class, object and anonymous instance reaching it, production
                        and test, measured by quality.Families through this checkout's kept sbt server (scripts/sbt-warm)
   py                   a Protocol or ABC and every class reaching it (named, or implementing a Protocol its source sees), the
-                       Python tools and their self-tests (scripts/design-rules/families.py, python_families.py), in seconds
+                       Python tools and their self-tests (scripts/py-quality-report --families), in seconds
   js                   an interface or abstract class and every class or interface-typed object literal reaching it, the
                        `jsquality` areas and their tests (scripts/js-quality-report --families)
 
@@ -23,13 +23,10 @@ import sys
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "lib"), os.path.join(HERE, "py-quality"), os.path.join(HERE, "design-rules")]
+sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-import families  # noqa: E402
-import family_rows  # noqa: E402
-import report as py_quality  # noqa: E402  (scripts/py-quality/report.py: its reading of the Python sources)
 
 TOOL = "family-report"
 ROOT = os.path.dirname(HERE)
@@ -61,10 +58,9 @@ def scala_measure(out: str, top: int) -> tool_process.Command:
     return tool_process.Command([os.path.join(HERE, "sbt-warm"), runner], dict(machine.environment()), cwd=ROOT)
 
 
-def js_measure(out: str) -> tool_process.Command:
-    """The JS/TS report's production areas and their families, into `out` (families.md, families-explain.tsv)."""
-    return tool_process.Command([os.path.join(HERE, "js-quality-report"), "--families", "--out", out],
-                                dict(machine.environment()), cwd=ROOT)
+def families_measure(tool: str, out: str) -> tool_process.Command:
+    """A language's quality report measuring its families alone, into `out` (families.md, families-explain.tsv)."""
+    return tool_process.Command([os.path.join(HERE, tool), "--families", "--out", out], dict(machine.environment()), cwd=ROOT)
 
 
 def said(code: int, report: str, log: str, measure: str) -> Said:
@@ -80,25 +76,19 @@ def scala(directory: str, top: int, files: Files, runner: tool_process.Runner) -
                 "quality.Families")
 
 
-def js(directory: str, top: int, files: Files, runner: tool_process.Runner) -> Said:
-    captured = runner.capture(js_measure(directory))
-    files.write_text(os.path.join(directory, "explain.tsv"), files.read_text_or(os.path.join(directory, "families-explain.tsv"), ""))
-    return said(captured.code, files.read_text_or(os.path.join(directory, "families.md"), ""), captured.stdout + captured.stderr,
-                "scripts/js-quality-report --families")
+def by_report(tool: str) -> Callable[[str, int, Files, tool_process.Runner], Said]:
+    """A language whose quality report (`tool`) measures its families: its families.md printed, its explanation kept."""
+    def measure(directory: str, top: int, files: Files, runner: tool_process.Runner) -> Said:
+        captured = runner.capture(families_measure(tool, directory))
+        explained = files.read_text_or(os.path.join(directory, "families-explain.tsv"), "")
+        files.write_text(os.path.join(directory, "explain.tsv"), explained)
+        return said(captured.code, files.read_text_or(os.path.join(directory, "families.md"), ""),
+                    captured.stdout + captured.stderr, f"scripts/{tool} --families")
+    return measure
 
 
-def py(directory: str, top: int, files: Files, runner: tool_process.Runner) -> Said:
-    """The Python tools' families, measured here (py-quality's own reading of the sources, no pyright)."""
-    p = py_quality.parsed(py_quality.read_sources(ROOT, py_quality.python_files(ROOT)))
-    healths = py_quality.family_healths(p.trees, p.tokens, p.edges, p.measured)
-    limits = families.limits_of(py_quality.TABLE.limits)
-    report = "\n".join(family_rows.report(healths, limits, "Python", top)) + "\n"
-    files.write_text(os.path.join(directory, "report.md"), report)
-    files.write_text(os.path.join(directory, "explain.tsv"), "".join(f"{line}\n" for line in family_rows.explained(healths, limits)))
-    return 0, report, ""
-
-
-MEASURES: Dict[str, Callable[[str, int, Files, tool_process.Runner], Said]] = {"scala": scala, "py": py, "js": js}
+MEASURES: Dict[str, Callable[[str, int, Files, tool_process.Runner], Said]] = {
+    "scala": scala, "py": by_report("py-quality-report"), "js": by_report("js-quality-report")}
 
 
 def run(language: str, top: int, out: str, files: Files, runner: tool_process.Runner) -> int:

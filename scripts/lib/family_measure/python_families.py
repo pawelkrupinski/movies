@@ -18,14 +18,11 @@ import ast
 import os
 import sys
 from dataclasses import dataclass, replace
-from typing import FrozenSet, Iterator, List, Mapping, Sequence, Set, Tuple, Union
+from typing import FrozenSet, Iterator, List, Mapping, NamedTuple, Protocol, Sequence, Set, Tuple, Union
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "py-quality"))
-import families  # noqa: E402
-from families import Helper, OverLimit, Token, TypeDef  # noqa: E402
-import functions as py_functions  # noqa: E402  (scripts/py-quality/functions.py)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # scripts/lib, under `python3 -I` too
+from family_measure import families  # noqa: E402
+from family_measure.families import MemberDef, OverLimit, Token, TypeDef  # noqa: E402
 
 PROTOCOL = frozenset({"Protocol"})
 ABSTRACT_BASES = frozenset({"ABC"})
@@ -65,12 +62,15 @@ def logic_lines(node: ast.AST) -> Iterator[int]:
     """The lines holding logic under `node`, its annotations left out."""
     if isinstance(node, LOGIC):
         yield line_of(node)
+    for child in unannotated_children(node):
+        yield from logic_lines(child)
+
+
+def unannotated_children(node: ast.AST) -> Iterator[ast.AST]:
+    """A node's children, its annotations (types, never logic) left out."""
     for name, value in ast.iter_fields(node):
-        if name in ANNOTATIONS:
-            continue
-        for child in value if isinstance(value, list) else [value]:
-            if isinstance(child, ast.AST):
-                yield from logic_lines(child)
+        children: List[object] = value if isinstance(value, list) else [value]
+        yield from (c for c in children if isinstance(c, ast.AST) and name not in ANNOTATIONS)
 
 
 def line_of(node: ast.AST) -> int:
@@ -97,18 +97,61 @@ def kind_of(node: ast.ClassDef) -> str:
 
 @dataclass(frozen=True)
 class Read:
-    """One class as read, before its written names are resolved: the TypeDef, its bases and wrapped types as written."""
+    """One class as read, before its written names are resolved: the TypeDef, and a Protocol's defs (what implementing it takes)."""
     type: TypeDef
-    bases: Tuple[str, ...]
-    wraps: Tuple[str, ...]
     protocol_defs: FrozenSet[str]
+
+
+def first_line(node: ast.ClassDef) -> int:
+    return min([node.lineno] + [d.lineno for d in node.decorator_list])
+
+
+def fields_of(node: ast.ClassDef) -> List[ast.AnnAssign]:
+    """The class's annotated fields (a dataclass's, a Protocol's attributes)."""
+    return [a for a in node.body if isinstance(a, ast.AnnAssign) and isinstance(a.target, ast.Name)]
+
+
+def field_names(node: ast.ClassDef) -> List[str]:
+    return [a.target.id for a in fields_of(node) if isinstance(a.target, ast.Name)]
+
+
+def abstract_members(defs: Sequence[Union[ast.FunctionDef, ast.AsyncFunctionDef]], kind: str) -> int:
+    """A Protocol's every def, an ABC's abstract methods."""
+    return sum(1 for d in defs if kind == "protocol" or decorated_abstract(d))
+
+
+def bases_of(node: ast.ClassDef) -> Tuple[str, ...]:
+    """The bases as written, the typing and abstraction markers left out."""
+    return tuple(w for w in map(written, node.bases) if w and w.split(".")[-1] not in SKIPPED_BASES)
+
+
+def wraps_of(node: ast.ClassDef, defs: Sequence[Union[ast.FunctionDef, ast.AsyncFunctionDef]]) -> Tuple[str, ...]:
+    """The types the class holds, as written: its `__init__` parameters' and its fields' annotations."""
+    init = next((d for d in defs if d.name == "__init__"), None)
+    params = init.args.args + init.args.kwonlyargs if init else []
+    annotations = [a.annotation for a in params if a.annotation] + [a.annotation for a in fields_of(node)]
+    return tuple(w for a in annotations for w in annotation_names(a))
+
+
+class MethodMeasure(Protocol):
+    """A function's measures as scripts/py-quality/functions.py takes them (its `Function`)."""
+    @property
+    def name(self) -> str: ...
+    @property
+    def line(self) -> int: ...
+    @property
+    def lines(self) -> int: ...
+    @property
+    def cognitive(self) -> int: ...
+    @property
+    def cyclomatic(self) -> int: ...
 
 
 class SourceReader:
     """One source's classes: its tokens, its functions' measures and the method limits."""
 
     def __init__(self, path: str, tokens: Sequence[Token], limits: Mapping[str, float],
-                 measured: Sequence[py_functions.Function]) -> None:
+                 measured: Sequence[MethodMeasure]) -> None:
         self.path = path
         self.tokens = tokens
         self.limits = limits
@@ -131,21 +174,16 @@ class SourceReader:
     def read(self, node: ast.ClassDef, qualified: str) -> Read:
         kind = kind_of(node)
         defs = [d for d in node.body if isinstance(d, DefNode)]
-        fields = [a for a in node.body if isinstance(a, ast.AnnAssign) and isinstance(a.target, ast.Name)]
-        abstract = [d for d in defs if kind == "protocol" or decorated_abstract(d)]
-        init = next((d for d in defs if d.name == "__init__"), None)
-        wraps = [w for a in (init.args.args + init.args.kwonlyargs if init else []) if a.annotation for w in annotation_names(a.annotation)]
-        wraps += [w for a in fields for w in annotation_names(a.annotation)]
-        start = min([node.lineno] + [d.lineno for d in node.decorator_list])
         t = TypeDef(
-            id=f"{self.path}:{qualified}", name=node.name, path=self.path, start=start, end=node.end_lineno or node.lineno,
-            abstract=bool(kind), production=not is_test(self.path), abstract_members=len(abstract),
-            declared=frozenset([d.name for d in defs] + [a.target.id for a in fields if isinstance(a.target, ast.Name)]),
-            helpers=tuple(Helper(d.name, d.lineno, d.end_lineno or d.lineno, self.body_tokens(d)) for d in defs),
+            id=f"{self.path}:{qualified}", name=node.name, path=self.path, start=first_line(node), end=node.end_lineno or node.lineno,
+            abstract=bool(kind), production=not is_test(self.path), abstract_members=abstract_members(defs, kind),
+            declared=frozenset([d.name for d in defs] + field_names(node)), helpers=tuple(self.helper(d) for d in defs),
             over_limit=self.over_limit(qualified, {d.name for d in defs}), defs=len(defs),
-            logic_lines=tuple(sorted(set(logic_lines(node)))),
-            written=tuple(w for w in (written(b) for b in node.bases) if w and w.split(".")[-1] not in SKIPPED_BASES))
-        return Read(t, t.written, tuple(wraps), frozenset(d.name for d in defs) if kind == "protocol" else frozenset())
+            logic_lines=tuple(sorted(set(logic_lines(node)))), written=bases_of(node), written_wraps=wraps_of(node, defs))
+        return Read(t, frozenset(d.name for d in defs) if kind == "protocol" else frozenset())
+
+    def helper(self, d: Union[ast.FunctionDef, ast.AsyncFunctionDef]) -> MemberDef:
+        return MemberDef(d.name, d.lineno, d.end_lineno or d.lineno, self.body_tokens(d))
 
     def classes(self, node: ast.AST, prefix: str = "") -> List[Read]:
         """Every class under `node`, at any depth, qualified as py-quality's functions are (`Outer.Inner`, `test_x.Stub`)."""
@@ -173,16 +211,10 @@ def statements(node: ast.AST) -> Iterator[ast.stmt]:
 
 
 def resolved(reads: Sequence[Read], edges: Mapping[str, Set[str]]) -> List[TypeDef]:
-    """The types with their written bases and wrapped types resolved to ids, then each concrete class structurally implementing
-    a Protocol its source sees (the same source, or one importing the Protocol's) given it as a parent."""
-    resolve = families.resolver([r.type for r in reads])
-    out: List[TypeDef] = []
-    for r in reads:
-        visible = frozenset(edges.get(r.type.path, set()))
-        parents = tuple(p for p in (resolve(w, r.type.path, visible) for w in r.bases) if p and p != r.type.id)
-        wrapped = tuple(dict.fromkeys(p for p in (resolve(w, r.type.path, visible) for w in r.wraps) if p))
-        out.append(replace(r.type, parents=parents, wrapped=wrapped))
-    return structural(out, [r for r in reads if r.protocol_defs], edges)
+    """The types with their written bases and wrapped types resolved to ids (a name imported from a source this one imports
+    found there), then each concrete class structurally implementing a Protocol its source sees given it as a parent."""
+    types = families.resolved([r.type for r in reads], lambda path: frozenset(edges.get(path, set())))
+    return structural(types, [r for r in reads if r.protocol_defs], edges)
 
 
 def structural(types: List[TypeDef], protocols: Sequence[Read], edges: Mapping[str, Set[str]]) -> List[TypeDef]:
@@ -193,13 +225,26 @@ def structural(types: List[TypeDef], protocols: Sequence[Read], edges: Mapping[s
     return [replace(t, parents=t.parents + tuple(p.type.id for p in protocols if implements(t, p))) for t in types]
 
 
-def types_of(trees: Mapping[str, ast.AST], tokens: Mapping[str, Sequence[Token]], edges: Mapping[str, Set[str]],
-             measured: Mapping[str, Sequence[py_functions.Function]], limits: Mapping[str, float]) -> List[TypeDef]:
-    """Every class of the parsed sources, resolved: `tokens` each source's (scripts/py-quality/clones.py), `measured` its
-    functions' measures (scripts/py-quality/functions.py), both as py-quality read them already."""
+class Sources(NamedTuple):
+    """What the measure reads of the Python sources, as py-quality read them already: each one's tree, tokens
+    (scripts/py-quality/clones.py), imports (the sources it imports) and functions' measures (scripts/py-quality/functions.py)."""
+    trees: Mapping[str, ast.AST]
+    tokens: Mapping[str, Sequence[Token]]
+    edges: Mapping[str, Set[str]]
+    measured: Mapping[str, Sequence[MethodMeasure]]
+
+
+def types_of(sources: Sources, limits: Mapping[str, float]) -> List[TypeDef]:
+    """Every class of the sources, resolved."""
+    trees, tokens, edges, measured = sources
     reads: List[Read] = []
     for path, tree in sorted(trees.items()):
         reads += SourceReader(path, tokens.get(path, []), limits, measured.get(path, [])).classes(tree)
     return resolved(reads, edges)
 
 
+
+
+def measure(sources: Sources, limits: Mapping[str, float]) -> List[families.Health]:
+    """Every family of the sources, measured."""
+    return families.measure(types_of(sources, limits), sources.tokens)

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # script-test-width: 2 (its JS leg runs family-facts.js under node)
-"""The Python and JS/TS family measure (families.py, python_families.py, js_families.py, scripts/js-quality/family-facts.js;
+"""The Python and JS/TS family measure (scripts/lib/family_measure: families.py, python_families.py, js_families.py; scripts/js-quality/family-facts.js;
 CLAUDE.md, "A family of implementations is reviewed as one"): per language, a CLEAN family (distinct members) scores low and
 is no row, a MESSY one (a logic helper copied across members, a fake copying it) scores high with its smell rows; the negative
 pairs -- a canned-answer stub is no smell while a fake copying the real logic is drift, a shared constructor header is no clone
 while a shared branch is; and how a Python Protocol is reached (named, or implemented structurally in a source that sees it).
-Run: python3 scripts/design-rules/families_test.py"""
+Run: python3 scripts/lib/family_measure/families_test.py"""
 from __future__ import annotations
 
 import ast
@@ -17,15 +17,12 @@ import tempfile
 import unittest
 from typing import Dict, List, Mapping, Sequence, Set
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "py-quality"), os.path.join(os.path.dirname(HERE), "lib")]
+LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(LIB))
+sys.path[:0] = [LIB, os.path.join(ROOT, "scripts", "py-quality")]  # the measure; py-quality's tokens and function measures
 import clones  # noqa: E402
-import families  # noqa: E402
-import family_rows  # noqa: E402
+from family_measure import families, family_rows, js_families, python_families  # noqa: E402
 import functions  # noqa: E402
-import js_families  # noqa: E402
-import python_families  # noqa: E402
 
 LIMITS = {"cognitive": 10.0, "cyclomatic": 10.0, "method-lines": 50.0}
 PORT = '''from typing import Protocol
@@ -50,7 +47,7 @@ def measured(sources: Mapping[str, str], edges: Mapping[str, Set[str]]) -> List[
     trees: Dict[str, ast.AST] = {p: ast.parse(text) for p, text in sources.items()}
     tokens = {p: clones.tokens_of(text) for p, text in sources.items()}
     found = {p: functions.functions(t) for p, t in trees.items()}
-    return families.measure(python_families.types_of(trees, tokens, edges, found, LIMITS), tokens)
+    return python_families.measure(python_families.Sources(trees, tokens, edges, found), LIMITS)
 
 
 def only(healths: List[families.Health]) -> families.Health:

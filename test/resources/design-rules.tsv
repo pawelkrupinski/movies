@@ -58,7 +58,7 @@ limit	datafanout	15	scala py
 # logic clone (exactly 20) and the large clean ones (CinemaScraper 3, its SingleSiteScraper branch 2), below the smelly ones
 # (TmdbDocuments 31, HttpFetch 23, AnswerSource 21 on 2026-12-15); a bypass share alone adds at most 20, so never passes it.
 # Python (a Protocol or ABC) and JS/TS (an interface or abstract class) are measured alike since 2026-12-15, the same
-# limits (scripts/design-rules/families.py), their rows in py-quality-baseline.tsv / js-quality-baseline.tsv.
+# limits (scripts/lib/family_measure/families.py), their rows in py-quality-baseline.tsv / js-quality-baseline.tsv.
 limit	family-min	5	scala py js
 limit	family-min-cloned	3	scala py js
 limit	family-score	20	scala py js
@@ -244,6 +244,7 @@ layer	py	scripts/lib/governor	2	the machine's governor: JVM slots, tickets, its 
 layer	py	scripts/lib/vcs	2	GitHub through gh: the API, bounded downloads, workflow dispatches
 layer	py	scripts/lib/harness	2	the black-box test harness and the sandbox closure a self-test copies
 layer	py	scripts/lib/web_templates	2	what reads the web tier's Twirl templates as the code they hold: the inline <script>s as virtual JavaScript files
+layer	py	scripts/lib/family_measure	2	the family measure (CLAUDE.md, "A family of implementations is reviewed as one") the Python and JS/TS quality reports share: the core, its rows and the two extractors
 layer	py	scripts/lib/code_tools	2	what the quality and refactoring tools share: the pinned node tools, the deployed Scala, the scalafix and touched-code trees
 layer	py	scripts/lib/script_tests/select	2	which self-tests run-script-tests runs: found, changed, floored, selected
 layer	py	scripts/lib/pre_push_hook/plan	2	the pre-push hook's plan: the paths a push changes, its modes, units, lints and the repository it reads

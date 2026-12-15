@@ -79,7 +79,7 @@ def find_root(parent: Dict[Copy, Copy], c: Copy) -> Copy:
 
 def groups_of_tokens(tokenized: Dict[str, List[Token]], least: int = MIN_TOKENS) -> List[Group]:
     """The clone groups of files already split into tokens (path -> its tokens with their lines), largest first; `least`
-    the shortest run counted (a family's members are compared at 30: scripts/design-rules/families.py)."""
+    the shortest run counted (a family's members are compared at 30: scripts/lib/family_measure/families.py)."""
     names = sorted(tokenized)
     files = [tokenized[n] for n in names]
     parent: Dict[Copy, Copy] = {}

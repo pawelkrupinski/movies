@@ -35,7 +35,7 @@ class PyQualityRatchetCliTest(unittest.TestCase):
             f.write(text)
         return path
 
-    def check(self, *args: str) -> subprocess.CompletedProcess:
+    def check(self, *args: str) -> "subprocess.CompletedProcess[str]":
         return subprocess.run([sys.executable, "-I", "-B", TOOL, "check", "--current", "over.tsv", *args],
                               cwd=self.dir.name, capture_output=True, text=True)
 
@@ -82,7 +82,7 @@ class PyQualityRatchetRenameTest(unittest.TestCase):
         with open(os.path.join(self.repo, name), "w") as f:
             f.write(text)
 
-    def check(self, current: str) -> subprocess.CompletedProcess:
+    def check(self, current: str) -> "subprocess.CompletedProcess[str]":
         self.write("over.tsv", current)
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         return subprocess.run([sys.executable, "-I", "-B", TOOL, "check", "--current", "over.tsv", "--migrated", "migrated.txt"],
@@ -102,7 +102,7 @@ class PyQualityRatchetRenameTest(unittest.TestCase):
 
 
 class PyQualityRatchetFamilyTest(unittest.TestCase):
-    """A family of implementations (scripts/design-rules/families.py) only falls: a rise is refused, and no trailer admits
+    """A family of implementations (scripts/lib/family_measure/families.py) only falls: a rise is refused, and no trailer admits
     one in the baseline (the owner, 2026-12-15)."""
     FAMILY = LIMITS + "family\tscripts/port.py:Fetch\t30\nfamily-drift\tscripts/port.py:Fetch\t1\n"
 

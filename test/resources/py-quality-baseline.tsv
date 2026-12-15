@@ -9,7 +9,7 @@
 #   pyright <file> (annotation debt: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument)   Typing:
 #   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
 #   family <file>:<Root> (a family of implementations past family-score), family-clones / -concepts / -bypass / -over-limit /
-#     -drift its smells: no trailer admits a rise (scripts/design-rules/families.py; kept on purpose: family-exceptions.tsv)
+#     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
 # commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other and the family kinds, which no
 # commit admits. Self-tests are reported, not held.

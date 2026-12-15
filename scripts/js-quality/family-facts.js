@@ -1,4 +1,4 @@
-// THE JS/TS EXTRACTOR of the family measure (scripts/design-rules/families.py; CLAUDE.md, "A family of implementations is
+// THE JS/TS EXTRACTOR of the family measure (scripts/lib/family_measure/families.py; CLAUDE.md, "A family of implementations is
 // reviewed as one"): every interface, class and interface-typed object literal of the files asked, with what the measure reads
 // -- its parents and wrapped types as written, its abstract members, its helpers' tokens, its LOGIC lines -- and each file's
 // tokens, read with facts.js's parsers. The RULES are not here: families.py reads these facts as it reads Python's.

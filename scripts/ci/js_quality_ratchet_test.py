@@ -229,7 +229,7 @@ class JsQualityRatchetTest(ScratchRepositoryCase):
         self.assert_passes(grown, rng=f"{self.base}..{head}")
 
     def test_a_family_rise_is_refused_whatever_trailer_the_commit_carries(self):
-        """A family of implementations (scripts/design-rules/families.py) only falls: no trailer admits a rise (2026-12-15)."""
+        """A family of implementations (scripts/lib/family_measure/families.py) only falls: no trailer admits a rise (2026-12-15)."""
         family = f"family\t{DASH}/port.ts:Fetch\t30\nfamily-clones\t{DASH}/port.ts:Fetch\t1"
         base = self.commit({BASELINE: rows(family)}, "a frozen family")
         self.assert_fails(rows(family.replace("Fetch\t30", "Fetch\t35")), f"family {DASH}/port.ts:Fetch: 35, past its baseline 30")

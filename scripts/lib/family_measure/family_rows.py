@@ -2,23 +2,23 @@
 read alike): the ratchet's rows, the ranked report `scripts/family-report --language py|js` prints, the `family` lines
 `scripts/ratchet-explain family <root>` reads, the line a refused push prints per family past the limit, and the families KEPT ON
 PURPOSE -- dated rows of test/resources/family-exceptions.tsv (`family<TAB><root id><TAB><added><TAB><role>: <why><TAB><limit:
-its score>`, a row added or loosened under `Design: <why>`), whose rows the ratchet leaves to that table."""
+its score>`; scripts/design-rules/family_exceptions.py checks the rows), whose rows the ratchet leaves to that table while
+the family stays within the row's limit."""
 from __future__ import annotations
 
 import os
 import sys
-from typing import Callable, Dict, List, Mapping, NamedTuple, Sequence, Set, Tuple
+from typing import Callable, Dict, List, NamedTuple, Sequence, Tuple
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "ci"), os.path.join(os.path.dirname(HERE), "lib")]  # exemptions' engine
-import exemptions  # noqa: E402
-import families  # noqa: E402
-from families import Health, Limits, TypeDef  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # scripts/lib, under `python3 -I` too
+from family_measure import families  # noqa: E402
+from family_measure.families import COMPONENTS, Health, Limits, TypeDef, limits_of  # noqa: E402
+
+__all__ = ["COMPONENTS", "Health", "Limits", "limits_of"]  # what a quality report reads beside the rows
 
 Row = Tuple[str, str, float]
 CONTRIBUTORS = 3
 EXCEPTIONS = "test/resources/family-exceptions.tsv"
-TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": ("family",)}, standing="Python and JS/TS families kept on purpose")
 
 
 def component(kind: str) -> str:
@@ -40,38 +40,58 @@ def rows(healths: Sequence[Health], limits: Limits) -> List[Row]:
     return out
 
 
+def shares(h: Health) -> List[Tuple[TypeDef, int]]:
+    """Each smell point a member takes: 2 a clone, concept or bypass it is in, 1 a method past a limit, 3 a shape it copies as a
+    fake."""
+    return [(m, 2) for c in h.clones for m in c.members] + [(m, 2) for c in h.concepts for m in c.members] + \
+        [(m, 2) for m in h.bypassing] + [(m, 1) for m, _ in h.over_limit] + [(m, 3) for d in h.drifting for m in d.fakes]
+
+
 def contributors(h: Health) -> List[Tuple[TypeDef, int]]:
-    """Each member's smell points (2 a clone, concept or bypass it is in, 1 a method past a limit, 3 a shape it copies as a fake),
-    the highest first."""
+    """Each member's smell points, the highest first."""
     points: Dict[str, int] = {}
     by_id: Dict[str, TypeDef] = {}
-    shares = [(m, 2) for c in h.clones for m in c.members] + [(m, 2) for c in h.concepts for m in c.members] + \
-        [(m, 2) for m in h.bypassing] + [(m, 1) for m, _ in h.over_limit] + [(m, 3) for d in h.drifting for m in d.fakes]
-    for m, p in shares:
+    for m, p in shares(h):
         points[m.id] = points.get(m.id, 0) + p
         by_id[m.id] = m
     return sorted(((by_id[i], p) for i, p in points.items()), key=lambda mp: (-mp[1], mp[0].path, mp[0].start))
 
 
+def why_clones(h: Health) -> str:
+    largest = sorted(h.clones, key=lambda c: (-len(c.members), -c.tokens))[:2]
+    return f"{len(h.clones)} clones holding logic among {h.judged} judged members (" + \
+        ", ".join(f"{c.tokens} tokens x{len(c.members)}" for c in largest) + ")"
+
+
+def why_concepts(h: Health) -> str:
+    names = sorted(h.concepts, key=lambda c: (-len(c.members), c.name))[:4]
+    return f"{len(h.concepts)} helpers repeated across members (" + ", ".join(f"{c.name} x{len(c.members)}" for c in names) + ")"
+
+
+def why_bypass(h: Health) -> str:
+    return f"{len(h.bypassing)} of {len(h.wrapping)} wrapping members bypass " + " / ".join(b.name for b in h.forwarding)
+
+
+def why_over_limit(h: Health) -> str:
+    return f"{len(h.over_limit)} methods past a limit (" + ", ".join(f"{label(m)}.{o.name} {o.what}" for m, o in h.over_limit[:2]) + ")"
+
+
+def fakes_of(d: families.Drift) -> str:
+    return "/".join(label(f) for f in d.fakes)
+
+
+def why_drift(h: Health) -> str:
+    return f"{len(h.drifting)} shapes a fake re-implements (" + ", ".join(f"{d.shape} in {fakes_of(d)}" for d in h.drifting[:2]) + ")"
+
+
+WHY: Dict[str, Callable[[Health], str]] = {"family-clones": why_clones, "family-concepts": why_concepts, "family-bypass": why_bypass,
+                                           "family-over-limit": why_over_limit, "family-drift": why_drift}
+
+
 def why(h: Health) -> str:
     """Why the dominant component scores: the shapes behind it, briefly."""
     dominant = h.dominant()
-    if dominant is None:
-        return "no smell"
-    if dominant == "family-clones":
-        largest = sorted(h.clones, key=lambda c: (-len(c.members), -c.tokens))[:2]
-        return f"{len(h.clones)} clones holding logic among {h.judged} judged members (" + \
-            ", ".join(f"{c.tokens} tokens x{len(c.members)}" for c in largest) + ")"
-    if dominant == "family-concepts":
-        names = sorted(h.concepts, key=lambda c: (-len(c.members), c.name))[:4]
-        return f"{len(h.concepts)} helpers repeated across members (" + ", ".join(f"{c.name} x{len(c.members)}" for c in names) + ")"
-    if dominant == "family-bypass":
-        return f"{len(h.bypassing)} of {len(h.wrapping)} wrapping members bypass " + " / ".join(b.name for b in h.forwarding)
-    if dominant == "family-over-limit":
-        return f"{len(h.over_limit)} methods past a limit (" + \
-            ", ".join(f"{label(m)}.{o.name} {o.what}" for m, o in h.over_limit[:2]) + ")"
-    return f"{len(h.drifting)} shapes a fake re-implements (" + \
-        ", ".join(f"{d.shape} in {'/'.join(label(f) for f in d.fakes)}" for d in h.drifting[:2]) + ")"
+    return WHY[dominant](h) if dominant else "no smell"
 
 
 def top(h: Health) -> str:
@@ -133,24 +153,42 @@ def explained(healths: Sequence[Health], limits: Limits) -> List[str]:
     return out
 
 
+Finding = Tuple[str, str, str]  # what, where, detail
+
+
+def structure(h: Health) -> List[Finding]:
+    """A family's bases (a forwarding one named so) and members."""
+    forwarding = {b.id for b in h.forwarding}
+    return [("forwarding-base" if b.id in forwarding else "base", b.where, b.id) for b in h.family.bases] + \
+        [("member", m.where, f"{label(m)} ({kind_of(m)})") for m in h.family.members]
+
+
+def copies_of(c: families.SharedClone) -> str:
+    return " ".join(f"{t.path}:{a}-{b}" for t, a, b in c.copies)
+
+
+def helpers_of(k: families.Concept) -> str:
+    return " ".join(f"{t.path}:{helper.line}" for t, helper in k.copies)
+
+
+def drift_detail(d: families.Drift) -> str:
+    return f"{d.shape}: " + ", ".join(map(label, d.fakes)) + " (test) copy " + ", ".join(map(label, d.production)) + " (production)"
+
+
+def smells(h: Health) -> List[Finding]:
+    """A family's clones, concepts, bypasses, methods past a limit and drift."""
+    forwarding = " / ".join(f.name for f in h.forwarding)
+    return [("clone", copies_of(c), f"{c.tokens} tokens over {len(c.members)} members") for c in h.clones] + \
+        [("concept", helpers_of(k), f"{k.name} in {len(k.members)} members") for k in h.concepts] + \
+        [("bypass", b.where, f"{label(b)} wraps the family's type but does not reach {forwarding}") for b in h.bypassing] + \
+        [("over-limit", f"{m.path}:{o.line}", f"{label(m)}.{o.name}: {o.what}") for m, o in h.over_limit] + \
+        [("drift", " ".join(f.where for f in d.fakes), drift_detail(d)) for d in h.drifting]
+
+
 def explain_findings(h: Health, line: Callable[[str, str, str], None]) -> None:
     """The bases, members, clones, concepts, bypasses, methods past a limit and drift behind a family."""
-    forwarding = {b.id for b in h.forwarding}
-    for b in h.family.bases:
-        line("forwarding-base" if b.id in forwarding else "base", b.where, b.id)
-    for m in h.family.members:
-        line("member", m.where, f"{label(m)} ({kind_of(m)})")
-    for c in h.clones:
-        line("clone", " ".join(f"{t.path}:{a}-{b}" for t, a, b in c.copies), f"{c.tokens} tokens over {len(c.members)} members")
-    for k in h.concepts:
-        line("concept", " ".join(f"{t.path}:{helper.line}" for t, helper in k.copies), f"{k.name} in {len(k.members)} members")
-    for b in h.bypassing:
-        line("bypass", b.where, f"{label(b)} wraps the family's type but does not reach " + " / ".join(f.name for f in h.forwarding))
-    for m, o in h.over_limit:
-        line("over-limit", f"{m.path}:{o.line}", f"{label(m)}.{o.name}: {o.what}")
-    for d in h.drifting:
-        line("drift", " ".join(f.where for f in d.fakes), f"{d.shape}: " + ", ".join(label(f) for f in d.fakes) +
-             " (test) copy " + ", ".join(label(p) for p in d.production) + " (production)")
+    for what, where, detail in structure(h) + smells(h):
+        line(what, where, detail)
 
 
 # ── the families kept on purpose ──
@@ -163,23 +201,24 @@ def language_of(key: str) -> str:
     return "js" if key.split(":", 1)[0].endswith(JS_EXTENSIONS) else "py"
 
 
-def excepted(table_text: str) -> Set[str]:
-    """The roots test/resources/family-exceptions.tsv keeps."""
-    return {key for kind, key in exemptions.parse(table_text) if kind == "family"}
+def excepted(table_text: str) -> Dict[str, float]:
+    """The roots test/resources/family-exceptions.tsv keeps, each with its limit (its score when kept); the rows' dates, whys and
+    trailers are scripts/design-rules/family_exceptions.py's to check."""
+    rows = [line.split("\t") for line in table_text.splitlines() if line.strip() and not line.startswith("#")]
+    return {cells[1]: float(cells[4]) for cells in rows if len(cells) >= 5 and cells[0] == "family" and is_number(cells[4])}
+
+
+def is_number(text: str) -> bool:
+    return text.replace(".", "", 1).isdigit()
 
 
 def left_to_table(measured: Sequence[Row], table_text: str) -> List[Row]:
-    """The rows the ratchet holds: a kept family's rows, its components too, are the table's."""
+    """The rows the ratchet holds: a kept family's rows, its components too, are the table's while its score stays within the
+    row's limit; past it, they are held again (a new row: refused)."""
     kept = excepted(table_text)
-    return [r for r in measured if r[0] == "limit" or r[1] not in kept]
-
-
-def table_problems(healths: Sequence[Health], table_text: str, judged: Callable[[str], bool], ranges: Sequence[str]) -> List[str]:
-    """Why the table refuses this language's families (exemptions.refusals: a row's date or why, a family off its row's limit or
-    gone, a row added or loosened without `Design:`), the keys of other languages left to their own check."""
-    scores: Mapping[Tuple[str, str], float] = {("family", h.family.root.id): float(h.score()) for h in healths
-                                                if h.family.root.id in excepted(table_text)}
-    return exemptions.refusals(TABLE, table_text, scores, ranges, judged)
+    scores = {r[1]: r[2] for r in measured if r[0] == "family"}
+    within = {key for key, limit in kept.items() if scores.get(key, 0.0) <= limit}
+    return [r for r in measured if r[0] == "limit" or r[1] not in within]
 
 
 def held(healths: Sequence[Health], limits: Limits, kept: str) -> List[Row]:
@@ -190,13 +229,10 @@ def held(healths: Sequence[Health], limits: Limits, kept: str) -> List[Row]:
 class Said(NamedTuple):
     report: str          # the ranked families, markdown
     explained: str       # the `family` lines scripts/ratchet-explain reads
-    lines: List[str]     # each family past the limit, each problem of the families kept on purpose
-    refused: bool        # the families kept on purpose refuse the measure
+    lines: List[str]     # each family past the limit: its rows, dominant component and members to fix first
 
 
-def said(healths: Sequence[Health], limits: Limits, kept: str, ranges: Sequence[str], language: str) -> Said:
-    """What a language's families say: the report, the explanation, the lines to print and the kept families' verdict."""
-    problems = table_problems(healths, kept, lambda key: language_of(key) == language, ranges)
+def said(healths: Sequence[Health], limits: Limits, language: str) -> Said:
+    """What a language's families say: the report, the explanation and the lines to print."""
     return Said("\n".join(report(healths, limits, {"py": "Python", "js": "JS/TS"}[language])) + "\n",
-                "".join(f"{line}\n" for line in explained(healths, limits)),
-                past_lines(healths, limits) + [f"{EXCEPTIONS}: {p}" for p in problems], bool(problems))
+                "".join(f"{line}\n" for line in explained(healths, limits)), past_lines(healths, limits))

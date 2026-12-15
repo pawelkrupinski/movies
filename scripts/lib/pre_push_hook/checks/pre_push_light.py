@@ -39,9 +39,10 @@ def quality_tools(c: Check, check: str, report: str, installed: str) -> bool:
 
 
 def design_rules(c: Check, language: str) -> int:
-    """The general design rules over a language (scripts/design-rules: names, fan-out, distance, layers, the lint)."""
+    """The general design rules over a language (scripts/design-rules: names, fan-out, distance, layers, the lint), and the rows of
+    its families kept on purpose (family_exceptions.py)."""
     return worst(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", language, *c.range_args()],
-                       out=STDERR) for tool in ("naming_lint.py", "design_check.py"))
+                       out=STDERR) for tool in ("naming_lint.py", "design_check.py", "family_exceptions.py"))
 
 
 

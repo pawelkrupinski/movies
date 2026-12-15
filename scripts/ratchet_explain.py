@@ -86,7 +86,7 @@ class Request:
         return "quality" if self.kind in QUALITY_KINDS else "coupling"
 
 
-JS_EXTENSIONS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")  # scripts/design-rules/family_rows.py's
+JS_EXTENSIONS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")  # scripts/lib/family_measure/family_rows.py's
 # a Python or JS/TS family's measure, baseline and table of kept ones
 FAMILY_BASELINES = {"py": "test/resources/py-quality-baseline.tsv", "js": "test/resources/js-quality-baseline.tsv"}
 FAMILY_EXCEPTIONS = "test/resources/family-exceptions.tsv"
@@ -314,10 +314,15 @@ MISSING = "\0missing"  # what a measure's file not there reads as
 
 def commands(r: Request, out: str, env: Dict[str, str]) -> List[tool_process.Command]:
     """The measure to run into `out`: none when --from names an earlier --out; a Python or JS/TS family's, the family report."""
+    return [] if r.source else [tool_process.Command(measure_argv(r, out), env, cwd=ROOT)]
+
+
+def measure_argv(r: Request, out: str) -> List[str]:
+    """The measure's command line: the request's report into `out`, a Python or JS/TS family's the family report."""
     language = family_language(r.kind, r.key)
-    tool = os.path.join(ROOT, "scripts", MEASURES[r.measure][0] if language == "scala" else "family-report")
-    words = [tool, "--out", out] + ([] if language == "scala" else ["--language", language])
-    return [] if r.source else [tool_process.Command(words, env, cwd=ROOT)]
+    if language == "scala":
+        return [os.path.join(ROOT, "scripts", MEASURES[r.measure][0]), "--out", out]
+    return [os.path.join(ROOT, "scripts", "family-report"), "--out", out, "--language", language]
 
 
 def where_of(r: Request, out: str) -> str:

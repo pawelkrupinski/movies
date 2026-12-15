@@ -13,10 +13,9 @@ from collections import Counter
 from dataclasses import replace
 from typing import Any, Dict, FrozenSet, List, Mapping, NamedTuple, Sequence, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import families  # noqa: E402
-import family_rows  # noqa: E402
-from families import Helper, OverLimit, Token, TypeDef  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # scripts/lib, under `python3 -I` too
+from family_measure import families, family_rows  # noqa: E402
+from family_measure.families import MemberDef, OverLimit, Token, TypeDef  # noqa: E402
 
 TEST_ROOTS = ("infra/version-dashboard/test", "web/src/page", "page-tests-playwright")  # read for drift: a fake copying a member
 FAMILY_FACTS = "scripts/js-quality/family-facts.js"
@@ -42,12 +41,13 @@ def over_limit(path: str, start: int, end: int, measured: Measured, limits: Mapp
 
 def type_of(path: str, fact: Mapping[str, Any], production: bool, measured: Measured, limits: Mapping[str, float]) -> TypeDef:
     start, end, name = int(fact["start"]), int(fact["end"]), str(fact["name"])
-    helpers = tuple(Helper(str(h["name"]), int(h["line"]), int(h["end"]), tuple(str(t) for t in h["tokens"])) for h in fact["helpers"])
+    helpers = tuple(MemberDef(str(h["name"]), int(h["line"]), int(h["end"]), tuple(str(t) for t in h["tokens"])) for h in fact["helpers"])
     return TypeDef(
         id=f"{path}:{name or start}", name=name, path=path, start=start, end=end, abstract=bool(fact["abstract"]),
         production=production, abstract_members=int(fact["abstractMembers"]), declared=frozenset(str(d) for d in fact["declared"]),
         helpers=helpers, over_limit=() if fact["abstract"] else over_limit(path, start, end, measured, limits), defs=int(fact["defs"]),
-        logic_lines=tuple(int(n) for n in fact["logicLines"]), written=tuple(str(w) for w in fact["written"]))
+        logic_lines=tuple(int(n) for n in fact["logicLines"]), written=tuple(str(w) for w in fact["written"]),
+        written_wraps=tuple(str(w) for w in fact["wraps"]))
 
 
 def unique_ids(types: List[TypeDef]) -> List[TypeDef]:
@@ -62,17 +62,11 @@ def unique_ids(types: List[TypeDef]) -> List[TypeDef]:
 
 def types_of(read: Mapping[str, Mapping[str, Any]], production: FrozenSet[str], measured: Measured,
              limits: Mapping[str, float]) -> Tuple[List[TypeDef], Dict[str, List[Token]]]:
-    """The types family-facts.js read (`file -> {types, tokens}`), resolved, and each file's tokens."""
+    """The types family-facts.js read (`file -> {types, tokens}`), resolved by name, and each file's tokens."""
     raw = unique_ids([type_of(path, fact, path in production, measured, limits)
                       for path, facts in sorted(read.items()) for fact in facts["types"]])
-    wraps = {(path, int(fact["start"])): [str(w) for w in fact["wraps"]] for path, facts in read.items() for fact in facts["types"]}
-    resolve = families.resolver(raw)
-    nothing: FrozenSet[str] = frozenset()
-    resolved = [replace(t, parents=tuple(p for p in (resolve(w, t.path, nothing) for w in t.written) if p and p != t.id),
-                                 wrapped=tuple(p for p in (resolve(w, t.path, nothing) for w in wraps.get((t.path, t.start), [])) if p))
-                for t in raw]
     tokens = {path: [(str(t[0]), int(t[1])) for t in facts["tokens"]] for path, facts in read.items()}
-    return resolved, tokens
+    return families.resolved(raw, lambda _: frozenset()), tokens
 
 
 def production_files(modules_json: str) -> List[str]:
