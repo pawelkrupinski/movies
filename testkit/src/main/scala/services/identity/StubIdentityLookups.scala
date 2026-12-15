@@ -5,7 +5,7 @@ import scala.jdk.CollectionConverters._
 
 import models.TmdbId
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, Question}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit, ObservationReads, Question}
 
 /** Listings with no venue detail page: a source answering TMDB's questions alone. */
 trait PagelessLookups extends IdentityLookups {
@@ -114,4 +114,18 @@ object PagedLookups {
   /** A page on every listing naming one, each stating `page`. */
   def onEveryPage(table: IdentityLookups, page: DetailFacts): PagedLookups =
     stating(table)(_.page.map(_ => page))
+}
+
+/** `inner`, each search read into `reads` as a TMDB store's documents: the search's own (`queryKey`), then each hit's
+ *  film (`filmKey`) -- as the worker's store lookups read them into the live stage's index (`StoredTmdbLookups`' readings),
+ *  so a filing of either names the searches that read it ([[agreement.SearchFilings.searchesReading]]). */
+final class SearchDocumentReads(inner: IdentityLookups, reads: ObservationReads, queryKey: CandidateQuery => String,
+                                filmKey: TmdbId => String) extends ForwardingIdentityLookups(inner) {
+  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
+    val reading = reads.reading(Question.Candidate(query))
+    val answer  = inner.candidates(query)
+    reading(queryKey(query))
+    answer.answered.foreach(_.foreach(hit => reading(filmKey(hit.tmdbId))))
+    answer
+  }
 }

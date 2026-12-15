@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import services.identity.ModelResolution
 import HeldFamilyAnswers.silent
-import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityCalibration, IdentityLookups}
+import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityCalibration, IdentityLookups, SearchDocumentReads}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PosterAnswers, PosterHash, PosterQuestion, Question, ScreeningDays, VoterFamily}
@@ -226,7 +226,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val verdicts = new InMemoryAgreementVerdicts
     val searched = searchesOfCorrection(verdicts)
     val films  = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", 1969, "Wojciech Has", 159)), normalizer)
-    val now    = new DocumentReads(() => films, new ObservationReads)
+    val now    = documentReads(() => films, new ObservationReads)
     // the boot: version 0; a search filed (its answer moved), then the first apply at the version holding it
     val s = stageOf(takingHas, table(), verdicts, changes = since => Some(if (since < 1) searched.map(_.filing) else Set.empty), posters = hasPoster, tmdb = Some(now))
     decided(s, version = 1)
@@ -242,7 +242,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   private final class Restarted(verdicts: InMemoryAgreementVerdicts, films: () => FilmTable) {
     import services.identity.vocabulary.{Dependency, ObservationReads}
     val reads   = new ObservationReads
-    val asked   = new DocumentReads(films, reads)
+    val asked   = documentReads(films, reads)
     val filings = scala.collection.mutable.ArrayBuffer.empty[(Long, String)]
     var version = 0L
     val index: SearchFilings = new SearchFilings(reads, query => { val _ = asked.candidates(query) }, query => filed(Set(query)))
@@ -655,15 +655,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     s.waits.waitingOn(reshaped).questions.collect { case q @ Question.Family(VoterFamily.RottenTomatoes, _) => q } should not be empty
   }
 
-  /** `inner`'s searches, each read as the TMDB store's documents: its own (`q:<id>`), then each hit's film (`film:<id>`),
-   *  filed with `reads` as the store's lookups file them. */
-  private final class DocumentReads(inner: () => FilmTable, reads: services.identity.vocabulary.ObservationReads) extends ForwardingIdentityLookups(table()) {
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
-      val reading = reads.reading(Question.Candidate(query))
-      reading(s"q:${services.identity.vocabulary.Dependency.queryId(query)}")
-      val hits = inner().candidates(query)
-      hits.answered.toSeq.flatten.foreach(hit => reading(s"film:${hit.tmdbId}"))
-      hits
-    }
-  }
+  /** `inner`'s searches (the rest [[table]]'s), each read as the TMDB store's documents: its own (`q:<id>`), then each
+   *  hit's film (`film:<id>`), filed with `reads` as the store's lookups file them. */
+  private def documentReads(inner: () => FilmTable, reads: services.identity.vocabulary.ObservationReads): IdentityLookups =
+    new SearchDocumentReads(new ForwardingIdentityLookups(table()) {
+      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = inner().candidates(query)
+    }, reads, query => s"q:${services.identity.vocabulary.Dependency.queryId(query)}", film => s"film:$film")
 }

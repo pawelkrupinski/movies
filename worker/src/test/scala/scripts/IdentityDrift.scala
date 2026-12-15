@@ -17,7 +17,7 @@ import java.nio.file.{Files, Path}
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import scala.jdk.CollectionConverters._
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, Question}
+import services.identity.vocabulary.{Answer, AnswersChanged, Question}
 
 /**
  * INCREMENTAL = WHOLE, on a recording: production's identity state is kept event by event — the model
@@ -402,18 +402,10 @@ object IdentityDrift {
       changed.films.toSeq.sorted.map(f => TmdbStore.keyOf(TmdbKind.Film, f.toString))
 
   /** `inner`, each TMDB search read into `reads` as the store documents the replay's fill files it by ([[filingKeys]]):
-   *  its root, and each hit's film -- as the worker's store lookups read them into the live stage's index
-   *  (`StoredTmdbLookups`' readings), so a filing of either names the searches that read it
-   *  ([[agreement.SearchFilings.searchesReading]]). */
-  final class SearchReads(inner: IdentityLookups, reads: vocabulary.ObservationReads, language: String) extends ForwardingIdentityLookups(inner) {
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
-      val reading = reads.reading(Question.Candidate(query))
-      val answer  = inner.candidates(query)
-      reading(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query)))
-      answer.answered.foreach(_.foreach(hit => reading(TmdbStore.keyOf(TmdbKind.Film, hit.tmdbId.toString))))
-      answer
-    }
-  }
+   *  its root, and each hit's film ([[SearchDocumentReads]]). */
+  def searchReads(inner: IdentityLookups, reads: vocabulary.ObservationReads, language: String): IdentityLookups =
+    new SearchDocumentReads(inner, reads, query => TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query)),
+      film => TmdbStore.keyOf(TmdbKind.Film, film.toString))
 
   /** The family answers filed so far: a [[Share]] of the capture's family questions not filed until [[release]]d (a
    *  poster's hash or a catalogue answer is never held — the recording cannot hash it again as prod did). */
@@ -576,12 +568,12 @@ object IdentityDrift {
     var model: IncrementalResolver = newModel()
     /** A stage wired to the answer feed as the worker wires the live one (AgreementWiring.agreementStage): the
      *  TMDB finds and records it waits on, and the records and searches it read, move its answers' version when filed --
-     *  each search by its own id, through an index of its own of what each search read ([[SearchReads]]), made anew with
+     *  each search by its own id, through an index of its own of what each search read ([[searchReads]]), made anew with
      *  the stage as a worker's process makes it at a deploy. */
     private def newStage() = {
       val language = reads.country.language.getLanguage
       val index    = new vocabulary.ObservationReads
-      val indexed  = new SearchReads(gate, index, language)
+      val indexed  = searchReads(gate, index, language)
       val searched = new agreement.SearchFilings(index, query => { val _ = indexed.candidates(query) }, answers.store.fileSearch)
       val made = answers.stage(indexed, verdicts, budgets = true, keys, askNow = answers.inline(releaseFamily), changes = searched.over(answers.store))
       answers.store.follow(FamilyAnswerStore.Followed(question => made.wanted.contains(question), made.reads, searched.searchesReading))

@@ -194,7 +194,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     // fill filed them unannounced, and the broadcast take waited for a deploy's fresh stage. The search read through the
     // replay's index is filed by its own id; the record waited on by its own
     val index = new services.identity.agreement.SearchFilings(new ObservationReads, _ => (), store.fileSearch)
-    new IdentityDrift.SearchReads(swanLakeLookups(), index.reads, "en").candidates(swanLake)
+    IdentityDrift.searchReads(swanLakeLookups(), index.reads, "en").candidates(swanLake)
     store.follow(FamilyAnswerStore.Followed(_ == Question.Record(TmdbId(1702782)), _ == Dependency.searchId(swanLake), index.searchesReading))
     keys.foreach(store.noteFiled)
     // the hit's film names its record and, a document below the search, the search again
@@ -227,7 +227,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     wired(worker, reads => new services.lookupfill.StoredTmdbLookups(tmdb, "en", services.identity.UnansweredTmdbLookups, reads))
     // the replay: the recording's answers, each search asked through the harness's own reads
     val replay = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
-    wired(replay, reads => new IdentityDrift.SearchReads(swanLakeLookups(), reads, "en"))
+    wired(replay, reads => IdentityDrift.searchReads(swanLakeLookups(), reads, "en"))
     def filed(store: FamilyAnswerStore)(file: => Unit): Option[Set[String]] = { val at = store.version; file; store.changedSince(at) }
     // its root filed again (a film more found), then the hit's film moved
     filed(worker)(TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"),

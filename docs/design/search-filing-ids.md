@@ -394,7 +394,7 @@ its alert do (section 4, item 6).
    - `QueryFiled` deleted. `DependencyIndexSpec`'s property now decides by `Memo.clean` over the per-search filings,
      with its converse (a filing re-reads no receipt naming only another search).
    - The drift harness routes its fill's filings through an index of its own, as the worker does
-     (`IdentityDrift.SearchReads`; `IdentityDriftSpec`'s capture case holds it to the worker's stored lookups).
+     (`IdentityDrift.searchReads`, testkit's `SearchDocumentReads`; `IdentityDriftSpec`'s capture case holds it to the worker's stored lookups).
    - The what-if over all five countries; then the stamp carry or the bump.
    - Deploy and compare the agreement phase's s/day and GB/day against today's 7,400 s and 932 GB.
 3. **Clean up** (done with the switch).
