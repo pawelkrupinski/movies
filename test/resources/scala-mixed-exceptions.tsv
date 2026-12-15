@@ -77,9 +77,6 @@ clock-reads	worker/src/main/scala/services/tasks/ClaimedEnqueueReaper.scala:Clai
 clock-reads	worker/src/main/scala/services/tasks/ClaimedEnqueueReaper.scala:ClaimedEnqueueReaper.start	2026-12-10	reaper start: one real read, the tick recorder stamping the arming; the measure adds a second from the by-name `interval`, a Function0 it reads as every thunk handed to the constructor, DetailReaper.tick's clock among them	2
 clock-reads	worker/src/main/scala/services/tasks/ClaimedPeriodicTask.scala:ClaimedPeriodicTask.start	2026-12-10	periodic task start: one real read, PeriodicLoop.start stamping the arming on the tick recorder; the measure adds a second from `run`, a Function0 it reads as every thunk handed to the constructor, OutstandingQuestions.reask's clock among them	2
 clock-reads	worker/src/main/scala/services/tasks/TaskWorker.scala:TaskWorker.tick	2026-12-10	worker slot: a claim reads the clock for its lease and the handler's settlement reads it for the retry or backoff time after the handler has run, for minutes at most, so the two reads are two moments a task apart	2
-#
-# a clone group of the duplication ratchet: the copies are one shared shape, whose fix is a redesign
-copies	scrapers/src/main/scala/services/cinemas/uk/LewesDepotClient.scala|scrapers/src/main/scala/services/cinemas/uk/TaposProgrammeClient.scala	2026-12-09	constructor header: the clone is the 5-line OriginSiteClient constructor header shared by ~48 subclasses; the fix is one data-driven client, a redesign	2
 construction-io	identity/src/main/scala/services/identity/ResolveStages.scala:ResolveStages	2026-12-09	resolve wiring: builds one resolve's stage A (generation, scoring, links, families) per call inside the resolver's methods, never at boot; gathering the answers through its injected lookups IS building that stage, and a lazy split only moved the read into every stage reading it	1
 #
 # a safety instance kept: the rule's alternative would only say the same failure twice

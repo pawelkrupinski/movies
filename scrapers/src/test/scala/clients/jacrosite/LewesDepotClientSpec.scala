@@ -34,6 +34,19 @@ class LewesDepotClientSpec extends AnyFlatSpec with Matchers with OptionValues w
     requests.drop(4) should contain allOf ("/film/wicker", "/film/ebenezer", "/film/werwulf", "/film/rbo-gotterdammerung-opera")   // the calendar's, the home page's, coming up, event cinema
   }
 
+  // 67 pages at 1-1.6 s each (2026-12-15) outlast a scrape's 45 s budget, so the venue was never read once by this client:
+  // the listings are the plan, and each film page a chunk of its own.
+  it should "be scraped in chunks: the listings the plan, then one request a chunk" in {
+    val fetch   = new AskedHttpFetch("lewes-depot")
+    val chunked = new LewesDepotClient(fetch, site, UkRoster("DepotLewes"), () => at).chunkedScraper.value
+    val plan    = chunked.planChunks()
+    fetch.asked.asScala.toSeq.map(_.stripPrefix(site)) shouldBe Seq("/", "/whats-on/calendar", "/whats-on/coming-up", "/whats-on/event-cinema")
+    plan should contain ("/film/ebenezer")
+    fetch.asked.clear()
+    chunked.fetchChunk("/film/ebenezer").map(_.movie.title) shouldBe Seq("Ebenezer")
+    fetch.asked.asScala.toSeq shouldBe Seq(s"$site/film/ebenezer")
+  }
+
   it should "find the films the home page does not show, through the calendar" in {
     films.map(_.movie.title) should contain ("Wicker")
     asked.asScala.toSeq should contain (s"$site/film/wicker")
