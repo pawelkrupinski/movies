@@ -262,16 +262,20 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 # production and test (quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
 # whose score passes the design rules' `family-score`, frozen with its smells to be fixed:
 #   limit             family: a family without a row stays at or below it; each component 0
-#   family            <root FQN>, its score: 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10
-#   family-clones     <root FQN>, CPD over the family's members only (30 tokens): each group's members less one
-#   family-concepts   <root FQN>, a helper of one normalised name with similar bodies in several members: the copies less one
+#   family            <root FQN>, its score: round(100 x smell / max(judged members, 10) + 20 x bypassing / wrapping members), smell =
+#                     3 x drift + 2 x (clones + concepts) + over-limit (judged: every member but the test stubs holding no logic)
+#   family-clones     <root FQN>, CPD over the family's members only (30 tokens), copies holding logic: each member set once
+#   family-concepts   <root FQN>, a helper holding logic, of one normalised name with similar bodies in several members: each name once
 #   family-bypass     <root FQN>, members wrapping a family member that extend the bare abstraction past its forwarding base
 #   family-over-limit <root FQN>, the members' methods past a method limit
-#   family-drift      <root FQN>, test members sharing a clone or a concept with a production member (a fake re-implementing it)
+#   family-drift      <root FQN>, the clones and concepts a test member shares with a production one (a fake re-implementing it)
 # A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying `Design: <why>`;
 # a family kept on purpose is a `family` row of scala-mixed-exceptions.tsv instead (scripts/ratchet-explain family <root>
 # lists what lies behind a row).""",
-            "Review the family as one (scripts/family-report, scripts/ratchet-explain family <root>): one shared base or decorator"
+            "Each refused `family <root>` row comes with its component rows (family-bypass / -clones / -concepts /"
+            " -over-limit / -drift: the smell to fix), and the measure prints, per family past the limit, its dominant"
+            " component and the members to fix first; `scripts/ratchet-explain family <root>` lists every one."
+            " Review the family as one (scripts/family-report): one shared base or decorator"
             " for a cross-cutting concern, one classifier, fakes sharing the real logic (the writing-fakes skill), each repeated concept"
             " folded into one place -- or record it: scripts/quality-report --update, committed with a `Design: <why>` trailer."),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),

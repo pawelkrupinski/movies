@@ -19,9 +19,10 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
                                      each link of a port's chain off its forwarding base, transport built by hand or client
                                      subclassing the port: where, and what (quality.PortDecorators)
   construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
-  family <root FQN>                  a family of implementations: its score and components, then its bases, members, the
-                                     clones between members, repeated concepts, bypassing members, methods over a limit and
-                                     drifting fakes (quality.Families)
+  family <root FQN>                  a family of implementations: its score and components, its dominant component and why,
+                                     its top contributing members, then its bases, members, the clones between members,
+                                     repeated concepts, bypassing members, methods over a limit and drifting fakes
+                                     (quality.Families, quality.FamilyReport)
   fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
   datafanout <class>                 the data types counted
   databag <type>                     the types a data type references, each with its verdict
@@ -238,7 +239,9 @@ def explain_construction(key: str, lines: List[List[str]]) -> List[str]:
 
 
 # a family's findings, in the order they print, each with its heading
-FAMILY_SECTIONS = (("base", "bases"), ("forwarding-base", "forwarding bases"), ("member", "members"),
+FAMILY_SECTIONS = (("dominant", "dominant component"), ("contributor", "top contributing members"),
+                   ("branch", "branches (the family under each base)"),
+                   ("base", "bases"), ("forwarding-base", "forwarding bases"), ("member", "members"),
                    ("clone", "clones between members"), ("concept", "repeated concepts"), ("bypass", "bypassing members"),
                    ("over-limit", "methods past a limit"), ("drift", "fakes drifting from production"))
 

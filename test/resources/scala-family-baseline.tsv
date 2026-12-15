@@ -3,70 +3,42 @@
 # production and test (quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
 # whose score passes the design rules' `family-score`, frozen with its smells to be fixed:
 #   limit             family: a family without a row stays at or below it; each component 0
-#   family            <root FQN>, its score: 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10
-#   family-clones     <root FQN>, CPD over the family's members only (30 tokens): each group's members less one
-#   family-concepts   <root FQN>, a helper of one normalised name with similar bodies in several members: the copies less one
+#   family            <root FQN>, its score: round(100 x smell / max(judged members, 10) + 20 x bypassing / wrapping members), smell =
+#                     3 x drift + 2 x (clones + concepts) + over-limit (judged: every member but the test stubs holding no logic)
+#   family-clones     <root FQN>, CPD over the family's members only (30 tokens), copies holding logic: each member set once
+#   family-concepts   <root FQN>, a helper holding logic, of one normalised name with similar bodies in several members: each name once
 #   family-bypass     <root FQN>, members wrapping a family member that extend the bare abstraction past its forwarding base
 #   family-over-limit <root FQN>, the members' methods past a method limit
-#   family-drift      <root FQN>, test members sharing a clone or a concept with a production member (a fake re-implementing it)
+#   family-drift      <root FQN>, the clones and concepts a test member shares with a production one (a fake re-implementing it)
 # A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying `Design: <why>`;
 # a family kept on purpose is a `family` row of scala-mixed-exceptions.tsv instead (scripts/ratchet-explain family <root>
 # lists what lies behind a row).
-limit	family	10
+limit	family	20
 limit	family-clones	0
 limit	family-concepts	0
 limit	family-bypass	0
 limit	family-over-limit	0
 limit	family-drift	0
-family	services.auth.OauthProvider	11
-family	services.cinemas.common.CinemaScraper	374
-family	services.cinemas.common.PageReader	54
-family	services.identity.AnswerSource	103
-family	services.identity.agreement.FamilyAnswers	11
-family	services.identity.vocabulary.CatalogueAnswers	14
-family	services.identitymodel.IdentityModelMetrics	12
-family	services.movies.MovieRepositoryReader	22
-family	services.movies.SlotKeyedRows	54
-family	services.readmodel.ReadModelWriter	11
-family	services.scrapes.ScrapeArchiveReader	38
-family	services.tasks.ScrapeCostStore	12
-family	services.tasks.TaskConsumer	54
-family	services.tmdb.TmdbDocuments	42
-family	tools.HttpFetch	105
-family	tools.Stoppable	15
-family-clones	services.auth.OauthProvider	5
-family-clones	services.cinemas.common.CinemaScraper	171
-family-clones	services.cinemas.common.PageReader	22
-family-clones	services.identity.AnswerSource	31
-family-clones	services.identity.agreement.FamilyAnswers	4
-family-clones	services.identity.vocabulary.CatalogueAnswers	4
-family-clones	services.identitymodel.IdentityModelMetrics	3
-family-clones	services.movies.MovieRepositoryReader	8
-family-clones	services.movies.SlotKeyedRows	24
-family-clones	services.readmodel.ReadModelWriter	4
-family-clones	services.scrapes.ScrapeArchiveReader	11
-family-clones	services.tasks.ScrapeCostStore	3
-family-clones	services.tasks.TaskConsumer	19
-family-clones	services.tmdb.TmdbDocuments	9
-family-clones	tools.HttpFetch	34
-family-clones	tools.Stoppable	6
-family-concepts	services.cinemas.common.CinemaScraper	3
-family-concepts	services.cinemas.common.PageReader	2
-family-concepts	services.identity.AnswerSource	2
-family-bypass	services.cinemas.common.CinemaScraper	1
+family	services.identity.AnswerSource	21
+family	services.metrics.worker.CorpusMetricsCollector	40
+family	services.movies.MovieRepositoryReader	21
+family	services.movies.SlotKeyedRows	47
+family	services.tmdb.TmdbDocuments	31
+family	tools.HttpFetch	23
+family	tools.ServedPageSuite	50
+family-clones	services.identity.AnswerSource	5
+family-clones	services.metrics.worker.CorpusMetricsCollector	1
+family-clones	services.movies.MovieRepositoryReader	1
+family-clones	services.movies.SlotKeyedRows	2
+family-clones	services.tmdb.TmdbDocuments	1
+family-clones	tools.HttpFetch	7
+family-clones	tools.ServedPageSuite	1
 family-bypass	services.identity.AnswerSource	7
 family-bypass	services.movies.SlotKeyedRows	1
 family-bypass	services.tmdb.TmdbDocuments	4
 family-bypass	tools.HttpFetch	8
 family-over-limit	services.identity.AnswerSource	1
+family-over-limit	services.metrics.worker.CorpusMetricsCollector	2
 family-over-limit	services.movies.MovieRepositoryReader	3
 family-over-limit	tools.HttpFetch	2
-family-drift	services.identity.AnswerSource	4
-family-drift	services.identity.vocabulary.CatalogueAnswers	2
-family-drift	services.identitymodel.IdentityModelMetrics	2
-family-drift	services.movies.SlotKeyedRows	1
-family-drift	services.scrapes.ScrapeArchiveReader	5
-family-drift	services.tasks.ScrapeCostStore	2
-family-drift	services.tasks.TaskConsumer	5
-family-drift	services.tmdb.TmdbDocuments	5
-family-drift	tools.HttpFetch	1
+family-over-limit	tools.ServedPageSuite	3

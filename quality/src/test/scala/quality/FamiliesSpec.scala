@@ -8,8 +8,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** A family of implementations, measured as one (the owner, 2026-12-14; CLAUDE.md, "A family of implementations is reviewed as
- *  one"): a clean family scores low; one holding a repeated predicate, a fake copying the production logic and a decorator
- *  bypassing its forwarding base scores high, each finding named. */
+ *  one"): a clean family scores low however large, its canned stubs and shared constructor shape no smell ("large number of impls
+ *  doesn't need to mean its bad"); a small one holding a repeated predicate, a fake copying the production logic and a decorator
+ *  bypassing its forwarding base scores high, each finding named, its dominant component and top members said. */
 class FamiliesSpec extends AnyFlatSpec with Matchers {
 
   private def measured(sources: Families.Source*): Seq[Families.Health] =
@@ -65,27 +66,107 @@ class FamiliesSpec extends AnyFlatSpec with Matchers {
     val health = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*)
     val fetch = health.find(_.family.root.id == "tools.Fetch").get
     fetch.concepts.map(_.name) shouldBe Seq("overloaded")
-    fetch.conceptCount shouldBe 2
+    fetch.conceptCount shouldBe 1 // one concept, however many members copy it
     fetch.forwardingBases.map(_.name) shouldBe Seq("ForwardingFetch")
     fetch.bypassing.map(_.name) shouldBe Seq("Counting")
-    fetch.drifting.map(_._1.name).distinct shouldBe Seq("Counting")
+    fetch.drifting.flatMap(_.fakes.map(_.name)).distinct shouldBe Seq("Counting")
+    fetch.scenario shouldBe 1 // Empty: a canned answer
+    fetch.judged shouldBe 4
     fetch.score should be > limits.score
+    fetch.dominant shouldBe Some("family-drift")
     val rows = Families.rows(health, limits)
     rows should contain(s"family\ttools.Fetch\t${fetch.score}")
-    rows should contain allOf ("family-concepts\ttools.Fetch\t2", "family-bypass\ttools.Fetch\t1", "family-drift\ttools.Fetch\t1")
-    val explained = Families.explained(health, limits)
+    rows should contain allOf ("family-concepts\ttools.Fetch\t1", "family-bypass\ttools.Fetch\t1", s"family-drift\ttools.Fetch\t${fetch.drift}")
+    val explained = FamilyReport.explained(health, limits)
     explained.exists(l => l.startsWith("family\ttools.Fetch\tbypass\tm/src/test/scala/tools/CountingSpec.scala:")) shouldBe true
     explained.exists(l => l.startsWith("family\ttools.Fetch\tconcept\t") && l.endsWith("overloaded in 3 members")) shouldBe true
-    Families.report(health, limits).mkString("\n") should include("overloaded x3")
+    explained.exists(l => l.startsWith("family\ttools.Fetch\tdominant\t") && l.contains("drift: ")) shouldBe true
+    explained.find(_.startsWith("family\ttools.Fetch\tcontributor\t")).exists(_.contains("Counting (test)")) shouldBe true
+    FamilyReport.report(health, limits).mkString("\n") should include("| drift |")
+  }
+
+  /** A production member of the big clean family: its own constructor shape and a body of its own (`n` makes it distinct). */
+  private def scraper(n: Int) =
+    prod(s"S$n.scala", member(s"S$n", s"  def get(url: String): String = url.drop($n).take(${n * 7}).reverse\n",
+      "(source: java.net.URI, origin: String, venue: String, clock: () => java.time.Instant) extends Fetch"))
+
+  /** A spec's stub: one canned answer, the same shape in every spec. */
+  private def stub(n: Int) =
+    test(s"Stub${n}Spec.scala", member(s"Stub$n", "  def get(url: String): String = \"<html><body>canned listing page</body></html>\"\n  def more: Seq[String] = Seq(\"a\", \"b\", \"c\", \"d\", \"e\", \"f\")\n"))
+
+  "a big clean family -- many members sharing a constructor header, many canned stubs of one shape --" should "score low" in {
+    val health = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: ((1 to 40).map(scraper) ++ (1 to 20).map(stub))*)
+    val fetch = health.find(_.family.root.id == "tools.Fetch").get
+    fetch.members shouldBe 60
+    fetch.scenario shouldBe 20
+    fetch.clones shouldBe empty // the shared header and the canned stubs hold no logic
+    fetch.score should be <= limits.score
+    Families.rows(health, limits).filter(_.startsWith("family\t")) shouldBe empty
+  }
+
+  "a family doubled with the same mix of members" should "keep its score: the score is a density" in {
+    def family(copies: Int) = {
+      val pairs = (1 to copies).flatMap { k =>
+        // each pair its own predicate: other constants throughout, so the pairs share no clone with each other
+        val predicate = s"  private def busy$k(code: Int): Boolean = code == ${420 + k} || code == ${500 + k} || code == ${510 + k} || (code >= ${520 + k} && code <= ${530 + k})\n"
+        Seq(prod(s"P${k}a.scala", member(s"P${k}a", s"  def get(url: String): String = if (busy$k(url.length)) \"\" else url\n$predicate")),
+          prod(s"P${k}b.scala", member(s"P${k}b", s"  def get(url: String): String = if (busy$k(url.size)) url else \"\"\n$predicate"))) ++
+          (1 to 8).map(n => prod(s"Q$k$n.scala", member(s"Q$k$n", s"  def get(url: String): String = url.take(${k * 100 + n})\n")))
+      }
+      measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: pairs*).find(_.family.root.id == "tools.Fetch").get
+    }
+    val (single, double) = (family(1), family(2))
+    double.members shouldBe 2 * single.members
+    double.smell shouldBe 2 * single.smell
+    double.score shouldBe single.score
+  }
+
+  "a small family with one copied predicate and a fake re-implementing it" should "score high" in {
+    val members = Seq(
+      prod("m/src/main/scala/tools/A.scala", member("A", "  def get(url: String): String = if (overloaded(new RuntimeException(url))) \"\" else url\n" + overloaded)),
+      prod("m/src/main/scala/tools/B.scala", member("B", "  def get(url: String): String = if (overloaded(new IllegalStateException(url))) url else \"\"\n" + overloaded)),
+      prod("m/src/main/scala/tools/C.scala", member("C", "  def get(url: String): String = url.reverse\n")),
+      prod("m/src/main/scala/tools/D.scala", member("D", "  def get(url: String): String = url.trim\n")),
+      test("m/src/test/scala/tools/FakeSpec.scala", member("Fake", "  def get(url: String): String = if (overloaded(new Exception)) \"busy\" else url\n" + overloaded)))
+    val fetch = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*).find(_.family.root.id == "tools.Fetch").get
+    fetch.drift should be >= 1
+    fetch.score should be > limits.score
+  }
+
+  "a family migrating onto a forwarding base it just gained" should "not pass the limit on bypass alone: bypass is a share" in {
+    val wrappers = (1 to 6).map(n => prod(s"W$n.scala", member(s"W$n", s"  def get(url: String): String = delegate.get(url).take($n)\n", "(delegate: Fetch) extends Fetch")))
+    val fetch = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: wrappers*).find(_.family.root.id == "tools.Fetch").get
+    fetch.bypassing.size shouldBe 6
+    fetch.bypassShare shouldBe 1.0
+    fetch.score should be <= limits.score
+    val past = Families.Limits(5, 3, 5) // past a lower limit, the measure names the rows and the members to fix
+    FamilyReport.pastLines(Seq(fetch), past) shouldBe Seq(
+      "family tools.Fetch past 5 (rows: family 20, family-bypass 6): bypass: 6 of 6 wrapping members bypass ForwardingFetch (W1, W2); " +
+        "fix first: W1 W1.scala:3 (2), W2 W2.scala:3 (2), W3 W3.scala:3 (2)")
+  }
+
+  "a stub of canned answers" should "be scenario data; one holding a branch or a computation should not" in {
+    def logic(body: String) =
+      Families.read(test("m/src/test/scala/tools/X.scala", member("X", body))).toOption.get.find(_.name == "X").get.scenario
+    logic("  def get(url: String): String = ???\n") shouldBe true
+    logic("  def get(url: String): String = \"canned\"\n  val pages = Map(\"a\" -> Seq(1, 2), \"b\" -> Nil)\n") shouldBe true
+    logic("  def get(url: String): String = if (url.isEmpty) \"\" else url\n") shouldBe false
+    logic("  def get(url: String): String = url + \"/\"\n") shouldBe false
   }
 
   "two members sharing a block of 30 tokens" should "be a clone between members, a fake's a drift" in {
-    val block = "    val parts = url.split('/').toList.filter(_.nonEmpty).map(_.trim.toLowerCase(java.util.Locale.ROOT)).distinct.sorted.mkString(\"|\")\n"
+    val block = "    val parts = url.split('/').toList.filter(p => p.nonEmpty && p != \"..\").map(_.trim.toLowerCase(java.util.Locale.ROOT)).distinct.sorted.mkString(\"|\")\n"
     val members = (1 to 3).map(n => prod(s"C$n.scala", member(s"C$n", s"  def get(url: String): String = {\n${block}    parts.take($n)\n  }\n"))) :+
       test("m/src/test/scala/tools/Copy.scala", member("Copy", s"  def get(url: String): String = {\n${block}    parts\n  }\n"))
     val fetch = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*).find(_.family.root.id == "tools.Fetch").get
-    fetch.cloneCount shouldBe 3
-    fetch.drift shouldBe 1
+    fetch.clones should not be empty
+    fetch.drift should be >= 1
+  }
+
+  "a block every member shares that holds no logic" should "be no clone: the family's shape, not a copy" in {
+    val header = "    val parts = url.split('/').toList.map(_.trim).map(_.toLowerCase(java.util.Locale.ROOT)).distinct.sorted.mkString(\"|\")\n"
+    val members = (1 to 4).map(n => prod(s"H$n.scala", member(s"H$n", s"  def get(url: String): String = {\n${header}    parts.take($n)\n  }\n")))
+    measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*).find(_.family.root.id == "tools.Fetch").get.clones shouldBe empty
   }
 
   "a registry" should "be no family: its members hold values, not behaviour" in {

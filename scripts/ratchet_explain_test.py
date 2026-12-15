@@ -119,6 +119,21 @@ class Reading(unittest.TestCase):
             "    w/B.scala:6  in a.Boot$#<clinit>\n      a.Boot$#load -> java.nio.file.Files#readAllBytes",
             "limit: 0", "baseline: 2 (frozen)", "exception: none"], lines)
 
+    def test_a_family_names_its_dominant_component_and_top_members_first(self) -> None:
+        rows = "\n".join([
+            "family\tt.Fetch\tscore\tt/Fetch.scala:3\t14: smell 14 over 10 judged of 40 members",
+            "family\tt.Fetch\tmember\tt/A.scala:1\tA (production)",
+            "family\tt.Fetch\tdominant\tt/Fetch.scala:3\tconcepts: 4 helpers repeated across members (overloaded x3)",
+            "family\tt.Fetch\tcontributor\tt/A.scala:1\tA (production): 6 points",
+        ]) + "\n"
+        code, lines = explained("family", "t.Fetch", {"explain.tsv": rows}, "limit\tfamily\t10\nfamily\tt.Fetch\t14\n")
+        self.assertEqual(0, code)
+        self.assertEqual([
+            "family t.Fetch: score 14: smell 14 over 10 judged of 40 members",
+            "  dominant component (1):", "    t/Fetch.scala:3  concepts: 4 helpers repeated across members (overloaded x3)",
+            "  top contributing members (1):", "    t/A.scala:1  A (production): 6 points",
+            "  members (1):", "    t/A.scala:1  A (production)"], lines[:7])
+
     def test_a_key_that_is_no_row_names_the_candidates_and_exits_1(self) -> None:
         code, lines = explained("mixed", "Sweep", {"explain.tsv": EXPLAIN + f"mixed\t{KEY}2\tdecision\tx:1\tif\n"})
         self.assertEqual(1, code)

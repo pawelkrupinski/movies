@@ -4,6 +4,7 @@ import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.prettyprinters.XtensionSyntax
 import scala.meta.tokens.Token
+import scala.meta.transversers.XtensionCollectionLikeUI
 
 /**
  * A FAMILY OF IMPLEMENTATIONS, REVIEWED AS ONE (the owner, 2026-12-14: "whenever a class is complex enough, its implementations
@@ -22,23 +23,31 @@ import scala.meta.tokens.Token
  * A family is measured when it has `family-min` members (test/resources/design-rules.tsv), or `family-min-cloned` when two of
  * them share a clone. Its components:
  *
- *   members     its concrete implementations, production and test
+ *   members     its concrete implementations, production and test; JUDGED, all but the scenario-data stubs (below)
  *   clones      CPD over the family's members only, at [[CloneTokens]] tokens (lower than the global 50): every group spanning
- *               two members or more, counted by the members it spans less one
- *   concepts    a helper (a def that overrides nothing the family declares, of [[HelperTokens]] tokens or more) whose
+ *               two members or more whose copied lines hold logic ([[logicLines]]: a shared constructor header is the family's shape, no
+ *               clone), the groups spanning the same members one clone (CPD cuts an edited copy into several)
+ *   concepts    a helper (a def that overrides nothing the family declares, of [[HelperTokens]] tokens or more, holding logic) whose
  *               normalised name ([[normalised]]) is in two members or more with similar bodies (token-bigram Jaccard at least
- *               [[Similar]]): the members holding a copy, less one, summed over the names -- a fifth `isOverload`, a third
- *               `fileFor`
+ *               [[Similar]]), each name once -- `isOverload` in five members, `fileFor` in three
  *   bypass      members wrapping another member (a constructor parameter, or an abstract member, of the family's type) that
  *               extend the bare abstraction while the family has a FORWARDING BASE (an abstract base that wraps one)
  *   over-limit  the members' methods past the method limits (cognitive, cyclomatic, method-lines: QualityReport.MethodLimits)
- *   drift       test members (a spec's stub, a testkit fake) sharing a clone or a concept with a production member: a fake
- *               re-implementing the real logic
+ *   drift       the clone groups and concepts a test member (a spec's stub, a testkit fake) shares with a production member: a
+ *               fake re-implementing the real logic, each shape once
  *
- *   SCORE = 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10   (integer division)
+ * Clones and concepts count DISTINCT shapes (a group once, a concept once, however many members repeat it), and a test member
+ * holding no logic -- SCENARIO DATA, a stub of canned answers, data literals or `???` ([[logicLines]]) -- is read for none of
+ * them: a big family repeating one harmless shape is no worse than a small one (the owner, 2026-12-14: "large number of impls
+ * doesn't need to mean its bad"). The score is the smell's DENSITY:
  *
- * Drift weighs most (tests pass while the real code is broken), then the copies and the bypasses (the concept written twice),
- * then the over-limit methods (already held one by one), and the number of members a little (numerous is a smell, a cheap one).
+ *   SMELL = 3 x drift + 2 x (clones + concepts) + over-limit
+ *   SCORE = round(100 x SMELL / max(judged members, 10) + 20 x bypassing / wrapping)
+ *           judged = production members + test members holding logic; wrapping = the members wrapping the family's type
+ *
+ * smell points per 100 judged members: a family doubled with the same mix of members keeps its score, and one under 10
+ * members is read as 10, so its few shapes are not magnified. Bypass is scored as a SHARE of the wrappers, at most 20, so a
+ * family migrating onto a forwarding base it just gained does not spike past the limit; its `family-bypass` row holds the count.
  * A family whose score passes the `family-score` limit is a `family <root FQN>` row of test/resources/scala-family-baseline.tsv
  * with a `family-<component>` row for each smell component, every one frozen and only falling (scripts/ci/quality_ratchet.py's
  * `family` ratchet).
@@ -58,7 +67,7 @@ object Families {
   /** The limits, as test/resources/design-rules.tsv holds them (`limit<TAB>family-...<TAB><value><TAB>scala`). */
   final case class Limits(minimum: Int, minimumCloned: Int, score: Int)
   object Limits {
-    val Default: Limits = Limits(5, 3, 10)
+    val Default: Limits = Limits(5, 3, 20)
 
     /** The design rules table's family limits, the defaults for any it lacks. */
     def of(rulesTable: Seq[String]): Limits = {
@@ -78,8 +87,8 @@ object Families {
     def isAbstract: Boolean = this == Trait || this == AbstractClass
   }
 
-  /** A helper def of a type: its name, line and body tokens. */
-  final case class Helper(name: String, line: Int, tokens: Seq[String])
+  /** A helper def of a type: its name, first and last line and body tokens. */
+  final case class Helper(name: String, line: Int, endLine: Int, tokens: Seq[String])
 
   /** One method of a type past a method limit: its name, line and what it passes. */
   final case class OverLimit(name: String, line: Int, what: String)
@@ -93,8 +102,12 @@ object Families {
    *  source imports (`a.b.C`, `a.b.*`). */
   final case class TypeDef(id: String, name: String, scope: Seq[String], path: String, startLine: Int, endLine: Int, shape: Shape,
                            openness: Openness, production: Boolean, parents: Seq[String], wrapped: Seq[String], abstractMembers: Int,
-                           declared: Set[String], helpers: Seq[Helper], overLimit: Seq[OverLimit], imports: Seq[String], defs: Int) {
+                           declared: Set[String], helpers: Seq[Helper], overLimit: Seq[OverLimit], imports: Seq[String], defs: Int,
+                           logicLines: Seq[Int] = Nil) {
     def where: String = s"$path:$startLine"
+
+    /** A test member holding no logic is SCENARIO DATA: canned answers, never a smell ([[logicLines]]). */
+    def scenario: Boolean = !production && logicLines.isEmpty
   }
 
   // ── reading a source ──
@@ -151,15 +164,28 @@ object Families {
       case d: Defn.Val => d.pats.map(_.syntax).mkString
     }.toSet
     val helpers = stats.collect {
-      case d: Defn.Def if !d.mods.exists(_.is[Mod.Override]) => Helper(d.name.value, d.pos.startLine + 1, tokensOf(d.body))
+      case d: Defn.Def if !d.mods.exists(_.is[Mod.Override]) => Helper(d.name.value, d.pos.startLine + 1, d.pos.endLine + 1, tokensOf(d.body))
     }
     val inside = methods.filter(m => m.startLine > start && m.endLine <= end && m.owner.split('.').lastOption.contains(name) || (name.isEmpty && m.startLine > start && m.endLine <= end))
     val over = inside.flatMap(m => passed(m).map(what => OverLimit(m.name, m.startLine, what)))
     val id = if (name.isEmpty) s"${source.path}:$start" else (pkg ++ owners :+ name).mkString(".")
     TypeDef(id, name, pkg ++ owners, source.path, start, end, shape, if (closed) Openness.Closed else Openness.Open, source.production,
       templ.inits.map(i => typeName(i.tpe)), constructed ++ abstractDecls.map { case (_, t) => typeName(t) }, abstractDecls.size, declared,
-      helpers, over, imports, stats.count(_.is[Defn.Def]))
+      helpers, over, imports, stats.count(_.is[Defn.Def]), logicLines(templ))
   }
+
+  /** The infix operators that build data rather than compute: a map entry's arrow, a list's cons. */
+  private val DataOperators = Set("->", "→", "::", "+:", ":+")
+
+  /** The lines (1-based) where a body holds LOGIC, by its structure: a branch (`if`, a `match` or partial function and each of
+   *  their cases, `try`), a loop (`while`, `do`, `for`), or a computation (an infix operator other than the data-building ones:
+   *  `+`, `==`, `&&`, `contains`, ...). A body of literals, constructor calls, references and `???` -- a stub returning canned
+   *  answers, or a constructor header handing its parameters on -- holds none. */
+  def logicLines(body: Tree): Seq[Int] = body.collect {
+    case t @ (_: Term.If | _: Term.Match | _: Term.Try | _: Term.TryWithHandler | _: Term.PartialFunction | _: Term.While | _: Term.Do |
+              _: Term.For | _: Term.ForYield | _: Case) => t.pos.startLine + 1
+    case i: Term.ApplyInfix if !DataOperators(i.op.value) => i.op.pos.startLine + 1
+  }.distinct.sorted
 
   /** What a method passes of the method limits, said as `cognitive 14`; none when it passes none. */
   private def passed(m: MethodMeasures.Method): Seq[String] =
@@ -306,48 +332,103 @@ object Families {
 
   // ── measuring a family ──
 
-  /** One clone group between members: its tokens and the members it spans (each `id`, with the lines of its copy). */
+  /** One clone between members: its tokens and the members it spans (each `id`, with the lines of its copy). CPD cuts one copied
+   *  region into several groups where the copy was edited, so the groups spanning the same members are one clone ([[merged]]):
+   *  a client copied from another is one smell, not 25. */
   final case class SharedClone(tokens: Int, copies: Seq[(TypeDef, Int, Int)]) {
     def members: Seq[TypeDef] = copies.map(_._1).distinct
+
+    /** Whether every copy's lines hold logic ([[logicLines]]): a shared constructor header or signature is a family's common
+     *  shape, no copy of its logic (every copy, as a line holding logic past a clone's last token marks only that copy). */
+    def holdsLogic: Boolean = copies.forall { case (t, from, to) => t.logicLines.exists(l => l >= from && l <= to) }
   }
+
+  /** The clone groups spanning the same members, each set one clone (its tokens summed, its copies joined), in source order. */
+  def merged(groups: Seq[SharedClone]): Seq[SharedClone] =
+    groups.groupBy(_.members.map(_.id).toSet).values.map(same => SharedClone(same.map(_.tokens).sum, same.flatMap(_.copies)))
+      .toSeq.sortBy(c => c.copies.headOption.map { case (t, from, _) => (t.path, from) })
 
   /** One concept written in several members: its normalised name and each member's helper. */
   final case class Concept(name: String, copies: Seq[(TypeDef, Helper)]) {
     def members: Seq[TypeDef] = copies.map(_._1).distinct
   }
 
-  /** A family's measure: each component, what lies behind it, and the score. */
+  /** One smell shape a test member shares with a production one (a clone group or a concept): a fake re-implementing the real
+   *  logic. Counted once per shape, however many fakes copy it. */
+  final case class Drift(shape: String, fakes: Seq[TypeDef], production: Seq[TypeDef])
+
+  /** A family's measure: each component, what lies behind it, and the score. Every component counts DISTINCT shapes -- a clone
+   *  group once, a concept once, however many members repeat it -- and the score is their density over the JUDGED members (the
+   *  production ones and the test ones holding logic; scenario-data stubs are no smell and dilute nothing): the owner,
+   *  2026-12-14, "large number of impls doesn't need to mean its bad". */
   final case class Health(family: Family, clones: Seq[SharedClone], concepts: Seq[Concept], bypassing: Seq[TypeDef],
-                          forwardingBases: Seq[TypeDef], overLimit: Seq[(TypeDef, OverLimit)], drifting: Seq[(TypeDef, TypeDef, String)]) {
+                          forwardingBases: Seq[TypeDef], overLimit: Seq[(TypeDef, OverLimit)], drifting: Seq[Drift],
+                          wrapping: Seq[TypeDef] = Nil) {
     def members: Int = family.members.size
     def production: Int = family.members.count(_.production)
-    def cloneCount: Int = clones.map(_.members.size - 1).sum
-    def conceptCount: Int = concepts.map(_.members.size - 1).sum
-    def drift: Int = drifting.map(_._1).distinct.size
+    def scenario: Int = family.members.count(_.scenario)
+    def judged: Int = members - scenario
+    def cloneCount: Int = clones.size
+    def conceptCount: Int = concepts.size
+    def drift: Int = drifting.size
 
     /** The components that are smells, by row kind: each frozen and only falling. */
     def components: Seq[(String, Int)] = Seq("family-clones" -> cloneCount, "family-concepts" -> conceptCount,
       "family-bypass" -> bypassing.size, "family-over-limit" -> overLimit.size, "family-drift" -> drift)
 
-    /** 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10. */
-    def score: Int = 3 * drift + 2 * (cloneCount + conceptCount + bypassing.size) + overLimit.size + members / 10
+    /** Each density component's points: its count times its [[Weights]] (bypass is a share, [[contributions]]). */
+    def points: Seq[(String, Int)] = components.filterNot(_._1 == "family-bypass").map { case (kind, n) => kind -> n * Weights(kind) }
+
+    /** The family's smell points: 3 x drift + 2 x (clones + concepts) + over-limit. */
+    def smell: Int = points.map(_._2).sum
+
+    /** The share of the members wrapping the family's type that bypass its forwarding base (0 with none). */
+    def bypassShare: Double = if (wrapping.isEmpty) 0.0 else bypassing.size.toDouble / wrapping.size
+
+    /** What each component adds to the score: a density component its points per [[PerMembers]] judged members (a family
+     *  smaller than [[DensityFloor]] read as that large); bypass its SHARE times [[BypassWeight]], so a family migrating onto a
+     *  new forwarding base -- every wrapper bypassing it the day it lands -- never passes the limit on bypass alone. */
+    def contributions: Seq[(String, Double)] =
+      points.map { case (kind, p) => kind -> p.toDouble * PerMembers / math.max(judged, DensityFloor) } :+ ("family-bypass" -> BypassWeight * bypassShare)
+
+    /** The score: the contributions summed, rounded. */
+    def score: Int = math.round(contributions.map(_._2).sum).toInt
+
+    /** The component adding the most to the score; none when the family has no smell. */
+    def dominant: Option[String] = contributions.filter(_._2 > 0).sortBy(-_._2).headOption.map(_._1)
   }
 
-  /** The family's measure. `clonesOf` finds the clone groups among the members' texts (`id -> text`, every other line blank). */
+  /** What a family whose every wrapper bypasses its forwarding base adds to its score: at the `family-score` limit, not past it, so a
+   *  migration in flight is held by its `family-bypass` row (the count, only falling), not refused as a new family. */
+  val BypassWeight = 20.0
+
+  /** Each component's weight in the smell: drift most (tests pass while the real code is broken), then a shape written twice
+   *  (a clone, a concept, a bypassing decorator), then a method past a limit (already held one by one). */
+  val Weights: Map[String, Int] = Map("family-drift" -> 3, "family-clones" -> 2, "family-concepts" -> 2, "family-over-limit" -> 1)
+
+  /** The score is the smell per this many judged members. */
+  val PerMembers = 100
+
+  /** A family is read as at least this many judged members, so a small one's few shapes are not magnified. */
+  val DensityFloor = 10
+
+  /** The family's measure. `clonesOf` finds the clone groups among the members' texts (`id -> text`, every other line blank).
+   *  Scenario-data members (a test stub of canned answers) are left out of the clones and the concepts. */
   def health(family: Family, sources: Map[String, String], clonesOf: Seq[(String, String)] => Seq[Clones.Group]): Health = {
-    val types = family.bases ++ family.members
+    val types = family.bases ++ family.members.filterNot(_.scenario)
     // CPD reads a `.scala` name only: each type's text goes in as `<n>.scala`, read back by its number
     val read = types.filterNot(nestedInAnother(_, types)).flatMap(t => sources.get(t.path).map(text => t -> spanned(text, t.startLine, t.endLine)))
     val byName = read.zipWithIndex.map { case ((t, _), n) => s"$n.scala" -> t }.toMap
-    val clones = clonesOf(read.zipWithIndex.map { case ((_, text), n) => s"$n.scala" -> text })
-      .map(g => SharedClone(g.tokens, g.copies.map(c => (byName(c.path), c.startLine, c.endLine)))).filter(_.members.size > 1)
+    val groups = clonesOf(read.zipWithIndex.map { case ((_, text), n) => s"$n.scala" -> text })
+      .map(g => SharedClone(g.tokens, g.copies.map(c => (byName(c.path), c.startLine, c.endLine)))).filter(c => c.members.size > 1 && c.holdsLogic)
+    val clones = merged(groups)
     val concepts = conceptsOf(types, family.contract)
     val forwarding = family.bases.filter(b => wraps(b, family))
     val forwarded = forwarding.flatMap(b => descendantsWithin(b, family)).toSet
-    val bypassing = if (forwarding.isEmpty) Nil else family.members.filter(m => wraps(m, family) && !forwarded(m))
+    val wrapping = if (forwarding.isEmpty) Nil else family.members.filter(m => wraps(m, family))
+    val bypassing = wrapping.filterNot(forwarded)
     val over = family.members.flatMap(m => m.overLimit.map(m -> _))
-    val drifting = driftOf(clones, concepts)
-    Health(family, clones, concepts, bypassing, forwarding, over, drifting)
+    Health(family, clones, concepts, bypassing, forwarding, over, driftOf(clones, concepts), wrapping)
   }
 
   /** A type inside another of the family (an anonymous stub inside a member) is read as part of it, never twice. */
@@ -367,7 +448,7 @@ object Families {
   }
 
   /** The family's types reaching `base` (itself included), by their written parents' names. */
-  private def descendantsWithin(base: TypeDef, family: Family): Seq[TypeDef] = {
+  private[quality] def descendantsWithin(base: TypeDef, family: Family): Seq[TypeDef] = {
     val all = family.bases ++ family.members
     @annotation.tailrec def walk(frontier: Set[String], found: Set[TypeDef]): Set[TypeDef] = {
       val next = all.filter(t => !found(t) && t.parents.exists(p => frontier(p) || frontier(p.split('.').last)))
@@ -379,12 +460,12 @@ object Families {
   /** A helper's normalised name: lowercase letters and digits only (`isOverload`, `is_overload` and `IsOverload` are one). */
   def normalised(name: String): String = name.toLowerCase(java.util.Locale.ROOT).filter(_.isLetterOrDigit)
 
-  /** The concepts written in two members or more: a helper of a name the contract does not declare, long enough, its body
-   *  similar to another member's helper of that name. */
+  /** The concepts written in two members or more: a helper of a name the contract does not declare, long enough and holding
+   *  logic ([[logicLines]]), its body similar to another member's helper of that name. */
   def conceptsOf(types: Seq[TypeDef], contract: Set[String]): Seq[Concept] = {
     val helpers = for {
       t <- types
-      h <- t.helpers if h.tokens.size >= HelperTokens && !contract(h.name)
+      h <- t.helpers if h.tokens.size >= HelperTokens && !contract(h.name) && t.logicLines.exists(l => l >= h.line && l <= h.endLine)
     } yield (normalised(h.name), t, h)
     helpers.groupBy(_._1).toSeq.sortBy(_._1).flatMap { case (name, all) =>
       val similar = all.filter { case (_, t, h) => all.exists { case (_, o, g) => o != t && similarity(h.tokens, g.tokens) >= Similar } }
@@ -400,19 +481,20 @@ object Families {
     if (union == 0) 0.0 else (x & y).size.toDouble / union
   }
 
-  /** Each test member sharing a clone or a concept with a production member: (the test member, the production one, how). */
-  private def driftOf(clones: Seq[SharedClone], concepts: Seq[Concept]): Seq[(TypeDef, TypeDef, String)] = {
-    def pairs(members: Seq[TypeDef], how: String): Seq[(TypeDef, TypeDef, String)] =
-      for { t <- members if !t.production; p <- members if p.production } yield (t, p, how)
-    (clones.flatMap(c => pairs(c.members, s"clone of ${c.tokens} tokens")) ++ concepts.flatMap(c => pairs(c.members, s"concept ${c.name}")))
-      .distinctBy(d => (d._1.id, d._2.id))
+  /** Each clone group or concept spanning a test member and a production one: one drift, however many fakes hold it. */
+  private def driftOf(clones: Seq[SharedClone], concepts: Seq[Concept]): Seq[Drift] = {
+    val shapes = clones.map(c => s"clone of ${c.tokens} tokens" -> c.members) ++ concepts.map(c => s"concept ${c.name}" -> c.members)
+    shapes.flatMap { case (shape, members) =>
+      val (production, fakes) = members.partition(_.production)
+      if (production.nonEmpty && fakes.nonEmpty) Some(Drift(shape, fakes, production)) else None
+    }
   }
 
   /** Whether a family is measured: `family-min` members, or `family-min-cloned` when two of them share a clone. */
   def measured(h: Health, limits: Limits): Boolean =
     h.members >= limits.minimum || (h.members >= limits.minimumCloned && h.clones.nonEmpty)
 
-  // ── the rows, the report and the explanation ──
+  // ── the rows (the report and the explanation: FamilyReport) ──
 
   /** The limit rows, then each family past the score limit: its score, and each smell component with a value. */
   def rows(healths: Seq[Health], limits: Limits): Seq[String] =
@@ -428,46 +510,7 @@ object Families {
 
   /** The measured families, worst first: the work list. */
   def ranked(healths: Seq[Health], limits: Limits): Seq[Health] =
-    healths.filter(measured(_, limits)).sortBy(h => (-h.score, h.family.root.id))
-
-  /** The top families with their components (`scripts/family-report`). */
-  def report(healths: Seq[Health], limits: Limits, shown: Int = 10): Seq[String] = {
-    val all = ranked(healths, limits)
-    Seq("", "## Families of implementations", "",
-      s"${all.size} families of ${limits.minimum}+ members (${limits.minimumCloned}+ when two share a clone); ${past(healths, limits).size} past the score limit ${limits.score}.",
-      "Score = 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10.", "",
-      "| family | score | members (prod/test) | clones | concepts | bypass | over-limit | drift | worst |", "|---|---|---|---|---|---|---|---|---|") ++
-      all.take(shown).map { h =>
-        s"| `${h.family.root.id}` | ${h.score} | ${h.members} (${h.production}/${h.members - h.production}) | ${h.cloneCount} | ${h.conceptCount} | " +
-          s"${h.bypassing.size} | ${h.overLimit.size} | ${h.drift} | ${worst(h)} |"
-      }
-  }
-
-  /** The family's worst findings, said briefly: the repeated concepts' names first, then the clones and the drifting fakes. */
-  def worst(h: Health): String = {
-    val concepts = h.concepts.sortBy(c => -c.members.size).take(4).map(c => s"${c.name} x${c.members.size}")
-    val drift = h.drifting.map(_._1.name).filter(_.nonEmpty).distinct.take(2).map(n => s"fake $n")
-    val bypass = h.bypassing.take(2).map(b => s"bypass ${if (b.name.isEmpty) b.where else b.name}")
-    (concepts ++ drift ++ bypass).mkString(", ")
-  }
-
-  /** One `family<TAB><root><TAB><what><TAB><where><TAB><detail>` line for each finding behind a measured family's row
-   *  (scripts/ratchet-explain family <root>). */
-  def explained(healths: Seq[Health], limits: Limits): Seq[String] =
-    ranked(healths, limits).flatMap { h =>
-      val key = h.family.root.id
-      def line(what: String, where: String, detail: String) = s"family\t$key\t$what\t$where\t$detail"
-      def label(t: TypeDef) = if (t.name.isEmpty) s"new ${t.parents.mkString(" with ")}" else t.id
-      Seq(line("score", h.family.root.where, s"${h.score}: ${h.members} members (${h.production} production), clones ${h.cloneCount}, " +
-        s"concepts ${h.conceptCount}, bypass ${h.bypassing.size}, over-limit ${h.overLimit.size}, drift ${h.drift}")) ++
-        h.family.bases.map(b => line(if (h.forwardingBases.contains(b)) "forwarding-base" else "base", b.where, b.id)) ++
-        h.family.members.map(m => line("member", m.where, s"${label(m)} (${if (m.production) "production" else "test"})")) ++
-        h.clones.map(c => line("clone", c.copies.map { case (t, from, to) => s"${t.path}:$from-$to" }.mkString(" "), s"${c.tokens} tokens over ${c.members.size} members")) ++
-        h.concepts.map(c => line("concept", c.copies.map { case (t, helper) => s"${t.path}:${helper.line}" }.mkString(" "), s"${c.name} in ${c.members.size} members")) ++
-        h.bypassing.map(b => line("bypass", b.where, s"${label(b)} wraps the family's type but extends ${b.parents.mkString(", ")}, not ${h.forwardingBases.map(_.name).mkString(" / ")}")) ++
-        h.overLimit.map { case (t, o) => line("over-limit", s"${t.path}:${o.line}", s"${label(t)}.${o.name}: ${o.what}") } ++
-        h.drifting.map { case (t, p, how) => line("drift", t.where, s"${label(t)} (test) and ${label(p)} (production): $how") }
-    }
+    healths.filter(measured(_, limits)).sortBy(h => (-h.score, -h.smell, h.family.root.id))
 
   /** Every source a family is read from: the deployed modules' production Scala, then the test trees and the kits'. */
   def sources(root: java.nio.file.Path): Seq[Source] =
@@ -502,11 +545,12 @@ object Families {
     val limits = Limits.of(lines(root.resolve("test/resources/design-rules.tsv")))
     val (healths, unread) = measure(sources(root), readAll)
     options.get("--rows").foreach(write(_, rows(healths, limits)))
-    options.get("--explain").foreach(write(_, explained(healths, limits)))
+    options.get("--explain").foreach(write(_, FamilyReport.explained(healths, limits)))
     val shown = options.get("--top").flatMap(_.toIntOption).getOrElse(10)
-    options.get("--report").foreach(write(_, report(healths, limits, shown)))
+    options.get("--report").foreach(write(_, FamilyReport.report(healths, limits, shown)))
     println(s"families: ${healths.size} abstractions, ${ranked(healths, limits).size} families measured, ${past(healths, limits).size} past ${limits.score}, " +
       s"${unread.size} sources unread, ${(System.nanoTime - started) / 1000000} ms")
+    FamilyReport.pastLines(healths, limits).foreach(println)
   }
 
   private def lines(p: java.nio.file.Path): Seq[String] =

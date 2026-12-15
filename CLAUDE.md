@@ -749,20 +749,29 @@ stub reaching it, production and test (`*/src/{main,test,it,page}`, testkit, itk
 one. One member set under several roots is one family. A registry is no family: most of its members hold no def (a venue
 roster, a source's cases). The smell lives in the family, not the file: HttpFetch's ~160 implementations held five failure
 classifiers, six request journals, four gap leaves and four outcome memories while every file passed every per-file measure.
-Its measures (`quality.Families`):
-- its MEMBERS;
-- CLONES: CPD over its members only, at 30 tokens;
-- repeated CONCEPTS: a helper of one normalised name with similar bodies in several members (a fifth `isOverload`);
+Its measures (`quality.Families`), each counting DISTINCT shapes that hold LOGIC (a branch, a loop, a computation):
+- its MEMBERS, JUDGED all but the scenario-data stubs (a test member of canned answers, data literals or `???` is no smell);
+- CLONES: CPD over its members only, at 30 tokens, a member set once (a shared constructor header is the family's shape, no clone);
+- repeated CONCEPTS: a helper of one normalised name with similar bodies in several members, once per name (`isOverload` in five);
 - BYPASS: a member wrapping the family's type that extends the bare abstraction while a forwarding base exists;
 - OVER-LIMIT methods;
-- DRIFT: a test member sharing a clone or concept with a production one (a fake re-implementing the real logic).
+- DRIFT: a clone or concept a test member shares with a production one (a fake re-implementing the real logic).
 
-SCORE = 3 x drift + 2 x (clones + concepts + bypass) + over-limit + members / 10. Fix it as a family: one shared base or
-decorator per cross-cutting concern (for a registered port, "A port's cross-cutting concerns are decorators" holds each link), one classifier, fakes sharing the real logic (`writing-fakes`), each repeated concept
+**A family is judged by its smell DENSITY, not its size** (the owner, 2026-12-14: "do you distinguish between healthy family
+hierarchies and unhealthy ones? large number of impls doesn't need to mean its bad"): SMELL = 3 x drift + 2 x (clones + concepts)
++ over-limit, and SCORE = round(100 x SMELL / max(judged members, 10) + 20 x bypassing / wrapping members), smell points per 100
+judged members -- a family doubled with the same mix keeps its score, a big one repeating one harmless shape stays low
+(CinemaScraper's 245 members score 3), a small one with one copied predicate and a fake copying it scores high. Bypass counts as a
+SHARE of the wrappers, at most 20, so a family migrating onto a forwarding base it just gained never passes the limit on bypass
+alone; its `family-bypass` row holds the count while the migration finishes. A refused row is printed with its component rows,
+dominant component and the members to fix first. `scripts/family-report` and `scripts/ratchet-explain
+family <root>` name each family's dominant component, why, its top contributing members and its branches (the family under each
+base). Fix it as a family: one shared base or decorator per cross-cutting concern (for a registered port, "A port's cross-cutting
+concerns are decorators" holds each link), one classifier, fakes sharing the real logic (`writing-fakes`), each repeated concept
 folded into one place. Good: `final class Counting(delegate: HttpFetch) extends ForwardingHttpFetch(delegate)` over the one
 request journal, and one failure classifier every layer reads. Bad: a spec-local `class Counting(d: HttpFetch) extends HttpFetch`
 with its own `isOverload` copied from `RetryingHttpFetch`. Enforced: a family of `family-min` members (5), or `family-min-cloned`
-(3) when two share a clone (`design-rules.tsv`), past `family-score` (10) is a `family <root FQN>` row of
+(3) when two share a clone (`design-rules.tsv`), past `family-score` (20) is a `family <root FQN>` row of
 `test/resources/scala-family-baseline.tsv` beside its `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` rows,
 frozen 2026-12-14 and only falling (the fall lock). A new family past the limit, or a row rising, needs `Design: <why>`. A family
 kept on purpose is a dated `family` row of `scala-mixed-exceptions.tsv` under `Design:`, which keeps its components too.

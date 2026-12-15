@@ -109,15 +109,16 @@ object QualityReport {
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report) ++
-      Families.report(families, familyLimits)))
+      FamilyReport.report(families, familyLimits)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
     options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++ ListIdioms.explained(listIdioms) ++
       TypedIds.explained(measurement.stringIds) ++ HandJson.explained(measurement.handJson) ++ PortDecorators.explained(ports) ++
-      construction.toSeq.flatMap(ConstructionIo.explained) ++ Families.explained(families, familyLimits)))
+      construction.toSeq.flatMap(ConstructionIo.explained) ++ FamilyReport.explained(families, familyLimits)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +
       s"${Families.past(families, familyLimits).size} families past ${familyLimits.score}, " +
       s"${(System.nanoTime - started) / 1000000} ms")
+    FamilyReport.pastLines(families, familyLimits).foreach(println)
   }
 
   /** The mixed methods of the effect sites file `effects`, and the design rules table's `mixed-cyclomatic` limit. */

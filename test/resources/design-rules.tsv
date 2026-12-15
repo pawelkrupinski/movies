@@ -52,11 +52,14 @@ limit	databag	9	scala py
 limit	datafanout	15	scala py
 # A family of implementations is reviewed as one (the owner, 2026-12-14; quality.Families, Families.Limits checked equal to these
 # by FamiliesSpec): an open abstraction is measured as a family with `family-min` implementations (`family-min-cloned` when two
-# of them share a clone), and a family whose score passes `family-score` is a frozen `family` row (scala-family-baseline.tsv).
+# of them share a clone), and a family whose score -- its smell points per 100 judged members, a density, not a total -- passes
+# `family-score` is a frozen `family` row (scala-family-baseline.tsv). 20 sits above a family of 10 members or fewer holding one
+# logic clone (exactly 20) and the large clean ones (CinemaScraper 3, its SingleSiteScraper branch 2), below the smelly ones
+# (TmdbDocuments 31, HttpFetch 23, AnswerSource 21 on 2026-12-15); a bypass share alone adds at most 20, so never passes it.
 # Scala is measured; Python Protocol/ABC and TS interfaces are not yet.
 limit	family-min	5	scala
 limit	family-min-cloned	3	scala
-limit	family-score	10	scala
+limit	family-score	20	scala
 # THE SHELL MIGRATION GATE (the owner, 2026-11-28: "bash gets migrated to python whenever it gets complex enough";
 # scripts/design-rules/shell_gate.py): bash is measured, never ratcheted -- a shell tool past one of these is migrated.
 # The equivalents of the limits above: a file's code lines (the analysis's 40-150 "moderate" band's top), a body's
