@@ -10,7 +10,7 @@ let
   # a version and four hashes -- nothing is built. When nixpkgs catches up, drop this and go
   # back to `pkgs.mongodb-ce`. MongoServerVersionParitySpec reads this literal and holds the
   # CI/local `mongo:<tag>` containers to it.
-  mongodbVersion = "8.3.17";
+  mongodbVersion = "8.3.18";
   mongodbCe = pkgs.mongodb-ce.overrideAttrs (finalAttrs: previous: {
     version = mongodbVersion;
     __intentionallyOverridingVersion = true;
@@ -18,19 +18,19 @@ let
       sources = {
         "x86_64-linux" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2404-${mongodbVersion}.tgz";
-          hash = "sha256-INMCcoPwhWmslQQrQ9PLUqwcOwkuWvByc6t8iTeK+Po=";
+          hash = "sha256-daWFsVEPE7UloN3pw2FcY5vArYuSIrQNqBx6xhfwdrM=";
         };
         "aarch64-linux" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2404-${mongodbVersion}.tgz";
-          hash = "sha256-jvmJIFzHiXfwRdPcAiELBJlxJa8++twfCGP8pt5I9qo=";
+          hash = "sha256-4WTyxmjyCEChc/Ilvmq56zJWcd1jnPJUle7rs7kzeY8=";
         };
         "x86_64-darwin" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-${mongodbVersion}.tgz";
-          hash = "sha256-rDbAL1UbfYrTkAu325APIefgFh+F74rDismmYVPhz3Q=";
+          hash = "sha256-QrCVHfDKUbXil7fEtFElU/dr4CvUERif03Gfr8FRzjU=";
         };
         "aarch64-darwin" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/osx/mongodb-macos-arm64-${mongodbVersion}.tgz";
-          hash = "sha256-DXqabs9Jh+LHqBls3bMCuRDLMlqbmiVRADB63HW8K6c=";
+          hash = "sha256-jfNGeH6wJkFXYIdkqVGQqotgyng4T/0NFGCvuCfprmA=";
         };
       };
     };

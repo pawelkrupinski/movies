@@ -21,7 +21,7 @@ environment if set, else from the Touch ID vault, INLINE into sbt's env only -- 
 production's. OMDB_API_KEY likewise, optional (CI has it; without it the OMDb rung of ImdbIdResolver is absent).
 
 Every collection runs on a real MongoDB replica set (change streams and the staging fold's transaction both need one).
-MONGODB_URI if given; else the itAll mongod on :28017 if it answers; else a throwaway mongo:8.3.17 container of this
+MONGODB_URI if given; else the itAll mongod on :28017 if it answers; else a throwaway mongo:8.3.18 container of this
 run's own (convergence-local-mongo-<pid>, on a free port, or CONVERGENCE_LOCAL_MONGO_PORT -- whatever already answers
 there is reused, never replaced), waited for at most CONVERGENCE_LOCAL_MONGO_WAIT seconds (120) a step and removed when
 sbt ends or the leg is ended by INT, TERM or HUP (only a KILL leaves it: `docker rm -f convergence-local-mongo-<pid>`); the sbt of such a leg runs in a group of its own, ended with it, and at most
@@ -55,7 +55,7 @@ from convergence_local_values import (FASTER_TOOLS, corpus_patterns, database_na
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTAINER_PREFIX = "convergence-local-mongo"  # + "-<pid>": one container a run, never shared with another agent's leg
-IMAGE = "mongo:8.3.17"  # the server release production runs (MongoServerVersionParitySpec; infra/bin/nix-update moves it)
+IMAGE = "mongo:8.3.18"  # the server release production runs (MongoServerVersionParitySpec; infra/bin/nix-update moves it)
 
 
 class Stop(Exception):
