@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{IdentityMeasures, Listing}
+import services.identity.measures.Listing
 import models._
 import models.ListingKey
 import services.titles.TitleNormalizer
@@ -94,22 +94,19 @@ object GeneratedIdentityCorpus {
    *  One query in eleven and one record in seven are GAPS. */
   class SyntheticLookups(universe: Seq[Film], normalizer: TitleNormalizer) extends PagelessLookups {
     private val known = universe.filter(_.tmdbId.isDefined)
-    private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
+    private val matching = new TableSearchWords(normalizer)
     private def hit(f: Film) = Hit(TmdbId(f.tmdbId.get), f.title, None, Some(f.year), f.popularity)
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
-      if (math.abs(q.sortKey.hashCode) % 11 == 0) Answer.Unknown else ComposedSearches.candidates(database, q)
-    private def imdbIdOf(f: Film) = ImdbId(f"tt${f.tmdbId.get}%07d")
+      if (math.abs(q.sortKey.hashCode) % 11 == 0) Answer.Unknown else database.search(q)
+    private def imdbIdOf(f: Film) = TableSearchWords.imdbIdOf(f.tmdbId.get)
     /** The universe as each step of a search reads it: TMDB's search, most popular first, a director's films, and IMDb
      *  suggesting a title's films (its own), each found in TMDB, and every director by name. */
     private object database extends FilmDatabase {
-      def titled(text: String): Answer[Seq[Hit]] = {
-        val want = words(text)
-        Answer.Known(known.filter(f => want.nonEmpty && want.subsetOf(words(f.title))).sortBy(f => (-f.popularity, f.id)).map(hit))
-      }
+      def titled(text: String): Answer[Seq[Hit]] =
+        Answer.Known(known.filter(f => matching.searched(text, Seq(f.title))).sortBy(f => (-f.popularity, f.id)).map(hit))
       def directed(name: String): Answer[Seq[Hit]] = Answer.Known(known.filter(_.director == name).sortBy(_.id).map(hit))
       def suggestedMovies(title: String): Answer[Seq[ImdbSuggestion]] =
-        Answer.Known(known.filter(f => words(f.title) == words(title) || IdentityMeasures.key(f.title) == IdentityMeasures.key(title)).sortBy(_.id)
-          .map(f => ImdbSuggestion(imdbIdOf(f), Some(f.title), Some(f.year), f.id)))
+        Answer.Known(known.filter(f => matching.suggested(title, Seq(f.title))).sortBy(_.id).map(f => TableSearchWords.suggestion(f.tmdbId.get, f.title, f.year)))
       def suggestedDirectors(title: String): Answer[Seq[String]] = Answer.Known(known.map(_.director))
       def titlesOf(film: ImdbId): Answer[Seq[String]] = Answer.Known(known.filter(imdbIdOf(_) == film).map(_.title))
       def found(film: ImdbId): Answer[Option[Hit]]     = Answer.Known(known.find(imdbIdOf(_) == film).map(hit))

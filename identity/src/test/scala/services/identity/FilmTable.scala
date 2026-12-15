@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{FallbackIds, Film, IdentityMeasures, Listing}
+import services.identity.measures.{FallbackIds, Film, Listing}
 import models.{Cinema, ImdbId, TmdbId}
 import models.ListingKey
 import services.titles.TitleNormalizer
@@ -11,29 +11,25 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, I
  *  film's record -- every query built of those steps as production's are ([[ComposedSearches]]). */
 final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdbNumbered: Boolean = true) extends IdentityLookups {
   import FilmTable.F
-  private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
+  private val matching = new TableSearchWords(normalizer)
   private def hit(f: F) = Hit(TmdbId(f.id), f.title, None, Some(f.year), f.popularity)
   override def hasDetail(l: Listing): Boolean = false
   /** `tmdbNumbered` false: the table's ids are a family's own numbers, as `agreement.FamilyLookups`' are. */
   override def numbersFilmsByTmdbId: Boolean = tmdbNumbered
   override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
   private val inTmdb = films.filterNot(_.imdbOnly)
-  override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = ComposedSearches.candidates(database, q)
-  private def imdbIdOf(f: F) = ImdbId(f"tt${f.id}%07d")
-  private def byImdbId(id: ImdbId) = films.find(imdbIdOf(_) == id)
+  override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = database.search(q)
+  private def byImdbId(id: ImdbId) = films.find(f => TableSearchWords.imdbIdOf(f.id) == id)
   /** The table's films as each step of a search reads them: TMDB's search by all-words containment, a director's films
    *  by his name or an alias, IMDb's suggestions of a title it lists them under ([[F.suggested]]), and every director
    *  the table holds suggested by name. */
   private object database extends FilmDatabase {
-    def titled(text: String): Answer[Seq[Hit]] = {
-      val want = words(text)
-      Answer.Known(inTmdb.filter(f => f.searched && want.nonEmpty && (f.title +: (f.original.toSeq ++ f.alternatives.diff(f.unindexed))).exists(t => want.subsetOf(words(t))))
+    def titled(text: String): Answer[Seq[Hit]] =
+      Answer.Known(inTmdb.filter(f => f.searched && matching.searched(text, f.title +: (f.original.toSeq ++ f.alternatives.diff(f.unindexed))))
         .sortBy(-_.popularity).map(hit))
-    }
     def directed(name: String): Answer[Seq[Hit]] = Answer.Known(inTmdb.filter(f => f.director == name || f.directorAliases.contains(name)).map(hit))
     def suggestedMovies(title: String): Answer[Seq[ImdbSuggestion]] =
-      Answer.Known(films.filter(f => f.suggested && (f.title +: f.imdbTitles).exists(t => words(t) == words(title) || IdentityMeasures.key(t) == IdentityMeasures.key(title)))
-        .map(f => ImdbSuggestion(imdbIdOf(f), Some(f.title), Some(f.year), f.id)))
+      Answer.Known(films.filter(f => f.suggested && matching.suggested(title, f.title +: f.imdbTitles)).map(f => TableSearchWords.suggestion(f.id, f.title, f.year)))
     def suggestedDirectors(title: String): Answer[Seq[String]] = Answer.Known(inTmdb.map(_.director).filter(_.nonEmpty))
     def titlesOf(film: ImdbId): Answer[Seq[String]] = Answer.Known(byImdbId(film).toSeq.flatMap(f => f.title +: f.imdbTitles))
     def found(film: ImdbId): Answer[Option[Hit]] = Answer.Known(byImdbId(film).filterNot(_.imdbOnly).map(hit))

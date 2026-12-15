@@ -1782,6 +1782,7 @@ services.identity.ClusterId	data
 services.identity.ClusterVoting	collaborator
 services.identity.Clustering	collaborator
 services.identity.CoalescedTraceWrites	collaborator
+services.identity.ComposedSearches	collaborator
 services.identity.ConstraintEdges	collaborator
 services.identity.ConstraintSolver	collaborator
 services.identity.CopiedTitleDenial	collaborator
@@ -1800,6 +1801,7 @@ services.identity.FamilyTraces	collaborator
 services.identity.FeedLink	data
 services.identity.FeedLinkOverrule	collaborator
 services.identity.FilmAnswers	collaborator
+services.identity.FilmDatabase	collaborator
 services.identity.FilmDraft	data
 services.identity.FilmIdCounter	data
 services.identity.FilmIdCounterStore	collaborator
@@ -2101,6 +2103,7 @@ services.identity.vocabulary.EventTrigger	collaborator
 services.identity.vocabulary.FamilyClosure	collaborator
 services.identity.vocabulary.FilmCast	data
 services.identity.vocabulary.Hit	data
+services.identity.vocabulary.ImdbSuggestion	data
 services.identity.vocabulary.ListedCast	collaborator
 services.identity.vocabulary.ListingDating	data
 services.identity.vocabulary.ListingIntake	data

@@ -33,7 +33,7 @@ import tools.concurrent.KeyedFlight
 final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders: Seq[PageReader],
                                 gaps: TmdbIdentityLookups.Gaps = TmdbIdentityLookups.NoGaps,
                                 suggestions: TmdbIdentityLookups.SuggestionReads = TmdbIdentityLookups.suggestionReads(KeyedFlight.Answers.Freed))
-    extends IdentityLookups {
+    extends IdentityLookups with FilmDatabase {
 
   private val venueDetails = new VenueDetails(pageReaders, gaps)
 
@@ -43,20 +43,18 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders:
 
   override def detail(listing: Listing): Answer[Option[DetailFacts]] = venueDetails.detail(listing)
 
-  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = ComposedSearches.candidates(database, query)
+  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = search(query)
 
-  /** TMDB's and IMDb's answers to each step of a search, each step read on its own ([[answered]]). */
-  private object database extends FilmDatabase {
-    def titled(text: String): Answer[Seq[Hit]] =
-      answered(tmdb.searchAsRanked(text).getOrElse(throw new IllegalStateException("no TMDB key")).map(TmdbIdentityLookups.hitOf))
-    def directed(name: String): Answer[Seq[Hit]] =
-      answered(tmdb.findPersonCandidates(CandidateQuery.personName(name))
-        .flatMap(tmdb.personFilmography).map(TmdbIdentityLookups.hitOf).distinctBy(_.tmdbId))
-    def suggestedMovies(title: String): Answer[Seq[ImdbSuggestion]] = suggested(title).map(_.movies)
-    def suggestedDirectors(title: String): Answer[Seq[String]]      = suggested(title).map(_.directors)
-    def titlesOf(film: ImdbId): Answer[Seq[String]]                  = answered(imdb.titlesOf(film))
-    def found(film: ImdbId): Answer[Option[Hit]]                     = answered(tmdb.findByImdbId(film).map(TmdbIdentityLookups.hitOf))
-  }
+  // TMDB's and IMDb's answers to each step of a search ([[FilmDatabase]]), each step read on its own ([[answered]]).
+  def titled(text: String): Answer[Seq[Hit]] =
+    answered(tmdb.searchAsRanked(text).getOrElse(throw new IllegalStateException("no TMDB key")).map(TmdbIdentityLookups.hitOf))
+  def directed(name: String): Answer[Seq[Hit]] =
+    answered(tmdb.findPersonCandidates(CandidateQuery.personName(name))
+      .flatMap(tmdb.personFilmography).map(TmdbIdentityLookups.hitOf).distinctBy(_.tmdbId))
+  def suggestedMovies(title: String): Answer[Seq[ImdbSuggestion]] = suggested(title).map(_.movies)
+  def suggestedDirectors(title: String): Answer[Seq[String]]      = suggested(title).map(_.directors)
+  def titlesOf(film: ImdbId): Answer[Seq[String]]                  = answered(imdb.titlesOf(film))
+  def found(film: ImdbId): Answer[Option[Hit]]                     = answered(tmdb.findByImdbId(film).map(TmdbIdentityLookups.hitOf))
 
   // A title's IMDb suggestions answer three questions — the films IMDb suggests (`Imdb`), those it lists under the title
   // (`ImdbTitled`) and the director its closing bracket credits (`TitleCredit`) — which a prefetch asks side by side:
@@ -72,9 +70,11 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders:
     if (FallbackIds.isFallback(tmdbId)) FallbackIds.imdbId(tmdbId).fold[Answer[Option[Film]]](Answer.Known(None))(tt => answered(imdb.identityRecord(tt)))
     else answered(tmdb.identityRecord(tmdbId))
 
-  override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = FallbackIds.tmdbOnly(tmdbId)(answered(tmdb.identityCast(tmdbId)))
+  override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =
+    if (FallbackIds.isFallback(tmdbId)) Answer.Known(None) else answered(tmdb.identityCast(tmdbId))
 
-  override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] = FallbackIds.tmdbOnly(tmdbId)(answered(tmdb.identityOverview(tmdbId)))
+  override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
+    if (FallbackIds.isFallback(tmdbId)) Answer.Known(None) else answered(tmdb.identityOverview(tmdbId))
 }
 
 object TmdbIdentityLookups {

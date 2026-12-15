@@ -25,6 +25,9 @@ trait FilmDatabase {
   def titlesOf(film: ImdbId): Answer[Seq[String]]
   /** The TMDB film IMDb's id finds — its first — or `None` where TMDB holds none. */
   def found(film: ImdbId): Answer[Option[Hit]]
+
+  /** Every film `query` names, built of these steps ([[ComposedSearches]]). */
+  final def search(query: CandidateQuery): Answer[Seq[Hit]] = ComposedSearches.candidates(this, query)
 }
 
 /** Every [[CandidateQuery]] as the steps of a [[FilmDatabase]]: ONE reading for the live lookups and the store's. Each
