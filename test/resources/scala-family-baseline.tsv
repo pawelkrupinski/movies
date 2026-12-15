@@ -50,8 +50,6 @@ family	services.identity.vocabulary.CatalogueAnswers	0
 family	services.identity.vocabulary.PosterAnswers	0
 family	services.identitymodel.IdentityModelMetrics	0
 family	services.identityprojection.IdentityProjectionMetrics	20
-family	services.metrics.worker.CorpusMetricsCollector	20
-family	services.metrics.worker.CorpusRowSampler	20
 family	services.movies.ChangeStreamMetrics	0
 family	services.movies.MovieRepositoryReader	21
 family	services.movies.ScrapeGuardLedger	0
@@ -88,8 +86,6 @@ family-clones	services.identity.VenuePages	3
 family-clones	services.identity.agreement.InlineAsker.Source	1
 family-clones	services.identity.agreement.KeySource	1
 family-clones	services.identityprojection.IdentityProjectionMetrics	1
-family-clones	services.metrics.worker.CorpusMetricsCollector	1
-family-clones	services.metrics.worker.CorpusRowSampler	1
 family-clones	services.movies.MovieRepositoryReader	1
 family-clones	services.movies.SlotKeyedRows	1
 family-clones	services.tmdb.TmdbDocuments	1

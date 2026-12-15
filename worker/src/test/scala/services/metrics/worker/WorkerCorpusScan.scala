@@ -6,45 +6,29 @@ import tools.SpecClock.given
 
 import io.prometheus.metrics.core.metrics.Gauge
 import models.{City, MovieRecord}
-import play.api.Logging
-import tools.Stopwatch
 
 import java.time.{Clock, ZoneOffset}
-import scala.concurrent.duration._
 
 /**
  * THE REFERENCE the incremental [[CorpusCensus]] is held to: the full corpus pass that fed the census gauges until
  * 2026-10-04, kept as it ran — every stitched film, showtimes and all, fanned out to one collector per gauge family,
- * each counting by the definition its gauge documents. `CorpusCensusEquivalenceSpec` applies writes and deletes to a
+ * each counting by the definition its gauge documents. `CorpusCensusSpec` applies writes and deletes to a
  * cache and asserts the census reads, after each, what this pass reads over the store.
  *
  * Failure semantics: a scan that reports `false` publishes NOTHING — a partial census is fewer rows read, not a
  * smaller corpus.
  */
-object WorkerCorpusScan extends Logging {
-  /** One census pass over the rows `scan` delivers: every row fanned out to all `collectors`, then each publishes. An
-   *  incomplete scan publishes NOTHING. */
-  def pass(collectors: Seq[CorpusMetricsCollector], stopwatch: Stopwatch)
-          (scan: (StoredMovieRecord => Unit) => tools.ScanOutcome): Pass = {
-    val samplers = collectors.map(c => (nameOf(c), c.startSample(), stopwatch.total()))
-    val started  = stopwatch.start()
-    val complete = scan { stored =>
+object WorkerCorpusScan {
+  /** One census pass over a store's whole corpus, stitched: every row fanned out to all `collectors`, then each
+   *  publishes. An incomplete scan publishes NOTHING. */
+  def over(repository: services.movies.MovieRepository, collectors: Seq[CorpusMetricsCollector]): Unit = {
+    val samplers = collectors.map(_.startSample())
+    val complete = repository.foreachRecord { stored =>
       val row = new CorpusRow(stored)
-      samplers.foreach { case (_, sampler, time) => time(sampler.accept(row)) }
+      samplers.foreach(_.accept(row))
     }
-    samplers.foreach { case (_, sampler, time) => time(sampler.publish(complete.isComplete)) }
-    Pass(started.elapsed, samplers.map { case (name, _, time) => name -> time.elapsed })
+    samplers.foreach(_.publish(complete.isComplete))
   }
-
-  /** [[pass]] over a store's whole corpus, stitched. */
-  def over(repository: services.movies.MovieRepository, collectors: Seq[CorpusMetricsCollector], stopwatch: Stopwatch): Pass =
-    pass(collectors, stopwatch)(repository.foreachRecord)
-
-  /** One pass's time, and each collector's share of it. */
-  final case class Pass(total: FiniteDuration, byCollector: Seq[(String, FiniteDuration)])
-
-  private def nameOf(collector: CorpusMetricsCollector): String =
-    Option(collector.getClass.getSimpleName).filter(_.nonEmpty).getOrElse(collector.getClass.getName).stripSuffix("$")
 }
 
 /** A gauge family populated by censusing the whole corpus: an accumulator per pass of [[WorkerCorpusScan]]. */
@@ -59,18 +43,20 @@ trait CorpusRowSampler {
   def publish(scanComplete: Boolean): Unit
 }
 
-/** One corpus row as the scan hands it to every collector: the stored row, and its venues as the read model
- *  partitions them, derived at most once per row. `None` for a row not ready to project, or one that fails to. */
+/** One corpus row as the scan hands it to every collector: the stored row, and each card's showtimes by city as the
+ *  read model partitions its venues, derived at most once per row. Empty for a row not ready to project, or one that
+ *  fails to. */
 final class CorpusRow(val stored: StoredMovieRecord) {
-  private var partitioned: Option[(services.titles.TitleNormalizer, Option[Seq[Seq[services.readmodel.ReadModelProjection.VenueScreening]]])] = None
+  private var partitioned: Option[(services.titles.TitleNormalizer, Seq[Map[CitySlug, Seq[models.Showtime]]])] = None
 
-  def venues(normalizer: services.titles.TitleNormalizer): Option[Seq[Seq[services.readmodel.ReadModelProjection.VenueScreening]]] =
+  def cityShowtimes(normalizer: services.titles.TitleNormalizer): Seq[Map[CitySlug, Seq[models.Showtime]]] =
     partitioned match {
       case Some((by, cards)) if by eq normalizer => cards
       case _ =>
         val partition = Option.when(stored.record.readyToProject)(
           scala.util.Try(services.readmodel.ReadModelProjection.partition(stored, normalizer)).toOption).flatten
-        val cards = partition.flatMap(p => scala.util.Try(p.venuesAll).toOption)
+        val cards = partition.flatMap(p => scala.util.Try(p.venuesAll).toOption).getOrElse(Nil).map(
+          _.groupBy(_.citySlug).view.mapValues(_.flatMap(_.showtimes)).toMap)
         partitioned = Some((normalizer, cards))
         cards
     }
@@ -141,7 +127,7 @@ object ReferenceCorpusMetrics {
 
 /** `kinowo_worker_movies_served{city,scope}` by its definition: each ready row projected exactly as the read model
  *  does, a card counted once per city it has an upcoming showtime in (`all`) or a showtime on that city's tomorrow. */
-final class ReferenceSourceFilms(served: Gauge, countryCode: String, clock: Clock, cities: Seq[City] = City.all,
+final class ReferenceSourceFilms(served: Gauge, countryCode: String, clock: Clock, cities: Seq[City],
                                  normalizer: services.titles.TitleNormalizer) extends CorpusMetricsCollector {
   import WorkerSourceFilmsMetrics.Scope
   def startSample(): CorpusRowSampler = new CorpusRowSampler {
@@ -150,17 +136,13 @@ final class ReferenceSourceFilms(served: Gauge, countryCode: String, clock: Cloc
     private val acc    = scala.collection.mutable.Map.empty[(CitySlug, String), Int].withDefaultValue(0)
 
     def accept(row: CorpusRow): Unit =
-      row.venues(normalizer).foreach(_.foreach { venues =>
-        venues.groupBy(_.citySlug).toSeq.flatMap { case (citySlug, inCity) =>
-          clocks.get(citySlug).toSeq.flatMap { case (now, tomorrow) =>
-            val showtimes = inCity.iterator.flatMap(_.showtimes).toSeq
-            Seq(
-              Option.when(showtimes.exists(_.isUpcoming(now)))(citySlug -> Scope.All),
-              Option.when(showtimes.exists(_.dateTime.toLocalDate == tomorrow))(citySlug -> Scope.Tomorrow)
-            ).flatten
-          }
-        }.toSet.foreach(key => acc(key) += 1)
-      })
+      row.cityShowtimes(normalizer).foreach { card =>
+        card.toSeq.flatMap((citySlug, showtimes) =>
+          clocks.get(citySlug).toSeq.flatMap((now, tomorrow) => Seq(
+            Option.when(showtimes.exists(_.isUpcoming(now)))(citySlug -> Scope.All),
+            Option.when(showtimes.exists(_.dateTime.toLocalDate == tomorrow))(citySlug -> Scope.Tomorrow)
+          ).flatten)).toSet.foreach(key => acc(key) += 1)
+      }
 
     def publish(scanComplete: Boolean): Unit = if (scanComplete)
       for (c <- cities; scope <- Scope.all)
@@ -169,22 +151,16 @@ final class ReferenceSourceFilms(served: Gauge, countryCode: String, clock: Cloc
 }
 
 /** `kinowo_worker_showtimes{city}` by its definition: each ready row projected exactly as the read model does, and
- *  each venue's distinct upcoming showtimes summed into its city. */
-final class ReferenceShowtimes(showtimes: Gauge, countryCode: String, clock: Clock, cities: Seq[City] = City.all,
+ *  each upcoming showtime of its venues (counted as listed, not de-duplicated) summed into its city. */
+final class ReferenceShowtimes(showtimes: Gauge, countryCode: String, clock: Clock, cities: Seq[City],
                                normalizer: services.titles.TitleNormalizer) extends CorpusMetricsCollector {
   def startSample(): CorpusRowSampler = new CorpusRowSampler {
     private val nowIn = { val venueClock = new models.VenueClock(clock); cities.map(c => c.slug -> venueClock.nowIn(c)).toMap }
     private val acc   = scala.collection.mutable.Map.empty[CitySlug, Int].withDefaultValue(0)
 
     def accept(row: CorpusRow): Unit =
-      row.venues(normalizer).foreach(_.foreach { venues =>
-        venues.groupBy(_.citySlug).foreach { case (citySlug, inCity) =>
-          nowIn.get(citySlug).foreach { now =>
-            val upcoming = inCity.iterator.flatMap(_.showtimes).count(_.isUpcoming(now))
-            if (upcoming > 0) acc(citySlug) += upcoming
-          }
-        }
-      })
+      row.cityShowtimes(normalizer).foreach(_.foreach((citySlug, showtimes) =>
+        nowIn.get(citySlug).foreach(now => acc(citySlug) += showtimes.count(_.isUpcoming(now)))))
 
     def publish(scanComplete: Boolean): Unit = if (scanComplete)
       for (c <- cities) showtimes.labelValues(countryCode, c.slug.value).set(acc.getOrElse(c.slug, 0).toDouble)

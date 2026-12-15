@@ -376,10 +376,10 @@ groups:
       # never reaches zero -- however small -- is what pages.
       #
       # THE WINDOW MUST EXCEED THE CENSUS CADENCE, which is the only reason it is not one minute.
-      # The worker side is recomputed off the shared corpus scan every 15 minutes
-      # (`WorkerCorpusScan.DefaultSampleInterval`, 5 until 2026-09-30) while the web side is live
-      # off its change streams, so the pair is legitimately out of step for up to one scan plus the
-      # pass itself (under a minute) -- and a film whose last showtime passes between the two
+      # The worker side is the incremental census (`CorpusCensus`), published every 5 minutes
+      # (`CorpusCensus.DefaultPublishInterval`) while the web side is live
+      # off its change streams, so the pair is legitimately out of step for up to one publish
+      # interval -- and a film whose last showtime passes between the two
       # evaluations flips on one side first. 20 minutes (per city -- see below) is past that and still less than half the
       # 45 minutes the page below waits. WARNING, not critical: a handful of cards is a defect worth a
       # working day, not a night. The page below is what fires when the site is visibly short.
