@@ -59,6 +59,23 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
     failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
   }
 
+  // 2026-12-15 14:35: the reboot of the node the cluster's DNS ran on failed every lookup for a minute. Each failure blamed
+  // an IPv4 address of the lookup held from before, so the IPv6 ones, unreachable from the cluster, were tried first for the
+  // next 30 min: TMDB and IMDb stayed "Network is unreachable" long after DNS was back.
+  it should "keep the order of a host whose lookups fail, so it is reached again as soon as they answer" in {
+    val clock      = new MutableClock(t0)
+    val failover   = new AddressFailover(clock, FailoverMode.Active)
+    val ipv6       = InetAddress.getByAddress(Array[Byte](0x26, 0, 0x90.toByte, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+    val dualStack  = (_: String) => Seq(live, ipv6)
+    val unresolved = new java.net.ConnectException()
+    unresolved.initCause(new java.nio.channels.UnresolvedAddressException())
+    failover.lookup("api.themoviedb.org", policy, dualStack)
+    clock.setTo(t0.plusSeconds(60))
+    failover.retryNext(HttpTransport.cureOf(unresolved, proxy = None, tried = 1), "api.themoviedb.org", clock.instant()) shouldBe false
+    clock.setTo(t0.plusSeconds(120))
+    failover.lookup("api.themoviedb.org", policy, dualStack) shouldBe Seq(live, ipv6)
+  }
+
   "connectFailed" should "not blame the next address for a connect begun before the order moved" in {
     val clock    = new MutableClock(t0)
     val failover = new AddressFailover(clock, FailoverMode.Active)

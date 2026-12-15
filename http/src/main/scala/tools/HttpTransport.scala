@@ -157,11 +157,18 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
 
 object HttpTransport {
   /** Whether `failure` is a connect failure the next address may cure ([[ConnectCure.Curable]]): no proxy (it resolves the host itself) and
-   *  fewer than [[AddressFailover.MostAddressesTried]] addresses tried so far. */
+   *  fewer than [[AddressFailover.MostAddressesTried]] addresses tried so far. A host whose name did not resolve was
+   *  never contacted: the JDK reports it as a `ConnectException` too, and blaming an address for it put every host's
+   *  working ones behind those that cannot answer for 30 min after a DNS outage (2026-12-15). */
   def cureOf(failure: Throwable, proxy: Option[ProxyConfig], tried: Int): ConnectCure = failure match {
+    case CausedBy(_: java.nio.channels.UnresolvedAddressException) => ConnectCure.Incurable
     case _: java.net.ConnectException | _: HttpConnectTimeoutException =>
       if (proxy.isEmpty && tried < AddressFailover.MostAddressesTried) ConnectCure.Curable else ConnectCure.Incurable
     case _ => ConnectCure.Incurable
+  }
+
+  private object CausedBy {
+    def unapply(failure: Throwable): Option[Throwable] = Option(failure.getCause)
   }
 
   // Async failures come wrapped in `CompletionException`; unwrap so the

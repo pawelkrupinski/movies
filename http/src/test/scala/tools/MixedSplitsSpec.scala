@@ -27,6 +27,12 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
     HttpTransport.cureOf(new java.io.IOException("x"), proxy = None, tried = 1) shouldBe ConnectCure.Incurable
   }
 
+  it should "say no when the host's name did not resolve: no address was contacted, so none is to blame" in {
+    val unresolved = new ConnectException()
+    unresolved.initCause(new java.nio.channels.UnresolvedAddressException()) // the shape the JDK's HttpClient fails with
+    HttpTransport.cureOf(unresolved, proxy = None, tried = 1) shouldBe ConnectCure.Incurable
+  }
+
   "FutureAwait.join" should "return the result, and rethrow a failure as its cause" in {
     FutureAwait.join(CompletableFuture.completedFuture(7)) shouldBe 7
     val boom = new IllegalStateException("boom")
