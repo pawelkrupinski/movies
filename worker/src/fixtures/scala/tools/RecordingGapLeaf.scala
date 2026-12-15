@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.FailingHttpFetch
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
@@ -10,8 +11,8 @@ import scala.jdk.CollectionConverters.*
  *  corpus's shadow wants the pipeline's answer with the gap), or named and refused (a hermetic leg, a venue replay).
  *
  *  A tool file of scripts/identity-slice (scripts/identity-slice-tool-files.txt): it is dropped into every ref the
- *  slice decides under, so it reads nothing newer than [[HttpFetch]]'s four abstract-or-oldest members. */
-class RecordingGapLeaf(onMiss: RecordingGapLeaf.Miss => String) extends HttpFetch {
+ *  slice decides under, so it reads nothing newer than [[FailingHttpFetch]]'s no-argument constructor and [[HttpFetch]]'s four abstract-or-oldest members. */
+class RecordingGapLeaf(onMiss: RecordingGapLeaf.Miss => String) extends FailingHttpFetch() { // every member is overridden: the fake base only keeps the port's named-fake lineage
   import RecordingGapLeaf.{Miss, Request}
 
   private val count = new AtomicLong()

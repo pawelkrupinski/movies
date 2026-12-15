@@ -21,7 +21,7 @@ port-bare-impl	common/src/test/scala/tools/HttpReadSpec.scala	5
 port-bare-impl	common/src/test/scala/tools/ProxyChainSpec.scala	4
 port-bare-impl	common/src/test/scala/tools/RequestLoggingHttpFetch.scala	1
 port-bare-impl	common/src/test/scala/tools/RetryingHttpFetchSpec.scala	1
-port-bare-impl	http/src/fixtures/scala/tools/RoutingHttpFetch.scala	2
+port-bare-impl	http/src/fixtures/scala/tools/RoutingHttpFetch.scala	1
 port-bare-impl	http/src/main/scala/tools/FallbackHttpFetch.scala	1
 port-bare-impl	http/src/main/scala/tools/StoredOnlyFetch.scala	1
 port-bare-impl	http/src/test/scala/tools/CachedUnexpectedContentSpec.scala	1
@@ -62,15 +62,13 @@ port-bare-impl	web/src/test/scala/services/auth/FacebookUsageReportingSpec.scala
 port-bare-impl	worker/src/fixtures/scala/tools/CachingEnrichmentFetch.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/ExpiredFixtureFallback.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/FiledAnswers.scala	1
-port-bare-impl	worker/src/fixtures/scala/tools/HermeticHttpLeaf.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/ProdLookupInputs.scala	1
-port-bare-impl	worker/src/fixtures/scala/tools/RecordedCorpus.scala	2
+port-bare-impl	worker/src/fixtures/scala/tools/RecordedCorpus.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/RecordedResponses.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/SharedLiveAnswers.scala	1
 port-bare-impl	worker/src/fixtures/scala/tools/SliceHttp.scala	2
 port-bare-impl	worker/src/it/scala/ExperimentCacheFetch.scala	1
 port-bare-impl	worker/src/it/scala/HardClusterPasses.scala	1
-port-bare-impl	worker/src/it/scala/IdentityQueryCoverageIntegrationSpec.scala	1
 port-bare-impl	worker/src/it/scala/IdentityShadow.scala	1
 port-bare-impl	worker/src/it/scala/IdentityShadowReplayChainSpec.scala	1
 port-bare-impl	worker/src/it/scala/LiveGapLeafReadPagesSpec.scala	1
@@ -83,7 +81,6 @@ port-bare-impl	worker/src/test/scala/clients/enrichment/WikidataClientSpec.scala
 port-bare-impl	worker/src/test/scala/clients/tools/RecorderChainCaptureSpec.scala	1
 port-bare-impl	worker/src/test/scala/clients/tools/RecordingHttpFetchSpec.scala	2
 port-bare-impl	worker/src/test/scala/modules/wiring/PacedWireFleetWaitSpec.scala	1
-port-bare-impl	worker/src/test/scala/scripts/VenueReplay.scala	1
 port-bare-impl	worker/src/test/scala/services/enrichment/ImdbIdResolverSpec.scala	1
 port-bare-impl	worker/src/test/scala/services/enrichment/ImdbRatingsSpec.scala	2
 port-bare-impl	worker/src/test/scala/services/enrichment/ImdbSourcesReplaySpec.scala	2
