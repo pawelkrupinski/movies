@@ -1,10 +1,9 @@
 package clients.tools
 
 import settings.FixtureRoot
-import tools.{AtomicFiles, ForwardingHttpFetch, HttpFetch, HttpReply}
+import tools.{ForwardingHttpFetch, HttpFetch, HttpReply}
 
 import java.io.File
-import java.net.URI
 import java.nio.charset.StandardCharsets
 
 /** Pass-through `HttpFetch` that also writes every response body to a
@@ -54,13 +53,13 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
   // For genuinely-UTF-8 upstreams this is identical to the old path.
   override def get(url: String): String = {
     val bytes = delegate.getBytes(url)
-    write(fileFor(url), bytes)
+    FixtureTree.write(fileFor(url), bytes)
     new String(bytes, StandardCharsets.UTF_8)
   }
 
   override def getBytes(url: String): Array[Byte] = {
     val bytes = delegate.getBytes(url)
-    write(fileFor(url), bytes)
+    FixtureTree.write(fileFor(url), bytes)
     bytes
   }
 
@@ -88,58 +87,10 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
     recorded(fileFor(url, Some(body)))(delegate.postReply(url, body, contentType))
 
   private def recorded(file: File)(reply: HttpReply): HttpReply = {
-    write(file, reply.body.getBytes(StandardCharsets.UTF_8), reply)
+    FixtureTree.write(file, reply.body.getBytes(StandardCharsets.UTF_8), reply)
     reply
   }
 
   private def fileFor(url: String, body: Option[String] = None, headers: Map[String, String] = Map.empty): File =
-    new File(s"$fixtureRoot/${FixtureTree.fixtureKey(url, body, foldYear, FixtureTree.headerNames(headers))}")
-
-  /** Write the recorded body to disk, resolving filesystem-path conflicts
-   *  between URLs where one is a prefix of the other. Two TMDB endpoints
-   *  illustrate the case:
-   *
-   *    GET /3/movie/931285             →  /3/movie/931285        (leaf file)
-   *    GET /3/movie/931285/external_ids →  /3/movie/931285/external_ids
-   *
-   *  The second wants `/3/movie/931285` to be a *directory*; the first
-   *  wrote it as a *file*. Whichever runs second hits `IOException: Not a
-   *  directory` / `Is a directory`, the response body never lands on
-   *  disk, `MovieService.runTmdbStage` catches the IOException and
-   *  schedules a 30-s retry — which then races against the worker's
-   *  shutdown and either re-fails or gets rejected silently. Recording
-   *  loses every fixture for the affected row.
-   *
-   *  Resolution: when a write needs `<x>` to be a directory but `<x>` is
-   *  a regular file, rename the file to `<x>.content` (so it lives as a
-   *  sibling). When a write needs `<x>` as a file but `<x>` is already a
-   *  directory, write to `<x>.content` instead. `FakeHttpFetch.get` already
-   *  tries `base`, `base.html`, `base.content` in order, so the read path
-   *  finds the renamed file without any further change. */
-  private def write(file: File, content: Array[Byte], reply: HttpReply = HttpReply("")): Unit = {
-    renameAncestorIfFile(file)
-    file.getParentFile.mkdirs()
-    val target = if (file.exists() && file.isDirectory) contentSibling(file) else file
-    // Whole or not at all: a gap-fill leg's order passes each record the answer they share to the
-    // same file while the others replay it, and written in place a pass read it mid-truncate and
-    // scored /m/eternity_2025 with no Tomatometer where its siblings read 76 (run 38498856157).
-    AtomicFiles.write(target.toPath, content)
-    ReplySidecar.write(target.toPath, reply)
-  }
-
-  /** Walk up from `file` to find the deepest existing ancestor. If it's
-   *  a regular file (would block `mkdirs` of `file.getParentFile`),
-   *  rename it to `<name>.content` so the path can become a directory. */
-  private def renameAncestorIfFile(file: File): Unit = {
-    var ancestor: File = file.getParentFile
-    while (ancestor != null && !ancestor.exists()) ancestor = ancestor.getParentFile
-    if (ancestor != null && ancestor.isFile) {
-      val renamed = contentSibling(ancestor)
-      if (renamed.exists()) { ancestor.delete(); ReplySidecar.forget(ancestor.toPath) }
-      else if (ancestor.renameTo(renamed)) ReplySidecar.move(ancestor.toPath, renamed.toPath)
-    }
-  }
-
-  private def contentSibling(f: File): File =
-    new File(f.getParentFile, s"${f.getName}.content")
+    FixtureTree.recordedFile(fixtureRoot, url, body, foldYear, FixtureTree.headerNames(headers))
 }

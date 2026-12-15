@@ -34,7 +34,7 @@ class RecordMissingFetch(
 
   private def recordable(url: String): Boolean = {
     val host = Option(new URI(url).getHost).getOrElse("")
-    recordHosts.exists(h => host == h || host.endsWith("." + h))
+    FixtureTree.hostIn(recordHosts, host)
   }
 
   override def get(url: String): String =

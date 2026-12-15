@@ -1,6 +1,10 @@
 package clients.tools
 
+import tools.{AtomicFiles, HttpReply}
+
+import java.io.File
 import java.net.URI
+import java.nio.file.{Files, Path, Paths}
 
 /** The ONE notion of a recorded fixture tree: how a request is named on disk (its key), and -- below -- where a reader
  *  looks for it and how a writer lays it down. [[RecordingHttpFetch]] writes a tree, [[FakeHttpFetch]] and the replay
@@ -92,4 +96,145 @@ object FixtureTree {
 
   /** The header names a request was sent with, as its file name spells them. */
   def headerNames(headers: Map[String, String]): Set[String] = headers.keySet.map(_.toLowerCase(java.util.Locale.ROOT))
+
+  /** The recorded file that answers the request, if the tree under `root` holds one. */
+  def find(root: String, url: String, body: Option[String], headerNames: Set[String], foldYear: Boolean): Option[Path] =
+    firstExisting(candidates(root, url, body, headerNames, foldYear))
+
+  /** The first of `candidates` a file exists at, case-exactly. */
+  def firstExisting(candidates: Seq[String]): Option[Path] = candidates.map(Paths.get(_)).find(existsCaseExact)
+
+  /** Every file name a reader tries for a request, in the order it tries them (the first that exists answers): the
+   *  query-fingerprinted forms, the bare ones, the path itself, each with the extensions a recording writes, then the same
+   *  with the trailing slash stripped. */
+  def candidates(root: String, url: String, body: Option[String], headerNames: Set[String], foldYear: Boolean): Seq[String] = {
+    val uri  = new URI(url)
+    val path = uri.getPath.stripPrefix("/")
+    val base = s"$root/${uri.getHost}/$path"
+    // Some fixtures (Rialto) were recorded under URLs with trailing slashes
+    // and use the hidden-file-inside-directory convention (`wydarzenie/.NNN`);
+    // others (Apollo detail pages) want the slash stripped so the fixture
+    // can sit at the parent level (`kino/<slug>.content` alongside other
+    // slugs in `kino/`). Try both forms — slashed base first (preserves
+    // existing fixtures), then slash-stripped base.
+    val trimmedBase = base.stripSuffix("/")
+    // Match `FixtureTree.fileFor`: try the query-fingerprinted
+    // form first so search-style endpoints (TMDB `/3/search/movie?query=…`,
+    // Filmweb `/api/v1/live/search?query=…`) find the per-query file
+    // recorded for THIS specific query. Fall back to the bare path for
+    // older fixtures and for path-only URLs (no query, e.g. cinema HTML
+    // pages) where one file per path is enough.
+    //
+    // Two fingerprint shapes coexist in the corpus because of how
+    // RecordingHttpFetch handled an empty query historically:
+    //   - URLs with `?api_key=…` only → stripped to "" → hashCode 0
+    //     → fixture written as `<path>.0` (TMDB `/external_ids`, etc.).
+    //   - URLs with no query at all  → suffix omitted entirely → fixture
+    //     written as `<path>` (IMDb GraphQL POSTimestamp at the root path).
+    // After the v4-bearer TMDB move the URLs now match the second
+    // shape, so emit BOTH candidate sets when there's no raw query —
+    // one with the `.0` suffix (existing TMDB fixtures) and one bare
+    // (existing IMDb / cinema-HTML fixtures).
+    val rawQuery     = Option(uri.getRawQuery)
+    val querySuffix  = s".${FixtureTree.stableQueryFingerprint(rawQuery.getOrElse(""), foldYear)}"
+    val bodySuffix   = FixtureTree.bodySuffix(body, headerNames)
+    val key          = s"$querySuffix$bodySuffix"
+    val bareKey      = bodySuffix  // no query → no fingerprint, just body hash (if any)
+    Seq(
+      s"$base$key",
+      s"$base$key.html",
+      s"$base$key.json",
+      s"$base$key.content",
+      s"$base$bareKey",
+      s"$base$bareKey.html",
+      s"$base$bareKey.json",
+      s"$base$bareKey.content",
+      base,
+      s"$base.html",
+      s"$base.json",
+      s"$base.content",
+      s"$trimmedBase$key",
+      s"$trimmedBase$key.html",
+      s"$trimmedBase$key.json",
+      s"$trimmedBase$key.content",
+      s"$trimmedBase$bareKey",
+      s"$trimmedBase$bareKey.html",
+      s"$trimmedBase$bareKey.json",
+      s"$trimmedBase$bareKey.content",
+      trimmedBase,
+      s"$trimmedBase.html",
+      s"$trimmedBase.json",
+      s"$trimmedBase.content"
+    ).distinct
+  }
+
+  /** macOS APFS is case-insensitive, so `Files.exists` happily resolves a
+   *  fixture requested with the wrong case (e.g. a client slug `"OPOLSKIELAMY"`
+   *  against the recorded `opolskielamy.content`). Case-sensitive Linux CI
+   *  404s on the same lookup, so the bug stays invisible until CI. Enforce
+   *  case-exact matching here so a mis-cased URL fails the SAME way on a dev
+   *  Mac as it does on CI: `toRealPath` reports the on-disk casing of every
+   *  path component, which we compare component-by-component to the request. */
+  def existsCaseExact(p: Path): Boolean =
+    Files.isRegularFile(p) && {
+      val real = p.toRealPath()
+      val want = p.toAbsolutePath.normalize
+      real.getNameCount == want.getNameCount &&
+        (0 until want.getNameCount).forall(i => real.getName(i).toString == want.getName(i).toString)
+    }
+
+  /** Where the recorder writes the response to this request: `fixtureKey` under the tree's `root`. */
+  def recordedFile(root: String, url: String, body: Option[String], foldYear: Boolean, headerNames: Set[String]): File =
+    new File(s"$root/${fixtureKey(url, body, foldYear, headerNames)}")
+
+  /** Write the recorded body to disk, resolving filesystem-path conflicts
+   *  between URLs where one is a prefix of the other. Two TMDB endpoints
+   *  illustrate the case:
+   *
+   *    GET /3/movie/931285             →  /3/movie/931285        (leaf file)
+   *    GET /3/movie/931285/external_ids →  /3/movie/931285/external_ids
+   *
+   *  The second wants `/3/movie/931285` to be a *directory*; the first
+   *  wrote it as a *file*. Whichever runs second hits `IOException: Not a
+   *  directory` / `Is a directory`, the response body never lands on
+   *  disk, `MovieService.runTmdbStage` catches the IOException and
+   *  schedules a 30-s retry — which then races against the worker's
+   *  shutdown and either re-fails or gets rejected silently. Recording
+   *  loses every fixture for the affected row.
+   *
+   *  Resolution: when a write needs `<x>` to be a directory but `<x>` is
+   *  a regular file, rename the file to `<x>.content` (so it lives as a
+   *  sibling). When a write needs `<x>` as a file but `<x>` is already a
+   *  directory, write to `<x>.content` instead. `FixtureTree.candidates` already
+   *  tries `base`, `base.html`, `base.content` in order, so the read path
+   *  finds the renamed file without any further change. */
+  def write(file: File, content: Array[Byte], reply: HttpReply = HttpReply("")): Unit = {
+    renameAncestorIfFile(file)
+    file.getParentFile.mkdirs()
+    val target = if (file.exists() && file.isDirectory) contentSibling(file) else file
+    // Whole or not at all: a gap-fill leg's order passes each record the answer they share to the
+    // same file while the others replay it, and written in place a pass read it mid-truncate and
+    // scored /m/eternity_2025 with no Tomatometer where its siblings read 76 (run 38498856157).
+    AtomicFiles.write(target.toPath, content)
+    ReplySidecar.write(target.toPath, reply)
+  }
+
+  /** Walk up from `file` to find the deepest existing ancestor. If it's
+   *  a regular file (would block `mkdirs` of `file.getParentFile`),
+   *  rename it to `<name>.content` so the path can become a directory. */
+  private def renameAncestorIfFile(file: File): Unit = {
+    var ancestor: File = file.getParentFile
+    while (ancestor != null && !ancestor.exists()) ancestor = ancestor.getParentFile
+    if (ancestor != null && ancestor.isFile) {
+      val renamed = contentSibling(ancestor)
+      if (renamed.exists()) { ancestor.delete(); ReplySidecar.forget(ancestor.toPath) }
+      else if (ancestor.renameTo(renamed)) ReplySidecar.move(ancestor.toPath, renamed.toPath)
+    }
+  }
+
+  private def contentSibling(f: File): File =
+    new File(f.getParentFile, s"${f.getName}.content")
+
+  /** Whether `host` is one of `hosts` or a subdomain of one (`www.x` matches `x`; an unrelated `*.y` does not). */
+  def hostIn(hosts: Set[String], host: String): Boolean = hosts.exists(h => host == h || host.endsWith("." + h))
 }

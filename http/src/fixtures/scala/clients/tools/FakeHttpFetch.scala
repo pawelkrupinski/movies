@@ -69,12 +69,11 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
     }
 
   private def readBytes(url: String, body: Option[String], headerNames: Set[String] = Set.empty): Array[Byte] = {
-    val (uri, path, candidates) = candidatesFor(url, body, headerNames)
-    candidates
-      .map(Paths.get(_))
-      .find(existsCaseExact)
-      .map(p => Files.readAllBytes(p))
-      .getOrElse(missingFixture(uri.getHost, path, url, candidates))
+    val candidates = FixtureTree.candidates(fixtureRoot, url, body, headerNames, foldYear)
+    FixtureTree.firstExisting(candidates).map(Files.readAllBytes).getOrElse {
+      val uri = new URI(url)
+      missingFixture(uri.getHost, uri.getPath.stripPrefix("/"), url, candidates)
+    }
   }
 
   /** `text`, the body this fetch answered (through its own `get` / `post`, which a subclass may override), with what the
@@ -84,84 +83,7 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
 
   /** The recorded file this fetch would answer `url` (and a POST's `body`) from, if the tree holds one. */
   def fileFor(url: String, body: Option[String] = None): Option[Path] =
-    candidatesFor(url, body, Set.empty)._3.map(Paths.get(_)).find(existsCaseExact)
-
-  private def candidatesFor(url: String, body: Option[String], headerNames: Set[String]): (URI, String, Seq[String]) = {
-    val uri  = new URI(url)
-    val path = uri.getPath.stripPrefix("/")
-    val base = s"$fixtureRoot/${uri.getHost}/$path"
-    // Some fixtures (Rialto) were recorded under URLs with trailing slashes
-    // and use the hidden-file-inside-directory convention (`wydarzenie/.NNN`);
-    // others (Apollo detail pages) want the slash stripped so the fixture
-    // can sit at the parent level (`kino/<slug>.content` alongside other
-    // slugs in `kino/`). Try both forms — slashed base first (preserves
-    // existing fixtures), then slash-stripped base.
-    val trimmedBase = base.stripSuffix("/")
-    // Match `RecordingHttpFetch.fileFor`: try the query-fingerprinted
-    // form first so search-style endpoints (TMDB `/3/search/movie?query=…`,
-    // Filmweb `/api/v1/live/search?query=…`) find the per-query file
-    // recorded for THIS specific query. Fall back to the bare path for
-    // older fixtures and for path-only URLs (no query, e.g. cinema HTML
-    // pages) where one file per path is enough.
-    //
-    // Two fingerprint shapes coexist in the corpus because of how
-    // RecordingHttpFetch handled an empty query historically:
-    //   - URLs with `?api_key=…` only → stripped to "" → hashCode 0
-    //     → fixture written as `<path>.0` (TMDB `/external_ids`, etc.).
-    //   - URLs with no query at all  → suffix omitted entirely → fixture
-    //     written as `<path>` (IMDb GraphQL POSTimestamp at the root path).
-    // After the v4-bearer TMDB move the URLs now match the second
-    // shape, so emit BOTH candidate sets when there's no raw query —
-    // one with the `.0` suffix (existing TMDB fixtures) and one bare
-    // (existing IMDb / cinema-HTML fixtures).
-    val rawQuery     = Option(uri.getRawQuery)
-    val querySuffix  = s".${FixtureTree.stableQueryFingerprint(rawQuery.getOrElse(""), foldYear)}"
-    val bodySuffix   = FixtureTree.bodySuffix(body, headerNames)
-    val key          = s"$querySuffix$bodySuffix"
-    val bareKey      = bodySuffix  // no query → no fingerprint, just body hash (if any)
-    val candidates = Seq(
-      s"$base$key",
-      s"$base$key.html",
-      s"$base$key.json",
-      s"$base$key.content",
-      s"$base$bareKey",
-      s"$base$bareKey.html",
-      s"$base$bareKey.json",
-      s"$base$bareKey.content",
-      base,
-      s"$base.html",
-      s"$base.json",
-      s"$base.content",
-      s"$trimmedBase$key",
-      s"$trimmedBase$key.html",
-      s"$trimmedBase$key.json",
-      s"$trimmedBase$key.content",
-      s"$trimmedBase$bareKey",
-      s"$trimmedBase$bareKey.html",
-      s"$trimmedBase$bareKey.json",
-      s"$trimmedBase$bareKey.content",
-      trimmedBase,
-      s"$trimmedBase.html",
-      s"$trimmedBase.json",
-      s"$trimmedBase.content"
-    ).distinct
-    (uri, path, candidates)
-  }
-
-  /** macOS APFS is case-insensitive, so `Files.exists` happily resolves a
-   *  fixture requested with the wrong case (e.g. a client slug `"OPOLSKIELAMY"`
-   *  against the recorded `opolskielamy.content`). Case-sensitive Linux CI
-   *  404s on the same lookup, so the bug stays invisible until CI. Enforce
-   *  case-exact matching here so a mis-cased URL fails the SAME way on a dev
-   *  Mac as it does on CI: `toRealPath` reports the on-disk casing of every
-   *  path component, which we compare component-by-component to the request. */
-  private def existsCaseExact(p: Path): Boolean =
-    Files.isRegularFile(p) && {
-      val real = p.toRealPath()
-      val want = p.toAbsolutePath.normalize
-      real.getNameCount == want.getNameCount &&
-        (0 until want.getNameCount).forall(i => real.getName(i).toString == want.getName(i).toString)
-    }
+    FixtureTree.find(fixtureRoot, url, body, Set.empty, foldYear)
 
   /** A missing **TMDB search** fixture means that query was simply never
    *  recorded — and in production an unknown query returns an empty result set,
@@ -218,18 +140,8 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
       """{"batchcomplete":"","query":{"searchinfo":{"totalhits":0},"search":[]}}""".getBytes("UTF-8")
     else if (!strict && host == "v3-cinemeta.strem.io" && path.contains("/search="))
       """{"metas":[]}""".getBytes("UTF-8")
-    else if (!strict && FakeHttpFetch.ProbedRatingHosts.exists(h => host == h || host.endsWith("." + h)))
+    else if (!strict && FixtureTree.hostIn(RatingHosts.Probed, host))
       throw new tools.HttpStatusException(404, "GET", url, None)
     else throw new java.io.FileNotFoundException(
       s"No fixture file for $url — tried:\n  ${candidates.mkString("\n  ")}")
-}
-
-object FakeHttpFetch {
-  /** Hosts whose resolvers find a page by PROBING candidate slugs or ids, so an
-   *  unrecorded URL is a 404 rather than a recording gap. See `missingFixture`. */
-  private[tools] val ProbedRatingHosts: Set[String] =
-    Set("metacritic.com", "rottentomatoes.com", "filmweb.pl",
-      // Letterboxd is asked for a slug a venue page links and Wikidata states on no item;
-      // one it doesn't know is "no such film" (`LetterboxdClient`), never a gap.
-      "letterboxd.com")
 }

@@ -64,7 +64,7 @@ final class RecordedResponses private (
   private def answer(method: String, url: String, body: Option[String],
                      ask: HttpFetch => Any, binary: Boolean = false): Array[Byte] = {
     val host = Option(new URI(url).getHost).getOrElse("")
-    if (refused.exists(r => host == r || host.endsWith("." + r)))
+    if (clients.tools.FixtureTree.hostIn(refused, host))
       throw new HttpStatusException(404, method, url, None)
     val key = CachingEnrichmentFetch.keyOf(method, url, body)
     val entry = Option(entries.get(key)).getOrElse {
@@ -106,9 +106,6 @@ final class RecordedResponses private (
 
 object RecordedResponses {
 
-  /** Rating pages: large, and irrelevant to which film a listing is. */
-  val RatingHosts: Set[String] = Set("metacritic.com", "rottentomatoes.com", "letterboxd.com", "wikidata.org")
-
   final case class Entry(bytes: Option[Array[Byte]] = None, status: Option[Int] = None,
                          failure: Option[String] = None, binary: Boolean = false) {
     def toJson: JsObject = (bytes, status, failure) match {
@@ -140,7 +137,7 @@ object RecordedResponses {
   }
 
   /** Serve the checked-in file, nothing else. */
-  def replaying(path: Path, refused: Set[String] = RatingHosts): RecordedResponses = {
+  def replaying(path: Path, refused: Set[String] = clients.tools.RatingHosts.Unrecorded): RecordedResponses = {
     // A replay of a file that is not there answers every request 404 — every film unresolved,
     // every pass agreeing with every other, a green spec that replayed nothing. Say so instead.
     require(Files.exists(path), s"no recorded responses at ${path.toAbsolutePath} — record them first")
@@ -159,6 +156,6 @@ object RecordedResponses {
    *  (PL, 2026-09-24) lost the "Avengers: Doomsday" answers the bug needed, and the
    *  reverted fix then passed on 28 unrecorded 404s. Record once with the bug, once with
    *  the fix, and the file holds both worlds. */
-  def recording(source: HttpFetch, refused: Set[String] = RatingHosts, prior: Option[Path] = None): RecordedResponses =
+  def recording(source: HttpFetch, refused: Set[String] = clients.tools.RatingHosts.Unrecorded, prior: Option[Path] = None): RecordedResponses =
     new RecordedResponses(prior.fold(new ConcurrentHashMap[String, Entry]())(load), Some(source), refused)
 }
