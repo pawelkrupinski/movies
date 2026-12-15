@@ -77,7 +77,7 @@ family	services.users.UserStateRepository	0
 family	tools.DocCodec	0
 family	tools.HttpFetch	21
 family	tools.IsolatedDatabaseSuite	0
-family	tools.ServedPageSuite	50
+family	tools.ServedPageSuite	10
 family	tools.StampedRows	0
 family	tools.Stoppable	0
 family	tools.TickRecorder	0
@@ -94,7 +94,6 @@ family-clones	services.movies.MovieRepositoryReader	1
 family-clones	services.movies.SlotKeyedRows	1
 family-clones	services.tmdb.TmdbDocuments	1
 family-clones	tools.HttpFetch	7
-family-clones	tools.ServedPageSuite	1
 family-bypass	services.cinemas.common.CinemaScraper	1
 family-bypass	services.identity.VenuePages	4
 family-bypass	services.movies.SlotKeyedRows	1
@@ -102,4 +101,4 @@ family-bypass	services.tmdb.TmdbDocuments	3
 family-bypass	tools.HttpFetch	4
 family-over-limit	services.movies.MovieRepositoryReader	3
 family-over-limit	tools.HttpFetch	2
-family-over-limit	tools.ServedPageSuite	3
+family-over-limit	tools.ServedPageSuite	1

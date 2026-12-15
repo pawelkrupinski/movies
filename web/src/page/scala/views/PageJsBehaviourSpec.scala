@@ -57,19 +57,6 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // test still gets a fresh tab (clean localStorage, fresh module state)
   // via `openPage`, but pays the cost of wiring + rendering + Chrome
   // boot exactly once across all tests.
-  // `/debug-slots`' single row, plus the two change-stream frames the no-op-guard
-  // test replays through it (built in beforeAll, alongside the row itself).
-  private var slotsRowId: String = _
-  // The /debug/readmodel fixture page and its per-film screenings fragment.
-  private var readModelPage: String = _
-  private var readModelScreenings: String => String = _ => ""
-  private var slotsUnchangedFrame: String = _
-  private var slotsChangedFrame: String = _
-  // Every film the city will ever show, counted off the fixture corpus the index
-  // is rendered from — the number of cards the served document must already hold.
-  private var corpusFilmCount: Int = 0
-  // The first fixture film's title — the one the og:image cases open.
-  private var firstFixtureTitle: String = ""
   // Every path Chrome fetched as a speculative prefetch (`Sec-Purpose: prefetch`), in arrival order —
   // what the speculation-rules test reads. Written on the server's handler thread, read on the test's.
   private val prefetchedPaths = new java.util.concurrent.ConcurrentLinkedQueue[String]()
@@ -94,294 +81,284 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   private val userStateJson = new java.util.concurrent.atomic.AtomicReference(
     """{"hiddenFilms":["Film A"],"disabledCinemas":["Server-Only Cinema"],"language":null}""")
 
-  protected def servePages(): TestHttpServer = {
-    // This whole spec exercises the Polish (default) deployment. `i18n.js`'s
-    // boot no longer sniffs the browser's own locale (see
-    // `[[project_client_side_language_switch]]`) — it only ever applies an
-    // explicit stored pick — so the served pages stay in Polish regardless of
-    // this runner's own Chrome locale, with no pinning needed here.
+  // This whole spec exercises the Polish (default) deployment. `i18n.js`'s
+  // boot no longer sniffs the browser's own locale (see
+  // `[[project_client_side_language_switch]]`) — it only ever applies an
+  // explicit stored pick — so the served pages stay in Polish regardless of
+  // this runner's own Chrome locale, with no pinning needed here.
+  private lazy val wiring = {
     val wiring = new FixtureTestWiring("08-06-2026")
     // Load the read-model snapshot instead of the ~110s corpus boot (this spec
     // exercises rendered-page JS, not the pipeline). See ReadModelSnapshot.
     wiring.bootFromSnapshotOrPipeline()
-    // Web read transform over the worker-projected read model (the shared seam).
-    val service     = new controllers.MovieControllerService(wiring.webReadModel, wiring.clock)
-    val noOauth = Set.empty[String]
-    val cinemas = city.cinemaDisplayNames
-    val schedules       = service.toSchedules(city, now)
-    corpusFilmCount     = schedules.size
-    firstFixtureTitle   = schedules.head.movie.title
+    wiring
+  }
+  // Web read transform over the worker-projected read model (the shared seam).
+  private lazy val service     = new controllers.MovieControllerService(wiring.webReadModel, wiring.clock)
+  private lazy val noOauth = Set.empty[String]
+  private lazy val cinemas = city.cinemaDisplayNames
+  private lazy val schedules       = service.toSchedules(city, now)
+  private lazy val corpusFilmCount: Int = schedules.size
+  private lazy val firstFixtureTitle: String = schedules.head.movie.title
 
-    // The city-selection landing (`/` with no city cookie) — drives the
-    // inline city-search filter. City-independent, so served off-prefix.
-    val pickerFragments = controllers.PickerFragments.rendered()
-    val landingHtml: String = views.html.landing(models.Country.default, isApex = false, pickerFragments).body
+  // The city-selection landing (`/` with no city cookie) — drives the
+  // inline city-search filter. City-independent, so served off-prefix.
+  private lazy val pickerFragments = controllers.PickerFragments.rendered()
+  private lazy val landingHtml: String = views.html.landing(models.Country.default, isApex = false, pickerFragments).body
 
-    // The GROUPED landing — the same page for a country whose places are found
-    // through a heading (`Country.cityGroups`). Poland's is one flat list, so
-    // nothing above reaches the disclosure the US and the UK render instead:
-    // 52 collapsed states over 1,995 places, and the three that are a state and
-    // a single place at once. Rendered under the English bundle that host serves.
-    val groupedLandingHtml: String =
-      views.html.landing(models.Country.UnitedStates, isApex = false, pickerFragments)(using testsupport.TestMessages.forLang("en")).body
+  // The GROUPED landing — the same page for a country whose places are found
+  // through a heading (`Country.cityGroups`). Poland's is one flat list, so
+  // nothing above reaches the disclosure the US and the UK render instead:
+  // 52 collapsed states over 1,995 places, and the three that are a state and
+  // a single place at once. Rendered under the English bundle that host serves.
+  private lazy val groupedLandingHtml: String =
+    views.html.landing(models.Country.UnitedStates, isApex = false, pickerFragments)(using testsupport.TestMessages.forLang("en")).body
 
-    // …and the NESTED one. The UK puts a county between its nation and its
-    // places, so a heading there sits inside another heading — the shape the
-    // filter has to open a whole chain of, and the one the US page cannot
-    // exercise at all.
-    // The GERMAN landing. Its names are the ones a stripped-diacritics fold gets
-    // wrong — nobody types "koln" — and its 16 Bundesländer all arrive shut, so
-    // the search box is the way in rather than a convenience.
-    val germanLandingHtml: String =
-      views.html.landing(models.Country.Germany, isApex = false, pickerFragments)(using testsupport.TestMessages.forLang("en")).body
+  // …and the NESTED one. The UK puts a county between its nation and its
+  // places, so a heading there sits inside another heading — the shape the
+  // filter has to open a whole chain of, and the one the US page cannot
+  // exercise at all.
+  // The GERMAN landing. Its names are the ones a stripped-diacritics fold gets
+  // wrong — nobody types "koln" — and its 16 Bundesländer all arrive shut, so
+  // the search box is the way in rather than a convenience.
+  private lazy val germanLandingHtml: String =
+    views.html.landing(models.Country.Germany, isApex = false, pickerFragments)(using testsupport.TestMessages.forLang("en")).body
 
-    val nestedLandingHtml: String =
-      views.html.landing(models.Country.UnitedKingdom, isApex = false, pickerFragments)(using testsupport.TestMessages.forLang("en")).body
+  private lazy val nestedLandingHtml: String =
+    views.html.landing(models.Country.UnitedKingdom, isApex = false, pickerFragments)(using testsupport.TestMessages.forLang("en")).body
 
-    val pills = city.cinemaPillMap
-    val indexHtml: String = views.html.repertoire(
-      schedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
-      oauthProviders = noOauth, renderedAt = now
-    ).body
+  private lazy val pills = city.cinemaPillMap
+  private lazy val indexHtml: String = views.html.repertoire(
+    schedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
+    oauthProviders = noOauth, renderedAt = now
+  ).body
 
-    // `/movie/{slug}` mirrors the `MovieController.filmBySlug` action: re-slug
-    // the fixture corpus's titles, match, and render the per-film page. Used
-    // by the layout-sweep tests to drive /movie through every phone viewport,
-    // and by the card-tap tests, which navigate to whatever `data-slug` the
-    // card carries.
-    def renderFilm(slug: String): String =
-      schedules.find(s => tools.Slugify(s.movie.title) == slug) match {
-        case Some(s) =>
-          views.html.film(s, s"http://test.local/movie/$slug",
-            ogDescription = "", ogImageUrl = controllers.ShareCardUrl.forFilm(s.resolved, city),
-            minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
-        case None    => "<html><body>Film not found</body></html>"
-      }
-    // The first fixture film once the worker has drawn its share card: `og:image` names the
-    // card on the country's host instead of the city's static card.
-    val shareCardFilmHtml: String = {
-      val s = schedules.head
-      val withCard = s.copy(resolved = s.resolved.copy(shareCard = Some(PageJsBehaviourSpec.ShareCardFile)))
-      views.html.film(withCard, "http://test.local/movie-share-card", ogDescription = "",
-        ogImageUrl = controllers.ShareCardUrl.forFilm(withCard.resolved, city), minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
+  // `/movie/{slug}` mirrors the `MovieController.filmBySlug` action: re-slug
+  // the fixture corpus's titles, match, and render the per-film page. Used
+  // by the layout-sweep tests to drive /movie through every phone viewport,
+  // and by the card-tap tests, which navigate to whatever `data-slug` the
+  // card carries.
+  private def renderFilm(slug: String): String =
+    schedules.find(s => tools.Slugify(s.movie.title) == slug) match {
+      case Some(s) =>
+        views.html.film(s, s"http://test.local/movie/$slug",
+          ogDescription = "", ogImageUrl = controllers.ShareCardUrl.forFilm(s.resolved, city),
+          minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
+      case None    => "<html><body>Film not found</body></html>"
     }
-    // A purpose-built /movie render for the cinema-fold test: the Poznań
-    // fixture corpus tops out at a handful of venues a day, but the fold
-    // only bites past ten — London's `one-night-only` runs 62. Take the
-    // first schedule and re-seat its single day at 12 distinct cinemas.
-    val manyCinemasHtml: String = views.html.film(
-      tools.ManyCinemaFilm(schedules.head), "http://test.local/movie-many",
-      ogDescription = "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
-    // Isolated /movie render carrying two sibling-city links — drives the
-    // "W innych miastach" popup without depending on the fixture corpus
-    // actually having a cross-city duplicate on hand.
-    val otherCitiesHtml: String = views.html.film(
-      schedules.head, "http://test.local/movie-other-cities",
-      ogDescription = "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
-      otherCities = tools.OtherCitiesFixture.links).body
-    // The listing re-seated with 10,500 synthetic showtimes on one film —
-    // crosses `MovieControllerService.LargeCityShowtimeThreshold` so the
-    // day carousel's instant-swap path (shared.js `usesInstantDayChange`)
-    // can be driven without a real city's worth of scraped data.
-    val manyShowtimesSchedules = tools.ManyShowtimesCity(schedules, now)
-    val manyShowtimesHtml: String = views.html.repertoire(
-      manyShowtimesSchedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
-      oauthProviders = noOauth, renderedAt = now,
-      isLargeCity = controllers.MovieControllerService.totalShowtimes(manyShowtimesSchedules) >
-        controllers.MovieControllerService.LargeCityShowtimeThreshold
-    ).body
-    // The listing with every IMAX token stripped -- a city with no IMAX
-    // screen, whose Filtry panel renders no IMAX checkbox at all.
-    val noImaxHtml: String = views.html.repertoire(
-      schedules.map(s => s.copy(showings = s.showings.map { case (day, cinemas) =>
-        day -> cinemas.map(c => c.copy(showtimes = c.showtimes.map(t => t.copy(format = t.format.filterNot(_ == "IMAX")))))
-      })),
-      cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
-      oauthProviders = noOauth, renderedAt = now
-    ).body
-    // The facet listing (`/{city}/filmy?country=…|director=…|cast=…|genre=…`).
-    // Same cards as `/`, but its own inline `applyFilters` — no day, cinema or
-    // format axes, just the hidden-films set — so it needs its own coverage;
-    // nothing else on the page-test side renders this template.
-    val browseHtml: String = views.html.browse(
-      schedules, "Filmy", minifier = tools.Minify, pinnedToday = wiring.pinnedToday, oauthProviders = noOauth
-    ).body
-    // The signed-in index — WHICH IS THE SAME HTML AS THE SIGNED-OUT ONE.
-    // Nothing server-rendered names a visitor any more (that is what lets the
-    // real listing carry an `s-maxage`), so "logged in" is not a render at all:
-    // it is this page plus an `/api/me` that answers, which `hydrateAuth` turns
-    // into the avatar menu. Served at `/li`, with a provider configured because
-    // a deployment with none has nothing to sign in to and never asks — which
-    // is also what keeps every OTHER fixture page here signed out.
-    //
-    // `/api/me` and `/api/me/state` below stand in for AuthController and
-    // UserStateController, and let the boot reconcile (first-login union vs.
-    // server-authoritative replace) be driven over CDP.
-    val loggedInHtml: String = views.html.repertoire(
-      schedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
-      oauthProviders = Set("google"), renderedAt = now
-    ).body
-    val meJson =
-      """{"displayName":"Tester","email":"tester@example.com","avatarUrl":null,"provider":"google"}"""
-    // Server-side state for `/api/me/state`: see the `userStateJson` field
-    // declared above the class's other reconcile fixture state — a class
-    // field, not a local, so the language reconcile tests further down can
-    // mutate it for just their own test. response.json() parses the body
-    // regardless of content-type, so serving it via the HTML route map is
-    // fine.
+  // The first fixture film once the worker has drawn its share card: `og:image` names the
+  // card on the country's host instead of the city's static card.
+  private lazy val shareCardFilmHtml: String = {
+    val s = schedules.head
+    val withCard = s.copy(resolved = s.resolved.copy(shareCard = Some(PageJsBehaviourSpec.ShareCardFile)))
+    views.html.film(withCard, "http://test.local/movie-share-card", ogDescription = "",
+      ogImageUrl = controllers.ShareCardUrl.forFilm(withCard.resolved, city), minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
+  }
+  // A purpose-built /movie render for the cinema-fold test: the Poznań
+  // fixture corpus tops out at a handful of venues a day, but the fold
+  // only bites past ten — London's `one-night-only` runs 62. Take the
+  // first schedule and re-seat its single day at 12 distinct cinemas.
+  private lazy val manyCinemasHtml: String = views.html.film(
+    tools.ManyCinemaFilm(schedules.head), "http://test.local/movie-many",
+    ogDescription = "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
+  // Isolated /movie render carrying two sibling-city links — drives the
+  // "W innych miastach" popup without depending on the fixture corpus
+  // actually having a cross-city duplicate on hand.
+  private lazy val otherCitiesHtml: String = views.html.film(
+    schedules.head, "http://test.local/movie-other-cities",
+    ogDescription = "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
+    otherCities = tools.OtherCitiesFixture.links).body
+  // The listing re-seated with 10,500 synthetic showtimes on one film —
+  // crosses `MovieControllerService.LargeCityShowtimeThreshold` so the
+  // day carousel's instant-swap path (shared.js `usesInstantDayChange`)
+  // can be driven without a real city's worth of scraped data.
+  private lazy val manyShowtimesSchedules = tools.ManyShowtimesCity(schedules, now)
+  private lazy val manyShowtimesHtml: String = views.html.repertoire(
+    manyShowtimesSchedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
+    oauthProviders = noOauth, renderedAt = now,
+    isLargeCity = controllers.MovieControllerService.totalShowtimes(manyShowtimesSchedules) >
+      controllers.MovieControllerService.LargeCityShowtimeThreshold
+  ).body
+  // The listing with every IMAX token stripped -- a city with no IMAX
+  // screen, whose Filtry panel renders no IMAX checkbox at all.
+  private lazy val noImaxHtml: String = views.html.repertoire(
+    schedules.map(s => s.copy(showings = s.showings.map { case (day, cinemas) =>
+      day -> cinemas.map(c => c.copy(showtimes = c.showtimes.map(t => t.copy(format = t.format.filterNot(_ == "IMAX")))))
+    })),
+    cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
+    oauthProviders = noOauth, renderedAt = now
+  ).body
+  // The facet listing (`/{city}/filmy?country=…|director=…|cast=…|genre=…`).
+  // Same cards as `/`, but its own inline `applyFilters` — no day, cinema or
+  // format axes, just the hidden-films set — so it needs its own coverage;
+  // nothing else on the page-test side renders this template.
+  private lazy val browseHtml: String = views.html.browse(
+    schedules, "Filmy", minifier = tools.Minify, pinnedToday = wiring.pinnedToday, oauthProviders = noOauth
+  ).body
+  // The signed-in index — WHICH IS THE SAME HTML AS THE SIGNED-OUT ONE.
+  // Nothing server-rendered names a visitor any more (that is what lets the
+  // real listing carry an `s-maxage`), so "logged in" is not a render at all:
+  // it is this page plus an `/api/me` that answers, which `hydrateAuth` turns
+  // into the avatar menu. Served at `/li`, with a provider configured because
+  // a deployment with none has nothing to sign in to and never asks — which
+  // is also what keeps every OTHER fixture page here signed out.
+  //
+  // `/api/me` and `/api/me/state` below stand in for AuthController and
+  // UserStateController, and let the boot reconcile (first-login union vs.
+  // server-authoritative replace) be driven over CDP.
+  private lazy val loggedInHtml: String = views.html.repertoire(
+    schedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
+    oauthProviders = Set("google"), renderedAt = now
+  ).body
+  private lazy val meJson =
+    """{"displayName":"Tester","email":"tester@example.com","avatarUrl":null,"provider":"google"}"""
+  // The global-corpus /debug page (not city-scoped) — a few corpus rows to
+  // populate the main #t table under test.
+  // Ratings are distinct so the "Ratings" column sorts by the COMBINED
+  // weighted score (MovieRecord.weightedRating), like the main page does:
+  //   Unresolved 0.0  <  Pending 6.0  <  Done 9.0.
+  // "Done Film" tops it on Metacritic+RT alone with NO imdbRating — proving
+  // the sort reads weightedRating, not the old raw-IMDb key (which was both
+  // empty here AND never matched its header, so the column never sorted).
+  private lazy val debugRows = Seq(
+    StoredMovieRecord.synthesised("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), imdbRating = Some(6.0)), services.movies.SingleCountryNormalizer.titleNormalizer),
+    StoredMovieRecord.synthesised("Unresolved Film", Some(2023), MovieRecord(), services.movies.SingleCountryNormalizer.titleNormalizer),
+    StoredMovieRecord.synthesised("Done Film",       Some(2022), MovieRecord(tmdbId = Some(TmdbId(7)), metascore = Some(90), rottenTomatoes = Some(90)), services.movies.SingleCountryNormalizer.titleNormalizer),
+  )
+  private lazy val debugHtml: String = views.html.debug(controllers.DebugCorpusTable.of(debugRows, titleNormalizer), titleNormalizer, current = models.Country.Poland).body
+  // A purpose-built corpus row for the Cinemas-cell layout test: ONE venue
+  // (CinemaCityWroclavia) listing the film under TWO titles → `cinemaData` =
+  // 1 distinct cinema, `cinemaSlots` = 2 per-title slots, so `_debugRow`
+  // renders the bracketed slot count `1 (2)`. Served on its own path so the
+  // shared `/debug` corpus-count + sort tests (which assert exactly 3 rows)
+  // stay untouched.
+  private lazy val slotsRow = StoredMovieRecord.synthesised("Slots Film", Some(2024), MovieRecord(
+    tmdbId = Some(TmdbId(99)),
+    data = Map(
+      CinemaShowing(CinemaCityWroclavia, "slots-film")     -> SourceData(title = Some("Slots Film")),
+      CinemaShowing(CinemaCityWroclavia, "slots-film-org") -> SourceData(title = Some("Slots Film Org")))), services.movies.SingleCountryNormalizer.titleNormalizer)
+  private lazy val slotsDebugHtml: String = views.html.debug(controllers.DebugCorpusTable.of(Seq(slotsRow), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
+  private lazy val slotsRowId: String = slotsRow.id.value
+  // The /debug/readmodel page: one film with one showtime, whose booking URL is
+  // the marker the lazy-screenings test looks for — in the fetched fragment,
+  // never in the page itself.
+  private lazy val readModelFixture = services.readmodel.TestReadModel.store(Seq(("Readmodel Film", Some(2024),
+    MovieRecord(data = Map(CinemaCityWroclavia -> SourceData(title = Some("Readmodel Film"),
+      showtimes = Seq(Showtime(_root_.tools.SpecClock.PinnedDay.plusDays(2).atTime(18, 30), bookingUrl = Some("https://book.example/readmodel")))))))))
+  private lazy val readModelHtml: String =
+    views.html.debugReadModel(controllers.ReadModelDump.read(readModelFixture).get, models.Country.Poland, "the serving database").body
+  private def readModelScreenings(id: String): String = readModelFixture.findCard(models.CardId(id)).answered
+    .map(card => views.html.debugReadModelScreenings(id, card.screenings).body).getOrElse("")
+  // Change-stream frames for the no-op-guard test, rendered by the SAME
+  // `_debugRow` partial DebugStreamController ships. One re-asserts `slotsRow`
+  // UNCHANGED (the common scrape-tick write, which bumps only `updatedAt`);
+  // the other adds a SHOWTIME to an existing slot — a real change that leaves
+  // the light data row byte-identical (same cinema count, same ids), so only
+  // the details digest can tell the two apart.
+  private lazy val slotsUnchangedFrame: String = views.html._debugRow(slotsRow, titleNormalizer, tools.SpecClock.latestTitleYear).body
+  private lazy val slotsChangedFrame: String = views.html._debugRow(slotsRow.copy(record = slotsRow.record.copy(
+    data = slotsRow.record.data.map { case (showing, source) =>
+      showing -> source.copy(showtimes = Seq(
+        Showtime(LocalDateTime.of(2026, 6, 8, 18, 30), bookingUrl = Some("https://example.test/book"))))
+    })), titleNormalizer, tools.SpecClock.latestTitleYear).body
+  // Pages are served under `/{city}/…` (production hard-cut). `onPath`
+  // prepends the prefix, so strip it here, then match the in-city sub-path.
+  def sub(p: String): String = p.stripPrefix(cityPrefix)
+  // The fake of `UserStateController`'s per-country API: `GET/PUT/DELETE /api/me/pl/hidden-films(/:title)`
+  // — the granular API `bootMergeFromServer`/`hideFilmOnServer`/`unhideFilmOnServer`/`clearHiddenFilmsOnServer` call —
+  // and the legacy `PUT /api/me/state`'s language. A path-to-body map has no method awareness,
+  // so this is `TestHttpServer`'s `dynamicRoute`. Deliberately STATIC, like `userStateJson`: always answers
+  // `["Film A"]` regardless of what a PUT/DELETE claims, so the tests assert on LOCAL state plus which
+  // URL/method a request hit, never on the fake server's own constancy.
+  private val Bucket = "/api/me/pl/hidden-films"
+  private val BucketTitle = (Bucket + "/(.+)").r
+  private val FixtureEtag = "\"fixture-etag\""
 
-    // `GET/PUT/DELETE /api/me/pl/hidden-films(/:title)` — the granular,
-    // per-country API `bootMergeFromServer`/`hideFilmOnServer`/
-    // `unhideFilmOnServer`/`clearHiddenFilmsOnServer` call. `routes` is a
-    // pure path→body map with no method awareness, so
-    // this needs `TestHttpServer`'s `dynamicRoute` escape hatch instead.
-    // Deliberately STATIC, like `userStateJson` above: always answers
-    // `["Film A"]` regardless of what a PUT/DELETE claims, the same
-    // "fixture doesn't track real mutations" shape the old `/api/me/state`
-    // fixture already used — the tests below assert on LOCAL state plus
-    // which URL/method a request hit, never on the fake server's own
-    // constancy.
-    def hiddenFilmsDynamicRoute(exchange: HttpExchange): Boolean = {
-      val path   = exchange.getRequestURI.getPath
-      val method = exchange.getRequestMethod
-      val Bucket = "/api/me/pl/hidden-films"
-      def writeJson(status: Int, body: String): Unit = {
-        TestHttpServer.respond(exchange, status, body.getBytes(java.nio.charset.StandardCharsets.UTF_8), Some("application/json; charset=UTF-8"),
-          Seq("ETag" -> "\"fixture-etag\"", "Last-Modified" -> "Tue, 19 May 2026 12:00:00 GMT")): Unit
-      }
-      (method, path) match {
-        // Honours `If-None-Match` like the real controller does: a client
-        // replaying the validator it was last handed gets a bodiless 304 —
-        // which is what proves a reconcile that MUST see the body (the first
-        // one after a login, or one whose local list mirrors another
-        // country) doesn't send it.
-        case ("GET", Bucket) if Option(exchange.getRequestHeaders.getFirst("If-None-Match")).contains("\"fixture-etag\"") =>
-          TestHttpServer.respond(exchange, 304, Array.emptyByteArray, None, Seq("ETag" -> "\"fixture-etag\""))
-        case ("GET", Bucket)                                  => writeJson(200, """{"hiddenFilms":["Film A"]}"""); true
-        case ("PUT", p) if p == Bucket + "/Rejected"            => writeJson(500, """{"error":"boom"}"""); true
-        case ("PUT", p) if p.startsWith(Bucket + "/")          => writeJson(200, """{"hiddenFilms":["Film A"]}"""); true
-        case ("DELETE", p) if p.startsWith(Bucket + "/")       => writeJson(200, """{"hiddenFilms":[]}"""); true
-        case ("DELETE", Bucket)                                => writeJson(200, """{"hiddenFilms":[]}"""); true
-        // A language this server does not know — as an older pod answers a
-        // newer page's pick mid-rollout: refused for good, as the real
-        // controller refuses it.
-        case ("PUT", "/api/me/state") if new String(exchange.getRequestBody.readAllBytes(),
-            java.nio.charset.StandardCharsets.UTF_8).contains("\"language\":\"it\"") =>
-          writeJson(400, """{"error":"language must be one of pl, en, de, es, got it"}"""); true
-        case _                                                 => false
-      }
+  private def accountApi(exchange: HttpExchange): Boolean = {
+    def writeJson(status: Int, body: String): Boolean =
+      TestHttpServer.respond(exchange, status, body.getBytes(java.nio.charset.StandardCharsets.UTF_8), Some("application/json; charset=UTF-8"),
+        Seq("ETag" -> FixtureEtag, "Last-Modified" -> "Tue, 19 May 2026 12:00:00 GMT"))
+    (exchange.getRequestMethod, exchange.getRequestURI.getPath) match {
+      // Honours `If-None-Match` like the real controller does: a client replaying the validator it was last handed gets a
+      // bodiless 304 — which is what proves a reconcile that MUST see the body (the first one after a login, or one whose
+      // local list mirrors another country) doesn't send it.
+      case ("GET", Bucket) if Option(exchange.getRequestHeaders.getFirst("If-None-Match")).contains(FixtureEtag) =>
+        TestHttpServer.respond(exchange, 304, Array.emptyByteArray, None, Seq("ETag" -> FixtureEtag))
+      case ("GET", Bucket)                      => writeJson(200, """{"hiddenFilms":["Film A"]}""")
+      case ("PUT", BucketTitle("Rejected"))     => writeJson(500, """{"error":"boom"}""")
+      case ("PUT", BucketTitle(_))              => writeJson(200, """{"hiddenFilms":["Film A"]}""")
+      case ("DELETE", BucketTitle(_) | Bucket)  => writeJson(200, """{"hiddenFilms":[]}""")
+      // A language this server does not know — as an older pod answers a newer page's pick mid-rollout: refused for good,
+      // as the real controller refuses it.
+      case ("PUT", "/api/me/state") if new String(exchange.getRequestBody.readAllBytes(),
+          java.nio.charset.StandardCharsets.UTF_8).contains("\"language\":\"it\"") =>
+        writeJson(400, """{"error":"language must be one of pl, en, de, es, got it"}""")
+      case _                                    => false
     }
+  }
 
-    // The global-corpus /debug page (not city-scoped) — a few corpus rows to
-    // populate the main #t table under test.
-    // Ratings are distinct so the "Ratings" column sorts by the COMBINED
-    // weighted score (MovieRecord.weightedRating), like the main page does:
-    //   Unresolved 0.0  <  Pending 6.0  <  Done 9.0.
-    // "Done Film" tops it on Metacritic+RT alone with NO imdbRating — proving
-    // the sort reads weightedRating, not the old raw-IMDb key (which was both
-    // empty here AND never matched its header, so the column never sorted).
-    val debugRows = Seq(
-      StoredMovieRecord.synthesised("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), imdbRating = Some(6.0)), services.movies.SingleCountryNormalizer.titleNormalizer),
-      StoredMovieRecord.synthesised("Unresolved Film", Some(2023), MovieRecord(), services.movies.SingleCountryNormalizer.titleNormalizer),
-      StoredMovieRecord.synthesised("Done Film",       Some(2022), MovieRecord(tmdbId = Some(TmdbId(7)), metascore = Some(90), rottenTomatoes = Some(90)), services.movies.SingleCountryNormalizer.titleNormalizer),
-    )
-    val debugHtml: String = views.html.debug(controllers.DebugCorpusTable.of(debugRows, titleNormalizer), titleNormalizer, current = models.Country.Poland).body
-    // A purpose-built corpus row for the Cinemas-cell layout test: ONE venue
-    // (CinemaCityWroclavia) listing the film under TWO titles → `cinemaData` =
-    // 1 distinct cinema, `cinemaSlots` = 2 per-title slots, so `_debugRow`
-    // renders the bracketed slot count `1 (2)`. Served on its own path so the
-    // shared `/debug` corpus-count + sort tests (which assert exactly 3 rows)
-    // stay untouched.
-    val slotsRow = StoredMovieRecord.synthesised("Slots Film", Some(2024), MovieRecord(
-      tmdbId = Some(TmdbId(99)),
-      data = Map(
-        CinemaShowing(CinemaCityWroclavia, "slots-film")     -> SourceData(title = Some("Slots Film")),
-        CinemaShowing(CinemaCityWroclavia, "slots-film-org") -> SourceData(title = Some("Slots Film Org")))), services.movies.SingleCountryNormalizer.titleNormalizer)
-    val slotsDebugHtml: String = views.html.debug(controllers.DebugCorpusTable.of(Seq(slotsRow), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
-    slotsRowId = slotsRow.id.value
-    // The /debug/readmodel page: one film with one showtime, whose booking URL is
-    // the marker the lazy-screenings test looks for — in the fetched fragment,
-    // never in the page itself.
-    val readModelFixture = services.readmodel.TestReadModel.store(Seq(("Readmodel Film", Some(2024),
-      MovieRecord(data = Map(CinemaCityWroclavia -> SourceData(title = Some("Readmodel Film"),
-        showtimes = Seq(Showtime(_root_.tools.SpecClock.PinnedDay.plusDays(2).atTime(18, 30), bookingUrl = Some("https://book.example/readmodel")))))))))
-    val readModelHtml: String =
-      views.html.debugReadModel(controllers.ReadModelDump.read(readModelFixture).get, models.Country.Poland, "the serving database").body
-    readModelScreenings = id => readModelFixture.findCard(models.CardId(id)).answered
-      .map(card => views.html.debugReadModelScreenings(id, card.screenings).body).getOrElse("")
-    readModelPage = readModelHtml
-    // Change-stream frames for the no-op-guard test, rendered by the SAME
-    // `_debugRow` partial DebugStreamController ships. One re-asserts `slotsRow`
-    // UNCHANGED (the common scrape-tick write, which bumps only `updatedAt`);
-    // the other adds a SHOWTIME to an existing slot — a real change that leaves
-    // the light data row byte-identical (same cinema count, same ids), so only
-    // the details digest can tell the two apart.
-    slotsUnchangedFrame = views.html._debugRow(slotsRow, titleNormalizer, tools.SpecClock.latestTitleYear).body
-    slotsChangedFrame = views.html._debugRow(slotsRow.copy(record = slotsRow.record.copy(
-      data = slotsRow.record.data.map { case (showing, source) =>
-        showing -> source.copy(showtimes = Seq(
-          Showtime(LocalDateTime.of(2026, 6, 8, 18, 30), bookingUrl = Some("https://example.test/book"))))
-      })), titleNormalizer, tools.SpecClock.latestTitleYear).body
-    // Pages are served under `/{city}/…` (production hard-cut). `onPath`
-    // prepends the prefix, so strip it here, then match the in-city sub-path.
-    def sub(p: String): String = p.stripPrefix(cityPrefix)
+
+  /** Every page served at one exact path-plus-query, each rendered here, on the test thread, before the server starts: a first
+   *  render on the server's handler thread would run the snapshot boot inside the first request. Pages are served under
+   *  `/{city}/…` (production hard-cut); `onPath` prepends the prefix. */
+  private lazy val exactPages: Map[String, String] = Map(
+    cityPrefix + "/"                   -> indexHtml,
+    cityPrefix + "/li"                 -> loggedInHtml,
+    "/api/me"                          -> meJson,
+    // The dev-only visual-tuning page — rendered with real fixture films so its slider panel (and the ± step buttons) can be
+    // driven over CDP.
+    cityPrefix + "/debug/tune"         -> views.html.tune(schedules.take(3)).body,
+    // Isolated /movie renders: 12 cinemas on one date (the cinema-fold unfold button), two sibling-city links (the "W innych
+    // miastach" popup) and a share card drawn.
+    cityPrefix + "/movie-many"         -> manyCinemasHtml,
+    cityPrefix + "/movie-other-cities" -> otherCitiesHtml,
+    cityPrefix + "/movie-share-card"   -> shareCardFilmHtml,
+    // A large city's listing — crosses the instant-day-swap threshold.
+    cityPrefix + "/many-showtimes"     -> manyShowtimesHtml,
+    // A listing without a single IMAX showtime.
+    cityPrefix + "/no-imax"            -> noImaxHtml,
+    // The city-selection landing (no city prefix — there's no city yet), its grouped, two-level and German variants.
+    "/landing"                         -> landingHtml,
+    "/landing-grouped"                 -> groupedLandingHtml,
+    "/landing-nested"                  -> nestedLandingHtml,
+    "/landing-german"                  -> germanLandingHtml,
+    // The global-corpus /debug page (no city prefix), and its single-row variant for the Cinemas-cell layout test.
+    "/debug"                           -> debugHtml,
+    "/debug-slots"                     -> slotsDebugHtml,
+    "/debug/readmodel"                 -> readModelHtml)
+
+  /** The pages whose path takes a tail, by the prefix of path-plus-query, each a function of the rest of the key. */
+  private lazy val prefixPages: Seq[(String, String => String)] = Seq(
+    // `/{city}/` accepts arbitrary query strings (e.g. `?date=tomorrow`) — the real Play routes do too, and the day-selector ↔ URL
+    // tests need to boot the page with the parameter already in `location.search`.
+    cityPrefix + "/?"                  -> (_ => indexHtml),
+    // The page's own city-picker link (`goToCityPicker()`) goes to the bare `/?pick=city`, which this spec's index also stands for.
+    "/?"                               -> (_ => indexHtml),
+    cityPrefix + "/no-imax?"           -> (_ => noImaxHtml),
+    cityPrefix + "/filmy"              -> (_ => browseHtml),
+    cityPrefix + "/movie/"             -> renderFilm,
+    // Every other country's picker pane, fetched by the landing once it is up.
+    "/api/picker/"                     -> (rest => pickerFragments.body(rest.takeWhile(_ != '?')).fold("")(_.text)),
+    // One film's screenings fetched on row expand, mirroring DebugReadModelController.debugReadModelScreenings.
+    "/debug/readmodel/screenings?"     -> (query => readModelScreenings(URLDecoder.decode(query.split("id=", 2).lift(1).getOrElse("").takeWhile(_ != '&'), "UTF-8"))),
+    // A corpus row's per-source breakdown, fetched lazily when its /debug table row is expanded (the heavy subtree is no
+    // longer rendered inline); the `id` query param is the row's `_id`, mirroring DebugController.debugDetails.
+    "/debug/details?"                  -> { query =>
+      val id = URLDecoder.decode(query.split("id=", 2).lift(1).getOrElse(""), "UTF-8")
+      (debugRows :+ slotsRow).find(r => r.id.value == id)
+        .map(r => views.html.debugDetails(r.title, r.year, r.record, titleNormalizer, Map.empty[String, String], latestYear = tools.SpecClock.latestTitleYear, now = tools.SpecClock.Pinned.instant()).body)
+        .getOrElse("")
+    })
+
+  /** Exact pages first, then `/api/me/state` (read per request: the reconcile tests change it), then the prefixes. */
+  protected def servePages(): TestHttpServer = {
+    val exact = exactPages
+    val prefixed = prefixPages
     new TestHttpServer(
-      {
-        // `/{city}/` accepts arbitrary query strings (e.g. `?date=tomorrow`)
-        // — the real Play routes do too, and the day-selector ↔ URL tests
-        // need to boot the page with the parameter already in `location.search`.
-        case p if { val s = sub(p); s == "/" || s.startsWith("/?") }     => indexHtml
-        case p if sub(p).startsWith("/movie/") =>
-          renderFilm(sub(p).stripPrefix("/movie/"))
-        case p if sub(p).startsWith("/filmy") => browseHtml
-        case p if sub(p) == "/li"           => loggedInHtml
-        case p if p == "/api/me"            => meJson
-        case p if p == "/api/me/state"      => userStateJson.get()
-        // The dev-only visual-tuning page — rendered with real fixture films
-        // so its slider panel (and the ± step buttons) can be driven over CDP.
-        case p if sub(p) == "/debug/tune" => views.html.tune(schedules.take(3)).body
-        // Isolated /movie render carrying 12 cinemas on one date — drives the
-        // cinema-fold unfold button.
-        case p if sub(p) == "/movie-many" => manyCinemasHtml
-        // Isolated /movie render with two sibling-city links — the "W
-        // innych miastach" popup test.
-        case p if sub(p) == "/movie-other-cities" => otherCitiesHtml
-        case p if sub(p) == "/movie-share-card"   => shareCardFilmHtml
-        // A large city's listing — crosses the instant-day-swap threshold.
-        case p if sub(p) == "/many-showtimes" => manyShowtimesHtml
-        // A listing without a single IMAX showtime.
-        case p if { val s = sub(p); s == "/no-imax" || s.startsWith("/no-imax?") } => noImaxHtml
-        // The city-selection landing (no city prefix — there's no city yet).
-        case "/landing" => landingHtml
-        // Its grouped variant — same template, a country with `cityGroups`.
-        case "/landing-grouped" => groupedLandingHtml
-        // …and its two-level variant.
-        case "/landing-nested" => nestedLandingHtml
-        case "/landing-german" => germanLandingHtml
-        // Every other country's picker pane, fetched by the landing once it is up.
-        case p if p.startsWith("/api/picker/") =>
-          pickerFragments.body(p.stripPrefix("/api/picker/").takeWhile(_ != '?')).fold("")(_.text)
-        // The global-corpus /debug page (no city prefix).
-        case "/debug" => debugHtml
-        // Isolated single-row /debug variant for the Cinemas-cell layout test.
-        case "/debug-slots" => slotsDebugHtml
-        // The read-model dump, and one film's screenings fetched on row expand,
-        // mirroring DebugReadModelController.debugReadModelScreenings.
-        case "/debug/readmodel" => readModelPage
-        case p if p.startsWith("/debug/readmodel/screenings?") =>
-          readModelScreenings(URLDecoder.decode(p.split("id=", 2).lift(1).getOrElse("").takeWhile(_ != '&'), "UTF-8"))
-        // A corpus row's per-source breakdown, fetched lazily when its /debug
-        // table row is expanded (the heavy subtree is no longer rendered inline).
-        // The `id` query param is the row's `_id`; serve the matching row's
-        // debugDetails, mirroring DebugController.debugDetails.
-        case p if p.startsWith("/debug/details?") =>
-          val id = java.net.URLDecoder.decode(p.split("id=", 2).lift(1).getOrElse(""), "UTF-8")
-          (debugRows :+ slotsRow).find(r => r.id.value == id)
-            .map(r => views.html.debugDetails(r.title, r.year, r.record, titleNormalizer, Map.empty[String, String], latestYear = tools.SpecClock.latestTitleYear, now = tools.SpecClock.Pinned.instant()).body)
-            .getOrElse("")
-      },
-      dynamicRoute = exchange => { recordPrefetch(exchange); hiddenFilmsDynamicRoute(exchange) }
-    )
+      exact
+        .orElse { case "/api/me/state" => userStateJson.get() }
+        .orElse(Function.unlift((key: String) => prefixed.collectFirst { case (prefix, page) if key.startsWith(prefix) => page(key.stripPrefix(prefix)) })),
+      dynamicRoute = exchange => { recordPrefetch(exchange); accountApi(exchange) })
   }
 
   /** The in-page helper APIs this spec's tests call (`web/src/page/resources/`,
