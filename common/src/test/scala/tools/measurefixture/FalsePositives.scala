@@ -224,3 +224,23 @@ object FamilyConcepts {
     def weight(code: Int): Int = if (code > 499) code.toString.length else List(code).headOption.getOrElse(1) // must not count: family-concepts
   }
 }
+
+/** 2026-12-15: cognitive complexity skips the same irrefutable one-case partial function the mixed measure does: no increment,
+ *  no nesting. `cognitive` marks a method past the limit (10): the destructuring one totals 10 (for 1, if 2, if 3, if 4), its
+ *  refutable twin 15 (while 1, if 2, if 3, if 4, and the partial function's own 1 + 4 nesting). */
+object CognitiveDestructuring {
+  def destructured(xs: Seq[Int], pairs: Seq[(String, Int)]): Int = { // must not count: cognitive
+    var total = 0
+    for (x <- xs) if (x > 0) { if (x > 1) { if (x > 2) total += pairs.map { case (name, size) => name.length + size }.sum } }
+    total
+  }
+  def refuted(counts: Seq[Int], pairs: Seq[(String, Int)]): Int = { // must count: cognitive
+    var found = 0
+    var at = 0
+    while (at < counts.size) {
+      if (counts(at) > 0) { if (counts(at) > 1) { if (counts(at) > 2) found += pairs.collect { case (name, 0) => name.length }.sum } }
+      at += 1
+    }
+    found
+  }
+}

@@ -19,7 +19,8 @@ import scala.meta.tokens.Token
  *
  * Cognitive complexity, Sonar's three rules in Scala's terms:
  *  - a STRUCTURAL increment, +1 plus the nesting level, for each `if` (not an `else if`), `match`, partial-function
- *    literal (`{ case ... }`, a match by another name), `catch`, `while`, `do`, and `for` (with or without `yield`);
+ *    literal (`{ case ... }`, a match by another name; none for one of a single unguarded irrefutable case, `{ case (a, b) => ... }`,
+ *    which destructures and decides nothing: no increment and no nesting, as cyclomatic below, 2026-12-15), `catch`, `while`, `do`, and `for` (with or without `yield`);
  *  - a HYBRID increment, +1 with no nesting, for each `else if` and `else`;
  *  - a FUNDAMENTAL increment, +1, for each SEQUENCE of like boolean operators: `a && b && c` is one, `a && b || c` two;
  *  - NESTING rises inside the branches of every structure above, and inside each lambda and nested def (which add
@@ -120,8 +121,9 @@ object MethodMeasures {
         walk(m.expr, nesting)
         cases(m.casesBlock.cases, nesting + 1)
       case pf: Term.PartialFunction =>
-        structural(nesting)
-        cases(pf.cases, nesting + 1, destructuring = isDestructuring(pf.cases))
+        val destructuring = isDestructuring(pf.cases)
+        if (!destructuring) structural(nesting)
+        cases(pf.cases, if (destructuring) nesting else nesting + 1, destructuring)
       case tr: Term.Try =>
         walk(tr.expr, nesting)
         tr.catchClause.foreach { block => structural(nesting); cases(block.cases, nesting + 1) }

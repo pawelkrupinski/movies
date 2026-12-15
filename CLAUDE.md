@@ -517,7 +517,7 @@ broken reading must be caught first; `test-layers` skill).
 change): every method's cognitive complexity (Sonar's) ≤ 10, cyclomatic ≤ 10, inner defs ≤ 2
 (`test/resources/complexity-baseline.tsv`, trailer `Complexity: <why>`); method ≤ 50 lines, file ≤ 500
 (`length-baseline.tsv`, `Length: <why>`); no new clone group of 50+ tokens (PMD CPD, `package`/`import` lines not
-counted) and no group gaining a copy (`duplication-baseline.tsv`, `Duplication: <why>`; since 2026-12-09 a group kept on purpose is a `copies` row of `scala-mixed-exceptions.tsv`, keyed by its sorted file pair, its limit its copies, the same table and terms as the mixed methods'). Tightened 2026-11-20 (from
+counted) and no group gaining a copy (`duplication-baseline.tsv`, `Duplication: <why>`; since 2026-12-09 a group kept on purpose is a `copies` row of `scala-mixed-exceptions.tsv`, keyed by its sorted file pair, its limit its copies, the same table and terms as the mixed methods'). Cognitive complexity skips a partial-function literal of one unguarded case with an irrefutable pattern (`{ case (a, b) => ... }`: no increment, no nesting), as the `mixed` measure does (the owner, 2026-12-15). Tightened 2026-11-20 (from
 cognitive 15, file 800, clones 100 tokens) once every row was within the old limits: what was past the new ones is
 frozen, the next work list. **Hand-written data tables stay Scala literals** (the owner, 2026-11-22: never moved to a
 TSV to shrink them) and are an exemption category, not frozen rows: each is declared in

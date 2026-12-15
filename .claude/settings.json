@@ -2,47 +2,47 @@
   "hooks": {
     "SessionStart": [
       {
-        "hooks": [{ "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/root-checkout-guard\" ] && exec python3 \"$d/scripts/claude-hooks/root-checkout-guard\" session-start; done; exit 0", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" session-start", "timeout": 30 }]
       },
       {
         "matcher": "compact|clear|startup|resume",
-        "hooks": [{ "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/owner-decisions\" ] && exec python3 \"$d/scripts/claude-hooks/owner-decisions\" session-start; done; exit 0", "timeout": 10 }]
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/owner-decisions\" session-start", "timeout": 10 }]
       }
     ],
     "UserPromptSubmit": [
       {
-        "hooks": [{ "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/owner-decisions\" ] && exec python3 \"$d/scripts/claude-hooks/owner-decisions\" prompt; done; exit 0", "timeout": 5 }]
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/owner-decisions\" prompt", "timeout": 5 }]
       }
     ],
     "PreToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/root-checkout-guard\" ] && exec python3 \"$d/scripts/claude-hooks/root-checkout-guard\" edit; done; exit 0", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" edit", "timeout": 30 }]
       },
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/root-checkout-guard\" ] && exec python3 \"$d/scripts/claude-hooks/root-checkout-guard\" bash-pre; done; exit 0", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" bash-pre", "timeout": 30 }]
       },
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/masked-exit-guard\" ] && exec python3 \"$d/scripts/claude-hooks/masked-exit-guard\"; done; exit 0", "timeout": 10 },
-          { "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/gh-run-guard\" ] && exec python3 \"$d/scripts/claude-hooks/gh-run-guard\"; done; exit 0", "timeout": 10 },
-          { "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/foreground-wait-guard\" ] && exec python3 \"$d/scripts/claude-hooks/foreground-wait-guard\"; done; exit 0", "timeout": 10 },
-          { "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/unbounded-poll-guard\" ] && exec python3 \"$d/scripts/claude-hooks/unbounded-poll-guard\"; done; exit 0", "timeout": 10 },
-          { "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/governed-kill-guard\" ] && exec python3 \"$d/scripts/claude-hooks/governed-kill-guard\"; done; exit 0", "timeout": 10 }
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/masked-exit-guard\"", "timeout": 10 },
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/gh-run-guard\"", "timeout": 10 },
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/foreground-wait-guard\"", "timeout": 10 },
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/unbounded-poll-guard\"", "timeout": 10 },
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/governed-kill-guard\"", "timeout": 10 }
         ]
       }
     ],
     "SubagentStop": [
       {
-        "hooks": [{ "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/handback_guard.py\" ] && exec python3 \"$d/scripts/claude-hooks/handback_guard.py\"; done; exit 0", "timeout": 10 }]
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/handback_guard.py\"", "timeout": 10 }]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$HOME/projects/movies\"; do [ -f \"$d/scripts/claude-hooks/root-checkout-guard\" ] && exec python3 \"$d/scripts/claude-hooks/root-checkout-guard\" bash-post; done; exit 0", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" bash-post", "timeout": 30 }]
       }
     ]
   }

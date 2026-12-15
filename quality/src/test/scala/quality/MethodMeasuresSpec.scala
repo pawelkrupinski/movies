@@ -51,6 +51,17 @@ class MethodMeasuresSpec extends AnyFlatSpec with Matchers {
     cyclomatic("xs.collect { case (a, Some(b)) => b; case (a, None) => a }") shouldBe 3
   }
 
+  "a partial-function literal of one unguarded irrefutable case" should "add no cognitive increment and no nesting, while a guard, a second case or a refutable pattern still do" in {
+    def cognitive(body: String): Int = method(s"object Example {\n  def f(xs: Seq[(Int, Option[Int])]): Any = $body\n}", "f").cognitive
+    cognitive("xs.map { case (a, b) => a }") shouldBe 0
+    cognitive("xs.map { case x: (Int, Option[Int]) => x }") shouldBe 0
+    cognitive("xs.map { case (a, b) => if (a > 0) a else 0 }") shouldBe 2
+    cognitive("xs.map { case (a, b) if a > 0 => a }") shouldBe 1
+    cognitive("xs.collect { case (a, Some(b)) => b }") shouldBe 1
+    cognitive("xs.collect { case (a, Some(b)) => b; case (a, None) => a }") shouldBe 1
+    cognitive("xs.collect { case (a, Some(b)) => if (a > 0) a else 0 }") shouldBe 4
+  }
+
   "nested loops and an if" should "add their nesting (sumOfPrimes, 7 in Java: Scala has no labelled continue, so a flag and an if at nesting 1 stand for it)" in {
     val sumOfPrimes = method(
       """object Example {

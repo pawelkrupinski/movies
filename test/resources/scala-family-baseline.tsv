@@ -50,7 +50,7 @@ family	services.identity.vocabulary.CatalogueAnswers	0
 family	services.identity.vocabulary.PosterAnswers	0
 family	services.identitymodel.IdentityModelMetrics	0
 family	services.identityprojection.IdentityProjectionMetrics	20
-family	services.metrics.worker.CorpusMetricsCollector	40
+family	services.metrics.worker.CorpusMetricsCollector	20
 family	services.metrics.worker.CorpusRowSampler	20
 family	services.movies.ChangeStreamMetrics	0
 family	services.movies.MovieRepositoryReader	21
@@ -100,7 +100,6 @@ family-bypass	services.identity.VenuePages	4
 family-bypass	services.movies.SlotKeyedRows	1
 family-bypass	services.tmdb.TmdbDocuments	3
 family-bypass	tools.HttpFetch	4
-family-over-limit	services.metrics.worker.CorpusMetricsCollector	2
 family-over-limit	services.movies.MovieRepositoryReader	3
 family-over-limit	tools.HttpFetch	2
 family-over-limit	tools.ServedPageSuite	3
