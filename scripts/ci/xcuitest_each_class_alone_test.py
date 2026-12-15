@@ -6,10 +6,12 @@ its red is known by (Order independence #28-#31 failed in different classes and 
 Ported from xcuitest-each-class-alone-test.sh; the same cases hold the shell tool and its Python rewrite."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 import unittest
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -71,7 +73,8 @@ class EachClassAloneTest(cli_harness.ToolCase):
             self.write(name, "")
         env = {"CALLS": self.path("calls"), "FAILING": failing, "TREE": self.path("beta.json"),
                "DESTINATION": "platform=iOS Simulator,id=SIM", "XCUITEST_DIR": self.path(directory),
-               "GITHUB_STEP_SUMMARY": self.path("summary"), "ORDER_FAILED_FILE": self.path("failed")}
+               "GITHUB_STEP_SUMMARY": self.path("summary"), "ORDER_FAILED_FILE": self.path("failed"),
+               "XCUITEST_SETTLE_SECONDS": "0"}  # this machine's own load is not the test's
         env.update(extra or {})
         return self.run_tool(env=env)
 
@@ -103,10 +106,7 @@ class EachClassAloneTest(cli_harness.ToolCase):
                          "simctl launch SIM dev.kinowo.Kinowo -UITests 1 -selectedCountryCode pl -selectedLanguageCode pl "
                          "-AppleLanguages (pl) -AppleLocale pl -selectedCity warszawa|fixture=1 city=warszawa|"
                          "simctl terminate SIM dev.kinowo.Kinowo", "|".join(order[:4]))
-        # one xcodebuild, both warm-up tests: the runner's first run and the Simulator's first context menu
-        self.assertEqual("xcodebuild warm-up RepertoireLaunchUITests/testAppLaunches|"
-                         "xcodebuild warm-up CardShareMenuUITests/testLongPressPosterOpensShareMenu|xcodebuild AlphaUITests",
-                         "|".join(order[4:7]))
+        self.assertEqual("xcodebuild warm-up RepertoireLaunchUITests/testAppLaunches|xcodebuild AlphaUITests", "|".join(order[4:6]))
         self.assertEqual(0, done.stdout.count("::error"))
 
     def test_a_failed_runner_warm_up_only_warns(self) -> None:
@@ -137,20 +137,51 @@ class ClassesInTest(unittest.TestCase):
         self.assertEqual([], alone.classes_in(files, "absent"))
 
 
-class StillRunner:
+class RecordingRunner:
+    """Every command succeeds; `events` keeps the xcodebuild runs' result bundles in order."""
+
+    def __init__(self, events: List[str]) -> None:
+        self.events = events
+
     def run(self, command: Command) -> int:
+        if command.argv[0] == "xcodebuild":
+            self.events.append(os.path.basename(command.argv[command.argv.index("-resultBundlePath") + 1]))
         return 0
 
     def capture(self, command: Command) -> Captured:
         return Captured(0, "", "")
 
 
-class ClockTest(unittest.TestCase):
-    def test_the_seconds_a_class_took_are_the_injected_clocks(self) -> None:
-        ticks = iter([5.0, 69.9])
-        each = alone.EachClassAlone(StillRunner(), {"DESTINATION": "platform=iOS Simulator,id=X"}, Files.in_memory(),
-                                    lambda: next(ticks))
-        self.assertEqual(64, each.since(each.monotonic()))
+class SettleTest(unittest.TestCase):
+    def ran(self, loads: List[float]) -> Tuple[List[str], str]:
+        """The run's events -- its xcodebuild runs, and each wait -- and its output, the load read from `loads`."""
+        events: List[str] = []
+        clock = [0.0]
+
+        def sleep(seconds: float) -> None:
+            clock[0] += seconds
+            events.append("wait")
+
+        files = Files.in_memory()
+        files.write_text("ui/A.swift", "class AUITests: XCTestCase {}\n")
+        host = alone.Host(lambda: clock[0], lambda: loads.pop(0) if len(loads) > 1 else loads[0], sleep)
+        env = {"DESTINATION": "platform=iOS Simulator,id=X", "XCUITEST_DIR": "ui"}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, alone.EachClassAlone(RecordingRunner(events), env, files, host).run())
+        return events, out.getvalue()
+
+    def test_the_first_class_waits_for_the_boot_storm_to_end_after_the_warm_ups(self) -> None:
+        events, out = self.ran([456.6, 294.4, 29.0])
+        self.assertEqual(["runner-warm-up.xcresult", "wait", "wait", "AUITests.xcresult"], events)
+        self.assertIn("the host settled in 20s (load1 457 -> 29)", out)
+
+    def test_a_settled_host_is_not_waited_on(self) -> None:
+        self.assertEqual(["runner-warm-up.xcresult", "AUITests.xcresult"], self.ran([12.0])[0])
+
+    def test_a_host_that_never_settles_only_warns_at_the_bound(self) -> None:
+        events, out = self.ran([300.0])
+        self.assertEqual(["wait"] * 60, events[1:-1])
+        self.assertIn("::warning::the host did not settle in 600s (load1 300 -> 300)", out)
 
 
 if __name__ == "__main__":

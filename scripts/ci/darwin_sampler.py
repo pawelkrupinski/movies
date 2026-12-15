@@ -17,7 +17,6 @@ Test: python3 scripts/ci/job_metrics_test.py (Darwin)
 import ci_machine
 import ctypes
 import ctypes.util
-import os
 import resource
 import sys
 import time
@@ -117,7 +116,7 @@ def darwin_row(host: Readings, now: Optional[float] = None) -> List[Cell]:
     user, system, idle, nice = host.cpu_ticks()
     memsize, swap, pressure = host.memsize(), host.swap(), host.pressure_level()
     return [int(now if now is not None else ci_machine.wall()), user + nice + system + idle, user + nice + system,
-            user + nice, system, round(os.getloadavg()[0], 2), memsize // 1024 if memsize else "",
+            user + nice, system, round(ci_machine.load1(), 2), memsize // 1024 if memsize else "",
             host.available_pages() * resource.getpagesize() // 1024, swap[0] // 1024 if swap else "",
             swap[1] // 1024 if swap else "", pressure if pressure else ""]
 

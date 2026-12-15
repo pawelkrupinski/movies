@@ -12,7 +12,8 @@ a script and not the workflow's `run:` block: GitHub echoes a `run:` block into 
 `echo "::error::..."` lines were read as the failure -- Order independence #28-#31 failed in four different ways
 and read as one red. Each test is bounded: a hung one fails at its allowance, naming itself.
 Result bundles and logs: build/alone/<class>.xcresult, build/alone/<class>.log (the runner's warm-up:
-build/alone/runner-warm-up.*). XCUITEST_WARMUP_TESTS (default WARMUP_TESTS, space-separated) are its tests.
+build/alone/runner-warm-up.*). XCUITEST_WARMUP_TEST (default WARMUP_TEST) is its test; XCUITEST_SETTLE_SECONDS
+(default SETTLE_SECONDS) bounds the wait for the host to settle.
 XCUITEST_DIR (default ios/KinowoUITests) stands in for the classes' directory in its test.
 
 FIRST LAUNCH BEFORE THE FIRST CLASS: a fresh Simulator's first launch of the app is minutes of system work (Order
@@ -31,19 +32,20 @@ still cost ~70 s, and it fell inside whichever class sorts first: CardShareMenuU
 (13.7 s warm) and its hold read as no press, labelled ORDER by the control pass though no class ran before it. One
 throwaway run of a quick test pays it; it only warns, its result counts for nothing.
 
-AND THE SIMULATOR'S FIRST CONTEXT MENU (Order independence #146; #74 and #132 before it): the app's one `.contextMenu`, the
-poster's share menu, first shown on a fresh Simulator is seconds of one-time work on the app's main thread -- the app
-idled 3.6 s after the press against 0.5 s warm (the control pass, same commit) -- and the long-press recognizer, starved
-of it, let the 2 s hold end as a tap: the detail opened, no menu, in CardShareMenuUITests, which sorts first. The same
-throwaway run opens it once (CardShareMenuUITests' poster test); the class still runs alone after it, and must pass.
+AND THE HOST SETTLED BEFORE THE FIRST CLASS (Order independence #150; #146 before it): `simctl bootstatus` returns long
+before a fresh Simulator's services are done starting, and on the small hosted runner (3 cores, 7 GB) load1 was still 290-380 when
+the first class ran: every accessibility find took 1.5 s against 0.1 s, and CardShareMenuUITests' 2 s hold reached the
+starved app as a tap (the detail opened, no menu) though the same test had passed a minute earlier, in the warm-up.
+The warm-ups done, the tool waits for load1 to fall to SETTLED_LOAD; a host still busy at the bound only warns.
 
 Tested by xcuitest_each_class_alone_test.py beside it; the name the workflow runs is the .sh, a thin exec of this."""
 from __future__ import annotations
 
 import re
 import sys
+from itertools import filterfalse
 from pathlib import Path
-from typing import Callable, List, Mapping, Optional, Sequence, Tuple
+from typing import Callable, List, Mapping, NamedTuple, Optional, Sequence
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "lib"))
@@ -63,27 +65,39 @@ def classes_in(files: Files, directory: str) -> List[str]:
     return sorted(found)
 
 
-# The runner's first run (a quick launch test), then the Simulator's first context menu (the share menu's test).
-WARMUP_TESTS = "RepertoireLaunchUITests/testAppLaunches CardShareMenuUITests/testLongPressPosterOpensShareMenu"
+# The runner's first run: a quick launch test.
+WARMUP_TEST = "RepertoireLaunchUITests/testAppLaunches"
+# Ten runnable threads for each of the hosted runner's three cores; the boot storm is in the hundreds.
+SETTLED_LOAD = 30.0
+SETTLE_SECONDS = 600
+SETTLE_POLL_SECONDS = 10
 
 
+class Host(NamedTuple):
+    """What the tool reads of the machine, and how it waits on it."""
+    monotonic: Callable[[], float]
+    load1: Callable[[], float]
+    sleep: Callable[[float], None]
 
-def warmup_tests(env: Mapping[str, str]) -> Tuple[str, List[str]]:
-    """The runner warm-up's tests (XCUITEST_WARMUP_TESTS, space-separated, or WARMUP_TESTS): the first, and the rest."""
-    first, *more = (env.get("XCUITEST_WARMUP_TESTS") or WARMUP_TESTS).split()
-    return first, more
+
+def settling(load: float, waited: float, bound: float) -> bool:
+    """Whether to wait on: the host is still busier than SETTLED_LOAD, and the bound is not reached."""
+    return load > SETTLED_LOAD and waited < bound
 
 
-def only_testing(tests: Sequence[str]) -> List[str]:
-    return [f"-only-testing:KinowoUITests/{test}" for test in tests]
+def settle_line(first: float, last: float, waited: int) -> str:
+    """What the wait came to, a warning when the host never settled."""
+    if last > SETTLED_LOAD:
+        return f"::warning::the host did not settle in {waited}s (load1 {first:.0f} -> {last:.0f}): the first class runs on a busy host"
+    return f"the host settled in {waited}s (load1 {first:.0f} -> {last:.0f})"
 
 
 class EachClassAlone:
-    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files, monotonic: Callable[[], float]) -> None:
+    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files, host: Host) -> None:
         self.runner = runner
         self.env = env
         self.files = files
-        self.monotonic = monotonic
+        self.host = host
         self.destination = env["DESTINATION"]
         self.udid = self.destination.split("id=")[-1]
 
@@ -96,36 +110,50 @@ class EachClassAlone:
         argv = ["xcrun", "simctl", *args]
         return self.runner.run(Command(argv, {**self.env, **(env or {})}, timeout=seconds)) == 0
 
-    def warm_simulator(self) -> None:
-        app = self.env.get("XCUITEST_APP", DEFAULT_APP)
-        bundle = self.env.get("XCUITEST_BUNDLE_ID", "dev.kinowo.Kinowo")
-        started = self.monotonic()
+    def launch_once(self, bundle: str) -> bool:
+        """The built app installed and launched, as FixtureLaunch.intoGrid launches it."""
         launch_env = {"SIMCTL_CHILD_KINOWO_UITEST_FIXTURE": "1", "SIMCTL_CHILD_KINOWO_FORCE_DETECTED_CITY": "warszawa"}
-        if (self.simctl(300, "install", self.udid, app)
+        return (self.simctl(300, "install", self.udid, self.env.get("XCUITEST_APP", DEFAULT_APP))
                 and self.simctl(300, "launch", self.udid, bundle, "-UITests", "1", "-selectedCountryCode", "pl",
                                 "-selectedLanguageCode", "pl", "-AppleLanguages", "(pl)", "-AppleLocale", "pl",
-                                "-selectedCity", "warszawa", env=launch_env)):
+                                "-selectedCity", "warszawa", env=launch_env))
+
+    def end_launch(self, bundle: str) -> None:
+        if not self.simctl(60, "terminate", self.udid, bundle):
+            print(f"::warning::could not end the warm-up launch of {bundle}", flush=True)
+
+    def warm_simulator(self) -> None:
+        bundle = self.env.get("XCUITEST_BUNDLE_ID", "dev.kinowo.Kinowo")
+        started = self.host.monotonic()
+        if self.launch_once(bundle):
             print(f"warmed the Simulator: {bundle} installed and launched once in {self.since(started)}s", flush=True)
-            if not self.simctl(60, "terminate", self.udid, bundle):
-                print(f"::warning::could not end the warm-up launch of {bundle}", flush=True)
+            self.end_launch(bundle)
         else:
             print(f"::warning::the Simulator warm-up launch of {bundle} failed after {self.since(started)}s: "
                   "the first class pays the first launch", flush=True)
 
     def warm_runner(self) -> None:
-        first, more = warmup_tests(self.env)
-        test = " ".join([first, *more])
-        started = self.monotonic()
-        argv = self.xcode(first, "build/alone/runner-warm-up.xcresult", *only_testing(more))
+        test = self.env.get("XCUITEST_WARMUP_TEST", WARMUP_TEST)
+        started = self.host.monotonic()
+        argv = self.xcode(test, "build/alone/runner-warm-up.xcresult")
         if self.runner.run(Command(argv, self.env, log="build/alone/runner-warm-up.log", timeout=600)) == 0:
             print(f"warmed the XCUITest runner: {test} once in {self.since(started)}s", flush=True)
         else:
             print(f"::warning::the XCUITest runner warm-up ({test}) failed after {self.since(started)}s: "
                   "the first class pays the runner's first run", flush=True)
 
+    def settle(self) -> None:
+        bound = float(self.env.get("XCUITEST_SETTLE_SECONDS", SETTLE_SECONDS))
+        started = self.host.monotonic()
+        first = last = self.host.load1()
+        while settling(last, self.since(started), bound):
+            self.host.sleep(SETTLE_POLL_SECONDS)
+            last = self.host.load1()  # a poll round
+        print(settle_line(first, last, self.since(started)), flush=True)
+
     def run_class(self, name: str) -> bool:
         print(f"::group::{name}", flush=True)
-        started = self.monotonic()
+        started = self.host.monotonic()
         argv = self.xcode(name, f"build/alone/{name}.xcresult", "-test-timeouts-enabled", "YES",
                           "-default-test-execution-time-allowance", "180", "-maximum-test-execution-time-allowance", "300")
         log = f"build/alone/{name}.log"
@@ -141,7 +169,7 @@ class EachClassAlone:
         return passed
 
     def since(self, started: float) -> int:
-        return int(self.monotonic() - started)
+        return int(self.host.monotonic() - started)
 
     def report(self, failed: Sequence[str]) -> int:
         line = "XCUITest classes that fail when run alone:" + "".join(f" {c}" for c in failed)
@@ -152,17 +180,21 @@ class EachClassAlone:
             self.files.write_text(self.env["ORDER_FAILED_FILE"], "".join(f"{c}\n" for c in failed))
         return 1
 
+    def run_classes(self, classes: Sequence[str]) -> int:
+        failed = list(filterfalse(self.run_class, classes))
+        return self.report(failed) if failed else 0
+
     def run(self) -> int:
         directory = self.env.get("XCUITEST_DIR", "ios/KinowoUITests")
         self.warm_simulator()
         self.files.make_directories("build/alone")
         self.warm_runner()
+        self.settle()
         classes = classes_in(self.files, directory)
-        if not classes:
-            print(f"::error::no XCUITest classes found in {directory}")
-            return 1
-        failed = [c for c in classes if not self.run_class(c)]
-        return self.report(failed) if failed else 0
+        if classes:
+            return self.run_classes(classes)
+        print(f"::error::no XCUITest classes found in {directory}")
+        return 1
 
 
 def main() -> int:
@@ -170,7 +202,8 @@ def main() -> int:
         print("xcuitest-each-class-alone: DESTINATION: the simulator to run on, as an xcodebuild -destination",
               file=sys.stderr)
         return 1
-    return EachClassAlone(SubprocessRunner(), ci_machine.environment(), Files.here(), ci_machine.monotonic).run()
+    return EachClassAlone(SubprocessRunner(), ci_machine.environment(), Files.here(),
+                          Host(ci_machine.monotonic, ci_machine.load1, ci_machine.sleep)).run()
 
 
 if __name__ == "__main__":

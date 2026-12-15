@@ -35,6 +35,11 @@ def monotonic() -> float:
     return time.monotonic()
 
 
+def load1() -> float:
+    """The one-minute load average."""
+    return os.getloadavg()[0]
+
+
 def today() -> datetime.date:
     return datetime.date.today()
 
