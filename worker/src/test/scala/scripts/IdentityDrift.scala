@@ -516,14 +516,25 @@ object IdentityDrift {
    *  nothing kept would take — answered from `answering`. `resolved`: the model's resolve of `listings` when the caller
    *  holds it already (the population walk reads both takes), else resolved here; `log`: the settle rounds said. */
   def whole(reads: Reads, listings: Seq[Listing], clock: MutableClock, answering: WholeLookups, ask: Boolean = true,
-            filedDocs: FiledDocs = Noted, resolved: Option[Resolution] = None, log: Boolean = true): Resolution = {
+            filedDocs: FiledDocs = Noted, resolved: Option[Resolution] = None, log: Boolean = true): Resolution =
+    wholeTakes(reads, listings, clock, answering, ask, filedDocs, resolved, log).resolution
+
+  /** A whole resolve and the listings its stage still serves Pending at its end ([[StageWaits.outcomeOf]]): waiting on an
+   *  answer `answering` does not hold -- an IMDb find or a film's record, which production's memory gives up on and a
+   *  resolve of a recording never can -- and served no film meanwhile, which says nothing of the film they take. */
+  final case class WholeTakes(resolution: Resolution, waiting: Set[ListingKey])
+
+  /** [[whole]], with what it left waiting. */
+  def wholeTakes(reads: Reads, listings: Seq[Listing], clock: MutableClock, answering: WholeLookups, ask: Boolean = true,
+                 filedDocs: FiledDocs = Noted, resolved: Option[Resolution] = None, log: Boolean = true): WholeTakes = {
     val answers  = new Answers(reads, filedDocs(reads.filed), clock, answering.found)
     val lookups  = answering.lookups
     val model    = UnmatchedClusters.resolutionOf(resolved.getOrElse(IdentityResolver.resolve(listings, lookups, reads.normalizer, inputsOf(reads))).decisions)
     val stage    = answers.stage(lookups, new services.identity.agreement.InMemoryAgreementVerdicts, budgets = false)
     val byKey    = listings.map(l => l.key -> l).toMap
     val apply    = () => stage.apply(model, byKey.get, answers.store.version)
-    if (ask) StageAnswers.settle(stage, apply, answers, clock, _ => false, log = log) else filedOnly(stage, apply)
+    val settled  = if (ask) StageAnswers.settle(stage, apply, answers, clock, _ => false, log = log) else filedOnly(stage, apply)
+    WholeTakes(settled, settled.decisions.iterator.filter(d => stage.waits.outcomeOf(d).isPending).flatMap(_.members).toSet)
   }
 
   /** Applies until the stage holds no backlog, answering nothing: what the filed answers alone decide, every cluster

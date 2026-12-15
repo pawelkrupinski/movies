@@ -33,7 +33,7 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
     gone -> Seq("rialto|klondike"), waits -> Seq("kijow|nowy"), unseen -> Seq("pod-baranami|kos"), split2 -> Seq("muza|oc2"))
 
   "compare" should "name each listing whose TMDB film the whole resolve takes otherwise, by what adopting it would do" in {
-    val report = IdentityLiveDrift.compare(listings, live, whole)
+    val report = IdentityLiveDrift.compare(listings, live, whole, Set.empty)
     report.drifted.map(d => d.listing -> d.kind) should contain theSameElementsAs Seq(
       helios -> TakeChange.Kind.Changed.label, raices -> TakeChange.Kind.Gained.label, gone -> TakeChange.Kind.Lost.label,
       split2 -> TakeChange.Kind.Changed.label)
@@ -42,16 +42,25 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
     report.listings shouldBe 7
   }
 
+  // 2026-12-05..14: PL's nine "Szpony Świętego Mikołaja" listings, live on tmdb 27766, were "lost" every night: the whole
+  // resolve's stage waited on an IMDb find the recording does not hold (tt0117549), and served no film while it did.
+  it should "leave a listing the whole resolve's stage still waits on unsettled, whatever film it is served meanwhile" in {
+    val report = IdentityLiveDrift.compare(listings, live, whole, waiting = Set(gone))
+    report.drifted.map(_.listing) should contain theSameElementsAs Seq(helios, raices, split2)
+    report.unsettled shouldBe 2
+    report.compared shouldBe 4
+  }
+
   it should "leave out a slot whose listings the whole resolve splits between films" in {
     val both = Seq(muza -> Seq("muza|oc"), split2 -> Seq("muza|oc"))
-    val report = IdentityLiveDrift.compare(both, live, whole)
+    val report = IdentityLiveDrift.compare(both, live, whole, Set.empty)
     report.compared shouldBe 0
     report.drifted shouldBe empty
   }
 
   it should "join a listing through its page's own slot first, else the venue's slot for its title" in {
-    IdentityLiveDrift.compare(Seq(muza -> Seq("muza|oc#1f", "muza|oc")), live, whole).compared shouldBe 1
-    IdentityLiveDrift.compare(Seq(helios -> Seq("helios|rose#2a", "helios|rose")), live + ("helios|rose#2a" -> Some(1712584)), whole)
+    IdentityLiveDrift.compare(Seq(muza -> Seq("muza|oc#1f", "muza|oc")), live, whole, Set.empty).compared shouldBe 1
+    IdentityLiveDrift.compare(Seq(helios -> Seq("helios|rose#2a", "helios|rose")), live + ("helios|rose#2a" -> Some(1712584)), whole, Set.empty)
       .drifted shouldBe empty
   }
 
@@ -72,8 +81,8 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
     served(muza).film shouldBe Some(238)
     val slots = Seq(cadiz -> Seq("cadiz|pavarotti"), ingenio -> Seq("ingenio|pavarotti"), muza -> Seq("muza|oc"))
     val prod  = Map("cadiz|pavarotti" -> None, "ingenio|pavarotti" -> None, "muza|oc" -> Some(238))
-    IdentityLiveDrift.compare(slots, prod, served).drifted shouldBe empty
-    IdentityLiveDrift.compare(slots, prod, resolved.decisionOf).drifted.map(_.kind).distinct shouldBe Seq(TakeChange.Kind.Gained.label)
+    IdentityLiveDrift.compare(slots, prod, served, Set.empty).drifted shouldBe empty
+    IdentityLiveDrift.compare(slots, prod, resolved.decisionOf, Set.empty).drifted.map(_.kind).distinct shouldBe Seq(TakeChange.Kind.Gained.label)
   }
 
   "liveBySlot" should "keep a slot only while one of prod's films names it" in {

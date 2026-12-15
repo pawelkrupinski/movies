@@ -37,8 +37,9 @@ import java.nio.file.{Files, Path}
  * Each listing is joined to prod's film through its slot key — the page's own slot where prod keeps a page apart
  * (`VenueSlots.slotKey`), else the venue's slot for its title. A listing in no screening slot, a slot two of prod's films
  * name, and a slot whose listings the whole resolve splits between films are not compared (one film per slot is all the
- * read model can say); a listing the whole resolve leaves on a model gap — an answer the recording does not hold — is
- * unsettled, no evidence either way. Every other listing whose TMDB film differs is DRIFT, by what adopting the whole
+ * read model can say); a listing the whole resolve leaves waiting — on a model gap, or its stage on an answer the
+ * recording does not hold ([[IdentityDrift.WholeTakes.waiting]]: served no film until it has it) — is unsettled, no
+ * evidence either way. Every other listing whose TMDB film differs is DRIFT, by what adopting the whole
  * resolve would do (`lost`, `gained`, `changed`). Fallback films (IMDb, Filmweb, Wikidata) are not compared: the read
  * model keeps only some of them.
  *
@@ -95,7 +96,7 @@ object IdentityLiveDrift {
   }
   val Header = "country\tvenue\trawTitle\tslot\tkind\tliveFilm\twholeFilm\twholeBasis\twholeWhy\tfiledOnlyFilm\tfiledOnlyBasis"
 
-  /** `listings` recorded, `compared` of them, `unsettled` left on a model gap, and the drifted. */
+  /** `listings` recorded, `compared` of them, `unsettled` left waiting on an answer, and the drifted. */
   final case class Report(listings: Int, compared: Int, unsettled: Int, drifted: Seq[Drift]) {
     def byKind: Map[String, Int] = drifted.groupMapReduce(_.kind)(_ => 1)(_ + _)
   }
@@ -106,12 +107,13 @@ object IdentityLiveDrift {
     TakeJudgements.withdraw(resolution, judged).decisionOf
 
   /** Every listing (with its slot keys) joined to prod's film and compared with the whole resolve's — see the header for
-   *  what is left out. */
-  def compare(listings: Seq[(ListingKey, Seq[String])], live: Map[String, Option[Int]], whole: Map[ListingKey, ResolverDecision]): Report = {
+   *  what is left out; `waiting`: the listings the whole resolve's stage left waiting. */
+  def compare(listings: Seq[(ListingKey, Seq[String])], live: Map[String, Option[Int]], whole: Map[ListingKey, ResolverDecision],
+              waiting: Set[ListingKey]): Report = {
     val joined = listings.flatMap { case (key, slots) =>
       for { slot <- slots.find(live.contains); decision <- whole.get(key) } yield (key, slot, decision)
     }
-    val (settled, unsettled) = joined.partition(j => WaitingOn.model(j._3).settled)
+    val (settled, unsettled) = joined.partition(j => WaitingOn.model(j._3).settled && !waiting(j._1))
     val compared = settled.groupBy(_._2).values.filter(_.map(_._3.film).distinct.sizeIs == 1).flatten.toSeq
     val drifted = compared.collect { case (key, slot, decision) if live(slot) != decision.film => Drift(key, slot, live(slot), decision) }
     Report(listings.size, compared.size, unsettled.size, drifted.sortBy(d => (d.listing.venue, d.listing.rawTitle)))
@@ -188,8 +190,8 @@ object IdentityLiveDrift {
     // both served as prod's projection serves a resolve: the takes a hand judgement calls wrong withdrawn
     val judged    = modules.wiring.BundledJudgements.index(country.code)
     val filedOnly = asServed(IdentityDrift.whole(reads, listings, clock, answering, ask = false), judged)
-    val whole     = asServed(IdentityDrift.whole(reads, listings, clock, answering), judged)
-    val compared  = compare(slots, liveBySlot(ProdFilms.readFrom(prodFilms)), whole)
+    val whole     = IdentityDrift.wholeTakes(reads, listings, clock, answering)
+    val compared  = compare(slots, liveBySlot(ProdFilms.readFrom(prodFilms)), asServed(whole.resolution, judged), whole.waiting)
     val report    = compared.copy(drifted = compared.drifted.map(d => d.copy(filedOnly = filedOnly.get(d.listing))))
     Files.createDirectories(out)
     Files.writeString(out.resolve(s"live-drift-${country.code}.tsv"),
