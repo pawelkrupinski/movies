@@ -177,6 +177,7 @@ Many agents work this repository at once (mechanics and tools: `agent-ops` skill
 
 The whole path from commit to main — `land`, every pre-push step, the area tests, the gate, each refusal and what
 to do — is in `docs/landing-process.md`.
+**A new ratchet lands before the area it measures is refactored** (the owner, 2026-12-15; "Landing a refactor", item 10: the two never share a batch).
 **A refactoring lane follows ONE checklist**, "Landing a refactor" at the top of that doc (pure moves, what-if,
 narrowed layers, keep working while queued) instead of re-deriving it from the sections below.
 

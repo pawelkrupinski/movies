@@ -84,6 +84,13 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    says `DONE`/`LANDED` (its landed commits then drop out of the rebase). Don't sit on the land log.
 9. **Verdict:** `DONE` -> report the sha and the ratchet table. `NOT LANDED` -> do the `next:` line it prints; a
    checks failure is yours (reproduce it with the named test locally), never a re-land to see if it passes.
+10. **A new ratchet lands before the refactor of the area it measures** (the owner, 2026-12-15: "Land a new ratchet before
+    refactoring the area it measures"). A change that adds or tightens a ratchet or measure lands first; a refactor of
+    what it measures starts only after it is on main, and rebases onto it. The two never share a batch: hold the
+    refactor while both are queued. On 2026-12-14 batches #267 and #268 failed because the port-decorators ratchet and
+    the HttpTelemetry refactor (which renamed `MonitoringHttpFetchSpec` to `UptimeSamplingSpec`, raising its ports from
+    1 to 2) ran in parallel, and #269 because the new family rule and the FamilyAnswers refactor did (its family score
+    went over the limit): each passed its precheck alone, and bisecting cost about 6 hours of blocked landings.
 
 ## The policy
 
