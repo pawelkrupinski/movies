@@ -1757,6 +1757,7 @@ services.identity.AcceptanceRule	collaborator
 services.identity.AcceptanceRuleTable	collaborator
 services.identity.AcceptanceStageRules	collaborator
 services.identity.AcceptanceTitleRules	collaborator
+services.identity.AnswerRounds	collaborator
 services.identity.AnswerSnapshot	data
 services.identity.AnswerSource	collaborator
 services.identity.ArchiveSlotSources	collaborator
@@ -1795,6 +1796,7 @@ services.identity.FamilyScope	collaborator
 services.identity.FamilyTraces	collaborator
 services.identity.FeedLink	data
 services.identity.FeedLinkOverrule	collaborator
+services.identity.FilmAnswers	collaborator
 services.identity.FilmDraft	data
 services.identity.FilmIdCounter	data
 services.identity.FilmIdCounterStore	collaborator
@@ -1864,6 +1866,8 @@ services.identity.ProjectionIndexing	data
 services.identity.ProjectionPlan	data
 services.identity.ProjectionScope	collaborator
 services.identity.ReadEvent	data
+services.identity.ReadScopes	collaborator
+services.identity.RecordAspects	collaborator
 services.identity.RecordingLookups	collaborator
 services.identity.RecordingTitleForms	collaborator
 services.identity.Regions	collaborator

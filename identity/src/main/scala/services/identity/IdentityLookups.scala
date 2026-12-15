@@ -6,33 +6,79 @@ import scala.annotation.unused
 import services.identity.measures.{Film, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, ProseWords, Question}
 
-/**
- * The only non-pure input: the observations the resolver reads. Each answer must be a function of
- * its argument alone — no argument carries a venue set, a group or a previous answer — which is
- * what lets the resolver enumerate every question from the listing set up front.
- */
-trait IdentityLookups extends AnswerSource with VenuePages {
-  /** Whether the listing's venue publishes a detail page the source can answer for. (Declared here as well as on
-   *  [[VenuePages]], so a call through these lookups names them, not the port.) */
+/** A source's answers, one question at a time: a venue's page, a search, a film's record. */
+trait FilmAnswers {
+  /** Whether the listing's venue publishes a detail page the source can answer for. */
   def hasDetail(listing: Listing): Boolean
   /** The venue's own detail page for the listing. */
   def detail(listing: Listing): Answer[Option[DetailFacts]]
+  /** Every film a query names. */
+  def candidates(query: CandidateQuery): Answer[Seq[Hit]]
+  /** A film's own record (`TmdbFilmRecord`). */
+  def film(tmdbId: TmdbId): Answer[Option[Film]]
+}
+
+/** What the evidence reads of a film's record apart from the record itself ([[FilmAnswers.film]]). */
+trait RecordAspects {
+  /** The day a film was released, as its record states it: `Unknown` while the record is unknown — or, in a store, while
+   *  it was filed before records kept the whole day and holds only the year TMDB dated it in
+   *  ([[agreement.Broadcast]] reads the day; nothing else does). */
+  def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]]
+  /** A film's top-billed cast as TMDB credits it ([[TmdbFilmRecord.cast]]): what the cast evidence reads
+   *  ([[CastEvidence]]), never the model. Read apart from its record, as the release day is: every candidate
+   *  of every family holds a record, and only an unmatched cluster's fill reads a cast. `Known(None)` where the source
+   *  does not know it — a record filed before records kept the cast — which the evidence reads as nothing to go on. */
+  def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]]
+  /** The words a film's TMDB descriptions capitalise — its localized and English overviews ([[TmdbFilmRecord.overview]]):
+   *  what the synopsis evidence reads ([[agreement.SynopsisEvidence]]), never the model. Read apart from its record, as
+   *  the cast is. `Known(None)` where the source does not know it — a record filed before records kept the overview. */
+  def overview(tmdbId: TmdbId): Answer[Option[ProseWords]]
+}
+
+/** Questions asked together: announced before they are asked, a round of them answered at once ([[AnswerSource.fetch]]),
+ *  and forgotten once no listing asks them. How a source numbers the films its rounds answer
+ *  ([[AnswerSource.numbersFilmsByTmdbId]]) is the rounds' too: [[CandidateRounds]] reads it off the source beside the
+ *  answers its rounds gathered. */
+trait AnswerRounds extends AnswerSource {
   /** The questions a caller is about to ask, one by one — a source that can answer them together
    *  (in parallel, over the network) may, and serve the asks that follow from what it fetched.
    *  Every read phase begins with one, so nothing fetched for an earlier phase is served to a later. */
-  def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit = ()
-  /** The pages alone of a [[prefetch]]: what a source's venue pages ([[VenuePageLookups]]) are announced as. */
-  final override def prefetchPages(listings: Iterable[Listing]): Unit = prefetch(Nil, Nil, listings)
+  def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit
   /** The asks a [[prefetch]] was for have been asked: what it fetched to answer them may go. */
-  override def prefetchAnswered(): Unit = ()
+  def prefetchAnswered(): Unit
   /** Questions no listing held asks any more — a source tracking what each question read may forget them. */
-  def released(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[models.ListingKey]): Unit = ()
+  def released(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[models.ListingKey]): Unit
+}
+
+/** The units of work a source's reads are scoped to: a model batch, and one resolve inside it. */
+trait ReadScopes {
   /** `body` as one model batch ([[IncrementalResolver.batch]] or its take-up), handed the lookups the batch reads
    *  through: a source counting what a batch reads ([[BatchReads]], through [[TrackedLookups]]) hands its count's.
    *  Nothing else changes. */
-  def inBatch[A](body: IdentityLookups => A): A = body(this)
+  def inBatch[A](body: IdentityLookups => A): A
   /** `body` as one resolve of a region of the batch these lookups read, handed the lookups the resolve reads through:
    *  where a source counts the repeats of one resolve. */
+  def inResolve[A](body: IdentityLookups => A): A
+}
+
+/**
+ * The only non-pure input: the observations the resolver reads, all four sides of them ([[FilmAnswers]],
+ * [[RecordAspects]], [[AnswerRounds]], [[ReadScopes]]) and the defaults a source keeps unless it says otherwise. Each
+ * answer must be a function of its argument alone — no argument carries a venue set, a group or a previous answer —
+ * which is what lets the resolver enumerate every question from the listing set up front.
+ */
+trait IdentityLookups extends FilmAnswers with RecordAspects with AnswerRounds with ReadScopes with VenuePages {
+  /** Whether the listing's venue publishes a detail page the source can answer for. (Declared here as well as on
+   *  [[FilmAnswers]] and [[VenuePages]], so a call through these lookups names them, not a port.) */
+  def hasDetail(listing: Listing): Boolean
+  /** The venue's own detail page for the listing. */
+  def detail(listing: Listing): Answer[Option[DetailFacts]]
+  def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit = ()
+  /** The pages alone of a [[prefetch]]: what a source's venue pages ([[VenuePageLookups]]) are announced as. */
+  final override def prefetchPages(listings: Iterable[Listing]): Unit = prefetch(Nil, Nil, listings)
+  override def prefetchAnswered(): Unit = ()
+  def released(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[models.ListingKey]): Unit = ()
+  def inBatch[A](body: IdentityLookups => A): A = body(this)
   def inResolve[A](body: IdentityLookups => A): A = body(this)
   /** A round of questions answered together ([[AnswerSource]]): announced at once ([[prefetch]], one kind a prefetch as
    *  a store's phases expect: pages, then searches, then records), then each asked once, in the order given, through
@@ -41,26 +87,12 @@ trait IdentityLookups extends AnswerSource with VenuePages {
    *  adapter); a model batch's holds every answer for the batch (`BatchAnswers`). */
   def fetch(questions: AnswerSource.Questions): AnswerSnapshot =
     IdentityLookups.fetched(questions, this, IdentityLookups.OneByOne)(detail, candidates, film)
-  /** Every film a query names. */
-  def candidates(query: CandidateQuery): Answer[Seq[Hit]]
-  /** A film's own record (`TmdbFilmRecord`). */
-  def film(tmdbId: TmdbId): Answer[Option[Film]]
   /** Does this source number its films by their TMDB ids — the number a TMDB-keyed feed's link names ([[FeedLink]])? A
    *  film-database family's answers number theirs as one resolve meets them (`agreement.FamilyLookups`): there a link's
    *  TMDB id names none of them, and read as a film number it denied the very film the link meant. */
   def numbersFilmsByTmdbId: Boolean = true
-  /** The day a film was released, as its record states it: `Unknown` while the record is unknown — or, in a store, while
-   *  it was filed before records kept the whole day and holds only the year TMDB dated it in
-   *  ([[agreement.Broadcast]] reads the day; nothing else does). */
   def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = film(tmdbId).map(_.flatMap(_.released))
-  /** A film's top-billed cast as TMDB credits it ([[TmdbFilmRecord.cast]]): what the cast evidence reads
-   *  ([[CastEvidence]]), never the model. Read apart from its record ([[film]]), as the release day is: every candidate
-   *  of every family holds a record, and only an unmatched cluster's fill reads a cast. `Known(None)` where the source
-   *  does not know it — a record filed before records kept the cast — which the evidence reads as nothing to go on. */
   def cast(@unused tmdbId: TmdbId): Answer[Option[Seq[String]]] = Answer.Known(None) // default: a source that keeps no cast
-  /** The words a film's TMDB descriptions capitalise — its localized and English overviews ([[TmdbFilmRecord.overview]]):
-   *  what the synopsis evidence reads ([[agreement.SynopsisEvidence]]), never the model. Read apart from its record, as
-   *  the cast is. `Known(None)` where the source does not know it — a record filed before records kept the overview. */
   def overview(@unused tmdbId: TmdbId): Answer[Option[ProseWords]] = Answer.Known(None) // default: a source that keeps no overview
 }
 
