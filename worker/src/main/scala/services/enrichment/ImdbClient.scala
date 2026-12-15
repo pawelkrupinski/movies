@@ -5,6 +5,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 import play.api.libs.json.*
+import services.identity.vocabulary.ImdbSuggestion
 import services.titles.SamePerson
 import services.titles.TitleMatch
 import tools.{HttpFetch, HttpRead, ReadOutcome}
@@ -95,7 +96,7 @@ class ImdbClient(http: HttpFetch) {
     if (title.trim.isEmpty) None
     else suggestions(title).flatMap(answer => bestSuggestion(answer, title, year).orElse(disambiguateByDirector(answer, directors)))
 
-  /** The IMDb ids of the first [[ImdbClient.SuggestedMovies]] films IMDb's suggestion endpoint suggests for
+  /** The IMDb ids of the first [[ImdbSuggestion.Followed]] films IMDb's suggestion endpoint suggests for
    *  `title`, in IMDb's order — whatever title it DISPLAYS them under: it matches a query against a film's
    *  other-language titles too, and shows its original ("Superfutrzak i złośliwa wiewiórka" suggests only
    *  tt35166699, displayed as the Finnish "Supermarsu ja suuri huijaus"). No choice between them: the identity
@@ -104,10 +105,10 @@ class ImdbClient(http: HttpFetch) {
    *  that is not JSON — it is no answer, and an empty list here is stored as one. */
   def suggestedIds(title: String): Seq[ImdbId] =
     if (title.trim.isEmpty) Nil
-    else suggestions(title).toSeq.flatMap(answer => ImdbClient.suggested(moviesIn(answer)))
+    else suggestions(title).toSeq.flatMap(answer => ImdbSuggestion.followed(moviesIn(answer)))
 
   /** IMDb's movie suggestions for `title`, as read: empty for a blank title; a failed read throws. */
-  private[services] def suggestedMovies(title: String): Seq[Suggestion] = suggestionsFor(title).movies
+  private[services] def suggestedMovies(title: String): Seq[ImdbSuggestion] = suggestionsFor(title).movies
 
   /** IMDb's suggestions for `title` as read — its movies, and the directors among the people it suggests — from one
    *  request: empty for a blank title; a failed read throws. */
@@ -142,7 +143,7 @@ class ImdbClient(http: HttpFetch) {
    *  lists so an undocumented entry doesn't accidentally match. */
   private def disambiguateByDirector(answer: ImdbWire.Suggestions, directors: Set[String]): Option[ImdbId] =
     if (directors.isEmpty) None
-    else ImdbClient.soleDirectorMatch(suggested(moviesIn(answer)).map(id => id -> details(id)), directors)
+    else ImdbClient.soleDirectorMatch(ImdbSuggestion.followed(moviesIn(answer)).map(id => id -> details(id)), directors)
 
   /** Parse the IMDb suggestion JSON. See `findId` for the matching rules.
    *  Public for testability — the parsing has enough corner cases (non-tt
@@ -318,20 +319,6 @@ object ImdbClient {
     (title.titleText.flatMap(_.text).toSeq ++ title.originalTitleText.flatMap(_.text) ++
       title.akas.flatMap(_.edges).getOrElse(Nil).flatMap(_.node.flatMap(_.text))).filter(_.trim.nonEmpty).distinct
 
-  /** Which of IMDb's first [[SuggestedMovies]] movie suggestions for `title` IMDb lists under `title` itself, in
-   *  any language: the one it displays (`l`), or else one of the titles `titlesOf` reads for it — compared as the
-   *  resolver keys titles (`IdentityMeasures.key`: case, accents and punctuation aside, so "Kuźma" is "Kuzma").
-   *  `None` while a suggestion's titles are unknown. ONE reading for the live lookups and the store's. */
-  def titled(title: String, movies: Seq[Suggestion], titlesOf: ImdbId => Option[Seq[String]]): Option[Seq[ImdbId]] = {
-    val wanted = services.identity.measures.IdentityMeasures.key(title)
-    val first  = movies.distinctBy(_.id).take(SuggestedMovies)
-    val named  = first.map { s =>
-      if (wanted.isEmpty) Some(false)
-      else if (s.title.exists(services.identity.measures.IdentityMeasures.key(_) == wanted)) Some(true)
-      else titlesOf(s.id).map(_.exists(services.identity.measures.IdentityMeasures.key(_) == wanted))
-    }
-    Option.when(named.forall(_.isDefined))(first.zip(named.flatten).collect { case (s, true) => s.id })
-  }
   val SuggestionBase          = "https://v3.sg.media-imdb.com/suggestion"
   /** Leading English article, for treating "The Bodyguard" and "Bodyguard" as the same
    *  claim on a title. English only: IMDb's primary titles are English, and Polish has no
@@ -353,15 +340,15 @@ object ImdbClient {
 
   /** Real film candidates: tt-id, qid "movie". Document order — IMDb returns the best query match
    *  first, popularity padding after. */
-  private[services] def movieSuggestions(js: JsValue): Seq[Suggestion] = moviesIn(js.as[ImdbWire.Suggestions])
+  private[services] def movieSuggestions(js: JsValue): Seq[ImdbSuggestion] = moviesIn(js.as[ImdbWire.Suggestions])
 
-  private[enrichment] def moviesIn(answer: ImdbWire.Suggestions): Seq[Suggestion] =
+  private[enrichment] def moviesIn(answer: ImdbWire.Suggestions): Seq[ImdbSuggestion] =
     answer.d.getOrElse(Nil)
       .flatMap { entry =>
         for {
           id  <- entry.id if id.startsWith("tt")
           qid <- entry.qid if qid == "movie"
-        } yield Suggestion(ImdbId(id), entry.title.map(TitleMatch.deburredFold), entry.year, entry.rank.getOrElse(Int.MaxValue))
+        } yield ImdbSuggestion(ImdbId(id), entry.title.map(TitleMatch.deburredFold), entry.year, entry.rank.getOrElse(Int.MaxValue))
       }
 
   /** The `movies` IMDb titles `title` itself. Deburred on both sides: IMDb stores titles in ASCII
@@ -374,7 +361,7 @@ object ImdbClient {
    *  therefore finds exactly one confident hit and it is the wrong film. Counting the
    *  article-stripped forms as matches too makes the ambiguity VISIBLE rather than letting it
    *  resolve silently. */
-  private[services] def titleMatches(movies: Seq[Suggestion], title: String): Seq[Suggestion] = {
+  private[services] def titleMatches(movies: Seq[ImdbSuggestion], title: String): Seq[ImdbSuggestion] = {
     val normalizedTitle = TitleMatch.deburredFold(title)
     def withoutArticle(t: String) = LeadingArticle.replaceFirstIn(t, "")
     movies.filter(_.title.exists { candidate =>
@@ -382,12 +369,8 @@ object ImdbClient {
     })
   }
 
-  /** One parsed suggestion-endpoint movie row: tt-id plus the fields the
-   *  matcher ranks on (lowercased display title, release year, popularity
-   *  rank). */
-  private[services] final case class Suggestion(id: ImdbId, title: Option[String], year: Option[Int], rank: Int)
   /** What one suggestion request answers: its movies, and the names of the people it suggests known for directing. */
-  private[services] final case class Suggested(movies: Seq[Suggestion], directors: Seq[String])
+  private[services] final case class Suggested(movies: Seq[ImdbSuggestion], directors: Seq[String])
   /** A suggestion answer's movies and directors. */
   private[services] def suggestedIn(js: JsValue): Suggested = suggestedOf(js.as[ImdbWire.Suggestions])
   /** A suggestion answer's movies and directors, from the body as IMDb sent it. */
@@ -422,10 +405,6 @@ object ImdbClient {
     }.distinct
   private val DirectingRole = """(?s)Director\b.*""".r
 
-  /** How many of IMDb's movie suggestions the identity resolver follows — the old pipeline's director rung read as many. */
-  val SuggestedMovies = 5
-  /** The ids of IMDb's first [[SuggestedMovies]] movie suggestions, in its order. */
-  private[services] def suggested(movies: Seq[Suggestion]): Seq[ImdbId] = movies.map(_.id).distinct.take(SuggestedMovies)
 
   /** Full IMDb record consumed by the IMDb enrichment stage: rating plus the
    *  content fields that fill `SourceData(Imdb)` (synopsis, director, cast,

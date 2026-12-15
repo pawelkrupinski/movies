@@ -5,8 +5,9 @@ import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
+import services.identity.ComposedSearches
 
-/** Which of IMDb's suggestions it lists under a title in some language (`ImdbClient.titled`), read from recorded
+/** Which of IMDb's suggestions it lists under a title in some language (`ComposedSearches.listedUnder`), read from recorded
  *  suggestion and title answers. */
 class ImdbTitledSpec extends AnyFlatSpec with Matchers {
   
@@ -20,15 +21,15 @@ class ImdbTitledSpec extends AnyFlatSpec with Matchers {
   "The suggestions IMDb lists under a title" should "keep one displayed under it, accents aside, without asking its titles" in {
     // "Kuźma" (PL): IMDb displays tt43338336 as "Kuzma", which IS the title once accents are off.
     val movies = ImdbClient.movieSuggestions(Json.parse(FixtureFile.resource("/fixtures/imdb/suggestion_kuzma.json")))
-    ImdbClient.titled("Kuźma", movies, _ => fail("asked titles of a suggestion displayed under the title")) shouldBe Some(Seq("tt43338336"))
+    ComposedSearches.listedUnder("Kuźma", movies, _ => fail("asked titles of a suggestion displayed under the title")) shouldBe Some(Seq("tt43338336"))
   }
 
   it should "keep one whose AKA is the title, drop one whose titles are not, and be unknown while titles are" in {
     val movies = ImdbClient.movieSuggestions(Json.parse(FixtureFile.resource("/fixtures/imdb/suggestion_camino_dla_opornych.json")))
     val akas   = ImdbClient.titlesIn(Json.parse(FixtureFile.resource("/fixtures/imdb/akas_compostelle_polish_title.json")))
-    ImdbClient.titled("Camino dla opornych", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Seq("Something Else"))) shouldBe Some(Seq("tt39814688"))
-    ImdbClient.titled("Camino dla opornych", movies, _ => None) shouldBe None
-    ImdbClient.titled("Camino", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Nil)) shouldBe Some(Nil)
+    ComposedSearches.listedUnder("Camino dla opornych", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Seq("Something Else"))) shouldBe Some(Seq("tt39814688"))
+    ComposedSearches.listedUnder("Camino dla opornych", movies, _ => None) shouldBe None
+    ComposedSearches.listedUnder("Camino", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Nil)) shouldBe Some(Nil)
   }
 
   /** DE Caligari FilmBühne's "ES (ULRICH SCHAMONI)" (recording 38713274617, the same URL): IMDb suggests the director

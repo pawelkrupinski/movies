@@ -1,6 +1,7 @@
 package services.identity.measures
 
 import models.{ImdbId, TmdbId}
+import services.identity.vocabulary.Answer
 
 /**
  * Candidate ids of films no TMDB record holds, found in a FALLBACK SOURCE — a film database the resolver turns to only
@@ -26,6 +27,11 @@ object FallbackIds {
 
   /** Is `id` a fallback source's film, not a TMDB one? */
   def isFallback(id: TmdbId): Boolean = id.value < 0
+
+  /** What only TMDB's record of a film holds (its cast, its overview), as `read` answers it: none for a fallback
+   *  source's film, which keeps none. */
+  def tmdbOnly[A](id: TmdbId)(read: => Answer[Option[A]]): Answer[Option[A]] =
+    if (isFallback(id)) Answer.Known(None) else read
 
   /** The source and number a fallback id names. */
   def unapply(id: TmdbId): Option[(Source, Int)] =

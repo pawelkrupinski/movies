@@ -964,8 +964,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "IMDb's films under a title" should "be none when one of them has no TMDB record: the one found is not the only one" in {
-    TmdbIdentityLookups.titledHits(Seq(Seq(Hit(TmdbId(134673), "Renoir", None, Some(2012), 3.0)), Nil), Nil) shouldBe empty
-    TmdbIdentityLookups.titledHits(Seq(Seq(Hit(TmdbId(1404604), "Compostelle", None, Some(2026), 2.0))), Nil).map(_.tmdbId) shouldBe Seq(1404604)
+    ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(134673), "Renoir", None, Some(2012), 3.0)), Nil), Nil) shouldBe empty
+    ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(1404604), "Compostelle", None, Some(2026), 2.0))), Nil).map(_.tmdbId) shouldBe Seq(1404604)
   }
 
   "A title's IMDb suggestions" should "be a gap to both questions they answer when their read met one" in {
