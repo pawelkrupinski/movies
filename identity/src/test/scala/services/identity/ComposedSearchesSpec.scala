@@ -14,7 +14,7 @@ class ComposedSearchesSpec extends AnyFlatSpec with Matchers {
 
   private def hit(id: Int, title: String) = Hit(TmdbId(id), title, None, Some(2025), 1.0)
   private def tt(n: Int)                  = ImdbId(f"tt$n%07d")
-  private def movie(n: Int, title: String) = ImdbSuggestion(tt(n), Some(title.toLowerCase), Some(2025), n)
+  private def movie(n: Int, title: String) = ImdbSuggestion(tt(n), Some(title.toLowerCase(java.util.Locale.ROOT)), Some(2025), n)
 
   /** A database answering each step from its maps, a step it holds nothing for `Unknown`; every step asked is noted. */
   private final class Steps(searches: Map[String, Seq[Hit]] = Map.empty, walks: Map[String, Seq[Hit]] = Map.empty,
