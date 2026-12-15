@@ -193,6 +193,15 @@ class QualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({COMPLEXITY: raised}, "move A, a hairier A.f")
         self.assert_fails(raised, "cognitive b/src/main/scala/x/A.scala:A.f raised <=15 -> 21", rng=f"{self.base}..{head}")
 
+    def test_a_renamed_source_carries_its_ports_row_but_a_rise_in_the_move_is_refused(self):
+        """2026-12-14, batches #267/#268: a spec renamed (MonitoringHttpFetchSpec -> UptimeSamplingSpec) keeps its ports row at or
+        below its value; the same rename gaining a bare HttpFetch is a rise, refused as a new source's row."""
+        self.move_a()
+        carried = rows(f"private-transport\t{self.A_NEW}\t1", drop=("private-transport\ta/",))
+        self.assert_only_unrecorded(carried)
+        raised = rows(f"private-transport\t{self.A_NEW}\t2", drop=("private-transport\ta/",))
+        self.assert_fails(raised, f"private-transport {self.A_NEW}: 2, past the limit 0 (no baseline row)")
+
     def test_a_same_named_source_git_does_not_call_a_rename_is_no_move(self):
         self.move_a("".join(f"object A {{ val other{i} = \"{i}\" }}\n" for i in range(30)))
         unrelated = rows(*self.MOVED[:2], drop=self.MOVED_FROM[:2])
