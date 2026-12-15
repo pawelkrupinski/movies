@@ -89,7 +89,7 @@ class KinoKijowWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   "Kino Kijów's wiring" should "read the venue's standard MSI month pages" in {
     val rocky = titled("jestem rocky")
     rocky.showtimes.map(_.dateTime) should contain(java.time.LocalDateTime.of(2026, 11, 27, 17, 30))
-    rocky.showtimes.flatMap(_.bookingUrl).head should startWith("https://kupbilet.kijow.pl/MSI/Default.aspx?event_id=")
+    rocky.showtimes.flatMap(_.bookingUrl).head should startWith("http://kupbilet.kijow.pl/MSI/Default.aspx?event_id=")
   }
 
   it should "lift the version word off the title into the showtime's format" in {
