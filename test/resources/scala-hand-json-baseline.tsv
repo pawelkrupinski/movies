@@ -12,11 +12,8 @@
 limit	hand-json	0
 hand-json	http/src/main/scala/tools/HttpRead.scala	3
 hand-json	scrapers/src/main/scala/services/cinemas/uk/CinesyncParser.scala	9
-hand-json	scrapers/src/main/scala/services/cinemas/uk/EventsCalendarCinemaParser.scala	11
 hand-json	scrapers/src/main/scala/services/cinemas/uk/GlitterfishGuideParser.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/uk/HolyheadCinemaParser.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/uk/KinoDigitalParser.scala	1
-hand-json	scrapers/src/main/scala/services/cinemas/uk/SavoyClient.scala	15
 hand-json	scrapers/src/main/scala/services/cinemas/uk/SpektrixClient.scala	27
-hand-json	scrapers/src/main/scala/services/cinemas/uk/SquarespaceCinemaParser.scala	12
 hand-json	scrapers/src/main/scala/services/cinemas/uk/TivoliWimborneParser.scala	5

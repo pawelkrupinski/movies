@@ -1438,6 +1438,7 @@ services.cinemas.uk.ElectricCinemaParser	collaborator
 services.cinemas.uk.ElectricCinemaWire	data
 services.cinemas.uk.EventsCalendarCinemaClient	collaborator
 services.cinemas.uk.EventsCalendarCinemaParser	collaborator
+services.cinemas.uk.EventsCalendarWire	data
 services.cinemas.uk.FestivalDraytonClient	collaborator
 services.cinemas.uk.FestivalDraytonParser	collaborator
 services.cinemas.uk.FraserCentreClient	collaborator
@@ -1529,6 +1530,7 @@ services.cinemas.uk.SaffronScreenParser	collaborator
 services.cinemas.uk.SaffronScreenWire	collaborator
 services.cinemas.uk.SavoyClient	collaborator
 services.cinemas.uk.SavoyFilmBlocks	data
+services.cinemas.uk.SavoyWire	data
 services.cinemas.uk.ScottCinemasClient	collaborator
 services.cinemas.uk.ScottCinemasParser	collaborator
 services.cinemas.uk.ScottCinemasWire	collaborator
@@ -1542,6 +1544,7 @@ services.cinemas.uk.SpektrixClient	collaborator
 services.cinemas.uk.SpektrixPlanId$package	data
 services.cinemas.uk.SquarespaceCinemaClient	collaborator
 services.cinemas.uk.SquarespaceCinemaParser	collaborator
+services.cinemas.uk.SquarespaceWire	data
 services.cinemas.uk.StamfordArtsClient	collaborator
 services.cinemas.uk.StamfordArtsParser	collaborator
 services.cinemas.uk.Stellar3CinemaClient	collaborator
