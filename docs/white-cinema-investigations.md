@@ -382,8 +382,9 @@ morning, but that is a guess (the Tuesday-evening sweep of 12-08 had 34).
 
 **Kino Kijów (Kraków): `recovered` by itself 12-15 ~11:00 UTC, before its fix 6a5e875636 was live.** Red since 12-14 ~10:10 UTC and **UNCOVERED**, so dark to users. The `*.kijow.pl` Certum
 leaf expired 12-14 09:33 UTC. Plain `http://kupbilet.kijow.pl` serves the month pages with no redirect (173 December titles), from
-the laptop and from Hetzner. The Wolność / Grażyna / Kozienice shape, pinned in `CinemaClientMarkersSpec`. The site then installed a
-renewed certificate (valid to 2027-05-29). The fix stays: it survives the next expiry, but its booking links are now plain http.
+the laptop and from Hetzner. The site then installed a
+renewed certificate (valid to 2027-05-29). So it went back to `https` the same day
+(the owner: booking links must be encrypted); if the certificate lapses again, the venue goes red again.
 
 **Depot Lewes: `fixed` d7905a37f5, not yet seen working in prod.** Red since 12-05 and dark: the own-site client never completed a scrape. It read 4 listings and 67
 film pages one after another; measured from k3s-worker-1, a page takes 1-1.6 s, so a scrape needs 70 s or more against a 45 s budget.
