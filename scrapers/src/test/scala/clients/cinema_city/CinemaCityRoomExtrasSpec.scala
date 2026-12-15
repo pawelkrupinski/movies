@@ -31,11 +31,11 @@ class CinemaCityRoomExtrasSpec extends AnyFlatSpec with Matchers {
     supergirl should contain(List("2D", "NAP", "SCREENX"))
   }
 
-  it should "badge the Barco laser projector with LASER, and name no badge for a recliner seat" in {
+  it should "name no badge for the Barco laser projector (nearly every showtime has it) nor for a recliner seat" in {
     val kinepolis = new CinemaCityClient(new FakeHttpFetch("cinema-city-kinepolis"), titles = titleNormalizer)
       .fetch(CinemaCityId("1081"), CinemaCityKinepolis)
-    kinepolis.flatMap(_.showtimes).count(_.format.contains("LASER")) shouldBe 664
-    kinepolis.flatMap(_.showtimes).flatMap(_.format).toSet shouldBe Set("2D", "3D", "DUB", "NAP", "LASER")
+    kinepolis.flatMap(_.showtimes).count(_.format.contains("LASER")) shouldBe 0
+    kinepolis.flatMap(_.showtimes).flatMap(_.format).toSet shouldBe Set("2D", "3D", "DUB", "NAP")
   }
 
   it should "read a film's trailer off its listing videoLink, before any film page is fetched" in {

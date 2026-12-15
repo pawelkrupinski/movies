@@ -139,7 +139,8 @@ object CinemaCityClient {
 
   /** The screen-feature tokens we display, out of an event's kitchen-sink `attributeIds` (genre, 2d/3d,
    *  dubbed/subbed, IMAX, seating, age…): the picture and version first (a Ukrainian dub, `dubbed-lang-uk`, is `DUB-UA`,
-   *  never the Polish `DUB`), then the room's extras the vocabulary badges (4DX, ScreenX, Dolby Atmos, the Barco laser projector, VIP). Seating (`recliners`) is no badge. */
+   *  never the Polish `DUB`), then the room's extras the vocabulary badges (4DX, ScreenX, Dolby Atmos, VIP). Seating (`recliners`) is no badge, nor is `laser-barco`: the Barco laser projector
+   *  is on ~85% of showtimes in every cinema, so it tells the viewer nothing (the owner, 2026-12-15). */
   private[pl] def formatOf(attributes: Set[String]): List[String] =
     List(
       Option.when(attributes.contains("imax"))("IMAX"),
@@ -148,7 +149,7 @@ object CinemaCityClient {
     ).flatten ++ RoomExtras.collect { case (attribute, token) if attributes.contains(attribute) => token }
 
   private val RoomExtras: List[(String, String)] =
-    List(("4dx", "4DX"), ("screenx", "SCREENX"), ("dolby-atmos", "ATMOS"), ("laser-barco", "LASER"), ("vip", "VIP"))
+    List(("4dx", "4DX"), ("screenx", "SCREENX"), ("dolby-atmos", "ATMOS"), ("vip", "VIP"))
 
   /** The quickbook data-API base. Public so the 1:N `CinemaCityScraper`
    *  wrapper can derive its `scrapeHosts` from the same string the client
