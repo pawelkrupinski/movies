@@ -3,7 +3,7 @@ package services.movies
 import java.util.concurrent.atomic.AtomicBoolean
 
 import models.{CacheKey, FilmId, StoredMovieRecord}
-import models.{MovieRecord, Showtime, SourceData, ListingKey}
+import models.{MovieRecord, Showtime, SourceData}
 import services.titles.TitleNormalizer
 import tools.contracts.FailsOnPurpose
 
@@ -19,49 +19,32 @@ import tools.contracts.FailsOnPurpose
  * rather than being re-declared per spec.
  */
 
-/** A [[SlotsRepository]] whose reads always fail — empty result, `complete = false`.
- *  Writes still land, so a spec can seed state and then fail only the read. */
+/** A [[SlotsRepository]] whose per-film and whole-collection reads fail — empty result, `complete = false`
+ *  (its id reads answer). Writes still land, so a spec can seed state and then fail only the read. */
 class UnreadableSlotsRepository extends InMemorySlotsRepository() with FailsOnPurpose {
   override def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, SourceData]] = UnreadableRepositories.failed
   override def findAllChecked(): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]]     = UnreadableRepositories.failed
 }
 
-/** A [[ScreeningsRepository]] whose per-film reads always fail — empty result,
- *  `complete = false` — while every write is delegated to `store` so a spec can seed real
- *  screenings and then fail only the read. Decorates rather than extends the in-memory
- *  store so an integration spec can fail the read in front of the REAL Mongo repository. */
+/** A [[ScreeningsRepository]] whose reads always fail — empty result, `complete = false` —
+ *  while every write, the change stream and `close` are forwarded to `store` (the forwarding
+ *  base), so a spec can seed real screenings and then fail only the reads. Decorates rather than
+ *  extends the in-memory store so an integration spec can fail the read in front of the REAL
+ *  Mongo repository.
+ *
+ *  Every read is overridden by name: the base forwards the derived reads too, so overriding
+ *  one would no longer fail the others. `findAll` is the exception, still the store's own. The id
+ *  reads fail like the rest: the stranded-row sweep must skip this store, not clear it on the
+ *  strength of an id list it never saw. */
 class UnreadableScreeningsRepository(store: ScreeningsRepository = new InMemoryScreeningsRepository())
-  extends ScreeningsRepository with FailsOnPurpose {
-  def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]] = UnreadableRepositories.failed
-  def findAll(): Map[FilmId, Map[String, Seq[Showtime]]]                        = store.findAll()
-  def replaceFilm(filmId: FilmId, slots: Map[String, ListedShowtimes], at: java.time.Instant,
-                  stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome    = store.replaceFilm(filmId, slots, at, stored)
-  def upsertSlot(filmId: FilmId, slotKey: String, row: ListedShowtimes, at: java.time.Instant): WriteOutcome   = store.upsertSlot(filmId, slotKey, row, at)
-  def restampSlot(filmId: FilmId, slotKey: String, listingKey: ListingKey, at: java.time.Instant): WriteOutcome = store.restampSlot(filmId, slotKey, listingKey, at)
-  def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome                         = store.deleteSlot(filmId, slotKey)
-  def deleteFilm(filmId: FilmId): WriteOutcome                                          = store.deleteFilm(filmId)
-  def deleteFilms(filmIds: Set[FilmId]): Long                                   = store.deleteFilms(filmIds)
-  /** A READ, so it fails like the others: the stranded-row sweep must skip this store,
-   *  not clear it on the strength of an id list it never saw. */
-  def filmIdsChecked(): tools.ReadOutcome[Set[FilmId]]                                  = UnreadableRepositories.failed
-  def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]]                                   = UnreadableRepositories.failed
-  def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, java.time.Instant]]          = UnreadableRepositories.failed
-  def deleteRows(ids: Set[SideRowId]): Long                                        = store.deleteRows(ids)
-  // DELEGATED LIKE EVERY OTHER NON-READ. These two were missing until 2026-09-06, so decorating a
-  // real Mongo store — which is the case this class documents itself as existing for — silently
-  // dropped the screenings change stream and never persisted its resume token: the spec looked
-  // like it was exercising the real repository and was quietly running without half of it. Only
-  // the per-film READS are meant to fail here.
-  //
-  // `close` IS LOAD-BEARING, MEASURED, NOT ARGUED. A review reasoned it should go — a decorator
-  // tearing down a store its caller owns looks like a lifetime bug — and removing it turned
-  // `MovieRepositoryIntegrationSpec`'s screenings-resume case red: a decorator that swallows
-  // `close` leaves the underlying cursor open, and a stray cursor on the same collection is
-  // exactly what a resume-token test cannot survive. Both delegations stay.
-  override def watchApplied(onChange: (FilmId, () => Unit) => Unit,
-                            demand:   ChangeStreamDemand = ChangeStreamDemand.unbounded): Option[AutoCloseable] =
-    store.watchApplied(onChange, demand)
-  override def close(): Unit = store.close()
+  extends ForwardingScreeningsRepository(store) with FailsOnPurpose {
+  override def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]] = UnreadableRepositories.failed
+  override def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, Seq[Showtime]]]        = UnreadableRepositories.failed
+  override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, Seq[Showtime]]] = UnreadableRepositories.failed
+  override def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, Seq[Showtime]]]]  = UnreadableRepositories.failed
+  override def filmIdsChecked(): tools.ReadOutcome[Set[FilmId]]                                           = UnreadableRepositories.failed
+  override def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]]                                         = UnreadableRepositories.failed
+  override def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, java.time.Instant]]                = UnreadableRepositories.failed
 }
 
 /** A write that failed the way a caught repository exception reports it — for the

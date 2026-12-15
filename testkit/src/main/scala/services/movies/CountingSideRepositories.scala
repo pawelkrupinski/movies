@@ -20,14 +20,14 @@ import models.{FilmId, ListingKey, Showtime, SourceData}
  * their change listeners only on a REAL change, so an identical rewrite (the
  * `43b595136` shape: Mongo still pays for it) is visible only here.
  *
- * Every method delegates; the counters are the only behaviour. Each spec reads the counters
- * it cares about and ignores the rest, so a new question needs a counter here rather than a
- * fourth decorator. `findForFilmsChecked` and `watch` are delegated EXPLICITLY rather than
- * inherited: the trait defaults are the un-batched / un-pushed fallbacks, and silently
- * swapping the real store's batch read for a per-id loop would make the decorator a
- * different repository from the one under test.
+ * Every method delegates (the [[ForwardingScreeningsRepository]] / [[ForwardingSlotsRepository]]
+ * bases forward the WHOLE contract, defaults included); the counters are the only behaviour. Each
+ * spec reads the counters it cares about and ignores the rest, so a new question needs a counter
+ * here rather than a fourth decorator. A member left to the trait default would swap the real
+ * store's batched write, row-level watch or venue read for the fallback and make the decorator a
+ * different repository from the one under test (`SideRepositoryDecoratorsSpec`).
  */
-abstract class CountingSlotKeyedRows(underlying: SlotKeyedRows) extends SlotKeyedRows {
+trait CountingSlotKeyedRows extends ForwardingSlotKeyedRows {
   /** Whole-film rewrites — `MovieRepository.upsert`'s write path. */
   final val replaceFilmCalls = new AtomicInteger(0)
   /** Batched per-page reads — what a corpus scan issues, one per page. */
@@ -42,45 +42,45 @@ abstract class CountingSlotKeyedRows(underlying: SlotKeyedRows) extends SlotKeye
   /** `call`, counted by `counter`. */
   protected final def counted[A](counter: AtomicInteger)(call: => A): A = { counter.incrementAndGet(); call }
 
-  def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome = counted(writes)(underlying.deleteSlot(filmId, slotKey))
-  def deleteFilm(filmId: FilmId): WriteOutcome                  = counted(writes)(underlying.deleteFilm(filmId))
-  def filmIdsChecked(): tools.ReadOutcome[Set[FilmId]]          = underlying.filmIdsChecked()
-  def deleteFilms(filmIds: Set[FilmId]): Long                   = counted(writes)(underlying.deleteFilms(filmIds))
-  def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]]        = underlying.rowIdsChecked()
-  def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, java.time.Instant]] = underlying.rowWrittenAtChecked()
-  def deleteRows(ids: Set[SideRowId]): Long                     = counted(writes)(underlying.deleteRows(ids))
-  override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
-    underlying.watchApplied(onChange, demand)
-  override def close(): Unit = underlying.close()
+  override def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome = counted(writes)(super.deleteSlot(filmId, slotKey))
+  override def deleteFilm(filmId: FilmId): WriteOutcome                  = counted(writes)(super.deleteFilm(filmId))
+  override def deleteFilms(filmIds: Set[FilmId]): Long                   = counted(writes)(super.deleteFilms(filmIds))
+  override def deleteRows(ids: Set[SideRowId]): Long                     = counted(writes)(super.deleteRows(ids))
 
   final def reset(): Unit = Seq(replaceFilmCalls, batchReadCalls, findAllCalls, filmReadCalls, writes).foreach(_.set(0))
 }
 
-final class CountingScreeningsRepository(underlying: ScreeningsRepository) extends CountingSlotKeyedRows(underlying) with ScreeningsRepository {
-  def replaceFilm(filmId: FilmId, slots: Map[String, ListedShowtimes], at: java.time.Instant,
-                  stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome =
-    counted(replaceFilmCalls)(counted(writes)(underlying.replaceFilm(filmId, slots, at, stored)))
-  def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]] =
-    counted(filmReadCalls)(underlying.findListedForFilmChecked(filmId))
+final class CountingScreeningsRepository(underlying: ScreeningsRepository) extends ForwardingScreeningsRepository(underlying) with CountingSlotKeyedRows {
+  override def replaceFilm(filmId: FilmId, slots: Map[String, ListedShowtimes], at: java.time.Instant,
+                           stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome =
+    counted(replaceFilmCalls)(counted(writes)(super.replaceFilm(filmId, slots, at, stored)))
+  override def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]] =
+    counted(filmReadCalls)(super.findListedForFilmChecked(filmId))
+  override def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
+    counted(filmReadCalls)(super.findForFilmChecked(filmId))
   override def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, Seq[Showtime]]]] =
-    counted(batchReadCalls)(underlying.findForFilmsChecked(filmIds))
-  def findAll(): Map[FilmId, Map[String, Seq[Showtime]]] = counted(findAllCalls)(underlying.findAll())
-  def upsertSlot(filmId: FilmId, slotKey: String, row: ListedShowtimes, at: java.time.Instant): WriteOutcome =
-    counted(writes)(underlying.upsertSlot(filmId, slotKey, row, at))
-  def restampSlot(filmId: FilmId, slotKey: String, listingKey: ListingKey, at: java.time.Instant): WriteOutcome =
-    counted(writes)(underlying.restampSlot(filmId, slotKey, listingKey, at))
+    counted(batchReadCalls)(super.findForFilmsChecked(filmIds))
+  override def findAll(): Map[FilmId, Map[String, Seq[Showtime]]] = counted(findAllCalls)(super.findAll())
+  override def upsertSlot(filmId: FilmId, slotKey: String, row: ListedShowtimes, at: java.time.Instant): WriteOutcome =
+    counted(writes)(super.upsertSlot(filmId, slotKey, row, at))
+  override def restampSlot(filmId: FilmId, slotKey: String, listingKey: ListingKey, at: java.time.Instant): WriteOutcome =
+    counted(writes)(super.restampSlot(filmId, slotKey, listingKey, at))
 }
 
-/** The slots twin of [[CountingScreeningsRepository]]. */
-final class CountingSlotsRepository(underlying: SlotsRepository) extends CountingSlotKeyedRows(underlying) with SlotsRepository {
-  def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, SourceData]] =
-    counted(filmReadCalls)(underlying.findForFilmChecked(filmId))
+/** The slots twin of [[CountingScreeningsRepository]]. `upsertSlots` is counted ONCE, as the batched store pays it, and
+ *  not at all for an empty batch, which the store answers without touching its collection (`UpdatePlan` hands one over
+ *  whenever a patch moves no slot). */
+final class CountingSlotsRepository(underlying: SlotsRepository) extends ForwardingSlotsRepository(underlying) with CountingSlotKeyedRows {
+  override def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, SourceData]] =
+    counted(filmReadCalls)(super.findForFilmChecked(filmId))
   override def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] =
-    counted(batchReadCalls)(underlying.findForFilmsChecked(filmIds))
-  def findAllChecked(): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] = counted(findAllCalls)(underlying.findAllChecked())
-  def replaceFilm(filmId: FilmId, slots: Map[String, SourceData], at: java.time.Instant,
-                  stored: Option[Map[String, SourceData]] = None): WriteOutcome =
-    counted(replaceFilmCalls)(counted(writes)(underlying.replaceFilm(filmId, slots, at, stored)))
-  def upsertSlot(filmId: FilmId, slotKey: String, slot: SourceData, at: java.time.Instant): WriteOutcome =
-    counted(writes)(underlying.upsertSlot(filmId, slotKey, slot, at))
+    counted(batchReadCalls)(super.findForFilmsChecked(filmIds))
+  override def findAllChecked(): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] = counted(findAllCalls)(super.findAllChecked())
+  override def replaceFilm(filmId: FilmId, slots: Map[String, SourceData], at: java.time.Instant,
+                           stored: Option[Map[String, SourceData]] = None): WriteOutcome =
+    counted(replaceFilmCalls)(counted(writes)(super.replaceFilm(filmId, slots, at, stored)))
+  override def upsertSlot(filmId: FilmId, slotKey: String, slot: SourceData, at: java.time.Instant): WriteOutcome =
+    counted(writes)(super.upsertSlot(filmId, slotKey, slot, at))
+  override def upsertSlots(filmId: FilmId, slots: Map[String, SourceData], at: java.time.Instant): WriteOutcome =
+    if (slots.isEmpty) super.upsertSlots(filmId, slots, at) else counted(writes)(super.upsertSlots(filmId, slots, at))
 }

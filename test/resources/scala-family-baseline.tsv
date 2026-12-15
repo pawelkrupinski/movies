@@ -54,7 +54,7 @@ family	services.movies.ChangeStreamMetrics	0
 family	services.movies.MovieRepositoryReader	21
 family	services.movies.ScrapeGuardLedger	0
 family	services.movies.SideCollectionChangeMetrics	0
-family	services.movies.SlotKeyedRows	27
+family	services.movies.SlotKeyedRows	20
 family	services.readmodel.ReadModelWriter	0
 family	services.readmodel.ShareCardLedger	0
 family	services.review.ReviewSource	0
@@ -92,7 +92,6 @@ family-clones	services.tmdb.TmdbDocuments	1
 family-clones	tools.HttpFetch	7
 family-bypass	services.cinemas.common.CinemaScraper	1
 family-bypass	services.identity.VenuePages	4
-family-bypass	services.movies.SlotKeyedRows	1
 family-bypass	services.tmdb.TmdbDocuments	3
 family-bypass	tools.HttpFetch	4
 family-over-limit	services.movies.MovieRepositoryReader	3

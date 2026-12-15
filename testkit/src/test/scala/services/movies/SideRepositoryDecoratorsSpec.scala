@@ -50,6 +50,12 @@ class SideRepositoryDecoratorsSpec extends AnyFlatSpec with Matchers {
     counting.filmReadCalls.get shouldBe 0 // a venue read is no whole-film read
   }
 
+  it should "count an empty batch as no write, as the store answers it without a write" in {
+    val counting = new CountingSlotsRepository(new InMemorySlotsRepository())
+    counting.upsertSlots(film, Map.empty, at) shouldBe WriteOutcome.Written
+    counting.writes.get shouldBe 0
+  }
+
   "CountingScreeningsRepository" should "reach the store's own venue read and row-level watch" in {
     val reached = new Reached
     val counting = new CountingScreeningsRepository(recordingScreenings(reached))
