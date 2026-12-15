@@ -145,15 +145,23 @@ class RootRenames:
         self.paths = baseline_ratchet.Renames()
 
     def follow(self, key: str) -> Optional[str]:
-        if "/" in key:
-            return self.paths.follow(key)
+        return self.paths.follow(key) if "/" in key else self.root(key)
+
+    def root(self, key: str) -> Optional[str]:
+        """Read: the root's source in the tree, the one git last deleted and where git renamed that; then decide (landed_root)."""
         pattern = f"*/scala/{key.replace('.', '/')}.scala"
         git = tool_git.Git.here()
-        if git.text("ls-files", "--", pattern).strip():
-            return key
+        in_tree = git.text("ls-files", "--", pattern).split()
         deleted = git.text("log", "-1", "--no-renames", "--diff-filter=D", "--format=", "--name-only", "--", pattern).split()
-        landed = self.paths.follow(deleted[0]) if deleted else None
-        return fqn_of(landed) if landed else None
+        return landed_root(key, in_tree, [self.paths.follow(path) for path in deleted[:1]])
+
+
+def landed_root(key: str, in_tree: List[str], landed: List[Optional[str]]) -> Optional[str]:
+    """Where the root `key` is now: itself while its source is in the tree, else the FQN of the source git renamed its
+    deleted one to; None when it was deleted with no rename."""
+    if in_tree:
+        return key
+    return next((fqn_of(path) for path in landed if path), None)
 
 
 def new_family_within_limit(kind: str, key: str, old: Rows, new: Rows, follows: baseline_ratchet.Follows) -> bool:
