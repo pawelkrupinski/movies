@@ -107,8 +107,8 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // GermanPagesSpec and data/germany/).
     Country.Germany.cities should have size 445
     Country.Germany.cities.map(_.slug) should contain allOf ("berlin", "muenchen", "koeln", "hamburg", "frankfurt-am-main")
-    // Every page carries cinemas; the roster totals 1,538 venues.
-    Country.Germany.cities.flatMap(_.cinemas).size shouldBe 1538
+    // Every page carries cinemas; the roster totals 1,537 venues.
+    Country.Germany.cities.flatMap(_.cinemas).size shouldBe 1537
   }
 
   "Country.UnitedStates" should "be an English, Filmweb-free deployment (Flicks-sourced) on its own database" in {

@@ -386,7 +386,7 @@ the laptop and from Hetzner. The site then installed a
 renewed certificate (valid to 2027-05-29). So it went back to `https` the same day
 (the owner: booking links must be encrypted); if the certificate lapses again, the venue goes red again.
 
-**Depot Lewes: `fixed` d7905a37f5, not yet seen working in prod.** Red since 12-05 and dark: the own-site client never completed a scrape. It read 4 listings and 67
+**Depot Lewes: `fixed` d7905a37f5, working in prod since 18:58 UTC (58 films, 195 showtimes).** Red since 12-05 and dark: the own-site client never completed a scrape. It read 4 listings and 67
 film pages one after another; measured from k3s-worker-1, a page takes 1-1.6 s, so a scrape needs 70 s or more against a 45 s budget.
 Reading side by side does not fix it: 2 at once took 54 s, and **4 at once stalled the site** (6 of 67 timed out at 40 s). It is now an
 `OriginChunkedClient` (the CINEsync / King's Lynn shape): the listings are the plan and each film page a chunk, spread over 300 s.
@@ -427,9 +427,9 @@ Kino Metalowiec (12-12's fix) is not on the white or red list.
 | Venue | Error | Laptop / Hetzner, 12-15 | Verdict |
 |---|---|---|---|
 | Depot Lewes | 45 s budget | 200 / 200 | **`fixed`** (above) |
-| Fraser Centre Tranent, Village Picture House Cuddington, Pavilion Cinema Whitby | `HTTP 403` | 200 / 403 | **`needs-human`: datacenter block** |
-| Northampton Filmhouse | `HTTP 403` | 200 / 200 by curl | **`needs-human`: datacenter block, intermittent.** Behind Cloudflare; the worker is refused on a different film page each day, or on the listing |
-| Saffron Screen, Gwyn Hall Neath | no bytes → circuit open | HTTP/2 reset / HTTP/2 reset | **`needs-human`.** The laptop is now refused as well (it got a 200 on 12-08), so a residential route may not be enough |
+| Fraser Centre Tranent, Village Picture House Cuddington, Pavilion Cinema Whitby | `HTTP 403` | 200 / 403 | **`unfixable` (no paid route, the owner, 12-15): datacenter block** |
+| Northampton Filmhouse | `HTTP 403` | 200 / 200 by curl | **`unfixable` (no paid route, the owner, 12-15): datacenter block, intermittent.** Behind Cloudflare; the worker is refused on a different film page each day, or on the listing |
+| Saffron Screen, Gwyn Hall Neath | no bytes → circuit open | HTTP/2 reset / HTTP/2 reset | **`unfixable` (no paid route, the owner, 12-15).** The laptop is now refused as well (it got a 200 on 12-08), so a residential route may not be enough |
 | Odeon Beckenham | all backends failed | not probed | **`unfixable: venue closed 2026-11-29`**, still on the roster |
 
 IMC Newtownards is off the red list: **`recovered`**. Scott Cinemas' six venues are neither red nor white: 12-12's fix holds.
@@ -442,10 +442,10 @@ IMC Newtownards is off the red list: **`recovered`**. Scott Cinemas' six venues 
 
 ### DE / ES / US: 70 candidates, 0 parser bugs
 The cut is unchanged from 12-12. 62 carry `noScheduleListed: true`.
-- **Cineplex Aachen: intentionally-dormant, the site is changing hands.** A multiplex that ran down to its last show on 12-13; cineamo,
+- **Cineplex Aachen: closed, retired 2026-12-15.** A multiplex that ran down to its last show on 12-13; cineamo,
   Filmstarts and kinoprogramm.com all list nothing. CinemaxX has signed for the Kapuziner Karree cinema, rebuilds it and
-  [plans to open in January 2027](https://kinofans.com/cinemaxx-aachen-eroeffnung-2027-kapuziner-karree-ultra-lux/). No source read
-  states Cineplex's closing date. `needs-human`: retire it, and add CinemaxX Aachen when it opens.
+  [plans to open in January 2027](https://kinofans.com/cinemaxx-aachen-eroeffnung-2027-kapuziner-karree-ultra-lux/). Its last
+  show was [announced as 12-13](https://www.antenneac.de/artikel/letzter-kinotag-fuers-cineplex-aachen-steht-fest-2796677). Add CinemaxX Aachen when it opens.
 - **Clubkino "Capitol", Kinoinitiative 35, TU Ilmenau, Kurbelkiste, Kino Alzenau: intentionally-dormant**, last shows 12-05 to 12-12.
 - **Kino im Alten Kino (A2850), Teatro De Los Corrales (E0599): intentionally-dormant**, the same single listed day 12-12 found to be a
   non-film slot.
@@ -464,8 +464,7 @@ Found when many venues failed at once; no deploy started either (the PL worker h
 
 ### Left for next run
 - **bilety24 venues:** all green again? 31 still had a failed bucket in the 40 min to 16:29 UTC.
-- **Depot Lewes:** green? It scrapes every 7 h, and its chunked reader went live at 16:29 UTC.
-- **The six blocked UK venues:** still waiting for the owner's decision on a residential route.
+- **The six blocked UK venues:** no paid residential route (the owner, 2026-12-15). A known block: don't raise it again unless a free route appears.
 - **`letterboxd.com` answers 403** to the PL and DE workers since 12-14 23:21 UTC, and to the laptop. It is an enrichment source, not a
   cinema, so it was not pursued here.
 - **Carried over:** the `Accept-Language: pl-PL` default; abandoned 0-chunk runs recorded white; Linden-Theater Meschede; Odeon

@@ -135,7 +135,7 @@ class GermanPagesSpec extends AnyFlatSpec with Matchers with OptionValues with C
     page("bochum").cinemas.map(_.displayName) should contain theSameElementsAs Seq(
       "Capitol Bochum", "Casablanca Bochum", "Endstation Kino", "Metropolis Bochum", "UCI Bochum", "Union Bochum")
     page("aachen").cinemas.map(_.displayName) should contain theSameElementsAs Seq(
-      "Apollo Aachen", "Capitol Aachen", "Cineplex Aachen", "Eden Palast Aachen", "Filmstudio an der RWTH", "Raststätte")
+      "Apollo Aachen", "Capitol Aachen", "Eden Palast Aachen", "Filmstudio an der RWTH", "Raststätte")
     page("solingen").cinemas.map(_.displayName) should contain theSameElementsAs Seq("Das Lumen Solingen", "Kino im Cobra")
     page("siegen").cinemas.map(_.displayName) should contain theSameElementsAs Seq("CineStar Siegen", "Kurbelkiste")
     page("hamm").cinemas.map(_.displayName) shouldBe Seq("Cineplex Hamm")
@@ -160,7 +160,7 @@ class GermanPagesSpec extends AnyFlatSpec with Matchers with OptionValues with C
     val dump = GermanRosterData.pages.map(page => page.copy(_8 = page._8.toList, _9 = page._9.toList)).mkString("\n") + "\n--\n" + GermanRosterData.retired.mkString("\n") +
       "\n--\n" + GermanRosterData.seasonal.toSeq.sorted.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes("UTF-8")).map("%02x".format(_)).mkString
-    digest shouldBe "cd5f55827c3932ffb8532de9de427da756b3a1e43108c4f402a112bc36928cbd"
+    digest shouldBe "29a1c9c1cf7639de942e4347918f4d0a26f752350a7f32954588778781e1bb56"
     GeneratedTable.rows("generated/de-roster/pages.tsv") should have size GermanRosterData.pages.size.toLong
   }
 }

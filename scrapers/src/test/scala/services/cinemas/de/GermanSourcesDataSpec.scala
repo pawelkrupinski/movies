@@ -19,7 +19,7 @@ class GermanSourcesDataSpec extends AnyFlatSpec with Matchers {
   "the generated German sources" should "read generated/de-sources/feeds.tsv and match the digest of the Scala literal it replaced" in {
     val dump = GermanSourcesData.byVenueKey.toSeq.sortBy(_._1).map { case (key, feeds) => s"$key -> ${feeds.mkString(", ")}" }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes("UTF-8")).map("%02x".format(_)).mkString
-    digest shouldBe "6b809e15b28c603caf5aee0b6e77ffd070c8acc60674bd613ca02c7d3c1b7d6f"
+    digest shouldBe "b6efe77dabd19a0d8bf1bacc104894eabec58f52e2f54f96c39a5433ebb5f7b8"
     GeneratedTable.rows("generated/de-sources/feeds.tsv") should not be empty
   }
 
