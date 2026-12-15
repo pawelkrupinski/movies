@@ -87,7 +87,7 @@ the waits.
 A TMDB request is listed with its `api_key` masked, and the fill signs it again with the lane's
 `TMDB_API_KEY` — the parameter and the bearer header, as `TmdbClient` sends them
 (`FillCredentials`); among the fill's steps the key reaches only the fetching one, and what it
-records is keyed without it (`RecordingHttpFetch.fixtureKey`, `LookupQuery.of`), so no published
+records is keyed without it (`FixtureTree.fixtureKey`, `LookupQuery.of`), so no published
 asset carries it. OMDb's `apikey` is masked in the list too but never signed: its free key allows
 1,000 requests a day, which the workers spend. A POST is listed whole — content type and body,
 the body base64 in the list — when neither its URL nor its body names a credential
@@ -96,7 +96,7 @@ or UK leg's gaps (run 37656742608); the fill sends it again as it was sent. A GE
 is listed only when its URL carries the credential the fill signs again with those headers (TMDB's
 `api_key` beside its bearer); one whose credential is only in a header, a POST whose body names
 one, and a URL carrying a credential a fixture's key hashes (`key=`, `sig=`… — anything but
-`RecordingHttpFetch.CredentialParameters`, so its masked form names no real fixture) are never
+`FixtureTree.CredentialParameters`, so its masked form names no real fixture) are never
 listed. The same rule lists a failure the recording remembered. Those stay the recorder's to record.
 A URL the fill signs is written to no log either: the fallback chain it asks through masks every
 URL it logs or throws (`FallbackHttpFetch`).

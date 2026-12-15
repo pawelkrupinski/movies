@@ -5,7 +5,7 @@ package tools
  * every credential masked ([[RedactedUrl]]), since the list is a public release asset; the fill, holding the keys,
  * puts each back — the masked parameter's value, and the headers its client sends beside it — so the request goes
  * out exactly as the client sent it. What it answers lands at the same fixture and verdict keys, which never hold a
- * credential (`RecordingHttpFetch.fixtureKey`, `LookupQuery.of`).
+ * credential (`FixtureTree.fixtureKey`, `LookupQuery.of`).
  *
  * By parameter name, each the one client that spells its key that way: `api_key` is TMDB's (`TmdbClient`, which also
  * sends it as a bearer header). OMDb's `apikey` is left out on purpose — its free key allows 1,000 requests a day,

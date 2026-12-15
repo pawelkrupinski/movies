@@ -16,7 +16,7 @@ class FakeHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
   private def tree(): (Path, Path) = {
     val base = tempDirectory("fake-http-fetch")
     Files.createDirectories(base.resolve("real/enrichment-xx/api.example.com/3/search"))
-    val key  = RecordingHttpFetch.fixtureKey("https://api.example.com/3/search/person?query=Ridley+Scott", foldYear = false)
+    val key  = FixtureTree.fixtureKey("https://api.example.com/3/search/person?query=Ridley+Scott", foldYear = false)
     Files.writeString(base.resolve("real/enrichment-xx").resolve(key), """{"results":[]}""", StandardCharsets.UTF_8)
     val link = Files.createSymbolicLink(base.resolve("link"), base.resolve("real"))
     (base.resolve("real"), link)

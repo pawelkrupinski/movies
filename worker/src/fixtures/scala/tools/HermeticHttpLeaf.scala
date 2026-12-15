@@ -101,7 +101,7 @@ object MissingFixtures {
     if (!replayed.failed.definitive && !replayed.failed.message.startsWith(classOf[MissingFixtureException].getName))
       listedAs(replayed.verb, replayed.url, replayed.withHeaders, replayed.body.map(_._1)).foreach { verb =>
         val redacted = RedactedUrl(replayed.url)
-        val key      = clients.tools.RecordingHttpFetch.fixtureKey(replayed.url, replayed.body.map(_._1), foldYear = false)
+        val key      = clients.tools.FixtureTree.fixtureKey(replayed.url, replayed.body.map(_._1), foldYear = false)
         missing.record(key, s"${if (replayed.body.isDefined) "POST" else "GET"} $redacted (remembered: ${replayed.failed.message.take(120)})",
           Refetch(verb, redacted, replayed.body.map { case (text, contentType) => Refetch.Body(contentType, text) }))
       }
@@ -124,7 +124,7 @@ object MissingFixtures {
    *  rule for a refused request ([[HermeticHttpLeaf]]) and a remembered failure ([[listingPassingFailures]]) alike:
    *
    *  - every credential its URL carries must be one a fixture's key never hashes
-   *    (`RecordingHttpFetch.CredentialParameters`): the masked URL then names the same fixture as the real one, so the
+   *    (`FixtureTree.CredentialParameters`): the masked URL then names the same fixture as the real one, so the
    *    fill finds what it already holds and records what it fetches where the replay looks. Another masked parameter
    *    (`key=`, `code=`, `sig=`…) is hashed into the key — such a gap can be neither found nor signed;
    *  - a POST is listed whole (body and content type) only when it was sent with no headers and neither its URL nor its body
@@ -135,7 +135,7 @@ object MissingFixtures {
    *  - any other GET or BYTES read as it is. */
   def listedAs(verb: String, url: String, withHeaders: Boolean, body: Option[String]): Option[String] = {
     val masked = RedactedUrl.maskedParameters(url)
-    if (!masked.forall(clients.tools.RecordingHttpFetch.CredentialParameters)) None
+    if (!masked.forall(clients.tools.FixtureTree.CredentialParameters)) None
     else body match {
       case Some(_) if withHeaders => None // the fill sends no headers: a POST it asked bare would be another request
       case Some(text)          => Option.when(masked.isEmpty && !RedactedUrl.carriesCredential(text))("POST")
@@ -199,7 +199,7 @@ object HermeticHttpLeaf {
   private def refused(missing: MissingFixtures, miss: RecordingGapLeaf.Miss): Nothing = {
     val RecordingGapLeaf.Request(method, url, body) = miss.request
     val refetchAs = MissingFixtures.listedAs(method, url, withHeaders = MissingFixtures.carriesOwnHeaders(url, miss.headers), body)
-    val key       = clients.tools.RecordingHttpFetch.fixtureKey(url, body, foldYear = false)
+    val key       = clients.tools.FixtureTree.fixtureKey(url, body, foldYear = false)
     val redacted  = RedactedUrl(url)
     val request   = s"${if (body.isDefined) "POST" else "GET"} $redacted"
     // Listed with every credential masked: the list is a public release asset, and the fill signs it again.

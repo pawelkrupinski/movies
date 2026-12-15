@@ -410,7 +410,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     an [Exception] should be thrownBy wiring.enrichmentFetch.get(url)
 
-    missing.keys.map(_._1) shouldBe Seq(clients.tools.RecordingHttpFetch.fixtureKey(url, foldYear = false))
+    missing.keys.map(_._1) shouldBe Seq(clients.tools.FixtureTree.fixtureKey(url, foldYear = false))
     withClue("the credential must not reach the report: ") { missing.report(fixtureTree) should not include "secret" }
     withClue("a refused request records nothing: ") { recordedFiles shouldBe 0L }
   }

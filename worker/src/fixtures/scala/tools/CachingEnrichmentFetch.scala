@@ -100,7 +100,7 @@ class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
     if (headers.isEmpty) post(url, body, contentType)
     else
-      cached(CachingEnrichmentFetch.keyOf("POST", url, Some(body), clients.tools.RecordingHttpFetch.headerNames(headers)), "POST", url, "POST",
+      cached(CachingEnrichmentFetch.keyOf("POST", url, Some(body), clients.tools.FixtureTree.headerNames(headers)), "POST", url, "POST",
         Some(body -> contentType), withHeaders = true)(
         CachingEnrichmentFetch.asBody)(CachedResponse.Body(_))(underlying.post(url, body, contentType, headers))
 

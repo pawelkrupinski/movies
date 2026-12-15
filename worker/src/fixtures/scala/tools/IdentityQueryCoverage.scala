@@ -60,7 +60,7 @@ object IdentityQueryCoverage {
   /** One journalled request, as the coverage files it. */
   def request(entry: RequestJournal.Entry): Request = {
     val query = LookupQuery.of(entry.method, entry.url, entry.body)
-    Request(query.key, clients.tools.RecordingHttpFetch.fixtureKey(entry.url, entry.body, foldYear = false), query.host,
+    Request(query.key, clients.tools.FixtureTree.fixtureKey(entry.url, entry.body, foldYear = false), query.host,
       failedRead = entry.failure.exists(e => !CachedResponse.failureOf(e, entry.method).definitive))
   }
 

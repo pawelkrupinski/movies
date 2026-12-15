@@ -145,7 +145,7 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
     }
     info(s"recording pass: ${IdentityLookupSweep.over(recording)}")
 
-    val wired  = wire.missed.map(r => clients.tools.RecordingHttpFetch.fixtureKey(r.url, r.body, foldYear = false)).toSet
+    val wired  = wire.missed.map(r => clients.tools.FixtureTree.fixtureKey(r.url, r.body, foldYear = false)).toSet
     val gaps   = before.gaps.map(_.fixtureKey).toSet
     // A hermetic replay stops a lookup at its first gap, so an ANSWERED gap can lead the same
     // lookup on to requests no replay reached yet (a TMDB 404 moves the ladder to its next rung):

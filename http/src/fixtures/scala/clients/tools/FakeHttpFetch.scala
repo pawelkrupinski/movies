@@ -55,10 +55,10 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
 
   override def postReply(url: String, body: String, contentType: String): HttpReply = detailed(post(url, body, contentType), url, Some(body))
 
-  /** A POST sent with headers was recorded in a file of its own (`RecordingHttpFetch.fixtureKey`), apart from the same POST without. */
+  /** A POST sent with headers was recorded in a file of its own (`FixtureTree.fixtureKey`), apart from the same POST without. */
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
     if (headers.isEmpty) post(url, body, contentType)
-    else new String(readBytes(url, body = Some(body), RecordingHttpFetch.headerNames(headers)), "UTF-8")
+    else new String(readBytes(url, body = Some(body), FixtureTree.headerNames(headers)), "UTF-8")
 
   override def getAsync(url: String): CompletableFuture[String] =
     try CompletableFuture.completedFuture(get(url))
@@ -115,8 +115,8 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
     // one with the `.0` suffix (existing TMDB fixtures) and one bare
     // (existing IMDb / cinema-HTML fixtures).
     val rawQuery     = Option(uri.getRawQuery)
-    val querySuffix  = s".${RecordingHttpFetch.stableQueryFingerprint(rawQuery.getOrElse(""), foldYear)}"
-    val bodySuffix   = RecordingHttpFetch.bodySuffix(body, headerNames)
+    val querySuffix  = s".${FixtureTree.stableQueryFingerprint(rawQuery.getOrElse(""), foldYear)}"
+    val bodySuffix   = FixtureTree.bodySuffix(body, headerNames)
     val key          = s"$querySuffix$bodySuffix"
     val bareKey      = bodySuffix  // no query → no fingerprint, just body hash (if any)
     val candidates = Seq(

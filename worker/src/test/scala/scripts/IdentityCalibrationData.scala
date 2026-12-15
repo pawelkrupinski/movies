@@ -1,6 +1,6 @@
 package scripts
 
-import clients.tools.RecordingHttpFetch
+import clients.tools.FixtureTree
 import models.{Cinema, CinemaMovie, Country, ListingKey, TmdbId}
 import play.api.libs.json.{JsObject, Json}
 import services.identity.measures.{Film, IdentityMeasures, Measure, MeasuredListing, TmdbFilmRecord}
@@ -51,7 +51,7 @@ object IdentityCalibrationData {
   /**
    * The TMDB answers of one country: a recorded fixture tree (`enrichment-<cc>/`, as
    * `RecordingHttpFetch` wrote it) and/or a hard-cluster responses file (URL → body). Looked up
-   * by `RecordingHttpFetch.fixtureKey`, the one spelling of a fixture's name, so the search a
+   * by `FixtureTree.fixtureKey`, the one spelling of a fixture's name, so the search a
    * listing's title issues is found exactly where the recorder put it.
    */
   final class TmdbAnswers(trees: Seq[Path], responses: Map[String, String], language: String) {
@@ -104,7 +104,7 @@ object IdentityCalibrationData {
     def search(query: String): Option[Seq[Hit]] = searchCache.getOrElseUpdate(query, {
       val url = s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=" +
         URLEncoder.encode(query, StandardCharsets.UTF_8)
-      fixture(RecordingHttpFetch.fixtureKey(url)).flatMap(b => Try(Json.parse(b)).toOption).map { js =>
+      fixture(FixtureTree.fixtureKey(url)).flatMap(b => Try(Json.parse(b)).toOption).map { js =>
         (js \ "results").asOpt[Seq[JsObject]].getOrElse(Nil).flatMap { r =>
           (r \ "id").asOpt[Int].map(id => Hit(id, (r \ "title").asOpt[String].getOrElse(""),
             (r \ "original_title").asOpt[String], clients.TmdbJson.releaseYear((r \ "release_date").asOpt[String]),
@@ -124,7 +124,7 @@ object IdentityCalibrationData {
     if (!Files.exists(path)) Map.empty
     else Json.parse(readGz(path)).as[JsObject].fields.toMap.filter { case (k, _) => k.startsWith("GET https://api.themoviedb.org/") }.flatMap { case (k, v) =>
       val url = k.stripPrefix("GET ").trim
-      (v \ "text").asOpt[String].orElse(v.asOpt[String]).map(RecordingHttpFetch.fixtureKey(url) -> _)
+      (v \ "text").asOpt[String].orElse(v.asOpt[String]).map(FixtureTree.fixtureKey(url) -> _)
     }
 
   // ── production's filing ──────────────────────────────────────────────────────────────

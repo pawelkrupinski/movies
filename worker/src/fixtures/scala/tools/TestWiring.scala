@@ -137,7 +137,7 @@ trait TestWiring extends WorkerWiring {
   // TMDB_API_KEY) sees no TMDB resolution and no downstream enrichment at all.
   // The fixture replay doesn't need a real key (the URL's
   // `api_key` query parameter is stripped from the fixture fingerprint via
-  // `RecordingHttpFetch.stableQueryFingerprint`), so any non-empty string works.
+  // `FixtureTree.stableQueryFingerprint`), so any non-empty string works.
   override def tmdbClientOver(http: tools.HttpFetch): TmdbClient =
     new HttpTmdbClient(http, apiKey = Some(settings.TmdbApiKey("test-api-key")), bodies = tmdbJsonBodies)
 
