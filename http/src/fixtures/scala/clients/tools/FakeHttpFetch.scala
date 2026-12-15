@@ -51,13 +51,14 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
 
   // A reply is its recorded body and what the recording kept beside it (`ReplySidecar`): none, for every response recorded
   // before replies kept their content type and final URL.
-  override def getReply(url: String, headers: Map[String, String]): HttpReply = readReply(url, body = None)
+  override def getReply(url: String, headers: Map[String, String]): HttpReply = detailed(get(url), url, body = None)
 
-  override def postReply(url: String, body: String, contentType: String): HttpReply = readReply(url, body = Some(body))
+  override def postReply(url: String, body: String, contentType: String): HttpReply = detailed(post(url, body, contentType), url, Some(body))
 
   /** A POST sent with headers was recorded in a file of its own (`RecordingHttpFetch.fixtureKey`), apart from the same POST without. */
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
-    new String(readBytes(url, body = Some(body), RecordingHttpFetch.headerNames(headers)), "UTF-8")
+    if (headers.isEmpty) post(url, body, contentType)
+    else new String(readBytes(url, body = Some(body), RecordingHttpFetch.headerNames(headers)), "UTF-8")
 
   override def getAsync(url: String): CompletableFuture[String] =
     try CompletableFuture.completedFuture(get(url))
@@ -76,10 +77,10 @@ class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear:
       .getOrElse(missingFixture(uri.getHost, path, url, candidates))
   }
 
-  private def readReply(url: String, body: Option[String]): HttpReply =
-    fileFor(url, body).fold(HttpReply(new String(readBytes(url, body), "UTF-8"))) { file =>
-      ReplySidecar.read(file, new String(Files.readAllBytes(file), "UTF-8"))
-    }
+  /** `text`, the body this fetch answered (through its own `get` / `post`, which a subclass may override), with what the
+   *  recording kept beside the file it came from. */
+  private def detailed(text: String, url: String, body: Option[String]): HttpReply =
+    fileFor(url, body).fold(HttpReply(text))(ReplySidecar.read(_, text))
 
   /** The recorded file this fetch would answer `url` (and a POST's `body`) from, if the tree holds one. */
   def fileFor(url: String, body: Option[String] = None): Option[Path] =
