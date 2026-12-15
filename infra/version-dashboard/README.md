@@ -4,7 +4,7 @@ http://127.0.0.1:8788 — two pages from one process:
 
 - **/nixos** — what every NixOS host in the fleet is running (roster from the flake, running state
   from Prometheus over ssh to monitoring-1), and "Bring to latest…" to activate the closure CI
-  already staged (check → switch; the mongo role needs its name typed). "Reboot N machines that need it…"
+  already staged (check → switch). "Reboot N machines that need it…"
   (shown only while a host owes one) runs `infra/bin/rolling-reboot` -- fleetkit's rolling reboot
   with profile `movies` -- as bitcashier's page does: its `--dry-run` plan first, then, confirmed,
   `--yes --only <that plan's hosts>`, one host at a time; Stop ends it after the host in progress.
@@ -22,7 +22,7 @@ The same package also holds the mobile release lane, `src/mobile-release/` (run 
 `scripts/mobile-ship.sh`), which shares the page's App Store Connect and Play clients; it is a
 command-line tool, never served.
 
-Layout: `src/` holds the process (server, the `pages.ts` composition root, autodeploy) and the
+Layout: `src/` holds the process (server, the `pages.ts` composition root) and the
 fleet page; `src/mobile/` and `src/mobile-release/` the mobile page and lane, and `src/app-stores/` the
 store clients, the vault holding their keys and the network retries both use; `src/shared/` what
 they all build on (config, the command and HTTP seams, fleetkit's html/store, the page type, time
@@ -31,7 +31,7 @@ formatting), importing nothing back.
 **/nixos is fleetkit's page** (`~/bitcashier/fleetkit`, GitHub `bitcashier/fleetkit`), the same one
 bitcashier's dashboard serves; `src/fleet.ts` is only this fleet's configuration of it (root at each
 host's public address, no jump host, Prometheus through monitoring-1, GitHub read with `gh`'s login and
-the checkout's cached `origin/main` when it cannot be, the mongo role's typed confirmation). Its own tests run in fleetkit. It
+the checkout's cached `origin/main` when it cannot be). Its own tests run in fleetkit. It
 is a git dependency on a tag (`#vX.Y.Z` in package.json): a bump changes package-lock.json, which
 autodeploy answers with `npm ci` and a restart. `lifecycle.ts`, `shared/store.ts`, `shared/html.ts` and
 `web/live.ts` re-export fleetkit's, so there is one drain and one store class.
@@ -52,7 +52,8 @@ npm run lint              # tsc + type-aware oxlint
 ```
 
 **Autodeploy.** launchd runs it from the root checkout with `KINOWO_AUTODEPLOY=1`, so merging to
-main is the deploy (like the events app): the server notices its own source change, runs `npm ci` if
-the lockfile moved, type-checks, and only then drains running checks/switches and exits for
-KeepAlive to start the new code. A change that does not type-check is logged and the old code keeps
+main is the deploy (fleetkit's `server/autodeploy`, as on bitcashier's dashboard; agentctl keeps the
+root checkout at main): the server notices its own source change, runs `npm ci` if
+the lockfile moved, type-checks, and exits for KeepAlive to start the new code. It waits for running
+checks, switches and rolling reboots first, since a restart would end a reboot after its current host. A change that does not type-check is logged and the old code keeps
 serving. Never `tsx watch` in service: a watch restart kills a switch mid-ssh.

@@ -18,7 +18,7 @@ export const REPO_DIR = resolve(INFRA_DIR, "..");
  */
 export const port = (env: NodeJS.ProcessEnv): number => Number(env.KINOWO_DASHBOARD_PORT ?? 8788);
 export const HOST = "127.0.0.1";
-/** Set by the launchd plist: restart onto merged changes (see autodeploy.ts). Off for `npm start`,
+/** Set by the launchd plist: restart onto merged changes (fleetkit's server/autodeploy). Off for `npm start`,
  * where exiting on an edit would just stop the server. */
 export const autodeploy = (env: NodeJS.ProcessEnv): boolean => env.KINOWO_AUTODEPLOY === "1";
 

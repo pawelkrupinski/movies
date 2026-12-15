@@ -1,15 +1,15 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { build } from "esbuild";
 import { join } from "node:path";
-import { Autodeploy } from "./autodeploy.js";
 import { autodeploy as autodeployOn, HOST, port, ROOT } from "./shared/config.js";
 import { watchOwnBinary } from "./host/binary-watch.js";
 import { systemClock, systemEnvironment, systemEvery, systemExecutable, systemFileExists } from "./host/system.js";
 import { killRunningCommands as killFleetCommands } from "fleetkit/exec";
-import { createCommandRunner, type Executor } from "./shared/exec.js";
+import { createCommandRunner } from "./shared/exec.js";
 import { checkedHttp } from "./shared/http.js";
-import { nodeFiles, readTextOrEmpty, watchTree } from "./host/files.js";
+import { nodeFiles } from "./host/files.js";
 import { drain, isDraining, runningWork } from "./lifecycle.js";
+import { autodeployFor, type Autodeploy } from "fleetkit/server/autodeploy";
 import { guardLocalRequests } from "fleetkit/server/local-requests";
 import type { Page } from "./shared/page.js";
 import { assetSources, type AssetSource } from "./asset-sources.js";
@@ -107,17 +107,6 @@ function serveHealth(app: FastifyInstance, pages: readonly Page<unknown>[]): voi
   }));
 }
 
-/** Watches the checkout for merged changes and restarts onto them (see autodeploy.ts). */
-function watchForMerges(restart: (reason: string) => void, run: Executor): Autodeploy {
-  return new Autodeploy({
-    root: ROOT,
-    restart,
-    run,
-    watchFn: watchTree,
-    readLock: () => readTextOrEmpty(join(ROOT, "package-lock.json")),
-  });
-}
-
 async function main(): Promise<void> {
   const listenPort = port(systemEnvironment());
   const commands = createCommandRunner();
@@ -162,7 +151,7 @@ async function main(): Promise<void> {
   for (const page of pages) console.log(`kinowo ${page.title} on http://${HOST}:${listenPort}${page.path}`);
   for (const page of pages) await page.start();
   if (autodeployOn(systemEnvironment())) {
-    autodeploy = watchForMerges((reason) => void shutdown(reason), commands.run);
+    autodeploy = autodeployFor(ROOT, (reason) => void shutdown(reason));
     autodeploy.start();
     console.log(`autodeploy: watching ${ROOT} for merged changes`);
   }

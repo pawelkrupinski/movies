@@ -2,18 +2,9 @@
  * The dashboard's own source tree, read and watched in ONE place: the design rules table names this module as the
  * adapter for files, so the deploy logic receives a reader and a watcher and a test passes its own.
  */
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, open, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
-
-/** The text of `path`, or "" when it cannot be read. */
-export function readTextOrEmpty(path: string): string {
-  try {
-    return readFileSync(path, "utf8");
-  } catch {
-    return "";
-  }
-}
+import { join } from "node:path";
 
 /** Every file directly in `dir` ending in `suffix`, by name, untrimmed. */
 export async function readTextFilesEnding(dir: string, suffix: string): Promise<Map<string, string>> {
@@ -23,12 +14,6 @@ export async function readTextFilesEnding(dir: string, suffix: string): Promise<
   }
   return texts;
 }
-
-/** Calls `onChange` with each changed path under `dir` (relative to it); returns how to stop watching. */
-export const watchTree = (dir: string, onChange: (path: string) => void): { close(): void } =>
-  watch(dir, { recursive: true }, (_event, file) => {
-    if (file) onChange(relative(dir, join(dir, file.toString())));
-  });
 
 /** An append-only log file held open: ONE handle, so lines land in the order they are appended. */
 export interface LogFile {

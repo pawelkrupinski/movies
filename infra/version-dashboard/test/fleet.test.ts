@@ -5,7 +5,7 @@ import { setExecutor } from "fleetkit/exec";
 import { GitHub } from "fleetkit/sources/github";
 import { describe, expect, it } from "vitest";
 import { CACHE_DIR, INFRA_DIR } from "../src/shared/config.js";
-import { createFleetPage, kinowoFleet, MONGO_WARNING, STAGED_PATHS, STAGING_WORKFLOW } from "../src/fleet.js";
+import { createFleetPage, kinowoFleet, STAGED_PATHS, STAGING_WORKFLOW } from "../src/fleet.js";
 
 const github = new GitHub("gh");
 
@@ -17,7 +17,7 @@ describe("kinowo's fleet configuration", () => {
     expect([...push.matchAll(/^\s+- '([^']+)'/gm)].map((match) => match[1])).toEqual(STAGED_PATHS.map((path) => (path === "infra" ? "infra/**" : path)));
   });
 
-  it("is root at each host's public address, no jump, Prometheus through monitoring-1, mongo typed", () => {
+  it("is root at each host's public address, no jump, Prometheus through monitoring-1", () => {
     const config = kinowoFleet(github, {});
     expect(config.infraDir).toBe(INFRA_DIR);
     expect(config.ssh).toEqual({ user: "root" });
@@ -27,7 +27,6 @@ describe("kinowo's fleet configuration", () => {
     });
     expect(config.roster.cacheFile?.startsWith(CACHE_DIR)).toBe(true);
     expect(config.prometheus).toEqual({ via: "ssh", host: "monitoring-1" });
-    expect(config.confirmRoles).toEqual([{ role: "mongo", warning: MONGO_WARNING }]);
     expect(config.reboot).toEqual({ tool: `${INFRA_DIR}/bin/rolling-reboot` });
     expect(config.stagingNote).toEqual({ workflow: "nix-stage-closures", ignored: null });
     expect(kinowoFleet(github, { KINOWO_FLEET_SSH_USER: "ops" }).ssh.user).toBe("ops");

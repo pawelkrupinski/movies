@@ -11,11 +11,6 @@ import { GitHub } from "fleetkit/sources/github";
 import { CACHE_DIR, INFRA_DIR } from "./shared/config.js";
 import { systemEnvironment } from "./host/system.js";
 
-/** Keyed on the role, so a second database host inherits it by declaring `role = "mongo"`. */
-export const MONGO_WARNING = "This is the PRODUCTION DATABASE. Activating can restart mongod, and the web tier's change "
-  + "streams stop with it — a dropped change stream does not reconnect by itself, so the site would serve stale "
-  + "showtimes until the app is restarted.";
-
 export const STAGING_WORKFLOW = "nix-stage-closures.yml";
 /** The workflow's push `paths`, relative to the repository. */
 export const STAGED_PATHS = ["infra", `.github/workflows/${STAGING_WORKFLOW}`] as const;
@@ -59,7 +54,6 @@ export function kinowoFleet(github: FleetGitHub, env: NodeJS.ProcessEnv = system
     prometheus: { via: "ssh", host: "monitoring-1" },
     // infra/bin/rolling-reboot: fleetkit's tool (this package's pinned copy) with profile movies.
     reboot: { tool: join(infraDir, "bin", "rolling-reboot") },
-    confirmRoles: [{ role: "mongo", warning: MONGO_WARNING }],
   };
 }
 
