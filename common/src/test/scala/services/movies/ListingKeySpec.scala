@@ -90,12 +90,14 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
       val shuffled = rnd.shuffle(keys)
       shuffled.sorted shouldBe shuffled.sortBy(legacy)
     }
-    // Allocation-free: a sort of many keys allocates the sort's own arrays, not an object per comparison.
+    // Allocation-free: a sort of many keys allocates the sort's own arrays, not an object per comparison: 238 kB whatever
+    // the JIT has compiled (-Xint too). Order independence #149: two tuples and two iterators a comparison read 1854 to
+    // 5655 kB, by how many escape analysis had removed, and a bound of a tenth of the tuple's passed or failed with it.
     val many    = (1 to 20000).map(i => ListingKey.Published("Helios", s"Film ${i % 500}", Some(2000 + i % 30), Seq("A", s"B$i")))
     def allocated(sort: => Any): Long = { sort; tools.ThreadAllocation.of(sort)._2 }
     val byTuple = allocated(many.sortBy(legacy))
     val byKey   = allocated(many.sorted)
     info(s"sorting ${many.size} keys allocated ${byKey / 1000} kB, by the tuple ${byTuple / 1000} kB")
-    byKey should be < byTuple / 10
+    byKey should be < byTuple / 100
   }
 }
