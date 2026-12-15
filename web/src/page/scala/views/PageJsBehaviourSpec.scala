@@ -246,13 +246,8 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       val method = exchange.getRequestMethod
       val Bucket = "/api/me/pl/hidden-films"
       def writeJson(status: Int, body: String): Unit = {
-        val bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8)
-        exchange.getResponseHeaders.add("Content-Type", "application/json; charset=UTF-8")
-        exchange.getResponseHeaders.add("ETag", "\"fixture-etag\"")
-        exchange.getResponseHeaders.add("Last-Modified", "Tue, 19 May 2026 12:00:00 GMT")
-        exchange.sendResponseHeaders(status, bytes.length.toLong)
-        val os = exchange.getResponseBody
-        try os.write(bytes) finally os.close()
+        TestHttpServer.respond(exchange, status, body.getBytes(java.nio.charset.StandardCharsets.UTF_8), Some("application/json; charset=UTF-8"),
+          Seq("ETag" -> "\"fixture-etag\"", "Last-Modified" -> "Tue, 19 May 2026 12:00:00 GMT")): Unit
       }
       (method, path) match {
         // Honours `If-None-Match` like the real controller does: a client
@@ -261,10 +256,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
         // one after a login, or one whose local list mirrors another
         // country) doesn't send it.
         case ("GET", Bucket) if Option(exchange.getRequestHeaders.getFirst("If-None-Match")).contains("\"fixture-etag\"") =>
-          exchange.getResponseHeaders.add("ETag", "\"fixture-etag\"")
-          exchange.sendResponseHeaders(304, -1)
-          exchange.close()
-          true
+          TestHttpServer.respond(exchange, 304, Array.emptyByteArray, None, Seq("ETag" -> "\"fixture-etag\""))
         case ("GET", Bucket)                                  => writeJson(200, """{"hiddenFilms":["Film A"]}"""); true
         case ("PUT", p) if p == Bucket + "/Rejected"            => writeJson(500, """{"error":"boom"}"""); true
         case ("PUT", p) if p.startsWith(Bucket + "/")          => writeJson(200, """{"hiddenFilms":["Film A"]}"""); true

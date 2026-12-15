@@ -69,13 +69,7 @@ class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with ServedPageSu
     exchange.getRequestURI.getPath == "/local" && {
       val result = Await.result(new CspFilter().apply(_ => controller.queue(Some("pl"), 60, false)(FakeRequest()))(FakeRequest()),
         tools.SpecTimeouts.Io)
-      val bytes = contentAsString(scala.concurrent.Future.successful(result)).getBytes(StandardCharsets.UTF_8)
-      result.header.headers.foreach { case (k, v) => exchange.getResponseHeaders.add(k, v) }
-      exchange.getResponseHeaders.add("Content-Type", "text/html; charset=UTF-8")
-      exchange.sendResponseHeaders(result.header.status, bytes.length.toLong)
-      val os = exchange.getResponseBody
-      try os.write(bytes) finally os.close()
-      true
+      TestHttpServer.respondWith(exchange, scala.concurrent.Future.successful(result))
     }
 
   protected def servePages(): TestHttpServer = new TestHttpServer({ case "/reference" => reference }, dynamicRoute = local)

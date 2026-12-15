@@ -3,9 +3,13 @@ package tools
 import testsupport.SourceTrees
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
+import play.api.mvc.Result
+import play.api.test.Helpers.{contentAsBytes, contentType, defaultAwaitTimeout, headers, status}
+
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import scala.concurrent.Future
 import scala.util.control.NonFatal
 
 /**
@@ -93,11 +97,7 @@ class TestHttpServer(
           // `finally exception.close()` below still runs.
         } else if (path == "/__echo-user-agent") {
           val header = Option(exception.getRequestHeaders.getFirst("User-Agent")).getOrElse("")
-          val bytes  = header.getBytes(StandardCharsets.UTF_8)
-          exception.getResponseHeaders.add("Content-Type", "text/plain; charset=UTF-8")
-          exception.sendResponseHeaders(200, bytes.length.toLong)
-          val os = exception.getResponseBody
-          try os.write(bytes) finally os.close()
+          TestHttpServer.respond(exception, 200, header.getBytes(StandardCharsets.UTF_8), Some("text/plain; charset=UTF-8")): Unit
         } else if (path.startsWith("/assets/")) {
           val rel  = path.stripPrefix("/assets/")
           val file = AssetsDirectory.resolve(rel).toAbsolutePath
@@ -125,19 +125,12 @@ class TestHttpServer(
                      else if (path.endsWith(".webp")) "image/webp"
                      else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) "image/jpeg"
                      else "application/octet-stream"
-            exception.getResponseHeaders.add("Content-Type", ct)
-            exception.sendResponseHeaders(200, bytes.length.toLong)
-            val os = exception.getResponseBody
-            try os.write(bytes) finally os.close()
+            TestHttpServer.respond(exception, 200, bytes, Some(ct)): Unit
           }
         } else {
           routes.lift(routeKey) match {
           case Some(html) =>
-            val bytes = html.getBytes(StandardCharsets.UTF_8)
-            exception.getResponseHeaders.add("Content-Type", "text/html; charset=UTF-8")
-            exception.sendResponseHeaders(200, bytes.length.toLong)
-            val os = exception.getResponseBody
-            try os.write(bytes) finally os.close()
+            TestHttpServer.respond(exception, 200, html.getBytes(StandardCharsets.UTF_8), Some("text/html; charset=UTF-8")): Unit
           case None =>
             exception.sendResponseHeaders(404, -1)
           }
@@ -172,4 +165,28 @@ class TestHttpServer(
   val baseUrl: String = s"http://127.0.0.1:$port"
 
   override def close(): Unit = { server.stop(0); pool.foreach(_.shutdownNow()) }
+}
+
+object TestHttpServer {
+
+  /** THE ONE RESPONSE WRITER of a served route: `headers`, then `contentType` when there is a body, the status and the body, and the
+   *  exchange's stream closed. An empty body (or a 304, which carries none) sends no body at all, as HTTP says. Returns true, so a
+   *  `dynamicRoute` can end on it. */
+  def respond(exchange: HttpExchange, status: Int, body: Array[Byte], contentType: Option[String],
+              headers: Seq[(String, String)] = Nil): Boolean = {
+    headers.foreach { case (name, value) => exchange.getResponseHeaders.add(name, value) }
+    if (status == 304 || body.isEmpty) exchange.sendResponseHeaders(status, -1)
+    else {
+      contentType.foreach(exchange.getResponseHeaders.add("Content-Type", _))
+      exchange.sendResponseHeaders(status, body.length.toLong)
+      val os = exchange.getResponseBody
+      try os.write(body) finally os.close()
+    }
+    true
+  }
+
+  /** A controller's answer as the app would send it: its status, its own headers and its own content type (UTF-8). */
+  def respondWith(exchange: HttpExchange, result: Future[Result]): Boolean =
+    respond(exchange, status(result), contentAsBytes(result).toArray, contentType(result).map(ct => s"$ct; charset=UTF-8"),
+      headers(result).toSeq)
 }

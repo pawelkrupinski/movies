@@ -5,7 +5,7 @@ import com.sun.net.httpserver.HttpExchange
 import controllers.IdentityStagingController
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout, status}
+import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.{FakeRequest, Helpers}
 import services.identity.staging.{IdentityStaging, InMemoryStagingDocuments, StagedCluster, StagedFact, StagedListing, StagedNode, StagedQuestion, StagedTake, StagingBeat}
 import tools.{CdpPage, MutableClock, ServedPageSuite, TestHttpServer}
@@ -42,13 +42,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with ServedPageS
   /** The page's polls, answered by the controller, its query string and all. */
   private def data(exchange: HttpExchange): Boolean = exchange.getRequestURI.getPath == "/debug/identity/staging/data" && {
     val since  = Option(exchange.getRequestURI.getRawQuery).map(q => java.net.URLDecoder.decode(q.stripPrefix("since="), StandardCharsets.UTF_8))
-    val result = controller.data(since)(admin("/debug/identity/staging/data"))
-    val bytes  = contentAsString(result).getBytes(StandardCharsets.UTF_8)
-    exchange.getResponseHeaders.add("Content-Type", "application/json")
-    exchange.sendResponseHeaders(status(result), bytes.length.toLong)
-    val os = exchange.getResponseBody
-    try os.write(bytes) finally os.close()
-    true
+    TestHttpServer.respondWith(exchange, controller.data(since)(admin("/debug/identity/staging/data")))
   }
 
   protected def servePages(): TestHttpServer = new TestHttpServer(

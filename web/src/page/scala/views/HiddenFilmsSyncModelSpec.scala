@@ -275,17 +275,8 @@ object HiddenFilmsSyncModelSpec {
       val method = exchange.getRequestMethod
       val Bucket = "/api/me/([a-z]+)/hidden-films(?:/(.+))?".r
       def reply(status: Int, body: String = "", headers: Seq[(String, String)] = Nil): Boolean = {
-        headers.foreach { case (k, v) => exchange.getResponseHeaders.add(k, v) }
-        exchange.getResponseHeaders.add("Content-Type", "application/json; charset=UTF-8")
-        exchange.getResponseHeaders.add("Cache-Control", "no-store")
-        val bytes = body.getBytes(UTF_8)
-        if (status == 304 || bytes.isEmpty) exchange.sendResponseHeaders(status, -1)
-        else {
-          exchange.sendResponseHeaders(status, bytes.length.toLong)
-          val os = exchange.getResponseBody
-          try os.write(bytes) finally os.close()
-        }
-        true
+        TestHttpServer.respond(exchange, status, body.getBytes(UTF_8), Some("application/json; charset=UTF-8"),
+          ("Cache-Control" -> "no-store") +: headers)
       }
       def films(country: String): Boolean =
         reply(200, Json.stringify(Json.obj("hiddenFilms" -> buckets(country).toSeq.sorted)),

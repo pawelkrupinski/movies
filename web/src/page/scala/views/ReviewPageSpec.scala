@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
 import play.api.libs.json.Json
-import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout, redirectLocation, status}
+import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.{FakeRequest, Helpers}
 import services.review._
 import tools.{CdpPage, ServedPageSuite, TestHttpServer}
@@ -139,15 +139,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite with
       case poster if poster.startsWith("/debug/review/tmdb-poster/") =>
         odblask.tmdbPoster(poster.stripPrefix("/debug/review/tmdb-poster/").toInt, Some("pl"))(FakeRequest("GET", path))
     })
-    result.foreach { r =>
-      val bytes = contentAsString(r).getBytes(StandardCharsets.UTF_8)
-      exchange.getResponseHeaders.add("Content-Type", "application/json")
-      redirectLocation(r).foreach(exchange.getResponseHeaders.add("Location", _))
-      exchange.sendResponseHeaders(status(r), bytes.length.toLong)
-      val os = exchange.getResponseBody
-      try os.write(bytes) finally os.close()
-    }
-    result.isDefined
+    result.exists(TestHttpServer.respondWith(exchange, _))
   }
 
   protected def servePages(): TestHttpServer = new TestHttpServer(
