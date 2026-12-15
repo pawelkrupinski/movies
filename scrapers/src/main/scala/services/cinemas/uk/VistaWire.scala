@@ -18,17 +18,17 @@ object VistaWire {
   final case class ScreeningDate(businessDate: Option[String], filmScreenings: Seq[FilmScreening])
   final case class ScreeningDates(filmScreeningDates: Seq[ScreeningDate])
 
-  /** One `showtimes[]` row; `attributeRefs` are its `attributeIds`, `startsAt` its `schedule.startsAt`, `requires3dGlasses` false when absent or no boolean. */
+  /** One `showtimes[]` row; `attributeIds` its `attributeIds` array, `startsAt` its `schedule.startsAt`, `requires3dGlasses` false when absent or no boolean. */
   final case class Showtime(id: Option[String], siteId: Option[VistaSiteId], filmId: Option[SiteFilmId], screenId: Option[SiteScreenId],
-                            startsAt: Option[String], requires3dGlasses: Boolean, attributeRefs: Option[Seq[String]])
+                            startsAt: Option[String], requires3dGlasses: Boolean, attributeIds: Option[Seq[String]])
 
   /** A film's `castAndCrew[]` entry: a person of `relatedData.castAndCrew` and the roles they play in it. */
   final case class Credit(memberId: Option[VistaPersonId], roles: Option[Seq[String]])
 
-  /** A `relatedData.films[]` entry; `title`, `synopsis` and `shortSynopsis` are their `.text`, `genreRefs` its `genreIds`. */
+  /** A `relatedData.films[]` entry; `title`, `synopsis` and `shortSynopsis` are their `.text`, `genreIds` its `genreIds` array. */
   final case class Film(id: Option[SiteFilmId], title: Option[String], synopsis: Option[String], shortSynopsis: Option[String],
-                        runtimeInMinutes: Option[Int], genreRefs: Option[Seq[String]], releaseDate: Option[String],
-                        trailerUrl: Option[String], censorRatingRef: Option[String], credits: Seq[Credit])
+                        runtimeInMinutes: Option[Int], genreIds: Option[Seq[String]], releaseDate: Option[String],
+                        trailerUrl: Option[String], censorRatingId: Option[String], credits: Seq[Credit])
 
   /** A `relatedData` screen, attribute or genre: its id and `name.text`. */
   final case class Named(id: Option[String], name: Option[String])

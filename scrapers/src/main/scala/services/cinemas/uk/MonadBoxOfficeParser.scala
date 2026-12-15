@@ -32,7 +32,7 @@ object MonadBoxOfficeParser {
 
   /** The id of the Film category's folder, from its page. */
   def filmFolderId(categoryHtml: String): MonadFolderId =
-    MonadFolderId(decoded[Folder](categoryHtml, "_Folder").flatMap(_.folderRef).getOrElse(throw new IllegalArgumentException("the Film category page embeds no folder id — the box office changed")))
+    decoded[Folder](categoryHtml, "_Folder").flatMap(_.folderId).getOrElse(throw new IllegalArgumentException("the Film category page embeds no folder id — the box office changed"))
 
   /** The body of the list call that asks for the films under a folder. */
   def listRequest(folderId: MonadFolderId): String =
@@ -61,7 +61,7 @@ object MonadBoxOfficeParser {
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie      = UkText.movieTitled(printedTitle),
       cinema     = cinema,
-      posterUrl  = folder.imageRef.filterNot(_.matches("""[0\-]+""")).map(id => s"$origin/sales/Images/Image.ashx?ImageId=$id"),
+      posterUrl  = folder.imageId.filterNot(_.value.matches("""[0\-]+""")).map(id => s"$origin/sales/Images/Image.ashx?ImageId=${id.value}"),
       filmUrl    = Some(url),
       synopsis   = folder.description.map(text => Jsoup.parse(text).text.plain).filter(_.nonEmpty)
         .orElse(main.select("p").asScala.map(_.text.plain).find(_.nonEmpty)),

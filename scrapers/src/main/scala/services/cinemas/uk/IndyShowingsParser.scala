@@ -5,7 +5,7 @@ import java.time.{Instant, LocalDate, LocalDateTime}
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.*
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies, SiteTmdbId, YoutubeVideoId}
 import services.identity.measures.MultiFilmBill
 import services.identity.vocabulary.CatalogueSources
 import services.titles.RelayBanner
@@ -94,7 +94,7 @@ object IndyShowingsParser {
       cast       = names(film.starring),
       director   = names(film.directedBy),
       showtimes  = showtimes,
-      trailerUrl = film.trailerVideo.map("https://www.youtube.com/watch?v=" + _),
+      trailerUrl = film.trailerYoutubeId.map(id => s"https://www.youtube.com/watch?v=${id.value}"),
       ageRating  = film.rating.flatMap(AgeRating.normalize),
       externalIds = tmdbIdOf(film, title).map(CatalogueSources.Indy -> _).toMap
     )
@@ -108,7 +108,7 @@ object IndyShowingsParser {
    *  ([[MultiFilmBill.billsTwoWholeWorksIn]]): "The Gruffalo + The Gruffalo's Child" carries 28118, The Gruffalo (2009) alone,
    *  while a "+ Live Organ" or "+ Q&A" joins no second film and keeps its id. */
   private def tmdbIdOf(film: Film, title: String): Option[String] =
-    film.tmdbRef.filter(_.forall(_.isDigit)).filterNot(_ => RelayBanner.billed(title) || MultiFilmBill.billsTwoWholeWorksIn(title))
+    film.tmdbId.map(_.value).filter(_.forall(_.isDigit)).filterNot(_ => RelayBanner.billed(title) || MultiFilmBill.billsTwoWholeWorksIn(title))
 
   private val ImageHost = "https://indy-systems.imgix.net"
 

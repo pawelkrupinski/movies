@@ -1484,6 +1484,7 @@ services.cinemas.uk.MarketHallBrynmawrParser	collaborator
 services.cinemas.uk.MonadBoxOfficeClient	collaborator
 services.cinemas.uk.MonadBoxOfficeParser	collaborator
 services.cinemas.uk.MonadFolderId$package	data
+services.cinemas.uk.MonadImageId$package	data
 services.cinemas.uk.MonadWire	data
 services.cinemas.uk.NickelLondonClient	collaborator
 services.cinemas.uk.NickelLondonParser	collaborator

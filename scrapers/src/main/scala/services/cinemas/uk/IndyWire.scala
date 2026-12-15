@@ -2,6 +2,7 @@ package services.cinemas.uk
 
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
+import services.cinemas.common.{SiteTmdbId, YoutubeVideoId}
 import _root_.tools.WireReads.{entries, holds, lenient, lenientAt, lenientSeqOrEmpty, presentAs, trimmedText, trimmedTextAt}
 
 /** The wire shapes of an Indy Systems venue's GraphQL answers: the envelope, the day list's value and, for each day alias, its showings with their film.
@@ -12,7 +13,7 @@ object IndyWire {
   /** A film as a showing carries it: its key (`id`, as sent), its name, its credits and everything the page prints. Credit lines stay one comma-separated text. */
   final case class Film(key: Option[String], name: Option[String], duration: Option[Int], releaseDate: Option[String], countryOfOrigin: Option[String], genre: Option[String],
                         posterImage: Option[String], urlSlug: Option[String], synopsis: Option[String], starring: Option[String], directedBy: Option[String],
-                        trailerVideo: Option[String], rating: Option[String], tmdbRef: Option[String])
+                        trailerYoutubeId: Option[YoutubeVideoId], rating: Option[String], tmdbId: Option[SiteTmdbId])
 
   /** A badge of a showing: its title. */
   final case class Badge(title: Option[String])
@@ -32,7 +33,7 @@ object IndyWire {
   given Reads[Film] =
     (lenient[String]("id") and trimmedText("name") and lenient[Int]("duration") and trimmedText("releaseDate") and trimmedText("countryOfOrigin") and trimmedText("genre") and
       trimmedText("posterImage") and trimmedText("urlSlug") and trimmedText("synopsis") and trimmedText("starring") and trimmedText("directedBy") and
-      trimmedText("trailerYoutubeId") and trimmedText("rating") and trimmedText("tmdbId"))(Film.apply)
+      trimmedText("trailerYoutubeId").map(_.map(YoutubeVideoId(_))) and trimmedText("rating") and trimmedText("tmdbId").map(_.map(SiteTmdbId(_))))(Film.apply)
 
   given Reads[Badge] = trimmedText("title").map(Badge(_))
 

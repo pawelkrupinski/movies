@@ -36,3 +36,21 @@ object SiteScreenId {
   extension (id: SiteScreenId) def value: String = id
   given CanEqual[SiteScreenId, SiteScreenId] = CanEqual.derived
 }
+
+/** A YouTube video's id, as a site's film record names its trailer. */
+opaque type YoutubeVideoId = String
+
+object YoutubeVideoId {
+  def apply(value: String): YoutubeVideoId = value
+  extension (id: YoutubeVideoId) def value: String = id
+  given CanEqual[YoutubeVideoId, YoutubeVideoId] = CanEqual.derived
+}
+
+/** A TMDB film id as a site states it, kept as the text sent (a site's own data, so not yet a checked `models.TmdbId`: leading zeros and overflow are its to answer for). */
+opaque type SiteTmdbId = String
+
+object SiteTmdbId {
+  def apply(value: String): SiteTmdbId = value
+  extension (id: SiteTmdbId) def value: String = id
+  given CanEqual[SiteTmdbId, SiteTmdbId] = CanEqual.derived
+}

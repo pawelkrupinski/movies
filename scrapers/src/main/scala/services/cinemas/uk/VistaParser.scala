@@ -97,7 +97,7 @@ class VistaParser(val chain: VistaChain) {
    *  user-facing pills. */
   private def showtimeFormat(st: VistaWire.Showtime, related: RelatedData): List[String] = {
     val threeD = if (st.requires3dGlasses) List("3D") else Nil
-    val attrs  = st.attributeRefs.getOrElse(Nil)
+    val attrs  = st.attributeIds.getOrElse(Nil)
       .flatMap(related.attributeName).flatMap(formatToken)
     (threeD ++ attrs).distinct
   }
@@ -169,7 +169,7 @@ class VistaParser(val chain: VistaChain) {
 
     // A film's `genreIds[]` resolved against `relatedData.genres[].name.text`.
     def filmGenres(film: VistaWire.Film): Seq[String] =
-      film.genreRefs.getOrElse(Nil)
+      film.genreIds.getOrElse(Nil)
         .flatMap(genres.get)
         .flatMap(_.name).map(_.trim).filter(_.nonEmpty)
 
@@ -177,7 +177,7 @@ class VistaParser(val chain: VistaChain) {
     // `relatedData.censorRatings[].classification.text` — the BBFC label
     // ("PG", "U", "15"). AgeRating trims and drops any unclassified placeholder.
     def filmAgeRating(film: VistaWire.Film): Option[String] =
-      film.censorRatingRef.flatMap(censorRatings.get)
+      film.censorRatingId.flatMap(censorRatings.get)
         .flatMap(_.classification)
         .flatMap(AgeRating.normalize)
   }

@@ -29,7 +29,7 @@ class UkShowingsWireSpec extends AnyFlatSpec with Matchers {
     import KinoDigitalWire.given
     val films    = Json.parse(FixtureFile.read("test/resources/fixtures/kino-digital/www.kinodigital.co.uk/api/kino/rye/films.json")).as[Seq[KinoDigitalWire.Film]]
     val sessions = Json.parse(FixtureFile.read("test/resources/fixtures/kino-digital/www.kinodigital.co.uk/api/kino/rye/sessions.json")).as[Seq[KinoDigitalWire.Session]]
-    films.flatMap(_.key) should not be empty
+    films.flatMap(_.filmId) should not be empty
     films.flatMap(_.people) should not be empty
     sessions.flatMap(_.salesVia).flatten should contain("WWW")
     Json.parse(FixtureFile.read("test/resources/fixtures/kino-digital/www.kinodigital.co.uk/api/cms/config.json")).as[KinoDigitalWire.Config].resources.flatMap(_.entry) shouldBe Seq("veeziSiteTokens")
@@ -55,7 +55,7 @@ class UkShowingsWireSpec extends AnyFlatSpec with Matchers {
     import SaffronScreenWire.given
     Json.parse("""[{},"x"]""").as[Seq[SaffronScreenWire.Screening]] shouldBe Seq.fill(2)(SaffronScreenWire.Screening(None, None, None))
     val film = Json.parse("""{"film_id":"f","certificate":15,"title":{"rendered":" T "},"details":4}""").as[SaffronScreenWire.Film]
-    (film.filmRef, film.certificate, film.title, film.details) shouldBe (Some("f"), Some("15"), Some("T"), None)
+    (film.filmId.map(_.value), film.certificate, film.title, film.details) shouldBe (Some("f"), Some("15"), Some("T"), None)
   }
 
   "IndyWire.Answer" should "decode the recorded showings answer and the day list's value" in {

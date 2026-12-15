@@ -40,10 +40,10 @@ object SaffronScreenParser {
   /** The venue's films with their screenings within the horizon of `today`, joined by `film_id`; a film nothing is on sale for is no listing. */
   def films(screenings: Seq[Screening], films: Seq[Film], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     require(screenings.nonEmpty && films.nonEmpty, "Saffron Screen's screening or film collection is empty — the site changed")
-    val catalogue = films.flatMap(film => film.filmRef.map(id => SiteFilmId(id) -> film)).toMap
+    val catalogue = films.flatMap(film => film.filmId.map(_ -> film)).toMap
     val slots = for {
       screening <- screenings
-      id        <- screening.filmRef.map(SiteFilmId(_)).toSeq if catalogue.contains(id)
+      id        <- screening.filmId.toSeq if catalogue.contains(id)
       start     <- screening.time.flatMap(time => TimeValue.of(LocalDateTime.parse(time, TimeFormat))).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
     } yield Slot(id, start, screening.bookingUrl)
@@ -64,7 +64,7 @@ object SaffronScreenParser {
       cast       = film.cast.toSeq.flatMap(ScraperParse.commaItems),
       director   = film.director.toSeq.flatMap(ScraperParse.commaItems),
       showtimes  = showtimes,
-      trailerUrl = film.trailer.map(id => s"https://www.youtube.com/watch?v=$id"),
+      trailerUrl = film.trailerYoutubeId.map(id => s"https://www.youtube.com/watch?v=${id.value}"),
       ageRating  = film.certificate.flatMap(AgeRating.normalize))
   }
 }

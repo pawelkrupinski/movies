@@ -12,7 +12,7 @@ object MonadWire {
   final case class Extra(bbfcRating: Option[String], performanceDate: Option[String], performanceTime: Option[String], performanceUrl: Option[String], spaceData: Option[String], browseUrl: Option[String])
 
   /** A folder: a film's (its id, name, poster, description, `WebCopy.MAIN` text), or a screening's. */
-  final case class Folder(folderRef: Option[String], safeName: Option[String], imageRef: Option[String], description: Option[String], webCopyMain: Option[String], extra: Extra)
+  final case class Folder(folderId: Option[MonadFolderId], safeName: Option[String], imageId: Option[MonadImageId], description: Option[String], webCopyMain: Option[String], extra: Extra)
 
   /** The list call's `d` object: its `Results` (all folders, or none when one is no object) and the `Count` the box office says it holds. */
   final case class FolderList(results: Option[Seq[Folder]], count: Option[Int])
@@ -25,7 +25,7 @@ object MonadWire {
       lenient[String]("FolderSpaceData") and lenient[String]("FolderBrowseUrl"))(Extra.apply)
 
   given Reads[Folder] = Reads.JsObjectReads.andThen(
-    (lenient[String]("FolderId") and lenient[String]("FolderSafeName") and lenient[String]("ImageId") and lenient[String]("FolderDescription") and
+    (lenient[String]("FolderId").map(_.map(MonadFolderId(_))) and lenient[String]("FolderSafeName") and lenient[String]("ImageId").map(_.map(MonadImageId(_))) and lenient[String]("FolderDescription") and
       lenientAt[String](__ \ "WebCopy" \ "MAIN") and lenient[Extra]("ExtraData").map(_.getOrElse(Extra(None, None, None, None, None, None))))(Folder.apply))
 
   given Reads[FolderList] = (lenient[Seq[Folder]]("Results") and lenient[Int]("Count"))(FolderList.apply)

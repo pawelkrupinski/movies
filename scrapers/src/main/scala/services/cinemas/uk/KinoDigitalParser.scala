@@ -4,7 +4,7 @@ import java.time.{LocalDate, LocalDateTime}
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SiteFilmId, SlotsToMovies}
 import services.cinemas.uk.KinoDigitalWire.{Config, Film, Session}
 import tools.TimeValue
 import tools.WireReads.entries
@@ -44,16 +44,16 @@ object KinoDigitalParser {
 
   /** The venue's films with their open sessions within the horizon of `today`. */
   def films(filmsAnswer: String, sessionsAnswer: String, token: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val catalogue = Json.parse(filmsAnswer).as[Seq[Film]].flatMap(film => film.key.map(_ -> film)).toMap
+    val catalogue = Json.parse(filmsAnswer).as[Seq[Film]].flatMap(film => film.filmId.map(_ -> film)).toMap
     val slots = for {
       session <- Json.parse(sessionsAnswer).as[Seq[Session]]
       if onSale(session)
       start   <- session.start.map(LocalDateTime.parse).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
-      id      <- session.filmRef.toSeq
+      id      <- session.filmId.toSeq
       film    <- catalogue.get(id).toSeq
     } yield Slot(film, start, session.number.map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), session.screenNumber.map(id => s"Screen $id"))
-    SlotsToMovies.fold(slots, slot => slot.film.key.getOrElse(""), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
+    SlotsToMovies.fold(slots, slot => slot.film.filmId.getOrElse(SiteFilmId("")), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
   }
 
   private def onSale(session: Session): Boolean =
