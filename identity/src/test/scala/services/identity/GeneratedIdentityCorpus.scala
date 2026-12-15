@@ -6,7 +6,7 @@ import models.ListingKey
 import services.titles.TitleNormalizer
 
 import scala.util.Random
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ImdbSuggestion}
 
 /**
  * Random corpora shaped like the ones that broke, with a synthetic film database honest to the
@@ -89,29 +89,31 @@ object GeneratedIdentityCorpus {
   }
 
   /** A film database over `universe`: TMDB's search (every film whose title holds all the query's
-   *  words, most popular first), filmographies, the films IMDb lists under a title (its own) and
-   *  records.
+   *  words, most popular first), filmographies, IMDb's suggestions of a title (its own films) and
+   *  records, every query built of those steps as production's are ([[ComposedSearches]]).
    *  One query in eleven and one record in seven are GAPS. */
   class SyntheticLookups(universe: Seq[Film], normalizer: TitleNormalizer) extends PagelessLookups {
     private val known = universe.filter(_.tmdbId.isDefined)
     private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
     private def hit(f: Film) = Hit(TmdbId(f.tmdbId.get), f.title, None, Some(f.year), f.popularity)
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
-      if (math.abs(q.sortKey.hashCode) % 11 == 0) Answer.Unknown
-      else q match {
-        case CandidateQuery.Title(text) =>
-          val want = words(text)
-          Answer.Known(known.filter(f => want.nonEmpty && want.subsetOf(words(f.title)))
-            .sortBy(f => (-f.popularity, f.id)).map(hit))
-        case CandidateQuery.Director(name) =>
-          Answer.Known(known.filter(_.director == name).sortBy(_.id).map(hit))
-        case CandidateQuery.Imdb(title) =>
-          Answer.Known(known.filter(f => words(f.title) == words(title)).sortBy(_.id).map(hit))
-        case CandidateQuery.ImdbTitled(title) =>
-          Answer.Known(known.filter(f => IdentityMeasures.key(f.title) == IdentityMeasures.key(title)).sortBy(_.id).map(hit))
-        case CandidateQuery.TitleCredit(title) =>
-          Answer.Known(TitleCredit.named(title, known.map(_.director)).toSeq.flatMap(name => known.filter(_.director == name)).sortBy(_.id).map(hit))
+      if (math.abs(q.sortKey.hashCode) % 11 == 0) Answer.Unknown else ComposedSearches.candidates(database, q)
+    private def imdbIdOf(f: Film) = ImdbId(f"tt${f.tmdbId.get}%07d")
+    /** The universe as each step of a search reads it: TMDB's search, most popular first, a director's films, and IMDb
+     *  suggesting a title's films (its own), each found in TMDB, and every director by name. */
+    private object database extends FilmDatabase {
+      def titled(text: String): Answer[Seq[Hit]] = {
+        val want = words(text)
+        Answer.Known(known.filter(f => want.nonEmpty && want.subsetOf(words(f.title))).sortBy(f => (-f.popularity, f.id)).map(hit))
       }
+      def directed(name: String): Answer[Seq[Hit]] = Answer.Known(known.filter(_.director == name).sortBy(_.id).map(hit))
+      def suggestedMovies(title: String): Answer[Seq[ImdbSuggestion]] =
+        Answer.Known(known.filter(f => words(f.title) == words(title) || IdentityMeasures.key(f.title) == IdentityMeasures.key(title)).sortBy(_.id)
+          .map(f => ImdbSuggestion(imdbIdOf(f), Some(f.title), Some(f.year), f.id)))
+      def suggestedDirectors(title: String): Answer[Seq[String]] = Answer.Known(known.map(_.director))
+      def titlesOf(film: ImdbId): Answer[Seq[String]] = Answer.Known(known.filter(imdbIdOf(_) == film).map(_.title))
+      def found(film: ImdbId): Answer[Option[Hit]]     = Answer.Known(known.find(imdbIdOf(_) == film).map(hit))
+    }
     // the films' order and which records never answer are the films' own -- by their index, never their TMDB id -- so a
     // corpus relabelled ([[generate]]'s `tmdbIdOf`) is the same data under other ids; filed under 1000 + index, as before
     override def film(tmdbId: TmdbId): Answer[Option[services.identity.measures.Film]] =

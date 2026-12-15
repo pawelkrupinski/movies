@@ -1,14 +1,14 @@
 package services.identity
 
 import services.identity.measures.{FallbackIds, Film, IdentityMeasures, Listing}
-import models.{Cinema, TmdbId}
+import models.{Cinema, ImdbId, TmdbId}
 import models.ListingKey
 import services.titles.TitleNormalizer
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ImdbSuggestion}
 
 /** A film database of `films`: search by all-words containment of a title or an alternative title,
- *  the directors' filmographies, the films IMDb lists under a title (its own, exactly), and each
- *  film's record. */
+ *  the directors' filmographies, IMDb's suggestions of a title (the films it lists under it), and each
+ *  film's record -- every query built of those steps as production's are ([[ComposedSearches]]). */
 final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdbNumbered: Boolean = true) extends IdentityLookups {
   import FilmTable.F
   private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
@@ -18,21 +18,26 @@ final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdb
   override def numbersFilmsByTmdbId: Boolean = tmdbNumbered
   override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
   private val inTmdb = films.filterNot(_.imdbOnly)
-  private def titledIn(f: F, t: String) = (f.title +: f.imdbTitles).exists(IdentityMeasures.key(_) == IdentityMeasures.key(t))
-  override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = Answer.Known(q match {
-    case CandidateQuery.Title(text) =>
+  override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = ComposedSearches.candidates(database, q)
+  private def imdbIdOf(f: F) = ImdbId(f"tt${f.id}%07d")
+  private def byImdbId(id: ImdbId) = films.find(imdbIdOf(_) == id)
+  /** The table's films as each step of a search reads them: TMDB's search by all-words containment, a director's films
+   *  by his name or an alias, IMDb's suggestions of a title it lists them under ([[F.suggested]]), and every director
+   *  the table holds suggested by name. */
+  private object database extends FilmDatabase {
+    def titled(text: String): Answer[Seq[Hit]] = {
       val want = words(text)
-      inTmdb.filter(f => f.searched && want.nonEmpty && (f.title +: (f.original.toSeq ++ f.alternatives.diff(f.unindexed))).exists(t => want.subsetOf(words(t))))
-        .sortBy(-_.popularity).map(hit)
-    case CandidateQuery.Director(name) => inTmdb.filter(f => f.director == name || f.directorAliases.contains(name)).map(hit)
-    case CandidateQuery.Imdb(title)    => inTmdb.filter(f => f.suggested && (words(f.title) == words(title) || f.imdbTitles.exists(words(_) == words(title)))).map(hit)
-    // every director the table holds is one IMDb would suggest by name
-    case CandidateQuery.TitleCredit(t) => TitleCredit.named(t, inTmdb.map(_.director).filter(_.nonEmpty)).toSeq
-      .flatMap(name => inTmdb.filter(f => f.director == name)).map(hit)
-    // and the films only IMDb holds, under their fallback ids
-    case CandidateQuery.ImdbTitled(t)  => inTmdb.filter(titledIn(_, t)).map(hit) ++
-      films.filter(f => f.imdbOnly && titledIn(f, t)).flatMap(f => FallbackIds.of(FallbackIds.Source.Imdb, f.id).map(id => hit(f).copy(tmdbId = id, popularity = 0.0)))
-  })
+      Answer.Known(inTmdb.filter(f => f.searched && want.nonEmpty && (f.title +: (f.original.toSeq ++ f.alternatives.diff(f.unindexed))).exists(t => want.subsetOf(words(t))))
+        .sortBy(-_.popularity).map(hit))
+    }
+    def directed(name: String): Answer[Seq[Hit]] = Answer.Known(inTmdb.filter(f => f.director == name || f.directorAliases.contains(name)).map(hit))
+    def suggestedMovies(title: String): Answer[Seq[ImdbSuggestion]] =
+      Answer.Known(films.filter(f => f.suggested && (f.title +: f.imdbTitles).exists(t => words(t) == words(title) || IdentityMeasures.key(t) == IdentityMeasures.key(title)))
+        .map(f => ImdbSuggestion(imdbIdOf(f), Some(f.title), Some(f.year), f.id)))
+    def suggestedDirectors(title: String): Answer[Seq[String]] = Answer.Known(inTmdb.map(_.director).filter(_.nonEmpty))
+    def titlesOf(film: ImdbId): Answer[Seq[String]] = Answer.Known(byImdbId(film).toSeq.flatMap(f => f.title +: f.imdbTitles))
+    def found(film: ImdbId): Answer[Option[Hit]] = Answer.Known(byImdbId(film).filterNot(_.imdbOnly).map(hit))
+  }
   // A record crediting nobody (an empty director) and with no runtime (0), as a broadcast's is.
   override def film(id: TmdbId): Answer[Option[Film]] = {
     val found = FallbackIds.unapply(id).fold(inTmdb.find(f => TmdbId(f.id) == id)) { case (_, number) => films.find(f => f.imdbOnly && f.id == number) }
