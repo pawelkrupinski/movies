@@ -67,6 +67,7 @@ scrapers:clients.amondo.AmondoClientSpec	test/resources/fixtures/kino-amondo/kin
 scrapers:clients.admitone.AdmitOneEventPageSpec	test/resources/fixtures/admitone-events/*
 scrapers:clients.cineamo.CineamoClientSpec	test/resources/fixtures/cineamo/api.cineamo.com/* test/resources/fixtures/second-feed-facts/api.cineamo.com/*
 scrapers:services.cinemas.common.CineamoWireSpec	test/resources/fixtures/cineamo/api.cineamo.com/* test/resources/fixtures/second-feed-facts/api.cineamo.com/*
+scrapers:services.cinemas.uk.UkSiteWireSpec	test/resources/fixtures/events-calendar/totnescinema.co.uk/03/wp-json/tribe/events/v1/events.897fae76 test/resources/fixtures/rbc/rbcfilmtheatre.co.uk/all-listings.550cf10e.json test/resources/fixtures/savoy-captures/phoenixcinema-whatson-2026-10-13.html
 scrapers:clients.glitterfish.GlitterfishFilmPageSpec	test/resources/fixtures/glitterfish/*
 scrapers:services.cinemas.uk.GlitterfishWireSpec	test/resources/fixtures/glitterfish/*
 scrapers:services.cinemas.uk.MonadWireSpec	test/resources/fixtures/mareel-lerwick/tickets.shetlandarts.org/sales/Ajax/Ajax.svc/FolderGetChildrenPaged.d7b07d36.json test/resources/fixtures/cross-hands-hall/crosshandshallandcinema.co.uk/store/films.550cf10e.json
