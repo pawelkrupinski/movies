@@ -1,8 +1,7 @@
 package services.identity.agreement
 
 import HeldFamilyAnswers.silent
-import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityLookups}
-import services.identity.measures.Listing
+import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityLookups, PagedLookups}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, DetailFacts, Hit, Pin, PinClaim, PosterHash, ScreeningDays, VoterFamily}
 import models.{ImdbId, KinoMuza, KinoPalacowe, Multikino, TmdbId}
@@ -138,11 +137,7 @@ object LateInputEquivalenceSpec extends LalkaPoster {
   /** The venue's detail page states the year and director: the 1968 Lalka. */
   val pages: Seq[Scenario] = everyAbsence {
     val paged = bareLalka.copy(page = Some("https://kino.example/lalka"), poster = None)
-    val tmdb  = new ForwardingIdentityLookups(lalkas) {
-      override def hasDetail(listing: Listing): Boolean = listing.page.isDefined
-      override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-        Answer.Known(listing.page.map(_ => DetailFacts(Some(1968), Seq("Wojciech Has"), Some(159), None)))
-    }
+    val tmdb  = PagedLookups.onEveryPage(lalkas, DetailFacts(Some(1968), Seq("Wojciech Has"), Some(159), None))
     Scenario("Lalka's venue page", Kind.VenuePage, Seq(paged), tmdb, silent, late = of(Kind.VenuePage))
   }
 

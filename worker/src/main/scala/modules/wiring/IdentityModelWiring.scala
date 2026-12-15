@@ -157,8 +157,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
     new services.lookupfill.StoredTmdbLookups(identityTmdbStore, country.language.toLanguageTag, venueDetailLookups(reads), reads,
       workerMetrics.identityModel.storeUnread(country.code))
   /** What the venues' own detail pages state of their listings ([[venuePageIndex]]). */
-  def venueDetailLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked): services.lookupfill.VenueDetailLookups =
-    new services.lookupfill.VenueDetailLookups(services.identityvenuepages.VenuePageDetails.of(identityPageReaders, venuePageIndex, reads))
+  def venueDetailLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked): services.identity.IdentityLookups =
+    new services.identity.VenuePageLookups(services.identityvenuepages.VenuePageDetails.of(identityPageReaders, venuePageIndex, reads))
 
   /** What a drain of the identity model sets off: the projection of what moved and the fill of the gaps it found.
    *  Neither runs on a period. */

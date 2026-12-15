@@ -11,15 +11,20 @@ import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailF
  * its argument alone — no argument carries a venue set, a group or a previous answer — which is
  * what lets the resolver enumerate every question from the listing set up front.
  */
-trait IdentityLookups extends AnswerSource {
-  /** Whether the listing's venue publishes a detail page the source can answer for. */
+trait IdentityLookups extends AnswerSource with VenuePages {
+  /** Whether the listing's venue publishes a detail page the source can answer for. (Declared here as well as on
+   *  [[VenuePages]], so a call through these lookups names them, not the port.) */
   def hasDetail(listing: Listing): Boolean
+  /** The venue's own detail page for the listing. */
+  def detail(listing: Listing): Answer[Option[DetailFacts]]
   /** The questions a caller is about to ask, one by one — a source that can answer them together
    *  (in parallel, over the network) may, and serve the asks that follow from what it fetched.
    *  Every read phase begins with one, so nothing fetched for an earlier phase is served to a later. */
   def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit = ()
+  /** The pages alone of a [[prefetch]]: what a source's venue pages ([[VenuePageLookups]]) are announced as. */
+  final override def prefetchPages(listings: Iterable[Listing]): Unit = prefetch(Nil, Nil, listings)
   /** The asks a [[prefetch]] was for have been asked: what it fetched to answer them may go. */
-  def prefetchAnswered(): Unit = ()
+  override def prefetchAnswered(): Unit = ()
   /** Questions no listing held asks any more — a source tracking what each question read may forget them. */
   def released(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[models.ListingKey]): Unit = ()
   /** `body` as one model batch ([[IncrementalResolver.batch]] or its take-up), handed the lookups the batch reads
@@ -36,8 +41,6 @@ trait IdentityLookups extends AnswerSource {
    *  adapter); a model batch's holds every answer for the batch (`BatchAnswers`). */
   def fetch(questions: AnswerSource.Questions): AnswerSnapshot =
     IdentityLookups.fetched(questions, this, IdentityLookups.OneByOne)(detail, candidates, film)
-  /** The venue's own detail page for the listing. */
-  def detail(listing: Listing): Answer[Option[DetailFacts]]
   /** Every film a query names. */
   def candidates(query: CandidateQuery): Answer[Seq[Hit]]
   /** A film's own record (`TmdbFilmRecord`). */

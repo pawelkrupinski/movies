@@ -1,7 +1,7 @@
 package services.identity.agreement
 
 import services.identity.agreement.StageWaits.ClusterWait
-import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups}
+import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups, PagedLookups}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, PosterQuestion, Question, VoterFamily}
@@ -456,7 +456,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read the vote's record through TMDB's lookups, not the venues' that answer no film, as the worker wires them" in {
-    // the worker hands the stage its venue pages alone (VenueDetailLookups: every film unknown) and TMDB's store apart:
+    // the worker hands the stage its venue pages alone (VenuePageLookups: every film unknown) and TMDB's store apart:
     // read through the venues' the vote linked to no pick by its facts, and prod kept 26 takes a whole resolve made
     // (2026-10-27: DE "Rental Family" ×9, "Dolly" ×9, PL "Ice Cream Man" ×4, …), each verdict's receipt reading the
     // vote's record as unknown
@@ -498,12 +498,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val undated = listing(KinoMuza, "Klondike")
     val alone   = Map(VoterFamily.Imdb -> agreeing()(VoterFamily.Imdb)) ++
       HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
-    def page(facts: Option[services.identity.vocabulary.DetailFacts]) = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = facts.isDefined
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(facts)
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = Answer.Known(Nil)
-      def film(tmdbId: TmdbId) = Answer.Known(None)
-    }
+    def page(facts: Option[services.identity.vocabulary.DetailFacts]) = PagedLookups.stating(NoFilmLookups)(_ => facts)
     def decided(facts: Option[services.identity.vocabulary.DetailFacts]) = {
       val model = ModelResolution.of(ResolverDecision(Seq(undated.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
       PinnedStage(alone, page(facts), new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(Some(TmdbId(913760)))).apply(model, Map(undated.key -> undated).get, version = 1).decisions.head
@@ -520,12 +515,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val flicks  = listing(KinoMuza, "Klondike").copy(page = Some("https://www.flicks.co.uk/movie/klondike/"))
     val alone   = Map(VoterFamily.Imdb -> agreeing()(VoterFamily.Imdb)) ++
       HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
-    val page = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = true
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(Some(services.identity.vocabulary.DetailFacts(Some(2022), Seq("Maryna Er Gorbach"), Some(100), None)))
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = Answer.Known(Nil)
-      def film(tmdbId: TmdbId) = Answer.Known(None)
-    }
+    val page = PagedLookups.everywhere(NoFilmLookups)(_ => Some(services.identity.vocabulary.DetailFacts(Some(2022), Seq("Maryna Er Gorbach"), Some(100), None)))
     val model = ModelResolution.of(ResolverDecision(Seq(flicks.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
     val taken = PinnedStage(alone, page, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(Some(TmdbId(913760)))).apply(model, Map(flicks.key -> flicks).get, version = 1).decisions.head
     taken.explanation.mkString("\n") should not include "corroborated by listing"

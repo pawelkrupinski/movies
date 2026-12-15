@@ -1,10 +1,10 @@
 package services.identity.agreement
 
 import services.identity.ModelResolution
-import services.identity.{FilmTable, IdentityLookups}
+import services.identity.{FilmTable, IdentityLookups, NoFilmLookups, PagedLookups}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
-import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, CatalogueHit, CatalogueId, CatalogueQuestion, DetailFacts, Hit, Question, VoterFamily}
+import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, CatalogueQuestion, DetailFacts, Question, VoterFamily}
 import models.{ImdbId, Kinoteka, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -49,14 +49,6 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
   /** TMDB's find of the IMDb ids these specs name. */
   private val finds: ImdbId => Answer[Option[TmdbId]] =
     Map(ImdbId("tt36112899") -> TmdbId(1318829), ImdbId("tt0015175") -> TmdbId(31506), ImdbId("tt37150957") -> TmdbId(1445025)).get.andThen(Answer.Known(_))
-
-  /** The venue pages' facts, by page. */
-  private final class Paged(pages: Map[String, DetailFacts]) extends IdentityLookups {
-    def hasDetail(l: Listing): Boolean                           = l.page.exists(pages.contains)
-    def detail(l: Listing): Answer[Option[DetailFacts]]          = Answer.Known(l.page.flatMap(pages.get))
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]]      = Answer.Known(Nil)
-    def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Known(None)
-  }
 
   private def stage(catalogue: CatalogueAnswers, fams: Map[VoterFamily, FamilyAnswers] = families(), tmdbOf: ImdbId => Answer[Option[TmdbId]] = finds,
                     ask: Set[Question] => Unit = _ => (), venues: IdentityLookups = table) =
@@ -137,7 +129,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val l    = FilmTable.listing(Kinoteka, "Czarne zombie | Splat!FilmFest").copy(page = Some(page))
     val held = new HeldCatalogue(Map(page -> Seq(tt)), Map.empty)
     val fams = families(imdb = Map("tt0057693" -> x))
-    val stated = new Paged(Map(page -> DetailFacts(Some(2026), Seq("Maya Annik Bedward"), Some(90), None)))
+    val stated = PagedLookups.stating(NoFilmLookups)(_.page.flatMap(Map(page -> DetailFacts(Some(2026), Seq("Maya Annik Bedward"), Some(90), None)).get))
     decided(stage(held, fams, tmdbOf = _ => Answer.Known(Some(TmdbId(32569))), venues = stated), l).film shouldBe None
     decided(stage(held, fams, tmdbOf = _ => Answer.Known(Some(TmdbId(32569)))), l).film shouldBe Some(32569)   // what a page stating nothing leaves
   }

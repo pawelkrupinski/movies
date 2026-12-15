@@ -1,6 +1,6 @@
 package tools
 
-import services.identityvenuepages.{VenuePageDetails, VenuePageIndex}, services.lookupfill.{LiveAsks, StoredFirstLookups, StoredTmdbLookups, VenueDetailLookups}, services.tmdb.{InMemoryTmdbDocuments, MongoTmdbDocuments, QuestionMemory, ShadowedWritesTmdbDocuments, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
+import services.identityvenuepages.{VenuePageDetails, VenuePageIndex}, services.lookupfill.{LiveAsks, StoredFirstLookups, StoredTmdbLookups}, services.tmdb.{InMemoryTmdbDocuments, MongoTmdbDocuments, QuestionMemory, ShadowedWritesTmdbDocuments, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
 import models.{CinemaMovie, Country, TmdbId}
 import org.bson.BsonDocument
 import org.bson.json.{JsonMode, JsonWriterSettings}
@@ -61,7 +61,7 @@ object ProdLookupInputs {
   def lookups(docs: TmdbDocuments, pages: Seq[BsonDocument], pageReaders: Seq[services.cinemas.common.PageReader], live: IdentityLookups,
               country: Country, clock: Clock, reads: ObservationReads = ObservationReads.Untracked): IdentityLookups = {
     val language = country.language.toLanguageTag
-    val details  = new VenueDetailLookups(VenuePageDetails.of(pageReaders, new VenuePageIndex(CapturedVenuePages.store(pages)), ObservationReads.Untracked))
+    val details  = new VenuePageLookups(VenuePageDetails.of(pageReaders, new VenuePageIndex(CapturedVenuePages.store(pages)), ObservationReads.Untracked))
     new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock), language, details, reads), _ => live, clock,
       LiveAsks.remembered(new QuestionMemory(docs, language)))
   }

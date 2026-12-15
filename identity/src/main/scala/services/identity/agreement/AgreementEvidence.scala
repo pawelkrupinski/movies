@@ -3,10 +3,9 @@ package services.identity.agreement
 import scala.collection.mutable
 
 import models.{ImdbId, ListingKey, TmdbId}
-import services.identity.measures.Film
 import services.identity.measures.Listing
-import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, Question, VoterFamily}
-import services.identity.{IdentityCalibration, IdentityLookups, ReadEvent}
+import services.identity.vocabulary.{Answer, Dependency, DetailFacts, Question, VoterFamily}
+import services.identity.{IdentityCalibration, IdentityLookups, ReadEvent, VenuePageLookups}
 import services.titles.TitleNormalizer
 
 /**
@@ -44,11 +43,11 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
    *  work reads them through -- an apply, one listing's questions, one look at the waits. */
   def snapshot(): AgreementSnapshot = AgreementSnapshot.of(sources, sources.tmdbOf, sources.tmdbLookups)
 
-  /** The venues' lookups: their pages, and nothing of TMDB's, whatever `venuePages` answers besides ([[AgreementEvidence.PagesOnly]]) —
-   *  what the worker hands the stage there (VenueDetailLookups), so a harness handing one lookups for both roles reads
+  /** The venues' lookups: their pages, and nothing of TMDB's, whatever `venuePages` answers besides ([[VenuePageLookups]]) —
+   *  what the worker hands the stage there, so a harness handing one lookups for both roles reads
    *  as production reads. Handed TMDB's records through this role, every harness read the model's vote by its facts
    *  where production read it unknown, and none of them saw prod keep 26 takes a whole resolve made (2026-10-27). */
-  val venues: IdentityLookups = AgreementEvidence.PagesOnly(sources.venuePages)
+  val venues: IdentityLookups = new VenuePageLookups(sources.venuePages)
 
   /** `listing`'s venue detail page as a cluster's digest reads it ([[AgreementPipeline]]): none without one. */
   def detailMark(listing: Listing): String = if (venues.hasDetail(listing)) "\u0001" + venues.detail(listing) else ""
@@ -253,24 +252,6 @@ private[agreement] object AgreementEvidence {
   /** `listing` with what its venue's detail `page` states, where it has one and it is known ([[asStated]]). */
   def statedBy(listing: Listing, page: Option[Answer[Option[DetailFacts]]]): Listing =
     page.flatMap(_.answered).flatten.fold(listing)(listing.withPage)
-
-  /** `inner`'s venue pages alone: TMDB's searches and records unknown, a film's cast and description none to go on —
-   *  as the worker's venue lookups answer them (VenueDetailLookups). TMDB is the stage's `tmdb`. */
-  final class PagesOnly private (val inner: IdentityLookups) extends IdentityLookups {
-    def hasDetail(listing: Listing): Boolean                       = inner.hasDetail(listing)
-    def detail(listing: Listing): Answer[Option[DetailFacts]]      = inner.detail(listing)
-    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit =
-      inner.prefetch(Nil, Nil, details)
-    override def prefetchAnswered(): Unit                          = inner.prefetchAnswered()
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]]        = Answer.Unknown
-    def film(tmdbId: TmdbId): Answer[Option[Film]]   = Answer.Unknown
-  }
-  object PagesOnly {
-    def apply(lookups: IdentityLookups): IdentityLookups = lookups match {
-      case pages: PagesOnly => pages
-      case other            => new PagesOnly(other)
-    }
-  }
 
   /** A family's answers that note every question still a gap, and the digest of every answer read; `alsoOnRead` sees each
    *  read first. */

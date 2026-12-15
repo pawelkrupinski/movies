@@ -9,17 +9,6 @@ import services.identity.measures.Listing
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ProseWords, Question}
 
 /**
- * The identity model's venue detail and nothing else: a listing's page as venue_pages holds it
- * ([[VenuePageDetails.of]]) — a gap until the page is read, re-asked when its read is announced. TMDB and IMDb are the store's ([[StoredTmdbLookups]], whose `details` this is).
- */
-final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
-  def hasDetail(listing: Listing): Boolean                  = details.hasDetail(listing)
-  def detail(listing: Listing): Answer[Option[DetailFacts]] = details.detail(listing)
-  def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = Answer.Unknown
-  def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Unknown
-}
-
-/**
  * The model's lookups answered from what it keeps first (`stored`: its normalized TMDB store and the
  * venues' enriched details), and only a TMDB or IMDb question the store has no answer to asked `live`
  * — through the fetch that files its answer into the store (`ReplyTap`), then read back from

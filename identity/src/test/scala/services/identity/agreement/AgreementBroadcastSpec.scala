@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import services.identity.ModelResolution
 import HeldFamilyAnswers.silent
-import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
+import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityCalibration, IdentityLookups, PagedLookups}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.measures.{Film, IdentityMeasures}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Question, ScreeningDays, VoterFamily}
@@ -197,16 +197,9 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     decided(screening("Lalka", "2026-12-05")).film shouldBe None
   }
 
-  /** `table`, with every listing's venue page stating `page`'s facts. */
-  private class Paged(page: DetailFacts) extends IdentityLookups {
-    def hasDetail(listing: Listing): Boolean                  = listing.page.isDefined
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(listing.page.map(_ => page))
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
-    def film(id: TmdbId): Answer[Option[Film]]  = table.film(id)
-  }
   private def decidedPaged(listing: Listing, page: DetailFacts): ResolverDecision = {
     val resolution = undecided(listing)
-    val lookups = new Paged(page)
+    val lookups = PagedLookups.onEveryPage(table, page)
     PinnedStage(silent, lookups, new InMemoryAgreementVerdicts, tmdb = Some(lookups)).apply(resolution, Map(listing.key -> listing).get, version = 1).decisions.head
   }
 
@@ -228,12 +221,12 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val stale   = DetailFacts(Some(2018), Nil, Some(184), None, Seq("USA"))
     val flicks  = screening("MetOpera: Samson et Dalila", "2026-12-08").copy(page = Some("https://www.flicks.co.uk/movie/met-opera-samson-et-dalila/"))
     val queried = new java.util.concurrent.atomic.AtomicBoolean(false)
-    val lookups = new Paged(stale) {
+    val lookups = PagedLookups.onEveryPage(new ForwardingIdentityLookups(table) {
       override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
         case _: CandidateQuery.Imdb if !queried.get => Answer.Unknown
         case _                                      => table.candidates(query)
       }
-    }
+    }, stale)
     val stage = PinnedStage(silent, lookups, new InMemoryAgreementVerdicts, tmdb = Some(lookups))
     val model = undecided(flicks)
     stage.apply(model, Map(flicks.key -> flicks).get, version = 1).decisions.head.film shouldBe None

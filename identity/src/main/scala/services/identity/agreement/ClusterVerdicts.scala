@@ -217,7 +217,7 @@ private[agreement] object ClusterVerdicts {
     val known   = families.value.flatMap(_.answered)
     val stated  = VerdictSource.statedIn(held, cluster.listings)
     // the vote's record is TMDB's: the venues' lookups answer venue pages alone, every film unknown (the worker's
-    // VenueDetailLookups), so read there the vote linked to no family's pick by its facts in production, while a
+    // VenuePageLookups), so read there the vote linked to no family's pick by its facts in production, while a
     // whole resolve handed one lookups for both linked it -- 26 takes prod kept as none on 2026-10-27 (DE
     // "Rental Family" ×9, "Dolly" ×9, PL "Ice Cream Man" ×4, …): each verdict read its vote's record as unknown
     val vote    = weighing.vote(held)

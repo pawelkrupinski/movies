@@ -240,7 +240,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val world    = new World
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
     val reads    = new ObservationReads
-    val lookups  = new services.lookupfill.VenueDetailLookups(VenuePageDetails.of(Seq(enricher), world.index, reads))
+    val lookups  = new services.identity.VenuePageLookups(VenuePageDetails.of(Seq(enricher), world.index, reads))
     val listing  = DuneAtKinoApollo.listing(Page)
 
     lookups.detail(listing) shouldBe Answer.Unknown
@@ -255,7 +255,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   it should "answer an unread page Unknown and a read one Known, asked side by side" in {
     val world    = new World
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
-    val lookups  = new services.lookupfill.VenueDetailLookups(VenuePageDetails.of(Seq(enricher), world.index))
+    val lookups  = new services.identity.VenuePageLookups(VenuePageDetails.of(Seq(enricher), world.index))
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
     val (read, unread) = (DuneAtKinoApollo.listing(Page), DuneAtKinoApollo.listing("http://unread"))
     val pool = java.util.concurrent.Executors.newFixedThreadPool(2)

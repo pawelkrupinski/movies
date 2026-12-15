@@ -191,7 +191,7 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
     Map(
       "voters"      -> Versioned, "identities" -> Versioned, "listedOn" -> Versioned, "calibration" -> Versioned, "rules" -> Versioned,
       "families"    -> Read("every family answer read is in the receipt"),
-      "venuePages"  -> Read("each listing's venue detail page is in its listings' digest (digestOf), read through PagesOnly"),
+      "venuePages"  -> Read("each listing's venue detail page is in its listings' digest (digestOf), read through VenuePageLookups"),
       "normalizer"  -> Read("compiled: TitleNormalizer and its title rules are in the closure, the country's being its database's"),
       "tmdbOf"      -> Read("each agreed IMDb id's find is in the receipt"),
       "tmdbLookups" -> Read("every TMDB read the fill makes is in the receipt (Noting)"),

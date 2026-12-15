@@ -93,3 +93,25 @@ object WithheldLookups {
     case _                        => None
   }
 }
+
+/** `table`'s films, and venue pages over them: a listing's venue publishes a page where `detailed` says so, stating what
+ *  `facts` holds of it (read afresh at each ask). */
+final class PagedLookups(table: IdentityLookups, detailed: Listing => Boolean, facts: Listing => Option[DetailFacts])
+    extends ForwardingIdentityLookups(table) {
+  override def hasDetail(listing: Listing): Boolean                  = detailed(listing)
+  override def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(facts(listing))
+}
+
+object PagedLookups {
+  /** A page on exactly the listings `facts` states something of. */
+  def stating(table: IdentityLookups)(facts: Listing => Option[DetailFacts]): PagedLookups =
+    new PagedLookups(table, facts(_).isDefined, facts)
+
+  /** A page on every listing, stating `facts` of it (none where it holds nothing). */
+  def everywhere(table: IdentityLookups)(facts: Listing => Option[DetailFacts]): PagedLookups =
+    new PagedLookups(table, _ => true, facts)
+
+  /** A page on every listing naming one, each stating `page`. */
+  def onEveryPage(table: IdentityLookups, page: DetailFacts): PagedLookups =
+    stating(table)(_.page.map(_ => page))
+}

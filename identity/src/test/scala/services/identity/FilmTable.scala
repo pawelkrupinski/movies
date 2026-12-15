@@ -52,12 +52,8 @@ object FilmTable {
     }
 
   /** `table`, but every listing has a detail page crediting what `credits` holds for it, read afresh at each ask. */
-  def withCredits(table: FilmTable, credits: => Map[ListingKey, Seq[String]]): IdentityLookups = new IdentityLookups {
-    def hasDetail(l: Listing): Boolean = true
-    def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(credits.get(l.key).map(ds => DetailFacts(None, ds, None, None)))
-    def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
-    def film(id: TmdbId): Answer[Option[Film]] = table.film(id)
-  }
+  def withCredits(table: FilmTable, credits: => Map[ListingKey, Seq[String]]): IdentityLookups =
+    PagedLookups.everywhere(table)(l => credits.get(l.key).map(ds => DetailFacts(None, ds, None, None)))
 
   /** `searched`: TMDB's search returns the film (a record its index misses is reached only by the
    *  IMDb id IMDb lists under its title). `directorAliases`: the other names TMDB's person search finds its

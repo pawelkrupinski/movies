@@ -5,7 +5,7 @@ import scala.collection.mutable
 import models.{KinoMuza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups}
+import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups, PagedLookups, UnansweredTmdbLookups}
 import services.identity.measures.{Film, ResolverDecision}
 import services.identity.vocabulary.{Answer, VoterFamily}
 import services.movies.SingleCountryNormalizer
@@ -79,11 +79,8 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
     val lalka = listing(KinoMuza, "Lalka")
     // the venue's page, every read of it counted
     var pageReads = 0
-    val venues = new IdentityLookups {
-      def hasDetail(listing: Listing): Boolean = true
-      def detail(listing: Listing) = { pageReads += 1; Answer.Known(Some(DetailFacts(None, Nil, None, None, synopsis = Some("Marcin Dorociński gra.")))) }
-      def candidates(query: CandidateQuery) = Answer.Unknown
-      def film(tmdbId: TmdbId) = Answer.Unknown
+    val venues = PagedLookups.everywhere(UnansweredTmdbLookups) { _ =>
+      pageReads += 1; Some(DetailFacts(None, Nil, None, None, synopsis = Some("Marcin Dorociński gra.")))
     }
     val families = HeldFamilyAnswers.silentIn(VoterFamily.Imdb, VoterFamily.Wiki)
     val stage = AgreementStageFixture(families, venues, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,

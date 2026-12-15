@@ -66,10 +66,7 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
 
   it should "read a listing's running time from its venue's page" in {
     val short = listing("Herr der Ringe")
-    val page  = new ForwardingIdentityLookups(NoFilmLookups) {
-      override def hasDetail(l: Listing): Boolean = true
-      override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(Some(DetailFacts(None, Nil, Some(263), None)))
-    }
+    val page  = PagedLookups.everywhere(NoFilmLookups)(_ => Some(DetailFacts(None, Nil, Some(263), None)))
     var reported = Map.empty[Signal, Int]
     count(page, _ => Map.empty, counts => reported = counts)(
       resolutionOf(Seq(decision(Seq(short), 1)), Map(TmdbId(1) -> Film("Herr der Ringe", year = Some(2025), runtime = Some(14)))),

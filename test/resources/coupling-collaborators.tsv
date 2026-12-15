@@ -1904,6 +1904,8 @@ services.identity.TitleRuleRecord	data
 services.identity.TitleShapeRefusals	data
 services.identity.TrackedLookups	collaborator
 services.identity.VenueBacking	collaborator
+services.identity.VenuePageLookups	collaborator
+services.identity.VenuePages	collaborator
 services.identity.VenueShape	data
 services.identity.VenueSlotFingerprints	collaborator
 services.identity.VenueSlotMemo	collaborator
@@ -2193,7 +2195,6 @@ services.lookupfill.TmdbIdentityLookups	collaborator
 services.lookupfill.TmdbIdentityReads	data
 services.lookupfill.TmdbMinimalWire	collaborator
 services.lookupfill.TmdbNormalizer	collaborator
-services.lookupfill.VenueDetailLookups	collaborator
 services.lookupfill.VenueDetails	collaborator
 services.metrics.CacheGauge	collaborator
 services.metrics.JvmProcessMetrics	collaborator
