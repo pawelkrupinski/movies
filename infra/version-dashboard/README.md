@@ -30,8 +30,8 @@ formatting), importing nothing back.
 
 **/nixos is fleetkit's page** (`~/bitcashier/fleetkit`, GitHub `bitcashier/fleetkit`), the same one
 bitcashier's dashboard serves; `src/fleet.ts` is only this fleet's configuration of it (root at each
-host's public address, no jump host, Prometheus through monitoring-1, the checkout's cached
-`origin/main` as the forge, the mongo role's typed confirmation). Its own tests run in fleetkit. It
+host's public address, no jump host, Prometheus through monitoring-1, GitHub read with `gh`'s login and
+the checkout's cached `origin/main` when it cannot be, the mongo role's typed confirmation). Its own tests run in fleetkit. It
 is a git dependency on a tag (`#vX.Y.Z` in package.json): a bump changes package-lock.json, which
 autodeploy answers with `npm ci` and a restart. `lifecycle.ts`, `shared/store.ts`, `shared/html.ts` and
 `web/live.ts` re-export fleetkit's, so there is one drain and one store class.

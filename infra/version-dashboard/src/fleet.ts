@@ -2,10 +2,12 @@
  * kinowo's /nixos page: fleetkit's fleet page (~/bitcashier/fleetkit, shared with bitcashier's
  * dashboard), configured for this fleet. What is here is only what makes it THIS fleet.
  */
-import { join } from "node:path";
-import { localGitForge } from "fleetkit/fleet/assemble";
+import { join, relative } from "node:path";
+import { binary } from "fleetkit/binary";
+import { githubForge, localGitForge, type FleetGitHub } from "fleetkit/fleet/assemble";
 import type { FleetConfig } from "fleetkit/fleet/config";
 import { createFleetPage as createPage, type FleetPage, type WakeSource } from "fleetkit/fleet/page";
+import { GitHub } from "fleetkit/sources/github";
 import { CACHE_DIR, INFRA_DIR } from "./shared/config.js";
 import { systemEnvironment } from "./host/system.js";
 
@@ -14,17 +16,24 @@ export const MONGO_WARNING = "This is the PRODUCTION DATABASE. Activating can re
   + "streams stop with it — a dropped change stream does not reconnect by itself, so the site would serve stale "
   + "showtimes until the app is restarted.";
 
-/** nix-stage-closures.yml's push `paths`, relative to infra/. */
-export const STAGED_PATHS = [".", "../.github/workflows/nix-stage-closures.yml"] as const;
+export const STAGING_WORKFLOW = "nix-stage-closures.yml";
+/** The workflow's push `paths`, relative to the repository. */
+export const STAGED_PATHS = ["infra", `.github/workflows/${STAGING_WORKFLOW}`] as const;
+/** The same, relative to infra/, where the checkout's git runs. */
+const CHECKOUT_PATHS = STAGED_PATHS.map((path) => relative("infra", path) || ".");
 
-export function kinowoFleet(env: NodeJS.ProcessEnv = systemEnvironment(), infraDir = INFRA_DIR): FleetConfig {
+export function kinowoFleet(github: FleetGitHub, env: NodeJS.ProcessEnv = systemEnvironment(), infraDir = INFRA_DIR): FleetConfig {
   return {
     infraDir,
-    // NO FORGE TOKEN HERE (this page runs outside the vault), so the checkout is the forge: main is
-    // its cached origin/main, never fetched. It cannot say how CI staged a closure. ONLY THE
-    // COMMITS nix-stage-closures builds for count (its push paths): the rest are application
-    // commits no closure is built for, and counting them read a current fleet as "33 behind".
-    forges: [localGitForge(infraDir, { remote: "origin", paths: STAGED_PATHS })],
+    // GitHub, with the token `gh` is logged in with on this Mac; when it cannot be read, the checkout's
+    // cached origin/main, never fetched, which cannot say how CI staged a closure. ONLY THE COMMITS
+    // nix-stage-closures builds for count (its push paths): the rest are application commits no
+    // closure is built for, and counting them read a current fleet as "33 behind".
+    forges: [
+      githubForge(github, { repo: "pawelkrupinski/movies", stagingWorkflow: STAGING_WORKFLOW, paths: STAGED_PATHS }),
+      localGitForge(infraDir, { remote: "origin", paths: CHECKOUT_PATHS }),
+    ],
+    stagingNote: { workflow: "nix-stage-closures", ignored: null },
     // ROOT, at the PUBLIC address: this fleet has no VPN and no jump host, and root ssh is the only
     // access there is (bitcashier's hosts are the other way round: an admin over sudo, via a jump).
     ssh: { user: env.KINOWO_FLEET_SSH_USER ?? "root" },
@@ -54,6 +63,9 @@ export function kinowoFleet(env: NodeJS.ProcessEnv = systemEnvironment(), infraD
   };
 }
 
-export function createFleetPage(wake: WakeSource): FleetPage {
-  return createPage(kinowoFleet(), { wake });
+/** GitHub as `gh` is logged in to it on this Mac. */
+export const ghLogin = (): GitHub => new GitHub(binary("gh", ["/opt/homebrew/bin/gh"]) ?? "gh");
+
+export function createFleetPage(wake: WakeSource, github: FleetGitHub = ghLogin()): FleetPage {
+  return createPage(kinowoFleet(github), { wake });
 }

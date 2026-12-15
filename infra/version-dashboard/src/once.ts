@@ -3,9 +3,9 @@
  * to it, and it starts no action of its own -- safe to run from a script or a cron job.
  */
 import { FleetLive } from "fleetkit/fleet/live";
-import { kinowoFleet } from "./fleet.js";
+import { ghLogin, kinowoFleet } from "./fleet.js";
 
-const live = new FleetLive(kinowoFleet());
+const live = new FleetLive(kinowoFleet(ghLogin()));
 await live.boot();
 const { state } = live.store.get();
 for (const error of [state.buildError, state.rosterError, state.promError, state.forgeError, state.checkout.error]) {

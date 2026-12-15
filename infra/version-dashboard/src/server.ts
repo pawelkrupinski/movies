@@ -10,7 +10,7 @@ import { createCommandRunner, type Executor } from "./shared/exec.js";
 import { checkedHttp } from "./shared/http.js";
 import { nodeFiles, readTextOrEmpty, watchTree } from "./host/files.js";
 import { drain, isDraining, runningWork } from "./lifecycle.js";
-import { isLocalHost, isOwnOriginWrite } from "./local-host.js";
+import { guardLocalRequests } from "fleetkit/server/local-requests";
 import type { Page } from "./shared/page.js";
 import { assetSources, type AssetSource } from "./asset-sources.js";
 import { createPages } from "./pages.js";
@@ -51,12 +51,7 @@ function streamSnapshots(page: Page<unknown>, request: FastifyRequest, reply: Fa
 
 /** Answers only this Mac's own browser, takes writes only from its own pages, and caches nothing. */
 function guardRequests(app: FastifyInstance, listenPort: number): void {
-  app.addHook("onRequest", async (request, reply) => {
-    if (!isLocalHost(request.headers.host, listenPort)) return reply.code(421).send("this dashboard answers only http://127.0.0.1 and http://localhost");
-    const fetchSite = request.headers["sec-fetch-site"];
-    if (!isOwnOriginWrite(request.method, request.headers.origin, typeof fetchSite === "string" ? fetchSite : undefined, listenPort))
-      return reply.code(403).send("this dashboard accepts writes only from its own pages");
-  });
+  guardLocalRequests(app, listenPort);
   // NO-STORE ON EVERYTHING. The log endpoint is polled with an increasing offset; a cached answer
   // to it is worse than no answer, because it looks current.
   app.addHook("onSend", async (_request, reply) => {
