@@ -72,6 +72,12 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
+      # The hosts import modules from the private bitcashier/fleetkit flake input, which the job token cannot read.
+      - name: Reach fleetkit
+        env:
+          FLEETKIT_DEPLOY_KEY: ${{ secrets.FLEETKIT_DEPLOY_KEY }}
+        run: .github/scripts/fleetkit-access.sh
+
       # movies-gitops at infra/kubernetes (gitignored here): infra/bin/image_pins.py reads its cluster
       # component pins (Flux, kube-state-metrics, Reloader, Headlamp). Anonymous, this server.
       - name: Check out the GitOps manifests

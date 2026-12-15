@@ -1,6 +1,6 @@
 # Collect the container images k3s has pulled and no longer runs.
 #
-# THE SIBLING OF ./nix-gc.nix, AND THE SAME ARGUMENT ONE LAYER UP. That module exists because a
+# THE SIBLING OF fleetkit's nix-gc.nix, AND THE SAME ARGUMENT ONE LAYER UP. That module exists because a
 # NixOS host accumulates its own deploy history at the rate of MERGES and nothing in nixpkgs
 # collects it. This one exists because a k3s NODE accumulates the same history in a different
 # store: every image Flux rolls out stays in containerd for ever, and nothing in k3s collects it
@@ -38,7 +38,7 @@
 # is jittered rather than precise -- and why running it every few hours rather than nightly is
 # cheap: the window is the seconds between a pull finishing and its container being created.
 #
-# AND IT PUBLISHES WHETHER IT RAN, for ./nix-gc.nix's reason exactly: a collector that silently
+# AND IT PUBLISHES WHETHER IT RAN, for that module's reason exactly: a collector that silently
 # stopped is indistinguishable from a node with room to spare, and the alert that says otherwise
 # (`ContainerImageGarbageCollectionStale`, in files/monitoring/rules/k3s.rules) is a comparison
 # against the timestamp below and cannot fire without it.
@@ -103,7 +103,7 @@ in
       defaultText = "config.services.k3s.enable";
       description = ''
         DEFAULTED TO "THIS HOST RUNS k3s" RATHER THAN TO `true`, which is the one difference from
-        ./nix-gc.nix's default and the reason this is a separate option at all. Every host has a
+        fleetkit's nix-gc.nix default and the reason this is a separate option at all. Every host has a
         Nix store; only the k3s hosts have an image store, and a collector that shells out to
         `k3s crictl` on mongo-1 would fail every night about a runtime that is not there.
 
@@ -168,7 +168,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         User = "root";
-        # Generous for the same reason ./nix-gc.nix is: the FIRST run on a neglected node is the
+        # Generous for the same reason nix-gc.nix is: the FIRST run on a neglected node is the
         # expensive one -- 200 images and 70G of snapshots to unlink on the node that produced this
         # module -- and a collection killed part way leaves the store consistent but the metric
         # unwritten, which reads as "never succeeded".
@@ -187,7 +187,7 @@ in
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnCalendar = cfg.dates;
-        # JITTER, for ./nix-gc.nix's reason -- both k3s hosts are in fsn1 and may share a
+        # JITTER, for nix-gc.nix's reason -- both k3s hosts are in fsn1 and may share a
         # hypervisor -- plus one of this module's own: the window this can cost a re-pull in is the
         # window it overlaps a deploy, and a fixed minute would overlap the same one every day.
         # Half an hour, so the runs stay roughly four hours apart rather than bunching.

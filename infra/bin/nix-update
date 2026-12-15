@@ -52,6 +52,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import image_pins  # beside this script: the container image pins no other bumper owns
 import nix_path  # beside this script: where nix is when PATH lacks it
 from nix_update_body import ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, package_rows, pull_request_body  # beside this script: the pull request's body
+from nix_update_inputs import updated_inputs  # beside this script: the flake inputs it moves
 from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Refused, bump_mongodb, is_release,  # beside this script: the pinned package
                                 mongodb_shape, run, version_key)
 import nix_update_selftest  # beside this script: `--self-test`
@@ -203,8 +204,9 @@ def pinned_summary(pinned: PinnedUpgrades) -> List[str]:
 
 def refreshed_inputs(old_tree: pathlib.Path) -> Optional[Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], List[str]]]:
     """flake.lock after `nix flake update`: (old inputs, new inputs, those that moved); None when the update failed."""
-    old_in = locked_inputs(json.loads((old_tree / "flake.lock").read_text()))
-    code, _, err = run(["nix", "flake", "update"], REPO)
+    old_lock = json.loads((old_tree / "flake.lock").read_text())
+    old_in = locked_inputs(old_lock)
+    code, _, err = run(["nix", "flake", "update"] + updated_inputs(old_lock), REPO)
     if code != 0:
         print(f"nix flake update failed:\n{err}", file=sys.stderr)
         return None

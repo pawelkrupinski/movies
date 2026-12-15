@@ -11,7 +11,7 @@
 #
 # WHAT SURVIVED THE PORT, AND WHY EACH ONE EARNED IT:
 #
-#   * THE TEXTFILE DIRECTORY, as an OPTION rather than a `let` binding, so ./nix-gc.nix and
+#   * THE TEXTFILE DIRECTORY, as an OPTION rather than a `let` binding, so fleetkit's nix-gc.nix and
 #     ./auto-apply.nix write into it by reading one value instead of restating a path. Two copies
 #     of a path is one rename away from a publisher writing somewhere nothing scrapes, which
 #     produces no error anywhere: the file is written, the unit succeeds, and the metric simply
@@ -126,7 +126,7 @@ in
       Where every publisher on this host writes its `.prom` file, and where node_exporter's
       textfile collector reads them from.
 
-      AN OPTION SO THAT OTHER MODULES CAN READ IT rather than restate it -- ./nix-gc.nix and
+      AN OPTION SO THAT OTHER MODULES CAN READ IT rather than restate it -- fleetkit's nix-gc.nix and
       ./auto-apply.nix both write here, and a second copy of this path is one rename away from a
       publisher writing somewhere nothing scrapes. That failure produces no error anywhere: the
       file is written, the unit succeeds, and the metric simply never appears.

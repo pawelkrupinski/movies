@@ -6,7 +6,7 @@
 # from first principles -- which loses exactly the knowledge that made it safe. Where a default has
 # been changed for this fleet it says so and says why; where it has not, it has not.
 #
-# WHERE THIS SITS. ./deploy-staging.nix lets CI put a signed closure on this host and pin it at
+# WHERE THIS SITS. fleetkit's deploy-staging.nix lets CI put a signed closure on this host and pin it at
 # `/var/lib/nixdeploy/staged-system`, and deliberately lets it do nothing else -- the key is
 # restricted to a forced command, `nixdeploy` has no sudo, and nothing activates. That stop is
 # correct: activating is the step that can break a running machine, and a build server should not

@@ -14,7 +14,7 @@
 # unused credential that still works is worse than either having it or not.
 #
 # WHY IT IS AN ssh FORCED COMMAND RATHER THAN "give CI a kubeconfig". The problem is the same one
-# nix/modules/fleet/deploy-staging.nix solves for closures: a GitHub Actions runner has to be able
+# fleetkit's deploy-staging.nix solves for closures: a GitHub Actions runner has to be able
 # to change production, and anything it holds is one leaked secret away from being an attacker's.
 # A kubeconfig for this cluster is cluster-admin -- k3s writes one admin credential and no other --
 # so handing CI that would trade a rollout for the whole cluster, including every Secret in it.

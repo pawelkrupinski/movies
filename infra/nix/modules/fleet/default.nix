@@ -24,19 +24,20 @@
 #     first thing to revisit when an incident here needs evidence from a host that has rebooted.
 #   * BITCOIN and everything downstream of it. This fleet runs a MongoDB, a Prometheus/Grafana and
 #     an idle k3s. Nothing here holds money.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 
 {
   imports = [
     ./options.nix
     ./accounts.nix
     ./firewall.nix
-    ./nix-gc.nix
+    # `inputs.fleetkit`: shared with bitcashier's fleet.
+    inputs.fleetkit.nixosModules.nix-gc
     ./container-image-gc.nix
     ./heap-dumps.nix
     ./host-memory.nix
     ./observability.nix
-    ./deploy-staging.nix
+    inputs.fleetkit.nixosModules.deploy-staging
     ./auto-apply.nix
   ];
 
@@ -176,7 +177,7 @@
       experimental-features = [ "nix-command" "flakes" ];
 
       # WHO MAY INSERT ARBITRARY PATHS INTO THIS STORE, and the CI account is deliberately not in
-      # the list. This is the load-bearing half of the staging design in ./deploy-staging.nix: a
+      # the list. This is the load-bearing half of the staging design in fleetkit's deploy-staging.nix: a
       # trusted nix user can add ANY store path, unsigned, which is a route to root the moment
       # anything activates it. `nixdeploy` is therefore untrusted, and what lets its paths in
       # instead is that CI SIGNS them and the host lists the public half in `trusted-public-keys`.
@@ -185,6 +186,22 @@
       # `@wheel` is this fleet's admin group and those accounts already have passwordless sudo
       # (./accounts.nix), so naming it grants nobody anything they did not already have.
       trusted-users = [ "root" "@wheel" ];
+    };
+
+    # STORE OPTIMISATION, as a timer of its own beside the collector (fleetkit's nix-gc.nix). It
+    # hard-links identical files between store paths, which is where the win is on a fleet that keeps
+    # ten generations of nearly-identical closures.
+    #
+    # SEPARATE FROM THE COLLECTOR BECAUSE THE TWO FAIL DIFFERENTLY. Optimising walks the whole store
+    # and is slow and interruptible with no consequence; collecting deletes and must finish to be
+    # meaningful, and it is the one that prevents an outage.
+    #
+    # `nix.optimise` rather than `nix.settings.auto-optimise-store`, deliberately: the latter
+    # optimises on every store WRITE, which puts the linking cost inside every `nix copy` the staging
+    # job makes. A nightly pass has the same effect on disk and none on the deploy.
+    nix.optimise = {
+      automatic = true;
+      dates = [ "03:45" ];
     };
 
     # ---------------------------------------------------------------------------------------------

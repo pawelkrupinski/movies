@@ -25,7 +25,7 @@
 # most privileged one -- and here that machine is a GitHub-hosted runner nobody owns. Three things
 # answer it, and ALL THREE are required:
 #
-#   * the ssh key is a FORCED COMMAND (infra/nix/files/nix-stage-endpoint.sh) with `restrict` -- no
+#   * the ssh key is a FORCED COMMAND (fleetkit's nix/files/nix-stage-endpoint.sh) with `restrict` -- no
 #     shell, no pty, no forwarding. It can receive a signed closure, pin it, and report what is
 #     running;
 #   * the account it authenticates as is NOT in `trusted-users`, so it cannot insert arbitrary store
@@ -201,6 +201,13 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
+      # The hosts import modules from the private bitcashier/fleetkit flake input, and version-dashboard's
+      # npm ci fetches the same repository: the job token cannot read it, a read-only deploy key can.
+      - name: Reach fleetkit
+        env:
+          FLEETKIT_DEPLOY_KEY: ${{ secrets.FLEETKIT_DEPLOY_KEY }}
+        run: .github/scripts/fleetkit-access.sh
+
       # github.com's hosted runners start with an empty nix: keep the flake inputs' fetcher cache (nixpkgs and the
       # rest, keyed by the lock) between runs.
       - name: Cache the flake inputs (github.com)
@@ -330,12 +337,6 @@ jobs:
           node-version-file: infra/version-dashboard/.nvmrc
           cache: 'npm'
           cache-dependency-path: infra/version-dashboard/package-lock.json
-      # package.json fetches fleetkit as git+ssh://git@github.com/...: give the job's ssh a
-      # read-only deploy key on the private bitcashier/fleetkit (the job token cannot read it).
-      - name: Reach fleetkit
-        env:
-          FLEETKIT_DEPLOY_KEY: ${{ secrets.FLEETKIT_DEPLOY_KEY }}
-        run: .github/scripts/fleetkit-access.sh
       - name: The fleet dashboard type-checks, lints and passes its tests
         working-directory: infra/version-dashboard
         run: |
@@ -374,7 +375,7 @@ jobs:
     needs: [ plan, evaluate ]
     steps:
       # FULL HISTORY, not the default shallow clone. `system.configurationRevision` is read from the
-      # flake's own `self.rev` (infra/nix/modules/fleet/deploy-staging.nix), which is what stamps
+      # flake's own `self.rev` (fleetkit's nix/modules/deploy-staging.nix), which is what stamps
       # each closure with the commit it was built from -- and a shallow clone can leave nix unable
       # to resolve that revision, which silently turns every host's `revision` label into the
       # "tree was not a git checkout" sentinel.
@@ -391,6 +392,12 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+
+      # The hosts import modules from the private bitcashier/fleetkit flake input, which the job token cannot read.
+      - name: Reach fleetkit
+        env:
+          FLEETKIT_DEPLOY_KEY: ${{ secrets.FLEETKIT_DEPLOY_KEY }}
+        run: .github/scripts/fleetkit-access.sh
 
       - name: Build, sign, copy and pin -- activating nothing
         working-directory: infra

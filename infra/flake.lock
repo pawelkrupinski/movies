@@ -42,6 +42,27 @@
         "type": "github"
       }
     },
+    "fleetkit": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797341010,
+        "narHash": "sha256-OfBpTGpsZPfmhiWuv0RkPaKGg0A4B1u9N2px3tP+dRY=",
+        "ref": "refs/tags/v0.5.0",
+        "rev": "752abb4e1eee3236d17cc1e2bbf454812c24a8aa",
+        "revCount": 68,
+        "type": "git",
+        "url": "ssh://git@github.com/bitcashier/fleetkit.git"
+      },
+      "original": {
+        "ref": "refs/tags/v0.5.0",
+        "type": "git",
+        "url": "ssh://git@github.com/bitcashier/fleetkit.git"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796961681,
@@ -62,6 +83,7 @@
       "inputs": {
         "colmena": "colmena",
         "disko": "disko",
+        "fleetkit": "fleetkit",
         "nixpkgs": "nixpkgs",
         "sops-nix": "sops-nix"
       }

@@ -6,7 +6,7 @@
 # is gone, and mongod here listens on 127.0.0.1 and on 10.20.0.13 (a private subnet no runner can
 # route to). So the job needs a route in, and the only question is how wide it has to be.
 #
-# The two easy answers are both refused, for the same reason nix/modules/fleet/deploy-staging.nix
+# The two easy answers are both refused, for the same reason fleetkit's deploy-staging.nix
 # and roles/k8s-deploy.nix refuse theirs -- the least managed machine involved is an
 # `ubuntu-latest` runner nobody owns, so whatever it holds must be worth losing:
 #

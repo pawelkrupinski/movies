@@ -3,6 +3,7 @@ rewrites and every pin's shape, against the real files of this tree."""
 
 from __future__ import annotations
 
+import json
 import pathlib
 import tempfile
 from typing import Dict, List, Optional, Tuple
@@ -10,6 +11,7 @@ from unittest import mock
 
 import nix_update_mongodb
 from nix_update_body import ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, changed, pull_request_body
+from nix_update_inputs import updated_inputs
 from nix_update_mongodb import (MONGODB_FILE, MONGODB_TAG_FILES, MONGODB_VERSION_LINE, PINNED_IMAGES, REPO, ROOT,
                                 MongodbBump, bump_mongodb, choose, header_comment, mongodb_shape, rewrite_mongodb,
                                 rewrite_pinned_digest, rewrite_tags)
@@ -117,6 +119,12 @@ def check_releases(failures: List[str]) -> None:
            {"8.3.13": {"https://h/a.tgz": "ab", "https://h/b.tgz": None}})
 
 
+def check_updated_inputs(failures: List[str]) -> None:
+    """The weekly run moves nixpkgs and leaves fleetkit, the code both fleets share, to a person."""
+    inputs = updated_inputs(json.loads((REPO / "flake.lock").read_text()))
+    expect(failures, "fleetkit left alone, nixpkgs moved", ("fleetkit" in inputs, "nixpkgs" in inputs), (False, True))
+
+
 def check_real_files(failures: List[str]) -> None:
     """The real files keep the shape the weekly run rewrites, so a file reshaped by hand fails here (on every push, via
     scripts/run-script-tests) rather than on next Monday's run."""
@@ -137,7 +145,7 @@ def check_real_files(failures: List[str]) -> None:
 def self_test() -> int:
     failures: List[str] = []
     for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_bump, check_releases,
-                  check_real_files):
+                  check_updated_inputs, check_real_files):
         check(failures)
     for f in failures:
         print(f"FAIL {f}")

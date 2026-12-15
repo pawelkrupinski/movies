@@ -12,7 +12,7 @@ there, which is the rest of the same wrong turn.
                                        # `ssh monitoring-1` needs no wrapper and no evaluation
 
 NEVER `nixdeploy`. That account's key is a forced command (`command="...",restrict` --
-nix/files/nix-stage-endpoint.sh) that can receive and pin a signed closure and nothing else; it
+fleetkit's nix-stage-endpoint.sh) that can receive and pin a signed closure and nothing else; it
 has no sudo and cannot give a person a shell. `bin/stage-nixos-closures` draws the identical
 distinction (`target` vs `admin_target`) for the same reason on the CI side. `login()` below
 falls back to your own account, never to that one.

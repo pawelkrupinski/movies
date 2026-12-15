@@ -15,7 +15,7 @@ not, and that is the one difference worth reading before anything else here.
   `address_of` for why a roster here would be worse than reading them from the flake.
 
   WHAT THAT CHANGES ABOUT THE SECURITY ARGUMENT: nothing, and that is the point of the design. The
-  key is a forced command (nix/files/nix-stage-endpoint.sh) with `restrict`; the account is not in
+  key is a forced command (fleetkit's nix/files/nix-stage-endpoint.sh) with `restrict`; the account is not in
   `trusted-users`; every path is SIGNED here and accepted only because the host lists the public
   half. None of those depend on where the client sits. What DOES change is exposure: port 22 is
   open to the world at the Hetzner edge by explicit decision (infra/terraform/firewall.tf), so this
@@ -40,7 +40,7 @@ WHAT IT BUYS. Two things that are worth having separately.
     default and, when it cannot, says which host and why.
 
 THE GC ROOT IS NOT OPTIONAL. A copied path that nothing refers to is garbage, and
-nix/modules/fleet/nix-gc.nix collects nightly -- so a staged closure would silently stop being
+fleetkit's nix/modules/nix-gc.nix collects nightly -- so a staged closure would silently stop being
 staged, and the next merge would re-copy the same gigabyte over the public internet. Each host gets
 /var/lib/nixdeploy/staged-system pointing at what was staged for it, replaced on each run, and kept
 from the collector by the indirect root /nix/var/nix/gcroots/auto/nixdeploy-staged.

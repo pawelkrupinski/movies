@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Purpose: Gives a CI job ssh access to github.com with the fleetkit deploy key
 # Gives a CI job ssh access to github.com with the fleetkit deploy key, so the `npm ci` of
-# infra/version-dashboard can fetch the dependency its package.json names
+# infra/version-dashboard and nix's evaluation of infra/flake.nix can fetch the dependency both name
 # (`git+ssh://git@github.com/bitcashier/fleetkit.git`).
 #
 # WHY A DEPLOY KEY. fleetkit is private and in the bitcashier org: this repository's job token
@@ -21,7 +21,7 @@ user=git
 host_key='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl'
 
 if [ -z "${FLEETKIT_DEPLOY_KEY:-}" ]; then
-  echo "::error title=No fleetkit deploy key::FLEETKIT_DEPLOY_KEY is empty, so npm ci cannot fetch bitcashier/fleetkit. Add the repository secret (read-only deploy key on bitcashier/fleetkit)." >&2
+  echo "::error title=No fleetkit deploy key::FLEETKIT_DEPLOY_KEY is empty, so nothing here can fetch bitcashier/fleetkit. Add the repository secret (read-only deploy key on bitcashier/fleetkit)." >&2
   exit 1
 fi
 

@@ -93,7 +93,7 @@ in
   };
 
   # `nixdeploy`, the CI staging account, is NOT here and must never be: it is created by
-  # ./deploy-staging.nix as a system user whose key carries a forced command, and adding it
+  # fleetkit's deploy-staging.nix as a system user whose key carries a forced command, and adding it
   # to `wheel` -- or to this file at all -- would hand the build server the root it deliberately
   # does not have. Named here only so that a reader auditing "who can log in" from this file alone
   # knows there is a fourth answer and where to find it.
