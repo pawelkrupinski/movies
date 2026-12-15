@@ -95,23 +95,23 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   private def brokenRereadsFor(broken: String, onFailure: () => Unit = () => ()): Some[String => (Option[StoredMovieRecord], Boolean)] =
     Some(id => if (id == broken) { onFailure(); (None, false) } else (Some(recordOf(id)), true))
 
+  /** The hand-over both helpers below share: `onChange` left in `ring`, a subscription whose close runs `onClose`. */
+  private def handedOver(ring: AtomicReference[(FilmId, () => Unit) => Unit], onClose: () => Unit)(onChange: (FilmId, () => Unit) => Unit): Option[AutoCloseable] = {
+    ring.set(onChange)
+    Some(new AutoCloseable { override def close(): Unit = onClose() })
+  }
+
   /** Slots whose applied-change feed is handed to whoever watches them, left in `ring` for the spec to ring by hand;
    *  closing the subscription runs `onClose`. */
   private def slotsHandingOverTo(ring: AtomicReference[(FilmId, () => Unit) => Unit], onClose: () => Unit = () => ()): InMemorySlotsRepository =
     new InMemorySlotsRepository() {
-      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
-        ring.set(onChange)
-        Some(new AutoCloseable { override def close(): Unit = onClose() })
-      }
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand) = handedOver(ring, onClose)(onChange)
     }
 
   /** [[slotsHandingOverTo]] for screenings. */
   private def screeningsHandingOverTo(ring: AtomicReference[(FilmId, () => Unit) => Unit], onClose: () => Unit = () => ()): InMemoryScreeningsRepository =
     new InMemoryScreeningsRepository() {
-      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
-        ring.set(onChange)
-        Some(new AutoCloseable { override def close(): Unit = onClose() })
-      }
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand) = handedOver(ring, onClose)(onChange)
     }
 
   /** A stream over `slots` that holds every film for an hour of debounce, counting its re-reads in `reread`. */
