@@ -1,13 +1,13 @@
 # White-cinema investigations
 
-> **Summary.** An append-only log, newest run first (39 runs, 2026-06-25 → 2026-12-12). Before
+> **Summary.** An append-only log, newest run first (40 runs, 2026-06-25 → 2026-12-15). Before
 > investigating a white (parsed-but-empty) or red venue, search this file for the venue's name: its last verdict
 > (`fixed` / `unfixable` / `intentionally-dormant` / `needs-human` / `recovered` / `transient`) is in the newest run
 > that names it. The [methodology](#how-to-find-the-white-list-methodology) section is current; run entries are
 > dated records — those before 2026-08-29 mention a `flyctl proxy` on `:27017` that no longer exists, and those
 > before 2026-10-23 read prod Mongo directly, which is user-only now (runs read the local prod mirror).
 >
-> **Runs:** [2026-12-12](#2026-12-12) · [2026-12-08](#2026-12-08) · [2026-12-05](#2026-12-05) · [2026-12-02](#2026-12-02) · [2026-11-27](#2026-11-27) · [2026-11-14](#2026-11-14) · [2026-11-09](#2026-11-09) · [2026-11-06](#2026-11-06) · [2026-11-03](#2026-11-03) · [2026-10-30](#2026-10-30) · [2026-10-27](#2026-10-27) · [2026-10-23](#2026-10-23) · [2026-10-07](#2026-10-07) · [2026-09-29](#2026-09-29) · [2026-09-27](#2026-09-27) · [2026-09-26](#2026-09-26) · [2026-09-19](#2026-09-19) · [2026-09-15](#2026-09-15) · [2026-09-12](#2026-09-12) · [2026-09-08](#2026-09-08) · [2026-09-04](#2026-09-04) · [2026-08-24](#2026-08-24) · [2026-08-21](#2026-08-21) · [2026-08-15](#2026-08-15) · [2026-08-12](#2026-08-12) · [2026-08-08](#2026-08-08) · [2026-08-04](#2026-08-04) · [2026-07-31](#2026-07-31) · [2026-07-31 follow-up](#2026-07-31--follow-up-pass-fix-everything-outstanding) · [2026-07-28](#2026-07-28) · [2026-07-24](#2026-07-24) · [2026-07-21](#2026-07-21) · [2026-07-18](#2026-07-18) · [2026-07-14](#2026-07-14) · [2026-07-11](#2026-07-11) · [2026-07-07](#2026-07-07) · [2026-07-03](#2026-07-03) · [2026-06-28](#2026-06-28) · [2026-06-25](#2026-06-25)
+> **Runs:** [2026-12-15](#2026-12-15) · [2026-12-12](#2026-12-12) · [2026-12-08](#2026-12-08) · [2026-12-05](#2026-12-05) · [2026-12-02](#2026-12-02) · [2026-11-27](#2026-11-27) · [2026-11-14](#2026-11-14) · [2026-11-09](#2026-11-09) · [2026-11-06](#2026-11-06) · [2026-11-03](#2026-11-03) · [2026-10-30](#2026-10-30) · [2026-10-27](#2026-10-27) · [2026-10-23](#2026-10-23) · [2026-10-07](#2026-10-07) · [2026-09-29](#2026-09-29) · [2026-09-27](#2026-09-27) · [2026-09-26](#2026-09-26) · [2026-09-19](#2026-09-19) · [2026-09-15](#2026-09-15) · [2026-09-12](#2026-09-12) · [2026-09-08](#2026-09-08) · [2026-09-04](#2026-09-04) · [2026-08-24](#2026-08-24) · [2026-08-21](#2026-08-21) · [2026-08-15](#2026-08-15) · [2026-08-12](#2026-08-12) · [2026-08-08](#2026-08-08) · [2026-08-04](#2026-08-04) · [2026-07-31](#2026-07-31) · [2026-07-31 follow-up](#2026-07-31--follow-up-pass-fix-everything-outstanding) · [2026-07-28](#2026-07-28) · [2026-07-24](#2026-07-24) · [2026-07-21](#2026-07-21) · [2026-07-18](#2026-07-18) · [2026-07-14](#2026-07-14) · [2026-07-11](#2026-07-11) · [2026-07-07](#2026-07-07) · [2026-07-03](#2026-07-03) · [2026-06-28](#2026-06-28) · [2026-06-25](#2026-06-25)
 
 Durable cross-run log for the recurring (~every 3 days) "white cinema"
 investigation. A **white** uptime bar = the scrape *fetch succeeded* but the
@@ -357,6 +357,118 @@ Iluzja, Sanok) against their bars. Then fetch `<base>/MSI/mvc/pl?sort=Name&date=
 A venue with a `filmwebFallback` doc reading `UNCOVERED` and `fallbackRef: null`
 has NO Filmweb cover. Before 2026-09-29 that was every venue outside the five
 big cities (see that entry). It is now only venues Filmweb itself doesn't list.
+
+---
+
+## 2026-12-15
+
+**Twenty-fourth all-five-country sweep.** It read the local prod mirror at 08:28 UTC on a **Tuesday morning**, 3 days after the
+last run. The sweep is the checked-in script, plus each white row's `lastBarren`. All five mirrors were fresh: the newest bucket
+was 08:15 UTC. SSH to mongo-1 and k3s-worker-1 worked this time, so worker logs and the worker host's own egress were read.
+
+| DB | services | white | white % | red | green→white | seasonal | `thin` | fallback venues | probed |
+|---|---|---|---|---|---|---|---|---|---|
+| `kinowo` (PL) | 542 | **25** | 4.6% | **1** | 3 | 0 | 68 | 3 (Filmweb), 8 active docs | 8 suspects live; the rest by archive and log |
+| `kinowo_uk` | 815 | **5** | 0.6% | **8** | 1 | 0 | 26 | 0 | 2 new whites, 7 of 8 red |
+| `kinowo_de` | 1,534 | **304** | 19.8% | 0 | 1 | 115 | 18 | 42 | 25 candidates: 18 `noScheduleListed`, 7 checked |
+| `kinowo_us` | 5,012 | **998** | 19.9% | 0 | 6 | 279 | 0 | 0 | 11 candidates, all `noScheduleListed` |
+| `kinowo_es` | 600 | **162** | 27.0% | 0 | 10 | 25 | 18 | 0 | 34 candidates: 33 `noScheduleListed`, 1 checked |
+
+The red counts leave out the `letterboxd.com` service rows (PL and DE), which are no cinema; see the end. PL `thin` doubled
+(30 → 68) and was **not** probed: the last sweep was on a Saturday, and weekend-only venues have nothing within 72 h on a Tuesday
+morning, but that is a guess (the Tuesday-evening sweep of 12-08 had 34).
+
+### Three fixes
+
+**Kino Kijów (Kraków): `recovered` by itself 12-15 ~11:00 UTC, before its fix 6a5e875636 was live.** Red since 12-14 ~10:10 UTC and **UNCOVERED**, so dark to users. The `*.kijow.pl` Certum
+leaf expired 12-14 09:33 UTC. Plain `http://kupbilet.kijow.pl` serves the month pages with no redirect (173 December titles), from
+the laptop and from Hetzner. The Wolność / Grażyna / Kozienice shape, pinned in `CinemaClientMarkersSpec`. The site then installed a
+renewed certificate (valid to 2027-05-29). The fix stays: it survives the next expiry, but its booking links are now plain http.
+
+**Depot Lewes: `fixed` d7905a37f5, not yet seen working in prod.** Red since 12-05 and dark: the own-site client never completed a scrape. It read 4 listings and 67
+film pages one after another; measured from k3s-worker-1, a page takes 1-1.6 s, so a scrape needs 70 s or more against a 45 s budget.
+Reading side by side does not fix it: 2 at once took 54 s, and **4 at once stalled the site** (6 of 67 timed out at 40 s). It is now an
+`OriginChunkedClient` (the CINEsync / King's Lynn shape): the listings are the plan and each film page a chunk, spread over 300 s.
+
+**Kino Malta Charlie Monroe (Poznań): `recovered` by itself 12-15 08:47 UTC, before its fix 9e6ef9bf40 was live.** On the Filmweb fallback since 12-11. 936d7416d7 moved it
+onto the residential proxy on 12-12, and every scrape still read empty. On 12-15 the worker's own host gets the real page directly (64
+`ScreeningEvent`, with the worker's exact headers), as does a JVM client on the laptop. So the decoy has moved to the proxy's
+addresses. That is **inferred**: the vault was locked, so the proxy's answer was not read. The venue now reads directly first, then
+through the proxy when the page lists nothing. Minutes after the sweep the proxy route itself recovered, so the decoy comes and goes
+and the 12-12 fix was not wrong; the venue now has two routes.
+
+### Filmweb-fallback sweep (PL only): 8 active, 1 recovered after the sweep
+
+| Venue | Since | Last reason | Verdict |
+|---|---|---|---|
+| Kino Malta Charlie Monroe | 12-11 19:54 | no screenings | **`recovered`** 12-15 08:47, plus a second route (above) |
+| Kino GOK (Tychowo) | 12-13 23:47 | no screenings | **intentionally-dormant**: last shows 12-13; the portal lists only a concert (01-16) |
+| Kino Żeglarz (Jastarnia) | 12-14 01:00 | no screenings | **intentionally-dormant**: bilety24 says "Brak wydarzeń"; last shows 12-13 |
+| Kino Domu Sztuki (Warszawa) | 12-14 00:23 | no screenings | **intentionally-dormant**: last show 12-13 (archive only, its page was not fetched) |
+| Kino Smok (Słubice) | 12-15 00:36 | no screenings | **intentionally-dormant**: last shows 12-14; bilety24 lists only a concert |
+| Wybrzeże, Kino Warszawa, Kino Tatry | 10-23 / 11-01 / 11-01 | no screenings | **intentionally-dormant** (as 12-12) |
+
+ENTER / RECOVERED since 12-12: **Kino Wolność `recovered`** 12-12 10:48 on its 12-12 fix. **Transient:** Gdyńskie Centrum Filmowe
+(12-14 01:20 → 08:19, no route to host), Kozienice (12-14 04:05 → 08:06, its usual flap), Kino Zamek Szczecin (12-15 06:59 → 07:59, a
+certificate-name mismatch, as on 11-16). Kino JOK timed out 12-14 07:40-14:40 and is white again.
+
+### Poland: the other whites, all `intentionally-dormant`
+- **Checked live:** Kino Krobia (bilety24: a concert and a cabaret), Gryfiński DK (biletyna: "Brak wydarzeń"), Kino JOK (its events API
+  lists nothing after 12-13; the 12-12 fix did serve the weekend's shows).
+- **By archive, one past screening or none:** DKF Politechnika, Teatr Boto, Nowotomyski OK, Kino RCK Drzewica, Choszczeński DK, CKiS
+  Sępólno, GOK Lipka, OK Jastrowie, Drawieński OK, Kino SCK Strzegom, MGOK Recz, MDK Opoczno, Kino na Szekspirowskim, Kino CKiT Iłża,
+  Kino Wisła Brzeszcze (as 12-12).
+
+Kino Metalowiec (12-12's fix) is not on the white or red list.
+
+### UK reds: 8, 1 fixed
+
+| Venue | Error | Laptop / Hetzner, 12-15 | Verdict |
+|---|---|---|---|
+| Depot Lewes | 45 s budget | 200 / 200 | **`fixed`** (above) |
+| Fraser Centre Tranent, Village Picture House Cuddington, Pavilion Cinema Whitby | `HTTP 403` | 200 / 403 | **`needs-human`: datacenter block** |
+| Northampton Filmhouse | `HTTP 403` | 200 / 200 by curl | **`needs-human`: datacenter block, intermittent.** Behind Cloudflare; the worker is refused on a different film page each day, or on the listing |
+| Saffron Screen, Gwyn Hall Neath | no bytes → circuit open | HTTP/2 reset / HTTP/2 reset | **`needs-human`.** The laptop is now refused as well (it got a 200 on 12-08), so a residential route may not be enough |
+| Odeon Beckenham | all backends failed | not probed | **`unfixable: venue closed 2026-11-29`**, still on the roster |
+
+IMC Newtownards is off the red list: **`recovered`**. Scott Cinemas' six venues are neither red nor white: 12-12's fix holds.
+
+### UK whites: 5, 0 bugs
+- **Rich Mix Shoreditch: intentionally-dormant.** Its page says "There are no films coming soon". **Side finding, not fixed:** its last
+  archive holds a freelance workshop and a birthday event, so this Spektrix feed lets non-films through.
+- **Buxton, Pavilion Arts Centre: intentionally-dormant** after a 12-14 show. The site's next film (01-19) is at the Palace Hotel.
+- Ely, Everyman Durham, Beau Séjour Guernsey: as 12-12.
+
+### DE / ES / US: 70 candidates, 0 parser bugs
+The cut is unchanged from 12-12. 62 carry `noScheduleListed: true`.
+- **Cineplex Aachen: intentionally-dormant, the site is changing hands.** A multiplex that ran down to its last show on 12-13; cineamo,
+  Filmstarts and kinoprogramm.com all list nothing. CinemaxX has signed for the Kapuziner Karree cinema, rebuilds it and
+  [plans to open in January 2027](https://kinofans.com/cinemaxx-aachen-eroeffnung-2027-kapuziner-karree-ultra-lux/). No source read
+  states Cineplex's closing date. `needs-human`: retire it, and add CinemaxX Aachen when it opens.
+- **Clubkino "Capitol", Kinoinitiative 35, TU Ilmenau, Kurbelkiste, Kino Alzenau: intentionally-dormant**, last shows 12-05 to 12-12.
+- **Kino im Alten Kino (A2850), Teatro De Los Corrales (E0599): intentionally-dormant**, the same single listed day 12-12 found to be a
+  non-film slot.
+
+### The same afternoon: two outages, after the sweep
+Found when many venues failed at once; no deploy started either (the PL worker had run one build since 09:24 UTC).
+- **bilety24.pl down, `transient`.** From 12:25 UTC its load balancer answered 503 for the homepage too, to the laptop and to Hetzner;
+  about 65 PL venues were failing at 14:45, and the homepage answered 200 again at 16:29. Our traffic was normal (14-31 requests per 5 min) until the
+  first 503 and rose only after it, so it was not our load.
+- **monitoring-1's reboot, all five countries: `fixed`** in the push carrying this entry ("HttpTransport: a host whose name did not resolve...", "Web and worker JVMs connect over IPv4 only..."). The rolling reboot at 14:35 UTC took down the node the cluster's
+  one CoreDNS pod ran on, so lookups failed until it started on k3s-worker-1. Most hosts recovered within minutes, but TMDB and IMDb kept
+  failing with "Network is unreachable". The JDK reports a failed lookup as a `ConnectException`, so `AddressFailover` blamed
+  the hosts' working IPv4 addresses and put their IPv6 ones, which no pod can reach, first for 30 min; the errors stopped by 15:10, as that predicts. Reproduced in
+  `AddressFailoverSpec`. A failed lookup now blames nothing, and the JVMs use IPv4 only. **Not changed:** CoreDNS still has one replica,
+  so a reboot of its node still breaks lookups while it moves.
+
+### Left for next run
+- **bilety24 venues:** all green again? 31 still had a failed bucket in the 40 min to 16:29 UTC.
+- **Depot Lewes:** green? It scrapes every 7 h, and its chunked reader went live at 16:29 UTC.
+- **The six blocked UK venues:** still waiting for the owner's decision on a residential route.
+- **`letterboxd.com` answers 403** to the PL and DE workers since 12-14 23:21 UTC, and to the laptop. It is an enrichment source, not a
+  cinema, so it was not pursued here.
+- **Carried over:** the `Accept-Language: pl-PL` default; abandoned 0-chunk runs recorded white; Linden-Theater Meschede; Odeon
+  Beckenham's retirement; Kino Tatry after 2027-04-01.
 
 ---
 
