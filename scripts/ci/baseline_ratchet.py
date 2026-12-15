@@ -241,7 +241,8 @@ def strict_violations(spec: Spec, current: Rows) -> List[str]:
     """The measured rows past a limit in a strict path: refused whatever the baseline says."""
     return [f"{kind} {key}: {show(value)}, past the limit {show(limit_of(current, kind))}"
             for (kind, key), value in sorted(current.items())
-            if kind in spec.kinds and any(spec.held(part) and spec.strict(part) for part in key.split("|"))]
+            if kind in spec.kinds and kind not in FAMILY_KINDS  # a family is frozen by its own rows (it has no `no row` case)
+            and any(spec.held(part) and spec.strict(part) for part in key.split("|"))]
 
 
 def carried(key: str, value: float, before: Rows1, after: Rows1, renames: Follows) -> bool:

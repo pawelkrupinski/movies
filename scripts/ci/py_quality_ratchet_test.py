@@ -170,6 +170,12 @@ class PyQualityRatchetFamilyTest(unittest.TestCase):
         self.assertIn("UNRECORDED", done.stdout)
         self.assertIn("family scripts/port.py:Fetch 30 -> within the limit", done.stdout)
 
+    def test_a_migrated_tool_s_recorded_family_is_no_strict_violation(self) -> None:
+        """A migrated tool has no row past a limit, but a family is frozen by its own rows (smell components rise from 0 and all)."""
+        self.write("migrated.txt", "scripts/port.py\n")
+        done = self.check(self.FAMILY)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
