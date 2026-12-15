@@ -1,10 +1,10 @@
 package services.identity
 
-import services.identity.measures.{Film, Listing}
+import services.identity.measures.Listing
 import models.{Helios, KinoMuza, TmdbId}
 import services.titles.TitleNormalizer
 import FilmTable.{F, listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.Answer
 
 /** PL Kino 1410's Met broadcasts, as the recorded TMDB answered them (recording 36664654811 on):
  *  its own searches found only Royal Ballet & Opera's 2026/27 records, and the Met's 2026/27 Così
@@ -26,14 +26,9 @@ private[identity] object MetSeasonHouseCase {
   /** The film table, answering as TMDB did: only the accented query reaches the Met's record. */
   def lookups(normalizer: TitleNormalizer): IdentityLookups = {
     val table = new FilmTable(films, normalizer)
-    new IdentityLookups {
-      def hasDetail(l: Listing): Boolean = table.hasDetail(l)
-      def detail(l: Listing): Answer[Option[DetailFacts]] = table.detail(l)
-      def film(id: TmdbId): Answer[Option[Film]] = table.film(id)
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q) match {
-        case Answer.Known(hits) if !q.toString.contains("COSÌ") => Answer.Known(hits.filterNot(_.tmdbId == TmdbId(MetCosi)))
-        case other => other
-      }
-    }
+    FilmTable.searching(table)(q => table.candidates(q) match {
+      case Answer.Known(hits) if !q.toString.contains("COSÌ") => Answer.Known(hits.filterNot(_.tmdbId == TmdbId(MetCosi)))
+      case other => other
+    })
   }
 }

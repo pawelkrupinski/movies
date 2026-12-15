@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import Measure.Category
-import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueId, CatalogueSources, DetailFacts, Hit, Pin, PinClaim, PinConstraints, ScreeningDays, TitleDecorations}
+import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueId, CatalogueSources, Hit, Pin, PinClaim, PinConstraints, ScreeningDays, TitleDecorations}
 /**
  * The resolver on hand-built families shaped like historical incidents. The film database is a
  * small table; each case asserts only what the evidence decides. The cases are TEST LABELS: no
@@ -3672,15 +3672,10 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       "Die Tribute von Panem - Mockingjay Teil 2 (WA"        -> Seq(131631, 131634),
       "Mockingjay Teil 2"     -> Seq(131634))
     val table = new FilmTable(films, normalizer)
-    val lookups = new IdentityLookups {
-      def hasDetail(l: Listing): Boolean = false
-      def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-      def film(id: TmdbId): Answer[Option[Film]] = table.film(id)
-      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = q match {
-        case CandidateQuery.Title(text) => Answer.Known(searched.getOrElse(text.trim, Nil).flatMap(id => films.find(_.id == id))
-          .map(f => Hit(TmdbId(f.id), f.title, None, Some(f.year), f.popularity)))
-        case _ => Answer.Known(Nil)
-      }
+    val lookups = FilmTable.searching(table) {
+      case CandidateQuery.Title(text) => Answer.Known(searched.getOrElse(text.trim, Nil).flatMap(id => films.find(_.id == id))
+        .map(f => Hit(TmdbId(f.id), f.title, None, Some(f.year), f.popularity)))
+      case _ => Answer.Known(Nil)
     }
     val filed = Seq(KinoMuza, Helios).map(venue => Listing.of(venue, models.CinemaMovie(models.Movie("Tribute von Panem - Mockingjay Teil 2 (WA: 2026), Die"),
       venue, None, None, None, Nil, Nil, Seq(models.Showtime(java.time.LocalDateTime.of(2099, 3, 1, 18, 0), None))), normalizer))

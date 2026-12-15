@@ -4,10 +4,9 @@ import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{PinConstraints, TitleDecorations}
 import services.movies.SingleCountryNormalizer
 
-import scala.collection.mutable
 
 /** Stage A reads its answers in rounds, every one before anything decides (docs/design/resolver-answer-snapshot.md,
  *  stage 1): a decision's reads -- a record, the context, a venue page -- ask the lookups nothing, and a region reads
@@ -16,20 +15,6 @@ import scala.collection.mutable
 class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
 
   private val normalizer = SingleCountryNormalizer.titleNormalizer
-
-  /** `inner`, every question asked counted. */
-  private final class Counting(inner: IdentityLookups) extends InterceptedLookups(inner) {
-    val asked = mutable.ArrayBuffer.empty[String]
-    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = {
-      read match {
-        case LookupRead.Page(listing) => asked += s"page ${listing.key}"
-        case LookupRead.Search(query) => asked += s"search $query"
-        case LookupRead.Record(film)  => asked += s"record $film"
-        case _                        => ()
-      }
-      ask
-    }
-  }
 
   private def generation(listings: Seq[Listing], lookups: IdentityLookups, corpus: Option[CorpusContext] = None) =
     CandidateGeneration.gathered(listings.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None, corpus)
@@ -45,7 +30,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
   "a whole resolve's generation" should "ask every question while it is built, and none while it is decided over" in {
     (1L to 6L).foreach { seed =>
       val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
-      val lookups = new Counting(corpus.lookups)
+      val lookups = new NotedLookups(corpus.lookups)
       val built   = generation(corpus.listings, lookups)
       val asked   = lookups.asked.size
       decide(built)
@@ -60,7 +45,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
       val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
       // A context that has heard of none of them: every hit is filed since it last heard.
       val unheard = IdentityResolver.contextOf(Nil, corpus.lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
-      val lookups = new Counting(corpus.lookups)
+      val lookups = new NotedLookups(corpus.lookups)
       val built   = generation(corpus.listings, lookups, Some(unheard))
       decide(built)
       val records = lookups.asked.filter(_.startsWith("record ")).toSeq

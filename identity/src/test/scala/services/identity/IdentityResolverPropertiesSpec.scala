@@ -31,21 +31,6 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
 
   private def corpus(seed: Long) = GeneratedIdentityCorpus.generate(seed, normalizer)
 
-  /** Every call the resolver makes to its lookups, as a multiset. */
-  private final class Recording(inner: IdentityLookups) extends InterceptedLookups(inner) {
-    val calls = scala.collection.mutable.ArrayBuffer.empty[String]
-    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = {
-      read match {
-        case LookupRead.Page(l)    => calls += s"detail ${l.venue} ${l.page}"
-        case LookupRead.Search(q)  => calls += q.sortKey
-        case LookupRead.Record(id) => calls += s"film $id"
-        case _                     => ()
-      }
-      ask
-    }
-    def multiset: Map[String, Int] = calls.groupMapReduce(identity)(_ => 1)(_ + _)
-  }
-
   private def run(listings: Seq[Listing], lookups: IdentityLookups,
                   mutation: IdentityResolver.Mutation = IdentityResolver.Mutation.None): Resolution =
     IdentityResolver.resolveWith(listings, lookups, normalizer, weights, mutation)
@@ -69,11 +54,11 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
   private def orderViolation(mutation: IdentityResolver.Mutation, lookupsToo: Boolean): Option[String] = {
     def violation(seed: Long): Option[String] = {
       val c = corpus(seed)
-      val refLookups = new Recording(c.lookups)
+      val refLookups = new NotedLookups(c.lookups)
       val reference  = run(c.listings.sortBy(_.sortKey), refLookups, mutation)
       presentations(c.listings).iterator.flatMap { case (label, first, whole) =>
         if (first.nonEmpty) run(first, c.lookups, mutation)
-        val rec = new Recording(c.lookups)
+        val rec = new NotedLookups(c.lookups)
         val got = run(whole, rec, mutation)
         if (lookupsToo && rec.multiset != refLookups.multiset) Some(s"seed $seed $label: lookup multiset differs")
         else Option.when(!lookupsToo && signature(got) != signature(reference))(s"seed $seed $label: outcome differs")
@@ -92,10 +77,10 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
   private def gatherViolation(gather: (Seq[Listing], IdentityLookups) => Unit): Option[String] =
     Seeds.iterator.flatMap { seed =>
       val c         = corpus(seed)
-      val reference = new Recording(c.lookups)
+      val reference = new NotedLookups(c.lookups)
       gather(c.listings.sortBy(_.sortKey), reference)
       presentations(c.listings).iterator.flatMap { case (label, _, whole) =>
-        val recorded = new Recording(c.lookups)
+        val recorded = new NotedLookups(c.lookups)
         gather(whole, recorded)
         Option.when(recorded.multiset != reference.multiset)(s"seed $seed $label: the questions gathered differ")
       }.nextOption()

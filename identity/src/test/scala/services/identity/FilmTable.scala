@@ -45,6 +45,12 @@ final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdb
 
 object FilmTable {
 
+  /** `table`, but every search answered by `search` (handed the query). */
+  def searching(table: FilmTable)(search: CandidateQuery => Answer[Seq[Hit]]): IdentityLookups =
+    new ForwardingIdentityLookups(table) {
+      override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = search(q)
+    }
+
   /** `table`, but every listing has a detail page crediting what `credits` holds for it, read afresh at each ask. */
   def withCredits(table: FilmTable, credits: => Map[ListingKey, Seq[String]]): IdentityLookups = new IdentityLookups {
     def hasDetail(l: Listing): Boolean = true
