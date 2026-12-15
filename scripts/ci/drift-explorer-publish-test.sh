@@ -25,6 +25,11 @@ for ((i = 1; i <= $#; i++)); do
 done
 case "$1 $2" in
   "release view") if [ -n "$json" ]; then jq -r "$jqexpr" <<< "$ASSETS"; else [ -n "${RELEASE_EXISTS:-}" ]; fi ;;
+  "release upload") # replacing the rolling asset answers HTTP 500 to its first $ROLLING_FAILS tries
+    case "$*" in */new-flips.tsv*)
+      tries=$(grep -c '^release upload .*/new-flips.tsv' "$WORK/calls")
+      [ "$tries" -gt "${ROLLING_FAILS:-0}" ] || { echo "HTTP 500 (https://api.github.com/repos/o/r/releases/assets/1)" >&2; exit 1; } ;;
+    esac ;;
   "release "*) exit 0 ;;
   *) echo "stub gh: unexpected $*" >&2; exit 1 ;;
 esac
@@ -41,19 +46,25 @@ publish() { # -> exit code; stdout+stderr in $WORK/out, the step summary in $WOR
   fi
   RUNNER_TEMP="$work/temp" GITHUB_STEP_SUMMARY="$work/summary" bash "$REPO_ROOT/scripts/ci/drift-explorer-publish.sh" "$work/artifacts" > "$work/out" 2>&1
   echo $?; }
-uploads() { grep -c '^release upload identity-flip-explorer .*/new-flips.tsv .*/new-flips-[0-9-]*-77.tsv --clobber$' "$work/calls"; }
+dated() { grep -c '^release upload identity-flip-explorer .*/new-flips-[0-9-]*-77.tsv --clobber$' "$work/calls"; }
+rolling() { grep -c '^release upload identity-flip-explorer [^ ]*/new-flips.tsv --clobber$' "$work/calls"; }
+uploads() { echo "$(dated)+$(rolling)"; }
 
 export ASSETS='{"assets":[]}' EXPLORE="$header$flip"
-check "the rows' flips are published" "0 1 1" \
+check "the rows' flips are published" "0 1+1 1" \
   "$(publish) $(uploads) $(grep -c 'run 77: 1 flip(s) no backlog row names, from 1 row(s)' "$work/out")"
 check "...into a release it creates when there is none" "1" "$(grep -c '^release create identity-flip-explorer --prerelease' "$work/calls")"
 check "...the flip in the step summary" "1" "$(grep -c 'Kino Stub Testowe' "$work/summary")"
 check "...and no workflow dispatched: a run of a gate workflow is never the explorer's" "0" \
   "$(grep -c '^workflow run\|^run list' "$work/calls")"
-check "into the release already there, the same way" "0 1 0" \
+check "into the release already there, the same way" "0 1+1 0" \
   "$(RELEASE_EXISTS=1 publish) $(uploads) $(grep -c "^release create" "$work/calls")"
-check "rows with no explore-<cc>.tsv fail, said, and publish nothing" "1 1 0" \
+check "rows with no explore-<cc>.tsv fail, said, and publish nothing" "1 1 0+0" \
   "$(EXPLORE='' publish) $(grep -c 'wrote no explore-<cc>.tsv' "$work/out") $(uploads)"
+check "an outage of the rolling asset longer than gh-release.sh's own four tries is waited out" "0 1+6" \
+  "$(ROLLING_FAILS=5 RELEASE_EXISTS=1 publish) $(uploads)"
+check "one that never ends fails the step, the night's dated copy already out" "1 1+7" \
+  "$(ROLLING_FAILS=99 RELEASE_EXISTS=1 publish) $(uploads)"
 check "no directory named is a usage error" "1" \
   "$(RUNNER_TEMP="$work/temp" GITHUB_STEP_SUMMARY="$work/summary" bash "$REPO_ROOT/scripts/ci/drift-explorer-publish.sh" > /dev/null 2>&1; echo $?)"
 asset() { printf '{"name":"new-flips-2026-10-%02d-%s.tsv","createdAt":"2026-10-%02dT00:41:00Z"}' "$1" "$1" "$1"; }

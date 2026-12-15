@@ -31,7 +31,11 @@ if ! gh release view "$rel" > /dev/null; then
 fi
 dated="$RUNNER_TEMP/new-flips-$(date -u +%F)-$run.tsv"
 cp "$RUNNER_TEMP/new-flips.tsv" "$dated"
-scripts/ci/gh-release.sh upload "$rel" "$RUNNER_TEMP/new-flips.tsv" "$dated" --clobber
+# The dated copy by itself and first: a new name, so GitHub failing to replace the rolling asset cannot lose the night's
+# flips (Explorer #78: its delete answered HTTP 500 to all four tries over 45 s, and neither was published).
+scripts/ci/gh-release.sh upload "$rel" "$dated" --clobber
+# ~5 minutes of tries, not gh-release.sh's 35 s: nothing waits for this job, and the next night walks other seeds.
+GH_RELEASE_ATTEMPTS=${GH_RELEASE_ATTEMPTS:-7} scripts/ci/gh-release.sh upload "$rel" "$RUNNER_TEMP/new-flips.tsv" --clobber
 # the dated copies: the newest 30
 gh release view "$rel" --json assets --jq '.assets | map(select(.name | startswith("new-flips-"))) | sort_by(.createdAt) | reverse | .[30:][] | .name' \
     | while read -r stale; do scripts/ci/gh-release.sh delete-asset "$rel" "$stale" -y; done
