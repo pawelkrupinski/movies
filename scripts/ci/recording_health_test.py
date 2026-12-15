@@ -170,6 +170,14 @@ class RecordingHealthTest(unittest.TestCase):
         row = next(line for line in health.table(manifest, previous, []).splitlines() if "www.flicks.co.uk" in line)
         self.assertIn("retired", row)
 
+    def test_an_origin_left_to_expire_is_never_gone_but_still_refusing(self):
+        # Record scrape fixtures #263: nothing asks Letterboxd's id redirects any more, so their recorded pages expire.
+        previous = {"origins": {"letterboxd.com": {"tree": 102, "answered": 36, "notFound": 0, "refused": 0, "refusals": {}}}}
+        self.tree.response("api.themoviedb.org", DURING, 10)
+        self.assertEqual(health.judge(self.manifest(), previous), [])
+        self.tree.failure("https://letterboxd.com/film/inception/", 403, DURING, health.MIN_REQUESTS)
+        self.assertEqual([(f.origin, f.reason) for f in health.judge(self.manifest(), previous)], [("letterboxd.com", "refusing")])
+
     def test_every_other_origin_still_fails_the_recording_beside_a_best_effort_one(self):
         self.tree.failure("https://www.omdbapi.com/", 401, DURING, 141)
         self.tree.failure("https://api.themoviedb.org/3/movie/1", 429, DURING, 40)
