@@ -69,7 +69,8 @@ class FixtureDecoratorsForwardSpec extends AnyFlatSpec with Matchers with Scratc
     val recording = new RecordingHttpFetch("forwarding", new Wire, root = FixtureRoot(root))
     recording.post(Url, "{q}", "application/json", Tenant)
     recording.getReply(s"$Url?page=1", Tenant)
-    Files.readString(root.resolve("forwarding").resolve(RecordingHttpFetch.fixtureKey(Url, Some("{q}")))) shouldBe """{"posted":true}"""
+    // A POST sent with headers is a request apart from the header-less one: its file name carries the header names.
+    Files.readString(root.resolve("forwarding").resolve(RecordingHttpFetch.fixtureKey(Url, Some("{q}"), headerNames = RecordingHttpFetch.headerNames(Tenant)))) shouldBe """{"posted":true}"""
     Files.readString(root.resolve("forwarding").resolve(RecordingHttpFetch.fixtureKey(s"$Url?page=1"))) shouldBe """{"ok":true}"""
   }
 }
