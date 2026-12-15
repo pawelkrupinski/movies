@@ -261,18 +261,7 @@ object FixtureServerMain {
       action match {
         case None         => false
         case Some(action) =>
-          import play.api.test.Helpers.{contentAsBytes, contentType, defaultAwaitTimeout, headers, status}
-          val result = action(request)
-          headers(result).foreach { case (name, value) => exchange.getResponseHeaders.add(name, value) }
-          val body = contentAsBytes(result).toArray
-          if (body.isEmpty) exchange.sendResponseHeaders(status(result), -1)
-          else {
-            contentType(result).foreach(ct => exchange.getResponseHeaders.add("Content-Type", s"$ct; charset=UTF-8"))
-            exchange.sendResponseHeaders(status(result), body.length.toLong)
-            val os = exchange.getResponseBody
-            try os.write(body) finally os.close()
-          }
-          true
+          TestHttpServer.respondWith(exchange, action(request))
       }
     }
 
