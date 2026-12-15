@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
  * "a second call is faster" but "a second call gets the SAME answer" — including
  * when the first answer was a failure, which is most of a country's corpus.
  */
-class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers {
+class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   /** A delegate that answers from a script and counts what it was asked, so a
    *  test can assert the live service was consulted exactly once. */
@@ -503,5 +503,27 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers {
     withClue("a recovered store must be written to, not left tripped by old failures: ") {
       store.writes shouldBe 10 - (EnrichmentCache.MaxConsecutiveWriteFailures - 1)
     }
+  }
+
+  // Convergence #2024/#2025: a recording files a Metacritic or Rotten Tomatoes page, and the 404 of every slug it
+  // probed, under its BYTES key -- the recorder asks a header-less `getReply` (HttpRead's page read) through its
+  // raw-byte `get`. A replay asking the same reply must reach those verdicts, not miss them under a GET key and stop
+  // the slug ladder on a hermetic miss: Metascore and Tomatometer coverage fell ~85% in every country.
+  "the recording chain" should "answer a header-less reply from the verdicts a recording filed under BYTES" in {
+    val page  = "https://www.metacritic.com/movie/billy-elliot/"
+    val gone  = "https://www.metacritic.com/movie/billy-elliot-2000/"
+    val store = new InMemoryEnrichmentCacheStore(Map(
+      CachingEnrichmentFetch.keyOf("BYTES", page) ->
+        CachedResponse.ofBytes("<html>74</html>".getBytes("UTF-8")),
+      CachingEnrichmentFetch.keyOf("BYTES", gone) -> CachedResponse.Failed(Some(404), "GET", s"HTTP 404 for $gone")))
+    val cache = new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen)
+    cache.preload() shouldBe 2
+    val tree  = tempDirectory("recorded-chain")
+    val wire  = new ScriptedHttpFetch(Map.empty)
+    val chain = ArchiveReplayWiring.recordedChain("tree", settings.FixtureRoot(tree), Some(cache), wire, "tree", "verdicts")
+
+    chain.getReply(page, Map.empty).body shouldBe "<html>74</html>"
+    (the [HttpStatusException] thrownBy chain.getReply(gone, Map.empty)).code shouldBe 404
+    (wire.calls, wire.byteCalls) shouldBe ((0, 0))
   }
 }

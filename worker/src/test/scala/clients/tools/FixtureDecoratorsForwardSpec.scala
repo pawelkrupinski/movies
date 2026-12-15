@@ -46,7 +46,7 @@ class FixtureDecoratorsForwardSpec extends AnyFlatSpec with Matchers with Scratc
     }
 
     it should "keep the content type of the reply it was given" in {
-      decorate(new Wire).getReply(Url, Map.empty).contentType shouldBe Some("application/json")
+      decorate(new Wire).getReply(Url, Tenant).contentType shouldBe Some("application/json")
     }
 
     it should "pass a note about an unexpected reply down to the fetch that answered" in {
@@ -68,7 +68,7 @@ class FixtureDecoratorsForwardSpec extends AnyFlatSpec with Matchers with Scratc
     val root      = tempDirectory("fixture-forward")
     val recording = new RecordingHttpFetch("forwarding", new Wire, root = FixtureRoot(root))
     recording.post(Url, "{q}", "application/json", Tenant)
-    recording.getReply(s"$Url?page=1", Map.empty)
+    recording.getReply(s"$Url?page=1", Tenant)
     Files.readString(root.resolve("forwarding").resolve(RecordingHttpFetch.fixtureKey(Url, Some("{q}")))) shouldBe """{"posted":true}"""
     Files.readString(root.resolve("forwarding").resolve(RecordingHttpFetch.fixtureKey(s"$Url?page=1"))) shouldBe """{"ok":true}"""
   }

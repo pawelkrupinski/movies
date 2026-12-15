@@ -69,8 +69,12 @@ class RecordingHttpFetch(fixtureDirectory: String, delegate: HttpFetch, foldYear
   override def get(url: String, headers: Map[String, String]): String =
     recorded(fileFor(url))(HttpReply(delegate.get(url, headers))).body
 
+  // A header-less reply (HttpRead's page read: Metacritic, Rotten Tomatoes) takes the raw-byte path `get` takes, as the
+  // trait's default did: the bytes are what is recorded, and the replay's remembered verdicts are filed under that BYTES
+  // request. Sent on to the delegate's `getReply`, it asked a GET key no recording holds, and every Metascore and
+  // Tomatometer slug probe missed hermetically (convergence #2024). The bytes carry no content type.
   override def getReply(url: String, headers: Map[String, String]): HttpReply =
-    recorded(fileFor(url))(delegate.getReply(url, headers))
+    if (headers.isEmpty) HttpReply(get(url)) else recorded(fileFor(url))(delegate.getReply(url, headers))
 
   override def post(url: String, body: String, contentType: String): String =
     recorded(fileFor(url, Some(body)))(HttpReply(delegate.post(url, body, contentType))).body
