@@ -44,8 +44,8 @@ mutants=(
   'baseline_ratchet.py: a new row of a spec recording every row passes unrecorded @@ out += [f"{kind} {key} new at {show(value)}" @@ out += [] and [f"{kind} {key} new at {show(value)}"'
   'baseline_ratchet.py: a gone row of a spec recording every row passes unrecorded @@ out += [f"{kind} {key} {show(value)} -> gone" @@ out += [] and [f"{kind} {key} {show(value)} -> gone"'
   'family: a trailer admits a family rise @@ unadmitted=FAMILY_KINDS, whole=True), @@ whole=True),'
-  'family: a new family past the limit is admitted as fresh @@ return not moved_family(key, old, new, follows) and score <= @@ return not moved_family(key, old, new, follows) or score <='
-  'family: a new family is never admitted @@ if kind not in FAMILY_KINDS or score is None or ("family", key) in old: @@ if True:'
+  'baseline_ratchet.py: a new family past the limit is admitted as fresh @@ return not moved_family(key, old, new, follows) and score <= @@ return not moved_family(key, old, new, follows) or score <='
+  'baseline_ratchet.py: a new family is never admitted @@ if kind not in FAMILY_KINDS or score is None or ("family", key) in old: @@ if True:'
   'family: a renamed root carries nothing @@ return next((fqn_of(path) for path in landed if path), None) @@ return None'
 )
 
