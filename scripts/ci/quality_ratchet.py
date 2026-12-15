@@ -161,13 +161,16 @@ def new_family_within_limit(kind: str, key: str, old: Rows, new: Rows, follows: 
     `old`, is no move of a family that had one (a moved family keeps its old rows' values, so its rise is no new family's),
     and its score in `new` is at or below the `family` limit (2026-12-15: a new family within the limit is recorded, smell
     components and all; one past it is refused)."""
-    before = {k: v for (kd, k), v in old.items() if kd == "family"}
     score = new.get(("family", key))
-    if kind not in FAMILY_KINDS or score is None or key in before:
+    if kind not in FAMILY_KINDS or score is None or ("family", key) in old:
         return False
+    return not moved_family(key, old, new, follows) and score <= old.get(("limit", "family"), new.get(("limit", "family"), 0.0))
+
+
+def moved_family(key: str, old: Rows, new: Rows, follows: baseline_ratchet.Follows) -> bool:
+    """Whether `key` is where a family of `old`, no longer measured in `new`, went (its root renamed)."""
     present = {k for (kd, k) in new if kd == "family"}
-    moved = any(old_key not in present and baseline_ratchet.moved_key(old_key, follows) == key for old_key in before)
-    return not moved and score <= old.get(("limit", "family"), new.get(("limit", "family"), 0.0))
+    return any(kd == "family" and k not in present and baseline_ratchet.moved_key(k, follows) == key for (kd, k) in old)
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
