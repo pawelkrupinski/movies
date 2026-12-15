@@ -1453,6 +1453,7 @@ services.cinemas.uk.GulbenkianClient	collaborator
 services.cinemas.uk.GulbenkianParser	collaborator
 services.cinemas.uk.GwynHallClient	collaborator
 services.cinemas.uk.GwynHallParser	collaborator
+services.cinemas.uk.GwynHallWire	data
 services.cinemas.uk.HailshamPavilionClient	collaborator
 services.cinemas.uk.HailshamPavilionParser	collaborator
 services.cinemas.uk.HolyheadCinemaClient	collaborator
@@ -1511,6 +1512,7 @@ services.cinemas.uk.PicturehouseFilmPage	data
 services.cinemas.uk.PicturehouseFilmPages	collaborator
 services.cinemas.uk.PicturehouseParser	collaborator
 services.cinemas.uk.PicturehouseSchedule	collaborator
+services.cinemas.uk.PicturehouseWire	data
 services.cinemas.uk.QftBelfastClient	collaborator
 services.cinemas.uk.QftBelfastParser	collaborator
 services.cinemas.uk.QuadDerbyClient	collaborator
@@ -1582,6 +1584,7 @@ services.cinemas.uk.WixEventsCinemaClient	collaborator
 services.cinemas.uk.WixEventsCinemaParser	collaborator
 services.cinemas.uk.WooCommerceCinemaClient	collaborator
 services.cinemas.uk.WooCommerceCinemaParser	collaborator
+services.cinemas.uk.WooCommerceWire	data
 services.cinemas.uk.WtwCinemasClient	collaborator
 services.cinemas.uk.WtwCinemasParser	collaborator
 services.cinemas.us.AlamoDrafthouseClient	collaborator
