@@ -48,9 +48,10 @@ import scala.meta.transversers.XtensionCollectionLikeUI
  * smell points per 100 judged members: a family doubled with the same mix of members keeps its score, and one under 10
  * members is read as 10, so its few shapes are not magnified. Bypass is scored as a SHARE of the wrappers, at most 20, so a
  * family migrating onto a forwarding base it just gained does not spike past the limit; its `family-bypass` row holds the count.
- * A family whose score passes the `family-score` limit is a `family <root FQN>` row of test/resources/scala-family-baseline.tsv
- * with a `family-<component>` row for each smell component, every one frozen and only falling (scripts/ci/quality_ratchet.py's
- * `family` ratchet).
+ * EVERY measured family is a `family <root FQN>` row of test/resources/scala-family-baseline.tsv with a `family-<component>` row
+ * for each smell component, every one frozen and only falling, a rise refused outright (scripts/ci/quality_ratchet.py's `family`
+ * ratchet; the owner, 2026-12-15); a NEW family is recorded while its score is at or below `family-score`, which stays the line
+ * of the work list (`past`, scripts/family-report, the weekly issue).
  */
 object Families {
 
@@ -496,11 +497,12 @@ object Families {
 
   // ── the rows (the report and the explanation: FamilyReport) ──
 
-  /** The limit rows, then each family past the score limit: its score, and each smell component with a value. */
+  /** The limit rows, then EVERY measured family, past the score limit or not (the owner, 2026-12-15: a clean family may not drift
+   *  up to the limit unseen): its score, and each smell component with a value. */
   def rows(healths: Seq[Health], limits: Limits): Seq[String] =
     Seq(s"limit\tfamily\t${limits.score}") ++ Seq("family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")
       .map(kind => s"limit\t$kind\t0") ++
-      past(healths, limits).flatMap { h =>
+      healths.filter(measured(_, limits)).sortBy(_.family.root.id).flatMap { h =>
         s"family\t${h.family.root.id}\t${h.score}" +: h.components.filter(_._2 > 0).map { case (kind, v) => s"$kind\t${h.family.root.id}\t$v" }
       }
 

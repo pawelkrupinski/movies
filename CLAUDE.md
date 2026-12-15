@@ -771,13 +771,18 @@ base). Fix it as a family: one shared base or decorator per cross-cutting concer
 concerns are decorators" holds each link), one classifier, fakes sharing the real logic (`writing-fakes`), each repeated concept
 folded into one place. Good: `final class Counting(delegate: HttpFetch) extends ForwardingHttpFetch(delegate)` over the one
 request journal, and one failure classifier every layer reads. Bad: a spec-local `class Counting(d: HttpFetch) extends HttpFetch`
-with its own `isOverload` copied from `RetryingHttpFetch`. Enforced: a family of `family-min` members (5), or `family-min-cloned`
-(3) when two share a clone (`design-rules.tsv`), past `family-score` (20) is a `family <root FQN>` row of
-`test/resources/scala-family-baseline.tsv` beside its `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` rows,
-frozen 2026-12-14 and only falling (the fall lock). A new family past the limit, or a row rising, needs `Design: <why>`. A family
-kept on purpose is a dated `family` row of `scala-mixed-exceptions.tsv` under `Design:`, which keeps its components too.
-`scripts/family-report` ranks the families (the work list: a review lane per top family). The weekly `coupling-exemptions.yml`
-issue lists the frozen ones (`weekly_exceptions.py --families`). `scripts/ratchet-explain family <root>` lists the members,
+with its own `isOverload` copied from `RetryingHttpFetch`. Enforced (the owner, 2026-12-15: a rise is a HARD REFUSAL, and
+EVERY family is frozen -- a `Design:` trailer had let AnswerSource's clone through, and a clean family could drift up to 20
+unseen): every family of `family-min` members (5), or `family-min-cloned` (3) when two share a clone (`design-rules.tsv`), is a
+`family <root FQN>` row of `test/resources/scala-family-baseline.tsv` beside its `family-clones` / `-concepts` / `-bypass` /
+`-over-limit` / `-drift` rows, each only falling (the fall lock). A row rising, or a NEW family past `family-score` (20), is
+refused outright, like the port rule's counts: no trailer and no `--update` admits it. A new family at or below the limit is
+recorded, components and all (`scripts/quality-report --update`; unrecorded, the push is refused as a fall is), and a family
+gone is recorded gone; a root git renames (`git mv`, to another package or name) carries its rows at or below their values.
+The ONLY way in for a family kept on purpose is a dated `family` row of `scala-mixed-exceptions.tsv` with its own `Design:
+<why>`, which keeps its components too and shows on the weekly list. `family-score` stays the line of the work list:
+`scripts/family-report` ranks the families (a review lane per top family) and the weekly `coupling-exemptions.yml` issue lists
+the ones past it (`weekly_exceptions.py --families`). `scripts/ratchet-explain family <root>` lists the members,
 clones, concepts, bypasses and drift behind a row. Scala is measured now; Python Protocol/ABC and TS interfaces, through the
 design-rules extractors, are a follow-up.
 

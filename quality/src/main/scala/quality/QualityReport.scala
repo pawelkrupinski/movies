@@ -44,8 +44,8 @@ import scala.jdk.CollectionConverters.*
  *   port-bare-impl / private-transport / port-subclass-client  a source's links of a registered port's chain that bypass its
  *               forwarding base, its transports built by hand, its clients subclassing it (PortDecorators: production, test,
  *               it, fixtures and the kits), limit 0
- *   family      a family of implementations past the design rules' `family-score` (Families: every module's production and test
- *               Scala), its score; `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` its smell components, limit 0
+ *   family      every family of implementations (Families: every module's production and test Scala; `family-score` the
+ *               work list's line, no longer the row's), its score; `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` its smell components, limit 0
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]] [--construction <construction sites>]

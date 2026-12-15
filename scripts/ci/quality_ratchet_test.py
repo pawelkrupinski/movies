@@ -80,6 +80,7 @@ limit\tfamily-concepts\t0
 limit\tfamily-bypass\t0
 limit\tfamily-over-limit\t0
 limit\tfamily-drift\t0
+family\ttools.Clean\t4
 family\ttools.Fetch\t17
 family-clones\ttools.Fetch\t3
 family-drift\ttools.Fetch\t2
@@ -378,24 +379,75 @@ class QualityRatchetTest(ScratchRepositoryCase):
                     "keep one")
         self.assert_passes(built)
 
-    def test_a_new_family_past_its_score_fails_and_its_row_lands_only_under_design(self):
-        """CLAUDE.md, "A family of implementations is reviewed as one" (the owner, 2026-12-14): a family newly past the score
-        limit is refused, a frozen family's score or smell component may not rise, a fall must be recorded, and a row lands
-        only under `Design:`; a family kept on purpose is an exception row, which keeps its components too."""
-        grown = rows("family\tservices.Store\t12", "family-concepts\tservices.Store\t2")
-        self.assert_fails(grown, "FAMILY GREW", "family services.Store: 12, past the limit 10")
+    # THE FAMILY RATCHET (CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-15: every family
+    # frozen, a rise refused outright -- no trailer and no `update` admits one; a family kept on purpose is a dated exception row)
+
+    def test_a_frozen_family_s_rise_or_fall_is_held(self):
         risen = rows("family-drift\ttools.Fetch\t3", drop=("family-drift\t",))
         self.assert_fails(risen, "family-drift tools.Fetch: 3, past its baseline 2")
-        fell = rows("family\ttools.Fetch\t14", "family-clones\ttools.Fetch\t2", drop=("family\t", "family-clones\t"))
+        fell = rows("family\ttools.Fetch\t14", "family-clones\ttools.Fetch\t2", drop=("family\ttools.Fetch", "family-clones\t"))
         self.assert_only_unrecorded(fell, "family tools.Fetch 17 -> 14")
-        bare = self.commit({FAMILY: grown}, "a fifth classifier")
-        self.assert_fails(grown, "THE FAMILY BASELINE GREW", rng=f"{self.base}..{bare}")
-        back = self.commit({FAMILY: ROWS}, "back")
-        trailed = self.commit({FAMILY: grown}, "a fifth classifier, said\n\nDesign: the store family's fold is its own lane\n")
-        self.assert_passes(grown, rng=f"{back}..{trailed}")
-        self.commit({FAMILY: ROWS}, "back again")
-        self.commit({"test/resources/scala-mixed-exceptions.tsv": "family\tservices.Store\t2026-12-14\twhy\t12\n"}, "keep one")
+
+    def test_a_below_limit_family_whose_score_rises_is_refused(self):
+        """A clean family is frozen too (2026-12-15): its score may not drift up to the work list's line unseen."""
+        self.assert_fails(rows("family\ttools.Clean\t6", drop=("family\ttools.Clean",)), "family tools.Clean: 6, past its baseline 4")
+        rc, out = self.run_tool("update", rows("family\ttools.Clean\t6", drop=("family\ttools.Clean",)), "--ratchet", "family")
+        self.assertEqual(1, rc, out)
+        self.assertIn("refusing to record a rise", out)
+
+    def test_a_design_trailer_no_longer_admits_a_family_rise(self):
+        risen = rows("family\ttools.Clean\t6", drop=("family\ttools.Clean",))
+        trailed = self.commit({FAMILY: risen}, "a copied predicate, said\n\nDesign: the clean family's fold is its own lane\n")
+        self.assert_fails(risen, "THE FAMILY BASELINE GREW", "no trailer admits a rise", rng=f"{self.base}..{trailed}")
+        grown = rows("family\tservices.Store\t12", "family-concepts\tservices.Store\t2")
+        self.commit({FAMILY: ROWS}, "back")
+        added = self.commit({FAMILY: grown}, "a fifth classifier, said\n\nDesign: the store family's fold is its own lane\n")
+        self.assert_fails(grown, "family services.Store raised <=10 -> 12", "no trailer admits a rise", rng=f"{trailed}..{added}")
+
+    def test_a_dated_exception_row_admits_a_family_past_the_limit_and_its_components(self):
+        grown = rows("family\tservices.Store\t12", "family-concepts\tservices.Store\t2",
+                     "family\ttools.Clean\t6", "family-clones\ttools.Clean\t1", drop=("family\ttools.Clean",))
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": "family\tservices.Store\t2026-12-15\twhy\t12\n"
+                     "family\ttools.Clean\t2026-12-15\twhy\t6\n"}, "keep two")
+        self.assert_only_unrecorded(grown, "family tools.Clean 4 -> within the limit")
+        rc, out = self.run_tool("update", grown, "--ratchet", "family")
+        self.assertEqual(0, rc, out)
         self.assert_passes(grown)
+
+    def test_a_new_family_above_the_limit_is_refused(self):
+        grown = rows("family\tservices.Store\t12", "family-concepts\tservices.Store\t2")
+        self.assert_fails(grown, "FAMILY GREW", "family services.Store: 12, past the limit 10")
+        rc, out = self.run_tool("update", grown, "--ratchet", "family")
+        self.assertEqual(1, rc, out)
+        self.assertIn("refusing to record a rise", out)
+
+    def test_a_new_family_within_the_limit_is_recorded_with_its_components(self):
+        """A brand-new family gets its rows, components and all, while its score is at or below the limit; until they are
+        recorded the check refuses it, as an unrecorded fall: every family is frozen."""
+        new = rows("family\tservices.Store\t8", "family-concepts\tservices.Store\t1")
+        self.assert_only_unrecorded(new, "family services.Store new at 8", "family-concepts services.Store new at 1")
+        rc, out = self.run_tool("update", new, "--ratchet", "family")
+        self.assertEqual(0, rc, out)
+        recorded = self.commit({FAMILY: open(os.path.join(self.repo, FAMILY)).read()}, "a new family, recorded")
+        self.assert_passes(new, rng=f"{self.base}..{recorded}")
+
+    def test_a_vanished_family_at_zero_must_be_recorded_gone(self):
+        self.commit({FAMILY: rows("family\ttools.Gone\t0")}, "a clean family frozen")
+        self.assert_only_unrecorded(ROWS, "family tools.Gone 0 -> gone")
+
+    def test_a_renamed_family_root_carries_its_rows_but_a_rise_in_the_move_is_refused(self):
+        """Families reshape (2026-12-15): a root git renames -- moved to another package, or renamed in place -- carries its
+        rows to the new name at or below their values; a rise in the move is refused, never read as a new family."""
+        old, new = "a/src/main/scala/tools/Fetch.scala", "a/src/main/scala/tools/net/Fetcher.scala"
+        self.commit({old: "package tools\n\n" + self.A_SOURCE}, "the root")
+        os.makedirs(os.path.dirname(os.path.join(self.repo, new)), exist_ok=True)
+        scratch_git(self.repo, "mv", old, new)
+        scratch_git(self.repo, "commit", "-qm", "rename the root")
+        moved = ("family\ttools.net.Fetcher\t17", "family-clones\ttools.net.Fetcher\t3", "family-drift\ttools.net.Fetcher\t2")
+        self.assert_only_unrecorded(rows(*moved, drop=("family\ttools.Fetch", "family-clones\t", "family-drift\t")))
+        lowered = ("family\ttools.net.Fetcher\t9", "family-clones\ttools.net.Fetcher\t4")
+        self.assert_fails(rows(*lowered, drop=("family\ttools.Fetch", "family-clones\t", "family-drift\t")),
+                          "family-clones tools.net.Fetcher: 4, past the limit 0 (no baseline row)")
 
     def test_a_key_the_mixed_exceptions_hold_is_theirs_not_the_baselines(self):
         """THE SCALA MIXED EXCEPTIONS (2026-12-09): a mixed method or clock-read call chain kept on purpose is held by its

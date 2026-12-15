@@ -15,7 +15,7 @@ the table no longer holds is counted as struck since, not listed). A trailer's c
 that trailer admits (WATCHED; a baseline the commit created is one line, a fall is no row). A commit adding an `adapter` row
 to design-rules.tsv is listed too, trailer or not, with the reason from its message. `--standing` instead prints the
 MONTHLY listing: every row standing in the tables that keep an exception on purpose (Table.standing). `--families` instead
-prints the families of implementations frozen in scala-family-baseline.tsv, worst score first (the review lanes' work list).
+prints the families of implementations frozen in scala-family-baseline.tsv past its `family` limit, worst score first (the review lanes' work list).
 Exit 0 always.
 
 Each listed commit also shows its EXCEPTION REVIEW's verdict (exception_reviews.py: agentctl's `exception list --all --json`,
@@ -256,17 +256,25 @@ def family_values(baseline: str) -> Dict[Tuple[str, str], str]:
     return {(c[0], c[1]): c[2] for c in cells if len(c) > 2 and c[0] != "limit"}
 
 
+def family_limit(baseline: str) -> int:
+    """The baseline's `limit family` row, the work list's line (0 with none)."""
+    cells = [line.split("\t") for line in baseline.splitlines() if line.startswith("limit\tfamily\t")]
+    return int(cells[0][2]) if cells and len(cells[0]) > 2 else 0
+
+
 def family_lines(baseline: str, top: int = FAMILY_TOP) -> List[str]:
-    """The `top` families of the frozen baseline (quality.Families' rows), worst score first, each with its smell components."""
-    values = family_values(baseline)
-    scored = sorted(((int(v), key) for (kind, key), v in values.items() if kind == "family"), key=lambda s: (-s[0], s[1]))
+    """The `top` families of the frozen baseline past its score limit (quality.Families' rows), worst score first, each with its
+    smell components. Every family is frozen (the owner, 2026-12-15); only those past `family-score` are review lanes."""
+    values, limit = family_values(baseline), family_limit(baseline)
+    scored = sorted(((int(v), key) for (kind, key), v in values.items() if kind == "family" and int(v) > limit),
+                    key=lambda s: (-s[0], s[1]))
     return [f"- `{key}` score {score}: " + ", ".join(f"{kind.removeprefix('family-')} {values.get((kind, key), '0')}" for kind in FAMILY_COMPONENTS)
             for score, key in scored[:top]]
 
 
 def family_listing(rev: str, repo: tool_git.GitRepo) -> str:
     """THE FAMILY WORK LIST (CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14): the frozen
-    families worst first, read from the baseline at `rev` (no sbt run), for a review lane per top family."""
+    families past the score limit worst first, read from the baseline at `rev` (no sbt run), for a review lane per top family."""
     listed = family_lines(trailers.text_at(rev, FAMILY_BASELINE, repo))
     return "\n".join([f"# Families of implementations to review (on {rev})", "", *(listed or ["- none"]), "",
                       "Each is reviewed as one (scripts/family-report; scripts/ratchet-explain family <root>): a shared base or"

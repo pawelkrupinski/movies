@@ -45,13 +45,14 @@ class FamiliesSpec extends AnyFlatSpec with Matchers {
   private def member(name: String, body: String, header: String = "extends Fetch") =
     s"package tools\n\nfinal class $name $header {\n$body}\n"
 
-  "a family of distinct members" should "score low and be no row" in {
+  "a family of distinct members" should "score low and still be a frozen row" in {
     val members = (1 to 5).map(n => prod(s"M$n.scala", member(s"M$n", s"  def get(url: String): String = url.take($n)\n")))
     val health = measured(prod("m/src/main/scala/tools/Fetch.scala", port) +: members*)
     val fetch = health.find(_.family.root.id == "tools.Fetch").get
     fetch.members shouldBe 5
     fetch.score shouldBe 0
-    Families.rows(health, limits).filter(_.startsWith("family\t")) shouldBe empty
+    // every measured family is frozen, clean ones too (the owner, 2026-12-15): a clean family may not drift up to the limit unseen
+    Families.rows(health, limits).filter(_.startsWith("family")) shouldBe Seq("family\ttools.Fetch\t0")
   }
 
   "a family with a repeated predicate, a fake copying it and a bypassing decorator" should "score high, each finding named" in {
@@ -101,7 +102,8 @@ class FamiliesSpec extends AnyFlatSpec with Matchers {
     fetch.scenario shouldBe 20
     fetch.clones shouldBe empty // the shared header and the canned stubs hold no logic
     fetch.score should be <= limits.score
-    Families.rows(health, limits).filter(_.startsWith("family\t")) shouldBe empty
+    Families.rows(health, limits).filter(_.startsWith("family\t")) shouldBe Seq(s"family\ttools.Fetch\t${fetch.score}")
+    Families.past(health, limits) shouldBe empty // below the work list's line
   }
 
   "a family doubled with the same mix of members" should "keep its score: the score is a density" in {

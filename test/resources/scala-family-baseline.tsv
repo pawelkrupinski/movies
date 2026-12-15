@@ -1,8 +1,8 @@
 # THE SCALA FAMILY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every family of implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it,
 # production and test (quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
-# whose score passes the design rules' `family-score`, frozen with its smells to be fixed:
-#   limit             family: a family without a row stays at or below it; each component 0
+# EVERY one, past the design rules' `family-score` or not (the owner, 2026-12-15), frozen with its smells:
+#   limit             family: a NEW family is recorded only at or below it (and its components with it); each component 0
 #   family            <root FQN>, its score: round(100 x smell / max(judged members, 10) + 20 x bypassing / wrapping members), smell =
 #                     3 x drift + 2 x (clones + concepts) + over-limit (judged: every member but the test stubs holding no logic)
 #   family-clones     <root FQN>, CPD over the family's members only (30 tokens), copies holding logic: each member set once
@@ -10,30 +10,96 @@
 #   family-bypass     <root FQN>, members wrapping a family member that extend the bare abstraction past its forwarding base
 #   family-over-limit <root FQN>, the members' methods past a method limit
 #   family-drift      <root FQN>, the clones and concepts a test member shares with a production one (a fake re-implementing it)
-# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying `Design: <why>`;
-# a family kept on purpose is a `family` row of scala-mixed-exceptions.tsv instead (scripts/ratchet-explain family <root>
-# lists what lies behind a row).
+# A row may only fall, and every family is recorded (--update records a fall, a new family within the limit, a family gone);
+# NO trailer and no --update admits a rise or a new family past the limit; a family kept on purpose is a dated `family` row of
+# scala-mixed-exceptions.tsv instead, under `Design: <why>` (scripts/ratchet-explain family <root> lists what lies behind a row).
 limit	family	20
 limit	family-clones	0
 limit	family-concepts	0
 limit	family-bypass	0
 limit	family-over-limit	0
 limit	family-drift	0
+family	modules.WorkerWiringSpec.RatingRefreshStubbedWiring	0
+family	scripts.IdentityUnifiedStrategies.Scorer	20
+family	services.DatabaseBinding	0
+family	services.agreementasks.AgreementQuestionMetrics	20
+family	services.agreementasks.FamilySource	0
+family	services.attempts.EnrichmentAttemptReader	0
+family	services.auth.OauthProvider	0
+family	services.cadence.RatingCadenceReader	0
+family	services.cinemas.common.BookedScreening	0
+family	services.cinemas.common.CinemaScraper	4
+family	services.cinemas.common.PageReader	0
+family	services.enrichment.CacheRefresher	0
+family	services.enrichment.OmdbAttemptStore	0
+family	services.facebook.FacebookSlots	0
+family	services.freshness.FreshnessStore	0
+family	services.identity.CorpusContext	0
+family	services.identity.IdentityTraceSink	0
+family	services.identity.ListingReadiness	0
+family	services.identity.VenuePages	18
+family	services.identity.agreement.AgreementVerdicts	0
+family	services.identity.agreement.FamilyAnswers	0
+family	services.identity.agreement.FamilyResolveKeys.ResolveKey	0
+family	services.identity.agreement.HeldAnswers.SourcedKey	0
+family	services.identity.agreement.InlineAsker.Source	20
+family	services.identity.agreement.KeySource	20
+family	services.identity.staging.StagingDocuments	0
+family	services.identity.vocabulary.CatalogueAnswers	0
+family	services.identity.vocabulary.PosterAnswers	0
+family	services.identitymodel.IdentityModelMetrics	0
+family	services.identityprojection.IdentityProjectionMetrics	20
 family	services.metrics.worker.CorpusMetricsCollector	40
+family	services.metrics.worker.CorpusRowSampler	20
+family	services.movies.ChangeStreamMetrics	0
 family	services.movies.MovieRepositoryReader	21
+family	services.movies.ScrapeGuardLedger	0
+family	services.movies.SideCollectionChangeMetrics	0
 family	services.movies.SlotKeyedRows	47
+family	services.readmodel.ReadModelWriter	0
+family	services.readmodel.ShareCardLedger	0
+family	services.review.ReviewSource	0
+family	services.schedule.ScheduledRunStore	0
+family	services.scrapes.ScrapeArchiveReader	0
+family	services.sharecards.PosterDownload	0
+family	services.tasks.ChunkScrapeStore	0
+family	services.tasks.ScrapeCostStore	0
+family	services.tasks.TaskConsumer	0
+family	services.tasks.TaskObserver	0
+family	services.tasks.TaskWork	0
+family	services.titles.TitleForms	0
+family	services.tmdb.IdentityHistory	0
+family	services.tmdb.TmdbDocumentRetention	0
 family	services.tmdb.TmdbDocuments	27
+family	services.users.UserLookup	0
+family	services.users.UserStateRepository	0
+family	tools.DocCodec	0
 family	tools.HttpFetch	21
+family	tools.IsolatedDatabaseSuite	0
 family	tools.ServedPageSuite	50
+family	tools.StampedRows	0
+family	tools.Stoppable	0
+family	tools.TickRecorder	0
+family-clones	scripts.IdentityUnifiedStrategies.Scorer	1
+family-clones	services.agreementasks.AgreementQuestionMetrics	1
+family-clones	services.cinemas.common.CinemaScraper	2
+family-clones	services.identity.VenuePages	4
+family-clones	services.identity.agreement.InlineAsker.Source	1
+family-clones	services.identity.agreement.KeySource	1
+family-clones	services.identityprojection.IdentityProjectionMetrics	1
 family-clones	services.metrics.worker.CorpusMetricsCollector	1
+family-clones	services.metrics.worker.CorpusRowSampler	1
 family-clones	services.movies.MovieRepositoryReader	1
 family-clones	services.movies.SlotKeyedRows	2
 family-clones	services.tmdb.TmdbDocuments	1
 family-clones	tools.HttpFetch	7
 family-clones	tools.ServedPageSuite	1
+family-bypass	services.cinemas.common.CinemaScraper	1
+family-bypass	services.identity.VenuePages	4
 family-bypass	services.movies.SlotKeyedRows	1
 family-bypass	services.tmdb.TmdbDocuments	3
 family-bypass	tools.HttpFetch	4
+family-over-limit	services.identity.VenuePages	1
 family-over-limit	services.metrics.worker.CorpusMetricsCollector	2
 family-over-limit	services.movies.MovieRepositoryReader	3
 family-over-limit	tools.HttpFetch	2

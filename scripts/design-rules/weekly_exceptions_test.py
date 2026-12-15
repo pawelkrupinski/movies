@@ -36,10 +36,19 @@ class FamilyListingTest(unittest.TestCase):
         review, read from the frozen baseline, worst score first, each with its smell components."""
         import weekly_exceptions
         baseline = ("# header\nlimit\tfamily\t10\nlimit\tfamily-drift\t0\nfamily\ttools.HttpFetch\t105\nfamily-drift\ttools.HttpFetch\t1\n"
-                    "family-clones\ttools.HttpFetch\t34\nfamily\tservices.Store\t12\nfamily\tservices.Big\t374\n")
+                    "family-clones\ttools.HttpFetch\t34\nfamily\tservices.Store\t12\nfamily\tservices.Big\t374\n"
+                    "family\tservices.Clean\t4\n")
         self.assertEqual(["- `services.Big` score 374: clones 0, concepts 0, bypass 0, over-limit 0, drift 0",
                           "- `tools.HttpFetch` score 105: clones 34, concepts 0, bypass 0, over-limit 0, drift 1"],
                          weekly_exceptions.family_lines(baseline, top=2))
+
+    def test_a_family_frozen_within_the_score_limit_is_no_review_lane(self) -> None:
+        """2026-12-15: every family is frozen, but `family-score` stays the work list's line: a family at or below it is held,
+        never listed for review."""
+        import weekly_exceptions
+        baseline = "limit\tfamily\t20\nfamily\tservices.Clean\t20\nfamily\tservices.Store\t21\nfamily\tservices.Zero\t0\n"
+        self.assertEqual(["- `services.Store` score 21: clones 0, concepts 0, bypass 0, over-limit 0, drift 0"],
+                         weekly_exceptions.family_lines(baseline))
 
 
 class RegistryTest(unittest.TestCase):

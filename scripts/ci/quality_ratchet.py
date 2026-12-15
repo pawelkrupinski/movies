@@ -30,10 +30,12 @@
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
-#   family       a family of implementations past the score limit  test/resources/scala-family-baseline.tsv  Design:
+#   family       EVERY family of implementations  test/resources/scala-family-baseline.tsv  (none: only falls)
 #                (`family <root>` its score, `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` its smells;
-#                quality.Families: CLAUDE.md, "A family of implementations is reviewed as one"); an exception row of
-#                scala-mixed-exceptions.tsv keyed `family <root>` takes every one of the family's kinds
+#                quality.Families: CLAUDE.md, "A family of implementations is reviewed as one"); the owner, 2026-12-15: every
+#                measured family is recorded, a rise or a new family past `family-score` refused whatever the trailer, a new
+#                family within it recorded components and all, a root git renamed carrying its rows (RootRenames); an exception
+#                row of scala-mixed-exceptions.tsv keyed `family <root>` takes every one of the family's kinds
 #   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
 #                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
 #                "No IO at construction")
@@ -67,6 +69,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import os
 import subprocess
 import sys
@@ -76,6 +79,7 @@ from typing import Dict, List, Optional, Set, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
+import tool_git  # noqa: E402  (scripts/lib, put on the path by baseline_ratchet's trailers)
 from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
@@ -108,14 +112,62 @@ class Ratchet:
     header: str
     hint: str
     unadmitted: Tuple[str, ...] = ()  # kinds no trailer admits a rise of: the baseline only falls
+    whole: bool = False  # THE FAMILY RATCHET's shape: every measured row recorded, keys are root FQNs, a new family within its score admitted
 
     @property
     def spec(self) -> baseline_ratchet.Spec:
         """The ratchet as the engine's spec: its kinds under its trailer, every row held."""
-        return baseline_ratchet.Spec(
+        common = baseline_ratchet.Spec(
             title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header,
             hint=f"{self.hint}\n{RENAME_NOTE}", update_command=UPDATE_COMMAND, held_rows="rows past a limit",
             trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer, unadmitted=self.unadmitted)
+        if not self.whole:
+            return common
+        return dataclasses.replace(common, held_rows="family rows", follows=RootRenames, fresh=new_family_within_limit,
+                                   records_every_row=True)
+
+
+def fqn_of(path: str) -> Optional[str]:
+    """The FQN a Scala source's path names: its directories below `scala/` and its file name (`a/src/main/scala/tools/
+    Fetch.scala` -> `tools.Fetch`); None for a path that is no Scala source under a `scala/` directory."""
+    head, sep, tail = path.rpartition("/scala/")
+    return tail[:-len(".scala")].replace("/", ".") if sep and head and tail.endswith(".scala") else None
+
+
+class RootRenames:
+    """Where git's rename detection says a family's ROOT went (the owner, 2026-12-15: families reshape, roots get renamed): a
+    root FQN is read as its source `*/scala/<package path>/<Name>.scala`; a root whose source is gone from the tree is followed
+    from the commit that deleted it by git's renames (baseline_ratchet.Renames), and the source it landed in names the new FQN.
+    A root still in its source stays itself; one declared in a source of another name, or deleted with no rename, has no
+    target. A path key (no family's) is followed as a path."""
+
+    def __init__(self) -> None:
+        self.paths = baseline_ratchet.Renames()
+
+    def follow(self, key: str) -> Optional[str]:
+        if "/" in key:
+            return self.paths.follow(key)
+        pattern = f"*/scala/{key.replace('.', '/')}.scala"
+        git = tool_git.Git.here()
+        if git.text("ls-files", "--", pattern).strip():
+            return key
+        deleted = git.text("log", "-1", "--no-renames", "--diff-filter=D", "--format=", "--name-only", "--", pattern).split()
+        landed = self.paths.follow(deleted[0]) if deleted else None
+        return fqn_of(landed) if landed else None
+
+
+def new_family_within_limit(kind: str, key: str, old: Rows, new: Rows, follows: baseline_ratchet.Follows) -> bool:
+    """Whether `key`'s `kind` row is a BRAND-NEW family's, admitted past its kind's limit: the family has no `family` row in
+    `old`, is no move of a family that had one (a moved family keeps its old rows' values, so its rise is no new family's),
+    and its score in `new` is at or below the `family` limit (2026-12-15: a new family within the limit is recorded, smell
+    components and all; one past it is refused)."""
+    before = {k: v for (kd, k), v in old.items() if kd == "family"}
+    score = new.get(("family", key))
+    if kind not in FAMILY_KINDS or score is None or key in before:
+        return False
+    present = {k for (kd, k) in new if kd == "family"}
+    moved = any(old_key not in present and baseline_ratchet.moved_key(old_key, follows) == key for old_key in before)
+    return not moved and score <= old.get(("limit", "family"), new.get(("limit", "family"), 0.0))
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
@@ -260,8 +312,8 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             """# THE SCALA FAMILY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every family of implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it,
 # production and test (quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
-# whose score passes the design rules' `family-score`, frozen with its smells to be fixed:
-#   limit             family: a family without a row stays at or below it; each component 0
+# EVERY one, past the design rules' `family-score` or not (the owner, 2026-12-15), frozen with its smells:
+#   limit             family: a NEW family is recorded only at or below it (and its components with it); each component 0
 #   family            <root FQN>, its score: round(100 x smell / max(judged members, 10) + 20 x bypassing / wrapping members), smell =
 #                     3 x drift + 2 x (clones + concepts) + over-limit (judged: every member but the test stubs holding no logic)
 #   family-clones     <root FQN>, CPD over the family's members only (30 tokens), copies holding logic: each member set once
@@ -269,15 +321,17 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   family-bypass     <root FQN>, members wrapping a family member that extend the bare abstraction past its forwarding base
 #   family-over-limit <root FQN>, the members' methods past a method limit
 #   family-drift      <root FQN>, the clones and concepts a test member shares with a production one (a fake re-implementing it)
-# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying `Design: <why>`;
-# a family kept on purpose is a `family` row of scala-mixed-exceptions.tsv instead (scripts/ratchet-explain family <root>
-# lists what lies behind a row).""",
+# A row may only fall, and every family is recorded (--update records a fall, a new family within the limit, a family gone);
+# NO trailer and no --update admits a rise or a new family past the limit; a family kept on purpose is a dated `family` row of
+# scala-mixed-exceptions.tsv instead, under `Design: <why>` (scripts/ratchet-explain family <root> lists what lies behind a row).""",
             "Each refused `family <root>` row comes with its component rows (family-bypass / -clones / -concepts /"
             " -over-limit / -drift: the smell to fix), and the measure prints, per family past the limit, its dominant"
             " component and the members to fix first; `scripts/ratchet-explain family <root>` lists every one."
             " Review the family as one (scripts/family-report): one shared base or decorator"
             " for a cross-cutting concern, one classifier, fakes sharing the real logic (the writing-fakes skill), each repeated concept"
-            " folded into one place -- or record it: scripts/quality-report --update, committed with a `Design: <why>` trailer."),
+            " folded into one place -- or keep it on purpose as a dated, specific `family` row of scala-mixed-exceptions.tsv"
+            " (`Design: <why>`): no trailer and no `--update` admits a rise.",
+            unadmitted=FAMILY_KINDS, whole=True),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:
