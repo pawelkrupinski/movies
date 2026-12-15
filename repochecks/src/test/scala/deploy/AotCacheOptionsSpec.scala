@@ -67,6 +67,12 @@ class AotCacheOptionsSpec extends AnyFlatSpec with Matchers {
       }
     }
 
+    // No node or pod has an IPv6 route, and the JDK's HttpClient tries one address: an IPv4 address that fails once moves
+    // behind its host's IPv6 ones (tools.AddressFailover), none of which can answer (TMDB and IMDb, 2026-12-15).
+    it should "connect over IPv4 only" in {
+      LauncherOptions.of(tier) should contain ("-Djava.net.preferIPv4Stack=true")
+    }
+
     // NIO reads a socket into a heap buffer through a temporary direct one of the same size, and
     // caches it per thread, unbounded: NMT's "Other" held 161 MB of them on worker-uk (~75 buffers of
     // ~2 MB, the Mongo driver's replies) and fell out of the top categories under the cap (09-29).

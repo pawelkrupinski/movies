@@ -8,6 +8,9 @@
 # unlock diagnostics, and AotCacheOptionsSpec starts a JVM under these options alone.
 -XX:+UnlockDiagnosticVMOptions
 -XX:ArchiveRelocationMode=0
+# IPv4 only: no node or pod has an IPv6 route, so an IPv6 address can only fail, and the JDK's HttpClient tries one
+# address a request. After an IPv4 connect failed, tools.AddressFailover put a host's IPv6 addresses first for 30 min.
+-Djava.net.preferIPv4Stack=true
 # Cap the temporary direct buffers NIO caches per thread: a socket read into a heap buffer goes
 # through a direct one of the same size, kept per thread and unbounded by default. NMT's "Other" held
 # 161 MB of them on worker-uk (~75 buffers of ~2 MB, the Mongo driver's replies) until this cap.
