@@ -6,9 +6,9 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import play.api.libs.json.*
+import play.api.libs.json.Json
+import WooCommerceWire.given
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeDates, ScrapeHorizon, SlotsToMovies}
-import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -20,8 +20,8 @@ import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
  */
 object WooCommerceCinemaParser {
 
-  private final case class Slot(title: String, product: JsValue, dateTime: LocalDateTime) extends BookedScreening {
-    def booking: Option[String] = jsonText(product \ "link")
+  private final case class Slot(title: String, product: WooCommerceWire.Product, dateTime: LocalDateTime) extends BookedScreening {
+    def booking: Option[String] = product.link
     def format: List[String]    = Nil
   }
 
@@ -30,21 +30,21 @@ object WooCommerceCinemaParser {
 
   /** The id of the category the `?slug=` request found. */
   def categoryId(body: String): Int =
-    Json.parse(body).as[JsArray].value.headOption.flatMap(category => (category \ "id").asOpt[Int]).getOrElse(throw new IllegalStateException("the site has no `films` product category"))
+    Json.parse(body).as[Seq[WooCommerceWire.Category]].headOption.flatMap(_.id).getOrElse(throw new IllegalStateException("the site has no `films` product category"))
 
   /** The number of products one page's body lists. */
-  def size(body: String): Int = Json.parse(body).as[JsArray].value.size
+  def size(body: String): Int = Json.parse(body).as[Seq[WooCommerceWire.Product]].size
 
   /** The pages' screenings from `today` on, one film for each title. */
   def films(pages: Seq[String], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val products = pages.flatMap(body => Json.parse(body).as[JsArray].value)
+    val products = pages.flatMap(body => Json.parse(body).as[Seq[WooCommerceWire.Product]])
     val slots    = products.flatMap(slot).filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => movie(title, group, showtimes, cinema))
   }
 
-  private def body(product: JsValue): Document = Jsoup.parse(jsonText(product \ "content" \ "rendered").getOrElse(""))
+  private def body(product: WooCommerceWire.Product): Document = Jsoup.parse(product.content.getOrElse(""))
 
-  private def slot(product: JsValue): Option[Slot] = {
+  private def slot(product: WooCommerceWire.Product): Option[Slot] = {
     val page = body(product)
     for {
       title <- Option(page.selectFirst("h2")).map(_.text.plain).filter(_.nonEmpty)
@@ -61,8 +61,8 @@ object WooCommerceCinemaParser {
     CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = facts.collectFirst { case line if line.startsWith("Certificate") => line }.flatMap(_.hoursAndMinutes)),
       cinema    = cinema,
-      posterUrl = jsonText(product \ "_embedded" \ "wp:featuredmedia" \ 0 \ "source_url"),
-      filmUrl   = jsonText(product \ "link"),
+      posterUrl = product.posterUrl,
+      filmUrl   = product.link,
       synopsis  = facts.find(line => line.length > 40 && !line.startsWith("Certificate") && Printed.findFirstIn(line).isEmpty).map(_.trim),
       showtimes = showtimes,
       ageRating = facts.flatMap(line => Certificate.findFirstMatchIn(line)).headOption.flatMap(m => AgeRating.normalize(m.group(1))))

@@ -3,7 +3,8 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime}
 
 import models.*
-import play.api.libs.json.*
+import play.api.libs.json.Json
+import PicturehouseWire.given
 import services.cinemas.common.{ScrapeHorizon, SiteFilmId, SiteScreeningId}
 import tools.TimeValue
 
@@ -34,9 +35,9 @@ object PicturehouseParser {
   /** The schedule's films. A body whose `response` is not `success` is no schedule: it throws, so the scrape fails
    *  and keeps the last listing rather than reading as "nothing is on anywhere". */
   def parse(json: String): Seq[ScheduledFilm] = {
-    val root = Json.parse(json)
-    require((root \ "response").asOpt[String].contains("success"), s"Picturehouse answered ${(root \ "response").asOpt[String]}")
-    (root \ "movies").asOpt[Seq[JsValue]].getOrElse(Seq.empty).flatMap(film)
+    val schedule = Json.parse(json).as[PicturehouseWire.Schedule]
+    require(schedule.response.contains("success"), s"Picturehouse answered ${schedule.response}")
+    schedule.films.flatMap(film)
   }
 
   /** The films `cinemaId` shows from `today` on, as the cinema's own listing: its sessions only, a film left with
@@ -60,26 +61,18 @@ object PicturehouseParser {
   private def showtime(session: Session): Showtime =
     Showtime(dateTime = session.dateTime, bookingUrl = Some(bookingUrl(session)), room = session.room, format = session.format)
 
-  private def film(json: JsValue): Option[ScheduledFilm] =
+  private def film(wire: PicturehouseWire.Film): Option[ScheduledFilm] =
     for {
-      id    <- (json \ "ScheduledFilmId").asOpt[String]
-      title <- (json \ "Title").asOpt[String].map(_.trim).filter(_.nonEmpty)
-    } yield ScheduledFilm(
-      id         = SiteFilmId(id),
-      title      = title,
-      posterUrl  = nonEmpty(json \ "image_url"),
-      trailerUrl = nonEmpty(json \ "TrailerUrl"),
-      sessions   = (json \ "show_times").asOpt[Seq[JsValue]].getOrElse(Seq.empty).flatMap(session)
-    )
+      id    <- wire.filmId
+      title <- wire.title
+    } yield ScheduledFilm(id = id, title = title, posterUrl = wire.posterUrl, trailerUrl = wire.trailerUrl, sessions = wire.sessions.flatMap(session))
 
-  private def session(json: JsValue): Option[Session] =
+  private def session(wire: PicturehouseWire.Session): Option[Session] =
     for {
-      cinemaId <- (json \ "CinemaId").asOpt[String]
-      id       <- (json \ "SessionId").asOpt[String]
-      when     <- (json \ "Showtime").asOpt[String].flatMap(s => TimeValue.of(LocalDateTime.parse(s)))
-    } yield Session(PicturehouseCinemaId(cinemaId), SiteScreeningId(id), when, nonEmpty(json \ "ScreenName"), formatOf((json \ "SessionAttributesNames").asOpt[Seq[String]].getOrElse(Seq.empty)))
-
-  private def nonEmpty(path: JsLookupResult): Option[String] = path.asOpt[String].map(_.trim).filter(_.nonEmpty)
+      cinemaId <- wire.cinemaId
+      id       <- wire.sessionId
+      when     <- wire.showtime.flatMap(s => TimeValue.of(LocalDateTime.parse(s)))
+    } yield Session(cinemaId, id, when, wire.screenName, formatOf(wire.attributes))
 
   /** A session's attribute names (the site cuts them to ten characters: "Audio D", "Sub Cinema") as the format tags
    *  we show. Programme strands ("Kids' Club", "Discover") and promotions are not formats and are dropped. */

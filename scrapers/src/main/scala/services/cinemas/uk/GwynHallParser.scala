@@ -6,7 +6,8 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.{JsNull, JsObject, JsValue, Json}
+import play.api.libs.json.Json
+import GwynHallWire.given
 import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
@@ -32,55 +33,55 @@ object GwynHallParser {
 
   /** The films with their screenings on or after `today`, a subtitled showing folded into its film. */
   def films(json: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val events = (Json.parse(json) \ "events").asOpt[Seq[JsObject]].getOrElse(throw new IllegalStateException("no 'events' in the Gwyn Hall list — the plugin changed"))
+    val events = Json.parse(json).as[GwynHallWire.Feed].events.getOrElse(throw new IllegalStateException("no 'events' in the Gwyn Hall list — the plugin changed"))
     SlotsToMovies.mergeMovies(events.flatMap(film(_, cinema, today)), _.movie.title, SlotsToMovies.byTimeAndRoom)
   }
 
-  private def film(event: JsObject, cinema: Cinema, today: LocalDate): Option[CinemaMovie] =
+  private def film(event: GwynHallWire.Event, cinema: Cinema, today: LocalDate): Option[CinemaMovie] =
     for {
-      raw      <- text(event, "title")
-      permalink = text(event, "permalink")
+      raw      <- text(event.title)
+      permalink = text(event.permalink)
       subtitled = Subtitled.findFirstIn(raw).isDefined
       title     = Subtitled.replaceFirstIn(raw, "").collapsedSpaces
       showtimes = screenings(event, permalink, subtitled, today) if showtimes.nonEmpty
     } yield CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = runtime((event \ "date").getOrElse(JsNull))),
+      movie     = Movie(title = title, runtimeMinutes = event.date.flatMap(runtime)),
       cinema    = cinema,
-      posterUrl = text(event, "featured_image"),
+      posterUrl = text(event.featuredImage),
       filmUrl   = permalink,
-      synopsis  = text(event, "content").map(Jsoup.parse(_).text.collapsedSpaces).filter(_.nonEmpty),
+      synopsis  = text(event.content).map(Jsoup.parse(_).text.collapsedSpaces).filter(_.nonEmpty),
       showtimes = showtimes)
 
   /** The event's own date and every recurring instance, once each, the cancelled and the past dropped. A screening with no
    *  booking link of its own is booked from the event's page, which lists it. */
-  private def screenings(event: JsObject, permalink: Option[String], subtitled: Boolean, today: LocalDate): Seq[Showtime] = {
-    val own       = Seq(event -> (event \ "date").as[JsObject])
-    val instances = (event \ "recurring_instances").asOpt[Seq[JsObject]].getOrElse(Nil).map(instance => instance -> instance)
+  private def screenings(event: GwynHallWire.Event, permalink: Option[String], subtitled: Boolean, today: LocalDate): Seq[Showtime] = {
+    val own       = Seq(event.own -> event.date.getOrElse(throw new IllegalStateException("a Gwyn Hall event has no date object")))
+    val instances = event.instances.getOrElse(Nil).map(instance => instance -> instance)
     (own ++ instances).flatMap { case (source, when) => showtime(source, when, permalink, subtitled, today) }
   }
 
-  private def showtime(source: JsObject, when: JsObject, permalink: Option[String], subtitled: Boolean, today: LocalDate): Option[Showtime] =
+  private def showtime(source: GwynHallWire.Occurrence, when: GwynHallWire.Occurrence, permalink: Option[String], subtitled: Boolean, today: LocalDate): Option[Showtime] =
     for {
-      day   <- text(when, "event_date").orElse(text(when, "date")).flatMap(date => TimeValue.of(LocalDate.parse(date))) if ScrapeHorizon.includes(today)(day)
-      start <- text(when, "start_time").flatMap(clock)
-      if !(source \ "cancelled").asOpt[Boolean].contains(true)
+      day   <- text(when.eventDate).orElse(text(when.date)).flatMap(date => TimeValue.of(LocalDate.parse(date))) if ScrapeHorizon.includes(today)(day)
+      start <- text(when.startTime).flatMap(clock)
+      if !source.cancelled
     } yield Showtime(
       dateTime   = LocalDateTime.of(day, start),
-      bookingUrl = text(source, "booking_url").orElse(permalink),
-      room       = (source \ "location" \ "title").asOpt[String].map(_.stripPrefix(RoomPrefix).trim).filter(_.nonEmpty),
+      bookingUrl = text(source.bookingUrl).orElse(permalink),
+      room       = source.roomTitle.map(_.stripPrefix(RoomPrefix).trim).filter(_.nonEmpty),
       format     = if (subtitled) List("Subtitled") else Nil)
 
   /** The slot between the event's start and end, as the venue's running time. */
-  private def runtime(date: JsValue): Option[Int] =
+  private def runtime(date: GwynHallWire.Occurrence): Option[Int] =
     for {
-      start <- (date \ "start_time").asOpt[String].flatMap(clock)
-      end   <- (date \ "end_time").asOpt[String].flatMap(clock)
+      start <- date.startTime.flatMap(clock)
+      end   <- date.endTime.flatMap(clock)
       minutes = Duration.between(start, end).toMinutes.toInt if minutes > 0
     } yield minutes
 
   private def clock(value: String): Option[LocalTime] = TimeValue.of(LocalTime.parse(value))
 
-  private def text(node: JsValue, field: String): Option[String] = (node \ field).asOpt[String].map(_.trim).filter(_.nonEmpty)
+  private def text(raw: Option[String]): Option[String] = raw.map(_.trim).filter(_.nonEmpty)
 
   /** An event's page: the post-meta list's age rating, cast and director ("A|B") and the trailer. */
   def detail(html: String): FilmDetail = {
