@@ -70,8 +70,8 @@ class InMemoryMovieRepository(
   val deletes         = mutable.ListBuffer.empty[(String, Option[Int])]
 
   // The enrichment cascade writes from several worker pools at once (TMDB,
-  // IMDb, and the four *Ratings stages), so every store access is guarded by
-  // this monitor. Production's `MongoMovieRepository` gets the same atomicity for
+  // IMDb, and the four *Ratings stages), so every store access runs on this
+  // serial runner. Production's `MongoMovieRepository` gets the same atomicity for
   // free (per-document `$set`/`$unset`, single-document writes are atomic in
   // Mongo); without it here the bare `mutable.Map` loses concurrent updates —
   // e.g. a rating stage's read-modify-write `updateIfPresent` interleaving with
@@ -208,6 +208,11 @@ class InMemoryMovieRepository(
     val id = film.value
     val (t, y) = (key.cleanTitle, key.year)
     val storedKey = StoredMovieRecord.keyFor(key)
+    // What the store holds BEFORE this call, for the unchanged-write rule at the end.
+    val previous = store.get(id)
+    if (refusedByIdentity(id, key, storedKey, e, previous)) return WriteOutcome.IdentityHeld
+    val now         = clock.instant()
+    val sidesBefore = sideRowsOf(film)
     // Same order as `MongoMovieRepository.upsert`: re-stitch first (a record can arrive
     // stripped for cache residency, and `showtimesOf` would then drop showtimes that
     // `replaceFilm` proceeds to delete), then store the row WITHOUT showtimes and file
@@ -221,21 +226,6 @@ class InMemoryMovieRepository(
     // incomplete re-stitch could not see. A spec written against this fake would have asserted the
     // opposite of what production does, which is the whole reason the rules moved into
     // `SlotsRepository.applyFilm` / `ScreeningsSplit.applyFilm`.
-    // What the store holds BEFORE this call, for the unchanged-write rule at the end.
-    val previous    = store.get(id)
-    // The unique indexes' refusal, decided by the SAME rule `MongoMovieRepository.upsert` asks
-    // Mongo — before any side row is written, so a refused write leaves the film as it was.
-    val identity = (r: StoredMovieRecord) => MoviesUpsert.Identity(Some(r.key(normalizer)), r.record.tmdbId)
-    val held = enforceIdentity && MoviesUpsert.identityChanging(previous.map(identity), storedKey, e.tmdbId) &&
-      store.exists { case (other, r) => other != id && MoviesUpsert.heldBy(storedKey, e.tmdbId)(identity(r)) }
-    if (held) {
-      // Mongo's upsert says so too; without it a refused write here was silent.
-      InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +
-        s"document already holds its key or its tmdbId=${e.tmdbId.getOrElse("?")} — the film keeps its previous document")
-      return WriteOutcome.IdentityHeld
-    }
-    val now         = clock.instant()
-    val sidesBefore = sideRowsOf(film)
     val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, FilmRowsRead.Seen))(
       ScreeningsSplit.reStitchChecked(_, film, e.data))
     val restitched = stitch.data
@@ -248,15 +238,36 @@ class InMemoryMovieRepository(
     val row = StoredMovieRecord(t, y, e.copy(data = dataForMovies), film, Some(storedKey))
     val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, film, ScreeningsSplit.screeningsOf(restitched), stitch, now))
     upserts.append((t, y, e))
-    // An upsert that changes NOTHING writes nothing — `MoviesUpsert.plan`'s rule, the SAME one
-    // `MongoMovieRepository.upsert` acts on (6365b8e95: a byte-identical `replaceOne` still
-    // costs an oplog entry and a change-stream delivery to every consumer). Without it this
-    // fake announced a change for every identical re-write: the unresolved-row TMDB re-try,
-    // which puts back exactly what the row held, read as 283 writes and 282 re-projections
-    // per sweep over the fixture corpus while production wrote none. "Nothing" is the movies
-    // row AND its side rows: a side change alone still notifies, as the side cursors re-deliver
-    // the film in production.
-    val plan = MoviesUpsert.plan(id, storedKey, e.copy(data = dataForMovies),
+    if (changesAnything(id, storedKey, row, previous, sidesBefore, film, now)) {
+      put(id, row)
+      notifyWatcher(id, t, y, e)
+    }
+    WriteOutcome.all(screeningsWrite.toSeq ++ slotsWrite)
+  }
+
+  /** The unique indexes' refusal, decided by the SAME rule `MongoMovieRepository.upsert` asks Mongo — before any side
+   *  row is written, so a refused write leaves the film as it was. */
+  private def refusedByIdentity(id: String, key: CacheKey, storedKey: String, e: MovieRecord, previous: Option[StoredMovieRecord]): Boolean = {
+    val identity = (r: StoredMovieRecord) => MoviesUpsert.Identity(Some(r.key(normalizer)), r.record.tmdbId)
+    val held = enforceIdentity && MoviesUpsert.identityChanging(previous.map(identity), storedKey, e.tmdbId) &&
+      store.exists { case (other, r) => other != id && MoviesUpsert.heldBy(storedKey, e.tmdbId)(identity(r)) }
+    // Mongo's upsert says so too; without it a refused write here was silent.
+    if (held) InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +
+      s"document already holds its key or its tmdbId=${e.tmdbId.getOrElse("?")} — the film keeps its previous document")
+    held
+  }
+
+  /** An upsert that changes NOTHING writes nothing — `MoviesUpsert.plan`'s rule, the SAME one
+   *  `MongoMovieRepository.upsert` acts on (6365b8e95: a byte-identical `replaceOne` still
+   *  costs an oplog entry and a change-stream delivery to every consumer). Without it this
+   *  fake announced a change for every identical re-write: the unresolved-row TMDB re-try,
+   *  which puts back exactly what the row held, read as 283 writes and 282 re-projections
+   *  per sweep over the fixture corpus while production wrote none. "Nothing" is the movies
+   *  row AND its side rows: a side change alone still notifies, as the side cursors re-deliver
+   *  the film in production. */
+  private def changesAnything(id: String, storedKey: String, row: StoredMovieRecord, previous: Option[StoredMovieRecord],
+                              sidesBefore: SideRows, film: FilmId, now: java.time.Instant): Boolean = {
+    val plan = MoviesUpsert.plan(id, storedKey, row.record,
       scala.util.Success(previous.map(p => StoredMovieDto.fromDomain(id, p.key(normalizer), p.record, now))), now)
     // Inline showtimes compared too: the document `plan` compares carries none, which is right
     // when they live in `screenings` and wrong for a fake with no screenings store, where they
@@ -264,15 +275,12 @@ class InMemoryMovieRepository(
     // own equality is showtime-agnostic by design, so the row cannot be compared whole.)
     val inlineShowtimesMoved = screenings.isEmpty &&
       !previous.map(_.record.data).map(ScreeningsSplit.showtimesOf).contains(ScreeningsSplit.showtimesOf(row.record.data))
-    if (!plan.unchanged || inlineShowtimesMoved || sideRowsOf(film) != sidesBefore) {
-      put(id, row)
-      notifyWatcher(id, t, y, e)
-    }
-    WriteOutcome.all(screeningsWrite.toSeq ++ slotsWrite)
+    !plan.unchanged || inlineShowtimesMoved || sideRowsOf(film) != sidesBefore
   }
 
   // What each wired store answers for the film — an unread store answers None both times, so it never reads as a change.
-  private def sideRowsOf(id: FilmId): (Option[Option[Map[String, SourceData]]], Option[Option[Map[String, ListedShowtimes]]]) =
+  private type SideRows = (Option[Option[Map[String, SourceData]]], Option[Option[Map[String, ListedShowtimes]]])
+  private def sideRowsOf(id: FilmId): SideRows =
     (slots.map(_.findForFilmChecked(id).answered), screenings.map(_.findListedForFilmChecked(id).answered))
 
   def updateIfPresent(film: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = serial.run {
@@ -387,6 +395,21 @@ object InMemoryMovieRepository {
   def withSideRows(normalizer: services.titles.TitleNormalizer, clock: java.time.Clock = tools.SpecClock.Pinned): InMemoryMovieRepository =
     new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()),
       normalizer = normalizer, clock = clock)
+
+  /** A repository whose FIRST scan of records with slots, once it completes, runs `afterScan` on the repository itself: a
+   *  write landing just after a scan has read. The flag says it ran. Split storage when `screenings` and `slots` are given. */
+  def afterFirstScan(normalizer: services.titles.TitleNormalizer, screenings: Option[ScreeningsRepository] = None,
+                     slots: Option[SlotsRepository] = None)(afterScan: InMemoryMovieRepository => Unit): (InMemoryMovieRepository, java.util.concurrent.atomic.AtomicBoolean) = {
+    val ran = new java.util.concurrent.atomic.AtomicBoolean(false)
+    val repository = new InMemoryMovieRepository(screenings = screenings, slots = slots, normalizer = normalizer) {
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = {
+        val complete = super.foreachRecordWithSlots(f)
+        if (ran.compareAndSet(false, true)) afterScan(this)
+        complete
+      }
+    }
+    (repository, ran)
+  }
 
   /** See `readMemo`. The stored row and the slot map are compared by REFERENCE: `put`
    *  stores a fresh row on every write and the in-memory slot store replaces a film's map

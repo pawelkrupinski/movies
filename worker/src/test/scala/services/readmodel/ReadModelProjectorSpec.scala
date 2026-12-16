@@ -52,20 +52,9 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     def runAll(): Unit = scheduled.foreach(_.run())
   }
 
-  /** A split-storage repository whose first scan of records with slots, once it completes, runs `afterScan` on the repository
-   *  itself: a write landing just after a scan has read. The flag says it ran. */
-  private def repositoryRunningAfterFirstScan(afterScan: InMemoryMovieRepository => Unit): (InMemoryMovieRepository, java.util.concurrent.atomic.AtomicBoolean) = {
-    val ran = new java.util.concurrent.atomic.AtomicBoolean(false)
-    lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
-        slots = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
-        val complete = super.foreachRecordWithSlots(f)
-        if (ran.compareAndSet(false, true)) afterScan(repository)
-        complete
-      }
-    }
-    (repository, ran)
-  }
+  /** A split-storage repository whose first scan of records with slots runs `afterScan` once it completes. */
+  private def repositoryRunningAfterFirstScan(afterScan: InMemoryMovieRepository => Unit): (InMemoryMovieRepository, java.util.concurrent.atomic.AtomicBoolean) =
+    InMemoryMovieRepository.afterFirstScan(titleNormalizer, Some(new InMemoryScreeningsRepository()), Some(new InMemorySlotsRepository()))(afterScan)
 
   /** A change at a film the projector does not know is re-read whole at once, not waited for. */
   private def assertUnknownRowReReadWhole(projector: ReadModelProjector): Unit =

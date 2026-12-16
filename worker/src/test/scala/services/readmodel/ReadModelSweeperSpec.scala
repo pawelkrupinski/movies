@@ -67,17 +67,10 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // could not have seen the row of, and reading the cards again then pruned it as an orphan.
   it should "not prune a card another process wrote after its scan had read the source" in {
     val rm = new InMemoryReadModelRepository()
-    val written = new java.util.concurrent.atomic.AtomicBoolean(false)
-    lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
-        val complete = super.foreachRecordWithSlots(f)
-        if (written.compareAndSet(false, true)) {
-          repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
-          projectorOver(repository, rm)
-            .onMovieUpsert(repository.findAll().find(_.record.tmdbId.contains(2)).get)
-        }
-        complete
-      }
+    val (repository, written) = InMemoryMovieRepository.afterFirstScan(titleNormalizer) { repository =>
+      repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
+      projectorOver(repository, rm)
+        .onMovieUpsert(repository.findAll().find(_.record.tmdbId.contains(2)).get)
     }
     seedFoo(repository)
     val projector = projectorOver(repository, rm)
