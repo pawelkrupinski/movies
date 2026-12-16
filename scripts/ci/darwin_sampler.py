@@ -17,10 +17,11 @@ Test: python3 scripts/ci/job_metrics_test.py (Darwin)
 import ci_machine
 import ctypes
 import ctypes.util
+import itertools
 import resource
 import sys
 import time
-from typing import Callable, List, Optional, Protocol, Tuple, Type, TypeVar, Union
+from typing import Callable, Iterable, List, Optional, Protocol, Tuple, Type, TypeVar, Union
 
 DARWIN_SERIES = ("t", "cpu_total", "cpu_busy", "cpu_user", "cpu_sys", "load1", "mem_total_kb", "mem_avail_kb",
                  "swap_total_kb", "swap_free_kb", "mem_pressure_level")
@@ -111,32 +112,60 @@ class Int(ctypes.Structure):
     _fields_ = [("value", ctypes.c_int)]
 
 
-def darwin_row(host: Readings, now: Optional[float] = None) -> List[Cell]:
-    """One DARWIN_SERIES row; an unreadable figure is an empty cell."""
+def darwin_row(host: Readings, now: float, load1: float) -> List[Cell]:
+    """One DARWIN_SERIES row at `now` with the one-minute `load1`; an unreadable figure is an empty cell."""
     user, system, idle, nice = host.cpu_ticks()
     memsize, swap, pressure = host.memsize(), host.swap(), host.pressure_level()
-    return [int(now if now is not None else ci_machine.wall()), user + nice + system + idle, user + nice + system,
-            user + nice, system, round(ci_machine.load1(), 2), memsize // 1024 if memsize else "",
-            host.available_pages() * resource.getpagesize() // 1024, swap[0] // 1024 if swap else "",
-            swap[1] // 1024 if swap else "", pressure if pressure else ""]
+    return [int(now), user + nice + system + idle, user + nice + system, user + nice, system, round(load1, 2),
+            memsize // 1024 if memsize else "", host.available_pages() * resource.getpagesize() // 1024,
+            swap[0] // 1024 if swap else "", swap[1] // 1024 if swap else "", pressure if pressure else ""]
+
+
+def series_empty(path: str) -> bool:
+    return not ci_machine.exists(path) or not ci_machine.size(path)
+
+
+def row_line(row: List[Cell]) -> str:
+    return "\t".join(map(str, row)) + "\n"
+
+
+def sample_round(path: str, host: Readings) -> None:
+    """Append one row to `path`; a row that cannot be read is skipped (a sampler never fails the job)."""
+    try:
+        row = darwin_row(host, ci_machine.wall(), ci_machine.load1())
+        ci_machine.append_text(path, row_line(row), encoding="utf-8")
+    except Exception:  # noqa: BLE001 -- a sampler never fails the job
+        pass
+
+
+def rounds_of(rounds: Optional[int]) -> Iterable[int]:
+    """The round numbers: `rounds` of them, else without end."""
+    return itertools.islice(itertools.count(), rounds)
+
+
+def paced(every: float, sleep: Callable[[float], None]) -> Callable[[int], None]:
+    """What waits before a round: `every` seconds before each but the first."""
+    return lambda round_number: sleep(every) if round_number else None
+
+
+def start_series(path: str) -> None:
+    """The series file's header, when the file is missing or empty."""
+    if series_empty(path):
+        ci_machine.write_text(path, "\t".join(DARWIN_SERIES) + "\n", encoding="utf-8")
+
+
+def sample_series(path: str, host: Readings, rounds: Iterable[int], pace: Callable[[int], None]) -> None:
+    """The series file started with its header when empty, then a row per round, paced."""
+    start_series(path)
+    for round_number in rounds:
+        pace(round_number)
+        sample_round(path, host)
 
 
 def darwin_sample(path: str, every: float = SAMPLE_SECONDS, host: Optional[Readings] = None,
                   rounds: Optional[int] = None, sleep: Callable[[float], None] = time.sleep) -> None:
     """Append a row to `path` every `every` seconds: `rounds` of them, else until the job's end."""
-    readings: Readings = host or DarwinHost()
-    if not ci_machine.exists(path) or not ci_machine.size(path):
-        ci_machine.write_text(path, "\t".join(DARWIN_SERIES) + "\n", encoding="utf-8")
-    done = 0
-    while rounds is None or done < rounds:
-        try:
-            row = darwin_row(readings)
-            ci_machine.append_text(path, "\t".join(str(cell) for cell in row) + "\n", encoding="utf-8")
-        except Exception:  # noqa: BLE001 -- a sampler never fails the job
-            pass
-        done += 1
-        if rounds is None or done < rounds:
-            sleep(every)
+    sample_series(path, host or DarwinHost(), rounds_of(rounds), paced(every, sleep))
 
 
 if __name__ == "__main__":

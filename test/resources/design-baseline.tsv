@@ -492,8 +492,6 @@ mixed	scripts/ci/coupling_renames.py:source_of	5
 mixed	scripts/ci/coupling_splits.py:split_credit	9
 mixed	scripts/ci/cross_country.py:jsonl	3
 mixed	scripts/ci/cross_country.py:read_listings	4
-mixed	scripts/ci/darwin_sampler.py:darwin_row	6
-mixed	scripts/ci/darwin_sampler.py:darwin_sample	10
 mixed	scripts/ci/decodo-probe.py:probe	5
 mixed	scripts/ci/drift_guard_rules.py:gauges_before_behaviour	9
 mixed	scripts/ci/drift_guard_rules.py:shipped_gauge_problem	6

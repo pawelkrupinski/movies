@@ -3,6 +3,7 @@
 the artifact name, and both commands never failing.
 Run: python3 scripts/ci/job_metrics_test.py"""
 import io
+import itertools
 import json
 import os
 import sys
@@ -204,10 +205,34 @@ class Darwin(unittest.TestCase):
     ci_timings read both alike."""
 
     def test_a_row_counts_busy_as_user_nice_and_system_over_all_ticks(self):
-        row = dict(zip(ds.DARWIN_SERIES, ds.darwin_row(FakeDarwinHost(), now=100)))
+        row = dict(zip(ds.DARWIN_SERIES, ds.darwin_row(FakeDarwinHost(), 100, 0.5)))
         self.assertEqual((100, 1000, 600, 400, 200), (row["t"], row["cpu_total"], row["cpu_busy"], row["cpu_user"], row["cpu_sys"]))
         self.assertEqual((1 << 20, 256 * 1024, 2048, 1024, 2),
                          (row["mem_total_kb"], row["mem_avail_kb"], row["swap_total_kb"], row["swap_free_kb"], row["mem_pressure_level"]))
+
+    def test_a_row_takes_the_clock_and_load_it_is_handed_and_blanks_what_cannot_be_read(self):
+        class Silent(FakeDarwinHost):
+            def memsize(self):
+                return None
+
+            def swap(self):
+                return None
+
+            def pressure_level(self):
+                return 0
+        row = dict(zip(ds.DARWIN_SERIES, ds.darwin_row(Silent(), 7.9, 1.256)))
+        self.assertEqual((7, 1.26, "", "", "", ""), (row["t"], row["load1"], row["mem_total_kb"], row["swap_total_kb"],
+                                                   row["swap_free_kb"], row["mem_pressure_level"]))
+        self.assertEqual("1\t\t3\n", ds.row_line([1, "", 3]))
+
+    def test_the_rounds_are_counted_or_endless_and_only_the_first_goes_unpaced(self):
+        self.assertEqual([0, 1, 2], list(ds.rounds_of(3)))
+        self.assertEqual([0, 1], list(itertools.islice(ds.rounds_of(None), 2)))
+        slept = []
+        pace = ds.paced(5, slept.append)
+        for number in ds.rounds_of(3):
+            pace(number)
+        self.assertEqual([5, 5], slept)
 
     def test_the_sampler_writes_a_series_the_finish_reads(self):
         with tempfile.TemporaryDirectory() as temp, unittest.mock.patch.dict(os.environ, {"RUNNER_TEMP": temp}):
@@ -230,7 +255,7 @@ class Darwin(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin", "Mach's host_statistics: macOS only")
     def test_the_real_host_reads_sensible_figures(self):
-        row = dict(zip(ds.DARWIN_SERIES, ds.darwin_row(ds.DarwinHost())))
+        row = dict(zip(ds.DARWIN_SERIES, ds.darwin_row(ds.DarwinHost(), 100, 0.5)))
         self.assertGreater(row["cpu_total"], row["cpu_busy"])
         self.assertGreater(row["cpu_busy"], 0)
         self.assertGreater(row["mem_total_kb"], row["mem_avail_kb"])
