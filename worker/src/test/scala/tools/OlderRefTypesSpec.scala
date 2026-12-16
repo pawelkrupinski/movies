@@ -16,4 +16,9 @@ class OlderRefTypesSpec extends AnyFlatSpec with Matchers {
     OlderRefTypes.judgementWord(Some(false)) shouldBe "WRONG"
     OlderRefTypes.judgementWord(None) shouldBe "UNJUDGED"
   }
+
+  "the replay's decorators" should "extend this checkout's own StringMemberDecorator, never the older refs' stand-in" in {
+    Seq(classOf[SliceHttp.Noting], classOf[FiledAnswers.LiveLeaf], classOf[RecordedCorpus.RememberedVerdicts])
+      .map(_.getSuperclass).distinct shouldBe Seq(classOf[StringMemberDecorator])
+  }
 }

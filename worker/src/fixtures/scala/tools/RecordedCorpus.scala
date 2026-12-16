@@ -93,7 +93,7 @@ object RecordedCorpus {
    *  what `leaf` answered for the rest of the run: the gap leaf's empty stand-in then answered every later ask of the same
    *  request as though the source had — the chain-wide Cineworld detail, a gap for the first venue asking, read
    *  "read, empty" for the other 76, and never read again (UK RBO Macbeth, 2026-10-07). */
-  final class RememberedVerdicts(cache: EnrichmentCache, leaf: HttpFetch) extends StringMemberDecorator(leaf) {
+  final class RememberedVerdicts(cache: EnrichmentCache, leaf: HttpFetch) extends OlderRefTypes.Decorators.RefStringMemberDecorator(leaf) {
     private def held[A](key: String, url: String)(answer: PartialFunction[CachedResponse, A])(orElse: => A): A =
       cache.lookup(key) match {
         case Some(failed: CachedResponse.Failed) => throw CachingEnrichmentFetch.revive(failed, url)

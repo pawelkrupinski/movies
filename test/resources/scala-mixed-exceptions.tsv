@@ -242,6 +242,7 @@ hand-json	worker/src/main/scala/services/tmdb/TmdbStore.scala	2026-12-14	TMDB st
 #
 # a port link kept off the forwarding base: it is not a one-delegate wrapper (2026-12-16)
 port-bare-impl	http/src/main/scala/tools/FallbackHttpFetch.scala	2026-12-16	multi-leg fallback chain: asks N named legs in turn and names the leg that answered in each reply, which ForwardingHttpFetch's one delegate and one around hook cannot say	1
+port-bare-impl	worker/src/fixtures/scala/tools/OlderRefTypes.scala	2026-12-16	older-ref stand-in: the base identity-slice's fetches extend in a ref from before StringMemberDecorator, whose oldest floor (c2974e3aa) has no ForwardingHttpFetch to extend either; this checkout's own type shadows it	1
 private-transport	common/src/main/scala/services/facebook/FacebookGraphClient.scala	2026-12-16	Facebook Graph transport: answers every status with its body and the X-App-Usage header (a rate-limit refusal's body is the verdict), which HttpFetch's throw-on-non-2xx contract cannot carry	1
 private-transport	worker/src/main/scala/services/sharecards/PosterPipeline.scala	2026-12-16	poster download: streams the body into a file with a byte cap enforced while reading, so a huge poster is abandoned, which HttpFetch's whole-body read cannot do	1
 private-transport	scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala	2026-12-16	Zyte browserHtml POST: reads the plain-HTML field of Zyte's answer, which ZyteClient and ZyteFetch (httpResponseBody, base64) do not speak, and meters its own paid outcome	1

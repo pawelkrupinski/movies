@@ -1,6 +1,6 @@
 package tools
 
-import scala.annotation.nowarn
+import scala.annotation.{nowarn, unused}
 
 /**
  * Identity types reached under the name the ref gives them. scripts/identity-slice, scripts/title-trace and
@@ -49,6 +49,20 @@ object OlderRefTypes {
     type RefImdbId = ImdbId
     def imdbId(value: String): RefImdbId = ImdbId(value)
     def textOf(id: RefImdbId): String = id.value
+  }
+
+  // The decorator base the replay's fetches extend since 2026-12-16 (`tools.StringMemberDecorator`), or, in a ref from
+  // before it, the bare trait they extended until then: `RawDecorators` is imported outside `tools`, whose own type
+  // shadows it where the ref has one. It cannot extend ForwardingHttpFetch, which the oldest ref has not either.
+  private[tools] object RawDecorators {
+    abstract class StringMemberDecorator(@unused delegate: HttpFetch) extends HttpFetch // delegate: the ref's own base takes it
+  }
+  import RawDecorators.*
+  object Decorators {
+    import tools.*
+
+    /** The base of a replay's fetch whose logic sits in its String members, as the ref has it. */
+    type RefStringMemberDecorator = StringMemberDecorator
   }
 
   /** A take's judgement as the slice tools print it, from what the ref's `UnmatchedClusters.verdict` returns: a
