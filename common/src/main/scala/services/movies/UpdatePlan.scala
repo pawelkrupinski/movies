@@ -14,11 +14,18 @@ private[movies] final case class UpdatePlan(patch: MovieRecordPatch, screenings:
 
   /** The side-collection deltas of an update whose row is present, every row stamped `at`: the update's one reading
    *  of the clock. */
-  def applySideWrites(id: FilmId, sideScreenings: Option[ScreeningsRepository], sideSlots: Option[SlotsRepository],
-                      at: java.time.Instant): WriteOutcome =
+  def applySideWrites(id: FilmId, sides: UpdateSides, at: java.time.Instant): WriteOutcome =
     WriteOutcome.all(
-      sideScreenings.toSeq.flatMap(screenings.applyTo(_, id, at)) ++
-      sideSlots.toSeq.flatMap(s => s.upsertSlots(id, slotUpserts, at) +: slotDeletions.map(s.deleteSlot(id, _))))
+      sides.screenings.toSeq.flatMap(screenings.applyTo(_, id, at)) ++
+      sides.slots.toSeq.flatMap(s => s.upsertSlots(id, slotUpserts, at) +: slotDeletions.map(s.deleteSlot(id, _))))
+}
+
+/** The stores an update writes and how it strips a record for `movies`: what [[UpdatePlan]] needs of the repository
+ *  that applies it, so the Mongo store ([[WholeRecordUpsert]]) and the in-memory one decide an update by the same code. */
+private[movies] trait UpdateSides {
+  def screenings:      Option[ScreeningsRepository]
+  def slots:           Option[SlotsRepository]
+  def slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData]
 }
 
 private[movies] object UpdatePlan {
@@ -38,9 +45,8 @@ private[movies] object UpdatePlan {
    *  the shrink this split exists for. Dropping it here means the embedded map simply goes stale —
    *  reads prefer `movie_slots` whenever a film has rows there, and fall back to that stale copy
    *  only for a film with none, which is the same already-correct value it had before. */
-  def between(screenings: Option[ScreeningsRepository], slots: Option[SlotsRepository],
-              slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData],
-              before: MovieRecord, after: MovieRecord): UpdatePlan = {
+  def between(sides: UpdateSides, before: MovieRecord, after: MovieRecord): UpdatePlan = {
+    import sides.{screenings, slots, slotsForStorage}
     val ops        = if (screenings.isDefined) ScreeningsSplit.writesFor(before.data, after.data) else ScreeningsWrites.none
     val slotWrites = if (slots.isDefined) SlotsRepository.slotOps(before.data, after.data) else Map.empty[String, Option[SourceData]]
     val rawPatch   = MovieRecordPatch.diff(before.copy(data = slotsForStorage(before.data)), after.copy(data = slotsForStorage(after.data)))

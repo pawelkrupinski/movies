@@ -192,6 +192,13 @@ class InMemoryMovieRepository(
     delete(FilmId(idOf(t, y)))
   }
 
+  /** The stores and stripping `updateIfPresent` plans its writes over: production's rule (`UpdatePlan`), this store's wiring. */
+  private val updateSides = new UpdateSides {
+    val screenings      = InMemoryMovieRepository.this.screenings
+    val slots           = InMemoryMovieRepository.this.slots
+    val slotsForStorage = (data: Map[Source, SourceData]) => InMemoryMovieRepository.this.slotsForStorage(data)
+  }
+
   private var enforceIdentity = true
 
   /** Store a document the unique indexes would refuse today — the legacy data (written before
@@ -292,13 +299,13 @@ class InMemoryMovieRepository(
         // The SAME plan production writes: slot changes to `movie_slots`, showtime changes to `screenings`, and a
         // `movies` patch carrying neither (`UpdatePlan.between`); only the fields where `before` and `after` differ
         // overwrite the stored row, which the audit-clobber race specs depend on.
-        val plan = UpdatePlan.between(screenings, slots, slotsForStorage, before, after)
+        val plan = UpdatePlan.between(updateSides, before, after)
         // Nothing changed — skip the write + change notification, exactly as MongoMovieRepository does.
         if (plan.isEmpty) true
         else {
           // Side rows first: the watcher is told of the row as a reader would see it, slots and showtimes stitched in.
           // As production: a side write that failed means the store does not hold `after`.
-          val sideOutcome = plan.applySideWrites(film, screenings, slots, clock.instant())
+          val sideOutcome = plan.applySideWrites(film, updateSides, clock.instant())
           // A side-collection-only change leaves `movies` alone, row and `updatedAt` and change event, as production's does.
           if (!plan.patch.isEmpty) {
             val merged = plan.patch.applyTo(stored.record)

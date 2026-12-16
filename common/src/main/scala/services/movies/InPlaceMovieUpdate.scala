@@ -25,7 +25,7 @@ final class InPlaceMovieUpdate(
 
   /** Update the stored row of `film` from `before` to `after` — see [[MovieRepository.updateIfPresent]]. */
   def updateIfPresent(film: FilmId, cacheKey: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = {
-    val update = sides.planUpdate(before, after)
+    val update = UpdatePlan.between(sides, before, after)
     val at     = sides.clock.instant()
     // `false` for an absent row AND for a failed write — both mean the store does not hold
     // `after`, and `MovieCache.putIfPresent` rolls its copy back on either. A side-collection
@@ -40,7 +40,7 @@ final class InPlaceMovieUpdate(
    *  there is a patch, and a one-document existence check says so for a side-collection-only change. */
   private def writeUpdate(film: FilmId, key: String, update: UpdatePlan, at: java.time.Instant): WriteOutcome =
     if (matchedMovies(film.value, key, update.patch, at) == 0L) WriteOutcome.Declined("absent")
-    else sides.applySideWrites(update, film, at)
+    else update.applySideWrites(film, sides, at)
 
   /** The `movies` documents the update matched: its patch's, or — for a side-collection-only change, which leaves
    *  `movies` alone (`screenings` and `movie_slots` each have a cursor of their own on the same fan-out, see
