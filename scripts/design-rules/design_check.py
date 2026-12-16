@@ -2,7 +2,9 @@
 """THE DESIGN RULES GATE (CLAUDE.md, "Design rules"): the general rule core's rules, ONE implementation over every
 language's modules (extractors.py: Scala, Python, JS/TS), held to test/resources/design-baseline.tsv by the ratchet
 engine every quality ratchet uses (scripts/ci/baseline_ratchet.py): what is past a rule today is frozen and may only
-fall; a new row, or a frozen row rising, fails unless its commit carries the kind's trailer.
+fall; a new row, or a frozen row rising, fails whatever the commit says (THE NEW-CODE RULE, the owner, 2026-12-16: "fix all
+or exempt with reason") -- a key kept on purpose is a dated row of test/resources/design-exemptions.tsv, whose row added or
+loosened carries the kind's trailer below; the one other way up is a split's (below).
 
   Naming:    suffix, abbreviation <file>:<name>          naming.py (and permutations BLOCK, action names warn)
   Design:    optional-boolean <file> (a three-state boolean: optional_booleans.py; every language);
@@ -12,7 +14,8 @@ fall; a new row, or a frozen row rising, fails unless its commit carries the kin
   Coupling:  fanout <file> (collaborators only), databag <file>:<type>, datafanout <file>   collaborators.py
              distance, unplaced, dircycle <directory>, layer <from>-><to>                    packages.py
   A `Coupling: split of <X> into <A>[, <B>]` commit may raise its importers' fan-out where splits.py proves the use
-  moved from X into the pieces (the owner, 2026-11-27: the split credit for importers); nothing else of it rises.
+  moved from X into the pieces (the owner, 2026-11-27: the split credit for importers); nothing else of it rises, and no
+  other `Coupling:` trailer raises a Coupling kind (SPEC's trailer_prefix).
   An exemption (test/resources/design-exemptions.tsv: kind, key, added date, a SPECIFIC why -- coupling_reasons.py's
   lint -- and its LIMIT, the value it was exempted at) admits one NEW row up to its limit and no further; its row added
   or loosened carries the kind's trailer too, and a fall below the limit is refused until the limit is lowered.
@@ -58,6 +61,7 @@ TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Design": ("effect", "state", "import-io", "mixed", optional_booleans.KIND, thread_locals.KIND),
     "Coupling": ("fanout", "distance", "layer", "unplaced", "dircycle", "databag", "datafanout"),
 }
+UNADMITTED = TRAILERS["Naming"] + TRAILERS["Design"]  # no trailer raises them: a kept key is a design-exemptions row
 ZERO_LIMITS = ("suffix", "abbreviation", "effect", "state", "import-io", "mixed", optional_booleans.KIND, thread_locals.KIND, "layer",
                "unplaced", "dircycle")
 HEADER = """# THE DESIGN BASELINE (scripts/design-rules/design_check.py update writes it; the pre-push pyquality, jsquality and
@@ -69,14 +73,16 @@ HEADER = """# THE DESIGN BASELINE (scripts/design-rules/design_check.py update w
 #   thread-local <file> (Python's `threading.local`, `contextvars.ContextVar`)   Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
-# A row may only fall (update records it, no trailer); a row added or raised lands only with its kind's trailer."""
+# A row may only fall (update records it, no trailer); NO trailer adds or raises one (2026-12-16) -- a key kept on purpose
+# is a dated row of test/resources/design-exemptions.tsv (its kind's trailer above on the commit adding it), and only a
+# `Coupling: split of` commit's proven split credit raises an importer's fanout."""
 HINT = ("Rename it, inject the clock / runner / settings, move the state into an object the root passes on, cut the"
-        " dependency -- or record it: scripts/design-rules/design_check.py update, committed with the kind's trailer"
-        " (`Naming:`, `Design:`, `Coupling: <why>`), or a test/resources/design-exemptions.tsv row for a new one.")
+        " dependency -- or keep it as a dated, specific row of test/resources/design-exemptions.tsv (its commit carrying the"
+        " kind's trailer: `Naming:`, `Design:`, `Coupling: <why>`); no trailer adds a baseline row.")
 SPEC = baseline_ratchet.Spec(
     title="DESIGN RULES", tool="design rules", baseline=BASELINE, header=HEADER, hint=HINT,
     update_command="scripts/design-rules/design_check.py update", held_rows="rows past a general rule",
-    trailers=TRAILERS, held=lambda _: True)
+    trailers=TRAILERS, held=lambda _: True, unadmitted=UNADMITTED, trailer_prefix=(("Coupling", "split of "),))
 EXEMPTIONS = exemptions.Table(exemptions.TABLE, trailers=TRAILERS)  # the one exception model
 Row = Tuple[str, str, float]
 

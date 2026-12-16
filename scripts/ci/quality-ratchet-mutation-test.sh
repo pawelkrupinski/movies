@@ -24,9 +24,9 @@ mutants=(
   'baseline_ratchet.py: a missing limit row passes @@ raise ValueError(f"no `limit @@ return 10**9  # (f"no `limit'
   'baseline_ratchet.py: a raised limit is no growth @@ if old_limit is not None and new_limit > old_limit: @@ if False:'
   'baseline_ratchet.py: an added or raised row is no growth @@ if value > before.get(key, allowed) and not carried( @@ if False and not carried('
-  'trailers.py: the trailer is not read @@ return bool(value.strip()) @@ return True'
+  'trailers.py: the trailer is not read @@ return any(v.strip().startswith(prefix) and bool(v.strip()) for v in values) @@ return True'
   'trailers.py: any trailer counts @@ repository(repo).trailer_values(sha, key) @@ [v for _k, v in repository(repo).trailers(sha)]'
-  'trailers.py: any commit of the range justifies a rise @@ if own and not carries(sha, key, repo) @@ if own and not any(carries(s, key, repo) for s in changed)'
+  'trailers.py: any commit of the range justifies a rise @@ if own and not carries(sha, key, repo, prefix) @@ if own and not any(carries(s, key, repo, prefix) for s in changed)'
   'trailers.py: a step is judged against the range'"'"'s base @@ return rose(text_at(f"{sha}^", path, repo), @@ return rose(text_at("HEAD~1000", path, repo),'
   'baseline_ratchet.py: growth is judged on another ratchet'"'"'s trailer @@ trailers.unjustified_rises(rng, spec.baseline, trailer, rose @@ trailers.unjustified_rises(rng, spec.baseline, "Complexity", rose'
   'baseline_ratchet.py: growth never fails @@         if unjustified:

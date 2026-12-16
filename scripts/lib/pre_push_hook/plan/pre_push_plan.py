@@ -63,7 +63,7 @@ BY_PATTERN = (
                        "scripts/ci/baseline_ratchet.py", "test/resources/design-rules.tsv")),
     ("nosync", ("*.scala", "*.kt", "*.kts", "*.java", "test/resources/synchronized-baseline.tsv", "scripts/ci/nosync_*",
                 "scripts/nosync-report", "scripts/ci/baseline_ratchet.py", "scripts/ci/ratchet_report_cli.py",
-                "test/resources/sleep-exceptions.tsv", "scripts/design-rules/sleep_rule.py",
+                "test/resources/sleep-exceptions.tsv", "test/resources/concurrency-exceptions.tsv", "scripts/design-rules/sleep_rule.py",
                 "scripts/design-rules/exemptions.py")),
     ("shellgate", ("test/resources/shell-baseline.tsv", "test/resources/shell-keeps.tsv", ".github/workflows/*",
                    ".github/actions/*", "scripts/design-rules/shell_gate.py", "scripts/design-rules/shell_measure.py",

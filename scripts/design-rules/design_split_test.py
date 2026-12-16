@@ -27,6 +27,7 @@ CORE_BEFORE = "import subprocess\n\nHOME = '/h'\n\n\ndef run_git(a):\n    return
 CORE_AFTER = "import subprocess\n\n\ndef keep(a):\n    return subprocess.run(a)\n"
 CALLS = "    gitrepo.run_git(gitrepo.HOME)\n    core.keep(2)\n"
 GITREPO = "import subprocess\n\nHOME = '/h'\n\n\ndef run_git(a):\n    return subprocess.run(a)\n"
+CLOCK = "import time\n\n\ndef now():\n    return time.time()\n"
 NET = "import subprocess\n\n\ndef get(u):\n    return subprocess.run(u)\n"
 
 
@@ -110,10 +111,56 @@ class SplitCreditTest(unittest.TestCase):
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("scripts/user.py gained scripts/lib/net.py, no piece of scripts/lib/core.py", done.stdout)
 
+    def test_a_plain_coupling_trailer_no_longer_admits_the_importers_rise(self) -> None:
+        """THE NEW-CODE RULE (the owner, 2026-12-16): only a proven split raises a Coupling kind; the `Coupling: <why>` that used
+        to admit a new fan-out row admits none."""
+        done = self.check(self.split(f"split core\n\nCoupling: the importer needs the git leaf too\n{CO}\n"))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("no `Coupling: <why>` trailer", done.stdout)
+        self.assertIn("fanout scripts/user.py raised <=9 -> 10", done.stdout)
+
+    def effect_in(self, message: str) -> str:
+        """A commit adding a clock read to a new tool, its baseline row written by hand: update refuses to record it."""
+        with open(os.path.join(self.root, "scripts/clock.py"), "w", encoding="utf-8") as f:
+            f.write(CLOCK)
+        self.git.text("add", "-A")
+        refused = self.design("update")
+        self.assertEqual(1, refused.returncode, refused.stdout + refused.stderr)
+        self.assertIn("refusing to record a rise", refused.stderr)
+        with open(os.path.join(self.root, "test/resources/design-baseline.tsv"), "a") as f:
+            f.write("effect\tscripts/clock.py\t1\n")
+        self.git.text("add", "-A")
+        self.git.text("commit", "-q", "-F", "-", input=message)
+        return self.git.text("rev-parse", "HEAD").strip()
+
+    def test_a_design_trailer_no_longer_admits_a_new_effect_row(self) -> None:
+        done = self.check(self.effect_in(f"a clock\n\nDesign: the tool reads the clock itself\n{CO}\n"))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("no trailer admits a rise", done.stdout)
+        self.assertIn("effect scripts/clock.py raised", done.stdout)
+
+    def test_a_new_effect_is_admitted_by_a_specific_exemption_row_and_refused_with_a_generic_one(self) -> None:
+        for why, passes in (("clock adapter: the one module the tools read wall time through, handed to every caller", True),
+                            ("needed for now", False)):
+            with self.subTest(why=why):
+                for path, text in (("scripts/clock.py", CLOCK),
+                                   ("test/resources/design-exemptions.tsv", f"effect\tscripts/clock.py\t2026-12-16\t{why}\t1\n")):
+                    with open(os.path.join(self.root, path), "w", encoding="utf-8") as f:
+                        f.write(text)
+                self.git.text("add", "-A")
+                self.git.text("commit", "-q", "-F", "-", input=f"a clock\n\nDesign: the clock adapter\n{CO}\n")
+                done = self.check(self.git.text("rev-parse", "HEAD").strip())
+                self.assertEqual(0 if passes else 1, done.returncode, done.stdout + done.stderr)
+                self.assertNotIn("effect\tscripts/clock.py", self.baseline())
+
+    def baseline(self) -> str:
+        with open(os.path.join(self.root, "test/resources/design-baseline.tsv"), encoding="utf-8") as f:
+            return f.read()
+
     def two_importers(self) -> str:
         """setUp's pair, and a second (core2 / gitrepo2 / user2), both importers at the limit: the new base."""
         with open(os.path.join(self.root, "test/resources/design-rules.tsv"), "a") as f:
-            f.write("adapter\tpy\tscripts/lib/gitrepo2.py\tprocess\n")
+            f.write("adapter\tpy\tscripts/lib/gitrepo2.py\tprocess\nadapter\tpy\tscripts/lib/core2.py\tprocess\n")
         self.base = self.commit({"scripts/lib/core2.py": CORE_BEFORE.replace("run_git", "run_git2").replace("HOME", "HOME2"),
                                  "scripts/user2.py": user("core2", calls="    core2.run_git2(core2.HOME2)\n    core2.keep(2)\n")},
                                 "second pair")

@@ -7,7 +7,9 @@
 #   thread-local <file> (Python's `threading.local`, `contextvars.ContextVar`)   Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
-# A row may only fall (update records it, no trailer); a row added or raised lands only with its kind's trailer.
+# A row may only fall (update records it, no trailer); NO trailer adds or raises one (2026-12-16) -- a key kept on purpose
+# is a dated row of test/resources/design-exemptions.tsv (its kind's trailer above on the commit adding it), and only a
+# `Coupling: split of` commit's proven split credit raises an importer's fanout.
 limit	suffix	0
 limit	abbreviation	0
 limit	effect	0
