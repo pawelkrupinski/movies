@@ -1,12 +1,11 @@
 package services.enrichment
 
-import clients.tools.FailingHttpFetch
+import clients.tools.{FailingHttpFetch, ScriptedByMethodHttpFetch}
 import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 
 import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.HttpFetch
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
@@ -20,15 +19,12 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   // Stub IMDb GraphQL response. The real ImdbClient reads
   // `data.title.ratingsSummary.aggregateRating` out of the JSON.
   private def imdbStub(ratings: Map[String, Double]): ImdbClient = {
-    new ImdbClient(http = new HttpFetch {
-      def get(url: String): String = throw new RuntimeException("ImdbClient uses POST")
-      override def post(url: String, body: String, contentType: String): String = {
-        // body contains the imdbId in the GraphQL variables — find the matching stub.
-        ratings.collectFirst {
-          case (id, rating) if body.contains(id) =>
-            s"""{"data":{"title":{"ratingsSummary":{"aggregateRating":$rating,"voteCount":1234}}}}"""
-        }.getOrElse(throw new RuntimeException(s"no stubbed rating for body: $body"))
-      }
+    new ImdbClient(http = ScriptedByMethodHttpFetch.postOnly("ImdbClient") { (_, body) =>
+      // body contains the imdbId in the GraphQL variables — find the matching stub.
+      ratings.collectFirst {
+        case (id, rating) if body.contains(id) =>
+          s"""{"data":{"title":{"ratingsSummary":{"aggregateRating":$rating,"voteCount":1234}}}}"""
+      }.getOrElse(throw new RuntimeException(s"no stubbed rating for body: $body"))
     })
   }
 
@@ -128,11 +124,9 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   it should "count a row whose rating read failed once, as failed, even when its details slot moved" in {
     val repository = new InMemoryMovieRepository(Seq(("A", None, mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    val ratingFails = new ImdbClient(http = new HttpFetch {
-      def get(url: String): String = throw new RuntimeException("ImdbClient uses POST")
-      override def post(url: String, body: String, contentType: String): String =
-        if (body.contains("TitleDetails")) """{"data":{"title":{"titleText":{"text":"Fresh title"}}}}"""
-        else throw new RuntimeException("HTTP 503")
+    val ratingFails = new ImdbClient(http = ScriptedByMethodHttpFetch.postOnly("ImdbClient") { (_, body) =>
+      if (body.contains("TitleDetails")) """{"data":{"title":{"titleText":{"text":"Fresh title"}}}}"""
+      else throw new RuntimeException("HTTP 503")
     })
 
     val summary = ImdbSourcesOf.ratings(cache, ratingFails).refreshAll()

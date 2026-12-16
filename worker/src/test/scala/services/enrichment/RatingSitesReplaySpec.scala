@@ -1,7 +1,7 @@
 package services.enrichment
 
 
-import clients.tools.FixtureFile
+import clients.tools.{FixtureFile, ScriptedByMethodHttpFetch}
 import models.{Filmweb, Imdb, ImdbId, MovieRecord, Multikino, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,12 +31,11 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
 
   /** A site's recorded pages by URL fragment; a URL containing `broken` fails as a 503 would, anything else unrouted
    *  is the 404 of a page the site does not have. */
-  private def site(routes: Seq[(String, String)]): HttpFetch = new HttpFetch {
-    private val pages = new RoutingHttpFetch(routes, unroutedIsNotFound = true)
-    def get(url: String): String =
-      if (url.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.get(url)
-    override def post(url: String, body: String, contentType: String): String =
-      if (body.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.post(url, body, contentType)
+  private def site(routes: Seq[(String, String)]): HttpFetch = {
+    val pages = new RoutingHttpFetch(routes, unroutedIsNotFound = true)
+    new ScriptedByMethodHttpFetch(
+      url => if (url.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.get(url),
+      (url, body) => if (body.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.post(url, body, "application/json"))
   }
 
   private val disabledTmdb = SiteRatingsOf.noTmdb
@@ -109,13 +108,11 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
   // ── IMDb ───────────────────────────────────────────────────────────────────
 
   /** IMDb's GraphQL by the id in the request body: a rating for tt1/tt2, none for tt3, a failure for `broken`. */
-  private val imdbHttp: HttpFetch = new HttpFetch {
-    def get(url: String): String = throw new RuntimeException("ImdbClient uses POST")
-    override def post(url: String, body: String, contentType: String): String =
-      if (body.contains("broken")) throw new RuntimeException("HTTP 503")
-      else if (body.contains("tt1")) """{"data":{"title":{"ratingsSummary":{"aggregateRating":7.43,"voteCount":1234}}}}"""
-      else if (body.contains("tt2")) """{"data":{"title":{"ratingsSummary":{"aggregateRating":6.0,"voteCount":12}}}}"""
-      else """{"data":{"title":{"ratingsSummary":{"aggregateRating":null,"voteCount":0}}}}"""
+  private val imdbHttp: HttpFetch = ScriptedByMethodHttpFetch.postOnly("ImdbClient") { (_, body) =>
+    if (body.contains("broken")) throw new RuntimeException("HTTP 503")
+    else if (body.contains("tt1")) """{"data":{"title":{"ratingsSummary":{"aggregateRating":7.43,"voteCount":1234}}}}"""
+    else if (body.contains("tt2")) """{"data":{"title":{"ratingsSummary":{"aggregateRating":6.0,"voteCount":12}}}}"""
+    else """{"data":{"title":{"ratingsSummary":{"aggregateRating":null,"voteCount":0}}}}"""
   }
   private val imdbRows = Seq(
     Row("Moved", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")), imdbRating = Some(5.0))),
