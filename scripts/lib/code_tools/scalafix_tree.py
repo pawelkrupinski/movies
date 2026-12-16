@@ -26,15 +26,14 @@ A step that fails raises `Failed` (its message what the tool says before exiting
 from __future__ import annotations
 
 import os
-import shutil
 import signal
-import tempfile
 from dataclasses import dataclass
 from types import FrameType
 from typing import Dict, List, Mapping, Optional, Sequence
 
 import tool_git
 import tool_process
+from seams.tool_files import Files
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 # DEPENDENTS FIRST: sbt-scalafix compiles each configuration before rewriting it, so a configuration is rewritten only
@@ -77,6 +76,17 @@ def clean_checkout(porcelain: Optional[str]) -> None:
                      f"\n{dirty}")
 
 
+def stripped(out: Optional[str]) -> str:
+    """A command's output stripped; "" when it had none."""
+    return (out or "").strip()
+
+
+def required(done: bool, failure: str) -> None:
+    """Failed(`failure`) unless the step `done`."""
+    if not done:
+        raise Failed(failure)
+
+
 def commands(arguments: str) -> List[str]:
     return [f"{c}/scalafix {arguments}" for c in CONFIGURATIONS]
 
@@ -96,8 +106,9 @@ def ended(signum: int, _frame: Optional[FrameType]) -> None:
 
 class ScalafixTree:
     def __init__(self, runner: tool_process.Runner, env: Dict[str, str], repo: str, head: str, out: str,
-                 tree: str) -> None:
+                 tree: str, files: Files) -> None:
         self.runner = runner
+        self.files = files
         self.env = env
         self.repo = repo
         self.head = head
@@ -107,16 +118,16 @@ class ScalafixTree:
         self.git_tree = tool_git.Git(runner, env, tree)
 
     @classmethod
-    def opened(cls, tool: str, runner: tool_process.Runner, environ: Mapping[str, str]) -> "ScalafixTree":
+    def opened(cls, tool: str, runner: tool_process.Runner, environ: Mapping[str, str], files: Files) -> "ScalafixTree":
         env = dict(environ)
         places = Places.of(env, os.path.expanduser("~"))
         git = tool_git.Git(runner, env, places.repo)
         clean_checkout(git.out("status", "--porcelain", "--untracked-files=no"))
-        head = (git.out("rev-parse", "HEAD") or "").strip()
+        head = stripped(git.out("rev-parse", "HEAD"))
         signal.signal(signal.SIGINT, ended)
         signal.signal(signal.SIGTERM, ended)
-        out = tempfile.mkdtemp(prefix=f"{tool}.", dir=places.scratch)
-        opened = cls(runner, env, places.repo, head, out, places.tree)
+        out = files.new_directory(places.scratch, f"{tool}.")
+        opened = cls(runner, env, places.repo, head, out, places.tree, files)
         try:
             opened.moved_or_made()
         except BaseException:
@@ -126,22 +137,30 @@ class ScalafixTree:
 
     def moved_or_made(self) -> None:
         if self.git_tree.ok("rev-parse", "--git-dir", quiet=True):
-            if not self.git_tree.ok("checkout", "-q", "--detach", "-f", self.head):
-                raise Failed(f"cannot move the scalafix tree {self.tree} to {self.head}")
-            if not self.git_tree.ok("clean", "-fdq"):
-                raise Failed(f"cannot clean the scalafix tree {self.tree}")
-            return
-        parent = os.path.dirname(self.tree)
-        try:
-            os.makedirs(parent, exist_ok=True)
-        except OSError:
-            raise Failed(f"cannot create {parent}") from None
-        if not self.git_repo.ok("worktree", "add", "-q", "--detach", self.tree, self.head, quiet=True):
-            raise Failed(f"cannot make the scalafix tree {self.tree}")
+            self.moved()
+        else:
+            self.made()
+
+    def moved(self) -> None:
+        """The kept tree moved to `head`, its untracked files cleaned."""
+        required(self.git_tree.ok("checkout", "-q", "--detach", "-f", self.head), f"cannot move the scalafix tree {self.tree} to {self.head}")
+        required(self.git_tree.ok("clean", "-fdq"), f"cannot clean the scalafix tree {self.tree}")
+
+    def made(self) -> None:
+        """The tree made at `head`, its first compile seeded from the caller's build."""
+        self.parent_made(os.path.dirname(self.tree))
+        required(self.git_repo.ok("worktree", "add", "-q", "--detach", self.tree, self.head, quiet=True),
+                 f"cannot make the scalafix tree {self.tree}")
         self.env.setdefault("KINOWO_SBT_WARM_SEED", self.repo)
 
+    def parent_made(self, parent: str) -> None:
+        try:
+            self.files.make_directories(parent)
+        except OSError:
+            raise Failed(f"cannot create {parent}") from None
+
     def close(self) -> None:
-        shutil.rmtree(self.out, ignore_errors=True)
+        self.files.remove_tree(self.out)
 
     def path(self, name: str) -> str:
         return os.path.join(self.out, name)
@@ -168,7 +187,7 @@ class ScalafixTree:
         if not self.git_tree.ok("diff", "--cached", "--binary", "-M", f"--output={patch}", self.head):
             raise Failed("cannot diff the scalafix tree")
         self.git_tree.ok("reset", "-q")
-        if os.path.getsize(patch) == 0:
+        if not self.files.size(patch):
             return False
         if not self.git_repo.ok("apply", "--index", patch):
             raise Failed(f"the rewrite does not apply to the checkout (patch: {patch})")

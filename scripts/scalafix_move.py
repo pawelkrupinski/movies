@@ -31,6 +31,7 @@ from processes import machine  # noqa: E402
 from code_tools import scalafix_tree  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = "scalafix-move"
 FULL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+")
@@ -108,7 +109,7 @@ def scalafix_move(argv: List[str]) -> int:
         from_name, to_name = names(argv)
     except tool_cli.UsageError as e:
         return tool_cli.usage_failed(TOOL, e)
-    tree = scalafix_tree.ScalafixTree.opened(TOOL, tool_process.SubprocessRunner(), machine.environment())
+    tree = scalafix_tree.ScalafixTree.opened(TOOL, tool_process.SubprocessRunner(), machine.environment(), Files.here())
     try:
         started = int(machine.wall())
         from_package, name = from_name.rsplit(".", 1)

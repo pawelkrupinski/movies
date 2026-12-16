@@ -77,6 +77,8 @@ class Disk(Protocol):
     def link(self, source: str, target: str) -> None: ...                  # `ln -f`: target made to hold source (a hard link, else a copy), FileNotFoundError
     def make_scratch(self, prefix: str) -> str: ...                        # a new empty directory, its absolute path
 
+    def make_scratch_in(self, parent: str, prefix: str) -> str: ...        # a new empty directory of `parent`'s, its path
+
     def remove_tree(self, path: str) -> None: ...                          # a directory and all below it; none: fine
 
 
@@ -150,6 +152,9 @@ class LocalDisk:
 
     def make_scratch(self, prefix: str) -> str:
         return os.path.realpath(tempfile.mkdtemp(prefix=prefix))
+
+    def make_scratch_in(self, parent: str, prefix: str) -> str:
+        return tempfile.mkdtemp(prefix=prefix, dir=parent)
 
     def remove_tree(self, path: str) -> None:
         shutil.rmtree(path, ignore_errors=True)
@@ -265,8 +270,11 @@ class InMemoryDisk:
         self.write(target, self.read(source))
 
     def make_scratch(self, prefix: str) -> str:
+        return self.make_scratch_in("/scratch", prefix)
+
+    def make_scratch_in(self, parent: str, prefix: str) -> str:
         self.scratches += 1
-        path = f"/scratch/{prefix}{self.scratches}"
+        path = os.path.join(parent, f"{prefix}{self.scratches}")
         self.make_directories(path)
         return path
 
@@ -363,6 +371,12 @@ class Files:
     def size(self, path: str) -> int:
         """A file's size in bytes; FileNotFoundError when there is none."""
         return len(self.disk.read(self.path(path)))
+
+    def new_directory(self, parent: str, prefix: str) -> str:
+        """A new empty directory of `parent`'s (made when absent) under a name no other has: its path."""
+        full = self.path(parent)
+        self.disk.make_directories(full)
+        return self.disk.make_scratch_in(full, prefix)
 
     def scratch(self, prefix: str = "scratch-") -> "Scratch":
         """`with files.scratch() as directory:` a new empty directory, removed with all below it when the block ends."""

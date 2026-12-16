@@ -35,6 +35,11 @@ class Contract:
         def setUp(self) -> None:
             self.f = self.files()
 
+        def test_new_directories_of_one_parent_are_empty_and_never_the_same(self) -> None:
+            first, second = self.f.new_directory("trees", "t."), self.f.new_directory("trees", "t.")
+            self.assertEqual(
+                (2, [], [], True), (len({first, second}), self.f.list(first), self.f.list(second), self.f.is_dir(first)))
+
         def test_physical_names_a_directory_and_nothing_else(self) -> None:
             self.f.write_text("d/a.txt", "x")
             self.assertEqual(

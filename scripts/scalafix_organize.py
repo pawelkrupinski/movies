@@ -28,6 +28,7 @@ from processes import machine  # noqa: E402
 from code_tools import scalafix_tree  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = "scalafix-organize"
 
@@ -90,7 +91,7 @@ def main() -> int:
     if o is None:
         return code or 0
     try:
-        tree = scalafix_tree.ScalafixTree.opened(TOOL, tool_process.SubprocessRunner(), machine.environment())
+        tree = scalafix_tree.ScalafixTree.opened(TOOL, tool_process.SubprocessRunner(), machine.environment(), Files.here())
         try:
             return organize(o, tree)
         finally:

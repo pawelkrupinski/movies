@@ -39,12 +39,10 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import signal
 import sys
-import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from types import FrameType
 from typing import Callable, Dict, List, NoReturn, Optional, Sequence, Tuple
 
@@ -146,24 +144,27 @@ class TouchedTree:
     out: str = ""
     tree: str = ""
     out_temporary: bool = False
-    started: float = field(default_factory=time.monotonic)
+    clock: Callable[[], float] = time.monotonic  # the stopwatch of the run
+    started: float = 0.0
 
     def open(self, range_text: str, keep: str) -> None:
         base, head = split_range(range_text)
         self.repo, directory = worktree_places(self.env, self.tools, os.path.expanduser("~"))
         self.base, self.head = self.commit(base), self.commit(head)
         self.out = self._out(keep)
-        self._made(lambda: os.makedirs(directory, exist_ok=True), directory)
-        tree = self._made(lambda: tempfile.mkdtemp(prefix=f"{self.tool}.", dir=directory), "a worktree directory")
-        os.rmdir(tree)
+        tree = self._made(lambda: self.files.new_directory(directory, f"{self.tool}."), "a worktree directory")
+        self.files.remove_tree(tree)  # only its name is wanted: git makes the worktree there
         self.tree = tree
-        if self.git("worktree", "add", "-q", "--detach", tree, self.head) is None:
-            raise Failed(f"cannot make a worktree at {self.head}")
+        self.add_worktree()
         self._overlay()
-        # the caller's build is the nearest seed when it is at the head; sbt-warm's own choice (the newest main build)
-        if not self.env.get("KINOWO_SBT_WARM_SEED") and self.git("rev-parse", "HEAD") == self.head:
-            self.env["KINOWO_SBT_WARM_SEED"] = self.repo
-        self.started = time.monotonic()
+        seed = build_seed(self.env.get("KINOWO_SBT_WARM_SEED"), self.git("rev-parse", "HEAD"), self.head, self.repo)
+        if seed is not None:
+            self.env["KINOWO_SBT_WARM_SEED"] = seed
+        self.started = self.clock()
+
+    def add_worktree(self) -> None:
+        if self.git("worktree", "add", "-q", "--detach", self.tree, self.head) is None:
+            raise Failed(f"cannot make a worktree at {self.head}")
 
     def commit(self, ref: str) -> str:
         sha = self.git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
@@ -173,11 +174,11 @@ class TouchedTree:
 
     def _out(self, keep: str) -> str:
         if keep:
-            self._made(lambda: os.makedirs(keep, exist_ok=True), keep)
+            self._made(lambda: self.files.make_directories(keep), keep)
             return os.path.abspath(keep)
         self.out_temporary = True
         temporary = self.env.get("TMPDIR") or "/tmp"
-        return self._made(lambda: tempfile.mkdtemp(prefix=f"{self.tool}.", dir=temporary), "a work directory")
+        return self._made(lambda: self.files.new_directory(temporary, f"{self.tool}."), "a work directory")
 
     @staticmethod
     def _made(make: Callable[[], object], what: str) -> str:
@@ -189,20 +190,33 @@ class TouchedTree:
     def _overlay(self) -> None:
         for relative in OVERLAY:
             try:
-                os.makedirs(os.path.dirname(os.path.join(self.tree, relative)), exist_ok=True)
-                shutil.copy(os.path.join(self.tools, relative), os.path.join(self.tree, relative))
+                self.files.copy_file(os.path.join(self.tools, relative), os.path.join(self.tree, relative))
             except OSError:
                 raise Failed(f"cannot lay {relative} over the worktree") from None
 
     def close(self) -> None:
-        if self.tree and os.path.isdir(self.tree):
-            if not self.env.get("KINOWO_TOUCHED_SBT"):
-                self.runner.run(Command([self.script("sbt-warm"), "--stop"], self.env, log=os.devnull,
-                                        cwd=self.tree, closed_stdin=True, timeout=STOP_BOUND))
+        plan = closing(self.tree, self.files.is_dir(self.tree), self.env.get("KINOWO_TOUCHED_SBT"), self.out_temporary,
+                       self.out)
+        self.stop_sbt(plan.stop_sbt)
+        self.remove_worktree(plan.remove_worktree)
+        self.remove_out(plan.remove_out)
+
+    def remove_out(self, wanted: bool) -> None:
+        if wanted:
+            self.files.remove_tree(self.out)
+
+    def stop_sbt(self, wanted: bool) -> None:
+        if wanted:
+            self.run_stop()
+
+    def run_stop(self) -> None:
+        self.runner.run(Command([self.script("sbt-warm"), "--stop"], self.env, log=os.devnull, cwd=self.tree,
+                                closed_stdin=True, timeout=STOP_BOUND))
+
+    def remove_worktree(self, wanted: bool) -> None:
+        if wanted:
             self.git("worktree", "remove", "--force", self.tree)
             self.git("worktree", "prune")
-        if self.out_temporary and self.out:
-            shutil.rmtree(self.out, ignore_errors=True)
 
     def git(self, *args: str) -> Optional[str]:
         """git in the repository: its stdout stripped, None when it failed."""
@@ -230,8 +244,7 @@ class TouchedTree:
     def fail_with_log(self, log: str, lines: int, message: str) -> NoReturn:
         """The log's last `lines` lines on stderr, then Failed(message)."""
         try:
-            with open(log, errors="replace") as f:
-                sys.stderr.write("".join(f.readlines()[-lines:]))
+            sys.stderr.write("".join(self.files.read_text(log, errors="replace").splitlines(keepends=True)[-lines:]))
         except OSError:
             pass
         raise Failed(message)
@@ -247,18 +260,25 @@ class TouchedTree:
         return done.stdout
 
     def methods(self) -> bool:
+        paths = self.changed_paths()
+        return bool(paths) and self.touched_among(paths)
+
+    def changed_paths(self) -> str:
+        """out/paths.txt: the range's changed production sources, as scripts/touched_methods.py names them."""
         paths = self.touched_methods("cannot read the range's changed sources", "paths", self.base, self.head,
                                      "--repo", self.repo)
-        _write(self.at("paths.txt"), paths)
-        if not paths:
-            return False
+        self.files.write_text(self.at("paths.txt"), paths)
+        return paths
+
+    def touched_among(self, paths: str) -> bool:
+        """out/touched.tsv: the touched methods of `paths`' sources; whether there are any."""
         command = f"quality/runMain quality.MethodSpans --root {self.tree} --out {self.at('spans.tsv')} " + \
             " ".join(paths.split())
         if self.sbt(self.at("spans.log"), [command], self.tools) != 0:
             self.fail_with_log(self.at("spans.log"), 20, f"quality.MethodSpans failed (log: {self.at('spans.log')})")
         touched = self.touched_methods("cannot meet the range's hunks with the method spans", "touched", self.base,
                                        self.head, "--spans", self.at("spans.tsv"), "--repo", self.repo)
-        _write(self.at("touched.tsv"), touched)
+        self.files.write_text(self.at("touched.tsv"), touched)
         return bool(touched)
 
     def specs(self) -> None:
@@ -267,7 +287,7 @@ class TouchedTree:
             self.fail_with_log(log, 20, f"the reaching specs' selection failed (log: {log})")
 
     def touched_rows(self) -> List[List[str]]:
-        return [row.split("\t") for row in _lines(self.at("touched.tsv"))]
+        return [row.split("\t") for row in self.lines("touched.tsv")]
 
     def modules(self) -> List[str]:
         """The modules of the touched methods, sorted."""
@@ -275,16 +295,41 @@ class TouchedTree:
 
     def reaching_specs(self) -> List[Tuple[str, str]]:
         """(module, spec class) of every spec reaching a touched method, in specs.txt's order."""
-        return [(words[0], words[1] if len(words) > 1 else "") for words in map(str.split, _lines(self.at("specs.txt")))]
+        return [(words[0], words[1] if len(words) > 1 else "") for words in map(str.split, self.lines("specs.txt"))]
+
+    def lines(self, name: str) -> List[str]:
+        """The non-blank lines of a file of the work directory."""
+        return [line for line in self.files.read_text(self.at(name)).splitlines() if line.strip()]
 
     def finish(self, report: str, notes: Sequence[str]) -> int:
         """The report, the notes and the run's time printed, and kept as report.md."""
         text = report + "".join(f"{note}\n" for note in notes) + \
-            f"{self.tool}: {int(time.monotonic() - self.started)} s\n"
+            f"{self.tool}: {int(self.clock() - self.started)} s\n"
         sys.stdout.write(text)
         sys.stdout.flush()
-        _write(self.at("report.md"), text)
+        self.files.write_text(self.at("report.md"), text)
         return 0
+
+
+@dataclass(frozen=True)
+class Closing:
+    """What closing a touched tree removes."""
+    stop_sbt: bool
+    remove_worktree: bool
+    remove_out: bool
+
+
+def closing(worktree: str, is_directory: bool, sbt_override: Optional[str], out_temporary: bool, out: str) -> Closing:
+    """The steps of `close`: the worktree's sbt server stopped (unless a test's sbt stands in) before the worktree goes, and
+    a temporary work directory removed."""
+    made = bool(worktree) and is_directory
+    return Closing(made and not sbt_override, made, out_temporary and bool(out))
+
+
+def build_seed(seeded: Optional[str], checkout_head: Optional[str], head: str, repo: str) -> Optional[str]:
+    """The first compile's seed: the caller's build when it is at the range's head and none is named already, else
+    sbt-warm's own choice (the newest main build; None here)."""
+    return repo if not seeded and checkout_head == head else None
 
 
 def run_sbt(runner: Runner, env: Dict[str, str], directory: str, log: str, commands: Sequence[str]) -> int:
@@ -324,16 +369,6 @@ def quoted(items: Sequence[str]) -> str:
 
 def is_number(text: str, pattern: str = r"[0-9]+") -> bool:
     return re.fullmatch(pattern, text) is not None
-
-
-def _lines(path: str) -> List[str]:
-    with open(path) as f:
-        return [line.rstrip("\n") for line in f if line.strip()]
-
-
-def _write(path: str, text: str) -> None:
-    with open(path, "w") as f:
-        f.write(text)
 
 
 if __name__ == "__main__":
