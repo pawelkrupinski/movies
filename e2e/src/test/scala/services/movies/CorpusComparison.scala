@@ -7,7 +7,7 @@ import models.StoredMovieRecord
 import controllers.FilmSchedule
 import models.Showtime
 
-import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.Semaphore
 import scala.collection.mutable
 
 /** One replay pass's whole-corpus result — the three axes an order dependency can
@@ -23,7 +23,7 @@ final case class ReplayCorpus(
  * Folds each concurrent replay pass into a comparison against the first pass to
  * arrive, so the heap holds the baseline corpus and AT MOST ONE other.
  *
- * WHY A LOCK, in a suite whose whole point is to fan the passes out. The passes
+ * WHY A ONE-PERMIT SEMAPHORE, in a suite whose whole point is to fan the passes out. The passes
  * must stay concurrent: three serial whole-corpus replays do not fit the United
  * States' six-hour job, and its scrape-and-fold alone is ~3 hours per pass. But
  * the heap goes somewhere else entirely. A pass allocates its corpus only in its
@@ -45,7 +45,7 @@ final case class ReplayCorpus(
  *
  * Serialising only the TAIL keeps the fan-out where it pays and costs a reload
  * plus a diff per pass — seconds against hours — while never holding more than
- * two corpora. `materialise` runs INSIDE the lock for exactly that reason: it is
+ * two corpora. `materialise` runs INSIDE the permit for exactly that reason: it is
  * the allocation, so running it outside would put every pass's corpus in heap at
  * once again and leave only the cheap part serialised.
  *
@@ -57,11 +57,11 @@ final case class ReplayCorpus(
  */
 final class CorpusComparison {
 
-  // A lock, not an atomic: the invariant is "at most one pass's corpus beside the baseline in heap", i.e. materialise + diff run
-  // one at a time -- a compute-bound section no atomic or queue expresses more simply.
-  private val lock = new ReentrantLock()
+  // A one-permit Semaphore: the invariant is "at most one pass's corpus beside the baseline in heap", i.e. materialise + diff run
+  // one at a time.
+  private val onePass = new Semaphore(1)
   private val baseline = new AtomicReference[Option[(Int, ReplayCorpus)]](None)
-  private val found = mutable.ListBuffer.empty[String]
+  private val found = new AtomicReference[Vector[String]](Vector.empty)
   private val submitted = new AtomicInteger(0)
   /** How many passes were folded in. No divergence between fewer passes than were replayed is no claim about the
    *  missing ones: the caller holds this to the number it started, so the comparison cannot pass on passes that never
@@ -70,22 +70,25 @@ final class CorpusComparison {
 
   /** Materialise pass `pass`'s corpus and fold it into the comparison. The first
    *  caller in becomes the baseline and is retained; every later one is compared
-   *  and dropped before the lock is released.
+   *  and dropped before the permit is released.
    *
    *  Which pass gets to be the baseline is whichever finishes first, not pass 0.
    *  The claim is that all `Passes` are identical, and that is symmetric — but the
    *  clue has to name the pair it actually compared, so the labels carry the real
    *  pass numbers and the caller quotes the seeds beside them. */
   def submit(pass: Int)(materialise: () => ReplayCorpus): Unit = {
-    lock.lock()
+    onePass.acquire()
     try {
       val corpus = materialise()
       submitted.addAndGet(1)
       baseline.get match {
         case None                   => baseline.set(Some(pass -> corpus))
-        case Some((base, baseCorpus)) => found ++= diff(base, baseCorpus, pass, corpus)
+        case Some((base, baseCorpus)) =>
+          val differences = diff(base, baseCorpus, pass, corpus) // computed once, outside the atomic update
+          found.updateAndGet(_ ++ differences)
+          ()
       }
-    } finally lock.unlock()
+    } finally onePass.release()
   }
 
   /** The corpus every other pass was compared against — the caller's handle for
@@ -94,10 +97,7 @@ final class CorpusComparison {
     baseline.get.map(_._2).getOrElse(throw new IllegalStateException("no replay pass was submitted"))
 
   /** One entry per axis per diverging pass, ready to go straight into a clue. */
-  def divergences: List[String] = {
-    lock.lock()
-    try found.toList finally lock.unlock()
-  }
+  def divergences: List[String] = found.get.toList
 
   private def diff(base: Int, baseCorpus: ReplayCorpus, pass: Int, corpus: ReplayCorpus): Seq[String] = {
     val a = s"pass$base"

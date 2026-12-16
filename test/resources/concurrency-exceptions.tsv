@@ -7,3 +7,11 @@
 # limit (a rise refused, a fall lowering it, a file within the rule striking its row). A row added or loosened needs
 # `Design: <why>` in its commit's final trailer block; the weekly list shows every row added.
 #   <lock-use|volatile-use|thread-new><TAB><file><TAB><added YYYY-MM-DD><TAB><role>: <why><TAB><uses>
+lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	2026-12-16	in-memory store unique index: a scan of every held document then a put must be one step, and every other write path (take, delete, expiry) would need a side index of claims kept in step; no atomic map expresses a cross-document uniqueness check	1
+lock-use	testkit/src/main/scala/tools/LogCapture.scala	2026-12-16	test log capture: a ReentrantReadWriteLock lets many captures run together while a context reset or stop runs alone; shared versus exclusive has no atomic or queue form	1
+thread-new	common/src/main/scala/tools/DaemonExecutors.scala	2026-12-16	executor adapter: the ThreadFactory behind every daemon pool and virtual-thread executor must build the threads itself, as no pool exists beneath the pools it makes	3
+thread-new	common/src/main/scala/tools/TempDirectories.scala	2026-12-16	JVM shutdown hook: Runtime.addShutdownHook accepts only a Thread, so the cleanup of live temp directories needs one	1
+thread-new	web/src/page/scala/tools/FixtureServerMain.scala	2026-12-16	fixture shutdown hook: the page-test fixture server's Runtime.addShutdownHook accepts only a Thread, no executor can stand in	1
+thread-new	worker/src/main/scala/modules/WorkerMain.scala	2026-12-16	worker shutdown hook: Runtime.addShutdownHook accepts only a Thread, it runs the drain and shutDown sequence at SIGTERM	1
+thread-new	testkit/src/main/scala/tools/DedicatedThreads.scala	2026-12-16	test thread adapter: the one place a spec asks for a raw daemon thread it must start, interrupt or join itself, which an executor would hide	1
+thread-new	testkit/src/main/scala/tools/ThreadLeaks.scala	2026-12-16	thread-leak probe: only a raw Thread can be placed in a ThreadGroup of its own, which is how the threads a body leaks are told apart; an executor offers no group	1

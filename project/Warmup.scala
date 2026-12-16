@@ -1,5 +1,7 @@
 import play.sbt.PlayRunHook
 
+import java.util.concurrent.CompletableFuture
+
 import scala.util.Try
 
 /**
@@ -23,8 +25,8 @@ import scala.util.Try
 object Warmup {
   def apply(): PlayRunHook = new PlayRunHook {
     override def afterStarted(): Unit = {
-      // The sbt build has no executor adapter; one daemon thread fires a single warm-up request.
-      Thread.ofPlatform().daemon().name("play-eager-warmup").start(() => {
+      // The sbt build has no executor adapter; the common pool's daemon worker fires a single warm-up request.
+      CompletableFuture.runAsync(() => {
         // Give the listener a moment to be fully ready (small race
         // against the `Listening for HTTP` log line).
         Thread.sleep(500)
