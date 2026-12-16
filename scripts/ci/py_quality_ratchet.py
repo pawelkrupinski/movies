@@ -2,7 +2,9 @@
 """THE PYTHON QUALITY RATCHET (the pre-push `pyquality` check; CLAUDE.md, "Code quality ratchets"): the repository's
 Python tools' measures (scripts/py-quality-report --check: every `.py` and extension-less Python tool under HELD_ROOTS:
 scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, android/scripts/, ios/scripts/) may not grow past test/resources/py-quality-baseline.tsv -- the JS/TS ratchet's model and engine
-(baseline_ratchet.py), each kind under the Scala ratchet's own trailer, strict pyright's error count under `Typing:`:
+(baseline_ratchet.py). NO trailer adds or raises a row any more (the owner, 2026-12-16: "fix all or exempt with reason"): a
+key kept on purpose is a dated row of test/resources/quality-exceptions.tsv (quality_ratchet.QUALITY_EXCEPTIONS), whose commit
+carries the kind's trailer below; the rows here only fall:
 
   Complexity:   cognitive, cyclomatic, inner-defs     <file>:<function>[#n] (no line: an edit above never re-keys it)
   Length:       method-lines <file>:<function>[#n], file-lines <file>
@@ -38,6 +40,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
+import quality_ratchet  # noqa: E402  (the quality exceptions' table, shared by every language)
 import ci_machine  # noqa: E402
 
 BASELINE = "test/resources/py-quality-baseline.tsv"
@@ -52,6 +55,7 @@ TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Coupling": ("cycle",),
     "Typing": (DEBT,),
 }
+KINDS = tuple(kind for kinds in TRAILERS.values() for kind in kinds)  # every trailer's kind: a kept key is a quality-exceptions row
 DEBT_RULES = ("reportUnknown", "reportMissingParameterType", "reportMissingTypeArgument")
 
 
@@ -72,12 +76,12 @@ HEADER = """# THE PYTHON QUALITY BASELINE (scripts/py-quality-report --update wr
 #   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
 #   family <file>:<Root> (every family of implementations: its score), family-clones / -concepts / -bypass / -over-limit /
 #     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
-# A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other and the family kinds, which no
-# commit admits. Self-tests are reported, not held."""
-HINT = ("Split the function or file, extract the clone, cut the import, type it -- or record it: scripts/py-quality-report"
-        " --update, committed with the kind's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling:`, `Typing:"
-        " <why>`) in the commit message's final trailer block. A `pyright-other` error (any strict rule but the annotation debt)"
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a key kept on
+# purpose is a dated row of test/resources/quality-exceptions.tsv (its kind's trailer on the commit adding it; a family's:
+# family-exceptions.tsv). Self-tests are reported, not held."""
+HINT = ("Split the function or file, extract the clone, cut the import, type it -- or keep it as a dated, specific row of"
+        " test/resources/quality-exceptions.tsv (its commit carrying the kind's trailer: `Complexity:`, `Length:`, `Duplication:`,"
+        " `Coupling:`, `Typing: <why>`); no trailer adds a baseline row. A `pyright-other` error (any strict rule but the annotation debt)"
         " is fixed, never recorded: no trailer admits it. Nor does one admit a `family` row or its smells: review the family as one"
         " (scripts/family-report --language py, scripts/ratchet-explain family <root>) -- one shared base, the fake sharing the"
         " real logic, each repeated helper folded -- or keep it on purpose with a dated row of test/resources/family-exceptions.tsv.")
@@ -94,7 +98,8 @@ SPEC = baseline_ratchet.Spec(
     title="PYTHON QUALITY", tool="py quality", baseline=BASELINE, header=HEADER, hint=HINT,
     update_command="scripts/py-quality-report --update",
     held_rows="held rows past a limit; self-tests reported, not held", trailers=TRAILERS, held=held,
-    unadmitted=(OTHER,) + FAMILY_KINDS,  # no trailer admits a pyright-other or family row: "fix it", whatever the commit says
+    unadmitted=(OTHER,) + FAMILY_KINDS + KINDS,  # no trailer admits any rise (2026-12-16): fixed, or a dated quality-exceptions row
+    exceptions=quality_ratchet.QUALITY_EXCEPTIONS, exception_owns=quality_ratchet.owner("py"),
     fresh=baseline_ratchet.new_family_within_limit, records_every_row=baseline_ratchet.FAMILY_KINDS)  # every family recorded; a new one within the limit admitted
 
 

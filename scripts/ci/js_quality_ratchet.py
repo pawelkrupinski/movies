@@ -34,6 +34,7 @@ from typing import Dict, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
+import quality_ratchet  # noqa: E402  (the quality exceptions' table, shared by every language)
 import ci_machine  # noqa: E402
 
 BASELINE = "test/resources/js-quality-baseline.tsv"
@@ -45,6 +46,7 @@ TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Coupling": ("cycle",),
 }
 FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # families.KINDS
+TRAILER_KINDS = tuple(kind for kinds in TRAILERS.values() for kind in kinds)
 HEADER = """# THE JS/TS QUALITY BASELINE (scripts/js-quality-report --update writes it; scripts/ci/js_quality_ratchet.py holds
 # every push touching production JS/TS to it). Every production function, file, clone set, module and directory
 # (scripts/js-quality/ratchet-areas.tsv: web/src/main/assets/js, infra/version-dashboard/src) past a limit, frozen:
@@ -55,12 +57,12 @@ HEADER = """# THE JS/TS QUALITY BASELINE (scripts/js-quality-report --update wri
 #   cycle <member>|<member>...                                                  Coupling:
 #   family <file>:<Root> (every family of implementations: its score), family-clones / -concepts / -bypass / -over-limit /
 #     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
-# A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), the family kinds in none. Tests and scripts are
-# reported, not held."""
-HINT = ("Split the function or file, extract the clone, cut the dependency -- or record it: scripts/js-quality-report"
-        " --update, committed with the kind's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling: <why>`)"
-        " in the commit message's final trailer block. No trailer admits a `family` row or its smells: review the family as one"
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a key kept on
+# purpose is a dated row of test/resources/quality-exceptions.tsv (its kind's trailer on the commit adding it; a family's:
+# family-exceptions.tsv). Tests and scripts are reported, not held."""
+HINT = ("Split the function or file, extract the clone, cut the dependency -- or keep it as a dated, specific row of"
+        " test/resources/quality-exceptions.tsv (its commit carrying the kind's trailer: `Complexity:`, `Length:`,"
+        " `Duplication:`, `Coupling: <why>`); no trailer adds a baseline row. No trailer admits a `family` row or its smells: review the family as one"
         " (scripts/family-report --language js, scripts/ratchet-explain family <root>) or keep it on purpose with a dated row of"
         " test/resources/family-exceptions.tsv.")
 
@@ -77,7 +79,8 @@ def spec(production: Tuple[str, ...]) -> baseline_ratchet.Spec:
         update_command="scripts/js-quality-report --update",
         held_rows="production rows past a limit; tests and scripts reported, not held", trailers=TRAILERS,
         held=lambda p: p.startswith(production) or p + "/" in production,
-        unadmitted=FAMILY_KINDS,  # no trailer admits a family row: "fix it", whatever the commit says
+        unadmitted=FAMILY_KINDS + TRAILER_KINDS,  # no trailer admits any rise (2026-12-16): fixed, or a dated quality-exceptions row
+        exceptions=quality_ratchet.QUALITY_EXCEPTIONS, exception_owns=quality_ratchet.owner("js"),
         fresh=baseline_ratchet.new_family_within_limit, records_every_row=baseline_ratchet.FAMILY_KINDS)  # every family recorded; a new one within the limit admitted
 
 

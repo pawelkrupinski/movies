@@ -1,7 +1,8 @@
 """THE DECLARATIVE-CONFIG QUALITY RATCHETS (the pre-push `configquality` check; CLAUDE.md, "Design rules": every language
 but bash is ratcheted on the one limits table). Nix, Terraform and the Twirl templates' markup have no function to measure
 (their `<script>`s are production JS, held by the JS/TS ratchet), so they are held to what a declarative file can grow
-past -- the Python and JS/TS ratchets' engine (baseline_ratchet.py), each kind under the Scala ratchet's trailer:
+past -- the Python and JS/TS ratchets' engine (baseline_ratchet.py); no trailer adds a row (2026-12-16), a key kept on
+purpose is a dated row of test/resources/quality-exceptions.tsv, its commit carrying the kind's trailer:
 
   Length:       file-lines <file>
   Duplication:  copies <file>|<file>... (the copies of every clone group spanning exactly those files), clone-tokens
@@ -16,6 +17,7 @@ from typing import Dict, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
+import quality_ratchet  # noqa: E402  (the quality exceptions' table, shared by every language)
 
 TRAILERS: Dict[str, Tuple[str, ...]] = {"Length": ("file-lines",), "Duplication": ("copies", "clone-tokens")}
 KINDS = tuple(kind for kinds in TRAILERS.values() for kind in kinds)
@@ -31,18 +33,20 @@ def header(language: str) -> str:
 # test/resources/design-rules.tsv, frozen:
 #   file-lines <file>                                                           Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
-# A row may only fall, and the push making a fall records it (--update, no trailer); a row added or raised, or a limit
-# raised, lands only in a commit carrying its kind's trailer (CLAUDE.md, "Design rules")."""
+# A row may only fall, and the push making a fall records it (--update, no trailer); NO trailer adds or raises one, nor a
+# limit (2026-12-16): a key kept on purpose is a dated row of test/resources/quality-exceptions.tsv."""
 
 
-HINT = ("Split the file, extract the clone -- or record it: scripts/config-quality-report --update, committed with"
-        " the kind's trailer (`Length:`, `Duplication: <why>`) in the commit message's final trailer block.")
+HINT = ("Split the file, extract the clone -- or keep it as a dated, specific row of test/resources/quality-exceptions.tsv"
+        " (its commit carrying the kind's trailer: `Length:`, `Duplication: <why>`); no trailer adds a baseline row.")
 
 
 def spec(language: str) -> baseline_ratchet.Spec:
     return baseline_ratchet.Spec(
         held=lambda part: True, trailers=TRAILERS, held_rows="every file past a limit", update_command=UPDATE, hint=HINT,
-        header=header(language), baseline=BASELINES[language], tool=f"{language} quality", title=f"{language.upper()} QUALITY")
+        header=header(language), baseline=BASELINES[language], tool=f"{language} quality", title=f"{language.upper()} QUALITY",
+        unadmitted=KINDS,  # no trailer admits a rise (2026-12-16)
+        exceptions=quality_ratchet.QUALITY_EXCEPTIONS, exception_owns=quality_ratchet.owner(language))
 
 
 SPECS = {language: spec(language) for language in BASELINES}

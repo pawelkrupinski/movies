@@ -1,7 +1,8 @@
 """THE SWIFT AND KOTLIN QUALITY RATCHETS (the pre-push `mobilequality` check; CLAUDE.md, "Code quality ratchets": every
 language but bash is ratcheted on the one limits table, test/resources/design-rules.tsv): the iOS app's Swift (ios/) and
 the Android app's Kotlin (android/), measured by scripts/mobile-quality-report (pinned lizard), may not grow past their
-baselines -- the Python and JS/TS ratchets' engine (baseline_ratchet.py), each kind under the Scala ratchet's trailer:
+baselines -- the Python and JS/TS ratchets' engine (baseline_ratchet.py); no trailer adds a row (2026-12-16), a key kept on
+purpose is a dated row of test/resources/quality-exceptions.tsv, its commit carrying the kind's trailer:
 
   Complexity:   cognitive, cyclomatic                 <file>:<function>[#n]
   Length:       method-lines <file>:<function>[#n], file-lines <file>
@@ -18,6 +19,7 @@ from typing import Dict, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
+import quality_ratchet  # noqa: E402  (the quality exceptions' table, shared by every language)
 
 TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Complexity": ("cognitive", "cyclomatic"),
@@ -46,19 +48,20 @@ def header(language: str) -> str:
 #   cognitive / cyclomatic <file>:<function>[#n]                                Complexity:
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
-# A row may only fall, and the push making a fall records it (--update, no trailer); a row added or raised, or a limit
-# raised, lands only in a commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets")."""
+# A row may only fall, and the push making a fall records it (--update, no trailer); NO trailer adds or raises one, nor a
+# limit (2026-12-16): a key kept on purpose is a dated row of test/resources/quality-exceptions.tsv."""
 
 
 def spec(language: str) -> baseline_ratchet.Spec:
     return baseline_ratchet.Spec(
         title=f"{language.upper()} QUALITY", tool=f"{language} quality", baseline=BASELINES[language],
         header=header(language),
-        hint=("Split the function or file, extract the clone -- or record it: scripts/mobile-quality-report --update,"
-              " committed with the kind's trailer (`Complexity:`, `Length:`, `Duplication: <why>`) in the commit"
-              " message's final trailer block."),
+        hint=("Split the function or file, extract the clone -- or keep it as a dated, specific row of"
+              " test/resources/quality-exceptions.tsv (its commit carrying the kind's trailer: `Complexity:`, `Length:`,"
+              " `Duplication: <why>`); no trailer adds a baseline row."),
         update_command=UPDATE, held_rows="production rows past a limit; tests reported, not held", trailers=TRAILERS,
-        held=lambda part: held(language, part))
+        held=lambda part: held(language, part), unadmitted=KINDS,  # no trailer admits a rise (2026-12-16)
+        exceptions=quality_ratchet.QUALITY_EXCEPTIONS, exception_owns=quality_ratchet.owner(language))
 
 
 SPECS = {language: spec(language) for language in BASELINES}

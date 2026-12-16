@@ -216,18 +216,6 @@ class JsQualityRatchetTest(ScratchRepositoryCase):
 
     # ── a grown baseline and its trailer ──
 
-    def test_a_grown_baseline_without_a_trailer_fails(self):
-        grown = rows(f"cognitive\t{WEB}/c.js:filter\t12")
-        head = self.commit({BASELINE: grown}, "a hairy filter")
-        self.assert_fails(grown, "THE JS/TS QUALITY BASELINE GREW", "no `Complexity: <why>` trailer",
-                          f"cognitive {WEB}/c.js:filter raised <=10 -> 12", rng=f"{self.base}..{head}")
-
-    def test_a_trailer_admits_a_rise(self):
-        grown = rows(f"cognitive\t{WEB}/c.js:filter\t12")
-        head = self.commit({BASELINE: grown}, "a hairy filter\n\nComplexity: the URL grammar's one parser\n"
-                                              "Co-Authored-By: A <a@b.c>")
-        self.assert_passes(grown, rng=f"{self.base}..{head}")
-
     def test_a_family_rise_is_refused_whatever_trailer_the_commit_carries(self):
         """A family of implementations (scripts/lib/family_measure/families.py) only falls: no trailer admits a rise (2026-12-15)."""
         family = f"family\t{DASH}/port.ts:Fetch\t30\nfamily-clones\t{DASH}/port.ts:Fetch\t1"
@@ -251,20 +239,24 @@ class JsQualityRatchetTest(ScratchRepositoryCase):
                           f"family {DASH}/other.ts:Sink: 21, past the limit 20 (no baseline row)")
         self.assert_fails(rows(), f"family {DASH}/port.ts:Fetch 12 -> within the limit", "UNRECORDED")
 
-    def test_each_kind_needs_its_own_trailer(self):
-        grown = rows(f"cycle\t{WEB}/c.js|{WEB}/d.js\t2")
-        head = self.commit({BASELINE: grown}, "a cycle\n\nComplexity: not the coupling one")
-        self.assert_fails(grown, "no `Coupling: <why>` trailer", f"cycle {WEB}/c.js|{WEB}/d.js raised <=0 -> 2",
-                          rng=f"{self.base}..{head}")
-        head = self.commit({BASELINE: grown + "\n"}, "the cycle again\n\nCoupling: auth and overlays share one modal")
-        self.assert_fails(grown, "no `Coupling: <why>` trailer", rng=f"{self.base}..{head}")  # the first commit's rise
-        self.assert_passes(grown, rng=f"{head}~1..{head}")
+    def test_no_trailer_admits_a_new_row(self):
+        """THE NEW-CODE RULE (the owner, 2026-12-16: "fix all or exempt with reason"): `Complexity:`, `Length:`, `Coupling:` no
+        longer admit a baseline row."""
+        for grown, trailer in ((rows(f"cognitive\t{WEB}/c.js:filter\t12"), "Complexity: the URL grammar's one parser"),
+                               (rows(f"method-lines\t{WEB}/c.js:build\t60"), "Length: the panel's one template"),
+                               (rows(f"cycle\t{WEB}/c.js|{WEB}/d.js\t2"), "Coupling: auth and overlays share one modal")):
+            with self.subTest(trailer=trailer):
+                before = self.commit({"README": trailer}, "before")
+                head = self.commit({BASELINE: grown}, f"a rise\n\n{trailer}\nCo-Authored-By: A <a@b.c>")
+                self.assert_fails(grown, "THE JS/TS QUALITY BASELINE GREW", "no trailer admits a rise", rng=f"{before}..{head}")
+                self.commit({BASELINE: ROWS}, "back")
 
-    def test_a_trailer_outside_the_final_block_does_not_count(self):
-        grown = rows(f"method-lines\t{WEB}/c.js:build\t60")
-        head = self.commit({BASELINE: grown}, "a long builder\n\nLength: the panel's one template\n\n"
-                                              "Co-Authored-By: A <a@b.c>")
-        self.assert_fails(grown, "no `Length: <why>` trailer", "not in the final trailer block", rng=f"{self.base}..{head}")
+    def test_a_quality_exception_row_admits_a_new_function_up_to_its_limit(self):
+        table = (f"cognitive\t{WEB}/c.js:filter\t2026-12-16\tURL grammar: the one parser of the filter pill's query grammar\t12\n"
+                 "cognitive\tscripts/x.py:f\t2026-12-16\tstate machine: a Python tool's own table of states\t30\n")
+        self.commit({"test/resources/quality-exceptions.tsv": table}, "keep the parser")
+        self.assert_passes(rows(f"cognitive\t{WEB}/c.js:filter\t12"))
+        self.assert_fails(rows(f"cognitive\t{WEB}/c.js:filter\t13"), "past its exemption's limit 12")
 
     def test_a_raised_limit_is_growth(self):
         raised = rows("limit\tmethod-lines\t60", drop=("limit\tmethod-lines",))

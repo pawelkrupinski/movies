@@ -134,6 +134,7 @@ PYTHON_TREES = ("scripts/*", ".github/scripts/*", "infra/bin/*", "infra/nix/bin/
 PY_QUALITY = tuple(tree + ".py" for tree in PYTHON_TREES) + (
     "test/resources/py-quality-baseline.tsv", "scripts/py-quality/*", "scripts/py-quality-report",
     "test/resources/design-rules.tsv", "test/resources/design-baseline.tsv", "test/resources/design-exemptions.tsv",
+    "test/resources/quality-exceptions.tsv",
     "pyrightconfig.json")
 
 

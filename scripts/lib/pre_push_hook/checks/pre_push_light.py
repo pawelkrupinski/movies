@@ -42,7 +42,7 @@ def design_rules(c: Check, language: str) -> int:
     """The general design rules over a language (scripts/design-rules: names, fan-out, distance, layers, the lint), and the rows of
     its families kept on purpose (family_exceptions.py)."""
     return worst(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", language, *c.range_args()],
-                       out=STDERR) for tool in ("naming_lint.py", "design_check.py", "family_exceptions.py"))
+                       out=STDERR) for tool in ("naming_lint.py", "design_check.py", "family_exceptions.py", "quality_exception_rows.py"))
 
 
 
@@ -292,7 +292,8 @@ def mobilequality(c: Check) -> int:
     if not c.holds("-x", "scripts/mobile-quality-report"):
         c.say.warn("mobilequality: this tree has no scripts/mobile-quality-report: nothing to measure")
         return 0
-    return int(c.run(["scripts/mobile-quality-report", "--check", *c.range_args()], out=STDERR) != 0)
+    return worst([c.run(["scripts/mobile-quality-report", "--check", *c.range_args()], out=STDERR),
+                  c.run(["python3", "scripts/design-rules/quality_exception_rows.py", "check", *c.range_args()], out=STDERR)])
 
 
 def python_report(c: Check, name: str, script: str) -> int:

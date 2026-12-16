@@ -177,5 +177,30 @@ class PyQualityRatchetFamilyTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
 
 
+class PyQualityNewCodeTest(PyQualityRatchetFamilyTest):
+    """THE NEW-CODE RULE (the owner, 2026-12-16: "fix all or exempt with reason"): no trailer -- `Complexity:`, `Typing:` included
+    -- adds a row to the baseline; a key kept on purpose is a dated row of quality-exceptions.tsv, held to its limit."""
+
+    def test_a_trailer_no_longer_admits_a_complexity_or_annotation_debt_row(self) -> None:
+        for row, trailer in (("cognitive\tscripts/tool.py:main\t14\n", "Complexity: the one state machine"),
+                             ("pyright\tscripts/tool.py\t13\n", "Typing: the json module's untyped answers")):
+            with self.subTest(trailer=trailer):
+                grown = self.FAMILY + row
+                self.write(BASELINE, grown)
+                scratch_git(self.repo, "commit", "-qam", f"a rise\n\n{trailer}\nCo-Authored-By: A <a@b.c>")
+                done = self.check(grown, "--range", "HEAD~1..HEAD")
+                self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+                self.assertIn("no trailer admits a rise", done.stdout)
+                self.write(BASELINE, self.FAMILY)
+                scratch_git(self.repo, "commit", "-qam", "back")
+
+    def test_a_quality_exception_row_holds_the_key_to_its_limit(self) -> None:
+        self.write("test/resources/quality-exceptions.tsv",
+                   "pyright\tscripts/tool.py\t2026-12-16\tjson reader: decodes the untyped answers of the json module\t13\n")
+        self.assertEqual(0, self.check(self.FAMILY + "pyright\tscripts/tool.py\t13\n").returncode)
+        done = self.check(self.FAMILY + "pyright\tscripts/tool.py\t14\n")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("past its exemption's limit 13", done.stdout)
+
 if __name__ == "__main__":
     unittest.main()
