@@ -17,7 +17,8 @@ from harness import cli_harness  # noqa: E402
 from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa: E402
 from governor.jvm_gate import (SLOT_FD, FileLock, Governor, Host, JvmGate, admit_argv, gov_job, governed_width,  # noqa: E402
                                granted_cores, lock_busy, open_descriptors, slot_directory, stdio_for, whole)
-from governor.jvm_memory import Clock, MemoryGate, SlotWait, holder_label  # noqa: E402
+from governor.jvm_memory import (Clock, MachineReads, MemoryGate, SlotWait, free_gb_of, holder_label,  # noqa: E402
+                                 number_printed, paged_gb_of)
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from seams.tool_locks import GateFiles  # noqa: E402
 
@@ -102,7 +103,7 @@ class Case(unittest.TestCase):
              files: Optional[Files] = None) -> JvmGate:
         host = Host(self.env, os.getpid(), system, self.work, lambda: self.work, self.said.append)
         governor = Governor(host, commands or FakeCommands())
-        memory = MemoryGate(self.env, Clock(lambda _s: None), self.said.append, lambda: False, system)
+        memory = MemoryGate(self.env, Clock(lambda _s: None), self.said.append, lambda: False, system, MachineReads())
         slots = os.path.join(self.work, "slots")
         disk = files or Files(LocalDisk(), self.work)
         return JvmGate(host, governor, memory, SlotWait(memory, slots, disk), slots, GateFiles(),
@@ -437,6 +438,65 @@ class MeterTest(unittest.TestCase):
         meter.start()
         self.assertEqual(7, meter.stop())
         self.assertEqual(0, CpuMeter(lambda: [], 1, lambda _p: True).stop())
+
+
+class FakeReads:
+    """The machine's figures as a test sets them: no sysctl, no vm_stat, no ps."""
+
+    def __init__(self, paged: "list[Optional[int]]", free: "list[Optional[int]]") -> None:
+        self.paged_gb_answers, self.free_gb_answers = list(paged), list(free)
+
+    def shell_number(self, command: str) -> Optional[int]:
+        return None
+
+    def paged_gb(self) -> Optional[int]:
+        return self.paged_gb_answers.pop(0)
+
+    def free_gb(self) -> Optional[int]:
+        return self.free_gb_answers.pop(0)
+
+    def top_holders(self) -> str:
+        return "java 9.0 GB (pid 1)"
+
+    def holder_what(self, pid: str) -> str:
+        return f"holder {pid}"
+
+
+class MemoryFiguresTest(unittest.TestCase):
+    """What the memory gate decides from figures it is handed: parsed from text, then waited on, with no machine."""
+
+    def test_a_probe_prints_a_whole_number_or_none(self) -> None:
+        self.assertEqual((21, -3, None, None), (number_printed("21\n"), number_printed(" -3 "), number_printed(""),
+                                               number_printed("1.5")))
+
+    def test_swap_used_and_the_compressors_pages_are_paged_gb_and_anything_unreadable_is_none(self) -> None:
+        swap = "total = 8192.00M  used = 2048.00M  free = 6144.00M"
+        vm = "Pages occupied by compressor:    1.048.576."
+        self.assertEqual(6, paged_gb_of(swap, "4096\n", vm))  # 2 GB swap + 1048576 * 4096 B = 4 GB
+        self.assertIsNone(paged_gb_of("no swap", "4096", vm))
+        self.assertIsNone(paged_gb_of(swap, "x", vm))
+        self.assertIsNone(paged_gb_of(swap, "4096", "nothing"))
+
+    def test_free_inactive_and_speculative_pages_are_free_gb(self) -> None:
+        vm = "Pages free:   262144.\nPages inactive:   262144.\nPages speculative:   0.\nPages wired down:   999."
+        self.assertEqual(2, free_gb_of("4096", vm))
+        self.assertIsNone(free_gb_of("", vm))
+
+    def test_the_gate_waits_while_paged_past_the_budget_and_short_of_free_ram_then_says_it_opened(self) -> None:
+        said: "list[str]" = []
+        slept: "list[float]" = []
+        env = {"KINOWO_MEMORY_GATE_POLL": "15"}
+        gate = MemoryGate(env, Clock(slept.append), said.append, lambda: False, "Darwin",
+                          FakeReads(paged=[30, 30, 5], free=[1, 1]))
+        gate.wait("tool")
+        self.assertEqual([15, 15], slept)
+        self.assertIn("[tool] memory gate: 30 GB paged out, 1 GB free", said[0])
+        self.assertEqual("[tool] memory gate: open after 30s", said[-1])
+
+    def test_a_gate_the_governor_covers_never_waits(self) -> None:
+        gate = MemoryGate({}, Clock(lambda _s: None), lambda _l: None, lambda: True, "Darwin", FakeReads([99], [0]))
+        gate.wait("tool")
+        self.assertEqual([99], gate.reads.paged_gb_answers)  # type: ignore[attr-defined]
 
 
 if __name__ == "__main__":

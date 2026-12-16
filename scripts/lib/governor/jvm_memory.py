@@ -23,10 +23,10 @@ class Slots(Protocol):
     def riding(self) -> bool: ...
 
 
-def shell_number(command: str) -> Optional[int]:
-    """The number a probe command prints (the shell gate evals it), None when it prints none."""
-    out = machine.output(["bash", "-c", command])[1].strip()
-    return int(out) if re.fullmatch(r"-?[0-9]+", out) else None
+def number_printed(out: str) -> Optional[int]:
+    """The number a probe command printed (the shell gate evals it), None when it printed none."""
+    text = out.strip()
+    return int(text) if re.fullmatch(r"-?[0-9]+", text) else None
 
 
 def command_out(argv: List[str]) -> str:
@@ -37,26 +37,23 @@ def vm_pages(stat: str, names: str) -> int:
     return sum(int(m.group(1).replace(".", "")) for m in re.finditer(r"Pages (?:%s):\s+([0-9.]+)" % names, stat))
 
 
-def machine_paged_gb() -> Optional[int]:
-    """Swap used plus the compressor's pages (macOS), in whole GB."""
-    swap = re.search(r"used = ([0-9.]+)M", command_out(["sysctl", "-n", "vm.swapusage"]))
-    page = command_out(["sysctl", "-n", "hw.pagesize"]).strip()
-    compressed = re.search(r"occupied by compressor:\s+([0-9.]+)", command_out(["vm_stat"]))
+def paged_gb_of(swap_usage: str, page_size: str, vm_stat: str) -> Optional[int]:
+    """Swap used plus the compressor's pages (macOS), in whole GB, from `sysctl vm.swapusage`, `sysctl hw.pagesize` and
+    `vm_stat`; None when any is not as expected."""
+    swap = re.search(r"used = ([0-9.]+)M", swap_usage)
+    page = page_size.strip()
+    compressed = re.search(r"occupied by compressor:\s+([0-9.]+)", vm_stat)
     if not (swap and page.isdigit() and compressed):
         return None
     return int(float(swap.group(1)) / 1024 + int(page) * int(compressed.group(1).replace(".", "")) / 2 ** 30)
 
 
-def machine_free_gb() -> Optional[int]:
-    page = command_out(["sysctl", "-n", "hw.pagesize"]).strip()
+def free_gb_of(page_size: str, vm_stat: str) -> Optional[int]:
+    """Free, inactive and speculative memory (macOS), in whole GB, from `sysctl hw.pagesize` and `vm_stat`."""
+    page = page_size.strip()
     if not page.isdigit():
         return None
-    return int(vm_pages(command_out(["vm_stat"]), "free|inactive|speculative") * int(page) / 2 ** 30)
-
-
-def top_holders() -> str:
-    """The three biggest processes by resident memory, "name GB (pid N)"."""
-    return biggest_of(command_out(["ps", "-axo", "rss=,pid=,comm="]))
+    return int(vm_pages(vm_stat, "free|inactive|speculative") * int(page) / 2 ** 30)
 
 
 def biggest_of(ps_text: str) -> str:
@@ -70,6 +67,42 @@ def biggest_of(ps_text: str) -> str:
     return ", ".join(f"{name} {rss / 2 ** 20:.1f} GB (pid {pid})" for rss, pid, name in rows[:3])
 
 
+class Reads(Protocol):
+    """What the gate reads of the machine: its memory figures, its biggest processes and a slot holder's command line."""
+
+    def shell_number(self, command: str) -> Optional[int]: ...
+
+    def paged_gb(self) -> Optional[int]: ...
+
+    def free_gb(self) -> Optional[int]: ...
+
+    def top_holders(self) -> str: ...
+
+    def holder_what(self, pid: str) -> str: ...
+
+
+class MachineReads:
+    """THE LEAF: sysctl, vm_stat, ps and the probe commands, each answered through the pure parse beside it."""
+
+    def shell_number(self, command: str) -> Optional[int]:
+        return number_printed(machine.output(["bash", "-c", command])[1])
+
+    def paged_gb(self) -> Optional[int]:
+        return paged_gb_of(command_out(["sysctl", "-n", "vm.swapusage"]), command_out(["sysctl", "-n", "hw.pagesize"]),
+                           command_out(["vm_stat"]))
+
+    def free_gb(self) -> Optional[int]:
+        return free_gb_of(command_out(["sysctl", "-n", "hw.pagesize"]), command_out(["vm_stat"]))
+
+    def top_holders(self) -> str:
+        """The three biggest processes by resident memory, "name GB (pid N)"."""
+        return biggest_of(command_out(["ps", "-axo", "rss=,pid=,comm="]))
+
+    def holder_what(self, pid: str) -> str:
+        """What a slot's holder is, as the JVM gate jvm_slot_holders says it ("sbt-warm --keep, movies-wt/x"), or gone."""
+        return holder_label(command_out(["ps", "-o", "args=", "-p", pid]).strip())
+
+
 @dataclass
 class Clock:
     sleep: Callable[[float], None]
@@ -77,8 +110,8 @@ class Clock:
 
 class MemoryGate:
     def __init__(self, env: MutableMapping[str, str], clock: Clock, say: Callable[[str], None],
-                 governed: Callable[[], bool], system: str) -> None:
-        self.env, self.clock, self.say, self.governed, self.system = env, clock, say, governed, system
+                 governed: Callable[[], bool], system: str, reads: Reads) -> None:
+        self.env, self.clock, self.say, self.governed, self.system, self.reads = env, clock, say, governed, system, reads
 
     def number(self, key: str, default: str) -> float:
         return float(self.env.get(key) or default)
@@ -86,14 +119,14 @@ class MemoryGate:
     def paged(self) -> Optional[int]:
         probe = self.env.get("KINOWO_MEMORY_GATE_PROBE")
         if probe:
-            return shell_number(probe)
-        return machine_paged_gb() if self.system == "Darwin" else None
+            return self.reads.shell_number(probe)
+        return self.reads.paged_gb() if self.system == "Darwin" else None
 
     def free(self) -> Optional[int]:
         probe = self.env.get("KINOWO_MEMORY_GATE_FREE_PROBE")
         if probe:
-            return shell_number(probe)
-        return machine_free_gb() if self.system == "Darwin" else None
+            return self.reads.shell_number(probe)
+        return self.reads.free_gb() if self.system == "Darwin" else None
 
     def short(self) -> Optional[str]:
         """"<paged> GB paged out, <free> GB free" while memory is both paged past the budget and short of free RAM."""
@@ -139,7 +172,7 @@ class MemoryGate:
         if not said:
             self.say(self.first_word(label, state, limit))
         elif waited >= due:
-            self.say(f"[{label}] memory gate: still waiting after {waited}s: {state}; biggest: {top_holders()}")
+            self.say(f"[{label}] memory gate: still waiting after {waited}s: {state}; biggest: {self.reads.top_holders()}")
             return waited + every
         return due
 
@@ -161,11 +194,6 @@ def holders(files: Files, slot_dir: str, slots: int) -> List[str]:
         if pid:
             found.append(pid)
     return found
-
-
-def holder_what(pid: str) -> str:
-    """What a slot's holder is, as the JVM gate jvm_slot_holders says it ("sbt-warm --keep, movies-wt/x"), or gone."""
-    return holder_label(command_out(["ps", "-o", "args=", "-p", pid]).strip())
 
 
 def holder_label(args: str) -> str:
@@ -190,7 +218,7 @@ class SlotWait:
         self.env, self.say = memory.env, memory.say
 
     def named(self, slots: int) -> str:
-        return "; ".join(f"pid {p} ({holder_what(p)})" for p in holders(self.files, self.slot_dir, slots))
+        return "; ".join(f"pid {p} ({self.memory.reads.holder_what(p)})" for p in holders(self.files, self.slot_dir, slots))
 
     def wait(self, label: str, gate: Slots) -> None:
         slots, limit = int(self.env.get("KINOWO_JVM_SLOTS", "4")), int(self.memory.number("KINOWO_JVM_SLOT_MAX_WAIT", "1800"))
@@ -230,5 +258,5 @@ class SlotWait:
             return False
         if speak:
             self.say(f"[{label}] every JVM slot still busy after {waited}s, past KINOWO_JVM_SLOT_MAX_WAIT={limit}, but "
-                     f"{state}: still waiting; biggest: {top_holders()}")
+                     f"{state}: still waiting; biggest: {self.memory.reads.top_holders()}")
         return True

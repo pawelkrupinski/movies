@@ -25,7 +25,7 @@ from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Prot
 from processes import machine
 from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
-from governor.jvm_memory import Clock, MemoryGate, SlotWait
+from governor.jvm_memory import Clock, MachineReads, MemoryGate, SlotWait
 from seams.tool_files import Files, LocalDisk
 from seams.tool_locks import FileLock, GateFiles, write_pid
 from seams.wait_notice import WaitNotice
@@ -473,6 +473,6 @@ def compose_gate(env: MutableMapping[str, str], root: Callable[[], str], say: Ca
     home, system = machine.home(), platform.system()
     host = Host(env, machine.own_pid(), system, home, root, say)
     governor = Governor(host, SubprocessCommands())
-    memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system)
+    memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system, MachineReads())
     slots = slot_directory(env, home, cache)
     return JvmGate(host, governor, memory, SlotWait(memory, slots, LOCAL_FILES), slots, GateFiles())

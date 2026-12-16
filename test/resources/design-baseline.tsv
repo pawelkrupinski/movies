@@ -892,13 +892,6 @@ mixed	scripts/lane_handback_check.py:Evidence.ran_for_head	3
 mixed	scripts/lane_handback_check.py:Evidence.reached	3
 mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
 mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	5
-mixed	scripts/lib/governor/jvm_memory.py:MemoryGate.short	5
-mixed	scripts/lib/governor/jvm_memory.py:MemoryGate.tell	3
-mixed	scripts/lib/governor/jvm_memory.py:MemoryGate.wait	4
-mixed	scripts/lib/governor/jvm_memory.py:SlotWait.busy_word	3
-mixed	scripts/lib/governor/jvm_memory.py:SlotWait.past_limit	4
-mixed	scripts/lib/governor/jvm_memory.py:SlotWait.wait	7
-mixed	scripts/lib/governor/jvm_memory.py:machine_paged_gb	4
 mixed	scripts/lib/identity_tooling/base/identity_context.py:Context.__init__	10
 mixed	scripts/lib/identity_tooling/base/identity_lock.py:Locks.wait_for	5
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.compile	5
