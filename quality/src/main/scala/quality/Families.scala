@@ -530,11 +530,19 @@ object Families {
     }
 
   /** Each source read, on a pool of one thread a core. */
-  def readAll(sources: Seq[Source]): Seq[(Source, Either[String, Seq[TypeDef]])] = {
+  def readAll(sources: Seq[Source]): Seq[(Source, Either[String, Seq[TypeDef]])] = readParsed(parseAll(sources))
+
+  /** Each source parsed once, on a pool of one thread a core: its tree, or why scalameta cannot read it. The test sources'
+   *  trees serve both their families and their method lengths (QualityReport). */
+  def parseAll(sources: Seq[Source]): Seq[(Source, Either[String, Tree])] = {
     val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)
-    try sources.map(s => pool.submit(() => s -> read(s))).map(_.get)
+    try sources.map(s => pool.submit(() => s -> MethodMeasures.parse(s.path, s.text))).map(_.get)
     finally pool.shutdown()
   }
+
+  /** The parsed sources read as family sources, without a second parse. */
+  def readParsed(parsed: Seq[(Source, Either[String, Tree])]): Seq[(Source, Either[String, Seq[TypeDef]])] =
+    parsed.map { case (source, tree) => source -> tree.map(typesOf(source, _)) }
 
   /** `quality/runMain quality.Families --root <repository> [--rows <out>] [--report <markdown out>] [--explain <out>] [--top N]`:
    *  the families measured alone (scripts/family-report). */

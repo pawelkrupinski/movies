@@ -542,7 +542,12 @@ changes, beside the production measure, its own thread, no added wall time there
 sources) holds the test code's clone groups to `test/resources/test-duplication-baseline.tsv` (`test-copies <path>|<path>...`, a group inside
 one file one path; frozen 2026-12-09 at 828 groups / 1947 copies, 0 since 2026-12-10 (686b60fb95), a row only falling, NO trailer admits a rise): a new group, or one gaining a copy, is
 extracted (a shared spec base, testkit, an existing fake or builder, "Extract repeated patterns at two uses"; a group that loses a file counts under its old row while that row's budget covers it) or kept as a dated, specific
-`test-copies` row of `scala-mixed-exceptions.tsv` under `Design: <why>`. Test method length is reported (`scripts/quality-report`), never held.
+`test-copies` row of `scala-mixed-exceptions.tsv` under `Design: <why>`. **Test method length is held too** (the owner, 2026-12-16: "make it a
+rule for new code"; the `test-length` ratchet, same step and trees, `quality.TestClones`): a test method past the production 50-line limit is a
+`test-method-lines <path>:<Owner.method>` row of `test/resources/test-length-baseline.tsv` (75 methods in 64 files frozen 2026-12-16, only
+falling; probe: `quality/runMain quality.QualityReport`'s ms line, base: 2026-12-16 0030163dbb 26.4 / 31.3 s, after: 28.8 / 27.2 s --
+the test sources are parsed once for the families and the lengths); a new one is split, or kept as a dated `test-method-lines` row of
+`quality-exceptions.tsv` under `Length: <why>`; no trailer adds a baseline row.
 **The JS/TS quality ratchet** (the owner, 2026-11-21; pre-push `jsquality`, ~2-3 s) holds the production JS/TS
 (`web/src/main/assets/js/`, `infra/version-dashboard/src/`: `scripts/js-quality/ratchet-areas.tsv`) to
 `test/resources/js-quality-baseline.tsv` on the same limits -- cognitive / cyclomatic 10, inner defs 2, function 50 lines,

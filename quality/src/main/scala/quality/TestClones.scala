@@ -16,7 +16,11 @@ import quality.QualityReport.SourceFile
  *   limit       test-copies 0, test-clone-tokens 50
  *   test-copies `<path>|<path>...`, the copies of the clone groups spanning exactly those test files
  *
- * Long test methods (past the production method limit) are counted in the report for information, never held.
+ * and, beside them (the owner, 2026-12-16: "make it a rule for new code"), every TEST METHOD past the production method limit,
+ * held by the `test-length` ratchet as the production methods' lengths are:
+ *
+ *   limit              test-method-lines 50
+ *   test-method-lines  `<path>:<Owner.method>`, the lines of a test method (a `def` or member `val`, `QualityReport.keyed`) past it
  */
 object TestClones {
 
@@ -41,10 +45,14 @@ object TestClones {
       "| tokens | lines | copies |", "|---|---|---|") ++
       groups.take(shown).map(g => s"| ${g.tokens} | ${g.lines} | ${g.copies.map(c => s"`${c.path}:${c.startLine}-${c.endLine}`").mkString(" ")} |")
 
-  /** The test methods past the production method limit, for information. */
+  /** The test methods past the production method limit, the longest first. */
   def longMethodReport(longMethods: Seq[(String, Int)]): Seq[String] =
-    Seq("", "## Long test methods", "", s"${longMethods.size} test methods past ${MethodLines} lines (information only, not held).", "") ++
+    Seq("", "## Long test methods", "", s"${longMethods.size} test methods past ${MethodLines} lines (held: test-length-baseline.tsv).", "") ++
       longMethods.sortBy(m => (-m._2, m._1)).take(30).map { case (key, lines) => s"- `$key` $lines lines" }
+
+  /** The rows of the test methods' lengths: the limit, then one `test-method-lines` row a method past it. */
+  def lengthRows(longMethods: Seq[(String, Int)]): Seq[String] =
+    s"limit\ttest-method-lines\t$MethodLines" +: longMethods.map { case (key, lines) => s"test-method-lines\t$key\t$lines" }
 
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(k, v) => k -> v }.toMap
@@ -53,8 +61,9 @@ object TestClones {
     val started = System.nanoTime
     val sources = testSources(Paths.get(options("--root")))
     val groups  = Clones.of(sources.map(s => s.path -> s.text))
-    write(options("--rows"), cloneRows(groups))
-    options.get("--report").foreach(out => write(out, report(groups, groups.size) ++ longMethodReport(longMethods(sources))))
+    val long    = longMethods(sources.map(s => s.path -> MethodMeasures.parse(s.path, s.text)))
+    write(options("--rows"), cloneRows(groups) ++ lengthRows(long))
+    options.get("--report").foreach(out => write(out, report(groups, groups.size) ++ longMethodReport(long)))
     println(s"test clones: ${sources.size} sources, ${groups.size} clone groups, ${groups.map(_.copies.size).sum} copies, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }
@@ -70,13 +79,13 @@ object TestClones {
     }.map(p => SourceFile(root.relativize(p).toString, new String(Files.readAllBytes(p), StandardCharsets.UTF_8))).sortBy(_.path)
   }
 
-  /** Each test method past the production method-length limit, keyed `<path>:<Owner.method>`, with its lines; a source scalameta cannot read is skipped (information only). */
-  private def longMethods(sources: Seq[SourceFile]): Seq[(String, Int)] = {
-    sources.flatMap { s =>
-      MethodMeasures.parse(s.path, s.text).toOption.toSeq.flatMap(tree => QualityReport.keyed(s.path, MethodMeasures.methods(tree)))
+  /** Each test method past the production method-length limit, keyed `<path>:<Owner.method>`, with its lines, from the parsed
+   *  sources (path, tree); a source scalameta cannot read is skipped. */
+  def longMethods(parsed: Seq[(String, Either[String, scala.meta.Tree])]): Seq[(String, Int)] =
+    parsed.flatMap { case (path, tree) =>
+      tree.toOption.toSeq.flatMap(t => QualityReport.keyed(path, MethodMeasures.methods(t)))
         .filter(_.method.lines > MethodLines).map(m => m.key -> m.method.lines)
     }
-  }
 
   private def write(path: String, lines: Seq[String]): Unit =
     Files.write(Paths.get(path), lines.mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))

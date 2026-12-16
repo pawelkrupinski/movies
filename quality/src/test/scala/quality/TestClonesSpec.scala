@@ -34,4 +34,13 @@ class TestClonesSpec extends AnyFlatSpec with Matchers {
       "test-copies\ta/src/test/scala/OneSpec.scala|a/src/test/scala/TwoSpec.scala\t3")
     TestClones.report(groups).mkString("\n") should include("1 clone groups, 3 copies")
   }
+
+  "a test method past 50 lines" should "be a test-method-lines row, and one of 50 lines none" in {
+    def method(name: String, lines: Int): String = s"  def $name(): Unit = {\n" + "    println(1)\n" * (lines - 2) + "  }\n"
+    val text = "package a\n\nclass LongSpec {\n" + method("long", 51) + method("fits", 50) + "}\n"
+    val path = "a/src/test/scala/LongSpec.scala"
+    val long = TestClones.longMethods(Seq(path -> MethodMeasures.parse(path, text), "a/src/test/scala/Bad.scala" -> Left("unreadable")))
+    long shouldBe Seq(s"$path:LongSpec.long" -> 51)
+    TestClones.lengthRows(long) shouldBe Seq("limit\ttest-method-lines\t50", s"test-method-lines\t$path:LongSpec.long\t51")
+  }
 }

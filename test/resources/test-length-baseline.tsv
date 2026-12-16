@@ -1,0 +1,83 @@
+# THE TEST LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala TEST method (`<module>/src/{test,it,page}/scala`, testkit, itkit: quality.TestClones) past the production method
+# limit, frozen at its length at its introduction (the owner, 2026-12-16: "make it a rule for new code (add ratchets where missing)"):
+#   limit              test-method-lines 50: a test method without a row stays at or below it
+#   test-method-lines  <path>:<Owner.method>, the lines from its `def` (or member `val`) to its body's end
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: split the test (a fixture builder, a shared
+# spec base, one `it` per behaviour) or keep it as a dated, specific row of test/resources/quality-exceptions.tsv (`Length:`).
+limit	test-method-lines	50
+test-method-lines	common/src/test/scala/models/UsRosterSpec.scala:UsRosterSpec.published	73
+test-method-lines	common/src/test/scala/services/titles/rules/TitleRulePipelineDiff.scala:TitleRulePipelineDiff.main	59
+test-method-lines	e2e/src/test/scala/services/movies/CinemaSlotInvariantsSpec.scala:CinemaSlotInvariantsSpec.recordedBeforeFix	56
+test-method-lines	e2e/src/test/scala/services/movies/CorpusDiff.scala:CorpusDiff.records	55
+test-method-lines	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala:CountryConvergenceBehaviour.replay	57
+test-method-lines	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala:CountryConvergenceBehaviour.shared	76
+test-method-lines	e2e/src/test/scala/services/movies/ScheduleCorpusText.scala:ScheduleCorpusText.renderOne	53
+test-method-lines	e2e/src/test/scala/services/movies/SearchQueryMarkersSpec.scala:SearchQueryMarkersSpec.allowlist	61
+test-method-lines	e2e/src/test/scala/services/movies/ServedOutputInvariants.scala:ServedOutputInvariants.perCard	53
+test-method-lines	http/src/test/scala/tools/RealHttpFetchSpec.scala:RealHttpFetchSpec.withServer	57
+test-method-lines	identity/src/test/scala/services/identity/IdentityDraftBench.scala:IdentityDraftBench.main	160
+test-method-lines	quality/src/test/scala/quality/MixedMethodsSpec.scala:MixedMethodsSpec.dispatchSource	151
+test-method-lines	scrapers/src/test/scala/clients/filmweb_showtimes/FilmwebCatchmentSpec.scala:FilmwebCatchmentSpec.venues	117
+test-method-lines	scrapers/src/test/scala/clients/msi/MsiClientSpec.scala:MsiClientSpec.venues	60
+test-method-lines	scrapers/src/test/scala/clients/tools/MeasureStartup.scala:MeasureStartup.main	146
+test-method-lines	scrapers/src/test/scala/clients/tools/RecordGapCinemas.scala:RecordGapCinemas.main	58
+test-method-lines	scrapers/src/test/scala/services/cinemas/NonMovieEventClassifierSpec.scala:NonMovieEventClassifierSpec.liveEvents	76
+test-method-lines	web/src/page/scala/tools/CdpDriver.scala:Chrome.openPage	63
+test-method-lines	web/src/page/scala/tools/CdpDriver.scala:Chrome.tryStart	77
+test-method-lines	web/src/page/scala/tools/FixtureServerMain.scala:FixtureServerMain.main	224
+test-method-lines	web/src/page/scala/tools/MobileScreenshots.scala:MobileScreenshots.main	79
+test-method-lines	web/src/page/scala/tools/TestHttpServer.scala:TestHttpServer.handle	89
+test-method-lines	web/src/page/scala/tools/TestProxyServer.scala:TestProxyServer.handle	52
+test-method-lines	web/src/page/scala/views/HiddenFilmsSyncModelSpec.scala:HiddenFilmsSyncModelSpec.Run.apply	78
+test-method-lines	web/src/test/scala/controllers/TestCityControllers.scala:TestCityControllers.build	60
+test-method-lines	web/src/test/scala/services/users/UserStateWritesContract.scala:UserStateWritesContract.atomicWritesBehaviour	73
+test-method-lines	web/src/test/scala/tools/SharedUsersMigration.scala:SharedUsersMigration.main	75
+test-method-lines	worker/src/it/scala/IdentityDecorationCandidates.scala:IdentityDecorationCandidates.main	134
+test-method-lines	worker/src/it/scala/IdentityDecorationTokens.scala:IdentityDecorationTokens.main	166
+test-method-lines	worker/src/it/scala/IdentityResolveDump.scala:IdentityResolveDump.agreed	52
+test-method-lines	worker/src/it/scala/IdentityResolveDump.scala:IdentityResolveDump.dump	56
+test-method-lines	worker/src/it/scala/IdentityUnifiedDataset.scala:IdentityUnifiedDataset.country	110
+test-method-lines	worker/src/it/scala/ModelTakeAnswersFill.scala:ModelTakeAnswersFill.country	91
+test-method-lines	worker/src/it/scala/ModelTakeCorrectionCost.scala:ModelTakeCorrectionCost.main	82
+test-method-lines	worker/src/it/scala/UnmatchedClustersCapture.scala:UnmatchedClustersCapture.capture	91
+test-method-lines	worker/src/it/scala/UnmatchedClustersFill.scala:UnmatchedClustersFill.fill	107
+test-method-lines	worker/src/test/scala/clients/tools/RecordAllDataToFixture.scala:RecordAllDataToFixture.run	79
+test-method-lines	worker/src/test/scala/deploy/GrafanaMetricCoverageSpec.scala:GrafanaMetricCoverageSpec.WebExportedFamilies	71
+test-method-lines	worker/src/test/scala/scripts/DuplicateAudit.scala:DuplicateAudit.main	59
+test-method-lines	worker/src/test/scala/scripts/FilmwebUrlAudit.scala:FilmwebUrlAudit.main	78
+test-method-lines	worker/src/test/scala/scripts/GenreLanguageAudit.scala:GenreLanguageAudit.main	84
+test-method-lines	worker/src/test/scala/scripts/IdentityCalibrate.scala:IdentityCalibrate.load	106
+test-method-lines	worker/src/test/scala/scripts/IdentityCalibrate.scala:IdentityCalibrate.run	451
+test-method-lines	worker/src/test/scala/scripts/IdentityCalibrationData.scala:IdentityCalibrationData.listings	51
+test-method-lines	worker/src/test/scala/scripts/IdentityCapture.scala:IdentityCapture.capture	100
+test-method-lines	worker/src/test/scala/scripts/IdentityConjunctionProbe.scala:IdentityConjunctionProbe.contenders	79
+test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.Worker.project	65
+test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.main	109
+test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.sequence	53
+test-method-lines	worker/src/test/scala/scripts/IdentityExplain.scala:IdentityExplain.main	70
+test-method-lines	worker/src/test/scala/scripts/IdentityGateImpact.scala:IdentityGateImpact.main	78
+test-method-lines	worker/src/test/scala/scripts/IdentityLiveDrift.scala:IdentityLiveDrift.main	62
+test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlice.faithfulness	88
+test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlice.main	53
+test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlice.replaySlice	65
+test-method-lines	worker/src/test/scala/scripts/IdentityUnifiedFit.scala:IdentityUnifiedFit.Report.of	63
+test-method-lines	worker/src/test/scala/scripts/IdentityUnifiedStrategies.scala:IdentityUnifiedStrategies.main	54
+test-method-lines	worker/src/test/scala/scripts/ReapOrphanedFilmRows.scala:ReapOrphanedFilmRows.main	63
+test-method-lines	worker/src/test/scala/scripts/SuspectTakesMeasure.scala:SuspectTakesMeasure.main	82
+test-method-lines	worker/src/test/scala/services/corpus/CorpusCensusSpec.scala:CorpusCensusSpec.World.step	60
+test-method-lines	worker/src/test/scala/services/identity/FamilyConvergence.scala:FamilyConvergence.check	128
+test-method-lines	worker/src/test/scala/services/identity/FamilyConvergence.scala:FamilyConvergence.main	70
+test-method-lines	worker/src/test/scala/services/identity/FamilyIndexCompletenessSpec.scala:FamilyIndexCompletenessSpec.check	97
+test-method-lines	worker/src/test/scala/services/identity/MirrorRecompute.scala:MirrorRecompute.main	61
+test-method-lines	worker/src/test/scala/services/identity/PopulationMonotonicitySpec.scala:PopulationMonotonicitySpec.walked	107
+test-method-lines	worker/src/test/scala/services/identity/ScopedProjectionEquivalenceSpec.scala:ScopedProjectionEquivalenceSpec.run	150
+test-method-lines	worker/src/test/scala/services/identity/TitleTrace.scala:TitleTrace.trace	105
+test-method-lines	worker/src/test/scala/services/identity/WhatIfResolve.scala:WhatIfResolve.run	94
+test-method-lines	worker/src/test/scala/services/movies/ExtraTitleRulesSpec.scala:ExtraTitleRulesSpec.broadcastGroups	53
+test-method-lines	worker/src/test/scala/services/movies/ExtraTitleRulesSpec.scala:ExtraTitleRulesSpec.programmeCases	145
+test-method-lines	worker/src/test/scala/services/movies/ExtraTitleRulesSpec.scala:ExtraTitleRulesSpec.searchStripCases	389
+test-method-lines	worker/src/test/scala/tools/DefaultedMemberForwardingSpec.scala:DefaultedMemberForwardingSpec.httpFetch	60
+test-method-lines	worker/src/test/scala/tools/LoadIndependentTestsSpec.scala:LoadIndependentTestsSpec.Allowlist	51
+test-method-lines	worker/src/test/scala/tools/NoDecisionKeyedByMutableIdSpec.scala:NoDecisionKeyedByMutableIdSpec.Reviewed	161
+test-method-lines	worker/src/test/scala/tools/NoSwallowedFailureSpec.scala:NoSwallowedFailureSpec.Allowlist	140

@@ -11,6 +11,8 @@
 #                (and clone-tokens, a limit only: the shortest clone counted)
 #   test-duplication  copies of the clone groups over a set of Scala TEST files  test/resources/test-duplication-baseline.tsv  Duplication:
 #                (`test-copies`, quality.TestClones: CLAUDE.md, "Extract repeated patterns at two uses"); only falls
+#   test-length  test-method-lines of a Scala TEST method past 50 lines  test/resources/test-length-baseline.tsv  (none: only falls)
+#                (quality.TestClones beside the clones; the owner, 2026-12-16)
 #   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  (none: only falls)
 #                (its counted decisions; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
@@ -359,6 +361,18 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " folded into one place -- or keep it on purpose as a dated, specific `family` row of scala-mixed-exceptions.tsv"
             " (`Design: <why>`): no trailer and no `--update` admits a rise.",
             unadmitted=FAMILY_KINDS, whole=True),
+    Ratchet("test-length", "test/resources/test-length-baseline.tsv", "Length", ("test-method-lines",),
+            """# THE TEST LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala TEST method (`<module>/src/{test,it,page}/scala`, testkit, itkit: quality.TestClones) past the production method
+# limit, frozen at its length at its introduction (the owner, 2026-12-16: "make it a rule for new code (add ratchets where missing)"):
+#   limit              test-method-lines 50: a test method without a row stays at or below it
+#   test-method-lines  <path>:<Owner.method>, the lines from its `def` (or member `val`) to its body's end
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: split the test (a fixture builder, a shared
+# spec base, one `it` per behaviour) or keep it as a dated, specific row of test/resources/quality-exceptions.tsv (`Length:`).""",
+            "Split the test method (a fixture or builder in testkit, a helper on the spec, one test a behaviour), or keep it as a"
+            " dated, specific `test-method-lines` row of test/resources/quality-exceptions.tsv (`Length: <why>`): no trailer"
+            " admits a baseline row.",
+            unadmitted=("test-method-lines",), table_kept=True),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:

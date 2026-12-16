@@ -6,8 +6,7 @@
 #   copies  <path>|<path>..., the files a clone group spans (sorted), and the copies of every group spanning exactly
 #           them: a new group adds a row or raises one, a group gaining a copy too; an edit moving a clone's lines
 #           leaves its row
-# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Duplication: <why>`; a group kept on purpose is a `copies` row of scala-mixed-exceptions.tsv instead (CLAUDE.md, "Code quality
-# ratchets").
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one (2026-12-16): a group kept on purpose is a
+# dated `copies` row of scala-mixed-exceptions.tsv (CLAUDE.md, "Code quality ratchets").
 limit	copies	0
 limit	clone-tokens	50

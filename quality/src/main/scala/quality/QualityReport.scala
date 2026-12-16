@@ -83,18 +83,20 @@ object QualityReport {
     // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse, the test code's own CPD beside it
     val cpd = Executors.newFixedThreadPool(5)
     val familyLimits = Families.Limits.of(linesOf(root.resolve("test/resources/design-rules.tsv")))
-    val (measurement, groups, testGroups, listIdioms, ports, (families, _)) =
+    val (measurement, groups, testGroups, listIdioms, ports, (families, _), longTests) =
       try {
         val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
         val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
         val lists      = cpd.submit(() => ListIdioms.measure(ListIdioms.sources(root)))
         val portLinks  = cpd.submit(() => PortDecorators.measure(PortDecorators.sources(root),
           PortDecorators.registry(linesOf(root.resolve("test/resources/design-rules.tsv")))))
-        // the families' test sources are read beside the production parse, whose trees they then reuse (Families.measureWith)
-        val familyTests = cpd.submit(() => Families.readAll(Families.testSources(root)))
+        // the test sources are parsed beside the production parse, once: their trees serve the families and the test lengths
+        val testTrees = cpd.submit(() => Families.parseAll(Families.testSources(root)))
         val all = measureAll(sources, dataTypes(root))
+        val tests = testTrees.get()
         (all, clones.get(), testClones.get(), lists.get(), portLinks.get(),
-          Families.measureWith(Families.productionRead(sources, all.trees), familyTests.get()))
+          Families.measureWith(Families.productionRead(sources, all.trees), Families.readParsed(tests)),
+          TestClones.longMethods(tests.map { case (source, tree) => source.path -> tree }))
       } finally cpd.shutdown()
     val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
@@ -102,12 +104,12 @@ object QualityReport {
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
     val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
     val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
-    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
+    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ TestClones.lengthRows(longTests) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
       SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
       PortDecorators.rows(ports) ++ construction.toSeq.flatMap(ConstructionIo.rows) ++ Families.rows(families, familyLimits))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
-    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
+    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++ TestClones.longMethodReport(longTests) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report) ++
       FamilyReport.report(families, familyLimits)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))

@@ -4,8 +4,8 @@
 #   cognitive   <path>:<Owner.method>, its cognitive complexity (SonarSource's, nesting increments included)
 #   cyclomatic  <path>:<Owner.method>, its cyclomatic complexity (McCabe)
 #   inner-defs  <path>:<Owner.method>, the defs nested in it (CLAUDE.md: refactor past two inner methods)
-# A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying `Complexity: <why>` (CLAUDE.md, "Code quality ratchets").
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (the owner, 2026-12-16:
+# "fix all or exempt with reason"): a method kept on purpose is a dated row of test/resources/quality-exceptions.tsv.
 limit	cognitive	10
 limit	cyclomatic	10
 limit	inner-defs	2

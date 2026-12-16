@@ -28,6 +28,7 @@ HAND_JSON = "test/resources/scala-hand-json-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
+TEST_LENGTH = "test/resources/test-length-baseline.tsv"
 FAMILY = "test/resources/scala-family-baseline.tsv"
 QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 
@@ -75,6 +76,8 @@ limit\ttest-clone-tokens\t50
 test-copies\ta/src/test/scala/ASpec.scala|a/src/test/scala/BSpec.scala\t2
 test-copies\ta/src/test/scala/ASpec.scala\t2
 test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala\t3
+limit\ttest-method-lines\t50
+test-method-lines\ta/src/test/scala/ASpec.scala:ASpec.long\t80
 limit\tfamily\t10
 limit\tfamily-clones\t0
 limit\tfamily-concepts\t0
@@ -96,7 +99,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -322,6 +325,25 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.commit({TEST_DUPLICATION: ROWS}, "back")
         self.commit({"test/resources/scala-mixed-exceptions.tsv":
                      "test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2026-12-09\twhy\t2\n"}, "keep one")
+        self.assert_passes(grown)
+
+    def test_a_new_long_test_method_fails_and_no_trailer_admits_it_an_exception_row_does(self):
+        """The owner, 2026-12-16, "make it a rule for new code": a Scala TEST method past the production 50-line limit is frozen
+        (quality.TestClones). A new one, or a frozen one growing, is refused, a fall must be recorded, no trailer admits a
+        rise, and a dated `test-method-lines` row of quality-exceptions.tsv holds a kept one to its limit."""
+        frozen, new = "a/src/test/scala/ASpec.scala:ASpec.long", "a/src/test/scala/BSpec.scala:BSpec.setUp"
+        grown = rows(f"test-method-lines\t{new}\t51")
+        self.assert_fails(grown, "TEST-LENGTH GREW", f"test-method-lines {new}: 51, past the limit 50")
+        self.assert_passes(rows(f"test-method-lines\t{new}\t50"))
+        self.assert_fails(rows(f"test-method-lines\t{frozen}\t81", drop=(f"test-method-lines\t{frozen}",)),
+                          f"test-method-lines {frozen}: 81, past its baseline 80")
+        self.assert_only_unrecorded(rows(f"test-method-lines\t{frozen}\t70", drop=(f"test-method-lines\t{frozen}",)),
+                                    f"test-method-lines {frozen} 80 -> 70")
+        trailed = self.commit({TEST_LENGTH: grown}, "a long setup\n\nLength: nobody may admit this\n")
+        self.assert_fails(grown, "THE TEST-LENGTH BASELINE GREW", rng=f"{self.base}..{trailed}")
+        self.commit({TEST_LENGTH: ROWS}, "back")
+        self.commit({QUALITY_EXCEPTIONS: f"test-method-lines\t{new}\t2026-12-16\tscenario table: the whole matrix of cities"
+                                         " and days the spec walks, read top to bottom\t51\n"}, "keep one")
         self.assert_passes(grown)
 
     def test_a_test_clone_group_that_loses_a_file_is_a_fall_of_its_old_row_not_a_new_group(self):
