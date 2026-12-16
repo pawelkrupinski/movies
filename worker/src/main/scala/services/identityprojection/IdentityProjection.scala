@@ -426,13 +426,6 @@ object IdentityProjection {
    *  fingerprints recorded. Every other projection runs as the identity model takes this worker's scrapes in. */
   val ReconcileEvery: FiniteDuration = scala.concurrent.duration.Duration(1, java.util.concurrent.TimeUnit.HOURS)
 
-  /** How many take changes one projection logs a line each for; past it, the tick's summary line counts the rest by
-   *  kind and basis, and the counter has them all. Ten times the most one tick moved in the week to 2026-10-14 (211,
-   *  worker-uk; p50 1, the other countries ≤ 13), so an ordinary bad deploy is logged whole: what a capped line hid
-   *  was exactly the drill-down a burst needs. A resolver change re-taking a whole country (~10k listings) still logs
-   *  no more than ~2.5 MB of lines. */
-  private[services] val TakeChangesLogged = 2000
-
   /** What asks for a projection of what moved ([[IdentityProjection.asked]]), as its `trigger` names it. */
   enum Trigger(val label: String) {
     /** The identity model took in scrapes that moved it. */

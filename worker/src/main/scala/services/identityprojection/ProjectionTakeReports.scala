@@ -18,7 +18,7 @@ final class ProjectionTakeReports(metrics: IdentityProjectionMetrics, changeFeed
    *  decision it replaced and of the one that holds it now, and why it moved ([[TakeCauses]]: told by what the projection before
    *  `run` left -- whether the stored films hold this process's own takes, and whether the index was kept from it, one built
    *  afresh knowing no listing as re-published). Handed whole to the metrics and to `changeFeed`; its match
-   *  changes ([[TakeChange.moved]]) logged one line each (the first [[IdentityProjection.TakeChangesLogged]]) for
+   *  changes ([[TakeChange.moved]]) logged one line each (the first [[ProjectionTakeReports.TakeChangesLogged]]) for
    *  drill-down, and summed up in one line by kind and basis; the lines and their fields are [[TakeChangeLines]]'. The
    *  country, build and projection id are every worker log line's own fields. */
   def apply(run: ProjectionRun, changed: Seq[TakeChange], resolution: Resolution, written: Seq[ProjectedFilm],
@@ -49,7 +49,7 @@ final class ProjectionTakeReports(metrics: IdentityProjectionMetrics, changeFeed
         (t, takeLines.of(t, t.previousFilm.flatMap(before.get).map(_.title),
           now.get(t.listing).map(f => f.id.value -> f.title), decisions.get(t.listing)), decisions.get(t.listing))
       }
-      val logged    = lines.take(IdentityProjection.TakeChangesLogged).map(_._2)
+      val logged    = lines.take(ProjectionTakeReports.TakeChangesLogged).map(_._2)
       ProjectionTakeReports.Report(decisions, changes, takes, lines, logged, Option.when(takes.nonEmpty)(takeLines.summary(takes, logged.size)))
     }
 
@@ -68,6 +68,13 @@ final class ProjectionTakeReports(metrics: IdentityProjectionMetrics, changeFeed
 }
 
 object ProjectionTakeReports {
+  /** How many take changes one projection logs a line each for; past it, the tick's summary line counts the rest by
+   *  kind and basis, and the counter has them all. Ten times the most one tick moved in the week to 2026-10-14 (211,
+   *  worker-uk; p50 1, the other countries ≤ 13), so an ordinary bad deploy is logged whole: what a capped line hid
+   *  was exactly the drill-down a burst needs. A resolver change re-taking a whole country (~10k listings) still logs
+   *  no more than ~2.5 MB of lines. */
+  private[services] val TakeChangesLogged = 2000
+
   /** What a written projection tells of its take changes: the change list completed (`changes`), the match changes among it
    *  (`takes`) with each one's line and decision (`lines`), the first of those lines logged (`logged`) and the summary of all. */
   final case class Report(decisions: Map[ListingKey, ResolverDecision], changes: Seq[TakeChange], takes: Seq[TakeChange],
@@ -82,7 +89,7 @@ object ProjectionTakeReports {
     else {
       val decisions = decisionsOf(resolution, unplaced.iterator.map(_.listing).toSet)
       val titles    = stored.iterator.map(r => r.id -> r.title).toMap
-      unplaced.take(IdentityProjection.TakeChangesLogged).map(u =>
+      unplaced.take(ProjectionTakeReports.TakeChangesLogged).map(u =>
         takeLines.unplaced(u, titles.get(u.film), decisions.get(u.listing), live.listing(u.listing), Some(trigger)))
     }
 
