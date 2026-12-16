@@ -14,7 +14,7 @@ import unittest
 from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from seams.tool_locks import InMemoryLockTable, KernelLockFiles, LockTable, Locks, held_now  # noqa: E402
+from seams.tool_locks import GateFiles, InMemoryLockTable, KernelLockFiles, LockTable, Locks, held_now  # noqa: E402
 
 
 class Contract:
@@ -114,6 +114,23 @@ class KernelLocksTest(Contract.LocksContract):
         with held_now(path) as again:
             self.assertTrue(again)
         self.assertEqual("", open(path).read(), "the probe writes nothing")
+
+    def test_the_gate_files_hand_out_slots_in_order_then_none_and_tickets_on_the_descriptor_asked(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        files = GateFiles()
+        slots = os.path.join(directory.name, "slots")
+        first = files.first_free(slots, 2, 201, 4242)
+        second = files.first_free(slots, 2, 202, 4242)
+        self.assertEqual(
+            ([os.path.join(slots, "1.flock"), os.path.join(slots, "2.flock")], None),
+            ([lock.path for lock in (first, second) if lock], files.first_free(slots, 2, 203, 4242)))
+        for lock in (first, second):
+            assert lock is not None
+            lock.give()
+        ticket = files.ticket_on(os.path.join(directory.name, "tickets"), 7, 204)
+        self.addCleanup(ticket.close)
+        self.assertEqual((204, True), (ticket.fd, os.path.basename(ticket.path).startswith("t-7-")))
 
     @staticmethod
     def first_line_within(child: "subprocess.Popen[str]", seconds: float) -> Optional[str]:

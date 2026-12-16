@@ -10,9 +10,9 @@
 #   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
 #   family <file>:<Root> (every family of implementations: its score), family-clones / -concepts / -bypass / -over-limit /
 #     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
-# A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other and the family kinds, which no
-# commit admits. Self-tests are reported, not held.
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a key kept on
+# purpose is a dated row of test/resources/quality-exceptions.tsv (its kind's trailer on the commit adding it; a family's:
+# family-exceptions.tsv). Self-tests are reported, not held.
 limit	pyright-other	0
 limit	family	20
 limit	family-clones	0

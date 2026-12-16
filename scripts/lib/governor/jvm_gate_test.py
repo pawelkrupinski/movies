@@ -19,6 +19,7 @@ from governor.jvm_gate import (SLOT_FD, FileLock, Governor, Host, JvmGate, admit
                                granted_cores, lock_busy, open_descriptors, slot_directory, stdio_for, whole)
 from governor.jvm_memory import Clock, MemoryGate, SlotWait, holder_label  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
+from seams.tool_locks import GateFiles  # noqa: E402
 
 LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOLD = ("import os, sys; sys.path.insert(0, sys.argv[1]); from governor.jvm_gate import FileLock; "
@@ -104,7 +105,8 @@ class Case(unittest.TestCase):
         memory = MemoryGate(self.env, Clock(lambda _s: None), self.said.append, lambda: False, system)
         slots = os.path.join(self.work, "slots")
         disk = files or Files(LocalDisk(), self.work)
-        return JvmGate(host, governor, memory, SlotWait(memory, slots, disk), slots, lambda: own_tree_meter(0.1), disk)
+        return JvmGate(host, governor, memory, SlotWait(memory, slots, disk), slots, GateFiles(),
+                       lambda: own_tree_meter(0.1), disk)
 
     def holder(self, path: str) -> "subprocess.Popen[str]":
         """Another process that takes the lock file and holds it until killed; its first line says whether it took it."""

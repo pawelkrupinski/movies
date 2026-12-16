@@ -186,6 +186,13 @@ def spawn(argv: Sequence[str], how: Ran = Ran(), own_group: bool = False,
                             stderr=how.err, pass_fds=how.pass_fds, preexec_fn=os.setpgrp if own_group else None)
 
 
+def spawn_detached(argv: Sequence[str], directory: str, log: str, keep: Sequence[int]) -> int:
+    """The pid of `argv` started in `directory` in a process group of its own, under nohup, stdin closed, its stdout and
+    stderr appended to `log`, with the descriptors `keep` open."""
+    with open(log, "a") as out:
+        return spawn(["nohup", *argv], Ran(directory, None, out, subprocess.STDOUT, tuple(keep)), own_group=True).pid
+
+
 def spawn_group(argv: Sequence[str], env: MutableMapping[str, str], tty: Optional[int],
                 mask: Optional[Set[int]] = None) -> "subprocess.Popen[bytes]":
     """A command leading a process group of its own, this process's descriptors (a held ticket on 7 among them) and

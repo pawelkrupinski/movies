@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 import os
 import platform
-import random
 import subprocess
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Tuple, cast
@@ -28,7 +27,7 @@ from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
 from governor.jvm_memory import Clock, MemoryGate, SlotWait
 from seams.tool_files import Files, LocalDisk
-from seams.tool_locks import FileLock, write_pid
+from seams.tool_locks import FileLock, GateFiles, write_pid
 from seams.wait_notice import WaitNotice
 from seams.tool_locks import lock_busy as lock_busy  # re-exported: the JVM gate's callers import it from here
 
@@ -55,6 +54,8 @@ class Commands(Protocol):
 
     def output(self, argv: Sequence[str]) -> Optional[str]: ...
 
+    def spawn_detached(self, argv: Sequence[str], directory: str, log: str, keep: Sequence[int]) -> int: ...
+
 
 class SubprocessCommands:
     """The real commands: stdout and stderr this process's (stdout to stderr with `out_to_err`), or none (`quiet`)."""
@@ -68,6 +69,9 @@ class SubprocessCommands:
         code, out = machine.output(argv)
         return out if code == 0 else None
 
+    def spawn_detached(self, argv: Sequence[str], directory: str, log: str, keep: Sequence[int]) -> int:
+        return machine.spawn_detached(argv, directory, log, keep)
+
 
 @dataclass
 class Host:
@@ -78,6 +82,7 @@ class Host:
     home: str
     toplevel: Callable[[], str]
     say: Callable[[str], None]
+    monotonic: Callable[[], float] = machine.monotonic  # the stopwatch of a ticket's wall time
 
 
 class Governor:
@@ -152,11 +157,10 @@ def gov_job(env: MutableMapping[str, str], label: str) -> str:
     return "keeper" if label in ("sbt-warm", "keeper") else "job"
 
 
-def granted(ticket: str) -> Optional[str]:
+def granted(files: Files, ticket: str) -> Optional[str]:
     """The cores the governor granted a ticket (its record, <ticket less .lock>.json), None when it says none."""
     try:
-        with open(ticket[: -len(".lock")] + ".json") as f:
-            return granted_cores(json.load(f))
+        return granted_cores(json.loads(files.read_text(ticket[: -len(".lock")] + ".json")))
     except (OSError, ValueError):
         return None
 
@@ -199,9 +203,11 @@ class JvmGate:
     """One process's JVM slot or governor ticket, on descriptor 7 (the JVM gate's JVM_SLOT)."""
 
     def __init__(self, host: Host, governor: Governor, memory: MemoryGate, slot_wait: SlotWait, slot_dir: str,
-                 own_tree_meter: Optional[Callable[[], CpuMeter]] = None, files: Files = LOCAL_FILES) -> None:
+                 lock_files: GateFiles, own_tree_meter: Optional[Callable[[], CpuMeter]] = None,
+                 files: Files = LOCAL_FILES) -> None:
         self.host, self.governor, self.memory, self.slot_wait, self.slot_dir = host, governor, memory, slot_wait, slot_dir
-        self.files = files  # the ticket files' disk: only discard removes through it
+        self.files = files  # the ticket files' disk: discard removes and granted reads through it
+        self.lock_files = lock_files  # opens the ticket and slot files
         self.own_tree_meter = own_tree_meter or (
             lambda: cpu_meter.own_tree_meter(float(host.env.get("KINOWO_CPU_METER_POLL") or 2)))
         self.metered: Optional[Tuple[CpuMeter, str, float]] = None  # the meter of this process's tree, its job, its start
@@ -251,11 +257,7 @@ class JvmGate:
     def admit_ticket(self, g: str, label: str, try_once: bool) -> bool:
         """A ticket file taken onto descriptor 7 and put to the governor `g`: whether it admitted it."""
         cores = self.charge(label)
-        fd, path = self.open_ticket()
-        lock = FileLock(path, SLOT_FD)
-        os.dup2(fd, SLOT_FD)
-        os.close(fd)
-        lock.fd = SLOT_FD
+        lock = self.lock_files.ticket_on(self.ticket_directory(), self.host.pid, SLOT_FD)
         argv = admit_argv(g, lock.path, self.gov_class(label), self.env.get("KINOWO_GOV_MEM_GB", "5"), label, self.host.pid,
                           self.env.get("PWD") or os.getcwd(), cores, try_once)
         if self.governor.admit(argv, label):
@@ -267,7 +269,7 @@ class JvmGate:
     def _admitted(self, lock: FileLock, cores: Sequence[str]) -> None:
         """The ticket held, the cores it was granted noted, and the fan-out width exported when cores were charged."""
         self._held(lock)
-        self.granted = granted(lock.path) if "--min-cores" in cores else None
+        self.granted = granted(self.files, lock.path) if "--min-cores" in cores else None
         width = governed_width(self.granted, self.env.get("KINOWO_GOV_CORES"))
         if width is not None:
             self.env["AGENTCTL_GOV_WIDTH"] = width
@@ -338,7 +340,7 @@ class JvmGate:
         really used rather than the width it asked for."""
         meter = self.own_tree_meter()
         meter.start()
-        self.metered = (meter, job, machine.monotonic())
+        self.metered = (meter, job, self.host.monotonic())
 
     def cpu_take(self, label: str, job: str) -> None:
         """A cores-only ticket for one call into a kept JVM (the JVM gate jvm_cpu_take)."""
@@ -348,12 +350,9 @@ class JvmGate:
         if not self.slot and not self._ticket(label, job, "0"):
             self.host.say(f"[{label}] the governor ({g} gov admit) failed: running without a cores ticket")
 
-    def open_ticket(self) -> Tuple[int, str]:
-        """A new ticket file, opened for a governor to lock: its descriptor and path."""
-        tickets = self.env.get("AGENTCTL_GOV_DIR") or os.path.join(self.host.home, ".cache/agentctl/gov")
-        os.makedirs(tickets, exist_ok=True)
-        path = os.path.join(tickets, f"t-{self.host.pid}-{random.randrange(10 ** 9)}.lock")
-        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644), path
+    def ticket_directory(self) -> str:
+        """Where the governor's ticket files live."""
+        return self.env.get("AGENTCTL_GOV_DIR") or os.path.join(self.host.home, ".cache/agentctl/gov")
 
     def core_try(self, label: str, job: str) -> Optional[Tuple[int, str]]:
         """ONE MORE CORE, if the governor has one free this moment (`gov admit --try`, never waiting): a cores-only ticket
@@ -366,7 +365,7 @@ class JvmGate:
         return self.core_ticket(g, label, job)
 
     def core_ticket(self, g: str, label: str, job: str) -> Optional[Tuple[int, str]]:
-        fd, path = self.open_ticket()
+        fd, path = self.lock_files.ticket_file(self.ticket_directory(), self.host.pid)
         argv = [g, "gov", "admit", "--fd", str(fd), "--ticket", path, "--class", self.gov_class(label), "--mem", "0",
                 "--label", label, "--pid", str(self.host.pid), "--cwd", self.env.get("PWD") or os.getcwd(),
                 "--job", job, "--cores", "1", "--try"]
@@ -377,9 +376,7 @@ class JvmGate:
 
     def core_give(self, held: Tuple[int, str]) -> None:
         """A core taken by core_try given back: the descriptor closed (the lock with it), the ticket's file removed."""
-        lock = FileLock(held[1])
-        lock.fd = held[0]
-        self.discard(lock)
+        self.discard(self.lock_files.adopted(held[1], held[0]))
 
     def discard(self, lock: FileLock) -> None:
         """A ticket never admitted, or given back: its file removed while still held, then its descriptor closed. Another
@@ -391,13 +388,11 @@ class JvmGate:
         """One pass over the slots, never waiting (with the governor: one look, its --try)."""
         if self.governor.bin() is not None:
             return self.gov_take(label, try_once=True)
-        os.makedirs(self.slot_dir, exist_ok=True)
-        for n in range(1, int(self.env.get("KINOWO_JVM_SLOTS", "4")) + 1):
-            lock = FileLock(os.path.join(self.slot_dir, f"{n}.flock"), SLOT_FD)
-            if lock.take(self.host.pid):
-                self._held(lock)
-                return True
-        return False
+        lock = self.lock_files.first_free(self.slot_dir, int(self.env.get("KINOWO_JVM_SLOTS", "4")), SLOT_FD, self.host.pid)
+        if lock is None:
+            return False
+        self._held(lock)
+        return True
 
     def slot_take(self, label: str = "tool") -> None:
         """The memory gate, then a slot (or the governor's ticket): waiting for one as the JVM gate jvm_slot_take."""
@@ -420,7 +415,7 @@ class JvmGate:
         if self.metered is not None:
             meter, job, started = self.metered
             self.metered = None
-            self.usage(job, int(machine.monotonic() - started), meter.stop(), "tree")
+            self.usage(job, int(self.host.monotonic() - started), meter.stop(), "tree")
         if self.lock is not None:  # none: nothing of this process's own to give, a parent's ticket still ridden
             self.lock.give()
             self._forget()
@@ -440,12 +435,9 @@ class JvmGate:
         """The KEEPER of a long-lived JVM: `argv` started in `directory`, detached (a process group of its own, nohup,
         stdin closed, output appended to `log`), with descriptor 7 and `held` open, and this process's slot handed off
         to it. Its pid."""
-        keep = open_descriptors((*held, SLOT_FD))
-        with open(log, "a") as out:
-            proc = machine.spawn(["nohup", *argv], machine.Ran(directory, None, out, subprocess.STDOUT, keep),
-                                 own_group=True)
-        self.hand_off(proc.pid)
-        return proc.pid
+        pid = self.governor.commands.spawn_detached(argv, directory, log, open_descriptors((*held, SLOT_FD)))
+        self.hand_off(pid)
+        return pid
 
     def cpu_options(self) -> str:
         cpus = self.env.get("KINOWO_JVM_CPUS", "4")
@@ -483,4 +475,4 @@ def compose_gate(env: MutableMapping[str, str], root: Callable[[], str], say: Ca
     governor = Governor(host, SubprocessCommands())
     memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system)
     slots = slot_directory(env, home, cache)
-    return JvmGate(host, governor, memory, SlotWait(memory, slots, LOCAL_FILES), slots)
+    return JvmGate(host, governor, memory, SlotWait(memory, slots, LOCAL_FILES), slots, GateFiles())

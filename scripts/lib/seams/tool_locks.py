@@ -19,7 +19,8 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import os
-from typing import Callable, Dict, Generator, Optional, Protocol, Set
+import random
+from typing import Callable, Dict, Generator, Optional, Protocol, Set, Tuple
 
 Release = Callable[[], None]
 
@@ -106,6 +107,40 @@ class FileLock:
         if self.held:
             os.close(self.fd)
             self.fd = -1
+
+
+class GateFiles:
+    """The JVM gate's lock files (governor/jvm_gate.py): the leaf that opens a ticket or slot file, so the gate only
+    decides which and when. Every method is one effect over values handed in."""
+
+    def ticket_file(self, directory: str, pid: int) -> Tuple[int, str]:
+        """A new ticket file in `directory` (made when absent), opened for a governor to lock: its descriptor and path."""
+        os.makedirs(directory, exist_ok=True)
+        path = os.path.join(directory, f"t-{pid}-{random.randrange(10 ** 9)}.lock")
+        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644), path
+
+    def ticket_on(self, directory: str, pid: int, fd: int) -> FileLock:
+        """A new ticket file, its descriptor moved onto `fd`: the lock a governor admits."""
+        opened, path = self.ticket_file(directory, pid)
+        os.dup2(opened, fd)
+        os.close(opened)
+        return self.adopted(path, fd)
+
+    def adopted(self, path: str, fd: int) -> FileLock:
+        """The lock on `path` that descriptor `fd` already holds open."""
+        lock = FileLock(path, fd)
+        lock.fd = fd
+        return lock
+
+    def first_free(self, directory: str, count: int, fd: int, pid: int) -> Optional[FileLock]:
+        """The first of the slot files `1.flock` .. `<count>.flock` of `directory` this process now holds on `fd`
+        (never waiting), None when every one is held."""
+        os.makedirs(directory, exist_ok=True)
+        for n in range(1, count + 1):
+            lock = FileLock(os.path.join(directory, f"{n}.flock"), fd)
+            if lock.take(pid):
+                return lock
+        return None
 
 
 class LockTable(Protocol):
