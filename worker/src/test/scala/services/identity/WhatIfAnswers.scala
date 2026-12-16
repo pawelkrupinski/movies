@@ -131,16 +131,16 @@ object WhatIfAnswers {
    *  under [[Layered]] such a film reads the local store's document instead, and with none the stage asks again and files
    *  it there. So a change that needs answers prod has not filed (a raised poster cap) is measured on them, while a side
    *  whose code calls the mirror's document fresh (the base) reads the mirror's, never the other side's re-ask. Read only. */
-  final class OwnFreshPosters(mirror: TmdbDocuments, clock: java.time.Clock) extends TmdbDocuments {
+  final class OwnFreshPosters(mirror: TmdbDocuments, clock: java.time.Clock) extends ForwardingTmdbDocuments(mirror) {
     private val FilmPrefix = "poster|film|"
     private val own        = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock), clock)
     private def outOfDate(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && id.startsWith(FilmPrefix) &&
       id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(tmdbId(film))))
-    def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
-      mirror.get(kind, ids).filterNot { case (id, _) => outOfDate(kind, id) }
-    override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
-      mirror.answers(kind, ids).filterNot { case (id, _) => outOfDate(kind, id) }
-    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit =
+    private def withheld(kind: TmdbKind)(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
+      read.filterNot { case (id, _) => outOfDate(kind, id) }
+    override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument]     = withheld(kind)(read)
+    override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] = withheld(kind)(read)
+    override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit =
       throw new UnsupportedOperationException("the mirror is read, never written")
   }
 

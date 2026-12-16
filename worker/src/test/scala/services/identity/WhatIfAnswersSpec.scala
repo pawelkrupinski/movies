@@ -94,6 +94,22 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     mirror.get(TmdbKind.Family, Seq("poster|film|1"))("poster|film|1").getArray("hashes").size shouldBe 4
   }
 
+  "the mirror's own-fresh view" should "withhold an out-of-date film's posters from every answer read, forward the rest, and refuse a write" in {
+    val old    = java.time.Clock.fixed(clock.instant().minus(java.time.Duration.ofDays(400)), java.time.ZoneOffset.UTC)
+    def filed(at: java.time.Clock) = new BsonDocument("hashes", new org.bson.BsonArray(Seq[org.bson.BsonValue](new org.bson.BsonInt64(1L)).asJava))
+      .append("cap", new org.bson.BsonInt32(PosterEvidence.FilmPosters)).append(services.tmdb.TmdbStore.FetchedAt, new org.bson.BsonInt64(at.millis()))
+    val mirror = new InMemoryTmdbDocuments
+    mirror.put(TmdbKind.Family, Seq("poster|film|1" -> filed(old), "poster|film|2" -> filed(clock), "other" -> filed(old)))
+    mirror.put(TmdbKind.Query, Seq("poster|film|1" -> filed(old)))
+    val own = new WhatIfAnswers.OwnFreshPosters(mirror, clock)
+    val ids = Seq("poster|film|1", "poster|film|2", "other")
+    own.get(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
+    own.answers(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
+    own.answersReadThrough(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
+    own.get(TmdbKind.Query, Seq("poster|film|1")).keySet shouldBe Set("poster|film|1")
+    an[UnsupportedOperationException] should be thrownBy own.put(TmdbKind.Family, Seq("x" -> new BsonDocument()))
+  }
+
   "the local store" should "read back what an earlier run filed, the later write of an id winning, and drop a torn last record" in {
     val dir = scratch()
     val one = new DiskTmdbDocuments(dir)
