@@ -2,7 +2,8 @@
 """quality_ratchet.py: a measured row past its baseline row fails, and so does a row-less key past its kind's limit (a
 NEW method over a limit) and a measure whose limit rose past the baseline's; a baseline grown in a range passes only
 when a commit changing it carries the ratchet's trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`,
-`Design: <why>` for the mixed rows), each ratchet
+no trailer for the mixed, construction, safety, typed-ids, hand-json, ports, test clone and family rows: those only fall, a
+new one is a dated exception row), each ratchet
 judged on its own rows, baseline and trailer (a limit lowered, what is past it frozen, is no rise; a clone-tokens limit
 raised -- fewer clones counted -- is one); a source moved keeps its rows only when git's rename detection followed it
 and no value rose; falls pass and are said; `update` writes
@@ -315,19 +316,19 @@ class QualityRatchetTest(ScratchRepositoryCase):
                                                 "Co-Authored-By: A <a@b.c>")
         self.assert_passes(grown, rng=f"{self.base}..{head}")
 
-    def test_a_new_mixed_method_fails_and_its_row_lands_only_under_design(self):
+    def test_a_new_mixed_method_fails_and_no_trailer_admits_its_row(self):
         mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
         self.assert_fails(mixed, "MIXED GREW", "B.scala:B.g")
         bare = self.commit({MIXED: mixed}, "a decision beside its IO")
         self.assert_fails(mixed, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
 
-    def test_a_new_double_clock_read_fails_and_its_row_lands_only_under_design(self):
+    def test_a_new_double_clock_read_fails_and_no_trailer_admits_its_row(self):
         twice = rows("clock-reads\ta/src/main/scala/B.scala:B.g\t2")
         self.assert_fails(twice, "MIXED GREW", "clock-reads a/src/main/scala/B.scala:B.g")
         bare = self.commit({MIXED: twice}, "a second read of the clock")
         self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
 
-    def test_a_new_repeated_read_fails_and_its_row_lands_only_under_design(self):
+    def test_a_new_repeated_read_fails_and_no_trailer_admits_its_row(self):
         twice = rows("repeat-reads\ta/src/main/scala/B.scala:B.g\t2")
         self.assert_fails(twice, "MIXED GREW", "repeat-reads a/src/main/scala/B.scala:B.g")
         bare = self.commit({MIXED: twice}, "a second fetch of one source")
@@ -363,9 +364,9 @@ class QualityRatchetTest(ScratchRepositoryCase):
         unrelated = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/QSpec.scala\t2", drop=(f"test-copies\t{old}",))
         self.assert_fails(unrelated, "TEST-DUPLICATION GREW")
 
-    def test_a_new_construction_io_fails_and_its_row_lands_only_under_design(self):
+    def test_a_new_construction_io_fails_no_trailer_admits_it_an_exception_row_does(self):
         """CLAUDE.md, "No IO at construction" (2026-12-09): a type newly reaching IO while built is refused, a frozen one may
-        not rise, and a fall must be recorded; a row lands only under `Design:`, a type kept on purpose in the exceptions."""
+        not rise, and a fall must be recorded; no trailer admits a row (2026-12-16), a type kept on purpose is in the exceptions."""
         built = rows("construction-io\ta/src/main/scala/B.scala:B\t1")
         self.assert_fails(built, "CONSTRUCTION GREW", "construction-io a/src/main/scala/B.scala:B")
         risen = rows("construction-io\ta/src/main/scala/A.scala:A$\t3", drop=("construction-io\ta/",))
@@ -374,6 +375,9 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_only_unrecorded(fell, "construction-io a/src/main/scala/A.scala:A$ 2 -> 1")
         bare = self.commit({CONSTRUCTION: built}, "a clock read in a body")
         self.assert_fails(built, "THE CONSTRUCTION BASELINE GREW", rng=f"{self.base}..{bare}")
+        restored = self.commit({CONSTRUCTION: ROWS}, "back")
+        trailed = self.commit({CONSTRUCTION: built}, "a clock read in a body\n\nDesign: the old escape, no longer one")
+        self.assert_fails(built, "THE CONSTRUCTION BASELINE GREW", "no trailer admits a rise", rng=f"{restored}..{trailed}")
         self.commit({CONSTRUCTION: ROWS}, "back")
         self.commit({"test/resources/scala-mixed-exceptions.tsv": "construction-io\ta/src/main/scala/B.scala:B\t2026-12-09\twhy\t1\n"},
                     "keep one")
@@ -478,10 +482,23 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except a clone group and a repeated read")
         self.assert_passes(rows(f"copies\t{group}\t2", "repeat-reads\ta/src/main/scala/B.scala:B.g\t2"))
 
-    def test_a_mixed_row_with_the_design_trailer_passes(self):
-        mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
-        head = self.commit({MIXED: mixed}, "the claim's compare-and-set\n\nDesign: the adapter's one atomic call")
-        self.assert_passes(mixed, rng=f"{self.base}..{head}")
+    def test_no_trailer_admits_a_new_mixed_clock_or_repeat_read_row_an_exception_row_does(self):
+        """The owner, 2026-12-16 ("fix all or exempt with reason"; new code never adds a frozen row): a `mixed`, `clock-reads` or
+        `repeat-reads` row added to the baseline is refused even WITH the `Design:` trailer that used to admit it; the method kept
+        on purpose is a dated row of the exceptions table, which takes it out of the baseline's rows."""
+        for kind in ("mixed", "clock-reads", "repeat-reads"):
+            with self.subTest(kind=kind):
+                grown = rows(f"{kind}\ta/src/main/scala/B.scala:B.g\t3")
+                rc, out = self.run_tool("update", grown, "--ratchet", "mixed")
+                self.assertEqual(1, rc, out)
+                self.assertIn("refusing to record a rise", out)
+                before = self.commit({"README": kind}, "before")
+                head = self.commit({MIXED: grown}, "the claim's compare-and-set\n\nDesign: the adapter's one atomic call")
+                self.assert_fails(grown, "THE MIXED BASELINE GREW", "no trailer admits a rise",
+                                  f"{kind} a/src/main/scala/B.scala:B.g raised", rng=f"{before}..{head}")
+                self.commit({MIXED: ROWS}, "back")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": "mixed\ta/src/main/scala/B.scala:B.g\t2026-12-16\twhy\t3\n"}, "keep one")
+        self.assert_passes(rows("mixed\ta/src/main/scala/B.scala:B.g\t3"))
 
     def test_a_safety_row_added_is_refused_whatever_the_trailer(self):
         """The safety baseline (2026-12-09) only falls: a new swallowed error or partial call is fixed, or kept as a dated

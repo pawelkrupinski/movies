@@ -11,7 +11,7 @@
 #                (and clone-tokens, a limit only: the shortest clone counted)
 #   test-duplication  copies of the clone groups over a set of Scala TEST files  test/resources/test-duplication-baseline.tsv  Duplication:
 #                (`test-copies`, quality.TestClones: CLAUDE.md, "Extract repeated patterns at two uses"); only falls
-#   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  Design:
+#   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  (none: only falls)
 #                (its counted decisions; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
@@ -36,7 +36,7 @@
 #                measured family is recorded, a rise or a new family past `family-score` refused whatever the trailer, a new
 #                family within it recorded components and all, a root git renamed carrying its rows (RootRenames); an exception
 #                row of scala-mixed-exceptions.tsv keyed `family <root>` takes every one of the family's kinds
-#   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
+#   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  (none: only falls)
 #                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
 #                "No IO at construction")
 #
@@ -214,11 +214,12 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   clock-reads  <path>:<Owner.method>, how many of its effect sites end in a wall-clock read (quality.MixedMethods)
 #   limit  repeat-reads 1: a call chain reads one source (an adapter's read entry point) on one source line at most
 #   repeat-reads  <path>:<Owner.method>, the chain's root, and how many of its reads repeat one (`// reread: <why>` marks a deliberate one)
-# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Design: <why>` (CLAUDE.md, "Side effects live at the leaves").""",
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one (the owner, 2026-12-16: new code meets
+# every limit or takes a dated exception row): a method or call chain kept on purpose is a row of scala-mixed-exceptions.tsv.""",
             "Split it -- compute, then commit: a pure decision returning a value, a thin orchestrator doing read, decide,"
-            " write (docs/design/compute-then-commit.md) -- or record it: scripts/quality-report --update, committed with"
-            " a `Design: <why>` trailer."),
+            " write (docs/design/compute-then-commit.md) -- or keep it as a dated, specific row of scala-mixed-exceptions.tsv"
+            " (`Design: <why>`): no trailer admits a baseline row.",
+            unadmitted=("mixed", "clock-reads", "repeat-reads")),
     Ratchet("safety", "test/resources/scala-safety-baseline.tsv", "Design", SAFETY_KINDS + LIST_KINDS,
             """# THE SCALA SAFETY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # What the four safety rules found in the production Scala on 2026-12-09 (quality.Safety; CLAUDE.md, "Errors are seen,
@@ -297,11 +298,13 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
 #          environment, a process, a thread pool, a warning or error logged -- directly or through any production
 #          method, a forced lazy val included; the adapters and composition roots left out)
-# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Design: <why>`; a type kept on purpose is a `construction-io` row of scala-mixed-exceptions.tsv instead.""",
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one (the owner, 2026-12-16): a type kept on
+# purpose is a dated `construction-io` row of scala-mixed-exceptions.tsv.""",
             "Move the IO out of the body: a `start()` or a factory the composition root calls, a value read once at the root"
             " and passed in, or a lazy val where reading it later is the honest meaning (CLAUDE.md, \"No IO at"
-            " construction\") -- or record it: scripts/quality-report --update, committed with a `Design: <why>` trailer."),
+            " construction\") -- or keep the type as a dated, specific `construction-io` row of scala-mixed-exceptions.tsv"
+            " (`Design: <why>`): no trailer admits a baseline row.",
+            unadmitted=("construction-io",)),
     Ratchet("family", "test/resources/scala-family-baseline.tsv", "Design", FAMILY_KINDS,
             """# THE SCALA FAMILY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every family of implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it,
