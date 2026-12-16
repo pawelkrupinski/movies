@@ -6,3 +6,6 @@
 # trailer: Complexity (cognitive, cyclomatic, inner-defs), Length (method-lines, file-lines), Duplication (copies; a Scala
 # group is a scala-mixed-exceptions.tsv row), Coupling (cycle), Typing (pyright: a Python file's annotation debt).
 #   <kind><TAB><key><TAB><added YYYY-MM-DD><TAB><role>: <why><TAB><limit>
+ce	modules.wiring	2026-12-16	composition root: the worker's wiring traits, each builds the services of one concern, so the package's Ce is every package the worker composes; cut tried: the traits are already split by concern, and a further split moves the same edges into sibling wiring packages without removing one	44
+ce	modules.webwiring	2026-12-16	composition root: the web tier's wiring traits build the controllers, read model and caches the web serves, so its Ce is every package the web composes; cut tried: a split by concern moves the same edges into a sibling package without removing one	23
+ce	modules	2026-12-16	composition root: AppLoader, WorkerMain and the boot components start both tiers over the wiring traits and the configuration, so its Ce is what the boot touches; cut tried: moving boot helpers into modules.wiring only shifts the edges into a package already kept	12
