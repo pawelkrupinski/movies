@@ -65,12 +65,13 @@ def _why(trigger: str, conclusion: str, branch: str, workflow: str) -> str:
     return "%s run %s %s" % (workflow, trigger, "ran off main (%s)" % branch if branch != "main" else "ended %s" % conclusion)
 
 
-def _no_fresh_run(why: str, runs: List[Tuple[str, datetime.datetime]], max_age_hours: int) -> str:
-    """The message when no successful run on main is fresh enough."""
+def _no_fresh_run(why: str, workflow: str, runs: List[Tuple[str, datetime.datetime]], max_age_hours: int) -> str:
+    """The message when no successful run on main is fresh enough: the condition alone on its first line, the one the error
+    annotation carries and a red is told apart by; why the trigger was passed over on the second."""
     newest = ("; the newest successful one is %s, created %s" % (runs[0][0], runs[0][1].isoformat())
               if runs else "; there is no successful one")
     limit = " is newer than %d h" % max_age_hours if max_age_hours else ""
-    return "%s, and no successful run on main%s%s" % (why, limit, newest)
+    return "no successful %s run on main%s%s\n%s" % (workflow, limit, newest, why)
 
 
 def choose(trigger, conclusion, branch, runs, now, max_age_hours=MAX_AGE_HOURS, workflow="the producing workflow",
@@ -86,7 +87,7 @@ def choose(trigger, conclusion, branch, runs, now, max_age_hours=MAX_AGE_HOURS, 
         return "", "%s: nothing to read, and this workflow reads no older run in its place" % why
     fresh = [(run, at) for run, at in runs if not max_age_hours or now - at <= datetime.timedelta(hours=max_age_hours)]
     if not fresh:
-        return None, _no_fresh_run(why, runs, max_age_hours)
+        return None, _no_fresh_run(why, workflow, runs, max_age_hours)
     run, at = fresh[0]
     return run, "%s: reading the newest successful run on main instead, %s (created %s)" % (why, run, at.isoformat())
 

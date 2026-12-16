@@ -50,9 +50,18 @@ class UpstreamRunTest(unittest.TestCase):
     def test_no_successful_run_within_48_hours_fails_visibly(self):
         code, out, err, _ = run(["--trigger", "2507", "--conclusion", "failure"], runs=RUNS[1:])
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("::error::Record scrape fixtures run 2507 ended failure, and no successful run on main is newer "
-                      "than 48 h; the newest successful one is 2000", err)
+        self.assertIn("::error::no successful Record scrape fixtures run on main is newer than 48 h; "
+                      "the newest successful one is 2000", err)
+        self.assertIn("Record scrape fixtures run 2507 ended failure", err)
         self.assertEqual(run(["--trigger", "2507", "--conclusion", "cancelled"], runs=[])[0], 1)
+
+    def test_a_stale_input_is_the_same_error_whatever_passed_its_trigger_over(self):
+        # live drift #104 (its trigger failed) and #105 (cancelled): one condition told two ways cleared one red and opened another
+        def error(conclusion):
+            _, _, err, _ = run(["--trigger", "2507", "--conclusion", conclusion], runs=RUNS[1:])
+            return [line for line in err.splitlines() if line.startswith("::error::")]
+        self.assertEqual(error("failure"), error("cancelled"))
+        self.assertEqual(len(error("failure")), 1)
 
     def test_a_dispatched_run_reads_the_run_it_names_whatever_its_age(self):
         code, out, _, asked = run(["--trigger", "1476"])
@@ -73,7 +82,7 @@ class UpstreamRunTest(unittest.TestCase):
                          (0, "2000"))
         code, _, err, _ = run(["--trigger", "3136", "--conclusion", "failure", "--max-age-hours", "0"], runs=[])
         self.assertEqual(code, 1)
-        self.assertIn("no successful run on main; there is no successful one", err)
+        self.assertIn("no successful Record scrape fixtures run on main; there is no successful one", err)
 
     def test_skip_passes_a_failed_run_over_for_nothing_but_still_reads_a_good_one(self):
         code, out, err, asked = run(["--trigger", "3136", "--conclusion", "failure", "--on-fallback", "skip"])
