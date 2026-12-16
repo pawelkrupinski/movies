@@ -15,6 +15,8 @@ Run: python3 infra/bin/backtest_alerts_local_test.py
 """
 
 import hashlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import shutil
@@ -250,6 +252,34 @@ class LocalBacktest(unittest.TestCase):
         for ulid in self.held():
             self.assertEqual(tree_hash(os.path.join(self.cache, "blocks", ulid)),
                              tree_hash(os.path.join(GENERATION, "tsdb", ulid)), ulid)
+
+
+class TwoRevisions(unittest.TestCase):
+    def test_each_revision_s_backtest_reads_its_own_modules(self):
+        """Alert backtest #101's fix added a name to backtest_series: the replay loaded head's backtest-alerts over base's
+        cached modules and crashed ("cannot import name 'History'"); with no new name it would have read base's rules twice."""
+        loader = importlib.machinery.SourceFileLoader("backtest_alerts_local", TOOL)
+        local = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(local)
+        work, path, modules = tempfile.mkdtemp(prefix="backtest-revisions-"), list(sys.path), dict(sys.modules)
+        try:
+            tools = []
+            for revision in ("base", "head"):
+                binaries = os.path.join(work, revision, "infra", "bin")
+                os.makedirs(binaries)
+                with open(os.path.join(binaries, "backtest_series.py"), "w") as handle:
+                    handle.write("REVISION = %r\n" % revision)
+                tools.append(os.path.join(binaries, "backtest-alerts"))
+                with open(tools[-1], "w") as handle:
+                    handle.write("import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n"
+                                 "from backtest_series import REVISION\n")
+            self.assertEqual(["base", "head"], [local.load_backtest(tool).REVISION for tool in tools])
+        finally:
+            sys.path[:] = path
+            sys.modules.clear()
+            sys.modules.update(modules)
+            shutil.rmtree(work)
+
 
 if __name__ == "__main__":
     unittest.main()

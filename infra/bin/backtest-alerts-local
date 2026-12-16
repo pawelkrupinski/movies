@@ -63,7 +63,10 @@ OFFSET = re.compile(r"\boffset\s+(-?\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhdwy]))*)")
 
 
 def load_backtest(path):
-    """backtest-alerts as a module: its rule loading, selection and duration parsing are this tool's too."""
+    """backtest-alerts as a module: its rule loading, selection and duration parsing are this tool's too. A replay loads
+    base's and head's in one process, so the modules beside an earlier one are forgotten first: each reads its own."""
+    for name in [n for n in sys.modules if re.match(r"backtest_(?!local|alerts)|promql_selectors$", n)]:
+        del sys.modules[name]
     loader = importlib.machinery.SourceFileLoader("backtest_alerts_%d" % (abs(hash(path)) % 10 ** 8), path)
     spec = importlib.util.spec_from_loader(loader.name, loader)
     assert spec is not None  # a SourceFileLoader always yields a spec
