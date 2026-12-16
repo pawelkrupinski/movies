@@ -10,39 +10,20 @@ final trailer block. The weekly and monthly reports list the rows (exception_tab
   quality_exception_rows.py check [--range A..B ...]   exit 1 when the rows do not hold, 2 on an error"""
 from __future__ import annotations
 
-import argparse
 import os
 import sys
-from typing import List, Optional, Sequence
+from typing import Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
-import exemptions  # noqa: E402
 import data_tables  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 TABLE = data_tables.QUALITY_TABLE
 
 
-def problems(text: str, ranges: Sequence[str]) -> List[str]:
-    """Why the rows do not hold: the one exception check over the table alone (its limits are the quality ratchets')."""
-    return exemptions.refusals(TABLE, text, {}, ranges, lambda _: False)
-
-
-def check(files: tool_files.Files, args: argparse.Namespace) -> bool:
-    found = problems(files.read_text_or(TABLE.path, ""), args.range)
-    for line in [f"THE QUALITY EXCEPTIONS ({TABLE.path}) refuse:"] * bool(found) + [f"  - {p}" for p in found]:
-        print(line)
-    return not found
-
-
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    return table_cli.main("quality_exception_rows", __doc__ or "", argv, files, check, languages)
-
-
-def languages(parser: argparse.ArgumentParser) -> None:
-    """`--languages`, taken as the design rules' checks take it (the table holds every language's rows alike)."""
-    parser.add_argument("--languages", default="")
+    return table_cli.rows_main("quality_exception_rows", __doc__ or "", argv, files, TABLE, "THE QUALITY EXCEPTIONS")
 
 
 if __name__ == "__main__":

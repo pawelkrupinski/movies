@@ -14,10 +14,9 @@ loosened carrying `Design: <why>` in its commit's final trailer block. The weekl
   family_exceptions.py check [--languages py,js] [--range A..B ...]   exit 1 when the rows do not hold, 2 on an error"""
 from __future__ import annotations
 
-import argparse
 import os
 import sys
-from typing import List, Optional, Sequence
+from typing import Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
@@ -28,25 +27,8 @@ EXCEPTIONS = "test/resources/family-exceptions.tsv"  # scripts/lib/family_measur
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": ("family",)}, standing="Python and JS/TS families kept on purpose")
 
 
-def problems(text: str, ranges: Sequence[str]) -> List[str]:
-    """Why the rows do not hold: the one exception check over the table alone (its limits are the quality ratchets')."""
-    return exemptions.refusals(TABLE, text, {}, ranges, lambda _: False)
-
-
-def check(files: tool_files.Files, args: argparse.Namespace) -> bool:
-    found = problems(files.read_text_or(EXCEPTIONS, ""), args.range)
-    for line in [f"THE FAMILIES KEPT ON PURPOSE ({EXCEPTIONS}) refuse:"] * bool(found) + [f"  - {p}" for p in found]:
-        print(line)
-    return not found
-
-
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    return table_cli.main("family_exceptions", __doc__ or "", argv, files, check, languages)
-
-
-def languages(parser: argparse.ArgumentParser) -> None:
-    """`--languages`, taken as the design rules' checks take it (the table holds every language's rows alike)."""
-    parser.add_argument("--languages", default="py,js")
+    return table_cli.rows_main("family_exceptions", __doc__ or "", argv, files, TABLE, "THE FAMILIES KEPT ON PURPOSE")
 
 
 if __name__ == "__main__":

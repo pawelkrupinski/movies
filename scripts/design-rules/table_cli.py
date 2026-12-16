@@ -71,3 +71,18 @@ def shape_problems(path: str, text: str, form: str, well_formed: Callable[[Seque
             out.append(f"{path}:{n}: {cols[1]} declared twice")
         seen.add((cols[0], cols[1]))
     return out
+
+
+def rows_main(name: str, doc: str, argv: Sequence[str], files: Optional[tool_files.Files], table: exemptions.Table, title: str) -> int:
+    """`main` of a table's check over its rows alone, its limits being a ratchet's to hold: `<tool> check [--languages L]
+    [--range A..B ...]` (`--languages` taken as the design rules' checks take it: the table holds every language's rows alike).
+    A row's date and specific why, its kind, and a row added or loosened under its kind's trailer (exemptions.refusals)."""
+    def check(files: tool_files.Files, args: argparse.Namespace) -> bool:
+        found = exemptions.refusals(table, files.read_text_or(table.path, ""), {}, args.range, lambda _: False)
+        for line in [f"{title} ({table.path}) refuse:"] * bool(found) + [f"  - {p}" for p in found]:
+            print(line)
+        return not found
+
+    def languages(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--languages", default="")
+    return main(name, doc, argv, files, check, languages)
