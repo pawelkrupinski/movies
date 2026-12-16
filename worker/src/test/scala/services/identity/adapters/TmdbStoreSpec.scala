@@ -329,11 +329,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
   /** TMDB asked live for the model's gaps, as a hermetic convergence boot over an empty store asks it: each answer filed
    *  into the store as it is fetched (`ReplyTap`), and answered with the RAW popularity TMDB states. */
-  private class LiveTmdb(w: World, popularity: Double) extends IdentityLookups {
+  private class LiveTmdb(w: World, popularity: Double) extends PagelessLookups {
     val asked = new java.util.concurrent.atomic.AtomicInteger()
     private def fetched(): Unit = { asked.incrementAndGet(); lalka(popularity).foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) } }
-    def hasDetail(listing: Listing): Boolean = false
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
       case CandidateQuery.Title("Lalka") => fetched()
         Answer.Known(Seq(Hit(TmdbId(2), "Lalka", Some("Lalka"), Some(2025), popularity), Hit(TmdbId(1), "Lalka", Some("Lalka"), Some(1968), 3.5)))

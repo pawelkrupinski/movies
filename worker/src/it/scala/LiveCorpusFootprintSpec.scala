@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{Film, Listing}
+import services.identity.measures.Film
 import integration.Reachable
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,9 +20,7 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
 
   /** Each listing's own title, whose search names one film of its own. No years anywhere: a year
    *  such as 2020 boxes too, and the count below is of what the corpus's structures box for ids. */
-  private object Lookups extends IdentityLookups {
-    def hasDetail(listing: Listing) = false
-    def detail(listing: Listing)    = Answer.Known(None)
+  private object Lookups extends PagelessLookups {
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
       case CandidateQuery.Title(text) => Answer.Known(idOf(text).toSeq.map(id => Hit(TmdbId(id), text, None, None, 5.0)))
       case _                          => Answer.Known(Nil)

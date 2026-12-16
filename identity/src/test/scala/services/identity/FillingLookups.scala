@@ -4,11 +4,11 @@ import models.TmdbId
 import services.identity.measures.{Film, Listing, Resolution}
 import scala.collection.mutable
 import scala.util.Random
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit}
 
 /** `inner` with some questions not answered yet — a question is a gap the first time it is seen with
  *  probability 0.3 — and `answer` closing about half of the open ones, as a fill round does. */
-final class FillingLookups(inner: IdentityLookups, rnd: Random) extends IdentityLookups {
+final class FillingLookups(inner: IdentityLookups, rnd: Random) extends ForwardingIdentityLookups(inner) {
   private val openQueries = mutable.HashSet.empty[CandidateQuery]
   private val openFilms   = mutable.HashSet.empty[TmdbId]
   private val seenQueries = mutable.HashSet.empty[CandidateQuery]
@@ -16,14 +16,12 @@ final class FillingLookups(inner: IdentityLookups, rnd: Random) extends Identity
   // A question is a gap the first time it is seen with probability 0.3, and stays one until answered.
   private def gapQuery(q: CandidateQuery) = { if (seenQueries.add(q) && rnd.nextDouble() < 0.3) openQueries += q; openQueries(q) }
   private def gapFilm(id: TmdbId)         = { if (seenFilms.add(id) && rnd.nextDouble() < 0.3) openFilms += id; openFilms(id) }
-  def hasDetail(l: Listing): Boolean = inner.hasDetail(l)
-  def detail(l: Listing): Answer[Option[DetailFacts]] = inner.detail(l)
-  def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
+  override def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
     if (gapQuery(q)) Answer.Unknown else { val answer = inner.candidates(q); answer.answered.foreach(named ++= _.map(_.tmdbId)); answer }
   private val named = mutable.HashSet.empty[TmdbId]
   /** Every film an answer has named: every film a context could hold a candidate of. */
   def namedFilms: Set[TmdbId] = named.toSet
-  def film(id: TmdbId): Answer[Option[Film]] = if (gapFilm(id)) Answer.Unknown else inner.film(id)
+  override def film(id: TmdbId): Answer[Option[Film]] = if (gapFilm(id)) Answer.Unknown else inner.film(id)
   /** Answer about half of the open questions — at least one while any is open, so that an empty answer means the fill
    *  ran dry and not that the coin chose none of the last few (which left them stale for a caller looping until empty:
    *  12 of 30 seeds of IncrementalResolverSpec's gaps case on 2026-10-03); what changed. */

@@ -71,10 +71,10 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders:
     else answered(tmdb.identityRecord(tmdbId))
 
   override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =
-    if (FallbackIds.isFallback(tmdbId)) Answer.Known(None) else answered(tmdb.identityCast(tmdbId))
+    IdentityLookups.ofTmdbFilm(tmdbId)(answered(tmdb.identityCast(tmdbId)))
 
   override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
-    if (FallbackIds.isFallback(tmdbId)) Answer.Known(None) else answered(tmdb.identityOverview(tmdbId))
+    IdentityLookups.ofTmdbFilm(tmdbId)(answered(tmdb.identityOverview(tmdbId)))
 }
 
 object TmdbIdentityLookups {

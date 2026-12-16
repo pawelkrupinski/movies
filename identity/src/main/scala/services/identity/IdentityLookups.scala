@@ -97,6 +97,11 @@ trait IdentityLookups extends FilmAnswers with RecordAspects with AnswerRounds w
 }
 
 object IdentityLookups {
+  /** `read` for a TMDB film's own facts (its cast, its overview): a fallback source's film has no TMDB record to read, so
+   *  it answers `Known(None)` without asking. */
+  def ofTmdbFilm[A](tmdbId: TmdbId)(read: => Answer[Option[A]]): Answer[Option[A]] =
+    if (measures.FallbackIds.isFallback(tmdbId)) Answer.Known(None) else read
+
   /** The answer a lookup dependency's `question` names (a receipt's read, [[vocabulary.Dependency.Lookup]]), read from `lookups`
    *  now: a venue's detail page of the listing `listingOf` names (one it does not reads as moved, `None`), a search, or one
    *  `aspect` of a film's record. A page and a search have the one aspect, [[Dependency.Aspect.Answer]]. `None` for a question no

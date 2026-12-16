@@ -121,15 +121,13 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
 
   /** `inner` as a store's lookups read it: each hit and each record decoded afresh from the film's one stored record
    *  document ([[IdentityAnswerBson]]), as `StoredTmdbLookups` decodes them -- equal values, never one instance. */
-  private final class StoredRecords(inner: IdentityLookups) extends IdentityLookups {
+  private final class StoredRecords(inner: IdentityLookups) extends ForwardingIdentityLookups(inner) {
     // as the driver reads it: raw bytes, each string decoded afresh, never the instances the record was written from
     private def stored(id: Int) = inner.film(TmdbId(id)).answered.flatten.map(film =>
       new org.bson.RawBsonDocument(IdentityAnswerBson.record(film), new org.bson.codecs.BsonDocumentCodec()))
-    def hasDetail(listing: Listing)       = inner.hasDetail(listing)
-    def detail(listing: Listing)          = inner.detail(listing)
-    def candidates(query: CandidateQuery) = inner.candidates(query).map(_.map(hit =>
+    override def candidates(query: CandidateQuery) = inner.candidates(query).map(_.map(hit =>
       stored(hit.tmdbId.value).fold(hit)(IdentityAnswerBson.hitOf(hit.tmdbId, _, hit.popularity))))
-    def film(id: TmdbId)                     = inner.film(id).map(_.flatMap(_ => stored(id.value).map(IdentityAnswerBson.recordOf)))
+    override def film(id: TmdbId)            = inner.film(id).map(_.flatMap(_ => stored(id.value).map(IdentityAnswerBson.recordOf)))
   }
 
   private def heldField[A](live: LiveCorpus, name: String): A = {
