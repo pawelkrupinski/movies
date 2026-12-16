@@ -3,7 +3,7 @@ package services.cinemas.uk
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
 import services.cinemas.common.SiteFilmId
-import _root_.tools.WireReads.{lenient, lenientSeqOrEmpty, trimmedText}
+import _root_.tools.WireReads.{entries, lenient, lenientSeqOrEmpty, trimmedText}
 
 /** The wire shapes of a Kino Digital venue's three answers (its films, its sessions, the CMS config). Every field is optional and every element decodes whatever its JSON type
  *  (a value that is no object has no fields), so only a body of the wrong top-level shape fails. The mapping is [[KinoDigitalParser]]'s. */
@@ -25,6 +25,11 @@ object KinoDigitalWire {
 
   /** The CMS config: its resources, which the answer must hold as an array. */
   final case class Config(resources: Seq[Resource])
+
+  /** The `veeziSiteTokens` value: a JSON object of each Kino town's token, in the answer's order (an entry whose token is no string dropped). */
+  final case class SiteTokens(byTown: Seq[(String, String)])
+
+  given Reads[SiteTokens] = entries[String].map(SiteTokens(_))
 
   given Reads[Person] = (trimmedText("Role") and trimmedText("FirstName") and trimmedText("LastName"))(Person.apply)
 

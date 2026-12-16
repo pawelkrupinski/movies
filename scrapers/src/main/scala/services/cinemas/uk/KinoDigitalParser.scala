@@ -5,9 +5,8 @@ import java.time.{LocalDate, LocalDateTime}
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SiteFilmId, SlotsToMovies}
-import services.cinemas.uk.KinoDigitalWire.{Config, Film, Session}
+import services.cinemas.uk.KinoDigitalWire.{Config, Film, Session, SiteTokens}
 import tools.TimeValue
-import tools.WireReads.entries
 
 /**
  * Pure reading of the three answers behind a Kino Digital venue's site (Kino Rye, Kino Hawkhurst: a Jolojo CMS whose
@@ -38,7 +37,7 @@ object KinoDigitalParser {
     val entry = Json.parse(config).as[Config].resources.find(_.entry.contains("veeziSiteTokens"))
       .getOrElse(throw new IllegalArgumentException("no 'veeziSiteTokens' in the Kino config — the CMS changed"))
     val tokens = entry.value.getOrElse(throw new IllegalArgumentException("the 'veeziSiteTokens' entry of the Kino config has no text value"))
-    Json.parse(tokens).asOpt(using entries[String]).flatMap(_.toMap.get(town)).filter(_.nonEmpty)
+    Json.parse(tokens).asOpt[SiteTokens].flatMap(_.byTown.toMap.get(town)).filter(_.nonEmpty)
       .getOrElse(throw new IllegalArgumentException(s"no Veezi site token for '$town' in the Kino config"))
   }
 

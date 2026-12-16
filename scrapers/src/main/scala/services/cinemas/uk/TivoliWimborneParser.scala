@@ -8,8 +8,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import play.api.libs.json.JsObject
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse}
+import services.cinemas.uk.SchemaOrgWire.EventNode
 import tools.{JsonLdNodes, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
@@ -42,15 +42,15 @@ object TivoliWimborneParser {
 
   /** The events of the category page, in page order. */
   def events(category: String): Seq[Event] =
-    JsonLdNodes.of(category).ofType("Event").flatMap(event)
+    JsonLdNodes.of(category).ofType("Event").map(_.as[EventNode]).flatMap(event)
 
-  private def event(node: JsObject): Option[Event] =
+  private def event(node: EventNode): Option[Event] =
     for {
-      name  <- (node \ "name").asOpt[String].map(raw => Jsoup.parse(raw).text.collapsedSpaces).filter(_.nonEmpty)
-      page  <- (node \ "url").asOpt[String].filter(_.nonEmpty)
-      first <- (node \ "startDate").asOpt[String].filter(_.length >= 19).flatMap(start => TimeValue.of(LocalDateTime.parse(start.take(19))))
-      last  <- (node \ "endDate").asOpt[String].flatMap(end => TimeValue.of(LocalDate.parse(end.take(10)))).orElse(Some(first.toLocalDate))
-    } yield Event(name, page, (node \ "image").asOpt[String].filter(_.nonEmpty), first, last)
+      name  <- node.name.map(raw => Jsoup.parse(raw).text.collapsedSpaces).filter(_.nonEmpty)
+      page  <- node.url.filter(_.nonEmpty)
+      first <- node.startDate.filter(_.length >= 19).flatMap(start => TimeValue.of(LocalDateTime.parse(start.take(19))))
+      last  <- node.endDate.flatMap(end => TimeValue.of(LocalDate.parse(end.take(10)))).orElse(Some(first.toLocalDate))
+    } yield Event(name, page, node.image.filter(_.nonEmpty), first, last)
 
   /** The event as a film on the page: None when no screening is on sale within the horizon of `today`. */
   def film(event: Event, pageHtml: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {

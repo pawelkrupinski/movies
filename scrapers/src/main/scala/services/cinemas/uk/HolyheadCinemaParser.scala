@@ -6,8 +6,8 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import play.api.libs.json.JsValue
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScrapeRuntime}
+import services.cinemas.uk.SchemaOrgWire.MovieNode
 import tools.{JsonLdNodes, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
@@ -31,22 +31,20 @@ object HolyheadCinemaParser {
   /** The film as the venue lists it from its page: None when no screening is on sale within the horizon of `today`. */
   def film(html: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page  = Jsoup.parse(html, url)
-    val movie = JsonLdNodes.of(page).ofType("Movie").headOption
+    val movie = JsonLdNodes.of(page).ofType("Movie").headOption.map(_.as[MovieNode])
     for {
       node  <- movie
-      title <- text(node, "name").map(_.collapsedSpaces).filter(_.nonEmpty)
+      title <- node.name.map(_.collapsedSpaces).filter(_.nonEmpty)
       shown  = showtimes(page, today) if shown.nonEmpty
     } yield CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = text(node, "duration").flatMap(ScrapeRuntime.isoDurationMinutes(_))),
+      movie     = Movie(title = title, runtimeMinutes = node.duration.flatMap(ScrapeRuntime.isoDurationMinutes(_))),
       cinema    = cinema,
-      posterUrl = text(node, "image").filter(_.nonEmpty),
+      posterUrl = node.imageUrl.filter(_.nonEmpty),
       filmUrl   = Some(url),
-      synopsis  = text(node, "description").map(_.collapsedSpaces).filter(_.nonEmpty),
+      synopsis  = node.description.map(_.collapsedSpaces).filter(_.nonEmpty),
       showtimes = shown,
-      ageRating = text(node, "contentRating").flatMap(rating => AgeRating.normalize(rating.stripPrefix("BBFC").trim)))
+      ageRating = node.contentRating.flatMap(rating => AgeRating.normalize(rating.stripPrefix("BBFC").trim)))
   }
-
-  private def text(node: JsValue, field: String): Option[String] = (node \ field).asOpt[String]
 
   private def showtimes(page: org.jsoup.nodes.Document, today: LocalDate): Seq[Showtime] =
     page.select("a.pill[data-start][href]").asScala.toSeq.flatMap { pill =>

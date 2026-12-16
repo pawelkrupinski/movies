@@ -1,10 +1,8 @@
 package services.cinemas.uk
 
 import java.time.{Duration, LocalDate, LocalDateTime, OffsetDateTime}
-
-
 import models.*
-import play.api.libs.json.{JsObject, JsValue}
+import services.cinemas.uk.SchemaOrgWire.{MovieNode, Named, ScreeningNode}
 import services.cinemas.common.{AgeRating, ScrapeHorizon}
 import tools.{JsonLdNodes, TimeValue}
 
@@ -35,32 +33,32 @@ object CinesyncParser {
   /** The film a page describes with its screenings within the horizon of `today`; `None` when none is on sale. */
   def film(html: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val nodes = JsonLdNodes.of(html)
-    val movie = nodes.ofType("Movie").headOption.getOrElse(throw new IllegalStateException(s"no Movie in the JSON-LD of $url — the Cinesync template changed"))
-    val showtimes = nodes.ofType("ScreeningEvent").flatMap(screening).filter(st => ScrapeHorizon.includes(today)(st.dateTime.toLocalDate)).sortBy(_.dateTime)
+    val movie = nodes.ofType("Movie").headOption.map(_.as[MovieNode]).getOrElse(throw new IllegalStateException(s"no Movie in the JSON-LD of $url — the Cinesync template changed"))
+    val showtimes = nodes.ofType("ScreeningEvent").map(_.as[ScreeningNode]).flatMap(screening).filter(st => ScrapeHorizon.includes(today)(st.dateTime.toLocalDate)).sortBy(_.dateTime)
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie = Movie(
-        title          = text(movie, "name").getOrElse(throw new IllegalStateException(s"no title on $url")),
-        runtimeMinutes = text(movie, "duration").flatMap(runtime),
-        releaseYear    = text(movie, "datePublished").flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear)),
-        countries      = names(movie, "countryOfOrigin"),
-        genres         = (movie \ "genre").asOpt[Seq[String]].getOrElse(Nil)),
+        title          = text(movie.name).getOrElse(throw new IllegalStateException(s"no title on $url")),
+        runtimeMinutes = text(movie.duration).flatMap(runtime),
+        releaseYear    = text(movie.datePublished).flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear)),
+        countries      = names(movie.countryOfOrigin),
+        genres         = movie.genre),
       cinema     = cinema,
-      posterUrl  = (movie \ "image").asOpt[Seq[String]].flatMap(_.headOption).orElse(text(movie, "image")),
+      posterUrl  = movie.imageUrls.flatMap(_.headOption).orElse(text(movie.imageUrl)),
       filmUrl    = Some(url),
-      synopsis   = text(movie, "description"),
-      cast       = names(movie, "actor"),
-      director   = names(movie, "director"),
+      synopsis   = text(movie.description),
+      cast       = names(movie.actor),
+      director   = names(movie.director),
       showtimes  = showtimes,
-      trailerUrl = (movie \ "trailer" \ "contentUrl").asOpt[String],
-      ageRating  = text(movie, "contentRating").flatMap(AgeRating.normalize)))
+      trailerUrl = movie.trailerUrl,
+      ageRating  = text(movie.contentRating).flatMap(AgeRating.normalize)))
   }
 
-  private def screening(event: JsObject): Option[Showtime] = for {
-    start <- text(event, "startDate").flatMap(localStart)
+  private def screening(event: ScreeningNode): Option[Showtime] = for {
+    start <- text(event.startDate).flatMap(localStart)
   } yield Showtime(
     dateTime   = start,
-    bookingUrl = (event \ "offers" \ "url").asOpt[String],
-    room       = text(event, "name").flatMap(Room.findFirstMatchIn(_)).map(_.group(1).trim).filter(_.nonEmpty))
+    bookingUrl = event.bookingUrl,
+    room       = text(event.name).flatMap(Room.findFirstMatchIn(_)).map(_.group(1).trim).filter(_.nonEmpty))
 
   /** The venue's wall clock at an instant: the platform writes `…Z` in winter and `…+01:00` in summer. */
   private def localStart(instant: String): Option[LocalDateTime] =
@@ -68,7 +66,7 @@ object CinesyncParser {
 
   private def runtime(iso: String): Option[Int] = TimeValue.of(Duration.parse(iso).toMinutes.toInt).filter(_ > 0)
 
-  private def text(node: JsValue, field: String): Option[String] = (node \ field).asOpt[String].map(_.trim).filter(_.nonEmpty)
+  private def text(field: Option[String]): Option[String] = field.map(_.trim).filter(_.nonEmpty)
 
-  private def names(node: JsValue, field: String): Seq[String] = (node \ field).asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(text(_, "name"))
+  private def names(credits: Seq[Named]): Seq[String] = credits.flatMap(credit => text(credit.name))
 }

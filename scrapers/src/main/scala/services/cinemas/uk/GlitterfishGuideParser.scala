@@ -4,7 +4,7 @@ import java.time.{LocalDate, LocalDateTime}
 
 import models.*
 import org.jsoup.parser.Parser
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.Json
 import services.cinemas.uk.GlitterfishWire.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScrapeRuntime, SlotsToMovies}
 import tools.TimeValue
@@ -33,7 +33,7 @@ object GlitterfishGuideParser {
 
   /** The miniguide script's films; throws on anything else, a changed template being no empty programme. */
   def miniguideFilms(script: String, origin: String): Seq[Film] = {
-    data(script).asOpt[Miniguide].flatMap(_.schedule)
+    miniguide(script).flatMap(_.schedule)
       .getOrElse(throw new IllegalArgumentException(s"requirement failed: no 'Schedule' in the Glitterfish miniguide of $origin — the script changed"))
   }
 
@@ -57,10 +57,10 @@ object GlitterfishGuideParser {
       movie(title, group.first.film, showtimes, origin, cinema)).filter(_.movie.title.nonEmpty)
   }
 
-  private def data(script: String): JsValue = {
+  private def miniguide(script: String): Option[Miniguide] = {
     val from = script.indexOf('{')
     require(from >= 0 && script.contains("__gfminiguidedata"), "not a Glitterfish miniguide script")
-    Json.parse(script.substring(from, script.lastIndexOf('}') + 1))
+    Json.parse(script.substring(from, script.lastIndexOf('}') + 1)).asOpt[Miniguide]
   }
 
   /** A day's sessions with the format group each sits in (`None` for the sites that name the format on the session). */

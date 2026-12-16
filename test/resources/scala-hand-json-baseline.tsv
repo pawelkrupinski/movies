@@ -11,9 +11,4 @@
 # TmdbStore's JSON-to-BSON conversion, named rows of scala-mixed-exceptions.tsv (the owner, 2026-12-14); every other source stays at limit 0.
 limit	hand-json	0
 hand-json	http/src/main/scala/tools/HttpRead.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/uk/CinesyncParser.scala	9
-hand-json	scrapers/src/main/scala/services/cinemas/uk/GlitterfishGuideParser.scala	1
-hand-json	scrapers/src/main/scala/services/cinemas/uk/HolyheadCinemaParser.scala	1
-hand-json	scrapers/src/main/scala/services/cinemas/uk/KinoDigitalParser.scala	1
 hand-json	scrapers/src/main/scala/services/cinemas/uk/SpektrixClient.scala	27
-hand-json	scrapers/src/main/scala/services/cinemas/uk/TivoliWimborneParser.scala	5
