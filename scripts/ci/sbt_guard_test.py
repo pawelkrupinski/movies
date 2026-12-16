@@ -216,5 +216,65 @@ class SbtGuardTest(cli_harness.ToolCase):
         self.assertEqual(127, done.code, done.output)
 
 
+class RetryDecisions(unittest.TestCase):
+    """The retry's decisions over what it is handed: no process, no clock, no file."""
+    RATE_LIMITED = f"Error downloading x\n  HTTP response code: 429 for URL: {POM}\n  not found: {POM}"
+
+    def attempts(self, results: List["tuple[int, str]"], waited: List["tuple[str, int]"], mirrored: List[int]):
+        queue = list(results)
+
+        def plain(real: str, args: List[str]):
+            return queue.pop(0)
+
+        def mirror(real: str, args: List[str]):
+            mirrored.append(1)
+            return queue.pop(0)
+        return sbt_guard.Attempts(plain, mirror, lambda log, step: waited.append((log, step)))
+
+    def test_a_download_failure_is_run_again_after_each_backoff_until_it_passes(self) -> None:
+        failed = "Error downloading a\n  not found: https://repo1.maven.org/a.pom"
+        waited: List["tuple[str, int]"] = []
+        got = sbt_guard.retried_after_download_failures(
+            "sbt", [], "30 60 120", self.attempts([(1, failed), (1, failed), (0, "ok")], waited, []))
+        self.assertEqual((0, "ok"), got)
+        self.assertEqual([30, 60], [step for _, step in waited])
+
+    def test_any_other_failure_is_not_retried(self) -> None:
+        waited: List["tuple[str, int]"] = []
+        got = sbt_guard.retried_after_download_failures("sbt", [], "30", self.attempts([(1, "[error] boom")], waited, []))
+        self.assertEqual((1, "[error] boom"), got)
+        self.assertEqual([], waited)
+
+    def test_a_429_moves_every_later_attempt_to_the_mirror(self) -> None:
+        mirrored: List[int] = []
+        got = sbt_guard.retried_after_download_failures(
+            "sbt", [], "30 60", self.attempts([(1, self.RATE_LIMITED), (1, self.RATE_LIMITED), (0, "ok")], [], mirrored))
+        self.assertEqual(0, got[0])
+        self.assertEqual(2, len(mirrored))
+
+    def test_the_backoff_is_the_only_retries_there_are(self) -> None:
+        failed = "Error downloading a\n  not found: https://repo1.maven.org/a.pom"
+        got = sbt_guard.retried_after_download_failures("sbt", [], "", self.attempts([(1, failed)], [], []))
+        self.assertEqual(1, got[0])
+
+    def test_the_first_sbt_that_is_not_the_guards_and_runs_is_the_real_one(self) -> None:
+        path = os.pathsep.join(["", GUARD_DIR, "/a", "/b"])
+        self.assertEqual("/b/sbt", sbt_guard.real_sbt(path, lambda candidate: candidate == "/b/sbt"))
+        self.assertEqual("/a/sbt", sbt_guard.real_sbt(path, lambda candidate: True))
+        self.assertIsNone(sbt_guard.real_sbt(path, lambda candidate: False))
+
+    def test_the_wait_is_the_environments_sleep_and_the_limit_its_own_or_300(self) -> None:
+        self.assertEqual(["sleep", "5"], sbt_guard.sleep_command({}, 5))
+        self.assertEqual(["fake-sleep", "--x", "7"], sbt_guard.sleep_command({"SBT_GUARD_SLEEP": "fake-sleep --x"}, 7))
+        self.assertEqual((300, 12), (sbt_guard.retry_limit({}), sbt_guard.retry_limit({"SBT_GUARD_RETRY_AFTER_MAX": "12"})))
+
+    def test_a_retry_after_is_read_as_seconds_or_as_a_date_against_now(self) -> None:
+        self.assertEqual(45, sbt_guard.retry_after_of("HTTP/1.1 429\r\nRetry-After: 45\r\n", 0.0))
+        self.assertEqual(30, sbt_guard.retry_after_of("retry-after: Thu, 01 Jan 1970 00:01:30 GMT", 60.0))
+        self.assertEqual(0, sbt_guard.retry_after_of("Retry-After: Thu, 01 Jan 1970 00:00:10 GMT", 60.0))
+        self.assertIsNone(sbt_guard.retry_after_of("Retry-After: soon", 0.0))
+        self.assertIsNone(sbt_guard.retry_after_of("HTTP/1.1 429", 0.0))
+
+
 if __name__ == "__main__":
     unittest.main()

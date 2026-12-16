@@ -253,7 +253,7 @@ class ReadsThroughTheMachine(unittest.TestCase):
                 mock.patch.object(convergence_reuse, "key", return_value="k"), mock.patch.object(convergence_reuse, "gh", return_value=runs), \
                 mock.patch.object(convergence_reuse, "repo", return_value="o/r"), mock.patch.object(convergence_reuse, "_is_source", return_value=True), \
                 contextlib.redirect_stdout(found):
-            convergence_reuse.cmd_find({"sha": "s"})  # pyright: ignore[reportArgumentType]
+            convergence_reuse.cmd_find({"sha": "s"}, ci_machine)
         self.assertEqual("7\n", found.getvalue())
 
     def test_convergence_paths_follow_references_and_write_the_block_in_memory(self) -> None:

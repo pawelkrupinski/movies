@@ -40,8 +40,7 @@ import os
 import re
 import shlex
 import sys
-import threading
-from typing import BinaryIO, List, Mapping, Optional
+from typing import Callable, List, Mapping, NamedTuple, Optional
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -60,44 +59,22 @@ def say(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
-def real_sbt(path: str) -> Optional[str]:
-    """The first `sbt` on PATH that is not this guard's."""
+def real_sbt(path: str, runnable: Callable[[str], bool]) -> Optional[str]:
+    """The first `sbt` on PATH that is not this guard's and that `runnable` (a file the machine can execute) accepts."""
     for directory in path.split(os.pathsep):
         candidate = os.path.join(directory, "sbt")
-        if directory and ci_machine.is_file(candidate) and ci_machine.is_executable(candidate) \
-                and os.path.realpath(directory) != GUARD_DIR:
+        if directory and os.path.realpath(directory) != GUARD_DIR and runnable(candidate):
             return candidate
     return None
 
 
-def shell_status(code: int) -> int:
-    return code if code >= 0 else 128 - code
-
-
-def tee(source: BinaryIO, sink: BinaryIO, log: List[bytes]) -> None:
-    while True:
-        chunk = os.read(source.fileno(), 65536)
-        if not chunk:
-            return
-        sink.write(chunk)
-        sink.flush()
-        log.append(chunk)
+def machine_runnable(candidate: str) -> bool:
+    return ci_machine.is_file(candidate) and ci_machine.is_executable(candidate)
 
 
 def run(real: str, args: List[str]) -> "tuple[int, str]":
-    """The real sbt with its stdout and stderr kept apart (a caller may read either), each copied into the log: its
-    status and the log."""
-    proc = ci_machine.start_piped([real, *args])
-    log: List[bytes] = []
-    assert proc.stdout is not None and proc.stderr is not None
-    readers = [threading.Thread(target=tee, args=(proc.stdout, sys.stdout.buffer, log)),
-               threading.Thread(target=tee, args=(proc.stderr, sys.stderr.buffer, log))]
-    for reader in readers:
-        reader.start()
-    status = shell_status(proc.wait())
-    for reader in readers:
-        reader.join()
-    return status, b"".join(log).decode("utf-8", "replace")
+    """The real sbt with its stdout and stderr kept apart, each copied into the log: its status and the log."""
+    return ci_machine.run_teed([real, *args])
 
 
 def download_failed(log: str) -> bool:
@@ -110,38 +87,42 @@ def rate_limited_url(log: str) -> Optional[str]:
     return found.group(1) if found else None
 
 
-def retry_after_seconds(url: str) -> Optional[int]:
-    """The seconds a server's Retry-After asks for that URL (delta-seconds or an HTTP-date), or None."""
-    try:
-        head = ci_machine.run(["curl", "-sS", "--head", "--max-time", "10", url], stdin=ci_machine.DEVNULL,
-                              stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL).stdout
-    except OSError:
-        return None
+def retry_after_of(head: str, now: float) -> Optional[int]:
+    """The seconds a response head's Retry-After asks for (delta-seconds or an HTTP-date, against `now`), or None."""
     for line in head.replace("\r", "").splitlines():
         name, _, value = line.partition(":")
         if name.lower() == "retry-after" and value.strip():
-            return seconds_of(value.strip())
+            return seconds_of(value.strip(), now)
     return None
 
 
-def seconds_of(value: str) -> Optional[int]:
+def seconds_of(value: str, now: float) -> Optional[int]:
     if value.isdigit():
         return int(value)
     try:
         when = email.utils.parsedate_to_datetime(value).timestamp()
     except (TypeError, ValueError):
         return None
-    return max(0, int(when - ci_machine.wall()))
+    return max(0, int(when - now))
 
 
 def wait_before_retry(log: str, step: int, env: Mapping[str, str]) -> None:
     """Say why and wait: the backoff step, or a 429's Retry-After when longer (bounded)."""
     url = rate_limited_url(log)
-    limit = env.get("SBT_GUARD_RETRY_AFTER_MAX") or "300"
-    step, line = retry_plan(url, retry_after_seconds(url) if url else None, int(limit), step)
+    head = ci_machine.head_text(url) if url else ""
+    step, line = retry_plan(url, retry_after_of(head, ci_machine.wall()), retry_limit(env), step)
     say(line)
     ci_machine.run([FORGET_ERRORS], stdout=sys.stderr)
-    ci_machine.run([*shlex.split(env.get("SBT_GUARD_SLEEP") or "sleep"), str(step)])
+    ci_machine.run(sleep_command(env, step))
+
+
+def retry_limit(env: Mapping[str, str]) -> int:
+    return int(env.get("SBT_GUARD_RETRY_AFTER_MAX") or "300")
+
+
+def sleep_command(env: Mapping[str, str], seconds: int) -> List[str]:
+    """The command that waits (SBT_GUARD_SLEEP's words, else `sleep`) for `seconds`."""
+    return [*shlex.split(env.get("SBT_GUARD_SLEEP") or "sleep"), str(seconds)]
 
 
 def retry_plan(url: Optional[str], asked: Optional[int], limit: int, step: int) -> "tuple[int, str]":
@@ -170,26 +151,35 @@ def run_mirrored(real: str, args: List[str]) -> "tuple[int, str]":
     return result
 
 
-def retried_after_download_failures(real: str, args: List[str], env: Mapping[str, str]) -> "tuple[int, str]":
-    attempt = run
+class Attempts(NamedTuple):
+    """The ways the guard runs sbt, handed in so the retry's decisions read no process: plain, asking the mirror first,
+    and the wait between tries."""
+    plain: Callable[[str, List[str]], "tuple[int, str]"]
+    mirror: Callable[[str, List[str]], "tuple[int, str]"]
+    wait: Callable[[str, int], None]
+
+
+def retried_after_download_failures(real: str, args: List[str], backoff: str, attempts: Attempts) -> "tuple[int, str]":
+    attempt = attempts.plain
     status, log = attempt(real, args)
-    for step in env.get("SBT_GUARD_DOWNLOAD_BACKOFF", "30 60 120").split():
+    for step in backoff.split():
         if status == 0 or not download_failed(log):
             break
-        wait_before_retry(log, int(step), env)
-        if attempt is run and rate_limited_url(log):
+        attempts.wait(log, int(step))
+        if attempt is attempts.plain and rate_limited_url(log):
             say("sbt-guard: asking Maven Central's mirror first from here on")
-            attempt = run_mirrored
+            attempt = attempts.mirror
         status, log = attempt(real, args)
     return status, log
 
 
 def main(args: List[str], env: Mapping[str, str]) -> int:
-    real = real_sbt(env.get("PATH", ""))
+    real = real_sbt(env.get("PATH", ""), machine_runnable)
     if real is None:
         say(f"sbt-guard: no sbt on PATH besides {GUARD_DIR}")
         return 127
-    status, log = retried_after_download_failures(real, args, env)
+    attempts = Attempts(run, run_mirrored, lambda log, step: wait_before_retry(log, step, env))
+    status, log = retried_after_download_failures(real, args, env.get("SBT_GUARD_DOWNLOAD_BACKOFF", "30 60 120"), attempts)
     if status == 0 or not STALE_READ.search(log) or PLUGIN_RETRIED in log:
         return status
     # The drop goes the way the run went: a `--client` run's to its server (whose build never arms the plugin), any

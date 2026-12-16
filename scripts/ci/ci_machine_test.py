@@ -235,5 +235,19 @@ class Http(unittest.TestCase):
             self.assertEqual(b"auth=none", response.read())
 
 
+class Teed(unittest.TestCase):
+    def test_a_command_is_teed_with_its_shell_status_and_both_streams_in_the_log(self) -> None:
+        code, log = ci_machine.run_teed([sys.executable, "-c", "import sys; print('o'); print('e', file=sys.stderr); sys.exit(3)"])
+        self.assertEqual(3, code)
+        self.assertEqual({"o", "e"}, set(log.split()))
+
+    def test_a_killed_command_reports_128_plus_the_signal(self) -> None:
+        code, _ = ci_machine.run_teed([sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGTERM)"])
+        self.assertEqual(128 + 15, code)
+
+    def test_a_head_of_an_address_that_cannot_be_reached_is_empty(self) -> None:
+        self.assertEqual("", ci_machine.head_text("http://127.0.0.1:1/"))
+
+
 if __name__ == "__main__":
     unittest.main()

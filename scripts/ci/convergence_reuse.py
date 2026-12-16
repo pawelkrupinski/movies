@@ -105,7 +105,7 @@ _under = under
 FIND_RUNS = 30
 FIND_HOURS = 24
 Opts = Dict[str, str]
-Handler = Callable[[Opts, List[str]], int]
+Handler = Callable[[Opts, List[str], ci_machine.Machine], int]
 
 USAGE = ("usage: convergence_reuse.py key|inputs|facts|verify|find|complete|legs|drift-rows|expected-rows|takes-run|judge ... "
          "(see the header)")
@@ -163,28 +163,29 @@ def pairs(workflow_text: str) -> Dict[str, str]:
 # ── commands ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def read_json(path: str) -> Any:
-    return json.loads(ci_machine.read_text(path))
+def read_json(m: ci_machine.Machine, path: str) -> Any:
+    return json.loads(m.read_text(path))
 
 
-def summary(lines: List[str]) -> None:
-    path = ci_machine.environment().get("GITHUB_STEP_SUMMARY")
+def summary(m: ci_machine.Machine, lines: List[str]) -> None:
+    path = m.environment().get("GITHUB_STEP_SUMMARY")
     if path:
-        ci_machine.append_text(path, "\n".join(lines) + "\n")
+        m.append_text(path, "\n".join(lines) + "\n")
 
 
-def suite_of(opts: Optional[Mapping[str, str]] = None) -> str:
+def suite_of(opts: Mapping[str, str], env: Mapping[str, str]) -> str:
     """The suite a command judges: --suite, else $CONVERGENCE_SUITE, else convergence."""
-    suite = (opts or {}).get("suite") or ci_machine.environment().get("CONVERGENCE_SUITE") or "convergence"
+    suite = opts.get("suite") or env.get("CONVERGENCE_SUITE") or "convergence"
     if suite not in SUITES:
         raise ValueError(f"suite {suite!r}: one of {', '.join(SUITES)}")
     return suite
 
 
-def cmd_inputs(_: Opts) -> int:
-    inputs = leg_inputs(ci_machine.environment())
+def cmd_inputs(_: Opts, m: ci_machine.Machine) -> int:
+    env = m.environment()
+    inputs = leg_inputs(env)
     try:
-        inputs.update(run_seeds(ci_machine.environment(), inputs))
+        inputs.update(run_seeds(env, inputs))
     except ValueError as e:
         print(f"::error title=drift seeds::{e}", file=sys.stderr)
         return 2
@@ -196,16 +197,16 @@ def cmd_inputs(_: Opts) -> int:
         print(f"::error title=drift groups::{e}", file=sys.stderr)
         return 2
     pinned = f"pinned seeds {inputs['drift-seeds']!r}" if inputs["drift-seeds"] else "no pinned seed"
-    summary([f"Takes-drift seeds this run: each country's seed group {inputs['drift-groups'] or '(every group)'}, {pinned} "
-             f"(run #{ci_machine.environment().get('GITHUB_RUN_NUMBER', '?')}; scripts/ci/drift_seeds.py)"])
-    if ci_machine.environment().get("LEG_INPUTS_FILE"):
-        ci_machine.write_text(ci_machine.environment()["LEG_INPUTS_FILE"], json.dumps(inputs, sort_keys=True))
+    summary(m, [f"Takes-drift seeds this run: each country's seed group {inputs['drift-groups'] or '(every group)'}, {pinned} "
+                f"(run #{env.get('GITHUB_RUN_NUMBER', '?')}; scripts/ci/drift_seeds.py)"])
+    if env.get("LEG_INPUTS_FILE"):
+        m.write_text(env["LEG_INPUTS_FILE"], json.dumps(inputs, sort_keys=True))
     return 0
 
 
-def cmd_complete(opts: Opts) -> int:
+def cmd_complete(opts: Opts, m: ci_machine.Machine) -> int:
     try:
-        inputs = read_json(opts["inputs"]) if opts.get("inputs") else None
+        inputs = read_json(m, opts["inputs"]) if opts.get("inputs") else None
         why = incomplete(run_jobs(opts["run"]), expected_rows(workflow_at(opts["sha"]), "takes", inputs), opts.get("reused-from", ""),
                          inputs, opts.get("order-phases", "both"))
     except (Unproven, subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
@@ -215,37 +216,39 @@ def cmd_complete(opts: Opts) -> int:
         return 0
     for reason in why:
         print(f"::error title=no verdict::{reason} -- a run whose takes rows did not run is no green (G7)", file=sys.stderr)
-    summary(["### No verdict: this run's takes rows did not all run", "",
-             "A green run must have judged every takes and takes-drift row (or reused a proven run's verdict).", ""]
-            + [f"- {w}" for w in why])
+    summary(m, ["### No verdict: this run's takes rows did not all run", "",
+                "A green run must have judged every takes and takes-drift row (or reused a proven run's verdict).", ""]
+               + [f"- {w}" for w in why])
     return 1
 
 
-def _leg_matrix_of(rows: List[Row], suite: str) -> Matrix:
+def _leg_matrix_of(rows: List[Row], suite: str, m: ci_machine.Machine) -> Matrix:
     """The `leg` matrix of a normal dispatch (planned from the legs' inputs file), its plan on the step summary."""
-    inputs = read_json(ci_machine.environment()["LEG_INPUTS_FILE"])  # the file `inputs` wrote
-    order_phases = ci_machine.environment().get("ORDER_PHASES") or "both"
-    harness_aa = ci_machine.environment().get("HARNESS_AA") == "true"
+    env = m.environment()
+    inputs = read_json(m, env["LEG_INPUTS_FILE"])  # the file `inputs` wrote
+    order_phases = env.get("ORDER_PHASES") or "both"
+    harness_aa = env.get("HARNESS_AA") == "true"
     matrix = planned_matrix(rows, inputs, order_phases, harness_aa, suite)
     if matrix["include"]:
-        summary([f"Rows longest first, each country's share of the runners ({suite}; scripts/ci/convergence_slots.py):", ""]
-                + [f"- {line}" for line in
-                   convergence_slots.describe(leg_plan(matrix["include"], inputs, order_phases, harness_aa, suite))])
+        summary(m, [f"Rows longest first, each country's share of the runners ({suite}; scripts/ci/convergence_slots.py):", ""]
+                   + [f"- {line}" for line in
+                      convergence_slots.describe(leg_plan(matrix["include"], inputs, order_phases, harness_aa, suite))])
     return matrix
 
 
-def _workflow_leg_rows() -> str:
-    return leg_rows_text(ci_machine.read_text(os.path.join(ROOT, WORKFLOW)))
+def _workflow_leg_rows(m: ci_machine.Machine) -> str:
+    return leg_rows_text(m.read_text(os.path.join(ROOT, WORKFLOW)))
 
 
-def cmd_legs(opts: Opts) -> int:
+def cmd_legs(opts: Opts, m: ci_machine.Machine) -> int:
     """The `leg` matrix (leg_matrix) of the suite ($CONVERGENCE_SUITE), from LEG_ROWS (the rows as written in the workflow;
     unset: the convergence workflow's own, which the takes and verify preflights read) and the dispatch's inputs; for
     verify-scrape-recording.yml, LEG_CODES (the recording's complete countries, comma-separated) instead (recorded_matrix),
     and no row is an error: GitHub drops a reusable call over an empty matrix without a word."""
-    suite = suite_of(opts)
-    rows = parse_rows(ci_machine.environment().get("LEG_ROWS") or _workflow_leg_rows())
-    codes = ci_machine.environment().get("LEG_CODES")
+    env = m.environment()
+    suite = suite_of(opts, env)
+    rows = parse_rows(env.get("LEG_ROWS") or _workflow_leg_rows(m))
+    codes = env.get("LEG_CODES")
     if codes is not None:
         matrix = recorded_matrix(rows, codes)
         if not matrix["include"]:
@@ -253,7 +256,7 @@ def cmd_legs(opts: Opts) -> int:
                   f"{','.join(r['code'] for r in rows)})", file=sys.stderr)
             return 1
     else:
-        matrix = _leg_matrix_of(rows, suite)
+        matrix = _leg_matrix_of(rows, suite, m)
     print(f"leg-matrix={json.dumps(matrix, separators=(',', ':'))}")
     print(f"any-leg={'true' if matrix['country'] else 'false'}")
     order = order_matrix(matrix, suite)
@@ -262,10 +265,11 @@ def cmd_legs(opts: Opts) -> int:
     return 0
 
 
-def cmd_facts(opts: Opts) -> int:
+def cmd_facts(opts: Opts, m: ci_machine.Machine) -> int:
+    env = m.environment()
     workflow = workflow_at(opts["sha"])
-    inputs = read_json(opts["inputs"])
-    facts: Dict[str, Any] = {"version": 1, "suite": suite_of(opts), "run_id": ci_machine.environment().get("GITHUB_RUN_ID", ""),
+    inputs = read_json(m, opts["inputs"])
+    facts: Dict[str, Any] = {"version": 1, "suite": suite_of(opts, env), "run_id": env.get("GITHUB_RUN_ID", ""),
                              "sha": opts["sha"], "key": key(opts["sha"]), "inputs": inputs,
                              "order_phases": opts.get("order-phases", "both"), "reused_from": opts.get("reused-from", "")}
     if facts["reused_from"]:
@@ -313,46 +317,46 @@ def _takes_bases(workflow: str, sha: str, run: Status, suite: str) -> Dict[str, 
     return bases
 
 
-def _mine_of(run: Status, sha: str, suite: str, opts: Opts) -> Mine:
+def _mine_of(run: Status, sha: str, suite: str, opts: Opts, m: ci_machine.Machine) -> Mine:
     workflow = workflow_at(sha)
     bases = _takes_bases(workflow, sha, run, suite)
-    return {"key": key(sha), "pairs": pairs(workflow), "inputs": read_json(opts["inputs"]),
+    return {"key": key(sha), "pairs": pairs(workflow), "inputs": read_json(m, opts["inputs"]),
             "order_phases": opts.get("order-phases", "both"), "expected_rows": expected_rows(workflow, suite),
             "takes_bases": bases, "suite": suite}
 
 
-def _judged(opts: Opts, suite: str) -> Verdict:
+def _judged(opts: Opts, suite: str, m: ci_machine.Machine) -> Verdict:
     run_id = opts["source"]
     try:
         run_id = _source_run_id(run_id, suite)
         run = run_json(run_id)
-        mine = _mine_of(run, opts["sha"], suite, opts)
+        mine = _mine_of(run, opts["sha"], suite, opts, m)
         source_facts = run_facts(run_id)
         return Verdict(judge(run, run_jobs(run_id), source_facts, mine), run_id, run, source_facts, mine)
     except (Unproven, subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
         return Verdict([f"could not check: {e}"], run_id, {}, None, {})
 
 
-def _announce_reuse(verdict: Verdict) -> None:
+def _announce_reuse(verdict: Verdict, m: ci_machine.Machine) -> None:
     run, run_id, mine = verdict.run, verdict.run_id, verdict.mine
     url = run.get("html_url") or run_id
     theirs, own = seeds_of((verdict.facts or {}).get("inputs")), seeds_of(mine["inputs"])
-    summary([f"### Reused run {run_id}'s verdict ({url})", "",
-             f"Run {run_id} ran every row this run would over the same tree (key {mine['key'][:12]}), pairs, inputs and "
-             f"takes bases, at {str(run.get('head_sha'))[:9]}, and every row passed: no leg runs here.", "",
-             f"Its takes-drift rows replayed seeds {theirs} (its run's): the drift verdict reused is those seeds', not this "
-             f"run's own rotation ({own}), which no row replayed."])
+    summary(m, [f"### Reused run {run_id}'s verdict ({url})", "",
+                f"Run {run_id} ran every row this run would over the same tree (key {mine['key'][:12]}), pairs, inputs and "
+                f"takes bases, at {str(run.get('head_sha'))[:9]}, and every row passed: no leg runs here.", "",
+                f"Its takes-drift rows replayed seeds {theirs} (its run's): the drift verdict reused is those seeds', not this "
+                f"run's own rotation ({own}), which no row replayed."])
     print(f"reused-from={run_id}")
     print(f"drift-seeds-judged={theirs}")
 
 
-def cmd_verify(opts: Opts) -> int:
-    verdict = _judged(opts, suite_of(opts))
+def cmd_verify(opts: Opts, m: ci_machine.Machine) -> int:
+    verdict = _judged(opts, suite_of(opts, m.environment()), m)
     if verdict.why:
         for reason in verdict.why:
             print(f"convergence-reuse: not run {verdict.run_id}'s verdict: {reason}", file=sys.stderr)
-        summary([f"### Run {verdict.run_id}'s verdict does not hold here: the full suite runs", ""]
-                + [f"- {w}" for w in verdict.why])
+        summary(m, [f"### Run {verdict.run_id}'s verdict does not hold here: the full suite runs", ""]
+                   + [f"- {w}" for w in verdict.why])
         return 0
     sha = opts["sha"]
     if verdict.run.get("head_sha") != sha:
@@ -360,7 +364,7 @@ def cmd_verify(opts: Opts) -> int:
             copy_statuses(verdict.run, sha)
         except Unproven as e:
             print(f"::warning::could not copy run {verdict.run_id}'s statuses onto {sha[:9]}: {e}", file=sys.stderr)
-    _announce_reuse(verdict)
+    _announce_reuse(verdict, m)
     return 0
 
 
@@ -379,14 +383,14 @@ def _older_than_window(run: Status, now: datetime.datetime) -> bool:
     return (now - created).total_seconds() > FIND_HOURS * 3600
 
 
-def cmd_find(opts: Opts) -> int:
+def cmd_find(opts: Opts, m: ci_machine.Machine) -> int:
     """The newest green run, from the last day, whose facts name this commit's key and main's inputs; nothing when none
     (or anything fails: the kick then dispatches the full suite)."""
     try:
         mine = key(opts["sha"])
         answer: Dict[str, Any] = gh("api", f"repos/{repo()}/actions/runs?workflow={WORKFLOW_FILE}&status=success&per_page={FIND_RUNS}") or {}
         runs: List[Status] = answer.get("workflow_runs") or []
-        now = datetime.datetime.fromtimestamp(ci_machine.wall(), datetime.timezone.utc)
+        now = datetime.datetime.fromtimestamp(m.wall(), datetime.timezone.utc)
         for run in runs:
             if _older_than_window(run, now):
                 break
@@ -410,17 +414,17 @@ def parse(argv: List[str]) -> Tuple[Opts, List[str]]:
     return opts, rest
 
 
-def _cmd_key(_: Opts, rest: List[str]) -> int:
+def _cmd_key(_: Opts, rest: List[str], __: ci_machine.Machine) -> int:
     print(key(rest[0] if rest else "HEAD"))
     return 0
 
 
-def _cmd_expected_rows(opts: Opts, rest: List[str]) -> int:
-    print("\n".join(expected_rows(workflow_at(rest[0] if rest else "HEAD"), suite_of(opts))))
+def _cmd_expected_rows(opts: Opts, rest: List[str], m: ci_machine.Machine) -> int:
+    print("\n".join(expected_rows(workflow_at(rest[0] if rest else "HEAD"), suite_of(opts, m.environment()))))
     return 0
 
 
-def _cmd_takes_run(opts: Opts, _: List[str]) -> int:
+def _cmd_takes_run(opts: Opts, _: List[str], __: ci_machine.Machine) -> int:
     """The Identity takes run a convergence run dispatched."""
     try:
         child = takes_child(opts["parent"])
@@ -432,29 +436,29 @@ def _cmd_takes_run(opts: Opts, _: List[str]) -> int:
     return 0 if child else 1
 
 
-def _cmd_judge(opts: Opts, _: List[str]) -> int:
-    facts = read_json(opts["facts"]) if opts.get("facts") else None
-    mine = read_json(opts["mine"])
+def _cmd_judge(opts: Opts, _: List[str], m: ci_machine.Machine) -> int:
+    facts = read_json(m, opts["facts"]) if opts.get("facts") else None
+    mine = read_json(m, opts["mine"])
     bases: Dict[str, List[Any]] = mine.get("takes_bases") or {}
     mine["takes_bases"] = {c: tuple(b) for c, b in bases.items()}
-    print("\n".join(judge(read_json(opts["run"]), read_json(opts["jobs"]), facts, mine)))
+    print("\n".join(judge(read_json(m, opts["run"]), read_json(m, opts["jobs"]), facts, mine)))
     return 0
 
 
-def _cmd_drift_rows(_: Opts, __: List[str]) -> int:
+def _cmd_drift_rows(_: Opts, __: List[str], ___: ci_machine.Machine) -> int:
     """stdin: `gh run view --json jobs`."""
     answer: Dict[str, Any] = json.load(sys.stdin) or {}
     print("\n".join(drift_rows(answer.get("jobs") or [])))
     return 0
 
 
-def _cmd_phases_expression(_: Opts, __: List[str]) -> int:
+def _cmd_phases_expression(_: Opts, __: List[str], ___: ci_machine.Machine) -> int:
     print(PHASES_EXPRESSION)
     return 0
 
 
-def _opts_only(command: Callable[[Opts], int]) -> Handler:
-    return lambda opts, _rest: command(opts)
+def _opts_only(command: Callable[[Opts, ci_machine.Machine], int]) -> Handler:
+    return lambda opts, _rest, machine: command(opts, machine)
 
 
 HANDLERS: Dict[str, Handler] = {
@@ -473,7 +477,7 @@ def main(argv: List[str]) -> int:
     if command not in HANDLERS:
         print(USAGE, file=sys.stderr)
         return 64
-    return HANDLERS[command](opts, rest)
+    return HANDLERS[command](opts, rest, ci_machine)
 
 
 if __name__ == "__main__":

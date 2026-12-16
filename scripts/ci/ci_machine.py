@@ -13,10 +13,28 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
-from typing import IO, Any, Callable, Generator, List, Mapping, MutableMapping, Optional, Sequence, Tuple, Union
+from typing import IO, Any, Callable, Generator, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Tuple, Union
+
+
+
+class Machine(Protocol):
+    """The part of this module a tool's commands take as a parameter (`main()` passes the module itself), so a command is
+    a function of the environment and the files it is handed and a unit test hands it a dict-backed one."""
+
+    def environment(self) -> Mapping[str, str]: ...
+
+    def read_text(self, path: str, encoding: Optional[str] = None, errors: Optional[str] = None) -> str: ...
+
+    def write_text(self, path: str, text: str, encoding: Optional[str] = None) -> None: ...
+
+    def append_text(self, path: str, text: str, encoding: Optional[str] = None) -> None: ...
+
+    def wall(self) -> float: ...
+
 
 PIPE = subprocess.PIPE
 DEVNULL = subprocess.DEVNULL
@@ -216,6 +234,40 @@ def background(argv: Sequence[str]) -> Callable[[], None]:
 def start(argv: Sequence[str], extra_env: Optional[Mapping[str, str]] = None) -> "subprocess.Popen[bytes]":
     """Starts a command beside the caller, with the extra environment over its own, and hands back the process."""
     return subprocess.Popen(list(argv), env={**os.environ, **extra_env} if extra_env else None)
+
+
+def _tee(source: IO[bytes], sink: IO[bytes], log: List[bytes]) -> None:
+    while True:
+        chunk = os.read(source.fileno(), 65536)
+        if not chunk:
+            return
+        sink.write(chunk)
+        sink.flush()
+        log.append(chunk)
+
+
+def run_teed(argv: Sequence[str]) -> "tuple[int, str]":
+    """`argv` with its stdout and stderr kept apart (a caller may read either), each copied to ours and into the log: its
+    shell-style status (128 + the signal when killed) and the log."""
+    proc = start_piped(argv)
+    log: List[bytes] = []
+    assert proc.stdout is not None and proc.stderr is not None
+    readers = [threading.Thread(target=_tee, args=(proc.stdout, sys.stdout.buffer, log)),
+               threading.Thread(target=_tee, args=(proc.stderr, sys.stderr.buffer, log))]
+    for reader in readers:
+        reader.start()
+    code = proc.wait()
+    for reader in readers:
+        reader.join()
+    return (code if code >= 0 else 128 - code), b"".join(log).decode("utf-8", "replace")
+
+
+def head_text(url: str) -> str:
+    """The response head `curl --head` prints for `url` ("" when curl cannot run)."""
+    try:
+        return run(["curl", "-sS", "--head", "--max-time", "10", url], stdin=DEVNULL, stdout=PIPE, stderr=DEVNULL).stdout
+    except OSError:
+        return ""
 
 
 def start_piped(argv: Sequence[str]) -> "subprocess.Popen[bytes]":

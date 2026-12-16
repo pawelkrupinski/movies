@@ -5,7 +5,9 @@ has a case here that fails without it.
 
     python3 scripts/ci/convergence_reuse_test.py
 """
+import contextlib
 import copy
+import io
 import json
 import glob
 import os
@@ -414,7 +416,7 @@ class RotatingSeedsTest(unittest.TestCase):
             import io
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                reuse.cmd_facts({"sha": "a" * 40, "inputs": legs, "reused-from": "2821"})
+                reuse.cmd_facts({"sha": "a" * 40, "inputs": legs, "reused-from": "2821"}, reuse.ci_machine)
             facts = json.loads(out.getvalue())
         finally:
             reuse.workflow_at, reuse.key, reuse.pairs = saved
@@ -591,6 +593,65 @@ class DriftTwice(unittest.TestCase):
         self.assertEqual(reuse.inputs_unlike_main(dict(MAIN_INPUTS, **{"drift-twice": "true"}), "both"), [])
         self.assertEqual(MAIN_INPUTS["drift-explore"], "")
         self.assertEqual(len(reuse.inputs_unlike_main(dict(MAIN_INPUTS, **{"drift-explore": "auto"}), "both")), 1)
+
+
+class InMemoryMachine:
+    """The ci_machine.Machine a command is handed in a unit test: an environment and files held in dicts."""
+
+    def __init__(self, env=None, files=None):
+        self.env, self.files = dict(env or {}), dict(files or {})
+
+    def environment(self):
+        return self.env
+
+    def read_text(self, path, encoding=None, errors=None):
+        return self.files[path]
+
+    def write_text(self, path, text, encoding=None):
+        self.files[path] = text
+
+    def append_text(self, path, text, encoding=None):
+        self.files[path] = self.files.get(path, "") + text
+
+    def wall(self):
+        return 0.0
+
+
+class CommandsOverAMachine(unittest.TestCase):
+    """The commands read the environment and files of the machine they are handed (no process state)."""
+
+    def test_the_suite_is_the_option_then_the_environment_then_convergence(self):
+        self.assertEqual(reuse.suite_of({"suite": "takes"}, {"CONVERGENCE_SUITE": "convergence"}), "takes")
+        self.assertEqual(reuse.suite_of({}, {"CONVERGENCE_SUITE": "takes"}), "takes")
+        self.assertEqual(reuse.suite_of({}, {}), "convergence")
+        with self.assertRaises(ValueError):
+            reuse.suite_of({"suite": "nope"}, {})
+
+    def test_inputs_writes_the_legs_file_and_the_summary_through_the_machine(self):
+        m = InMemoryMachine({"LEG_INPUTS_FILE": "legs.json", "GITHUB_STEP_SUMMARY": "sum.md", "INPUT_TAKES_ONLY": "TRUE"})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(reuse.cmd_inputs({}, m), 0)
+        self.assertEqual(json.loads(m.files["legs.json"])["takes-only"], "true")
+        self.assertIn("takes-only=true", out.getvalue().splitlines())
+        self.assertIn("Takes-drift seeds this run", m.files["sum.md"])
+
+    def test_inputs_without_the_files_named_writes_nothing(self):
+        m = InMemoryMachine()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(reuse.cmd_inputs({}, m), 0)
+        self.assertEqual(m.files, {})
+
+    def test_complete_names_a_run_it_cannot_read_on_the_summary(self):
+        m = InMemoryMachine({"GITHUB_STEP_SUMMARY": "sum.md"})
+        saved = reuse.run_jobs
+        reuse.run_jobs = lambda run: (_ for _ in ()).throw(reuse.Unproven("no jobs"))
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(reuse.cmd_complete({"run": "1", "sha": "a" * 40}, m), 1)
+        finally:
+            reuse.run_jobs = saved
+        self.assertIn("could not read the run's rows: no jobs", m.files["sum.md"])
 
 
 if __name__ == "__main__":

@@ -5,6 +5,8 @@ each finding a `::error title=Runner preflight::UNKNOWN: ...` line (agentctl's i
 Ported from order-preflight-test.sh; the same cases hold the shell tool and its Python rewrite (cli_harness.tool_path)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import platform
 import shutil
@@ -14,6 +16,8 @@ from typing import Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import order_preflight  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/ci/order_preflight.py", "scripts/ci/order-preflight.sh")
 # GNU or BSD by $FLAVOUR, otherwise the real tool
@@ -153,6 +157,75 @@ class OrderPreflightTest(cli_harness.ToolCase):
         done = self.run_tool()
         self.assertEqual(1, done.code)
         self.assertIn("usage: order-preflight.sh scala|android|android-instrumented|device|swift|ios", done.stderr)
+
+
+class TableProbe:
+    """The runner a unit test describes: tools, their outputs and the paths usable, in tables (no process, no file)."""
+
+    def __init__(self, tools=(), outputs=None, ok=(), system="Linux", usable=()):
+        self.tools, self.outputs, self.ok, self.platform, self.paths = set(tools), outputs or {}, set(ok), system, set(usable)
+        self.appended = []
+
+    def which(self, tool):
+        return f"/bin/{tool}" if tool in self.tools else None
+
+    def output(self, argv, merged=False):
+        return self.outputs.get(tuple(argv), "")
+
+    def succeeds(self, argv):
+        return tuple(argv) in self.ok
+
+    def usable(self, path, modes):
+        return path in self.paths
+
+    def system(self):
+        return self.platform
+
+    def append(self, path, text):
+        self.appended.append((path, text))
+
+
+class PreflightOverAProbeTest(unittest.TestCase):
+    """The checks decide over what the probe answers: no runner needed."""
+
+    def run_leg(self, leg, probe, env=None):
+        pre = order_preflight.Preflight(leg, env or {}, probe)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            order_preflight.CHECKS[leg](pre)
+        return pre, out.getvalue()
+
+    def test_a_bsd_tool_on_a_linux_leg_is_named(self):
+        probe = TableProbe(tools=["sed"], outputs={("sed", "--version"): "sed (BSD)"})
+        pre, out = self.run_leg("scala", probe, {"ORDER_PREFLIGHT_JAVA": "27"})
+        self.assertTrue(pre.bad)
+        self.assertIn("`sed` is not GNU's (/bin/sed)", out)
+        self.assertIn("`java` is not on PATH", out)
+
+    def test_java_is_read_past_the_banner(self):
+        argv = ("java", "-Djava.awt.headless=true", "-version")
+        banner = 'Picked up JAVA_TOOL_OPTIONS: -Xmx1g\nopenjdk version "27.0.1" 2026-09-15'
+        pre, out = self.run_leg("android", TableProbe(tools=["java"], outputs={argv: banner}))
+        self.assertIn("java is 27, the leg pins 17", out)
+        self.assertTrue(pre.bad)
+
+    def test_a_macos_leg_on_linux_stops_at_the_platform(self):
+        pre, out = self.run_leg("swift", TableProbe(tools=["xcodebuild"]))
+        self.assertTrue(pre.bad)
+        self.assertIn("a macOS leg on Linux", out)
+        self.assertNotIn("xcodebuild", out)
+
+    def test_kvm_must_be_usable_for_the_instrumented_leg(self):
+        pre, out = self.run_leg("android-instrumented", TableProbe(tools=["java"]))
+        self.assertIn("/dev/kvm is not read-writable", out)
+
+    def test_the_verdict_writes_the_output_file_through_the_probe(self):
+        probe = TableProbe()
+        pre = order_preflight.Preflight("device", {"GITHUB_OUTPUT": "out", "GITHUB_STEP_SUMMARY": "sum"}, probe)
+        pre.bad = True
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(1, pre.verdict())
+        self.assertEqual(("out", "preflight=failed\n"), probe.appended[0])
+        self.assertIn("FAILED", probe.appended[1][1])
 
 
 if __name__ == "__main__":
