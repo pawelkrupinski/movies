@@ -18,7 +18,7 @@ from backtest_checks import (backtest, check_incidents, conditional_metrics_to_c
 from backtest_prometheus import Prometheus
 from backtest_rules import (ALLOWLIST, BASELINE, HERE, INCIDENTS, Rule, expand_recordings, load_recordings, load_rules,
                             load_yaml, select_alerts, stale_recordings, unknown_selection)
-from backtest_series import Stats, freshness, iso, noisy_episodes, parse_time, snap_up, verdict
+from backtest_series import History, Stats, freshness, iso, noisy_episodes, parse_time, snap_up, verdict
 
 from promql_selectors import metric_names  # noqa: E402  (infra/test, put on the path by backtest_checks)
 
@@ -30,7 +30,7 @@ class Source(Protocol):
 
     def loaded_alerts(self) -> Set[str]: ...
     def loaded_recordings(self) -> Dict[str, str]: ...
-    def floor(self) -> Optional[float]: ...
+    def history(self) -> History: ...
     def latest(self) -> float: ...
 
 
@@ -38,7 +38,7 @@ class Window(NamedTuple):
     start: float
     end: float
     step: int
-    floor: Optional[float]
+    history: History
 
 
 class Result(NamedTuple):
@@ -57,11 +57,14 @@ def _window(args: argparse.Namespace, source: Source) -> Window:
     end = parse_time(args.end) if args.end else source.latest()
     end = end - (end % step)
     start = end - args.days * 86400
-    floor = source.floor()
-    if floor and start < floor:
-        print("note: retention starts %s, so the window is clipped to it" % iso(floor))
-        start = snap_up(floor, step)
-    return Window(start, end, step, floor)
+    history = source.history()
+    if history.floor and start < history.floor:
+        print("note: retention starts %s, so the window is clipped to it" % iso(history.floor))
+        start = snap_up(history.floor, step)
+    for gap_start, gap_end in history.missing_in(start, end):
+        print("WARNING -- the snapshot holds no block for %s .. %s (%.1f h): no alert is judged there (ci-runner's pull"
+              " left it out, or Prometheus was down)" % (iso(gap_start), iso(gap_end), (gap_end - gap_start) / 3600))
+    return Window(start, end, step, history)
 
 
 def _normaliser(prom: Prometheus) -> Any:
@@ -125,15 +128,15 @@ class AlertRuns(object):
         self.rollouts, self.watched, self.excused, self.unexpandable = rollouts, watched, excused, unexpandable
 
     def run(self, name: str) -> Tuple[str, Result]:
-        start, end, step, floor = self.window
+        start, end, step, history = self.window
         if name in self.unexpandable:
             return name, Result(start, {"error": self.unexpandable[name], "returned_data": False}, None)
         clipped = snap_up(max([start] + [self.rollouts[m] for m in self.watched[name] if m in self.rollouts]), step)
         if clipped >= end - step:
             return name, Result(clipped, _nothing_fired(), None)
         rule = self.alerts[name]
-        stats = backtest(self.prom, rule, clipped, end, step, floor, self.excused.get(name, ()), lead_in=clipped == start)
-        observed = None if rule.get("grafana") else observed_fraction(self.prom, name, clipped, end, step)
+        stats = backtest(self.prom, rule, clipped, end, step, history, self.excused.get(name, ()), lead_in=clipped == start)
+        observed = None if rule.get("grafana") else observed_fraction(self.prom, name, clipped, end, step, history)
         return name, Result(clipped, stats, observed)
 
     def run_all(self, selected: Sequence[str], jobs: int) -> Dict[str, Result]:
@@ -338,9 +341,10 @@ def _rollouts(prom: Prometheus, ready: Prepared, jobs: int) -> Tuple[Dict[str, S
     """(what each selected alert reads that may have been rolled out, when each was, the stale conditional entries)."""
     alerts, conditional, window = ready.inputs.alerts, ready.inputs.conditional, ready.window
     watched = {n: rollout_queries(alerts[n]["expr"], ready.existing, conditional) for n in ready.selected}
-    rollouts = metric_rollouts(prom, set().union(*watched.values()), window.start, window.end, jobs)
+    rollouts = metric_rollouts(prom, set().union(*watched.values()), window.start, window.end, jobs, window.history)
     checked = conditional_metrics_to_check(conditional, ready.existing, alerts, ready.selected if ready.scoped else None)
-    stale = stale_conditional_metrics(metric_rollouts(prom, checked, window.start, window.end, jobs), checked)
+    stale = stale_conditional_metrics(metric_rollouts(prom, checked, window.start, window.end, jobs, window.history),
+                                      checked)
     return watched, rollouts, stale
 
 
@@ -370,7 +374,7 @@ def _conclude(args: argparse.Namespace, prom: Prometheus, ready: Prepared, repor
     incident_report: List[Dict[str, Any]] = []
     problems: List[str] = []
     if not args.no_incidents:
-        incident_report, problems = check_incidents(prom, inputs.alerts, inputs.catalogue, window.step, window.floor,
+        incident_report, problems = check_incidents(prom, inputs.alerts, inputs.catalogue, window.step, window.history,
                                                     set(ready.selected) if ready.scoped else None, window.end)
     if not args.no_write and not ready.scoped:
         _save(window, inputs.budget, report, incident_report, ready.existing, args.days)

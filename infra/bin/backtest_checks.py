@@ -12,7 +12,7 @@ from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequ
 
 from backtest_prometheus import Prometheus
 from backtest_rules import ALLOWLIST, Rule
-from backtest_series import Stats, grid_of, iso, parse_time, rollout_start, seconds, summarise
+from backtest_series import History, Stats, grid_of, iso, parse_time, rollout_start, seconds, summarise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "test"))
 from promql_selectors import metric_names, selectors  # noqa: E402  (shared with the dashboards' name check)
@@ -20,7 +20,7 @@ from promql_selectors import metric_names, selectors  # noqa: E402  (shared with
 Problems = List[str]
 
 
-def backtest(prom: Prometheus, rule: Rule, start: float, end: float, step: float, floor: Optional[float],
+def backtest(prom: Prometheus, rule: Rule, start: float, end: float, step: float, history: History,
              excused: Sequence[Tuple[float, float]] = (), lead_in: bool = True) -> Stats:
     """Statistics for one alert over [start, end], at `step` or its group's interval if longer.
 
@@ -35,18 +35,19 @@ def backtest(prom: Prometheus, rule: Rule, start: float, end: float, step: float
     if lead_in:
         # Start early by the hold so an alert already pending at `start` keeps its age, on the
         # same step grid so every chunk lines up.
-        lead = max(start - hold - step, floor or 0)
+        lead = max(start - hold - step, history.floor or 0)
         lead = start - ((start - lead) // step) * step
     try:
         present = prom.presence(rule["expr"], lead, end, step)
     except RuntimeError as err:
         return {"error": str(err), "returned_data": False}
-    stats = summarise(present, grid_of(lead, end, step), hold, keep, start, excused)
-    stats["days"] = (end - start) / 86400.0
+    stats = summarise(present, history.judged(grid_of(lead, end, step)), hold, keep, start, excused)
+    stats["days"] = (end - start - sum(b - a for a, b in history.missing_in(start, end))) / 86400.0
     return stats
 
 
-def observed_fraction(prom: Prometheus, name: str, start: float, end: float, step: float) -> Optional[float]:
+def observed_fraction(prom: Prometheus, name: str, start: float, end: float, step: float,
+                      history: History) -> Optional[float]:
     """How much of the window Prometheus ITSELF had this alert firing (ALERTS), for comparison.
 
     It differs from the simulation wherever the deployed rule differs from this tree's, or the
@@ -57,8 +58,9 @@ def observed_fraction(prom: Prometheus, name: str, start: float, end: float, ste
                                 start, end, step)
     except RuntimeError:
         return None
+    grid = history.judged(grid_of(start, end, step))
     steps: Set[float] = set().union(*present.values())
-    return len(steps) / float(len(grid_of(start, end, step)))
+    return len(steps & set(grid)) / float(max(len(grid), 1))
 
 
 def _matcher_text(matcher: Any) -> str:
@@ -104,21 +106,23 @@ def stale_conditional_metrics(rollouts: Mapping[str, float], conditional: Iterab
             for m in sorted(conditional) if m in rollouts]
 
 
-def _rollout_of(prom: Prometheus, metric: str, start: float, end: float, step: float) -> Tuple[str, Optional[float]]:
+def _rollout_of(prom: Prometheus, metric: str, start: float, end: float, step: float,
+                history: History) -> Tuple[str, Optional[float]]:
     query = "count(%s)" % metric if "{" in metric else 'count({__name__="%s"})' % metric
     try:
         present = prom.presence(query, start, end, step, chunk=end - start + step)
     except RuntimeError:
         return metric, None
     steps: Set[float] = set().union(*present.values())
-    return metric, rollout_start(steps, grid_of(start, end, step))
+    return metric, rollout_start(steps, history.judged(grid_of(start, end, step)))
 
 
-def metric_rollouts(prom: Prometheus, metrics: Iterable[str], start: float, end: float, jobs: int) -> Dict[str, float]:
+def metric_rollouts(prom: Prometheus, metrics: Iterable[str], start: float, end: float, jobs: int,
+                    history: History) -> Dict[str, float]:
     """{metric or selector: rollout time} for each one in `metrics` (rollout_queries) deployed inside the window."""
     step = 900
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        found = pool.map(lambda metric: _rollout_of(prom, metric, start, end, step), sorted(metrics))
+        found = pool.map(lambda metric: _rollout_of(prom, metric, start, end, step, history), sorted(metrics))
         return {m: t for m, t in found if t is not None}
 
 
@@ -136,8 +140,10 @@ def excused_windows(catalogue: Iterable[Mapping[str, Any]], step: float) -> Dict
 # ── THE INCIDENT CATALOGUE ───────────────────────────────────────────────────────────────────────
 
 
-def _contradiction(ident: str, name: str, should_fire: bool, first: Optional[str], start: float, end: float) -> Problems:
-    if should_fire and not first:
+def _contradiction(ident: str, name: str, should_fire: bool, first: Optional[str], start: float, end: float,
+                   history: History) -> Problems:
+    """An alert that stayed silent contradicts its incident only when the history holds the whole of it."""
+    if should_fire and not first and not history.missing_in(start, end):
         return ["incident %s: %s should have fired between %s and %s and did not" % (ident, name, iso(start), iso(end))]
     if first and not should_fire:
         return ["incident %s: %s should have stayed quiet and fired at %s" % (ident, name, first)]
@@ -152,18 +158,18 @@ def _window_end(incident: Mapping[str, Any], should_fire: bool, step: float, now
 
 
 def _check_expectation(prom: Prometheus, alerts: Mapping[str, Rule], incident: Mapping[str, Any], name: str,
-                       should_fire: bool, start: float, step: float, floor: Optional[float],
+                       should_fire: bool, start: float, step: float, history: History,
                        now: float) -> Tuple[Optional[str], Problems]:
     """(when the alert first fired, or "never" -- None when it could not be asked, the contradictions)."""
     ident = incident["id"]
     if name not in alerts:
         return None, ["incident %s names %s, which no rule defines" % (ident, name)]
     window_end = _window_end(incident, should_fire, step, now)
-    stats = backtest(prom, alerts[name], start, window_end, step, floor)
+    stats = backtest(prom, alerts[name], start, window_end, step, history)
     if stats.get("error"):
         return None, ["incident %s: %s query failed: %s" % (ident, name, stats["error"])]
     first = iso(stats["runs"][0][0]) if stats["runs"] else None
-    return first or "never", _contradiction(ident, name, should_fire, first, start, window_end)
+    return first or "never", _contradiction(ident, name, should_fire, first, start, window_end, history)
 
 
 def _expectations(incident: Mapping[str, Any]) -> List[Tuple[str, bool]]:
@@ -172,13 +178,13 @@ def _expectations(incident: Mapping[str, Any]) -> List[Tuple[str, bool]]:
 
 
 def _check_incident(prom: Prometheus, alerts: Mapping[str, Rule], incident: Mapping[str, Any], step: float,
-                    floor: Optional[float], only: Optional[FrozenSet[str]], now: float) -> Tuple[Dict[str, Any], Problems]:
+                    history: History, only: Optional[FrozenSet[str]], now: float) -> Tuple[Dict[str, Any], Problems]:
     ident = incident["id"]
     start = parse_time(incident["start"])
-    if floor and start < floor:
+    if history.floor and start < history.floor:
         # Outside the history the replay can read: reported, never a failure (the owner, 2026-11-18,
         # Alert backtest #1) -- every catalogued incident ages past retention, and the catalogue is kept.
-        why = "starts before retention (%s)" % iso(floor)
+        why = "starts before retention (%s)" % iso(history.floor)
         print("  incident %-44s skipped: %s" % (ident, why))
         return {"id": ident, "skipped": why}, []
     start -= start % step
@@ -188,7 +194,7 @@ def _check_incident(prom: Prometheus, alerts: Mapping[str, Rule], incident: Mapp
     for name, should_fire in _expectations(incident):
         if only and name not in only:
             continue
-        first, found = _check_expectation(prom, alerts, incident, name, should_fire, start, step, floor, now)
+        first, found = _check_expectation(prom, alerts, incident, name, should_fire, start, step, history, now)
         _record(firing if should_fire else quiet, name, first)
         problems += found
     print("  incident %-44s %s" % (ident, "FAILED" if problems else "ok"))
@@ -201,13 +207,13 @@ def _record(seen: Dict[str, str], name: str, first: Optional[str]) -> None:
 
 
 def check_incidents(prom: Prometheus, alerts: Mapping[str, Rule], catalogue: Iterable[Mapping[str, Any]], step: float,
-                    floor: Optional[float], only: Optional[Iterable[str]], end: float) -> Tuple[List[Dict[str, Any]], Problems]:
+                    history: History, only: Optional[Iterable[str]], end: float) -> Tuple[List[Dict[str, Any]], Problems]:
     """Replay each catalogued incident window up to `end`, where the history does; ([result], [problem])."""
     results: List[Dict[str, Any]] = []
     problems: Problems = []
     chosen = frozenset(only) if only else None
     for incident in catalogue:
-        result, found = _check_incident(prom, alerts, incident, step, floor, chosen, end - step)
+        result, found = _check_incident(prom, alerts, incident, step, history, chosen, end - step)
         results.append(result)
         problems += found
     return results, problems

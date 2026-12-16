@@ -16,6 +16,7 @@ from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Set, T
 
 from backtest_clock import SYSTEM, Clock
 from backtest_prometheus import Prometheus
+from backtest_series import History, block_spans, holes
 
 
 def loaded_rules(document: Mapping[str, Any], kind: str) -> Dict[str, str]:
@@ -36,8 +37,8 @@ class LiveSource(object):
     def loaded_recordings(self) -> Dict[str, str]:
         return self.prom.loaded_recordings()
 
-    def floor(self) -> Optional[float]:
-        return self.prom.lowest_timestamp()
+    def history(self) -> History:
+        return History(self.prom.lowest_timestamp())
 
     def latest(self) -> float:
         return self.clock.now()
@@ -66,8 +67,11 @@ class Snapshot(object):
     def loaded_recordings(self) -> Dict[str, str]:
         return loaded_rules(self.rules, "recording")
 
-    def floor(self) -> Optional[float]:
-        return float(self.pull["min_time"])
+    def history(self) -> History:
+        return History(float(self.pull["min_time"]), holes(block_spans(self._metas())))
+
+    def _metas(self) -> List[Mapping[str, Any]]:
+        return [read_json(os.path.join(self.tsdb, ulid, "meta.json")) for ulid in self.pull["blocks"]]
 
     def latest(self) -> float:
         return float(self.pull["max_time"])

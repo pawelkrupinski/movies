@@ -7,7 +7,7 @@ from __future__ import annotations
 import datetime
 import json
 import re
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple
 
 Run = Tuple[float, float]
 Stats = Dict[str, Any]
@@ -44,6 +44,41 @@ def iso(ts: float) -> str:
 def grid_of(start: float, end: float, step: float) -> List[float]:
     n = int((end - start) // step)
     return [start + i * step for i in range(n + 1)]
+
+
+LOOKBACK = 300  # Prometheus's own: a series is still returned this long after its last sample
+
+
+def block_spans(metas: Iterable[Mapping[str, Any]]) -> List[Run]:
+    """Each block's [(start, end)] in seconds, from its meta.json."""
+    return [(meta["minTime"] / 1000.0, meta["maxTime"] / 1000.0) for meta in metas]
+
+
+def holes(spans: Iterable[Run]) -> List[Run]:
+    """[(start, end)] the stretches no block covers, between the first and the last of `spans` (each block's range).
+    Two blocks that merely do not touch to the second, as a head's first sample falls, leave none."""
+    found: List[Run] = []
+    covered: Optional[float] = None
+    for start, end in sorted(spans):
+        if covered is not None and start - covered > LOOKBACK:
+            found.append((covered, start))
+        covered = end if covered is None else max(covered, end)
+    return found
+
+
+class History(NamedTuple):
+    """What the replayed history holds: from `floor` on, except its `missing` stretches. No alert is judged over a
+    missing stretch: there every `absent()` is true and every other alert silent, whatever production did (Alert backtest
+    #101: ci-runner's pull left out one 18 h block, and 24 absent-style alerts "fired" for 5% of the window)."""
+    floor: Optional[float] = None
+    missing: Sequence[Run] = ()
+
+    def judged(self, grid: Sequence[float]) -> List[float]:
+        """`grid` without its missing steps, nor those before the first samples after one can have been scraped."""
+        return [t for t in grid if not any(a <= t <= b + LOOKBACK for a, b in self.missing)]
+
+    def missing_in(self, start: float, end: float) -> List[Run]:
+        return [(max(a, start), min(b, end)) for a, b in self.missing if a < end and b > start]
 
 
 def snap_up(t: float, step: float) -> float:
@@ -136,6 +171,7 @@ def summarise(series_present: Mapping[str, Set[float]], grid: Sequence[float], h
     fire: firing inside them is reported, but does not count against the noise budget.
     """
     in_window = [t for t in grid if t >= window_start]
+    judged = set(in_window)
     fired = {key: {t for t in firing_steps(present, grid, hold, keep_firing_for) if t >= window_start}
              for key, present in series_present.items()}
     union: Set[float] = set().union(*fired.values())
@@ -151,7 +187,7 @@ def summarise(series_present: Mapping[str, Set[float]], grid: Sequence[float], h
         "budget_episodes": len(episodes(unexcused, budget_grid)),
         "series_episodes": sum(len(episodes(steps, in_window)) for steps in fired.values()),
         "peak_series": _peak(fired),
-        "returned_data": any(t >= window_start for present in series_present.values() for t in present),
+        "returned_data": any(t in judged for present in series_present.values() for t in present),
         "runs": episodes(union, in_window),
         "series_runs": sorted(series_runs, key=lambda run: (run[1], run[0])),
     }

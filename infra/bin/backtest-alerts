@@ -53,6 +53,9 @@ A metric ROLLED OUT inside the window (absent, then present for the rest of it) 
 reading it to start at the rollout, so an absent-style rule is not blamed for the days before
 its metric existed.
 
+A stretch the snapshot holds NO BLOCK for (ci-runner's pull left it out, or Prometheus was down) is judged by
+nothing: every `absent()` is true there. The run WARNS, naming it, and measures every alert over the rest.
+
 The result is written to test/alert-backtest.json, which is checked in: its diff between two runs
 is how a rule's behaviour on real data changes with the rule.
 
@@ -106,10 +109,10 @@ from backtest_rules import (ALLOWLIST, INCIDENTS, alerts_named_in_log, expand_re
                             load_recordings, load_rules, load_yaml, select_alerts, stale_recordings,
                             unknown_selection)
 from backtest_run import refresh_metric_names, run_backtest  # noqa: E402
-from backtest_series import (episodes, firing_steps, freshness, grid_of, iso, noisy_episodes, parse_time,  # noqa: E402
+from backtest_series import (History, episodes, firing_steps, freshness, grid_of, iso, noisy_episodes, parse_time,  # noqa: E402
                              rollout_start, seconds, summarise, verdict)
 
-__all__ = ["ALLOWLIST", "INCIDENTS", "LiveSource", "Prometheus", "QueryTimeout", "Replay", "Snapshot", "alerts_named_in_log",
+__all__ = ["ALLOWLIST", "History", "INCIDENTS", "LiveSource", "Prometheus", "QueryTimeout", "Replay", "Snapshot", "alerts_named_in_log",
            "backtest", "check_incidents", "conditional_metrics_to_check", "episodes", "excused_windows",
            "expand_recordings", "fetch_range", "firing_steps", "freshness", "grafana_as_prometheus", "grid_of", "is_query_timeout",
            "iso", "load_recordings", "load_rules", "load_yaml", "main", "metric_names", "metric_rollouts",

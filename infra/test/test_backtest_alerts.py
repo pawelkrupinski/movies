@@ -186,7 +186,7 @@ class Rollout(unittest.TestCase):
                 late = 'collection="identity_retained"' in expr
                 return {"k": set(g[40:]) if late else set(g)}
         selector = 'mongodb_collstats_storageStats_storageSize{collection="identity_retained"}'
-        rollouts = bt.metric_rollouts(Prom(), {"mongodb_collstats_storageStats_storageSize", selector}, start, end, 2)
+        rollouts = bt.metric_rollouts(Prom(), {"mongodb_collstats_storageStats_storageSize", selector}, start, end, 2, bt.History())
         self.assertEqual(rollouts, {selector: g[40]})
         self.assertIn("count(%s)" % selector, asked)
 
@@ -323,9 +323,9 @@ class EvaluationStep(unittest.TestCase):
 
     def test_a_rule_is_asked_once_per_group_interval_not_more_often(self):
         prom = self.Recorder()
-        bt.backtest(prom, {"expr": "x", "interval": "5m"}, 3600, 7200, 60, None)
-        bt.backtest(prom, {"expr": "x", "interval": "30s"}, 3600, 7200, 60, None)
-        bt.backtest(prom, {"expr": "x"}, 3600, 7200, 60, None)
+        bt.backtest(prom, {"expr": "x", "interval": "5m"}, 3600, 7200, 60, bt.History())
+        bt.backtest(prom, {"expr": "x", "interval": "30s"}, 3600, 7200, 60, bt.History())
+        bt.backtest(prom, {"expr": "x"}, 3600, 7200, 60, bt.History())
         self.assertEqual([300, 60, 60], prom.steps)
 
 
@@ -465,11 +465,16 @@ RULES_DOCUMENT = {"status": "success", "data": {"groups": [
     {"name": "b", "rules": [{"type": "alerting", "name": "DiskFull", "query": "disk > 0.9"}]}]}}
 
 
-def write_snapshot(directory, version="3.12.0"):
+def write_snapshot(directory, version="3.12.0", blocks=()):
+    """`blocks`: each block's (minTime, maxTime) in seconds; its meta.json is all that is written of it."""
     os.makedirs(os.path.join(directory, "tsdb"))
+    for index, (start, end) in enumerate(blocks):
+        os.makedirs(os.path.join(directory, "tsdb", "B%d" % index))
+        with open(os.path.join(directory, "tsdb", "B%d" % index, "meta.json"), "w") as handle:
+            json.dump({"minTime": int(start * 1000), "maxTime": int(end * 1000)}, handle)
     for name, body in (("rules.json", RULES_DOCUMENT),
                        ("buildinfo.json", {"status": "success", "data": {"version": version}}),
-                       ("pull.json", {"pulled_at": 1795000000, "blocks": [],
+                       ("pull.json", {"pulled_at": 1795000000, "blocks": ["B%d" % index for index in range(len(blocks))],
                                       "min_time": 1793700000.0, "max_time": 1794990000.0})):
         with open(os.path.join(directory, name), "w") as handle:
             json.dump(body, handle)
@@ -492,7 +497,7 @@ class SnapshotSource(unittest.TestCase):
         self.assertEqual(self.snapshot.loaded_recordings(), {"job:up:sum": "sum by (job) (up)"})
 
     def test_the_window_is_the_copy_s_range(self):
-        self.assertEqual((self.snapshot.floor(), self.snapshot.latest()), (1793700000.0, 1794990000.0))
+        self.assertEqual((self.snapshot.history().floor, self.snapshot.latest()), (1793700000.0, 1794990000.0))
         self.assertEqual(self.snapshot.version, "3.12.0")
 
     def test_the_replay_never_rewrites_or_retires_a_copied_block(self):
@@ -502,6 +507,75 @@ class SnapshotSource(unittest.TestCase):
         self.assertIn("--storage.tsdb.retention.time=3650d", arguments)
         self.assertIn("--web.listen-address=127.0.0.1:9999", arguments)
         self.assertIn("--query.max-concurrency=16", arguments)
+
+
+class MissingHistory(unittest.TestCase):
+    """Alert backtest #101 (run 49732079750): the snapshot lacked the block of 12-15 00:00Z..18:00Z, so 24 absent-style
+    alerts "fired" for 5% of the window. A stretch no block covers is no history: nothing is judged over it."""
+
+    HOUR = 3600
+    WINDOW = (0, 48 * 3600)
+    GAP = (20 * 3600, 38 * 3600)
+
+    class Series(object):
+        """A Prometheus answering one series at every step of [start, end] that `returned` holds."""
+
+        def __init__(self, returned):
+            self.returned = returned
+
+        def presence(self, expr, start, end, step, chunk=86400):
+            return {"{}": {t for t in bt.grid_of(start, end, step) if self.returned(t)}}
+
+    def fired(self, returned, history):
+        return bt.backtest(self.Series(returned), {"expr": "absent(x)", "for": "10m"}, *self.WINDOW, 60, history,
+                           lead_in=False)
+
+    def in_gap(self, t):
+        # absent() turns true one lookback into the hole and clears at the first scrape after it
+        return self.GAP[0] + 300 < t <= self.GAP[1] + 60
+
+    def test_a_snapshot_names_the_stretch_no_block_covers(self):
+        work = tempfile.mkdtemp()
+        try:
+            hour = self.HOUR
+            write_snapshot(work, blocks=[(38 * hour, 48 * hour), (0, 12 * hour), (12 * hour + 4, 20 * hour),
+                                         (2 * hour, 4 * hour)])
+            self.assertEqual([self.GAP], bt.Snapshot(work).history().missing)
+        finally:
+            shutil.rmtree(work)
+
+    def test_an_absent_alert_is_not_blamed_for_it(self):
+        blamed = self.fired(self.in_gap, bt.History())
+        self.assertGreater(blamed["firing_fraction"], 0.3)
+        judged = self.fired(self.in_gap, bt.History(missing=[self.GAP]))
+        self.assertEqual((0.0, 0, False), (judged["firing_fraction"], judged["episodes"], judged["returned_data"]))
+        self.assertEqual(30 / 24.0, judged["days"])
+
+    def test_an_alert_firing_outside_it_is_judged_over_the_hours_that_exist(self):
+        stats = self.fired(lambda t: t > 45 * self.HOUR, bt.History(missing=[self.GAP]))
+        self.assertAlmostEqual(stats["firing_fraction"], (3 - 1 / 6.0) / 30, places=2)
+        self.assertEqual(1, stats["episodes"])
+
+    def test_production_s_own_firing_is_measured_over_the_same_hours(self):
+        observed = bt.observed_fraction(self.Series(lambda t: t < self.GAP[0]), "A", *self.WINDOW, 60,
+                                        bt.History(missing=[self.GAP]))
+        self.assertAlmostEqual(observed, 20 / 30.0, places=2)
+
+    def test_a_metric_rolled_out_before_it_is_still_a_rollout(self):
+        present = self.Series(lambda t: t >= 10 * self.HOUR and not self.in_gap(t))
+        self.assertEqual({}, bt.metric_rollouts(present, {"x"}, *self.WINDOW, 1, bt.History()))
+        self.assertEqual({"x": 10 * self.HOUR},
+                         bt.metric_rollouts(present, {"x"}, *self.WINDOW, 1, bt.History(missing=[self.GAP])))
+
+    def test_an_incident_reaching_into_it_is_contradicted_only_by_what_fired(self):
+        catalogue = [{"id": "i", "start": "1970-01-01T19:00:00Z", "end": "1970-01-01T21:00:00Z",
+                      "expect_firing": ["A"]}]
+        alerts = {"A": {"expr": "x", "for": "0s"}}
+
+        def problems(history):
+            return bt.check_incidents(self.Series(lambda t: False), alerts, catalogue, 60, history, None, self.WINDOW[1])[1]
+        self.assertEqual(1, len(problems(bt.History())))
+        self.assertEqual([], problems(bt.History(missing=[self.GAP])))
 
 
 class AlertSelection(unittest.TestCase):
@@ -587,8 +661,8 @@ class FakeSource(object):
     def latest(self):
         return self.end
 
-    def floor(self):
-        return self.end - 15 * DAY
+    def history(self):
+        return bt.History(self.end - 15 * DAY)
 
 
 class FixedClock(object):
@@ -683,7 +757,7 @@ class IncidentsEndWithTheHistory(unittest.TestCase):
         catalogue = [{"id": "i", "start": "2026-11-01T00:00:00Z", "end": "2026-11-30T00:00:00Z",
                       "expect_quiet": ["A"]}]
         end = bt.parse_time("2026-11-10T00:00:00Z")
-        bt.check_incidents(Recording(), {"A": {"expr": "x", "for": "0s"}}, catalogue, 60, None, None, end)
+        bt.check_incidents(Recording(), {"A": {"expr": "x", "for": "0s"}}, catalogue, 60, bt.History(), None, end)
         self.assertEqual(asked, [end - 60])
 
     def test_an_incident_before_the_retained_history_is_skipped_and_reported_not_failed(self):
@@ -700,7 +774,7 @@ class IncidentsEndWithTheHistory(unittest.TestCase):
                       "expect_firing": ["A"]}]
         floor, end = bt.parse_time("2026-10-30T06:00:00Z"), bt.parse_time("2026-11-18T00:00:00Z")
         results, problems = bt.check_incidents(Recording(), {"A": {"expr": "x", "for": "0s"}}, catalogue, 60,
-                                               floor, None, end)
+                                               bt.History(floor), None, end)
         self.assertEqual(problems, [])
         self.assertEqual(results, [{"id": "old", "skipped": "starts before retention (2026-10-30T06:00:00Z)"}])
         self.assertEqual(asked, [])
