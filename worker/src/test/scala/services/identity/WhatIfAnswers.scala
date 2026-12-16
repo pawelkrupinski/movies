@@ -134,12 +134,8 @@ object WhatIfAnswers {
   final class OwnFreshPosters(mirror: TmdbDocuments, clock: java.time.Clock) extends ForwardingTmdbDocuments(mirror) {
     private val FilmPrefix = "poster|film|"
     private val own        = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock), clock)
-    private def outOfDate(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && id.startsWith(FilmPrefix) &&
+    override protected def withheld(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && id.startsWith(FilmPrefix) &&
       id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(tmdbId(film))))
-    private def withheld(kind: TmdbKind)(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
-      read.filterNot { case (id, _) => outOfDate(kind, id) }
-    override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument]     = withheld(kind)(read)
-    override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] = withheld(kind)(read)
     override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit =
       throw new UnsupportedOperationException("the mirror is read, never written")
   }

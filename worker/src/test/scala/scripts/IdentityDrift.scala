@@ -413,21 +413,17 @@ object IdentityDrift {
     val open = new AtomicBoolean(false)
     private val released = ConcurrentHashMap.newKeySet[String]()
     /** The held answers a stage asked for and was refused: what [[openAll]] files. */
-    private val withheld = ConcurrentHashMap.newKeySet[String]()
+    private val refused = ConcurrentHashMap.newKeySet[String]()
     private def question(id: String) = Seq("|title|", "|director|", "|record|", "|showing|").exists(id.contains)
     def held(id: String): Boolean = !open.get && !released.contains(id) && question(id) && share.held(id)
     def release(id: String): Unit = { released.add(id); () }
-    private def gated(kind: TmdbKind, read: Map[String, BsonDocument]): Map[String, BsonDocument] =
-      read.filter { case (id, _) => kind != TmdbKind.Family || !held(id) || { withheld.add(id); false } }
-    override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] = gated(kind, read)
-    override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
-      gated(kind, read)
+    override protected def withheld(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && held(id) && { refused.add(id); true }
     /** Every answer filed: the gate open, and each held answer a stage was refused `note`d as filed now, as the queue files
      *  it in production — opened unnoted, a correction waiting on one stood as it was, never read again (UK Chichester's
      *  "The Ties That Bind Us", seed 2: a divergence of the harness's, not production's). */
     def openAll(note: String => Unit): Unit = {
       open.set(true)
-      withheld.asScala.toSeq.sorted.filter(released.add).foreach(note)
+      refused.asScala.toSeq.sorted.filter(released.add).foreach(note)
     }
     override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = { docs.foreach(d => released.add(d._1)); super.put(kind, docs) }
   }

@@ -11,11 +11,17 @@ class ForwardingTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
 
   private def doc(field: String, value: String): BsonDocument = new BsonDocument(field, new BsonString(value))
 
+  /** A store holding family answers "a" and "b". */
+  private def held() = {
+    val store = new InMemoryTmdbDocuments
+    store.put(TmdbKind.Family, Seq("a" -> doc("v", "a"), "b" -> doc("v", "b")))
+    store
+  }
+
   /** The store below with a held film and family answer, and a layer noting each read and withholding family "b". */
   private def layer() = {
-    val below = new InMemoryTmdbDocuments
+    val below = held()
     below.put(TmdbKind.Film, Seq("1" -> doc("record", "r")))
-    below.put(TmdbKind.Family, Seq("a" -> doc("v", "a"), "b" -> doc("v", "b")))
     val seen = mutable.ArrayBuffer.empty[String]
     val docs = new ForwardingTmdbDocuments(below) {
       override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = {
@@ -43,5 +49,14 @@ class ForwardingTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     docs.put(TmdbKind.Family, Seq("c" -> doc("v", "c")))
     docs.get(TmdbKind.Family, Seq("c")).keySet shouldBe Set("c")
     seen.toSeq shouldBe Seq(s"get ${TmdbKind.Family.collection} c")
+  }
+
+  it should "hide the ids a withheld predicate names from a whole-document read and an answer read alike" in {
+    val docs = new ForwardingTmdbDocuments(held()) {
+      override protected def withheld(kind: TmdbKind, id: String): Boolean = id == "b"
+    }
+    docs.get(TmdbKind.Family, Seq("a", "b")).keySet shouldBe Set("a")
+    docs.answers(TmdbKind.Family, Seq("a", "b")).keySet shouldBe Set("a")
+    docs.answersReadThrough(TmdbKind.Family, Seq("a", "b")).keySet shouldBe Set("a")
   }
 }
