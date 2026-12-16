@@ -1,0 +1,4 @@
+# THE DESIGN INTRODUCTIONS (scripts/design-rules/design_check.py, "THE INTRODUCTION"): each scope a general design rule first
+# read, and how many of its findings the push introducing it froze as design-baseline.tsv rows (which only fall after).
+# scope<TAB><path prefix><TAB><added YYYY-MM-DD><TAB><role>: <what the rules now read there, and why its findings are frozen><TAB><limit: rows frozen>
+scope	web/src/main/twirl/	2026-12-16	Twirl inline scripts: the design lint now reads each template's inline <script> as the virtual file jsquality measures; the effects, state, import-time IO and mixed functions found there today are frozen and only fall	63

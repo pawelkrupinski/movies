@@ -122,18 +122,19 @@ QUALITY = re.compile(
     r"test/resources/scala-mixed-exceptions\.tsv|"
     r"scripts/ci/quality_ratchet\.py|"
     r"scripts/design-rules/(naming_lint|naming|scala_names|extractors|design_check|model|exemptions|data_tables|mixed_exceptions|table_cli)\.py|"
-    r"scripts/lib/rules_table\.py|test/resources/design-(rules|baseline|exemptions)\.tsv)$")
+    r"scripts/lib/rules_table\.py|test/resources/design-(rules|baseline|exemptions|introductions)\.tsv)$")
 JS_QUALITY = re.compile(
     r"^(web/src/main/assets/js/.*|infra/version-dashboard/src/.*|test/resources/js-quality-baseline\.tsv|"
     r"scripts/ci/js_quality_ratchet\.py|scripts/ci/baseline_ratchet\.py|scripts/ci/trailers\.py|"
     r"scripts/js-quality/.*|scripts/js-quality-report|scripts/js_quality_report\.py|"
     r"scripts/lib/pinned_npm_tools\.py|scripts/design-rules/[a-z_]+\.py|scripts/lib/rules_table\.py|"
-    r"test/resources/design-(rules|baseline|exemptions)\.tsv)$")
+    r"test/resources/design-(rules|baseline|exemptions|introductions)\.tsv)$")
 PYTHON_TREES = ("scripts/*", ".github/scripts/*", "infra/bin/*", "infra/nix/bin/*", "infra/nix/files/*",
                 "android/scripts/*", "ios/scripts/*")
 PY_QUALITY = tuple(tree + ".py" for tree in PYTHON_TREES) + (
     "test/resources/py-quality-baseline.tsv", "scripts/py-quality/*", "scripts/py-quality-report",
     "test/resources/design-rules.tsv", "test/resources/design-baseline.tsv", "test/resources/design-exemptions.tsv",
+    "test/resources/design-introductions.tsv",
     "test/resources/quality-exceptions.tsv",
     "pyrightconfig.json")
 

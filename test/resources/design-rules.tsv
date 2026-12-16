@@ -280,6 +280,8 @@ layer	py	scripts/design-rules	8	the general rule core, over the quality measure 
 # JS/TS: what every page builds on, then the store clients, then the pages and the servers over them.
 layer	js	web/src/main/assets/js/shared	0	what every web page's scripts build on
 layer	js	web/src/main/assets/js	1	the web pages' own scripts, over the shared ones
+layer	js	web/src/main/twirl/views	1	the templates' inline page scripts (twirl_scripts.py's virtual `<template>.scriptN.js` files)
+layer	js	web/src/main/twirl/views/admin	1	the admin templates' inline page scripts, as the other templates'
 layer	js	infra/version-dashboard/src/host	0	the process's clock and environment, read once for every dashboard module
 layer	js	infra/version-dashboard/src/shared	0	what every dashboard page builds on: config, HTTP, processes
 layer	js	infra/version-dashboard/src/values	0	what a failure says (the HTTP error, a failed command's line), apart from the adapters that raise it

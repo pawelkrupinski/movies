@@ -570,7 +570,11 @@ new code"). New code meets every limit, or its key takes a DATED row of an excep
 and the Twirl markup are never exempt --, Python's annotation debt, a package's Ce and module edges), `design-exemptions.tsv`, `scala-mixed-exceptions.tsv`, `concurrency-exceptions.tsv`, `coupling-exemptions.tsv`,
 `family-exceptions.tsv`, `sleep-exceptions.tsv`. No trailer (`Complexity:`, `Length:`, `Duplication:`, `Typing:`, `Naming:`,
 `Design:`, `Coupling:`) adds or raises a frozen baseline row any more: a trailer goes on the commit adding the table row, and
-`Coupling: split of` keeps its split credit. Existing frozen rows stay and only fall. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
+`Coupling: split of` keeps its split credit. Existing frozen rows stay and only fall. **THE INTRODUCTION**: when a rule first
+reads code it did not (a new scope, a new language), today's findings there are frozen once as baseline rows: the push adds a
+dated `scope <path prefix>` row (its limit the rows it freezes, `Design:`) to `test/resources/design-introductions.tsv`, and in
+that push alone the design baseline takes up to that many new rows under it (`design_check.py`'s `fresh_under`); the row stays,
+so no later push re-freezes the scope. A wholly new measure freezes into its own new baseline file. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
 module's `src/main|tuning|noTuning`) are held on the one limits table by `scripts/mobile-quality-report` (pinned lizard;
 `test/resources/{swift,kotlin}-quality-baseline.tsv`, kept keys in `quality-exceptions.tsv`). Bash is MEASURED, never ratcheted:
 `scripts/design-rules/shell_gate.py` (pre-push `shellgate`; design-rules.tsv's `shell-*` limits: 150 code lines, 10
@@ -592,7 +596,9 @@ one moves to a script (Python), 16 were frozen 2026-11-28 and `shell-baseline.ts
 inline `<script>` is production JS** -- `scripts/lib/web_templates/twirl_scripts.py` extracts each as a virtual
 `<template>.scriptN.js` (Twirl neutralised) and `jsquality` measures them beside `web/src/main/assets/js` (area `twirl-inline`
 of `ratchet-areas.tsv`; 27 rows frozen 2026-11-28, none in `js-quality-baseline.tsv` since 2026-11-29 (17bcd97036), the cognitive, cyclomatic, length and clone kinds held
-as the JS/TS ratchet's); the design-lint rows (naming, effects, fan-out) are not extracted from inline scripts, a known limit.
+as the JS/TS ratchet's); and the design rules read the same virtual files (`extractors.js_modules`, 2026-12-16: naming,
+effects, state, import-time IO, `mixed`, fan-out and layers, the `views` directories a layer row each; 63 findings in 11 of the 51 scripts frozen (36 mixed functions, 16 effects, 6 state, 5 import-time IO)
+in `design-baseline.tsv` by THE INTRODUCTION below, only falling).
 (3) **Gradle `.kts`** is held in the Kotlin ratchet (`mobilequality`; `android/**/*.kts` rows in `kotlin-quality-baseline.tsv`).
 (4) **Nix, Terraform and the Twirl templates' markup are declarative** -- no function to be complex, so they are held to what a
 declarative file can grow past, a file of at most 500 lines and no clone group of 50+ tokens, never exempt:

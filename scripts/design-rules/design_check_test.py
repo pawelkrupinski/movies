@@ -22,12 +22,15 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 CORE = os.environ.get("DESIGN_RULES_UNDER_TEST") or HERE
 SCRIPTS = os.path.dirname(CORE)  # the core's own siblings: a mutated copy's lib and js-quality are read
 sys.path[:0] = [CORE, os.path.join(SCRIPTS, "lib"), os.path.join(SCRIPTS, "ci"), os.path.join(SCRIPTS, "py-quality")]
+import baseline_ratchet  # noqa: E402
 import collaborators  # noqa: E402
+import design_check  # noqa: E402
 import design_lint  # noqa: E402
 import exemptions  # noqa: E402
 import extractors  # noqa: E402
 from code_tools import js_quality_tools  # noqa: E402
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import mobile_quality_ratchet  # noqa: E402
 import naming  # noqa: E402
 import optional_booleans  # noqa: E402
@@ -582,6 +585,28 @@ class ExemptionsTest(unittest.TestCase):
                                 " reader, which receive its runner\n")
         self.assertEqual([], exemptions.row_problems(good))
 
+    def test_a_scope_the_push_introduces_freezes_up_to_its_limit_of_new_rows_and_no_other_scope_does(self) -> None:
+        """THE INTRODUCTION: a scope row new in the push admits its findings as new baseline rows, up to its limit; a
+        scope already at the base, a key outside it, or one more row than the limit are growth as before."""
+        why = "Twirl inline scripts: the design lint now reads each template's inline script as its virtual file"
+        now = design_check.scopes_in(f"scope\tweb/twirl/\t2026-12-16\t{why}\t2\nscope\tios/\t2026-12-01\t{why}\t5\n")
+        self.assertEqual({"web/twirl/": 2.0, "ios/": 5.0}, now)
+        scopes = design_check.introduced(now, [design_check.scopes_in(f"scope\tios/\t2026-12-01\t{why}\t5\n")])
+        self.assertEqual({"web/twirl/": 2.0}, scopes, "a scope already at the base introduces nothing")
+        fresh = design_check.fresh_under(scopes)
+        old = {("limit", "state"): 0.0, ("state", "a.js"): 1.0}
+        two = {**old, ("state", "web/twirl/a.html.script1.js"): 1.0, ("mixed", "web/twirl/a.html.script1.js:f"): 3.0}
+        self.assertTrue(fresh("state", "web/twirl/a.html.script1.js", old, two, baseline_ratchet.Renames()))
+        three = {**two, ("unplaced", "web/twirl"): 1.0, ("state", "web/twirl/b.html.script1.js"): 1.0}
+        self.assertFalse(fresh("state", "web/twirl/a.html.script1.js", old, three, baseline_ratchet.Renames()), "past the limit")
+        self.assertFalse(fresh("state", "b.js", old, {**old, ("state", "b.js"): 1.0}, baseline_ratchet.Renames()), "outside every scope")
+        self.assertFalse(design_check.fresh_under({})("state", "web/twirl/a.html.script1.js", old, two, baseline_ratchet.Renames()))
+        self.assertTrue(design_check.under("web/twirl/a.js->web/twirl/b.js", "web/twirl/"))
+        self.assertFalse(design_check.under("web/twirl/a.js->web/x.js", "web/twirl/"), "an edge leaving the scope")
+        self.assertEqual(["A"], design_check.pushed_bases(["A..B"], "F"))
+        self.assertEqual(["F"], design_check.pushed_bases([], "F"))
+        self.assertEqual(["HEAD"], design_check.pushed_bases([], None))
+
     def test_an_exempted_key_is_held_to_its_limit(self) -> None:
         """An exemption admits its key up to the value it was exempted at, not for good: a rise past it, a fall below
         it, a key gone and a row with no limit are each refused; at its limit it passes."""
@@ -660,6 +685,27 @@ class JsFactsTest(unittest.TestCase):
                           ("effect", "src/page.js:storage"): 1, ("import-io", "src/page.js"): 1,
                           ("state", "src/page.js"): 2}, kinds(design_lint.rows([m], RULES)))
         self.assertIn(("abbreviation", "src/page.js:readCfg"), kinds(naming.rows([m], RULES)))
+
+    def test_a_twirl_templates_inline_script_is_held_as_production_js_and_its_data_blocks_are_not(self) -> None:
+        """Each inline `<script>` is the virtual `<template>.scriptN.js` file jsquality measures: its effects, state, import-time
+        IO and mixed functions are rows; a JSON or `src=` block, and a template whose script is pure, are none."""
+        templates = {
+            "web/src/main/twirl/views/page.scala.html": (
+                '<script src="/a.js"></script>\n<script type="application/json">{"fetch": @data}</script>\n'
+                "<script>\nlet loads = 0;\nconst started = Date.now();\n"
+                "function load(a, b) { loads += 1; if (a && b) { return fetch('/x/@id'); } return null; }\n</script>\n"),
+            "web/src/main/twirl/views/pure.scala.html": "<script>\nfunction twice(n) { return n > 1 ? 2 * n : n; }\n</script>\n"}
+        with tempfile.TemporaryDirectory() as root:
+            for path, text in templates.items():
+                os.makedirs(os.path.join(root, os.path.dirname(path)), exist_ok=True)
+                with open(os.path.join(root, path), "w") as f:
+                    f.write(text)
+            found = extractors.js_modules(tool_git.Git(tool_git.shared_runner(), dict(os.environ), root), Files.here(), set())
+        script = "web/src/main/twirl/views/page.scala.html.script1.js"
+        self.assertEqual({script, "web/src/main/twirl/views/pure.scala.html.script1.js"}, set(found))
+        self.assertEqual("js", extractors.language_of(script))
+        self.assertEqual({("effect", script): 1, ("effect", f"{script}:network"): 1, ("import-io", script): 1,
+                          ("state", script): 1, ("mixed", f"{script}:load"): 3}, kinds(design_lint.rows(found.values(), RULES)))
 
     def test_the_js_extractor_counts_a_boolean_that_may_be_null_undefined_or_optional(self) -> None:
         source = ("export function a(x: boolean | null): boolean | undefined { return x ?? undefined; }\n"

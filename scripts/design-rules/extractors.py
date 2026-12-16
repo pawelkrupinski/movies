@@ -1,5 +1,6 @@
 """EVERY LANGUAGE'S MODULES, for the general rule core: the Python tools (python_facts.py over the quality report's
-own file list and import graph), the production JS/TS (scripts/js-quality-report's modules.json, facts.js) and the
+own file list and import graph), the production JS/TS (scripts/js-quality-report's modules.json, facts.js) -- the Twirl templates' inline `<script>`s
+among it, each the virtual `<template>.scriptN.js` file jsquality measures (web_templates/twirl_scripts.py) -- and the
 production Scala sources (scala_names.py), plus the Scala test-support trees (fixtures, testkit, itkit) for the optional-boolean
 rule alone. Self-tests are left out: they are reported, never held."""
 from __future__ import annotations
@@ -22,11 +23,13 @@ import optional_booleans  # noqa: E402
 import scala_names  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from web_templates import twirl_scripts  # noqa: E402
 from model import DispatchHead, Function, Module, Name  # noqa: E402
 
 JS_REPORT = os.path.join(os.path.dirname(HERE), "js-quality-report")
 JS_AREAS = os.path.join(os.path.dirname(HERE), "js-quality", "ratchet-areas.tsv")
-JS_ROOTS = ("web/src/main/assets/js", "infra/version-dashboard/src")  # ratchet-areas.tsv's paths
+JS_ROOTS = ("web/src/main/assets/js", "infra/version-dashboard/src", "web/src/main/twirl")  # ratchet-areas.tsv's paths
 Modules = Dict[str, Module]
 
 
@@ -75,19 +78,31 @@ def read_js(modules_json: str, added: Set[str]) -> Modules:
     return {str(r["path"]): js_module(r, known, added) for r in rows}
 
 
-def js_modules(git: tool_git.Git, added: Set[str], modules_json: str = "") -> Modules:
-    """The production JS/TS's modules: from `modules_json` when the JS report already wrote it, else measured now
-    (scripts/js-quality-report, through the root's runner)."""
-    if modules_json:
-        return read_js(modules_json, added)
-    if not any(os.path.isdir(os.path.join(git.root, d)) for d in JS_ROOTS):
-        return {}  # a checkout with no production JS/TS (a scratch repository) has nothing to measure
+def measured_js(git: tool_git.Git, root: str, added: Set[str]) -> Modules:
+    """The modules of the checkout `root`'s production JS/TS, measured by scripts/js-quality-report (through the root's
+    runner)."""
     with tempfile.TemporaryDirectory(prefix="design-js-") as out:
-        argv = [JS_REPORT, "--root", git.root, "--areas", JS_AREAS, "--out", out]
+        argv = [JS_REPORT, "--root", root, "--areas", JS_AREAS, "--out", out]
         done = git.runner.capture(tool_process.Command(argv, git.env))
         if done.code != 0:
             raise RuntimeError(f"scripts/js-quality-report exited {done.code}: {done.stderr.strip()[-400:]}")
         return read_js(os.path.join(out, "modules.json"), added)
+
+
+def twirl_modules(git: tool_git.Git, files: Files, added: Set[str]) -> Modules:
+    """The Twirl templates' inline scripts as the production JS they are: each written as its virtual
+    `<template>.scriptN.js` file (twirl_scripts.py, the files jsquality measures) into a scratch checkout, measured there."""
+    with files.scratch("design-twirl-") as scratch:
+        if twirl_scripts.materialize(files, git.root, scratch) == 0:
+            return {}
+        return measured_js(git, scratch, added)
+
+
+def js_modules(git: tool_git.Git, files: Files, added: Set[str]) -> Modules:
+    """The production JS/TS's modules, the Twirl templates' inline scripts among them."""
+    if not any(os.path.isdir(os.path.join(git.root, d)) for d in JS_ROOTS):
+        return {}  # a checkout with no production JS/TS (a scratch repository) has nothing to measure
+    return measured_js(git, git.root, added) | twirl_modules(git, files, added)
 
 
 def read_source(root: str, path: str) -> str:
@@ -138,11 +153,11 @@ def language_of(part: str) -> str:
     return "py"
 
 
-def by_language(git: tool_git.Git, languages: Set[str], ranges: List[str], modules_json: str = "") -> Dict[str, Modules]:
+def by_language(git: tool_git.Git, languages: Set[str], ranges: List[str]) -> Dict[str, Modules]:
     """Each asked language's modules."""
     added = added_files(git, ranges)
     readers = {"scala": lambda: scala_modules(git.root, added), "py": lambda: python_modules(git.root, added),
-               "js": lambda: js_modules(git, added, modules_json),
+               "js": lambda: js_modules(git, Files.here(), added),
                "swift": lambda: mobile_modules(git, "swift", added), "kotlin": lambda: mobile_modules(git, "kotlin", added)}
     return {language: readers[language]() for language in LANGUAGES if language in languages}
 
