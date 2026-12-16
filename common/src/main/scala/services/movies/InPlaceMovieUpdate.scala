@@ -50,9 +50,17 @@ final class InPlaceMovieUpdate(
    *  `sourceData.<displayName>` is rejected when a source's displayName has a dot ("Helios Ostrów
    *  Wlkp."); that patch falls back to [[dottedReplace]]. */
   private def matchedMovies(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Long =
-    if (patch.isEmpty) Await.result(movies.countDocuments(Filters.eq("_id", id), new CountOptions().limit(1)).toFuture(), MovieRepository.WriteTimeout)
-    else if (patch.data.keysIterator.exists(_.displayName.contains('.'))) dottedReplace(id, key, patch, at)
-    else Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.nextAt(at)), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
+    InPlaceMovieUpdate.moviesWriteOf(patch) match {
+      case InPlaceMovieUpdate.MoviesWrite.None       => rowCount(id)
+      case InPlaceMovieUpdate.MoviesWrite.Dotted     => dottedReplace(id, key, patch, at)
+      case InPlaceMovieUpdate.MoviesWrite.FieldPatch => fieldPatch(id, patch, at)
+    }
+
+  private def rowCount(id: String): Long =
+    Await.result(movies.countDocuments(Filters.eq("_id", id), new CountOptions().limit(1)).toFuture(), MovieRepository.WriteTimeout)
+
+  private def fieldPatch(id: String, patch: MovieRecordPatch, at: java.time.Instant): Long =
+    Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.nextAt(at)), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
       .getMatchedCount
 
   /** The dotted-name fallback: the documents a guarded whole-document replace matched.
@@ -81,6 +89,15 @@ final class InPlaceMovieUpdate(
 }
 
 object InPlaceMovieUpdate {
+  /** How the `movies` half of an update is written: not at all (a side-collection-only change), as a whole-document replace
+   *  (a patch naming a dotted cinema), or as field-level `$set`s. */
+  enum MoviesWrite { case None, Dotted, FieldPatch }
+
+  def moviesWriteOf(patch: MovieRecordPatch): MoviesWrite =
+    if (patch.isEmpty) MoviesWrite.None
+    else if (patch.data.keysIterator.exists(_.displayName.contains('.'))) MoviesWrite.Dotted
+    else MoviesWrite.FieldPatch
+
   /** The rows a dotted replace changed, from how its guarded write ended: one landed, none where the row was absent,
    *  thrown where it changed under every attempt. */
   def replaced(id: String, ended: tools.GuardedWrite[?]): Long = ended match {

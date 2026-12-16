@@ -48,7 +48,7 @@ family	services.identity.vocabulary.CatalogueAnswers	0
 family	services.identity.vocabulary.PosterAnswers	0
 family	services.identitymodel.IdentityModelMetrics	0
 family	services.movies.ChangeStreamMetrics	0
-family	services.movies.MovieRepositoryReader	21
+family	services.movies.MovieRepositoryReader	0
 family	services.movies.ScrapeGuardLedger	0
 family	services.movies.SideCollectionChangeMetrics	0
 family	services.movies.SlotKeyedRows	0
@@ -78,11 +78,9 @@ family	tools.Stoppable	0
 family	tools.TickRecorder	0
 family-clones	services.cinemas.common.CinemaScraper	2
 family-clones	services.identity.VenuePages	3
-family-clones	services.movies.MovieRepositoryReader	1
 family-clones	tools.HttpFetch	2
 family-bypass	services.cinemas.common.CinemaScraper	1
 family-bypass	services.identity.VenuePages	4
 family-bypass	services.tmdb.TmdbDocuments	2
 family-bypass	tools.HttpFetch	2
-family-over-limit	services.movies.MovieRepositoryReader	3
 family-over-limit	tools.ServedPageSuite	1
