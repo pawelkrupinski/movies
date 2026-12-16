@@ -290,10 +290,18 @@ def state_of(language: str, code: str, types: Sequence[TypeDecl], declared: Sequ
     return tuple(sorted(set(found)))
 
 
+def top_level(types: Sequence[TypeDecl]) -> List[TypeDecl]:
+    """The declared types no other named type holds."""
+    return [t for t in types if t.declared and not any(o is not t and o.name and inside(t.whole[0], o.body) for o in types)]
+
+
+def public_functions(t: TypeDecl, declared: Sequence[FunctionDecl]) -> int:
+    return sum(1 for f in declared if f.public and inside(f.whole[0], t.body))
+
+
 def names_of(types: Sequence[TypeDecl], declared: Sequence[FunctionDecl]) -> Tuple[Name, ...]:
     """Its top-level types, each with its public functions, and its functions' own names (not `init`)."""
-    tops = [t for t in types if t.declared and not any(o is not t and o.name and inside(t.whole[0], o.body) for o in types)]
-    out = [Name("type", t.name, sum(1 for f in declared if f.public and inside(f.whole[0], t.body)), t.line) for t in tops]
+    out = [Name("type", t.name, public_functions(t, declared), t.line) for t in top_level(types)]
     short = [(f.name.rsplit(".", 1)[-1], f.line) for f in declared]
     return tuple(out + [Name("function", name, 0, line) for name, line in short if name not in ("init", "deinit")])
 
