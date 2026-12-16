@@ -66,25 +66,13 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
     val body = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
       "test/resources/fixtures/08-06-2026/api.themoviedb.org/3/search/movie.f25d5a92")), java.nio.charset.StandardCharsets.UTF_8)
     // Each read lingers until another is in flight (or a second passes): lookups that took turns never overlap.
-    val inFlight = new java.util.concurrent.atomic.AtomicInteger
-    val overlap  = new java.util.concurrent.atomic.AtomicInteger
-    val fetch    = new tools.HttpFetch {
-      def get(url: String): String = {
-        overlap.accumulateAndGet(inFlight.incrementAndGet(), math.max)
-        val until = System.nanoTime() + 1_000_000_000L
-        while (inFlight.get < 2 && System.nanoTime() < until) Thread.onSpinWait()
-        overlap.accumulateAndGet(inFlight.get, math.max)
-        inFlight.decrementAndGet()
-        body
-      }
-      def post(url: String, body: String, contentType: String): String = throw new java.io.IOException("no posts")
-    }
+    val fetch = new clients.tools.OverlapProbeFetch(_ => body)
     val lookups = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("replay"))),
       new services.enrichment.ImdbClient(clients.tools.FailingHttpFetch.dead("imdb")), Nil)
     SpecPool.using(2) { pool =>
       Seq("one", "two").map(title => pool.submit(() => lookups.candidates(CandidateQuery.Title(title)))).foreach(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
     }
-    overlap.get shouldBe 2
+    fetch.mostInFlight shouldBe 2
   }
 
   /** IMDb's suggestions for "Caligula: The Ultimate Cut" and TMDB's finds of the films they list, every read of the

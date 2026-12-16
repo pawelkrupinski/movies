@@ -188,29 +188,16 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   }
 
   "the throttle" should "halve a host's concurrency on a 429 and never ask it more at once than its limit" in {
-    val inFlight = new java.util.concurrent.atomic.AtomicInteger
-    val most     = new java.util.concurrent.atomic.AtomicInteger
     val refuse   = new java.util.concurrent.atomic.AtomicBoolean(true)
-    val wire = new tools.HttpFetch {
-      def get(url: String): String = {
-        most.accumulateAndGet(inFlight.incrementAndGet(), math.max)
-        try {
-          // lingers until another request is in flight (or a second passes): requests that took turns never overlap
-          val until = System.nanoTime() + 1_000_000_000L
-          while (inFlight.get < 2 && System.nanoTime() < until) Thread.onSpinWait()
-          if (refuse.getAndSet(false)) throw new tools.HttpStatusException(429, "GET", url, None)
-          "{}"
-        } finally { inFlight.decrementAndGet(); () }
-      }
-      def post(url: String, body: String, contentType: String): String = get(url)
-    }
+    val wire = new clients.tools.OverlapProbeFetch(url =>
+      if (refuse.getAndSet(false)) throw new tools.HttpStatusException(429, "GET", url, None) else "{}")
     val throttled = new Throttled(wire, start = 4)
     scala.util.Try(throttled.get("https://api.example.org/first"))
-    most.set(0)
+    wire.resetOverlap()
     SpecPool.using(8) { pool =>
       (1 to 16).map(i => pool.submit(() => throttled.get(s"https://api.example.org/$i"))).foreach(_.get)
     }
-    most.get shouldBe 2
+    wire.mostInFlight shouldBe 2
     throttled.report() should include ("17 live request(s)")
     throttled.report() should include ("halved 1 time(s)")
   }
