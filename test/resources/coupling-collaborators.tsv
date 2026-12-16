@@ -1531,6 +1531,7 @@ services.cinemas.uk.SaffronScreenWire	collaborator
 services.cinemas.uk.SavoyClient	collaborator
 services.cinemas.uk.SavoyFilmBlocks	data
 services.cinemas.uk.SavoyWire	data
+services.cinemas.uk.SchemaOrgWire	data
 services.cinemas.uk.ScottCinemasClient	collaborator
 services.cinemas.uk.ScottCinemasParser	collaborator
 services.cinemas.uk.ScottCinemasWire	collaborator

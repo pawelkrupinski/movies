@@ -70,6 +70,7 @@ scrapers:services.cinemas.common.CineamoWireSpec	test/resources/fixtures/cineamo
 scrapers:services.cinemas.uk.UkSiteWireSpec	test/resources/fixtures/events-calendar/totnescinema.co.uk/03/wp-json/tribe/events/v1/events.897fae76 test/resources/fixtures/rbc/rbcfilmtheatre.co.uk/all-listings.550cf10e.json test/resources/fixtures/savoy-captures/phoenixcinema-whatson-2026-10-13.html
 scrapers:clients.glitterfish.GlitterfishFilmPageSpec	test/resources/fixtures/glitterfish/*
 scrapers:services.cinemas.uk.GlitterfishWireSpec	test/resources/fixtures/glitterfish/*
+scrapers:services.cinemas.uk.SchemaOrgWireSpec	test/resources/fixtures/cinesync/* test/resources/fixtures/tivoli-wimborne/* test/resources/fixtures/holyhead-cinema/*
 scrapers:services.cinemas.uk.MonadWireSpec	test/resources/fixtures/mareel-lerwick/tickets.shetlandarts.org/sales/Ajax/Ajax.svc/FolderGetChildrenPaged.d7b07d36.json test/resources/fixtures/cross-hands-hall/crosshandshallandcinema.co.uk/store/films.550cf10e.json
 scrapers:clients.kino_jok.KinoJOKClientSpec	test/resources/fixtures/kino-jok-runs/*
 scrapers:clients.tools.ToolMainsSpec	scrapers/src/test/scala/*
