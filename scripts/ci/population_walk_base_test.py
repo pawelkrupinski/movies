@@ -167,11 +167,21 @@ class KeptRowsTest(unittest.TestCase):
     def test_a_walked_slice_is_kept_and_a_failed_one_is_not(self) -> None:
         files = Files.in_memory()
         walk = self.walk(files)
-        walk.keep("a", ["a\trow"])
-        walk.keep("b", ["# b: FAILED boom"])
+        for name, text, keepable in population_walk_base.kept_rows(["a\trow", "# b: FAILED boom"], ["a", "b", "c"]):
+            walk.store(name, text, keepable)
         self.assertEqual("a\trow\n", files.read_text("cache/a.txt"))
         self.assertFalse(files.exists("cache/b.txt"))
         self.assertEqual("a\trow\n# b: FAILED boom\n", files.read_text("d/base-rows.txt"))
+
+    def test_a_slice_the_walk_said_nothing_of_is_not_kept_and_the_files_are_named_by_tree(self) -> None:
+        self.assertEqual([("a", "a\trow\n", True), ("b", "# b: FAILED boom\n", False)],
+                         population_walk_base.kept_rows(["a\trow", "# b: FAILED boom"], ["a", "b", "c"]))
+        self.assertEqual("c/x_y-0123456789ab.txt", population_walk_base.cache_file("c", "x/y", "0123456789abcdef"))
+        self.assertEqual("", population_walk_base.cache_file("c", "x", None))
+
+    def test_a_slice_the_change_brings_is_left_out_whatever_is_kept(self) -> None:
+        todo, rows = population_walk_base.split_cached(["a", "b", "c"], ["a"], {"a": "A", "b": "B"}.get)
+        self.assertEqual((["c"], ["B"]), (todo, rows))
 
 
 if __name__ == "__main__":

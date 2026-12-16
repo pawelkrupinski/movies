@@ -569,9 +569,6 @@ mixed	scripts/ci/order_compare.py:Legs.each_alone	3
 mixed	scripts/ci/order_compare.py:Legs.judge	4
 mixed	scripts/ci/order_compare.py:Legs.leg	4
 mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
-mixed	scripts/ci/population_walk_base.py:BaseWalk.cached	6
-mixed	scripts/ci/population_walk_base.py:BaseWalk.keep	5
-mixed	scripts/ci/population_walk_base.py:BaseWalk.walk	5
 mixed	scripts/ci/population_walk_diff.py:_judge_walk_command	3
 mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6
 mixed	scripts/ci/pull_pinned_image.py:Docker.call	4

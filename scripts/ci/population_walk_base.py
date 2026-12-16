@@ -19,7 +19,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from typing import List, Mapping, Optional, Tuple
+from typing import Callable, List, Mapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -65,22 +65,21 @@ class BaseWalk:
         """A slice's cache file: its name and the tree hash of its data at the head; none for an uncommitted slice (a
         laptop run on edits), which is never cached."""
         tree = tool_git.Git.here(ROOT).line("rev-parse", "--verify", f"HEAD:{FIXTURES}/{name}")
-        return os.path.join(self.cache, f"{name.replace('/', '_')}-{tree[:12]}.txt") if tree else ""
+        return cache_file(self.cache, name, tree)
 
     def append_rows(self, text: str) -> None:
         self.files.append_text(self.rows, text)
 
+    def kept_text(self, name: str) -> Optional[str]:
+        """The rows kept for a slice, None without a kept file."""
+        kept = self.key_of(name)
+        return self.files.read_text(kept) if self.files.is_file(kept) else None
+
     def cached(self, slices: List[str]) -> List[str]:
         """The slices with no kept rows (the kept ones' rows appended, the slices the change brings left out)."""
-        todo: List[str] = []
-        for name in slices:
-            if name in self.brought:
-                continue
-            kept = self.key_of(name)
-            if kept and self.files.is_file(kept) and self.files.size(kept) > 0:
-                self.append_rows(self.files.read_text(kept))
-            else:
-                todo.append(name)
+        todo, rows = split_cached(slices, self.brought, self.kept_text)
+        for text in rows:
+            self.append_rows(text)
         return todo
 
     def java_command(self) -> Optional[List[str]]:
@@ -93,31 +92,65 @@ class BaseWalk:
             return None
         return [*java, "-cp", classpath]
 
-    def walk(self, todo: List[str]) -> None:
-        """The head's slices walked with the base's code, run here where the slices' relative paths resolve."""
-        java = self.java_command()
-        if java is None:
-            return
+    def run_base(self, java: List[str], todo: List[str]) -> List[str]:
+        """The head's slices walked with the base's code, run here where the slices' relative paths resolve: the walk's
+        lines, none when it failed (said)."""
         out, err = os.path.join(self.dir, "base-walk.txt"), os.path.join(self.dir, "base-walk.err")
-        argv = [*java, "services.identity.PopulationMonotonicitySpec", *(f"{FIXTURES}/{name}" for name in todo)]
-        code = tool_process.SubprocessRunner().run(tool_process.Command(argv, self.env, log=out, stderr_log=err, cwd=ROOT))
+        code = tool_process.SubprocessRunner().run(tool_process.Command(walk_argv(java, todo), self.env, log=out, stderr_log=err, cwd=ROOT))
         if code != 0:
             sys.stderr.write("".join(self.files.read_text(err, errors="replace").splitlines(keepends=True)[-20:]))
             say("the base's walk failed: judged on the known rows alone")
-            return
-        walked = lines_of(self.files.read_text(out, errors="replace"))
-        for name, part in walked_parts(walked, todo):
-            self.keep(name, part)
+            return []
+        return lines_of(self.files.read_text(out, errors="replace"))
 
-    def keep(self, name: str, part: List[str]) -> None:
-        if not part:
-            return
-        text = "\n".join(part) + "\n"
+    def walked_lines(self, todo: List[str]) -> List[str]:
+        java = self.java_command()
+        return [] if java is None else self.run_base(java, todo)
+
+    def walk(self, todo: List[str]) -> None:
+        for name, text, keepable in kept_rows(self.walked_lines(todo), todo):
+            self.store(name, text, keepable)
+
+    def target_of(self, name: str, keepable: bool) -> str:
+        """Where a walked slice's rows are kept: its cache file, none when it is not to be kept."""
+        return self.key_of(name) if keepable else ""
+
+    def store(self, name: str, text: str, keepable: bool) -> None:
+        target = self.target_of(name, keepable)
         self.append_rows(text)
-        kept = self.key_of(name)
-        # a failed walk is not kept: the next push tries again
-        if kept and not any(ln.startswith(f"# {name}: FAILED") for ln in part):
-            self.files.replace_text(kept, text)
+        if target:
+            self.files.replace_text(target, text)
+
+
+def walk_argv(java: List[str], todo: List[str]) -> List[str]:
+    return [*java, "services.identity.PopulationMonotonicitySpec", *(f"{FIXTURES}/{name}" for name in todo)]
+
+
+def cache_file(cache: str, name: str, tree: Optional[str]) -> str:
+    """A slice's cache file in `cache` for the tree hash of its data ("" without a tree)."""
+    return os.path.join(cache, f"{name.replace('/', '_')}-{tree[:12]}.txt") if tree else ""
+
+
+def split_cached(slices: List[str], brought: List[str], kept_text: Callable[[str], Optional[str]]) -> Tuple[List[str], List[str]]:
+    """(the slices to walk, the kept rows of the others): a slice the change brings is left out, one with a non-empty kept file kept."""
+    todo: List[str] = []
+    rows: List[str] = []
+    for name in slices:
+        if name in brought:
+            continue
+        kept = kept_text(name)
+        if kept:
+            rows.append(kept)
+        else:
+            todo.append(name)
+    return todo, rows
+
+
+def kept_rows(walked: List[str], todo: List[str]) -> List[Tuple[str, str, bool]]:
+    """Each slice of `todo` that the walk said something of: (its name, its rows as text, whether they are kept for the
+    next push -- a failed walk is not kept: the next push tries again)."""
+    parts = [(name, part) for name, part in walked_parts(walked, todo) if part]
+    return [(name, "\n".join(part) + "\n", not any(ln.startswith(f"# {name}: FAILED") for ln in part)) for name, part in parts]
 
 
 def walked_parts(walked: List[str], todo: List[str]) -> List[Tuple[str, List[str]]]:
