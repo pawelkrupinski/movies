@@ -111,7 +111,8 @@ object IdentityProjectionMetrics {
       case NotReconciling => None
     }
   }
-  val noop: IdentityProjectionMetrics = new IdentityProjectionMetrics {
+  /** A report that says nothing: what [[noop]] is, and what a spec records from by overriding only the calls it reads. */
+  abstract class Silent extends IdentityProjectionMetrics {
     def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit = ()
     def refused(reason: Refusal): Unit = ()
     def drifted(films: Int): Unit = ()
@@ -119,6 +120,7 @@ object IdentityProjectionMetrics {
     def takesChanged(changes: Seq[TakeChange]): Unit = ()
     def agreementPhase(mode: String, phase: ProjectionPhase): Unit = ()
   }
+  val noop: IdentityProjectionMetrics = new Silent {}
 }
 
 /**

@@ -64,18 +64,17 @@ private[identity] final class ProjectionWorld(
   val announced  = scala.collection.mutable.ListBuffer.empty[CacheKey]
   /** Every venue whose rows the projection read back, showtimes and all, to build its slots. */
   val rowsRead   = scala.collection.mutable.ListBuffer.empty[Cinema]
-  private val metrics = new IdentityProjectionMetrics {
-    def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit =
+  private val metrics = new IdentityProjectionMetrics.Silent {
+    override def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit =
       reported = Some(films)
-    def refused(reason: IdentityProjectionMetrics.Refusal): Unit = { refusals += reason; () }
-    def drifted(films: Int): Unit = { drifts += films; () }
-    def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit = {
+    override def refused(reason: IdentityProjectionMetrics.Refusal): Unit = { refusals += reason; () }
+    override def drifted(films: Int): Unit = { drifts += films; () }
+    override def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit = {
       reconciliation.measuredLabel.foreach(label => reconciles += label.toBoolean)
       ()
     }
-    def takesChanged(changes: Seq[TakeChange]): Unit = { takes ++= changes; () }
+    override def takesChanged(changes: Seq[TakeChange]): Unit = { takes ++= changes; () }
     override def takesReversed(reversals: Seq[TakeReversals.Reversal]): Unit = { reversed ++= reversals; () }
-    def agreementPhase(mode: String, phase: services.identityprojection.ProjectionPhase): Unit = ()
   }
   private val logger = play.api.Logger(classOf[IdentityProjection])
   private val slotBuilder = new CinemaSlotBuilder(Country.Poland.language, new StringPool)

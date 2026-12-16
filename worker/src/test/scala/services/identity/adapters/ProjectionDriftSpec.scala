@@ -15,14 +15,9 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
   private def film(id: String, title: String, record: MovieRecord, members: Seq[ListingKey] = Nil) =
     ProjectedFilm(FilmId(id), 1L, title, Some(2020), s"${title.toLowerCase(java.util.Locale.ROOT)}|2020", record, members)
 
-  private final class Counted extends IdentityProjectionMetrics {
+  private final class Counted extends IdentityProjectionMetrics.Silent {
     val drifts = scala.collection.mutable.ListBuffer.empty[Int]
-    def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit = ()
-    def refused(reason: IdentityProjectionMetrics.Refusal): Unit = ()
-    def drifted(films: Int): Unit = { drifts += films; () }
-    def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit = ()
-    def takesChanged(changes: Seq[TakeChange]): Unit = ()
-    def agreementPhase(mode: String, phase: services.identityprojection.ProjectionPhase): Unit = ()
+    override def drifted(films: Int): Unit = { drifts += films; () }
   }
 
   "a reconcile's drift" should "count and name each film written or retired outside its scope, and none inside it" in {
