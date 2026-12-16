@@ -55,8 +55,8 @@ class ForwardingTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val docs = new ForwardingTmdbDocuments(held()) {
       override protected def withheld(kind: TmdbKind, id: String): Boolean = id == "b"
     }
-    docs.get(TmdbKind.Family, Seq("a", "b")).keySet shouldBe Set("a")
-    docs.answers(TmdbKind.Family, Seq("a", "b")).keySet shouldBe Set("a")
-    docs.answersReadThrough(TmdbKind.Family, Seq("a", "b")).keySet shouldBe Set("a")
+    val ids = Seq("a", "b")
+    Seq(docs.get(TmdbKind.Family, ids), docs.answers(TmdbKind.Family, ids), docs.answersReadThrough(TmdbKind.Family, ids)).map(_.keySet) shouldBe
+      Seq.fill(3)(Set("a"))
   }
 }

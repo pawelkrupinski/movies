@@ -27,5 +27,5 @@ abstract class ShadowedWritesTmdbDocuments extends TmdbDocuments {
     val (own, theirs) = ids.distinct.partition(written(kind).containsKey)
     own.map(id => id -> TmdbDocuments.project(kind, written(kind).get(id).clone())).toMap ++ unwrittenAnswers(kind, theirs)
   }
-  final def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = docs.foreach { case (id, d) => written(kind).put(id, d.clone()) }
+  final def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = TmdbKind.fileInto(written, kind, docs)(_.clone())
 }

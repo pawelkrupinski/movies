@@ -40,6 +40,10 @@ enum TmdbKind(val collection: String, val answerFields: Option[Seq[String]]) {
 object TmdbKind {
   /** One fresh `make` per kind: the per-kind table of a store's own state (a map of its documents, a set of what it read). */
   def perKind[V](make: => V): Map[TmdbKind, V] = TmdbKind.values.map(_ -> make).toMap
+
+  /** `docs` of `kind` filed into its map of a [[perKind]] table, each as `held` keeps it: a later one for an id replaces an earlier. */
+  def fileInto[V](table: Map[TmdbKind, ConcurrentHashMap[String, V]], kind: TmdbKind, docs: Seq[(String, BsonDocument)])(held: BsonDocument => V): Unit =
+    docs.foreach { case (id, d) => table(kind).put(id, held(d)); () }
 }
 
 /** Where the normalized documents live: the storage seam, and nothing else. Every rule — what a
@@ -122,7 +126,7 @@ final class InMemoryTmdbDocuments extends TmdbDocuments with TmdbDocumentRetenti
     ids.flatMap(id => Option(byKind(kind).get(id)).map(id -> tools.BsonRoundTrip.read(_))).toMap
   // Written through the round-trip base's write half, so a document the driver refuses (a NUL in a field name) throws here too.
   def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit =
-    docs.foreach { case (id, d) => byKind(kind).put(id, tools.BsonRoundTrip.bytes(d)) }
+    TmdbKind.fileInto(byKind, kind, docs)(tools.BsonRoundTrip.bytes)
   def size(kind: TmdbKind): Int = byKind(kind).size
 }
 

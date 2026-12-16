@@ -23,10 +23,13 @@ abstract class ForwardingTmdbDocuments(inner: TmdbDocuments) extends TmdbDocumen
   /** Makes `read`, a whole-document read of `kind`'s `ids`, and returns what it should. */
   // `ids` unused by the default, which filters what was read: a watching hook reads them
   protected def aroundGet(kind: TmdbKind, @unused ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
-    read.filterNot { case (id, _) => withheld(kind, id) }
+    visible(kind, read)
   /** Makes `read`, an answer read of `kind`'s `ids`, and returns what it should. */
   // `ids` unused by the default, which filters what was read: a watching hook reads them
   protected def aroundAnswers(kind: TmdbKind, @unused ids: Seq[String])(read: => Map[String, BsonDocument]): Map[String, BsonDocument] =
+    visible(kind, read)
+
+  private def visible(kind: TmdbKind, read: Map[String, BsonDocument]): Map[String, BsonDocument] =
     read.filterNot { case (id, _) => withheld(kind, id) }
 
   def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = aroundGet(kind, ids)(inner.get(kind, ids))

@@ -69,7 +69,7 @@ family	services.tasks.TaskWork	0
 family	services.titles.TitleForms	0
 family	services.tmdb.IdentityHistory	0
 family	services.tmdb.TmdbDocumentRetention	0
-family	services.tmdb.TmdbDocuments	27
+family	services.tmdb.TmdbDocuments	8
 family	services.users.UserLookup	0
 family	services.users.UserStateRepository	0
 family	tools.DocCodec	0
@@ -88,11 +88,10 @@ family-clones	services.identity.agreement.KeySource	1
 family-clones	services.identityprojection.IdentityProjectionMetrics	1
 family-clones	services.movies.MovieRepositoryReader	1
 family-clones	services.movies.SlotKeyedRows	1
-family-clones	services.tmdb.TmdbDocuments	1
 family-clones	tools.HttpFetch	7
 family-bypass	services.cinemas.common.CinemaScraper	1
 family-bypass	services.identity.VenuePages	4
-family-bypass	services.tmdb.TmdbDocuments	3
+family-bypass	services.tmdb.TmdbDocuments	2
 family-bypass	tools.HttpFetch	4
 family-over-limit	services.movies.MovieRepositoryReader	3
 family-over-limit	tools.HttpFetch	2
