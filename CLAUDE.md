@@ -272,9 +272,10 @@ guard (`databag`, `datafanout`) and THE DESIGN LINT (`effect`: the clock, a proc
 an `adapter` row's module -- inject it; `state`: module-level names a function writes -- no stateful singletons;
 `import-io`: IO when a module loads). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
 exemptions' dated, specific why and their limit (the value exempted: a rise past it refused, a fall recorded by
-lowering it); its trailers are `Naming:`, `Design:` and `Coupling:`. A movies change to a vendored
+lowering it); a row added carries `Naming:`, `Design:` or `Coupling:`, and no trailer adds a baseline row (only a
+`Coupling: split of` commit's split credit raises one). A movies change to a vendored
 `import-io`: IO when a module loads; `mixed`: below, for Scala the build's own measure). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
-exemptions' dated, specific why; its trailers are `Naming:`, `Design:` and `Coupling:`. A movies change to a vendored
+exemptions' dated, specific why; a row added carries `Naming:`, `Design:` or `Coupling:`. A movies change to a vendored
 file (`scripts/design-rules/*`, `scripts/ci/baseline_ratchet.py`, `scripts/ci/trailers.py`, `scripts/lib/ps_table.py`,
 `scripts/lib/atomic.py`) is followed by agentctl's mechanical sync, with no agent (copy, scoped tests, push; a `VENDOR_DRIFT` agent
 only when that fails, e.g. a copy also edited there). No manual follow-up is needed. **The split credit for importers** (the owner, 2026-11-27; `scripts/design-rules/splits.py`,
@@ -300,7 +301,7 @@ the adapter edge. Good: `enum PosterLoadResult { case Succeeded, Failed, NotAtte
 Bad: `Option[Boolean]` where `Some(true)` is "succeeded", `Some(false)` "failed" and `None` "not attempted", which every reader
 must know by heart. Ratcheted (`scripts/design-rules/optional_booleans.py`; Scala by text, Python by `ast`, TS by
 `facts.js`; Swift and Kotlin are not measured yet): rows `optional-boolean <file>` of `design-baseline.tsv`, frozen and only
-falling; a new one needs `Design: <why>` naming the wire case, and a codec or DTO file whose whole job is the wire shape takes
+falling; no trailer admits a new one (2026-12-16): a wire case, a codec or DTO file whose whole job is the wire shape, takes
 a dated row of `design-exemptions.tsv`. `scripts/ratchet-diff` shows them as `design optional-boolean`.
 
 **Errors are seen, calls are total, signatures are small** (the owner, 2026-12-09: "add ratchets and start fixing the
@@ -476,8 +477,9 @@ table is registered there) and the `Design:` escapes: the week's new rows (date,
 owner-assigned issue, and he strikes any he does not accept. Its categories: the composition roots (`modules.*`, `diagnostics.*`), registries (venue
 rosters, scraper catalogues) and the foundation packages (`models`, `tools`, `settings`, `services.titles`: stable and
 concrete on purpose). Prefer cutting the dependency (a trait at the seam, the class
-moved to the package that owns it or one rank down); when a Ce rise is right, run `scripts/coupling-report --update` and
-commit the baseline with a `Coupling: <why>` trailer. A fall needs no trailer: `--update` records it, so the ratchet
+moved to the package that owns it or one rank down); when a Ce rise or a new module edge kind is right, keep it as a dated
+`ce <package>` / `module-edge <a->b>` row of `test/resources/quality-exceptions.tsv` (its limit the value kept, its commit
+carrying `Coupling: <why>`): no trailer raises those baseline rows (2026-12-16). A fall needs no trailer: `--update` records it, so the ratchet
 tightens. **A frozen class may be split stepwise** (the owner, 2026-11-18): a commit carrying `Coupling: split of <X>`
 (`... into <A>, <B>` when the pieces are ambiguous) with the `--update`d baseline freezes each piece at its own value
 when every piece takes over X's code (git sees its file as a rename or copy of X's, or 2+ of X's members moved into it:
@@ -515,9 +517,9 @@ broken reading must be caught first; `test-layers` skill).
 **Code quality ratchets**, the same model over the production Scala's text (the `quality` module, scalameta;
 `scripts/quality-report`, held by `scripts/ci/quality_ratchet.py` in the pre-push `sbt` check on a production Scala
 change): every method's cognitive complexity (Sonar's) ≤ 10, cyclomatic ≤ 10, inner defs ≤ 2
-(`test/resources/complexity-baseline.tsv`, trailer `Complexity: <why>`); method ≤ 50 lines, file ≤ 500
-(`length-baseline.tsv`, `Length: <why>`); no new clone group of 50+ tokens (PMD CPD, `package`/`import` lines not
-counted) and no group gaining a copy (`duplication-baseline.tsv`, `Duplication: <why>`; since 2026-12-09 a group kept on purpose is a `copies` row of `scala-mixed-exceptions.tsv`, keyed by its sorted file pair, its limit its copies, the same table and terms as the mixed methods'). Cognitive complexity skips a partial-function literal of one unguarded case with an irrefutable pattern (`{ case (a, b) => ... }`: no increment, no nesting), as the `mixed` measure does (the owner, 2026-12-15). Tightened 2026-11-20 (from
+(`test/resources/complexity-baseline.tsv`); method ≤ 50 lines, file ≤ 500
+(`length-baseline.tsv`); no new clone group of 50+ tokens (PMD CPD, `package`/`import` lines not
+counted) and no group gaining a copy (`duplication-baseline.tsv`; since 2026-12-09 a group kept on purpose is a `copies` row of `scala-mixed-exceptions.tsv`, keyed by its sorted file pair, its limit its copies, the same table and terms as the mixed methods'). Cognitive complexity skips a partial-function literal of one unguarded case with an irrefutable pattern (`{ case (a, b) => ... }`: no increment, no nesting), as the `mixed` measure does (the owner, 2026-12-15). Tightened 2026-11-20 (from
 cognitive 15, file 800, clones 100 tokens) once every row was within the old limits: what was past the new ones is
 frozen, the next work list. **Hand-written data tables stay Scala literals** (the owner, 2026-11-22: never moved to a
 TSV to shrink them) and are an exemption category, not frozen rows: each is declared in
@@ -526,8 +528,8 @@ added carries `Length: <why>`), and the measure (`quality.DataTables`) reads fro
 `val` of an `object` of literals, constructors and collections, no def, branch, lambda or block, or the push fails
 naming the line. A declared table counts as no method and its lines not toward its source's file length. Move a table
 out of an object holding logic only when it pushes that object's or source's measures past a limit. Each baseline freezes what is over a limit today; a new method or file over
-one, or a frozen row rising, fails until split or recorded (`scripts/quality-report --update`, committed with the
-trailer); a fall needs none. A moved source keeps its rows only when git sees the rename (`git diff -M`) and no value
+one, or a frozen row rising, fails until split, or kept as a dated row of `test/resources/quality-exceptions.tsv` (THE
+NEW-CODE RULE below; its row under `Complexity:` / `Length:`); no trailer adds a baseline row; a fall needs none. A moved source keeps its rows only when git sees the rename (`git diff -M`) and no value
 rises in the move. `scripts/hotspots` (a report, not a gate; monthly as the `quality-hotspots` release's
 assets) ranks sources by 90-day relative churn × cognitive complexity and names change-coupled pairs across packages.
 `scripts/ratchet-explain <kind> <key>` says why a Scala `mixed`, `clock-reads`, `repeat-reads`, `fanout`, `datafanout`, `databag` or `ce` row counts (its sites and decisions, a chain's reads and frames, the types counted with their verdicts, the exception covering it), read from the measures' own output; a confirmed false positive is fixed by first adding its pair -- the shape that must not count and its twin that must -- to `common/src/test/scala/tools/measurefixture/FalsePositives.scala`.
@@ -544,14 +546,14 @@ extracted (a shared spec base, testkit, an existing fake or builder, "Extract re
 **The JS/TS quality ratchet** (the owner, 2026-11-21; pre-push `jsquality`, ~2-3 s) holds the production JS/TS
 (`web/src/main/assets/js/`, `infra/version-dashboard/src/`: `scripts/js-quality/ratchet-areas.tsv`) to
 `test/resources/js-quality-baseline.tsv` on the same limits -- cognitive / cyclomatic 10, inner defs 2, function 50 lines,
-file 500, clone sets of 50+ tokens, fan-out 9, directory D 0.20, no module or directory cycle -- each kind under the
-Scala ratchet's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling:`); `scripts/js-quality-report --update`
+file 500, clone sets of 50+ tokens, fan-out 9, directory D 0.20, no module or directory cycle -- a key kept past one a
+dated `quality-exceptions.tsv` row, no trailer adding a baseline row (THE NEW-CODE RULE); `scripts/js-quality-report --update`
 records falls, and `scripts/ratchet-diff` lists its rows as `js <kind>`. Tests, page tests, Playwright and scripts are
 reported (`scripts/js-quality-report`), never gated. No rename credit: a moved file's rows are new rows.
 **The Python quality ratchet** (the owner, 2026-11-22, with the shell-to-Python migration; pre-push `pyquality`) holds every
 Python tool (`scripts/`, `.github/scripts/`, `infra/bin/`, `infra/nix/files/`, `android/` / `ios/scripts/`) to
 `test/resources/py-quality-baseline.tsv` on the same limits and trailers, plus strict pyright in two kinds (the Unknown{Variable,Argument,Member,Lambda}Type cascade rules and reportMissingImports are warnings, not counted: `docs/pyright-rules-review.md`):
-**annotation debt** (`pyright <file>`: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument), frozen per-file rows that only fall (`Typing:` for a rise), and **every other error rule** (`pyright-other`: an argument, a return, an attribute, an unused name, ...), limit 0 and NO row, ever -- refused outright like nosync's `sync-use`: no `Typing:` trailer, exemption or `--update` admits one (the owner, 2026-12-07: "don't allow these to raise for any reason in the future"; agentctl's `quality/` holds the same split); `scripts/py-quality-report --update` records falls. **A migrated tool has no row** (the owner, 2026-11-23): a
+**annotation debt** (`pyright <file>`: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument), frozen per-file rows that only fall (a file kept past it: a dated `pyright` row of `quality-exceptions.tsv` under `Typing:`; no trailer raises a row), and **every other error rule** (`pyright-other`: an argument, a return, an attribute, an unused name, ...), limit 0 and NO row, ever -- refused outright like nosync's `sync-use`: no `Typing:` trailer, exemption or `--update` admits one (the owner, 2026-12-07: "don't allow these to raise for any reason in the future"; agentctl's `quality/` holds the same split); `scripts/py-quality-report --update` records falls. **A migrated tool has no row** (the owner, 2026-11-23): a
 tool of `scripts/shell-py-progress/migrate-tools.tsv` and every `.py` file new since the migration's base that it reaches
 (`scripts/py-quality/migrated.py`) past a limit is refused even with a trailer -- "migrated tools stay under the bar --
 split it". A migrated tool keeps its path, CLI and output, and its
@@ -560,9 +562,17 @@ black-box `<tool>_test.py` (`scripts/lib/harness/cli_harness.py`) passes byte-un
 reduce -- add ratchets for it, make it a rule"). THE FALL LOCK: every ratchet -- Scala quality and coupling, `pyquality`
 (pyright too), `jsquality`, `mobilequality`, the design rules, `shellgate` -- REFUSES a push whose measure is below its
 baseline unrecorded, naming the update command (`baseline_ratchet.refused_falls`, vendored to agentctl): record the fall
-(or a rename's re-key) in the push making it, no trailer needed. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
+(or a rename's re-key) in the push making it, no trailer needed.
+**THE NEW-CODE RULE: fix all or exempt with reason** (the owner, 2026-12-16: "fix all or exempt with reason"; "make it a rule for
+new code"). New code meets every limit, or its key takes a DATED row of an exception table -- a specific `<role>: <why>`
+(linted), its limit the value measured (a rise refused, a fall lowering it), listed weekly (`exception_tables.TABLES`):
+`quality-exceptions.tsv` (complexity, length, clones and cycles in Scala, Python, JS/TS, Swift and Kotlin -- Nix, Terraform
+and the Twirl markup are never exempt --, Python's annotation debt, a package's Ce and module edges), `design-exemptions.tsv`, `scala-mixed-exceptions.tsv`, `concurrency-exceptions.tsv`, `coupling-exemptions.tsv`,
+`family-exceptions.tsv`, `sleep-exceptions.tsv`. No trailer (`Complexity:`, `Length:`, `Duplication:`, `Typing:`, `Naming:`,
+`Design:`, `Coupling:`) adds or raises a frozen baseline row any more: a trailer goes on the commit adding the table row, and
+`Coupling: split of` keeps its split credit. Existing frozen rows stay and only fall. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
 module's `src/main|tuning|noTuning`) are held on the one limits table by `scripts/mobile-quality-report` (pinned lizard;
-`test/resources/{swift,kotlin}-quality-baseline.tsv`, the same trailers). Bash is MEASURED, never ratcheted:
+`test/resources/{swift,kotlin}-quality-baseline.tsv`, kept keys in `quality-exceptions.tsv`). Bash is MEASURED, never ratcheted:
 `scripts/design-rules/shell_gate.py` (pre-push `shellgate`; design-rules.tsv's `shell-*` limits: 150 code lines, 10
 decisions a body, a 50-line function, nesting 4) refuses a new shell tool past a limit or a frozen one growing --
 migrate it to Python (`scripts/shell-py-progress/migrate-tools.tsv`, same path, CLI and output, plus a black-box
@@ -581,12 +591,12 @@ action's `run:` block is shell** -- `scripts/design-rules/workflow_runs.py` read
 one moves to a script (Python), 16 were frozen 2026-11-28 and `shell-baseline.tsv` holds none since 2026-12-10 (35d3d3095d), a row only falling. (2) **A Twirl template's
 inline `<script>` is production JS** -- `scripts/lib/web_templates/twirl_scripts.py` extracts each as a virtual
 `<template>.scriptN.js` (Twirl neutralised) and `jsquality` measures them beside `web/src/main/assets/js` (area `twirl-inline`
-of `ratchet-areas.tsv`; 27 rows frozen 2026-11-28, none in `js-quality-baseline.tsv` since 2026-11-29 (17bcd97036), the cognitive, cyclomatic, length and clone kinds under
-the same trailers); the design-lint rows (naming, effects, fan-out) are not extracted from inline scripts, a known limit.
+of `ratchet-areas.tsv`; 27 rows frozen 2026-11-28, none in `js-quality-baseline.tsv` since 2026-11-29 (17bcd97036), the cognitive, cyclomatic, length and clone kinds held
+as the JS/TS ratchet's); the design-lint rows (naming, effects, fan-out) are not extracted from inline scripts, a known limit.
 (3) **Gradle `.kts`** is held in the Kotlin ratchet (`mobilequality`; `android/**/*.kts` rows in `kotlin-quality-baseline.tsv`).
 (4) **Nix, Terraform and the Twirl templates' markup are declarative** -- no function to be complex, so they are held to what a
 declarative file can grow past, a file of at most 500 lines and no clone group of 50+ tokens, never exempt:
-`scripts/config-quality-report` (pure python3, pre-push `configquality`, trailers `Length:` / `Duplication:`;
+`scripts/config-quality-report` (pure python3, pre-push `configquality`; no trailer or exception row admits a rise;
 `test/resources/{nix,terraform,twirl}-quality-baseline.tsv`: frozen 2026-11-28: Nix 8 files and 2 clone sets, Terraform none, Twirl 5 files and 14 clone sets; the baselines now hold Nix none (6c338ece74), Terraform none, Twirl 1 file and 11 clone sets -- read the files, not this figure). `scripts/ratchet-diff` (through the ratchet registry, `scripts/ci/ratchet_specs.py`: a ratchet is registered there once) and the Grafana code-quality series read all of them.
 the Twirl templates' markup and inline `<script>`, the Gradle `.kts` (measured, not held), workflow `run:` blocks.
 **The naming lint** (`scripts/design-rules/naming_lint.py`, the same step and `pyquality` / `jsquality` for their languages; the owner's "names must match behaviour", 2026-11-19):
@@ -601,7 +611,7 @@ whose data it reads, or name the one thing it is.
 module with an `adapter` row of `test/resources/design-rules.tsv` touches one (the design lint's `effect` rows,
 `scripts/design-rules/`: the clock, a process and the environment one `effect <file>` row, files, storage and the
 network an `effect <file>:<kind>` row each counting its direct uses, frozen 2026-11-27 and only falling; a new direct use
-outside an adapter needs `Design: <why>`, and every `Design:` trailer is listed weekly with its reason and the rows it
+outside an adapter takes a dated `design-exemptions.tsv` row (its commit carrying `Design: <why>`; no trailer adds a baseline row), and every `Design:` trailer is listed weekly with its reason and the rows it
 added, in the same weekly list as the exemptions: `coupling-exemptions.yml`, `scripts/design-rules/weekly_exceptions.py`). The Python seams
 are `scripts/lib`'s `tool_files` (`Files`), `tool_state` (JSON/TSV state, `KeyValue` over SQLite), `tool_http`
 (`Http`; GitHub stays `tool_github`'s `gh`) and `tool_locks` (named cross-process locks), each one real
@@ -638,7 +648,7 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    one, or a parameter taken apart by our own types) and whose every arm is straight -- values and calls over values, at
    most one effect, no guard, no lambda, no computation. Inline deciding, guards, fat arms, a decision on an effect's
    result and IO between two decisions still count (`docs/design/compute-then-commit.md`, "The measure": an example and a
-   counterexample). One rule in every language (Scala's 2026-12-01 "whole thin dispatch" exemption, which hid arms with several effects, IO lambdas and effect-result scrutinees like `Try { }`, was retired 2026-12-04). The row's number is the decisions that count; a NEW one fails the push unless its commit carries `Design: <why>`. Python and
+   counterexample). One rule in every language (Scala's 2026-12-01 "whole thin dispatch" exemption, which hid arms with several effects, IO lambdas and effect-result scrutinees like `Try { }`, was retired 2026-12-04). The row's number is the decisions that count; a NEW one fails the push whatever the commit says: fixed, or a dated exception row (`design-exemptions.tsv`, Scala's `scala-mixed-exceptions.tsv`) under `Design: <why>`. Python and
    JS/TS: `scripts/design-rules/design_lint.py`, `mixed <file>:<function>` rows of `design-baseline.tsv` (an effect is
    an injected one used directly, a call into an `adapter` row's module, or -- since 2026-12-11, as Scala follows calls --
    a call to a same-file function reaching either, transitively: IO tucked into a same-file helper still counts). SCALA (2026-11-30): `sbt effectSites`
@@ -685,8 +695,8 @@ the body forces counts). Exempt: the composition roots (`AppLoader`, `modules.*`
 "Side effects live at the leaves" -- a leaf may build its own resource (a Mongo index, a pool), and building one is no IO of
 its builder's. Measured from the class files (`sbt effectSites <sites> <construction>`, `project/MixedEffects.scala`'s
 `constructionSites`, held by `MixedEffectsSpec`'s construction fixture): `construction-io <path>:<Type>` rows (`Foo$` an
-object) of `test/resources/scala-construction-baseline.tsv`, the type's sites, frozen 2026-12-09 and only falling; a new one
-needs `Design: <why>`, a type kept on purpose a dated `construction-io` row of `scala-mixed-exceptions.tsv`
+object) of `test/resources/scala-construction-baseline.tsv`, the type's sites, frozen 2026-12-09 and only falling; no trailer
+admits a new one, a type kept on purpose is a dated `construction-io` row of `scala-mixed-exceptions.tsv` (`Design: <why>`)
 (`scripts/ratchet-explain construction-io <Type>` lists its sites). A lambda the body keeps (a field, a production
 constructor's or method's argument, a registered callback) is not run there: an undercount, never a false row.
 ```scala
@@ -711,8 +721,9 @@ mechanical `synchronized` -> `ReentrantLock` swap. Never hold any lock across IO
 (JEP 491) no longer pins on `synchronized`, so pinning is no reason either way; the rule is about shape. The ratchet
 counts per file, comments and strings ignored, kinds in `test/resources/synchronized-baseline.tsv`, all only falling
 (a fall is recorded in its push: `scripts/nosync-report --update`): `sync-use` (`synchronized`, `@Synchronized`, `wait` /
-`notify`), a rise refused whatever the commit says, no trailer; and, each needing `Design: <why>` for a rise (for a lock,
-why an atomic structure doesn't fit), `lock-use` (locks constructed), `volatile-use`, `thread-new` (`new Thread(`) and `thread-local` (`ThreadLocal`, `DynamicVariable`; Python's `threading.local` and
+`notify`), a rise refused whatever the commit says, no trailer; and, each refused too (2026-12-16) -- one kept on purpose is a
+dated row of `test/resources/concurrency-exceptions.tsv` under `Design: <why>` (for a lock, why an atomic structure doesn't
+fit) -- `lock-use` (locks constructed), `volatile-use`, `thread-new` (`new Thread(`) and `thread-local` (`ThreadLocal`, `DynamicVariable`; Python's `threading.local` and
 `ContextVar` are `design-baseline.tsv` rows). **No thread locals** (the owner, 2026-12-06): a hidden per-thread argument
 is passed down as a value (a parameter, or a field of the request or round value).
 **THE ONE SLEEP RULE** (2026-12-02; the same `nosync` check): every JVM source that sleeps -- `Thread.sleep` called or
