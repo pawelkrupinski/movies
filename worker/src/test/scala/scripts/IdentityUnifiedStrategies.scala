@@ -176,6 +176,9 @@ object IdentityUnifiedStrategies {
   /** A scorer trained on rows. */
   trait Scorer { def name: String; def explainable: String; def train(rows: Seq[Row]): Row => Double }
 
+  /** The signals whose firing speaks for the same film: each positive one but the model's own logit. */
+  private lazy val positive: Seq[String] = UnifiedEvidence.Signals.filter(_.direction > 0).map(_.name).filterNot(_ == "model.logit")
+
   private def handRows(rows: Seq[Row]) = rows.filter(r => r.hand && r.label != PairLabel.Unlabelled)
 
   /** 3. Each signal's smoothed likelihood ratio on the hand labels, summed in log-odds; the five families' takes and
@@ -203,7 +206,6 @@ object IdentityUnifiedStrategies {
     val name = "weighted majority vote"; val explainable = "yes (votes listed)"
     def train(rows: Seq[Row]): Row => Double = {
       val hand = handRows(rows)
-      val positive = UnifiedEvidence.Signals.filter(_.direction > 0).map(_.name).filterNot(_ == "model.logit")
       val weight = positive.map { s =>
         val firing = hand.filter(fires(_, s))
         s -> math.log((firing.count(_.label == PairLabel.Same) + 1.0) / (firing.count(_.label == PairLabel.Different) + 1.0))
@@ -228,7 +230,6 @@ object IdentityUnifiedStrategies {
     val name = "priority with vetoes"; val explainable = "yes (the deciding signal)"
     def train(rows: Seq[Row]): Row => Double = {
       val hand = handRows(rows).filterNot(vetoed)
-      val positive = UnifiedEvidence.Signals.filter(_.direction > 0).map(_.name).filterNot(_ == "model.logit")
       val ranked = positive.map { s =>
         val firing = hand.filter(fires(_, s)); val good = firing.count(_.label == PairLabel.Same)
         (s, (good + 1.0) / (firing.size + 2.0), firing.count(_.label == PairLabel.Different))
