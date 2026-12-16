@@ -212,12 +212,16 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
 
   /** The live API's token gate: every films GET 401s, as an `HttpStatusException`, until the token POST has been
    *  sent through this leg (its cookie jar then holds the token). */
-  private class TokenGated(delegate: HttpFetch) extends HttpFetch {
+  private class TokenGated(delegate: HttpFetch) extends tools.ForwardingHttpFetch {
     private val minted = new AtomicBoolean(false)
-    def get(url: String): String =
-      if (minted.get) delegate.get(url) else throw new tools.HttpStatusException(401, "GET", url, None)
+    protected def next(url: String): HttpFetch = delegate
+    protected def around[T](url: String)(call: HttpFetch => T): T = call(delegate)
 
-    def post(url: String, body: String, contentType: String): String = {
+    override def get(url: String): String = getReply(url, Map.empty).body
+    override def getReply(url: String, headers: Map[String, String]): tools.HttpReply =
+      if (minted.get) delegate.getReply(url, headers) else throw new tools.HttpStatusException(401, "GET", url, None)
+
+    override def post(url: String, body: String, contentType: String): String = {
       val answer = delegate.post(url, body, contentType)
       minted.set(true)
       answer
@@ -226,13 +230,14 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
 
   /** Rejects the first GET the way the live API does without a `microservicesToken`
    *  cookie (HTTP 401 → the fetch throws), then answers from `delegate`. */
-  private class RejectsFirstGet(delegate: HttpFetch) extends HttpFetch {
+  private class RejectsFirstGet(delegate: HttpFetch) extends tools.ForwardingHttpFetch {
     private val rejected = new java.util.concurrent.atomic.AtomicBoolean(false)
+    protected def next(url: String): HttpFetch = delegate
+    protected def around[T](url: String)(call: HttpFetch => T): T = call(delegate)
 
-    def get(url: String): String =
+    override def get(url: String): String = getReply(url, Map.empty).body
+    override def getReply(url: String, headers: Map[String, String]): tools.HttpReply =
       if (rejected.compareAndSet(false, true)) throw new java.io.IOException(s"HTTP 401 for $url")
-      else delegate.get(url)
-
-    def post(url: String, body: String, contentType: String): String = delegate.post(url, body, contentType)
+      else delegate.getReply(url, headers)
   }
 }
