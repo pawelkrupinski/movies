@@ -172,9 +172,7 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   "a decorator chain" should "pass a POST's headers down to the fetch that sends them, never drop them" in {
     val seen = new java.util.concurrent.atomic.AtomicReference[Map[String, String]](Map.empty)
-    val leaf = new HttpFetch {
-      def get(url: String): String = ""
-      def post(url: String, body: String, contentType: String): String = ""
+    val leaf = new clients.tools.ConstantHttpFetch("") {
       override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String = { seen.set(headers); "ok" }
     }
     val headers = Map("site-id" -> "10")
@@ -186,10 +184,7 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "refuse a fetch that cannot send headers, rather than send the request without them" in {
-    val bare = new HttpFetch {
-      def get(url: String): String = ""
-      def post(url: String, body: String, contentType: String): String = ""
-    }
+    val bare = new clients.tools.ConstantHttpFetch("")
     an[UnsupportedOperationException] should be thrownBy bare.post("https://x/", "{}", "application/json", Map("site-id" -> "10"))
     bare.post("https://x/", "{}", "application/json", Map.empty) shouldBe ""
   }

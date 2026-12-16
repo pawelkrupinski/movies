@@ -3,6 +3,7 @@ package tools
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import clients.tools.ConstantHttpFetch
 import java.time.Instant
 import scala.concurrent.duration._
 
@@ -14,10 +15,7 @@ class FleetPacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     val clock  = new MutableClock(Instant.parse("2026-10-04T21:00:00Z"))
     val slept  = scala.collection.mutable.ArrayBuffer.empty[Long]
     val pace   = new InMemoryFleetHostPace
-    val leaf   = new HttpFetch {
-      override def get(url: String): String = "ok"
-      override def post(url: String, body: String, contentType: String): String = "ok"
-    }
+    val leaf   = new ConstantHttpFetch("ok")
     /** One country's worker's fetch: its own decorator, the fleet's one pace. */
     def worker(): PacedHttpFetch = new PacedHttpFetch(leaf, pace,
       url => Option.when(url.contains("wikidata"))(500.millis), HostWait.deferredPast(2.seconds, ms => { slept += ms; () }), clock = clock)

@@ -192,10 +192,8 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
 
   // A JSON body is not what makes a reply unexpected when the server says it is a page: the content type travels with the
   // reply (HttpFetch.getReply), and the same decision (MarkupBody) counts it.
-  private class TypedFetch(contentType: Option[String], body: String) extends GetOnlyHttpFetch {
-    override def get(url: String): String = body
-    override def getReply(url: String, headers: Map[String, String]): HttpReply = HttpReply(body, contentType)
-  }
+  private def typedFetch(contentType: Option[String], body: String): HttpFetch =
+    new clients.tools.FixedReplyHttpFetch(HttpReply(body, contentType))
 
   private def jsonReadCounted(fetch: HttpFetch): List[String] = {
     val seen = mutable.ListBuffer.empty[String]
@@ -204,19 +202,19 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
   }
 
   "a JSON read whose reply says it is HTML" should "record unexpected_content though the body is JSON" in {
-    jsonReadCounted(new TypedFetch(Some("text/html; charset=UTF-8"), """{"a":1}""")) shouldBe
+    jsonReadCounted(typedFetch(Some("text/html; charset=UTF-8"), """{"a":1}""")) shouldBe
       List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
 
   it should "leave application/json, other types and a missing type a plain success" in {
     Seq(Some("application/json"), Some("text/plain"), Some("application/octet-stream"), None).foreach { contentType =>
-      withClue(s"$contentType: ") { jsonReadCounted(new TypedFetch(contentType, """{"a":1}""")) shouldBe List(HttpOutcome.Success) }
+      withClue(s"$contentType: ") { jsonReadCounted(typedFetch(contentType, """{"a":1}""")) shouldBe List(HttpOutcome.Success) }
     }
   }
 
   "a POSTed JSON read answered with a page" should "record unexpected_content" in {
     val seen  = mutable.ListBuffer.empty[String]
-    val fetch = counted(new HtmlPost, (o: String) => { seen += o; () })
+    val fetch = counted(htmlPost, (o: String) => { seen += o; () })
     val _ = HttpRead.postJson(fetch, "u", "{}")((o: Probe) => ReadOutcome.Answered(o))
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
@@ -226,11 +224,7 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
   private given play.api.libs.json.Reads[Probe] = play.api.libs.json.Json.reads[Probe]
 
   /** A leaf answering every POST with JSON its content type calls a page. */
-  private class HtmlPost extends HttpFetch {
-    override def get(url: String): String = ""
-    override def post(url: String, body: String, contentType: String): String = """{"a":1}"""
-    override def postReply(url: String, body: String, contentType: String): HttpReply = HttpReply("""{"a":1}""", Some("text/html"))
-  }
+  private def htmlPost: HttpFetch = typedFetch(Some("text/html"), """{"a":1}""")
 
   // Filmweb answers an unknown film with an empty 204 (none), and its JSON through the same counted read as any other.
   "jsonUnlessEmpty" should "answer none for an empty body and count an HTML page as unexpected_content" in {

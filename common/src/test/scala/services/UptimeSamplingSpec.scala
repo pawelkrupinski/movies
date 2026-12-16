@@ -2,7 +2,8 @@ package services
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{HttpFetch, HttpStatusException, HttpTelemetry, RequestLoggingHttpFetch}
+import clients.tools.{BytesByUrlHttpFetch, ConstantHttpFetch}
+import tools.{ForwardingHttpFetch, HttpFetch, HttpStatusException, HttpTelemetry, RequestLoggingHttpFetch}
 
 import java.io.IOException
 import java.net.ConnectException
@@ -206,11 +207,7 @@ class UptimeSamplingSpec extends AnyFlatSpec with Matchers {
     // "Dzień" in ISO-8859-2 (ń = 0xF1) — a UTF-8 decode of these bytes is lossy.
     val rawIso88592 = Array[Byte](0x44, 0x7A, 0x69, 0x65, 0xF1.toByte)
     val monitor  = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
-    val delegate = new HttpFetch {
-      def get(url: String): String = "MANGLED"  // would lose the byte if re-encoded
-      override def getBytes(url: String): Array[Byte] = rawIso88592
-      def post(url: String, body: String, contentType: String): String = get(url)
-    }
+    val delegate = new BytesByUrlHttpFetch(_ => rawIso88592)  // its `get` decodes UTF-8, which loses the byte if re-encoded
     val fetch = new HttpTelemetry(delegate, new UptimeSampling(monitor, Unclocked))
     fetch.getBytes("https://bilety.example.pl/repertuar") shouldBe rawIso88592
   }
@@ -225,9 +222,10 @@ class UptimeSamplingSpec extends AnyFlatSpec with Matchers {
   // An async failure is read out of the wrapper a future reports it in, as the outcome counter always read it.
   "getAsync" should "read a failure out of its CompletionException or ExecutionException" in {
     val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
-    val delegate = new HttpFetch {
-      def get(url: String): String = "ok"
-      def post(url: String, body: String, contentType: String): String = get(url)
+    val delegate = new ForwardingHttpFetch {
+      private val leaf = new ConstantHttpFetch("ok")
+      override protected def around[T](url: String)(call: HttpFetch => T): T = call(leaf)
+      override protected def next(url: String): HttpFetch = leaf
       override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] =
         java.util.concurrent.CompletableFuture.failedFuture(
           if (url.endsWith("e")) new java.util.concurrent.ExecutionException(new IOException("reset"))

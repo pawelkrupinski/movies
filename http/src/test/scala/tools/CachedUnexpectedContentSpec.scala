@@ -36,7 +36,7 @@ class CachedUnexpectedContentSpec extends AnyFlatSpec with Matchers {
   }
 
   "CachingDetailFetch" should "share one metadata value across entries, not copy it per entry" in {
-    val fetch = new CachingDetailFetch(new FallbackHttpFetch(Seq("proxy" -> new GetOnlyHttpFetch { override def get(url: String) = "page" }),
+    val fetch = new CachingDetailFetch(new FallbackHttpFetch(Seq("proxy" -> new clients.tools.ConstantHttpFetch("page")),
       new Stopwatch(() => 0L)))
     Seq("https://x.test/a", "https://x.test/b").foreach(fetch.getReply(_, Map.empty)) // fetch and remember each
     val a = fetch.getReply("https://x.test/a", Map.empty); val b = fetch.getReply("https://x.test/b", Map.empty) // replayed from memory

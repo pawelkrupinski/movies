@@ -355,7 +355,7 @@ lazy val http = (project in file("http"))
 // ── Shared module ────────────────────────────────────────────────────────────
 
 lazy val common = (project in file("common"))
-  .dependsOn(geodata, base, http)
+  .dependsOn(geodata, base, http % "compile->compile;test->fixtures")
   .settings(
     name := "common",
     // standard sbt layout: src/main/scala, src/test/scala, src/test/resources

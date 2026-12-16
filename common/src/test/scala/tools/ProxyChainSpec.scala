@@ -3,6 +3,7 @@ package tools
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import clients.tools.{ConstantHttpFetch, ScriptedByUrlHttpFetch}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.collection.mutable
 
@@ -14,10 +15,8 @@ import scala.collection.mutable
  *  even try the next leg. See `project_decodo_tunnel_503_cascade_2026_09_10`. */
 class ProxyChainSpec extends AnyFlatSpec with Matchers {
 
-  private class CountingFailingFetch(fail: String => Throwable) extends GetOnlyHttpFetch {
-    val calls = new AtomicInteger(0)
-    override def get(url: String): String = { calls.incrementAndGet(); throw fail(url) }
-  }
+  private final class CountingFailingFetch(fail: String => Throwable, val calls: AtomicInteger = new AtomicInteger(0))
+      extends ScriptedByUrlHttpFetch(url => { calls.incrementAndGet(); throw fail(url) })
 
   private val tunnelFailed: String => java.io.IOException = _ => new java.io.IOException("Tunnel failed, got: 503")
 
@@ -41,9 +40,7 @@ class ProxyChainSpec extends AnyFlatSpec with Matchers {
   it should "let FallbackHttpFetch reach the working leg immediately once the proxy leg is open" in {
     val deadProxy = new CountingFailingFetch(tunnelFailed)
     val working   = new AtomicInteger(0)
-    val fallback  = new GetOnlyHttpFetch {
-      override def get(url: String): String = { working.incrementAndGet(); "ok" }
-    }
+    val fallback  = new ScriptedByUrlHttpFetch(_ => { working.incrementAndGet(); "ok" })
     val chain = new FallbackHttpFetch(Seq("proxy" -> ProxyMeters.breakerGuarded(deadProxy, SpecClock.Pinned), "fallback" -> fallback), new _root_.tools.Stopwatch(() => 0L))
 
     // Trip the breaker.
@@ -60,9 +57,7 @@ class ProxyChainSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep the wrapped leg working normally when the proxy is healthy" in {
-    val healthy = new GetOnlyHttpFetch {
-      override def get(url: String): String = "ok"
-    }
+    val healthy = new ConstantHttpFetch("ok")
     val guarded = ProxyMeters.breakerGuarded(healthy, SpecClock.Pinned)
     (1 to 20).foreach(_ => guarded.get("https://vwc.odeon.co.uk/x") shouldBe "ok")
   }
@@ -107,7 +102,7 @@ class ProxyChainSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still fall through on a failure that is not the origin's answer" in {
-    val working = new GetOnlyHttpFetch { override def get(url: String): String = "ok" }
+    val working = new ConstantHttpFetch("ok")
     val chain = ProxyChain.proxyPrimary(IndexedSeq(new CountingFailingFetch(tunnelFailed)), working, SpecClock.Pinned, new _root_.tools.Stopwatch(() => 0L))
     chain.get("https://vwc.odeon.co.uk/x") shouldBe "ok"
   }

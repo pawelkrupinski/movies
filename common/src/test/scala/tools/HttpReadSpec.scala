@@ -2,6 +2,7 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import clients.tools.{ScriptedByMethodHttpFetch, ScriptedByUrlHttpFetch}
 import play.api.libs.json.{Json, Reads}
 
 /**
@@ -15,12 +16,8 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   private val url = "https://upstream.example/api?apikey=secret"
 
-  private def answering(body: String): HttpFetch = new GetOnlyHttpFetch {
-    def get(u: String): String = body
-  }
-  private def throwing(failure: Throwable): HttpFetch = new GetOnlyHttpFetch {
-    def get(u: String): String = throw failure
-  }
+  private def answering(body: String): HttpFetch = new ScriptedByUrlHttpFetch(_ => body)
+  private def throwing(failure: Throwable): HttpFetch = new ScriptedByUrlHttpFetch(_ => throw failure)
 
   // The shape Cloudflare's managed challenge serves (trimmed): a 200/403 HTML document
   // whose only content is the interstitial script.
@@ -75,10 +72,8 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
   }
 
   "postJson" should "check and decode a POSTed answer like a GET one" in {
-    val graphQl = new HttpFetch {
-      def get(u: String): String = fail("no GET")
-      def post(u: String, body: String, contentType: String): String = if (body.contains("ok")) """{"name":"data"}""" else "<html/>"
-    }
+    val graphQl = new ScriptedByMethodHttpFetch(_ => fail("no GET"),
+      (_, body) => if (body.contains("ok")) """{"name":"data"}""" else "<html/>")
     HttpRead.postJson(graphQl, url, "ok")((p: Probe) => Answered(p.name)) shouldBe Answered("data")
     HttpRead.postJson(graphQl, url, "x")((p: Probe) => Answered(p)) shouldBe a[Failed]
   }
@@ -211,10 +206,7 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
   }
 
   "postPage and pageBytes" should "refuse a challenge page like page does" in {
-    val graph = new HttpFetch {
-      def get(u: String): String = CloudflareChallenge
-      def post(u: String, body: String, contentType: String): String = if (body == "ok") "{}" else CloudflareChallenge
-    }
+    val graph = new ScriptedByMethodHttpFetch(_ => CloudflareChallenge, (_, body) => if (body == "ok") "{}" else CloudflareChallenge)
     HttpRead.postPage(graph, url, "ok") shouldBe "{}"
     an[UnexpectedBodyException] should be thrownBy HttpRead.postPage(graph, url, "x")
     an[UnexpectedBodyException] should be thrownBy HttpRead.pageBytes(graph, url)
@@ -229,9 +221,7 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   it should "warm up after a failed read, then read once more, ignoring the warmup's own failure" in {
     val reads = scala.collection.mutable.ListBuffer.empty[String]
-    val fetch = new GetOnlyHttpFetch {
-      def get(u: String): String = { reads += u; if (reads.size == 1) throw new RuntimeException("no session") else "<p>ok</p>" }
-    }
+    val fetch = new ScriptedByUrlHttpFetch(u => { reads += u; if (reads.size == 1) throw new RuntimeException("no session") else "<p>ok</p>" })
     HttpRead.pageAfterWarmup(fetch, url)(_ => throw new RuntimeException("warmup refused")) shouldBe "<p>ok</p>"
     reads.toList shouldBe List(url, url)
   }
