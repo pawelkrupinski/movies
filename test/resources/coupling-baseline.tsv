@@ -125,8 +125,6 @@ fanout	services.identity.FamilyAnatomy	12
 fanout	services.identity.FamilyIndex	16
 fanout	services.identity.FamilyScope	13
 fanout	services.identity.FeedLinkOverrule	13
-fanout	services.identity.IdentityResolver	14
-fanout	services.identity.IncrementalResolver	17
 fanout	services.identity.ListingCannotLinks	11
 fanout	services.identity.ListingExplanation	11
 fanout	services.identity.ListingScoring	15
@@ -139,8 +137,6 @@ fanout	services.identity.ResolverDecisions	14
 fanout	services.identity.ResolverRun	13
 fanout	services.identity.SourceCannotLinks	11
 fanout	services.identity.VenueSlots	11
-fanout	services.identity.agreement.Agreement	17
-fanout	services.identity.agreement.AgreementCandidates	17
 fanout	services.identity.agreement.AgreementEvidence	16
 fanout	services.identity.agreement.AgreementPipeline	19
 fanout	services.identity.agreement.AgreementSources	11
@@ -150,8 +146,6 @@ fanout	services.identity.agreement.Broadcast	12
 fanout	services.identity.agreement.ClusterVerdicts	11
 fanout	services.identity.agreement.FamilyVerdicts	10
 fanout	services.identity.agreement.FillTake	10
-fanout	services.identity.agreement.SuspectTakes	16
-fanout	services.identity.agreement.UnifiedEvidence	17
 fanout	services.identity.measures.IdentityMeasures	15
 fanout	services.identity.measures.Listing	15
 fanout	services.identity.measures.ListingShape	15

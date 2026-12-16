@@ -268,7 +268,11 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
       .map(table.fanOutLimit(_, 9)) shouldBe Seq(None, None, None, None)
     table.fanOutLimit("settings.ProcessConfiguration", 9) shouldBe Some(9)
     Seq("models", "tools", "settings", "services.titles", "modules.wiring").map(table.distanceLimit(_, 20)) shouldBe Seq(None, None, None, None, None)
-    table.fanOutLimit("services.identity.IdentityResolver", 9) shouldBe Some(9)
+    table.fanOutLimit("services.identity.FamilyIndex", 9) shouldBe Some(9)
+    // an agent's class row holds the class to its own limit, its value when exempted: a rise is still refused
+    Seq("services.identity.IdentityResolver", "services.identity.IncrementalResolver", "services.identity.agreement.Agreement",
+        "services.identity.agreement.AgreementCandidates", "services.identity.agreement.SuspectTakes", "services.identity.agreement.UnifiedEvidence")
+      .map(table.fanOutLimit(_, 9)) shouldBe Seq(Some(14), Some(17), Some(17), Some(17), Some(16), Some(17))
     table.distanceLimit("services.movies", 20) shouldBe Some(20)
   }
 
