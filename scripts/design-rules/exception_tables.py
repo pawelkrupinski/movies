@@ -25,7 +25,7 @@ import sleep_rule  # noqa: E402
 
 TABLES: Tuple[exemptions.Table, ...] = (
     coupling_exemptions.TABLE, design_check.EXEMPTIONS, sleep_rule.EXCEPTIONS, sleep_rule.CONCURRENCY, shell_gate.KEEPS_TABLE, data_tables.TABLE,
-    fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE)
+    fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE, data_tables.QUALITY_TABLE)
 # a commit carrying one is listed whether or not it adds a table row (the owner, 2026-12-07: every trailer that admits a rise)
 ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")
 WATCHED: Dict[str, Tuple[str, ...]] = {

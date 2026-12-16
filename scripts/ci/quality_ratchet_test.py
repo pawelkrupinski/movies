@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """quality_ratchet.py: a measured row past its baseline row fails, and so does a row-less key past its kind's limit (a
-NEW method over a limit) and a measure whose limit rose past the baseline's; a baseline grown in a range passes only
-when a commit changing it carries the ratchet's trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`,
-no trailer for the mixed, construction, safety, typed-ids, hand-json, ports, test clone and family rows: those only fall, a
-new one is a dated exception row), each ratchet
-judged on its own rows, baseline and trailer (a limit lowered, what is past it frozen, is no rise; a clone-tokens limit
+NEW method over a limit) and a measure whose limit rose past the baseline's; a baseline grown in a range is refused
+whatever trailer its commit carries (THE NEW-CODE RULE, 2026-12-16: every baseline only falls, a key kept on purpose is a
+dated row of quality-exceptions.tsv or scala-mixed-exceptions.tsv, held to its limit), each ratchet
+judged on its own rows and baseline (a limit lowered, what is past it frozen, is no rise; a clone-tokens limit
 raised -- fewer clones counted -- is one); a source moved keeps its rows only when git's rename detection followed it
 and no value rose; falls pass and are said; `update` writes
 the baseline. QUALITY_RATCHET_UNDER_TEST names another copy of the tool (quality-ratchet-mutation-test.sh's mutants)."""
@@ -30,6 +29,7 @@ CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
 FAMILY = "test/resources/scala-family-baseline.tsv"
+QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -275,14 +275,6 @@ class QualityRatchetTest(ScratchRepositoryCase):
         out = self.assert_only_unrecorded(rows(drop=("copies\ta/",)))
         self.assertIn("copies a/src/main/scala/A.scala|a/src/main/scala/B.scala 2 -> within the limit", out)
 
-    def test_a_grown_duplication_baseline_needs_its_trailer(self):
-        grown = rows("copies\ta/src/main/scala/C.scala|a/src/main/scala/D.scala\t2")
-        head = self.commit({DUPLICATION: grown}, "a copy\n\nLength: not this ratchet's")
-        self.assert_fails(grown, "THE DUPLICATION BASELINE GREW", rng=f"{self.base}..{head}")
-        restored = self.commit({DUPLICATION: ROWS}, "no copy")
-        head = self.commit({DUPLICATION: grown}, "a copy\n\nDuplication: two clients of one vendor's markup")
-        self.assert_passes(grown, rng=f"{restored}..{head}")
-
     def test_one_ratchet_can_be_checked_alone(self):
         rc, out = self.run_tool("check", rows("file-lines\ta/src/main/scala/C.scala\t801"), "--ratchet", "complexity")
         self.assertEqual(0, rc, out)
@@ -295,26 +287,6 @@ class QualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({COMPLEXITY: grown}, "a hairy method")
         self.assert_fails(grown, "THE COMPLEXITY BASELINE GREW", "cognitive a/src/main/scala/C.scala:C.h raised <=15 -> 16",
                           rng=f"{self.base}..{head}")
-
-    def test_a_grown_baseline_with_a_trailer_passes(self):
-        grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
-        head = self.commit({COMPLEXITY: grown}, "a hairy method\n\nComplexity: the parser's one state machine")
-        self.assert_passes(grown, rng=f"{self.base}..{head}")
-
-    def test_a_trailer_outside_the_final_block_is_refused_saying_where_it_is(self):
-        grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
-        head = self.commit({COMPLEXITY: grown}, "a hairy method\n\nComplexity: the parser's one state machine\n\n"
-                                                "Co-Authored-By: A <a@b.c>")
-        self.assert_fails(grown, "THE COMPLEXITY BASELINE GREW",
-                          f"{head[:9]}: found `Complexity: the parser's one state machine` on line 3, but it is not in"
-                          " the final trailer block (it must sit with Co-Authored-By, no blank line between); git does"
-                          " not read it as a trailer", rng=f"{self.base}..{head}")
-
-    def test_a_trailer_beside_co_authored_by_passes(self):
-        grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
-        head = self.commit({COMPLEXITY: grown}, "a hairy method\n\nComplexity: the parser's one state machine\n"
-                                                "Co-Authored-By: A <a@b.c>")
-        self.assert_passes(grown, rng=f"{self.base}..{head}")
 
     def test_a_new_mixed_method_fails_and_no_trailer_admits_its_row(self):
         mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
@@ -566,6 +538,46 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_passes(rows(f"hand-json\t{flattening}\t5"))
         self.assert_fails(rows(f"hand-json\t{flattening}\t5", "hand-json\ta/src/main/scala/B.scala\t1"), "B.scala")
 
+    def test_no_trailer_admits_a_new_or_risen_complexity_length_or_duplication_row(self):
+        """THE NEW-CODE RULE (the owner, 2026-12-16: "fix all or exempt with reason"): the trailer that used to admit a row
+        (`Complexity:`, `Length:`, `Duplication:`) admits none -- a new method over a limit, a frozen row rising, a new clone group."""
+        for path, grown, trailer, said in (
+                (COMPLEXITY, rows("cognitive\ta/src/main/scala/C.scala:C.h\t16"), "Complexity", "cognitive a/src/main/scala/C.scala:C.h raised <=15 -> 16"),
+                (COMPLEXITY, rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",)), "Complexity",
+                 "cognitive a/src/main/scala/A.scala:A.f raised 20 -> 22"),
+                (LENGTH, rows("file-lines\ta/src/main/scala/C.scala\t801"), "Length", "file-lines a/src/main/scala/C.scala raised <=800 -> 801"),
+                (DUPLICATION, rows("copies\ta/src/main/scala/C.scala|a/src/main/scala/D.scala\t2"), "Duplication", "copies a/src/main/scala/C.scala|a/src/main/scala/D.scala raised")):
+            with self.subTest(path=path, said=said):
+                before = self.commit({"README": said}, "before")
+                head = self.commit({path: grown}, f"a rise\n\n{trailer}: the parser's one state machine\nCo-Authored-By: A <a@b.c>")
+                self.assert_fails(grown, "no trailer admits a rise", said, rng=f"{before}..{head}")
+                self.commit({path: ROWS}, "back")
+
+    def test_update_refuses_to_record_a_rise(self):
+        rc, out = self.run_tool("update", rows("cognitive\ta/src/main/scala/C.scala:C.h\t16"))
+        self.assertEqual(1, rc, out)
+        self.assertIn("refusing to record a rise", out)
+        self.assertIn("a dated row of its exception table", out)
+        with open(os.path.join(self.repo, COMPLEXITY)) as f:
+            self.assertNotIn("C.scala:C.h", f.read())
+
+    def test_a_quality_exception_row_holds_a_new_method_to_its_limit(self):
+        """A method kept on purpose is a dated row of quality-exceptions.tsv (its date, why and trailer are
+        quality_exception_rows.py's): its key leaves the baseline's rows, `update` writes none, and the ratchet holds it to
+        the row's limit -- a rise refused, a fall refused until the limit is lowered, a method within the limit striking it.
+        Another language's row is not this ratchet's to judge."""
+        table = ("cognitive\ta/src/main/scala/C.scala:C.h\t2026-12-16\tstate machine: the parser's one table of states\t16\n"
+                 "cognitive\tscripts/x.py:f\t2026-12-16\tstate machine: a Python tool's own table of states\t30\n")
+        self.commit({QUALITY_EXCEPTIONS: table}, "keep one")
+        self.assert_passes(rows("cognitive\ta/src/main/scala/C.scala:C.h\t16"))
+        rc, out = self.run_tool("update", rows("cognitive\ta/src/main/scala/C.scala:C.h\t16"), "--ratchet", "complexity")
+        self.assertEqual(0, rc, out)
+        with open(os.path.join(self.repo, COMPLEXITY)) as f:
+            self.assertNotIn("C.scala:C.h", f.read())
+        self.assert_fails(rows("cognitive\ta/src/main/scala/C.scala:C.h\t17"), "EXCEPTION ROWS", "past its exemption's limit 16")
+        self.assert_fails(rows("cognitive\ta/src/main/scala/C.scala:C.h\t15"), "below its exemption's limit 16")
+        self.assert_fails(rows(), "cognitive a/src/main/scala/C.scala:C.h: within its rule now")
+
     def test_another_ratchets_trailer_does_not_count(self):
         grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
         head = self.commit({COMPLEXITY: grown}, "a hairy method\n\nCoupling: not this one")
@@ -578,39 +590,6 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(grown, "C.scala:C.h raised", rng=f"{self.base}..{head}")
 
     # ── a batch push: each rise justified on the commit making it (trailers.py, THE ATTRIBUTION RULE) ──
-
-    def test_a_batch_where_only_the_other_commit_carries_the_trailer_fails_naming_the_raiser(self):
-        own = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
-        self.commit({COMPLEXITY: own}, "change A: a hairy method\n\nComplexity: the parser's one state machine")
-        both = own + "cognitive\ta/src/main/scala/C.scala:C.h\t16\n"
-        head = self.commit({COMPLEXITY: both}, "change B: another hairy method")
-        self.assert_fails(both, "THE COMPLEXITY BASELINE GREW", "cognitive a/src/main/scala/C.scala:C.h raised <=15 -> 16",
-                          f"{head[:9]} change B: another hairy method: cognitive a/src/main/scala/C.scala:C.h raised"
-                          " <=15 -> 16", rng=f"{self.base}..{head}")
-
-    def test_a_batch_where_the_later_commit_carries_the_trailer_for_the_earlier_ones_rise_fails(self):
-        grown = rows("cognitive\ta/src/main/scala/C.scala:C.h\t16")
-        first = self.commit({COMPLEXITY: grown}, "change A: a hairy method")
-        regrown = grown.replace("A.f\t20", "A.f\t21")
-        head = self.commit({COMPLEXITY: regrown}, "change B\n\nComplexity: B's own")
-        _, out = self.check(regrown, f"{self.base}..{head}")
-        self.assert_fails(regrown, f"{first[:9]} change A: a hairy method: cognitive", rng=f"{self.base}..{head}")
-        self.assertNotIn(f"{head[:9]} change B", out)
-
-    def test_a_batch_whose_commits_each_justify_their_own_rise_passes(self):
-        own = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
-        self.commit({COMPLEXITY: own}, "change A\n\nComplexity: the parser's one state machine")
-        both = own + "cognitive\ta/src/main/scala/C.scala:C.h\t16\n"
-        head = self.commit({COMPLEXITY: both}, "change B\n\nComplexity: the scheduler's one table")
-        self.assert_passes(both, rng=f"{self.base}..{head}")
-
-    def test_a_batch_of_a_justified_rise_and_a_trailerless_fall_passes(self):
-        own = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))
-        self.commit({COMPLEXITY: own}, "change A\n\nComplexity: the parser's one state machine")
-        shrunk = "".join(line + "\n" for line in own.splitlines() if not line.startswith("inner-defs"))
-        self.commit({"README": "x\n"}, "change B: docs")
-        head = self.commit({COMPLEXITY: shrunk}, "change C: split B.g")
-        self.assert_passes(shrunk, rng=f"{self.base}..{head}")
 
     def test_an_empty_trailer_does_not_count(self):
         grown = rows("cognitive\ta/src/main/scala/C.scala:C.h\t16")
@@ -645,33 +624,12 @@ class QualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({DUPLICATION: grown}, "count only longer clones")
         self.assert_fails(grown, "limit clone-tokens raised 50 -> 100", rng=f"{self.base}..{head}")
 
-    def test_a_grown_length_baseline_needs_the_length_trailer_not_the_complexity_one(self):
-        grown = rows("file-lines\ta/src/main/scala/C.scala\t801")
-        head = self.commit({LENGTH: grown}, "a long file\n\nComplexity: not this ratchet's")
-        self.assert_fails(grown, "THE LENGTH BASELINE GREW", "file-lines a/src/main/scala/C.scala raised <=800 -> 801",
-                          rng=f"{self.base}..{head}")
-        restored = self.commit({LENGTH: ROWS}, "a short file")
-        head = self.commit({LENGTH: grown}, "a long file\n\nLength: the generated roster's one table")
-        self.assert_passes(grown, rng=f"{restored}..{head}")
-
     def test_a_shrunk_baseline_needs_no_trailer(self):
         shrunk = rows(drop=("inner-defs",))
         head = self.commit({COMPLEXITY: shrunk}, "split B.g")
         self.assert_passes(shrunk, rng=f"{self.base}..{head}")
 
     # ── update, and malformed input ──
-
-    def test_update_writes_the_measured_rows_under_the_header(self):
-        rc, out = self.run_tool("update", rows("cognitive\ta/src/main/scala/C.scala:C.h\t16"))
-        self.assertEqual(1, rc, out)  # a rise: written, but said and failed (below)
-        self.assertIn("RISES RECORDED", out)
-        self.assertIn("cognitive a/src/main/scala/C.scala:C.h raised <=15 -> 16", out)
-        with open(os.path.join(self.repo, COMPLEXITY)) as f:
-            written = f.read()
-        self.assertTrue(written.startswith("# THE COMPLEXITY BASELINE"))
-        self.assertIn("limit\tcognitive\t15\n", written)
-        self.assertIn("cognitive\ta/src/main/scala/C.scala:C.h\t16\n", written)
-        self.assertEqual(0, self.check(rows("cognitive\ta/src/main/scala/C.scala:C.h\t16"))[0])
 
     def test_a_malformed_row_is_an_error_not_a_pass(self):
         rc, out = self.check(ROWS + "cognitive\tx\n")

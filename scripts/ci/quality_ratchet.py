@@ -5,9 +5,9 @@
 # baselines -- the coupling ratchet's model (scripts/ci/coupling_ratchet.py) over other measures. Each ratchet holds
 # some row kinds to its own baseline, under its own trailer:
 #
-#   complexity   cognitive / cyclomatic / inner-defs of a method    test/resources/complexity-baseline.tsv   Complexity:
-#   length       method-lines of a method, file-lines of a source   test/resources/length-baseline.tsv       Length:
-#   duplication  copies of the clone groups over a set of files     test/resources/duplication-baseline.tsv  Duplication:
+#   complexity   cognitive / cyclomatic / inner-defs of a method    test/resources/complexity-baseline.tsv   (none: only falls)
+#   length       method-lines of a method, file-lines of a source   test/resources/length-baseline.tsv       (none: only falls)
+#   duplication  copies of the clone groups over a set of files     test/resources/duplication-baseline.tsv  (none: only falls)
 #                (and clone-tokens, a limit only: the shortest clone counted)
 #   test-duplication  copies of the clone groups over a set of Scala TEST files  test/resources/test-duplication-baseline.tsv  Duplication:
 #                (`test-copies`, quality.TestClones: CLAUDE.md, "Extract repeated patterns at two uses"); only falls
@@ -54,11 +54,12 @@
 # rename detection (`git diff -M`, content similarity) followed to this key's source, the method or class name unchanged,
 # at or above it (a source moved to another package re-keys its rows; the move carries the value over and may lower it,
 # never raise it -- a higher moved row is a rise, and a same-named source git does not call a rename is no move). The
-# measure's limit may not rise past the baseline's. The baseline itself may grow
-# (a row added or raised, a limit raised) only in a commit changing it that carries the ratchet's trailer
-# (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`) -- the commit whose own step raises it: in a batch push,
-# one change's trailer never excuses another's rise (trailers.py, THE ATTRIBUTION RULE). A fall needs none: `update`
-# writes the measured rows, every fall included.
+# measure's limit may not rise past the baseline's. THE NEW-CODE RULE (the owner, 2026-12-16: "fix all or exempt with
+# reason"): the baselines only fall -- no trailer adds or raises a row, nor a limit, in any of these ratchets. A key kept on
+# purpose is a dated row of an exception table instead: test/resources/quality-exceptions.tsv for a method or source past a
+# complexity or length limit (held to its row's limit by the engine: baseline_ratchet.Spec.exceptions),
+# scala-mixed-exceptions.tsv for the rest. (QUALITY_EXCEPTIONS below; its rows' date, why and trailer are
+# scripts/design-rules/quality_exception_rows.py's check.) A fall needs no trailer: `update` writes the measured rows, every fall included.
 #
 #   quality_ratchet.py check --current <rows> [--ratchet NAME ...] [--range A..B ...]
 #       violations: measured rows past a baseline (exit 1), and, for each range, a baseline grown between A and B by a
@@ -74,7 +75,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
@@ -84,6 +85,31 @@ from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
+# THE QUALITY EXCEPTIONS (the owner, 2026-12-16: "fix all or exempt with reason" and "make it a rule for new code"): a
+# function, file, clone group, module cycle or file's annotation debt past a quality limit kept on purpose, in every ratcheted
+# language (Scala, Python, JS/TS, Swift, Kotlin, Nix, Terraform, the Twirl markup), one dated row each
+# (`<kind><TAB><key><TAB><added><TAB><role>: <why><TAB><limit>`). Every quality ratchet's spec names the table with
+# `owner(<its language>)` (baseline_ratchet.Spec.exceptions): its keys holding a row leave its baseline and are held to the
+# row's limit; the rows' date, specific why and kind's trailer are
+# scripts/design-rules/quality_exception_rows.py's check. A Scala clone group kept on purpose stays scala-mixed-exceptions.tsv's.
+QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
+# a key's language, by its first file's extension (a Python tool may have none; a Twirl template is `.scala.html`)
+LANGUAGES: Dict[str, str] = {".scala": "scala", ".py": "py", "": "py", ".js": "js", ".mjs": "js", ".ts": "js", ".tsx": "js",
+                             ".swift": "swift", ".kt": "kotlin", ".kts": "kotlin", ".nix": "nix", ".tf": "terraform",
+                             ".html": "twirl"}
+
+
+def language_of(key: str) -> str:
+    """The language of a quality row's key (`<file>:<function>`, `<file>`, `<file>|<file>...`): its first file's."""
+    first = key.split("|", 1)[0].split(":", 1)[0]
+    return LANGUAGES.get(os.path.splitext(first)[1], "")
+
+
+def owner(language: str) -> Callable[[str], bool]:
+    """Spec.exception_owns of `language`'s ratchet: the table's keys of that language."""
+    return lambda key: language_of(key) == language
+
+
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
@@ -113,6 +139,7 @@ class Ratchet:
     hint: str
     unadmitted: Tuple[str, ...] = ()  # kinds no trailer admits a rise of: the baseline only falls
     whole: bool = False  # THE FAMILY RATCHET's shape: every measured row recorded, keys are root FQNs, a new family within its score admitted
+    table_kept: bool = False  # a kept key is a dated row of test/resources/quality-exceptions.tsv (2026-12-16)
 
     @property
     def spec(self) -> baseline_ratchet.Spec:
@@ -120,7 +147,8 @@ class Ratchet:
         common = baseline_ratchet.Spec(
             title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header,
             hint=f"{self.hint}\n{RENAME_NOTE}", update_command=UPDATE_COMMAND, held_rows="rows past a limit",
-            trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer, unadmitted=self.unadmitted)
+            trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer, unadmitted=self.unadmitted,
+            exceptions=QUALITY_EXCEPTIONS if self.table_kept else "", exception_owns=owner("scala"))
         if not self.whole:
             return common
         return dataclasses.replace(common, held_rows="family rows", follows=RootRenames, fresh=baseline_ratchet.new_family_within_limit,
@@ -172,10 +200,11 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   cognitive   <path>:<Owner.method>, its cognitive complexity (SonarSource's, nesting increments included)
 #   cyclomatic  <path>:<Owner.method>, its cyclomatic complexity (McCabe)
 #   inner-defs  <path>:<Owner.method>, the defs nested in it (CLAUDE.md: refactor past two inner methods)
-# A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying `Complexity: <why>` (CLAUDE.md, "Code quality ratchets").""",
-            "Split the method (extract the branches, name the inner defs as methods), or record it: scripts/quality-report"
-            " --update, committed with a `Complexity: <why>` trailer."),
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (the owner, 2026-12-16:
+# "fix all or exempt with reason"): a method kept on purpose is a dated row of test/resources/quality-exceptions.tsv.""",
+            "Split the method (extract the branches, name the inner defs as methods), or keep it as a dated, specific row of"
+            " test/resources/quality-exceptions.tsv (`Complexity: <why>`): no trailer admits a baseline row.",
+            unadmitted=("cognitive", "cyclomatic", "inner-defs"), table_kept=True),
     Ratchet("duplication", "test/resources/duplication-baseline.tsv", "Duplication", ("copies", "clone-tokens"),
             """# THE DUPLICATION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every clone group in the production sources (*/src/main of a deployed module; PMD CPD, `package`/`import` lines blanked),
@@ -185,11 +214,12 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   copies  <path>|<path>..., the files a clone group spans (sorted), and the copies of every group spanning exactly
 #           them: a new group adds a row or raises one, a group gaining a copy too; an edit moving a clone's lines
 #           leaves its row
-# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Duplication: <why>`; a group kept on purpose is a `copies` row of scala-mixed-exceptions.tsv instead (CLAUDE.md, "Code quality
-# ratchets").""",
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one (2026-12-16): a group kept on purpose is a
+# dated `copies` row of scala-mixed-exceptions.tsv (CLAUDE.md, "Code quality ratchets").""",
             "Extract the copied block (CLAUDE.md: extract at two uses; scripts/quality-report lists every group and its"
-            " lines), or record it: scripts/quality-report --update, committed with a `Duplication: <why>` trailer."),
+            " lines), or keep it as a dated, specific `copies` row of scala-mixed-exceptions.tsv (`Design: <why>`): no"
+            " trailer admits a baseline row.",
+            unadmitted=("copies", "clone-tokens")),
     Ratchet("test-duplication", "test/resources/test-duplication-baseline.tsv", "Duplication", ("test-copies", "test-clone-tokens"),
             """# THE TEST DUPLICATION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every clone group in the Scala TEST code (`<module>/src/{test,it,page}/scala`, testkit, itkit; PMD CPD, `package`/`import` lines
@@ -335,10 +365,11 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   limit         method-lines / file-lines: a method or source without a row stays at or below it
 #   method-lines  <path>:<Owner.method>, the lines from its `def` (or member `val`/`var`/given alias) to its body's end
 #   file-lines    <path>, the source's lines
-# A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying `Length: <why>` (CLAUDE.md, "Code quality ratchets").""",
-            "Split the method or the source (a class, an object, a file of its own), or record it: scripts/quality-report"
-            " --update, committed with a `Length: <why>` trailer."),
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a method or
+# source kept on purpose is a dated row of test/resources/quality-exceptions.tsv (a hand-written data table: quality-data-tables.tsv).""",
+            "Split the method or the source (a class, an object, a file of its own), or keep it as a dated, specific row of"
+            " test/resources/quality-exceptions.tsv (`Length: <why>`): no trailer admits a baseline row.",
+            unadmitted=("method-lines", "file-lines"), table_kept=True),
 )}
 
 

@@ -1,0 +1,8 @@
+# THE QUALITY EXCEPTIONS (scripts/ci/quality_exceptions.py; the owner, 2026-12-16: "fix all or exempt with reason"): a function,
+# file, clone group, cycle or file's annotation debt past a quality limit, kept on purpose, in any ratcheted language. No trailer
+# adds a quality baseline row any more: new code meets every limit or takes a row here, dated, with a SPECIFIC why (`<role>:
+# <what it does, and why it stays past the limit>`, 40+ characters, no generic phrase) and its LIMIT, the value it measured
+# (a rise refused, a fall lowering it, a key within its limit striking its row). A row added or loosened carries its kind's
+# trailer: Complexity (cognitive, cyclomatic, inner-defs), Length (method-lines, file-lines), Duplication (copies; a Scala
+# group is a scala-mixed-exceptions.tsv row), Coupling (cycle), Typing (pyright: a Python file's annotation debt).
+#   <kind><TAB><key><TAB><added YYYY-MM-DD><TAB><role>: <why><TAB><limit>

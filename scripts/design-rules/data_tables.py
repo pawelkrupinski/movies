@@ -28,6 +28,11 @@ KIND = "table"
 # a presence table (a row admits its key whole; the measure's own "read as data" verdict is its staleness), a row added
 # under `Length:`, its why leading with what the table holds
 TABLE = exemptions.Table(DATA_TABLES, trailers={"Length": (KIND,)}, limited=False, reason=exemptions.data_table_reason)
+# THE QUALITY EXCEPTIONS (scripts/ci/quality_ratchet.py's QUALITY_EXCEPTIONS, 2026-12-16): the data tables' sibling, a key past a
+# quality limit kept on purpose in any language; its rows are checked by quality_exception_rows.py, its limits by the ratchets
+QUALITY_TABLE = exemptions.Table("test/resources/quality-exceptions.tsv", trailers={
+    "Complexity": ("cognitive", "cyclomatic", "inner-defs"), "Length": ("method-lines", "file-lines"), "Duplication": ("copies",),
+    "Coupling": ("cycle",), "Typing": ("pyright",)}, standing="Functions, files, clone groups and cycles kept past a quality limit")
 
 
 def shape_problems(text: str) -> List[str]:

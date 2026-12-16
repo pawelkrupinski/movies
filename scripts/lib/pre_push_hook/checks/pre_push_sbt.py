@@ -266,7 +266,7 @@ def quality_ratchet(c: Check) -> bool:
                   *(c.run(["python3", f"scripts/design-rules/{table}", "check", "--current", rows, *c.range_args()],
                           out=STDERR) if has_rows else 0 for table in ("data_tables.py", "mixed_exceptions.py")),
                   *(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", "scala", *c.range_args()],
-                          out=STDERR) for tool in ("naming_lint.py", "design_check.py"))]) == 0
+                          out=STDERR) for tool in ("naming_lint.py", "design_check.py", "quality_exception_rows.py"))]) == 0
 
 
 def ratchets_only(c: Check) -> int:
