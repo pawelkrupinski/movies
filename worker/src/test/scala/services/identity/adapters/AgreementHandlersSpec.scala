@@ -29,6 +29,14 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
   private def newMemory() = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
 
   /** A family answering every title, or failing every ask with `failure`. */
+  /** The agreement's question reports in the order they came: each enqueue's result and each ask's outcome, by family. */
+  private final class RecordedQuestionMetrics extends AgreementQuestionMetrics {
+    val enqueues = scala.collection.mutable.ArrayBuffer.empty[(String, Boolean)]
+    val outcomes = scala.collection.mutable.ArrayBuffer.empty[(String, String)]
+    def enqueued(family: String, added: Boolean): Unit = { enqueues += family -> added; () }
+    def asked(family: String, outcome: String): Unit   = { outcomes += family -> outcome; () }
+  }
+
   private final class Answering(val family: VoterFamily, failure: Option[Throwable] = None) extends FamilySource {
     val asked = new AtomicInteger
     private def answering[A](value: => A): A = { asked.incrementAndGet(); failure.fold(value)(e => throw e) }
@@ -200,16 +208,11 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
   }
 
   "the agreement's questions" should "report each enqueue's result and each question's outcome" in {
-    val enqueues = scala.collection.mutable.ArrayBuffer.empty[(String, Boolean)]
-    val outcomes = scala.collection.mutable.ArrayBuffer.empty[(String, String)]
-    val metrics  = new AgreementQuestionMetrics {
-      def enqueued(family: String, added: Boolean): Unit = { enqueues += family -> added; () }
-      def asked(family: String, outcome: String): Unit   = { outcomes += family -> outcome; () }
-    }
+    val metrics  = new RecordedQuestionMetrics
     val queue = new InMemoryTaskQueue
     AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Find(ImdbId("tt1"))), newMemory(), clock.instant(), metrics)
     AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant(), metrics)
-    enqueues.toSeq shouldBe Seq("imdb" -> true, "tmdb-find" -> true, "imdb" -> false)
+    metrics.enqueues.toSeq shouldBe Seq("imdb" -> true, "tmdb-find" -> true, "imdb" -> false)
     val store = world()
     val handler = asker(store, Map(VoterFamily.Imdb -> new Answering(VoterFamily.Imdb),
       VoterFamily.Metacritic -> new Answering(VoterFamily.Metacritic, Some(new HttpStatusException(503, "GET", "https://www.metacritic.com/x", None))),
@@ -222,7 +225,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val finds = AgreementAskers.over(store, clock)(find = id => if (id == ImdbId("tt2")) throw new CircuitOpenException("api.themoviedb.org", 60000L) else
       if (id == ImdbId("tt3")) throw new java.io.IOException("reset") else (), metrics = metrics)
     Seq("tt1", "tt2", "tt3").foreach(id => finds.handle(AgreementAskers.task(Question.Find(ImdbId(id)))()))
-    outcomes.toSeq shouldBe Seq("imdb" -> "answered", "imdb" -> "fresh", "metacritic" -> "failed", "filmweb" -> "nothing",
+    metrics.outcomes.toSeq shouldBe Seq("imdb" -> "answered", "imdb" -> "fresh", "metacritic" -> "failed", "filmweb" -> "nothing",
       "rt" -> "deferred", "tmdb-find" -> "answered", "tmdb-find" -> "deferred", "tmdb-find" -> "failed")
   }
 
@@ -235,11 +238,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
 
   "a record the broadcast take waits on" should "be queued once, read again through TMDB, and ask for a projection" in {
     val queue = new InMemoryTaskQueue
-    val enqueues = scala.collection.mutable.Buffer.empty[(String, Boolean)]
-    val metrics = new AgreementQuestionMetrics {
-      def enqueued(family: String, added: Boolean): Unit = { enqueues += family -> added; () }
-      def asked(family: String, outcome: String): Unit   = { enqueues += family -> (outcome == AgreementQuestionMetrics.Answered); () }
-    }
+    val metrics = new RecordedQuestionMetrics
     AgreementQuestions.enqueue(queue, Set(Question.Record(TmdbId(1703624))), newMemory(), clock.instant(), metrics)
     AgreementQuestions.enqueue(queue, Set(Question.Record(TmdbId(1703624))), newMemory(), clock.instant(), metrics)
     queue.monitor().counts.values.sum shouldBe 1
@@ -248,7 +247,8 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     AgreementAskers.over(world(), clock)(reread = film => { reread += film.value; () }, filed = () => { projections.incrementAndGet(); () }, metrics = metrics)
       .handle(task) shouldBe HandlerOutcome.Done
     (reread.toSeq, projections.get) shouldBe ((Seq(1703624), 1))
-    enqueues.toSeq shouldBe Seq("tmdb-record" -> true, "tmdb-record" -> false, "tmdb-record" -> true)
+    metrics.enqueues.toSeq shouldBe Seq("tmdb-record" -> true, "tmdb-record" -> false)
+    metrics.outcomes.toSeq shouldBe Seq("tmdb-record" -> AgreementQuestionMetrics.Answered)
   }
 
   // the four task types AskQuestion replaced, retired: a task of one still queued is completed, never handed back
