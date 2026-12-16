@@ -165,6 +165,10 @@ object SlotKeyed {
     sep >= 0 && cinemas.contains(slotKey.substring(0, sep))
   }
 
+  /** A film's rows read, narrowed to the slots at `cinemas` ([[isAtCinemas]]); a failed read stays failed. */
+  def atCinemas[Row](read: tools.ReadOutcome[Map[String, Row]], cinemas: Set[String]): tools.ReadOutcome[Map[String, Row]] =
+    read.map(_.filter { case (slotKey, _) => isAtCinemas(slotKey, cinemas) })
+
   /** Every stored row of one film, in either side collection — the per-film read/delete
    *  predicate. Shared so a caller that reaches a side collection directly (the staging
    *  fold, which deletes `movies` rows inside its own transaction and must take their

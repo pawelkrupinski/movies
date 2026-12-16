@@ -44,7 +44,7 @@ trait ScreeningsRepository extends SlotKeyedRows {
 
   /** [[findForFilmChecked]] narrowed to the film's slots at `cinemas` (`Cinema.displayName`s). */
   def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
-    findForFilmChecked(filmId).map(_.filter { case (slotKey, _) => SlotKeyed.isAtCinemas(slotKey, cinemas) })
+    SlotKeyed.atCinemas(findForFilmChecked(filmId), cinemas)
 
   /** [[findForFilmChecked]] with each row's `listingKey` beside its showtimes — what a WRITE
    *  compares against and a merge carries across, so a row whose listing key moved is rewritten

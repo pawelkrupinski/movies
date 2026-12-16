@@ -58,7 +58,7 @@ trait SlotsRepository extends SlotKeyedRows {
 
   /** [[findForFilmChecked]] narrowed to the film's slots at `cinemas` (`Cinema.displayName`s). */
   def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
-    findForFilmChecked(filmId).map(_.filter { case (slotKey, _) => SlotKeyed.isAtCinemas(slotKey, cinemas) })
+    SlotKeyed.atCinemas(findForFilmChecked(filmId), cinemas)
 
   /** Every film's slots: `filmId -> (slotKey -> slot)`. Throws when the read cannot be completed. */
   def findAll(): Map[FilmId, Map[String, SourceData]] = findAllChecked().required
