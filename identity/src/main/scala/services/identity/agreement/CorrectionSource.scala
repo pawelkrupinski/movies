@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{Listing, ResolverDecision}
-import services.identity.vocabulary.{Dependency, Question}
+import services.identity.vocabulary.Dependency
 
 /** Where the model take `decision` (its correction stored under `key`, over listings digesting to `digest`) is read
  *  from: the stage's `evidence` and the take's `candidates` ([[CorrectionKeySource]]), the verdict index and the `inline`
@@ -10,7 +10,7 @@ import services.identity.vocabulary.{Dependency, Question}
 private[agreement] final class CorrectionSource(evidence: AgreementEvidence, candidates: AgreementCandidates, verdicts: VerdictIndex,
                                                 inline: InlineAsker, decision: ResolverDecision,
                                                 listingOf: ListingKey => Option[Listing], key: String, digest: Long, pass: AgreementPass)
-    extends CorrectionKeySource(evidence, candidates) with InlineAsker.Source {
+    extends CorrectionKeySource(evidence, candidates) with InlineAsker.Asking {
   // the take's listings sorted only to be read: a stored correction is checked by `digest` alone
   private lazy val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
 
@@ -40,8 +40,7 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, can
    *  its correction waiting on the wiki, IMDb, Rotten Tomatoes and Metacritic records the first round's searches
    *  named, and was corrected rounds later (drift slice, seed 3). The round `count`, asking `next`
    *  ([[InlineAsker.asking]]): whether it was made; the shape noted as asked as the first is. */
-  def askedInline(count: Int, next: Set[Question]): Boolean = asking.askedInline(count, next)
-  private lazy val asking = inline.asking { _ => inline.asked += digest; pass.shapes += digest }
+  protected lazy val asking = inline.asking { _ => inline.asked += digest; pass.shapes += digest }
 }
 
 private[agreement] object CorrectionSource {

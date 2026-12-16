@@ -52,6 +52,12 @@ private[agreement] final class InlineAsker(askNow: AgreementStage.AskNow, refetc
 private[agreement] object InlineAsker {
   /** What answers a decision's inline ask's rounds ([[Asked]]): its source. */
   trait Source { def askedInline(count: Int, next: Set[Question]): Boolean }
+  /** A decision's source that answers its inline ask's rounds with the ask it made ([[InlineAsker.asking]]), each source
+   *  naming only what its first round notes. */
+  trait Asking extends Source {
+    protected def asking: Source
+    final def askedInline(count: Int, next: Set[Question]): Boolean = asking.askedInline(count, next)
+  }
   /** The inline ask's round `count`, asking `next`: was it made -- the families asked now, the answers it can change read
    *  again from the round after it ([[HeldAnswers.afterAsking]])? Read of the decision's source ([[asking]]). */
   final case class Asked(count: Int, next: Set[Question]) extends HeldAnswers.SourcedKey[Boolean, Source] {

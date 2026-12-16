@@ -12,7 +12,7 @@ import services.identity.vocabulary.{Answer, Dependency, Memo, Question, VoterFa
  *  orchestrator ([[ClusterVerdicts.verdictOf]]). */
 private[agreement] final class VerdictSource(evidence: AgreementEvidence, verdicts: VerdictIndex, inline: InlineAsker,
                                              clusters: ClusterVerdicts, id: String, listings: Seq[Listing], digest: Long,
-                                             found: Option[StoredVerdict], pass: AgreementPass) extends KeySource with InlineAsker.Source {
+                                             found: Option[StoredVerdict], pass: AgreementPass) extends KeySource with InlineAsker.Asking {
   private def now(read: Dependency): Option[Long] = evidence.digestNow(read, AgreementEvidence.listingIn(listings))
 
   def clean: ReceiptKeys.Cleaned = {
@@ -42,8 +42,7 @@ private[agreement] final class VerdictSource(evidence: AgreementEvidence, verdic
    *  made). Else such a question waited on the queue, and the take came at a later apply none of its own inputs moved
    *  at, another cluster's ask having filed it (UK Rio's "Rocky Horror", convergence #2473: the record of a hit
    *  Metacritic's search found). The shape noted as asked, with what the first round asks, as it is made. */
-  def askedInline(count: Int, next: Set[Question]): Boolean = asking.askedInline(count, next)
-  private lazy val asking = inline.asking { first => inline.asked += digest; pass.inline(id) = (pass.startedAt, first) }
+  protected lazy val asking = inline.asking { first => inline.asked += digest; pass.inline(id) = (pass.startedAt, first) }
 
   /** The evidence nodes the model's resolver reads of the listings through TMDB, as a fill weighs them
    *  ([[HeldLookups.knownRead]]): decided in rounds over TMDB's answers, each read once, with the receipt they noted. */
