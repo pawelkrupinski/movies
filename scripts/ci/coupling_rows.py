@@ -11,6 +11,9 @@ import ci_machine
 BASELINE_PATH = "test/resources/coupling-baseline.tsv"
 LAYERS_PATH = "test/resources/coupling-layers.tsv"
 EXEMPTIONS_PATH = "test/resources/coupling-exemptions.tsv"
+# THE QUALITY EXCEPTIONS (2026-12-16): a key past a quality limit kept on purpose in any language, a `ce` or `module-edge`
+# row among them (coupling_growth.edge_refusals); quality_ratchet.py names the table for every quality ratchet
+QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 REFS_PATH = "test/resources/coupling-fanout-refs.tsv"
 DISTANCE_SPLIT_TOLERANCE = 2  # hundredths a valid split may raise the distance of a package holding X, a piece, or a use
 DISTANCE_CAP = "distance-cap"  # a frozen distance row's ceiling (THE CEILING): it only falls

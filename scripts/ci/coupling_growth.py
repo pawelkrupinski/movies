@@ -14,6 +14,20 @@ DISTANCE_CUT = ("move a leaf value type down to models or tools, or a trait to t
                 " (84a5db6d1 took services.movies from 0.39 to 0.28 so)")
 
 
+# THE NEW-CODE RULE (the owner, 2026-12-16): a package's Ce raised, a new cross-module edge kind or the new-package Ce limit
+# raised is admitted by no `Coupling:` trailer -- only a dated `ce` / `module-edge` row of the quality exceptions
+# (quality_ratchet.QUALITY_EXCEPTIONS) keeps one, its limit the value kept (edge_refusals)
+EDGE_KINDS = ("ce", "module-edge")
+EDGE_LINES = ("ce ", "module-edge ", "limit new-package-ce ")
+
+
+def edge_growth(old: Rows, new: Rows) -> List[Tuple[str, str, int, int]]:
+    """(kind, key, its row before or the limit, its row after) for each package Ce raised and each module edge added."""
+    old_ce = of_kind(old, "ce")
+    out = [("ce", key, old_ce.get(key, limits(old)["new-package-ce"]), ce) for key, ce in sorted(of_kind(new, "ce").items())]
+    return [r for r in out if r[3] > r[2]] + [("module-edge", key, 0, 1) for key in sorted(set(of_kind(new, "module-edge")) - set(of_kind(old, "module-edge")))]
+
+
 def growth(old: Rows, new: Rows) -> List[str]:
     """How the baseline grew from `old` to `new`: rows added, values raised (the presence kinds' weights aside)."""
     out: List[str] = []
@@ -23,13 +37,19 @@ def growth(old: Rows, new: Rows) -> List[str]:
             out.append(f"limit {key} raised {old_lim.get(key, 0)} -> {new_lim[key]}")
     out += [f"{kind} rows taken again under new limits ({len(of_kind(new, kind))} frozen)"
             for kind, _, _ in FROZEN if refrozen(old, new, kind)]
-    out += [f"{kind} {key} added" for kind in PRESENCE for key in sorted(set(of_kind(new, kind)) - set(of_kind(old, kind)))]
-    old_ce = of_kind(old, "ce")
-    for key, ce in sorted(of_kind(new, "ce").items()):
-        allowed = old_ce.get(key, old_lim["new-package-ce"])
-        if ce > allowed:
-            out.append(f"ce {key} raised {allowed} -> {ce}")
-    return out
+    out += [f"{kind} {key} added" for kind in PRESENCE if kind != "module-edge"
+            for key in sorted(set(of_kind(new, kind)) - set(of_kind(old, kind)))]
+    return out + [f"module-edge {key} added" if kind == "module-edge" else f"ce {key} raised {was} -> {now}"
+                  for kind, key, was, now in edge_growth(old, new)]
+
+
+def edge_refusals(old: Rows, new: Rows, kept: Dict[Tuple[str, str], Optional[float]]) -> List[str]:
+    """The edge rises (edge_growth) and new-package Ce limit raised from `old` to `new` that no kept row covers (`kept`:
+    the quality exceptions' `ce` and `module-edge` rows with their limits): refused whatever trailer the commit carries."""
+    raised = limits(new).get("new-package-ce", 0) > limits(old).get("new-package-ce", 0)
+    out = ["limit new-package-ce raised: no trailer or row admits it"] if raised else []
+    return out + [f"{kind} {key} {was} -> {now}: no dated `{kind}` row of the quality exceptions keeps it at {now}"
+                  for kind, key, was, now in edge_growth(old, new) if (kept.get((kind, key)) or 0) < now]
 
 
 def rises_recorded(sides: List[Rows], written: Rows) -> List[str]:

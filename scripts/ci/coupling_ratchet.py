@@ -15,6 +15,11 @@
 # ATTRIBUTION RULE). A fall needs no trailer: `scripts/coupling-report --update` writes the measured rows, every fall
 # included; a new package's row, or a row dropped, loosens nothing.
 #
+# THE NEW-CODE RULE (the owner, 2026-12-16: "fix all or exempt with reason"): a package's Ce raised, a new cross-module edge
+# kind or the new-package Ce limit raised is admitted by NO trailer: a package or edge kept on purpose is a dated `ce <package>`
+# / `module-edge <a->b>` row of test/resources/quality-exceptions.tsv, its limit the value kept, held here to it
+# (coupling_growth.edge_refusals, kept_edge_verdicts); the `Coupling:` trailer still admits the rest (a limit re-taken, a split).
+#
 # THE LIMITS: a class's fan-out (`limit fanout`, its collaborators) and a package's distance D
 # (`limit distance` in hundredths, packages of `limit distance-min-types` types or more) are FROZEN where they were past
 # the limit when the limits came in -- a `fanout` / `distance` row may only fall -- and a class or package NEWLY past a
@@ -115,9 +120,10 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # baseline_ratchet.py an
 import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
 import trailers  # noqa: E402
-from coupling_growth import DISTANCE_CUT, falls, frozen_growth, growth, loosening  # noqa: E402
+import coupling_reasons  # noqa: E402
+from coupling_growth import DISTANCE_CUT, EDGE_KINDS, EDGE_LINES, edge_refusals, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
-from coupling_rows import (BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, LAYERS_PATH,  # noqa: E402
+from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, LAYERS_PATH,  # noqa: E402
                            REFS_PATH, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
                            parse_layers, read_edges, read_fanouts, with_ceilings)
 from coupling_splits import SPLIT_RULE, SplitExplanation, default_base, resolve, snapshot, split_claims, split_credit  # noqa: E402
@@ -187,6 +193,27 @@ def rise_refused(rng: str, path: str, header: str, rises: List[str], rose: Calla
     return True
 
 
+def trailer_growth(old: Rows, new: Rows) -> List[str]:
+    """The baseline's growth a `Coupling:` trailer may still admit: everything but the edge rises (edge_refusals)."""
+    return [g for g in growth(old, new) if not g.startswith(EDGE_LINES)]
+
+
+def quality_exceptions_text() -> str:
+    """The quality exceptions' text ("" with no table): read once per check, its `ce` and `module-edge` rows the kept edges."""
+    return baseline_ratchet.file_text(QUALITY_EXCEPTIONS) or ""
+
+
+def kept_edges(table: str) -> Dict[Tuple[str, str], Optional[float]]:
+    """The `ce` and `module-edge` rows of the quality exceptions' `table` text, with their limits."""
+    return {k: v for k, v in coupling_reasons.table_limits(table).items() if k[0] in EDGE_KINDS}
+
+
+def kept_edge_verdicts(current: Rows, table: str) -> List[str]:
+    """Each kept `ce` / `module-edge` row against the measure (a module edge counted present, 1, whatever its weight)."""
+    measured = {(k, key): (1 if k == "module-edge" else v) for (k, key), v in current.items() if k in EDGE_KINDS}
+    return coupling_reasons.kept_split(measured, table, lambda kind, _key: kind in EDGE_KINDS)[1]
+
+
 def recorded_cycles(baseline: Rows, baseline_path: str) -> bool:
     """Whether the baseline itself records a package cycle: said, with each edge."""
     recorded = sorted(of_kind(baseline, "cycle-edge"))
@@ -236,7 +263,7 @@ def check_frozen(rng: str, before: Rows, baseline: Rows, split: Set[str], split_
     return bool(frozen)
 
 
-def check_range(rng: str, baseline: Rows, fanouts: Optional[Fanouts], renamed: Renamed, layers_path: str) -> bool:
+def check_range(rng: str, baseline: Rows, fanouts: Optional[Fanouts], renamed: Renamed, layers_path: str, table: str) -> bool:
     """One pushed range against the baseline: its split claims, the frozen rows, the baseline's growth and the layer
     table's loosening; whether any is refused."""
     base = rng.split("..")[0]
@@ -244,7 +271,11 @@ def check_range(rng: str, baseline: Rows, fanouts: Optional[Fanouts], renamed: R
     failed, split, split_packages = check_splits(rng, before, baseline, fanouts, renamed)
     failed |= check_frozen(rng, before, baseline, split, split_packages, renamed)
     failed |= rise_refused(rng, BASELINE_PATH, f"THE COUPLING BASELINE GREW in {rng} with no `Coupling: <why>` trailer on the"
-                           " commit changing it:", growth(before, baseline), lambda a, b: growth(parse(a), parse(b)))
+                           " commit changing it:", trailer_growth(before, baseline), lambda a, b: trailer_growth(parse(a), parse(b)))
+    failed |= baseline_ratchet.say_lines(f"THE COUPLING BASELINE GREW in {rng} in a package's Ce or a module edge (no trailer"
+                                         " admits one, 2026-12-16):", edge_refusals(before, baseline, kept_edges(table)),
+                                         "Cut the dependency, or keep it as a dated, specific `ce <package>` / `module-edge <a->b>`"
+                                         f" row of {QUALITY_EXCEPTIONS} (its limit the value kept; `Coupling: <why>` on its commit).")
     if ci_machine.exists(layers_path):
         loosened = loosening(parse_layers(file_at(base, LAYERS_PATH)), parse_layers(ci_machine.read_text(layers_path)))
         failed |= rise_refused(rng, LAYERS_PATH, f"THE LAYER TABLE LOOSENED in {rng} ({layers_path}) with no `Coupling: <why>`"
@@ -260,14 +291,17 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
     fanouts = read_fanouts(fanouts_path)
     edges: Edges = read_edges(ci_machine.read_text(edges_path)) if edges_path else {}
     failed = recorded_cycles(baseline, baseline_path)
+    table = quality_exceptions_text()
     renamed, rename_notes, rename_refused = renames_of(ranges, current, baseline)
     for note in rename_notes:
         print(f"coupling: {note}")
     failed |= say_violations(violations(current, baseline, ranks, edges, renamed), baseline_path)
+    failed |= baseline_ratchet.say_lines(f"THE KEPT CE AND MODULE EDGES ({QUALITY_EXCEPTIONS}) do not hold:",
+                                         kept_edge_verdicts(current, table), "A kept row stays at its limit: lower it with a fall.")
     for r in rename_refused:
         print(f"  no rename credit: {r}")
     for rng in ranges:
-        failed |= check_range(rng, baseline, fanouts, renamed, layers_path)
+        failed |= check_range(rng, baseline, fanouts, renamed, layers_path, table)
     failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path, risen_fanouts(current, baseline))
     failed |= baseline_ratchet.refused_falls("COUPLING", baseline_path, "scripts/coupling-report --update",
                                              falls(current, baseline))

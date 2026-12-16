@@ -80,6 +80,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
+from coupling_rows import QUALITY_EXCEPTIONS  # noqa: E402  (the one path: coupling_ratchet reads its ce and module-edge rows)
 import tool_git  # noqa: E402  (scripts/lib, put on the path by baseline_ratchet's trailers)
 from baseline_ratchet import Rows  # noqa: E402
 
@@ -92,7 +93,6 @@ MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
 # `owner(<its language>)` (baseline_ratchet.Spec.exceptions): its keys holding a row leave its baseline and are held to the
 # row's limit; the rows' date, specific why and kind's trailer are
 # scripts/design-rules/quality_exception_rows.py's check. A Scala clone group kept on purpose stays scala-mixed-exceptions.tsv's.
-QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 # a key's language, by its first file's extension (a Python tool may have none; a Twirl template is `.scala.html`)
 LANGUAGES: Dict[str, str] = {".scala": "scala", ".py": "py", "": "py", ".js": "js", ".mjs": "js", ".ts": "js", ".tsx": "js",
                              ".swift": "swift", ".kt": "kotlin", ".kts": "kotlin", ".nix": "nix", ".tf": "terraform",

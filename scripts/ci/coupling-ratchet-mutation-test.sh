@@ -37,9 +37,7 @@ mutants=(
   'the baseline limits are not read @@ out.update({key: value for (kind, key), value in rows.items() if kind == "limit"}) @@ pass'
   'a raised limit is no growth @@ if new_lim[key] > old_lim.get(key, 0): @@ if False:'
   'an added edge row is no growth @@ for key in sorted(set(of_kind(new, kind)) - set(of_kind(old, kind)))] @@ for key in []]'
-  'a raised Ce row is no growth @@         if ce > allowed:
-            out.append(f"ce @@         if False:
-            out.append(f"ce'
+  'a raised Ce row is no growth @@ return [r for r in out if r[3] > r[2]] + @@ return [r for r in out if False] +'
   'a raised frozen row is admitted @@ if value <= was or (kind @@ if True or (kind'
   'a new frozen row is admitted @@ elif not is_credited(kind, key, value, before, after, split, renamed): @@ elif False:'
   'a measurement fix takes no rows again @@ LIMIT_KEYS = {"fanout": ("fanout", "fanout-measure"), @@ LIMIT_KEYS = {"fanout": ("fanout",),'

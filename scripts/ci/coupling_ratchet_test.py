@@ -285,10 +285,10 @@ class CouplingRatchetTest(RatchetHarness):
     def test_a_grown_baseline_without_a_trailer_fails(self):
         grown = rows("module-edge\tcommon->worker\t1")
         head = self.commit({BASELINE: grown}, "use the worker from common")
-        self.assert_fails(grown, "THE COUPLING BASELINE GREW", "module-edge common->worker added", rng=f"{self.base}..{head}")
+        self.assert_fails(grown, "THE COUPLING BASELINE GREW", "module-edge common->worker 0 -> 1: no dated", rng=f"{self.base}..{head}")
 
     def test_a_coupling_line_outside_the_final_block_is_refused_saying_where_it_is(self):
-        grown = rows("ce\tmodels\t14", drop=("ce\tmodels",))
+        grown = rows("limit\tdatafanout\t16", drop=("limit\tdatafanout",))
         head = self.commit({BASELINE: grown}, "models reads the clock\n\nCoupling: the clock is the one seam\n\n"
                                               "Co-Authored-By: A <a@b.c>")
         self.assert_fails(grown, "THE COUPLING BASELINE GREW",
@@ -296,35 +296,35 @@ class CouplingRatchetTest(RatchetHarness):
                           " trailer block", rng=f"{self.base}..{head}")
 
     def test_a_grown_baseline_with_a_trailer_passes(self):
-        grown = rows("ce\tmodels\t14", drop=("ce\tmodels",))
+        grown = rows("limit\tdatafanout\t16", drop=("limit\tdatafanout",))
         head = self.commit({BASELINE: grown}, "models reads the clock\n\nCoupling: the clock is the one seam models needs")
         self.assert_passes(grown, rng=f"{self.base}..{head}")
 
     def test_a_trailer_on_a_commit_not_changing_the_baseline_does_not_count(self):
-        grown = rows("module-edge\tcommon->worker\t1")
+        grown = rows("limit\tdatabag\t10", drop=("limit\tdatabag",))
         first = self.commit({BASELINE: grown}, "a new edge kind")
         head = self.commit({"README": "x\n"}, "docs\n\nCoupling: not this commit's")
-        self.assert_fails(grown, "module-edge common->worker added", rng=f"{self.base}..{head}")
+        self.assert_fails(grown, "limit databag raised 9 -> 10", rng=f"{self.base}..{head}")
         self.assertTrue(first)
 
     def test_a_batch_where_only_the_other_commit_carries_the_trailer_fails_naming_the_raiser(self):
-        own = rows("ce\tmodels\t14", drop=("ce\tmodels",))
+        own = rows("limit\tdatafanout\t16", drop=("limit\tdatafanout",))
         self.commit({BASELINE: own}, "change A: models reads the clock\n\nCoupling: the clock is the one seam")
-        both = own + "module-edge\tcommon->worker\t1\n"
+        both = rows("limit\tdatafanout\t16", "limit\tdatabag\t10", drop=("limit\tdatafanout", "limit\tdatabag"))
         head = self.commit({BASELINE: both}, "change B: use the worker from common")
-        self.assert_fails(both, "THE COUPLING BASELINE GREW", "module-edge common->worker added",
-                          f"{head[:9]} change B: use the worker from common: module-edge common->worker added",
+        self.assert_fails(both, "THE COUPLING BASELINE GREW", "limit databag raised 9 -> 10",
+                          f"{head[:9]} change B: use the worker from common: limit databag raised 9 -> 10",
                           rng=f"{self.base}..{head}")
 
     def test_a_batch_whose_commits_each_justify_their_own_rise_passes(self):
-        own = rows("ce\tmodels\t14", drop=("ce\tmodels",))
+        own = rows("limit\tdatafanout\t16", drop=("limit\tdatafanout",))
         self.commit({BASELINE: own}, "change A\n\nCoupling: the clock is the one seam")
-        both = own + "module-edge\tcommon->worker\t1\n"
+        both = rows("limit\tdatafanout\t16", "limit\tdatabag\t10", drop=("limit\tdatafanout", "limit\tdatabag"))
         head = self.commit({BASELINE: both}, "change B\n\nCoupling: the worker's one entry point")
         self.assert_passes(both, rng=f"{self.base}..{head}")
 
     def test_a_batch_of_a_justified_rise_and_an_unrelated_trailerless_change_passes(self):
-        own = rows("ce\tmodels\t14", drop=("ce\tmodels",))
+        own = rows("limit\tdatafanout\t16", drop=("limit\tdatafanout",))
         self.commit({BASELINE: own}, "change A\n\nCoupling: the clock is the one seam")
         head = self.commit({"README": "x\n"}, "change B: docs")
         self.assert_passes(own, rng=f"{self.base}..{head}")
@@ -337,14 +337,28 @@ class CouplingRatchetTest(RatchetHarness):
                           f"{head[:9]} change B: allow more: allow models->controllers added", rng=f"{self.base}..{head}")
 
     def test_an_empty_trailer_does_not_count(self):
-        grown = rows("ce\tmodels\t14", drop=("ce\tmodels",))
+        grown = rows("limit\tdatafanout\t16", drop=("limit\tdatafanout",))
         head = self.commit({BASELINE: grown}, "models reads the clock\n\nCoupling: ")
-        self.assert_fails(grown, "ce models raised 12 -> 14", rng=f"{self.base}..{head}")
+        self.assert_fails(grown, "limit datafanout raised 15 -> 16", rng=f"{self.base}..{head}")
 
     def test_a_raised_ce_row_without_a_trailer_fails(self):
         grown = rows("ce\tmodels\t14", drop=("ce\tmodels",))
         head = self.commit({BASELINE: grown}, "models reads the clock")
-        self.assert_fails(grown, "ce models raised 12 -> 14", rng=f"{self.base}..{head}")
+        self.assert_fails(grown, "ce models 12 -> 14: no dated", rng=f"{self.base}..{head}")
+
+    def test_no_trailer_admits_a_ce_rise_or_a_new_module_edge_a_kept_row_does(self):
+        """THE NEW-CODE RULE (the owner, 2026-12-16): `Coupling: <why>` no longer admits a package's Ce raised or a new
+        cross-module edge kind; a dated `ce` / `module-edge` row of the quality exceptions keeps one, up to its limit."""
+        grown = rows("ce\tmodels\t14", "module-edge\tcommon->worker\t1", drop=("ce\tmodels",))
+        head = self.commit({BASELINE: grown}, "models reads the clock\n\nCoupling: the clock is the one seam models needs")
+        self.assert_fails(grown, "no trailer admits one", "ce models 12 -> 14", "module-edge common->worker 0 -> 1",
+                          rng=f"{self.base}..{head}")
+        kept = ("ce\tmodels\t2026-12-16\tclock seam: models reads the one injected clock type, shared by every model\t14\n"
+                "module-edge\tcommon->worker\t2026-12-16\tworker entry: common starts the worker's one scheduler type\t1\n")
+        self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep them\n\nCoupling: the clock seam")
+        self.assert_passes(grown, rng=f"{self.base}..{head}")
+        self.assert_fails(rows("ce\tmodels\t13", "module-edge\tcommon->worker\t1", drop=("ce\tmodels",)),
+                          "ce models: fell to 13, below its exemption's limit 14")
 
     def test_a_raised_limit_is_growth(self):
         grown = rows("limit\tfanout\t40", drop=("limit\tfanout",))
@@ -1182,11 +1196,11 @@ class UpdateSaysRisesTest(RatchetHarness):
         with open(os.path.join(self.repo, BASELINE)) as f:
             self.assertIn(raised, f.read())
 
-    def test_a_ce_rise_the_next_commit_falls_back_still_needs_its_trailer(self):
-        raised = ROWS.replace("ce\tmodels\t12", "ce\tmodels\t13")
-        self.commit({BASELINE: raised}, "raises models' ce")
+    def test_a_limit_rise_the_next_commit_falls_back_still_needs_its_trailer(self):
+        raised = ROWS.replace("limit\tdatafanout\t15", "limit\tdatafanout\t16")
+        self.commit({BASELINE: raised}, "raises the data fan-out limit")
         head = self.commit({BASELINE: ROWS}, "falls it back")
-        self.assert_fails(ROWS, "no `Coupling: <why>` trailer", "raises models' ce", rng=f"{self.base}..{head}")
+        self.assert_fails(ROWS, "no `Coupling: <why>` trailer", "raises the data fan-out limit", rng=f"{self.base}..{head}")
 
     def test_the_same_rows_exit_0(self):
         done = self.update(ROWS)
