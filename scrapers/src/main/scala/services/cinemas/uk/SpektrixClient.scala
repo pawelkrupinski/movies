@@ -213,7 +213,7 @@ object SpektrixClient {
                              .orElse(event.duration.filter(_ > 0)),
           releaseYear    = year.flatMap(ScraperParse.yearIn),
           countries      = attribute(event.attributes, CountryAttribute).toSeq.flatMap(ScraperParse.listItems),
-          genres         = event.attributes.valuesOf(GenreAttribute).flatMap(ScraperParse.listItems).filterNot(VenueCategory.namesFilm).distinct,
+          genres         = valuesOf(event.attributes, GenreAttribute).flatMap(ScraperParse.listItems).filterNot(VenueCategory.namesFilm).distinct,
           originalTitle  = attribute(event.attributes, OriginalTitleAttribute).map(_.collapsedSpaces)
                              .filterNot(_.equalsIgnoreCase(title))
         ),
@@ -225,8 +225,8 @@ object SpektrixClient {
         director    = names(director),
         showtimes   = showtimes,
         externalIds = event.id.map("spektrix" -> _).toMap,
-        trailerUrl  = event.attributes.valuesOf(TrailerAttribute).find(_.toLowerCase(Locale.ROOT).startsWith("http")),
-        ageRating   = event.attributes.valuesOf(RatingAttribute).flatMap(Bbfc.findFirstIn).headOption.orElse(certificateOf(title))
+        trailerUrl  = valuesOf(event.attributes, TrailerAttribute).find(_.toLowerCase(Locale.ROOT).startsWith("http")),
+        ageRating   = valuesOf(event.attributes, RatingAttribute).flatMap(Bbfc.findFirstIn).headOption.orElse(certificateOf(title))
                         .map(_.toUpperCase(Locale.ROOT))
       )
     }
@@ -262,7 +262,7 @@ object SpektrixClient {
     } yield plan).distinct
   }
 
-  private def venuesNamed(attributes: Attributes): Seq[String] = attributes.valuesOf(VenueAttribute)
+  private def venuesNamed(attributes: Attributes): Seq[String] = valuesOf(attributes, VenueAttribute)
 
   /** The event's name without the building tag a multi-venue box office bills it under:
    *  Gala Durham lists "Verity (15) (Gala)" with `attribute_Sitename: "Gala"`. Left on,
@@ -311,7 +311,11 @@ object SpektrixClient {
     if (director.exists(BareYear.matches) && !year.exists(ScraperParse.yearIn(_).isDefined)) (year, director)
     else (director.filterNot(BareYear.matches), year)
 
-  private def attribute(attributes: Attributes, key: Regex): Option[String] = attributes.valuesOf(key).headOption
+  /** The trimmed, non-blank string values whose key `key` matches whole, in the answer's order. */
+  private def valuesOf(attributes: Attributes, key: Regex): Seq[String] =
+    attributes.texts.collect { case (key(_*), value) if value.trim.nonEmpty => value.trim }
+
+  private def attribute(attributes: Attributes, key: Regex): Option[String] = valuesOf(attributes, key).headOption
 
   /** The minutes a running-time attribute states for the film alone; None when it states anything else (see the
    *  class doc). */
