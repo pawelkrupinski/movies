@@ -111,7 +111,7 @@ in
         The rendered vector configuration, as a VALUE, for tests to read.
 
         NOT SET BY ANYONE -- it is this module's own output, exposed for the same reason
-        `nix/files/reboot-required.sh` is a file rather than an inline activation fragment: so
+        fleetkit's `nix/files/nixos-closure-metrics.sh` is a file rather than an inline activation fragment: so
         something other than the running host can ask it what it says. `test/test_log_fields.sh`
         takes the pod-log transform out of here and runs the REAL vector against it.
 

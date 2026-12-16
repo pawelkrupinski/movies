@@ -22,9 +22,6 @@ class of that failure earlier -- to a laptop, before anything is deployed.
   alertmanager       the same question one step later: given an alert's labels, WHICH RECEIVER
                      does it reach. Routing is first-match-wins, so a misordered route is dead on
                      arrival and reads as correct.
-  reboot-required    the decision behind `nixos_reboot_required`, whose only other test is to
-                     reboot a machine and read a metric afterwards -- which is how it stayed
-                     wrong.
   mongodb off-box    the pull of mongo-1's dumps onto monitoring-1: newest COMPLETED dump only,
                      rotation by count, the metric its alerts read.
   replica-set origin WHICH hosts may CREATE the replica set. `nix eval` proves each host builds;

@@ -165,8 +165,6 @@ SCRIPTS_AFTER_EVAL = (
     Script("bin/deploy preview and stale-tree logic", "test_deploy.py", "  [spec] deploy logic passes", "runs", "echo"),
     # bin/fleet-ssh and bin/fleet_hosts.py, against a fake flake
     Script("fleet-ssh address resolution", "test_fleet_hosts.py", "count", "said", "tail25"),
-    # nixos_reboot_required's decision (nix/files/reboot-required.sh)
-    Script("reboot-required decision", "test_reboot_required.sh", "tail1", "said", "indent"),
     # the heap-dump prune every kinowo pod runs (nix/files/heap-dumps.sh)
     Script("heap-dump budget", "test_heap_dumps.sh", "tail1", "said", "indent"),
     # the off-box copy of mongo-1's dump (nix/files/mongodb-offbox-pull.sh)

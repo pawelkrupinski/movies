@@ -20,8 +20,7 @@
 #     exist and what is each one for", carried in labels rather than in a list somebody maintains.
 #     Three hosts is small enough that this looks pointless and exactly small enough that a fourth
 #     one silently missing from a dashboard would go unnoticed for months.
-#   * THE REBOOT GAUGE, which is the one metric here that is hard to get right and easy to get
-#     wrong -- see its own comment.
+#   * THE REBOOT GAUGE, since 2026-12-16 fleetkit's closure-metrics.nix, shared with bitcashier's fleet.
 #   * node_exporter BOUND TO THE PRIVATE ADDRESS, with the two accommodations that a single-address
 #     bind needs and that cost bitcashier a silent monitoring outage to discover.
 #
@@ -33,12 +32,6 @@
 let
   cfg = config.fleet.observability;
   textfileDir = cfg.textfileDirectory;
-
-  # THE REBOOT DECISION, AS A FILE RATHER THAN A SHELL FRAGMENT. Kept out of the activation script
-  # so it can be run against directories a test controls -- ../../../test/test_reboot_required.sh.
-  # Inline it was only observable by rebooting a machine, which is how it stayed wrong.
-  rebootRequiredScript = pkgs.writeShellScript "reboot-required"
-    (builtins.readFile ../../files/reboot-required.sh);
 
   # WHETHER THERE IS SOMETHING STAGED HERE THAT NOBODY HAS SWITCHED TO, and what this host is
   # actually running. See the unit below for why this is a timer rather than a value baked into
@@ -179,69 +172,6 @@ in
         # TYPE nixos_configuration_revision_info gauge
         nixos_configuration_revision_info{revision="${revision}",role="${config.fleet.role}",env="${config.fleet.environment}",hostname="${config.networking.hostName}"} 1
       '';
-
-    # ---------------------------------------------------------------------------------------------
-    # Does this host owe a reboot?
-    # ---------------------------------------------------------------------------------------------
-    #
-    # THE ONLY METRIC IN THIS FILE THAT IS EASY TO GET WRONG, and the wrong version is the obvious
-    # one. `/run/booted-system != /run/current-system` is NOT this question: a switch replaces the
-    # closure while the machine keeps running the kernel it booted, so those two paths differ after
-    # EVERY switch. Measured on bitcashier on 2026-08-25, seven hosts looked like they owed a reboot
-    # on that test and only four actually did.
-    #
-    # What decides it is the BOOT CHAIN -- kernel, initrd, kernel-modules, systemd. Anything else
-    # differing is ordinary post-switch residue and needs nothing. This is the same four-component
-    # comparison ../../files/nixos-auto-apply.py makes before it refuses to activate, and the two
-    # must stay in step: this one is what an operator sees, that one is what actually blocks.
-    #
-    # WHY AN ACTIVATION SCRIPT AND NOT ANOTHER `environment.etc` ENTRY, which is where the revision
-    # above lives: a closure's store path is a hash of its own contents, so nothing INSIDE it can
-    # name it without defining itself in terms of itself. A revision is an input and can be a
-    # literal; a store path is an output and cannot.
-    #
-    # `$systemConfig` RATHER THAN /run/current-system, deliberately. The activation script is handed
-    # the toplevel being activated, so this records the closure this activation IS -- with no
-    # dependence on whether `switch-to-configuration` has repointed /run/current-system by the time
-    # this runs, which is an ordering detail that would otherwise decide whether the metric is right
-    # or one generation stale.
-    system.activationScripts.closureMetrics = {
-      deps = [ "etc" ];
-      text = ''
-        closureMetricsFile=${textfileDir}/nixos-closure.prom
-        if [ -d ${textfileDir} ]; then
-          running=$(basename "$systemConfig")
-          # `|| echo unknown` used to hide the interesting case: during a boot the readlink does
-          # not resolve, so `basename` returned the literal `booted-system` and published it as a
-          # closure name. Fall back to the closure being activated, which at boot IS what booted.
-          bootedPath=$(readlink -f /run/booted-system 2>/dev/null)
-          if [ -z "$bootedPath" ] || [ ! -e "$bootedPath" ]; then bootedPath="$systemConfig"; fi
-          booted=$(basename "$bootedPath")
-
-          # THE DECISION LIVES IN nix/files/reboot-required.sh, and it moved there because it was
-          # WRONG here in a way this file could not show. Inline, a missing `/run/booted-system`
-          # counted as "differs" -- and that is the normal state during a BOOT, when this very
-          # activation script runs. So every host published `nixos_reboot_required 1` from the
-          # moment it came up and kept it until its next switch: the machine that had just rebooted
-          # was the one the dashboard flagged. See that file for the argument and
-          # test/test_reboot_required.sh for the cases.
-          rebootRequired=$(${rebootRequiredScript} "$(readlink -f /run/booted-system 2>/dev/null)" "$systemConfig")
-
-          cat > "$closureMetricsFile.tmp" <<METRICS
-        # HELP nixos_closure_info The system closure this host is running, as its store path basename
-        # TYPE nixos_closure_info gauge
-        nixos_closure_info{closure="$running",hostname="${config.networking.hostName}"} 1
-        # HELP nixos_booted_closure_info The system closure this host actually BOOTED, which after any switch is normally older
-        # TYPE nixos_booted_closure_info gauge
-        nixos_booted_closure_info{closure="$booted",hostname="${config.networking.hostName}"} 1
-        # HELP nixos_reboot_required 1 when the BOOT CHAIN differs from what is booted -- kernel, initrd, kernel-modules or systemd. Not merely that the closure path changed.
-        # TYPE nixos_reboot_required gauge
-        nixos_reboot_required{hostname="${config.networking.hostName}"} $rebootRequired
-        METRICS
-          mv "$closureMetricsFile.tmp" "$closureMetricsFile"
-        fi
-      '';
-    };
 
     # ---------------------------------------------------------------------------------------------
     # node_exporter, BOUND TO THE PRIVATE ADDRESS AND NOWHERE ELSE

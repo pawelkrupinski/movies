@@ -35,7 +35,6 @@ infra/nix/bin/convert-host	KEEP
 infra/nix/files/heap-dumps.sh	MIGRATE
 infra/nix/files/mongodb-offbox-pull.sh	KEEP
 infra/nix/files/prometheus-reload.sh	KEEP
-infra/nix/files/reboot-required.sh	KEEP
 infra/nix/files/registry-prune.sh	KEEP
 infra/test/fleet-flake.sh	KEEP
 infra/version-dashboard/scripts/service.sh	KEEP

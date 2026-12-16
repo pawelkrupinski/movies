@@ -87,7 +87,6 @@ SCRIPTS: Tuple[Tuple[str, str, str, str, str], ...] = (
     ("test_auto_apply_classify.py", "auto-apply classifier", "  [spec] 2 cases pass", "said", "echo"),
     ("test_deploy.py", "bin/deploy preview and stale-tree logic", "  [spec] deploy logic passes", "runs", "echo"),
     ("test_fleet_hosts.py", "fleet-ssh address resolution", "count", "said", "tail25"),
-    ("test_reboot_required.sh", "reboot-required decision", "tail1", "said", "indent"),
     ("test_heap_dumps.sh", "heap-dump budget", "tail1", "said", "indent"),
     ("test_mongodb_offbox_pull.sh", "mongodb off-box pull", "tail1", "said", "indent"),
 )

@@ -33,6 +33,7 @@
     ./firewall.nix
     # `inputs.fleetkit`: shared with bitcashier's fleet.
     inputs.fleetkit.nixosModules.nix-gc
+    inputs.fleetkit.nixosModules.closure-metrics
     ./container-image-gc.nix
     ./heap-dumps.nix
     ./host-memory.nix
