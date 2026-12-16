@@ -37,7 +37,7 @@ import argparse
 import os
 import subprocess
 import sys
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple
 
 # Its sibling ratchets' bytecode stays out of the checkout: under `python3 -I` (its test's run) PYTHONDONTWRITEBYTECODE
 # is ignored, and their __pycache__ landed in scripts/ci (Order independence #105).
@@ -88,12 +88,23 @@ class RefRenames:
         return self.moves.get(path, path)
 
 
+def untouched_paths(changed_listing: str, tree_listing: str) -> Set[str]:
+    """The paths of a `ls-tree -r --name-only -z` listing that a `diff --name-only -z` listing does not name."""
+    changed = set(changed_listing.split("\0"))
+    return {p for p in tree_listing.split("\0") if p and p not in changed}
+
+
 class Untouched:
     """The sources that exist at `base` and that the range from it to `head` (the working tree when None) never changed."""
 
-    def __init__(self, base: str, head: Optional[str]):
-        changed = set(tool_git.Git.here().text("diff", "--name-only", "-z", base, *([head] if head else [])).split("\0"))
-        self.paths = {p for p in tool_git.Git.here().text("ls-tree", "-r", "--name-only", "-z", base).split("\0") if p and p not in changed}
+    def __init__(self, paths: Set[str]):
+        self.paths = paths
+
+    @classmethod
+    def of(cls, base: str, head: Optional[str]) -> "Untouched":
+        git = tool_git.Git.here()
+        return cls(untouched_paths(git.text("diff", "--name-only", "-z", base, *([head] if head else [])),
+                                   git.text("ls-tree", "-r", "--name-only", "-z", base)))
 
     def holds(self, key: str) -> bool:
         """Whether every source of a quality key (`<path>:<Owner.method>`, `<path>`, `<path>|<path>...`) is untouched."""
@@ -163,8 +174,13 @@ def measured_rows(texts: Dict[str, str], production: Callable[[], Tuple[str, ...
 
 def _measured_rows(files: Dict[str, str]) -> Dict[str, Dict[Tuple[str, str], Any]]:
     """{family: the rows the measure wrote to the given files} (family -> its file; "" for none)."""
-    texts = {family: ci_machine.read_text(path) for family, path in files.items() if path}
+    texts = {family: ci_machine.read_text(path) for family, path in files_named(files).items()}
     return measured_rows(texts, js_quality_ratchet.production_paths)
+
+
+def files_named(files: Mapping[str, str]) -> Dict[str, str]:
+    """The families that have a measured-rows file."""
+    return {family: path for family, path in files.items() if path}
 
 
 def _total(label: str, metric: str, family: str, before: Mapping[str, float], after: Mapping[str, float], old: Any, new: Any, rows: List[Row]
@@ -177,18 +193,25 @@ def _total(label: str, metric: str, family: str, before: Mapping[str, float], af
             over(before, limit_of(old, metric, family)), over(after, limit_of(new, metric, family)), limit_of(new, metric, family), marks)
 
 
-def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, str]] = None):
-    """Every changed row, and per metric (rows, sum, over the limit) before and after. `measure_files`: family -> the file
-    of its measured rows ("" or absent for none): the head side read from those instead of `head`'s baselines."""
-    files = measure_files or {}
-    head_ref = head if not any(files.values()) else None
-    moves, untouched = RefRenames(renames(base, head_ref)), Untouched(base, head_ref)
-    measured = _measured_rows(files)
+def given(measure_files: Optional[Dict[str, str]]) -> Dict[str, str]:
+    return measure_files or {}
+
+
+def head_ref_of(head: Optional[str], files: Mapping[str, str]) -> Optional[str]:
+    """The ref the head side is read from: `head`, or none (the working tree) when the measure's rows files are given."""
+    return None if files_named(files) else head
+
+
+def head_rows(measured: Mapping[str, Dict[Tuple[str, str], Any]], family: str, head: Optional[str], baseline: str) -> Dict[Tuple[str, str], Any]:
+    return measured[family] if family in measured else rows_at(head or "HEAD", baseline, family)
+
+
+def changes(sides: List[Tuple[str, str, str, Any, Any]], moves: RefRenames, untouched: Untouched) -> Tuple[List[Row], List[Any]]:
+    """Every changed row, and per metric (rows, sum, over the limit) before and after, over each metric's
+    (metric, baseline, family, old rows, new rows)."""
     changed: List[Row] = []
     totals = []
-    for metric, baseline, family in METRICS:
-        old = rows_at(base, baseline, family)
-        new = measured[family] if family in measured else rows_at(head or "HEAD", baseline, family)
+    for metric, _baseline, family, old, new in sides:
         before, after = coupling_ratchet.of_kind(old, metric), coupling_ratchet.of_kind(new, metric)
         rows = diff_metric(metric, family, before, after, moves, untouched)
         label = f"{family} {metric}" if ratchet_specs.family_named(family).prefixed else metric
@@ -196,6 +219,18 @@ def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, st
         changed += rows
         totals.append(_total(label, metric, family, before, after, old, new, rows))
     return changed, totals
+
+
+def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, str]] = None):
+    """Every changed row, and per metric (rows, sum, over the limit) before and after. `measure_files`: family -> the file
+    of its measured rows ("" or absent for none): the head side read from those instead of `head`'s baselines."""
+    files = given(measure_files)
+    head_ref = head_ref_of(head, files)
+    moves, untouched = RefRenames(renames(base, head_ref)), Untouched.of(base, head_ref)
+    measured = _measured_rows(files)
+    sides = [(metric, baseline, family, rows_at(base, baseline, family), head_rows(measured, family, head, baseline))
+             for metric, baseline, family in METRICS]
+    return changes(sides, moves, untouched)
 
 
 def show(v) -> str:

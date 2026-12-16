@@ -577,9 +577,6 @@ mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6
 mixed	scripts/ci/pull_pinned_image.py:Docker.call	4
 mixed	scripts/ci/pull_pinned_image.py:pull_and_run	3
 mixed	scripts/ci/quality_metrics.py:send	3
-mixed	scripts/ci/ratchet_diff.py:Untouched.__init__	5
-mixed	scripts/ci/ratchet_diff.py:_measured_rows	3
-mixed	scripts/ci/ratchet_diff.py:collect	8
 mixed	scripts/ci/recording_health.py:_count_responses	3
 mixed	scripts/ci/recording_preflight.py:Preflight.tmdb	3
 mixed	scripts/ci/recording_preflight.py:probe	4

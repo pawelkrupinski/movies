@@ -185,5 +185,23 @@ class RenamesInTest(unittest.TestCase):
         self.assertEqual(ratchet_diff.renames_in([""]), {})
 
 
+class ValuesTest(unittest.TestCase):
+    """What the diff decides over listings and file names handed in: no git, no file."""
+
+    def test_untouched_paths_are_the_tree_less_the_changed(self):
+        import ratchet_diff
+        self.assertEqual({"a", "c"}, ratchet_diff.untouched_paths("b\0", "a\0b\0c\0\0"))
+        self.assertEqual({"a"}, ratchet_diff.Untouched({"a"}).paths)
+        self.assertTrue(ratchet_diff.Untouched({"a", "b"}).holds("a:Owner.m"))
+        self.assertFalse(ratchet_diff.Untouched({"a"}).holds("a|b"))
+
+    def test_the_head_is_the_working_tree_only_when_a_measured_file_is_given(self):
+        import ratchet_diff
+        self.assertEqual("HEAD", ratchet_diff.head_ref_of("HEAD", {"design": ""}))
+        self.assertIsNone(ratchet_diff.head_ref_of("HEAD", {"design": "rows.tsv"}))
+        self.assertEqual({"js": "x"}, ratchet_diff.files_named({"js": "x", "design": ""}))
+        self.assertEqual({}, ratchet_diff.given(None))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -65,7 +65,7 @@ pyright	scripts/ci/landing_check_for_tree.py	9
 pyright	scripts/ci/lint_per_file_check.py	39
 pyright	scripts/ci/lint_reads_trace.py	43
 pyright	scripts/ci/python_floor_lint.py	29
-pyright	scripts/ci/ratchet_diff.py	9
+pyright	scripts/ci/ratchet_diff.py	8
 pyright	scripts/ci/reusable_workflow_inputs.py	30
 pyright	scripts/ci/runner_cache.py	36
 pyright	scripts/ci/script_module.py	4
