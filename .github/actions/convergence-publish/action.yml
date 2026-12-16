@@ -88,7 +88,7 @@ outputs:
     description: >-
       A RECORDING's per-origin health (scripts/ci/recording_health.py): 'false' when an origin refused most of
       what it was asked or vanished from the tree, or the tree could not be judged at all; 'true' when none did;
-      empty when not judged (a hermetic leg, or this run's start or the last manifest unreadable).
+      empty when not judged (a hermetic leg, or this leg's start or the last manifest unreadable).
     value: ${{ steps.health.outputs.healthy }}
   recording-health-unknown:
     description: >-

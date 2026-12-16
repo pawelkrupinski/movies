@@ -11,7 +11,7 @@ It reads a country's enrichment tree AFTER a recording leg has run over it, and 
 origin (the URL's host) — no host lists, no per-site rules:
 
   * a response this recording got is a file under `<host>/...` with an mtime at or after `--since` (the
-    recording run's start; a restored file keeps its archived, older mtime);
+    recording leg's start; a restored file keeps its archived, older mtime);
   * a failure it got is a `.enrichment-cache/**.entry` (FileEnrichmentCacheStore's encoding) whose
     fetchedAt is at or after `--since`. A 404 / 410 is an ANSWER — the URL does not exist, which the
     rating sites' slug probes are told most of the time by design — and counts as one. Anything else

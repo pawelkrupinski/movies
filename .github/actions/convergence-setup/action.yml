@@ -193,6 +193,7 @@ runs:
     # country at 84-434 MB every deploy, when the only copy anyone reads is the newest. A
     # release asset is 2 GB per file, outside the Actions storage quota, comes off the CDN with
     # no tunnel in the path, and `--clobber` replaces it in place.
+    # `tree-restore.started`, which this writes first, is also when a recording leg began: scripts/ci/judge_recording_health.py.
     - name: Fetch the enrichment tree in the background
       if: inputs.replay == 'true'
       shell: bash
