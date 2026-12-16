@@ -17,7 +17,7 @@ from __future__ import annotations
 import hashlib
 import os
 import subprocess
-from typing import Callable, Dict, Optional, Protocol, Sequence
+from typing import Callable, Dict, Protocol, Sequence
 
 from identity_tooling.base import identity_older_refs
 from processes import machine
