@@ -3,25 +3,11 @@
 the frozen rows (a class's fan-out, a package's distance) that carry over to a new name."""
 from __future__ import annotations
 
-import os
 import re
-import sys
 from typing import Dict, List, Optional, Set, Tuple
 
-import ci_machine
-from processes import tool_python
+from coupling_history import History
 from coupling_rows import CLASS_KINDS, LAYERS_PATH, layer_units, moved, package_of
-from trailers import text_at as file_at
-import tool_git
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-# scripts/pure-move-check's code; COUPLING_PURE_MOVE_CHECK names it for a copy of this tool elsewhere (the mutation test's)
-
-
-def pure_move_check() -> str:
-    return (ci_machine.environment().get("COUPLING_PURE_MOVE_CHECK")
-            or os.path.join(os.path.dirname(HERE), "pure_move_check.py"))
-
 
 DECLARES = re.compile(r"\b(?:def|val|var|type|class|object|trait|enum)\s+([A-Za-z_][A-Za-z0-9_]*)")
 MIN_MOVED_MEMBERS = 2
@@ -29,13 +15,12 @@ MIN_MOVED_MEMBERS = 2
 Pairs = Set[Tuple[str, str]]
 
 
-def source_of(rev: str, cls: str) -> Optional[str]:
+def source_of(history: History, rev: str, cls: str) -> Optional[str]:
     """The production Scala file declaring `cls` (its package clauses its package) at `rev`, None for none."""
     pkg, _, simple = cls.rpartition(".")
-    found = ci_machine.run(["git", "grep", "-l", "-E", rf"(class|object|trait|enum)[[:space:]]+{simple}([^[:alnum:]_]|$)",
-                            rev, "--", "*/src/main/*.scala"], capture_output=True).stdout
+    found = history.declaring(rev, simple)
     for path in (line.split(":", 1)[1] for line in found.splitlines() if ":" in line):
-        if ".".join(re.findall(r"^package\s+([\w.]+)", file_at(rev, path), re.M)) == pkg:
+        if ".".join(re.findall(r"^package\s+([\w.]+)", history.file_at(rev, path), re.M)) == pkg:
             return path
     return None
 
@@ -44,9 +29,9 @@ def members(text: str) -> Set[str]:
     return set(DECLARES.findall(text))
 
 
-def name_status_pairs(*args: str) -> List[Tuple[str, str, str]]:
+def name_status_pairs(history: History, *args: str) -> List[Tuple[str, str, str]]:
     """The (status letter, from, to) of each rename (R) or copy (C) in `git diff --name-status <args>`."""
-    status = tool_git.Git.here().text("diff", *args, "--name-status")
+    status = history.name_status(*args)
     return [(cols[0][:1], cols[1], cols[2]) for cols in (line.split("\t") for line in status.splitlines())
             if len(cols) == 3 and cols[0][:1] in "RC"]
 
@@ -55,7 +40,8 @@ class RenameEvidence:
     """What git says a range renamed (A RENAME, the module docstring), read once per range and only when a rename is in
     question: the range's `git diff -M` renames, and the commits scripts/pure-move-check calls PURE."""
 
-    def __init__(self, rng: str):
+    def __init__(self, rng: str, history: History):
+        self.history = history
         self.base, head = rng.split("..", 1)
         self.head = head or "HEAD"
         self.rng = f"{self.base}..{self.head}"
@@ -67,7 +53,7 @@ class RenameEvidence:
 
     def _read(self) -> Tuple[Pairs, Pairs]:
         if self._changes is None:
-            pairs = name_status_pairs("-M", "-C", self.base, self.head)
+            pairs = name_status_pairs(self.history, "-M", "-C", self.base, self.head)
             self._changes = ({(a, b) for s, a, b in pairs if s == "R"}, {(a, b) for _, a, b in pairs})
         return self._changes
 
@@ -79,27 +65,26 @@ class RenameEvidence:
 
     def source(self, rev: str, cls: str) -> Optional[str]:
         if (rev, cls) not in self._sources:
-            self._sources[(rev, cls)] = source_of(rev, cls)
+            self._sources[(rev, cls)] = source_of(self.history, rev, cls)
         return self._sources[(rev, cls)]
 
     def package(self, rev: str, path: str) -> str:
         """The package of source `path` at `rev`, as the ratchet measured it there (its layer table's units)."""
         if rev not in self._units:
-            self._units[rev] = layer_units(file_at(rev, LAYERS_PATH))
+            self._units[rev] = layer_units(self.history.file_at(rev, LAYERS_PATH))
         if (rev, path) not in self._packages:
-            declared = ".".join(re.findall(r"^package\s+([\w.]+)", file_at(rev, path), re.M))
+            declared = ".".join(re.findall(r"^package\s+([\w.]+)", self.history.file_at(rev, path), re.M))
             self._packages[(rev, path)] = package_of(declared + ".X", self._units[rev])
         return self._packages[(rev, path)]
 
     def pure(self, sha: str) -> bool:
         """Whether scripts/pure-move-check calls commit `sha` a PURE MOVE (exit 0; NOT PURE and undecidable are not)."""
         if sha not in self._pure:
-            done = ci_machine.run(tool_python.isolated(pure_move_check(), f"{sha}^..{sha}", "--quiet", python=sys.executable), capture_output=True)
-            self._pure[sha] = done.returncode == 0
+            self._pure[sha] = self.history.pure_move(sha)
         return self._pure[sha]
 
     def commits(self, *paths: str) -> List[str]:
-        return tool_git.Git.here().text("rev-list", "--reverse", self.rng, "--", *paths).split() if paths else []
+        return self.history.commits(self.rng, paths)
 
     def pure_commit(self, origin: str, old: str, new: str) -> str:
         """The commit touching `origin` after which `new` is declared and `old` no longer is, that is a PURE MOVE ("" for none)."""
@@ -127,19 +112,19 @@ class RenameEvidence:
         whatever their fan-out (a piece below the limit is a piece too)."""
         if not origin or not dest:
             return []
-        left = members(file_at(self.base, origin)) - members(file_at(self.head, dest))
-        changed = tool_git.Git.here().text("diff", "--name-only", "--diff-filter=ACMR", "-M", self.base, self.head, "--", "*/src/main/*.scala").split()
+        left = members(self.history.file_at(self.base, origin)) - members(self.history.file_at(self.head, dest))
+        changed = self.history.changed_sources(self.base, self.head)
         out: List[str] = []
         for path in changed:
             if path == dest:
                 continue
-            gained = members(file_at(self.head, path)) - members(file_at(self.base, path))
+            gained = members(self.history.file_at(self.head, path)) - members(self.history.file_at(self.base, path))
             if (origin, path) in self.copies() or len(gained & left) >= MIN_MOVED_MEMBERS:
                 out.append(path)
         return out
 
     def commit_renames(self, sha: str) -> Pairs:
-        return {(a, b) for s, a, b in name_status_pairs("-M", f"{sha}^", sha) if s == "R"}
+        return {(a, b) for s, a, b in name_status_pairs(self.history, "-M", f"{sha}^", sha) if s == "R"}
 
     def package_renamed(self, old: str, new: str) -> str:
         """How the range renamed package `old` to `new` ("" when it did not): every source of `old` git (or a PURE

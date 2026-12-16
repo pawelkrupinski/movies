@@ -30,6 +30,7 @@ import family_flips_report  # noqa: E402
 import family_shards  # noqa: E402
 import recording_health  # noqa: E402
 import coupling_ratchet  # noqa: E402
+import coupling_history  # noqa: E402
 import coupling_renames  # noqa: E402
 import coupling_rows  # noqa: E402
 import coupling_verdicts  # noqa: E402
@@ -238,8 +239,8 @@ class ReadsThroughTheMachine(unittest.TestCase):
     def test_pure_move_lookup_and_source_search_use_the_machine_runner(self) -> None:
         done = SimpleNamespace(stdout="rev:a/src/main/X.scala\n", returncode=0)
         with mock.patch.object(ci_machine, "run", return_value=done), \
-                mock.patch.object(coupling_renames, "file_at", return_value="package a.b\n"):
-            self.assertEqual("a/src/main/X.scala", coupling_renames.source_of("rev", "a.b.X"))
+                mock.patch.object(coupling_history, "text_at", return_value="package a.b\n"):
+            self.assertEqual("a/src/main/X.scala", coupling_renames.source_of(coupling_history.GitHistory(), "rev", "a.b.X"))
 
     def test_precommit_share_runs_commands_through_the_machine(self) -> None:
         with mock.patch.object(ci_machine, "run") as run:

@@ -566,14 +566,6 @@ mixed	scripts/ci/coupling_exemption_history.py:unadmitted_refused	3
 mixed	scripts/ci/coupling_ratchet.py:check	7
 mixed	scripts/ci/coupling_ratchet.py:refs	4
 mixed	scripts/ci/coupling_ratchet.py:split_check	4
-mixed	scripts/ci/coupling_renames.py:RenameEvidence._read	5
-mixed	scripts/ci/coupling_renames.py:RenameEvidence.class_renamed	5
-mixed	scripts/ci/coupling_renames.py:RenameEvidence.commit_renames	3
-mixed	scripts/ci/coupling_renames.py:RenameEvidence.package_renamed	6
-mixed	scripts/ci/coupling_renames.py:RenameEvidence.pure_commit	8
-mixed	scripts/ci/coupling_renames.py:RenameEvidence.split_away	7
-mixed	scripts/ci/coupling_renames.py:name_status_pairs	5
-mixed	scripts/ci/coupling_renames.py:source_of	5
 mixed	scripts/ci/coupling_splits.py:split_credit	9
 mixed	scripts/ci/cross_country.py:jsonl	3
 mixed	scripts/ci/cross_country.py:read_listings	4

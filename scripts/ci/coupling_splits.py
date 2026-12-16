@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 import ci_machine
+from coupling_history import GitHistory, History
 from coupling_renames import MIN_MOVED_MEMBERS, Pairs, members, name_status_pairs, source_of
 from coupling_rows import (DISTANCE_CAP, DISTANCE_SPLIT_TOLERANCE, LAYERS_PATH, REFS_PATH, Fanouts, Rows,
                            layer_units, moved, of_kind, package_of, recorded_refs)
@@ -65,19 +66,19 @@ def resolve(name: str, known: Iterable[str]) -> Optional[str]:
     return same[0] if len(same) == 1 else None
 
 
-def took_over(base: str, head: str, origin: str, piece: str, copies: Pairs) -> Tuple[bool, str]:
+def took_over(history: History, base: str, head: str, origin: str, piece: str, copies: Pairs) -> Tuple[bool, str]:
     """Whether `piece` (at `head`) takes over code of the class whose file at `base` was `origin`: its file a rename or
     copy of `origin` (git's detection over the range), or 2+ members `origin` declared at `base` and no longer does,
     now declared in the piece's file and not before. With why not, when not."""
-    path = source_of(head, piece)
+    path = source_of(history, head, piece)
     if path is None:
         return False, "no source file declares it"
     if path == origin:
         return False, "it lives in the split class's own file: move it to its own, so the move is seen"
     if (origin, path) in copies:
         return True, ""
-    moved_away = members(file_at(base, origin)) - members(file_at(head, origin))
-    taken = (members(file_at(head, path)) - members(file_at(base, path))) & moved_away
+    moved_away = members(history.file_at(base, origin)) - members(history.file_at(head, origin))
+    taken = (members(history.file_at(head, path)) - members(history.file_at(base, path))) & moved_away
     return len(taken) >= MIN_MOVED_MEMBERS, ""
 
 
@@ -85,7 +86,9 @@ class SplitContext:
     """What judging a range's split claims reads: the frozen and measured fan-out rows, the held counts and targets
     (`fanouts`), X's recorded reference sets at the base, git's copies over the range."""
 
-    def __init__(self, rng: str, before: Rows, after: Rows, fanouts: Optional[Fanouts], has_claims: bool):
+    def __init__(self, rng: str, before: Rows, after: Rows, fanouts: Optional[Fanouts], has_claims: bool,
+                 history: History):
+        self.history = history
         self.rng = rng
         self.base, head = rng.split("..", 1)
         self.head = head or "HEAD"
@@ -96,7 +99,7 @@ class SplitContext:
 
     def copies(self) -> Pairs:
         if self._copies is None:
-            self._copies = {(a, b) for _, a, b in name_status_pairs("-M", "-C", self.base, self.head)}
+            self._copies = {(a, b) for _, a, b in name_status_pairs(self.history, "-M", "-C", self.base, self.head)}
         return self._copies
 
     def added(self) -> List[str]:
@@ -111,7 +114,7 @@ class SplitContext:
         why: List[str] = []
         if value >= self.frozen[original]:
             why.append(f"{piece} {value} is not below {original}'s {self.frozen[original]}")
-        ok, because = took_over(self.base, self.head, origin, piece, self.copies()) if origin else (False, "")
+        ok, because = took_over(self.history, self.base, self.head, origin, piece, self.copies()) if origin else (False, "")
         if not ok:
             why.append(f"{piece} takes over none of {original}'s code" + (f" ({because})" if because else ""))
         if piece in self.targets:
@@ -124,7 +127,7 @@ class SplitContext:
         why: List[str] = []
         values: Dict[str, int] = {}
         union: Set[str] = set()
-        origin = source_of(self.base, original)
+        origin = source_of(self.history, self.base, original)
         for piece in pieces:
             problems, value, refs = self.piece_problems(original, piece, origin)
             why += problems
@@ -182,7 +185,7 @@ def split_credit(rng: str, before: Rows, after: Rows, fanouts: Optional[Fanouts]
     docstring, A SPLIT). `claims` judges those splits instead of the range's trailers (`split-check`, before any commit
     carries one); `explain` collects, per claim, what the judgement read."""
     claims = split_claims(rng) if claims is None else claims
-    ctx = SplitContext(rng, before, after, fanouts, bool(claims))
+    ctx = SplitContext(rng, before, after, fanouts, bool(claims), GitHistory())
     admitted: Set[str] = set()
     packages: Set[str] = set()
     notes: List[str] = []

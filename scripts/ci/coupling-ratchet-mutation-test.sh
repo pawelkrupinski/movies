@@ -88,7 +88,7 @@ mutants=(
   'git copy detection is not read @@ if (origin, path) in copies: @@ if False:'
   'moved members are not read @@ return len(taken) >= MIN_MOVED_MEMBERS, "" @@ return False, ""'
   'one shared member is enough @@ MIN_MOVED_MEMBERS = 2 @@ MIN_MOVED_MEMBERS = 1'
-  'members the original keeps count as moved @@ moved_away = members(file_at(base, origin)) - members(file_at(head, origin)) @@ moved_away = members(file_at(base, origin))'
+  'members the original keeps count as moved @@ moved_away = members(history.file_at(base, origin)) - members(history.file_at(head, origin)) @@ moved_away = members(history.file_at(base, origin))'
   'a refused split never fails @@ return bool(refused), split, split_packages @@ return False, split, split_packages'
   'any Coupling trailer claims a split @@ m = SPLIT_TRAILER.match(value) @@ m = re.match(r"(\S+)()", "services.readmodel.ReadModelSweeper") if value else None'
   'a rename is never credited @@ credited[key] = old @@ pass'
@@ -101,7 +101,7 @@ mutants=(
             return None, (f"fanout'
   'a new class beside any vanished one is its rename @@ if (origin, dest) in self.renames(): @@ if True:'
   'a pure commit pairs any two files @@ (was == now or (was, now) in self.commit_renames(sha)) @@ True'
-  'any commit is a pure move @@ self._pure[sha] = done.returncode == 0 @@ self._pure[sha] = True'
+  'any commit is a pure move @@ self._pure[sha] = self.history.pure_move(sha) @@ self._pure[sha] = True'
   'a renamed package takes a fresh ceiling @@ elif old_name is not None and @@ elif False and'
   'a split claim of a rename is judged as a split @@ return bool(targets) and len(named) == 1 @@ return False and len(named) == 1'
 )
@@ -110,7 +110,7 @@ mkdir -p "$work/mutants/lib/processes"
 # the tool's modules and the ones they import, side by side in a directory of each mutant (row parsing is
 # baseline_ratchet.parse_rows, the engine's: mutated by js-quality-ratchet-mutation-test.sh); tool_python is in ../lib/processes
 modules=(coupling_ratchet coupling_rows coupling_violations coupling_growth coupling_exemption_table
-  coupling_exemption_history coupling_reasons coupling_renames coupling_splits coupling_verdicts trailers baseline_ratchet)
+  coupling_exemption_history coupling_history coupling_reasons coupling_renames coupling_splits coupling_verdicts trailers baseline_ratchet)
 cp "$REPO_ROOT/scripts/lib/processes/tool_python.py" "$work/mutants/lib/processes/"
 i=0
 for m in "${mutants[@]}"; do

@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (336)
+## Landing and CI (337)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -109,11 +109,12 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/coupling_exemption_history.py` | The exemption rows commits added, and the trailer that admits them (AN AGENT'S ROW ADDED): the commit's own | `imported` | 1 tool | - | Python |
 | `scripts/ci/coupling_exemption_table.py` | The coupling exemption table as the weekly list reads it (the one exception model's columns, `kind pattern added why | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_growth.py` | How the coupling baseline and the layer table moved between two revisions (coupling_ratchet.py, its module | `imported` | 2 tools | - | Python |
+| `scripts/ci/coupling_history.py` | WHAT GIT SAYS OF A RANGE, for the coupling ratchet's rename and split evidence (coupling_renames.py, coupling_splits.py): a | `imported` | 3 tools | - | Python |
 | `scripts/ci/coupling_ratchet.py` | The coupling ratchet (the pre-push sbt check's coupling step) | `scripts/ci/coupling_ratchet.py` | hook pre-push; agentctl; skill CLAUDE.md; 14 tools | coupling_ratchet_test.py | Python |
 | `scripts/ci/coupling_reasons.py` | THE EXCEPTION TABLES' LEAF. When an exemption's why is no SPECIFIC reason (coupling_ratchet.py, AN AGENT'S ROW ADDED; the | `imported` | 7 tools | - | Python |
-| `scripts/ci/coupling_renames.py` | What git says a range renamed, for the coupling ratchet's RENAME CREDIT (coupling_ratchet.py, A RENAME): the range's | `imported` | 2 tools | - | Python |
+| `scripts/ci/coupling_renames.py` | What git says a range renamed, for the coupling ratchet's RENAME CREDIT (coupling_ratchet.py, A RENAME): the range's | `imported` | 3 tools | coupling_renames_test.py | Python |
 | `scripts/ci/coupling_rows.py` | The coupling ratchet's rows (coupling_ratchet.py, its module docstring): the `kind<TAB>key<TAB>value` rows the | `imported` | 11 tools | - | Python |
-| `scripts/ci/coupling_splits.py` | The coupling ratchet's SPLIT rule (coupling_ratchet.py, A SPLIT): which `Coupling: split of <X>` claims of a range are | `imported` | 1 tool | - | Python |
+| `scripts/ci/coupling_splits.py` | The coupling ratchet's SPLIT rule (coupling_ratchet.py, A SPLIT): which `Coupling: split of <X>` claims of a range are | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_verdicts.py` | Which types the coupling measure calls DATA and which COLLABORATORS, as the ratchet holds them (coupling_ratchet.py, | `imported` | 1 tool | - | Python |
 | `scripts/ci/coupling_violations.py` | The measured rows the coupling ratchet refuses (coupling_ratchet.py, its module docstring): a package cycle edge, a | `imported` | 1 tool | - | Python |
 | `scripts/ci/coursier-forget-errors.sh` | Delete coursier's negative cache records so a retried fetch asks the repository again | `scripts/ci/coursier-forget-errors.sh` | wf main; 2 tools | - | KEEP |
@@ -763,8 +764,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 4 tools | - | Python |
-| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 312 tools | check_test.py | MIGRATE |
-| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 312 tools | check_test.py | Python |
+| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 313 tools | check_test.py | MIGRATE |
+| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 313 tools | check_test.py | Python |
 | `infra/bin/check_gate.py` | The running gate of infra/bin/check: how a step's commands run (from infra/, nix's bin first on their PATH), what a | `imported` | 3 tools | check_gate_test.py | Python |
 | `infra/bin/check_hosts.py` | infra/bin/check's steps that ask the flake about each host: its toplevel derivation, then three questions `nix eval` | `imported` | 1 tool | - | Python |
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
@@ -1013,7 +1014,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/page_tests_local.py` | Page tests, locally: CI's Playwright page-test rows, against a FixtureServerMain in this checkout's kept sbt server. | `scripts/page_tests_local.py` | 1 tool | page_tests_local_test.py | Python |
 | `scripts/pre_push.py` | The pre-push hook's plan modes: which checks, compiles, lints and tests a list of changed paths selects | `python3 scripts/pre_push.py` | hook pre-push; 6 tools | pre_push_test.py | Python |
 | `scripts/pre_push_fixture.py` | The scratch checkout the pre-push hook's black-box tests drive (scripts/pre_push_test.py, pre_push_run_test.py): a git repository holding a copy | `imported` | by hand | - | Python |
-| `scripts/pure-move-check` | The pure move check: whether a range only moves code (files, packages and classes renamed) | `scripts/pure-move-check` | hook pre-push; agentctl; skill CLAUDE.md, identity-investigation, test-layers; 13 tools | pure_move_check_test.py | KEEP |
+| `scripts/pure-move-check` | The pure move check: whether a range only moves code (files, packages and classes renamed) | `scripts/pure-move-check` | hook pre-push; agentctl; skill CLAUDE.md, identity-investigation, test-layers; 14 tools | pure_move_check_test.py | KEEP |
 | `scripts/pure_move_check.py` | THE PURE MOVE CHECK: whether <base>..<head> only moves code -- files renamed, packages and classes renamed -- so no | `scripts/pure_move_check.py` | skill identity-investigation; 12 tools | pure_move_check_test.py | Python |
 | `scripts/pure_move_compare.py` | THE PURE MOVE CHECK'S COMPARISON (scripts/pure_move_check.py): one changed file, old side against new, as findings -- | `imported` | 1 tool | - | Python |
 | `scripts/pure_move_git.py` | THE PURE MOVE CHECK'S GIT (scripts/pure_move_check.py): one `git` call that refuses with `Undecidable`, and `rev:path` | `imported` | 9 tools | - | Python |
