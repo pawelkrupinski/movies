@@ -34,6 +34,12 @@ private[movies] final class WholeRecordUpsert(
   val logger:          play.api.Logger
 ) {
 
+  /** What an update from `before` to `after` writes under this store's split — see [[UpdatePlan.between]]. */
+  def planUpdate(before: MovieRecord, after: MovieRecord): UpdatePlan = UpdatePlan.between(screenings, slots, slotsForStorage, before, after)
+
+  /** The side-collection deltas of `plan`, once its row is known present, every row stamped `at`. */
+  def applySideWrites(plan: UpdatePlan, id: FilmId, at: java.time.Instant): WriteOutcome = plan.applySideWrites(id, screenings, slots, at)
+
   /** Replace the stored row `id` with `merged` when it is still the document `asRead`, never inserting: false when it
    *  changed since (or is gone) — [[tools.MongoGuard.replaceIfUnchanged]] over this upsert's `movies` and stamps. */
   def replaceIfUnchanged(id: String, key: String, merged: MovieRecord, asRead: org.bson.BsonDocument, at: java.time.Instant): Boolean =
