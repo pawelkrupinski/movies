@@ -140,6 +140,42 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     reads.get shouldBe 1
   }
 
+  /** A store of `held` documents of every kind that logs each `get` and `answers` it is asked, with the ids. */
+  private final class LoggedDocuments(held: Map[String, BsonDocument], log: scala.collection.mutable.ArrayBuffer[String], name: String)
+      extends services.tmdb.TmdbDocuments {
+    def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = { log += s"$name.get ${ids.mkString(",")}"; held.filter(d => ids.contains(d._1)) }
+    override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
+      log += s"$name.answers ${ids.mkString(",")}"; held.filter(d => ids.contains(d._1))
+    }
+    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = log += s"$name.put ${docs.map(_._1).mkString(",")}"
+  }
+  private def tagged(tag: String) = new BsonDocument("from", new BsonString(tag))
+
+  "the layered store" should "ask `over` first and `under` only for what `over` lacks, on every kind of read, and write to `under` alone" in {
+    val log     = scala.collection.mutable.ArrayBuffer.empty[String]
+    val layered = new WhatIfAnswers.Layered(new LoggedDocuments(Map("1" -> tagged("over")), log, "over"),
+      new LoggedDocuments(Map("1" -> tagged("under"), "2" -> tagged("under")), log, "under"))
+    def fromOf(read: Map[String, BsonDocument]) = read.map { case (id, d) => id -> d.getString("from").getValue }
+    fromOf(layered.get(TmdbKind.Query, Seq("1", "2"))) shouldBe Map("1" -> "over", "2" -> "under")
+    fromOf(layered.answers(TmdbKind.Query, Seq("1", "2"))) shouldBe Map("1" -> "over", "2" -> "under")
+    fromOf(layered.answersReadThrough(TmdbKind.Query, Seq("1", "2"))) shouldBe Map("1" -> "over", "2" -> "under")
+    layered.filmHits(Seq("1", "2")) shouldBe empty
+    layered.put(TmdbKind.Query, Seq("3" -> tagged("new")))
+    log.toSeq shouldBe Seq("over.get 1,2", "under.get 2", "over.answers 1,2", "under.answers 2", "over.answers 1,2", "under.answers 2",
+      "over.answers 1,2", "under.answers 2", "under.put 3")
+  }
+
+  "the memoised mirror" should "serve every kind of read from what it holds, reading `inner` only for the ids it has not seen" in {
+    val log   = scala.collection.mutable.ArrayBuffer.empty[String]
+    val memo  = new WhatIfAnswers.Memoised(new LoggedDocuments(Map("1" -> tagged("inner")), log, "inner"), () => ())
+    memo.get(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
+    memo.answers(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
+    memo.answersReadThrough(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
+    memo.filmHits(Seq("1")) shouldBe empty
+    memo.get(TmdbKind.Query, Seq("1", "3")).keySet shouldBe Set("1")
+    log.toSeq shouldBe Seq("inner.get 1,2", "inner.get 1", "inner.get 3")
+  }
+
   "a mirror read" should "be asked again when it times out, and the timeout thrown once it keeps timing out" in {
     val tries = new java.util.concurrent.atomic.AtomicInteger
     WhatIfAnswers.patient(() => (), times = 3) {
