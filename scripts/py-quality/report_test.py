@@ -113,13 +113,15 @@ class ReportTest(cli_harness.ToolCase):
         self.assertEqual(0, done.code, done.output)
         self.assertIn("py quality: within", done.output)
 
-    def test_a_new_function_past_a_limit_fails_and_update_records_it(self) -> None:
+    def test_a_new_function_past_a_limit_fails_update_refuses_it_and_a_kept_row_admits_it(self) -> None:
+        """THE NEW-CODE RULE (2026-12-16): no trailer and no --update records a new row; a dated quality-exceptions row keeps it."""
         self.files({"scripts/ci/hairy.py": HAIRY})
         self.assert_check_fails("cognitive scripts/ci/hairy.py:hairy: 12, past the limit 10 (no baseline row)")
         updated = self.report("--update")
-        self.assertEqual(1, updated.code)  # recorded, but a rise: said, and exit 1
-        self.assertIn("cognitive scripts/ci/hairy.py:hairy raised <=10 -> 12", updated.output)
-        self.assertIn("cognitive\tscripts/ci/hairy.py:hairy\t12\n", self.baseline())
+        self.assertEqual(1, updated.code)
+        self.assertIn("refusing to record a rise", updated.output)
+        self.assertNotIn("scripts/ci/hairy.py:hairy", self.baseline())
+        self.files({"test/resources/quality-exceptions.tsv": "cognitive\tscripts/ci/hairy.py:hairy\t2026-12-16\tstate machine: the fake tool's one table of parser states, kept whole\t12\n"})
         self.assertEqual(0, self.report("--check").code)
 
     def test_a_clone_and_a_cycle_fail_and_fan_out_is_the_design_rules(self) -> None:
@@ -160,15 +162,12 @@ class ReportTest(cli_harness.ToolCase):
         self.assert_check_fails("pyright scripts/ci/tool: 1, past the limit 0")
         self.assertFalse(os.path.exists(os.path.join(self.root, "scripts/ci/tool.extensionless.py")))
 
-    def test_a_raised_pyright_row_lands_only_with_a_typing_trailer(self) -> None:
+    def test_a_raised_pyright_row_is_refused_even_with_a_typing_trailer(self) -> None:
         self.files({"scripts/ci/plain.py": SIMPLE + "y = 2  # type-error\n"})
-        self.report("--update")
-        self.commit("an untyped line")
-        base = self.git(self.root, "rev-parse", "HEAD~1")
-        self.assert_check_fails_range(f"{base}..HEAD", "no `Typing: <why>` trailer")
-        self.git(self.root, "commit", "-q", "--amend", "-m", "an untyped line\n\nTyping: the fake's one error")
-        done = self.report("--check", "--range", f"{base}..HEAD")
-        self.assertEqual(0, done.code, done.output)
+        base = self.git(self.root, "rev-parse", "HEAD")
+        self.write("checkout/test/resources/py-quality-baseline.tsv", self.baseline() + "pyright\tscripts/ci/plain.py\t1\n")
+        self.commit("an untyped line\n\nTyping: the fake's one error")
+        self.assert_check_fails_range(f"{base}..HEAD", "no trailer admits a rise")
 
     def test_a_non_annotation_error_is_refused_even_with_a_typing_trailer(self) -> None:
         self.files({"scripts/ci/plain.py": SIMPLE + "y = 2  # type-error-other\n"})
@@ -189,9 +188,8 @@ class ReportTest(cli_harness.ToolCase):
 
     def test_annotation_debt_still_falls_and_is_recorded_normally(self) -> None:
         self.files({"scripts/ci/plain.py": SIMPLE + "a = 1  # type-error\nb = 2  # type-error\n"})
-        self.assertEqual(1, self.report("--update").code)  # a rise: recorded, said (it needs `Typing:`)
-        self.assertIn("pyright\tscripts/ci/plain.py\t2\n", self.baseline())
-        self.commit("two untyped lines\n\nTyping: the fake's two errors")
+        self.write("checkout/test/resources/py-quality-baseline.tsv", self.baseline() + "pyright\tscripts/ci/plain.py\t2\n")
+        self.commit("two untyped lines, frozen")
         self.files({"scripts/ci/plain.py": SIMPLE + "a = 1  # type-error\n"})
         self.assert_check_fails("pyright scripts/ci/plain.py 2 -> 1")  # a fall unrecorded: refused
         self.assertEqual(0, self.report("--update").code)  # a fall needs no trailer
@@ -201,7 +199,7 @@ class ReportTest(cli_harness.ToolCase):
     def test_a_migrated_tools_row_is_refused_even_recorded_under_its_trailer(self) -> None:
         # an old file with its frozen row, which the migrated tool calls: still admitted by its row
         self.files({"scripts/old.py": HAIRY})
-        self.report("--update")
+        self.write("checkout/test/resources/py-quality-baseline.tsv", self.baseline() + "cognitive\tscripts/old.py:hairy\t12\n")
         self.commit("the old code, frozen")
         base = self.git(self.root, "rev-parse", "HEAD")
         self.files({
@@ -209,17 +207,15 @@ class ReportTest(cli_harness.ToolCase):
             "scripts/tool": '#!/bin/sh\nexec python3 "$(dirname "$0")/tool_cli.py" "$@"\n',
             "scripts/tool_cli.py": "import old\nimport tool_part\n",
             "scripts/tool_part.py": HAIRY.replace("hairy", "part"),
-            "scripts/unlisted.py": HAIRY.replace("hairy", "other"),
         })
-        self.report("--update")
-        self.commit("a migrated tool past a limit\n\nComplexity: recorded, as an unlisted tool could be")
+        self.write("checkout/test/resources/py-quality-baseline.tsv", self.baseline() + "cognitive\tscripts/tool_part.py:part\t12\n")
+        self.commit("a migrated tool past a limit\n\nComplexity: recorded by hand, as no trailer admits")
         done = self.report("--check", "--range", f"{base}..HEAD")
         self.assertEqual(1, done.code, done.output)
         refused = done.output.split("where no row is admitted:", 1)[1]
         self.assertIn("cognitive scripts/tool_part.py:part: 12, past the limit 10", refused)
         self.assertIn("migrated tools stay under the bar — split it", refused)
         self.assertNotIn("old.py", refused)       # not new: the tool's old code keeps its row
-        self.assertNotIn("unlisted.py", refused)  # no listed tool reaches it: its trailer admits it
         self.files({"scripts/tool_part.py": SIMPLE})
         self.report("--update")
         self.commit("split")

@@ -216,8 +216,7 @@ class CommandLineTest(cli_harness.ToolCase):
         done = self.run_tool("--check", "--root", root, "--range", "HEAD~1..HEAD", "--range", "HEAD..HEAD",
                              env=self.tool_env(FAKE_OVER_LIMIT=LIMITS + PAST))
         self.assertEqual(1, done.code, done.output)
-        self.assertIn("BASELINE GREW in HEAD~1..HEAD (cognitive, cyclomatic, inner-defs) with no `Complexity: <why>`",
-                      done.output)
+        self.assertIn("HEAD~1..HEAD: cognitive", done.output)  # an unadmitted rise, named with its range (2026-12-16)
 
     def test_update_rewrites_the_root_s_baseline_from_the_measure(self) -> None:
         self.install_tools()
