@@ -122,7 +122,6 @@ import ci_machine  # noqa: E402
 import trailers  # noqa: E402
 import coupling_reasons  # noqa: E402
 from coupling_growth import DISTANCE_CUT, EDGE_KINDS, EDGE_LINES, edge_refusals, falls, frozen_growth, growth, loosening  # noqa: E402
-from coupling_history import GitHistory  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, LAYERS_PATH,  # noqa: E402
                            REFS_PATH, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
@@ -154,7 +153,7 @@ def renames_of(ranges: List[str], current: Rows, baseline: Rows) -> Tuple[Rename
     refused: List[str] = []
     for rng in ranges:
         before = parse(file_at(rng.split("..")[0], BASELINE_PATH))
-        evidence = RenameEvidence(rng, GitHistory())
+        evidence = RenameEvidence.of_git(rng)
         for kind, _, _ in FROZEN:
             for after in (current, baseline):
                 credited, n, r = rename_credit(kind, of_kind(before, kind), of_kind(after, kind), evidence)

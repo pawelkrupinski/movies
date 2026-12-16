@@ -109,7 +109,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/coupling_exemption_history.py` | The exemption rows commits added, and the trailer that admits them (AN AGENT'S ROW ADDED): the commit's own | `imported` | 1 tool | - | Python |
 | `scripts/ci/coupling_exemption_table.py` | The coupling exemption table as the weekly list reads it (the one exception model's columns, `kind pattern added why | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_growth.py` | How the coupling baseline and the layer table moved between two revisions (coupling_ratchet.py, its module | `imported` | 2 tools | - | Python |
-| `scripts/ci/coupling_history.py` | WHAT GIT SAYS OF A RANGE, for the coupling ratchet's rename and split evidence (coupling_renames.py, coupling_splits.py): a | `imported` | 3 tools | - | Python |
+| `scripts/ci/coupling_history.py` | WHAT GIT SAYS OF A RANGE, for the coupling ratchet's rename and split evidence (coupling_renames.py, coupling_splits.py): a | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_ratchet.py` | The coupling ratchet (the pre-push sbt check's coupling step) | `scripts/ci/coupling_ratchet.py` | hook pre-push; agentctl; skill CLAUDE.md; 14 tools | coupling_ratchet_test.py | Python |
 | `scripts/ci/coupling_reasons.py` | THE EXCEPTION TABLES' LEAF. When an exemption's why is no SPECIFIC reason (coupling_ratchet.py, AN AGENT'S ROW ADDED; the | `imported` | 7 tools | - | Python |
 | `scripts/ci/coupling_renames.py` | What git says a range renamed, for the coupling ratchet's RENAME CREDIT (coupling_ratchet.py, A RENAME): the range's | `imported` | 3 tools | coupling_renames_test.py | Python |

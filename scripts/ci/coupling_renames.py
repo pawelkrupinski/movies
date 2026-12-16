@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
-from coupling_history import History
+from coupling_history import GitHistory, History
 from coupling_rows import CLASS_KINDS, LAYERS_PATH, layer_units, moved, package_of
 
 DECLARES = re.compile(r"\b(?:def|val|var|type|class|object|trait|enum)\s+([A-Za-z_][A-Za-z0-9_]*)")
@@ -50,6 +50,11 @@ class RenameEvidence:
         self._sources: Dict[Tuple[str, str], Optional[str]] = {}
         self._packages: Dict[Tuple[str, str], str] = {}
         self._units: Dict[str, Set[str]] = {}
+
+    @classmethod
+    def of_git(cls, rng: str) -> "RenameEvidence":
+        """The evidence of `rng` as this checkout's git tells it."""
+        return cls(rng, GitHistory())
 
     def _read(self) -> Tuple[Pairs, Pairs]:
         if self._changes is None:

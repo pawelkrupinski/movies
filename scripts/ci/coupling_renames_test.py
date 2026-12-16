@@ -8,8 +8,8 @@ import sys
 import unittest
 from typing import Dict, List, Sequence, Set
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 from coupling_renames import RenameEvidence, members, rename_credit, source_of  # noqa: E402
 
 LAYERS = "layer\tservices\t3\nlayer\tmodels\t1\n"
