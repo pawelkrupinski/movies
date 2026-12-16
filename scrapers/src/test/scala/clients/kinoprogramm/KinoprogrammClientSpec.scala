@@ -1,12 +1,12 @@
 package clients.kinoprogramm
 
-import clients.tools.{FakeHttpFetch, FixtureFile, WebediaVenues, WriteKinoprogramm}
+import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch, WebediaVenues, WriteKinoprogramm}
 import models.{Cinema, GermanRoster, WebediaTheaterId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.KinoprogrammClient
-import tools.{GetOnlyHttpFetch, RequestJournal}
+import tools.{GetOnlyHttpFetch, HttpFetch, RequestJournal}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -123,22 +123,22 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
     cineStar.foreach(m => m.showtimes.map(_.dateTime) shouldBe m.showtimes.map(_.dateTime).sorted)
   }
 
+  /** `real`, except the page of today's programme, which `edit` rewrites: a recorded page bent into the shape under test. */
+  private def withTodayPage(real: HttpFetch)(edit: String => String): HttpFetch = new ScriptedByUrlHttpFetch(url => {
+    val page = real.get(url)
+    if (url.endsWith(s"datum=$Today")) edit(page) else page
+  })
+
   // Two films can share a title (a remake, a re-release) and each has its own page;
   // merged by title they would read as one film with the other's showtimes.
   it should "keep two films that share a title apart, by their own pages" in {
     val real = new FakeHttpFetch("kinoprogramm")
-    val twinned = new GetOnlyHttpFetch {
-      def get(url: String): String = {
-        val page = real.get(url)
-        if (!url.endsWith(s"datum=$Today")) page
-        else {
-          val start   = page.indexOf("<article ")
-          val article = page.substring(start, page.indexOf("</article>", start) + "</article>".length)
-          val filmId  = """id="film-(\d+)"""".r.findFirstMatchIn(article).get.group(1)
-          val twin    = article.replace(s"-$filmId", "-999999")
-          page.substring(0, start) + twin + page.substring(start)
-        }
-      }
+    val twinned = withTodayPage(real) { page =>
+      val start   = page.indexOf("<article ")
+      val article = page.substring(start, page.indexOf("</article>", start) + "</article>".length)
+      val filmId  = """id="film-(\d+)"""".r.findFirstMatchIn(article).get.group(1)
+      val twin    = article.replace(s"-$filmId", "-999999")
+      page.substring(0, start) + twin + page.substring(start)
     }
     val movies = new KinoprogrammClient(twinned, paths("A0738"), cinema("A0738"), today = Today, filmPages = filmPages).fetch()
     val title  = movies.groupBy(_.movie.title).collectFirst { case (t, same) if same.size == 2 => t }
@@ -151,17 +151,11 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   // could only render as a card nothing resolves — the non-film event filter drops it.
   it should "drop a Sneak Preview, which names no film" in {
     val real = new FakeHttpFetch("kinoprogramm")
-    val sneaky = new GetOnlyHttpFetch {
-      def get(url: String): String = {
-        val page = real.get(url)
-        if (!url.endsWith(s"datum=$Today")) page
-        else {
-          val doc = org.jsoup.Jsoup.parse(page)
-          import scala.jdk.CollectionConverters._
-          doc.selectFirst("article[data-kino-week-film]").select("a[href]").asScala.find(_.text.trim.nonEmpty).get.text("Sneak Preview")
-          doc.outerHtml
-        }
-      }
+    val sneaky = withTodayPage(real) { page =>
+      val doc = org.jsoup.Jsoup.parse(page)
+      import scala.jdk.CollectionConverters._
+      doc.selectFirst("article[data-kino-week-film]").select("a[href]").asScala.find(_.text.trim.nonEmpty).get.text("Sneak Preview")
+      doc.outerHtml
     }
     val movies = new KinoprogrammClient(sneaky, paths("A0738"), cinema("A0738"), today = Today, filmPages = filmPages).fetch()
     movies.map(_.movie.title) should not contain "Sneak Preview"
