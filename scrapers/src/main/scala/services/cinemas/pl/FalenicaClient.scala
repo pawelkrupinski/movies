@@ -126,6 +126,6 @@ class FalenicaClient(http: HttpFetch
       val date = Option(row.selectFirst("div.entry-terms__date")).map(_.text.trim).flatMap(ScrapeDates.parseDate)
       val time = Option(row.selectFirst("div.entry-terms__time")).map(_.text.trim).flatMap(ScrapeClock.parseHHmm)
       val booking = Option(row.selectFirst("div.entry-terms__cta a[href]")).map(_.attr("href")).filter(_.nonEmpty)
-      for { d <- date; t <- time } yield Showtime(d.atTime(t), booking, None, Nil)
+      Showtime.at(date, time, booking)
     }
 }

@@ -92,4 +92,13 @@ class ShowtimeSpec extends AnyFlatSpec with Matchers {
     Showtime.commonUrlPrefix(urls) shouldBe "https://kino.example/"
     urls.map(_.withUrlPrefix(Showtime.commonUrlPrefix(urls))).flatMap(_.bookingUrl) shouldBe urls.flatMap(_.bookingUrl)
   }
+
+  "a showtime of parts" should "need both the day and the time, and keep the booking link" in {
+    val day  = java.time.LocalDate.of(2026, 12, 5)
+    val time = java.time.LocalTime.of(19, 30)
+    Showtime.at(Some(day), Some(time), Some("https://kino.example/b")) shouldBe Some(Showtime(day.atTime(time), Some("https://kino.example/b")))
+    Showtime.at(Some(day), Some(time), None) shouldBe Some(Showtime(day.atTime(time), None))
+    Showtime.at(None, Some(time), None) shouldBe None
+    Showtime.at(Some(day), None, None) shouldBe None
+  }
 }

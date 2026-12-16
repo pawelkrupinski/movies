@@ -25,7 +25,12 @@ class BridlingtonForumClientSpec extends AnyFlatSpec with Matchers with OptionVa
   private val asked = http.asked
   protected val films: Seq[CinemaMovie] = new BridlingtonForumClient(http, "https://www.bridforum.com", UkRoster("ForumBridlington"), () => at).fetch()
 
-  "the Forum Bridlington" should "read its cinema page, the box office's start page once and the page of each film on sale, never a request for a day" in {
+  "the Forum Bridlington" should "fetch from its own site and the box office's" in {
+    new BridlingtonForumClient(http, "https://www.bridforum.com", UkRoster("ForumBridlington"), () => at).scrapeHosts shouldBe
+      Set("www.bridforum.com", "eu.internet-ticketing.com")
+  }
+
+  it should "read its cinema page, the box office's start page once and the page of each film on sale, never a request for a day" in {
     val requests = asked.asScala.toSeq
     requests.take(2) shouldBe Seq("https://www.bridforum.com/cinema", "https://eu.internet-ticketing.com/sales/FORBRI/start")
     requests.drop(2) should contain theSameElementsAs Seq("hexed-pg", "ebenezer-pg", "dune-part-3-12a", "cbebbies-panto-2026-treasure-island-u").map("https://www.bridforum.com/movies/" + _)

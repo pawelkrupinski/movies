@@ -53,7 +53,11 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private def film(films: Seq[CinemaMovie], title: String) = films.find(_.movie.title == title).value
 
-  "a venue's scrape" should "be two requests, the second asking every day the first listed, and name the venue's site" in {
+  "a venue's scrape" should "fetch from the venue's own site and the platform's API" in {
+    blyth(blythApi).scrapeHosts shouldBe Set("www.marketpavilion.co.uk", "api-uk.indy.systems")
+  }
+
+  it should "be two requests, the second asking every day the first listed, and name the venue's site" in {
     blythApi.requests should have size 2
     blythApi.requests.foreach { ask =>
       ask.url shouldBe "https://api-uk.indy.systems/graphql"

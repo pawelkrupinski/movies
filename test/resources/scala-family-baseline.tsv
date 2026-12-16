@@ -27,7 +27,7 @@ family	services.attempts.EnrichmentAttemptReader	0
 family	services.auth.OauthProvider	0
 family	services.cadence.RatingCadenceReader	0
 family	services.cinemas.common.BookedScreening	0
-family	services.cinemas.common.CinemaScraper	4
+family	services.cinemas.common.CinemaScraper	2
 family	services.cinemas.common.PageReader	0
 family	services.enrichment.CacheRefresher	0
 family	services.enrichment.OmdbAttemptStore	0
@@ -76,7 +76,6 @@ family	tools.ServedPageSuite	10
 family	tools.StampedRows	0
 family	tools.Stoppable	0
 family	tools.TickRecorder	0
-family-clones	services.cinemas.common.CinemaScraper	2
 family-clones	services.identity.VenuePages	1
 family-clones	tools.HttpFetch	2
 family-bypass	services.cinemas.common.CinemaScraper	1

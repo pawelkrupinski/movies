@@ -4,7 +4,6 @@ import java.time.{Instant, LocalDate}
 
 import models.*
 import play.api.libs.json.Json
-import services.cinemas.common.CinemaScraper
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -31,7 +30,7 @@ class IndyClient(
   clock:    () => Instant
 ) extends OriginSiteClient(source, origin, venue, clock) {
 
-  override def scrapeHosts: Set[String] = super.scrapeHosts ++ CinemaScraper.hostsOf(IndyClient.Api)
+  override protected def otherSites: Seq[String] = Seq(IndyClient.Api)
 
   protected def films(today: LocalDate): Seq[CinemaMovie] = {
     val days = IndyShowingsParser.days(ask(IndyShowingsParser.DaysQuery))

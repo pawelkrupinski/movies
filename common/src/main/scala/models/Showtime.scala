@@ -137,6 +137,10 @@ object Showtime {
             format: List[String] = Nil): Showtime =
     new Showtime(dateTime, null, if (bookingUrl == null || bookingUrl.isEmpty) null else bookingUrl, room, format)
 
+  /** The showtime a page states by a date, a time and a booking link: none unless it states both the day and the time. */
+  def at(date: Option[java.time.LocalDate], time: Option[java.time.LocalTime], bookingUrl: Option[String]): Option[Showtime] =
+    for { d <- date; t <- time } yield Showtime(d.atTime(t), bookingUrl)
+
   /** A showtime as a row stores it: its URL split at `prefix`, the row's `bookingUrlPrefix`, with
    *  `rest` after it. A null `prefix` — the row's not read yet — leaves it [[Showtime.awaitsRowPrefix]]. */
   def stored(dateTime: LocalDateTime, prefix: String, rest: String, room: Option[String], format: List[String]): Showtime =

@@ -4,7 +4,6 @@ import java.time.{Instant, LocalDate, LocalDateTime}
 
 import models.*
 import services.cinemas.common.{BookedScreening, ScrapeHorizon, SlotsToMovies}
-import services.cinemas.common.CinemaScraper
 import services.cinemas.uk.HailshamPavilionParser.{Card, EventPage}
 import tools.{HttpFetch, HttpRead}
 
@@ -24,7 +23,7 @@ class HailshamPavilionClient(
   clock:  () => Instant
 ) extends OriginSiteClient(source, origin, venue, clock) {
 
-  override def scrapeHosts: Set[String] = super.scrapeHosts ++ CinemaScraper.hostsOf(TicketTailorPages.Origin)
+  override protected def otherSites: Seq[String] = Seq(TicketTailorPages.Origin)
 
   private final case class Slot(event: EventPage, dateTime: LocalDateTime, booking: Option[String], format: List[String]) extends BookedScreening
 

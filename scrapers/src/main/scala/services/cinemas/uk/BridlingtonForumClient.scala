@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.CinemaScraper
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -22,7 +21,7 @@ class BridlingtonForumClient(
   clock:  () => Instant
 ) extends OriginSiteClient(source, origin, venue, clock) {
 
-  override def scrapeHosts: Set[String] = super.scrapeHosts ++ CinemaScraper.hostsOf(BridlingtonForumClient.BoxOffice)
+  override protected def otherSites: Seq[String] = Seq(BridlingtonForumClient.BoxOffice)
 
   protected def films(today: LocalDate): Seq[CinemaMovie] = {
     val cards    = BridlingtonForumParser.cards(page("/cinema"), base)

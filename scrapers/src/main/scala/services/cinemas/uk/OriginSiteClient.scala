@@ -37,7 +37,10 @@ trait OriginSiteReads(protected val http: HttpFetch, origin: String) extends Cin
 
   protected val base: String = origin.stripSuffix("/")
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(base)
+  /** Other sites the scrape reads besides the venue's own (a ticketing API, a box office), whose hosts it may fetch. */
+  protected def otherSites: Seq[String] = Nil
+
+  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(base +: otherSites*)
 
   override def sourceUrl: Option[String] = Some(base + "/")
 

@@ -40,7 +40,7 @@ class SwitClient(http: HttpFetch) extends SingleSiteScraper {
       val time = Option(a.selectFirst("span.cks-st-time")).map(_.text.trim)
         .flatMap(ScrapeClock.parseHHmm)
       val booking = Option(a.attr("href")).filter(_.nonEmpty)
-      for { d <- date; t <- time } yield Showtime(d.atTime(t), booking, None, Nil)
+      Showtime.at(date, time, booking)
     }.distinctBy(s => (s.dateTime, s.bookingUrl)).sortBy(_.dateTime)
 
     title.filter(_ => showtimes.nonEmpty).map { t =>
