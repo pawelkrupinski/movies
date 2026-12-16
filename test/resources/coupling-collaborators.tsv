@@ -2357,6 +2357,7 @@ services.movies.StreamingScreeningsCodec	collaborator
 services.movies.StreamingSlotCodec	collaborator
 services.movies.UnscreenedCleanup	collaborator
 services.movies.UpdatePlan	collaborator
+services.movies.UpdateSides	collaborator
 services.movies.UpsertGate	data
 services.movies.UpsertLanding	data
 services.movies.VenuePageFacts	collaborator
