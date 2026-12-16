@@ -5,7 +5,6 @@ library it still shares with the other identity tools (scripts/identity-tools, t
 of git and of scripts/identity_what_if.py."""
 from __future__ import annotations
 
-import hashlib
 import os
 import sys
 from typing import Callable, Dict, List, Optional, Sequence
@@ -17,6 +16,7 @@ from processes import tool_python  # noqa: E402
 from processes import tool_shell  # noqa: E402
 from harness import tooling_closure  # noqa: E402
 from seams import tool_files  # noqa: E402
+from identity_tooling.cache.identity_trees import tools_hash as tools_hash  # noqa: E402 (the what-if's flow and verdict import it from here)
 from identity_tooling.ci.identity_kept_jvms import alive as alive  # noqa: E402 (identity_what_if_cli_mirror's, _sides')
 from identity_what_if_cli_options import Options  # noqa: E402
 
@@ -53,18 +53,6 @@ class Exit(BaseException):
     def __init__(self, code: int) -> None:
         super().__init__(code)
         self.code = code
-
-
-def tools_hash(files: tool_files.Files, repo: str, names: Sequence[str]) -> str:
-    """scripts/identity-tools's identity_tools_hash: each file's name and contents (nothing for a missing one), 12 hex."""
-    digest = hashlib.sha1()
-    for name in names:
-        digest.update(name.encode() + b"\n")
-        try:
-            digest.update(files.read_bytes(os.path.join(repo, name)))
-        except OSError:
-            pass
-    return digest.hexdigest()[:12]
 
 
 def lines_of(files: tool_files.Files, path: str) -> List[str]:

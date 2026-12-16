@@ -69,6 +69,8 @@ class Disk(Protocol):
 
     def mtime(self, path: str) -> float: ...                               # FileNotFoundError
 
+    def touch(self, path: str) -> None: ...                                # its modification time now; FileNotFoundError
+
     def rename(self, source: str, target: str) -> None: ...                # OSError; never onto a filled directory
 
     def move(self, source: str, target: str) -> None: ...                  # as `mv`: a rename, a copy then removal across devices; OSError
@@ -131,6 +133,9 @@ class LocalDisk:
 
     def mtime(self, path: str) -> float:
         return os.path.getmtime(path)
+
+    def touch(self, path: str) -> None:
+        os.utime(path, None)
 
     def rename(self, source: str, target: str) -> None:
         os.rename(source, target)
@@ -231,6 +236,11 @@ class InMemoryDisk:
         if path not in self.stamps:
             raise FileNotFoundError(path)
         return self.stamps[path]
+
+    def touch(self, path: str) -> None:
+        if path not in self.files:
+            raise FileNotFoundError(path)
+        self.stamps[path] = self.now()
 
     def refused_rename(self, source: str, target: str) -> Optional[OSError]:
         """What rename(2) raises for this rename, None when it may go ahead."""
@@ -453,6 +463,10 @@ class Files:
 
     def mtime(self, path: str) -> float:
         return self.disk.mtime(self.path(path))
+
+    def touch(self, path: str) -> None:
+        """The file's modification time made now; FileNotFoundError when there is none."""
+        self.disk.touch(self.path(path))
 
     def remove_tree(self, path: str) -> None:
         """A directory and all below it; nothing there is fine."""

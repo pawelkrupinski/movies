@@ -218,7 +218,6 @@ effect	scripts/lib/code_tools/touched_tree.py:files	1
 effect	scripts/lib/harness/cli_harness.py:files	18
 effect	scripts/lib/identity_tooling/base/identity_context.py:files	2
 effect	scripts/lib/identity_tooling/cache/identity_classpath.py:files	7
-effect	scripts/lib/identity_tooling/cache/identity_trees.py:files	13
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:files	9
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
@@ -918,14 +917,6 @@ mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:newer_source	7
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.key	4
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.newest	6
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.run_named	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.archive_into	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.claimed	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.copy_builds	4
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.laid_out	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.sources	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.touch_recompiled	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:Trees.tree_judgements	3
-mixed	scripts/lib/identity_tooling/cache/identity_trees.py:tools_hash	3
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.dispatch	3
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.main_ci_over	5
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.record	4

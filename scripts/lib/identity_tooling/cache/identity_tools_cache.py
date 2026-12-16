@@ -10,7 +10,7 @@ from identity_tooling.base.identity_context import Context
 from identity_tooling.base.identity_lock import Locks
 from identity_tooling.cache.identity_recordings import Recordings
 from identity_tooling.base.identity_tree_seeds import Seeds
-from identity_tooling.cache.identity_trees import Trees, tools_hash
+from identity_tooling.cache.identity_trees import MachineCommands, Trees, tools_hash
 from governor.jvm_gate import compose_gate
 from identity_tooling.cache.identity_tree_eviction import TreeEviction
 
@@ -23,7 +23,7 @@ class Tools:
         self.locks = Locks(ctx)
         self.seeds = Seeds(ctx)
         self.captures = Captures(ctx, self.locks)
-        self.trees = Trees(ctx, self.locks, self.seeds, TreeEviction.at(ctx.cache, ctx.files, ctx.env))
+        self.trees = Trees(ctx, self.locks, self.seeds, TreeEviction.at(ctx.cache, ctx.files, ctx.env), MachineCommands())
         self.classpaths = Classpaths(ctx, self.locks, lambda: compose_gate(ctx.env, lambda: ctx.repo, ctx.say, ctx.cache))
         self.recordings = Recordings(ctx, self.locks)
 
@@ -51,7 +51,7 @@ def tree_judgements(t: Tools, a: List[str]) -> int:
 
 
 def hash_of(t: Tools, a: List[str]) -> int:
-    return t.say(tools_hash(t.ctx.repo, a))
+    return t.say(tools_hash(t.ctx.files, t.ctx.repo, a))
 
 
 def classpath(t: Tools, a: List[str]) -> int:
