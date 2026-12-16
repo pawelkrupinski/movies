@@ -5,7 +5,6 @@ import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.GdynskieCentrumFilmowe
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import tools.GetOnlyHttpFetch
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.RetryingCinemaScraper
 import services.cinemas.pl.GdynskieCentrumFilmoweClient
@@ -90,14 +89,12 @@ class GdynskieCentrumFilmoweClientSpec extends AnyFlatSpec with Matchers with Op
   // budget recovers once the burst clears (replaying the real fixture).
   it should "survive a burst of transient 500s within its raised attempt budget" in {
     val failuresBeforeRecovery = 4
-    val flaky = new GetOnlyHttpFetch {
-      private val real  = new FakeHttpFetch("gcf")
-      private val calls = new AtomicInteger(0)
-      def get(url: String): String =
-        if (calls.incrementAndGet() <= failuresBeforeRecovery)
-          throw new RuntimeException(s"HTTP 500 for GET $url")
-        else real.get(url)
-    }
+    val real  = new FakeHttpFetch("gcf")
+    val calls = new AtomicInteger(0)
+    val flaky = new ScriptedByUrlHttpFetch(url =>
+      if (calls.incrementAndGet() <= failuresBeforeRecovery)
+        throw new RuntimeException(s"HTTP 500 for GET $url")
+      else real.get(url))
     val flakyClient = new GdynskieCentrumFilmoweClient(flaky, GdynskieCentrumFilmowe)
     flakyClient.maxFetchAttempts should be > failuresBeforeRecovery
     val scraper = new RetryingCinemaScraper(

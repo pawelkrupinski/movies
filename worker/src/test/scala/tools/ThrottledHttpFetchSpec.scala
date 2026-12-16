@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.AnyMethodByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,13 +17,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   /** A delegate that plays back a per-URL queue of outcomes (a thunk that
    *  returns a body or throws). An empty/absent queue yields "default" — so a
    *  spurious retry that drains the queue is visible as a wrong return value. */
-  private class ScriptedFetch extends HttpFetch {
-    private val script = mutable.Map.empty[String, mutable.Queue[() => String]]
+  private final class ScriptedFetch(script: mutable.Map[String, mutable.Queue[() => String]] = mutable.Map.empty)
+      extends AnyMethodByUrlHttpFetch(url => script.get(url).filter(_.nonEmpty).map(_.dequeue()()).getOrElse("default")) {
     def queue(url: String, outcomes: (() => String)*): Unit =
       script(url) = mutable.Queue(outcomes*)
-    def get(url: String): String =
-      script.get(url).filter(_.nonEmpty).map(_.dequeue()()).getOrElse("default")
-    def post(url: String, body: String, contentType: String): String = get(url)
   }
 
   private def http429(retryAfter: Option[FiniteDuration]) =

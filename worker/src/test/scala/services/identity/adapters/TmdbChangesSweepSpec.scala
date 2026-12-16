@@ -10,7 +10,7 @@ import clients.HttpTmdbClient
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{HttpFetch, HttpStatusException, MutableClock, ReplyTap}
+import tools.{ForwardingHttpFetch, HttpFetch, HttpStatusException, MutableClock, ReplyTap}
 
 import java.time.temporal.ChronoUnit
 import java.time.{Duration, Instant, LocalDate}
@@ -194,11 +194,12 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
 
 object TmdbChangesSweepSpec {
   /** A TMDB that keeps every request. */
-  abstract class Tmdb extends HttpFetch {
+  abstract class Tmdb extends ForwardingHttpFetch {
     val asked = mutable.ArrayBuffer.empty[String]
     def answer(path: String, url: String): String
-    def get(url: String): String = { asked += url; answer(new java.net.URI(url).getPath, url) }
-    def post(url: String, body: String, contentType: String): String = get(url)
+    private val kept: HttpFetch = new clients.tools.AnyMethodByUrlHttpFetch(url => { asked += url; answer(new java.net.URI(url).getPath, url) })
+    protected def next(url: String): HttpFetch = kept
+    protected def around[T](url: String)(call: HttpFetch => T): T = call(kept)
   }
 
   /** A change list of `perDay` known films a day (`epochDay·100000 + n`), 100 a page, no film's edits relevant;

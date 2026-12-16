@@ -1,8 +1,9 @@
 package modules.wiring
 
+import clients.tools.HeadersByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{CircuitOpenException, HostWait, HttpFetch, InMemoryFleetHostPace, MutableClock, PacedHttpFetch}
+import tools.{CircuitOpenException, HostWait, InMemoryFleetHostPace, MutableClock, PacedHttpFetch}
 
 import java.time.Instant
 import scala.concurrent.duration.*
@@ -17,11 +18,7 @@ class PacedWireFleetWaitSpec extends AnyFlatSpec with Matchers {
   private class Setup(waits: Option[HostWait]) {
     val clock = new MutableClock(Instant.parse("2026-12-05T00:00:00Z"))
     var sent  = 0
-    val wire  = new HttpFetch {
-      override def get(u: String): String = get(u, Map.empty)
-      override def get(u: String, headers: Map[String, String]): String = { sent += 1; "{}" }
-      def post(u: String, body: String, contentType: String): String = throw new UnsupportedOperationException
-    }
+    val wire  = new HeadersByUrlHttpFetch((_, _) => { sent += 1; "{}" })
     // a backlog of ten slots taken: the next one is five seconds off, past the two-second horizon
     val pace = new InMemoryFleetHostPace
     (1 to 10).foreach(_ => pace.take(host, 500.millis, Duration.Inf, clock.instant()))

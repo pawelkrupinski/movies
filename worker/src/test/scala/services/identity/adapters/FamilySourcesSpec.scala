@@ -1,25 +1,23 @@
 package services.identity
 package adapters
 
+import clients.tools.RecordedAnswersHttpFetch
 import services.agreementasks.{FilmwebFamily, ImdbFamily, MetacriticFamily, RottenTomatoesFamily, WikiFamily}
 import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.{FilmwebClient, ImdbClient, ImdbSearch, MetacriticClient, RottenTomatoesClient, WikidataClient}
-import tools.{HttpFetch, HttpStatusException, RoutingHttpFetch}
+import tools.RoutingHttpFetch
 
 /** Each film database family read live, from recorded answers: its title search's films (films only), and its record
  *  of a film with the facts the identity measures read and the ids that link it to other families. */
 class FamilySourcesSpec extends AnyFlatSpec with Matchers {
 
   /** IMDb's GraphQL answers, routed by the query a body asks: one URL serves them all. */
-  private final class ImdbFetch extends HttpFetch {
-    override def get(url: String): String = throw new HttpStatusException(404, "GET", url, None)
-    override def post(url: String, body: String, contentType: String): String =
-      if (body == ImdbSearch.titleSearchBody("Diuna")) FixtureFile.resource("fixtures/imdb/title_search_diuna_films_and_series.json")
-      else if (ImdbClient.identityRecordId(body).contains("tt43338336")) FixtureFile.resource("fixtures/imdb/identity_record_kuzma.json")
-      else throw new HttpStatusException(404, "POST", url, None)
-  }
+  private final class ImdbFetch extends RecordedAnswersHttpFetch(_ => None, (_, body) =>
+    if (body == ImdbSearch.titleSearchBody("Diuna")) Some(FixtureFile.resource("fixtures/imdb/title_search_diuna_films_and_series.json"))
+    else if (ImdbClient.identityRecordId(body).contains("tt43338336")) Some(FixtureFile.resource("fixtures/imdb/identity_record_kuzma.json"))
+    else None)
 
   "IMDb as a family" should "find films by any language's title, never a series, and link its record by IMDb id" in {
     val imdb = new ImdbFamily(new ImdbClient(new ImdbFetch), new ImdbSearch(new ImdbFetch))
@@ -51,14 +49,10 @@ class FamilySourcesSpec extends AnyFlatSpec with Matchers {
 
   /** Wikidata's recorded answers by their exact URL — each built as a live request is (`URI.create`), so a list
    *  separator a live read could not carry fails here too. */
-  private final class WikidataFetch(answers: Map[String, String]) extends HttpFetch {
-    private val api = "https://www.wikidata.org/w/api.php?"
-    override def get(url: String): String = {
-      java.net.URI.create(url)
-      answers.get(url.stripPrefix(api)).map(name => FixtureFile.resource(s"fixtures/wikidata/$name.json")).getOrElse(throw new HttpStatusException(404, "GET", url, None))
-    }
-    override def post(url: String, body: String, contentType: String): String = throw new HttpStatusException(404, "POST", url, None)
-  }
+  private final class WikidataFetch(answers: Map[String, String]) extends RecordedAnswersHttpFetch(url => {
+    java.net.URI.create(url)
+    answers.get(url.stripPrefix("https://www.wikidata.org/w/api.php?")).map(name => FixtureFile.resource(s"fixtures/wikidata/$name.json"))
+  })
 
   "Wikidata as a family" should "find only film items, and read one's record with its directors, countries and other databases' ids" in {
     val hits = "Q286340|Q1191033|Q3886923|Q602965|Q150948|Q7393932|Q110492062|Q141615534|Q15618295|Q6421255|Q6421261|Q6421263|Q3197896|Q1774838|Q14710913|Q6421264"

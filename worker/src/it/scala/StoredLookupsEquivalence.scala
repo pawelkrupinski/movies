@@ -6,7 +6,7 @@ import services.lookupfill.{StoredTmdbLookups, TmdbIdentityLookups, TmdbNormaliz
 import services.identity._
 
 import services.identity.measures._
-import tools.{HttpFetch, ReplyTap}
+import tools.{HttpFetch, ReplyTap, StringMemberDecorator}
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, PopularityBucket}
 
 /**
@@ -27,7 +27,7 @@ object StoredLookupsEquivalence {
    *  corpora's `GapLeaf`) or one the replay ever NAMED in `missed` — the full corpora's cache remembers
    *  a leaf's `{}` and serves it again uncounted, so a request the resolve met as a gap comes back here
    *  as an empty body. The recorded side read each of them as `Unknown`. */
-  private final class MissAsGap(fetch: HttpFetch, misses: () => Long, missed: () => Seq[String]) extends HttpFetch {
+  private final class MissAsGap(fetch: HttpFetch, misses: () => Long, missed: () => Seq[String]) extends StringMemberDecorator(fetch) {
     private val named = new AtomicReference[(Long, Set[String])]((-1L, Set.empty[String]))
     private def everMissed(method: String, url: String): Boolean = {
       val now = misses()

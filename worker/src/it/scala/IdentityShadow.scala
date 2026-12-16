@@ -69,7 +69,7 @@ object IdentityShadow {
    *  and IMDb answer it gives is also kept in `answered`, for the capture to hold ([[UnmatchedClusters.Capture.live]]). */
   final class LiveGapLeaf(key: settings.IdentityLiveGaps, gap: RecordedCorpus.GapLeaf,
                           perHost: settings.IdentityLivePerHost = settings.HarnessConfiguration.resolve().identityLivePerHost,
-                          real: HttpFetch = new RealHttpFetch()) extends HttpFetch {
+                          real: HttpFetch = new RealHttpFetch()) extends StringMemberDecorator(real) {
     import LiveGapLeaf._
     private val pacing = new tools.HostPacing(perHost.value, Retries, BackOff.toMillis)
     private val failed = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()

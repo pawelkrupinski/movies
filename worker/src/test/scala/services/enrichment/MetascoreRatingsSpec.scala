@@ -7,7 +7,7 @@ import models.{ImdbId, MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.{FailingHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
-import tools.{GetOnlyHttpFetch, UpstreamNotFound}
+import tools.UpstreamNotFound
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
@@ -248,7 +248,6 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   "resolveAndPersistUrl via TMDB usTitle fallback" should
     "use the US alternative title when the linkTitle + englishTitle slugs 404" in {
     val sorcerers    = "https://www.metacritic.com/movie/harry-potter-and-the-sorcerers-stone"
-    val philosophers = "https://www.metacritic.com/movie/harry-potter-and-the-philosophers-stone"
     val tmdbBody = """{
       "id":671,"title":"Harry Potter and the Philosopher's Stone","release_date":"2001-11-16",
       "alternative_titles":{"titles":[
@@ -268,17 +267,14 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     // MC stub: 404 for both philosophers slug variants, 200 + JSON-LD for sorcerers.
-    val mc = new MetacriticClient(new GetOnlyHttpFetch {
-      def get(rawUrl: String): String = {
-        val url = rawUrl.stripSuffix("/")
-        if (url == sorcerers)
-          """<html><head><script type="application/ld+json">
-            |{"@type":"Movie","aggregateRating":{"@type":"AggregateRating","ratingValue":64,"bestRating":100,"worstRating":0,"reviewCount":10}}
-            |</script></head><body></body></html>""".stripMargin
-        else if (url == philosophers || url.contains("/search/") || url.contains("/movie/")) UpstreamNotFound(url)
-        else UpstreamNotFound(url)
-      }
-    })
+    val mc = new MetacriticClient(new clients.tools.ScriptedByUrlHttpFetch(rawUrl => {
+      val url = rawUrl.stripSuffix("/")
+      if (url == sorcerers)
+        """<html><head><script type="application/ld+json">
+          |{"@type":"Movie","aggregateRating":{"@type":"AggregateRating","ratingValue":64,"bestRating":100,"worstRating":0,"reviewCount":10}}
+          |</script></head><body></body></html>""".stripMargin
+      else UpstreamNotFound(url)
+    }))
     val rates = SiteRatingsOf.metacritic(cache, tmdb, mc)
 
     rates.refreshOneSync(cache.keyOf("Harry Potter i Kamień filozoficzny", Some(2001)))

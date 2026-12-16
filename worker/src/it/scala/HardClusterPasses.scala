@@ -211,15 +211,14 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     // the thread whose every fetch is preceded by a drain of the model: the recovery round's, while it runs
     val drainingOn = new java.util.concurrent.atomic.AtomicReference[Thread]()
     var wiring     = Option.empty[ArchiveReplayWiring]
-    def flaky(inner: HttpFetch): HttpFetch = new HttpFetch {
-      private def check(url: String): Unit =
+    def flaky(inner: HttpFetch): HttpFetch = new ForwardingHttpFetch {
+      protected def next(url: String): HttpFetch = inner
+      protected def around[T](url: String)(call: HttpFetch => T): T = {
         if (drainingOn.get eq Thread.currentThread) wiring.foreach(_.identityModel.peek(SpecTimeouts.Run))
         else if (down.get && url.contains("themoviedb.org") && (url.## & 1) == 0)
           { refused.incrementAndGet(); throw new HttpStatusException(503, "GET", url, retryAfter = None) }
-      override def get(url: String): String = { check(url); inner.get(url) }
-      override def get(url: String, headers: Map[String, String]): String = { check(url); inner.get(url, headers) }
-      override def getBytes(url: String): Array[Byte] = { check(url); inner.getBytes(url) }
-      override def post(url: String, body: String, contentType: String): String = { check(url); inner.post(url, body, contentType) }
+        call(inner)
+      }
     }
     val normalizer = TitleNormalizer.forCountry(country)
     val (w, _)     = wiringFor(country, "outage", flaky, Some(clock))

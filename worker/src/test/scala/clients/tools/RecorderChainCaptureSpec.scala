@@ -4,7 +4,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{FallbackHttpFetch, GetOnlyHttpFetch, HttpFetch}
+import tools.{FallbackHttpFetch, HttpFetch}
 
 import settings.FixtureRoot
 
@@ -95,13 +95,11 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
   }
 
   /** A leg that counts what reaches it and serves `body`, or fails like a dead tunnel. */
-  private final class Leg(body: Option[String]) extends GetOnlyHttpFetch {
-    val calls = new java.util.concurrent.atomic.AtomicInteger
-    override def get(url: String): String = {
-      calls.incrementAndGet()
-      body.getOrElse(throw new java.io.IOException("proxy: Tunnel failed, got: 503"))
-    }
-  }
+  private final class Leg(body: Option[String], val calls: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger)
+      extends ScriptedByUrlHttpFetch(_ => {
+        calls.incrementAndGet()
+        body.getOrElse(throw new java.io.IOException("proxy: Tunnel failed, got: 503"))
+      })
 
   "The recorder's paid-egress chain" should "be `direct` alone when there is no residential proxy" in {
     val direct = new Leg(Some("from-direct"))

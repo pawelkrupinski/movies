@@ -3,7 +3,7 @@ package integration
 import clients.tools.AnyMethodByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{CachedResponse, EnrichmentCache, HttpFetch, InMemoryEnrichmentCacheStore, MissingFixtures, RecordedCorpus}
+import tools.{CachedResponse, EnrichmentCache, InMemoryEnrichmentCacheStore, MissingFixtures, RecordedCorpus}
 
 /** A full corpus's replay chain ([[tools.RecordedCorpus.replayChain]]): what the recorded tree and the remembered verdicts
  *  answer is an answer; a request neither answers is a GAP however often it is asked — a failed read, which the next
@@ -12,10 +12,7 @@ class IdentityShadowReplayChainSpec extends AnyFlatSpec with Matchers {
 
   private val api = "https://www.cineworld.co.uk/api/gatsby-source-boxofficeapi/movies?basic=false&castingLimit=10&ids="
   /** A tree holding nothing: every request falls through, as one the recording never made does. */
-  private object EmptyTree extends HttpFetch {
-    def get(url: String): String = throw new IllegalStateException(s"not recorded: $url")
-    def post(url: String, body: String, contentType: String): String = throw new IllegalStateException(s"not recorded: $url")
-  }
+  private val EmptyTree = new clients.tools.FailingHttpFetch((_, url) => new IllegalStateException(s"not recorded: $url"))
   private def cache(held: (String, CachedResponse)*) = {
     val c = new EnrichmentCache(new InMemoryEnrichmentCacheStore(held.toMap), _root_.tools.Stopwatch.System)
     c.preload(); c

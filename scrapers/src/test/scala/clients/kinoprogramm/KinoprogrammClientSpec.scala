@@ -1,12 +1,12 @@
 package clients.kinoprogramm
 
-import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch, WebediaVenues, WriteKinoprogramm}
+import clients.tools.{ConstantHttpFetch, FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch, WebediaVenues, WriteKinoprogramm}
 import models.{Cinema, GermanRoster, WebediaTheaterId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.KinoprogrammClient
-import tools.{GetOnlyHttpFetch, HttpFetch, RequestJournal}
+import tools.{HttpFetch, RequestJournal}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -98,7 +98,7 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   // The fallback exists for the showtimes; a catalogue page that cannot be read costs the
   // film its synopsis and credits, never its place in the programme.
   it should "serve a film whose catalogue page fails with the grid's fields alone" in {
-    val failing = new GetOnlyHttpFetch { def get(url: String): String = throw new java.io.IOException("connection reset") }
+    val failing = new ScriptedByUrlHttpFetch(_ => throw new java.io.IOException("connection reset"))
     val movies  = new KinoprogrammClient(new FakeHttpFetch("kinoprogramm"), paths("A0738"), cinema("A0738"), today = Today, filmPages = failing).fetch()
     movies.map(_.movie.title) shouldBe cineStar.map(_.movie.title)
     movies.flatMap(_.synopsis) shouldBe empty
@@ -166,7 +166,7 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   // venue with nothing on — so a walk that only ever sees such pages fails the
   // scrape rather than serving an empty fallback.
   it should "fail rather than read a page without its programme list as an empty venue" in {
-    val blocked = new GetOnlyHttpFetch { def get(url: String): String = "<html><body><h1>Forbidden</h1></body></html>" }
+    val blocked = new ConstantHttpFetch("<html><body><h1>Forbidden</h1></body></html>")
     an[IllegalStateException] should be thrownBy
       new KinoprogrammClient(blocked, paths("A0738"), cinema("A0738"), today = Today, filmPages = filmPages).fetch()
   }

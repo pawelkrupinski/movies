@@ -19,8 +19,7 @@ trait ClosureWiring { self: WorkerWiring =>
     new services.closure.ClosureSweep(() => closureCandidates, new services.closure.ClosureDrops(scrapeArchive, filmwebFallbackStore),
       checks, closureLedger, pager,
       new services.closure.ClosureRetirement(closureLedger, pager,
-        configuration.githubDispatchToken.map(token => new services.closure.GitHubRetirementDispatch(token,
-          java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).sslContext(tlsContext).build())),
+        configuration.githubDispatchToken.map(token => new services.closure.GitHubRetirementDispatch(token, httpFetch)),
         checks),
       clock)
   }

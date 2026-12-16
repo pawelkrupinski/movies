@@ -3,7 +3,7 @@ package services.cinemas
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.GetOnlyHttpFetch
+import clients.tools.ScriptedByUrlHttpFetch
 
 import java.net.URI
 import java.time.LocalDate
@@ -20,13 +20,12 @@ import services.cinemas.UnreadLedger.unreadLedger
 class DiagnosticCatalogEgressSpec extends AnyFlatSpec with Matchers {
 
   /** Records the host of every request and fails it like a dead tunnel, so the chain moves on. */
-  private final class HostLog extends GetOnlyHttpFetch {
-    private val seen = new ConcurrentLinkedQueue[String]
+  private final class HostLog(seen: ConcurrentLinkedQueue[String] = new ConcurrentLinkedQueue[String])
+      extends ScriptedByUrlHttpFetch(url => {
+        seen.add(URI.create(url).getHost)
+        throw new java.io.IOException("proxy: Tunnel failed, got: 503")
+      }) {
     def hosts: Set[String] = seen.asScala.toSet
-    override def get(url: String): String = {
-      seen.add(URI.create(url).getHost)
-      throw new java.io.IOException("proxy: Tunnel failed, got: 503")
-    }
   }
 
   private val Refusing = Seq(MultikinoKoszalin, KinoKameralne, KinoKryterium)

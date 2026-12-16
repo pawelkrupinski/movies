@@ -1,7 +1,8 @@
 package clients.odeon
 
-import clients.tools.{FakeHttpFetch, FixtureFile}
-import tools.{GetOnlyHttpFetch, HttpStatusException}
+import clients.tools.{FakeHttpFetch, FixtureFile, HeadersByUrlHttpFetch}
+import tools.HttpStatusException
+import java.util.concurrent.atomic.AtomicInteger
 import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -174,14 +175,13 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // answers every other request.
 
   /** The recorded ocapi, refusing the bearers in `revoked` with a 401; counts the requests it was sent. */
-  private final class RevokingOcapi(revoked: Set[String]) extends GetOnlyHttpFetch {
-    var requests = 0
-    override def get(url: String): String = fake.get(url)
-    override def get(url: String, headers: Map[String, String]): String = {
-      requests += 1
-      if (headers.get("Authorization").exists(h => revoked(h.stripPrefix("Bearer ")))) throw new HttpStatusException(401, "GET", url, None)
-      fake.get(url, headers)
-    }
+  private final class RevokingOcapi(revoked: Set[String], counted: AtomicInteger = new AtomicInteger)
+      extends HeadersByUrlHttpFetch((url, headers) => {
+        counted.incrementAndGet()
+        if (headers.get("Authorization").exists(h => revoked(h.stripPrefix("Bearer ")))) throw new HttpStatusException(401, "GET", url, None)
+        fake.get(url, headers)
+      }) {
+    def requests: Int = counted.get
   }
 
   /** A bearer serving `tokens` in turn, the next one only after the current one is refused. */

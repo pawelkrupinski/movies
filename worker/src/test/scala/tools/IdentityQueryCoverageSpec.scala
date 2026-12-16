@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.ScriptedByMethodHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -8,13 +9,12 @@ import org.scalatest.matchers.should.Matchers
 class IdentityQueryCoverageSpec extends AnyFlatSpec with Matchers {
   import IdentityQueryCoverage._
 
-  private object Answers extends HttpFetch {
-    override def get(url: String): String =
+  private object Answers extends ScriptedByMethodHttpFetch(
+    url =>
       if (url.contains("blocked")) throw new HttpStatusException(403, "GET", url, None)
       else if (url.contains("gone")) throw new HttpStatusException(404, "GET", url, None)
-      else s"ok $url"
-    override def post(url: String, body: String, contentType: String): String = "ok"
-  }
+      else s"ok $url",
+    (_, _) => "ok")
 
   "the request log" should "file every request under the lookup running when it was made" in {
     val fetch = new RequestJournal(Answers)

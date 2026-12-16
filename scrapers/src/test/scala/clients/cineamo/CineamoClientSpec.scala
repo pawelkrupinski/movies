@@ -1,7 +1,7 @@
 package clients.cineamo
 
 import clients.tools.ListedFilms.*
-import clients.tools.{FakeHttpFetch, PatchedHttpFetch, WriteCineamo}
+import clients.tools.{ConstantHttpFetch, FakeHttpFetch, PatchedHttpFetch, ScriptedByUrlHttpFetch, WriteCineamo}
 import models.GermanCinema
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,7 +10,7 @@ import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CineamoClient, ListingReads}
 import services.identity.measures.SourceReliability
 import services.identity.vocabulary.CatalogueId
-import tools.{GetOnlyHttpFetch, HttpFetch, RequestJournal}
+import tools.{HttpFetch, RequestJournal}
 
 import java.io.IOException
 import java.time.{LocalDate, LocalDateTime}
@@ -59,12 +59,10 @@ class CineamoClientSpec extends AnyFlatSpec with Matchers {
   // Tomaschko", "Poetry Slam November"). The recorded Dettelbach programme has none, so its "Hope" is billed as two
   // such real titles: both go, the venue's films stay.
   it should "leave out a reading or a slam the venue sells beside its films" in {
-    val retitled = new GetOnlyHttpFetch {
-      private val real = new FakeHttpFetch("cineamo")
-      def get(url: String): String =
-        real.get(url).replace("\"name\": \"Hope\"", "\"name\": \"Lesung mit Cornelia Tomaschko\"")
-          .replace("\"name\": \"Digger\"", "\"name\": \"Poetry Slam November\"")
-    }
+    val real     = new FakeHttpFetch("cineamo")
+    val retitled = new ScriptedByUrlHttpFetch(url =>
+      real.get(url).replace("\"name\": \"Hope\"", "\"name\": \"Lesung mit Cornelia Tomaschko\"")
+        .replace("\"name\": \"Digger\"", "\"name\": \"Poetry Slam November\""))
     val titles = client("Cineplex Cineworld Dettelbach", retitled).fetch().map(_.movie.title)
     titles should not contain "Lesung mit Cornelia Tomaschko"
     titles should not contain "Poetry Slam November"
@@ -151,7 +149,7 @@ class CineamoClientSpec extends AnyFlatSpec with Matchers {
     sneak.ageRating shouldBe Some("FSK 18")
     // the page, cut to one (its recording is page 17 of 25), through the client: the poster reaches the film
     val onePage = body.replaceAll("\"_page_count\":\\s*25", "\"_page_count\":1")
-    val fetched = new CineamoClient(new GetOnlyHttpFetch { def get(url: String): String = onePage },
+    val fetched = new CineamoClient(new ConstantHttpFetch(onePage),
       venues("Babylon (Mitte)"), new GermanCinema("x", "x"), today = Today).fetch()
     fetched.titled("Altrheinaue - Wilde Seele des Rheins").posterUrl shouldBe altrheinaue.posterUrl
   }

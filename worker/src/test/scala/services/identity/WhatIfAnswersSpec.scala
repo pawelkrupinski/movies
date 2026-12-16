@@ -216,10 +216,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     // a host skipped twice then answering: asked three times, counted as one ask and no failure
     val paused = new java.util.concurrent.CopyOnWriteArrayList[Long]
     val tries  = new java.util.concurrent.atomic.AtomicInteger
-    val wire = new tools.HttpFetch {
-      def get(url: String): String = if (tries.incrementAndGet() <= 2) throw open else "{}"
-      def post(url: String, body: String, contentType: String): String = get(url)
-    }
+    val wire = new clients.tools.AnyMethodByUrlHttpFetch(_ => if (tries.incrementAndGet() <= 2) throw open else "{}")
     val throttled = new Throttled(wire, pause = paused.add(_))
     throttled.get("https://www.filmweb.pl/x") shouldBe "{}"
     paused.asScala.toSeq shouldBe Seq(31000L, 31000L)

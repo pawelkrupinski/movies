@@ -249,10 +249,8 @@ class BiletynaClientSpec
 
   it should "not ask the feed for a venue whose page isn't full" in {
     val asked = scala.collection.mutable.ArrayBuffer.empty[String]
-    val http = new tools.GetOnlyHttpFetch {
-      private val fixtures = new FakeHttpFetch("biletyna-filmweb-desynced")
-      def get(url: String): String = { asked += url; fixtures.get(url) }
-    }
+    val fixtures = new FakeHttpFetch("biletyna-filmweb-desynced")
+    val http = new ScriptedByUrlHttpFetch(url => { asked += url; fixtures.get(url) })
     new BiletynaClient(http, BiletynaPlacePage("https://biletyna.pl/Dzialdowo/Miejski-Dom-Kultury"), KinoApolloDzialdowo).fetch() should not be empty
     asked.toSeq shouldBe Seq("https://biletyna.pl/Dzialdowo/Miejski-Dom-Kultury")
   }

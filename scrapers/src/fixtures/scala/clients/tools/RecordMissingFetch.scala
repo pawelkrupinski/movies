@@ -1,6 +1,6 @@
 package clients.tools
 
-import tools.{HttpFetch, RealHttpFetch}
+import tools.{ForwardingHttpFetch, HttpFetch, RealHttpFetch}
 
 import java.net.URI
 import scala.util.control.NonFatal
@@ -28,7 +28,7 @@ class RecordMissingFetch(
   fixtureDir:  String,
   recordHosts: Set[String],
   live:        HttpFetch = new RealHttpFetch()
-) extends HttpFetch {
+) extends ForwardingHttpFetch {
   private val fake     = new FakeHttpFetch(fixtureDir)
   private val recorder = new RecordingHttpFetch(fixtureDir, live)
 
@@ -37,11 +37,10 @@ class RecordMissingFetch(
     FixtureTree.hostIn(recordHosts, host)
   }
 
-  override def get(url: String): String =
-    try fake.get(url) catch { case NonFatal(_) if recordable(url) => recorder.get(url) }
+  protected def next(url: String): HttpFetch = fake
 
-  override def post(url: String, body: String, contentType: String): String =
-    try fake.post(url, body, contentType) catch { case NonFatal(_) if recordable(url) => recorder.post(url, body, contentType) }
+  protected def around[T](url: String)(call: HttpFetch => T): T =
+    try call(fake) catch { case NonFatal(_) if recordable(url) => call(recorder) }
 
   // Binary fetches (posters) are never an external-metadata gap — serve from
   // fixtures only, so a stray miss surfaces instead of silently going live.

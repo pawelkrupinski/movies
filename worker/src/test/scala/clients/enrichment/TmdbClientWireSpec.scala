@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import clients.tools.HeadersByUrlHttpFetch
 import models.{ImdbId, TmdbId, WikidataId}
 import clients.{HttpTmdbClient, TmdbClient}
 import modules.wiring.HttpWiring
@@ -21,12 +22,9 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
   private val ExternalIds = """{"imdb_id":"tt1375666"}"""
 
   /** A fake wire whose Nth request is decided by `onCall(N)` — return a body, or throw. */
-  private class FakeWire(onCall: Int => String) extends HttpFetch {
-    var calls = 0
-    override def get(url: String): String = get(url, Map.empty)
-    override def get(url: String, headers: Map[String, String]): String = { calls += 1; onCall(calls) }
-    override def post(url: String, body: String, contentType: String): String =
-      throw new UnsupportedOperationException("TmdbClient never POSTs")
+  private final class FakeWire(onCall: Int => String, counted: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger)
+      extends HeadersByUrlHttpFetch((_, _) => onCall(counted.incrementAndGet())) { // GET only: TmdbClient never POSTs
+    def calls: Int = counted.get
   }
   private def status(code: Int, retryAfter: Option[FiniteDuration] = None) =
     new HttpStatusException(code, "GET", "https://api.themoviedb.org/3/movie/1/external_ids", retryAfter)

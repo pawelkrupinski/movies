@@ -3,7 +3,7 @@ package clients.picturehouse
 import java.time.{Instant, LocalDate}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
-import clients.tools.FixtureFile
+import clients.tools.{FixtureFile, ScriptedByMethodHttpFetch, ScriptedByUrlHttpFetch}
 import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{FilmDetail, ListingFeed}
 import services.cinemas.uk.{PicturehouseCinemaId, PicturehouseClient, PicturehouseParser, PicturehouseSchedule}
-import tools.GetOnlyHttpFetch
+import tools.HttpFetch
 
 /**
  * Replays a REAL captured Picturehouse `POST /api/scheduled-movies-ajax` answer (2026-12-03, trimmed to 11 of its 235
@@ -28,16 +28,14 @@ class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues
   private val littleTheatre = UkRoster("LittleTheatrePicturehouse")
   private val cameo         = UkRoster("TheCameoPicturehouse")
 
-  private def serving(answer: => String, posts: AtomicInteger = new AtomicInteger(0)): GetOnlyHttpFetch = new GetOnlyHttpFetch {
-    def get(url: String): String = throw new UnsupportedOperationException(url)
-    override def post(url: String, requestBody: String, contentType: String): String = {
+  private def serving(answer: => String, posts: AtomicInteger = new AtomicInteger(0)): HttpFetch =
+    ScriptedByMethodHttpFetch.postOnly("PicturehouseSchedule") { (url, _) =>
       url shouldBe "https://www.picturehouses.com/api/scheduled-movies-ajax"
       posts.incrementAndGet()
       answer
     }
-  }
 
-  private val noPages: GetOnlyHttpFetch = new GetOnlyHttpFetch { def get(url: String): String = throw new UnsupportedOperationException(url) }
+  private val noPages: HttpFetch = new ScriptedByUrlHttpFetch(url => throw new UnsupportedOperationException(url))
 
   "parse" should "read every film with its sessions across cinemas" in {
     films.size shouldBe 11

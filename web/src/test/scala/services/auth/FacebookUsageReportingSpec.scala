@@ -1,5 +1,6 @@
 package services.auth
 
+import clients.tools.{FailingHttpFetch, FixedReplyHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.facebook.{AppUsage, FacebookSlots, FacebookUsageBrake}
@@ -17,16 +18,13 @@ class FacebookUsageReportingSpec extends AnyFlatSpec with Matchers {
   private def usageHeader(value: String) = Map("x-app-usage" -> List(value))
 
   /** A fetch answering every GET with `status`, `body` and `headers`: a 2xx as a reply, anything else as the refusal. */
-  private final class Answering(status: Int, body: String, headers: Map[String, List[String]]) extends HttpFetch {
-    def get(url: String): String = getReply(url, Map.empty).body
-    def post(url: String, body: String, contentType: String): String = postReply(url, body, contentType).body
-    override def getReply(url: String, requestHeaders: Map[String, String]): HttpReply =
-      if (status / 100 == 2) HttpReply(body, headers = headers) else throw new HttpStatusException(status, "GET", url, None, headers)
-  }
+  private def answering(status: Int, body: String, headers: Map[String, List[String]]): HttpFetch =
+    if (status / 100 == 2) new FixedReplyHttpFetch(HttpReply(body, headers = headers))
+    else new FailingHttpFetch((method, url) => new HttpStatusException(status, method, url, None, headers))
 
   private final class Fixture(status: Int, body: String, headers: Map[String, List[String]], failing: Boolean = false) {
     val held = collection.mutable.Buffer.empty[Instant]
-    val fetch = new FacebookUsageReporting(new Answering(status, body, headers), new FacebookUsageBrake(new FacebookSlots {
+    val fetch = new FacebookUsageReporting(answering(status, body, headers), new FacebookUsageBrake(new FacebookSlots {
       def holdSlots(until: Instant): Unit = if (failing) throw new IllegalStateException("fleet database down") else held += until
     }, Clock.fixed(Now, ZoneOffset.UTC)))
   }

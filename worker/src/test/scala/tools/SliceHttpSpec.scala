@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.ScriptedByMethodHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.Answer
@@ -13,10 +14,9 @@ class SliceHttpSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   /** A recording: `/body` answers, `/gone` is a remembered 404, anything else is its gap leaf's. */
   private def recording() = {
     val leaf = new RecordedCorpus.GapLeaf(new MissingFixtures)
-    val fetch = new HttpFetch {
-      def get(url: String): String =
-        if (url.endsWith("/body")) "answer" else if (url.endsWith("/gone")) throw new HttpStatusException(404, "GET", url, None) else leaf.get(url)
-      def post(url: String, body: String, contentType: String): String = s"posted $body"
+    val fetch = new ScriptedByMethodHttpFetch(
+      url => if (url.endsWith("/body")) "answer" else if (url.endsWith("/gone")) throw new HttpStatusException(404, "GET", url, None) else leaf.get(url),
+      (_, body) => s"posted $body") {
       override def getBytes(url: String): Array[Byte] = Array[Byte](1, 2, 3)
     }
     (fetch, leaf)

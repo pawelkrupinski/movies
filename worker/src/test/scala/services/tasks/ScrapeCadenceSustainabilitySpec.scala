@@ -3,7 +3,6 @@ package services.tasks
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.CinemaScraperCatalog
-import tools.GetOnlyHttpFetch
 
 import java.time.LocalDate
 
@@ -32,7 +31,7 @@ class ScrapeCadenceSustainabilitySpec extends AnyFlatSpec with Matchers {
 
   // The catalogue builds its scraper objects without touching the network — nothing
   // fetches until tick()/handle() — so a no-op fetch is enough to count the corpus.
-  private object NoFetch extends GetOnlyHttpFetch { def get(url: String): String = "" }
+  private val NoFetch = new clients.tools.ConstantHttpFetch("")
 
   // Post the per-country worker split each machine scrapes exactly ONE country's
   // cinemas (its own Mongo db + change-stream), so the caps are never asked to

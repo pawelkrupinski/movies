@@ -3,7 +3,7 @@ package services.sharecards
 import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{GetOnlyHttpFetch, HttpStatusException}
+import tools.HttpStatusException
 
 import java.nio.file.{Files, Path}
 
@@ -14,11 +14,8 @@ class PosterEgressSpec extends AnyFlatSpec with Matchers with ScratchDirectories
 
   private val refused = new PosterDownload { def fetch(url: String): Either[String, Path] = Left(PosterFailure.Http4xx) }
 
-  private final class Egress(answer: String => Array[Byte]) extends GetOnlyHttpFetch {
-    val asked = scala.collection.mutable.ListBuffer.empty[String]
-    def get(url: String): String = new String(getBytes(url), "ISO-8859-1")
-    override def getBytes(url: String): Array[Byte] = { asked += url; answer(url) }
-  }
+  private final class Egress(answer: String => Array[Byte], val asked: scala.collection.mutable.ListBuffer[String] = scala.collection.mutable.ListBuffer.empty[String])
+      extends clients.tools.BytesByUrlHttpFetch(url => { asked += url; answer(url) })
 
   private val poster = Array[Byte](-1, -40, -1, 0, 1, 2, 3)
 

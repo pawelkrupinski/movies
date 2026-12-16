@@ -1,7 +1,7 @@
 package clients.modern_events_calendar
 
 import org.scalatest.OptionValues
-import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
+import clients.tools.{FakeHttpFetch, ScriptedByMethodHttpFetch, ScriptedByUrlHttpFetch}
 import models.{KinoCKZambrow, KinoSokolNisko}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
@@ -85,13 +85,10 @@ class ModernEventsCalendarClientSpec extends AnyFlatSpec with Matchers with Opti
     // October served as dark (November's empty load) and October's real load served
     // as December's: a venue on a break that sells the months after it.
     val replay = new FakeHttpFetch("kino-ck-zambrow")
-    val dark = new tools.HttpFetch {
-      def get(url: String): String = replay.get(url)
-      def post(url: String, body: String, contentType: String): String =
-        if (body.contains("mec_month=10")) replay.post(url, body.replace("mec_month=10", "mec_month=11"), contentType)
-        else if (body.contains("mec_month=12")) replay.post(url, body.replace("mec_month=12", "mec_month=10"), contentType)
-        else replay.post(url, body, contentType)
-    }
+    val dark = new ScriptedByMethodHttpFetch(url => replay.get(url), (url, body) =>
+      if (body.contains("mec_month=10")) replay.post(url, body.replace("mec_month=10", "mec_month=11"))
+      else if (body.contains("mec_month=12")) replay.post(url, body.replace("mec_month=12", "mec_month=10"))
+      else replay.post(url, body))
     val movies = new ModernEventsCalendarClient(dark, ModernEventsCalendarPage("https://kino.mokzambrow.pl/"),
       KinoCKZambrow, today).fetch()
     movies.flatMap(_.showtimes).map(_.dateTime.getMonthValue).toSet should contain (10)

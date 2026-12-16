@@ -8,7 +8,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoSwiatowidElblagClient
 import services.cinemas.common.ScrapeHorizon
-import tools.GetOnlyHttpFetch
 
 import java.time.LocalDate
 import scala.collection.mutable.ArrayBuffer
@@ -99,12 +98,10 @@ class KinoSwiatowidElblagClientSpec extends AnyFlatSpec with Matchers with Optio
 
   "planChunks" should "walk forward while the programme answers and stop once it runs dry" in {
     val start = LocalDate.of(2026, 9, 1)
-    val stub = new GetOnlyHttpFetch {
-      def get(url: String): String = {
-        val day = """dzien=(\d{4}-\d{2}-\d{2})""".r.findFirstMatchIn(url).map(_.group(1)).getOrElse("")
-        if (day <= "2026-09-10") movieCardHtml(day) else "<html></html>"
-      }
-    }
+    val stub = new ScriptedByUrlHttpFetch(url => {
+      val day = """dzien=(\d{4}-\d{2}-\d{2})""".r.findFirstMatchIn(url).map(_.group(1)).getOrElse("")
+      if (day <= "2026-09-10") movieCardHtml(day) else "<html></html>"
+    })
     val days = new KinoSwiatowidElblagClient(stub, KinoSwiatowidElblag, start).planChunks().flatMap(_.split(","))
 
     days should contain ("2026-09-10")

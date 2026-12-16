@@ -36,7 +36,7 @@ object SliceHttp {
   }
 
   /** `inner` (a [[RecordedCorpus.Opened]]'s fetch), every request's outcome noted; `metGap` tells a request the recording could not answer. */
-  final class Noting private (inner: HttpFetch, metGap: Request => Boolean, misses: () => Long) extends HttpFetch {
+  final class Noting private (inner: HttpFetch, metGap: Request => Boolean, misses: () => Long) extends StringMemberDecorator(inner) {
     def this(inner: HttpFetch, metGap: Request => Boolean) = this(inner, metGap, () => 0L)
     /** For a ref's own SliceHttpSpec (from before 2026-12-07), compiled against this file by scripts/identity-slice
      *  (main.yml's old-ref compile, Main 3415): a gap is `misses` growing while the request is read, true when requests

@@ -120,11 +120,7 @@ object WhatIfAnswers {
   }
 
   /** No request leaves: a family, poster or catalogue ask fails, as an unreachable site's. */
-  object NoFetch extends tools.HttpFetch {
-    private def refused(url: String) = throw new IllegalStateException(s"offline: no request is made ($url)")
-    def get(url: String): String                                     = refused(url)
-    def post(url: String, body: String, contentType: String): String = refused(url)
-  }
+  val NoFetch: tools.HttpFetch = new clients.tools.FailingHttpFetch((_, url) => new IllegalStateException(s"offline: no request is made ($url)"))
 
   /** `mirror`, less each film's posters (`poster|film|<tmdbId>`) THIS side's code calls out of date
    *  ([[PosterAnswerStore.fresh]]: cut at a lower cap than its own, a young film's past its re-read, too old):

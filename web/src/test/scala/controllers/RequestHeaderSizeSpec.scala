@@ -1,7 +1,5 @@
 package controllers
 
-import java.net.URI
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 
 import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.classic.util.ContextInitializer
@@ -30,13 +28,8 @@ class RequestHeaderSizeSpec extends AnyFlatSpec with Matchers {
     )(components => { case GET(p"/") => components.defaultActionBuilder(Results.Ok("ok")) })
     try {
       val cookie = (1 to 6).map(i => s"_oauth2_proxy_$i=" + "a" * 3000).mkString("; ")
-      val response = HttpClient.newHttpClient().send(
-        HttpRequest.newBuilder(URI.create(s"http://127.0.0.1:${server.httpPort.get}/"))
-          .header("Cookie", cookie)
-          .build(),
-        HttpResponse.BodyHandlers.ofString()
-      )
-      response.statusCode shouldBe 200
+      // a 431 would be the fetch's HttpStatusException
+      new tools.RealHttpFetch().get(s"http://127.0.0.1:${server.httpPort.get}/", Map("Cookie" -> cookie)) shouldBe "ok"
     } finally {
       server.stop()
       // `Server.stop` shuts logback down for the whole test JVM; put logback.xml back

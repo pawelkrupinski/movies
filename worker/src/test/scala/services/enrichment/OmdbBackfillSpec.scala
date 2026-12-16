@@ -5,7 +5,6 @@ import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
-import tools.GetOnlyHttpFetch
 
 import java.net.URLDecoder
 import java.time.{Clock, Instant, ZoneOffset}
@@ -29,15 +28,13 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   /** Echoes the `?t=` title back (guard passes) with a canned id; serves a
    *  tomatoURL for `?i=`, which must never reach the row. Key present so the calls fire. */
   private def omdbStub: OMDbClient = new OMDbClient(
-    http = new GetOnlyHttpFetch {
-      def get(url: String): String =
-        if (url.contains("?t=")) {
-          val t = URLDecoder.decode(url.split("[?&]").find(_.startsWith("t=")).map(_.drop(2)).getOrElse(""), "UTF-8")
-          s"""{"Title":"$t","imdbID":"tt0133093","Response":"True"}"""
-        } else if (url.contains("?i="))
-          s"""{"tomatoURL":"$RtUrl","Response":"True"}"""
-        else """{"Response":"False","Error":"Movie not found!"}"""
-    },
+    http = new clients.tools.ScriptedByUrlHttpFetch(url =>
+      if (url.contains("?t=")) {
+        val t = URLDecoder.decode(url.split("[?&]").find(_.startsWith("t=")).map(_.drop(2)).getOrElse(""), "UTF-8")
+        s"""{"Title":"$t","imdbID":"tt0133093","Response":"True"}"""
+      } else if (url.contains("?i="))
+        s"""{"tomatoURL":"$RtUrl","Response":"True"}"""
+      else """{"Response":"False","Error":"Movie not found!"}"""),
     apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
   )
 

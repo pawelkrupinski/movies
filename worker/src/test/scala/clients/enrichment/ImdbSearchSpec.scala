@@ -10,13 +10,10 @@ class ImdbSearchSpec extends AnyFlatSpec with Matchers {
   /** An IMDb answering GraphQL POSTs by the query each body carries: `answers` maps a marker in the body to the reply. */
   private def graphQlAnswering(answers: (String, String)*): (ImdbSearch, scala.collection.mutable.ListBuffer[String]) = {
     val asked = scala.collection.mutable.ListBuffer.empty[String]
-    val http = new tools.HttpFetch {
-      def get(url: String): String = throw new IllegalStateException(s"no GET expected: $url")
-      def post(url: String, body: String, contentType: String): String = {
-        asked += body
-        answers.collectFirst { case (marker, reply) if body.contains(marker) => reply }
-          .getOrElse(throw new IllegalStateException(s"unexpected query: $body"))
-      }
+    val http = clients.tools.ScriptedByMethodHttpFetch.postOnly("ImdbSearch") { (_, body) =>
+      asked += body
+      answers.collectFirst { case (marker, reply) if body.contains(marker) => reply }
+        .getOrElse(throw new IllegalStateException(s"unexpected query: $body"))
     }
     (new ImdbSearch(http), asked)
   }

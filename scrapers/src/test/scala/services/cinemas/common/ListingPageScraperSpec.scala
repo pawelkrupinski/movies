@@ -3,7 +3,9 @@ package services.cinemas.common
 import models.{Cinema, CinemaMovie, KinoMuranow, Movie}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{GetOnlyHttpFetch, HttpFetch}
+import clients.tools.ScriptedByUrlHttpFetch
+import tools.HttpFetch
+import scala.jdk.CollectionConverters.*
 import services.cinemas.UnreadLedger.unreadLedger
 
 class ListingPageScraperSpec extends AnyFlatSpec with Matchers {
@@ -12,9 +14,9 @@ class ListingPageScraperSpec extends AnyFlatSpec with Matchers {
   private val PublicUrl = "https://kino.example.pl"
 
   /** Answers the one page with its URL as the body, so the parse can show what it was given. */
-  private class PageFetch extends GetOnlyHttpFetch {
-    var reads: Vector[String] = Vector.empty
-    def get(url: String): String = { reads = reads :+ url; s"<html>$url</html>" }
+  private final class PageFetch(read: java.util.concurrent.ConcurrentLinkedQueue[String] = new java.util.concurrent.ConcurrentLinkedQueue[String])
+      extends ScriptedByUrlHttpFetch(url => { read.add(url); s"<html>$url</html>" }) {
+    def reads: List[String] = read.asScala.toList
   }
 
   private class OnePageClient(http: HttpFetch) extends ListingPageScraper(http, PageUrl, PublicUrl) {
@@ -38,7 +40,7 @@ class ListingPageScraperSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "fail the scrape when the page cannot be read, rather than list nothing" in {
-    val failing = new GetOnlyHttpFetch { def get(url: String): String = throw new java.io.IOException(s"down: $url") }
+    val failing = new ScriptedByUrlHttpFetch(url => throw new java.io.IOException(s"down: $url"))
     an[Exception] should be thrownBy new OnePageClient(failing).fetch()
   }
 }

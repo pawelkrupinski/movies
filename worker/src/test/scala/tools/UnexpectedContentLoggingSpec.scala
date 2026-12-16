@@ -11,7 +11,7 @@ class UnexpectedContentLoggingSpec extends AnyFlatSpec with Matchers {
 
   private val Url = "https://ocine.example/api/film/42"
 
-  private def answering(body: String): HttpFetch = new GetOnlyHttpFetch { def get(url: String): String = body }
+  private def answering(body: String): HttpFetch = new clients.tools.ConstantHttpFetch(body)
 
   private def logged(body: String): Seq[(Level, String)] =
     LogCapture.thisThread(classOf[OutcomeCounting].getName) {

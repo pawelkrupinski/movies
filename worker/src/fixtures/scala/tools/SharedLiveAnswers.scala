@@ -16,12 +16,12 @@ package tools
 final class SharedLiveAnswers {
   private val answers = new RememberedOutcomes[String, Any]
 
-  def over(live: HttpFetch): HttpFetch = new HttpFetch {
-    def get(url: String): String = once(s"GET $url")(live.get(url))
+  def over(live: HttpFetch): HttpFetch = new StringMemberDecorator(live) {
+    override def get(url: String): String = once(s"GET $url")(live.get(url))
     override def get(url: String, headers: Map[String, String]): String =
       once(s"GET $url ${headers.toSeq.sorted.mkString(",")}")(live.get(url, headers))
     override def getBytes(url: String): Array[Byte] = once(s"BYTES $url")(live.getBytes(url)).clone()
-    def post(url: String, body: String, contentType: String): String =
+    override def post(url: String, body: String, contentType: String): String =
       once(s"POST $url $contentType $body")(live.post(url, body, contentType))
   }
 

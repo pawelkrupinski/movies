@@ -4,7 +4,7 @@ import clients.tools.ListedFilms.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
-import clients.tools.{FakeHttpFetch, FixtureFile}
+import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import models.UkRoster
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.{BfiCinemasClient, BfiProgramme}
@@ -89,21 +89,17 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues w
     val eight    = new CountDownLatch(1)
     val gaveUp   = new AtomicBoolean(false)
     val replay   = new FakeHttpFetch("bfi")
-    val gated = new tools.GetOnlyHttpFetch {
-      private def read(url: String, body: => String): String =
-        if (url.contains("show-list-page")) body
-        else {
-          val now = inFlight.incrementAndGet()
-          peak.accumulateAndGet(now, (a, b) => math.max(a, b))
-          try {
-            if (now >= 8) eight.countDown()
-            else if (!gaveUp.get && !eight.await(SpecTimeouts.quiet(2.seconds).toMillis, TimeUnit.MILLISECONDS)) gaveUp.set(true)
-            body
-          } finally inFlight.decrementAndGet()
-        }
-      override def get(url: String): String = read(url, replay.get(url))
-      override def get(url: String, headers: Map[String, String]): String = read(url, replay.get(url, headers))
-    }
+    val gated = new ScriptedByUrlHttpFetch(url =>
+      if (url.contains("show-list-page")) replay.get(url)
+      else {
+        val now = inFlight.incrementAndGet()
+        peak.accumulateAndGet(now, (a, b) => math.max(a, b))
+        try {
+          if (now >= 8) eight.countDown()
+          else if (!gaveUp.get && !eight.await(SpecTimeouts.quiet(2.seconds).toMillis, TimeUnit.MILLISECONDS)) gaveUp.set(true)
+          replay.get(url)
+        } finally inFlight.decrementAndGet()
+      })
     bfi(new BfiProgramme(gated), "BfiLondonSouthbank", BfiCinemasClient.Site.Southbank, today).fetch().size shouldBe 118
     peak.get should be >= 8
   }

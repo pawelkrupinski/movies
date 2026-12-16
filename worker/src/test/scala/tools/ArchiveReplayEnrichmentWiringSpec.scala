@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.ScriptedByMethodHttpFetch
 import services.tasks.WorkerId
 
 import services.tmdb.{TmdbKind, TmdbStore}
@@ -78,12 +79,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   /** Stands in for the real network at the very bottom of the wiring's enrich-phase
    *  chain, so what a test counts is genuine wire attempts. Records the URLs too, so a
    *  test can ask WHICH service was reached rather than only how many times. */
-  private class CountingLeaf extends HttpFetch {
-    private val seen = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+  private class CountingLeaf(seen: java.util.concurrent.ConcurrentLinkedQueue[String] = new java.util.concurrent.ConcurrentLinkedQueue[String]())
+      extends ScriptedByMethodHttpFetch(url => { seen.add(url); s"body for $url" }, (url, _) => { seen.add(url); "posted" }) {
     def calls: Int = seen.size
     def urls: Seq[String] = seen.toArray(Array.empty[String]).toSeq
-    override def get(url: String): String = { seen.add(url); s"body for $url" }
-    override def post(url: String, body: String, contentType: String): String = { seen.add(url); "posted" }
   }
 
   /**

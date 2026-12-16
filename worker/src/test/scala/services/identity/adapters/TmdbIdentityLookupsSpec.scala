@@ -77,17 +77,19 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
 
   /** IMDb's suggestions for "Caligula: The Ultimate Cut" and TMDB's finds of the films they list, every read of the
    *  suggestions counted and first handed to `reading` (which may throw, or wait). */
-  private final class SuggestionReads(reading: Int => Unit) extends tools.HttpFetch {
+  private final class SuggestionReads(reading: Int => Unit, val reads: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger)
+      extends clients.tools.ScriptedByUrlHttpFetch(SuggestionReads.answer(reading, reads)) {
+    def lookups = new TmdbIdentityLookups(new HttpTmdbClient(this, apiKey = Some(settings.TmdbApiKey("replay"))),
+      new services.enrichment.ImdbClient(this), Nil)
+  }
+  private object SuggestionReads {
     private def fixture(path: String) = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)), java.nio.charset.StandardCharsets.UTF_8)
-    val reads = new java.util.concurrent.atomic.AtomicInteger
     private val routes = tools.RoutingHttpFetch.getOnly(Seq(
       "suggestion/c/Caligula" -> fixture("test/resources/fixtures/imdb/suggestion_caligula_the_ultimate_cut.json"),
       "/find/tt29703523"      -> fixture("test/resources/fixtures/tmdb/find_tt29703523.json"),
       "/find/tt0080491"       -> fixture("test/resources/fixtures/tmdb/find_tt0080491.json")))
-    def get(url: String): String = { if (url.contains("suggestion/")) reading(reads.incrementAndGet()); routes.get(url) }
-    def post(url: String, body: String, contentType: String): String = throw new java.io.IOException("no posts")
-    def lookups = new TmdbIdentityLookups(new HttpTmdbClient(this, apiKey = Some(settings.TmdbApiKey("replay"))),
-      new services.enrichment.ImdbClient(this), Nil)
+    def answer(reading: Int => Unit, reads: java.util.concurrent.atomic.AtomicInteger): String => String =
+      url => { if (url.contains("suggestion/")) reading(reads.incrementAndGet()); routes.get(url) }
   }
   private val Caligula = "Caligula: The Ultimate Cut"
 

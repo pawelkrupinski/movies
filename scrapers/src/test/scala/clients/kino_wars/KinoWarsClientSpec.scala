@@ -1,6 +1,6 @@
 package clients.kino_wars
 
-import clients.tools.{FailingHttpFetch, FakeHttpFetch}
+import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.KinoWars
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -105,11 +105,8 @@ class KinoWarsClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "fail rather than truncate when the pagination never ends" in {
     // Every page links a next one: a runaway that must read red, not as a
     // programme cut at the backstop with the rest pruned.
-    val endless = new _root_.tools.HttpFetch {
-      def get(url: String): String =
-        s"""<div class="pagination-next"><a href="${KinoWarsClient.RepertoireUrl}?start=${url.length}">dalej</a></div>"""
-      def post(url: String, body: String, contentType: String): String = ""
-    }
+    val endless = new ScriptedByUrlHttpFetch(url =>
+      s"""<div class="pagination-next"><a href="${KinoWarsClient.RepertoireUrl}?start=${url.length}">dalej</a></div>""")
     an[IllegalStateException] should be thrownBy new KinoWarsClient(endless).fetch()
   }
 }

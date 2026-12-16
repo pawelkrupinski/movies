@@ -28,6 +28,9 @@ class FailingHttpFetch(fault: (String, String) => Throwable) extends HttpFetch {
   override def get(url: String): String = throw fault("GET", url)
 
   override def post(url: String, body: String, contentType: String): String = throw fault("POST", url)
+
+  /** A POST carrying headers fails the same way: a refusal is no reason to say the fake cannot send them. */
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String = throw fault("POST", url)
 }
 
 object FailingHttpFetch {

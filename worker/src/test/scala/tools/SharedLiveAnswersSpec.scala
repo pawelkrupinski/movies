@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.{AnyMethodByUrlHttpFetch, ScriptedByMethodHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,11 +15,8 @@ import scala.util.Try
 class SharedLiveAnswersSpec extends AnyFlatSpec with Matchers {
 
   /** A live web that answers each request differently, slowly enough for the passes to overlap. */
-  private final class Fickle extends HttpFetch {
-    val calls = new AtomicInteger()
-    def get(url: String): String = { Thread.sleep(50); s"answer ${calls.incrementAndGet()}" }
-    def post(url: String, body: String, contentType: String): String = get(url)
-  }
+  private final class Fickle(val calls: AtomicInteger = new AtomicInteger())
+      extends AnyMethodByUrlHttpFetch(_ => { Thread.sleep(50); s"answer ${calls.incrementAndGet()}" })
 
   "Passes asking the same page at once" should "all be given the one answer the live web gave" in {
     val live   = new Fickle
@@ -37,10 +35,9 @@ class SharedLiveAnswersSpec extends AnyFlatSpec with Matchers {
 
   it should "share a failure as it shares an answer, and keep different requests apart" in {
     var n = 0
-    val live = new HttpFetch {
-      def get(url: String): String = { n += 1; if (url.endsWith("gone")) throw new java.io.IOException(s"down $n") else s"$url $n" }
-      def post(url: String, body: String, contentType: String): String = s"post $body ${ { n += 1; n } }"
-    }
+    val live = new ScriptedByMethodHttpFetch(
+      url => { n += 1; if (url.endsWith("gone")) throw new java.io.IOException(s"down $n") else s"$url $n" },
+      (_, body) => s"post $body ${ { n += 1; n } }")
     val shared = new SharedLiveAnswers
     val (a, b) = (shared.over(live), shared.over(live))
 
@@ -54,10 +51,7 @@ class SharedLiveAnswersSpec extends AnyFlatSpec with Matchers {
   // that asked for the page was interrupted by it.
   it should "ask again for a page whose first fetch was interrupted" in {
     val calls = new AtomicInteger()
-    val live  = new HttpFetch {
-      def get(url: String): String = if (calls.incrementAndGet() == 1) throw new InterruptedException("stopped") else "page"
-      def post(url: String, body: String, contentType: String): String = get(url)
-    }
+    val live  = new AnyMethodByUrlHttpFetch(_ => if (calls.incrementAndGet() == 1) throw new InterruptedException("stopped") else "page")
     val shared = new SharedLiveAnswers
 
     an[InterruptedException] should be thrownBy shared.over(live).get("x/minotaur")

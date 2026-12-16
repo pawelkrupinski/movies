@@ -99,11 +99,9 @@ class RetriedRequestLoggingSpec extends AnyFlatSpec with Matchers {
     withServer(500) { url =>
       val pool  = java.util.concurrent.Executors.newSingleThreadExecutor()
       val leaf  = underRetry
-      val hop   = new GetOnlyHttpFetch {
-        def get(url: String): String =
-          try pool.submit(() => leaf.get(url)).get()
-          catch { case e: java.util.concurrent.ExecutionException => throw e.getCause }
-      }
+      val hop   = new clients.tools.ScriptedByUrlHttpFetch(url =>
+        try pool.submit(() => leaf.get(url)).get()
+        catch { case e: java.util.concurrent.ExecutionException => throw e.getCause })
       val events =
         try logged(url)(an[HttpStatusException] should be thrownBy new RetryingHttpFetch(hop, sleep = _ => ()).get(url))
         finally { pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }

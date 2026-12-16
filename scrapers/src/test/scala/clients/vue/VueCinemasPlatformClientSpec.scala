@@ -3,7 +3,7 @@ package clients.vue
 import java.util.concurrent.atomic.AtomicBoolean
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{ListingFeed, VueCinemaId}
-import clients.tools.{FakeHttpFetch, FixtureFile}
+import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -186,9 +186,7 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
   // same through every route, so it ends the chain unlogged and the client's token refresh is a step, not an incident.
   it should "cost a cold token no warning through the residential-proxy chain" in {
     val proxy  = new RequestJournal(new TokenGated(new FakeHttpFetch("vue")))
-    val direct = new RequestJournal(new tools.GetOnlyHttpFetch {
-      def get(url: String): String = throw new tools.HttpStatusException(403, "GET", url, None) // Cloudflare's block
-    })
+    val direct = new RequestJournal(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(403, "GET", url, None))) // Cloudflare's block
     val chain  = tools.ProxyChain.proxyPrimary(IndexedSeq(proxy), direct,
       new tools.MutableClock(java.time.Instant.parse("2026-11-12T00:00:00Z")), tools.SpecStopwatch.Frozen,
       keyOf = tools.StickyShardHttpFetch.hostOnly)

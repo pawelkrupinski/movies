@@ -46,10 +46,7 @@ class FiledAnswersSpec extends AnyFlatSpec with Matchers with ScratchDirectories
 
   "The capture's live HTTP answers" should "answer a request the recording lacks, before its gap, and leave the rest to it" in {
     val url  = "https://v3.sg.media-imdb.com/suggestion/t/treasure%20island.json"
-    val gap  = new HttpFetch {
-      def get(u: String): String = s"gap $u"
-      def post(u: String, body: String, contentType: String): String = s"gap $u $body"
-    }
+    val gap  = new clients.tools.ScriptedByMethodHttpFetch(u => s"gap $u", (u, body) => s"gap $u $body")
     val leaf = new FiledAnswers.LiveLeaf(Map(s"GET $url" -> """{"d":[]}""", "POST https://x.example/q {}" -> "posted"), gap)
     leaf.get(url) shouldBe """{"d":[]}"""
     leaf.get(url, Map("Accept" -> "application/json")) shouldBe """{"d":[]}"""

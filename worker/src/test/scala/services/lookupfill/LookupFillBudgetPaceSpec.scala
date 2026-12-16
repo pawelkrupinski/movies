@@ -39,10 +39,7 @@ class LookupFillBudgetPaceSpec extends AnyFlatSpec with Matchers {
   // A deferral that escaped a round was logged as "round failed: not answered: deferred: <url>", the TMDB v3 key in
   // the url's query with it (worker-de, 2026-12-13): the gap names its url as every log line does, key masked.
   "a deferred ask" should "name its url with the credential masked" in {
-    val unasked = new tools.HttpFetch {
-      def get(url: String): String = fail(s"a deferred ask reached the wire: $url")
-      def post(url: String, body: String, contentType: String): String = fail(s"a deferred ask reached the wire: $url")
-    }
+    val unasked = new clients.tools.FailingHttpFetch((_, url) => new AssertionError(s"a deferred ask reached the wire: $url"))
     val live = new LookupFillLiveFetch(unasked, new LookupFillBudget(0, tools.Turns.Unpaced(Duration.Zero)))
     val gap  = intercept[LookupGap](live.get("https://api.themoviedb.org/3/movie/64509?language=en-US&api_key=s3cr3t"))
     gap.getMessage shouldBe "not answered: deferred: https://api.themoviedb.org/3/movie/64509?language=en-US&api_key=***"

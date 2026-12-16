@@ -2,6 +2,7 @@ package services.identity
 
 package adapters
 
+import clients.tools.RecordedAnswersHttpFetch
 import models.{ImdbId, TmdbId}
 import _root_.tools.DedicatedThreads
 import services.identitymodel.IdentityModelService
@@ -646,25 +647,14 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     lookups.film(TmdbId(film)).answered.flatten.get should not be theSameInstanceAs(first)
   }
 
-  /** An upstream that holds only recordings: a GET or POST it has no recording for is the 404 of a page it does not have. */
-  private abstract class RecordedFetch extends tools.HttpFetch {
-    protected def recordedGet(url: String): Option[String]
-    protected def recordedPost(url: String, body: String): Option[String] = None
-    override def get(url: String): String = recordedGet(url).getOrElse(throw new HttpStatusException(404, "GET", url, None))
-    override def post(url: String, body: String, contentType: String): String =
-      recordedPost(url, body).getOrElse(throw new HttpStatusException(404, "POST", url, None))
-  }
-
   /** The Met's "Samson et Dalila" relay as TMDB's localized record states it (recorded 2026-10-05:
    *  `/3/movie/1703624?language=pl-PL&append_to_response=credits,release_dates`), broadcast 5 December 2026. */
-  private final class MetSamsonFetch extends RecordedFetch {
-    val asked = mutable.ArrayBuffer.empty[String]
-    protected def recordedGet(url: String): Option[String] = {
-      asked += url
-      Option.when(url.contains("/movie/1703624?language=pl-PL&append_to_response=credits,release_dates"))(
-        FixtureFile.resource("fixtures/tmdb/movie_1703624_met_samson_pl.json"))
-    }
-  }
+  private final class MetSamsonFetch(val asked: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty[String])
+      extends RecordedAnswersHttpFetch(url => {
+        asked += url
+        Option.when(url.contains("/movie/1703624?language=pl-PL&append_to_response=credits,release_dates"))(
+          FixtureFile.resource("fixtures/tmdb/movie_1703624_met_samson_pl.json"))
+      })
 
   // prod 2026-10-05: 17,431 of PL's 18,562 film records were filed when the store cut a release date to its year, so the
   // broadcast take never read a stage relay's day. TMDB never dates a record by its year alone: such a record's day is
@@ -871,19 +861,18 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   /** IMDb's suggestions for "Camino dla opornych", TMDB's find of their ids and IMDb's titles of each, as recorded. */
-  private final class CaminoFetch extends RecordedFetch {
-    val posted = mutable.ArrayBuffer.empty[String]
-    protected def recordedGet(url: String): Option[String] =
-      if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) Some(FixtureFile.resource("fixtures/imdb/suggestion_camino_dla_opornych.json"))
-      else if (url.contains("/find/tt39814688")) Some(FixtureFile.resource("fixtures/tmdb/find_compostelle_by_imdb_id.json"))
-      else None
-    override protected def recordedPost(url: String, body: String): Option[String] = {
-      posted += body
-      services.enrichment.ImdbClient.titlesQueryId(body).map(_.value).collect {
-        case "tt39814688" => FixtureFile.resource("fixtures/imdb/akas_compostelle_polish_title.json")
-      }
-    }
-  }
+  private final class CaminoFetch(val posted: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty[String])
+      extends RecordedAnswersHttpFetch(
+        url =>
+          if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) Some(FixtureFile.resource("fixtures/imdb/suggestion_camino_dla_opornych.json"))
+          else if (url.contains("/find/tt39814688")) Some(FixtureFile.resource("fixtures/tmdb/find_compostelle_by_imdb_id.json"))
+          else None,
+        (_, body) => {
+          posted += body
+          services.enrichment.ImdbClient.titlesQueryId(body).map(_.value).collect {
+            case "tt39814688" => FixtureFile.resource("fixtures/imdb/akas_compostelle_polish_title.json")
+          }
+        })
 
   "an IMDb-titled question" should "find the film IMDb lists under the title in another language, and read back from the store as asked live" in {
     // "Camino dla opornych" is tt39814688's Polish title on IMDb, which displays it as "Santiago: The Camino Therapy";
@@ -908,23 +897,25 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   /** IMDb's suggestions for "Snow Leopard", TMDB's finds of the two IMDb displays under that title (Pema Tseden's 2023
    *  film, which TMDB holds, and Lixing Wang's 2020 one, which it does not), IMDb's titles of the suggestions it displays
    *  otherwise, and IMDb's record of the 2020 film — as recorded 2026-10-04. */
-  private class SnowLeopardFetch extends RecordedFetch {
-    protected def recordedGet(url: String): Option[String] =
-      if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) Some(FixtureFile.resource("fixtures/imdb/suggestion_snow_leopard.json"))
-      else if (url.contains("/find/tt21223152")) Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_2023.json"))
-      else if (url.contains("/find/tt13920372")) Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_none.json"))
-      else None
-    override protected def recordedPost(url: String, body: String): Option[String] =
-      (services.enrichment.ImdbClient.titlesQueryId(body).map(_.value), services.enrichment.ImdbClient.identityRecordId(body).map(_.value)) match {
-        case (Some(tt @ ("tt31034190" | "tt0077847")), _) => Some(FixtureFile.resource(s"fixtures/imdb/akas_$tt.json"))
-        case (_, Some("tt13920372"))                      => Some(FixtureFile.resource("fixtures/imdb/identity_record_snow_leopard.json"))
-        case _                                            => None
-      }
-  }
+  private def snowLeopardFetch(post: (String, String) => Option[String] = snowLeopardPost): RecordedAnswersHttpFetch =
+    new RecordedAnswersHttpFetch(
+      url =>
+        if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) Some(FixtureFile.resource("fixtures/imdb/suggestion_snow_leopard.json"))
+        else if (url.contains("/find/tt21223152")) Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_2023.json"))
+        else if (url.contains("/find/tt13920372")) Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_none.json"))
+        else None,
+      post)
+
+  private def snowLeopardPost(@scala.annotation.unused url: String, body: String): Option[String] =
+    (services.enrichment.ImdbClient.titlesQueryId(body).map(_.value), services.enrichment.ImdbClient.identityRecordId(body).map(_.value)) match {
+      case (Some(tt @ ("tt31034190" | "tt0077847")), _) => Some(FixtureFile.resource(s"fixtures/imdb/akas_$tt.json"))
+      case (_, Some("tt13920372"))                      => Some(FixtureFile.resource("fixtures/imdb/identity_record_snow_leopard.json"))
+      case _                                            => None
+    }
 
   /** The live lookups over `fetch`, filing what they read into `world`'s store, with the question of IMDb's "Snow Leopard"s and the
    *  fallback film it finds: the one TMDB has no record of. */
-  private def snowLeopardAskedLive(world: World, fetch: SnowLeopardFetch): (TmdbIdentityLookups, CandidateQuery, TmdbId) = {
+  private def snowLeopardAskedLive(world: World, fetch: _root_.tools.HttpFetch): (TmdbIdentityLookups, CandidateQuery, TmdbId) = {
     val filing = new ReplyTap(fetch, world.normalizer)
     (new TmdbIdentityLookups(new HttpTmdbClient(filing, apiKey = Some(settings.TmdbApiKey("k"))), new services.enrichment.ImdbClient(filing), Nil),
       CandidateQuery.ImdbTitled("Snow Leopard"), FallbackIds.ofImdbId(ImdbId("tt13920372")).get)
@@ -932,7 +923,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   "a fallback question" should "offer only the film IMDb lists under the title that TMDB has no record of, read back from the store as asked live" in {
     val w     = new World
-    val (live, query, wang) = snowLeopardAskedLive(w, new SnowLeopardFetch)
+    val (live, query, wang) = snowLeopardAskedLive(w, snowLeopardFetch())
     live.candidates(query).answered.map(_.map(hit => (hit.tmdbId, hit.year))) shouldBe Some(Seq((wang, Some(2020))))
     w.lookups.candidates(query) shouldBe live.candidates(query)
     val record = live.film(wang)
@@ -943,7 +934,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "be unknown to the store until IMDb's record of the film is filed" in {
     val w     = new World
-    val fetch = new ReplyTap(new SnowLeopardFetch, w.normalizer)
+    val fetch = new ReplyTap(snowLeopardFetch(), w.normalizer)
     new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
       new services.enrichment.ImdbClient(fetch), Nil).candidates(CandidateQuery.ImdbTitled("Snow Leopard"))
     w.lookups.film(FallbackIds.ofImdbId(ImdbId("tt13920372")).get) shouldBe Answer.Unknown
@@ -955,9 +946,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   // their re-recording held such 404s (hc-pl "2D", hc-uk "It (1990)").
   it should "read IMDb's 404 on a title's titles or record from the store as the live lookup reads it" in {
     val w     = new World
-    val (live, query, wang) = snowLeopardAskedLive(w, new SnowLeopardFetch {
-      override protected def recordedPost(url: String, body: String): Option[String] = None
-    })
+    val (live, query, wang) = snowLeopardAskedLive(w, snowLeopardFetch(post = (_, _) => None))
     val asked = live.candidates(query)
     asked.answered shouldBe defined
     w.lookups.candidates(query) shouldBe asked

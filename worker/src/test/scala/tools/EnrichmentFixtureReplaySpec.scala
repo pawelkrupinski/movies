@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.ScriptedByMethodHttpFetch
 import clients.tools.{FakeHttpFetch, RecordingHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,11 +16,10 @@ class EnrichmentFixtureReplaySpec extends AnyFlatSpec with Matchers {
   private val directory = s"enrichment-spec-${ProcessHandle.current().pid()}"
   private val root: Path = Paths.get("test", "resources", "fixtures", directory)
 
-  private class CountingLive(body: String) extends HttpFetch {
-    var calls = 0
-    override def get(url: String): String = { calls += 1; body }
-    override def getBytes(url: String): Array[Byte] = { calls += 1; body.getBytes("UTF-8") }
-    override def post(url: String, b: String, c: String): String = { calls += 1; body }
+  private final class CountingLive(body: String, counted: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger)
+      extends ScriptedByMethodHttpFetch(_ => { counted.incrementAndGet(); body }, (_, _) => { counted.incrementAndGet(); body }) {
+    def calls: Int = counted.get
+    override def getBytes(url: String): Array[Byte] = { counted.incrementAndGet(); body.getBytes("UTF-8") }
   }
 
   private def chain(live: HttpFetch): HttpFetch =

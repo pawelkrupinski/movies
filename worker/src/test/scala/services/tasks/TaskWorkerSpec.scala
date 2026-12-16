@@ -142,10 +142,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val q      = new InMemoryTaskQueue
     val slept  = new java.util.concurrent.ConcurrentLinkedQueue[Long]()
     val asked  = new AtomicInteger
-    val wire   = new tools.HttpFetch {
-      def get(url: String): String = { asked.incrementAndGet(); throw new tools.HttpStatusException(429, "GET", url, Some(30.seconds)) }
-      def post(url: String, body: String, contentType: String): String = get(url)
-    }
+    val wire   = new clients.tools.AnyMethodByUrlHttpFetch(url => { asked.incrementAndGet(); throw new tools.HttpStatusException(429, "GET", url, Some(30.seconds)) })
     val throttle = new tools.ThrottledHttpFetch(wire, jitterMillis = () => 0, clock = specClock,
       hostWait = tools.HostWait.deferredPast(2.seconds, ms => { slept.add(ms); () }))
     val rating = new TaskWork {

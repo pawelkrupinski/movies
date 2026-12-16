@@ -1,10 +1,11 @@
 package clients.tools
 
+import clients.tools.{BytesByUrlHttpFetch, HeadersByUrlHttpFetch}
 import tools.{DedicatedThreads, ScratchDirectories, SpecTimeouts}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import settings.FixtureRoot
-import tools.{HttpFetch, HttpReply}
+import tools.HttpReply
 
 import java.nio.file.Files
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
@@ -16,12 +17,7 @@ class RecordingHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirec
   // inherited default dropped them and recorded the page a header-less request gets instead.
   "RecordingHttpFetch" should "forward a GET's headers to the fetch it records, and record that answer" in {
     var seen = Option.empty[Map[String, String]]
-    val live = new HttpFetch {
-      def get(url: String): String = "plain page"
-      override def get(url: String, headers: Map[String, String]): String = { seen = Some(headers); "ajax page" }
-      override def getBytes(url: String): Array[Byte] = get(url).getBytes("UTF-8")
-      def post(url: String, body: String, contentType: String): String = ""
-    }
+    val live = new HeadersByUrlHttpFetch((_, headers) => if (headers.isEmpty) "plain page" else { seen = Some(headers); "ajax page" })
     val root      = tempDirectory("recording-spec")
     val recording = new RecordingHttpFetch("dir", live, root = FixtureRoot(root))
 
@@ -37,11 +33,7 @@ class RecordingHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirec
   // (run 38498856157), an arrival-order "dependence" the pipeline does not have.
   it should "never let a reader see a fixture half-written while another recording rewrites it" in {
     val body = ("<html>" + "x" * (4 * 1024 * 1024) + "\"criticsScore\":{\"score\":\"76\"}</html>").getBytes("UTF-8")
-    val live = new HttpFetch {
-      def get(url: String): String = new String(body, "UTF-8")
-      override def getBytes(url: String): Array[Byte] = body
-      def post(url: String, body: String, contentType: String): String = ""
-    }
+    val live = new BytesByUrlHttpFetch(_ => body)
     val root      = tempDirectory("recording-spec")
     val recording = new RecordingHttpFetch("dir", live, root = FixtureRoot(root))
     val url       = "https://www.rottentomatoes.com/m/eternity_2025"

@@ -19,11 +19,9 @@ class ExpiredFixtureFallbackSpec extends AnyFlatSpec with Matchers with ScratchD
 
   private val url = "https://www.kinomuza.pl/movie/buty-nieboszczyka/"
 
-  private final class Scripted(answer: () => Array[Byte]) extends HttpFetch {
-    var asked = 0
-    override def get(url: String): String = new String(getBytes(url), "UTF-8")
-    override def getBytes(url: String): Array[Byte] = { asked += 1; answer() }
-    override def post(url: String, body: String, contentType: String): String = new String(getBytes(url), "UTF-8")
+  private final class Scripted(answer: () => Array[Byte], counted: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger)
+      extends clients.tools.BytesByUrlHttpFetch(_ => { counted.incrementAndGet(); answer() }) {
+    def asked: Int = counted.get
   }
 
   private val down = () => throw new RuntimeException("All 2 backends failed: direct: HTTP 503, proxy: HTTP 503")

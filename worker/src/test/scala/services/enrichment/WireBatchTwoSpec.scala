@@ -9,7 +9,7 @@ import java.nio.file.{Files, Paths}
 /** The IMDb, Filmweb and Wikidata wire shapes decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
 class WireBatchTwoSpec extends AnyFlatSpec with Matchers {
 
-  private val client = new ImdbClient(new tools.HttpFetch { def get(url: String): String = fail("no http"); def post(url: String, body: String, contentType: String): String = fail("no http") })
+  private val client = new ImdbClient(clients.tools.FailingHttpFetch.Unexpected)
 
   private def fixture(path: String): JsValue = Json.parse(Files.readString(Paths.get(path)))
 

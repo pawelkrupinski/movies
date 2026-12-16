@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.ScriptedByUrlHttpFetch
 import ch.qos.logback.classic.Level
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,9 +14,7 @@ class HandledFailureLoggingSpec extends AnyFlatSpec with Matchers {
 
   "a cold read the session warming retries" should "be logged at WARN before the warm-up" in {
     var calls = 0
-    val delegate = new GetOnlyHttpFetch {
-      def get(url: String): String = { calls += 1; if (calls == 1) throw new IllegalStateException("401") else "ok" }
-    }
+    val delegate = new ScriptedByUrlHttpFetch(_ => { calls += 1; if (calls == 1) throw new IllegalStateException("401") else "ok" })
     val fetch = new SessionWarmingHttpFetch(delegate, "https://site/")
     var answer = ""
     warnings(classOf[SessionWarmingHttpFetch].getName) { answer = fetch.get("https://site/films") } shouldBe

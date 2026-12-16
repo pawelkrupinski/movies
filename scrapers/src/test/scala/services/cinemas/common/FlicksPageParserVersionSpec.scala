@@ -19,10 +19,7 @@ class FlicksPageParserVersionSpec extends AnyFlatSpec with Matchers {
 
   "FlicksDayPage.PageParserVersion" should "change whenever what a day page parses to changes" in {
     days should not be empty
-    val noNetwork = new _root_.tools.HttpFetch {
-      def get(url: String): String = fail(s"unexpected request $url")
-      def post(url: String, body: String, contentType: String): String = fail(s"unexpected request $url")
-    }
+    val noNetwork = clients.tools.FailingHttpFetch.Unexpected
     val client = new FlicksClient(noNetwork, FlicksCinemaSlug("pinned"), models.UkRoster("OdeonNorwich"), FlicksMarket.UnitedKingdom, detailHttp = noNetwork, today = _root_.tools.SpecClock.PinnedDay)
     val parses = days.map { path =>
       val date = path.split('/').last.stripSuffix(".html")

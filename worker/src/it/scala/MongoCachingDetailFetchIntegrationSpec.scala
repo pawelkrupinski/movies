@@ -2,7 +2,7 @@ package integration
 
 import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import java.util.concurrent.atomic.AtomicInteger
-import tools.{GetOnlyHttpFetch, SpecTimeouts}
+import tools.SpecTimeouts
 
 import org.mongodb.scala.model.Filters
 import org.scalatest.flatspec.AnyFlatSpec
@@ -28,12 +28,11 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   private val collName = services.MongoCachingDetailFetch.Collection
   private val Chain    = services.DetailCacheChain("test-chain")
 
-  private class CountingFetch extends GetOnlyHttpFetch {
-    private val calls = new AtomicInteger(0)
+  private class CountingFetch(calls: AtomicInteger = new AtomicInteger(0))
+      extends clients.tools.ScriptedByUrlHttpFetch(url => { calls.incrementAndGet(); s"<html>$url</html>" }) {
     /** The underlying fetches so far, as a number: asserting on the `AtomicInteger` itself never equals an Int. */
     def gets: Int = calls.get
     protected def counted(): Unit = { calls.incrementAndGet(); () }
-    override def get(url: String): String = { counted(); s"<html>$url</html>" }
   }
 
   /** Wait until the fire-and-forget store has landed in Mongo (the doc is keyed
@@ -68,9 +67,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
 
   it should "hand the second server the first one's content type and answering legs" in {
     val url   = s"https://chain/reply/${System.nanoTime()}"
-    val leg   = new GetOnlyHttpFetch { override def get(url: String): String = "<html>page</html>"
-      override def getReply(url: String, headers: Map[String, String]): tools.HttpReply =
-        tools.HttpReply("<html>page</html>", Some("text/html"), List("proxy")) }
+    val leg   = new clients.tools.FixedReplyHttpFetch(tools.HttpReply("<html>page</html>", Some("text/html"), List("proxy")))
     val serverA = new MongoCachingDetailFetch(leg, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
     val serverB = new MongoCachingDetailFetch(new CountingFetch, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
 

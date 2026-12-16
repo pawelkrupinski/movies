@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.HeadersByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -19,14 +20,10 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
   private val Tree = "enrichment-us"
   private def gap(url: String) = MissingFixtures.Refetch("GET", url)
 
-  private class Live(answer: String => String = url => s"page $url") extends HttpFetch {
-    val asked   = new ConcurrentLinkedQueue[String]()
-    val headers = new ConcurrentLinkedQueue[Map[String, String]]()
-    override def get(url: String): String = { asked.add(url); answer(url) }
-    override def get(url: String, sent: Map[String, String]): String = { headers.add(sent); get(url) }
-    override def getBytes(url: String): Array[Byte] = get(url).getBytes("UTF-8")
-    override def post(url: String, body: String, contentType: String): String = sys.error("never posted")
-  }
+  private class Live(answer: String => String = url => s"page $url",
+                           val asked: ConcurrentLinkedQueue[String] = new ConcurrentLinkedQueue[String](),
+                           val headers: ConcurrentLinkedQueue[Map[String, String]] = new ConcurrentLinkedQueue[Map[String, String]]())
+      extends HeadersByUrlHttpFetch((url, sent) => { if (sent.nonEmpty) headers.add(sent); asked.add(url); answer(url) })
 
   private def withRoots(test: (settings.FixtureRoot, settings.FixtureRoot) => Unit): Unit = {
     val held = tempDirectory("fill-held")

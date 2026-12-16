@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.AnyMethodByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -7,10 +8,7 @@ import org.scalatest.matchers.should.Matchers
  *  stopwatch (scripts/identity-slice-old-ref-test.sh compiles it there); here, that the by-name build is the real thing. */
 class RecordedCorpusSpec extends AnyFlatSpec with Matchers {
 
-  private object Answering extends HttpFetch {
-    def get(url: String): String = s"answered $url"
-    def post(url: String, body: String, contentType: String): String = get(url)
-  }
+  private object Answering extends AnyMethodByUrlHttpFetch(url => s"answered $url")
 
   "a by-name construction" should "build a working chain, the stopwatch in its place and every other parameter defaulted" in {
     val chain = RecordedCorpus.constructed(classOf[FallbackHttpFetch], Seq("tree" -> Answering))

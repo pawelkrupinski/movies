@@ -133,7 +133,7 @@ class MsiClientSpec
   // months. Serving the recorded month page ONLY at today+2 is the direct
   // fail-before/pass-after: the old client never requested that month.
   it should "reach a programme that starts beyond the old two-month window" in {
-    val movies = new MsiClient(new OnlyMonthHttpFetch("2026-08", "cinema1"),
+    val movies = new MsiClient(onlyMonthHttpFetch("2026-08", "cinema1"),
       "https://bilety.cinemaone.pl", Cinema1Gdansk, today = LocalDate.of(2026, 6, 7)).fetch()
     // Finding ANY film is the whole assertion: this fetch answers only
     // `date=2026-08`, so a client that stops at today+1 sees two empty bodies and
@@ -316,17 +316,17 @@ class MsiClientSpec
    *  `month`, and an empty body for every other month — so a client that never
    *  requests `month` finds nothing at all. Real recorded bytes, re-labelled: the
    *  fixture's own `date=` is substituted in so `FakeHttpFetch` still resolves it. */
-  private class OnlyMonthHttpFetch(month: String, recorded: String) extends tools.GetOnlyHttpFetch {
-    private val fixture = new FakeHttpFetch(recorded)
-    override def get(url: String): String =
+  private def onlyMonthHttpFetch(month: String, recorded: String): ScriptedByUrlHttpFetch = {
+    val fixture = new FakeHttpFetch(recorded)
+    new ScriptedByUrlHttpFetch(url =>
       if (url.contains(s"date=$month")) fixture.get(url.replaceAll("date=[0-9]{4}-[0-9]{2}", "date=2026-06"))
-      else ""
+      else "")
   }
 
   /** Every month is reachable but empty — counts how far the month walk goes. */
-  private class CountingHttpFetch extends tools.GetOnlyHttpFetch {
-    var requests = 0
-    override def get(url: String): String = { requests += 1; "" }
+  private final class CountingHttpFetch(counter: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger)
+      extends ScriptedByUrlHttpFetch(_ => { counter.incrementAndGet(); "" }) {
+    def requests: Int = counter.get
   }
 
   // Java's `\w` is ASCII-only, and "paź" is the one Polish month abbreviation

@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.ScriptedByMethodHttpFetch
 import clients.tools.{ConstantHttpFetch, ScriptedWireHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,19 +14,14 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
 
   /** A delegate that answers from a script and counts what it was asked, so a
    *  test can assert the live service was consulted exactly once. */
-  private class ScriptedHttpFetch(answers: Map[String, () => String]) extends HttpFetch {
-    var calls: Int = 0
-    var byteCalls: Int = 0
+  private final class ScriptedHttpFetch(answers: Map[String, () => String], gets: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger, byteGets: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger)
+      extends ScriptedByMethodHttpFetch(
+        url => { gets.incrementAndGet(); answers.getOrElse(url, () => throw new NoSuchElementException(url))() },
+        (url, body) => { gets.incrementAndGet(); answers.getOrElse(s"$url|$body", () => throw new NoSuchElementException(url))() }) {
     var bytes: Array[Byte] = Array.emptyByteArray
-    override def get(url: String): String = {
-      calls += 1
-      answers.getOrElse(url, () => throw new NoSuchElementException(url))()
-    }
-    override def getBytes(url: String): Array[Byte] = { byteCalls += 1; bytes }
-    override def post(url: String, body: String, contentType: String): String = {
-      calls += 1
-      answers.getOrElse(s"$url|$body", () => throw new NoSuchElementException(url))()
-    }
+    def calls: Int = gets.get
+    def byteCalls: Int = byteGets.get
+    override def getBytes(url: String): Array[Byte] = { byteGets.incrementAndGet(); bytes }
   }
 
   private def cacheOver(delegate: HttpFetch, store: InMemoryEnrichmentCacheStore = new InMemoryEnrichmentCacheStore())

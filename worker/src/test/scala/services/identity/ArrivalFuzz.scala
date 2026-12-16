@@ -15,7 +15,7 @@ import scripts.{IdentityDrift, IdentityDriftSlicesSpec, IdentitySlice}
 import services.identity.measures.Listing
 import services.identity.vocabulary.{ListedCast, ProseWords, VenueNames}
 import services.movies.ScrapeListing
-import tools.{HttpFetch, SliceHttp}
+import tools.{ForwardingHttpFetch, HttpFetch, SliceHttp}
 
 /**
  * METAMORPHIC ARRIVAL FUZZING (flip-analysis N3, an experiment): each real family of a committed slice is given an INVENTED
@@ -89,16 +89,16 @@ object ArrivalFuzz {
   }
 
   /** The slice's recording, the country's beside it, and [[SearchIndex.answer]] for what none holds. */
-  final class FuzzFetch(notes: Map[SliceHttp.Request, SliceHttp.Outcome], index: SearchIndex) extends HttpFetch {
+  final class FuzzFetch(notes: Map[SliceHttp.Request, SliceHttp.Outcome], index: SearchIndex) extends ForwardingHttpFetch {
     private val inner = new SliceHttp.Replaying(notes)
     val made: java.util.Set[String] = ConcurrentHashMap.newKeySet[String]()
     def gaps = inner.gaps
+    protected def next(url: String): HttpFetch = inner
+    protected def around[T](url: String)(call: HttpFetch => T): T = call(inner)
     private def or(url: String)(read: => String): String =
       try read catch { case e: SliceHttp.SliceLacks => index.answer(url).fold(throw e) { a => made.add(url); a } }
-    def get(url: String): String = or(url)(inner.get(url))
+    override def get(url: String): String = or(url)(inner.get(url))
     override def get(url: String, headers: Map[String, String]): String = or(url)(inner.get(url, headers))
-    override def getBytes(url: String): Array[Byte] = inner.getBytes(url)
-    def post(url: String, body: String, contentType: String): String = inner.post(url, body, contentType)
   }
 
   // ── the templates ────────────────────────────────────────────────────────────────────────

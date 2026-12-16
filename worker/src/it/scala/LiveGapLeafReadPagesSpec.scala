@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.CatalogueId
 import models.ListingKey
-import tools.{HostPacing, HttpFetch, HttpStatusException}
+import tools.{HostPacing, HttpStatusException}
 
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
@@ -23,19 +23,14 @@ class LiveGapLeafReadPagesSpec extends AnyFlatSpec with Matchers {
     val host = s"read-pages-${java.util.UUID.randomUUID()}.example"
     (1 to n).map(i => s"https://$host/film/$i")
   }
-  /** A GET-only host: the read-ahead posts nothing. */
-  private abstract class Pages extends HttpFetch {
-    def post(url: String, body: String, contentType: String): String = throw new UnsupportedOperationException(url)
-  }
   private def forget(urls: Seq[String]): Unit = urls.foreach(url => Files.deleteIfExists(LiveGapLeaf.fileOf(s"GET $url")))
 
   "the venue-page read-ahead" should "retry a page the host throttled, and keep it" in {
     val urls    = pages(1)
     val refused = new AtomicInteger
-    val fetch = new Pages {
-      def get(url: String): String =
-        if (refused.getAndIncrement() == 0) throw new HttpStatusException(429, "GET", url, None) else s"<html>$url</html>"
-    }
+    // a GET-only host: the read-ahead posts nothing
+    val fetch = new clients.tools.ScriptedByUrlHttpFetch(url =>
+      if (refused.getAndIncrement() == 0) throw new HttpStatusException(429, "GET", url, None) else s"<html>$url</html>")
     try {
       LiveGapLeaf.readPages(urls, new HostPacing(budget = 4, sleep = _ => ()), fetch) shouldBe 1
       Files.readString(LiveGapLeaf.fileOf(s"GET ${urls.head}")) shouldBe s"<html>${urls.head}</html>"
@@ -47,12 +42,10 @@ class LiveGapLeafReadPagesSpec extends AnyFlatSpec with Matchers {
     val inside = new AtomicInteger
     val peak   = new AtomicInteger
     val seen   = ConcurrentHashMap.newKeySet[String]()
-    val fetch = new Pages {
-      def get(url: String): String = {
-        peak.accumulateAndGet(inside.incrementAndGet(), math.max)
-        try { seen.add(url); url } finally inside.decrementAndGet()
-      }
-    }
+    val fetch = new clients.tools.ScriptedByUrlHttpFetch(url => {
+      peak.accumulateAndGet(inside.incrementAndGet(), math.max)
+      try { seen.add(url); url } finally inside.decrementAndGet()
+    })
     try {
       LiveGapLeaf.readPages(urls, new HostPacing(budget = 1, sleep = _ => ()), fetch) shouldBe 6
       seen.size shouldBe 6

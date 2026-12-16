@@ -1,9 +1,8 @@
 package clients.helios
 
 import org.scalatest.matchers.should.Matchers
-import clients.tools.FakeHttpFetch
+import clients.tools.{FakeHttpFetch, PatchedHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
-import tools.GetOnlyHttpFetch
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.HeliosClient
 
@@ -14,20 +13,14 @@ class HeliosClientResilienceSpec extends AnyFlatSpec with Matchers {
 
   // A FakeHttpFetch that returns "[]" for the REST screening URL and fails for any
   // other REST endpoint, so the client must fall back to NUXT-only data.
-  private class NuxtOnlyHttpFetch extends GetOnlyHttpFetch {
-    private val nuxt = new FakeHttpFetch("helios/rest-enrichment")
-
-    override def get(url: String): String =
-      if (url.contains("restapi.helios.pl")) "[]"
-      else nuxt.get(url)
-
+  private class NuxtOnlyHttpFetch(nuxt: FakeHttpFetch = new FakeHttpFetch("helios/rest-enrichment"))
+      extends PatchedHttpFetch(nuxt)({ case url if isRest(url) => "[]" }) {
     override def getAsync(url: String): CompletableFuture[String] =
-      if (url.contains("restapi.helios.pl")) {
-        val f = new CompletableFuture[String]()
-        f.completeExceptionally(new java.io.IOException("REST unavailable"))
-        f
-      } else nuxt.getAsync(url)
+      if (isRest(url)) CompletableFuture.failedFuture(new java.io.IOException("REST unavailable"))
+      else nuxt.getAsync(url)
   }
+
+  private def isRest(url: String): Boolean = url.contains("restapi.helios.pl")
 
   // The mirror failure: the NUXT `/repertuar` page redirects to the films-less
   // homepage (helios.pl 302s it server-side, intermittently, per venue), so
@@ -36,11 +29,8 @@ class HeliosClientResilienceSpec extends AnyFlatSpec with Matchers {
   // `fetch` returns the REST-only `/screening` subset, a non-empty-but-truncated
   // list that slips past MovieCache's empty-scrape guard and prunes the venue's
   // whole NUXT repertoire.
-  private class RedirectedNuxtHttpFetch extends GetOnlyHttpFetch {
-    private val rest = new FakeHttpFetch("helios/rest-enrichment")
-    private def isRest(url: String): Boolean = url.contains("restapi.helios.pl")
-    override def get(url: String): String =
-      if (isRest(url)) rest.get(url) else "" // NUXT repertoire page → no films
+  private class RedirectedNuxtHttpFetch(rest: FakeHttpFetch = new FakeHttpFetch("helios/rest-enrichment"))
+      extends PatchedHttpFetch(rest)({ case url if !isRest(url) => "" }) { // NUXT repertoire page → no films
     override def getAsync(url: String): CompletableFuture[String] = rest.getAsync(url)
   }
 

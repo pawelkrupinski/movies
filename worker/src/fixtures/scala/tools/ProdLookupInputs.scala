@@ -115,11 +115,7 @@ object ProdLookupInputs {
     def film(tmdbId: TmdbId): Answer[Option[Film]]  = Answer.Unknown
   }
 
-  private object NoFetch extends HttpFetch {
-    private def refused(url: String) = throw new IllegalStateException(s"the capture reads venue_pages, never a venue: $url")
-    def get(url: String): String                                       = refused(url)
-    def post(url: String, body: String, contentType: String): String   = refused(url)
-  }
+  private val NoFetch: HttpFetch = new clients.tools.FailingHttpFetch((_, url) => new IllegalStateException(s"the capture reads venue_pages, never a venue: $url"))
 
   /** `inner`'s documents, each read once and kept as read — an answer apart from a whole document; a write is kept here
    *  and never reaches `inner` (the question memory marks what the refused live asks left unanswered). */

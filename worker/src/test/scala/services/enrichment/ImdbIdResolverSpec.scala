@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.events.InProcessEventBus
 import models.ImdbIdMissing
 import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
-import tools.{HttpFetch, RoutingHttpFetch}
+import tools.RoutingHttpFetch
 import tools.Eventually.eventually
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -509,10 +509,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
         |"principalCredits":[{"category":{"id":"director"},"credits":[
         |  {"name":{"nameText":{"text":"Jakub Paczek"}}}
         |]}]}}}""".stripMargin
-    val resolver = ImdbIdResolverOf(cache, new ImdbClient(http = new HttpFetch {
-      def get(url: String): String = suggestionBody
-      override def post(url: String, body: String, contentType: String): String = detailsBody
-    }))
+    val resolver = ImdbIdResolverOf(cache, new ImdbClient(http = new clients.tools.ScriptedByMethodHttpFetch(_ => suggestionBody, (_, _) => detailsBody)))
     bus.subscribe(resolver.onImdbIdMissing)
     bus.publish(ImdbIdMissing("Nasz Film", Some(2026), "Nasz Film"))
     eventually {

@@ -6,7 +6,7 @@ import models._
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import tools.GetOnlyHttpFetch
+import clients.tools.ScriptedByUrlHttpFetch
 import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebTownId}
 import services.cinemas.pl.FilmwebCinemaIdResolver._
 
@@ -135,9 +135,7 @@ class FilmwebCinemaIdResolverSpec extends AnyFlatSpec with Matchers with OptionV
   // The worker's boot resolve took a failed town-list read as "no towns": every cinema bar the
   // overrides unmatched, the Filmweb fallbacks gone for the process's life with nothing logged.
   "resolveAllOrThrow" should "throw when Filmweb's town list cannot be read, where resolveAll leaves the cinemas unmatched" in {
-    val townsDown = new FilmwebCinemaIdResolver(new GetOnlyHttpFetch {
-      override def get(url: String): String = throw new java.io.IOException(s"connection reset: $url")
-    })
+    val townsDown = new FilmwebCinemaIdResolver(new ScriptedByUrlHttpFetch(url => throw new java.io.IOException(s"connection reset: $url")))
     a [java.io.IOException] should be thrownBy townsDown.resolveAllOrThrow(Set(CitySlug("poznan")))
     townsDown.resolveAll(Set(CitySlug("poznan"))).exists(_.source.isInstanceOf[FilmwebCinemaIdResolver.Fuzzy]) shouldBe false
     stubResolver.resolveAllOrThrow(Set(CitySlug("poznan"))) shouldBe stubResolver.resolveAll(Set(CitySlug("poznan")))
@@ -147,17 +145,12 @@ class FilmwebCinemaIdResolverSpec extends AnyFlatSpec with Matchers with OptionV
 
   /** Serves the captured town list and each captured town listing; any other
    *  town answers an empty listing — enough to drive `resolveAll` offline. */
-  private val stubResolver = new FilmwebCinemaIdResolver(new GetOnlyHttpFetch {
-    private val TownListing = """.*/api/v1/city/(\d+)/cinemas""".r
-    override def get(url: String): String = url match {
-      case FilmwebCinemaIdResolver.TownsUrl                              => fixture("cities.json")
-      case TownListing(id) if Set(KrakowId, PoznanId, JaroslawId)(id.toInt) => fixture(s"city-$id.json")
-      case _                                                             => "[]"
-    }
-  })
+  private val TownListing = """.*/api/v1/city/(\d+)/cinemas""".r
+  private val stubResolver = new FilmwebCinemaIdResolver(new ScriptedByUrlHttpFetch({
+    case FilmwebCinemaIdResolver.TownsUrl                                 => fixture("cities.json")
+    case TownListing(id) if Set(KrakowId, PoznanId, JaroslawId)(id.toInt) => fixture(s"city-$id.json")
+    case _                                                                => "[]"
+  }))
 
-  private object NoNetworkFetch extends GetOnlyHttpFetch {
-    override def get(url: String): String =
-      throw new AssertionError(s"resolveOne/bestMatch must not hit the network (url=$url)")
-  }
+  private val NoNetworkFetch = new ScriptedByUrlHttpFetch(url => throw new AssertionError(s"resolveOne/bestMatch must not hit the network (url=$url)"))
 }

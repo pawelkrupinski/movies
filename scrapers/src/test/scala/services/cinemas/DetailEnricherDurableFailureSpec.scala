@@ -5,7 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome}
 import services.cinemas.pl._
-import tools.{HttpFetch, HttpStatusException}
+import clients.tools.{ConstantHttpFetch, FailingHttpFetch}
+import tools.HttpFetch
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
@@ -27,19 +28,14 @@ class DetailEnricherDurableFailureSpec extends AnyFlatSpec with Matchers {
   /** Serves a page that LOADS and parses cleanly but carries none of the fields a
    *  detail page is read for. Jsoup accepts it, so nothing throws: the only thing
    *  deciding the outcome is whether the client treats "no fields" as a failure. */
-  private class AlwaysEmptyPage extends HttpFetch {
-    private val page = "<!doctype html><html><head><title>x</title></head><body></body></html>"
-    override def get(url: String): String = page
+  private class AlwaysEmptyPage(page: String = "<!doctype html><html><head><title>x</title></head><body></body></html>")
+      extends ConstantHttpFetch(page) {
     override def getBytes(url: String): Array[Byte] = page.getBytes("ISO-8859-2")
-    override def post(url: String, body: String, contentType: String): String = page
   }
 
   /** Fails every fetch with `status`, so only the client's own error handling —
    *  not its parser — decides the outcome. */
-  private class AlwaysFails(status: Int) extends HttpFetch {
-    override def get(url: String): String = throw new HttpStatusException(status, "GET", url, None)
-    override def post(url: String, body: String, contentType: String): String = get(url)
-  }
+  private def alwaysFails(status: Int): HttpFetch = new FailingHttpFetch(status)
 
   /** Every deferred-detail cinema, built against a fetch that always fails. The
    *  constructor args beyond `http` don't matter here — nothing is parsed. */
@@ -74,7 +70,7 @@ class DetailEnricherDurableFailureSpec extends AnyFlatSpec with Matchers {
   )
 
   "every deferred-detail cinema" should "report a 404 detail page as Gone, so the handler stamps it" in {
-    val failed = enrichers(new AlwaysFails(404)).collect {
+    val failed = enrichers(alwaysFails(404)).collect {
       case (name, e) if e.fetchDetail("https://example.test/film") != DetailFetchOutcome.Gone(404) => name
     }
     withClue(s"these clients still swallow a durable 404 into an indistinguishable failure: ${failed.mkString(", ")} — ") {
@@ -83,7 +79,7 @@ class DetailEnricherDurableFailureSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "report a 410 detail page as Gone too" in {
-    val failed = enrichers(new AlwaysFails(410)).collect {
+    val failed = enrichers(alwaysFails(410)).collect {
       case (name, e) if e.fetchDetail("https://example.test/film") != DetailFetchOutcome.Gone(410) => name
     }
     failed shouldBe empty
@@ -93,7 +89,7 @@ class DetailEnricherDurableFailureSpec extends AnyFlatSpec with Matchers {
   // failure": a 503 describes the moment, so the film must stay un-stamped and be
   // retried on the next tick exactly as before.
   it should "report a 503 detail page as Failed, so it still retries next tick" in {
-    val wrong = enrichers(new AlwaysFails(503)).collect {
+    val wrong = enrichers(alwaysFails(503)).collect {
       case (name, e) if e.fetchDetail("https://example.test/film") != DetailFetchOutcome.Failed => name
     }
     withClue(s"these clients wrongly treat a transient failure as permanent: ${wrong.mkString(", ")} — ") {
@@ -129,7 +125,7 @@ class DetailEnricherDurableFailureSpec extends AnyFlatSpec with Matchers {
   it should "cover every DetailEnricher the catalogue can build" in {
     // Guards the list above against a new deferred-detail client being added and
     // silently skipped here — the spec is only worth its runtime if it is complete.
-    val covered = enrichers(new AlwaysFails(404)).size
+    val covered = enrichers(alwaysFails(404)).size
     covered shouldBe 26
   }
 }

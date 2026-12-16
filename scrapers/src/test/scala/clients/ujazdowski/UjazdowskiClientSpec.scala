@@ -1,7 +1,7 @@
 package clients.ujazdowski
 
 import org.scalatest.matchers.should.Matchers
-import clients.tools.{FakeHttpFetch, FixtureFile}
+import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{Showtime, Ujazdowski}
 import services.cinemas.UnreadLedger.unreadLedger
@@ -104,12 +104,10 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
 
   /** Serves a programme running `days` days out from `start`, and nothing after. */
   private def stubRunning(days: Int, asked: scala.collection.mutable.ArrayBuffer[String]) =
-    new tools.GetOnlyHttpFetch {
-      def get(url: String): String = {
-        asked += url
-        repertoirePage(url, today = start)(day => if (day.isAfter(start.plusDays(days.toLong))) "<html></html>" else dayHtml(18))
-      }
-    }
+    new ScriptedByUrlHttpFetch(url => {
+      asked += url
+      repertoirePage(url, today = start)(day => if (day.isAfter(start.plusDays(days.toLong))) "<html></html>" else dayHtml(18))
+    })
 
   it should "keep walking past the old one-week window" in {
     val asked = scala.collection.mutable.ArrayBuffer.empty[String]
@@ -137,11 +135,9 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
 
   private val programmeDay = LocalDate.of(2026, 9, 29)
   private def programmeFixture(name: String) = FixtureFile.read(s"test/resources/fixtures/ujazdowski-programme/$name")
-  private val programmeHttp = new tools.GetOnlyHttpFetch {
-    def get(url: String): String =
-      if (url.endsWith("/pokaz-shortow")) programmeFixture("pokaz-shortow.html")
-      else repertoirePage(url, today = programmeDay)(day => if (day == programmeDay) programmeFixture("week.ajax-2026-09-29.html") else "<html></html>")
-  }
+  private val programmeHttp = new ScriptedByUrlHttpFetch(url =>
+    if (url.endsWith("/pokaz-shortow")) programmeFixture("pokaz-shortow.html")
+    else repertoirePage(url, today = programmeDay)(day => if (day == programmeDay) programmeFixture("week.ajax-2026-09-29.html") else "<html></html>"))
 
   "A block of shorts" should "keep its name on the card and carry its programme subtitle in the raw title" in {
     val Seq(block) = new UjazdowskiClient(programmeHttp, programmeDay).fetch()

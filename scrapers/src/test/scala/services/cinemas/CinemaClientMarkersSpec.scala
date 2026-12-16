@@ -2,7 +2,7 @@ package services.cinemas
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import tools.GetOnlyHttpFetch
+import clients.tools.ScriptedByUrlHttpFetch
 import services.cinemas.common.CinemaClientMarkers
 
 import java.time.LocalDate
@@ -18,9 +18,7 @@ import java.time.LocalDate
  */
 class CinemaClientMarkersSpec extends AnyFlatSpec with Matchers {
 
-  private val stubHttp = new GetOnlyHttpFetch {
-    def get(url: String): String = throw new UnsupportedOperationException(s"no network in this spec ($url)")
-  }
+  private val stubHttp = new ScriptedByUrlHttpFetch(url => throw new UnsupportedOperationException(s"no network in this spec ($url)"))
   private val catalog = new CinemaScraperCatalog(stubHttp, models.VenueClock.fixedOn(LocalDate.of(2026, 6, 10)), tools.SpecClock.Pinned)
   private val markers = CinemaClientMarkers.markers(catalog.all)
   private val sourceUrls = CinemaClientMarkers.sourceUrls(catalog.all)

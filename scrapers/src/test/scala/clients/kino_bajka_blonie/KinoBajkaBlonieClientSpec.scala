@@ -1,6 +1,6 @@
 package clients.kino_bajka_blonie
 
-import clients.tools.{FailingHttpFetch, FakeHttpFetch}
+import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByMethodHttpFetch}
 import models.KinoBajkaBlonie
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -85,10 +85,7 @@ class KinoBajkaBlonieClientSpec extends AnyFlatSpec with Matchers with OptionVal
   // `{"success":false}`) is a failed read, not a film with no dates.
   private def withAjax(answer: String) = {
     val replay = new FakeHttpFetch("kino-bajka-blonie")
-    new tools.HttpFetch {
-      def get(url: String): String = replay.get(url)
-      def post(url: String, body: String, contentType: String): String = answer
-    }
+    new ScriptedByMethodHttpFetch(url => replay.get(url), (_, _) => answer)
   }
 
   it should "fail the scrape when every film-dates POST answers WordPress's bare 0" in {

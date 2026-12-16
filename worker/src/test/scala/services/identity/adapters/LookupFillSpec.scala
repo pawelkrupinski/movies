@@ -34,22 +34,18 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
    *  error. The body is an empty result set — this spec is about which questions are asked and
    *  where the answers go, not what TMDB says (`ShadowIdentityReaperIntegrationSpec` replays real
    *  answers). */
-  private final class Service(failWith: Map[Int, Throwable] = Map.empty, failHost: Option[String] = None) extends HttpFetch {
-    val requests = mutable.ArrayBuffer.empty[String]
-    private def answer(url: String): String = {
-      requests += url
-      failWith.get(requests.size).foreach(e => throw e)
-      // The host fails its FIRST request only: an overload, then a service that has recovered.
-      failHost.filter(h => url.contains(h) && requests.count(_.contains(h)) == 1)
-        .foreach(h => throw new HttpStatusException(503, "GET", s"https://$h/", None))
-      // IMDb's suggestions as IMDb answers a title it knows nothing by; TMDB's empty result set for the rest
-      if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) """{"d":[],"q":"x","v":1}"""
-      else """{"results":[],"crew":[],"cast":[]}"""
-    }
-    override def get(url: String): String                                    = answer(url)
-    override def get(url: String, headers: Map[String, String]): String      = answer(url)
-    override def post(url: String, body: String, contentType: String): String = answer(url)
-  }
+  private final class Service(failWith: Map[Int, Throwable] = Map.empty, failHost: Option[String] = None,
+                              val requests: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty[String])
+      extends clients.tools.AnyMethodByUrlHttpFetch(url => {
+        requests += url
+        failWith.get(requests.size).foreach(e => throw e)
+        // The host fails its FIRST request only: an overload, then a service that has recovered.
+        failHost.filter(h => url.contains(h) && requests.count(_.contains(h)) == 1)
+          .foreach(h => throw new HttpStatusException(503, "GET", s"https://$h/", None))
+        // IMDb's suggestions as IMDb answers a title it knows nothing by; TMDB's empty result set for the rest
+        if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) """{"d":[],"q":"x","v":1}"""
+        else """{"results":[],"crew":[],"cast":[]}"""
+      })
 
   private def fill(store: TmdbStore, service: HttpFetch, rate: Int = 600, sleeps: mutable.Buffer[Long] = mutable.Buffer.empty,
                    rounds: mutable.Buffer[LookupFillRound] = mutable.Buffer.empty,

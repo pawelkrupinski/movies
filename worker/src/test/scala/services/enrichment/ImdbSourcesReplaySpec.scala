@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.RatingReplay._
 import services.movies.CaffeineMovieCache
-import tools.{GetOnlyHttpFetch, HttpFetch, HttpStatusException, RoutingHttpFetch}
+import tools.{HttpFetch, HttpStatusException, RoutingHttpFetch}
 
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -35,9 +35,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
 
   /** IMDb's GraphQL by query and id: the rating query answers a rating by id, the details query a recorded record;
    *  a blocked id is refused with the 403 IMDb's CDN answers a blocked client. */
-  private val imdbHttp: HttpFetch = new HttpFetch {
-    def get(url: String): String = throw new RuntimeException("ImdbClient uses POST")
-    override def post(url: String, body: String, contentType: String): String = {
+  private val imdbHttp: HttpFetch = clients.tools.ScriptedByMethodHttpFetch.postOnly("ImdbClient") { (url, body) =>
       val id      = """"id":"([^"]+)"""".r.findFirstMatchIn(body).map(_.group(1)).getOrElse("")
       val details = body.contains("TitleDetails")
       def refused = throw new HttpStatusException(403, "POST", url, None)
@@ -55,10 +53,9 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
         case "tt7" => rating(8.04, 50)
         case _     => """{"data":{"title":null}}"""
       }
-    }
-    private def rating(value: Double, votes: Int) =
-      s"""{"data":{"title":{"ratingsSummary":{"aggregateRating":$value,"voteCount":$votes}}}}"""
   }
+  private def rating(value: Double, votes: Int) =
+    s"""{"data":{"title":{"ratingsSummary":{"aggregateRating":$value,"voteCount":$votes}}}}"""
 
   private val imdbRows = Seq(
     Row("Kuzma", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")), imdbRating = Some(5.0))),
@@ -106,15 +103,13 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
 
   /** OMDb's recorded answers by the title asked: Aftersun's record, "not found" for anything else; `Broken` fails as
    *  a 503 would. */
-  private val omdbHttp: HttpFetch = new GetOnlyHttpFetch {
-    private val answers = new RoutingHttpFetch(Seq(
-      "t=Aftersun" -> fixture("omdb/title_aftersun_2022.json"),
-      "?t="        -> fixture("omdb/title_not_found.json"),
-      "?s="        -> fixture("omdb/search_too_many_results.json"),
-      "?i="        -> fixture("omdb/id_incorrect.json")), getOnly = true)
-    def get(url: String): String =
-      if (url.contains("Broken")) throw new HttpStatusException(503, "GET", url, None) else answers.get(url)
-  }
+  private val omdbAnswers = new RoutingHttpFetch(Seq(
+    "t=Aftersun" -> fixture("omdb/title_aftersun_2022.json"),
+    "?t="        -> fixture("omdb/title_not_found.json"),
+    "?s="        -> fixture("omdb/search_too_many_results.json"),
+    "?i="        -> fixture("omdb/id_incorrect.json")), getOnly = true)
+  private val omdbHttp: HttpFetch = new clients.tools.ScriptedByUrlHttpFetch(url =>
+    if (url.contains("Broken")) throw new HttpStatusException(503, "GET", url, None) else omdbAnswers.get(url))
 
   private def omdbClient(budget: OmdbBudget = OmdbBudget.Unmetered) =
     new OMDbClient(omdbHttp, apiKey = Some(settings.OmdbApiKey("test-key")), clock = _root_.tools.SpecClock.Pinned, budget = budget)

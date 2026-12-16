@@ -31,11 +31,7 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val tree = s"hermetic-leaf-spec-${java.util.UUID.randomUUID()}"
     val root = Paths.get(settings.FixtureRoot.RepositoryRelative.of(tree))
     try {
-      val answering = new HttpFetch {
-        override def get(url: String): String = "body"
-        override def getBytes(url: String): Array[Byte] = "body".getBytes("UTF-8")
-        override def post(url: String, body: String, contentType: String): String = "posted"
-      }
+      val answering = new clients.tools.ScriptedByMethodHttpFetch(_ => "body", (_, _) => "posted")
       val recorder = new clients.tools.RecordingHttpFetch(tree, answering, foldYear = false)
       val get  = "https://api.themoviedb.org/3/search/movie?query=Dune&year=2021&api_key=k"
       val post = "https://caching.graphql.imdb.com/"

@@ -1,5 +1,6 @@
 package tools
 
+import clients.tools.ScriptedByMethodHttpFetch
 import services.identity.vocabulary.{CatalogueQuestion, Question}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,11 +17,10 @@ class CatalogueGiveUpSpec extends AnyFlatSpec with Matchers with ScratchDirector
   private val Refused  = CatalogueQuestion.Page("https://www.flicks.co.uk/movie/royal-ballet-and-opera-2024-25-alices-adventures-in-wonderland/")
   private val Answered = CatalogueQuestion.Page("https://www.flicks.co.uk/movie/answered/")
 
-  private final class Refusing extends HttpFetch {
-    val asks = new AtomicInteger
-    def get(url: String): String = { asks.incrementAndGet(); throw new HttpStatusException(403, "GET", url, None) }
-    def post(url: String, body: String, contentType: String): String = throw new HttpStatusException(403, "POST", url, None)
-  }
+  private final class Refusing(val asks: AtomicInteger = new AtomicInteger)
+      extends ScriptedByMethodHttpFetch(
+        url => { asks.incrementAndGet(); throw new HttpStatusException(403, "GET", url, None) },
+        (url, _) => throw new HttpStatusException(403, "POST", url, None))
 
   "A catalogue question whose ask keeps failing" should "be given up as unreachable after the rounds' attempts, and asked no more" in {
     val fetch     = new Refusing

@@ -1,6 +1,6 @@
 package clients.cineworld
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{FakeHttpFetch, ScriptedByMethodHttpFetch}
 import models.UkRoster
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -49,11 +49,10 @@ class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
   private def movies(id: String) = fake.get(s"https://www.cineworld.co.uk/api/gatsby-source-boxofficeapi/movies?basic=false&castingLimit=10&ids=$id")
 
   /** `fake` answering the listing's batched details request with `details`, and noting every URL asked. */
-  private final class Asked(details: String) extends HttpFetch {
-    val urls = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    override def get(url: String): String = { urls.add(url); if (url.contains("/movies?")) details else fake.get(url) }
-    override def post(url: String, body: String, contentType: String): String = fake.post(url, body, contentType)
-  }
+  private final class Asked(details: String, val urls: java.util.concurrent.ConcurrentLinkedQueue[String] = new java.util.concurrent.ConcurrentLinkedQueue[String]())
+      extends ScriptedByMethodHttpFetch(
+        url => { urls.add(url); if (url.contains("/movies?")) details else fake.get(url) },
+        (url, body) => fake.post(url, body, "application/json"))
 
   private lazy val films = client().fetch()
   private def film(title: String) = films.find(_.movie.title == title).value

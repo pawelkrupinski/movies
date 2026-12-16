@@ -116,7 +116,7 @@ object FiledAnswers {
   /** The capture's live HTTP answers ([[FiledAnswers.live]]) answered before `gap` — the recording's leaf,
    *  asked only for what the recording does not hold — so a captured model decision that read an IMDb suggestion live
    *  reads it again. `served` counts the answers it gave. */
-  final class LiveLeaf(live: Map[String, String], gap: HttpFetch) extends HttpFetch {
+  final class LiveLeaf(live: Map[String, String], gap: HttpFetch) extends StringMemberDecorator(gap) {
     private val count = new java.util.concurrent.atomic.AtomicInteger
     def served: Int = count.get
     private def answer(request: String)(orGap: => String): String =

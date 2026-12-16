@@ -8,7 +8,7 @@ import tools.HttpFetch
 import settings.FixtureRoot
 
 import java.io.File
-import java.nio.charset.{Charset, StandardCharsets}
+import java.nio.charset.Charset
 import java.nio.file.{Files, Path}
 
 /**
@@ -39,12 +39,7 @@ class RecorderCharsetCaptureSpec extends AnyFlatSpec with Matchers with BeforeAn
   /** Stand-in for `RealHttpFetch`: `getBytes` yields the true wire bytes;
    *  `get` decodes them as UTF-8 (lossy for ISO-8859-2), exactly as the real
    *  client does for a charset-less single-byte page. */
-  private def serveLatin2Page: HttpFetch = new HttpFetch {
-    override def getBytes(url: String): Array[Byte] = realPageBytes
-    override def get(url: String): String           = new String(realPageBytes, StandardCharsets.UTF_8)
-    override def post(url: String, body: String, contentType: String): String =
-      throw new UnsupportedOperationException
-  }
+  private def serveLatin2Page: HttpFetch = new BytesByUrlHttpFetch(_ => realPageBytes)
 
   private def fixtureFile(directory: String): File =
     temporaryRoot.resolve(s"$directory/www.charlie.pl").toFile

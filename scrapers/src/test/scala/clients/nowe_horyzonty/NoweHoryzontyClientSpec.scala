@@ -143,12 +143,10 @@ class NoweHoryzontyClientSpec extends AnyFlatSpec with Matchers with _root_.clie
 
   private val emptyDay = play.api.libs.json.Json.obj("lista" -> "").toString
 
-  private def stubServing(liveDates: Map[String, String]) = new tools.GetOnlyHttpFetch {
-    def get(url: String): String = {
-      val day = """dzien=(\d{2}-\d{2}-\d{4})""".r.findFirstMatchIn(url).map(_.group(1)).getOrElse("")
-      liveDates.getOrElse(day, emptyDay)
-    }
-  }
+  private def stubServing(liveDates: Map[String, String]) = new ScriptedByUrlHttpFetch(url => {
+    val day = """dzien=(\d{2}-\d{2}-\d{4})""".r.findFirstMatchIn(url).map(_.group(1)).getOrElse("")
+    liveDates.getOrElse(day, emptyDay)
+  })
 
   it should "reach a screening weeks out, past the old one-week window" in {
     val start = LocalDate.of(2026, 8, 5)

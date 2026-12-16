@@ -207,16 +207,15 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   }
 
   /** A fetch whose reads on the thread named `slow` wait at a gate; every other read answers `f` at once. */
-  private class GatedFetch(f: String => String) extends tools.GetOnlyHttpFetch {
-    val entered = new java.util.concurrent.CountDownLatch(1)
-    val release = new java.util.concurrent.CountDownLatch(1)
-    val gets    = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    def get(url: String): String = {
-      gets.add(url)
-      if (Thread.currentThread.getName == "slow") { entered.countDown(); release.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
-      f(url)
-    }
-  }
+  private final class GatedFetch(f: String => String,
+                                 val entered: java.util.concurrent.CountDownLatch = new java.util.concurrent.CountDownLatch(1),
+                                 val release: java.util.concurrent.CountDownLatch = new java.util.concurrent.CountDownLatch(1),
+                                 val gets: java.util.concurrent.ConcurrentLinkedQueue[String] = new java.util.concurrent.ConcurrentLinkedQueue[String]())
+      extends clients.tools.ScriptedByUrlHttpFetch(url => {
+        gets.add(url)
+        if (Thread.currentThread.getName == "slow") { entered.countDown(); release.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        f(url)
+      })
   private def slowAsk(omdb: OMDbClient): (Thread, java.util.concurrent.atomic.AtomicReference[Option[Throwable]]) = {
     val result = new java.util.concurrent.atomic.AtomicReference[Option[Throwable]](None)
     val thread = DedicatedThreads.unstarted("slow", () => result.set(ask(omdb)))

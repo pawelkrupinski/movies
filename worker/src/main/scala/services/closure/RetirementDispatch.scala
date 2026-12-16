@@ -1,11 +1,8 @@
 package services.closure
 
-import java.net.URI
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
-import java.time.Duration
-
 import models.{Cinema, GermanRoster, SpanishRoster, UsRoster}
 import play.api.libs.json.{JsObject, Json}
+import tools.HttpFetch
 
 /** A data-driven roster's directory under `data/` — the one whose `retired.json` takes
  *  the venue's id (see `data/scripts/retired_venues.py`). */
@@ -40,20 +37,15 @@ trait RetirementDispatch {
 /** Starts `.github/workflows/retire-venues.yml`, which re-checks each venue live — its
  *  aggregator page and the venue-level evidence — adds
  *  it to `data/<directory>/retired.json`, regenerates the roster and opens a PR. */
-final class GitHubRetirementDispatch(token: settings.GitHubDispatchToken, client: HttpClient) extends RetirementDispatch {
+final class GitHubRetirementDispatch(token: settings.GitHubDispatchToken, http: HttpFetch) extends RetirementDispatch {
 
   def request(directory: RosterDirectory, venues: Seq[RetirementRequest]): Unit = {
     val body = Json.obj("ref" -> "main", "inputs" -> Json.obj(
       "roster" -> directory.value,
       "venues" -> Json.stringify(Json.toJson(venues.map(GitHubRetirementDispatch.venueJson)))))
-    val request = HttpRequest.newBuilder(URI.create(GitHubRetirementDispatch.Endpoint)).timeout(Duration.ofSeconds(20))
-      .header("Authorization", s"Bearer ${token.value}")
-      .header("Accept", "application/vnd.github+json")
-      .header("Content-Type", "application/json")
-      .POST(HttpRequest.BodyPublishers.ofString(Json.stringify(body))).build()
-    val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-    if (response.statusCode() / 100 != 2)
-      throw new IllegalStateException(s"retire-venues dispatch: HTTP ${response.statusCode()} ${response.body().take(300)}")
+    // a non-2xx answer is the chain's HttpStatusException, which the sweep tries again next time
+    val _ = http.post(GitHubRetirementDispatch.Endpoint, Json.stringify(body), "application/json",
+      Map("Authorization" -> s"Bearer ${token.value}", "Accept" -> "application/vnd.github+json"))
   }
 }
 

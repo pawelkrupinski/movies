@@ -10,7 +10,7 @@ import services.identity.agreement.{SourceHit, SourceRecord}
 import services.identity.vocabulary.VoterFamily
 import services.tasks.{HandlerOutcome, InMemoryTaskQueue}
 import tools.HostCircuitBreakerHttpFetch.Transition
-import tools.{CircuitOpenException, HostCircuitBreakerHttpFetch, HttpFetch, HttpStatusException, MutableClock, SpecTimeouts}
+import tools.{CircuitOpenException, HostCircuitBreakerHttpFetch, HttpStatusException, MutableClock, SpecTimeouts}
 
 import java.time.{Duration, Instant}
 import scala.concurrent.duration._
@@ -43,11 +43,9 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  private class Switching extends HttpFetch {
-    val respond = new AtomicReference[String => String](url => throw new HttpStatusException(503, "GET", url, None))
-    override def get(url: String): String = respond.get.apply(url)
-    override def post(url: String, body: String, contentType: String): String = respond.get.apply(url)
-  }
+  private final class Switching(
+      val respond: AtomicReference[String => String] = new AtomicReference[String => String](url => throw new HttpStatusException(503, "GET", url, None)))
+      extends clients.tools.AnyMethodByUrlHttpFetch(url => respond.get.apply(url))
 
   /** A fetch whose every request times out, as a dead connection does: no status, no host in the failure. */
   private def timingOut(): Switching = {

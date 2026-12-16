@@ -12,6 +12,7 @@ import play.api.libs.json.Json
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.{IndyClient, IndyShowingsParser, IndySiteId}
 import services.identity.vocabulary.CatalogueSources
+import clients.tools.PostedWithHeadersHttpFetch
 import tools.HttpFetch
 
 import scala.jdk.CollectionConverters.*
@@ -31,15 +32,12 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private final case class Ask(url: String, query: String, headers: Map[String, String])
 
   /** The captured answers of `venue`, whichever of the two questions is asked; every request is kept. */
-  private final class IndyApi(venue: String) extends HttpFetch {
-    val asked = new ConcurrentLinkedQueue[Ask]
-    override def get(url: String): String = throw new UnsupportedOperationException(s"the Indy API is read by POST ($url)")
-    override def post(url: String, body: String, contentType: String): String = post(url, body, contentType, Map.empty)
-    override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String = {
-      val query = (Json.parse(body) \ "query").as[String]
-      asked.add(Ask(url, query, headers))
-      Files.readString(tree.resolve(s"$venue.${if (query.contains("datesWithShowing")) "days" else "showings"}.json"))
-    }
+  private final class IndyApi(venue: String, asked: ConcurrentLinkedQueue[Ask] = new ConcurrentLinkedQueue[Ask])
+      extends PostedWithHeadersHttpFetch((url, body, headers) => {
+        val query = (Json.parse(body) \ "query").as[String]
+        asked.add(Ask(url, query, headers))
+        Files.readString(tree.resolve(s"$venue.${if (query.contains("datesWithShowing")) "days" else "showings"}.json"))
+      }) {
     def requests: Seq[Ask] = asked.asScala.toSeq
   }
 
